@@ -10,7 +10,8 @@
 @* The hub that GLOBAL/index.html was, cut to what you read first: how fresh the data is, three
    numbers that change (each opens the page behind it), and what needs attention. The tabs above
    are the menu, so there is no tile grid. Trends moved to Fleet → What changed and benchmarks to
-   RL → Benchmarks; the control panel, reports and glossary stay folded at the bottom.
+   RL → Benchmarks; the control panel and glossary stay folded at the bottom (the reports and
+   standards it used to list are the RL and Reference tabs).
    Everything is computed by /api/global/home from the committed snapshot; the control panel
    talks to the local helper. *@
 <main id="main-content" class="app-page global-page" tabindex="-1">
@@ -100,19 +101,6 @@
                 {
                     <pre class="global-code global-output" role="status" aria-live="polite"><code>@_output</code></pre>
                 }
-            </details>
-
-            <details class="global-item">
-                <summary><strong>Reports &amp; prompts</strong> <span class="global-note">RL reports, standards and saved audit prompts</span></summary>
-                <ul class="global-track">
-                    <li><a href="/global/rl?view=overview"><strong>RL comparison, triage &amp; portability</strong></a><span>what to train next, 0–10 skill scores</span></li>
-                    <li><a href="/global/rl?view=progress"><strong>RL progress over time</strong></a><span>brains and speed over time, run-over-run deltas</span></li>
-                    <li><a href="/global/rl?view=benchmarks"><strong>RL benchmarks</strong></a><span>latest attempt, speed per repo, data-quality flags</span></li>
-                    <li><a href="/global/standards?open=portability-contract"><strong>Cross-platform standards (Unity ↔ Unreal)</strong></a><span>MJCF body rules, obs→act sockets, ONNX opset 17 &amp; parity gates</span></li>
-                    <li><a href="/global/standards?open=rl-prompt"><strong>RL audit prompt</strong></a><span>saved prompt</span></li>
-                    <li><a href="/global/standards?open=blazor-standards"><strong>Blazor &amp; .NET standards</strong></a><span>shared architecture, UI and CI conventions</span></li>
-                    <li><a href="/global/standards?open=blazor-prompt"><strong>Blazor audit prompt</strong></a><span>saved prompt</span></li>
-                </ul>
             </details>
 
             <details class="global-item">

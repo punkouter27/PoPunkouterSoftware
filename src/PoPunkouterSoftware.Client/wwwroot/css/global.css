@@ -487,11 +487,7 @@ a.global-chip { text-decoration: none; color: inherit; }
     background: #0b1220;
 }
 
-/* Hub: project groups and glossary */
-.global-tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--po-space-3); }
-.global-track { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: var(--po-text-sm); }
-.global-track li { display: grid; gap: 2px; }
-.global-track span { color: var(--po-text-muted); font-size: var(--po-text-xs); }
+/* Hub: glossary */
 .global-glossary { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: var(--po-text-sm); }
 .global-glossary dt { font-weight: 600; }
 .global-glossary dd { margin: 0; color: var(--po-text-muted); }
