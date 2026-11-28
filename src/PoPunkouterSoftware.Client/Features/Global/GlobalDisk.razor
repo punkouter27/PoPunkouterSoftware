@@ -83,35 +83,22 @@
             </div>
             <details class="disk-details">
                 <summary>Show as a table</summary>
-                <div class="global-table-wrap">
-                    <table class="global-table">
-                        <caption class="app-sr-only">Disk use per repository and folder group</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col">Repo</th>
-                                @foreach (var group in Groups)
-                                {
-                                    <th scope="col" class="is-number">@group.Label</th>
-                                }
-                                <th scope="col" class="is-number">Total</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var repo in Repos)
-                            {
-                                var split = Split(repo).ToDictionary(x => x.Group.Slot, x => x.Bytes);
-                                <tr>
-                                    <th scope="row">@repo.Name</th>
-                                    @foreach (var group in Groups)
-                                    {
-                                        <td class="is-number">@(split.TryGetValue(group.Slot, out var b) ? GlobalFormat.Bytes(b) : "–")</td>
-                                    }
-                                    <td class="is-number">@GlobalFormat.Bytes(repo.Disk.TotalBytes)</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+                <RadzenDataGrid TItem="GlobalRepoDto" Data="@Repos" class="global-datagrid disk-split" Density="Density.Compact"
+                                AriaLabel="Disk use per repository and folder group">
+                    <Columns>
+                        <RadzenDataGridColumn Property="Name" Title="Repo" Width="10em" />
+                        @foreach (var group in Groups)
+                        {
+                            var slot = group.Slot;
+                            <RadzenDataGridColumn Title="@group.Label" TextAlign="TextAlign.Right">
+                                <Template Context="repo">@(Split(repo).FirstOrDefault(x => x.Group.Slot == slot) is { Bytes: > 0 } hit ? GlobalFormat.Bytes(hit.Bytes) : "–")</Template>
+                            </RadzenDataGridColumn>
+                        }
+                        <RadzenDataGridColumn Title="Total" TextAlign="TextAlign.Right">
+                            <Template Context="repo">@GlobalFormat.Bytes(repo.Disk.TotalBytes)</Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
             </details>
             @if (Repos.Any(r => r.Disk.Stale || !r.Disk.Complete))
             {
@@ -153,8 +140,8 @@
             @foreach (var (key, label) in SafetyFilters)
             {
                 var k = key;
-                <button type="button" class="global-chip @(_safety == k ? "is-on" : null)" aria-pressed="@(_safety == k ? "true" : "false")"
-                        @onclick="() => _safety = k">@label</button>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_safety == k ? "is-on" : null)}")" aria-pressed="@(_safety == k ? "true" : "false")"
+                        Click="() => _safety = k">@label</RadzenButton>
             }
             <span class="global-count">@VisibleHeavy.Count shown</span>
         </div>
@@ -170,38 +157,42 @@
         {
             <p class="global-note" role="status" aria-live="polite">@_copyStatus</p>
         }
-        <div class="global-table-wrap">
-            <table class="global-table">
-                <caption class="app-sr-only">Heaviest folders in the fleet</caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Repo</th>
-                        <th scope="col">Folder</th>
-                        <th scope="col">Kind</th>
-                        <th scope="col" class="is-number">Size</th>
-                        <th scope="col" class="is-number">Files</th>
-                        <th scope="col">Safety</th>
-                        <th scope="col">Cleanup</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var (repo, dir) in VisibleHeavy)
-                    {
-                        var d = dir;
-                        var (tone, safetyLabel) = Safety(dir.Safety);
-                        <tr>
-                            <th scope="row">@repo</th>
-                            <td class="global-mono disk-folder">@FolderInRepo(repo, dir.Rel)</td>
-                            <td class="is-nowrap">@CategoryLabel(dir.Category)</td>
-                            <td class="is-number">@GlobalFormat.Bytes(dir.Bytes)</td>
-                            <td class="is-number">@GlobalFormat.Number(dir.Files)</td>
-                            <td><span class="global-tone is-@tone">@safetyLabel</span></td>
-                            <td><button type="button" class="global-chip disk-copy" @onclick="() => Copy(d)">Copy command</button></td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+        <RadzenDataGrid TItem="(string Repo, GlobalHeavyDirDto Dir)" Data="@VisibleHeavy" class="global-datagrid disk-heavy" Density="Density.Compact"
+                        AriaLabel="Heaviest folders in the fleet">
+            <Columns>
+                <RadzenDataGridColumn Title="Repo" Width="9em">
+                    <Template Context="row">@row.Repo</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Folder" WhiteSpace="WhiteSpace.Wrap">
+                    <Template Context="row"><span class="global-mono disk-folder">@FolderInRepo(row.Repo, row.Dir.Rel)</span></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Kind">
+                    <Template Context="row">@CategoryLabel(row.Dir.Category)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Size" TextAlign="TextAlign.Right">
+                    <Template Context="row">@GlobalFormat.Bytes(row.Dir.Bytes)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Files" TextAlign="TextAlign.Right">
+                    <Template Context="row">@GlobalFormat.Number(row.Dir.Files)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Safety">
+                    <Template Context="row">
+                        @{
+                            var (tone, safetyLabel) = Safety(row.Dir.Safety);
+                        }
+                        <span class="global-tone is-@tone">@safetyLabel</span>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Cleanup">
+                    <Template Context="row">
+                        @{
+                            var d = row.Dir;
+                        }
+                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip disk-copy" Click="() => Copy(d)">Copy command</RadzenButton>
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
     }
 </main>
 

@@ -10,7 +10,7 @@
     margin-top: 4px;
 }
 
-.fleet-row-actions .global-chip {
+.fleet-row-actions ::deep .rz-button.global-chip {
     padding: 1px 8px;
     font-size: var(--po-text-xs);
     text-transform: none;
@@ -91,7 +91,5 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-
-.fleet-repo { min-width: 11em; }
 
 .fleet-ci { min-width: 8em; max-width: 12em; }

@@ -64,21 +64,21 @@
                 @foreach (var socket in SharedSockets)
                 {
                     var s = socket.Socket;
-                    <button type="button" class="vault-sockcard @(_socket == s ? "is-on" : null)" @onclick="() => PickSocket(s)"
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain vault-sockcard {(_socket == s ? "is-on" : null)}")" Click="() => PickSocket(s)"
                             aria-label="@($"Show brains with socket {s}")">
                         <span class="vault-sock">@s</span>
                         <span><strong>@socket.Count</strong> brains</span>
                         <span class="global-note">@string.Join(", ", socket.Repos)</span>
-                    </button>
+                    </RadzenButton>
                 }
             </div>
         }
 
         <div class="global-actions vault-tabs" role="tablist" aria-label="Brains or bodies">
-            <button type="button" role="tab" class="global-chip @(_tab == "brains" ? "is-on" : null)" aria-selected="@(_tab == "brains" ? "true" : "false")"
-                    @onclick='() => _tab = "brains"'>Brains</button>
-            <button type="button" role="tab" class="global-chip @(_tab == "bodies" ? "is-on" : null)" aria-selected="@(_tab == "bodies" ? "true" : "false")"
-                    @onclick='() => _tab = "bodies"'>Bodies (MJCF)</button>
+            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" role="tab" class="@($"ppk-plain global-chip {(_tab == "brains" ? "is-on" : null)}")" aria-selected="@(_tab == "brains" ? "true" : "false")"
+                    Click='() => _tab = "brains"'>Brains</RadzenButton>
+            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" role="tab" class="@($"ppk-plain global-chip {(_tab == "bodies" ? "is-on" : null)}")" aria-selected="@(_tab == "bodies" ? "true" : "false")"
+                    Click='() => _tab = "bodies"'>Bodies (MJCF)</RadzenButton>
         </div>
 
         @if (_output is not null)
@@ -92,7 +92,7 @@
             {
                 <div class="global-actions vault-push">
                     <span class="global-note">Stars saved to <code>vault_gold.json</code> on this PC; the live site shows them after a push.</span>
-                    <button type="button" class="global-chip" disabled="@_busy" @onclick="PushGold">Push to the live site</button>
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="PushGold">Push to the live site</RadzenButton>
                 </div>
             }
             else if (!Helper.IsConnected && _localGold.Count > 0)
@@ -105,146 +105,155 @@
                 <section class="global-item vault-import" aria-label="Import a brain">
                     <div class="text"><strong>Import</strong> <span class="global-mono">@importRel</span></div>
                     <div class="global-actions">
-                        <select class="global-search" value="@_importTarget" aria-label="Target repo"
-                                @onchange="e => { _importTarget = e.Value?.ToString() ?? string.Empty; _confirmImport = false; }">
-                            <option value="">Target repo…</option>
-                            @foreach (var repo in _repos.Where(r => r != GlobalFormat.RepoOf(importRel)))
-                            {
-                                <option value="@repo">@repo</option>
-                            }
-                        </select>
-                        <button type="button" class="global-chip" disabled="@(_busy || _importTarget.Length == 0)" @onclick="() => Import(dry: true)">Check fit (copies nothing)</button>
+                        <RadzenDropDown TValue="string" Data="@_repos.Where(r => r != GlobalFormat.RepoOf(importRel)).ToList()" Placeholder="Target repo…"
+                                        class="global-select vault-import-target" aria-label="Target repo" Value="@_importTarget"
+                                        Change="@(v => { _importTarget = v as string ?? string.Empty; _confirmImport = false; })" />
+                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || _importTarget.Length == 0)" Click="() => Import(dry: true)">Check fit (copies nothing)</RadzenButton>
                         @if (_confirmImport)
                         {
-                            <button type="button" class="global-chip is-on" disabled="@(_busy || _importTarget.Length == 0)" @onclick="() => Import(dry: false)">Yes, copy it into @_importTarget</button>
-                            <button type="button" class="global-chip" @onclick="() => _confirmImport = false">Cancel</button>
+                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@(_busy || _importTarget.Length == 0)" Click="() => Import(dry: false)">Yes, copy it into @_importTarget</RadzenButton>
+                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => _confirmImport = false">Cancel</RadzenButton>
                         }
                         else
                         {
-                            <button type="button" class="global-chip" disabled="@(_busy || _importTarget.Length == 0)" @onclick="() => _confirmImport = true">Copy…</button>
+                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || _importTarget.Length == 0)" Click="() => _confirmImport = true">Copy…</RadzenButton>
                         }
-                        <button type="button" class="global-chip" @onclick="() => _importRel = null">Close</button>
+                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => _importRel = null">Close</RadzenButton>
                     </div>
                     <p class="global-note">Copies into the target's <code>vault_imports/@GlobalFormat.RepoOf(importRel)/</code>, never overwrites, and does not commit.</p>
                 </section>
             }
 
             <div class="global-toolbar">
-                <input class="global-search" type="search" placeholder="Search name, repo, socket, sha…"
-                       value="@_search" @oninput="e => _search = e.Value?.ToString() ?? string.Empty" aria-label="Search brains" />
-                <select class="global-search vault-select" value="@_repo" @onchange="e => _repo = e.Value?.ToString() ?? string.Empty" aria-label="Filter by repo">
-                    <option value="">All repos</option>
-                    @foreach (var repo in _repos)
-                    {
-                        <option value="@repo">@repo</option>
-                    }
-                </select>
-                <select class="global-search vault-select" value="@_socket" @onchange="e => _socket = e.Value?.ToString() ?? string.Empty" aria-label="Filter by socket">
-                    <option value="">All sockets</option>
-                    @foreach (var socket in _vault.Sockets)
-                    {
-                        <option value="@socket.Socket">@socket.Socket (@socket.Count)</option>
-                    }
-                </select>
+                <RadzenTextBox type="search" class="global-search" Placeholder="Search name, repo, socket, sha…" Immediate="true"
+                               @bind-Value="_search" aria-label="Search brains" />
+                <RadzenDropDown TValue="string" Data="@RepoChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_repo"
+                                class="global-select vault-select vault-repo" aria-label="Filter by repo" />
+                <RadzenDropDown TValue="string" Data="@SocketChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_socket"
+                                class="global-select vault-select vault-socket" aria-label="Filter by socket" />
             </div>
             <div class="global-actions vault-checks">
-                <label class="global-field"><input type="checkbox" checked="@_policies" @onchange="e => _policies = e.Value is true" /> policies only (hide critics)</label>
-                <label class="global-field"><input type="checkbox" checked="@_shipped" @onchange="e => _shipped = e.Value is true" /> shipped only</label>
-                <label class="global-field"><input type="checkbox" checked="@_dedupe" @onchange="e => _dedupe = e.Value is true" /> hide duplicate copies</label>
-                <label class="global-field"><input type="checkbox" checked="@_goldOnly" @onchange="e => _goldOnly = e.Value is true" /> ★ only</label>
+                <span class="global-field">
+                    <RadzenCheckBox TValue="bool" Name="vault-policies" @bind-Value="_policies" />
+                    <RadzenLabel Component="vault-policies" Text="policies only (hide critics)" />
+                </span>
+                <span class="global-field">
+                    <RadzenCheckBox TValue="bool" Name="vault-shipped" @bind-Value="_shipped" />
+                    <RadzenLabel Component="vault-shipped" Text="shipped only" />
+                </span>
+                <span class="global-field">
+                    <RadzenCheckBox TValue="bool" Name="vault-dedupe" @bind-Value="_dedupe" />
+                    <RadzenLabel Component="vault-dedupe" Text="hide duplicate copies" />
+                </span>
+                <span class="global-field">
+                    <RadzenCheckBox TValue="bool" Name="vault-gold" @bind-Value="_goldOnly" />
+                    <RadzenLabel Component="vault-gold" Text="★ only" />
+                </span>
                 <span class="global-count">@VisibleBrains.Count shown</span>
             </div>
 
-            <div class="global-table-wrap">
-                <table class="global-table vault-table">
-                    <caption class="app-sr-only">Brains in the fleet</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col"><span class="app-sr-only">Star</span>★</th>
-                            @SortHeader("name", "Brain")
-                            @SortHeader("repo", "Repo")
-                            @SortHeader("socket", "Socket")
-                            @SortHeader("kb", "KB", number: true)
-                            @SortHeader("mtime", "Updated")
-                            @SortHeader("copies", "Copies", number: true)
-                            <th scope="col">Same socket in</th>
-                            <th scope="col">Import</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var brain in VisibleBrains.Take(600))
-                        {
-                            var rel = brain.Rel;
-                            var starred = IsGold(rel);
-                            <tr>
-                                <td>
-                                    <button type="button" class="vault-star @(starred ? "is-on" : null)" aria-pressed="@(starred ? "true" : "false")"
-                                            title="@(starred ? GoldNoteOf(rel) : "Star as a gold version")" disabled="@_busy"
-                                            aria-label="@($"Star {rel}")" @onclick="() => ToggleStar(rel)">★</button>
-                                </td>
-                                <td>
-                                    @if (brain.Url is { } url)
-                                    {
-                                        <a href="@url" rel="noopener noreferrer" title="@rel">@brain.Name</a>
-                                    }
-                                    else
-                                    {
-                                        <span title="@rel">@brain.Name</span>
-                                    }
-                                    <div class="global-note global-mono vault-path">@Folder(rel)@(brain.Sha1 is { Length: > 0 } sha ? $" · {sha}" : "")</div>
-                                </td>
-                                <td>
-                                    @brain.Repo
-                                    @if (brain.Stack is { Length: > 0 })
-                                    {
-                                        <div class="global-note">@brain.Stack</div>
-                                    }
-                                </td>
-                                <td>
-                                    <span class="vault-sock" title="@(brain.Io ?? "inputs and outputs not recorded")">@brain.Socket</span>
-                                    <div class="global-note">
-                                        opset @(brain.Opset?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                                        @if (!IsPolicy(brain))
-                                        {
-                                            <span class="global-tone is-muted">critic</span>
-                                        }
-                                        @if (!brain.Shipped)
-                                        {
-                                            <span class="global-tone is-muted">run output</span>
-                                        }
-                                    </div>
-                                </td>
-                                <td class="is-number">@brain.Kb.ToString("0", CultureInfo.InvariantCulture)</td>
-                                <td class="is-nowrap">@(brain.Modified?.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "–")</td>
-                                <td class="is-number">@brain.Copies</td>
-                                <td>
-                                    @if (brain.Fits.Count == 0)
-                                    {
-                                        <span class="global-note">only here</span>
-                                    }
-                                    else
-                                    {
-                                        @foreach (var fit in brain.Fits)
-                                        {
-                                            <span class="global-tone is-good vault-fit">@fit</span>
-                                        }
-                                    }
-                                </td>
-                                <td>
-                                    @if (Helper.IsConnected)
-                                    {
-                                        <button type="button" class="global-chip" @onclick="() => OpenImport(rel)">Import…</button>
-                                    }
-                                    else
-                                    {
-                                        <button type="button" class="global-chip" @onclick="() => CopyImport(rel)">Copy import</button>
-                                    }
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
+            @* The rows arrive already sorted by VisibleBrains (the header buttons set the key), so the
+               grid's own sorting stays off; HeaderCellRender keeps aria-sort on the sorted column. *@
+            <RadzenDataGrid TItem="GlobalVaultBrainDto" Data="@VisibleBrains.Take(600).ToList()" class="global-datagrid vault-table" Density="Density.Compact"
+                            AriaLabel="Brains in the fleet" HeaderCellRender="OnBrainHeader">
+                <Columns>
+                    <RadzenDataGridColumn Title="Star" Width="3.5em">
+                        <HeaderTemplate><span class="app-sr-only">Star</span><span aria-hidden="true">★</span></HeaderTemplate>
+                        <Template Context="brain">
+                            @{
+                                var rel = brain.Rel;
+                                var starred = IsGold(rel);
+                            }
+                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain vault-star {(starred ? "is-on" : null)}")" aria-pressed="@(starred ? "true" : "false")"
+                                          title="@(starred ? GoldNoteOf(rel) : "Star as a gold version")" Disabled="@_busy"
+                                          aria-label="@($"Star {rel}")" Click="() => ToggleStar(rel)">★</RadzenButton>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="Brain" WhiteSpace="WhiteSpace.Wrap" MinWidth="12em">
+                        <HeaderTemplate>@SortButton("name", "Brain")</HeaderTemplate>
+                        <Template Context="brain">
+                            @if (brain.Url is { } url)
+                            {
+                                <a href="@url" rel="noopener noreferrer" title="@brain.Rel">@brain.Name</a>
+                            }
+                            else
+                            {
+                                <span title="@brain.Rel">@brain.Name</span>
+                            }
+                            <div class="global-note global-mono vault-path">@Folder(brain.Rel)@(brain.Sha1 is { Length: > 0 } sha ? $" · {sha}" : "")</div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="Repo" WhiteSpace="WhiteSpace.Wrap">
+                        <HeaderTemplate>@SortButton("repo", "Repo")</HeaderTemplate>
+                        <Template Context="brain">
+                            @brain.Repo
+                            @if (brain.Stack is { Length: > 0 })
+                            {
+                                <div class="global-note">@brain.Stack</div>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="Socket" WhiteSpace="WhiteSpace.Wrap">
+                        <HeaderTemplate>@SortButton("socket", "Socket")</HeaderTemplate>
+                        <Template Context="brain">
+                            <span class="vault-sock" title="@(brain.Io ?? "inputs and outputs not recorded")">@brain.Socket</span>
+                            <div class="global-note">
+                                opset @(brain.Opset?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                                @if (!IsPolicy(brain))
+                                {
+                                    <span class="global-tone is-muted">critic</span>
+                                }
+                                @if (!brain.Shipped)
+                                {
+                                    <span class="global-tone is-muted">run output</span>
+                                }
+                            </div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="KB" TextAlign="TextAlign.Right">
+                        <HeaderTemplate>@SortButton("kb", "KB")</HeaderTemplate>
+                        <Template Context="brain">@brain.Kb.ToString("0", CultureInfo.InvariantCulture)</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="Updated">
+                        <HeaderTemplate>@SortButton("mtime", "Updated")</HeaderTemplate>
+                        <Template Context="brain">@(brain.Modified?.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "–")</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="Copies" TextAlign="TextAlign.Right">
+                        <HeaderTemplate>@SortButton("copies", "Copies")</HeaderTemplate>
+                        <Template Context="brain">@brain.Copies</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="Same socket in" WhiteSpace="WhiteSpace.Wrap">
+                        <Template Context="brain">
+                            @if (brain.Fits.Count == 0)
+                            {
+                                <span class="global-note">only here</span>
+                            }
+                            else
+                            {
+                                @foreach (var fit in brain.Fits)
+                                {
+                                    <span class="global-tone is-good vault-fit">@fit</span>
+                                }
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="Import">
+                        <Template Context="brain">
+                            @{
+                                var rel = brain.Rel;
+                            }
+                            @if (Helper.IsConnected)
+                            {
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => OpenImport(rel)">Import…</RadzenButton>
+                            }
+                            else
+                            {
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyImport(rel)">Copy import</RadzenButton>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </RadzenDataGrid>
             @if (VisibleBrains.Count > 600)
             {
                 <p class="global-note">Showing the first 600. Narrow the filters to see the rest.</p>
@@ -257,58 +266,42 @@
         else
         {
             <div class="global-toolbar">
-                <input class="global-search" type="search" placeholder="Search bodies…"
-                       value="@_bodySearch" @oninput="e => _bodySearch = e.Value?.ToString() ?? string.Empty" aria-label="Search bodies" />
-                <select class="global-search vault-select" value="@_bodyRepo" @onchange="e => _bodyRepo = e.Value?.ToString() ?? string.Empty" aria-label="Filter bodies by repo">
-                    <option value="">All repos</option>
-                    @foreach (var repo in _vault.Models.Select(m => m.Repo).Distinct().Order(StringComparer.OrdinalIgnoreCase))
-                    {
-                        <option value="@repo">@repo</option>
-                    }
-                </select>
+                <RadzenTextBox type="search" class="global-search" Placeholder="Search bodies…" Immediate="true"
+                               @bind-Value="_bodySearch" aria-label="Search bodies" />
+                <RadzenDropDown TValue="string" Data="@BodyRepoChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_bodyRepo"
+                                class="global-select vault-select vault-body-repo" aria-label="Filter bodies by repo" />
                 <span class="global-count">@VisibleModels.Count shown</span>
             </div>
-            <div class="global-table-wrap">
-                <table class="global-table">
-                    <caption class="app-sr-only">MuJoCo bodies in the fleet</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">Model</th>
-                            <th scope="col">Repo</th>
-                            <th scope="col" class="is-number">Joints</th>
-                            <th scope="col" class="is-number">Actuators</th>
-                            <th scope="col" class="is-number">Bodies</th>
-                            <th scope="col" class="is-number">Free</th>
-                            <th scope="col">dt</th>
-                            <th scope="col">File</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var model in VisibleModels.Take(600))
-                        {
-                            <tr>
-                                <th scope="row">@(model.Model ?? model.Name)</th>
-                                <td>@model.Repo</td>
-                                <td class="is-number">@model.Joints</td>
-                                <td class="is-number">@model.Actuators</td>
-                                <td class="is-number">@model.Bodies</td>
-                                <td class="is-number">@model.FreeJoints</td>
-                                <td class="is-nowrap">@(string.IsNullOrEmpty(model.Timestep) ? "–" : model.Timestep)</td>
-                                <td class="global-mono vault-path">
-                                    @if (model.Url is { } url)
-                                    {
-                                        <a href="@url" rel="noopener noreferrer">@InRepo(model.Rel)</a>
-                                    }
-                                    else
-                                    {
-                                        @InRepo(model.Rel)
-                                    }
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
+            <RadzenDataGrid TItem="GlobalVaultModelDto" Data="@VisibleModels.Take(600).ToList()" class="global-datagrid vault-bodies" Density="Density.Compact"
+                            AriaLabel="MuJoCo bodies in the fleet">
+                <Columns>
+                    <RadzenDataGridColumn Title="Model">
+                        <Template Context="model">@(model.Model ?? model.Name)</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Property="Repo" Title="Repo" />
+                    <RadzenDataGridColumn Property="Joints" Title="Joints" TextAlign="TextAlign.Right" />
+                    <RadzenDataGridColumn Property="Actuators" Title="Actuators" TextAlign="TextAlign.Right" />
+                    <RadzenDataGridColumn Property="Bodies" Title="Bodies" TextAlign="TextAlign.Right" />
+                    <RadzenDataGridColumn Property="FreeJoints" Title="Free" TextAlign="TextAlign.Right" />
+                    <RadzenDataGridColumn Title="dt">
+                        <Template Context="model">@(string.IsNullOrEmpty(model.Timestep) ? "–" : model.Timestep)</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="File" WhiteSpace="WhiteSpace.Wrap">
+                        <Template Context="model">
+                            <span class="global-mono vault-path">
+                                @if (model.Url is { } url)
+                                {
+                                    <a href="@url" rel="noopener noreferrer">@InRepo(model.Rel)</a>
+                                }
+                                else
+                                {
+                                    @InRepo(model.Rel)
+                                }
+                            </span>
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </RadzenDataGrid>
             @if (VisibleModels.Count > 600)
             {
                 <p class="global-note">Showing the first 600. Narrow the search to see the rest.</p>
@@ -345,6 +338,15 @@
     private bool _confirmImport;
 
     private List<string> _repos = [];
+    private List<Choice> _repoChoices = [];
+    private List<Choice> _socketChoices = [];
+    private List<Choice> _bodyRepoChoices = [];
+
+    private List<Choice> RepoChoices => _repoChoices;
+
+    private List<Choice> SocketChoices => _socketChoices;
+
+    private List<Choice> BodyRepoChoices => _bodyRepoChoices;
 
     // vault_gold.json as the snapshot has it, and this browser's changes on top (null = unstarred).
     private Dictionary<string, string> _serverGold = new(StringComparer.Ordinal);
@@ -446,11 +448,25 @@
         }
     }
 
-    // A Razor template (not RenderTreeBuilder calls), so the scoped CSS reaches the button.
-    private RenderFragment SortHeader(string key, string label, bool number = false) =>
-        @<th scope="col" class="@(number ? "is-number" : null)" aria-sort="@(_sortKey == key ? (_sortDir == 1 ? "ascending" : "descending") : "none")">
-            <button type="button" class="vault-sort" @onclick="() => Sort(key)">@label@(_sortKey == key ? (_sortDir == 1 ? " ▲" : " ▼") : "")</button>
-        </th>;
+    // The brain grid's sortable headers: the button sets the key, VisibleBrains does the sorting.
+    private RenderFragment SortButton(string key, string label) =>
+        @<RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain vault-sort" Click="() => Sort(key)">@label@(_sortKey == key ? (_sortDir == 1 ? " ▲" : " ▼") : "")</RadzenButton>;
+
+    private static readonly Dictionary<string, string> SortColumns = new(StringComparer.Ordinal)
+    {
+        ["Brain"] = "name",
+        ["Repo"] = "repo",
+        ["Socket"] = "socket",
+        ["KB"] = "kb",
+        ["Updated"] = "mtime",
+        ["Copies"] = "copies",
+    };
+
+    private void OnBrainHeader(DataGridCellRenderEventArgs<GlobalVaultBrainDto> args)
+    {
+        if (args.Column?.Title is { } title && SortColumns.TryGetValue(title, out var key))
+            args.Attributes["aria-sort"] = _sortKey == key ? (_sortDir == 1 ? "ascending" : "descending") : "none";
+    }
 
     private void Sort(string key)
     {
@@ -630,6 +646,13 @@
             if (_vault is not null)
             {
                 _repos = _vault.Brains.Select(b => b.Repo).Distinct().Order(StringComparer.OrdinalIgnoreCase).ToList();
+                _repoChoices = [new("", "All repos"), .. _repos.Select(r => new Choice(r, r))];
+                _socketChoices = [new("", "All sockets"), .. _vault.Sockets.Select(s => new Choice(s.Socket, $"{s.Socket} ({s.Count})"))];
+                _bodyRepoChoices =
+                [
+                    new("", "All repos"),
+                    .. _vault.Models.Select(m => m.Repo).Distinct().Order(StringComparer.OrdinalIgnoreCase).Select(r => new Choice(r, r)),
+                ];
                 _serverGold = _vault.Brains.Where(b => b.Gold)
                     .GroupBy(b => b.Rel, StringComparer.Ordinal)
                     .ToDictionary(g => g.Key, g => g.First().GoldNote ?? "starred", StringComparer.Ordinal);

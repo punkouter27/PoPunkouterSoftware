@@ -15,7 +15,7 @@
             @foreach (var metric in Metrics)
             {
                 var key = metric.Key;
-                <button type="button" class="global-chip @(_metric == key ? "is-on" : null)" @onclick="() => _metric = key">@metric.Label</button>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_metric == key ? "is-on" : null)}")" Click="() => _metric = key">@metric.Label</RadzenButton>
             }
         </div>
         <svg class="global-chart" viewBox="0 0 760 240" role="img" aria-label="@ChartSummary">

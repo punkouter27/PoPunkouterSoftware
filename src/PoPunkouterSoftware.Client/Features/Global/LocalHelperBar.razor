@@ -16,9 +16,9 @@
         case LocalHelperState.NeedsToken:
             <span class="global-tone is-warn">Helper found</span>
             <label class="global-note" for="local-helper-token">Paste the token its window shows:</label>
-            <input id="local-helper-token" class="global-search" type="password" autocomplete="off"
-                   value="@_token" @oninput="e => _token = e.Value?.ToString() ?? string.Empty" />
-            <button type="button" class="global-chip" disabled="@(_busy || _token.Length == 0)" @onclick="SaveToken">Connect</button>
+            <RadzenPassword id="local-helper-token" class="global-search" AutoCompleteType="AutoCompleteType.Off" Immediate="true"
+                            @bind-Value="_token" />
+            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || _token.Length == 0)" Click="SaveToken">Connect</RadzenButton>
             break;
 
         case LocalHelperState.Offline:
@@ -26,7 +26,7 @@
             <span class="global-note">
                 Actions that run on the PC are hidden. Start <code>scripts\global\start_local_helper.bat</code> on the PC, then
             </span>
-            <button type="button" class="global-chip" disabled="@_busy" @onclick="Connect">try again</button>
+            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="Connect">try again</RadzenButton>
             break;
 
         default:

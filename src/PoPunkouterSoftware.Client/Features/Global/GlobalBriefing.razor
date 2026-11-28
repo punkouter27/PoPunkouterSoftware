@@ -72,39 +72,33 @@
                 }
                 else
                 {
-                    <div class="global-table-wrap">
-                        <table class="global-table">
-                            <caption class="app-sr-only">New or changed brains per repository</caption>
-                            <thead><tr><th scope="col">Repo</th><th scope="col" class="is-number">Count</th><th scope="col">Files</th></tr></thead>
-                            <tbody>
-                                @foreach (var repo in BrainRepos)
-                                {
-                                    <tr>
-                                        <th scope="row">@repo.Repo</th>
-                                        <td class="is-number">@repo.NewBrains</td>
-                                        <td>
-                                            @foreach (var brain in repo.BrainFiles.Take(10))
-                                            {
-                                                var url = FileUrl(repo.GitHubSlug, brain.Rel);
-                                                if (url is null)
-                                                {
-                                                    <span class="brief-file">@brain.Name</span>
-                                                }
-                                                else
-                                                {
-                                                    <a class="brief-file" href="@url" target="_blank" rel="noopener noreferrer" title="@brain.Rel">@brain.Name</a>
-                                                }
-                                            }
-                                            @if (repo.BrainFiles.Count > 10)
-                                            {
-                                                <span class="global-note">…and @(repo.BrainFiles.Count - 10) more</span>
-                                            }
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
+                    <RadzenDataGrid TItem="GlobalBriefingRepoDto" Data="@BrainRepos" class="global-datagrid" Density="Density.Compact"
+                                    AriaLabel="New or changed brains per repository">
+                        <Columns>
+                            <RadzenDataGridColumn Property="Repo" Title="Repo" Width="10em" />
+                            <RadzenDataGridColumn Property="NewBrains" Title="Count" TextAlign="TextAlign.Right" Width="6em" />
+                            <RadzenDataGridColumn Title="Files" WhiteSpace="WhiteSpace.Wrap">
+                                <Template Context="repo">
+                                    @foreach (var brain in repo.BrainFiles.Take(10))
+                                    {
+                                        var url = FileUrl(repo.GitHubSlug, brain.Rel);
+                                        if (url is null)
+                                        {
+                                            <span class="brief-file">@brain.Name</span>
+                                        }
+                                        else
+                                        {
+                                            <a class="brief-file" href="@url" target="_blank" rel="noopener noreferrer" title="@brain.Rel">@brain.Name</a>
+                                        }
+                                    }
+                                    @if (repo.BrainFiles.Count > 10)
+                                    {
+                                        <span class="global-note">…and @(repo.BrainFiles.Count - 10) more</span>
+                                    }
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
                 }
 
                 <h2>RL training totals</h2>
@@ -227,32 +221,20 @@
                 </div>
                 @if (run.Jobs.Count > 0)
                 {
-                    <div class="global-table-wrap">
-                        <table class="global-table">
-                            <caption class="app-sr-only">Jobs in queue run @run.Stamp</caption>
-                            <thead>
-                                <tr>
-                                    <th scope="col">Job</th>
-                                    <th scope="col">Repo</th>
-                                    <th scope="col">Outcome</th>
-                                    <th scope="col" class="is-number">Ran</th>
-                                    <th scope="col" class="is-number">New brains</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var job in run.Jobs)
-                                {
-                                    <tr>
-                                        <th scope="row">@job.Id</th>
-                                        <td>@job.Repo</td>
-                                        <td>@job.Outcome</td>
-                                        <td class="is-number">@job.Minutes min</td>
-                                        <td class="is-number">@job.NewOnnx.Count</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
+                    <RadzenDataGrid TItem="GlobalQueueRunJobDto" Data="@run.Jobs" class="global-datagrid" Density="Density.Compact"
+                                    AriaLabel="@($"Jobs in queue run {run.Stamp}")">
+                        <Columns>
+                            <RadzenDataGridColumn Property="Id" Title="Job" />
+                            <RadzenDataGridColumn Property="Repo" Title="Repo" />
+                            <RadzenDataGridColumn Property="Outcome" Title="Outcome" />
+                            <RadzenDataGridColumn Title="Ran" TextAlign="TextAlign.Right">
+                                <Template Context="job">@job.Minutes min</Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Title="New brains" TextAlign="TextAlign.Right">
+                                <Template Context="job">@job.NewOnnx.Count</Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
                 }
                 @if (!run.HasSummary && run.Log.Count > 0)
                 {

@@ -65,148 +65,156 @@
         </section>
 
         <div class="global-toolbar">
-            <input class="global-search" type="search" placeholder="Filter repos, branches or commit messages…"
-                   value="@_search" @oninput="OnSearch" aria-label="Filter repos" />
+            <RadzenTextBox type="search" class="global-search" Placeholder="Filter repos, branches or commit messages…" Immediate="true"
+                           @bind-Value="_search" aria-label="Filter repos" />
             @foreach (var (key, label) in Filters)
             {
                 var k = key;
-                <button type="button" class="global-chip @(_filter == k ? "is-on" : null)" aria-pressed="@(_filter == k ? "true" : "false")"
-                        @onclick="() => _filter = k">@label</button>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_filter == k ? "is-on" : null)}")" aria-pressed="@(_filter == k ? "true" : "false")"
+                        Click="() => _filter = k">@label</RadzenButton>
             }
             <span class="global-count">@Visible.Count of @GitRepos.Count</span>
         </div>
 
-        <div class="global-table-wrap">
-            <table class="global-table fleet-table">
-                <caption class="app-sr-only">Fleet health per repository, worst first</caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Repo</th>
-                        <th scope="col">Alerts</th>
-                        <th scope="col">Branch</th>
-                        <th scope="col" class="is-number">Dirty</th>
-                        <th scope="col">Last commit</th>
-                        <th scope="col" class="is-number">Commits 7d/30d</th>
-                        <th scope="col">CI (latest)</th>
-                        <th scope="col">Tests</th>
-                        <th scope="col" class="is-number">Disk</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var repo in Visible)
-                    {
-                        var name = repo.Name;
-                        var alerts = Alerts(repo);
-                        var run = repo.Ci.LatestRun;
-                        <tr>
-                            <th scope="row" class="fleet-repo">
-                                <div class="fleet-name">@repo.Name</div>
-                                <div class="global-count">
-                                    @KindLabel(repo.Kind)
-                                    @if (!string.IsNullOrEmpty(repo.RlStack))
-                                    {
-                                        <span> · @repo.RlStack</span>
-                                    }
-                                    @if (!string.IsNullOrEmpty(repo.Docs.LiveUrl))
-                                    {
-                                        <span> · </span><a href="@repo.Docs.LiveUrl" target="_blank" rel="noopener noreferrer">live ↗</a>
-                                    }
-                                </div>
-                                <div class="global-actions fleet-row-actions">
-                                    @if (Helper.IsConnected)
-                                    {
-                                        <button type="button" class="global-chip" disabled="@_busy" @onclick='() => Run("open_vscode", name)'>Code</button>
-                                        <button type="button" class="global-chip" disabled="@_busy" @onclick='() => Run("open_folder", name)'>Folder</button>
-                                        <button type="button" class="global-chip" disabled="@_busy" @onclick='() => Run("git_status", name)'>Status</button>
-                                        @if (repo.Kind is "unity" or "unreal")
-                                        {
-                                            <button type="button" class="global-chip" disabled="@_busy" @onclick='() => Run("open_engine", name)'>@KindLabel(repo.Kind)</button>
-                                        }
-                                    }
-                                    else
-                                    {
-                                        <button type="button" class="global-chip" @onclick="() => CopyOpen(name)"
-                                                title="Copies a command that opens this repo in VS Code">copy: code …</button>
-                                    }
-                                </div>
-                            </th>
-                            <td>
-                                @if (alerts.Count == 0)
+        <RadzenDataGrid TItem="GlobalRepoDto" Data="@Visible" class="global-datagrid fleet-table" Density="Density.Compact"
+                        AriaLabel="Fleet health per repository, worst first">
+            <Columns>
+                <RadzenDataGridColumn Title="Repo" MinWidth="11em">
+                    <Template Context="repo">
+                        @{
+                            var name = repo.Name;
+                        }
+                        <div class="fleet-name">@repo.Name</div>
+                        <div class="global-count">
+                            @KindLabel(repo.Kind)
+                            @if (!string.IsNullOrEmpty(repo.RlStack))
+                            {
+                                <span> · @repo.RlStack</span>
+                            }
+                            @if (!string.IsNullOrEmpty(repo.Docs.LiveUrl))
+                            {
+                                <span> · </span><a href="@repo.Docs.LiveUrl" target="_blank" rel="noopener noreferrer">live ↗</a>
+                            }
+                        </div>
+                        <div class="global-actions fleet-row-actions">
+                            @if (Helper.IsConnected)
+                            {
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => Run("open_vscode", name)'>Code</RadzenButton>
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => Run("open_folder", name)'>Folder</RadzenButton>
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => Run("git_status", name)'>Status</RadzenButton>
+                                @if (repo.Kind is "unity" or "unreal")
                                 {
-                                    <span class="global-tone is-good">all clear</span>
+                                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => Run("open_engine", name)'>@KindLabel(repo.Kind)</RadzenButton>
                                 }
-                                else
+                            }
+                            else
+                            {
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyOpen(name)"
+                                              title="Copies a command that opens this repo in VS Code">copy: code …</RadzenButton>
+                            }
+                        </div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Alerts">
+                    <Template Context="repo">
+                        @{
+                            var alerts = Alerts(repo);
+                        }
+                        @if (alerts.Count == 0)
+                        {
+                            <span class="global-tone is-good">all clear</span>
+                        }
+                        else
+                        {
+                            <div class="fleet-alerts">
+                                @foreach (var alert in alerts)
                                 {
-                                    <div class="fleet-alerts">
-                                        @foreach (var alert in alerts)
-                                        {
-                                            <span class="global-tone is-@alert.Tone">@alert.Text</span>
-                                        }
-                                    </div>
+                                    <span class="global-tone is-@alert.Tone">@alert.Text</span>
                                 }
-                            </td>
-                            <td class="is-nowrap">
-                                <code>@(repo.Git.Branch ?? "—")</code>
-                                <div class="global-count">@AheadBehind(repo.Git)</div>
-                            </td>
-                            <td class="is-number">@repo.Git.DirtyCount</td>
-                            <td>
-                                @if (repo.Git.LastCommitIso is { } when)
+                            </div>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Branch">
+                    <Template Context="repo">
+                        <div class="is-nowrap">
+                            <code>@(repo.Git.Branch ?? "—")</code>
+                            <div class="global-count">@AheadBehind(repo.Git)</div>
+                        </div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Dirty" TextAlign="TextAlign.Right">
+                    <Template Context="repo">@repo.Git.DirtyCount</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Last commit">
+                    <Template Context="repo">
+                        @if (repo.Git.LastCommitIso is { } when)
+                        {
+                            <div class="global-count">@GlobalFormat.Ago(when)</div>
+                            <div class="fleet-commit" title="@repo.Git.LastCommitMsg">@Shorten(repo.Git.LastCommitMsg, 90)</div>
+                        }
+                        else
+                        {
+                            <span class="global-note">—</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Commits 7d/30d" TextAlign="TextAlign.Right">
+                    <Template Context="repo">@repo.Git.Commits7d <span class="global-count">/ @repo.Git.Commits30d</span></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="CI (latest)" MinWidth="8em">
+                    <Template Context="repo">
+                        @{
+                            var run = repo.Ci.LatestRun;
+                        }
+                        <div class="fleet-ci">
+                            @if (run is null)
+                            {
+                                <span class="global-tone is-muted">–</span>
+                            }
+                            else
+                            {
+                                var conclusion = run.Conclusion ?? run.Status ?? "?";
+                                if (!string.IsNullOrEmpty(run.Url))
                                 {
-                                    <div class="global-count">@GlobalFormat.Ago(when)</div>
-                                    <div class="fleet-commit" title="@repo.Git.LastCommitMsg">@Shorten(repo.Git.LastCommitMsg, 90)</div>
-                                }
-                                else
-                                {
-                                    <span class="global-note">—</span>
-                                }
-                            </td>
-                            <td class="is-number">@repo.Git.Commits7d <span class="global-count">/ @repo.Git.Commits30d</span></td>
-                            <td class="fleet-ci">
-                                @if (run is null)
-                                {
-                                    <span class="global-tone is-muted">–</span>
-                                }
-                                else
-                                {
-                                    var conclusion = run.Conclusion ?? run.Status ?? "?";
-                                    if (!string.IsNullOrEmpty(run.Url))
-                                    {
-                                        <a href="@run.Url" target="_blank" rel="noopener noreferrer" class="fleet-ci-link">
-                                            <span class="global-tone is-@GlobalFormat.CiTone(conclusion)">@conclusion</span>
-                                        </a>
-                                    }
-                                    else
-                                    {
+                                    <a href="@run.Url" target="_blank" rel="noopener noreferrer" class="fleet-ci-link">
                                         <span class="global-tone is-@GlobalFormat.CiTone(conclusion)">@conclusion</span>
-                                    }
-                                    @foreach (var earlier in run.Recent.Skip(1))
-                                    {
-                                        <span class="fleet-dot is-@GlobalFormat.CiTone(earlier)" title="@earlier" aria-hidden="true"></span>
-                                    }
-                                    @if (run.Recent.Count > 1)
-                                    {
-                                        <span class="app-sr-only">earlier runs: @string.Join(", ", run.Recent.Skip(1))</span>
-                                    }
-                                    <div class="global-count">@run.WorkflowName · @GlobalFormat.Ago(run.CreatedAt)</div>
-                                }
-                            </td>
-                            <td>
-                                @if (repo.Docs.Tests.Count > 0)
-                                {
-                                    <span class="global-tone is-good" title="@string.Join(", ", repo.Docs.Tests)">yes</span>
+                                    </a>
                                 }
                                 else
                                 {
-                                    <span class="global-tone is-warn">none</span>
+                                    <span class="global-tone is-@GlobalFormat.CiTone(conclusion)">@conclusion</span>
                                 }
-                            </td>
-                            <td class="is-number">@GlobalFormat.Bytes(repo.Disk.TotalBytes)</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+                                @foreach (var earlier in run.Recent.Skip(1))
+                                {
+                                    <span class="fleet-dot is-@GlobalFormat.CiTone(earlier)" title="@earlier" aria-hidden="true"></span>
+                                }
+                                @if (run.Recent.Count > 1)
+                                {
+                                    <span class="app-sr-only">earlier runs: @string.Join(", ", run.Recent.Skip(1))</span>
+                                }
+                                <div class="global-count">@run.WorkflowName · @GlobalFormat.Ago(run.CreatedAt)</div>
+                            }
+                        </div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Tests">
+                    <Template Context="repo">
+                        @if (repo.Docs.Tests.Count > 0)
+                        {
+                            <span class="global-tone is-good" title="@string.Join(", ", repo.Docs.Tests)">yes</span>
+                        }
+                        else
+                        {
+                            <span class="global-tone is-warn">none</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Disk" TextAlign="TextAlign.Right">
+                    <Template Context="repo">@GlobalFormat.Bytes(repo.Disk.TotalBytes)</Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
 
         <div class="fleet-grid">
             <section class="global-item" aria-label="Latest commits across the fleet">
@@ -362,8 +370,6 @@
 
     private static string Shorten(string? text, int max) =>
         string.IsNullOrEmpty(text) ? "" : text.Length <= max ? text : string.Concat(text.AsSpan(0, max), "…");
-
-    private void OnSearch(ChangeEventArgs e) => _search = e.Value?.ToString() ?? "";
 
     private async Task Run(string action, string repo)
     {

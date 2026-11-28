@@ -195,7 +195,7 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         await Assertions.Expect(page.Locator(".disk-details table")).ToBeVisibleAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Safe", Exact = true }).ClickAsync();
-        var badges = await page.Locator("table:has(th:text('Cleanup')) tbody td .global-tone").AllInnerTextsAsync();
+        var badges = await page.Locator(".disk-heavy tbody td .global-tone").AllInnerTextsAsync();
         badges.Should().NotBeEmpty().And.OnlyContain(b => b.Contains("Safe — rebuilt automatically"));
 
         await AssertNoSidewaysScrollAsync(page, label);
@@ -245,7 +245,7 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}/global/lessons#repo=PoBox&q=onnx", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
         await Assertions.Expect(page.Locator("input[type=search]")).ToHaveValueAsync("onnx", new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator("select[aria-label='Filter by repo']")).ToHaveValueAsync("PoBox");
+        await Assertions.Expect(RadzenUi.Label(page.Locator(".lessons-repo"))).ToContainTextAsync("PoBox");
         var metas = await page.Locator(".global-list > li .meta").AllInnerTextsAsync();
         metas.Should().NotBeEmpty().And.OnlyContain(m => m.Contains("PoBox"));
     }

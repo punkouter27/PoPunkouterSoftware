@@ -95,9 +95,9 @@
                 @if (Helper.IsConnected)
                 {
                     <div class="global-actions">
-                        <button type="button" class="global-chip" disabled="@_busy" @onclick="() => Refresh(push: true)">⟳ Update everything (crawl, commit, push)</button>
-                        <button type="button" class="global-chip" disabled="@_busy" @onclick="() => Refresh(push: false)">⟳ Crawl only</button>
-                        <button type="button" class="global-chip" disabled="@_busy" @onclick="OpenRepo">Open PoPunkouterSoftware in VS Code</button>
+                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => Refresh(push: true)">⟳ Update everything (crawl, commit, push)</RadzenButton>
+                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => Refresh(push: false)">⟳ Crawl only</RadzenButton>
+                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="OpenRepo">Open PoPunkouterSoftware in VS Code</RadzenButton>
                         <a class="global-chip" href="/global/pc">More on Run → This PC →</a>
                     </div>
                 }

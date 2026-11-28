@@ -98,104 +98,76 @@
         }
 
         <h2>Per repo</h2>
-        <div class="global-table-wrap">
-            <table class="global-table">
-                <caption class="app-sr-only">RL facts per repository</caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Repo</th>
-                        <th scope="col">Stack</th>
-                        <th scope="col" class="is-number">Shipped</th>
-                        <th scope="col" class="is-number">All .onnx</th>
-                        <th scope="col" class="is-number">MJCF</th>
-                        <th scope="col" class="is-number">Reward cfg</th>
-                        <th scope="col" class="is-number">Visuals</th>
-                        <th scope="col">Latest benchmark</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var repo in _rl.Repos)
-                    {
-                        <tr>
-                            <th scope="row">@repo.Name</th>
-                            <td class="is-nowrap">@(repo.Stack is { Length: > 0 } stack ? stack : "—")</td>
-                            <td class="is-number">@repo.Shipped</td>
-                            <td class="is-number">@repo.Found</td>
-                            <td class="is-number">@repo.Mjcf</td>
-                            <td class="is-number">@repo.RewardConfigs</td>
-                            <td class="is-number">@repo.Visuals</td>
-                            <td>
-                                @if (repo.Benchmark is { } b)
+        <RadzenDataGrid TItem="GlobalRlRepoViewDto" Data="@_rl.Repos" class="global-datagrid" Density="Density.Compact"
+                        AriaLabel="RL facts per repository">
+            <Columns>
+                <RadzenDataGridColumn Property="Name" Title="Repo" />
+                <RadzenDataGridColumn Title="Stack">
+                    <Template Context="repo">@(repo.Stack is { Length: > 0 } stack ? stack : "—")</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Property="Shipped" Title="Shipped" TextAlign="TextAlign.Right" />
+                <RadzenDataGridColumn Property="Found" Title="All .onnx" TextAlign="TextAlign.Right" />
+                <RadzenDataGridColumn Property="Mjcf" Title="MJCF" TextAlign="TextAlign.Right" />
+                <RadzenDataGridColumn Property="RewardConfigs" Title="Reward cfg" TextAlign="TextAlign.Right" />
+                <RadzenDataGridColumn Property="Visuals" Title="Visuals" TextAlign="TextAlign.Right" />
+                <RadzenDataGridColumn Title="Latest benchmark" WhiteSpace="WhiteSpace.Wrap" MinWidth="16em">
+                    <Template Context="repo">
+                        @if (repo.Benchmark is { } b)
+                        {
+                            <div class="is-nowrap">
+                                <span class="global-tone is-@(b.Ok ? "good" : "bad")">@(b.Ok ? "ok" : "failed")</span>
+                                <span>@GlobalFormat.Number((int)(b.EnvStepsPerS ?? 0)) steps/s</span>
+                                <span>· @GlobalFormat.Milliseconds(b.StepTimeMs)</span>
+                            </div>
+                            <div class="global-count">
+                                @(b.NumEnvs is { } envs ? $"{envs} envs" : "—")
+                                @if (b.Net.Count > 0)
                                 {
-                                    <div class="is-nowrap">
-                                        <span class="global-tone is-@(b.Ok ? "good" : "bad")">@(b.Ok ? "ok" : "failed")</span>
-                                        <span>@GlobalFormat.Number((int)(b.EnvStepsPerS ?? 0)) steps/s</span>
-                                        <span>· @GlobalFormat.Milliseconds(b.StepTimeMs)</span>
-                                    </div>
-                                    <div class="global-count">
-                                        @(b.NumEnvs is { } envs ? $"{envs} envs" : "—")
-                                        @if (b.Net.Count > 0)
-                                        {
-                                            <span> · net @string.Join("×", b.Net)</span>
-                                        }
-                                        @if (b.MachineGpu is { Length: > 0 } gpu)
-                                        {
-                                            <span> · @gpu</span>
-                                        }
-                                        @if (b.When is { } when)
-                                        {
-                                            <span> · @GlobalFormat.Ago(when)</span>
-                                        }
-                                    </div>
-                                    @if (b.Versions.Count > 0)
-                                    {
-                                        <div class="global-count">
-                                            @string.Join(" · ", b.Versions.Take(3).Select(v => $"{v.Key} {v.Value}"))
-                                        </div>
-                                    }
+                                    <span> · net @string.Join("×", b.Net)</span>
                                 }
-                                else
+                                @if (b.MachineGpu is { Length: > 0 } gpu)
                                 {
-                                    <span class="global-note">no benchmark recorded</span>
+                                    <span> · @gpu</span>
                                 }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+                                @if (b.When is { } when)
+                                {
+                                    <span> · @GlobalFormat.Ago(when)</span>
+                                }
+                            </div>
+                            @if (b.Versions.Count > 0)
+                            {
+                                <div class="global-count">
+                                    @string.Join(" · ", b.Versions.Take(3).Select(v => $"{v.Key} {v.Value}"))
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <span class="global-note">no benchmark recorded</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
 
         @if (_rl.History.Count > 0)
         {
             <h2>Recorded history</h2>
-            <div class="global-table-wrap">
-                <table class="global-table">
-                    <caption class="app-sr-only">RL history snapshots</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">Snapshot</th>
-                            <th scope="col" class="is-number">Shipped brains</th>
-                            <th scope="col" class="is-number">Updated 7d</th>
-                            <th scope="col" class="is-number">Peak steps/s</th>
-                            <th scope="col" class="is-number">Avg steps/s</th>
-                            <th scope="col" class="is-number">Est. hours</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var entry in Enumerable.Reverse(_rl.History))
-                        {
-                            <tr>
-                                <th scope="row">@entry.Timestamp</th>
-                                <td class="is-number">@entry.TotalShippedOnnx</td>
-                                <td class="is-number">@entry.Updated7dOnnx</td>
-                                <td class="is-number">@GlobalFormat.Number(entry.PeakSps)</td>
-                                <td class="is-number">@GlobalFormat.Number(entry.AvgSps)</td>
-                                <td class="is-number">@entry.EstTotalHours</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
+            <RadzenDataGrid TItem="GlobalRlTimelineEntryDto" Data="@Enumerable.Reverse(_rl.History)" class="global-datagrid" Density="Density.Compact"
+                            AriaLabel="RL history snapshots">
+                <Columns>
+                    <RadzenDataGridColumn Property="Timestamp" Title="Snapshot" />
+                    <RadzenDataGridColumn Property="TotalShippedOnnx" Title="Shipped brains" TextAlign="TextAlign.Right" />
+                    <RadzenDataGridColumn Property="Updated7dOnnx" Title="Updated 7d" TextAlign="TextAlign.Right" />
+                    <RadzenDataGridColumn Title="Peak steps/s" TextAlign="TextAlign.Right">
+                        <Template Context="entry">@GlobalFormat.Number(entry.PeakSps)</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="Avg steps/s" TextAlign="TextAlign.Right">
+                        <Template Context="entry">@GlobalFormat.Number(entry.AvgSps)</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Property="EstTotalHours" Title="Est. hours" TextAlign="TextAlign.Right" />
+                </Columns>
+            </RadzenDataGrid>
         }
     }
 </main>

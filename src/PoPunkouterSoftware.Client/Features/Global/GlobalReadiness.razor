@@ -44,20 +44,20 @@
         <LocalHelperBar OnChanged="StateHasChanged" />
 
         <div class="global-toolbar" role="group" aria-label="Filter and save">
-            <button type="button" class="global-chip @(_filter == "all" ? "is-on" : null)" aria-pressed="@Pressed("all")" @onclick='() => _filter = "all"'>All (@_board.Apps.Count)</button>
-            <button type="button" class="global-chip @(_filter == "rl" ? "is-on" : null)" aria-pressed="@Pressed("rl")" @onclick='() => _filter = "rl"'>RL games</button>
-            <button type="button" class="global-chip @(_filter == "apps" ? "is-on" : null)" aria-pressed="@Pressed("apps")" @onclick='() => _filter = "apps"'>Apps &amp; tools</button>
-            <button type="button" class="global-chip" @onclick="CopyJson">Copy JSON</button>
+            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_filter == "all" ? "is-on" : null)}")" aria-pressed="@Pressed("all")" Click='() => _filter = "all"'>All (@_board.Apps.Count)</RadzenButton>
+            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_filter == "rl" ? "is-on" : null)}")" aria-pressed="@Pressed("rl")" Click='() => _filter = "rl"'>RL games</RadzenButton>
+            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_filter == "apps" ? "is-on" : null)}")" aria-pressed="@Pressed("apps")" Click='() => _filter = "apps"'>Apps &amp; tools</RadzenButton>
+            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="CopyJson">Copy JSON</RadzenButton>
             @if (Helper.IsConnected)
             {
-                <button type="button" class="global-chip" disabled="@_busy" @onclick="Save">Save to config</button>
-                <button type="button" class="global-chip" disabled="@(_busy || !_savedOnPc)" @onclick="Push"
-                        title="@(_savedOnPc ? "Commit and push readiness.json (no crawl)" : "Save to config first")">Push to the live site</button>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="Save">Save to config</RadzenButton>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || !_savedOnPc)" Click="Push"
+                        title="@(_savedOnPc ? "Commit and push readiness.json (no crawl)" : "Save to config first")">Push to the live site</RadzenButton>
             }
             @if (_dirty)
             {
                 <span class="global-tone is-warn" role="status">unsaved changes</span>
-                <button type="button" class="global-chip" @onclick="Discard">Discard my edits</button>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="Discard">Discard my edits</RadzenButton>
             }
             else if (_savedOnPc)
             {
@@ -96,11 +96,11 @@
                                     var key = item.Key;
                                     var value = edit.Checklist.GetValueOrDefault(key);
                                     <li>
-                                        <button type="button" class="rb-ck @(value == true ? "is-yes" : value == false ? "is-no" : null)"
+                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain rb-ck {(value == true ? "is-yes" : value == false ? "is-no" : null)}")"
                                                 aria-label="@($"{item.Label}: {Word(value)}. Activate to change.")"
-                                                @onclick="() => Cycle(name, key)">
+                                                Click="() => Cycle(name, key)">
                                             <i aria-hidden="true">@(value == true ? "✓" : value == false ? "✕" : "")</i>@item.Label
-                                        </button>
+                                        </RadzenButton>
                                     </li>
                                 }
                             </ul>
@@ -111,21 +111,17 @@
                                 }
                                 <span class="global-tone is-@(app.Ci == "success" ? "good" : app.Ci == "failure" ? "bad" : "muted")">CI @(string.IsNullOrEmpty(app.Ci) ? "–" : app.Ci)</span>
                             </div>
-                            <label class="app-sr-only" for="@($"stage-{name}")">Stage for @name</label>
-                            <select id="@($"stage-{name}")" class="global-search rb-select" value="@(edit.Stage ?? "")" @onchange="e => SetStage(name, e.Value?.ToString())">
-                                <option value="">Auto: @GlobalReadinessRules.Label(suggested)</option>
-                                @foreach (var option in GlobalReadinessRules.Stages)
-                                {
-                                    <option value="@option">@GlobalReadinessRules.Label(option)</option>
-                                }
-                            </select>
+                            <RadzenLabel class="app-sr-only" Component="@($"stage-{name}")" Text="@($"Stage for {name}")" />
+                            <RadzenDropDown TValue="string" Name="@($"stage-{name}")" class="global-select rb-select"
+                                            Data="@StageChoices(suggested)" TextProperty="Text" ValueProperty="Value"
+                                            Value="@(edit.Stage ?? "")" Change="@(v => SetStage(name, v as string))" />
                             @if (edit.Stage is null)
                             {
                                 <div class="rb-why">suggested: @why</div>
                             }
-                            <label class="app-sr-only" for="@($"notes-{name}")">Notes for @name</label>
-                            <textarea id="@($"notes-{name}")" class="global-search rb-notes" placeholder="notes / what's left"
-                                      value="@edit.Notes" @onchange="e => SetNotes(name, e.Value?.ToString())"></textarea>
+                            <RadzenLabel class="app-sr-only" Component="@($"notes-{name}")" Text="@($"Notes for {name}")" />
+                            <RadzenTextArea Name="@($"notes-{name}")" class="global-search rb-notes" Placeholder="notes / what's left"
+                                            Value="@edit.Notes" Change="@((string v) => SetNotes(name, v))" />
                         </article>
                     }
                 </section>
@@ -169,6 +165,11 @@
     private string _filter = "all";
 
     private string Pressed(string key) => _filter == key ? "true" : "false";
+
+    /// <summary>"Auto: (suggested)" first, then every stage.</summary>
+    private static IEnumerable<Choice> StageChoices(string suggested) =>
+        GlobalReadinessRules.Stages.Select(s => new Choice(s, GlobalReadinessRules.Label(s)))
+            .Prepend(new Choice("", $"Auto: {GlobalReadinessRules.Label(suggested)}"));
 
     private static string Word(bool? value) => value switch
     {

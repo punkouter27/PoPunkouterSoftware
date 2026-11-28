@@ -99,4 +99,4 @@
 
 .disk-folder { overflow-wrap: anywhere; }
 
-.disk-copy { white-space: nowrap; }
+::deep .rz-button.disk-copy { white-space: nowrap; }

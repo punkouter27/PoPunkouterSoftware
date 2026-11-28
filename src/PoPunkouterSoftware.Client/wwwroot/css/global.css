@@ -160,7 +160,10 @@ a.global-kpi.is-link:focus-visible {
     outline-offset: 1px;
 }
 
-.global-chip {
+/* The chips are RadzenButtons (ButtonStyle.Base + Variant.Flat + ppk-plain): the three-class
+   selector ties modern-ui's .rz-button.rz-base.ppk-plain reset and wins it by load order. */
+.global-chip,
+.rz-button.ppk-plain.global-chip {
     padding: 3px 10px;
     color: var(--po-text);
     background: var(--po-surface);
@@ -170,7 +173,13 @@ a.global-kpi.is-link:focus-visible {
     cursor: pointer;
 }
 
-.global-chip.is-on {
+.rz-button.ppk-plain.global-chip:disabled {
+    opacity: .55;
+    cursor: default;
+}
+
+.global-chip.is-on,
+.rz-button.ppk-plain.global-chip.is-on {
     background: var(--po-accent-soft);
     border-color: var(--po-accent);
     color: var(--po-text);
@@ -197,54 +206,48 @@ a.global-kpi.is-link:focus-visible {
 .global-tone.is-info { background: var(--po-info-soft); }
 .global-tone.is-muted { background: var(--po-surface-2); }
 
-.global-table-wrap {
-    overflow-x: auto;
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
-    background: var(--po-surface);
-}
-
-.global-table {
-    width: 100%;
-    border-collapse: collapse;
+/* RadzenDataGrid on the /global pages: the table look these pages had (auto column widths,
+   cells that wrap and sit at the top, small uppercase headers), inside the grid's own
+   sideways scroller. Paging, sorting and filtering stay off; the pages pre-sort their rows. */
+.global-datagrid {
     font-size: var(--po-text-sm);
 }
 
-.global-table th,
-.global-table td {
-    padding: 7px 10px;
-    text-align: left;
-    border-bottom: 1px solid var(--po-border);
+.global-datagrid .rz-grid-table {
+    table-layout: auto;
+}
+
+.global-datagrid .rz-data-grid-data td {
     vertical-align: top;
 }
 
-.global-table th {
+.global-datagrid .rz-cell-data {
+    white-space: normal;
+    overflow: visible;
+    font-variant-numeric: tabular-nums;
+}
+
+.global-datagrid .rz-column-title,
+.global-datagrid .rz-column-title-content {
     color: var(--po-text-muted);
     font-size: var(--po-text-xs);
     text-transform: uppercase;
     letter-spacing: 0.04em;
+}
+
+.global-datagrid .is-nowrap {
     white-space: nowrap;
 }
 
-.global-table tbody tr:last-child td {
-    border-bottom: 0;
+/* Radzen form controls on the /global pages. */
+.global-select {
+    flex: 0 1 220px;
+    min-width: 12em;
 }
 
-.global-table .is-number {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
-.global-table .is-nowrap {
-    white-space: nowrap;
-}
-
-.global-table .is-clip {
-    max-width: 34ch;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.rz-numeric.global-num {
+    flex: 0 0 auto;
+    width: 7.5em;
 }
 
 .global-mono {
@@ -468,7 +471,6 @@ a.global-kpi.is-link:focus-visible {
     font-size: var(--po-text-xs);
 }
 
-.global-search.global-num { flex: 0 0 auto; width: 6.5em; min-width: 0; }
 .global-search.global-wide { flex: 1 1 28ch; min-width: 0; }
 
 .global-output {
@@ -478,8 +480,6 @@ a.global-kpi.is-link:focus-visible {
     overflow-wrap: anywhere;
 }
 
-.global-row-actions { flex-wrap: nowrap; gap: 4px; margin-top: 4px; }
-.global-row-actions .global-chip { padding: 1px 8px; font-size: var(--po-text-xs); text-transform: none; letter-spacing: 0; }
 
 /* The station tabs: seven sections, wrapping rather than scrolling sideways, and a row of
    views under the tabs that group several pages. */
