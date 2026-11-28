@@ -76,27 +76,36 @@
     font-size: var(--po-text-md);
 }
 
-/* Hub: one freshness line under the title, tools in labelled groups, the rest folded. */
+/* Hub: title and freshness on one band, three linked numbers, the rest folded. */
+.global-head-compact {
+    align-items: baseline;
+    gap: var(--po-space-2) var(--po-space-3);
+}
+
+.global-head-compact h1 {
+    font-size: var(--po-text-xl);
+}
+
+.global-head-compact .global-fresh-line {
+    margin: 0;
+}
+
+a.global-kpi.is-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+a.global-kpi.is-link:hover,
+a.global-kpi.is-link:focus-visible {
+    border-color: var(--po-accent);
+}
+
 .global-fresh-line {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--po-space-2);
     margin: var(--po-space-2) 0 0;
-}
-
-.global-group {
-    margin: var(--po-space-4) 0;
-}
-
-.global-group h2 {
-    margin: 0 0 var(--po-space-2);
-}
-
-.global-group-hint {
-    color: var(--po-text-muted);
-    font-size: var(--po-text-xs);
-    font-weight: 400;
 }
 
 .global-folds {
@@ -472,15 +481,28 @@
 .global-row-actions { flex-wrap: nowrap; gap: 4px; margin-top: 4px; }
 .global-row-actions .global-chip { padding: 1px 8px; font-size: var(--po-text-xs); text-transform: none; letter-spacing: 0; }
 
-/* The station tab strip (one row, scrolls sideways on a phone) */
+/* The station tabs: seven sections, wrapping rather than scrolling sideways, and a row of
+   views under the tabs that group several pages. */
 .global-tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 2px;
-    margin: 0 0 var(--po-space-3);
+    margin: 0 0 var(--po-space-2);
     padding-bottom: 2px;
-    overflow-x: auto;
     border-bottom: 1px solid var(--po-border);
-    scrollbar-width: thin;
+}
+
+.global-views {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--po-space-2);
+    margin: 0 0 var(--po-space-3);
+}
+
+.global-views .global-chip { text-decoration: none; color: inherit; }
+
+@media (max-width: 480px) {
+    .global-tab { padding: 6px 8px; }
 }
 
 .global-tab {

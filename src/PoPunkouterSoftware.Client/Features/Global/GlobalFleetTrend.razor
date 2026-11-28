@@ -1,0 +1,130 @@
+@namespace PoPunkouterSoftware.Client
+@using System.Globalization
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+@* The fleet over time (brains, disk, uncommitted work, failing CI per crawl), from
+   history/station_timeline.jsonl via /api/global/home. It used to sit on the hub; it now lives on
+   Fleet → What changed, beside the deltas it summarises. Loads its own data and renders nothing
+   until there are two crawls to draw. *@
+@if (_home is { Trend.Count: >= 2 } home)
+{
+    <section class="global-item" aria-labelledby="fleet-trend">
+        <h2 id="fleet-trend">Fleet over time</h2>
+        <div class="global-actions">
+            @foreach (var metric in Metrics)
+            {
+                var key = metric.Key;
+                <button type="button" class="global-chip @(_metric == key ? "is-on" : null)" @onclick="() => _metric = key">@metric.Label</button>
+            }
+        </div>
+        <svg class="global-chart" viewBox="0 0 760 240" role="img" aria-label="@ChartSummary">
+            <line class="axis" x1="56" y1="200" x2="736" y2="200" />
+            <line class="axis" x1="56" y1="20" x2="56" y2="200" />
+            <text class="label" x="56" y="216">@Stamp(home.Trend[0].When)</text>
+            <text class="label" x="640" y="216">@Stamp(home.Trend[^1].When)</text>
+            <text class="label" x="4" y="24">@FormatMetric(ChartMax)</text>
+            <text class="label" x="4" y="204">@FormatMetric(ChartMin)</text>
+            <polyline class="line" points="@ChartPoints" />
+            @foreach (var dot in ChartDots)
+            {
+                <circle class="dot" cx="@Coord(dot.X)" cy="@Coord(dot.Y)" r="3"><title>@dot.Title</title></circle>
+            }
+        </svg>
+        <p class="global-note">Point spacing reflects elapsed time, over @home.Trend.Count crawls. RL history is on the <a href="/global/rl?view=progress">RL dashboard</a>.</p>
+        <div class="global-delta is-@DiskTone">@DiskText</div>
+    </section>
+}
+
+@code {
+    private GlobalHomeDto? _home;
+    private string _metric = "brains";
+
+    private sealed record Metric(string Key, string Label);
+
+    private sealed record Dot(double X, double Y, string Title);
+
+    private static readonly Metric[] Metrics =
+    [
+        new("brains", "Brains on disk"),
+        new("disk", "Disk used"),
+        new("dirty", "Repos with uncommitted work"),
+        new("failing", "CI not passing"),
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            _home = await Api.GetGlobalHomeAsync(cts.Token);
+        }
+        catch (Exception)
+        {
+            // Optional panel: the page it sits on reports its own load errors.
+            _home = null;
+        }
+    }
+
+    private static string Stamp(DateTimeOffset? when) =>
+        when is { } value ? value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "never";
+
+    private double Value(GlobalTrendPointDto point) => _metric switch
+    {
+        "disk" => point.DiskBytes / 1e9,
+        "dirty" => point.Dirty,
+        "failing" => point.CiFailing,
+        _ => point.Brains,
+    };
+
+    private string FormatMetric(double value) =>
+        _metric == "disk" ? $"{value:0} GB" : value.ToString("0", CultureInfo.InvariantCulture);
+
+    private double ChartMax => Math.Max(_home!.Trend.Max(Value), ChartMin + 1);
+
+    private double ChartMin => _metric == "disk" || _metric == "brains" ? Math.Floor(_home!.Trend.Min(Value) * 0.9) : 0;
+
+    private IEnumerable<Dot> ChartDots
+    {
+        get
+        {
+            var trend = _home!.Trend;
+            var first = trend[0].When ?? DateTimeOffset.MinValue;
+            var span = Math.Max(1, ((trend[^1].When ?? first) - first).TotalSeconds);
+            var (min, max) = (ChartMin, ChartMax);
+            foreach (var point in trend)
+            {
+                var x = 56 + 680 * (((point.When ?? first) - first).TotalSeconds / span);
+                var y = 200 - 180 * ((Value(point) - min) / (max - min));
+                yield return new Dot(x, y, $"{Stamp(point.When)}: {FormatMetric(Value(point))}");
+            }
+        }
+    }
+
+    private string ChartPoints => string.Join(" ", ChartDots.Select(d => $"{Coord(d.X)},{Coord(d.Y)}"));
+
+    private string ChartSummary =>
+        $"{Metrics.First(m => m.Key == _metric).Label} per crawl, from {FormatMetric(Value(_home!.Trend[0]))} to {FormatMetric(Value(_home.Trend[^1]))}";
+
+    private static string Coord(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+
+    private (string Text, string Tone) Disk
+    {
+        get
+        {
+            var now = _home!.Now.DiskBytes;
+            var before = _home.Previous?.DiskBytes;
+            if (before is not { } was || was == 0)
+                return ("Disk: first crawl, no trend yet.", "muted");
+            if (Math.Abs(now - was) / (double)was >= 0.5)
+                return ($"⚠ Disk: large change ({(now - was) / (double)was:+0%;-0%}); verify the crawl before treating it as reclaimed space.", "bad");
+            if (Math.Abs(now - was) < 50_000_000)
+                return ("Disk: no change since last refresh.", "muted");
+            return ($"Disk: {(now > was ? "▲" : "▼")} {(now - was) / 1e9:+0.0;-0.0} GB since last refresh.", "muted");
+        }
+    }
+
+    private string DiskText => Disk.Text;
+
+    private string DiskTone => Disk.Tone;
+}

@@ -1,0 +1,165 @@
+@namespace PoPunkouterSoftware.Client
+@using System.Globalization
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+@* RL benchmarks: the latest benchmark attempt, speed per RL repo, and the data-quality flags that
+   say which numbers not to compare. Shown as the "Benchmarks" view of the RL dashboard (it used
+   to be folded on the hub). Data comes from /api/global/home. *@
+@if (_loading)
+{
+    <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading benchmarks" />
+}
+else if (_error is not null)
+{
+    <div class="global-error" role="alert">@_error</div>
+}
+else if (_home is not null)
+{
+    <section class="global-item" aria-labelledby="bench-latest">
+        <h2 id="bench-latest">
+            Latest benchmark attempt
+            @if (_home.Benchmark is { } bench)
+            {
+                <span class="global-tone is-@BenchTone(bench)">@BenchLabel(bench)</span>
+            }
+        </h2>
+        @if (_home.Benchmark is { } run)
+        {
+            <p class="global-note">
+                @run.Stamp · @run.Results.Count project(s) · @run.Results.Count(r => r.Result == "ok") passed ·
+                @run.Results.Count(r => r.Result.StartsWith("FAILED", StringComparison.Ordinal)) failed ·
+                @run.Results.Count(r => r.Result == "TIMEOUT") timed out · @run.Results.Count(r => r.Result == "skipped") skipped
+            </p>
+            <div class="global-table-wrap">
+                <table class="global-table">
+                    <caption class="app-sr-only">Benchmark result per project</caption>
+                    <thead><tr><th scope="col">Project</th><th scope="col">Result</th><th scope="col" class="is-number">Seconds</th><th scope="col">Detail</th></tr></thead>
+                    <tbody>
+                        @foreach (var result in run.Results)
+                        {
+                            <tr>
+                                <th scope="row">@result.Repo</th>
+                                <td>@result.Result</td>
+                                <td class="is-number">@result.Seconds</td>
+                                <td>@(string.IsNullOrWhiteSpace(result.Detail) ? "No detail recorded." : result.Detail)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <p class="global-note">No benchmark attempt has been recorded yet. Run one from <a href="/global/pc">Run → This PC</a>.</p>
+        }
+    </section>
+
+    @if (_home.Benchmarks.Count > 0)
+    {
+        <section class="global-item" aria-labelledby="bench-speed">
+            <h2 id="bench-speed">Speed per RL repo</h2>
+            <p class="global-note">
+                Only compare speed figures when environment count, hardware and training setup are similar. Rows show the latest
+                recorded benchmark, not necessarily today's run.
+            </p>
+            <div class="global-table-wrap">
+                <table class="global-table">
+                    <caption class="app-sr-only">Environments, speed, hardware and trainer per RL repo</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Repo</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="is-number">Envs</th>
+                            <th scope="col" class="is-number">Steps/s</th>
+                            <th scope="col">GPU</th>
+                            <th scope="col">Trainer</th>
+                            <th scope="col">Horizon · network</th>
+                            <th scope="col">Recorded</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var repo in _home.Benchmarks)
+                        {
+                            var b = repo.Benchmark;
+                            <tr>
+                                <th scope="row">@repo.Name</th>
+                                <td>
+                                    @if (b is null)
+                                    {
+                                        <span class="global-tone is-muted">Not measured</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="global-tone is-@(b.Ok ? "good" : "bad")">@(b.Ok ? "Last success" : "Last failed")</span>
+                                    }
+                                </td>
+                                <td class="is-number">@(b?.NumEnvs is { } envs ? GlobalFormat.Number(envs) : "–")</td>
+                                <td class="is-number">@(b?.EnvStepsPerS is { } sps ? GlobalFormat.Number((int)sps) : "–")</td>
+                                <td>@(b?.MachineGpu ?? "–")</td>
+                                <td>@(b?.Trainer ?? "–")</td>
+                                <td class="is-nowrap">@(b?.Horizon?.ToString(CultureInfo.InvariantCulture) ?? "–") · @(b is { Net.Count: > 0 } ? $"[{string.Join(", ", b.Net)}]" : "–")</td>
+                                <td class="is-nowrap">@(b?.When is { } when ? when.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "–")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    @if (_home.Flags.Count > 0)
+    {
+        <section class="global-item" aria-labelledby="flags">
+            <h2 id="flags">Data-quality flags <span class="global-tone is-warn">@_home.Flags.Count</span></h2>
+            <p class="global-note">These RL numbers are real but should not be compared at face value. A dash means <em>not measured</em>, not zero.</p>
+            <div class="global-table-wrap">
+                <table class="global-table">
+                    <caption class="app-sr-only">RL data-quality flags</caption>
+                    <thead><tr><th scope="col">Repo</th><th scope="col">Why the numbers look odd</th></tr></thead>
+                    <tbody>
+                        @foreach (var flag in _home.Flags)
+                        {
+                            <tr><th scope="row">@flag.Repo</th><td>@flag.Why</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+}
+
+@code {
+    private GlobalHomeDto? _home;
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            _home = await Api.GetGlobalHomeAsync(cts.Token);
+        }
+        catch (Exception ex)
+        {
+            _error = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string BenchLabel(GlobalBenchmarkRunDto run) =>
+        run.Results.Any(r => r.Result.StartsWith("FAILED", StringComparison.Ordinal) || r.Result == "TIMEOUT") ? "Failed"
+        : run.Results.Count == 0 || run.Results.Any(r => r.Result != "ok") ? "Partial"
+        : "Passed";
+
+    private static string BenchTone(GlobalBenchmarkRunDto run) => BenchLabel(run) switch
+    {
+        "Passed" => "good",
+        "Partial" => "warn",
+        _ => "bad",
+    };
+}

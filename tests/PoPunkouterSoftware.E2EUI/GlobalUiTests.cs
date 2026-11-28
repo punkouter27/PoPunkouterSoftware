@@ -107,7 +107,7 @@ public class GlobalUiTests : IAsyncLifetime
     }
 
     [LiveAppFact]
-    public async Task Header_ShowsTheOwnerLinks_AndTheHubListsEveryTool()
+    public async Task Header_ShowsTheOwnerLinks_AndTheTabsGroupEveryTool()
     {
         var page = await NewPageAsync(Helper.Connected);
         await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -115,11 +115,23 @@ public class GlobalUiTests : IAsyncLifetime
         foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Fleet & training", "/global") })
             await Assertions.Expect(page.Locator($".po-header a.po-header__link[href='{href}']")).ToHaveTextAsync(label);
 
-        var tiles = page.Locator("a.global-tile");
-        await Assertions.Expect(tiles.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        foreach (var href in new[] { "/global/fleet", "/global/queue", "/global/pc", "/global/standards", "/global/rl" })
-            await Assertions.Expect(page.Locator($"a.global-tile[href='{href}']")).ToHaveCountAsync(1);
+        // Seven sections, not fourteen pages: the tabs are the menu, so the hub has no tile grid.
+        var tabs = page.Locator("nav.global-tabs a.global-tab");
+        await Assertions.Expect(tabs.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        (await tabs.AllInnerTextsAsync()).Should().Equal("Hub", "Fleet", "Run", "RL", "Brains", "Apps", "Reference");
+        await Assertions.Expect(page.Locator("a.global-tile")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator("nav.global-views")).ToHaveCountAsync(0);
         await CaptureAsync(page, "global-hub-desktop.png");
+
+        // A section that groups pages shows its views; every old URL is one of them.
+        await tabs.Filter(new() { HasText = "Fleet" }).ClickAsync();
+        var views = page.Locator("nav.global-views a");
+        await Assertions.Expect(views).ToHaveCountAsync(3, new() { Timeout = 40_000 });
+        foreach (var href in new[] { "/global/fleet", "/global/briefing", "/global/disk" })
+            await Assertions.Expect(page.Locator($"nav.global-views a[href='{href}']")).ToHaveCountAsync(1);
+        await page.Locator("nav.global-views a[href='/global/disk']").ClickAsync();
+        await Assertions.Expect(page.Locator("nav.global-views a[href='/global/disk']")).ToHaveAttributeAsync("aria-current", "page");
+        await Assertions.Expect(page.Locator("nav.global-tabs a.global-tab.is-active")).ToHaveTextAsync("Fleet");
     }
 
     [LiveAppFact]

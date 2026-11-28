@@ -27,28 +27,29 @@ The `_CODEMATT/global` folder was deleted on 2026-11-28 after a file-by-file che
 in `_CODEMATT/GLOBAL-archive-20261128.zip` (301 files). PoBasketball and PoRaceUnreal now read UNITE from
 `../PoPunkouterSoftware/docs/unite`.
 
-## The fourteen pages
+## Seven sections, fourteen pages
 
-| Route | What it shows |
-| --- | --- |
-| `/global` | Hub, like GLOBAL's index.html: data freshness, start here, needs attention, latest benchmark attempt, totals with change since the last crawl, control panel, trend over time, RL data-quality flags and benchmark context, a tile per tool, project groups & reports, glossary |
-| `/global/fleet` | Per repo: branch, dirty/ahead/behind, last commit, CI conclusion, brains, models, disk, live URL |
-| `/global/briefing` | What changed between the last two crawls: commits, new brains, disk movement, CI flips, working-tree churn |
-| `/global/vault` | Every `.onnx` grouped by socket (obs → action), starred brains, every MJCF body |
-| `/global/showroom` | Newest captures per repo (linked on GitHub, never copied) and live URLs |
-| `/global/readiness` | Ship board: Prototype → Shipped, six-point checklist, suggested stage with a reason |
-| `/global/lessons` | Traps and rules harvested from every repo's docs, with search, repo and kind filters |
-| `/global/disk` | Space per repo and folder type, heaviest folders, how safe each is to delete |
-| `/global/rl` | Three views: **Comparison & triage** and **Progress over time** are GLOBAL's two RL reports (what to train next, 0–2 h actions, transfers, portability matrix, passports, skill library, starter recipes, per-repo deep dives; brains and speed over time), **Summary** is the page's own view of the facts |
-| `/global/queue` | Training queue: every job in `config/train_jobs.json`, whether the crawl found what it needs, and (with the helper connected) dry run / start on the PC's GPU or send to the Google Cloud GPU |
-| `/global/unite` | The 6 prefabs, the document list, and the rules |
-| `/global/pc` | This PC: refresh and push the snapshot, run benchmarks, copy a brain, drive the cloud GPU VM |
-| `/global/standards` | The Blazor and RL standards, the portability contract and the saved prompts |
-| `/global/incubator` | Five questions → which repo to start from, brains to bring, clone command |
+The station's fourteen pages sit under seven tabs (`GlobalTabs.razor`). A tab that groups several
+pages shows a row of views under it; every page keeps its own URL, so old links still work.
 
-Every `/global` page has the old station's tab strip across the top (Hub, Fleet Health,
-Briefing, GPU Queue, Brain Vault, Showroom, Ship Board, Lessons, Disk, Incubator, RL Dashboard),
-followed by the pages that are new here (UNITE, Standards, This PC).
+| Tab | Views (route) | What it shows |
+| --- | --- | --- |
+| Hub | `/global` | Data freshness, three linked numbers (CI not passing, uncommitted work, brains) with change since the last crawl, needs attention (broken items; the rest folded), and folded: control panel, reports & prompts, glossary |
+| Fleet | Health `/global/fleet` | Per repo: branch, dirty/ahead/behind, last commit, CI conclusion, brains, models, disk, live URL |
+| | What changed `/global/briefing` | Changes between the last two crawls (commits, new brains, disk movement, CI flips, working-tree churn), plus the fleet trend over time |
+| | Disk `/global/disk` | Space per repo and folder type, heaviest folders, how safe each is to delete |
+| Run | GPU queue `/global/queue` | Every job in `config/train_jobs.json`, whether the crawl found what it needs, and (with the helper connected) dry run / start on the PC's GPU or send to the Google Cloud GPU |
+| | This PC `/global/pc` | Refresh and push the snapshot, run benchmarks, copy a brain, drive the cloud GPU VM |
+| RL | `/global/rl` | Four views: **Comparison & triage** and **Progress over time** are GLOBAL's two RL reports; **Summary** is the page's own view of the facts; **Benchmarks** is the latest benchmark attempt, speed per repo and the data-quality flags |
+| Brains | Brain vault `/global/vault` | Every `.onnx` grouped by socket (obs → action), starred brains, every MJCF body |
+| | Bodies & rules `/global/unite` | The 6 UNITE prefabs, the document list, and the rules |
+| Apps | Ship board `/global/readiness` | Prototype → Shipped, six-point checklist, suggested stage with a reason |
+| | Showroom `/global/showroom` | Newest captures per repo (linked on GitHub, never copied) and live URLs |
+| Reference | Standards `/global/standards` | The Blazor and RL standards, the portability contract and the saved prompts |
+| | Lessons `/global/lessons` | Traps and rules harvested from every repo's docs, with search, repo and kind filters |
+| | New idea `/global/incubator` | Five questions → which repo to start from, brains to bring, clone command |
+
+The tabs wrap rather than scroll sideways on a phone.
 
 ## How the data gets there
 
