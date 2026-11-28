@@ -8,6 +8,7 @@
 @inject PortfolioApiClient Api
 @inject LocalHelperClient Helper
 @inject IJSRuntime JS
+@inject ClipboardService Clipboard
 
 <PageTitle>GPU queue · PoPunkouterSoftware</PageTitle>
 
@@ -604,7 +605,7 @@
     {
         try
         {
-            await JS.InvokeVoidAsync("downloadText", $"{SafeName(_plan.Name)}.json", QueueJson(), "application/json");
+            await JS.InvokeVoidAsync("downloadTextFile", $"{SafeName(_plan.Name)}.json", QueueJson(), "application/json");
             _output = $"Downloaded {SafeName(_plan.Name)}.json. Move it into scripts\\global\\.local\\queues\\ and run:\n{RunCommand}";
         }
         catch (JSException)
@@ -615,15 +616,7 @@
 
     private async Task CopyRunCommand()
     {
-        bool copied;
-        try
-        {
-            copied = await JS.InvokeAsync<bool>("copyToClipboard", RunCommand);
-        }
-        catch (JSException)
-        {
-            copied = false;
-        }
+        var copied = await Clipboard.CopyAsync(RunCommand);
 
         _output = copied ? "Run command copied." : $"Copy failed. The command:\n{RunCommand}";
     }

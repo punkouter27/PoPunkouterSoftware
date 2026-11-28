@@ -42,6 +42,7 @@ builder.Services.AddRadzenComponents();
 builder.Services.AddScoped<DialogService>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<DialogNotificationHelper>();
+builder.Services.AddScoped<ClipboardService>();
 
 var host = builder.Build();
 

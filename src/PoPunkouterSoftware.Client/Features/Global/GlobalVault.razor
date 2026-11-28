@@ -7,6 +7,7 @@
 @inject PortfolioApiClient Api
 @inject LocalHelperClient Helper
 @inject IJSRuntime JS
+@inject ClipboardService Clipboard
 
 <PageTitle>Brain vault · PoPunkouterSoftware</PageTitle>
 
@@ -622,15 +623,7 @@
     private async Task CopyImport(string rel)
     {
         var command = $"python scripts\\global\\vault_import.py \"{rel}\" <TargetRepo> --dry-run";
-        bool copied;
-        try
-        {
-            copied = await JS.InvokeAsync<bool>("copyToClipboard", command);
-        }
-        catch (JSException)
-        {
-            copied = false;
-        }
+        var copied = await Clipboard.CopyAsync(command);
 
         _output = copied
             ? $"Copied. Run it from the PoPunkouterSoftware folder with a target repo, then without --dry-run to copy:\n{command}"

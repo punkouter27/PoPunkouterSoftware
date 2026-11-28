@@ -5,7 +5,7 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 @inject LocalHelperClient Helper
-@inject IJSRuntime JS
+@inject ClipboardService Clipboard
 
 <PageTitle>Disk · PoPunkouterSoftware</PageTitle>
 
@@ -332,15 +332,7 @@
     private async Task Copy(GlobalHeavyDirDto dir)
     {
         var command = CleanupCommand(dir, Helper.Workspace);
-        bool copied;
-        try
-        {
-            copied = await JS.InvokeAsync<bool>("copyToClipboard", command);
-        }
-        catch (JSException)
-        {
-            copied = false;
-        }
+        var copied = await Clipboard.CopyAsync(command);
 
         _copyStatus = copied
             ? $"Copied the cleanup command for {dir.Rel}. Nothing has been deleted; run it yourself in PowerShell."

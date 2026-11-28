@@ -5,6 +5,7 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 @inject IJSRuntime JS
+@inject ClipboardService Clipboard
 
 <PageTitle>New idea · PoPunkouterSoftware</PageTitle>
 
@@ -311,15 +312,7 @@
 
     private async Task Copy(string text)
     {
-        bool copied;
-        try
-        {
-            copied = await JS.InvokeAsync<bool>("copyToClipboard", text);
-        }
-        catch (JSException)
-        {
-            copied = false;
-        }
+        var copied = await Clipboard.CopyAsync(text);
 
         _copied = copied ? "Clone command copied." : "The clipboard is unavailable — select the command and copy it.";
     }

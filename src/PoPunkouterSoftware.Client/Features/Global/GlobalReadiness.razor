@@ -7,6 +7,7 @@
 @inject PortfolioApiClient Api
 @inject LocalHelperClient Helper
 @inject IJSRuntime JS
+@inject ClipboardService Clipboard
 
 <PageTitle>Ship board · PoPunkouterSoftware</PageTitle>
 
@@ -305,15 +306,7 @@
     private async Task CopyJson()
     {
         var json = ExportIndented();
-        bool copied;
-        try
-        {
-            copied = await JS.InvokeAsync<bool>("copyToClipboard", json);
-        }
-        catch (JSException)
-        {
-            copied = false;
-        }
+        var copied = await Clipboard.CopyAsync(json);
 
         _output = copied
             ? "Copied readiness.json. Paste it into src/PoPunkouterSoftware.Api/App_Data/global/config/readiness.json."

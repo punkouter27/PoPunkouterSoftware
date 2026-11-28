@@ -5,7 +5,7 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 @inject LocalHelperClient Helper
-@inject IJSRuntime JS
+@inject ClipboardService Clipboard
 @inject NavigationManager Nav
 
 <PageTitle>Fleet health · PoPunkouterSoftware</PageTitle>
@@ -387,15 +387,7 @@
     {
         var path = Helper.Workspace is { Length: > 0 } root ? $"{root.TrimEnd('\\', '/')}\\{repo}" : repo;
         var command = $"code \"{path}\"";
-        bool copied;
-        try
-        {
-            copied = await JS.InvokeAsync<bool>("copyToClipboard", command);
-        }
-        catch (JSException)
-        {
-            copied = false;
-        }
+        var copied = await Clipboard.CopyAsync(command);
 
         _output = copied
             ? $"Copied: {command}" + (Helper.Workspace is null ? "  (run it from the workspace folder)" : "")
