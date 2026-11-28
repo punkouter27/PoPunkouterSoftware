@@ -71,10 +71,6 @@
     .app-progress-icon {
         animation: none;
     }
-
-    #app-gpu-backdrop {
-        display: none;
-    }
 }
 
 

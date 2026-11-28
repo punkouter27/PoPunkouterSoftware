@@ -265,13 +265,10 @@ body {
 }
 
 /* The page colour lives on <html>, and <body> stays transparent. This is load-bearing,
-   not tidiness: #app-gpu-backdrop and the body::before grid are both position:fixed with
+   not tidiness: the body::before grid is position:fixed with
    NEGATIVE z-index, and in the root stacking context negative-z descendants paint before
    the in-flow block backgrounds of their ancestors. An opaque background on <body>
-   therefore paints straight over both backdrop layers — BOTH of them, so neither the GPU
-   canvas nor the static grid fallback it degrades to was ever visible. Proven, not
-   inferred: with the composite shader forced to solid opaque red, the page still rendered
-   plain navy.
+   therefore paints straight over it.
 
    The `!important` is not laziness. Something in the Radzen theme sheets sets an opaque
    background on <body> that a plain `body` rule and even `html body` both lose to; setting
@@ -290,9 +287,7 @@ html body {
     letter-spacing: 0.01em;
 }
 
-/* Static grid backdrop. Acts as the fallback layer when the GPU canvas
-   (see #app-gpu-backdrop / gpu-backdrop.js) is unavailable or suppressed by
-   prefers-reduced-motion; the canvas sets `data-gpu-backdrop` on <html> to hide it. */
+/* Static grid backdrop behind the page (the WebGL backdrop it used to fall back from went 2026-11-28). */
 body::before {
     content: "";
     position: fixed;
@@ -306,58 +301,6 @@ body::before {
     -webkit-mask-image: radial-gradient(circle at 50% 30%, black 50%, rgba(0, 0, 0, 0.1) 100%);
     mask-image: radial-gradient(circle at 50% 30%, black 50%, rgba(0, 0, 0, 0.1) 100%);
     opacity: 0.32;
-}
-
-html[data-gpu-backdrop] body::before {
-    display: none;
-}
-
-/* Single full-viewport GPU compositing layer. One surface for the whole app —
-   cheaper than the 23 per-card backdrop roots it replaces. */
-#app-gpu-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    display: block;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity var(--app-dur-slow) var(--app-ease-out);
-}
-
-#app-gpu-backdrop.is-ready {
-    opacity: 1;
-}
-
-/* ── Glass surfaces ──────────────────────────────────────────────────────────────
-   `data-glass` is an opt-in marker read by js/gpu-backdrop.js, which collects the
-   on-screen rect of every tagged element and hands it to the renderer. The shader
-   blurs and refracts the backdrop *underneath* those rects — the same effect
-   `backdrop-filter` produces, except computed once for the whole page in a pass that
-   was already running rather than once per element in its own compositing root. That
-   difference is the entire reason the 23 per-card backdrop-filter roots were removed.
-
-   CSS's only job here is to be translucent enough for the result to show. The default
-   --app-surface is 92% opaque, which would hide it completely.
-
-   Gated on html[data-gpu-backdrop] so the translucency only applies when a renderer
-   actually initialised. Without that gate, a visitor on a machine with no WebGL (or
-   with reduced-motion on) would get see-through cards over a flat background — thinner
-   contrast bought for no visual effect at all. */
-html[data-gpu-backdrop] [data-glass] {
-    /* 82% was the effect's ceiling, not its floor: --app-surface is itself ~92% opaque,
-       so a tagged card sat at ~75% over a SHADER whose luminance moves every frame —
-       small muted text on it had no fixed contrast ratio at all. 88% keeps the refraction
-       visible while pinning the worst frame above the AA floor the tokens now guarantee. */
-    background: color-mix(in srgb, var(--app-surface) 88%, transparent);
-    border-color: var(--app-border-strong);
-}
-
-/* Hover lifts the surface back toward opaque. A card being read wants contrast more
-   than it wants to be pretty. */
-html[data-gpu-backdrop] [data-glass]:hover {
-    background: color-mix(in srgb, var(--app-surface) 97%, transparent);
 }
 
 /* Belt and braces: the token bridge above covers Radzen's variables, and this rule
@@ -523,60 +466,6 @@ a {
 .app-topbar-brand:hover {
     color: var(--po-accent);
     text-decoration: none;
-}
-
-/* ── Letter fall (js/letter-fall.js) ─────────────────────────────────────────
-   The × in the top bar, the overlay the letters fall in, and the page's own text
-   going see-through underneath while they are down. */
-/* Radzen button (ppk-plain): the four-class selectors outrank the .rz-button.rz-base.ppk-plain reset below. */
-.rz-button.rz-base.ppk-plain.app-topbar-drop {
-    display: inline-grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: var(--app-radius-pill);
-    background: none;
-    color: var(--app-text-soft);
-    cursor: pointer;
-}
-.rz-button.rz-base.ppk-plain.app-topbar-drop:hover { color: var(--app-text); border-color: var(--app-border); }
-.rz-button.rz-base.ppk-plain.app-topbar-drop:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 2px; }
-.app-topbar-drop .material-symbols-outlined { font-size: 20px; }
-@media (prefers-reduced-motion: reduce) { .rz-button.rz-base.ppk-plain.app-topbar-drop { display: none; } }
-
-html.lf-fallen body *:not(.po-version) {
-    color: transparent !important;
-    -webkit-text-fill-color: transparent !important;
-    text-shadow: none !important;
-}
-
-/* The vYYMMDD stamp never falls (owner, 2026-11-24): it keeps its colour and sits above the overlay,
-   so falling letters pass behind it. On a phone it is static in the flow, so it needs a position for z-index
-   (inset: auto drops the fixed-stamp offsets from po-tokens.css, which would otherwise shift it). */
-/* -webkit-text-fill-color is inherited: the stamp's wrapper goes transparent, so the stamp sets its own. */
-html.lf-fallen .po-version { z-index: 10001; -webkit-text-fill-color: currentcolor; }
-@media (max-width: 768px) { html.lf-fallen .po-version { position: relative; inset: auto; } }
-
-.lf-layer {
-    position: fixed;
-    inset: 0;
-    z-index: 10000;
-    overflow: hidden;
-    cursor: pointer;
-    contain: strict;
-}
-
-.lf-glyph {
-    position: absolute;
-    left: 0;
-    top: 0;
-    text-align: center;
-    white-space: pre;
-    will-change: transform;
-    pointer-events: none;
-    user-select: none;
 }
 
 /* ── Surfaces ────────────────────────────────────────────────────────────────
@@ -1271,14 +1160,6 @@ a.app-kpi.is-link:focus-visible {
 
 .app-palette-backdrop.is-open {
     display: flex;
-}
-
-/* Over a live GPU backdrop the dim is lighter and barely blurred, so the lens that
-   gpu-backdrop.js draws toward the open palette reads through it. */
-html[data-gpu-backdrop] .app-palette-backdrop {
-    background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(2px);
-    -webkit-backdrop-filter: blur(2px);
 }
 
 /* The header brand morphs into the new page's h1 when the palette navigates. */

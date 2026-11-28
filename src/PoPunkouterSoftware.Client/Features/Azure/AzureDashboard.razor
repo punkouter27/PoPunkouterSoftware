@@ -56,8 +56,7 @@ else if (_summary is not null)
        ABOVE the hero, so the page opened by saying the same thing in two boxes — prose about
        the outage, then an h1 counting it — before a single number. *@
     <section class="app-pane azure-pane-status">
-    @* data-fx-origin: where the GPU backdrop's recovery bloom starts (js/gpu-backdrop.js). *@
-    <header class="azure-command-header @(summary.AttentionCount > 0 ? "has-attention" : "is-healthy")" data-glass data-fx-origin="health">
+    <header class="azure-command-header @(summary.AttentionCount > 0 ? "has-attention" : "is-healthy")">
         <div class="azure-command-copy">
             <div class="app-kicker">Azure · @summary.SubscriptionName</div>
             @* No badge beside the h1 any more. It said "N actionable", which differed from the
@@ -108,8 +107,7 @@ else if (_summary is not null)
                    this starts a full ARM subscription scan that takes about half a minute,
                    which is worth knowing before clicking it. *@
                 <RadzenButton Text="@(_refreshing ? "Rescanning Azure…" : "Rescan Azure")" Icon="refresh"
-                              ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Disabled="@_refreshing" Click="RefreshAsync"
-                              data-fx-origin="refresh" />
+                              ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Disabled="@_refreshing" Click="RefreshAsync" />
                 @if (_refreshing)
                 {
                     <RadzenButton Text="Cancel" Icon="close" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="CancelRefreshAsync" />
@@ -122,7 +120,7 @@ else if (_summary is not null)
                    hint, not on the page every visitor reads. Focusable: it is the only place a
                    keyboard or phone visitor learns why there is no rescan button. *@
                 <span class="app-note">Read-only <AppHint Focusable="true"
-                    Text="Management actions are disabled on this deployment. Set FeatureFlags:EnableManagementActions=true (and Security:ManagementApiKey for the extra API-key gate) to enable rescan and cancel." /></span>
+                    Text="Management actions are disabled on this deployment. Set FeatureFlags:EnableManagementActions=true to enable rescan and cancel." /></span>
             }
         </div>
     </header>
@@ -190,7 +188,7 @@ else if (_summary is not null)
     <section class="app-pane azure-pane-spend">
     <section class="azure-glance-grid" aria-label="Spend forecast and Azure status charts">
         <AzureCostForecast Forecast="@summary.Forecast" />
-        <article class="app-card" data-glass>
+        <article class="app-card">
             <h2 class="azure-glance-title">30-day cost by resource group</h2>
             <div class="azure-glance-subtitle" aria-hidden="true">Top cost drivers this scan</div>
             @if (summary.CostDrivers.Count == 0)
@@ -205,7 +203,7 @@ else if (_summary is not null)
             }
             <span class="app-sr-only">@string.Join(", ", summary.CostDrivers.Select(x => $"{x.Label}: ${x.Value:F2}"))</span>
         </article>
-        <article class="app-card" data-glass>
+        <article class="app-card">
             <h2 class="azure-glance-title">Response time · slowest endpoints</h2>
             <div class="azure-glance-subtitle">
                 <span aria-hidden="true">Current scan, milliseconds</span>

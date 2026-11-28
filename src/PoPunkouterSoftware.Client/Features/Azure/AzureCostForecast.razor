@@ -11,7 +11,7 @@
 @using System.Globalization
 @using PoPunkouterSoftware.Shared
 
-<article class="app-card azure-forecast" data-glass>
+<article class="app-card azure-forecast">
     <div class="azure-section-heading">
         <h2 class="azure-glance-title">Month-end forecast</h2>
         @if (Forecast.Verdict != CostVerdict.Unknown)
@@ -89,7 +89,7 @@
             <ul>
                 @foreach (var spike in Forecast.Anomalies.Take(2))
                 {
-                    <li data-fx-attract="0.7">
+                    <li>
                         <strong>@spike.ResourceGroup</strong> spent @Money(spike.Cost) on @DayLabel(spike.Day)
                         <span class="azure-forecast__delta dir-worse">vs @Money(spike.Baseline)/day usual</span>
                     </li>
