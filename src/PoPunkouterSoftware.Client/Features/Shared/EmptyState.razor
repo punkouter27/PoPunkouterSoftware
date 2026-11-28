@@ -1,0 +1,9 @@
+@namespace PoPunkouterSoftware.Client
+@* The "nothing here yet" panel: a dashed box with muted text, and usually the command that would
+   fill it. One component for every page that has an empty state (/, /users and the /global
+   pages); the look is .app-empty-state in modern-ui.css. *@
+<div class="app-empty-state">@ChildContent</div>
+
+@code {
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

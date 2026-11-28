@@ -40,11 +40,11 @@
     }
     else if (_error is not null)
     {
-        <div class="global-error" role="alert">@_error</div>
+        <ErrorRetryBanner Title="Disk usage could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
     else if (_fleet is null || _fleet.Repos.Count == 0)
     {
-        <p class="app-empty-state">No crawl yet.</p>
+        <EmptyState>No crawl yet.</EmptyState>
     }
     else
     {
@@ -388,6 +388,22 @@
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadAsync();
+
+        // Absolute paths in the cleanup commands need the workspace folder, which only the
+        // local helper knows. Asking it is quiet: away from the PC it simply is not there.
+        if (Helper.State == LocalHelperState.Unknown)
+        {
+            await Helper.ConnectAsync();
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -403,14 +419,6 @@
         finally
         {
             _loading = false;
-        }
-
-        // Absolute paths in the cleanup commands need the workspace folder, which only the
-        // local helper knows. Asking it is quiet: away from the PC it simply is not there.
-        if (Helper.State == LocalHelperState.Unknown)
-        {
-            await Helper.ConnectAsync();
-            StateHasChanged();
         }
     }
 }

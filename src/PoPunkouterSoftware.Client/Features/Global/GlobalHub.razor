@@ -33,11 +33,11 @@
     }
     else if (_error is not null)
     {
-        <div class="global-error" role="alert">@_error</div>
+        <ErrorRetryBanner Title="The fleet summary could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
     else if (_summary is null || _home is null || _summary.RepoCount == 0)
     {
-        <p class="app-empty-state">No snapshot yet. Run <code>python scripts/global/build_global_data.py</code> on the workspace machine.</p>
+        <EmptyState>No snapshot yet. Run <code>python scripts/global/build_global_data.py</code> on the workspace machine.</EmptyState>
     }
     else
     {
@@ -214,6 +214,14 @@
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadAsync();
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));

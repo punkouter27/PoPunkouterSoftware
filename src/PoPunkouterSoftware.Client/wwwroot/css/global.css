@@ -341,14 +341,6 @@
     content: "☑ ";
 }
 
-.global-error {
-    padding: var(--po-space-3);
-    background: var(--po-danger-soft);
-    border: 1px solid var(--po-danger);
-    border-radius: var(--po-radius);
-    color: var(--po-text);
-}
-
 .global-note {
     color: var(--po-text-muted);
     font-size: var(--po-text-sm);

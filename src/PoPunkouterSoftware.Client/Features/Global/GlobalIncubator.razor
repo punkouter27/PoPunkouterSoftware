@@ -32,11 +32,11 @@
     }
     else if (_error is not null)
     {
-        <div class="global-error" role="alert">@_error</div>
+        <ErrorRetryBanner Title="The fleet could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
     else if (_templates.Count == 0)
     {
-        <p class="app-empty-state">No crawl yet.</p>
+        <EmptyState>No crawl yet.</EmptyState>
     }
     else
     {
@@ -349,6 +349,14 @@
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadAsync();
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));

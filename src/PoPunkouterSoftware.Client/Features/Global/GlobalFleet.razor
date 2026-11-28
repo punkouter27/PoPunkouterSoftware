@@ -43,11 +43,11 @@
     }
     else if (_error is not null)
     {
-        <div class="global-error" role="alert">@_error</div>
+        <ErrorRetryBanner Title="The fleet crawl could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
     else if (_fleet is null || _fleet.Repos.Count == 0)
     {
-        <p class="app-empty-state">No crawl yet. Run <code>python scripts/global/build_global_data.py --only fleet</code>.</p>
+        <EmptyState>No crawl yet. Run <code>python scripts/global/build_global_data.py --only fleet</code>.</EmptyState>
     }
     else
     {
@@ -409,6 +409,14 @@
         if (match.Success && Filters.Any(f => f.Key == match.Groups[1].Value))
             _filter = match.Groups[1].Value;
 
+        await LoadAsync();
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));

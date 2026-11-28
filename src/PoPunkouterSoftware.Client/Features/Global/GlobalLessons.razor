@@ -35,11 +35,11 @@
     }
     else if (_error is not null)
     {
-        <div class="global-error" role="alert">@_error</div>
+        <ErrorRetryBanner Title="The lessons could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
     else if (_file is null || _file.Lessons.Count == 0)
     {
-        <p class="app-empty-state">No lessons harvested yet. Run <code>python scripts/global/build_global_data.py --only lessons</code>.</p>
+        <EmptyState>No lessons harvested yet. Run <code>python scripts/global/build_global_data.py --only lessons</code>.</EmptyState>
     }
     else
     {
@@ -236,6 +236,14 @@
     protected override async Task OnInitializedAsync()
     {
         ReadHash();
+        await LoadAsync();
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));

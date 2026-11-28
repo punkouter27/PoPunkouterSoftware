@@ -61,11 +61,11 @@
     }
     else if (_error is not null)
     {
-        <div class="global-error" role="alert">@_error</div>
+        <ErrorRetryBanner Title="The RL facts could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
     else if (_rl is null || _rl.Repos.Count == 0)
     {
-        <p class="app-empty-state">No RL facts yet. Run <code>python scripts/global/build_global_data.py --only rl</code>.</p>
+        <EmptyState>No RL facts yet. Run <code>python scripts/global/build_global_data.py --only rl</code>.</EmptyState>
     }
     else
     {
@@ -242,6 +242,14 @@
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadAsync();
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
