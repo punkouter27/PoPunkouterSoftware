@@ -29,8 +29,8 @@ public enum LocalHelperState
 /// The site runs in Azure and cannot reach the owner's PC, so everything that must happen
 /// there (open a repo in VS Code, launch the GPU queue, send a job to the cloud GPU, refresh
 /// the snapshot) goes from the browser straight to a helper on the same machine. The helper
-/// only accepts this site's origin and a token the owner pastes once per tab; the token lives in this
-/// browser's sessionStorage (this tab only) and is never sent to the site. Away from the PC the helper is simply
+/// only accepts this site's origin and a token the owner pastes once; the token lives in this
+/// browser's localStorage (kept across tabs, owner's call 2026-11-28) and is never sent to the site. Away from the PC the helper is simply
 /// <see cref="LocalHelperState.Offline"/> and the buttons are not shown.
 /// </remarks>
 public sealed class LocalHelperClient(IJSRuntime js) : IDisposable
@@ -85,11 +85,11 @@ public sealed class LocalHelperClient(IJSRuntime js) : IDisposable
         _tokenLoaded = true;
         try
         {
-            await js.InvokeVoidAsync("sessionStorage.setItem", ct, TokenStorageKey, _token);
+            await js.InvokeVoidAsync("localStorage.setItem", ct, TokenStorageKey, _token);
         }
         catch (JSException)
         {
-            // sessionStorage blocked: the token still works until this page reloads.
+            // localStorage blocked: the token still works until this page reloads.
         }
 
         return await ConnectAsync(ct);
@@ -133,10 +133,7 @@ public sealed class LocalHelperClient(IJSRuntime js) : IDisposable
         _tokenLoaded = true;
         try
         {
-            _token = await js.InvokeAsync<string?>("sessionStorage.getItem", TokenStorageKey);
-            // Before 2026-11-28 the token sat in localStorage, where any script on the origin could read
-            // it for good; drop that copy (the owner pastes it once per tab now).
-            await js.InvokeVoidAsync("localStorage.removeItem", TokenStorageKey);
+            _token = await js.InvokeAsync<string?>("localStorage.getItem", TokenStorageKey);
         }
         catch (JSException)
         {

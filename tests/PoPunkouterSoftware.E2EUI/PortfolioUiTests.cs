@@ -80,8 +80,10 @@ public class PortfolioUiTests : IAsyncLifetime
         response!.Ok.Should().BeTrue();
         (await page.TitleAsync()).Should().Contain("PoPunkouterSoftware");
         await Assertions.Expect(page.GetByText("PoPunkouterSoftware").First).ToBeVisibleAsync();
-        // Authenticated local tests get session controls; the settings gear stays removed.
-        await Assertions.Expect(page.Locator(".app-topbar a")).ToHaveCountAsync(1);
+        // Authenticated local tests get the brand plus the three owner links; the settings gear stays removed.
+        await Assertions.Expect(page.Locator(".app-topbar a")).ToHaveCountAsync(4);
+        foreach (var href in new[] { "/", "/azure", "/users", "/global" })
+            await Assertions.Expect(page.Locator($".app-topbar a[href='{href}']")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".po-header .po-header__settings")).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Sign out", Exact = true })).ToBeVisibleAsync();
         var brand = (await page.Locator(".po-header__title").BoundingBoxAsync())!;
@@ -394,6 +396,10 @@ public class PortfolioUiTests : IAsyncLifetime
         {
             ViewportSize = new() { Width = 1440, Height = 1000 },
             ColorScheme = scheme == "dark" ? ColorScheme.Dark : ColorScheme.Light,
+            // /azure is owner-only: without the local fake-user header the page never renders the toggle.
+            ExtraHTTPHeaders = new Uri(BaseUrl).IsLoopback
+                ? new Dictionary<string, string> { ["X-Fake-User"] = "browser-test" }
+                : null,
         });
         var page = await ctx.NewPageAsync();
         await page.GotoAsync($"{BaseUrl}/azure", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -499,7 +505,7 @@ public class PortfolioUiTests : IAsyncLifetime
         var dialogs = 0;
         page.Dialog += (_, d) => { dialogs++; _ = d.DismissAsync(); };
         await page.GotoAsync($"{BaseUrl}/users", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        var filter = page.GetByRole(AriaRole.Textbox, new() { Name = "Filter people or apps" });
+        var filter = page.GetByRole(AriaRole.Textbox, new() { Name = "Filter people, devices or apps" });
         await filter.WaitForAsync(new() { Timeout = 40_000 });
 
         await filter.FillAsync(new string('x', 70));

@@ -16,7 +16,9 @@
         <span><RadzenIcon Icon="history" /><h2 class="app-disclosure__title">Most recent sign-ins</h2></span>
         <span class="app-note">@Events.Count @(Events.Count == 1 ? "event" : "events")</span>
     </summary>
-    <div class="app-disclosure__body">
+    @* A focusable, labelled region: on a phone the four-column table scrolls sideways here, and a
+       scroll box with no focus stop is unreachable by keyboard (axe scrollable-region-focusable). *@
+    <div class="app-disclosure__body" tabindex="0" role="region" aria-label="Most recent sign-ins">
         @if (Events.Count == 0)
         {
             <div class="signin-empty">No sign-ins in this window.</div>

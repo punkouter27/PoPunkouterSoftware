@@ -228,7 +228,7 @@
 
 /* ── Light scheme ────────────────────────────────────────────────────────────
    The theme follows the device only (owner's call, 2026-11-17). The palette itself flips in
-   po-tokens.css; only the shadows and the backdrop grid need a light value here. */
+   po-tokens.css; only the shadows need a light value here. */
 @media (prefers-color-scheme: light) {
     :root {
         --app-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
@@ -238,17 +238,8 @@
         --app-shadow-chrome-raised: 0 16px 48px rgba(15, 23, 42, 0.18);
     }
 
-    /* On <html>, not <body> — see the note above about negative-z backdrop layers painting
-       under an opaque body background. */
     html {
         background: var(--app-bg);
-    }
-
-
-    html body::before {
-        background-image:
-            linear-gradient(rgba(0, 0, 0, 0.018) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(0, 0, 0, 0.018) 1px, transparent 1px);
     }
 
     html a {
@@ -264,19 +255,8 @@ body {
     color: var(--app-text);
 }
 
-/* The page colour lives on <html>, and <body> stays transparent. This is load-bearing,
-   not tidiness: the body::before grid is position:fixed with
-   NEGATIVE z-index, and in the root stacking context negative-z descendants paint before
-   the in-flow block backgrounds of their ancestors. An opaque background on <body>
-   therefore paints straight over it.
-
-   The `!important` is not laziness. Something in the Radzen theme sheets sets an opaque
-   background on <body> that a plain `body` rule and even `html body` both lose to; setting
-   it from JS required `important` to take effect, which is how this was finally isolated.
-   The alternative — lifting the canvas out of negative z-index and giving every piece of
-   app chrome an explicit positive one — trades a single scoped declaration for a stacking
-   order that silently hides CONTENT the first time an element is missed. This is the
-   smaller and more reversible risk of the two. */
+/* The page colour lives on <html>; <body> stays transparent (a Radzen theme sheet sets an
+   opaque body background that only `!important` beats). */
 html {
     background: var(--app-bg-deep);
 }
@@ -287,21 +267,7 @@ html body {
     letter-spacing: 0.01em;
 }
 
-/* Static grid backdrop behind the page (the WebGL backdrop it used to fall back from went 2026-11-28). */
-body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: -2;
-    background-image:
-        linear-gradient(rgba(255, 255, 255, 0.012) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.012) 1px, transparent 1px);
-    background-size: 28px 28px;
-    -webkit-mask-image: radial-gradient(circle at 50% 30%, black 50%, rgba(0, 0, 0, 0.1) 100%);
-    mask-image: radial-gradient(circle at 50% 30%, black 50%, rgba(0, 0, 0, 0.1) 100%);
-    opacity: 0.32;
-}
+/* Plain page background, no grid (owner's call, 2026-11-28). */
 
 /* Belt and braces: the token bridge above covers Radzen's variables, and this rule
    (same specificity, later in the cascade) covers any theme sheet that hardcodes a
