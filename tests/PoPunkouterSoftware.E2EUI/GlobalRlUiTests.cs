@@ -112,7 +112,9 @@ public class GlobalRlUiTests : IAsyncLifetime
         var page = await NewPageAsync(width, height, isMobile);
         await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Project groups & reports" })).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        var reports = page.Locator("details summary", new() { HasText = "Reports & prompts" });
+        await Assertions.Expect(reports).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await reports.ClickAsync();
         foreach (var href in new[] { "/global/rl?view=overview", "/global/rl?view=progress", "/global/standards?open=portability-contract", "/global/standards?open=blazor-prompt" })
             await Assertions.Expect(page.Locator($"a[href='{href}']")).ToHaveCountAsync(1);
         var overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");

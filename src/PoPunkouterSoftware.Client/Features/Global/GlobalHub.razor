@@ -8,11 +8,12 @@
 
 <PageTitle>Global · PoPunkouterSoftware</PageTitle>
 
-@* The Central Station home page that GLOBAL/index.html was: how fresh the data is, what needs
-   attention now, the latest benchmark attempt, the totals with their change since the last
-   crawl, the control panel, the trend over time, the RL data-quality flags and benchmark
-   context, and a tile per tool. Everything is computed by /api/global/home from the committed
-   snapshot; the control panel talks to the local helper. *@
+@* The Central Station home page that GLOBAL/index.html was. Three things are always visible:
+   the four numbers that matter (with their change since the last crawl), what needs attention,
+   and a tile per tool in three groups. Everything else (control panel, trends and benchmarks,
+   reports, glossary) is folded under "More detail" so the page reads top to bottom in one go.
+   Everything is computed by /api/global/home from the committed snapshot; the control panel
+   talks to the local helper. *@
 <main id="main-content" class="app-page global-page" tabindex="-1">
     <GlobalTabs />
     <header class="global-head">
@@ -25,6 +26,14 @@
                     <text>: @_summary.RlCount RL training games and @(_summary.RepoCount - _summary.RlCount) apps &amp; tools.</text>
                 }
             </p>
+            @if (_home is not null)
+            {
+                <p class="global-fresh-line" aria-label="Data freshness">
+                    <span class="global-tone is-@AgeTone(_home.FleetGenerated)">Repos crawled @GlobalFormat.Ago(_home.FleetGenerated)</span>
+                    <span class="global-tone is-@AgeTone(_home.RlRecorded)">RL snapshot @GlobalFormat.Ago(_home.RlRecorded)</span>
+                    <span class="global-stamp">refreshed daily at 07:00</span>
+                </p>
+            }
         </div>
     </header>
 
@@ -42,98 +51,6 @@
     }
     else
     {
-        <section class="global-item" aria-label="Data freshness">
-            <div class="text"><strong>Data freshness</strong></div>
-            <div class="global-fresh">
-                <div>
-                    <span class="global-tone is-@AgeTone(_home.FleetGenerated)">Station inventory</span>
-                    last successful crawl @Stamp(_home.FleetGenerated) · @GlobalFormat.Ago(_home.FleetGenerated)
-                </div>
-                <div>
-                    <span class="global-tone is-@AgeTone(_home.RlRecorded)">RL metrics &amp; history</span>
-                    latest RL snapshot @Stamp(_home.RlRecorded) · @GlobalFormat.Ago(_home.RlRecorded)
-                </div>
-            </div>
-            <p class="global-note">
-                Each source reports its own last snapshot. The 07:00 task refreshes both; "Update everything" below does it now.
-            </p>
-        </section>
-
-        <section class="global-item" aria-label="Start here">
-            <div class="text"><strong>Start here</strong></div>
-            <ol class="global-doc">
-                <li><strong>Check "Needs attention"</strong> below: anything marked <em>fix</em> is broken now.</li>
-                <li><strong>Open the <a href="/global/briefing">Briefing</a></strong> to see what changed since the last refresh.</li>
-                <li><strong>Before bed:</strong> plan jobs in the <a href="/global/queue">GPU Queue</a> so the machine trains overnight.</li>
-                <li>
-                    <strong>Browsing around:</strong> <a href="/global/showroom">Showroom</a> (pictures),
-                    <a href="/global/vault">Brain Vault</a> (trained models), <a href="/global/readiness">Ship Board</a> (what is ready to release).
-                </li>
-            </ol>
-        </section>
-
-        <section class="global-item is-attention" aria-label="Needs attention">
-            <div class="text"><strong>Needs attention</strong></div>
-            @if (_home.Attention.Count == 0)
-            {
-                <p><span class="global-tone is-good">all clear</span> No failing CI and nothing uncommitted.</p>
-            }
-            else
-            {
-                <ul class="global-attention">
-                    @foreach (var item in _home.Attention)
-                    {
-                        <li>
-                            <span class="global-tone is-@SeverityTone(item.Severity)">@item.Severity</span>
-                            <a href="@item.Href">@item.Text</a>
-                        </li>
-                    }
-                </ul>
-            }
-        </section>
-
-        <section class="global-item" aria-label="Latest benchmark attempt">
-            <div class="text">
-                <strong>Latest benchmark attempt</strong>
-                @if (_home.Benchmark is { } bench)
-                {
-                    <span class="global-tone is-@BenchTone(bench)">@BenchLabel(bench)</span>
-                }
-            </div>
-            @if (_home.Benchmark is { } run)
-            {
-                <p class="global-note">
-                    @run.Stamp · @run.Results.Count project(s) · @run.Results.Count(r => r.Result == "ok") passed ·
-                    @run.Results.Count(r => r.Result.StartsWith("FAILED", StringComparison.Ordinal)) failed ·
-                    @run.Results.Count(r => r.Result == "TIMEOUT") timed out · @run.Results.Count(r => r.Result == "skipped") skipped
-                </p>
-                <details>
-                    <summary>View per-project results (@run.Results.Count)</summary>
-                    <div class="global-table-wrap">
-                        <table class="global-table">
-                            <caption class="app-sr-only">Benchmark result per project</caption>
-                            <thead><tr><th scope="col">Project</th><th scope="col">Result</th><th scope="col" class="is-number">Seconds</th><th scope="col">Detail</th></tr></thead>
-                            <tbody>
-                                @foreach (var result in run.Results)
-                                {
-                                    <tr>
-                                        <th scope="row">@result.Repo</th>
-                                        <td>@result.Result</td>
-                                        <td class="is-number">@result.Seconds</td>
-                                        <td>@(string.IsNullOrWhiteSpace(result.Detail) ? "No detail recorded." : result.Detail)</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </details>
-            }
-            else
-            {
-                <p class="global-note">No benchmark attempt has been recorded yet. Run one from <a href="/global/pc">This PC</a>.</p>
-            }
-        </section>
-
         <section class="global-kpis" aria-label="Fleet totals">
             <div class="global-kpi">
                 <div class="v">@_summary.RepoCount</div>
@@ -154,176 +71,240 @@
                 <div class="l">.onnx brains on disk (@GlobalFormat.Number(_summary.ShippedBrainCount) shipped)</div>
                 @Delta(_home.Now.Brains, _home.Previous?.Brains, badWhenUp: false)
             </div>
-            <div class="global-kpi">
-                <div class="v">@GlobalFormat.Number(_summary.LessonsCount)</div>
-                <div class="l">harvested lessons</div>
-            </div>
-            <div class="global-kpi">
-                <div class="v">@GlobalFormat.Bytes(_summary.DiskBytes)</div>
-                <div class="l">disk used by all repos</div>
-                @DiskDelta()
-            </div>
         </section>
 
-        <section class="global-item" aria-label="Control panel">
-            <div class="text"><strong>Control panel</strong></div>
-            <LocalHelperBar OnChanged="StateHasChanged" />
-            @if (Helper.IsConnected)
+        <section class="global-item is-attention" aria-label="Needs attention">
+            <div class="text"><strong>Needs attention</strong></div>
+            @if (_home.Attention.Count == 0)
             {
-                <div class="global-actions">
-                    <button type="button" class="global-chip" disabled="@_busy" @onclick="() => Refresh(push: true)">⟳ Update everything (crawl, commit, push)</button>
-                    <button type="button" class="global-chip" disabled="@_busy" @onclick="() => Refresh(push: false)">⟳ Crawl only</button>
-                    <button type="button" class="global-chip" disabled="@_busy" @onclick="OpenRepo">Open PoPunkouterSoftware in VS Code</button>
-                    <a class="global-chip" href="/global/pc">More on This PC →</a>
+                <p><span class="global-tone is-good">all clear</span> No failing CI and nothing uncommitted.</p>
+            }
+            else
+            {
+                // Broken things stay on screen; the "check" and "info" notes fold into one line.
+                var broken = _home.Attention.Where(a => a.Severity == "fix").ToList();
+                var rest = _home.Attention.Where(a => a.Severity != "fix").ToList();
+                @if (broken.Count > 0)
+                {
+                    @AttentionList(broken)
+                }
+                else
+                {
+                    <p><span class="global-tone is-good">nothing broken</span> No failing CI.</p>
+                }
+                @if (rest.Count > 0)
+                {
+                    <details class="global-attention-more">
+                        <summary>@rest.Count more to look at (uncommitted work, sync, notes)</summary>
+                        @AttentionList(rest)
+                    </details>
+                }
+            }
+        </section>
+
+        @foreach (var group in ToolGroups())
+        {
+            <section class="global-group" aria-labelledby="@group.Id">
+                <h2 id="@group.Id">@group.Title <span class="global-group-hint">@group.Hint</span></h2>
+                <div class="global-grid">
+                    @foreach (var tile in group.Tiles)
+                    {
+                        <a class="global-tile" href="@tile.Href">
+                            <h3>@tile.Title</h3>
+                            <span class="v">@tile.Value</span>
+                            <span class="n">@tile.Note</span>
+                        </a>
+                    }
                 </div>
-            }
-            @if (_output is not null)
-            {
-                <pre class="global-code global-output" role="status" aria-live="polite"><code>@_output</code></pre>
-            }
-        </section>
+            </section>
+        }
 
-        @if (_home.Trend.Count >= 2)
-        {
-            <h2>Over time</h2>
-            <div class="global-actions">
-                @foreach (var metric in Metrics)
+        <h2>More detail</h2>
+        <div class="global-folds">
+            <details class="global-item">
+                <summary><strong>Control panel</strong> <span class="global-note">update the snapshot from this PC</span></summary>
+                <LocalHelperBar OnChanged="StateHasChanged" />
+                @if (Helper.IsConnected)
                 {
-                    var key = metric.Key;
-                    <button type="button" class="global-chip @(_metric == key ? "is-on" : null)" @onclick="() => _metric = key">@metric.Label</button>
+                    <div class="global-actions">
+                        <button type="button" class="global-chip" disabled="@_busy" @onclick="() => Refresh(push: true)">⟳ Update everything (crawl, commit, push)</button>
+                        <button type="button" class="global-chip" disabled="@_busy" @onclick="() => Refresh(push: false)">⟳ Crawl only</button>
+                        <button type="button" class="global-chip" disabled="@_busy" @onclick="OpenRepo">Open PoPunkouterSoftware in VS Code</button>
+                        <a class="global-chip" href="/global/pc">More on This PC →</a>
+                    </div>
                 }
-            </div>
-            <svg class="global-chart" viewBox="0 0 760 240" role="img" aria-label="@ChartSummary">
-                <line class="axis" x1="56" y1="200" x2="736" y2="200" />
-                <line class="axis" x1="56" y1="20" x2="56" y2="200" />
-                <text class="label" x="56" y="216">@Stamp(_home.Trend[0].When)</text>
-                <text class="label" x="640" y="216">@Stamp(_home.Trend[^1].When)</text>
-                <text class="label" x="4" y="24">@FormatMetric(ChartMax)</text>
-                <text class="label" x="4" y="204">@FormatMetric(ChartMin)</text>
-                <polyline class="line" points="@ChartPoints" />
-                @foreach (var dot in ChartDots)
+                @if (_output is not null)
                 {
-                    <circle class="dot" cx="@Coord(dot.X)" cy="@Coord(dot.Y)" r="3"><title>@dot.Title</title></circle>
+                    <pre class="global-code global-output" role="status" aria-live="polite"><code>@_output</code></pre>
                 }
-            </svg>
-            <p class="global-note">
-                Point spacing reflects elapsed time. From <code>history/station_timeline.jsonl</code> (@_home.Trend.Count crawls);
-                RL history is on the <a href="/global/rl">RL Dashboard</a>.
-            </p>
-        }
+            </details>
 
-        @if (_home.Flags.Count > 0)
-        {
-            <h2 id="flags">Data-quality flags <span class="global-tone is-warn">@_home.Flags.Count</span></h2>
-            <p class="global-note">These RL numbers are real but should not be compared at face value. A dash means <em>not measured</em>, not zero.</p>
-            <div class="global-table-wrap">
-                <table class="global-table">
-                    <caption class="app-sr-only">RL data-quality flags</caption>
-                    <thead><tr><th scope="col">Repo</th><th scope="col">Why the numbers look odd</th></tr></thead>
-                    <tbody>
-                        @foreach (var flag in _home.Flags)
+            <details class="global-item">
+                <summary>
+                    <strong>Trends &amp; benchmarks</strong>
+                    @if (_home.Benchmark is { } bench)
+                    {
+                        <span class="global-tone is-@BenchTone(bench)">last benchmark: @BenchLabel(bench)</span>
+                    }
+                    @if (_home.Flags.Count > 0)
+                    {
+                        <span class="global-tone is-warn">@_home.Flags.Count data-quality flags</span>
+                    }
+                </summary>
+
+                @if (_home.Trend.Count >= 2)
+                {
+                    <h3>Over time</h3>
+                    <div class="global-actions">
+                        @foreach (var metric in Metrics)
                         {
-                            <tr><th scope="row">@flag.Repo</th><td>@flag.Why</td></tr>
+                            var key = metric.Key;
+                            <button type="button" class="global-chip @(_metric == key ? "is-on" : null)" @onclick="() => _metric = key">@metric.Label</button>
                         }
-                    </tbody>
-                </table>
-            </div>
-        }
-
-        @if (_home.Benchmarks.Count > 0)
-        {
-            <h2>RL benchmark context</h2>
-            <p class="global-note">
-                Only compare speed figures when environment count, hardware and training setup are similar. Rows show the latest
-                recorded benchmark, not necessarily today's run.
-            </p>
-            <div class="global-table-wrap">
-                <table class="global-table">
-                    <caption class="app-sr-only">Environments, speed, hardware and trainer per RL repo</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">Repo</th>
-                            <th scope="col">Status</th>
-                            <th scope="col" class="is-number">Envs</th>
-                            <th scope="col" class="is-number">Steps/s</th>
-                            <th scope="col">GPU</th>
-                            <th scope="col">Trainer</th>
-                            <th scope="col">Horizon · network</th>
-                            <th scope="col">Recorded</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var repo in _home.Benchmarks)
+                    </div>
+                    <svg class="global-chart" viewBox="0 0 760 240" role="img" aria-label="@ChartSummary">
+                        <line class="axis" x1="56" y1="200" x2="736" y2="200" />
+                        <line class="axis" x1="56" y1="20" x2="56" y2="200" />
+                        <text class="label" x="56" y="216">@Stamp(_home.Trend[0].When)</text>
+                        <text class="label" x="640" y="216">@Stamp(_home.Trend[^1].When)</text>
+                        <text class="label" x="4" y="24">@FormatMetric(ChartMax)</text>
+                        <text class="label" x="4" y="204">@FormatMetric(ChartMin)</text>
+                        <polyline class="line" points="@ChartPoints" />
+                        @foreach (var dot in ChartDots)
                         {
-                            var b = repo.Benchmark;
-                            <tr>
-                                <th scope="row">@repo.Name</th>
-                                <td>
-                                    @if (b is null)
-                                    {
-                                        <span class="global-tone is-muted">Not measured</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="global-tone is-@(b.Ok ? "good" : "bad")">@(b.Ok ? "Last success" : "Last failed")</span>
-                                    }
-                                </td>
-                                <td class="is-number">@(b?.NumEnvs is { } envs ? GlobalFormat.Number(envs) : "–")</td>
-                                <td class="is-number">@(b?.EnvStepsPerS is { } sps ? GlobalFormat.Number((int)sps) : "–")</td>
-                                <td>@(b?.MachineGpu ?? "–")</td>
-                                <td>@(b?.Trainer ?? "–")</td>
-                                <td class="is-nowrap">@(b?.Horizon?.ToString(CultureInfo.InvariantCulture) ?? "–") · @(b is { Net.Count: > 0 } ? $"[{string.Join(", ", b.Net)}]" : "–")</td>
-                                <td class="is-nowrap">@(b?.When is { } when ? when.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "–")</td>
-                            </tr>
+                            <circle class="dot" cx="@Coord(dot.X)" cy="@Coord(dot.Y)" r="3"><title>@dot.Title</title></circle>
                         }
-                    </tbody>
-                </table>
-            </div>
-        }
+                    </svg>
+                    <p class="global-note">
+                        Point spacing reflects elapsed time, over @_home.Trend.Count crawls. RL history is on the <a href="/global/rl">RL Dashboard</a>.
+                    </p>
+                    @DiskDelta()
+                }
 
-        <h2>Station tools</h2>
-        <div class="global-grid">
-            @foreach (var tile in Tiles())
-            {
-                <a class="global-tile" href="@tile.Href">
-                    <h2>@tile.Title</h2>
-                    <span class="v">@tile.Value</span>
-                    <span class="n">@tile.Note</span>
-                </a>
-            }
-        </div>
+                <h3>Latest benchmark attempt</h3>
+                @if (_home.Benchmark is { } run)
+                {
+                    <p class="global-note">
+                        @run.Stamp · @run.Results.Count project(s) · @run.Results.Count(r => r.Result == "ok") passed ·
+                        @run.Results.Count(r => r.Result.StartsWith("FAILED", StringComparison.Ordinal)) failed ·
+                        @run.Results.Count(r => r.Result == "TIMEOUT") timed out · @run.Results.Count(r => r.Result == "skipped") skipped
+                    </p>
+                    <div class="global-table-wrap">
+                        <table class="global-table">
+                            <caption class="app-sr-only">Benchmark result per project</caption>
+                            <thead><tr><th scope="col">Project</th><th scope="col">Result</th><th scope="col" class="is-number">Seconds</th><th scope="col">Detail</th></tr></thead>
+                            <tbody>
+                                @foreach (var result in run.Results)
+                                {
+                                    <tr>
+                                        <th scope="row">@result.Repo</th>
+                                        <td>@result.Result</td>
+                                        <td class="is-number">@result.Seconds</td>
+                                        <td>@(string.IsNullOrWhiteSpace(result.Detail) ? "No detail recorded." : result.Detail)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <p class="global-note">No benchmark attempt has been recorded yet. Run one from <a href="/global/pc">This PC</a>.</p>
+                }
 
-        <h2>Project groups &amp; reports</h2>
-        <div class="global-tracks">
-            <section class="global-item" aria-label="RL training games">
-                <div class="text"><strong>🤖 RL training — @_summary.RlCount games</strong></div>
+                @if (_home.Benchmarks.Count > 0)
+                {
+                    <h3>Speed per RL repo</h3>
+                    <p class="global-note">
+                        Only compare speed figures when environment count, hardware and training setup are similar. Rows show the latest
+                        recorded benchmark, not necessarily today's run.
+                    </p>
+                    <div class="global-table-wrap">
+                        <table class="global-table">
+                            <caption class="app-sr-only">Environments, speed, hardware and trainer per RL repo</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Repo</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col" class="is-number">Envs</th>
+                                    <th scope="col" class="is-number">Steps/s</th>
+                                    <th scope="col">GPU</th>
+                                    <th scope="col">Trainer</th>
+                                    <th scope="col">Horizon · network</th>
+                                    <th scope="col">Recorded</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var repo in _home.Benchmarks)
+                                {
+                                    var b = repo.Benchmark;
+                                    <tr>
+                                        <th scope="row">@repo.Name</th>
+                                        <td>
+                                            @if (b is null)
+                                            {
+                                                <span class="global-tone is-muted">Not measured</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="global-tone is-@(b.Ok ? "good" : "bad")">@(b.Ok ? "Last success" : "Last failed")</span>
+                                            }
+                                        </td>
+                                        <td class="is-number">@(b?.NumEnvs is { } envs ? GlobalFormat.Number(envs) : "–")</td>
+                                        <td class="is-number">@(b?.EnvStepsPerS is { } sps ? GlobalFormat.Number((int)sps) : "–")</td>
+                                        <td>@(b?.MachineGpu ?? "–")</td>
+                                        <td>@(b?.Trainer ?? "–")</td>
+                                        <td class="is-nowrap">@(b?.Horizon?.ToString(CultureInfo.InvariantCulture) ?? "–") · @(b is { Net.Count: > 0 } ? $"[{string.Join(", ", b.Net)}]" : "–")</td>
+                                        <td class="is-nowrap">@(b?.When is { } when ? when.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "–")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+
+                @if (_home.Flags.Count > 0)
+                {
+                    <h3 id="flags">Data-quality flags</h3>
+                    <p class="global-note">These RL numbers are real but should not be compared at face value. A dash means <em>not measured</em>, not zero.</p>
+                    <div class="global-table-wrap">
+                        <table class="global-table">
+                            <caption class="app-sr-only">RL data-quality flags</caption>
+                            <thead><tr><th scope="col">Repo</th><th scope="col">Why the numbers look odd</th></tr></thead>
+                            <tbody>
+                                @foreach (var flag in _home.Flags)
+                                {
+                                    <tr><th scope="row">@flag.Repo</th><td>@flag.Why</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </details>
+
+            <details class="global-item">
+                <summary><strong>Reports &amp; prompts</strong> <span class="global-note">RL reports, standards and saved audit prompts</span></summary>
                 <ul class="global-track">
-                    <li><a href="/global/rl?view=overview"><strong>RL Comparison, Triage &amp; Portability</strong></a><span>3 depth levels, what to train next, 0–10 skill scores</span></li>
-                    <li><a href="/global/rl?view=progress"><strong>RL Progress Over Time</strong></a><span>brains and speed over time, run-over-run deltas</span></li>
-                    <li><a href="/global/standards?open=portability-contract"><strong>Cross-Platform Standards (Unity ↔ Unreal)</strong></a><span>MJCF body rules, obs→act sockets, ONNX opset 17 &amp; parity gates</span></li>
+                    <li><a href="/global/rl?view=overview"><strong>RL comparison, triage &amp; portability</strong></a><span>what to train next, 0–10 skill scores</span></li>
+                    <li><a href="/global/rl?view=progress"><strong>RL progress over time</strong></a><span>brains and speed over time, run-over-run deltas</span></li>
+                    <li><a href="/global/standards?open=portability-contract"><strong>Cross-platform standards (Unity ↔ Unreal)</strong></a><span>MJCF body rules, obs→act sockets, ONNX opset 17 &amp; parity gates</span></li>
                     <li><a href="/global/standards?open=rl-prompt"><strong>RL audit prompt</strong></a><span>saved prompt</span></li>
+                    <li><a href="/global/standards?open=blazor-standards"><strong>Blazor &amp; .NET standards</strong></a><span>shared architecture, UI and CI conventions</span></li>
+                    <li><a href="/global/standards?open=blazor-prompt"><strong>Blazor audit prompt</strong></a><span>saved prompt</span></li>
                 </ul>
-            </section>
-            <section class="global-item" aria-label="Blazor apps and tools">
-                <div class="text"><strong>🌐 Blazor apps — @(_summary.RepoCount - _summary.RlCount) .NET apps &amp; tools</strong></div>
-                <ul class="global-track">
-                    <li><a href="/global/fleet"><strong>App health (in Fleet Health)</strong></a><span>CI, tests and live URLs for every app — filter "Apps &amp; tools"</span></li>
-                    <li><a href="/global/standards?open=blazor-standards"><strong>Blazor &amp; .NET Standards</strong></a><span>shared architecture, UI, and CI conventions</span></li>
-                    <li><a href="/global/standards?open=blazor-prompt"><strong>Blazor audit prompt</strong></a><span>ready to run for a deeper Blazor dashboard</span></li>
-                </ul>
-            </section>
-        </div>
+            </details>
 
-        <details class="global-item">
-            <summary><strong>Glossary</strong></summary>
-            <dl class="global-glossary">
-                @foreach (var (term, meaning) in Glossary)
-                {
-                    <dt>@term</dt>
-                    <dd>@meaning</dd>
-                }
-            </dl>
-        </details>
+            <details class="global-item">
+                <summary><strong>Glossary</strong> <span class="global-note">brain, socket, envs, sps…</span></summary>
+                <dl class="global-glossary">
+                    @foreach (var (term, meaning) in Glossary)
+                    {
+                        <dt>@term</dt>
+                        <dd>@meaning</dd>
+                    }
+                </dl>
+            </details>
+        </div>
     }
 </main>
 
@@ -361,37 +342,50 @@
         new("failing", "CI not passing"),
     ];
 
-    private IEnumerable<Tile> Tiles()
+    private sealed record ToolGroup(string Id, string Title, string Hint, Tile[] Tiles);
+
+    // Thirteen tools in three groups, in the order a day uses them: check the fleet, then train,
+    // then everything you open only now and then.
+    private IEnumerable<ToolGroup> ToolGroups()
     {
         var s = _summary!;
         return
         [
-            new("/global/fleet", "Fleet Health & Git Radar", $"{s.RepoCount} repos",
-                $"{s.CiFailing} CI failing · {s.DirtyRepos} dirty · crawled {GlobalFormat.Ago(s.Generated)}"),
-            new("/global/briefing", "Morning Briefing", "What changed",
-                s.RlRecordedAt is { Length: > 0 } rl ? $"RL snapshot {rl}" : "Deltas since the previous crawl"),
-            new("/global/queue", "Overnight GPU Queue", $"{_home!.JobsReady}/{_home.JobsTotal} jobs ready",
-                "Start jobs on this PC's GPU or the cloud GPU, with a dry run first"),
-            new("/global/vault", "Brain & Body Vault", $"{GlobalFormat.Number(s.BrainCount)} brains",
-                $"{GlobalFormat.Number(s.ModelCount)} MJCF models, grouped by socket"),
-            new("/global/showroom", "Showroom", $"{GlobalFormat.Number(s.MediaCount)} captures",
-                "Newest GIFs and screenshots per repo, plus live URLs"),
-            new("/global/readiness", "Ship Board", "Prototype → Shipped",
-                "Six-point checklist per app, with a suggested stage"),
-            new("/global/lessons", "Lessons & Gotchas", $"{GlobalFormat.Number(s.LessonsCount)} lessons",
-                "Traps and rules harvested from every repo's docs"),
-            new("/global/disk", "Disk Heatmap", GlobalFormat.Bytes(s.DiskBytes),
-                $"{GlobalFormat.Bytes(s.ReclaimableBytes)} safely reclaimable"),
-            new("/global/incubator", "Idea Incubator", "5 questions",
-                "Which repo to start a new idea from, and what carries over"),
-            new("/global/rl", "RL Dashboard", $"{GlobalFormat.Number(s.ShippedBrainsRl)} shipped",
-                $"{GlobalFormat.Number(s.PeakSps)} peak env-steps/s · history chart"),
-            new("/global/unite", "UNITE", $"{s.CreaturesCount} creatures",
-                "Portable MJCF prefabs, the 28 rules and the contract schema"),
-            new("/global/standards", "Standards & prompts", "Blazor & RL",
-                "The shared standards, the portability contract and the saved prompts"),
-            new("/global/pc", "This PC", "Local actions",
-                "Refresh and push the snapshot, run benchmarks, copy a brain, drive the cloud VM"),
+            new("tools-daily", "Daily check", "is anything broken, what changed, what is ready",
+            [
+                new("/global/fleet", "Fleet Health", $"{s.RepoCount} repos",
+                    $"{s.CiFailing} CI failing · {s.DirtyRepos} dirty · crawled {GlobalFormat.Ago(s.Generated)}"),
+                new("/global/briefing", "Morning Briefing", "What changed",
+                    "Commits, new brains and CI flips since the previous crawl"),
+                new("/global/readiness", "Ship Board", "Prototype → Shipped",
+                    "Six-point checklist per app, with a suggested stage"),
+            ]),
+            new("tools-training", "Training", "plan GPU time, compare results, reuse brains",
+            [
+                new("/global/queue", "GPU Queue", $"{_home!.JobsReady}/{_home.JobsTotal} jobs ready",
+                    "Start jobs on this PC's GPU or the cloud GPU, with a dry run first"),
+                new("/global/rl", "RL Dashboard", $"{GlobalFormat.Number(s.ShippedBrainsRl)} shipped",
+                    $"{GlobalFormat.Number(s.PeakSps)} peak env-steps/s · what to train next"),
+                new("/global/vault", "Brain Vault", $"{GlobalFormat.Number(s.BrainCount)} brains",
+                    $"{GlobalFormat.Number(s.ModelCount)} MJCF models, grouped by socket"),
+                new("/global/unite", "UNITE", $"{s.CreaturesCount} creatures",
+                    "Portable bodies, the rules and the contract schema"),
+            ]),
+            new("tools-more", "Reference & housekeeping", "open when you need them",
+            [
+                new("/global/showroom", "Showroom", $"{GlobalFormat.Number(s.MediaCount)} captures",
+                    "Newest GIFs and screenshots per repo, plus live URLs"),
+                new("/global/lessons", "Lessons", $"{GlobalFormat.Number(s.LessonsCount)} lessons",
+                    "Traps and rules harvested from every repo's docs"),
+                new("/global/standards", "Standards & prompts", "Blazor & RL",
+                    "Shared standards, the portability contract and saved prompts"),
+                new("/global/disk", "Disk", GlobalFormat.Bytes(s.DiskBytes),
+                    $"{GlobalFormat.Bytes(s.ReclaimableBytes)} safely reclaimable"),
+                new("/global/incubator", "Idea Incubator", "5 questions",
+                    "Which repo to start a new idea from"),
+                new("/global/pc", "This PC", "Local actions",
+                    "Refresh the snapshot, run benchmarks, copy a brain, cloud VM"),
+            ]),
         ];
     }
 
@@ -406,6 +400,19 @@
         { } value when DateTimeOffset.UtcNow - value < TimeSpan.FromHours(26) => "good",
         { } value when DateTimeOffset.UtcNow - value < TimeSpan.FromDays(3) => "warn",
         _ => "bad",
+    };
+
+    private static RenderFragment AttentionList(IEnumerable<GlobalAttentionDto> items) => __builder =>
+    {
+        <ul class="global-attention">
+            @foreach (var item in items)
+            {
+                <li>
+                    <span class="global-tone is-@SeverityTone(item.Severity)">@item.Severity</span>
+                    <a href="@item.Href">@item.Text</a>
+                </li>
+            }
+        </ul>
     };
 
     private static string SeverityTone(string severity) => severity switch
@@ -445,13 +452,13 @@
         string text;
         var tone = "muted";
         if (before is not { } was || was == 0)
-            text = "first crawl: no trend yet";
+            text = "Disk: first crawl, no trend yet.";
         else if (Math.Abs(now - was) / (double)was >= 0.5)
-            (text, tone) = ($"⚠ large change ({(now - was) / (double)was:+0%;-0%}); verify the crawl before treating it as reclaimed space", "bad");
+            (text, tone) = ($"⚠ Disk: large change ({(now - was) / (double)was:+0%;-0%}); verify the crawl before treating it as reclaimed space.", "bad");
         else if (Math.Abs(now - was) < 50_000_000)
-            text = "no change since last refresh";
+            text = "Disk: no change since last refresh.";
         else
-            text = $"{(now > was ? "▲" : "▼")} {(now - was) / 1e9:+0.0;-0.0} GB since last refresh";
+            text = $"Disk: {(now > was ? "▲" : "▼")} {(now - was) / 1e9:+0.0;-0.0} GB since last refresh.";
         builder.OpenElement(0, "div");
         builder.AddAttribute(1, "class", $"global-delta is-{tone}");
         builder.AddContent(2, text);

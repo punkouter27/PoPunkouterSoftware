@@ -25,7 +25,12 @@
     Close-ups shown first, before | after at 3x: <screen>_<w>x<h>=<x>,<y>,<width>,<height>
     (e.g. 'home-fallen_1366x768=1166,688,200,80' for the version stamp).
 
+.PARAMETER FakeUser
+    Sends `X-Fake-User: screenshot` with every request, like the E2EUI tests do, so pages behind sign-in
+    (/global, /azure, /users) render signed in. FakeAuthHandler only exists in Development/Testing.
+
 .EXAMPLE
+    pwsh ./scripts/screenshots.ps1 -Feature global-hub -Screens 'hub=/global' -FakeUser
     pwsh ./scripts/screenshots.ps1 -Feature letter-fall-stamp -Notes 'The vYYMMDD stamp stays put when the letters fall.'
     pwsh ./scripts/screenshots.ps1 -Feature v4-audit -Before 3f17d2a -After 0684748
     pwsh ./scripts/screenshots.ps1 -Feature diag-rows -BeforeDir C:\temp\old-shots -Screens 'diag=/diag'
@@ -41,6 +46,7 @@ param(
     [string[]]$Crops = @(),
     [string]$Date = (Get-Date).ToUniversalTime().ToString('yyMMdd'),
     [int]$Port = 8010,
+    [switch]$FakeUser,
     [switch]$KeepWork
 )
 
@@ -111,11 +117,17 @@ try {
             if (-not $ok) { throw "[$side] the app did not answer on :$Port (see $work\$side.err.log)" }
             foreach ($s in $screenList) {
                 foreach ($v in $viewports) {
-                    $ctx = Wait-Task ($browser.NewContextAsync([Microsoft.Playwright.BrowserNewContextOptions]@{
+                    $ctxOptions = [Microsoft.Playwright.BrowserNewContextOptions]@{
                         ViewportSize = [Microsoft.Playwright.ViewportSize]@{ Width = $v.W; Height = $v.H }
                         IsMobile = $v.Mobile; HasTouch = $v.Mobile; DeviceScaleFactor = 1
                         ReducedMotion = $(if ($s.Click) { [Microsoft.Playwright.ReducedMotion]::NoPreference } else { [Microsoft.Playwright.ReducedMotion]::Reduce })
-                    }))
+                    }
+                    if ($FakeUser) {
+                        $headers = [System.Collections.Generic.Dictionary[string, string]]::new()
+                        $headers['X-Fake-User'] = 'screenshot'
+                        $ctxOptions.ExtraHTTPHeaders = $headers
+                    }
+                    $ctx = Wait-Task ($browser.NewContextAsync($ctxOptions))
                     try {
                         $page = Wait-Task ($ctx.NewPageAsync())
                         Wait-Task ($page.GotoAsync("http://localhost:$Port$($s.Route)", [Microsoft.Playwright.PageGotoOptions]@{ WaitUntil = [Microsoft.Playwright.WaitUntilState]::Load; Timeout = 60000 })) | Out-Null

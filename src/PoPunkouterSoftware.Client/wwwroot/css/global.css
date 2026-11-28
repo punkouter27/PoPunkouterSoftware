@@ -70,9 +70,50 @@
     text-decoration: none;
 }
 
-.global-tile h2 {
+.global-tile h2,
+.global-tile h3 {
     margin: 0;
     font-size: var(--po-text-md);
+}
+
+/* Hub: one freshness line under the title, tools in labelled groups, the rest folded. */
+.global-fresh-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+    margin: var(--po-space-2) 0 0;
+}
+
+.global-group {
+    margin: var(--po-space-4) 0;
+}
+
+.global-group h2 {
+    margin: 0 0 var(--po-space-2);
+}
+
+.global-group-hint {
+    color: var(--po-text-muted);
+    font-size: var(--po-text-xs);
+    font-weight: 400;
+}
+
+.global-folds {
+    display: grid;
+    gap: var(--po-space-2);
+}
+
+.global-folds > details > summary {
+    cursor: pointer;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+}
+
+.global-folds > details[open] > summary {
+    margin-bottom: var(--po-space-3);
 }
 
 .global-tile .v {
@@ -461,6 +502,9 @@
 .global-item.is-attention { border-left-color: var(--po-warning); }
 .global-attention { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: var(--po-text-sm); }
 .global-attention li { display: flex; gap: 8px; align-items: baseline; }
+.global-attention li > a { min-width: 0; overflow-wrap: anywhere; }
+.global-attention-more { margin-top: var(--po-space-2); }
+.global-attention-more > summary { cursor: pointer; font-size: var(--po-text-sm); color: var(--po-text-muted); }
 .global-delta { margin-top: 2px; font-size: var(--po-text-xs); color: var(--po-text-muted); }
 .global-delta.is-bad, .global-delta.is-good { color: var(--po-text); font-weight: 600; }
 .global-delta.is-bad::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--po-danger); }
