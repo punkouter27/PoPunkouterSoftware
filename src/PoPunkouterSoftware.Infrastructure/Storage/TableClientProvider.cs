@@ -1,4 +1,5 @@
 using Azure;
+using Azure.Core;
 using Azure.Data.Tables;
 using Azure.Identity;
 using Microsoft.Extensions.Configuration;
@@ -7,15 +8,10 @@ using Microsoft.Extensions.Logging;
 namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
-/// Shared bootstrap for the app's Table Storage client: lazy creation, a single-flight lock,
-/// a failure cooldown so a storage outage does not stampede, and recovery when the table has
-/// been deleted underneath a running app.
-///
-/// <para>Extracted when a third store (<see cref="UptimeSampleStore"/>) needed the same
-/// ~80 lines the (since deleted) snooze store already carried. <see cref="AzureReportStore"/>
-/// deliberately keeps its own copy for now: it layers a local-file fallback and gzip
-/// handling on top, and rewiring the app's most load-bearing store was not worth the risk
-/// of this change.</para>
+/// The app's Table Storage client: connection string (Azurite, tests) or endpoint + managed identity
+/// (Azure), cached through <see cref="CachedStorageClient{T}"/>, with recovery when the table has been
+/// deleted underneath a running app. Used by <see cref="AzureReportStore"/>, <see cref="UptimeSampleStore"/>
+/// and the Table Storage health check.
 ///
 /// <para>Register as a singleton per logical owner — the cooldown and cached client are
 /// per-instance state.</para>
@@ -27,16 +23,8 @@ public sealed class TableClientProvider : IDisposable
     private readonly IConfiguration _config;
     private readonly ILogger _logger;
     private readonly string _owner;
-
-    private TableClient? _cachedClient;
-    private readonly SemaphoreSlim _clientLock = new(1, 1);
-
-    public void Dispose() => _clientLock.Dispose();
-
-    // When client creation fails (storage outage), short-circuit for a cooldown window instead
-    // of serializing every request behind the semaphore while each pays a full connect timeout.
-    private DateTimeOffset _lastClientFailureAt = DateTimeOffset.MinValue;
-    private static readonly TimeSpan ClientRetryCooldown = TimeSpan.FromSeconds(30);
+    private readonly TokenCredential? _credential;
+    private readonly CachedStorageClient<TableClient> _client;
 
     /// <summary>
     /// Ceiling on the one-time CreateIfNotExists probe, shared by every storage bootstrap here.
@@ -47,72 +35,30 @@ public sealed class TableClientProvider : IDisposable
     public static readonly TimeSpan BootstrapTimeout = TimeSpan.FromSeconds(10);
 
     /// <param name="owner">Names the caller in log messages ("uptime samples").</param>
-    public TableClientProvider(IConfiguration config, ILogger logger, string owner)
+    /// <param name="credential">The app's shared credential; a fresh DefaultAzureCredential when omitted.</param>
+    public TableClientProvider(IConfiguration config, ILogger logger, string owner, TokenCredential? credential = null)
     {
         _config = config;
         _logger = logger;
         _owner = owner;
+        _credential = credential;
+        _client = new CachedStorageClient<TableClient>(CreateAsync, logger, owner);
     }
+
+    public void Dispose() => _client.Dispose();
 
     /// <summary>The table client, or null when storage is unavailable or unconfigured.</summary>
-    public async Task<TableClient?> GetAsync(CancellationToken ct)
-    {
-        if (_cachedClient is not null)
-            return _cachedClient;
-
-        // Storage is down or misconfigured: don't stampede — one caller retries per cooldown.
-        if (DateTimeOffset.UtcNow - _lastClientFailureAt < ClientRetryCooldown)
-            return null;
-
-        await _clientLock.WaitAsync(ct);
-        try
-        {
-            if (_cachedClient is not null)
-                return _cachedClient;
-            if (DateTimeOffset.UtcNow - _lastClientFailureAt < ClientRetryCooldown)
-                return null;
-
-            _cachedClient = await CreateAsync(ct);
-            if (_cachedClient is null)
-                _lastClientFailureAt = DateTimeOffset.UtcNow;
-            return _cachedClient;
-        }
-        catch (Exception ex)
-        {
-            _lastClientFailureAt = DateTimeOffset.UtcNow;
-            _logger.LogWarning("Table Storage unavailable for {Owner}. Reason: {Reason}", _owner, ex.Message);
-            return null;
-        }
-        finally
-        {
-            _clientLock.Release();
-        }
-    }
+    public Task<TableClient?> GetAsync(CancellationToken ct) => _client.GetAsync(ct);
 
     /// <summary>
     /// Recreates the table after a TableNotFound. Callers treat the triggering operation as
     /// failed-but-retryable rather than surfacing a 500.
     /// </summary>
-    public async Task RecoverMissingTableAsync(CancellationToken ct)
+    public Task RecoverMissingTableAsync(CancellationToken ct)
     {
         _logger.LogInformation(
             "Azure report table was missing. Recreating it so {Owner} reads/writes can continue.", _owner);
-
-        await _clientLock.WaitAsync(ct);
-        try
-        {
-            _cachedClient = await CreateAsync(ct);
-        }
-        catch (Exception ex)
-        {
-            _cachedClient = null;
-            _lastClientFailureAt = DateTimeOffset.UtcNow;
-            _logger.LogWarning(ex, "Could not recreate missing Azure report table for {Owner}", _owner);
-        }
-        finally
-        {
-            _clientLock.Release();
-        }
+        return _client.RecreateAsync(ct);
     }
 
     private async Task<TableClient?> CreateAsync(CancellationToken ct)
@@ -132,7 +78,7 @@ public sealed class TableClientProvider : IDisposable
             if (string.IsNullOrWhiteSpace(endpoint))
                 return null;
 
-            serviceClient = new TableServiceClient(new Uri(endpoint), new DefaultAzureCredential());
+            serviceClient = new TableServiceClient(new Uri(endpoint), _credential ?? new DefaultAzureCredential());
         }
 
         var tableClient = serviceClient.GetTableClient(tableName);
