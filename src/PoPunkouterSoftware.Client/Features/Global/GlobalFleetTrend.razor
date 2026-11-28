@@ -15,22 +15,20 @@
             @foreach (var metric in Metrics)
             {
                 var key = metric.Key;
-                <button type="button" class="global-chip @(_metric == key ? "is-on" : null)" @onclick="() => _metric = key">@metric.Label</button>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_metric == key ? "is-on" : null)}")" Click="() => _metric = key">@metric.Label</RadzenButton>
             }
         </div>
-        <svg class="global-chart" viewBox="0 0 760 240" role="img" aria-label="@ChartSummary">
-            <line class="axis" x1="56" y1="200" x2="736" y2="200" />
-            <line class="axis" x1="56" y1="20" x2="56" y2="200" />
-            <text class="label" x="56" y="216">@Stamp(home.Trend[0].When)</text>
-            <text class="label" x="640" y="216">@Stamp(home.Trend[^1].When)</text>
-            <text class="label" x="4" y="24">@FormatMetric(ChartMax)</text>
-            <text class="label" x="4" y="204">@FormatMetric(ChartMin)</text>
-            <polyline class="line" points="@ChartPoints" />
-            @foreach (var dot in ChartDots)
-            {
-                <circle class="dot" cx="@Coord(dot.X)" cy="@Coord(dot.Y)" r="3"><title>@dot.Title</title></circle>
-            }
-        </svg>
+        @* A date axis, so point spacing still reflects elapsed time between crawls. *@
+        <RadzenChart class="global-chart" aria-hidden="true">
+            <RadzenLineSeries TItem="TrendPoint" Data="@ChartData" CategoryProperty="When" ValueProperty="Value"
+                              Title="@Metrics.First(m => m.Key == _metric).Label">
+                <RadzenMarkers MarkerType="MarkerType.Circle" Size="5" />
+            </RadzenLineSeries>
+            <RadzenCategoryAxis FormatString="{0:MMM d}" />
+            <RadzenValueAxis Min="@ChartMin" Max="@ChartMax" Formatter="@(v => FormatMetric(Convert.ToDouble(v, CultureInfo.InvariantCulture)))" />
+            <RadzenLegend Visible="false" />
+        </RadzenChart>
+        <p class="app-sr-only">@ChartSummary</p>
         <p class="global-note">Point spacing reflects elapsed time, over @home.Trend.Count crawls. RL history is on the <a href="/global/rl?view=progress">RL dashboard</a>.</p>
         <div class="global-delta is-@DiskTone">@DiskText</div>
     </section>
@@ -42,7 +40,6 @@
 
     private sealed record Metric(string Key, string Label);
 
-    private sealed record Dot(double X, double Y, string Title);
 
     private static readonly Metric[] Metrics =
     [
@@ -84,29 +81,14 @@
 
     private double ChartMin => _metric == "disk" || _metric == "brains" ? Math.Floor(_home!.Trend.Min(Value) * 0.9) : 0;
 
-    private IEnumerable<Dot> ChartDots
-    {
-        get
-        {
-            var trend = _home!.Trend;
-            var first = trend[0].When ?? DateTimeOffset.MinValue;
-            var span = Math.Max(1, ((trend[^1].When ?? first) - first).TotalSeconds);
-            var (min, max) = (ChartMin, ChartMax);
-            foreach (var point in trend)
-            {
-                var x = 56 + 680 * (((point.When ?? first) - first).TotalSeconds / span);
-                var y = 200 - 180 * ((Value(point) - min) / (max - min));
-                yield return new Dot(x, y, $"{Stamp(point.When)}: {FormatMetric(Value(point))}");
-            }
-        }
-    }
-
-    private string ChartPoints => string.Join(" ", ChartDots.Select(d => $"{Coord(d.X)},{Coord(d.Y)}"));
+    /// <summary>The crawls with a timestamp, for the chosen metric.</summary>
+    private List<TrendPoint> ChartData =>
+        _home!.Trend.Where(p => p.When is not null).Select(p => new TrendPoint(p.When!.Value.LocalDateTime, Value(p))).ToList();
 
     private string ChartSummary =>
-        $"{Metrics.First(m => m.Key == _metric).Label} per crawl, from {FormatMetric(Value(_home!.Trend[0]))} to {FormatMetric(Value(_home.Trend[^1]))}";
+        $"{Metrics.First(m => m.Key == _metric).Label} per crawl, from {FormatMetric(Value(_home!.Trend[0]))} on {Stamp(_home.Trend[0].When)} " +
+        $"to {FormatMetric(Value(_home.Trend[^1]))} on {Stamp(_home.Trend[^1].When)}";
 
-    private static string Coord(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
 
     private (string Text, string Tone) Disk
     {

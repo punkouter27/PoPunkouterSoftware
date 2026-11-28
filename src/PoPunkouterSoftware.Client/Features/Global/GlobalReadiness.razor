@@ -7,6 +7,7 @@
 @inject PortfolioApiClient Api
 @inject LocalHelperClient Helper
 @inject IJSRuntime JS
+@inject ClipboardService Clipboard
 
 <PageTitle>Ship board · PoPunkouterSoftware</PageTitle>
 
@@ -33,35 +34,35 @@
     }
     else if (_error is not null)
     {
-        <div class="global-error" role="alert">@_error</div>
+        <ErrorRetryBanner Title="The ship board could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
     else if (_board is null || _board.Apps.Count == 0)
     {
-        <p class="app-empty-state">No apps in the snapshot yet. Run <code>python scripts/global/build_global_data.py --only fleet</code>.</p>
+        <EmptyState>No apps in the snapshot yet. Run <code>python scripts/global/build_global_data.py --only fleet</code>.</EmptyState>
     }
     else
     {
         <LocalHelperBar OnChanged="StateHasChanged" />
 
         <div class="global-toolbar" role="group" aria-label="Filter and save">
-            <button type="button" class="global-chip @(_filter == "all" ? "is-on" : null)" aria-pressed="@Pressed("all")" @onclick='() => _filter = "all"'>All (@_board.Apps.Count)</button>
-            <button type="button" class="global-chip @(_filter == "rl" ? "is-on" : null)" aria-pressed="@Pressed("rl")" @onclick='() => _filter = "rl"'>RL games</button>
-            <button type="button" class="global-chip @(_filter == "apps" ? "is-on" : null)" aria-pressed="@Pressed("apps")" @onclick='() => _filter = "apps"'>Apps &amp; tools</button>
-            <button type="button" class="global-chip" @onclick="CopyJson">Copy JSON</button>
+            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_filter == "all" ? "is-on" : null)}")" aria-pressed="@Pressed("all")" Click='() => _filter = "all"'>All (@_board.Apps.Count)</RadzenButton>
+            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_filter == "rl" ? "is-on" : null)}")" aria-pressed="@Pressed("rl")" Click='() => _filter = "rl"'>RL games</RadzenButton>
+            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_filter == "apps" ? "is-on" : null)}")" aria-pressed="@Pressed("apps")" Click='() => _filter = "apps"'>Apps &amp; tools</RadzenButton>
+            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="CopyJson">Copy JSON</RadzenButton>
             @if (Helper.IsConnected)
             {
-                <button type="button" class="global-chip" disabled="@_busy" @onclick="Save">Save to config</button>
-                <button type="button" class="global-chip" disabled="@(_busy || !_savedOnPc)" @onclick="Push"
-                        title="@(_savedOnPc ? "Commit and push readiness.json (no crawl)" : "Save to config first")">Push to the live site</button>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="Save">Save to config</RadzenButton>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || !_savedOnPc)" Click="Push"
+                        title="@(_savedOnPc ? "Commit and push readiness.json (no crawl)" : "Save to config first")">Push to the live site</RadzenButton>
             }
             @if (_dirty)
             {
-                <span class="global-tone is-warn" role="status">unsaved changes</span>
-                <button type="button" class="global-chip" @onclick="Discard">Discard my edits</button>
+                <SeverityBadge Tone="StatusTone.Warn" Text="unsaved changes" role="status" />
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="Discard">Discard my edits</RadzenButton>
             }
             else if (_savedOnPc)
             {
-                <span class="global-tone is-good" role="status">saved on the PC</span>
+                <SeverityBadge Tone="StatusTone.Good" Text="saved on the PC" role="status" />
             }
         </div>
 
@@ -96,11 +97,11 @@
                                     var key = item.Key;
                                     var value = edit.Checklist.GetValueOrDefault(key);
                                     <li>
-                                        <button type="button" class="rb-ck @(value == true ? "is-yes" : value == false ? "is-no" : null)"
+                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain rb-ck {(value == true ? "is-yes" : value == false ? "is-no" : null)}")"
                                                 aria-label="@($"{item.Label}: {Word(value)}. Activate to change.")"
-                                                @onclick="() => Cycle(name, key)">
+                                                Click="() => Cycle(name, key)">
                                             <i aria-hidden="true">@(value == true ? "✓" : value == false ? "✕" : "")</i>@item.Label
-                                        </button>
+                                        </RadzenButton>
                                     </li>
                                 }
                             </ul>
@@ -109,23 +110,19 @@
                                 {
                                     <a href="@live" target="_blank" rel="noopener noreferrer">live ↗</a>
                                 }
-                                <span class="global-tone is-@(app.Ci == "success" ? "good" : app.Ci == "failure" ? "bad" : "muted")">CI @(string.IsNullOrEmpty(app.Ci) ? "–" : app.Ci)</span>
+                                <SeverityBadge Tone="@(app.Ci == "success" ? StatusTone.Good : app.Ci == "failure" ? StatusTone.Bad : StatusTone.Muted)" Text="@($"CI {(string.IsNullOrEmpty(app.Ci) ? "–" : app.Ci)}")" />
                             </div>
-                            <label class="app-sr-only" for="@($"stage-{name}")">Stage for @name</label>
-                            <select id="@($"stage-{name}")" class="global-search rb-select" value="@(edit.Stage ?? "")" @onchange="e => SetStage(name, e.Value?.ToString())">
-                                <option value="">Auto: @GlobalReadinessRules.Label(suggested)</option>
-                                @foreach (var option in GlobalReadinessRules.Stages)
-                                {
-                                    <option value="@option">@GlobalReadinessRules.Label(option)</option>
-                                }
-                            </select>
+                            <RadzenLabel class="app-sr-only" Component="@($"stage-{name}")" Text="@($"Stage for {name}")" />
+                            <RadzenDropDown TValue="string" Name="@($"stage-{name}")" class="global-select rb-select"
+                                            Data="@StageChoices(suggested)" TextProperty="Text" ValueProperty="Value"
+                                            Value="@(edit.Stage ?? "")" Change="@(v => SetStage(name, v as string))" />
                             @if (edit.Stage is null)
                             {
                                 <div class="rb-why">suggested: @why</div>
                             }
-                            <label class="app-sr-only" for="@($"notes-{name}")">Notes for @name</label>
-                            <textarea id="@($"notes-{name}")" class="global-search rb-notes" placeholder="notes / what's left"
-                                      value="@edit.Notes" @onchange="e => SetNotes(name, e.Value?.ToString())"></textarea>
+                            <RadzenLabel class="app-sr-only" Component="@($"notes-{name}")" Text="@($"Notes for {name}")" />
+                            <RadzenTextArea Name="@($"notes-{name}")" class="global-search rb-notes" Placeholder="notes / what's left"
+                                            Value="@edit.Notes" Change="@((string v) => SetNotes(name, v))" />
                         </article>
                     }
                 </section>
@@ -138,7 +135,7 @@
             {
                 <li>
                     <strong>@app.Name</strong>
-                    <span class="global-tone is-info">@GlobalReadinessRules.Label(stage)</span>
+                    <SeverityBadge Tone="StatusTone.Info" Text="@($"{GlobalReadinessRules.Label(stage)}")" />
                     <span class="global-count">@done/@app.Total checklist</span>
                     <span class="global-note">@(_edits[app.Name].Notes is { Length: > 0 } notes ? notes : Suggest(app, _edits[app.Name]).Why)</span>
                 </li>
@@ -169,6 +166,11 @@
     private string _filter = "all";
 
     private string Pressed(string key) => _filter == key ? "true" : "false";
+
+    /// <summary>"Auto: (suggested)" first, then every stage.</summary>
+    private static IEnumerable<Choice> StageChoices(string suggested) =>
+        GlobalReadinessRules.Stages.Select(s => new Choice(s, GlobalReadinessRules.Label(s)))
+            .Prepend(new Choice("", $"Auto: {GlobalReadinessRules.Label(suggested)}"));
 
     private static string Word(bool? value) => value switch
     {
@@ -304,15 +306,7 @@
     private async Task CopyJson()
     {
         var json = ExportIndented();
-        bool copied;
-        try
-        {
-            copied = await JS.InvokeAsync<bool>("copyToClipboard", json);
-        }
-        catch (JSException)
-        {
-            copied = false;
-        }
+        var copied = await Clipboard.CopyAsync(json);
 
         _output = copied
             ? "Copied readiness.json. Paste it into src/PoPunkouterSoftware.Api/App_Data/global/config/readiness.json."
@@ -373,6 +367,14 @@
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadAsync();
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));

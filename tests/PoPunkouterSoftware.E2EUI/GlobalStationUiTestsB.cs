@@ -126,8 +126,8 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await items.Nth(1).GetByRole(AriaRole.Button, new() { NameRegex = new("^Move .* up$") }).ClickAsync();
         (await items.Nth(0).Locator(".queue-item-name strong").InnerTextAsync()).Should().EndWith(secondName[3..]);
 
-        await items.Nth(0).Locator("input[type=number]").FillAsync("2.5");
-        await items.Nth(0).Locator("input[type=number]").PressAsync("Tab");
+        await items.Nth(0).Locator(".rz-numeric input").FillAsync("2.5");
+        await items.Nth(0).Locator(".rz-numeric input").PressAsync("Tab");
 
         var download = await page.RunAndWaitForDownloadAsync(() =>
             page.GetByRole(AriaRole.Button, new() { Name = "Download queue JSON" }).ClickAsync());
@@ -202,7 +202,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}{path}", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
         await Assertions.Expect(page.GetByText("This PC is connected")).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator(".global-kpi").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator(".app-kpi").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
         if (path.EndsWith("queue", StringComparison.Ordinal))
             await page.Locator(".queue-catalog button.queue-add").First.ClickAsync();
         (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1, $"{path} must not scroll sideways on a phone");
@@ -220,27 +220,27 @@ public class GlobalStationUiTestsB : IAsyncLifetime
 
         var rows = page.Locator(".vault-table tbody tr");
         await Assertions.Expect(rows.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        (await page.Locator(".global-kpi").CountAsync()).Should().Be(7);
+        (await page.Locator(".app-kpi").CountAsync()).Should().Be(7);
         var before = await rows.CountAsync();
 
         var card = page.Locator(".vault-sockcard").First;
         await Assertions.Expect(card).ToBeVisibleAsync();
         var socket = (await card.Locator(".vault-sock").InnerTextAsync()).Trim();
         await card.ClickAsync();
-        await Assertions.Expect(page.Locator("select[aria-label='Filter by socket']")).ToHaveValueAsync(socket);
+        await Assertions.Expect(RadzenUi.Label(page.Locator(".vault-socket"))).ToContainTextAsync(socket);
         var sockets = await page.Locator(".vault-table tbody tr .vault-sock").AllInnerTextsAsync();
         sockets.Should().NotBeEmpty().And.OnlyContain(s => s.Trim() == socket);
         (await rows.CountAsync()).Should().BeLessThanOrEqualTo(before);
         await CaptureAsync(page, "global-vault-desktop.png");
 
         // Critics are hidden until "policies only" is cleared.
-        await page.Locator("select[aria-label='Filter by socket']").SelectOptionAsync("");
+        await RadzenUi.PickAsync(page, page.Locator(".vault-socket"), "All sockets");
         var policiesOnly = await rows.CountAsync();
-        await page.GetByLabel("policies only (hide critics)").UncheckAsync();
+        await page.Locator("label[for='vault-policies']").ClickAsync();
         (await rows.CountAsync()).Should().BeGreaterThanOrEqualTo(policiesOnly);
 
         await page.GetByRole(AriaRole.Tab, new() { Name = "Bodies (MJCF)" }).ClickAsync();
-        await Assertions.Expect(page.Locator("table caption:text('MuJoCo bodies in the fleet')")).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator(".vault-bodies")).ToHaveCountAsync(1);
         await page.GetByLabel("Search bodies").FillAsync("g1");
         await Assertions.Expect(page.Locator("tbody tr").First).ToBeVisibleAsync();
         await context.CloseAsync();
@@ -291,9 +291,9 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         push.GetProperty("noCrawl").GetBoolean().Should().BeTrue();
 
         await firstRow.GetByRole(AriaRole.Button, new() { Name = "Import…" }).ClickAsync();
-        var target = page.Locator(".vault-import select");
-        await target.SelectOptionAsync(new SelectOptionValue { Index = 1 });
-        var targetRepo = await target.InputValueAsync();
+        var target = page.Locator(".vault-import .vault-import-target");
+        await RadzenUi.PickAsync(page, target, 0);
+        var targetRepo = (await RadzenUi.Label(target).InnerTextAsync()).Trim();
         await page.GetByRole(AriaRole.Button, new() { Name = "Check fit (copies nothing)" }).ClickAsync();
         await Assertions.Expect(page.Locator(".global-output")).ToContainTextAsync("helper reply: done");
 

@@ -113,23 +113,9 @@ public partial class AzureDashboard
         await JS.InvokeVoidAsync("downloadTextFile", filename, json, "application/json");
     }
 
-    private async Task CopyText(string text)
-    {
-        bool copied;
-        try
-        {
-            copied = await JS.InvokeAsync<bool>("copyToClipboard", text);
-        }
-        catch (JSException)
-        {
-            copied = false;
-        }
-
-        if (copied)
-            Notify.Success("Copied", "Azure CLI command copied to the clipboard.");
-        else
-            Notify.Error("Copy failed", "The clipboard is unavailable — copy the command manually.");
-    }
+    private Task CopyText(string text) =>
+        Clipboard.CopyAndNotifyAsync(text, "Azure CLI command copied to the clipboard.",
+            "The clipboard is unavailable — copy the command manually.");
 
     private async Task RestartSiteAsync(PriorityQueueItem item)
     {

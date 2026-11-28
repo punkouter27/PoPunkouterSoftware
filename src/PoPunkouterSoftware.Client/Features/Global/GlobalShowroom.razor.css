@@ -14,7 +14,8 @@
     border-radius: var(--po-radius);
 }
 
-.sr-hero {
+::deep .rz-button.sr-hero,
+.sr-hero.is-empty {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -33,13 +34,13 @@
     font-size: var(--po-text-sm);
 }
 
-.sr-hero:focus-visible,
-.sr-thumb:focus-visible {
+::deep .rz-button.sr-hero:focus-visible,
+::deep .rz-button.sr-thumb:focus-visible {
     outline: 2px solid var(--po-accent);
     outline-offset: -2px;
 }
 
-.sr-hero ::deep .sr-img {
+::deep .sr-hero .sr-img {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -81,7 +82,7 @@
     overflow-x: auto;
 }
 
-.sr-thumb {
+::deep .rz-button.sr-thumb {
     flex: 0 0 auto;
     width: 56px;
     height: 36px;
@@ -93,16 +94,16 @@
     cursor: pointer;
 }
 
-.sr-thumb ::deep .sr-img {
+::deep .sr-thumb .sr-img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     opacity: 0.8;
 }
 
-.sr-thumb:hover ::deep .sr-img { opacity: 1; }
+::deep .sr-thumb:hover .sr-img { opacity: 1; }
 
-.sr-thumb ::deep .sr-missing {
+::deep .sr-thumb .sr-missing {
     font-size: 0;
 }
 

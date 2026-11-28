@@ -5,7 +5,7 @@
 
 <div class="diag-row po-diag__card" data-check="@Check.Name">
     <h3 class="diag-row__name">@Check.Label</h3>
-    <span class="po-badge po-badge--@Diag.Tone(Check.Status)">@Check.Status</span>
+    <SeverityBadge Tone="@Diag.Tone(Check.Status)" Text="@Check.Status" />
     <p class="diag-row__purpose">@Check.Purpose</p>
     <p class="diag-row__summary">
         @if (Check.Problem is not null)

@@ -90,9 +90,9 @@
         {
             @if (report.TotalSignIns == 0)
             {
-                <div class="app-empty-state">
+                <EmptyState>
                     Nobody has signed in to any Po app in the last @report.WindowDays days.
-                </div>
+                </EmptyState>
             }
             else
             {

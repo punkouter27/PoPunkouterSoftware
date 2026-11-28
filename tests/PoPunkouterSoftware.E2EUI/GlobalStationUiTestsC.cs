@@ -229,7 +229,7 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         var repo = (await app.Locator(".rb-hd strong").InnerTextAsync()).Trim();
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Save to config" })).ToHaveCountAsync(0);
 
-        await app.Locator("select").SelectOptionAsync("shipped");
+        await RadzenUi.PickAsync(page, app.Locator(".rb-select"), "Shipped");
         var shipped = page.GetByRole(AriaRole.Region, new() { Name = "Shipped" });
         await Assertions.Expect(shipped.Locator(".rb-app").Filter(new() { HasText = repo })).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".rb-closest li").First).ToBeVisibleAsync();

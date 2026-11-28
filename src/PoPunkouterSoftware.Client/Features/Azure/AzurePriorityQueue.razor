@@ -22,7 +22,7 @@
             {
                 <article class="azure-attention-item" @key="@($"{item.Source}|{item.Item}")">
                     <div class="azure-item-heading">
-                        <SeverityBadge Text="@item.Actionability" Style="@BadgeFor(item.Actionability)" />
+                        <SeverityBadge Text="@item.Actionability" Tone="@ToneFor(item.Actionability)" />
                         <strong>@item.Item</strong>
                         <span class="azure-attention-reason">@item.Reason</span>
                         <span class="azure-impact-score">Impact @item.ImpactScore</span>
@@ -80,7 +80,7 @@
 
     /// <summary>Maps an actionability tier to its badge style. Supplied by the page so the
     /// mapping stays in one place (AzureDashboard.Presentation) rather than forking here.</summary>
-    [Parameter, EditorRequired] public Func<string?, BadgeStyle> BadgeFor { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<string?, StatusTone> ToneFor { get; set; } = default!;
 
     [Parameter] public EventCallback<string> OnCopyCommand { get; set; }
 

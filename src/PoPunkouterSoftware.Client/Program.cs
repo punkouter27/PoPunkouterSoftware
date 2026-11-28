@@ -37,6 +37,7 @@ builder.Services.AddScoped<IValidator<AiTriageAdHocRequest>, AiTriageAdHocReques
 // ─── Radzen UI services ───────────────────────────────────────────────────────
 builder.Services.AddRadzenComponents();   // registers DialogService and NotificationService
 builder.Services.AddScoped<DialogNotificationHelper>();
+builder.Services.AddScoped<ClipboardService>();
 
 var host = builder.Build();
 

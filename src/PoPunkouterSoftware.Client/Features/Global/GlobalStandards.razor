@@ -31,11 +31,11 @@
     }
     else if (_error is not null)
     {
-        <div class="global-error" role="alert">@_error</div>
+        <ErrorRetryBanner Title="The standards could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
     else if (_standards is null || _standards.Documents.Count == 0)
     {
-        <p class="app-empty-state">No documents yet. Run <code>python scripts/global/build_global_data.py --only standards</code>.</p>
+        <EmptyState>No documents yet. Run <code>python scripts/global/build_global_data.py --only standards</code>.</EmptyState>
     }
     else
     {
@@ -73,6 +73,14 @@
     {
         var match = System.Text.RegularExpressions.Regex.Match(new Uri(Nav.Uri).Query, @"[?&]open=([a-z-]+)");
         _open = match.Success ? match.Groups[1].Value : null;
+        await LoadAsync();
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));

@@ -10,7 +10,8 @@
 @* The hub that GLOBAL/index.html was, cut to what you read first: how fresh the data is, three
    numbers that change (each opens the page behind it), and what needs attention. The tabs above
    are the menu, so there is no tile grid. Trends moved to Fleet → What changed and benchmarks to
-   RL → Benchmarks; the control panel, reports and glossary stay folded at the bottom.
+   RL → Benchmarks; the control panel and glossary stay folded at the bottom (the reports and
+   standards it used to list are the RL and Reference tabs).
    Everything is computed by /api/global/home from the committed snapshot; the control panel
    talks to the local helper. *@
 <main id="main-content" class="app-page global-page" tabindex="-1">
@@ -20,8 +21,8 @@
         @if (_home is not null && _summary is not null)
         {
             <p class="global-fresh-line" aria-label="Data freshness">
-                <span class="global-tone is-@AgeTone(_home.FleetGenerated)">Repos crawled @GlobalFormat.Ago(_home.FleetGenerated)</span>
-                <span class="global-tone is-@AgeTone(_home.RlRecorded)">RL snapshot @GlobalFormat.Ago(_home.RlRecorded)</span>
+                <SeverityBadge Tone="@AgeTone(_home.FleetGenerated)" Text="@($"Repos crawled {GlobalFormat.Ago(_home.FleetGenerated)}")" />
+                <SeverityBadge Tone="@AgeTone(_home.RlRecorded)" Text="@($"RL snapshot {GlobalFormat.Ago(_home.RlRecorded)}")" />
                 <span class="global-stamp">@_summary.RlCount RL games · @(_summary.RepoCount - _summary.RlCount) apps &amp; tools · refreshed daily at 07:00</span>
             </p>
         }
@@ -33,37 +34,32 @@
     }
     else if (_error is not null)
     {
-        <div class="global-error" role="alert">@_error</div>
+        <ErrorRetryBanner Title="The fleet summary could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
     else if (_summary is null || _home is null || _summary.RepoCount == 0)
     {
-        <p class="app-empty-state">No snapshot yet. Run <code>python scripts/global/build_global_data.py</code> on the workspace machine.</p>
+        <EmptyState>No snapshot yet. Run <code>python scripts/global/build_global_data.py</code> on the workspace machine.</EmptyState>
     }
     else
     {
         <section class="global-kpis" aria-label="Fleet totals">
-            <a class="global-kpi is-link" href="/global/fleet?filter=ci">
-                <div class="v">@_summary.CiFailing</div>
-                <div class="l">CI runs not passing</div>
+            <KpiTile Href="/global/fleet?filter=ci" Value="@($"{_summary.CiFailing}")" Label="CI runs not passing">
                 @Delta(_home.Now.CiFailing, _home.Previous?.CiFailing, badWhenUp: true)
-            </a>
-            <a class="global-kpi is-link" href="/global/fleet?filter=dirty">
-                <div class="v">@_summary.DirtyRepos</div>
-                <div class="l">repos with uncommitted work</div>
+            </KpiTile>
+            <KpiTile Href="/global/fleet?filter=dirty" Value="@($"{_summary.DirtyRepos}")" Label="repos with uncommitted work">
                 @Delta(_home.Now.Dirty, _home.Previous?.Dirty, badWhenUp: true)
-            </a>
-            <a class="global-kpi is-link" href="/global/vault">
-                <div class="v">@GlobalFormat.Number(_summary.BrainCount)</div>
-                <div class="l">.onnx brains on disk (@GlobalFormat.Number(_summary.ShippedBrainCount) shipped)</div>
+            </KpiTile>
+            <KpiTile Href="/global/vault" Value="@GlobalFormat.Number(_summary.BrainCount)"
+                     Label="@($".onnx brains on disk ({GlobalFormat.Number(_summary.ShippedBrainCount)} shipped)")">
                 @Delta(_home.Now.Brains, _home.Previous?.Brains, badWhenUp: false)
-            </a>
+            </KpiTile>
         </section>
 
         <section class="global-item is-attention" aria-label="Needs attention">
             <div class="text"><strong>Needs attention</strong></div>
             @if (_home.Attention.Count == 0)
             {
-                <p><span class="global-tone is-good">all clear</span> No failing CI and nothing uncommitted.</p>
+                <p><SeverityBadge Tone="StatusTone.Good" Text="all clear" /> No failing CI and nothing uncommitted.</p>
             }
             else
             {
@@ -76,7 +72,7 @@
                 }
                 else
                 {
-                    <p><span class="global-tone is-good">nothing broken</span> No failing CI.</p>
+                    <p><SeverityBadge Tone="StatusTone.Good" Text="nothing broken" /> No failing CI.</p>
                 }
                 @if (rest.Count > 0)
                 {
@@ -95,9 +91,9 @@
                 @if (Helper.IsConnected)
                 {
                     <div class="global-actions">
-                        <button type="button" class="global-chip" disabled="@_busy" @onclick="() => Refresh(push: true)">⟳ Update everything (crawl, commit, push)</button>
-                        <button type="button" class="global-chip" disabled="@_busy" @onclick="() => Refresh(push: false)">⟳ Crawl only</button>
-                        <button type="button" class="global-chip" disabled="@_busy" @onclick="OpenRepo">Open PoPunkouterSoftware in VS Code</button>
+                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => Refresh(push: true)">⟳ Update everything (crawl, commit, push)</RadzenButton>
+                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => Refresh(push: false)">⟳ Crawl only</RadzenButton>
+                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="OpenRepo">Open PoPunkouterSoftware in VS Code</RadzenButton>
                         <a class="global-chip" href="/global/pc">More on Run → This PC →</a>
                     </div>
                 }
@@ -105,19 +101,6 @@
                 {
                     <pre class="global-code global-output" role="status" aria-live="polite"><code>@_output</code></pre>
                 }
-            </details>
-
-            <details class="global-item">
-                <summary><strong>Reports &amp; prompts</strong> <span class="global-note">RL reports, standards and saved audit prompts</span></summary>
-                <ul class="global-track">
-                    <li><a href="/global/rl?view=overview"><strong>RL comparison, triage &amp; portability</strong></a><span>what to train next, 0–10 skill scores</span></li>
-                    <li><a href="/global/rl?view=progress"><strong>RL progress over time</strong></a><span>brains and speed over time, run-over-run deltas</span></li>
-                    <li><a href="/global/rl?view=benchmarks"><strong>RL benchmarks</strong></a><span>latest attempt, speed per repo, data-quality flags</span></li>
-                    <li><a href="/global/standards?open=portability-contract"><strong>Cross-platform standards (Unity ↔ Unreal)</strong></a><span>MJCF body rules, obs→act sockets, ONNX opset 17 &amp; parity gates</span></li>
-                    <li><a href="/global/standards?open=rl-prompt"><strong>RL audit prompt</strong></a><span>saved prompt</span></li>
-                    <li><a href="/global/standards?open=blazor-standards"><strong>Blazor &amp; .NET standards</strong></a><span>shared architecture, UI and CI conventions</span></li>
-                    <li><a href="/global/standards?open=blazor-prompt"><strong>Blazor audit prompt</strong></a><span>saved prompt</span></li>
-                </ul>
             </details>
 
             <details class="global-item">
@@ -159,26 +142,26 @@
             @foreach (var item in items)
             {
                 <li>
-                    <span class="global-tone is-@SeverityTone(item.Severity)">@item.Severity</span>
+                    <SeverityBadge Tone="@SeverityTone(item.Severity)" Text="@($"{item.Severity}")" />
                     <a href="@item.Href">@item.Text</a>
                 </li>
             }
         </ul>
     };
 
-    private static string AgeTone(DateTimeOffset? when) => when switch
+    private static StatusTone AgeTone(DateTimeOffset? when) => when switch
     {
-        null => "bad",
-        { } value when DateTimeOffset.UtcNow - value < TimeSpan.FromHours(26) => "good",
-        { } value when DateTimeOffset.UtcNow - value < TimeSpan.FromDays(3) => "warn",
-        _ => "bad",
+        null => StatusTone.Bad,
+        { } value when DateTimeOffset.UtcNow - value < TimeSpan.FromHours(26) => StatusTone.Good,
+        { } value when DateTimeOffset.UtcNow - value < TimeSpan.FromDays(3) => StatusTone.Warn,
+        _ => StatusTone.Bad,
     };
 
-    private static string SeverityTone(string severity) => severity switch
+    private static StatusTone SeverityTone(string severity) => severity switch
     {
-        "fix" => "bad",
-        "check" => "warn",
-        _ => "info",
+        "fix" => StatusTone.Bad,
+        "check" => StatusTone.Warn,
+        _ => StatusTone.Info,
     };
 
     private static RenderFragment Delta(double now, double? before, bool badWhenUp) => builder =>
@@ -219,6 +202,14 @@
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadAsync();
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));

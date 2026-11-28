@@ -471,12 +471,12 @@ public class PortfolioUiTests : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}/diag", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await page.WaitForSelectorAsync(".po-diag__card[data-check='alerts']", new() { Timeout = 40_000 });
 
-        var off = page.Locator(".po-diag__card[data-check='alerts'] .po-badge");
+        var off = page.Locator(".po-diag__card[data-check='alerts'] .rz-badge");
         await Assertions.Expect(off).ToHaveTextAsync("Off");
-        (await off.GetAttributeAsync("class")).Should().Contain("po-badge--off");
+        (await off.GetAttributeAsync("data-tone")).Should().Be("muted");
 
-        var degraded = await page.Locator(".po-diag__card .po-badge--warn").CountAsync();
-        var unhealthy = await page.Locator(".po-diag__card .po-badge--bad").CountAsync();
+        var degraded = await page.Locator(".po-diag__card .rz-badge[data-tone='warn']").CountAsync();
+        var unhealthy = await page.Locator(".po-diag__card .rz-badge[data-tone='bad']").CountAsync();
         var banner = (await page.Locator(".diag-banner strong").InnerTextAsync()).Trim();
         if (unhealthy == 0)
             banner.Should().Be(degraded switch
