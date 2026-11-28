@@ -51,13 +51,15 @@ REGISTRY = {
             {"name": "r1_level2_velocity", "n_obs": 83, "n_action": 24,
              "source": "PoRobotTrain/docs/level2_walk.md (mjlab sandbox, MuJoCo 3.5.0)", "status": "bridge"},
         ],
+        mass_target_kg=29.0,
+        mass_source="Unitree R1 / R1 EDU official spec (26 DoF, 2-DoF head): 'Weight (With Battery) About 29kg', https://www.unitree.com/R1, read 2026-11-28; the owner chose the manufacturer figure (robot not weighed)",
         notes="Hardware-backed: this contract is the one the physical Unitree R1 A5 is driven with. "
               "Blueprints and the deploy gate live in PoRobotTrain; this folder is the portable twin. "
               "Any brain exported here must pass pocontract verify + the PoRobotTrain gate before it is copied on. "
               "Earth and timing verified: gravity [0,0,-9.81], SI metres/radians, 5 ms implicitfast, 50 Hz policy. "
               "KNOWN GAPS vs the physical A5 (from PoRobotTrain/docs/level2_walk.md and "
-              "configs/sim_calibration.yaml, tracked in this folder's README): robot mass unweighed (twin 30.15 kg "
-              "includes Unitree's 1.22 kg head links; mjlab's headless r1.xml is 28.93 kg); "
+              "configs/sim_calibration.yaml, tracked in this folder's README): twin mass set to Unitree's published 'about 29 kg with battery' (source MJCF 30.15 kg incl. head links, "
+              "scaled uniformly; the robot itself is still unweighed); "
               "contacts condim 6 / friction 1.0 vs training condim 3 / "
               "0.6 randomised 0.3-1.6; sim_calibration last_calibrated_at is null and parity_rms_deg is null, "
               "so the actuator chain has never been identified against the robot; the twin applies no domain "
@@ -217,6 +219,22 @@ def build_one(cid, spec, out_root):
                 sec.remove(child)
         if len(sec) == 0:
             root.remove(sec)
+
+    # ---- a declared total-mass correction (spec mass_target_kg + mass_source): every body's mass and inertia scale by
+    #      the same factor, so the centre of mass and the inertia ratios stay the source model's; only the total moves
+    if spec.get("mass_target_kg"):
+        inertials = list(keep.iter("inertial"))
+        if not inertials or any(el.get("mass") is None for el in inertials):
+            raise SystemExit(f"{cid}: mass_target_kg needs an explicit <inertial mass> on every body")
+        total = sum(float(el.get("mass")) for el in inertials)
+        factor = float(spec["mass_target_kg"]) / total
+        for el in inertials:
+            el.set("mass", f"{float(el.get('mass')) * factor:.9g}")
+            for attr in ("diaginertia", "fullinertia"):
+                if el.get(attr):
+                    el.set(attr, " ".join(f"{float(v) * factor:.9g}" for v in el.get(attr).split()))
+        print(f"{cid}: total mass {total:.4f} kg -> {float(spec['mass_target_kg']):.4f} kg (x{factor:.6f}); "
+              f"source: {spec.get('mass_source', 'UNSTATED')}")
 
     # ---- creature.xml
     cdir.mkdir(parents=True, exist_ok=True)

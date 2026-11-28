@@ -3,12 +3,12 @@
   "name": "unitree_r1_a5",
   "creature": "unitree_r1_a5",
   "kind": "humanoid",
-  "notes": "Hardware-backed: this contract is the one the physical Unitree R1 A5 is driven with. Blueprints and the deploy gate live in PoRobotTrain; this folder is the portable twin. Any brain exported here must pass pocontract verify + the PoRobotTrain gate before it is copied on. Earth and timing verified: gravity [0,0,-9.81], SI metres/radians, 5 ms implicitfast, 50 Hz policy. KNOWN GAPS vs the physical A5 (from PoRobotTrain/docs/level2_walk.md and configs/sim_calibration.yaml, tracked in this folder's README): robot mass unweighed (twin 30.15 kg includes Unitree's 1.22 kg head links; mjlab's headless r1.xml is 28.93 kg); contacts condim 6 / friction 1.0 vs training condim 3 / 0.6 randomised 0.3-1.6; sim_calibration last_calibrated_at is null and parity_rms_deg is null, so the actuator chain has never been identified against the robot; the twin applies no domain randomisation. Do not treat this contract alone as proof of sim-to-real fidelity.",
+  "notes": "Hardware-backed: this contract is the one the physical Unitree R1 A5 is driven with. Blueprints and the deploy gate live in PoRobotTrain; this folder is the portable twin. Any brain exported here must pass pocontract verify + the PoRobotTrain gate before it is copied on. Earth and timing verified: gravity [0,0,-9.81], SI metres/radians, 5 ms implicitfast, 50 Hz policy. KNOWN GAPS vs the physical A5 (from PoRobotTrain/docs/level2_walk.md and configs/sim_calibration.yaml, tracked in this folder's README): twin mass set to Unitree's published 'about 29 kg with battery' (source MJCF 30.15 kg incl. head links, scaled uniformly; the robot itself is still unweighed); contacts condim 6 / friction 1.0 vs training condim 3 / 0.6 randomised 0.3-1.6; sim_calibration last_calibrated_at is null and parity_rms_deg is null, so the actuator chain has never been identified against the robot; the twin applies no domain randomisation. Do not treat this contract alone as proof of sim-to-real fidelity.",
   "generated": {
     "tool": "pocontract",
     "tool_version": "0.2.0",
     "source": "PoRobotTrain/UnrealProject/MJCF/r1_twin.xml",
-    "written_at": "2026-11-28T16:41:17Z"
+    "written_at": "2026-11-28T19:10:26Z"
   },
   "physics": {
     "mujoco": "4.0.0",
@@ -690,11 +690,11 @@
     ],
     "bodies": {
       "pelvis": {
-        "mass": 2.25001,
+        "mass": 2.16417732,
         "inertia": [
-          0.00646721,
-          0.00620017,
-          0.00381749
+          0.00622050087,
+          0.00596364783,
+          0.00367186157
         ],
         "pos": [
           0.0,
@@ -710,11 +710,11 @@
         "parent": "world"
       },
       "left_hip_pitch_link": {
-        "mass": 0.935482,
+        "mass": 0.899795522,
         "inertia": [
-          0.00105051,
-          0.000997373,
-          0.000565117
+          0.00101043547,
+          0.000959325524,
+          0.000543559092
         ],
         "pos": [
           0.0325,
@@ -730,11 +730,11 @@
         "parent": "pelvis"
       },
       "left_hip_roll_link": {
-        "mass": 0.207609,
+        "mass": 0.199689196,
         "inertia": [
-          0.000298715,
-          0.000236156,
-          0.000181129
+          0.000287319713,
+          0.000227147194,
+          0.000174219347
         ],
         "pos": [
           0.0248,
@@ -750,11 +750,11 @@
         "parent": "left_hip_pitch_link"
       },
       "left_hip_yaw_link": {
-        "mass": 1.73967,
+        "mass": 1.67330561,
         "inertia": [
-          0.0083895,
-          0.00828665,
-          0.00127385
+          0.00806945995,
+          0.00797053344,
+          0.00122525556
         ],
         "pos": [
           -0.0194507,
@@ -770,11 +770,11 @@
         "parent": "left_hip_roll_link"
       },
       "left_knee_link": {
-        "mass": 2.37477,
+        "mass": 2.28417801,
         "inertia": [
-          0.0128449,
-          0.0125305,
-          0.00195841
+          0.0123548967,
+          0.0120524904,
+          0.00188370118
         ],
         "pos": [
           -0.02315,
@@ -790,11 +790,11 @@
         "parent": "left_hip_yaw_link"
       },
       "left_ankle_pitch_link": {
-        "mass": 0.071231,
+        "mass": 0.0685137019,
         "inertia": [
-          1.2e-05,
-          7e-06,
-          7e-06
+          1.15422277e-05,
+          6.73296617e-06,
+          6.73296617e-06
         ],
         "pos": [
           -0.0168139,
@@ -810,11 +810,11 @@
         "parent": "left_knee_link"
       },
       "left_ankle_roll_link": {
-        "mass": 0.481688,
+        "mass": 0.463312715,
         "inertia": [
-          0.00126935,
-          0.00121244,
-          0.000230475
+          0.00122092723,
+          0.00116618821,
+          0.000221682911
         ],
         "pos": [
           0.0,
@@ -830,11 +830,11 @@
         "parent": "left_ankle_pitch_link"
       },
       "right_hip_pitch_link": {
-        "mass": 0.935482,
+        "mass": 0.899795522,
         "inertia": [
-          0.00105051,
-          0.000997373,
-          0.000565117
+          0.00101043547,
+          0.000959325524,
+          0.000543559092
         ],
         "pos": [
           0.0325,
@@ -850,11 +850,11 @@
         "parent": "pelvis"
       },
       "right_hip_roll_link": {
-        "mass": 0.207609,
+        "mass": 0.199689196,
         "inertia": [
-          0.000298715,
-          0.000236156,
-          0.000181129
+          0.000287319713,
+          0.000227147194,
+          0.000174219347
         ],
         "pos": [
           0.0248,
@@ -870,11 +870,11 @@
         "parent": "right_hip_pitch_link"
       },
       "right_hip_yaw_link": {
-        "mass": 1.73967,
+        "mass": 1.67330561,
         "inertia": [
-          0.0083895,
-          0.00828665,
-          0.00127385
+          0.00806945995,
+          0.00797053344,
+          0.00122525556
         ],
         "pos": [
           -0.0194507,
@@ -890,11 +890,11 @@
         "parent": "right_hip_roll_link"
       },
       "right_knee_link": {
-        "mass": 2.37477,
+        "mass": 2.28417801,
         "inertia": [
-          0.0128449,
-          0.0125305,
-          0.00195841
+          0.0123548967,
+          0.0120524904,
+          0.00188370118
         ],
         "pos": [
           -0.02315,
@@ -910,11 +910,11 @@
         "parent": "right_hip_yaw_link"
       },
       "right_ankle_pitch_link": {
-        "mass": 0.071231,
+        "mass": 0.0685137019,
         "inertia": [
-          1.2e-05,
-          7e-06,
-          7e-06
+          1.15422277e-05,
+          6.73296617e-06,
+          6.73296617e-06
         ],
         "pos": [
           -0.0168139,
@@ -930,11 +930,11 @@
         "parent": "right_knee_link"
       },
       "right_ankle_roll_link": {
-        "mass": 0.481688,
+        "mass": 0.463312715,
         "inertia": [
-          0.00126935,
-          0.00121244,
-          0.000230475
+          0.00122092723,
+          0.00116618821,
+          0.000221682911
         ],
         "pos": [
           0.0,
@@ -950,11 +950,11 @@
         "parent": "right_ankle_pitch_link"
       },
       "waist_roll_link": {
-        "mass": 0.920736,
+        "mass": 0.885612048,
         "inertia": [
-          0.000806008,
-          0.000734,
-          0.000677992
+          0.000775260656,
+          0.000705999595,
+          0.000652128171
         ],
         "pos": [
           0.0,
@@ -970,11 +970,11 @@
         "parent": "pelvis"
       },
       "torso_link": {
-        "mass": 7.3387,
+        "mass": 7.05874554,
         "inertia": [
-          0.110151,
-          0.10028,
-          0.0271256
+          0.105948994,
+          0.0964545496,
+          0.026090821
         ],
         "pos": [
           0.0325,
@@ -990,11 +990,11 @@
         "parent": "waist_roll_link"
       },
       "left_shoulder_pitch_link": {
-        "mass": 0.83795,
+        "mass": 0.805984143,
         "inertia": [
-          0.000664554,
-          0.000644431,
-          0.000530845
+          0.0006392028,
+          0.000619847446,
+          0.000510594489
         ],
         "pos": [
           0.0,
@@ -1010,11 +1010,11 @@
         "parent": "torso_link"
       },
       "left_shoulder_roll_link": {
-        "mass": 0.740212,
+        "mass": 0.711974622,
         "inertia": [
-          0.00108994,
-          0.000995148,
-          0.000547915
+          0.00104836131,
+          0.000957185402,
+          0.000527013308
         ],
         "pos": [
           0.03445,
@@ -1030,11 +1030,11 @@
         "parent": "left_shoulder_pitch_link"
       },
       "left_shoulder_yaw_link": {
-        "mass": 0.738441,
+        "mass": 0.710271181,
         "inertia": [
-          0.000862551,
-          0.000851784,
-          0.000435665
+          0.000829646671,
+          0.000819290408,
+          0.000419045386
         ],
         "pos": [
           -0.03445,
@@ -1050,11 +1050,11 @@
         "parent": "left_shoulder_roll_link"
       },
       "left_elbow_link": {
-        "mass": 0.759419,
+        "mass": 0.730448919,
         "inertia": [
-          0.000969031,
-          0.000938046,
-          0.000470923
+          0.000932064705,
+          0.000902261712,
+          0.000452958375
         ],
         "pos": [
           0.016191,
@@ -1070,11 +1070,11 @@
         "parent": "left_shoulder_yaw_link"
       },
       "left_wrist_roll_link": {
-        "mass": 0.324767,
+        "mass": 0.312377889,
         "inertia": [
-          0.000717953,
-          0.000704181,
-          0.000156865
+          0.000690564751,
+          0.000677318121,
+          0.000150880963
         ],
         "pos": [
           0.11218,
@@ -1090,11 +1090,11 @@
         "parent": "left_elbow_link"
       },
       "right_shoulder_pitch_link": {
-        "mass": 0.83795,
+        "mass": 0.805984143,
         "inertia": [
-          0.000664554,
-          0.000644431,
-          0.000530845
+          0.0006392028,
+          0.000619847446,
+          0.000510594489
         ],
         "pos": [
           0.0,
@@ -1110,11 +1110,11 @@
         "parent": "torso_link"
       },
       "right_shoulder_roll_link": {
-        "mass": 0.740212,
+        "mass": 0.711974622,
         "inertia": [
-          0.00108994,
-          0.000995148,
-          0.000547915
+          0.00104836131,
+          0.000957185402,
+          0.000527013308
         ],
         "pos": [
           0.03445,
@@ -1130,11 +1130,11 @@
         "parent": "right_shoulder_pitch_link"
       },
       "right_shoulder_yaw_link": {
-        "mass": 0.738441,
+        "mass": 0.710271181,
         "inertia": [
-          0.000862551,
-          0.000851784,
-          0.000435665
+          0.000829646671,
+          0.000819290408,
+          0.000419045386
         ],
         "pos": [
           -0.03445,
@@ -1150,11 +1150,11 @@
         "parent": "right_shoulder_roll_link"
       },
       "right_elbow_link": {
-        "mass": 0.759419,
+        "mass": 0.730448919,
         "inertia": [
-          0.000969031,
-          0.000938046,
-          0.000470923
+          0.000932064705,
+          0.000902261712,
+          0.000452958375
         ],
         "pos": [
           0.016191,
@@ -1170,11 +1170,11 @@
         "parent": "right_shoulder_yaw_link"
       },
       "right_wrist_roll_link": {
-        "mass": 0.324767,
+        "mass": 0.312377889,
         "inertia": [
-          0.000717953,
-          0.000704181,
-          0.000156865
+          0.000690564751,
+          0.000677318121,
+          0.000150880963
         ],
         "pos": [
           0.11218,
@@ -1190,11 +1190,11 @@
         "parent": "right_elbow_link"
       },
       "head_pitch_link": {
-        "mass": 0.50391253,
+        "mass": 0.484689431,
         "inertia": [
-          0.0009600299444920233,
-          0.0009135122232484882,
-          0.00045340783225949056
+          0.0009234070197942444,
+          0.0008786638420983864,
+          0.00043611137110737127
         ],
         "pos": [
           -0.006,
@@ -1210,11 +1210,11 @@
         "parent": "torso_link"
       },
       "head_yaw_link": {
-        "mass": 0.7143224,
+        "mass": 0.68707265,
         "inertia": [
-          0.0020510329827033674,
-          0.0020245192552272432,
-          0.0014452677620693942
+          0.0019727908116827196,
+          0.001947288523638546,
+          0.001390134134678734
         ],
         "pos": [
           0.0010126,
@@ -2520,7 +2520,7 @@
     "soft_limit_factor": 0.9
   },
   "hashes": {
-    "morphology_sha256": "011b3ffb8e776ff96716dac2080c6a1b7201e90cccff411d3ade03810d23992c",
+    "morphology_sha256": "b49bb36630232e25eebfd43e76bfb3f81b9d738fbd7f0bc7e48e4eb105a13ca3",
     "interface_sha256": "94377ebae772ff6ce29d36bfbd90a71c86ffaba5cbc88a2639ac0bf3332650e9",
     "physics_sha256": "7072afd507e5c21da2ac81a72a2bf7fba5bd8f3b9130ae23f14c0c9b58df9c4a",
     "interface_sha256_16": "94377ebae772ff6c"

@@ -348,7 +348,10 @@ render or physics behaviour changed.
 
 ## 9. Known gaps — state them, do not paper over them
 
-1. **R1 mass is unmeasured.** The twin is **30.150 kg**; mjlab's training model `r1.xml` is **28.932 kg**.
+1. **R1 mass follows the manufacturer (2026-11-28).** The creature is **29.000 kg**: Unitree's published "Weight (With
+   Battery) About 29kg" for the 26-DoF R1 / R1 EDU (unitree.com/R1), applied by `build_creatures.py` (`mass_target_kg`,
+   one uniform factor 0.961852 on every body's mass and inertia, so the CoM is the source's). Before that, the twin was
+   **30.150 kg**; mjlab's training model `r1.xml` is **28.932 kg**.
    The whole 1.218 kg is the twin's two head links (`head_pitch_link` 0.504 + `head_yaw_link` 0.714, from
    Unitree's `R1.urdf`), which mjlab's model omits; every other body mass is identical. The real A5 has
    head motors (bus slots 29/30), so 28.93 kg is the mjlab figure, **not** the robot's. Nobody has weighed
