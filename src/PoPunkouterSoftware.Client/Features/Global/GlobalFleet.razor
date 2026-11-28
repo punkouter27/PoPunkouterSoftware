@@ -6,6 +6,7 @@
 @inject PortfolioApiClient Api
 @inject LocalHelperClient Helper
 @inject IJSRuntime JS
+@inject NavigationManager Nav
 
 <PageTitle>Fleet health · PoPunkouterSoftware</PageTitle>
 
@@ -249,6 +250,8 @@
         ("rl", "RL games"),
         ("apps", "Apps & tools"),
         ("alerts", "Needs attention"),
+        ("ci", "CI failing"),
+        ("dirty", "Uncommitted"),
     ];
 
     private GlobalFleetDto? _fleet;
@@ -312,6 +315,9 @@
                 "rl" => repos.Where(r => r.IsRl),
                 "apps" => repos.Where(r => !r.IsRl),
                 "alerts" => repos.Where(r => Severity(r) > 0),
+                // Same rule as the hub's "CI runs not passing" number, so the counts match.
+                "ci" => repos.Where(r => string.Equals(r.Ci.LatestRun?.Conclusion, "failure", StringComparison.OrdinalIgnoreCase)),
+                "dirty" => repos.Where(r => r.Git.DirtyCount > 0),
                 _ => repos,
             };
 
@@ -394,6 +400,11 @@
 
     protected override async Task OnInitializedAsync()
     {
+        // ?filter=ci|dirty|alerts|rl|apps opens the table already filtered (the hub's numbers link here).
+        var match = System.Text.RegularExpressions.Regex.Match(new Uri(Nav.Uri).Query, @"[?&]filter=([a-z]+)");
+        if (match.Success && Filters.Any(f => f.Key == match.Groups[1].Value))
+            _filter = match.Groups[1].Value;
+
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));

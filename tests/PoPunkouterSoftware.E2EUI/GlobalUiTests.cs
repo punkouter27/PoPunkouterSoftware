@@ -123,6 +123,11 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator("nav.global-views")).ToHaveCountAsync(0);
         await CaptureAsync(page, "global-hub-desktop.png");
 
+        // The hub's CI number opens Fleet already filtered to the failing repos.
+        await page.Locator("a.global-kpi[href='/global/fleet?filter=ci']").ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "CI failing", Exact = true }))
+            .ToHaveAttributeAsync("aria-pressed", "true", new() { Timeout = 40_000 });
+
         // A section that groups pages shows its views; every old URL is one of them.
         await tabs.Filter(new() { HasText = "Fleet" }).ClickAsync();
         var views = page.Locator("nav.global-views a");

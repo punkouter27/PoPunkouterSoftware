@@ -5,7 +5,7 @@
 @inject PortfolioApiClient Api
 @inject LocalHelperClient Helper
 
-<PageTitle>Global · PoPunkouterSoftware</PageTitle>
+<PageTitle>Fleet &amp; training · PoPunkouterSoftware</PageTitle>
 
 @* The hub that GLOBAL/index.html was, cut to what you read first: how fresh the data is, three
    numbers that change (each opens the page behind it), and what needs attention. The tabs above
@@ -42,12 +42,12 @@
     else
     {
         <section class="global-kpis" aria-label="Fleet totals">
-            <a class="global-kpi is-link" href="/global/fleet">
+            <a class="global-kpi is-link" href="/global/fleet?filter=ci">
                 <div class="v">@_summary.CiFailing</div>
                 <div class="l">CI runs not passing</div>
                 @Delta(_home.Now.CiFailing, _home.Previous?.CiFailing, badWhenUp: true)
             </a>
-            <a class="global-kpi is-link" href="/global/fleet">
+            <a class="global-kpi is-link" href="/global/fleet?filter=dirty">
                 <div class="v">@_summary.DirtyRepos</div>
                 <div class="l">repos with uncommitted work</div>
                 @Delta(_home.Now.Dirty, _home.Previous?.Dirty, badWhenUp: true)

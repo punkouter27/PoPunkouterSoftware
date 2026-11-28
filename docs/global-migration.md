@@ -34,7 +34,7 @@ pages shows a row of views under it; every page keeps its own URL, so old links 
 
 | Tab | Views (route) | What it shows |
 | --- | --- | --- |
-| Hub | `/global` | Data freshness, three linked numbers (CI not passing, uncommitted work, brains) with change since the last crawl, needs attention (broken items; the rest folded), and folded: control panel, reports & prompts, glossary |
+| Hub | `/global` | Data freshness, three linked numbers (CI not passing and uncommitted work open Fleet pre-filtered with `?filter=ci` / `?filter=dirty`; brains open the vault) with change since the last crawl, needs attention (broken items; the rest folded), and folded: control panel, reports & prompts, glossary |
 | Fleet | Health `/global/fleet` | Per repo: branch, dirty/ahead/behind, last commit, CI conclusion, brains, models, disk, live URL |
 | | What changed `/global/briefing` | Changes between the last two crawls (commits, new brains, disk movement, CI flips, working-tree churn), plus the fleet trend over time |
 | | Disk `/global/disk` | Space per repo and folder type, heaviest folders, how safe each is to delete |
