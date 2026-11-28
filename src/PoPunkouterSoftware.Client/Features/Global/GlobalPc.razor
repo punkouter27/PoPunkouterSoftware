@@ -45,8 +45,8 @@
                 The 07:00 scheduled task does the same every morning.
             </p>
             <div class="global-actions">
-                <button type="button" class="global-chip" disabled="@_busy" @onclick="() => Refresh(push: false)">Crawl only</button>
-                <button type="button" class="global-chip" disabled="@_busy" @onclick="() => Refresh(push: true)">Crawl, commit and push</button>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => Refresh(push: false)">Crawl only</RadzenButton>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => Refresh(push: true)">Crawl, commit and push</RadzenButton>
             </div>
         </section>
 
@@ -60,13 +60,13 @@
                 @foreach (var repo in _rlRepos)
                 {
                     var name = repo;
-                    <button type="button" class="global-chip @(_benchRepos.Contains(name) ? "is-on" : null)" @onclick="() => Toggle(_benchRepos, name)">@name</button>
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_benchRepos.Contains(name) ? "is-on" : null)}")" Click="() => Toggle(_benchRepos, name)">@name</RadzenButton>
                 }
             </div>
             <div class="global-actions">
-                <button type="button" class="global-chip" disabled="@_busy" @onclick="RunBenchmarks">
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="RunBenchmarks">
                     Run @(_benchRepos.Count == 0 ? "all RL repos" : $"{_benchRepos.Count} picked")
-                </button>
+                </RadzenButton>
             </div>
         </section>
 
@@ -77,32 +77,30 @@
                 It never overwrites and never commits. Check first: it reports whether the brain's socket fits the target.
             </p>
             <div class="global-actions">
-                <input class="global-search global-wide" type="text" list="pc-brains" placeholder="Brain path, e.g. PoOlympic/Assets/…/sprint.onnx"
-                       value="@_brain" @oninput="e => _brain = e.Value?.ToString() ?? string.Empty" aria-label="Brain path" />
+                @* A RadzenTextBox with the native datalist, not a RadzenAutoComplete: the datalist offers
+                   all 600 paths the browser's own way (substring match, keyboard, no minimum length),
+                   which is how this box behaved before. *@
+                <RadzenTextBox class="global-search global-wide" list="pc-brains" Placeholder="Brain path, e.g. PoOlympic/Assets/…/sprint.onnx"
+                               Immediate="true" @bind-Value="_brain" aria-label="Brain path" />
                 <datalist id="pc-brains">
                     @foreach (var brain in _brains)
                     {
                         <option value="@brain"></option>
                     }
                 </datalist>
-                <select class="global-search" value="@_target" @onchange="e => _target = e.Value?.ToString() ?? string.Empty" aria-label="Target repo">
-                    <option value="">Target repo…</option>
-                    @foreach (var repo in _repos)
-                    {
-                        <option value="@repo">@repo</option>
-                    }
-                </select>
+                <RadzenDropDown TValue="string" Data="@_repos" @bind-Value="_target" Placeholder="Target repo…"
+                                class="global-select pc-target" aria-label="Target repo" />
             </div>
             <div class="global-actions">
-                <button type="button" class="global-chip" disabled="@(_busy || !CanImport)" @onclick="() => ImportBrain(dry: true)">Check fit (copies nothing)</button>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || !CanImport)" Click="() => ImportBrain(dry: true)">Check fit (copies nothing)</RadzenButton>
                 @if (_confirmImport)
                 {
-                    <button type="button" class="global-chip is-on" disabled="@(_busy || !CanImport)" @onclick="() => ImportBrain(dry: false)">Yes, copy it into @_target</button>
-                    <button type="button" class="global-chip" @onclick="() => _confirmImport = false">Cancel</button>
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@(_busy || !CanImport)" Click="() => ImportBrain(dry: false)">Yes, copy it into @_target</RadzenButton>
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => _confirmImport = false">Cancel</RadzenButton>
                 }
                 else
                 {
-                    <button type="button" class="global-chip" disabled="@(_busy || !CanImport)" @onclick="() => _confirmImport = true">Copy…</button>
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || !CanImport)" Click="() => _confirmImport = true">Copy…</RadzenButton>
                 }
             </div>
         </section>
@@ -114,17 +112,17 @@
                 Jobs are sent from the <a href="/global/queue">Training queue</a>.
             </p>
             <div class="global-actions">
-                <button type="button" class="global-chip" disabled="@_busy" @onclick='() => Cloud("status")'>Status</button>
-                <button type="button" class="global-chip" disabled="@_busy" @onclick='() => Cloud("doctor")'>Check setup</button>
-                <button type="button" class="global-chip" disabled="@_busy" @onclick='() => Cloud("down")'>Stop the VM</button>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => Cloud("status")'>Status</RadzenButton>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => Cloud("doctor")'>Check setup</RadzenButton>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => Cloud("down")'>Stop the VM</RadzenButton>
                 @if (_confirmUp)
                 {
-                    <button type="button" class="global-chip is-on" disabled="@_busy" @onclick='() => Cloud("up")'>Yes, start the VM (costs money)</button>
-                    <button type="button" class="global-chip" @onclick="() => _confirmUp = false">Cancel</button>
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@_busy" Click='() => Cloud("up")'>Yes, start the VM (costs money)</RadzenButton>
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => _confirmUp = false">Cancel</RadzenButton>
                 }
                 else
                 {
-                    <button type="button" class="global-chip" disabled="@_busy" @onclick="() => _confirmUp = true">Start the VM…</button>
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => _confirmUp = true">Start the VM…</RadzenButton>
                 }
             </div>
         </section>

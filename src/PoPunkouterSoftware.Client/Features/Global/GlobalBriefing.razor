@@ -45,22 +45,20 @@
     }
     else if (_error is not null)
     {
-        <div class="global-error" role="alert">@_error</div>
+        <ErrorRetryBanner Title="The briefing could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
     else if (_briefing is null)
     {
-        <p class="app-empty-state">No snapshot yet.</p>
+        <EmptyState>No snapshot yet.</EmptyState>
     }
     else
     {
         <section class="global-kpis" aria-label="What changed">
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_briefing.Commits)</div><div class="l">new commits</div></div>
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_briefing.NewBrains)</div><div class="l">new or changed .onnx brains</div></div>
-            <div class="global-kpi">
-                <div class="v">@_briefing.CiFailing.Count</div>
-                <div class="l">CI failing now@(_briefing.CiFailing.Count > 0 ? ": " + string.Join(", ", _briefing.CiFailing) : "")</div>
-            </div>
-            <div class="global-kpi"><div class="v">@PastRuns.Count</div><div class="l">overnight queue reports</div></div>
+            <KpiTile Value="@GlobalFormat.Number(_briefing.Commits)" Label="new commits" />
+            <KpiTile Value="@GlobalFormat.Number(_briefing.NewBrains)" Label="new or changed .onnx brains" />
+            <KpiTile Value="@($"{_briefing.CiFailing.Count}")"
+                     Label="@("CI failing now" + (_briefing.CiFailing.Count > 0 ? ": " + string.Join(", ", _briefing.CiFailing) : ""))" />
+            <KpiTile Value="@($"{PastRuns.Count}")" Label="overnight queue reports" />
         </section>
 
         <div class="brief-grid">
@@ -72,39 +70,33 @@
                 }
                 else
                 {
-                    <div class="global-table-wrap">
-                        <table class="global-table">
-                            <caption class="app-sr-only">New or changed brains per repository</caption>
-                            <thead><tr><th scope="col">Repo</th><th scope="col" class="is-number">Count</th><th scope="col">Files</th></tr></thead>
-                            <tbody>
-                                @foreach (var repo in BrainRepos)
-                                {
-                                    <tr>
-                                        <th scope="row">@repo.Repo</th>
-                                        <td class="is-number">@repo.NewBrains</td>
-                                        <td>
-                                            @foreach (var brain in repo.BrainFiles.Take(10))
-                                            {
-                                                var url = FileUrl(repo.GitHubSlug, brain.Rel);
-                                                if (url is null)
-                                                {
-                                                    <span class="brief-file">@brain.Name</span>
-                                                }
-                                                else
-                                                {
-                                                    <a class="brief-file" href="@url" target="_blank" rel="noopener noreferrer" title="@brain.Rel">@brain.Name</a>
-                                                }
-                                            }
-                                            @if (repo.BrainFiles.Count > 10)
-                                            {
-                                                <span class="global-note">…and @(repo.BrainFiles.Count - 10) more</span>
-                                            }
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
+                    <RadzenDataGrid TItem="GlobalBriefingRepoDto" Data="@BrainRepos" class="global-datagrid" Density="Density.Compact"
+                                    AriaLabel="New or changed brains per repository">
+                        <Columns>
+                            <RadzenDataGridColumn Property="Repo" Title="Repo" Width="10em" />
+                            <RadzenDataGridColumn Property="NewBrains" Title="Count" TextAlign="TextAlign.Right" Width="6em" />
+                            <RadzenDataGridColumn Title="Files" WhiteSpace="WhiteSpace.Wrap">
+                                <Template Context="repo">
+                                    @foreach (var brain in repo.BrainFiles.Take(10))
+                                    {
+                                        var url = FileUrl(repo.GitHubSlug, brain.Rel);
+                                        if (url is null)
+                                        {
+                                            <span class="brief-file">@brain.Name</span>
+                                        }
+                                        else
+                                        {
+                                            <a class="brief-file" href="@url" target="_blank" rel="noopener noreferrer" title="@brain.Rel">@brain.Name</a>
+                                        }
+                                    }
+                                    @if (repo.BrainFiles.Count > 10)
+                                    {
+                                        <span class="global-note">…and @(repo.BrainFiles.Count - 10) more</span>
+                                    }
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
                 }
 
                 <h2>RL training totals</h2>
@@ -151,7 +143,7 @@
                                     {
                                         var after = _briefing.Repos.FirstOrDefault(r => r.Repo == item.Repo)?.CiAfter;
                                         <span>CI @(_briefing.Repos.FirstOrDefault(r => r.Repo == item.Repo)?.CiBefore ?? "–") →</span>
-                                        <span class="global-tone is-@GlobalFormat.CiTone(after)">@after</span>
+                                        <SeverityBadge Tone="@GlobalFormat.CiTone(after)" Text="@($"{after}")" />
                                     }
                                     else
                                     {
@@ -175,7 +167,7 @@
                     var total = Math.Max(repo.Commits, repo.CommitList.Count);
                     var shown = repo.CommitList.Take(12).ToList();
                     <section class="global-item brief-commits" aria-label="@($"Commits in {repo.Repo}")">
-                        <div class="text"><strong>@repo.Repo</strong> <span class="global-tone is-info">@total commit@(total == 1 ? "" : "s")</span></div>
+                        <div class="text"><strong>@repo.Repo</strong> <SeverityBadge Tone="StatusTone.Info" Text="@($"{total} commit{(total == 1 ? "" : "s")}")" /></div>
                         <ul class="brief-list">
                             @foreach (var commit in shown)
                             {
@@ -218,41 +210,29 @@
                     }
                     @if (InPeriod(run))
                     {
-                        <span class="global-tone is-info">this period</span>
+                        <SeverityBadge Tone="StatusTone.Info" Text="this period" />
                     }
                     @if (!run.HasSummary)
                     {
-                        <span class="global-tone is-warn">no summary: still running, or stopped early</span>
+                        <SeverityBadge Tone="StatusTone.Warn" Text="no summary: still running, or stopped early" />
                     }
                 </div>
                 @if (run.Jobs.Count > 0)
                 {
-                    <div class="global-table-wrap">
-                        <table class="global-table">
-                            <caption class="app-sr-only">Jobs in queue run @run.Stamp</caption>
-                            <thead>
-                                <tr>
-                                    <th scope="col">Job</th>
-                                    <th scope="col">Repo</th>
-                                    <th scope="col">Outcome</th>
-                                    <th scope="col" class="is-number">Ran</th>
-                                    <th scope="col" class="is-number">New brains</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var job in run.Jobs)
-                                {
-                                    <tr>
-                                        <th scope="row">@job.Id</th>
-                                        <td>@job.Repo</td>
-                                        <td>@job.Outcome</td>
-                                        <td class="is-number">@job.Minutes min</td>
-                                        <td class="is-number">@job.NewOnnx.Count</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
+                    <RadzenDataGrid TItem="GlobalQueueRunJobDto" Data="@run.Jobs" class="global-datagrid" Density="Density.Compact"
+                                    AriaLabel="@($"Jobs in queue run {run.Stamp}")">
+                        <Columns>
+                            <RadzenDataGridColumn Property="Id" Title="Job" />
+                            <RadzenDataGridColumn Property="Repo" Title="Repo" />
+                            <RadzenDataGridColumn Property="Outcome" Title="Outcome" />
+                            <RadzenDataGridColumn Title="Ran" TextAlign="TextAlign.Right">
+                                <Template Context="job">@job.Minutes min</Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Title="New brains" TextAlign="TextAlign.Right">
+                                <Template Context="job">@job.NewOnnx.Count</Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
                 }
                 @if (!run.HasSummary && run.Log.Count > 0)
                 {
@@ -320,6 +300,14 @@
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadAsync();
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));

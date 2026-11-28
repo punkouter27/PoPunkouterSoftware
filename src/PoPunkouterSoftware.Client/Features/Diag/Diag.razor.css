@@ -82,7 +82,7 @@
     background: var(--po-surface);
 }
 
-.diag-banner--ok { background: var(--po-success-soft); border-color: var(--po-success); }
+.diag-banner--good { background: var(--po-success-soft); border-color: var(--po-success); }
 .diag-banner--warn { background: var(--po-warning-soft); border-color: var(--po-warning); }
 .diag-banner--bad { background: var(--po-danger-soft); border-color: var(--po-danger); }
 .diag-banner--pending { background: var(--po-info-soft); border-color: var(--po-info); }

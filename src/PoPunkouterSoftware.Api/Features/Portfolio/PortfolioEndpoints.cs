@@ -45,10 +45,10 @@ internal static partial class PortfolioEndpoints
 
         var stale = PortfolioFreshness.IsStale(report?.GeneratedAt, DateTime.UtcNow);
 
-        // Self-healing inventory: production has no interactive refresh (management actions
-        // are disabled there), so a stale report schedules its own background rescan. Off in
+        // Self-healing inventory: a visitor who is not the owner cannot start a rescan (management
+        // actions need the owner's session), so a stale report schedules its own background rescan. Off in
         // Development/Testing — local runs and test suites must never start real ARM scans.
-        if (stale && config.GetValue("FeatureFlags:EnableAutoInventoryRefresh", !env.IsDevelopment() && !env.IsEnvironment("Test") && !env.IsEnvironment("Testing")))
+        if (stale && config.GetValue("FeatureFlags:EnableAutoInventoryRefresh", !env.IsLocal()))
         {
             if (refreshRunner.TryStartAuto())
                 logger.LogInformation("Inventory is stale — background Azure rescan started");
@@ -85,10 +85,10 @@ internal static partial class PortfolioEndpoints
     {
         storageGroups ??= NoGroups;
         var links = (publicLinks ?? [])
-            .GroupBy(l => PortfolioIdentity.NormalizeName(l.App), StringComparer.OrdinalIgnoreCase)
+            .GroupBy(l => NameMatching.Normalize(l.App), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var metaByName = metadata
-            .GroupBy(m => PortfolioIdentity.NormalizeName(m.Name), StringComparer.OrdinalIgnoreCase)
+            .GroupBy(m => NameMatching.Normalize(m.Name), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.OrderBy(m => StatusRank(m.Status)).First(), StringComparer.OrdinalIgnoreCase);
 
         // One dictionary per source — services as the primary list (live inventory wins on
@@ -118,7 +118,7 @@ internal static partial class PortfolioEndpoints
                      .Where(m => string.Equals(m.Status, "active", StringComparison.OrdinalIgnoreCase))
                      .Where(m => !PortfolioIdentity.IsSelf(m.Name)))
         {
-            var key = PortfolioIdentity.NormalizeName(meta.Name);
+            var key = NameMatching.Normalize(meta.Name);
             // Catalog entries marked active are the stable showcase, visible even when
             // Azure inventory is stale or unavailable. Only added when no live service
             // already claimed the key — otherwise the live entry's status wins.
@@ -129,7 +129,7 @@ internal static partial class PortfolioEndpoints
     }
 
     private static string LiveKey(WebService s) =>
-        PortfolioIdentity.NormalizeName(string.IsNullOrWhiteSpace(s.FriendlyName) ? s.Name : s.FriendlyName);
+        NameMatching.Normalize(string.IsNullOrWhiteSpace(s.FriendlyName) ? s.Name : s.FriendlyName);
 
     /// <summary>One service per catalog key: the catalog's own URL wins, then a running site, then name order.</summary>
     internal static WebService PickLiveService(IEnumerable<WebService> candidates, string? catalogUrl)
@@ -159,9 +159,9 @@ internal static partial class PortfolioEndpoints
     {
         var (_, services) = await LoadInventoryAsync(env, store, logger, ct);
         var metadata = await LoadMetadataAsync(env, logger, ct);
-        var key = PortfolioIdentity.NormalizeName(id);
+        var key = NameMatching.Normalize(id);
         var app = BuildApps(services, metadata, EmptyVersions)
-            .FirstOrDefault(a => PortfolioIdentity.NormalizeName(a.Id) == key || PortfolioIdentity.NormalizeName(a.Name) == key);
+            .FirstOrDefault(a => NameMatching.Normalize(a.Id) == key || NameMatching.Normalize(a.Name) == key);
         if (app is null)
             return Results.NotFound();
 
@@ -204,7 +204,7 @@ internal static partial class PortfolioEndpoints
     }
 
     private static UptimeRow? RowFor(UptimeHeatmap uptime, PortfolioApp app) =>
-        uptime.Rows.FirstOrDefault(r => PortfolioIdentity.NormalizeName(r.Name) == PortfolioIdentity.NormalizeName(app.Name));
+        uptime.Rows.FirstOrDefault(r => NameMatching.Normalize(r.Name) == NameMatching.Normalize(app.Name));
 
     private static readonly IReadOnlyDictionary<string, long> EmptyVersions = new Dictionary<string, long>();
 
@@ -287,7 +287,7 @@ internal static partial class PortfolioEndpoints
 
         return new PortfolioApp
         {
-            Id = meta?.Id ?? service?.Name ?? PortfolioIdentity.NormalizeName(name),
+            Id = meta?.Id ?? service?.Name ?? NameMatching.Normalize(name),
             Name = name,
             Category = meta?.Category ?? "",
             Description = !string.IsNullOrWhiteSpace(meta?.Description) ? meta.Description :
@@ -300,10 +300,10 @@ internal static partial class PortfolioEndpoints
             // (a fresh deploy, a failed request) still links — a public repo is the norm here.
             // Play: shown only on a positive check, because an unpublished listing is the norm.
             SourceUrl = string.IsNullOrWhiteSpace(meta?.GithubRepo)
-                        || links.GetValueOrDefault(PortfolioIdentity.NormalizeName(name))?.RepoPublic == false
+                        || links.GetValueOrDefault(NameMatching.Normalize(name))?.RepoPublic == false
                 ? null : $"https://github.com/{meta!.GithubRepo}",
             PlayStoreUrl = !string.IsNullOrWhiteSpace(meta?.AndroidPackage)
-                           && links.GetValueOrDefault(PortfolioIdentity.NormalizeName(name))?.PlayStoreLive == true
+                           && links.GetValueOrDefault(NameMatching.Normalize(name))?.PlayStoreLive == true
                 ? $"https://play.google.com/store/apps/details?id={Uri.EscapeDataString(meta!.AndroidPackage!)}" : null,
             Stack = AppStackBuilder.Build(meta?.Stack, service, storageGroups),
         };

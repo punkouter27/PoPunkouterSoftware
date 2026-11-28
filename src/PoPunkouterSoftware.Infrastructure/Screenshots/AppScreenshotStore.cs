@@ -1,3 +1,4 @@
+using Azure.Core;
 using Azure.Identity;
 using Azure.Storage.Blobs;
 using Microsoft.Extensions.Configuration;
@@ -22,22 +23,28 @@ namespace PoPunkouterSoftware.Infrastructure;
 ///
 /// Register as a singleton: it caches the container client.
 /// </summary>
-public class AppScreenshotStore(ILogger<AppScreenshotStore> logger, IConfiguration config) : IDisposable
+public class AppScreenshotStore : IDisposable
 {
     private const string ContainerName = "app-screenshots";
 
-    private BlobContainerClient? _cachedContainer;
-    private readonly SemaphoreSlim _containerLock = new(1, 1);
+    private readonly ILogger<AppScreenshotStore> logger;
+    private readonly IConfiguration config;
+    private readonly TokenCredential? credential;
+    private readonly CachedStorageClient<BlobContainerClient> _container;
+
+    public AppScreenshotStore(ILogger<AppScreenshotStore> logger, IConfiguration config, TokenCredential? credential = null)
+    {
+        this.logger = logger;
+        this.config = config;
+        this.credential = credential;
+        _container = new CachedStorageClient<BlobContainerClient>(CreateContainerAsync, logger, "app screenshots");
+    }
 
     public void Dispose()
     {
-        _containerLock.Dispose();
+        _container.Dispose();
         GC.SuppressFinalize(this);
     }
-
-    // Same failure cooldown the table stores carry, so a storage outage costs one retry walk per 30 s.
-    private DateTimeOffset _lastContainerFailureAt = DateTimeOffset.MinValue;
-    private static readonly TimeSpan ContainerRetryCooldown = TimeSpan.FromSeconds(30);
 
     /// <summary>Stored screenshot hosts and a cache-busting version from blob modification time.</summary>
     public async Task<Dictionary<string, long>> ListVersionsAsync(CancellationToken ct = default)
@@ -82,54 +89,31 @@ public class AppScreenshotStore(ILogger<AppScreenshotStore> logger, IConfigurati
         return null;
     }
 
-    private async Task<BlobContainerClient?> GetContainerAsync(CancellationToken ct)
+    private Task<BlobContainerClient?> GetContainerAsync(CancellationToken ct) => _container.GetAsync(ct);
+
+    private async Task<BlobContainerClient?> CreateContainerAsync(CancellationToken ct)
     {
-        if (_cachedContainer is not null)
-            return _cachedContainer;
-        if (DateTimeOffset.UtcNow - _lastContainerFailureAt < ContainerRetryCooldown)
-            return null;
-
-        await _containerLock.WaitAsync(ct);
-        try
+        // Same account as the report table store; a dedicated blob endpoint is configured
+        // for the managed-identity path, where only endpoints are known.
+        var connectionString = config["AzureTableStorage:ConnectionString"];
+        BlobServiceClient service;
+        if (!string.IsNullOrWhiteSpace(connectionString))
         {
-            if (_cachedContainer is not null)
-                return _cachedContainer;
-            if (DateTimeOffset.UtcNow - _lastContainerFailureAt < ContainerRetryCooldown)
+            service = new BlobServiceClient(connectionString);
+        }
+        else
+        {
+            var endpoint = config["AzureBlobStorage:Endpoint"];
+            if (string.IsNullOrWhiteSpace(endpoint))
                 return null;
+            service = new BlobServiceClient(new Uri(endpoint), credential ?? new DefaultAzureCredential());
+        }
 
-            // Same account as the report table store; a dedicated blob endpoint is configured
-            // for the managed-identity path, where only endpoints are known.
-            var connectionString = config["AzureTableStorage:ConnectionString"];
-            BlobServiceClient service;
-            if (!string.IsNullOrWhiteSpace(connectionString))
-            {
-                service = new BlobServiceClient(connectionString);
-            }
-            else
-            {
-                var endpoint = config["AzureBlobStorage:Endpoint"];
-                if (string.IsNullOrWhiteSpace(endpoint))
-                    return null;
-                service = new BlobServiceClient(new Uri(endpoint), new DefaultAzureCredential());
-            }
-
-            var container = service.GetBlobContainerClient(ContainerName);
-            using var probe = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            probe.CancelAfter(TableClientProvider.BootstrapTimeout);
-            await container.CreateIfNotExistsAsync(cancellationToken: probe.Token);
-            _cachedContainer = container;
-            return _cachedContainer;
-        }
-        catch (Exception ex)
-        {
-            _lastContainerFailureAt = DateTimeOffset.UtcNow;
-            logger.LogWarning("Blob storage unavailable — screenshots disabled. Reason: {Reason}", ex.Message);
-            return null;
-        }
-        finally
-        {
-            _containerLock.Release();
-        }
+        var container = service.GetBlobContainerClient(ContainerName);
+        using var probe = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        probe.CancelAfter(TableClientProvider.BootstrapTimeout);
+        await container.CreateIfNotExistsAsync(cancellationToken: probe.Token);
+        return container;
     }
 
     /// <summary>Lowercased host from a URL, or null when the URL is missing/invalid. Shared with PortfolioEndpoints.</summary>

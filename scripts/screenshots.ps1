@@ -19,11 +19,11 @@
     (`pwsh tests/PoPunkouterSoftware.E2EUI/bin/Release/net10.0/playwright.ps1 install chromium` once).
 
 .PARAMETER Screens
-    name=route, optionally followed by |<css selector to click> (e.g. 'home-fallen=/|[data-letter-fall]').
+    name=route, optionally followed by |<css selector to click> (e.g. 'palette=/|.app-topbar-brand').
 
 .PARAMETER Crops
     Close-ups shown first, before | after at 3x: <screen>_<w>x<h>=<x>,<y>,<width>,<height>
-    (e.g. 'home-fallen_1366x768=1166,688,200,80' for the version stamp).
+    (e.g. 'home_1366x768=1166,688,200,80' for the version stamp).
 
 .PARAMETER FakeUser
     Sends `X-Fake-User: screenshot` with every request, like the E2EUI tests do, so pages behind sign-in
@@ -31,7 +31,7 @@
 
 .EXAMPLE
     pwsh ./scripts/screenshots.ps1 -Feature global-hub -Screens 'hub=/global' -FakeUser
-    pwsh ./scripts/screenshots.ps1 -Feature letter-fall-stamp -Notes 'The vYYMMDD stamp stays put when the letters fall.'
+    pwsh ./scripts/screenshots.ps1 -Feature stamp-link -Notes 'The vYYMMDD stamp links to /diag.'
     pwsh ./scripts/screenshots.ps1 -Feature v4-audit -Before 3f17d2a -After 0684748
     pwsh ./scripts/screenshots.ps1 -Feature diag-rows -BeforeDir C:\temp\old-shots -Screens 'diag=/diag'
 #>
@@ -41,7 +41,7 @@ param(
     [string]$Before = 'HEAD~1',
     [string]$BeforeDir = '',
     [string]$After = '',
-    [string[]]$Screens = @('home=/', 'azure=/azure', 'users=/users', 'settings=/settings', 'diag=/diag'),
+    [string[]]$Screens = @('home=/', 'azure=/azure', 'users=/users', 'diag=/diag'),
     [string[]]$Notes = @(),
     [string[]]$Crops = @(),
     [string]$Date = (Get-Date).ToUniversalTime().ToString('yyMMdd'),

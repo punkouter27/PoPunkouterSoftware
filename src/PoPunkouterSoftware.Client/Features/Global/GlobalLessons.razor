@@ -35,36 +35,34 @@
     }
     else if (_error is not null)
     {
-        <div class="global-error" role="alert">@_error</div>
+        <ErrorRetryBanner Title="The lessons could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
     else if (_file is null || _file.Lessons.Count == 0)
     {
-        <p class="app-empty-state">No lessons harvested yet. Run <code>python scripts/global/build_global_data.py --only lessons</code>.</p>
+        <EmptyState>No lessons harvested yet. Run <code>python scripts/global/build_global_data.py --only lessons</code>.</EmptyState>
     }
     else
     {
         <section class="global-kpis" aria-label="Lesson totals">
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_file.Lessons.Count)</div><div class="l">lessons</div></div>
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_file.Lessons.Count(l => l.Kind == "trap"))</div><div class="l">traps</div></div>
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_file.Lessons.Count(l => l.Kind == "rule"))</div><div class="l">rules</div></div>
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_file.Lessons.Count(l => l.Repos.Count > 1))</div><div class="l">shared by 2+ repos</div></div>
-            <div class="global-kpi"><div class="v">@_repos.Count</div><div class="l">repos</div></div>
+            <KpiTile Value="@(GlobalFormat.Number(_file.Lessons.Count))" Label="lessons" />
+            <KpiTile Value="@(GlobalFormat.Number(_file.Lessons.Count(l => l.Kind == "trap")))" Label="traps" />
+            <KpiTile Value="@(GlobalFormat.Number(_file.Lessons.Count(l => l.Kind == "rule")))" Label="rules" />
+            <KpiTile Value="@(GlobalFormat.Number(_file.Lessons.Count(l => l.Repos.Count > 1)))" Label="shared by 2+ repos" />
+            <KpiTile Value="@($"{_repos.Count}")" Label="repos" />
         </section>
 
         <div class="global-toolbar">
-            <input class="global-search" type="search"
-                   placeholder="Search e.g. onnx export, --force, CRLF, normalizer…"
-                   value="@_search" @oninput="OnSearch" aria-label="Search lessons" />
-            <button type="button" class="global-chip @(_traps ? "is-on" : null)" aria-pressed="@(_traps ? "true" : "false")" @onclick="() => _traps = !_traps">Traps</button>
-            <button type="button" class="global-chip @(_rules ? "is-on" : null)" aria-pressed="@(_rules ? "true" : "false")" @onclick="() => _rules = !_rules">Rules</button>
-            <select class="global-search" value="@_repo" @onchange="OnRepo" aria-label="Filter by repo">
-                <option value="">All repos</option>
-                @foreach (var (repo, count) in _repos)
-                {
-                    <option value="@repo">@repo (@count)</option>
-                }
-            </select>
-            <label class="global-field"><input type="checkbox" checked="@_sharedOnly" @onchange="e => _sharedOnly = e.Value is true" /> shared by 2+ repos</label>
+            <RadzenTextBox type="search" class="global-search" Immediate="true"
+                           Placeholder="Search e.g. onnx export, --force, CRLF, normalizer…"
+                           @bind-Value="_search" aria-label="Search lessons" />
+            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_traps ? "is-on" : null)}")" aria-pressed="@(_traps ? "true" : "false")" Click="() => _traps = !_traps">Traps</RadzenButton>
+            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_rules ? "is-on" : null)}")" aria-pressed="@(_rules ? "true" : "false")" Click="() => _rules = !_rules">Rules</RadzenButton>
+            <RadzenDropDown TValue="string" Data="@RepoChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_repo"
+                            class="global-select lessons-repo" aria-label="Filter by repo" />
+            <span class="global-field">
+                <RadzenCheckBox TValue="bool" @bind-Value="_sharedOnly" Name="lessons-shared" />
+                <RadzenLabel Text="shared by 2+ repos" Component="lessons-shared" />
+            </span>
             <span class="global-count">@Visible.Count shown</span>
         </div>
 
@@ -74,8 +72,8 @@
             {
                 var t = tag;
                 var on = _selectedTags.Contains(t);
-                <button type="button" class="global-chip lessons-tag @(on ? "is-on" : null)" aria-pressed="@(on ? "true" : "false")"
-                        @onclick="() => ToggleTag(t)">@tag <span class="global-count">@count</span></button>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip lessons-tag {(on ? "is-on" : null)}")" aria-pressed="@(on ? "true" : "false")"
+                        Click="() => ToggleTag(t)">@tag <span class="global-count">@count</span></RadzenButton>
             }
         </div>
 
@@ -211,9 +209,8 @@
             _selectedTags.Remove(tag);
     }
 
-    private void OnSearch(ChangeEventArgs e) => _search = e.Value?.ToString() ?? "";
-
-    private void OnRepo(ChangeEventArgs e) => _repo = e.Value?.ToString() ?? "";
+    private IEnumerable<Choice> RepoChoices =>
+        _repos.Select(r => new Choice(r.Repo, $"{r.Repo} ({r.Count})")).Prepend(new Choice("", "All repos"));
 
     private void ReadHash()
     {
@@ -239,6 +236,14 @@
     protected override async Task OnInitializedAsync()
     {
         ReadHash();
+        await LoadAsync();
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));

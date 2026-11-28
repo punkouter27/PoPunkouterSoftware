@@ -3,3 +3,15 @@
 .app-build-version {
     display: contents;
 }
+
+/* The stamp is a link to /diag: clickable (po-tokens.css makes .po-version click-through), no underline. */
+a.po-version {
+    pointer-events: auto;
+    text-decoration: none;
+}
+
+a.po-version:hover,
+a.po-version:focus-visible {
+    color: var(--po-text);
+    border-color: var(--po-accent);
+}

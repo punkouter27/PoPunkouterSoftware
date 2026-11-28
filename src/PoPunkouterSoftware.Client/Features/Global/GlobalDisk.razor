@@ -5,7 +5,7 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 @inject LocalHelperClient Helper
-@inject IJSRuntime JS
+@inject ClipboardService Clipboard
 
 <PageTitle>Disk · PoPunkouterSoftware</PageTitle>
 
@@ -40,19 +40,19 @@
     }
     else if (_error is not null)
     {
-        <div class="global-error" role="alert">@_error</div>
+        <ErrorRetryBanner Title="Disk usage could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
     else if (_fleet is null || _fleet.Repos.Count == 0)
     {
-        <p class="app-empty-state">No crawl yet.</p>
+        <EmptyState>No crawl yet.</EmptyState>
     }
     else
     {
         <section class="global-kpis" aria-label="Disk totals">
-            <div class="global-kpi"><div class="v">@GlobalFormat.Bytes(Total)</div><div class="l">total under the workspace</div></div>
-            <div class="global-kpi disk-kpi is-good"><div class="v">@GlobalFormat.Bytes(SafetyBytes("regenerable"))</div><div class="l">safe to reclaim (rebuilt automatically)</div></div>
-            <div class="global-kpi disk-kpi is-warn"><div class="v">@GlobalFormat.Bytes(SafetyBytes("slow_rebuild") + SafetyBytes("recreate"))</div><div class="l">reclaimable with a slow rebuild / venv recreate</div></div>
-            <div class="global-kpi disk-kpi is-bad"><div class="v">@GlobalFormat.Bytes(SafetyBytes("review"))</div><div class="l">training output, Saved, builds: review by hand</div></div>
+            <KpiTile Value="@(GlobalFormat.Bytes(Total))" Label="total under the workspace" />
+            <KpiTile Value="@(GlobalFormat.Bytes(SafetyBytes("regenerable")))" Label="safe to reclaim (rebuilt automatically)" Tone="StatusTone.Good" />
+            <KpiTile Value="@(GlobalFormat.Bytes(SafetyBytes("slow_rebuild") + SafetyBytes("recreate")))" Label="reclaimable with a slow rebuild / venv recreate" Tone="StatusTone.Warn" />
+            <KpiTile Value="@(GlobalFormat.Bytes(SafetyBytes("review")))" Label="training output, Saved, builds: review by hand" Tone="StatusTone.Bad" />
         </section>
 
         <section class="global-item disk-panel" aria-label="Disk use per repository">
@@ -83,35 +83,22 @@
             </div>
             <details class="disk-details">
                 <summary>Show as a table</summary>
-                <div class="global-table-wrap">
-                    <table class="global-table">
-                        <caption class="app-sr-only">Disk use per repository and folder group</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col">Repo</th>
-                                @foreach (var group in Groups)
-                                {
-                                    <th scope="col" class="is-number">@group.Label</th>
-                                }
-                                <th scope="col" class="is-number">Total</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var repo in Repos)
-                            {
-                                var split = Split(repo).ToDictionary(x => x.Group.Slot, x => x.Bytes);
-                                <tr>
-                                    <th scope="row">@repo.Name</th>
-                                    @foreach (var group in Groups)
-                                    {
-                                        <td class="is-number">@(split.TryGetValue(group.Slot, out var b) ? GlobalFormat.Bytes(b) : "–")</td>
-                                    }
-                                    <td class="is-number">@GlobalFormat.Bytes(repo.Disk.TotalBytes)</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+                <RadzenDataGrid TItem="GlobalRepoDto" Data="@Repos" class="global-datagrid disk-split" Density="Density.Compact"
+                                AriaLabel="Disk use per repository and folder group">
+                    <Columns>
+                        <RadzenDataGridColumn Property="Name" Title="Repo" Width="10em" />
+                        @foreach (var group in Groups)
+                        {
+                            var slot = group.Slot;
+                            <RadzenDataGridColumn Title="@group.Label" TextAlign="TextAlign.Right">
+                                <Template Context="repo">@(Split(repo).FirstOrDefault(x => x.Group.Slot == slot) is { Bytes: > 0 } hit ? GlobalFormat.Bytes(hit.Bytes) : "–")</Template>
+                            </RadzenDataGridColumn>
+                        }
+                        <RadzenDataGridColumn Title="Total" TextAlign="TextAlign.Right">
+                            <Template Context="repo">@GlobalFormat.Bytes(repo.Disk.TotalBytes)</Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
             </details>
             @if (Repos.Any(r => r.Disk.Stale || !r.Disk.Complete))
             {
@@ -127,19 +114,15 @@
         <section class="global-item" aria-label="Total disk use over time">
             @if (_trend.Count >= 2)
             {
-                <svg class="global-chart" viewBox="0 0 760 200" role="img" aria-label="@TrendLabel">
-                    <line class="axis" x1="64" y1="170" x2="740" y2="170" />
-                    <text class="label" x="64" y="188">@Day(_trend[0].When)</text>
-                    <text class="label" x="740" y="188" text-anchor="end">@Day(_trend[^1].When)</text>
-                    <text class="label" x="4" y="24">@GlobalFormat.Bytes((long)TrendMax)</text>
-                    <text class="label" x="4" y="168">@GlobalFormat.Bytes((long)TrendMin)</text>
-                    <polyline class="line" points="@TrendPoints" />
-                    @foreach (var (x, y, point) in TrendDots)
-                    {
-                        <circle class="disk-hit" cx="@Coord(x)" cy="@Coord(y)" r="10"><title>@Stamp(point.When): @GlobalFormat.Bytes(point.DiskBytes)</title></circle>
-                        <circle class="dot" cx="@Coord(x)" cy="@Coord(y)" r="4" />
-                    }
-                </svg>
+                <RadzenChart class="global-chart" aria-hidden="true">
+                    <RadzenLineSeries TItem="TrendPoint" Data="@TrendData" CategoryProperty="When" ValueProperty="Value" Title="Disk used">
+                        <RadzenMarkers MarkerType="MarkerType.Circle" Size="6" />
+                    </RadzenLineSeries>
+                    <RadzenCategoryAxis FormatString="{0:yyyy-MM-dd}" />
+                    <RadzenValueAxis Min="@TrendMin" Max="@TrendMax" Formatter="@(v => GlobalFormat.Bytes((long)Convert.ToDouble(v, CultureInfo.InvariantCulture)))" />
+                    <RadzenLegend Visible="false" />
+                </RadzenChart>
+                <p class="app-sr-only">@TrendLabel</p>
                 <p class="global-note">Point spacing reflects elapsed time. Hover a point for its date and size.</p>
             }
             else
@@ -153,8 +136,8 @@
             @foreach (var (key, label) in SafetyFilters)
             {
                 var k = key;
-                <button type="button" class="global-chip @(_safety == k ? "is-on" : null)" aria-pressed="@(_safety == k ? "true" : "false")"
-                        @onclick="() => _safety = k">@label</button>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_safety == k ? "is-on" : null)}")" aria-pressed="@(_safety == k ? "true" : "false")"
+                        Click="() => _safety = k">@label</RadzenButton>
             }
             <span class="global-count">@VisibleHeavy.Count shown</span>
         </div>
@@ -170,38 +153,42 @@
         {
             <p class="global-note" role="status" aria-live="polite">@_copyStatus</p>
         }
-        <div class="global-table-wrap">
-            <table class="global-table">
-                <caption class="app-sr-only">Heaviest folders in the fleet</caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Repo</th>
-                        <th scope="col">Folder</th>
-                        <th scope="col">Kind</th>
-                        <th scope="col" class="is-number">Size</th>
-                        <th scope="col" class="is-number">Files</th>
-                        <th scope="col">Safety</th>
-                        <th scope="col">Cleanup</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var (repo, dir) in VisibleHeavy)
-                    {
-                        var d = dir;
-                        var (tone, safetyLabel) = Safety(dir.Safety);
-                        <tr>
-                            <th scope="row">@repo</th>
-                            <td class="global-mono disk-folder">@FolderInRepo(repo, dir.Rel)</td>
-                            <td class="is-nowrap">@CategoryLabel(dir.Category)</td>
-                            <td class="is-number">@GlobalFormat.Bytes(dir.Bytes)</td>
-                            <td class="is-number">@GlobalFormat.Number(dir.Files)</td>
-                            <td><span class="global-tone is-@tone">@safetyLabel</span></td>
-                            <td><button type="button" class="global-chip disk-copy" @onclick="() => Copy(d)">Copy command</button></td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+        <RadzenDataGrid TItem="(string Repo, GlobalHeavyDirDto Dir)" Data="@VisibleHeavy" class="global-datagrid disk-heavy" Density="Density.Compact"
+                        AriaLabel="Heaviest folders in the fleet">
+            <Columns>
+                <RadzenDataGridColumn Title="Repo" Width="9em">
+                    <Template Context="row">@row.Repo</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Folder" WhiteSpace="WhiteSpace.Wrap">
+                    <Template Context="row"><span class="global-mono disk-folder">@FolderInRepo(row.Repo, row.Dir.Rel)</span></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Kind">
+                    <Template Context="row">@CategoryLabel(row.Dir.Category)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Size" TextAlign="TextAlign.Right">
+                    <Template Context="row">@GlobalFormat.Bytes(row.Dir.Bytes)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Files" TextAlign="TextAlign.Right">
+                    <Template Context="row">@GlobalFormat.Number(row.Dir.Files)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Safety">
+                    <Template Context="row">
+                        @{
+                            var (tone, safetyLabel) = Safety(row.Dir.Safety);
+                        }
+                        <SeverityBadge Tone="@tone" Text="@($"{safetyLabel}")" />
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Cleanup">
+                    <Template Context="row">
+                        @{
+                            var d = row.Dir;
+                        }
+                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip disk-copy" Click="() => Copy(d)">Copy command</RadzenButton>
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
     }
 </main>
 
@@ -257,14 +244,14 @@
     };
 
     /// <summary>GLOBAL's SAFETY badges: (tone, label).</summary>
-    private static (string Tone, string Label) Safety(string? safety) => safety switch
+    private static (StatusTone Tone, string Label) Safety(string? safety) => safety switch
     {
-        "regenerable" => ("good", "Safe — rebuilt automatically"),
-        "slow_rebuild" => ("warn", "Safe, slow rebuild"),
-        "recreate" => ("warn", "Recreate with uv sync"),
-        "review" => ("bad", "Review first — may hold work"),
-        "never" => ("muted", "Keep (maintenance only)"),
-        _ => ("muted", safety ?? "unknown"),
+        "regenerable" => (StatusTone.Good, "Safe — rebuilt automatically"),
+        "slow_rebuild" => (StatusTone.Warn, "Safe, slow rebuild"),
+        "recreate" => (StatusTone.Warn, "Recreate with uv sync"),
+        "review" => (StatusTone.Bad, "Review first — may hold work"),
+        "never" => (StatusTone.Muted, "Keep (maintenance only)"),
+        _ => (StatusTone.Muted, safety ?? "unknown"),
     };
 
     private List<GlobalRepoDto> Repos =>
@@ -345,15 +332,7 @@
     private async Task Copy(GlobalHeavyDirDto dir)
     {
         var command = CleanupCommand(dir, Helper.Workspace);
-        bool copied;
-        try
-        {
-            copied = await JS.InvokeAsync<bool>("copyToClipboard", command);
-        }
-        catch (JSException)
-        {
-            copied = false;
-        }
+        var copied = await Clipboard.CopyAsync(command);
 
         _copyStatus = copied
             ? $"Copied the cleanup command for {dir.Rel}. Nothing has been deleted; run it yourself in PowerShell."
@@ -366,37 +345,34 @@
 
     private double TrendMax => Math.Max(_trend.Max(p => (double)p.DiskBytes), TrendMin + 1e9);
 
-    private IEnumerable<(double X, double Y, GlobalTrendPointDto Point)> TrendDots
-    {
-        get
-        {
-            var first = _trend[0].When ?? DateTimeOffset.MinValue;
-            var span = Math.Max(1, ((_trend[^1].When ?? first) - first).TotalSeconds);
-            var (min, max) = (TrendMin, TrendMax);
-            foreach (var point in _trend)
-            {
-                var x = 64 + 676 * (((point.When ?? first) - first).TotalSeconds / span);
-                var y = 170 - 146 * ((point.DiskBytes - min) / (max - min));
-                yield return (x, y, point);
-            }
-        }
-    }
-
-    private string TrendPoints => string.Join(" ", TrendDots.Select(d => $"{Coord(d.X)},{Coord(d.Y)}"));
+    /// <summary>The crawls with a timestamp, in bytes; a date axis keeps the spacing to elapsed time.</summary>
+    private List<TrendPoint> TrendData =>
+        _trend.Where(p => p.When is not null).Select(p => new TrendPoint(p.When!.Value.LocalDateTime, p.DiskBytes)).ToList();
 
     private string TrendLabel =>
         $"Total disk use per crawl, from {GlobalFormat.Bytes(_trend[0].DiskBytes)} on {Day(_trend[0].When)} to {GlobalFormat.Bytes(_trend[^1].DiskBytes)} on {Day(_trend[^1].When)}";
 
-    private static string Coord(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
-
     private static string Day(DateTimeOffset? when) =>
         when?.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
 
-    private static string Stamp(DateTimeOffset? when) =>
-        when?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "";
-
     protected override async Task OnInitializedAsync()
     {
+        await LoadAsync();
+
+        // Absolute paths in the cleanup commands need the workspace folder, which only the
+        // local helper knows. Asking it is quiet: away from the PC it simply is not there.
+        if (Helper.State == LocalHelperState.Unknown)
+        {
+            await Helper.ConnectAsync();
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -412,14 +388,6 @@
         finally
         {
             _loading = false;
-        }
-
-        // Absolute paths in the cleanup commands need the workspace folder, which only the
-        // local helper knows. Asking it is quiet: away from the PC it simply is not there.
-        if (Helper.State == LocalHelperState.Unknown)
-        {
-            await Helper.ConnectAsync();
-            StateHasChanged();
         }
     }
 }

@@ -9,9 +9,7 @@ name: Build & Deploy
 #
 # Repo variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID (GitHub OIDC sign-in),
 #                 AZURE_WEBAPP_NAME, AZURE_RESOURCE_GROUP (what is deployed, where).
-# Optional hooks: scripts/ci-package.ps1 -PublishDir   adds files to the package
-#                 scripts/pre-deploy.ps1 -BaseUrl      prepares the live site before deploy
-#                 (hooks get $env:APP, $env:RG and $env:BASE_URL)
+# Actions are pinned to commit SHAs (the tag each one was at is in its comment); ruff is pinned too.
 # Layout it relies on: one *.slnx at the root, global.json, src/*.Api/*.csproj, tests/*.Unit/*.csproj,
 # tests/*.Integration/*.csproj.
 
@@ -40,34 +38,38 @@ jobs:
     environment:
       name: production
       url: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
-    env:   # the hooks read these
-      APP: ${{ vars.AZURE_WEBAPP_NAME }}
-      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+    env:
       BASE_URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0   # the build stamp and MinVer read git history
+      # A shallow clone is enough: the build stamp reads only HEAD (git rev-list -1 HEAD).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73   # v6
         with:
           global-json-file: global.json
 
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      - name: Restore
+        run: dotnet restore *.slnx
+
       - name: Check formatting
-        run: dotnet format *.slnx --verify-no-changes
+        run: dotnet format *.slnx --verify-no-changes --no-restore
 
       - name: Lint Python (ruff)
-        if: hashFiles('ruff.toml') != ''
-        run: pipx run ruff check .
+        run: pipx run ruff==0.17.6 check .
+
+      # Standard library only. scripts/gcp/test_gcp_queue.py stays local: it reads the sibling Po repos on disk.
+      - name: Python tests
+        working-directory: scripts/global
+        run: python3 -m unittest test_local_helper test_build_rl_reports
 
       - name: Build
-        run: dotnet build *.slnx -c Release
+        run: dotnet build *.slnx -c Release --no-restore
 
       - name: Unit tests
         run: dotnet test tests/*.Unit/*.csproj -c Release --no-build
@@ -78,23 +80,13 @@ jobs:
       - name: Publish
         run: dotnet publish src/*.Api/*.csproj -c Release --no-build -o publish
 
-      - name: Package extras (scripts/ci-package.ps1)
-        if: hashFiles('scripts/ci-package.ps1') != ''
-        shell: pwsh
-        run: ./scripts/ci-package.ps1 -PublishDir publish
-
-      - uses: azure/login@v3
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906   # v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Prepare the live site (scripts/pre-deploy.ps1)
-        if: hashFiles('scripts/pre-deploy.ps1') != ''
-        shell: pwsh
-        run: ./scripts/pre-deploy.ps1 -BaseUrl "$env:BASE_URL"
-
-      - uses: azure/webapps-deploy@v3
+      - uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383   # v3
         with:
           app-name: ${{ vars.AZURE_WEBAPP_NAME }}
           resource-group-name: ${{ vars.AZURE_RESOURCE_GROUP }}

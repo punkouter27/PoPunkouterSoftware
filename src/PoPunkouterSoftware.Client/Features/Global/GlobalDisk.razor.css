@@ -26,10 +26,6 @@
     }
 }
 
-.disk-kpi.is-good { box-shadow: inset 3px 0 0 var(--po-success); }
-.disk-kpi.is-warn { box-shadow: inset 3px 0 0 var(--po-warning); }
-.disk-kpi.is-bad { box-shadow: inset 3px 0 0 var(--po-danger); }
-
 .disk-legend {
     display: flex;
     flex-wrap: wrap;
@@ -95,8 +91,7 @@
 .disk-details { margin-top: var(--po-space-2); }
 .disk-details summary { cursor: pointer; font-size: var(--po-text-sm); }
 
-.disk-hit { fill: transparent; }
 
 .disk-folder { overflow-wrap: anywhere; }
 
-.disk-copy { white-space: nowrap; }
+::deep .rz-button.disk-copy { white-space: nowrap; }

@@ -1,6 +1,6 @@
 using Azure;
 using Azure.Data.Tables;
-using Azure.Identity;
+using Azure.Core;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using PoPunkouterSoftware.Shared;
@@ -16,8 +16,6 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// </summary>
 public class AzureReportStore : IDisposable
 {
-    private const string DefaultTableName = "PoPunkouterSoftwareReport";
-
     private static readonly string[] PartitionKeyRowKeyColumns = ["PartitionKey", "RowKey"];
 
     private static readonly JsonSerializerOptions _jsonOptions = new()
@@ -28,21 +26,13 @@ public class AzureReportStore : IDisposable
 
     private readonly ILogger<AzureReportStore> _logger;
     private readonly IConfiguration _config;
-
-    // Cached after first successful init so CreateIfNotExistsAsync is not called on every request.
-    private TableClient? _cachedClient;
-    private readonly SemaphoreSlim _clientLock = new(1, 1);
+    private readonly TableClientProvider _tables;
 
     public void Dispose()
     {
-        _clientLock.Dispose();
+        _tables.Dispose();
         GC.SuppressFinalize(this);
     }
-
-    // When client creation fails (storage outage), short-circuit for a cooldown window instead
-    // of serializing every request behind the semaphore while each pays a full connect timeout.
-    private DateTimeOffset _lastClientFailureAt = DateTimeOffset.MinValue;
-    private static readonly TimeSpan ClientRetryCooldown = TimeSpan.FromSeconds(30);
 
     // The report changes at most once per scan; every hot GET (portfolio home page, diag
     // report/summary) used to re-download + gunzip + deserialize the full multi-MB graph.
@@ -51,10 +41,11 @@ public class AzureReportStore : IDisposable
     private volatile CachedReport? _reportCache;
     private static readonly TimeSpan ReportCacheTtl = TimeSpan.FromSeconds(60);
 
-    public AzureReportStore(ILogger<AzureReportStore> logger, IConfiguration config)
+    public AzureReportStore(ILogger<AzureReportStore> logger, IConfiguration config, TokenCredential? credential = null)
     {
         _logger = logger;
         _config = config;
+        _tables = new TableClientProvider(config, logger, "the Azure report", credential);
     }
 
     public async Task<Result<AzureReport?>> LoadAsync(CancellationToken ct = default)
@@ -63,7 +54,7 @@ public class AzureReportStore : IDisposable
         if (cached is not null && DateTimeOffset.UtcNow - cached.At < ReportCacheTtl)
             return Result<AzureReport?>.Success(cached.Report);
 
-        var tableClient = await GetTableClientAsync(ct);
+        var tableClient = await _tables.GetAsync(ct);
         if (tableClient is null)
             return Result<AzureReport?>.Failure("Table client not available - check Azure Table Storage configuration.");
 
@@ -81,9 +72,9 @@ public class AzureReportStore : IDisposable
             _reportCache = new CachedReport(report, DateTimeOffset.UtcNow);
             return Result<AzureReport?>.Success(report);
         }
-        catch (RequestFailedException ex) when (IsTableMissing(ex))
+        catch (RequestFailedException ex) when (TableClientProvider.IsTableMissing(ex))
         {
-            await RecoverMissingTableAsync(ct);
+            await _tables.RecoverMissingTableAsync(ct);
             return Result<AzureReport?>.Success(null);
         }
         catch (Exception ex)
@@ -95,7 +86,7 @@ public class AzureReportStore : IDisposable
 
     public async Task<Result<bool>> SaveAsync(AzureReport report, CancellationToken ct = default)
     {
-        var tableClient = await GetTableClientAsync(ct);
+        var tableClient = await _tables.GetAsync(ct);
         if (tableClient is null)
         {
             _logger.LogWarning("Table Storage not configured — report will not be persisted");
@@ -211,7 +202,7 @@ public class AzureReportStore : IDisposable
 
     public async Task<Result<List<AzureReport>>> LoadHistoryAsync(int maxEntries = 90, CancellationToken ct = default)
     {
-        var tableClient = await GetTableClientAsync(ct);
+        var tableClient = await _tables.GetAsync(ct);
         if (tableClient is null)
             return Result<List<AzureReport>>.Failure("Table client not available - check Azure Table Storage configuration.");
 
@@ -231,9 +222,9 @@ public class AzureReportStore : IDisposable
             }
             return Result<List<AzureReport>>.Success(results);
         }
-        catch (RequestFailedException ex) when (IsTableMissing(ex))
+        catch (RequestFailedException ex) when (TableClientProvider.IsTableMissing(ex))
         {
-            await RecoverMissingTableAsync(ct);
+            await _tables.RecoverMissingTableAsync(ct);
             return Result<List<AzureReport>>.Success(results);
         }
         catch (Exception ex)
@@ -249,7 +240,7 @@ public class AzureReportStore : IDisposable
     /// </summary>
     public async Task<Result<List<HistorySummary>>> LoadHistorySummariesAsync(int maxEntries = 90, CancellationToken ct = default)
     {
-        var tableClient = await GetTableClientAsync(ct);
+        var tableClient = await _tables.GetAsync(ct);
         if (tableClient is null)
             return Result<List<HistorySummary>>.Failure("Table client not available - check Azure Table Storage configuration.");
 
@@ -295,9 +286,9 @@ public class AzureReportStore : IDisposable
             return Result<List<HistorySummary>>.Success(
                 (historyResult.Value ?? new()).Select(HistorySummaryMapper.FromReport).ToList());
         }
-        catch (RequestFailedException ex) when (IsTableMissing(ex))
+        catch (RequestFailedException ex) when (TableClientProvider.IsTableMissing(ex))
         {
-            await RecoverMissingTableAsync(ct);
+            await _tables.RecoverMissingTableAsync(ct);
             return Result<List<HistorySummary>>.Success(results);
         }
         catch (Exception ex)
@@ -309,7 +300,7 @@ public class AzureReportStore : IDisposable
 
     public async Task<Result<AzureReport?>> LoadPreviousAsync(CancellationToken ct = default)
     {
-        var tableClient = await GetTableClientAsync(ct);
+        var tableClient = await _tables.GetAsync(ct);
         if (tableClient is null)
             return Result<AzureReport?>.Failure("Table client not available - check Azure Table Storage configuration.");
 
@@ -324,9 +315,9 @@ public class AzureReportStore : IDisposable
                 return Result<AzureReport?>.Success(DeserializeReportEntity(entity));
             }
         }
-        catch (RequestFailedException ex) when (IsTableMissing(ex))
+        catch (RequestFailedException ex) when (TableClientProvider.IsTableMissing(ex))
         {
-            await RecoverMissingTableAsync(ct);
+            await _tables.RecoverMissingTableAsync(ct);
             return Result<AzureReport?>.Success(null);
         }
         catch (Exception ex)
@@ -383,89 +374,4 @@ public class AzureReportStore : IDisposable
             return null;
         }
     }
-
-    private async Task<TableClient?> GetTableClientAsync(CancellationToken ct)
-    {
-        if (_cachedClient is not null)
-            return _cachedClient;
-
-        // Storage is down or misconfigured: don't stampede — one caller retries per cooldown.
-        if (DateTimeOffset.UtcNow - _lastClientFailureAt < ClientRetryCooldown)
-            return null;
-
-        await _clientLock.WaitAsync(ct);
-        try
-        {
-            if (_cachedClient is not null)
-                return _cachedClient;
-            if (DateTimeOffset.UtcNow - _lastClientFailureAt < ClientRetryCooldown)
-                return null;
-
-            _cachedClient = await CreateTableClientAsync(ct);
-            if (_cachedClient is null)
-                _lastClientFailureAt = DateTimeOffset.UtcNow;
-            return _cachedClient;
-        }
-        catch (Exception ex)
-        {
-            _lastClientFailureAt = DateTimeOffset.UtcNow;
-            _logger.LogWarning("Table Storage unavailable — report will fall back to file. Reason: {Reason}", ex.Message);
-            return null;
-        }
-        finally
-        {
-            _clientLock.Release();
-        }
-    }
-
-    private async Task<TableClient?> CreateTableClientAsync(CancellationToken ct)
-    {
-        var tableName = _config["AzureTableStorage:TableName"] ?? DefaultTableName;
-        var connectionString = _config["AzureTableStorage:ConnectionString"];
-
-        TableServiceClient serviceClient;
-
-        if (!string.IsNullOrWhiteSpace(connectionString))
-        {
-            serviceClient = new TableServiceClient(connectionString);
-        }
-        else
-        {
-            var endpoint = _config["AzureTableStorage:Endpoint"];
-            if (string.IsNullOrWhiteSpace(endpoint))
-                return null;
-
-            serviceClient = new TableServiceClient(new Uri(endpoint), new DefaultAzureCredential());
-        }
-
-        var tableClient = serviceClient.GetTableClient(tableName);
-        using var probe = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        probe.CancelAfter(TableClientProvider.BootstrapTimeout);
-        await tableClient.CreateIfNotExistsAsync(probe.Token);
-        return tableClient;
-    }
-
-    private async Task RecoverMissingTableAsync(CancellationToken ct)
-    {
-        _logger.LogInformation("Azure report table was missing. Recreating it so reads can continue without file-only fallback.");
-
-        await _clientLock.WaitAsync(ct);
-        try
-        {
-            _cachedClient = await CreateTableClientAsync(ct);
-        }
-        catch (Exception ex)
-        {
-            _cachedClient = null;
-            _lastClientFailureAt = DateTimeOffset.UtcNow;
-            _logger.LogWarning(ex, "Could not recreate missing Azure report table");
-        }
-        finally
-        {
-            _clientLock.Release();
-        }
-    }
-
-    private static bool IsTableMissing(RequestFailedException ex) =>
-        ex.Status == 404 && string.Equals(ex.ErrorCode, "TableNotFound", StringComparison.OrdinalIgnoreCase);
 }

@@ -1,9 +1,5 @@
 @namespace PoPunkouterSoftware.Client
 
-@* The × on the home page only (owner's ask, 2026-11-23): drops every visible letter to the
-   bottom of the screen (js/letter-fall.js, which also fires after 30 s idle). This header is
-   statically rendered, so the click is wired in that script by delegation, not @onclick. *@
-@inject NavigationManager Nav
 <nav class="app-topbar" aria-label="Primary navigation">
     <a href="/" class="app-topbar-brand po-header__title">PoPunkouterSoftware</a>
     <div class="po-header__actions">
@@ -26,14 +22,4 @@
             </NotAuthorized>
         </AuthorizeView>
     </div>
-    @if (Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Length == 0)
-    {
-        @* A Radzen button like every other control (Po rule a_radzen); ppk-plain strips the theme and
-           .app-topbar-drop (modern-ui.css) draws the round icon button. No Click handler: this header is
-           static, so js/letter-fall.js catches the click on [data-letter-fall]. *@
-        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain app-topbar-drop"
-                      data-letter-fall aria-label="Let the letters fall">
-            <span class="material-symbols-outlined" aria-hidden="true">close</span>
-        </RadzenButton>
-    }
 </nav>

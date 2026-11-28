@@ -10,7 +10,8 @@ namespace PoPunkouterSoftware.Api;
 /// Owns the full Azure inventory refresh run (scan → save → file cache →
 /// screenshots → SignalR progress). One shared entry point so both the manual
 /// POST /api/diag/refresh and the automatic staleness-triggered rescan execute the
-/// identical pipeline under the same <see cref="RefreshSessionManager"/> lock.
+/// identical pipeline under the same lock. <see cref="Cancel"/> stops the run in progress
+/// (POST /api/diag/cancel-refresh); that lived in a separate RefreshSessionManager until 2026-11-28.
 /// Register as a singleton.
 /// </summary>
 internal sealed class ReportRefreshRunner(
@@ -18,11 +19,29 @@ internal sealed class ReportRefreshRunner(
     IWebHostEnvironment env,
     ILogger<ReportRefreshRunner> logger,
     IHubContext<RefreshHub> hubCtx,
-    RefreshSessionManager session,
     AiTriageService aiTriage,
     AlertNotifier alerts,
-    IConfiguration config)
+    IConfiguration config) : IDisposable
 {
+    private readonly SemaphoreSlim _lock = new(1, 1);
+    private volatile CancellationTokenSource? _activeCts;
+
+    public void Dispose() => _lock.Dispose();
+
+    /// <summary>Cancels the run in progress, if any.</summary>
+    public void Cancel()
+    {
+        try
+        {
+            _activeCts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The refresh completed and disposed its CTS between our read and Cancel().
+            // Nothing left to cancel — treat as a no-op instead of a 500.
+        }
+    }
+
     /// <summary>
     /// Auto-triggered runs must not retry-storm when scans keep failing (bad credentials,
     /// ARM throttling): at most one automatic attempt per cooldown window. Manual runs
@@ -41,7 +60,7 @@ internal sealed class ReportRefreshRunner(
     };
 
     /// <summary>True while a refresh run holds the session lock.</summary>
-    public bool IsRunning => session.Lock.CurrentCount == 0;
+    public bool IsRunning => _lock.CurrentCount == 0;
 
     /// <summary>
     /// Starts a background refresh for the stale-inventory path. Returns false when one is
@@ -71,7 +90,7 @@ internal sealed class ReportRefreshRunner(
         static void RecordOutcome(string outcome) =>
             Telemetry.RefreshRuns.Add(1, new KeyValuePair<string, object?>("outcome", outcome));
 
-        if (!session.Lock.Wait(0))
+        if (!_lock.Wait(0))
         {
             RecordOutcome("collision");
             logger.LogInformation("Refresh rejected — another refresh is already in progress (trigger: {Trigger}).", trigger);
@@ -99,7 +118,7 @@ internal sealed class ReportRefreshRunner(
                 var store = scope.ServiceProvider.GetRequiredService<AzureReportStore>();
 
                 using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
-                session.SetActiveCts(cts);
+                _activeCts = cts;
                 try
                 {
                     var ct = cts.Token;
@@ -168,7 +187,7 @@ internal sealed class ReportRefreshRunner(
                 {
                     // Clear the shared reference BEFORE the using disposes the CTS so a
                     // concurrent /cancel-refresh cannot cancel a disposed source.
-                    session.SetActiveCts(null);
+                    _activeCts = null;
                 }
             }
             catch (OperationCanceledException)
@@ -189,7 +208,7 @@ internal sealed class ReportRefreshRunner(
             }
             finally
             {
-                session.Lock.Release();
+                _lock.Release();
                 try
                 {
                     await hubCtx.Clients.All.SendAsync("RefreshProgress",

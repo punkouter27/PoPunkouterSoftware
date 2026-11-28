@@ -28,24 +28,6 @@
     margin: var(--po-space-3) 0;
 }
 
-.global-kpi {
-    padding: var(--po-space-3);
-    background: var(--po-surface);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
-}
-
-.global-kpi .v {
-    font-size: var(--po-text-xl);
-    font-weight: 700;
-    line-height: 1.2;
-}
-
-.global-kpi .l {
-    color: var(--po-text-muted);
-    font-size: var(--po-text-xs);
-}
-
 .global-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -88,16 +70,6 @@
 
 .global-head-compact .global-fresh-line {
     margin: 0;
-}
-
-a.global-kpi.is-link {
-    color: inherit;
-    text-decoration: none;
-}
-
-a.global-kpi.is-link:hover,
-a.global-kpi.is-link:focus-visible {
-    border-color: var(--po-accent);
 }
 
 .global-fresh-line {
@@ -160,7 +132,10 @@ a.global-kpi.is-link:focus-visible {
     outline-offset: 1px;
 }
 
-.global-chip {
+/* The chips are RadzenButtons (ButtonStyle.Base + Variant.Flat + ppk-plain): the three-class
+   selector ties modern-ui's .rz-button.rz-base.ppk-plain reset and wins it by load order. */
+.global-chip,
+.rz-button.ppk-plain.global-chip {
     padding: 3px 10px;
     color: var(--po-text);
     background: var(--po-surface);
@@ -170,7 +145,13 @@ a.global-kpi.is-link:focus-visible {
     cursor: pointer;
 }
 
-.global-chip.is-on {
+.rz-button.ppk-plain.global-chip:disabled {
+    opacity: .55;
+    cursor: default;
+}
+
+.global-chip.is-on,
+.rz-button.ppk-plain.global-chip.is-on {
     background: var(--po-accent-soft);
     border-color: var(--po-accent);
     color: var(--po-text);
@@ -181,70 +162,57 @@ a.global-kpi.is-link:focus-visible {
     font-size: var(--po-text-xs);
 }
 
-/* Tones are a soft background with --po-text on top, never the status colour as text. */
-.global-tone {
-    display: inline-block;
-    padding: 1px 8px;
-    border-radius: 999px;
-    font-size: var(--po-text-xs);
-    font-weight: 600;
-    color: var(--po-text);
-}
-
-.global-tone.is-good { background: var(--po-success-soft); }
-.global-tone.is-bad { background: var(--po-danger-soft); }
-.global-tone.is-warn { background: var(--po-warning-soft); }
-.global-tone.is-info { background: var(--po-info-soft); }
-.global-tone.is-muted { background: var(--po-surface-2); }
-
-.global-table-wrap {
-    overflow-x: auto;
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
-    background: var(--po-surface);
-}
-
-.global-table {
-    width: 100%;
-    border-collapse: collapse;
+/* RadzenDataGrid on the /global pages: the table look these pages had (auto column widths,
+   cells that wrap and sit at the top, small uppercase headers), inside the grid's own
+   sideways scroller. Paging, sorting and filtering stay off; the pages pre-sort their rows. */
+.global-datagrid {
     font-size: var(--po-text-sm);
 }
 
-.global-table th,
-.global-table td {
-    padding: 7px 10px;
-    text-align: left;
-    border-bottom: 1px solid var(--po-border);
+.global-datagrid .rz-grid-table {
+    table-layout: auto;
+}
+
+.global-datagrid .rz-data-grid-data td {
     vertical-align: top;
 }
 
-.global-table th {
+.global-datagrid .rz-cell-data {
+    white-space: normal;
+    overflow: visible;
+    font-variant-numeric: tabular-nums;
+}
+
+.global-datagrid .rz-column-title,
+.global-datagrid .rz-column-title-content {
     color: var(--po-text-muted);
     font-size: var(--po-text-xs);
     text-transform: uppercase;
     letter-spacing: 0.04em;
+}
+
+.global-datagrid .is-nowrap {
     white-space: nowrap;
 }
 
-.global-table tbody tr:last-child td {
-    border-bottom: 0;
+/* Radzen form controls on the /global pages. */
+.global-select {
+    flex: 0 1 220px;
+    min-width: 12em;
 }
 
-.global-table .is-number {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
-.global-table .is-nowrap {
-    white-space: nowrap;
-}
-
-.global-table .is-clip {
-    max-width: 34ch;
+.rz-numeric.global-num {
+    flex: 0 0 auto;
+    width: 7.5em;
+    /* The spin buttons are absolutely placed; without a clip they spilled over the queue row's
+       ↑/↓ buttons beside the Hours field and swallowed their clicks. */
+    position: relative;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+}
+
+.rz-numeric.global-num .rz-numeric-input {
+    width: 100%;
+    min-width: 0;
 }
 
 .global-mono {
@@ -382,14 +350,6 @@ a.global-kpi.is-link:focus-visible {
     content: "☑ ";
 }
 
-.global-error {
-    padding: var(--po-space-3);
-    background: var(--po-danger-soft);
-    border: 1px solid var(--po-danger);
-    border-radius: var(--po-radius);
-    color: var(--po-text);
-}
-
 .global-note {
     color: var(--po-text-muted);
     font-size: var(--po-text-sm);
@@ -425,19 +385,14 @@ a.global-kpi.is-link:focus-visible {
     font-size: var(--po-text-xs);
 }
 
-/* RL history chart */
-.global-chart {
+/* Trend charts (RadzenChart): fleet over time, disk over time, RL brains. */
+.rz-chart.global-chart {
     width: 100%;
-    height: auto;
+    height: 240px;
     background: var(--po-surface);
     border: 1px solid var(--po-border);
     border-radius: var(--po-radius);
 }
-
-.global-chart .axis { stroke: var(--po-border); }
-.global-chart .line { fill: none; stroke: var(--po-accent); stroke-width: 2; }
-.global-chart .dot { fill: var(--po-accent); }
-.global-chart .label { fill: var(--po-text-muted); font-size: 10px; }
 
 /* Local helper (This PC): status strip, action rows, and the reply console */
 .global-local {
@@ -468,7 +423,6 @@ a.global-kpi.is-link:focus-visible {
     font-size: var(--po-text-xs);
 }
 
-.global-search.global-num { flex: 0 0 auto; width: 6.5em; min-width: 0; }
 .global-search.global-wide { flex: 1 1 28ch; min-width: 0; }
 
 .global-output {
@@ -478,8 +432,6 @@ a.global-kpi.is-link:focus-visible {
     overflow-wrap: anywhere;
 }
 
-.global-row-actions { flex-wrap: nowrap; gap: 4px; margin-top: 4px; }
-.global-row-actions .global-chip { padding: 1px 8px; font-size: var(--po-text-xs); text-transform: none; letter-spacing: 0; }
 
 /* The station tabs: seven sections, wrapping rather than scrolling sideways, and a row of
    views under the tabs that group several pages. */
@@ -544,11 +496,7 @@ a.global-chip { text-decoration: none; color: inherit; }
     background: #0b1220;
 }
 
-/* Hub: project groups and glossary */
-.global-tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--po-space-3); }
-.global-track { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: var(--po-text-sm); }
-.global-track li { display: grid; gap: 2px; }
-.global-track span { color: var(--po-text-muted); font-size: var(--po-text-xs); }
+/* Hub: glossary */
 .global-glossary { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: var(--po-text-sm); }
 .global-glossary dt { font-weight: 600; }
 .global-glossary dd { margin: 0; color: var(--po-text-muted); }

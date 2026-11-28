@@ -34,11 +34,11 @@
     }
     else if (_error is not null)
     {
-        <div class="global-error" role="alert">@_error</div>
+        <ErrorRetryBanner Title="The showroom could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
     else if (_cards.Count == 0)
     {
-        <p class="app-empty-state">No crawl yet.</p>
+        <EmptyState>No crawl yet.</EmptyState>
     }
     else
     {
@@ -46,8 +46,8 @@
             @foreach (var filter in Filters)
             {
                 var key = filter.Key;
-                <button type="button" class="global-chip @(_filter == key ? "is-on" : null)" aria-pressed="@(_filter == key ? "true" : "false")"
-                        @onclick="() => _filter = key">@filter.Label</button>
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_filter == key ? "is-on" : null)}")" aria-pressed="@(_filter == key ? "true" : "false")"
+                        Click="() => _filter = key">@filter.Label</RadzenButton>
             }
             <span class="global-count">@Visible.Count() of @_cards.Count</span>
         </div>
@@ -59,9 +59,9 @@
                 <article class="sr-card" aria-label="@card.Name">
                     @if (card.Media.Count > 0)
                     {
-                        <button type="button" class="sr-hero" aria-label="Open @card.Name's reel (@card.Media.Count captures)" @onclick="() => Open(current, 0)">
+                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain sr-hero" aria-label="@($"Open {card.Name}'s reel ({card.Media.Count} captures)")" Click="() => Open(current, 0)">
                             <ShowroomImage Url="@card.Media[0].Url" FallbackUrl="@card.Media[0].FallbackUrl" Alt="@($"{card.Name}: {card.Media[0].File}")" />
-                        </button>
+                        </RadzenButton>
                     }
                     else
                     {
@@ -75,15 +75,15 @@
                         <div class="sr-badges">
                             @if (card.Stack is { Length: > 0 })
                             {
-                                <span class="global-tone is-info">@card.Stack</span>
+                                <SeverityBadge Tone="StatusTone.Info" Text="@($"{card.Stack}")" />
                             }
                             @if (card.Stage is { Length: > 0 })
                             {
-                                <span class="global-tone is-muted">@card.Stage</span>
+                                <SeverityBadge Tone="StatusTone.Muted" Text="@($"{card.Stage}")" />
                             }
                             @if (card.CiFailing)
                             {
-                                <span class="global-tone is-bad">CI failing</span>
+                                <SeverityBadge Tone="StatusTone.Bad" Text="CI failing" />
                             }
                             <span class="global-count">@card.Count capture@(card.Count == 1 ? "" : "s")@(card.Newest is { } newest ? $" · newest {GlobalFormat.Ago(newest)}" : "")</span>
                         </div>
@@ -99,9 +99,9 @@
                             {
                                 var index = i;
                                 var item = card.Media[i];
-                                <button type="button" class="sr-thumb" aria-label="Open @item.File" @onclick="() => Open(current, index)">
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain sr-thumb" aria-label="@($"Open {item.File}")" Click="() => Open(current, index)">
                                     <ShowroomImage Url="@item.Url" FallbackUrl="@item.FallbackUrl" Alt="" />
-                                </button>
+                                </RadzenButton>
                             }
                         </div>
                     }
@@ -119,9 +119,9 @@
                 <ShowroomImage @key="item.Url" Url="@item.Url" FallbackUrl="@item.FallbackUrl" Alt="@($"{reel.Name}: {item.File}")" Large="true" />
                 <div class="sr-caption">@reel.Name — @item.File (@(_index + 1)/@reel.Media.Count, @item.Kb.ToString("0") KB)</div>
                 <div class="sr-nav">
-                    <button type="button" class="global-chip" @onclick="Prev">← Prev</button>
-                    <button type="button" class="global-chip" @onclick="Close">Close</button>
-                    <button type="button" class="global-chip" @onclick="Next">Next →</button>
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="Prev">← Prev</RadzenButton>
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="Close">Close</RadzenButton>
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="Next">Next →</RadzenButton>
                     <a class="global-chip" href="@item.GitHub" target="_blank" rel="noopener noreferrer">On GitHub ↗</a>
                 </div>
             </div>
@@ -277,6 +277,14 @@
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadAsync();
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));

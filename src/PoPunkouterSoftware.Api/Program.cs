@@ -3,7 +3,6 @@ using Azure.Core;
 using Azure.Identity;
 using Azure.ResourceManager;
 using PoPunkouterSoftware.Api;
-using PoPunkouterSoftware.Api.Platform;
 using PoPunkouterSoftware.Infrastructure;
 using Radzen;
 using Scalar.AspNetCore;
@@ -33,7 +32,7 @@ try
     {
         kvUriStr = "https://kv-poshared2.vault.azure.net/";
     }
-    if (!builder.Environment.IsEnvironment("Test") && !builder.Environment.IsEnvironment("Testing") && !string.IsNullOrWhiteSpace(kvUriStr))
+    if (!builder.Environment.IsTestRun() && !string.IsNullOrWhiteSpace(kvUriStr))
     {
         try
         {
@@ -108,7 +107,6 @@ try
     builder.Services.AddSingleton<ServicePingerService>();
     builder.Services.AddHostedService(sp => sp.GetRequiredService<ServicePingerService>());
     builder.Services.AddSignalR();
-    builder.Services.AddSingleton<RefreshSessionManager>();
     builder.Services.AddSingleton<ReportRefreshRunner>();
     builder.Services.AddSingleton<AiTriageService>();
     builder.Services.AddSingleton<AlertNotifier>();

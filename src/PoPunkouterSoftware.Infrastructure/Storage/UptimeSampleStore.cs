@@ -37,10 +37,10 @@ public sealed class UptimeSampleStore : IDisposable
     private readonly ILogger<UptimeSampleStore> _logger;
     private readonly TableClientProvider _tables;
 
-    public UptimeSampleStore(ILogger<UptimeSampleStore> logger, IConfiguration config)
+    public UptimeSampleStore(ILogger<UptimeSampleStore> logger, IConfiguration config, Azure.Core.TokenCredential? credential = null)
     {
         _logger = logger;
-        _tables = new TableClientProvider(config, logger, "uptime samples");
+        _tables = new TableClientProvider(config, logger, "uptime samples", credential);
     }
 
     /// <summary>

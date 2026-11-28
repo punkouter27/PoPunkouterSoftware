@@ -3,18 +3,11 @@ using Radzen;
 namespace PoPunkouterSoftware.Client;
 
 /// <summary>
-/// Standardized Radzen <see cref="NotificationService"/> and <see cref="DialogService"/> helpers.
+/// Standardized Radzen <see cref="NotificationService"/> toasts.
 /// </summary>
-public sealed class DialogNotificationHelper
+public sealed class DialogNotificationHelper(NotificationService notifications)
 {
-    private readonly NotificationService _notifications;
-    private readonly DialogService _dialogs;
-
-    public DialogNotificationHelper(NotificationService notifications, DialogService dialogs)
-    {
-        _notifications = notifications;
-        _dialogs = dialogs;
-    }
+    private readonly NotificationService _notifications = notifications;
 
     public void Success(string summary, string detail) =>
         _notifications.Notify(NotificationSeverity.Success, summary, detail);
@@ -24,14 +17,4 @@ public sealed class DialogNotificationHelper
 
     public void Error(string summary, string detail) =>
         _notifications.Notify(NotificationSeverity.Error, summary, detail);
-
-    public async Task<bool> ConfirmAsync(string message, string title, string okText = "Confirm", string cancelText = "Cancel")
-    {
-        var confirmed = await _dialogs.Confirm(message, title, new ConfirmOptions
-        {
-            OkButtonText = okText,
-            CancelButtonText = cancelText,
-        });
-        return confirmed == true;
-    }
 }

@@ -79,7 +79,7 @@
     list-style: none;
 }
 
-.rb-ck {
+::deep .rz-button.rb-ck {
     display: flex;
     align-items: flex-start;
     gap: 6px;
@@ -95,7 +95,7 @@
     cursor: pointer;
 }
 
-.rb-ck:focus-visible {
+::deep .rz-button.rb-ck:focus-visible {
     outline: 2px solid var(--po-accent);
     outline-offset: 1px;
 }
@@ -113,7 +113,7 @@
     text-align: center;
 }
 
-.rb-ck.is-yes { color: var(--po-text); }
+::deep .rz-button.rb-ck.is-yes { color: var(--po-text); }
 .rb-ck.is-yes i { background: var(--po-success); border-color: var(--po-success); color: var(--po-surface); }
 .rb-ck.is-no i { background: var(--po-danger-soft); border-color: var(--po-danger); color: var(--po-text); }
 
@@ -125,7 +125,7 @@
     margin: 6px 0 4px;
 }
 
-.rb-select {
+::deep .rb-select {
     width: 100%;
     min-width: 0;
     flex: none;
@@ -139,7 +139,7 @@
     font-size: var(--po-text-xs);
 }
 
-.rb-notes {
+::deep .rb-notes {
     display: block;
     width: 100%;
     min-width: 0;

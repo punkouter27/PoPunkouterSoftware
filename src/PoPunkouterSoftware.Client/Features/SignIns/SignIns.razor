@@ -77,7 +77,7 @@
            because "no data" and "cannot read the data" call for completely different fixes. *@
         @if (!report.Available)
         {
-            <section class="app-card signins-unavailable" data-glass>
+            <section class="app-card signins-unavailable">
                 <h2>Sign-in data is unavailable</h2>
                 <p>@report.Unavailable</p>
                 <p class="app-note">
@@ -90,14 +90,14 @@
         {
             @if (report.TotalSignIns == 0)
             {
-                <div class="app-empty-state">
+                <EmptyState>
                     Nobody has signed in to any Po app in the last @report.WindowDays days.
-                </div>
+                </EmptyState>
             }
             else
             {
                 <section class="signins-panels">
-                    <article class="app-card" data-glass>
+                    <article class="app-card">
                         <div class="signins-panel__header">
                             <div>
                                 <h2 class="signins-panel__title">Everyone who has signed in</h2>
@@ -154,7 +154,7 @@
                        person" (bars) — and on the live estate the second was five bars of $0.00.
                        The cost column now appears only when some app's own resource group
                        actually billed something; each app name links to its uptime row. *@
-                    <article class="app-card" data-glass>
+                    <article class="app-card">
                         <h2 class="signins-panel__title">Reach per app</h2>
                         <div class="signins-panel__subtitle" aria-hidden="true">Distinct people this window, widest first</div>
                         <div class="app-table-scroll" tabindex="0" role="group" aria-label="Reach per app">

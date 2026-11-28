@@ -47,15 +47,11 @@
                 @foreach (var row in Map.Rows)
                 {
                     var focused = IsFocused(row);
-                    @* data-fx-attract: the GPU backdrop's particles orbit a row whose latest day
-                       is down (or, more gently, degraded). Absent — not "0" — on a healthy row. *@
-                    var latest = row.Cells.Count > 0 ? row.Cells[^1] : null;
-                    var attract = latest == UptimeState.Broken ? "1" : latest == UptimeState.Degraded ? "0.5" : null;
                     @* The row name opens the app's drawer (AzureAppDetail), which now carries what
                        the `title` tooltips on the name, the chips, every cell and the percentage
                        used to — mouse-only text no phone or keyboard visitor could reach. *@
                     <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@(focused ? "ppk-plain azure-uptime__label is-focused" : "ppk-plain azure-uptime__label")"
-                                  data-fx-attract="@attract" Click="() => OnSelect.InvokeAsync(row)">
+                                  Click="() => OnSelect.InvokeAsync(row)">
                         <span class="azure-uptime__name">@row.Name</span>
                         @if (row.Errors24h is > 0)
                         {

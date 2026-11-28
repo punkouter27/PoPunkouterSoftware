@@ -1,0 +1,23 @@
+@namespace PoPunkouterSoftware.Client
+@using Radzen
+
+@* The app's one status badge: a RadzenBadge pill whose colour comes from a StatusTone (Tone.cs
+   maps the tone to a BadgeStyle, so no caller picks a colour). Callers keep their own domain
+   meaning — a CI conclusion, an actionability tier, a /diag status — by mapping it to a tone.
+   data-tone carries the tone word for tests and for the rare style that keys on it. *@
+<RadzenBadge @attributes="Attributes" Text="@Text" BadgeStyle="@Tone.Badge()" IsPill="true"
+             class="@($"app-badge app-badge--{Tone.Slug()} {Class}".TrimEnd())" data-tone="@Tone.Slug()" />
+
+@code {
+    /// <summary>The label to render.</summary>
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+
+    /// <summary>The status tone; it decides the colour.</summary>
+    [Parameter] public StatusTone Tone { get; set; } = StatusTone.Info;
+
+    /// <summary>Extra CSS classes for layout (spacing), never colour.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Anything else (title, role, aria-*) goes onto the badge.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

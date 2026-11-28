@@ -80,8 +80,10 @@ public class PortfolioUiTests : IAsyncLifetime
         response!.Ok.Should().BeTrue();
         (await page.TitleAsync()).Should().Contain("PoPunkouterSoftware");
         await Assertions.Expect(page.GetByText("PoPunkouterSoftware").First).ToBeVisibleAsync();
-        // Authenticated local tests get session controls; the settings gear stays removed.
-        await Assertions.Expect(page.Locator(".app-topbar a")).ToHaveCountAsync(1);
+        // Authenticated local tests get the brand plus the three owner links; the settings gear stays removed.
+        await Assertions.Expect(page.Locator(".app-topbar a")).ToHaveCountAsync(4);
+        foreach (var href in new[] { "/", "/azure", "/users", "/global" })
+            await Assertions.Expect(page.Locator($".app-topbar a[href='{href}']")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".po-header .po-header__settings")).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Sign out", Exact = true })).ToBeVisibleAsync();
         var brand = (await page.Locator(".po-header__title").BoundingBoxAsync())!;
@@ -161,86 +163,28 @@ public class PortfolioUiTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// The backdrop ladder must resolve to a state it knows about rather than throwing, and the
-    /// four former /settings preferences are fixed for everyone (owner's call, 2026-11-17):
-    /// theme follows the device, density is compact, there is no sound code at all, and every
-    /// Details control shows. A returning visitor's stored choices must be deleted, not obeyed.
-    ///
-    /// <para>The tier is deliberately not asserted. Headless Chromium usually resolves to
-    /// SwiftShader, which <c>failIfMajorPerformanceCaveat</c> correctly refuses, so
-    /// <c>no-gpu</c> is a legitimate outcome here — the invariant is that the ladder reached
-    /// one of its DEFINED states, never that it reached the top one.</para>
+    /// The first Tab on a fresh page lands on "Skip to content". Until 2026-11-28 a dev-window script
+    /// swallowed that keypress and opened /po-dev.html instead (now Ctrl+K → "Open developer window").
+    /// The decorative layers (WebGL backdrop, letter fall, comets, count-up) went the same day.
     /// </summary>
     [LiveAppTheory]
     [MemberData(nameof(Viewports))]
-    public async Task Backdrop_ResolvesATier_AndPreferencesAreFixedForEveryone(string label, int width, int height, bool isMobile)
+    public async Task FirstTab_ReachesTheSkipLink_AndNoDecorativeLayerIsLoaded(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(width, height, isMobile);
         await page.GotoAsync(BaseUrl, new() { WaitUntil = WaitUntilState.NetworkIdle });
         await page.WaitForSelectorAsync(".portfolio-stack__row", new() { Timeout = 40_000 });
 
-        // "webgpu" is deliberately absent: that rung was removed on 2026-09-05, so a browser
-        // reporting it would mean the tier vocabulary and the ladder had drifted apart.
-        var known = new[] { "webgl2", "webgl2-field", "webgl1", "no-gpu", "reduced-motion", "context-lost" };
-        var tier = await page.EvaluateAsync<string?>(
-            "() => document.getElementById('app-gpu-backdrop')?.dataset.gpu ?? null");
-        tier.Should().BeOneOf(known, $"the backdrop ladder must land on a defined state at {label}");
+        await page.Keyboard.PressAsync("Tab");
+        (await page.EvaluateAsync<bool>("() => !!document.activeElement?.classList.contains('app-skip-link')"))
+            .Should().BeTrue($"the first Tab focuses the skip link at {label}");
+        page.Context.Pages.Should().HaveCount(1, $"Tab opens no extra window at {label}");
 
-        // A visitor who chose light / comfortable / sound on / simple before the toggles went.
-        await page.EvaluateAsync(@"() => {
-            localStorage.setItem('popunkoutersoftware:theme', 'light');
-            localStorage.setItem('popunkoutersoftware:density', 'false');
-            localStorage.setItem('popunkoutersoftware:sound', 'true');
-            localStorage.setItem('popunkoutersoftware:details', 'simple');
-            localStorage.setItem('pops:theme', 'dark');
-        }");
-        await page.GotoAsync($"{BaseUrl}/settings", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await page.WaitForSelectorAsync(".settings-fixed", new() { Timeout = 40_000 });
+        (await page.EvaluateAsync<string>(
+            "() => [!!document.getElementById('app-gpu-backdrop'), typeof window.motionKit, typeof window.appFx].join('|')"))
+            .Should().Be("false|undefined|undefined", $"no decorative layer is loaded at {label}");
 
-        var state = await page.EvaluateAsync<string>(@"() => [
-            ['popunkoutersoftware:theme', 'popunkoutersoftware:density', 'popunkoutersoftware:sound',
-             'popunkoutersoftware:details', 'pops:theme'].filter(k => localStorage.getItem(k) !== null).join(','),
-            document.documentElement.hasAttribute('data-app-theme'),
-            typeof window.audioKit,
-            typeof window.appSettings,
-            parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-density')) <= 0.82,
-            document.querySelectorAll('main button, main input, main select').length
-        ].join('|')");
-        state.Should().Be("|false|undefined|undefined|true|0",
-            $"stored choices are cleared, no theme override or sound code exists, density is compact and /settings has no controls at {label}");
-    }
-
-    /// <summary>
-    /// Reduced motion must STOP every frame loop, not merely hide its output.
-    ///
-    /// <para>Each animated layer used to own a private rAF loop and a private pause; the
-    /// governor in js/motion-kit.js now owns all of them, and its `running` flag is the
-    /// observable form of the guarantee. A layer that faded to `opacity: 0` while still
-    /// being scheduled would pass any screenshot check and still burn a phone's battery.</para>
-    /// </summary>
-    [LiveAppFact]
-    public async Task ReducedMotion_StopsEveryFrameLoop()
-    {
-        await using var ctx = await _browser.NewContextAsync(new()
-        {
-            ViewportSize = new() { Width = 1440, Height = 1000 },
-            ReducedMotion = ReducedMotion.Reduce,
-        });
-        var page = await ctx.NewPageAsync();
-        await using var guard = PlaywrightErrorGuard.Watch(page);
-        await page.GotoAsync(BaseUrl, new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await page.WaitForSelectorAsync(".portfolio-stack__row", new() { Timeout = 30_000 });
-
-        // Two bools rather than the whole stats object: EvaluateAsync of a nested structure
-        // adds a deserialisation step that can only obscure what is being asserted.
-        var flags = await page.EvaluateAsync<bool[]>(
-            "() => [window.motionKit.stats().reduced, window.motionKit.stats().running]");
-        flags[0].Should().BeTrue("the governor must see the reduced-motion query");
-        flags[1].Should().BeFalse("no rAF loop may be scheduled under reduced motion");
-
-        // And the backdrop must not have built GPU resources it can never draw with.
-        (await page.EvaluateAsync<string?>("() => document.getElementById('app-gpu-backdrop')?.dataset.gpu ?? null"))
-            .Should().Be("reduced-motion");
+        (await page.Locator("a.po-version").GetAttributeAsync("href")).Should().Be("/diag", "the build stamp opens System status");
     }
 
     // ─── Regressions inherited from the 2026 UI pass ──────────────────────────
@@ -452,6 +396,10 @@ public class PortfolioUiTests : IAsyncLifetime
         {
             ViewportSize = new() { Width = 1440, Height = 1000 },
             ColorScheme = scheme == "dark" ? ColorScheme.Dark : ColorScheme.Light,
+            // /azure is owner-only: without the local fake-user header the page never renders the toggle.
+            ExtraHTTPHeaders = new Uri(BaseUrl).IsLoopback
+                ? new Dictionary<string, string> { ["X-Fake-User"] = "browser-test" }
+                : null,
         });
         var page = await ctx.NewPageAsync();
         await page.GotoAsync($"{BaseUrl}/azure", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -529,12 +477,12 @@ public class PortfolioUiTests : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}/diag", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await page.WaitForSelectorAsync(".po-diag__card[data-check='alerts']", new() { Timeout = 40_000 });
 
-        var off = page.Locator(".po-diag__card[data-check='alerts'] .po-badge");
+        var off = page.Locator(".po-diag__card[data-check='alerts'] .rz-badge");
         await Assertions.Expect(off).ToHaveTextAsync("Off");
-        (await off.GetAttributeAsync("class")).Should().Contain("po-badge--off");
+        (await off.GetAttributeAsync("data-tone")).Should().Be("muted");
 
-        var degraded = await page.Locator(".po-diag__card .po-badge--warn").CountAsync();
-        var unhealthy = await page.Locator(".po-diag__card .po-badge--bad").CountAsync();
+        var degraded = await page.Locator(".po-diag__card .rz-badge[data-tone='warn']").CountAsync();
+        var unhealthy = await page.Locator(".po-diag__card .rz-badge[data-tone='bad']").CountAsync();
         var banner = (await page.Locator(".diag-banner strong").InnerTextAsync()).Trim();
         if (unhealthy == 0)
             banner.Should().Be(degraded switch
@@ -557,7 +505,7 @@ public class PortfolioUiTests : IAsyncLifetime
         var dialogs = 0;
         page.Dialog += (_, d) => { dialogs++; _ = d.DismissAsync(); };
         await page.GotoAsync($"{BaseUrl}/users", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        var filter = page.GetByRole(AriaRole.Textbox, new() { Name = "Filter people or apps" });
+        var filter = page.GetByRole(AriaRole.Textbox, new() { Name = "Filter people, devices or apps" });
         await filter.WaitForAsync(new() { Timeout = 40_000 });
 
         await filter.FillAsync(new string('x', 70));
@@ -573,7 +521,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// <summary>
     /// Radzen's theme is the first stylesheet in the head, before every app sheet, so the app's own classes win
     /// equal-specificity ties; it loads once (one light and one dark file, exactly one of which applies), and nothing
-    /// else pulls Radzen CSS in (no @import, no &lt;RadzenTheme&gt; copy). The header's letter-fall button is a Radzen one.
+    /// else pulls Radzen CSS in (no @import, no &lt;RadzenTheme&gt; copy).
     /// </summary>
     [LiveAppFact]
     public async Task Head_LoadsRadzenCssFirst_AndOnlyOnce()
@@ -594,64 +542,6 @@ public class PortfolioUiTests : IAsyncLifetime
         var imports = await page.EvaluateAsync<int>(
             "() => [...document.styleSheets].reduce((n, s) => { try { return n + [...s.cssRules].filter(r => r instanceof CSSImportRule).length; } catch { return n; } }, 0)");
         imports.Should().Be(0, "no stylesheet @imports another");
-
-        await Assertions.Expect(page.Locator(".po-header button.rz-button.app-topbar-drop[data-letter-fall]")).ToHaveCountAsync(1);
-    }
-
-    /// <summary>
-    /// The home page's letter fall (js/letter-fall.js) drops every letter after the idle wait, but the vYYMMDD stamp
-    /// stays where it is at full contrast (owner, 2026-11-24). The init script shortens the 30 s wait through the
-    /// file's test hook, window.letterFallIdleMs.
-    /// </summary>
-    [LiveAppTheory]
-    [MemberData(nameof(Viewports))]
-    public async Task LetterFall_AfterIdle_LeavesTheVersionStampReadable(string label, int width, int height, bool isMobile)
-    {
-        var page = await NewPageAsync(width, height, isMobile);
-        await page.AddInitScriptAsync("window.letterFallIdleMs = 1500;");
-        await page.GotoAsync($"{BaseUrl}/", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await page.WaitForSelectorAsync(".portfolio-stack__row", new() { Timeout = 40_000 });
-        // On a phone the stamp is the last thing in the flow: bring it into view first (scrolling counts as activity,
-        // so the idle clock starts over from here).
-        await page.Locator(".po-version").ScrollIntoViewIfNeededAsync();
-        // Page coordinates (scroll offset added), so a smooth scroll still settling cannot read as a moved stamp.
-        const string StampOnPage = "() => { const r = document.querySelector('.po-version').getBoundingClientRect(); return [Math.round(r.left + scrollX), Math.round(r.top + scrollY)]; }";
-        var before = await page.EvaluateAsync<double[]>(StampOnPage);
-
-        await page.WaitForSelectorAsync("html.lf-fallen .lf-layer .lf-glyph", new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
-
-        // Other letters did fall: the page's own text went see-through under the overlay.
-        (await page.EvaluateAsync<string>("() => getComputedStyle(document.querySelector('.po-header__title')).color"))
-            .Should().Be("rgba(0, 0, 0, 0)", $"the rest of the page still lets its letters go at {label}");
-
-        var stamp = page.Locator(".po-version");
-        await Assertions.Expect(stamp).ToBeVisibleAsync();
-        (await stamp.InnerTextAsync()).Should().MatchRegex(@"^v\d{6}$");
-        (await page.EvaluateAsync<double[]>(StampOnPage)).Should().Equal(before, $"the stamp does not move at {label}");
-        var glyphs = await page.EvaluateAsync<string[]>("() => [...document.querySelectorAll('.lf-glyph')].map(g => g.textContent)");
-        string.Concat(glyphs).Should().NotContain(await stamp.InnerTextAsync(), "the stamp's letters are not in the overlay");
-
-        // Full contrast against its own pill, and nothing (the overlay included) on top of it.
-        var colours = await page.EvaluateAsync<string[]>(@"() => { const s = getComputedStyle(document.querySelector('.po-version'));
-            return [s.color, s.webkitTextFillColor, s.backgroundColor]; }");
-        colours[0].Should().NotBe("rgba(0, 0, 0, 0)");
-        colours[1].Should().NotBe("rgba(0, 0, 0, 0)");
-        ContrastRatio(colours[0], colours[2]).Should().BeGreaterThanOrEqualTo(4.5, $"the stamp keeps its contrast at {label}");
-        // The stamp is pointer-events:none, which hit-testing skips; switch it on for the probe only.
-        var onTop = await page.EvaluateAsync<bool>(@"() => { const el = document.querySelector('.po-version');
-            el.style.pointerEvents = 'auto';
-            const r = el.getBoundingClientRect();
-            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-            el.style.pointerEvents = '';
-            return !!hit && !!hit.closest('.po-version'); }");
-        onTop.Should().BeTrue($"the stamp sits above the letter overlay at {label}");
-
-        var axe = await stamp.RunAxe(new Deque.AxeCore.Commons.AxeRunOptions
-        {
-            RunOnly = new Deque.AxeCore.Commons.RunOnlyOptions { Type = "rule", Values = ["color-contrast"] },
-        });
-        axe.Violations.Should().BeEmpty($"axe color-contrast on the stamp after the fall at {label}");
-        axe.Passes.Should().NotBeEmpty("axe actually measured the stamp");
     }
 
     /// <summary>
@@ -720,7 +610,7 @@ public class PortfolioUiTests : IAsyncLifetime
         var page = await NewPageAsync(width, height, isMobile);
         var found = new List<string>();
 
-        foreach (var (route, ready) in new[] { ("/", ".portfolio-stack__row"), ("/azure", ".azure-uptime"), ("/users", "main h1"), ("/settings", ".settings-fixed"), ("/diag", ".po-diag__card") })
+        foreach (var (route, ready) in new[] { ("/", ".portfolio-stack__row"), ("/azure", ".azure-uptime"), ("/users", "main h1"), ("/diag", ".po-diag__card") })
         {
             await page.GotoAsync($"{BaseUrl}{route}", new() { WaitUntil = WaitUntilState.NetworkIdle });
             await page.WaitForSelectorAsync(ready, new() { Timeout = 40_000 });

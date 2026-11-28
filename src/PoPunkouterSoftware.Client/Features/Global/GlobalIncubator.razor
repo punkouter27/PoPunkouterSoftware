@@ -5,6 +5,7 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 @inject IJSRuntime JS
+@inject ClipboardService Clipboard
 
 <PageTitle>New idea · PoPunkouterSoftware</PageTitle>
 
@@ -32,11 +33,11 @@
     }
     else if (_error is not null)
     {
-        <div class="global-error" role="alert">@_error</div>
+        <ErrorRetryBanner Title="The fleet could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
     else if (_templates.Count == 0)
     {
-        <p class="app-empty-state">No crawl yet.</p>
+        <EmptyState>No crawl yet.</EmptyState>
     }
     else
     {
@@ -52,8 +53,8 @@
                             {
                                 var v = value;
                                 var on = _answers[q.Key] == v;
-                                <button type="button" class="global-chip @(on ? "is-on" : null)" aria-pressed="@(on ? "true" : "false")"
-                                        @onclick="() => Answer(q.Key, v)">@label</button>
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(on ? "is-on" : null)}")" aria-pressed="@(on ? "true" : "false")"
+                                        Click="() => Answer(q.Key, v)">@label</RadzenButton>
                             }
                         </div>
                     </div>
@@ -126,7 +127,7 @@
                         {
                             <div class="inc-cmd">
                                 <code>@clone</code>
-                                <button type="button" class="global-chip" @onclick="() => Copy(clone)">Copy</button>
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => Copy(clone)">Copy</RadzenButton>
                             </div>
                             <p class="global-note">A fresh copy with no shared history — repos stay self-contained.</p>
                         }
@@ -311,15 +312,7 @@
 
     private async Task Copy(string text)
     {
-        bool copied;
-        try
-        {
-            copied = await JS.InvokeAsync<bool>("copyToClipboard", text);
-        }
-        catch (JSException)
-        {
-            copied = false;
-        }
+        var copied = await Clipboard.CopyAsync(text);
 
         _copied = copied ? "Clone command copied." : "The clipboard is unavailable — select the command and copy it.";
     }
@@ -349,6 +342,14 @@
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadAsync();
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));

@@ -610,23 +610,23 @@
     overflow: visible;
 }
 
-.azure-ops-page ::deep .app-sparkline__line {
-    fill: none;
+/* The sparkline is a RadzenChart area series (Sparkline.razor). Its paths are restyled here
+   because the tone is a CSS variable, which an SVG presentation attribute cannot carry: the
+   line is the path Radzen draws with fill="none", the area the one with stroke="none". */
+.azure-ops-page ::deep .app-sparkline .rz-chart {
+    height: 100%;
+    padding: 0;
+}
+
+.azure-ops-page ::deep .app-sparkline .rz-area-series path[fill="none"] {
     stroke: var(--tone-accent);
     stroke-width: 1.5px;
     stroke-linecap: round;
     stroke-linejoin: round;
 }
 
-.azure-ops-page ::deep .app-sparkline__area {
+.azure-ops-page ::deep .app-sparkline .rz-area-series path[stroke="none"] {
     fill: color-mix(in srgb, var(--tone-accent) 16%, transparent);
-    stroke: none;
-}
-
-.azure-ops-page ::deep .app-sparkline__dot {
-    fill: var(--tone-accent);
-    stroke: var(--app-surface);
-    stroke-width: 1px;
 }
 
 .azure-ops-page ::deep .app-sparkline.tone-good { --tone-accent: var(--tone-good); }

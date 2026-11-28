@@ -113,23 +113,9 @@ public partial class AzureDashboard
         await JS.InvokeVoidAsync("downloadTextFile", filename, json, "application/json");
     }
 
-    private async Task CopyText(string text)
-    {
-        bool copied;
-        try
-        {
-            copied = await JS.InvokeAsync<bool>("copyToClipboard", text);
-        }
-        catch (JSException)
-        {
-            copied = false;
-        }
-
-        if (copied)
-            Notify.Success("Copied", "Azure CLI command copied to the clipboard.");
-        else
-            Notify.Error("Copy failed", "The clipboard is unavailable — copy the command manually.");
-    }
+    private Task CopyText(string text) =>
+        Clipboard.CopyAndNotifyAsync(text, "Azure CLI command copied to the clipboard.",
+            "The clipboard is unavailable — copy the command manually.");
 
     private async Task RestartSiteAsync(PriorityQueueItem item)
     {
@@ -305,9 +291,6 @@ public partial class AzureDashboard
         _refreshCts = new CancellationTokenSource(TimeSpan.FromSeconds(RefreshTimeoutSeconds));
         StateHasChanged();
 
-        // The scan lifecycle drives the GPU backdrop's sweep and shockwave (app:refresh).
-        await ScanEventAsync("appScan.start");
-
         await EnsureHubConnectedAsync();
 
         try
@@ -323,7 +306,6 @@ public partial class AzureDashboard
                 var detail = await ProblemDetailsParser.TryReadDetailAsync(resp);
                 Notify.Error("Refresh rejected",
                     detail ?? $"The server rejected the refresh request ({(int)resp.StatusCode}).");
-                await ScanEventAsync("appScan.end", "failure");
                 _refreshing = false;
                 StateHasChanged();
                 return;
@@ -335,9 +317,6 @@ public partial class AzureDashboard
             }
             else
             {
-                // No percent values will arrive, which is why the bar above renders
-                // indeterminate; the backdrop's sweep says the same thing.
-                await ScanEventAsync("appScan.indeterminate");
                 await WaitForRefreshCompletionAsync(_refreshCts!.Token, delayMs: 1500);
             }
 
@@ -349,22 +328,16 @@ public partial class AzureDashboard
             // the user's intent regardless of which path the wait took to get out.
             if (!_userCancelled)
             {
-                // Captured before the reload replaces _summary: red → all green is the one
-                // outcome that gets its own flourish (a "recovered" cadence and a particle bloom).
-                var brokenBefore = _summary?.BrokenServices ?? 0;
                 await LoadSummaryAsync();
                 if (report is not null)
                     await LoadReportAsync();
                 if (_refreshFailed)
                 {
                     Notify.Error("Refresh failed", _refreshFailureMessage ?? "Refresh failed. Check logs for details.");
-                    await ScanEventAsync("appScan.end", "failure");
                 }
                 else if (!_refreshCts.Token.IsCancellationRequested)
                 {
                     Notify.Success("Done", "Azure report refreshed successfully.");
-                    await ScanEventAsync("appScan.end",
-                        brokenBefore > 0 && _summary?.BrokenServices == 0 ? "recovered" : "success");
                 }
             }
         }
@@ -382,12 +355,10 @@ public partial class AzureDashboard
             catch { }
             Notify.Warning("Timeout",
                 "Refresh took too long (120s limit); the server scan was cancelled.");
-            await ScanEventAsync("appScan.end", "timeout");
         }
         catch (Exception ex)
         {
             Notify.Error("Error", ex.Message);
-            await ScanEventAsync("appScan.end", "failure");
         }
         finally
         {
@@ -405,10 +376,6 @@ public partial class AzureDashboard
             _userCancelled = true;
             _refreshCts.Cancel();
             Notify.Warning("Cancelled", "Refresh operation cancelled.");
-            // Here rather than in the OperationCanceledException handler: that handler exists
-            // precisely because the cancellation toast has already been shown, so the effect
-            // belongs on the same side of that split as the toast it accompanies.
-            await ScanEventAsync("appScan.end", "cancelled");
         }
         // Signal the server to stop the in-progress scan (best-effort — swallow errors).
         try
@@ -484,11 +451,6 @@ public partial class AzureDashboard
                     _refreshing = false;
             }
             catch { }
-
-            // Walk the backdrop's sweep to match the bar. Fire-and-forget: a progress tick is
-            // the hottest path on this page, and awaiting an interop call here would
-            // serialise the hub callback behind it.
-            _ = ScanEventAsync("appScan.progress", _progressPercent);
 
             // Route the tick to the progress strip ALONE.
             //

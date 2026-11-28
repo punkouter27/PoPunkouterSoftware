@@ -137,9 +137,9 @@ internal static class DiagEndpoints
         .WithName("RestartSite");
 
         // ── Cancel in-progress refresh ───────────────────────────────────────
-        diag.MapPost("/cancel-refresh", (RefreshSessionManager session) =>
+        diag.MapPost("/cancel-refresh", (ReportRefreshRunner runner) =>
         {
-            session.Cancel();
+            runner.Cancel();
             return Results.Ok(new { cancelled = true });
         })
         .RequireManagementActions()

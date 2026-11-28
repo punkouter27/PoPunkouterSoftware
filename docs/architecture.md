@@ -11,37 +11,29 @@ App Service health, cost, SSL expiry, zombie-app detection and downtime diagnosi
 minimal-API **BFF** that reads an Azure inventory report out of Azure Table Storage (with a local
 JSON fallback).
 
-There are exactly **five pages**: `/` (the app catalog), `/azure` (the ops dashboard),
-`/users` (who has signed in, across every Po app), `/settings` (what the app looks like, fixed) and
-`/diag` (is the app and everything it relies on working). Everything else is an endpoint.
+The core pages are `/` (the app catalog), `/azure` (the ops dashboard), `/users` (who has signed
+in, across every Po app) and `/diag` (is the app and everything it relies on working), plus the
+signed-in `/global` section. Everything else is an endpoint.
 
 For years this said *two* pages, and that was load-bearing — the count is a budget, not a
 tally. `/users` was added 2026-09-12 because the answer it gives lives nowhere else in the
 estate: an Azure Monitor workbook nobody opens. Adding a fourth needs the same standard —
 a question the existing pages cannot answer without becoming two pages in a trench coat.
 
-**`/settings` is the fourth page by the owner's explicit call (2026-10-19), not by that standard.**
-A first `/settings` (2026-10-04 to 2026-10-19) was deleted: reachable only from Ctrl+K, one of
-its four controls saved and read by nothing, two duplicating palette commands, and its heading
-icon rendering as the word "PALETTE". The rebuild held four toggles — Theme, Density, Sound,
-Details — until **2026-11-17, when the owner fixed all four for everyone: Theme = System (follows
-the device), Density = Compact, Sound = Off, Details = Full**, and the controls were removed. The
-page now has no controls: it says there is nothing to change and lists, in plain words, how the
-app looks and behaves. The route stays, with the Ctrl+K "Go to Settings" row. The header gear was
-removed by the owner on 2026-11-18 and the phone bottom nav has no Settings slot either, so Ctrl+K and
-a typed URL are the ways in; the page also lists the build stamp. How each fixed value is built in: theme — `po-tokens.css`/`boot.css` key off
-`prefers-color-scheme` only and App.razor's Radzen sheets carry matching `media` attributes (no
-script, no `data-app-theme`); density — the base `--app-density` is the compact 0.82; sound —
-`audio-kit.js` was deleted outright (nothing could ever turn it on), the scan lifecycle event it
-also dispatched moved to `appScan` in `helpers.js`; details — the `[data-detail]` hiding rule and
-the palette's `detail` filter were deleted, so the chips, card scores/trend and Ctrl+K repo/Actions
-rows always show. `theme-kit.js` now only deletes the old stored keys
-(`popunkoutersoftware:theme|density|sound|details`, `pops:theme`) so a returning visitor cannot
-stay on an old choice. Do not re-add a preference without the owner asking. The
-default sign-in window is still `/users` remembering the last window picked (`pops:signin-days`).
-Do not cite either page as a precedent for a sixth — that still needs the standard above.
+**`/settings` was deleted on 2026-11-28 (owner's "do all" on the cleanup audit).** Since
+2026-11-17 every preference had been fixed for everyone (Theme = System, Density = Compact,
+Sound = Off, Details = Full), so the page had no controls, and its "Sign-in: None" line had become
+false once Microsoft sign-in arrived. The build stamp it listed is on every page (and links to
+`/diag`). `theme-kit.js`, which deleted the old stored preference keys, went with it. Do not
+re-add a preference without the owner asking.
 
-**`/diag` is the fifth page by the owner's explicit call (2026-11-17), reversing the
+**Decoration removed on 2026-11-28 (same audit):** the WebGL backdrop (`gfx-webgl.js`,
+`gpu-backdrop.js`), the rAF governor `motion-kit.js`, the KPI count-up `ui-physics.js`, the
+home-page × and idle letter fall (`letter-fall.js` + matter.js), and the `/users` comets — about
+170 KB of script that carried no information. The developer window no longer opens on the first
+Tab (that keypress belongs to "Skip to content"); it is Ctrl+K → "Open developer window".
+
+**`/diag` is a page by the owner's explicit call (2026-11-17), reversing the
 2026-09-04 removal** (see "Routing" under Cross-cutting decisions for what the old one leaked).
 Every Po app carries a friendly `/diag` titled "System status" (Po web standard, see AGENTS.md). This
 one is an Interactive WASM page (`Client/Features/Diag/Diag.razor`) whose only fetch is `GET /api/diag`
@@ -59,8 +51,8 @@ misleads the next agent.
 
 | Project | Role |
 |---|---|
-| [src/PoPunkouterSoftware.Api/](../src/PoPunkouterSoftware.Api/) | ASP.NET Core host + BFF, and the Blazor WASM host. Slices are `Features/<Area>/<Area>Endpoints.cs` (**Config, Diag, Portfolio, SignIns**), each exposing `Map<Area>Endpoints(this WebApplication)` called from [Program.cs](../src/PoPunkouterSoftware.Api/Program.cs). Host-level plumbing belonging to no slice lives in `Host/`. **The namespace is flat** — every file is `PoPunkouterSoftware.API` regardless of folder — with one exception: `Platform/PoPlatform.cs` (namespace `.Platform`) is this repo's own copy of the Po conventions (log property, cookie names, `/health/live`, `BuildVersion`, commit). Edit it like any other file. |
-| [src/PoPunkouterSoftware.Client/](../src/PoPunkouterSoftware.Client/) | Blazor WASM (Radzen, mobile-first). `wwwroot` lives **only** here. The layout is **flat** — every component sits in the project root, named for what it is; there is no `Components/` tree. `wwwroot/js` holds the graphics and audio layers — see [Graphics and audio](#graphics-and-audio) below. |
+| [src/PoPunkouterSoftware.Api/](../src/PoPunkouterSoftware.Api/) | ASP.NET Core host + BFF, and the Blazor WASM host. Slices are `Features/<Area>/<Area>Endpoints.cs` (**Config, Diag, Portfolio, SignIns**), each exposing `Map<Area>Endpoints(this WebApplication)` called from [Program.cs](../src/PoPunkouterSoftware.Api/Program.cs). Host-level plumbing belonging to no slice lives in `Host/`. **The namespace is flat** — every file is `PoPunkouterSoftware.Api` regardless of folder. `Host/PoPlatform.cs` is this repo's own copy of the Po conventions (log property, cookie name, `/health/live`, `BuildVersion`, commit); the refresh pipeline (`ReportRefreshRunner`, `RefreshHub`) lives in `Features/Diag`, `PortfolioIdentity` in `Features/Portfolio` (moved out of `Host/` 2026-11-28). |
+| [src/PoPunkouterSoftware.Client/](../src/PoPunkouterSoftware.Client/) | Blazor WASM (Radzen, mobile-first). `wwwroot` lives **only** here. The layout is **flat** — every component sits in the project root, named for what it is; there is no `Components/` tree. `wwwroot/js` holds six small host-page scripts — see [Scripts](#scripts-wwwrootjs) below. |
 | [src/PoPunkouterSoftware.Shared/](../src/PoPunkouterSoftware.Shared/) | DTOs + `DomainVocabulary.cs` only. **No PackageReferences at all**, no server- or browser-only deps — it ships in the WASM bundle (`IsTrimmable`). |
 | [src/PoPunkouterSoftware.Infrastructure/](../src/PoPunkouterSoftware.Infrastructure/) | Azure adapters (Table Storage, ARM, pinger, incident, AI triage, telemetry) plus cross-slice helpers (`ReportFileCache`, `AttentionItemsBuilder`, `SecretMasking`). **Slices must not reference each other** — shared logic goes here. |
 
@@ -392,132 +384,27 @@ the last two `station_timeline.jsonl` entries (commits, brain hashes, disk, CI f
 counts), and readiness suggests a stage from the crawl unless `config/readiness.json` sets one.
 `docs/global-migration.md` is the full record, including what was retired.
 
-## Graphics and audio
+## Scripts (wwwroot/js)
 
-Nine files (`audio-kit.js` was deleted 2026-11-17 — there is no sound in the app) in [wwwroot/js/](../src/PoPunkouterSoftware.Client/wwwroot/js/). Read the header
-comment in each before changing it; they document the reasoning, this is the map.
+Six small files in [wwwroot/js/](../src/PoPunkouterSoftware.Client/wwwroot/js/), all external
+(the CSP bans inline script). There are no animation layers and no sound: the WebGL backdrop,
+`motion-kit.js`, `ui-physics.js`, `letter-fall.js` (+ matter.js) and the comets were removed
+2026-11-28, and `audio-kit.js` on 2026-11-17. Read the header comment in each before changing it.
 
 | File | Role |
 |---|---|
-| `motion-kit.js` | **The frame governor.** ONE `requestAnimationFrame` loop for the whole app, one gate (reduced-motion / hidden / blur / no runnable subscriber), and an adaptive quality controller. Must load first. |
-| `gpu-backdrop.js` | Orchestrator for `#app-gpu-backdrop`: tier selection, colour tokens, glass rects (the renderer's energy input is a constant 0 since the audio kit went), and the DOM reads that feed the event effects (attractors, origins, the palette lens). Owns no pixels. |
-| `gfx-webgl.js` | WebGL2 renderer (curl-noise field, transform-feedback particles, dual-Kawase blur + bloom, glass composite with prism edges) with a WebGL1 field-only fallback. **The top of the ladder.** |
-| `ui-physics.js` | Physics on the DOM, not a canvas: KPI values count up on a spring. (The catalogue-card tilt went with the cards, 2026-11-03.) Per-frame work is motionKit subscribers that unsubscribe when settled. |
-| `helpers.js` | Topbar, clipboard, download, `appRevealFocus` (the `/azure?focus=` scroll), `appScan` (dispatches the scan lifecycle as `app:refresh`) — plus the Radzen accessibility repairs (`appRepairRadzenA11y`). Unrelated to the animation layers. (The `appMedia` matchMedia bridge went with the resource explorer's data-grid branch — it had exactly one caller.) |
-| `theme-kit.js` | Since 2026-11-17 only deletes the stored keys of the removed /settings toggles. Theme, density, sound and details are fixed (see the page budget at the top). |
-| `app-boot.js` | Host-page boot: dismisses the loading splash, drives the nav progress bar, filters hot-reload console noise. Not an animation layer — no rAF. Was inline in `App.razor` until the CSP banned inline script. |
-| `blazor-hooks.js` | Registers the enhanced-navigation callbacks. Must load **after** `blazor.web.js`, which defines `Blazor`. Also ex-inline. |
-| `command-palette.js` | Ctrl+K / Cmd+K overlay: navigation (Settings included — it holds no setting toggles of its own), and a launcher — open / copy link / show uptime / repo / GitHub Actions for every app (from `/api/portfolio`, fetched on first open; repo rows come from the catalog's `githubRepo`. There is deliberately no Azure portal row: a portal deep link carries the subscription id every anonymous endpoint here masks) plus "Rescan Azure" when management actions are on. Fuzzy matching is hand-written: the CSP's `script-src 'self'` rules out a CDN library. |
+| `helpers.js` | Topbar scroll state, clipboard, file download, `appRevealFocus` (the `/azure?focus=` scroll), `appHardReload`, and the Radzen accessibility repairs (`appRepairRadzenA11y`). |
+| `app-boot.js` | Host-page boot: dismisses the loading splash, drives the nav progress bar, filters hot-reload console noise. |
+| `blazor-hooks.js` | Registers the enhanced-navigation callbacks. Must load **after** `blazor.web.js`, which defines `Blazor`. |
+| `command-palette.js` | Ctrl+K / Cmd+K overlay: navigation, "Open developer window", and a launcher — open / copy link / show uptime / repo / GitHub Actions for every app (from `/api/portfolio`, fetched on first open; only `http(s)` links). No Azure portal row: a portal deep link carries the subscription id every anonymous endpoint here masks. "Rescan Azure" appears when management actions are on. |
+| `po-devwindow.js` + `po-dev.js` | Collects frame rate, errors, long tasks and navigations for the developer window (`/po-dev.html`), which Ctrl+K opens. It used to open on the first Tab of a page, which stole the "Skip to content" keypress. |
+| `visit.js` | One anonymous visit per browser per day (`POST /api/visit`), so this login-free site shows on `/users`. |
 
 **There is no service worker and no offline mode** (owner's call, 2026-10-19). One served every
 page and script cache-first under a hand-bumped cache name, so a returning visitor saw the
 PREVIOUS deploy until someone remembered to bump it — observed live: a header with no Settings
 link. A self-removing stub served at that URL for three weeks so old installs could unregister;
 it and the PWA `manifest.json` were deleted 2026-11-07.
-
-**One rAF loop, and reduced motion stops it.** Every animated layer is a named `motionKit`
-subscriber. Nothing else may call `requestAnimationFrame` for animation. The governor's gate
-is the *only* pause path and it truly cancels the callback — a layer that fades to
-`opacity: 0` while still being scheduled still burns a phone's battery, so
-`motionKit.stats().running` is what the E2E test asserts. It also measures its own dispatch
-cost and steps render scale and particle count down when the device cannot afford them
-(budget 6ms; both GPU tiers measure ~3ms on a desktop).
-
-**The catalog starfield is gone (2026-10-19).** `starfield-backdrop.js` (593 lines) and a
-vendored 608KB `three.min.js` drew a globe and an orbit field on `/` only, with the catalog's
-HRTF fleet hums and the Sync arpeggio riding on it, plus a `motionKit.suppress()` API that
-existed for its exclusivity claim. All of it went together; `/` now draws the same shared
-backdrop as every other page.
-
-**There is no sound (owner's call, 2026-11-17).** The app had a synthesised Web Audio kit
-(`audio-kit.js`: UI clicks, a refresh drone and outcome motif, haptics) behind a /settings Sound
-opt-in that defaulted off. Sound is now fixed Off for everyone, so the kit, its `[data-sfx]`
-attributes and every `audioKit` call were deleted rather than left unreachable.
-
-**The backdrop is a capability ladder**: WebGL2 → WebGL1 → the CSS grid in
-`modern-ui.css`. Every rung degrades silently to the next and records the outcome in
-`#app-gpu-backdrop`'s `data-gpu`. A **WebGPU rung sat on top until 2026-09-05**
-(`gfx-webgpu.js`, 524 lines, compute-shader particles, lazily fetched behind
-`navigator.gpu`) and was removed: a second complete renderer, in a second shader language,
-for a decorative layer whose WebGL2 rung draws the same thing at the same measured ~3ms.
-Two implementations of one decoration is the most expensive code in the repo to keep
-honest, because neither can be verified except by looking at pixels. Re-adding it also
-means re-adding the canvas swap it forced — `getContext` is sticky per element, so a canvas
-offered to WebGPU can never yield a WebGL context, and `build()` had to clone and replace
-the node mid-init (reassigning `canvas` *before* `status()` ran, or the diagnostic landed
-on a detached node). `build()` is synchronous now.
-
-**Workflow moments drive the event effects, most of them uniforms on passes that already run.**
-`gpu-backdrop.js` maps moments to renderer calls: the rescan's progress is a radar sweep;
-its end is a shockwave from `[data-fx-origin="refresh"]` (red plus a colour-split tear on
-failure); a scan that takes the fleet from broken to all-green (`refreshEnd('recovered')`,
-decided in `RefreshAsync`) adds a particle bloom from `[data-fx-origin="health"]`; the particle
-field orbits every visible `[data-fx-attract=weight]` (down/degraded uptime rows, spend
-spikes); `/users` calls `appFx.comets(n)` once per visit for sign-ins in the last 24h; the
-pointer (or phone tilt, Android only) lights the glass rims. The scan lifecycle reaches the
-visuals as an `app:refresh` DOM event that `appScan` in `helpers.js` dispatches from the
-dashboard's `appScan.start/progress/indeterminate/end` calls (`AzureDashboard.ScanEvents.cs`). Deferred effects run on a frame-advanced clock, not wall time, so a
-scan that ends in a background tab plays its shockwave on return.
-
-**There is one effects set (2026-11-07).** /settings used to offer Effects → Full, adding a
-stable-fluids sim, per-service particle flocks, Gray-Scott "scars" around the uptime card, a
-metaball health orb in the hero and a hyperspace jump on palette navigation. Few visitors
-ever chose it, it was about half of `gfx-webgl.js` and needed float render targets, and it
-more than doubled the measured dispatch cost (~6.4ms against ~1.6ms). All of it went, with
-the Effects row, `appFx.setFull`, `pops:fx` (cleared on load), `[data-fx-flock]`,
-`canvas[data-fx-orb]` and the `is-palette-jump` screen blend. What stays is what everyone saw:
-- **Bloom and prism edges** in the composite: bloom reuses the Kawase pyramid plus one
-  quarter-res step; glass edges split R/B along the edge normal, strongest near the pointer.
-- **Palette** (`app:palette` events from `command-palette.js`): a lens toward the open
-  palette, and the header brand morphs into the new h1 through a View Transition.
-
-**Three pieces of polish are plain CSS/platform.** MetricBars spring in on `--app-ease-bounce`
-(a damped spring sampled into `linear()`), drawn on the fill's `::before` so the fill's own
-box — what `Azure_GlancePanels_DrawTheirMetrics` measures — is final from the first frame.(The theme toggle's circular View Transition reveal went with the toggle, 2026-11-17.) Cards and panes rise in on a scroll
-timeline (`animation-timeline: view()`, entry range, backwards fill, **opacity + translate
-only** — a `scale` there shrank off-screen panes and failed the pane-geometry test). The three
-accent tokens are `color(display-p3 …)` on wide-gamut screens, luminance-matched to the sRGB
-values so no contrast ratio moved; the WebGL canvas switches to `drawingBufferColorSpace =
-'display-p3'` to match, and both backdrop colour readers parse that syntax.
-
-**`data-glass` is the opt-in for shader-side glassmorphism.** `gpu-backdrop.js` collects the
-on-screen rect of every tagged element (rate-limited, signature-guarded, corner radius cached
-per element — `getComputedStyle` forces a style resolution and was the largest single cost)
-and the renderer blurs and refracts the backdrop beneath them. This is what replaced the 23
-per-card `backdrop-filter` roots: one blur for the whole page, in a pass that already runs.
-CSS's only job is `html[data-gpu-backdrop] [data-glass]`, which makes those surfaces
-translucent enough for it to show — gated so that a machine with no WebGL does not get
-see-through cards over a flat background.
-
-### Four bugs here that all failed silently — check for them before adding shader code
-
-1. **An opaque `<body>` background hid every backdrop layer.** `#app-gpu-backdrop` and the
-   `body::before` grid are both `position: fixed` with **negative** z-index, and negative-z
-   descendants paint *before* an ancestor's in-flow block background. So `body` painting a
-   colour covered both. The page colour now lives on `html`, and `html body` carries
-   `background: transparent !important` — the `!important` is needed to beat something in the
-   Radzen theme sheets. Proven by forcing the composite shader to solid opaque red and
-   watching the page still render navy.
-2. **`smoothstep(hi, lo, x)` is undefined** in both GLSL and WGSL when `edge0 > edge1`. It
-   compiles, the layer reports itself healthy, and the driver may return zero everywhere.
-   Always write `1.0 - smoothstep(lo, hi, x)`.
-3. **`curl()` returns a true derivative** (the finite difference is divided by `2*epsilon`),
-   so its magnitude is ~7, not ~1. Multiplying it by 0.085 displaced every sample point
-   outside its own gaussian falloff and the whole field evaluated to zero — again with no
-   error and no artefact. Check the *magnitude* of a noise term against the coordinate range
-   it is perturbing.
-
-4. **The canvas is non-premultiplied** (`premultipliedAlpha: false`), so anything added to
-   `col.rgb` in the composite is multiplied by the field's near-zero alpha on screen — an
-   effect lands at roughly its intensity squared. The shockwave, sweep and burst glow were
-   all invisible this way while the layer reported `webgl2`. Emissive terms go into `emit`
-   and are folded in premultiplied at the end of `COMPOSITE_FS`. The same trap hid the
-   particles themselves (their blend squared alpha), which is why the particle pass uses
-   `blendFuncSeparate(SRC_ALPHA, ONE, ONE, ONE)`.
-
-The common thread: a decorative GPU layer has no failure mode that surfaces on its own. If
-you change a shader, look at the rendered pixels — `dataset.gpu` reporting `webgl2` only
-proves a context and program were created, not that anything reached the screen.
 
 ## Cross-cutting decisions
 
@@ -581,11 +468,10 @@ proves a context and program were created, not that anything reached the screen.
   session controls on the right (the settings gear remains removed). The build stamp is the one
   `.po-version`. `/diag` draws each dependency as a `.po-diag__card` with a `.po-badge--ok|warn|bad`
   (`--po-text` on the `--po-*-soft` backgrounds), grouped API / Data / Services.
-  **Tab with nothing focused opens `/po-dev.html`** in its own window (po-devwindow.js), which
+  **Ctrl+K → "Open developer window" opens `/po-dev.html`** in its own window (po-devwindow.js), which
   polls `/health/live` (`X-Commit`) and `/api/diag`; it is static, same-origin and its
-  script is a file, so `script-src 'self'` holds. The developer persona dropdown that sat in the
-  header went with `AccountMenu`: no endpoint uses the "Management" policy, so it gated nothing;
-  `Program.cs` still restores a persona saved under `DevPersonaState.StorageKey`.
+  script is a file, so `script-src 'self'` holds. The developer persona (`DevPersonaState`) was
+  removed 2026-11-28: nothing could set it once the header dropdown went.
 - **Session controls use static SSR.** `MainLayout.razor` stays statically rendered. `AuthorizeView`
   reads server authentication state; sign-in is a full-navigation link and sign-out is a POST form
   with an antiforgery token. Neither depends on an inert static `@onclick`.
@@ -855,7 +741,7 @@ proves a context and program were created, not that anything reached the screen.
 - **Package versions go in `Directory.Packages.props` only** (Central Package Management, transitive
   pinning on). Some entries are *security pins* for transitive packages with no direct reference —
   `Microsoft.OpenApi` is one; removing it because "nothing references it" reintroduces a vulnerable
-  version. `MinVer` is referenced from `Directory.Build.props`, not from any csproj.
+  version. (MinVer was removed 2026-11-28: nothing read its version; the build stamp is `BuildVersion`.)
 - **Status narrative (AI).** `AiTriageService` calls **Azure AI Foundry** chat completions on the
   shared `po-aiservices-shared2` account in the `poshared` resource group — deployment
   `gpt-5.4-nano`, the cheapest one there that writes a coherent paragraph. **The prompt asks for
@@ -978,8 +864,6 @@ served until the facts happen to change. It produces the
   `[JsonSerializable]` entry in [AppJsonContext.cs](../src/PoPunkouterSoftware.Client/AppJsonContext.cs).
   `PublishTrimmed` + `EnableTrimAnalyzer` are on for `.Client` with no `WarningsNotAsErrors` escape
   hatch, so reflection-based JSON fails the build.
-- **The whole app has one rAF loop.** It lives in `js/motion-kit.js`. Do not add another —
-  see [Graphics and audio](#graphics-and-audio).
 - **The icon font is a SUBSET, and adding an icon means rebuilding it.** Radzen.Blazor ships the
   Material Symbols variable font (~3,600 glyphs, 1,068,920 bytes) and self-hosts it as family
   `"Material Symbols"`. This app draws about thirty of those glyphs, so

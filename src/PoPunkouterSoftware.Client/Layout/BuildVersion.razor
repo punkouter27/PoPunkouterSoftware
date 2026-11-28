@@ -4,7 +4,8 @@
    .po-version (po-tokens.css). YYMMDD is the UTC date of the HEAD commit, computed once by
    PoBuildStamp in Directory.Build.props and read through Services/Ui/BuildStamp.cs, so this
    stamp (server-rendered) and /diag (WASM) show the same value. On a phone it rides above the
-   bottom nav (--po-stamp-lift, BottomNav.razor.css). Click-through, so it never covers a tap. *@
+   bottom nav (--po-stamp-lift, BottomNav.razor.css). It links to /diag (System status), the one
+   visible way there besides Ctrl+K; main keeps a stamp-high gap at its foot, so it never sits on a tap target. *@
 <footer class="app-build-version" aria-label="Application build version">
-    <span class="po-version" title="Build @BuildStamp.Value">v@(BuildStamp.Value)</span>
+    <a class="po-version" href="/diag" title="Build @BuildStamp.Value · System status">v@(BuildStamp.Value)</a>
 </footer>

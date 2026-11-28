@@ -31,19 +31,19 @@
     }
     else if (_error is not null)
     {
-        <div class="global-error" role="alert">@_error</div>
+        <ErrorRetryBanner Title="The UNITE catalogue could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
     else if (_unite is null || _unite.Creatures.Count == 0)
     {
-        <p class="app-empty-state">No catalogue yet. Run <code>python scripts/global/build_global_data.py --only unite</code>.</p>
+        <EmptyState>No catalogue yet. Run <code>python scripts/global/build_global_data.py --only unite</code>.</EmptyState>
     }
     else
     {
         <section class="global-kpis" aria-label="UNITE totals">
-            <div class="global-kpi"><div class="v">@_unite.Creatures.Count</div><div class="l">verified creatures</div></div>
-            <div class="global-kpi"><div class="v">@_unite.Creatures.Select(c => c.Obs).Distinct().Count()</div><div class="l">observation widths</div></div>
-            <div class="global-kpi"><div class="v">@_unite.Creatures.Select(c => c.Action).Distinct().Count()</div><div class="l">action widths</div></div>
-            <div class="global-kpi"><div class="v">@_unite.Documents.Count</div><div class="l">documents</div></div>
+            <KpiTile Value="@($"{_unite.Creatures.Count}")" Label="verified creatures" />
+            <KpiTile Value="@($"{_unite.Creatures.Select(c => c.Obs).Distinct().Count()}")" Label="observation widths" />
+            <KpiTile Value="@($"{_unite.Creatures.Select(c => c.Action).Distinct().Count()}")" Label="action widths" />
+            <KpiTile Value="@($"{_unite.Documents.Count}")" Label="documents" />
         </section>
 
         <div class="global-grid">
@@ -58,7 +58,7 @@
                         @creature.Meshes mesh files
                     </span>
                     <span class="n">
-                        <span class="global-tone is-@(creature.Hardware ? "warn" : "muted")">@(creature.Hardware ? "hardware twin" : "sim only")</span>
+                        <SeverityBadge Tone="@(creature.Hardware ? StatusTone.Warn : StatusTone.Muted)" Text="@(creature.Hardware ? "hardware twin" : "sim only")" />
                         @if (creature.InterfaceSha is { Length: > 0 } hash)
                         {
                             <span class="global-mono">interface @hash</span>
@@ -116,6 +116,14 @@
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadAsync();
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));

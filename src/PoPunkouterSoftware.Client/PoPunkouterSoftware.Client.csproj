@@ -18,13 +18,12 @@
   <ItemGroup>
     <!-- WASM runtime — provides WebAssemblyHostBuilder, IWebAssemblyHostEnvironment -->
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <!-- AddAuthenticationStateDeserialization + AuthorizeView: the server's sign-in session reaches the WASM pages -->
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" />
     <!-- SignalR client for live refresh push (Feature #7) -->
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
     <!-- UI components -->
     <PackageReference Include="Radzen.Blazor" />
-    <PackageReference Include="FluentValidation" />
-    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
   </ItemGroup>
 
   <!-- The build stamp ([AssemblyMetadata("BuildVersion", "YYMMDD")], read by

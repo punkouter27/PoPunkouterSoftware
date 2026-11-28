@@ -31,7 +31,7 @@
     }
     else
     {
-        <div class="diag-banner diag-banner--@Tone(_report.Status)" role="status" data-status="@_report.Status"
+        <div class="diag-banner diag-banner--@Tone(_report.Status).Slug()" role="status" data-status="@_report.Status"
              data-checked-at="@_report.CheckedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">
             <strong>@Headline(_report)</strong>
             <span class="diag-meta">
@@ -128,13 +128,13 @@
         };
     }
 
-    internal static string Tone(string status) => status switch
+    internal static StatusTone Tone(string status) => status switch
     {
-        "Healthy" => "ok",
-        "Degraded" => "warn",
+        "Healthy" => StatusTone.Good,
+        "Degraded" => StatusTone.Warn,
         // Switched off on purpose: a neutral pill. Headline() counts only Degraded and Unhealthy, so Off
         // rows never change the banner.
-        "Off" => "off",
-        _ => "bad",
+        "Off" => StatusTone.Muted,
+        _ => StatusTone.Bad,
     };
 }

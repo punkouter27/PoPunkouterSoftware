@@ -143,11 +143,13 @@ public sealed class TableStorageHealthCheck : IHealthCheck
 {
     private readonly IConfiguration _config;
     private readonly ILogger<TableStorageHealthCheck> _logger;
+    private readonly TokenCredential _credential;
 
-    public TableStorageHealthCheck(IConfiguration config, ILogger<TableStorageHealthCheck> logger)
+    public TableStorageHealthCheck(IConfiguration config, ILogger<TableStorageHealthCheck> logger, TokenCredential credential)
     {
         _config = config;
         _logger = logger;
+        _credential = credential;
     }
 
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
@@ -167,7 +169,7 @@ public sealed class TableStorageHealthCheck : IHealthCheck
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             cts.CancelAfter(TimeSpan.FromSeconds(8));
 
-            var provider = new TableClientProvider(_config, _logger, "health probe");
+            using var provider = new TableClientProvider(_config, _logger, "health probe", _credential);
             var client = await provider.GetAsync(cts.Token);
             if (client is null)
             {

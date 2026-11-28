@@ -3,6 +3,7 @@
  * @param {string} filename  - suggested filename (e.g. "azure-report-2026-05-14.json")
  * @param {string} content   - file content (JSON string)
  * @param {string} mimeType  - MIME type (default: application/json)
+ * Used by /azure's report export and the GPU queue's "Download queue JSON".
  */
 window.downloadTextFile = function (filename, content, mimeType) {
     mimeType = mimeType || 'application/json';
@@ -97,21 +98,6 @@ window.copyToClipboard = function (text) {
             console.error('Clipboard copy failed: ', err);
             return false;
         });
-};
-
-/**
- * Save text as a file in the browser's downloads (the GPU queue's "Download queue JSON").
- * A blob URL, so nothing is sent anywhere; the URL is revoked once the click has started.
- */
-window.downloadText = function (filename, text, mime) {
-    const url = URL.createObjectURL(new Blob([text], { type: mime || 'text/plain' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 /**
@@ -237,23 +223,4 @@ window.appRepairRadzenA11y = (function () {
     } else {
         start();
     }
-})();
-
-/* ═════════════════════════════════════════════════════════════════════════════
-   Scan lifecycle → `app:refresh` on document, which js/gpu-backdrop.js draws (sweep while
-   scanning, shockwave at the end). Called by AzureDashboard. It lived in js/audio-kit.js,
-   ahead of that file's sound gate, until sound was fixed Off and the kit deleted (2026-11-17).
-   ═════════════════════════════════════════════════════════════════════════════ */
-(function () {
-    function announce(detail) {
-        try { document.dispatchEvent(new CustomEvent('app:refresh', { detail: detail })); }
-        catch (e) { /* the backdrop is decoration; never break the scan over it */ }
-    }
-
-    window.appScan = {
-        start: function () { announce({ phase: 'start' }); },
-        progress: function (percent) { announce({ phase: 'progress', percent: percent }); },
-        indeterminate: function () { announce({ phase: 'indeterminate' }); },
-        end: function (outcome) { announce({ phase: 'end', outcome: outcome }); }
-    };
 })();

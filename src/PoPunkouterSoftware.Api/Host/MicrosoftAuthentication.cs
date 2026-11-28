@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
-using PoPunkouterSoftware.Api.Platform;
 
 namespace PoPunkouterSoftware.Api;
 
@@ -13,8 +12,7 @@ internal static class MicrosoftAuthentication
 
     internal static void AddMicrosoftAuthentication(this WebApplicationBuilder builder)
     {
-        var local = builder.Environment.IsDevelopment()
-            || builder.Environment.IsEnvironment("Test") || builder.Environment.IsEnvironment("Testing");
+        var local = builder.Environment.IsLocal();
         var auth = builder.Services.AddAuthentication(options =>
         {
             options.DefaultScheme = "PoPunkouterSoftware.Auth";

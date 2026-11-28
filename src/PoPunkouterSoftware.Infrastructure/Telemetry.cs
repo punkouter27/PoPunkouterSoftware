@@ -8,7 +8,7 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// metrics. The meter source is registered with the OpenTelemetry pipeline in Program.cs via
 /// <c>AddMeter(Telemetry.MeterName)</c>, which exports it to Azure Monitor.
 ///
-/// <para>Design rules (see docs/observability-audit.md):</para>
+/// <para>Design rules:</para>
 /// <list type="bullet">
 ///   <item>Counters answer "how often"; histograms answer "how slow"; gauges answer "what is it now".</item>
 ///   <item>Labels (tags) must come from small, fixed sets — status class, provider, bounded service
@@ -29,17 +29,6 @@ public static class Telemetry
     /// parented spans in Azure Monitor instead of orphaned dependency calls.
     /// </summary>
     public static readonly ActivitySource Source = new(MeterName, "1.0.0");
-
-    /// <summary>Maps an HTTP status code to a low-cardinality status class label (e.g. "2xx").</summary>
-    public static string StatusClass(int statusCode) => statusCode switch
-    {
-        >= 100 and < 200 => "1xx",
-        >= 200 and < 300 => "2xx",
-        >= 300 and < 400 => "3xx",
-        >= 400 and < 500 => "4xx",
-        >= 500 and < 600 => "5xx",
-        _ => "other",
-    };
 
     // ─── Service pinger (questions 4, 5 & 6) ─────────────────────────────────
     public static readonly Gauge<int> PingerServiceUp = Meter.CreateGauge<int>(

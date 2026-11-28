@@ -18,8 +18,7 @@ internal sealed class OwnerAccess(IConfiguration configuration, IHostEnvironment
 {
     private static readonly string[] EmailClaims = ["preferred_username", "email", ClaimTypes.Name, ClaimTypes.Email];
 
-    private readonly bool _local = environment.IsDevelopment()
-        || environment.IsEnvironment("Test") || environment.IsEnvironment("Testing");
+    private readonly bool _local = environment.IsLocal();
 
     /// <summary>The configured owner emails (comma or semicolon separated in config).</summary>
     internal IReadOnlyList<string> Owners =>

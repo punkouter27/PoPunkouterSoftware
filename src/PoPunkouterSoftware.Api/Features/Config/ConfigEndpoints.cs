@@ -29,10 +29,10 @@ internal static class ConfigEndpoints
                 Results.Ok(new
                 {
                     apiBase = $"{ctx.Request.Scheme}://{ctx.Request.Host}/api",
-                    isMockMode = env.IsEnvironment("Test") || env.IsEnvironment("Testing"),
+                    isMockMode = env.IsTestRun(),
                     // Capabilities for this browser, not just the configured flag.
                     managementActionsEnabled =
-                        config.GetValue<bool>("FeatureFlags:EnableManagementActions", env.IsDevelopment() || env.IsEnvironment("Test") || env.IsEnvironment("Testing"))
+                        ManagementActionFilter.IsEnabled(config, env)
                         && ctx.User.Identity?.IsAuthenticated == true,
                 }))
             .WithName("GetConfig").WithTags("Config");

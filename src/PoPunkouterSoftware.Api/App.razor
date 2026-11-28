@@ -49,10 +49,6 @@
    inherited a mid-slate grey — washed out in light mode and dim in dark. The page's
    background and text come from --app-bg-deep / --app-text in modern-ui.css. *@
 <body>
-    @* Single GPU compositing layer for the whole app — see js/gpu-backdrop.js.
-       Stays invisible (and the CSS grid fallback stays visible) unless WebGL
-       initialises successfully. *@
-    <canvas id="app-gpu-backdrop" aria-hidden="true"></canvas>
     <div id="app-nav-progress"></div>
     <div id="app-boot-splash" aria-label="Loading">
         <div class="app-boot-spinner"></div>
@@ -65,26 +61,11 @@
        by the browser and the loading splash would never be dismissed. Any new host-page
        script goes in a file under wwwroot/js for the same reason. *@
     <script src="js/app-boot.js"></script>
-    @* Po web standard: Tab with nothing focused opens /po-dev.html (live diagnostics) in its
-       own window. A plain external file (same in every Po app), so the CSP holds. *@
+    @* Collects live stats for the developer window (/po-dev.html), opened from Ctrl+K. *@
     <script src="js/po-devwindow.js"></script>
-    @* Clears the visitor-preference keys the removed /settings toggles used to store (theme,
-       density, sound and details are fixed for everyone since 2026-11-17 — see the file). *@
-    <script src="js/theme-kit.js"></script>
-    @* Load order is load-bearing. motion-kit.js defines window.motionKit, the single rAF
-       governor every animated layer subscribes to, so it must come first. (audio-kit.js sat
-       next until 2026-11-17, when sound was fixed Off and the kit deleted.) *@
-    <script src="js/motion-kit.js"></script>
-    <script src="js/ui-physics.js"></script>
-    <script src="js/letter-fall.js"></script>
     <script src="js/helpers.js"></script>
     <script src="js/command-palette.js"></script>
     <script src="js/visit.js" defer></script>
-    @* The WebGL2/WebGL1 renderer — now the top of the backdrop ladder. A lazily-fetched
-       WebGPU renderer sat above it until 2026-09-05; see the header of js/gpu-backdrop.js
-       for why a second full renderer of the same decoration was not worth keeping. *@
-    <script src="js/gfx-webgl.js"></script>
-    <script src="js/gpu-backdrop.js"></script>
     <script src="_framework/blazor.web.js"></script>
     @* Enhanced-navigation hooks. Must come after blazor.web.js, which defines `Blazor`.
        External for the CSP reason above — see js/blazor-hooks.js for the full rationale. *@

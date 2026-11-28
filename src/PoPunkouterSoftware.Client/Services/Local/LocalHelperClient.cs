@@ -30,7 +30,7 @@ public enum LocalHelperState
 /// there (open a repo in VS Code, launch the GPU queue, send a job to the cloud GPU, refresh
 /// the snapshot) goes from the browser straight to a helper on the same machine. The helper
 /// only accepts this site's origin and a token the owner pastes once; the token lives in this
-/// browser's localStorage and is never sent to the site. Away from the PC the helper is simply
+/// browser's localStorage (kept across tabs, owner's call 2026-11-28) and is never sent to the site. Away from the PC the helper is simply
 /// <see cref="LocalHelperState.Offline"/> and the buttons are not shown.
 /// </remarks>
 public sealed class LocalHelperClient(IJSRuntime js) : IDisposable
@@ -89,7 +89,7 @@ public sealed class LocalHelperClient(IJSRuntime js) : IDisposable
         }
         catch (JSException)
         {
-            // localStorage blocked: the token still works until this tab closes.
+            // localStorage blocked: the token still works until this page reloads.
         }
 
         return await ConnectAsync(ct);
