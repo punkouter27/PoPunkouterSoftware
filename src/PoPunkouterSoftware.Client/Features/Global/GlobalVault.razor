@@ -44,13 +44,13 @@
     else
     {
         <section class="global-kpis vault-kpis" aria-label="Vault totals">
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_vault.Brains.Count)</div><div class="l">.onnx files on disk</div></div>
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_vault.Brains.Count(IsPolicy))</div><div class="l">policies (critics excluded)</div></div>
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_vault.Brains.Count(b => b.Shipped && IsPolicy(b)))</div><div class="l">shipped policies</div></div>
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(UniqueFiles)</div><div class="l">unique files (by content)</div></div>
-            <div class="global-kpi"><div class="v">@PolicySockets.Count</div><div class="l">distinct sockets</div></div>
-            <div class="global-kpi"><div class="v">@SharedSockets.Count</div><div class="l">sockets shared across repos</div></div>
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_vault.Models.Count)</div><div class="l">MJCF bodies</div></div>
+            <KpiTile Value="@(GlobalFormat.Number(_vault.Brains.Count))" Label=".onnx files on disk" />
+            <KpiTile Value="@(GlobalFormat.Number(_vault.Brains.Count(IsPolicy)))" Label="policies (critics excluded)" />
+            <KpiTile Value="@(GlobalFormat.Number(_vault.Brains.Count(b => b.Shipped && IsPolicy(b))))" Label="shipped policies" />
+            <KpiTile Value="@(GlobalFormat.Number(UniqueFiles))" Label="unique files (by content)" />
+            <KpiTile Value="@($"{PolicySockets.Count}")" Label="distinct sockets" />
+            <KpiTile Value="@($"{SharedSockets.Count}")" Label="sockets shared across repos" />
+            <KpiTile Value="@(GlobalFormat.Number(_vault.Models.Count))" Label="MJCF bodies" />
         </section>
 
         <h2>Sockets shared by more than one repo</h2>

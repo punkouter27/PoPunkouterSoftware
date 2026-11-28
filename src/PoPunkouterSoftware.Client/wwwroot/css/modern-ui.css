@@ -840,7 +840,9 @@ html .rz-tooltip .rz-tooltip-content { max-width: min(24rem, calc(100vw - 2rem))
     gap: var(--app-space-xs);
 }
 
-.app-kpis > div {
+/* KpiTile (Features/Shared): one tile shape for /azure's `.app-kpis` row and /global's
+   `.global-kpis` grid. A Tone draws a status edge; Href makes the tile a link. */
+.app-kpi {
     display: grid;
     gap: .15rem;
     align-content: start;
@@ -851,15 +853,30 @@ html .rz-tooltip .rz-tooltip-content { max-width: min(24rem, calc(100vw - 2rem))
     background: var(--app-surface-soft);
 }
 
-.app-kpis strong {
+.app-kpi__value {
     font-size: var(--app-step-2);
     color: var(--app-text);
     overflow-wrap: anywhere;
 }
 
-.app-kpis span {
+.app-kpi__label {
     font-size: var(--app-step--2);
     color: var(--app-text-soft);
+}
+
+.app-kpi--good { box-shadow: inset 3px 0 0 var(--po-success); }
+.app-kpi--warn { box-shadow: inset 3px 0 0 var(--po-warning); }
+.app-kpi--bad { box-shadow: inset 3px 0 0 var(--po-danger); }
+.app-kpi--info { box-shadow: inset 3px 0 0 var(--po-info); }
+
+a.app-kpi.is-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+a.app-kpi.is-link:hover,
+a.app-kpi.is-link:focus-visible {
+    border-color: var(--app-accent);
 }
 
 .app-disclosure {

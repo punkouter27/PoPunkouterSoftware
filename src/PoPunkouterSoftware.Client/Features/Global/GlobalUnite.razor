@@ -40,10 +40,10 @@
     else
     {
         <section class="global-kpis" aria-label="UNITE totals">
-            <div class="global-kpi"><div class="v">@_unite.Creatures.Count</div><div class="l">verified creatures</div></div>
-            <div class="global-kpi"><div class="v">@_unite.Creatures.Select(c => c.Obs).Distinct().Count()</div><div class="l">observation widths</div></div>
-            <div class="global-kpi"><div class="v">@_unite.Creatures.Select(c => c.Action).Distinct().Count()</div><div class="l">action widths</div></div>
-            <div class="global-kpi"><div class="v">@_unite.Documents.Count</div><div class="l">documents</div></div>
+            <KpiTile Value="@($"{_unite.Creatures.Count}")" Label="verified creatures" />
+            <KpiTile Value="@($"{_unite.Creatures.Select(c => c.Obs).Distinct().Count()}")" Label="observation widths" />
+            <KpiTile Value="@($"{_unite.Creatures.Select(c => c.Action).Distinct().Count()}")" Label="action widths" />
+            <KpiTile Value="@($"{_unite.Documents.Count}")" Label="documents" />
         </section>
 
         <div class="global-grid">

@@ -202,7 +202,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}{path}", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
         await Assertions.Expect(page.GetByText("This PC is connected")).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator(".global-kpi").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator(".app-kpi").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
         if (path.EndsWith("queue", StringComparison.Ordinal))
             await page.Locator(".queue-catalog button.queue-add").First.ClickAsync();
         (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1, $"{path} must not scroll sideways on a phone");
@@ -220,7 +220,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
 
         var rows = page.Locator(".vault-table tbody tr");
         await Assertions.Expect(rows.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        (await page.Locator(".global-kpi").CountAsync()).Should().Be(7);
+        (await page.Locator(".app-kpi").CountAsync()).Should().Be(7);
         var before = await rows.CountAsync();
 
         var card = page.Locator(".vault-sockcard").First;

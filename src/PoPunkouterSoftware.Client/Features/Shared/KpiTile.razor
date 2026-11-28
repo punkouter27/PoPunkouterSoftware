@@ -1,0 +1,41 @@
+@namespace PoPunkouterSoftware.Client
+@* One KPI tile: a value, its label, and optional extra content (a sparkline, a trend line).
+   Used inside the /azure `.app-kpis` row and the /global `.global-kpis` grid. A Tone adds a
+   coloured edge (app-kpi--good/warn/bad/info); an Href makes the whole tile a link to the page
+   that explains the number. *@
+@if (Href is { Length: > 0 })
+{
+    <a @attributes="Attributes" href="@Href" class="@CssClass">
+        <strong class="app-kpi__value">@Value</strong>
+        <span class="app-kpi__label">@Label</span>
+        @ChildContent
+    </a>
+}
+else
+{
+    <div @attributes="Attributes" class="@CssClass">
+        <strong class="app-kpi__value">@Value</strong>
+        <span class="app-kpi__label">@Label</span>
+        @ChildContent
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>Optional status edge; null keeps the tile neutral.</summary>
+    [Parameter] public StatusTone? Tone { get; set; }
+
+    /// <summary>When set, the tile is a link.</summary>
+    [Parameter] public string? Href { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private string CssClass =>
+        "app-kpi"
+        + (Tone is { } tone ? $" app-kpi--{tone.Slug()}" : "")
+        + (Href is { Length: > 0 } ? " is-link" : "");
+}

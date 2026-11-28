@@ -26,10 +26,6 @@
     }
 }
 
-.disk-kpi.is-good { box-shadow: inset 3px 0 0 var(--po-success); }
-.disk-kpi.is-warn { box-shadow: inset 3px 0 0 var(--po-warning); }
-.disk-kpi.is-bad { box-shadow: inset 3px 0 0 var(--po-danger); }
-
 .disk-legend {
     display: flex;
     flex-wrap: wrap;

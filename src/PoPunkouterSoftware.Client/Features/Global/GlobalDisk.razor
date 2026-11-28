@@ -49,10 +49,10 @@
     else
     {
         <section class="global-kpis" aria-label="Disk totals">
-            <div class="global-kpi"><div class="v">@GlobalFormat.Bytes(Total)</div><div class="l">total under the workspace</div></div>
-            <div class="global-kpi disk-kpi is-good"><div class="v">@GlobalFormat.Bytes(SafetyBytes("regenerable"))</div><div class="l">safe to reclaim (rebuilt automatically)</div></div>
-            <div class="global-kpi disk-kpi is-warn"><div class="v">@GlobalFormat.Bytes(SafetyBytes("slow_rebuild") + SafetyBytes("recreate"))</div><div class="l">reclaimable with a slow rebuild / venv recreate</div></div>
-            <div class="global-kpi disk-kpi is-bad"><div class="v">@GlobalFormat.Bytes(SafetyBytes("review"))</div><div class="l">training output, Saved, builds: review by hand</div></div>
+            <KpiTile Value="@(GlobalFormat.Bytes(Total))" Label="total under the workspace" />
+            <KpiTile Value="@(GlobalFormat.Bytes(SafetyBytes("regenerable")))" Label="safe to reclaim (rebuilt automatically)" Tone="StatusTone.Good" />
+            <KpiTile Value="@(GlobalFormat.Bytes(SafetyBytes("slow_rebuild") + SafetyBytes("recreate")))" Label="reclaimable with a slow rebuild / venv recreate" Tone="StatusTone.Warn" />
+            <KpiTile Value="@(GlobalFormat.Bytes(SafetyBytes("review")))" Label="training output, Saved, builds: review by hand" Tone="StatusTone.Bad" />
         </section>
 
         <section class="global-item disk-panel" aria-label="Disk use per repository">

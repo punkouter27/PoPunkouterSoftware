@@ -70,10 +70,10 @@
     else
     {
         <section class="global-kpis" aria-label="RL totals">
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_rl.ShippedBrains)</div><div class="l">shipped brains (of @GlobalFormat.Number(_rl.AllBrains) on disk)</div></div>
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_rl.PeakSps)</div><div class="l">peak env-steps/s</div></div>
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_rl.EstHours)</div><div class="l">estimated training hours</div></div>
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_rl.Updated7d)</div><div class="l">brains touched in 7 days</div></div>
+            <KpiTile Value="@(GlobalFormat.Number(_rl.ShippedBrains))" Label="@($"shipped brains (of {GlobalFormat.Number(_rl.AllBrains)} on disk)")" />
+            <KpiTile Value="@(GlobalFormat.Number(_rl.PeakSps))" Label="peak env-steps/s" />
+            <KpiTile Value="@(GlobalFormat.Number(_rl.EstHours))" Label="estimated training hours" />
+            <KpiTile Value="@(GlobalFormat.Number(_rl.Updated7d))" Label="brains touched in 7 days" />
         </section>
 
         @if (_rl.History.Count >= 2)

@@ -124,7 +124,7 @@ public class GlobalUiTests : IAsyncLifetime
         await CaptureAsync(page, "global-hub-desktop.png");
 
         // The hub's CI number opens Fleet already filtered to the failing repos.
-        await page.Locator("a.global-kpi[href='/global/fleet?filter=ci']").ClickAsync();
+        await page.Locator("a.app-kpi[href='/global/fleet?filter=ci']").ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "CI failing", Exact = true }))
             .ToHaveAttributeAsync("aria-pressed", "true", new() { Timeout = 40_000 });
 

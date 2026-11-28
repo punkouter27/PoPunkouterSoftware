@@ -1,7 +1,3 @@
-.fleet-kpi.is-bad { box-shadow: inset 3px 0 0 var(--po-danger); }
-.fleet-kpi.is-warn { box-shadow: inset 3px 0 0 var(--po-warning); }
-.fleet-kpi.is-good { box-shadow: inset 3px 0 0 var(--po-success); }
-
 .fleet-name { font-weight: 600; }
 
 .fleet-row-actions {

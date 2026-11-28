@@ -44,11 +44,11 @@
     else
     {
         <section class="global-kpis" aria-label="Lesson totals">
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_file.Lessons.Count)</div><div class="l">lessons</div></div>
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_file.Lessons.Count(l => l.Kind == "trap"))</div><div class="l">traps</div></div>
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_file.Lessons.Count(l => l.Kind == "rule"))</div><div class="l">rules</div></div>
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_file.Lessons.Count(l => l.Repos.Count > 1))</div><div class="l">shared by 2+ repos</div></div>
-            <div class="global-kpi"><div class="v">@_repos.Count</div><div class="l">repos</div></div>
+            <KpiTile Value="@(GlobalFormat.Number(_file.Lessons.Count))" Label="lessons" />
+            <KpiTile Value="@(GlobalFormat.Number(_file.Lessons.Count(l => l.Kind == "trap")))" Label="traps" />
+            <KpiTile Value="@(GlobalFormat.Number(_file.Lessons.Count(l => l.Kind == "rule")))" Label="rules" />
+            <KpiTile Value="@(GlobalFormat.Number(_file.Lessons.Count(l => l.Repos.Count > 1)))" Label="shared by 2+ repos" />
+            <KpiTile Value="@($"{_repos.Count}")" Label="repos" />
         </section>
 
         <div class="global-toolbar">

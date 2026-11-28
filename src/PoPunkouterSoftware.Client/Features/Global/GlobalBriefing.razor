@@ -54,13 +54,11 @@
     else
     {
         <section class="global-kpis" aria-label="What changed">
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_briefing.Commits)</div><div class="l">new commits</div></div>
-            <div class="global-kpi"><div class="v">@GlobalFormat.Number(_briefing.NewBrains)</div><div class="l">new or changed .onnx brains</div></div>
-            <div class="global-kpi">
-                <div class="v">@_briefing.CiFailing.Count</div>
-                <div class="l">CI failing now@(_briefing.CiFailing.Count > 0 ? ": " + string.Join(", ", _briefing.CiFailing) : "")</div>
-            </div>
-            <div class="global-kpi"><div class="v">@PastRuns.Count</div><div class="l">overnight queue reports</div></div>
+            <KpiTile Value="@GlobalFormat.Number(_briefing.Commits)" Label="new commits" />
+            <KpiTile Value="@GlobalFormat.Number(_briefing.NewBrains)" Label="new or changed .onnx brains" />
+            <KpiTile Value="@($"{_briefing.CiFailing.Count}")"
+                     Label="@("CI failing now" + (_briefing.CiFailing.Count > 0 ? ": " + string.Join(", ", _briefing.CiFailing) : ""))" />
+            <KpiTile Value="@($"{PastRuns.Count}")" Label="overnight queue reports" />
         </section>
 
         <div class="brief-grid">

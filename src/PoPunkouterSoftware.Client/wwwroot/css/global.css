@@ -28,24 +28,6 @@
     margin: var(--po-space-3) 0;
 }
 
-.global-kpi {
-    padding: var(--po-space-3);
-    background: var(--po-surface);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
-}
-
-.global-kpi .v {
-    font-size: var(--po-text-xl);
-    font-weight: 700;
-    line-height: 1.2;
-}
-
-.global-kpi .l {
-    color: var(--po-text-muted);
-    font-size: var(--po-text-xs);
-}
-
 .global-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -88,16 +70,6 @@
 
 .global-head-compact .global-fresh-line {
     margin: 0;
-}
-
-a.global-kpi.is-link {
-    color: inherit;
-    text-decoration: none;
-}
-
-a.global-kpi.is-link:hover,
-a.global-kpi.is-link:focus-visible {
-    border-color: var(--po-accent);
 }
 
 .global-fresh-line {

@@ -42,21 +42,16 @@
     else
     {
         <section class="global-kpis" aria-label="Fleet totals">
-            <a class="global-kpi is-link" href="/global/fleet?filter=ci">
-                <div class="v">@_summary.CiFailing</div>
-                <div class="l">CI runs not passing</div>
+            <KpiTile Href="/global/fleet?filter=ci" Value="@($"{_summary.CiFailing}")" Label="CI runs not passing">
                 @Delta(_home.Now.CiFailing, _home.Previous?.CiFailing, badWhenUp: true)
-            </a>
-            <a class="global-kpi is-link" href="/global/fleet?filter=dirty">
-                <div class="v">@_summary.DirtyRepos</div>
-                <div class="l">repos with uncommitted work</div>
+            </KpiTile>
+            <KpiTile Href="/global/fleet?filter=dirty" Value="@($"{_summary.DirtyRepos}")" Label="repos with uncommitted work">
                 @Delta(_home.Now.Dirty, _home.Previous?.Dirty, badWhenUp: true)
-            </a>
-            <a class="global-kpi is-link" href="/global/vault">
-                <div class="v">@GlobalFormat.Number(_summary.BrainCount)</div>
-                <div class="l">.onnx brains on disk (@GlobalFormat.Number(_summary.ShippedBrainCount) shipped)</div>
+            </KpiTile>
+            <KpiTile Href="/global/vault" Value="@GlobalFormat.Number(_summary.BrainCount)"
+                     Label="@($".onnx brains on disk ({GlobalFormat.Number(_summary.ShippedBrainCount)} shipped)")">
                 @Delta(_home.Now.Brains, _home.Previous?.Brains, badWhenUp: false)
-            </a>
+            </KpiTile>
         </section>
 
         <section class="global-item is-attention" aria-label="Needs attention">

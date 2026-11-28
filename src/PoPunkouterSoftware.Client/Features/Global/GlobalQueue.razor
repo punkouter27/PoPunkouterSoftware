@@ -52,10 +52,10 @@
     else
     {
         <section class="global-kpis" aria-label="Job totals">
-            <div class="global-kpi"><div class="v">@_queue.Jobs.Count</div><div class="l">jobs in the catalog</div></div>
-            <div class="global-kpi"><div class="v">@_queue.Jobs.Count(IsReady)</div><div class="l">ready to run</div></div>
-            <div class="global-kpi"><div class="v">@_queue.Jobs.Count(IsBlocked)</div><div class="l">blocked</div></div>
-            <div class="global-kpi"><div class="v">@_queue.Jobs.Count(NeedsGpu)</div><div class="l">need the GPU</div></div>
+            <KpiTile Value="@($"{_queue.Jobs.Count}")" Label="jobs in the catalog" />
+            <KpiTile Value="@($"{_queue.Jobs.Count(IsReady)}")" Label="ready to run" />
+            <KpiTile Value="@($"{_queue.Jobs.Count(IsBlocked)}")" Label="blocked" />
+            <KpiTile Value="@($"{_queue.Jobs.Count(NeedsGpu)}")" Label="need the GPU" />
         </section>
 
         <p class="global-note">
