@@ -13,7 +13,6 @@ using PoPunkouterSoftware.Shared;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Text;
@@ -155,20 +154,15 @@ public partial class AzureReportService
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 cts.CancelAfter(TimeSpan.FromSeconds(15));
 
-                using var req = new HttpRequestMessage(HttpMethod.Get,
-                    $"https://management.azure.com{sa.Id}?api-version=2023-01-01");
-                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", armToken!);
-                using var resp = await client.SendAsync(req, cts.Token);
+                using var resp = await ArmRest.GetAsync(client, armToken!, $"{sa.Id}?api-version=2023-01-01", cts.Token);
 
                 bool publicBlob = false;
                 bool httpsOnly = true;
                 string? minTls = null;
 
-                if (resp.IsSuccessStatusCode)
+                if (resp.Ok)
                 {
-                    var json = await resp.Content.ReadAsStringAsync(cts.Token);
-                    using var doc = JsonDocument.Parse(json);
-                    if (doc.RootElement.TryGetProperty("properties", out var p))
+                    if (resp.Root.TryGetProperty("properties", out var p))
                     {
                         if (p.TryGetProperty("allowBlobPublicAccess", out var pub))
                             publicBlob = pub.GetBoolean();

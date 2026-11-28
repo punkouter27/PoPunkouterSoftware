@@ -1,4 +1,3 @@
-using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using PoPunkouterSoftware.Shared;
@@ -19,25 +18,22 @@ public partial class AzureReportService
 
         var client = _httpClientFactory.CreateClient("azure-arm");
         var list = new List<AdvisorRecommendation>();
-        string? url = $"https://management.azure.com/subscriptions/{subscriptionId}/providers/Microsoft.Advisor/recommendations?api-version=2023-01-01";
+        string? url = $"/subscriptions/{subscriptionId}/providers/Microsoft.Advisor/recommendations?api-version=2023-01-01";
         try
         {
             // ponytail: five pages is far more than a personal subscription produces; follow
             // nextLink further if an estate ever outgrows it.
             for (var page = 0; url is not null && page < 5; page++)
             {
-                using var req = new HttpRequestMessage(HttpMethod.Get, url);
-                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", armToken);
-                using var resp = await client.SendAsync(req, ct);
-                if (!resp.IsSuccessStatusCode)
+                using var resp = await ArmRest.GetAsync(client, armToken, url, ct);
+                if (!resp.Ok)
                 {
-                    _logger.LogWarning("Advisor recommendations returned HTTP {Status}", (int)resp.StatusCode);
+                    _logger.LogWarning("Advisor recommendations returned HTTP {Status}", (int)resp.Status);
                     break;
                 }
 
-                using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
-                list.AddRange(ReadAdvisorPage(doc.RootElement));
-                url = doc.RootElement.TryGetProperty("nextLink", out var next) && next.ValueKind == JsonValueKind.String
+                list.AddRange(ReadAdvisorPage(resp.Root));
+                url = resp.Root.TryGetProperty("nextLink", out var next) && next.ValueKind == JsonValueKind.String
                     ? next.GetString() : null;
             }
         }

@@ -13,7 +13,6 @@ using PoPunkouterSoftware.Shared;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Text;
@@ -48,15 +47,10 @@ public partial class AzureReportService
             {
                 try
                 {
-                    using var req = new HttpRequestMessage(HttpMethod.Get,
-                        $"https://management.azure.com{account.Id}?api-version=2023-05-01");
-                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", armToken);
-                    using var resp = await client.SendAsync(req, ct);
-                    if (resp.IsSuccessStatusCode)
+                    using var resp = await ArmRest.GetAsync(client, armToken, $"{account.Id}?api-version=2023-05-01", ct);
+                    if (resp.Ok)
                     {
-                        var json = await resp.Content.ReadAsStringAsync(ct);
-                        using var doc = JsonDocument.Parse(json);
-                        if (doc.RootElement.TryGetProperty("properties", out var props)
+                        if (resp.Root.TryGetProperty("properties", out var props)
                             && props.TryGetProperty("endpoint", out var ep))
                             endpoint = ep.GetString();
                     }
@@ -68,15 +62,10 @@ public partial class AzureReportService
 
                 try
                 {
-                    using var req = new HttpRequestMessage(HttpMethod.Get,
-                        $"https://management.azure.com{account.Id}/deployments?api-version=2023-05-01");
-                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", armToken);
-                    using var resp = await client.SendAsync(req, ct);
-                    if (resp.IsSuccessStatusCode)
+                    using var resp = await ArmRest.GetAsync(client, armToken, $"{account.Id}/deployments?api-version=2023-05-01", ct);
+                    if (resp.Ok)
                     {
-                        var json = await resp.Content.ReadAsStringAsync(ct);
-                        using var doc = JsonDocument.Parse(json);
-                        if (doc.RootElement.TryGetProperty("value", out var value)
+                        if (resp.Root.TryGetProperty("value", out var value)
                             && value.ValueKind == JsonValueKind.Array)
                         {
                             foreach (var deployment in value.EnumerateArray())
@@ -166,15 +155,10 @@ public partial class AzureReportService
             {
                 try
                 {
-                    using var req = new HttpRequestMessage(HttpMethod.Get,
-                        $"https://management.azure.com{workspace.Id}?api-version=2022-10-01");
-                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", armToken);
-                    using var resp = await client.SendAsync(req, ct);
-                    if (resp.IsSuccessStatusCode)
+                    using var resp = await ArmRest.GetAsync(client, armToken, $"{workspace.Id}?api-version=2022-10-01", ct);
+                    if (resp.Ok)
                     {
-                        var json = await resp.Content.ReadAsStringAsync(ct);
-                        using var doc = JsonDocument.Parse(json);
-                        if (doc.RootElement.TryGetProperty("properties", out var props))
+                        if (resp.Root.TryGetProperty("properties", out var props))
                         {
                             if (props.TryGetProperty("retentionInDays", out var ret) && ret.ValueKind == JsonValueKind.Number)
                                 retention = ret.GetInt32();
@@ -183,7 +167,7 @@ public partial class AzureReportService
                                 && quota.ValueKind == JsonValueKind.Number)
                                 dailyQuota = quota.GetDouble();
                         }
-                        if (doc.RootElement.TryGetProperty("sku", out var skuEl)
+                        if (resp.Root.TryGetProperty("sku", out var skuEl)
                             && skuEl.TryGetProperty("name", out var skuName))
                             sku = skuName.GetString();
                     }

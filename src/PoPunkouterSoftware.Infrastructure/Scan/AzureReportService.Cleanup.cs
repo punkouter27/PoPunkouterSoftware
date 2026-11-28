@@ -13,7 +13,6 @@ using PoPunkouterSoftware.Shared;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Text;
@@ -67,16 +66,8 @@ public partial class AzureReportService
         {
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Get,
-                    $"https://management.azure.com{resource.Id}{urlSuffix}");
-                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", armToken);
-                using var resp = await client.SendAsync(req, ct);
-                if (!resp.IsSuccessStatusCode)
-                    return null;
-
-                var json = await resp.Content.ReadAsStringAsync(ct);
-                using var doc = JsonDocument.Parse(json);
-                return evaluate(doc.RootElement, resource);
+                using var resp = await ArmRest.GetAsync(client, armToken, $"{resource.Id}{urlSuffix}", ct);
+                return resp.Ok ? evaluate(resp.Root, resource) : null;
             }
             catch (Exception ex)
             {

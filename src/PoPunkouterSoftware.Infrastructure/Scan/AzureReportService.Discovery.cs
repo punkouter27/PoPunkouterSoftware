@@ -13,7 +13,6 @@ using PoPunkouterSoftware.Shared;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Text;
@@ -131,17 +130,11 @@ public partial class AzureReportService
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 cts.CancelAfter(TimeSpan.FromSeconds(15));
 
-                using var req = new HttpRequestMessage(HttpMethod.Get,
-                    $"https://management.azure.com{svc.ResourceId}?api-version=2023-12-01");
-                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", armToken);
-                using var resp = await client.SendAsync(req, cts.Token);
-
-                if (!resp.IsSuccessStatusCode)
+                using var resp = await ArmRest.GetAsync(client, armToken, $"{svc.ResourceId}?api-version=2023-12-01", cts.Token);
+                if (!resp.Ok)
                     return ((RawService?)null, (string?)null, (string?)null);
 
-                var json = await resp.Content.ReadAsStringAsync(cts.Token);
-                using var doc = JsonDocument.Parse(json);
-                if (!doc.RootElement.TryGetProperty("properties", out var props))
+                if (!resp.Root.TryGetProperty("properties", out var props))
                     return ((RawService?)null, (string?)null, (string?)null);
 
                 var serverFarmId = props.TryGetProperty("serverFarmId", out var sfId) ? sfId.GetString() : null;
@@ -157,16 +150,10 @@ public partial class AzureReportService
                 {
                     try
                     {
-                        using var planReq = new HttpRequestMessage(HttpMethod.Get,
-                            $"https://management.azure.com{serverFarmId}?api-version=2023-12-01");
-                        planReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", armToken);
-                        using var planResp = await client.SendAsync(planReq, cts.Token);
-
-                        if (planResp.IsSuccessStatusCode)
+                        using var planResp = await ArmRest.GetAsync(client, armToken, $"{serverFarmId}?api-version=2023-12-01", cts.Token);
+                        if (planResp.Ok)
                         {
-                            var planJson = await planResp.Content.ReadAsStringAsync(cts.Token);
-                            using var planDoc = JsonDocument.Parse(planJson);
-                            if (planDoc.RootElement.TryGetProperty("sku", out var sku))
+                            if (planResp.Root.TryGetProperty("sku", out var sku))
                                 planSku = sku.TryGetProperty("name", out var skuName) ? skuName.GetString() : null;
                         }
                     }

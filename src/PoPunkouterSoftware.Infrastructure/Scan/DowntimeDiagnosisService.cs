@@ -68,15 +68,10 @@ public class DowntimeDiagnosisService(
                 // 1 — Site ARM details
                 try
                 {
-                    using var req = new HttpRequestMessage(HttpMethod.Get,
-                        $"https://management.azure.com{svc.ResourceId}?api-version=2023-12-01");
-                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", armToken);
-                    using var resp = await client.SendAsync(req, tok);
-                    if (resp.IsSuccessStatusCode)
+                    using var resp = await ArmRest.GetAsync(client, armToken, $"{svc.ResourceId}?api-version=2023-12-01", tok);
+                    if (resp.Ok)
                     {
-                        var json = await resp.Content.ReadAsStringAsync(tok);
-                        using var doc = JsonDocument.Parse(json);
-                        if (doc.RootElement.TryGetProperty("properties", out var props))
+                        if (resp.Root.TryGetProperty("properties", out var props))
                         {
                             availState = props.TryGetProperty("availabilityState", out var av) ? av.GetString() : null;
                             usageState = props.TryGetProperty("usageState", out var us) ? us.GetString() : null;
@@ -100,17 +95,12 @@ public class DowntimeDiagnosisService(
                     try
                     {
                         planName = serverFarmId.Split('/').LastOrDefault();
-                        using var req = new HttpRequestMessage(HttpMethod.Get,
-                            $"https://management.azure.com{serverFarmId}?api-version=2023-12-01");
-                        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", armToken);
-                        using var resp = await client.SendAsync(req, tok);
-                        if (resp.IsSuccessStatusCode)
+                        using var resp = await ArmRest.GetAsync(client, armToken, $"{serverFarmId}?api-version=2023-12-01", tok);
+                        if (resp.Ok)
                         {
-                            var json = await resp.Content.ReadAsStringAsync(tok);
-                            using var doc = JsonDocument.Parse(json);
-                            if (doc.RootElement.TryGetProperty("properties", out var props))
+                            if (resp.Root.TryGetProperty("properties", out var props))
                                 planStatus = props.TryGetProperty("status", out var st) ? st.GetString() : null;
-                            if (doc.RootElement.TryGetProperty("sku", out var sku))
+                            if (resp.Root.TryGetProperty("sku", out var sku))
                                 planSku = sku.TryGetProperty("name", out var skuName) ? skuName.GetString() : null;
                             planStopped = planStatus is "Stopped";
                         }
@@ -122,15 +112,10 @@ public class DowntimeDiagnosisService(
                 var deployments = new List<DeploymentEntry>();
                 try
                 {
-                    using var req = new HttpRequestMessage(HttpMethod.Get,
-                        $"https://management.azure.com{svc.ResourceId}/deployments?api-version=2023-12-01");
-                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", armToken);
-                    using var resp = await client.SendAsync(req, tok);
-                    if (resp.IsSuccessStatusCode)
+                    using var resp = await ArmRest.GetAsync(client, armToken, $"{svc.ResourceId}/deployments?api-version=2023-12-01", tok);
+                    if (resp.Ok)
                     {
-                        var json = await resp.Content.ReadAsStringAsync(tok);
-                        using var doc = JsonDocument.Parse(json);
-                        if (doc.RootElement.TryGetProperty("value", out var arr))
+                        if (resp.Root.TryGetProperty("value", out var arr))
                         {
                             foreach (var item in arr.EnumerateArray().Take(5))
                             {
@@ -174,15 +159,10 @@ public class DowntimeDiagnosisService(
                     var since = DateTime.UtcNow.AddHours(-48).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
                     var filter = Uri.EscapeDataString(
                         $"eventTimestamp ge '{since}' and resourceId eq '{svc.ResourceId}'");
-                    using var req = new HttpRequestMessage(HttpMethod.Get,
-                        $"https://management.azure.com/subscriptions/{subscriptionId}/providers/Microsoft.Insights/eventtypes/management/values?api-version=2015-04-01&$filter={filter}&$top=15");
-                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", armToken);
-                    using var resp = await client.SendAsync(req, tok);
-                    if (resp.IsSuccessStatusCode)
+                    using var resp = await ArmRest.GetAsync(client, armToken, $"/subscriptions/{subscriptionId}/providers/Microsoft.Insights/eventtypes/management/values?api-version=2015-04-01&$filter={filter}&$top=15", tok);
+                    if (resp.Ok)
                     {
-                        var json = await resp.Content.ReadAsStringAsync(tok);
-                        using var doc = JsonDocument.Parse(json);
-                        if (doc.RootElement.TryGetProperty("value", out var arr))
+                        if (resp.Root.TryGetProperty("value", out var arr))
                         {
                             foreach (var ev in arr.EnumerateArray().Take(15))
                             {
@@ -399,15 +379,9 @@ public class DowntimeDiagnosisService(
     {
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get,
-                $"https://management.azure.com{resourceId}/providers/Microsoft.ResourceHealth/availabilityStatuses/current?api-version=2022-10-01");
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", armToken);
-            using var resp = await client.SendAsync(req, ct);
-            if (!resp.IsSuccessStatusCode)
-                return (null, null, null);
-
-            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
-            return ReadPlatformHealth(doc.RootElement);
+            using var resp = await ArmRest.GetAsync(client, armToken,
+                $"{resourceId}/providers/Microsoft.ResourceHealth/availabilityStatuses/current?api-version=2022-10-01", ct);
+            return resp.Ok ? ReadPlatformHealth(resp.Root) : (null, null, null);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
