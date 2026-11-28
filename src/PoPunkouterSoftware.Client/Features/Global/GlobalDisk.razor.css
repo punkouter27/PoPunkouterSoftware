@@ -91,7 +91,6 @@
 .disk-details { margin-top: var(--po-space-2); }
 .disk-details summary { cursor: pointer; font-size: var(--po-text-sm); }
 
-.disk-hit { fill: transparent; }
 
 .disk-folder { overflow-wrap: anywhere; }
 

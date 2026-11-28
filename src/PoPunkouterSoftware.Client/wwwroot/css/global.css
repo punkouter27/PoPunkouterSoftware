@@ -376,19 +376,14 @@
     font-size: var(--po-text-xs);
 }
 
-/* RL history chart */
-.global-chart {
+/* Trend charts (RadzenChart): fleet over time, disk over time, RL brains. */
+.rz-chart.global-chart {
     width: 100%;
-    height: auto;
+    height: 240px;
     background: var(--po-surface);
     border: 1px solid var(--po-border);
     border-radius: var(--po-radius);
 }
-
-.global-chart .axis { stroke: var(--po-border); }
-.global-chart .line { fill: none; stroke: var(--po-accent); stroke-width: 2; }
-.global-chart .dot { fill: var(--po-accent); }
-.global-chart .label { fill: var(--po-text-muted); font-size: 10px; }
 
 /* Local helper (This PC): status strip, action rows, and the reply console */
 .global-local {

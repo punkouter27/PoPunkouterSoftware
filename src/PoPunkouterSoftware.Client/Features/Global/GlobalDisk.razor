@@ -114,19 +114,15 @@
         <section class="global-item" aria-label="Total disk use over time">
             @if (_trend.Count >= 2)
             {
-                <svg class="global-chart" viewBox="0 0 760 200" role="img" aria-label="@TrendLabel">
-                    <line class="axis" x1="64" y1="170" x2="740" y2="170" />
-                    <text class="label" x="64" y="188">@Day(_trend[0].When)</text>
-                    <text class="label" x="740" y="188" text-anchor="end">@Day(_trend[^1].When)</text>
-                    <text class="label" x="4" y="24">@GlobalFormat.Bytes((long)TrendMax)</text>
-                    <text class="label" x="4" y="168">@GlobalFormat.Bytes((long)TrendMin)</text>
-                    <polyline class="line" points="@TrendPoints" />
-                    @foreach (var (x, y, point) in TrendDots)
-                    {
-                        <circle class="disk-hit" cx="@Coord(x)" cy="@Coord(y)" r="10"><title>@Stamp(point.When): @GlobalFormat.Bytes(point.DiskBytes)</title></circle>
-                        <circle class="dot" cx="@Coord(x)" cy="@Coord(y)" r="4" />
-                    }
-                </svg>
+                <RadzenChart class="global-chart" aria-hidden="true">
+                    <RadzenLineSeries TItem="TrendPoint" Data="@TrendData" CategoryProperty="When" ValueProperty="Value" Title="Disk used">
+                        <RadzenMarkers MarkerType="MarkerType.Circle" Size="6" />
+                    </RadzenLineSeries>
+                    <RadzenCategoryAxis FormatString="{0:yyyy-MM-dd}" />
+                    <RadzenValueAxis Min="@TrendMin" Max="@TrendMax" Formatter="@(v => GlobalFormat.Bytes((long)Convert.ToDouble(v, CultureInfo.InvariantCulture)))" />
+                    <RadzenLegend Visible="false" />
+                </RadzenChart>
+                <p class="app-sr-only">@TrendLabel</p>
                 <p class="global-note">Point spacing reflects elapsed time. Hover a point for its date and size.</p>
             }
             else
@@ -357,34 +353,15 @@
 
     private double TrendMax => Math.Max(_trend.Max(p => (double)p.DiskBytes), TrendMin + 1e9);
 
-    private IEnumerable<(double X, double Y, GlobalTrendPointDto Point)> TrendDots
-    {
-        get
-        {
-            var first = _trend[0].When ?? DateTimeOffset.MinValue;
-            var span = Math.Max(1, ((_trend[^1].When ?? first) - first).TotalSeconds);
-            var (min, max) = (TrendMin, TrendMax);
-            foreach (var point in _trend)
-            {
-                var x = 64 + 676 * (((point.When ?? first) - first).TotalSeconds / span);
-                var y = 170 - 146 * ((point.DiskBytes - min) / (max - min));
-                yield return (x, y, point);
-            }
-        }
-    }
-
-    private string TrendPoints => string.Join(" ", TrendDots.Select(d => $"{Coord(d.X)},{Coord(d.Y)}"));
+    /// <summary>The crawls with a timestamp, in bytes; a date axis keeps the spacing to elapsed time.</summary>
+    private List<TrendPoint> TrendData =>
+        _trend.Where(p => p.When is not null).Select(p => new TrendPoint(p.When!.Value.LocalDateTime, p.DiskBytes)).ToList();
 
     private string TrendLabel =>
         $"Total disk use per crawl, from {GlobalFormat.Bytes(_trend[0].DiskBytes)} on {Day(_trend[0].When)} to {GlobalFormat.Bytes(_trend[^1].DiskBytes)} on {Day(_trend[^1].When)}";
 
-    private static string Coord(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
-
     private static string Day(DateTimeOffset? when) =>
         when?.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
-
-    private static string Stamp(DateTimeOffset? when) =>
-        when?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "";
 
     protected override async Task OnInitializedAsync()
     {

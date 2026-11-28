@@ -79,22 +79,17 @@
         @if (_rl.History.Count >= 2)
         {
             <h2>Brains learned over time</h2>
-            <svg class="global-chart" viewBox="0 0 760 240" role="img"
-                 aria-label="Shipped brains per recorded snapshot, from @_rl.History[0].TotalShippedOnnx to @_rl.History[^1].TotalShippedOnnx">
-                <line class="axis" x1="48" y1="200" x2="736" y2="200" />
-                <line class="axis" x1="48" y1="20" x2="48" y2="200" />
-                <text class="label" x="48" y="216">@_rl.History[0].Timestamp</text>
-                <text class="label" x="600" y="216">@_rl.History[^1].Timestamp</text>
-                <text class="label" x="8" y="24">@MaxShipped</text>
-                <text class="label" x="8" y="204">0</text>
-                <polyline class="line" points="@ChartPoints" />
-                @foreach (var point in ChartDots)
-                {
-                    <circle class="dot" cx="@point.X.ToString("0.#", CultureInfo.InvariantCulture)" cy="@point.Y.ToString("0.#", CultureInfo.InvariantCulture)" r="3">
-                        <title>@point.When: @point.Value shipped brains</title>
-                    </circle>
-                }
-            </svg>
+            @* One point per recorded snapshot, evenly spaced (the snapshots are labels, not dates). *@
+            <RadzenChart class="global-chart" aria-hidden="true">
+                <RadzenLineSeries TItem="GlobalRlTimelineEntryDto" Data="@_rl.History" CategoryProperty="Timestamp" ValueProperty="TotalShippedOnnx"
+                                  Title="Shipped brains">
+                    <RadzenMarkers MarkerType="MarkerType.Circle" Size="5" />
+                </RadzenLineSeries>
+                <RadzenCategoryAxis />
+                <RadzenValueAxis Min="0" Max="@MaxShipped" FormatString="{0:N0}" />
+                <RadzenLegend Visible="false" />
+            </RadzenChart>
+            <p class="app-sr-only">Shipped brains per recorded snapshot, from @_rl.History[0].TotalShippedOnnx to @_rl.History[^1].TotalShippedOnnx</p>
         }
 
         <h2>Per repo</h2>
@@ -211,34 +206,6 @@
 
     private int MaxShipped => Math.Max(10, _rl?.History.Max(h => h.TotalShippedOnnx) ?? 0);
 
-    private sealed record Dot(double X, double Y, string When, int Value);
-
-    private string ChartPoints =>
-        string.Join(' ', ChartDots.Select(d =>
-            d.X.ToString("0.#", CultureInfo.InvariantCulture) + "," + d.Y.ToString("0.#", CultureInfo.InvariantCulture)));
-
-    private List<Dot> ChartDots
-    {
-        get
-        {
-            if (_rl is null || _rl.History.Count == 0)
-                return [];
-
-            const double left = 48, right = 736, top = 20, bottom = 200;
-            var max = MaxShipped;
-            var count = _rl.History.Count;
-            var dots = new List<Dot>(count);
-            for (var i = 0; i < count; i++)
-            {
-                var entry = _rl.History[i];
-                var x = count == 1 ? left : left + (right - left) * i / (count - 1);
-                var y = bottom - (bottom - top) * entry.TotalShippedOnnx / max;
-                dots.Add(new Dot(x, y, entry.Timestamp ?? "", entry.TotalShippedOnnx));
-            }
-
-            return dots;
-        }
-    }
 
     protected override async Task OnInitializedAsync()
     {
