@@ -204,6 +204,15 @@
 .rz-numeric.global-num {
     flex: 0 0 auto;
     width: 7.5em;
+    /* The spin buttons are absolutely placed; without a clip they spilled over the queue row's
+       ↑/↓ buttons beside the Hours field and swallowed their clicks. */
+    position: relative;
+    overflow: hidden;
+}
+
+.rz-numeric.global-num .rz-numeric-input {
+    width: 100%;
+    min-width: 0;
 }
 
 .global-mono {

@@ -637,6 +637,12 @@ html .rz-tooltip .rz-tooltip-content { max-width: min(24rem, calc(100vw - 2rem))
     letter-spacing: 0.02em;
 }
 
+/* Radzen uppercases badge text. SeverityBadge labels are often whole phrases ("Safe — rebuilt
+   automatically"), which read badly in capitals, so the shared badge keeps the caller's casing. */
+.rz-badge.app-badge {
+    text-transform: none;
+}
+
 /* SeverityBadge's muted tone (BadgeStyle.Base): a neutral pill in both schemes, --po-text on the
    raised surface, so "not checked" / "sim only" reads as information rather than as a status. */
 .rz-badge.rz-badge-base.app-badge--muted {
