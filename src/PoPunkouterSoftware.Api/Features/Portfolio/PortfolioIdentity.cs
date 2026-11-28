@@ -29,7 +29,7 @@ internal static class PortfolioIdentity
     /// finding in its own dashboard.
     /// </summary>
     /// <remarks>
-    /// Entries are already in <see cref="NormalizeName"/> form (letters and digits only,
+    /// Entries are already in <see cref="NameMatching.Normalize"/> form (letters and digits only,
     /// lower-cased). Normalising KEEPS digits, so the "2" spellings are listed too: since
     /// 2026-11-23 the site lives in the PoShared resource group, where the scan names a
     /// service from its resource name ("app-popunkoutersoftware2" → "PoPunkoutersoftware2")
@@ -43,9 +43,5 @@ internal static class PortfolioIdentity
 
     /// <summary>True when any of the candidate names is this site.</summary>
     internal static bool IsSelf(params string?[] candidateNames) =>
-        candidateNames.Any(n => SelfIdentities.Contains(NormalizeName(n)));
-
-    /// <summary>Letters and digits only, lower-cased — the stable join key between the
-    /// curated catalog and scanned Azure inventory.</summary>
-    internal static string NormalizeName(string? value) => NameMatching.Normalize(value);
+        candidateNames.Any(n => SelfIdentities.Contains(NameMatching.Normalize(n)));
 }
