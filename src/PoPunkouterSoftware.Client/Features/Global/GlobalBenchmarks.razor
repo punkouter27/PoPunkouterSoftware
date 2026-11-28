@@ -21,7 +21,7 @@ else if (_home is not null)
             Latest benchmark attempt
             @if (_home.Benchmark is { } bench)
             {
-                <span class="global-tone is-@BenchTone(bench)">@BenchLabel(bench)</span>
+                <SeverityBadge Tone="@BenchTone(bench)" Text="@($"{BenchLabel(bench)}")" />
             }
         </h2>
         @if (_home.Benchmark is { } run)
@@ -65,11 +65,11 @@ else if (_home is not null)
                         <Template Context="repo">
                             @if (repo.Benchmark is not { } b)
                             {
-                                <span class="global-tone is-muted">Not measured</span>
+                                <SeverityBadge Tone="StatusTone.Muted" Text="Not measured" />
                             }
                             else
                             {
-                                <span class="global-tone is-@(b.Ok ? "good" : "bad")">@(b.Ok ? "Last success" : "Last failed")</span>
+                                <SeverityBadge Tone="@(b.Ok ? StatusTone.Good : StatusTone.Bad)" Text="@(b.Ok ? "Last success" : "Last failed")" />
                             }
                         </Template>
                     </RadzenDataGridColumn>
@@ -104,7 +104,7 @@ else if (_home is not null)
     @if (_home.Flags.Count > 0)
     {
         <section class="global-item" aria-labelledby="flags">
-            <h2 id="flags">Data-quality flags <span class="global-tone is-warn">@_home.Flags.Count</span></h2>
+            <h2 id="flags">Data-quality flags <SeverityBadge Tone="StatusTone.Warn" Text="@($"{_home.Flags.Count}")" /></h2>
             <p class="global-note">These RL numbers are real but should not be compared at face value. A dash means <em>not measured</em>, not zero.</p>
             <RadzenDataGrid TItem="GlobalRlFlagDto" Data="@_home.Flags" class="global-datagrid" Density="Density.Compact"
                             AriaLabel="RL data-quality flags">
@@ -144,10 +144,10 @@ else if (_home is not null)
         : run.Results.Count == 0 || run.Results.Any(r => r.Result != "ok") ? "Partial"
         : "Passed";
 
-    private static string BenchTone(GlobalBenchmarkRunDto run) => BenchLabel(run) switch
+    private static StatusTone BenchTone(GlobalBenchmarkRunDto run) => BenchLabel(run) switch
     {
-        "Passed" => "good",
-        "Partial" => "warn",
-        _ => "bad",
+        "Passed" => StatusTone.Good,
+        "Partial" => StatusTone.Warn,
+        _ => StatusTone.Bad,
     };
 }

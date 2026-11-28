@@ -83,7 +83,7 @@
                                     @item.Requests7d.ToString("N0") req / @item.Errors7d.ToString("N0") 5xx · @response
                                 </span>
                             </th>
-                            <td><SeverityBadge Text="@item.Status" Style="@StatusBadgeFor(item.Status)" /></td>
+                            <td><SeverityBadge Text="@item.Status" Tone="@StatusToneFor(item.Status)" /></td>
                             <td class="azure-risk-label @RiskClassFor(item.Risk)">
                                 @item.Risk
                                 @if (item.Detail is { } detail)
@@ -112,7 +112,7 @@
     [Parameter] public string SelectedView { get; set; } = "";
     [Parameter] public EventCallback<string> SelectedViewChanged { get; set; }
 
-    [Parameter, EditorRequired] public Func<string, BadgeStyle> StatusBadgeFor { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<string, StatusTone> StatusToneFor { get; set; } = default!;
     [Parameter, EditorRequired] public Func<string, string> RiskClassFor { get; set; } = default!;
 
     /// <summary>Controls for the heading row (the page's download button). Not part of the

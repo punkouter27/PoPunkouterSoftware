@@ -1,5 +1,3 @@
-using Radzen;
-
 namespace PoPunkouterSoftware.Client;
 
 // Partial class — display-only mapping: raw domain strings to the labels, badge styles
@@ -10,20 +8,20 @@ namespace PoPunkouterSoftware.Client;
 // every chart-data property in it had been orphaned by the compact-dashboard redesign.)
 public partial class AzureDashboard
 {
-    private static BadgeStyle ActionabilityBadge(string? tier) => tier switch
+    private static StatusTone ActionabilityTone(string? tier) => tier switch
     {
-        "Fix Now" => BadgeStyle.Danger,
-        "Fix Soon" => BadgeStyle.Warning,
-        "Remove Candidate" => BadgeStyle.Secondary,
-        _ => BadgeStyle.Info,
+        "Fix Now" => StatusTone.Bad,
+        "Fix Soon" => StatusTone.Warn,
+        "Remove Candidate" => StatusTone.Muted,
+        _ => StatusTone.Info,
     };
 
-    private static BadgeStyle ExplorerStatusBadge(string status) => status switch
+    private static StatusTone ExplorerStatusTone(string status) => status switch
     {
-        "active" or "healthy" => BadgeStyle.Success,
-        "broken" => BadgeStyle.Danger,
-        "unreachable" or "review" => BadgeStyle.Warning,
-        _ => BadgeStyle.Info,
+        "active" or "healthy" => StatusTone.Good,
+        "broken" => StatusTone.Bad,
+        "unreachable" or "review" => StatusTone.Warn,
+        _ => StatusTone.Info,
     };
 
     private static string RiskClass(string risk) => risk switch

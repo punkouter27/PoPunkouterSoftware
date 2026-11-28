@@ -180,7 +180,7 @@
                         @{
                             var (tone, safetyLabel) = Safety(row.Dir.Safety);
                         }
-                        <span class="global-tone is-@tone">@safetyLabel</span>
+                        <SeverityBadge Tone="@tone" Text="@($"{safetyLabel}")" />
                     </Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn Title="Cleanup">
@@ -248,14 +248,14 @@
     };
 
     /// <summary>GLOBAL's SAFETY badges: (tone, label).</summary>
-    private static (string Tone, string Label) Safety(string? safety) => safety switch
+    private static (StatusTone Tone, string Label) Safety(string? safety) => safety switch
     {
-        "regenerable" => ("good", "Safe — rebuilt automatically"),
-        "slow_rebuild" => ("warn", "Safe, slow rebuild"),
-        "recreate" => ("warn", "Recreate with uv sync"),
-        "review" => ("bad", "Review first — may hold work"),
-        "never" => ("muted", "Keep (maintenance only)"),
-        _ => ("muted", safety ?? "unknown"),
+        "regenerable" => (StatusTone.Good, "Safe — rebuilt automatically"),
+        "slow_rebuild" => (StatusTone.Warn, "Safe, slow rebuild"),
+        "recreate" => (StatusTone.Warn, "Recreate with uv sync"),
+        "review" => (StatusTone.Bad, "Review first — may hold work"),
+        "never" => (StatusTone.Muted, "Keep (maintenance only)"),
+        _ => (StatusTone.Muted, safety ?? "unknown"),
     };
 
     private List<GlobalRepoDto> Repos =>

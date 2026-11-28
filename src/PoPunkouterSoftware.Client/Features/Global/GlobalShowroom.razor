@@ -75,15 +75,15 @@
                         <div class="sr-badges">
                             @if (card.Stack is { Length: > 0 })
                             {
-                                <span class="global-tone is-info">@card.Stack</span>
+                                <SeverityBadge Tone="StatusTone.Info" Text="@($"{card.Stack}")" />
                             }
                             @if (card.Stage is { Length: > 0 })
                             {
-                                <span class="global-tone is-muted">@card.Stage</span>
+                                <SeverityBadge Tone="StatusTone.Muted" Text="@($"{card.Stage}")" />
                             }
                             @if (card.CiFailing)
                             {
-                                <span class="global-tone is-bad">CI failing</span>
+                                <SeverityBadge Tone="StatusTone.Bad" Text="CI failing" />
                             }
                             <span class="global-count">@card.Count capture@(card.Count == 1 ? "" : "s")@(card.Newest is { } newest ? $" · newest {GlobalFormat.Ago(newest)}" : "")</span>
                         </div>

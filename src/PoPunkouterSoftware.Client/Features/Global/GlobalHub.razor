@@ -20,8 +20,8 @@
         @if (_home is not null && _summary is not null)
         {
             <p class="global-fresh-line" aria-label="Data freshness">
-                <span class="global-tone is-@AgeTone(_home.FleetGenerated)">Repos crawled @GlobalFormat.Ago(_home.FleetGenerated)</span>
-                <span class="global-tone is-@AgeTone(_home.RlRecorded)">RL snapshot @GlobalFormat.Ago(_home.RlRecorded)</span>
+                <SeverityBadge Tone="@AgeTone(_home.FleetGenerated)" Text="@($"Repos crawled {GlobalFormat.Ago(_home.FleetGenerated)}")" />
+                <SeverityBadge Tone="@AgeTone(_home.RlRecorded)" Text="@($"RL snapshot {GlobalFormat.Ago(_home.RlRecorded)}")" />
                 <span class="global-stamp">@_summary.RlCount RL games · @(_summary.RepoCount - _summary.RlCount) apps &amp; tools · refreshed daily at 07:00</span>
             </p>
         }
@@ -58,7 +58,7 @@
             <div class="text"><strong>Needs attention</strong></div>
             @if (_home.Attention.Count == 0)
             {
-                <p><span class="global-tone is-good">all clear</span> No failing CI and nothing uncommitted.</p>
+                <p><SeverityBadge Tone="StatusTone.Good" Text="all clear" /> No failing CI and nothing uncommitted.</p>
             }
             else
             {
@@ -71,7 +71,7 @@
                 }
                 else
                 {
-                    <p><span class="global-tone is-good">nothing broken</span> No failing CI.</p>
+                    <p><SeverityBadge Tone="StatusTone.Good" Text="nothing broken" /> No failing CI.</p>
                 }
                 @if (rest.Count > 0)
                 {
@@ -154,26 +154,26 @@
             @foreach (var item in items)
             {
                 <li>
-                    <span class="global-tone is-@SeverityTone(item.Severity)">@item.Severity</span>
+                    <SeverityBadge Tone="@SeverityTone(item.Severity)" Text="@($"{item.Severity}")" />
                     <a href="@item.Href">@item.Text</a>
                 </li>
             }
         </ul>
     };
 
-    private static string AgeTone(DateTimeOffset? when) => when switch
+    private static StatusTone AgeTone(DateTimeOffset? when) => when switch
     {
-        null => "bad",
-        { } value when DateTimeOffset.UtcNow - value < TimeSpan.FromHours(26) => "good",
-        { } value when DateTimeOffset.UtcNow - value < TimeSpan.FromDays(3) => "warn",
-        _ => "bad",
+        null => StatusTone.Bad,
+        { } value when DateTimeOffset.UtcNow - value < TimeSpan.FromHours(26) => StatusTone.Good,
+        { } value when DateTimeOffset.UtcNow - value < TimeSpan.FromDays(3) => StatusTone.Warn,
+        _ => StatusTone.Bad,
     };
 
-    private static string SeverityTone(string severity) => severity switch
+    private static StatusTone SeverityTone(string severity) => severity switch
     {
-        "fix" => "bad",
-        "check" => "warn",
-        _ => "info",
+        "fix" => StatusTone.Bad,
+        "check" => StatusTone.Warn,
+        _ => StatusTone.Info,
     };
 
     private static RenderFragment Delta(double now, double? before, bool badWhenUp) => builder =>

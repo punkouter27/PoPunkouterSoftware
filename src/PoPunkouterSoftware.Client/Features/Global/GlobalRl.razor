@@ -115,7 +115,7 @@
                         @if (repo.Benchmark is { } b)
                         {
                             <div class="is-nowrap">
-                                <span class="global-tone is-@(b.Ok ? "good" : "bad")">@(b.Ok ? "ok" : "failed")</span>
+                                <SeverityBadge Tone="@(b.Ok ? StatusTone.Good : StatusTone.Bad)" Text="@(b.Ok ? "ok" : "failed")" />
                                 <span>@GlobalFormat.Number((int)(b.EnvStepsPerS ?? 0)) steps/s</span>
                                 <span>· @GlobalFormat.Milliseconds(b.StepTimeMs)</span>
                             </div>

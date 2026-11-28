@@ -58,7 +58,7 @@
                         @creature.Meshes mesh files
                     </span>
                     <span class="n">
-                        <span class="global-tone is-@(creature.Hardware ? "warn" : "muted")">@(creature.Hardware ? "hardware twin" : "sim only")</span>
+                        <SeverityBadge Tone="@(creature.Hardware ? StatusTone.Warn : StatusTone.Muted)" Text="@(creature.Hardware ? "hardware twin" : "sim only")" />
                         @if (creature.InterfaceSha is { Length: > 0 } hash)
                         {
                             <span class="global-mono">interface @hash</span>

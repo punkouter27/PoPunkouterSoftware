@@ -748,6 +748,14 @@ html .rz-tooltip .rz-tooltip-content { max-width: min(24rem, calc(100vw - 2rem))
     letter-spacing: 0.02em;
 }
 
+/* SeverityBadge's muted tone (BadgeStyle.Base): a neutral pill in both schemes, --po-text on the
+   raised surface, so "not checked" / "sim only" reads as information rather than as a status. */
+.rz-badge.rz-badge-base.app-badge--muted {
+    background: var(--po-surface-2);
+    color: var(--po-text);
+    box-shadow: inset 0 0 0 1px var(--po-border);
+}
+
 /* A `.rz-badge-danger.rz-variant-fill` rule used to sit here, darkening the danger
    fill so white text cleared 4.5:1. It never applied: Radzen emits `rz-variant-filled`
    and `.rz-shade-default`, never `rz-variant-fill`, so the selector matched nothing and

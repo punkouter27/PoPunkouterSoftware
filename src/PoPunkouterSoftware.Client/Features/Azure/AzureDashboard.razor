@@ -161,7 +161,7 @@ else if (_summary is not null)
         @if (showQueue)
         {
             <AzurePriorityQueue Items="@PriorityQueue"
-                                BadgeFor="@ActionabilityBadge"
+                                ToneFor="@ActionabilityTone"
                                 OnCopyCommand="@CopyText"
                                 CanRestart="@_managementActionsEnabled"
                                 OnRestart="@RestartSiteAsync" />
@@ -261,7 +261,7 @@ else if (_summary is not null)
                                    Views="@ResourceViews"
                                    SelectedView="@_resourceView"
                                    SelectedViewChanged="@SetResourceView"
-                                   StatusBadgeFor="@ExplorerStatusBadge"
+                                   StatusToneFor="@ExplorerStatusTone"
                                    RiskClassFor="@RiskClass">
                 <HeadingActions>
                     <RadzenButton Text="Report JSON" Icon="download" Size="ButtonSize.Small"

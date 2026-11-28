@@ -120,14 +120,14 @@
                         }
                         @if (alerts.Count == 0)
                         {
-                            <span class="global-tone is-good">all clear</span>
+                            <SeverityBadge Tone="StatusTone.Good" Text="all clear" />
                         }
                         else
                         {
                             <div class="fleet-alerts">
                                 @foreach (var alert in alerts)
                                 {
-                                    <span class="global-tone is-@alert.Tone">@alert.Text</span>
+                                    <SeverityBadge Tone="@alert.Tone" Text="@($"{alert.Text}")" />
                                 }
                             </div>
                         }
@@ -168,7 +168,7 @@
                         <div class="fleet-ci">
                             @if (run is null)
                             {
-                                <span class="global-tone is-muted">–</span>
+                                <SeverityBadge Tone="StatusTone.Muted" Text="–" />
                             }
                             else
                             {
@@ -176,16 +176,16 @@
                                 if (!string.IsNullOrEmpty(run.Url))
                                 {
                                     <a href="@run.Url" target="_blank" rel="noopener noreferrer" class="fleet-ci-link">
-                                        <span class="global-tone is-@GlobalFormat.CiTone(conclusion)">@conclusion</span>
+                                        <SeverityBadge Tone="@GlobalFormat.CiTone(conclusion)" Text="@($"{conclusion}")" />
                                     </a>
                                 }
                                 else
                                 {
-                                    <span class="global-tone is-@GlobalFormat.CiTone(conclusion)">@conclusion</span>
+                                    <SeverityBadge Tone="@GlobalFormat.CiTone(conclusion)" Text="@($"{conclusion}")" />
                                 }
                                 @foreach (var earlier in run.Recent.Skip(1))
                                 {
-                                    <span class="fleet-dot is-@GlobalFormat.CiTone(earlier)" title="@earlier" aria-hidden="true"></span>
+                                    <span class="fleet-dot is-@GlobalFormat.CiTone(earlier).Slug()" title="@earlier" aria-hidden="true"></span>
                                 }
                                 @if (run.Recent.Count > 1)
                                 {
@@ -200,11 +200,11 @@
                     <Template Context="repo">
                         @if (repo.Docs.Tests.Count > 0)
                         {
-                            <span class="global-tone is-good" title="@string.Join(", ", repo.Docs.Tests)">yes</span>
+                            <SeverityBadge Tone="StatusTone.Good" Text="yes" title="@string.Join(", ", repo.Docs.Tests)" />
                         }
                         else
                         {
-                            <span class="global-tone is-warn">none</span>
+                            <SeverityBadge Tone="StatusTone.Warn" Text="none" />
                         }
                     </Template>
                 </RadzenDataGridColumn>
@@ -268,7 +268,7 @@
     private string _search = "";
     private string _filter = "all";
 
-    private sealed record Alert(string Tone, string Text, int Weight);
+    private sealed record Alert(StatusTone Tone, string Text, int Weight);
 
     private List<GlobalRepoDto> GitRepos => _fleet?.Repos.Where(r => r.Git.IsGit).ToList() ?? [];
 
@@ -287,25 +287,25 @@
     {
         var git = repo.Git;
         if (!git.IsGit)
-            return [new("info", "not a git repo", 0)];
+            return [new(StatusTone.Info, "not a git repo", 0)];
 
         var alerts = new List<Alert>();
         if (git.DirtyCount > 0)
-            alerts.Add(new("warn", $"{git.DirtyCount} uncommitted", 1));
+            alerts.Add(new(StatusTone.Warn, $"{git.DirtyCount} uncommitted", 1));
         if (git.Ahead > 0)
-            alerts.Add(new("warn", $"{git.Ahead} unpushed", 1));
+            alerts.Add(new(StatusTone.Warn, $"{git.Ahead} unpushed", 1));
         if (git.Behind > 0)
-            alerts.Add(new("info", $"{git.Behind} behind remote", 0));
+            alerts.Add(new(StatusTone.Info, $"{git.Behind} behind remote", 0));
         if (git.Branch is { Length: > 0 } branch && branch is not ("master" or "main"))
-            alerts.Add(new("info", $"on {branch}", 0));
+            alerts.Add(new(StatusTone.Info, $"on {branch}", 0));
         if (repo.Ci.LatestRun?.Conclusion is "failure" or "timed_out" or "startup_failure" or "cancelled")
-            alerts.Add(new("bad", $"CI {repo.Ci.LatestRun.Conclusion}", 3));
+            alerts.Add(new(StatusTone.Bad, $"CI {repo.Ci.LatestRun.Conclusion}", 3));
         if (repo.Ci.Workflows.Count == 0)
-            alerts.Add(new("warn", "no CI workflow", 1));
+            alerts.Add(new(StatusTone.Warn, "no CI workflow", 1));
         if ((git.DaysSinceCommit ?? 0) > StaleDays)
-            alerts.Add(new("info", $"stale {(int)git.DaysSinceCommit!.Value}d", 0));
+            alerts.Add(new(StatusTone.Info, $"stale {(int)git.DaysSinceCommit!.Value}d", 0));
         if (repo.Docs.Tests.Count == 0)
-            alerts.Add(new("warn", "no tests folder", 1));
+            alerts.Add(new(StatusTone.Warn, "no tests folder", 1));
         return alerts;
     }
 
@@ -340,7 +340,7 @@
 
             // Red first (GLOBAL sorted by the count of red alerts, then by name).
             return repos
-                .OrderByDescending(r => Alerts(r).Count(a => a.Tone == "bad"))
+                .OrderByDescending(r => Alerts(r).Count(a => a.Tone == StatusTone.Bad))
                 .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
         }

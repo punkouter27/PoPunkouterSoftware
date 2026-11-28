@@ -67,5 +67,5 @@
 }
 
 .vault-path { font-size: 10.5px; overflow-wrap: anywhere; }
-.vault-fit { margin: 0 2px 2px 0; }
+::deep .vault-fit { margin: 0 2px 2px 0; }
 ::deep .vault-table td { vertical-align: top; }

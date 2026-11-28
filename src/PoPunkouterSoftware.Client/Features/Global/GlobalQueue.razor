@@ -59,7 +59,7 @@
         </section>
 
         <p class="global-note">
-            Training commands come from each repo's own docs (the source is shown on every job). A <span class="global-tone is-bad">Blocked</span>
+            Training commands come from each repo's own docs (the source is shown on every job). A <SeverityBadge Tone="StatusTone.Bad" Text="Blocked" />
             job is missing something it needs, such as a headless player that has not been built; the runner skips it. Close Unity and
             Unreal before a night of GPU jobs.
         </p>
@@ -79,7 +79,7 @@
                             var exact = _queue.Jobs.Where(j => j.BehaviorId == behavior.Id).ToList();
                             var other = exact.Count > 0 ? new List<GlobalTrainJobDto>() : _queue.Jobs.Where(j => j.Repo == behavior.Repo).ToList();
                             <li class="queue-urg">
-                                <span class="queue-score is-@UrgencyTone(behavior.Urgency)"
+                                <span class="queue-score is-@UrgencyTone(behavior.Urgency).Slug()"
                                       title="urgency = importance × (100 − quality) / 10">@behavior.Urgency</span>
                                 <div class="queue-urg-text">
                                     <strong>@behavior.Behavior</strong> <span class="global-note">· @behavior.Repo</span>
@@ -139,15 +139,15 @@
                                 <span class="queue-job-tags">
                                     @if (IsBlocked(job))
                                     {
-                                        <span class="global-tone is-bad">Blocked</span>
+                                        <SeverityBadge Tone="StatusTone.Bad" Text="Blocked" />
                                     }
                                     else if (IsReady(job))
                                     {
-                                        <span class="global-tone is-good">Ready</span>
+                                        <SeverityBadge Tone="StatusTone.Good" Text="Ready" />
                                     }
                                     else
                                     {
-                                        <span class="global-tone is-muted">Not checked</span>
+                                        <SeverityBadge Tone="StatusTone.Muted" Text="Not checked" />
                                     }
                                     @if (job.Device is { Length: > 0 })
                                     {
@@ -210,7 +210,7 @@
                         {
                             var id = job.Id;
                             <li class="global-item">
-                                <div class="text"><strong>@id</strong> <span class="global-tone is-info">Cloud</span></div>
+                                <div class="text"><strong>@id</strong> <SeverityBadge Tone="StatusTone.Info" Text="Cloud" /></div>
                                 <div class="meta">
                                     <strong>@job.Source</strong>
                                     @if (job.Hours is { } hours)
@@ -271,11 +271,11 @@
                                             @(job?.Repo) · @(job?.Device?.ToUpperInvariant())
                                             @if (job is not null && IsBlocked(job))
                                             {
-                                                <span class="global-tone is-bad">blocked: will be skipped</span>
+                                                <SeverityBadge Tone="StatusTone.Bad" Text="blocked: will be skipped" />
                                             }
                                             @if (job is null)
                                             {
-                                                <span class="global-tone is-bad">no longer in the catalog</span>
+                                                <SeverityBadge Tone="StatusTone.Bad" Text="no longer in the catalog" />
                                             }
                                         </div>
                                     </div>
@@ -381,7 +381,7 @@
                                 }
                                 @if (!run.HasSummary)
                                 {
-                                    <span class="global-tone is-warn">no summary</span>
+                                    <SeverityBadge Tone="StatusTone.Warn" Text="no summary" />
                                 }
                             </div>
                             @if (run.Jobs.Count > 0)
@@ -456,7 +456,7 @@
     private static bool NeedsGpu(GlobalTrainJobDto job) =>
         string.Equals(job.Device, "gpu", StringComparison.OrdinalIgnoreCase);
 
-    private static string UrgencyTone(int urgency) => urgency >= 60 ? "high" : urgency >= 35 ? "mid" : "low";
+    private static StatusTone UrgencyTone(int urgency) => urgency >= 60 ? StatusTone.Bad : urgency >= 35 ? StatusTone.Warn : StatusTone.Good;
 
     private static string Hours(double hours) => hours.ToString("0.##", CultureInfo.InvariantCulture);
 

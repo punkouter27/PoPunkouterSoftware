@@ -52,9 +52,9 @@
     text-align: center;
 }
 
-.queue-score.is-high { background: var(--po-danger-soft); box-shadow: inset 0 0 0 1px var(--po-danger); }
-.queue-score.is-mid { background: var(--po-warning-soft); box-shadow: inset 0 0 0 1px var(--po-warning); }
-.queue-score.is-low { background: var(--po-success-soft); box-shadow: inset 0 0 0 1px var(--po-success); }
+.queue-score.is-bad { background: var(--po-danger-soft); box-shadow: inset 0 0 0 1px var(--po-danger); }
+.queue-score.is-warn { background: var(--po-warning-soft); box-shadow: inset 0 0 0 1px var(--po-warning); }
+.queue-score.is-good { background: var(--po-success-soft); box-shadow: inset 0 0 0 1px var(--po-success); }
 
 .queue-urg-text { min-width: 0; font-size: var(--po-text-sm); }
 .queue-next { margin-top: 2px; color: var(--po-text-muted); }

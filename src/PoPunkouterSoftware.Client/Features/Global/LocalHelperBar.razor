@@ -9,12 +9,12 @@
     @switch (Helper.State)
     {
         case LocalHelperState.Connected:
-            <span class="global-tone is-good">This PC is connected</span>
+            <SeverityBadge Tone="StatusTone.Good" Text="This PC is connected" />
             <span class="global-note global-mono">@Helper.Workspace</span>
             break;
 
         case LocalHelperState.NeedsToken:
-            <span class="global-tone is-warn">Helper found</span>
+            <SeverityBadge Tone="StatusTone.Warn" Text="Helper found" />
             <label class="global-note" for="local-helper-token">Paste the token its window shows:</label>
             <RadzenPassword id="local-helper-token" class="global-search" AutoCompleteType="AutoCompleteType.Off" Immediate="true"
                             @bind-Value="_token" />
@@ -22,7 +22,7 @@
             break;
 
         case LocalHelperState.Offline:
-            <span class="global-tone is-muted">This PC is not connected</span>
+            <SeverityBadge Tone="StatusTone.Muted" Text="This PC is not connected" />
             <span class="global-note">
                 Actions that run on the PC are hidden. Start <code>scripts\global\start_local_helper.bat</code> on the PC, then
             </span>
@@ -30,7 +30,7 @@
             break;
 
         default:
-            <span class="global-tone is-muted">Looking for the helper on this PC…</span>
+            <SeverityBadge Tone="StatusTone.Muted" Text="Looking for the helper on this PC…" />
             break;
     }
 </section>

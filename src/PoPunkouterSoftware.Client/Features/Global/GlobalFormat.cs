@@ -34,20 +34,20 @@ public static class GlobalFormat
         ms is null or 0 ? "—" : ms.Value.ToString("0.0", CultureInfo.InvariantCulture) + " ms";
 
     /// <summary>Status tone for a GitHub Actions conclusion.</summary>
-    public static string CiTone(string? conclusion) => conclusion?.ToLowerInvariant() switch
+    public static StatusTone CiTone(string? conclusion) => conclusion?.ToLowerInvariant() switch
     {
-        "success" => "good",
-        "failure" or "timed_out" or "action_required" => "bad",
-        "cancelled" => "warn",
-        _ => "muted",
+        "success" => StatusTone.Good,
+        "failure" or "timed_out" or "action_required" => StatusTone.Bad,
+        "cancelled" => StatusTone.Warn,
+        _ => StatusTone.Muted,
     };
 
-    public static string StageTone(string stage) => stage switch
+    public static StatusTone StageTone(string stage) => stage switch
     {
-        "shipped" or "ready" => "good",
-        "polishing" => "warn",
-        "playable" => "info",
-        _ => "muted",
+        "shipped" or "ready" => StatusTone.Good,
+        "polishing" => StatusTone.Warn,
+        "playable" => StatusTone.Info,
+        _ => StatusTone.Muted,
     };
 
     /// <summary>Workspace-relative path → the GitHub URL for the same file, when the remote is known.</summary>

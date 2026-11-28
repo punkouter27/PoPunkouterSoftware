@@ -201,11 +201,11 @@
                                 opset @(brain.Opset?.ToString(CultureInfo.InvariantCulture) ?? "?")
                                 @if (!IsPolicy(brain))
                                 {
-                                    <span class="global-tone is-muted">critic</span>
+                                    <SeverityBadge Tone="StatusTone.Muted" Text="critic" />
                                 }
                                 @if (!brain.Shipped)
                                 {
-                                    <span class="global-tone is-muted">run output</span>
+                                    <SeverityBadge Tone="StatusTone.Muted" Text="run output" />
                                 }
                             </div>
                         </Template>
@@ -232,7 +232,7 @@
                             {
                                 @foreach (var fit in brain.Fits)
                                 {
-                                    <span class="global-tone is-good vault-fit">@fit</span>
+                                    <SeverityBadge Tone="StatusTone.Good" Text="@($"{fit}")" Class="vault-fit" />
                                 }
                             }
                         </Template>

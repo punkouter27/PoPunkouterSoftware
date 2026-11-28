@@ -56,12 +56,12 @@
             }
             @if (_dirty)
             {
-                <span class="global-tone is-warn" role="status">unsaved changes</span>
+                <SeverityBadge Tone="StatusTone.Warn" Text="unsaved changes" role="status" />
                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="Discard">Discard my edits</RadzenButton>
             }
             else if (_savedOnPc)
             {
-                <span class="global-tone is-good" role="status">saved on the PC</span>
+                <SeverityBadge Tone="StatusTone.Good" Text="saved on the PC" role="status" />
             }
         </div>
 
@@ -109,7 +109,7 @@
                                 {
                                     <a href="@live" target="_blank" rel="noopener noreferrer">live ↗</a>
                                 }
-                                <span class="global-tone is-@(app.Ci == "success" ? "good" : app.Ci == "failure" ? "bad" : "muted")">CI @(string.IsNullOrEmpty(app.Ci) ? "–" : app.Ci)</span>
+                                <SeverityBadge Tone="@(app.Ci == "success" ? StatusTone.Good : app.Ci == "failure" ? StatusTone.Bad : StatusTone.Muted)" Text="@($"CI {(string.IsNullOrEmpty(app.Ci) ? "–" : app.Ci)}")" />
                             </div>
                             <RadzenLabel class="app-sr-only" Component="@($"stage-{name}")" Text="@($"Stage for {name}")" />
                             <RadzenDropDown TValue="string" Name="@($"stage-{name}")" class="global-select rb-select"
@@ -134,7 +134,7 @@
             {
                 <li>
                     <strong>@app.Name</strong>
-                    <span class="global-tone is-info">@GlobalReadinessRules.Label(stage)</span>
+                    <SeverityBadge Tone="StatusTone.Info" Text="@($"{GlobalReadinessRules.Label(stage)}")" />
                     <span class="global-count">@done/@app.Total checklist</span>
                     <span class="global-note">@(_edits[app.Name].Notes is { Length: > 0 } notes ? notes : Suggest(app, _edits[app.Name]).Why)</span>
                 </li>

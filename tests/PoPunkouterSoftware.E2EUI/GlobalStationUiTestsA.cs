@@ -195,7 +195,7 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         await Assertions.Expect(page.Locator(".disk-details table")).ToBeVisibleAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Safe", Exact = true }).ClickAsync();
-        var badges = await page.Locator(".disk-heavy tbody td .global-tone").AllInnerTextsAsync();
+        var badges = await page.Locator(".disk-heavy tbody td .rz-badge").AllInnerTextsAsync();
         badges.Should().NotBeEmpty().And.OnlyContain(b => b.Contains("Safe — rebuilt automatically"));
 
         await AssertNoSidewaysScrollAsync(page, label);
