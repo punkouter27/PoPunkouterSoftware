@@ -3,7 +3,6 @@ using Azure.Core;
 using Azure.Identity;
 using Azure.ResourceManager;
 using PoPunkouterSoftware.Api;
-using PoPunkouterSoftware.Api.Platform;
 using PoPunkouterSoftware.Infrastructure;
 using Radzen;
 using Scalar.AspNetCore;

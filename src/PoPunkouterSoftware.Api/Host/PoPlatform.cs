@@ -1,12 +1,10 @@
-using System.Diagnostics;
 using System.Reflection;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 
-namespace PoPunkouterSoftware.Api.Platform;
+namespace PoPunkouterSoftware.Api;
 
 /// <summary>
 /// The Po conventions this app follows (log property, cookie stem, liveness probe, version). Dependency-free
@@ -69,10 +67,6 @@ public static class PoPlatform
     public static string SessionCookieName(bool secure) =>
         secure ? $"__Host-{AppName}.Auth" : $"{AppName}.Auth";
 
-    /// <summary>Antiforgery cookie name, following the same prefix rule.</summary>
-    public static string AntiforgeryCookieName(bool secure) =>
-        secure ? $"__Host-{AppName}.Antiforgery" : $"{AppName}.Antiforgery";
-
     /// <summary>The build's YYMMDD stamp: the <c>BuildVersion</c> assembly metadata Directory.Build.props sets.</summary>
     public static string Version { get; } =
         typeof(PoPlatform).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
@@ -108,19 +102,5 @@ public static class PoPlatform
         .AllowAnonymous();
 
         return endpoints;
-    }
-
-    /// <summary>Stamps the person's id onto the current activity, if there is one.</summary>
-    /// <remarks>
-    /// The Azure Monitor exporter maps <c>enduser.id</c> onto <c>user_AuthenticatedId</c>, which is
-    /// what makes every request, dependency and exception in the operation attributable to a person
-    /// rather than only the sign-in record.
-    /// </remarks>
-    public static void TagEndUser(string? userId)
-    {
-        if (!string.IsNullOrWhiteSpace(userId))
-        {
-            Activity.Current?.SetTag("enduser.id", userId);
-        }
     }
 }

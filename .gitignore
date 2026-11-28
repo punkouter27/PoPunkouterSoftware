@@ -48,8 +48,7 @@ local.settings.json
 .azure/
 .azd/
 
-# Azure discovery artifacts (root-level only — wwwroot/data/ versions ARE tracked:
-# azure-full-report.json there is the seed/fallback the diag endpoints and tests rely on)
+# Azure discovery artifacts written to the repo root by old one-off scans
 /azure-apps-report.json
 /azure-full-report.json
 /azure-spend-detail-report.json
@@ -63,10 +62,6 @@ AZURE-EXPORTS-INDEX.md
 results.txt
 discovery-log.txt
 .potune-state.json
-
-# Generated outputs from SCRIPTS/New-AzureEfficiencyReport.ps1 (source scripts stay tracked)
-SCRIPTS/azure-inventory-report.html
-SCRIPTS/cleanup_suggestions.ps1
 
 # Local tooling / report artifacts (generated, not source)
 artifacts/

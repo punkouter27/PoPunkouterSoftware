@@ -52,7 +52,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
             Headers = new Dictionary<string, string>(route.Request.Headers) { ["X-Fake-User"] = "browser-test" },
         }));
         if (connected)
-            await context.AddInitScriptAsync($"localStorage.setItem('po.localHelper.token', '{HelperToken}')");
+            await context.AddInitScriptAsync($"sessionStorage.setItem('po.localHelper.token', '{HelperToken}')");
 
         await context.RouteAsync("http://127.0.0.1:5050/**", async route =>
         {

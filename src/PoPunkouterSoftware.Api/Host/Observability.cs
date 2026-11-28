@@ -44,7 +44,7 @@ internal static class Observability
                .Enrich.FromLogContext()
                .Enrich.WithEnvironmentName()
                .Enrich.WithCorrelationId()
-               .Enrich.WithProperty("Application", "PoPunkouterSoftware")
+               .Enrich.WithProperty(PoPlatform.ApplicationProperty, PoPlatform.AppName)
                .WriteTo.Console(
                    outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {CorrelationId} {Message:lj}{NewLine}{Exception}",
                    formatProvider: System.Globalization.CultureInfo.InvariantCulture)

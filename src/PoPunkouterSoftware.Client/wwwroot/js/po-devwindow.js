@@ -1,8 +1,9 @@
-// po-devwindow.js — the Tab developer window. This repo owns this file.
-// The first Tab of a page view, pressed while nothing has focus, opens a separate developer
-// window (/po-dev.html) with live diagnostics and stats. Every later Tab moves focus as normal,
-// so keyboard navigation keeps working. The page also collects the stats that window
-// reads through window.opener: frame rate, errors, long tasks, navigations.
+// po-devwindow.js — the developer window. This repo owns this file.
+// Ctrl+K → "Open developer window" (command-palette.js calls window.poOpenDevWindow) opens a
+// separate window (/po-dev.html) with live diagnostics and stats. It used to open on the first
+// Tab of a page view, which swallowed the keypress meant for the "Skip to content" link
+// (removed 2026-11-28). The page also collects the stats that window reads through
+// window.opener: frame rate, errors, long tasks, navigations.
 (function () {
   if (window.__poStats) return;
   var stats = window.__poStats = {
@@ -33,12 +34,8 @@
       .observe({ type: 'longtask', buffered: true });
   } catch (_) { /* longtask is Chromium-only */ }
 
-  // The Tab gesture fires once per page view. After that, Tab with nothing focused moves into
-  // the page as usual, so a keyboard-only visitor is never trapped behind the dev window.
-  // A Blazor navigation (path change without a page load) re-arms it.
-  var tabUsed = false;
   setInterval(function () {
-    if (location.pathname !== stats.lastRoute) { stats.lastRoute = location.pathname; stats.navigations++; tabUsed = false; }
+    if (location.pathname !== stats.lastRoute) { stats.lastRoute = location.pathname; stats.navigations++; }
   }, 500);
 
   var devWin = null;
@@ -49,13 +46,4 @@
   }
   window.poOpenDevWindow = openDevWindow;
 
-  document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
-    if (tabUsed) return;
-    var a = document.activeElement;
-    var nothingFocused = !a || a === document.body || a === document.documentElement;
-    if (!nothingFocused) return;
-    tabUsed = true;
-    if (openDevWindow()) e.preventDefault();
-  }, true);
 })();

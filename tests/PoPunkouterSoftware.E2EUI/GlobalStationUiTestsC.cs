@@ -65,7 +65,7 @@ public class GlobalStationUiTestsC : IAsyncLifetime
                 await route.FulfillAsync(new() { Status = 200, ContentType = "image/png", BodyBytes = TinyPng });
         });
         if (helperConnected)
-            await page.AddInitScriptAsync($"if (!localStorage.getItem('po.localHelper.token')) localStorage.setItem('po.localHelper.token', '{HelperToken}')");
+            await page.AddInitScriptAsync($"if (!sessionStorage.getItem('po.localHelper.token')) sessionStorage.setItem('po.localHelper.token', '{HelperToken}')");
 
         await page.RouteAsync("http://127.0.0.1:5050/**", async route =>
         {

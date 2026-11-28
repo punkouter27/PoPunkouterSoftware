@@ -45,8 +45,8 @@ internal static partial class PortfolioEndpoints
 
         var stale = PortfolioFreshness.IsStale(report?.GeneratedAt, DateTime.UtcNow);
 
-        // Self-healing inventory: production has no interactive refresh (management actions
-        // are disabled there), so a stale report schedules its own background rescan. Off in
+        // Self-healing inventory: a visitor who is not the owner cannot start a rescan (management
+        // actions need the owner's session), so a stale report schedules its own background rescan. Off in
         // Development/Testing — local runs and test suites must never start real ARM scans.
         if (stale && config.GetValue("FeatureFlags:EnableAutoInventoryRefresh", !env.IsDevelopment() && !env.IsEnvironment("Test") && !env.IsEnvironment("Testing")))
         {

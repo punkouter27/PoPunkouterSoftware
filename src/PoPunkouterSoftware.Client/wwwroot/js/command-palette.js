@@ -15,9 +15,8 @@
         { id: 'nav-apps', title: 'Go to Apps Portfolio', icon: 'home', category: 'Navigation', action: function () { navigate('/'); } },
         { id: 'nav-azure', title: 'Go to Azure Ops Dashboard', icon: 'monitor_heart', category: 'Navigation', action: function () { navigate('/azure'); } },
         { id: 'nav-users', title: 'Go to User Sign-Ins', icon: 'group', category: 'Navigation', action: function () { navigate('/users'); } },
-        // /settings has no controls since 2026-11-17 (every preference is fixed); it explains them.
-        { id: 'nav-settings', title: 'Go to Settings', icon: 'settings', category: 'Navigation', action: function () { navigate('/settings'); } },
         { id: 'nav-diag', title: 'Go to Diagnostics (is everything working?)', icon: 'monitor_heart', category: 'Navigation', action: function () { navigate('/diag'); } },
+        { id: 'act-devwindow', title: 'Open developer window (live stats)', icon: 'data_object', category: 'System', action: function () { if (window.poOpenDevWindow) window.poOpenDevWindow(); } },
         { id: 'act-reload', title: 'Hard Reload Application', icon: 'refresh', category: 'System', action: function () { window.location.reload(); } }
     ];
 
@@ -36,7 +35,7 @@
         ]).then(function (res) {
             var cmds = [];
             (res[0].apps || []).forEach(function (app) {
-                if (app.url) {
+                if (app.url && /^https?:\/\//i.test(app.url)) {   // catalog data: never a javascript: URL
                     cmds.push({ id: 'open-' + app.id, title: 'Open ' + app.name, icon: 'open_in_new', category: 'Apps', app: true,
                         action: function () { window.open(app.url, '_blank', 'noopener'); } });
                     cmds.push({ id: 'copy-' + app.id, title: 'Copy ' + app.name + ' link', icon: 'link', category: 'Apps', app: true,
@@ -44,8 +43,8 @@
                 }
                 cmds.push({ id: 'focus-' + app.id, title: 'Show ' + app.name + ' uptime', icon: 'my_location', category: 'Apps', app: true,
                     action: function () { navigate('/azure?focus=' + encodeURIComponent(app.name)); } });
-                // Repo and Actions straight from the catalog's githubRepo — Details rows, listed
-                // only under /settings → Details → Full (see getFilteredCommands). No Azure portal row:
+                // Repo and Actions straight from the catalog's githubRepo — Details rows,
+                // always listed (details are fixed to Full since 2026-11-17). No Azure portal row:
                 // a portal deep link carries the subscription id, which every anonymous
                 // endpoint here masks (see /api/diag/report).
                 if (app.githubRepo) {
@@ -68,15 +67,6 @@
         }).catch(function () { /* offline or API down: the static commands still work */ });
     }
 
-    /** Tell the visual layers (gpu-backdrop.js) what the palette did. */
-    function fx(phase) {
-        var r = overlay && overlay.firstChild ? overlay.firstChild.getBoundingClientRect() : null;
-        var u = r && r.width ? (r.left + r.width / 2) / window.innerWidth : 0.5;
-        var v = r && r.width ? (r.top + r.height / 2) / window.innerHeight : 0.35;
-        try { document.dispatchEvent(new CustomEvent('app:palette', { detail: { phase: phase, u: u, v: v } })); }
-        catch (e) { /* visuals only */ }
-    }
-
     /**
      * Enhanced navigation when Blazor is up, like any other in-app link — wrapped in a View
      * Transition so the header brand morphs into the new page's h1. The old snapshot names
@@ -84,7 +74,6 @@
      * animates between the two boxes. Skipped under reduced motion or without the API: a plain navigation, same URL.
      */
     function navigate(url) {
-        fx('jump');   // the backdrop drops its lens; the hyperspace jump went 2026-11-07
         if (!window.Blazor || !window.Blazor.navigateTo) { window.location.href = url; return; }
         var go = function () { window.Blazor.navigateTo(url); };
         if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { go(); return; }
@@ -136,7 +125,7 @@
         input = document.createElement('input');
         input.type = 'text';
         input.className = 'app-palette-input';
-        input.placeholder = 'Type a command or an app name (e.g. "azure", "theme", "meme")...';
+        input.placeholder = 'Type a command or an app name (e.g. "azure", "users", "diag")...';
         input.setAttribute('aria-autocomplete', 'list');
 
         var kbd = document.createElement('kbd');
@@ -291,14 +280,12 @@
         selectedIndex = 0;
         renderList();
         setTimeout(function () { input.focus(); }, 50);
-        fx('open');
     }
 
     function close() {
         if (!isOpen) return;
         isOpen = false;
         if (overlay) overlay.classList.remove('is-open');
-        fx('close');
     }
 
     document.addEventListener('keydown', function (e) {

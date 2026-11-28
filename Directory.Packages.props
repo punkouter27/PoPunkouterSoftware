@@ -43,8 +43,6 @@
     <!-- Azure Key Vault & Identity -->
     <PackageVersion Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.5.2" />
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
-    <!-- Referenced from Directory.Build.props (all non-test projects), not from any .csproj -->
-    <PackageVersion Include="MinVer" Version="7.0.0" />
     <!-- Testing -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <!-- SECURITY-RELEVANT FLOOR. Testcontainers drags SSH.NET in transitively, and 4.12.0
@@ -63,6 +61,5 @@
     <!-- axe-core accessibility rules inside the E2EUI Playwright tier (Deque, MPL-2.0). -->
     <PackageVersion Include="Deque.AxeCore.Playwright" Version="4.14.0" />
     <PackageVersion Include="FluentValidation" Version="11.12.0" />
-    <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="11.12.0" />
   </ItemGroup>
 </Project>

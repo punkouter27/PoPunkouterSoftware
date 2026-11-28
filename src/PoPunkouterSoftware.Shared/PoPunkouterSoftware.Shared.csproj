@@ -16,9 +16,9 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
-  <!-- No PackageReferences by design: this assembly is DTOs and the domain vocabulary only,
-       and it ships in the WASM bundle. FluentValidation was dropped along with the sole rule
-       that used it (RepoQueryValidator, which guarded the deleted /api/github-activity query). -->
+  <!-- One package only: FluentValidation, for the request validators the Api and the Client both run
+       (SignInSearchFilterValidator, AiTriageAdHocRequestValidator). Both projects get it from here.
+       This assembly ships in the WASM bundle, so keep it to DTOs, the domain vocabulary and those rules. -->
 
   <ItemGroup>
     <PackageReference Include="FluentValidation" />

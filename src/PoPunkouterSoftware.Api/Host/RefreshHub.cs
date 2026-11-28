@@ -11,6 +11,6 @@ namespace PoPunkouterSoftware.Api;
 public sealed class RefreshHub : Hub
 {
     // No server-side methods required.
-    // All pushes originate from IHubContext<RefreshHub> injected into DiagEndpoints.
+    // All pushes originate from IHubContext<RefreshHub> injected into ReportRefreshRunner.
 }
 
