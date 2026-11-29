@@ -12,6 +12,34 @@ and anything built after them.
 
 ---
 
+## What "use the UNITE framework" means
+
+**Train a model and its brain once, so that both can be used in every Po app without retraining.**
+
+The model is the creature: the body, its joints, its mass, its physics. The brain is the trained policy
+(`.onnx`). "Use the UNITE framework" is an instruction to produce a brain that any app can load as it is, with no
+retraining, no re-export and no hand-patching. A brain that only works in the app that trained it has not used
+the framework, even if it was trained on a UNITE creature.
+
+In practice, a brain has used the UNITE framework only when every one of these is true:
+
+| # | Requirement | Rules | How it is checked |
+|---|---|---|---|
+| 1 | **The model comes from UNITE.** The creature is `creatures/<id>/`, pinned by hash in the app's `contracts.lock.json`. No repo-local copy of the body. | R1–R5, R26–R28 | `contract.py --check` (or the app's equivalent) |
+| 2 | **The brain uses the shared interface.** 131 role-ordered observations in, 28 actions out, a plain MLP with no normalisation in the graph. | R6–R9 | the export guard: `verify_policy.py --check` |
+| 3 | **The brain carries its proof.** A sidecar with the interface, morphology and physics hashes, and a training card. | R10–R14, R39 | `verify_policy.py --write --require-card` |
+| 4 | **The brain is trained for every app's world, not one.** Trained across the real-Earth envelope and passing all 10 eval corners, so it is tier `release` and `portable: true`. A `dev` brain is not finished. | R35–R42 | `check_training.py card` prints `CARD OK, PORTABLE` |
+| 5 | **The brain is shared.** Published to the brain store, where other apps fetch it by hash. | R44 | `brains.py publish`, then `brains.py check --remote` |
+| 6 | **Every other app loads it unchanged.** | R13, R41 | `verify_policy.py --verify-sidecar --require-portable` and `check_cross_app.py` |
+
+If a step cannot be met, for example the app needs a creature UNITE does not have, stop and report it (R28).
+Do not work around it with a local model or an app-specific brain.
+
+UNITE itself trains nothing and ships in no build. It is the shared models, the rules and the checking tools
+that make "trained once, used everywhere" true, plus the store where the finished brains live.
+
+---
+
 ## 1. Why this folder exists
 
 Today the same idea is implemented four times, in four dialects, in four repos:
@@ -246,6 +274,7 @@ ML-Agents, URLab or a MuJoCo version today.
 | [`docs/AGENTS-SECTION.md`](./docs/AGENTS-SECTION.md) | the cross-app section to paste into a repo's `AGENTS.md` |
 | [`docs/UNREAL-HUMANOID.md`](./docs/UNREAL-HUMANOID.md) | **the Unreal render standard** (R29–R34): sim proxy → IK Retargeter → Mannequin, role→chain map, no Chaos, verification |
 | [`docs/TRAINING-ENV.md`](./docs/TRAINING-ENV.md) + [`training-envelope.json`](./training-envelope.json) | **the real-Earth training standard** (R35–R43): Earth envelope, env, reward, logs, eval, tiers, robot tier; checked by `tools/check_training.py` |
+| [`tools/brains.py`](./tools/brains.py) + [`brains.json`](./brains.json) | **the shared brain store** (R44): every app's brains in blob storage (`stpobrains/brains`, PoShared), found by hash; the index lives here in git |
 | **prompts/** | one prompt per job, never mixed |
 | [`prompts/PROMPT-ProfileC.md`](./prompts/PROMPT-ProfileC.md) | the **fleet-wide** Profile C replacement: scope gate (C0/C1/C2/N/A) + the fix pass for CODECONSISTANT |
 | [`prompts/CODECONSISTANT-v5.md`](./prompts/CODECONSISTANT-v5.md) | the **whole** audit prompt, v4 with Profile C already swapped in — paste this one |

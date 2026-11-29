@@ -52,13 +52,15 @@ REGISTRY = {
              "source": "PoRobotTrain/docs/level2_walk.md (mjlab sandbox, MuJoCo 3.5.0)", "status": "bridge"},
         ],
         mass_target_kg=29.0,
-        mass_source="Unitree R1 / R1 EDU official spec (26 DoF, 2-DoF head): 'Weight (With Battery) About 29kg', https://www.unitree.com/R1, read 2026-11-28; the owner chose the manufacturer figure (robot not weighed)",
+        mass_source="Unitree R1 / R1 EDU official spec (26 DoF, 2-DoF head): 'Weight (With Battery) About 29kg', "
+        "https://www.unitree.com/R1, read 2026-11-28; the owner chose the manufacturer figure (robot not weighed)",
         notes="Hardware-backed: this contract is the one the physical Unitree R1 A5 is driven with. "
               "Blueprints and the deploy gate live in PoRobotTrain; this folder is the portable twin. "
               "Any brain exported here must pass pocontract verify + the PoRobotTrain gate before it is copied on. "
               "Earth and timing verified: gravity [0,0,-9.81], SI metres/radians, 5 ms implicitfast, 50 Hz policy. "
               "KNOWN GAPS vs the physical A5 (from PoRobotTrain/docs/level2_walk.md and "
-              "configs/sim_calibration.yaml, tracked in this folder's README): twin mass set to Unitree's published 'about 29 kg with battery' (source MJCF 30.15 kg incl. head links, "
+              "configs/sim_calibration.yaml, tracked in this folder's README): twin mass set to Unitree's "
+              "published 'about 29 kg with battery' (source MJCF 30.15 kg incl. head links, "
               "scaled uniformly; the robot itself is still unweighed); "
               "contacts condim 6 / friction 1.0 vs training condim 3 / "
               "0.6 randomised 0.3-1.6; sim_calibration last_calibrated_at is null and parity_rms_deg is null, "

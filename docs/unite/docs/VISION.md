@@ -7,6 +7,10 @@ The one-page statement of what this folder is for. Everything else here is mecha
 Train RL agents in MuJoCo; let any creature go into any Po game; let any brain that was trained
 against the shared interface go with it; and let the R1 creature's brains reach the physical robot.
 
+When the owner says **"use the UNITE framework"**, this is what they mean: train a model and its brain once, so
+that both can be used in every Po app without retraining. The six checks that make a brain count are in
+[`../README.md`](../README.md) (its first section) and `RULES.md` §0.
+
 ## Two kinds of compatibility — do not conflate them
 
 This is the distinction that decides what is already true and what is still work.

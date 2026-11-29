@@ -11,6 +11,11 @@ verbatim. Keep it short — it is a pointer plus the four rules that are expensi
 
 ### Cross-app agent format (applies to every policy trained from now on)
 
+**"Use the UNITE framework" means: train a model and its brain once, so that both can be used in every Po app
+without retraining.** A brain is done only when it is tier `release`, `portable: true`, published to the shared
+brain store (R44), and loads unchanged in every other app (`--verify-sidecar --require-portable`). The six checks
+are in `PoPunkouterSoftware/docs/unite/RULES.md` §0.
+
 This repo is one app in a family that shares agents. The rules live in `PoPunkouterSoftware/docs/unite/RULES.md`; the
 authoritative numbers live in `PoPunkouterSoftware/docs/unite/creatures/<creature>/contract.json`. Four things decide
 whether a brain can be used anywhere else, and all four are enforced, not documented:
