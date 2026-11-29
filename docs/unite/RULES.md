@@ -78,7 +78,7 @@ The R1 is compatible and not yet fidelity-verified (§9).
 
 ---
 
-## 4. The rules — R1 to R43
+## 4. The rules — R1 to R44
 
 ### Creature
 
@@ -217,6 +217,19 @@ The R1 is compatible and not yet fidelity-verified (§9).
 
   `verify_policy.py --require-robot-ready` refuses anything less. Deployment always goes through the
   owner app's deploy path, never by copying the file.
+
+### Shared brain store
+
+- **R44.** **Brains are shared through one store.** The robot models stay in git here (`creatures/`). Every
+  brain worth keeping goes to the blob store with `tools/brains.py publish`: account `stpobrains` (PoShared
+  resource group), container `brains`, folder `<creature>/<policy_sha256>/`. `brains.json` is the index,
+  committed here and written only by the tool.
+  - publish refuses a brain whose sidecar check fails (R14), unless `--legacy` stores it as evidence;
+  - a stored brain never changes (its folder is its hash), and the container keeps 30 days of deleted versions;
+  - another app gets a brain with `tools/brains.py fetch` (re-hashed, sidecar re-checked) and still loads it
+    only with `--require-portable` (R41);
+  - the store is private: Azure sign-in only, no keys and no public access. An app's own copy in its repo stays
+    the source for its own build; the store is how a brain reaches another app.
 
 ---
 
@@ -432,6 +445,7 @@ All under `PoPunkouterSoftware/docs/unite/` unless marked otherwise:
 | [`tools/role_env.py`](tools/role_env.py) | one virtual env for every creature: 28 actions in, 131 observations out, masked roles PD-held |
 | [`tools/role_agent.py`](tools/role_agent.py) | **the runtime**: sidecar refusal, any creature in MuJoCo, and the R1's 31-slot `unitree_hg` command vector (`--hardware`) |
 | [`tools/check_training.py`](tools/check_training.py) | **the training standard** (R35–R43): validates a training card and an app `world.json` against [`training-envelope.json`](training-envelope.json); `example` prints a card template |
+| [`tools/brains.py`](tools/brains.py) + [`brains.json`](brains.json) | **the shared brain store** (R44): publish, fetch, list, check; blobs in `stpobrains/brains`, the index in git |
 | [`docs/TRAINING-ENV.md`](docs/TRAINING-ENV.md) | the real-Earth training standard: envelope, env, reward, logs, eval, tiers, robot tier |
 | [`prompts/PROMPT-ProfileC.md`](prompts/PROMPT-ProfileC.md) | the *fleet-wide* CODECONSISTANT Profile C: scope gate (C0/C1/C2/N/A) + the fix pass (different job) |
 | [`../station/README.md`](../station/README.md) | the 10 cross-repo tools; `vault.html` lists every `.onnx` by socket |
@@ -468,6 +482,12 @@ cd PoPunkouterSoftware\docs\unite; uv run --no-project --with jsonschema python 
 & $py PoPunkouterSoftware\docs\unite\tools\verify_policy.py <policy.onnx> --creature <id> --verify-sidecar --require-portable  # load from another app
 & $py PoPunkouterSoftware\docs\unite\tools\verify_policy.py <policy.onnx> --creature unitree_r1_a5 --verify-sidecar --require-robot-ready  # before the robot (R43)
 & $py PoPunkouterSoftware\docs\unite\tools\check_training.py card <policy>.training.json    # R39
+
+# the shared brain store (R44): needs `az login` with blob access on stpobrains
+& $py PoPunkouterSoftware\docs\unite\tools\brains.py list
+& $py PoPunkouterSoftware\docs\unite\tools\brains.py publish <policy.onnx> --app <repo>     # sidecar-checked first
+& $py PoPunkouterSoftware\docs\unite\tools\brains.py fetch <name | sha prefix> --out <dir>   # hash + sidecar re-checked
+& $py PoPunkouterSoftware\docs\unite\tools\brains.py check --remote                         # index vs contracts and blobs
 & $py PoPunkouterSoftware\docs\unite\tools\check_training.py world world.json              # R37
 & $py PoPunkouterSoftware\docs\unite\tools\check_training.py example --creature <id>       # card template
 & $py PoPunkouterSoftware\docs\unite\tools\check_training.py --selftest
