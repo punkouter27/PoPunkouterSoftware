@@ -92,7 +92,7 @@ The R1 is compatible and not yet fidelity-verified (§9).
 
 ---
 
-## 4. The rules — R1 to R44
+## 4. The rules — R1 to R45
 
 ### Creature
 
@@ -244,6 +244,10 @@ The R1 is compatible and not yet fidelity-verified (§9).
     only with `--require-portable` (R41);
   - the store is private: Azure sign-in only, no keys and no public access. An app's own copy in its repo stays
     the source for its own build; the store is how a brain reaches another app.
+- **R45.** **Every exported brain gets a plain-language run report.** The export step runs
+  `tools/run_report.py <brain>.training.json --before <previous best>.training.json`. It writes one page to the
+  PoPunkouterSoftware site (Training reports, `/global/rl?view=runs`) for a non-technical reader: the UNITE verdict,
+  what happened in training, before vs after on each of the 10 test conditions, and the six UNITE checks.
 
 ---
 
@@ -459,6 +463,7 @@ All under `PoPunkouterSoftware/docs/unite/` unless marked otherwise:
 | [`tools/role_env.py`](tools/role_env.py) | one virtual env for every creature: 28 actions in, 131 observations out, masked roles PD-held |
 | [`tools/role_agent.py`](tools/role_agent.py) | **the runtime**: sidecar refusal, any creature in MuJoCo, and the R1's 31-slot `unitree_hg` command vector (`--hardware`) |
 | [`tools/check_training.py`](tools/check_training.py) | **the training standard** (R35–R43): validates a training card and an app `world.json` against [`training-envelope.json`](training-envelope.json); `example` prints a card template |
+| [`tools/run_report.py`](tools/run_report.py) | **the run report** (R45): a plain-language before/after page per exported brain, published on the site |
 | [`tools/brains.py`](tools/brains.py) + [`brains.json`](brains.json) | **the shared brain store** (R44): publish, fetch, list, check; blobs in `stpobrains/brains`, the index in git |
 | [`docs/TRAINING-ENV.md`](docs/TRAINING-ENV.md) | the real-Earth training standard: envelope, env, reward, logs, eval, tiers, robot tier |
 | [`prompts/PROMPT-ProfileC.md`](prompts/PROMPT-ProfileC.md) | the *fleet-wide* CODECONSISTANT Profile C: scope gate (C0/C1/C2/N/A) + the fix pass (different job) |
@@ -501,6 +506,7 @@ cd PoPunkouterSoftware\docs\unite; uv run --no-project --with jsonschema python 
 & $py PoPunkouterSoftware\docs\unite\tools\brains.py list
 & $py PoPunkouterSoftware\docs\unite\tools\brains.py publish <policy.onnx> --app <repo>     # sidecar-checked first
 & $py PoPunkouterSoftware\docs\unite\tools\brains.py fetch <name | sha prefix> --out <dir>   # hash + sidecar re-checked
+& $py PoPunkouterSoftware\docs\unite\tools\run_report.py <brain>.training.json --before <older>.training.json   # R45
 & $py PoPunkouterSoftware\docs\unite\tools\brains.py check --remote                         # index vs contracts and blobs
 & $py PoPunkouterSoftware\docs\unite\tools\check_training.py world world.json              # R37
 & $py PoPunkouterSoftware\docs\unite\tools\check_training.py example --creature <id>       # card template
