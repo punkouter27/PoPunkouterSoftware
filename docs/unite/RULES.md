@@ -17,6 +17,20 @@ must conform, and the repo must make non-conformance impossible rather than mere
 Train in MuJoCo. Let any creature load into any Po game. Let any policy trained against the shared
 interface run in any app. Let the R1's policies reach the physical robot.
 
+**"Use the UNITE framework" means: train a model and its brain once, so that both can be used in every Po app
+without retraining.** A brain has done that only when all six hold:
+
+1. the model (creature) comes from UNITE `creatures/`, pinned by hash, with no repo-local copy (R1–R5, R26–R28);
+2. the brain uses the shared 131-in / 28-out role interface, as a plain MLP with no normalisation in the graph (R6–R9);
+3. it ships a sidecar and a training card (R10–R14, R39);
+4. it is trained across the real-Earth envelope and passes all 10 eval corners: tier `release`, `portable: true`
+   (R35–R42). A `dev` brain is not finished;
+5. it is published to the shared brain store (R44);
+6. every other app loads it unchanged with `--verify-sidecar --require-portable` (R13, R41).
+
+A brain that only works in the app that trained it has not used the framework. If a step cannot be met, stop and
+report it. Do not work around it.
+
 ---
 
 ## 1. How to behave in this session
