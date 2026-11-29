@@ -166,6 +166,42 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
 
         queue!.CloudJobs.Should().NotBeEmpty();
         queue.CloudJobs.Should().OnlyContain(j => j.Id.Length > 0 && !string.IsNullOrEmpty(j.Command));
+        queue.LocalTrainingAvailable.Should().BeFalse("Testing environment must not expose local training");
+        queue.CloudProject.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public async Task TrainCloud_DryRunWorksWithoutGcpCredentials()
+    {
+        using var client = SignedIn(app);
+        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
+
+        var resp = await client.PostAsJsonAsync(
+            "/api/global/train/cloud",
+            new CloudTrainRequest { Action = "run", JobId = "bball_queue", Hours = 2, Dry = true },
+            GlobalJsonContext.Default.CloudTrainRequest);
+
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var result = await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainActionResponse);
+        result.Should().NotBeNull();
+        result!.Ok.Should().BeTrue();
+        result.RunId.Should().StartWith("bball_queue_");
+        result.Output.Should().Contain("DRY RUN");
+        result.Output.Should().Contain("streetball.queue --hours 2");
+    }
+
+    [Fact]
+    public async Task TrainLocal_IsRejectedOutsideDevelopment()
+    {
+        using var client = SignedIn(app);
+        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
+
+        var resp = await client.PostAsJsonAsync(
+            "/api/global/train/local",
+            new LocalTrainRequest { Jobs = [new LocalHelperQueueItem { Id = "bball_queue", Hours = 1 }] },
+            GlobalJsonContext.Default.LocalTrainRequest);
+
+        resp.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]

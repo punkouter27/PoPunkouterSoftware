@@ -65,6 +65,30 @@ public sealed class PortfolioApiClient
     public Task<GlobalQueueDto?> GetGlobalQueueAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/queue", GlobalJsonContext.Default.GlobalQueueDto, ct);
 
+    public async Task<TrainActionResponse> TrainLocalAsync(LocalTrainRequest request, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(request, GlobalJsonContext.Default.LocalTrainRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync("/api/global/train/local", content, ct);
+        var body = await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainActionResponse, ct);
+        if (body is not null)
+            return body;
+        var detail = await ProblemDetailsParser.TryReadDetailAsync(resp, ct);
+        return new TrainActionResponse { Ok = false, Output = detail ?? $"Local training request failed ({(int)resp.StatusCode})." };
+    }
+
+    public async Task<TrainActionResponse> TrainCloudAsync(CloudTrainRequest request, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(request, GlobalJsonContext.Default.CloudTrainRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync("/api/global/train/cloud", content, ct);
+        var body = await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainActionResponse, ct);
+        if (body is not null)
+            return body;
+        var detail = await ProblemDetailsParser.TryReadDetailAsync(resp, ct);
+        return new TrainActionResponse { Ok = false, Output = detail ?? $"Cloud training request failed ({(int)resp.StatusCode})." };
+    }
+
     public Task<GlobalStandardsDto?> GetGlobalStandardsAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/standards", GlobalJsonContext.Default.GlobalStandardsDto, ct);
 

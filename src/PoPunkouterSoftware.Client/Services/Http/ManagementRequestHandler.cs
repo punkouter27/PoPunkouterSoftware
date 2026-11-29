@@ -11,7 +11,10 @@ internal sealed class ManagementRequestHandler : DelegatingHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        if (request.Method == HttpMethod.Post && request.RequestUri?.AbsolutePath.StartsWith("/api/diag/", StringComparison.Ordinal) == true)
+        if (request.Method == HttpMethod.Post
+            && request.RequestUri?.AbsolutePath is { } path
+            && (path.StartsWith("/api/diag/", StringComparison.Ordinal)
+                || path.StartsWith("/api/global/train/", StringComparison.Ordinal)))
             request.Headers.TryAddWithoutValidation("X-Management-Request", "1");
 
         return base.SendAsync(request, cancellationToken);

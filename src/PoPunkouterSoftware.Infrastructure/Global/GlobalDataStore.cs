@@ -150,6 +150,8 @@ public sealed class GlobalDataStore
         queue.PastRuns ??= [];
         foreach (var job in queue.Jobs)
             job.Requires ??= [];
+        foreach (var cloudJob in queue.CloudJobs)
+            cloudJob.Artifacts ??= [];
 
         return queue;
     }

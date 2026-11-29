@@ -147,7 +147,11 @@ def build_queue() -> Path:
     for job in jobs:
         job["missing"] = [p for p in job.get("requires", []) if not (sc.WORKSPACE / p).exists()]
     cloud = sc.load_json(sc.REPO / "scripts" / "gcp" / "cloud_jobs.json", {}).get("jobs", [])
-    cloud_jobs = [{key: job.get(key) for key in ("id", "source", "cwd", "command", "hours")} for job in cloud]
+    cloud_keys = (
+        "id", "repo", "source", "cwd", "setup", "command", "hours",
+        "timeout_grace_minutes", "self_limiting", "stop_file", "artifacts",
+    )
+    cloud_jobs = [{key: job.get(key) for key in cloud_keys if job.get(key) is not None} for job in cloud]
     behaviors = sc.load_json(sc.CONFIG / "behaviors.json", {}).get("behaviors", [])
     for item in behaviors:
         item["urgency"] = round((item.get("importance") or 0) * (100 - (item.get("quality") or 0)) / 10)

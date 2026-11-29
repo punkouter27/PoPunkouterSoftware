@@ -255,8 +255,8 @@ public sealed class GlobalTrainJobDto
 
 /// <summary>
 /// <c>/api/global/queue</c>: the training jobs from <c>config/train_jobs.json</c>, each with
-/// the crawl's verdict on whether it could start (<c>queue.json</c>). Read-only: jobs run on
-/// the owner's PC, never from this site.
+/// the crawl's verdict on whether it could start (<c>queue.json</c>), plus whether this host
+/// can run local training directly and whether Google Cloud training is configured.
 /// </summary>
 public sealed class GlobalQueueDto
 {
@@ -271,6 +271,15 @@ public sealed class GlobalQueueDto
 
     /// <summary>The newest overnight queue runs on the PC (<c>scripts/global/.local/runs</c>), newest first.</summary>
     public List<GlobalQueueRunDto> PastRuns { get; set; } = [];
+
+    /// <summary>True only when the web app is running locally on the owner's PC with the sibling workspace present.</summary>
+    public bool LocalTrainingAvailable { get; set; }
+
+    /// <summary>How cloud training will run: <c>gcp-api</c>, <c>local-cli</c>, or <c>unconfigured</c>.</summary>
+    public string CloudTrainingMode { get; set; } = "unconfigured";
+
+    /// <summary>The configured Google Cloud project id, when known.</summary>
+    public string? CloudProject { get; set; }
 }
 
 public sealed class GlobalBehaviorDto
@@ -316,10 +325,47 @@ public sealed class GlobalQueueRunJobDto
 public sealed class GlobalCloudJobDto
 {
     public string Id { get; set; } = "";
+    public string? Repo { get; set; }
     public string? Source { get; set; }
     public string? Cwd { get; set; }
+    public string? Setup { get; set; }
     public string? Command { get; set; }
     public double? Hours { get; set; }
+    public int? TimeoutGraceMinutes { get; set; }
+    public bool SelfLimiting { get; set; }
+    public string? StopFile { get; set; }
+    public List<string> Artifacts { get; set; } = [];
+}
+
+/// <summary>Request body for <c>POST /api/global/train/local</c> (only works when running locally).</summary>
+public sealed class LocalTrainRequest
+{
+    public string Name { get; set; } = "tonight";
+    public int CoolTemp { get; set; } = 70;
+    public int GapMin { get; set; } = 5;
+    public bool RefreshAfter { get; set; } = true;
+    public bool Dry { get; set; }
+    public bool SaveOnly { get; set; }
+    public List<LocalHelperQueueItem> Jobs { get; set; } = [];
+}
+
+/// <summary>Request body for <c>POST /api/global/train/cloud</c> (always available via GCP Compute Engine).</summary>
+public sealed class CloudTrainRequest
+{
+    /// <summary><c>run</c>, <c>status</c>, or <c>stop</c>.</summary>
+    public string Action { get; set; } = "run";
+    public string? JobId { get; set; }
+    public double? Hours { get; set; }
+    public bool Dry { get; set; }
+}
+
+/// <summary>Result of a local or cloud training action.</summary>
+public sealed class TrainActionResponse
+{
+    public bool Ok { get; set; }
+    public string Output { get; set; } = "";
+    public string? RunId { get; set; }
+    public string? Mode { get; set; }
 }
 
 /// <summary><c>/api/global/standards</c>: the prose under <c>docs/global-standards</c>.</summary>

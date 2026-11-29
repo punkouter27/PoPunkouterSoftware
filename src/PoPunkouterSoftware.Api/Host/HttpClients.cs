@@ -86,6 +86,14 @@ internal static class HttpClients
                 c.DefaultRequestHeaders.UserAgent.ParseAdd("PoPunkouterSoftware/1.0");
             });
 
+        // Google Cloud Compute Engine & Storage REST APIs for cloud RL training.
+        services.AddHttpClient(GcpTrainingService.HttpClientName)
+            .ConfigureHttpClient(c =>
+            {
+                c.Timeout = TimeSpan.FromSeconds(30);
+                c.DefaultRequestHeaders.UserAgent.ParseAdd("PoPunkouterSoftware/1.0");
+            });
+
         // ntfy push alerts: best-effort, and a retry storm against a notification service during
         // an outage is the one thing worse than a missed notification.
         services.AddHttpClient(AlertNotifier.HttpClientName)

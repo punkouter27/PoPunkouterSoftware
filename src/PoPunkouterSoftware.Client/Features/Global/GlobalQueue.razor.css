@@ -67,6 +67,21 @@
 }
 
 ::deep .rz-button.queue-repo-job { border-style: dashed; opacity: .8; }
+::deep .rz-button.queue-cloud-btn { border-color: var(--po-accent); }
+
+.queue-env-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+}
+
+.queue-env-actions {
+    margin-left: auto;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
 
 @media (max-width: 560px) {
     .queue-urg { grid-template-columns: 40px minmax(0, 1fr); }
