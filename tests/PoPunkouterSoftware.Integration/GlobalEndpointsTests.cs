@@ -26,6 +26,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         "/api/global/queue",
         "/api/global/standards",
         "/api/global/unite",
+        "/api/global/run-reports",
     ];
 
     private static HttpClient SignedIn(TestWebApp app)
@@ -47,6 +48,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     [InlineData("/api/global/queue")]
     [InlineData("/api/global/standards")]
     [InlineData("/api/global/unite")]
+    [InlineData("/api/global/run-reports")]
     public async Task GlobalEndpoints_RejectAnonymousRequests(string path)
     {
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });

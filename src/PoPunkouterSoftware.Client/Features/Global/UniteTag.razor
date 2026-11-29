@@ -1,0 +1,10 @@
+@namespace PoPunkouterSoftware.Client
+
+@* Whether a training job trains the UNITE way (docs/unite: a brain usable in every app without
+   retraining) or makes a legacy brain only its own app can use. *@
+<span class="global-tag @(Unite ? "is-unite" : "is-not-unite")"
+      title="@(Unite ? "Trains the UNITE way: the brain can become usable in every app without retraining" : "Not UNITE: the brain will only work in its own app")">@(Unite ? "UNITE" : "not UNITE")</span>
+
+@code {
+    [Parameter] public bool Unite { get; set; }
+}

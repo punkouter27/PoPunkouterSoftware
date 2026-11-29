@@ -95,6 +95,9 @@ public sealed class PortfolioApiClient
     public Task<GlobalUniteDto?> GetGlobalUniteAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/unite", GlobalJsonContext.Default.GlobalUniteDto, ct);
 
+    public Task<GlobalRunReportsDto?> GetGlobalRunReportsAsync(CancellationToken ct = default) =>
+        _http.GetFromJsonAsync("/api/global/run-reports", GlobalJsonContext.Default.GlobalRunReportsDto, ct);
+
     public Task<HttpResponseMessage> StartRefreshAsync(CancellationToken ct = default) =>
         _http.PostAsync("/api/diag/refresh", content: null, ct);
 

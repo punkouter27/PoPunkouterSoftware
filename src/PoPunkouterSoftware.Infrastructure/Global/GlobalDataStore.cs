@@ -17,7 +17,7 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// so one failed crawl cannot take the pages down. Values are cached per file until its
 /// timestamp or size changes, which is what lets a locally re-run crawl appear on reload.
 /// </remarks>
-public sealed class GlobalDataStore
+public sealed partial class GlobalDataStore
 {
     private static readonly string[] Stages = ["prototype", "playable", "polishing", "ready", "shipped"];
 
@@ -168,6 +168,31 @@ public sealed class GlobalDataStore
         var path = Path.Combine(_dir, "reports", name + ".html");
         return File.Exists(path) ? path : null;
     }
+
+    /// <summary>
+    /// The training run reports (UNITE R45), newest first. Entries whose slug is not a plain
+    /// lower-case name are dropped, so the index can never point the API outside <c>reports/runs</c>.
+    /// </summary>
+    public GlobalRunReportsDto LoadRunReports()
+    {
+        var index = Load(Path.Combine("reports", "runs", "index.json"), GlobalJsonContext.Default.GlobalRunReportsDto,
+            static () => new GlobalRunReportsDto());
+        index.Reports = (index.Reports ?? []).Where(r => r.Slug is { } slug && RunSlug().IsMatch(slug)).ToList();
+        return index;
+    }
+
+    /// <summary>The path of a run report listed in the index, or null for anything else.</summary>
+    public string? RunReportPath(string slug)
+    {
+        if (!RunSlug().IsMatch(slug) || !LoadRunReports().Reports.Any(r => r.Slug == slug))
+            return null;
+
+        var path = Path.Combine(_dir, "reports", "runs", slug + ".html");
+        return File.Exists(path) ? path : null;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[a-z0-9][a-z0-9-]{0,119}$")]
+    private static partial System.Text.RegularExpressions.Regex RunSlug();
 
     /// <summary>The standards prose the crawl copied from <c>docs/global-standards</c>.</summary>
     public GlobalStandardsDto LoadStandards()

@@ -99,6 +99,24 @@ internal static class GlobalEndpoints
             })
             .WithName("GetGlobalReport");
 
+        // The plain-language report of each training run (UNITE R45, docs/unite/tools/run_report.py):
+        // the index, and each page by the slug the index lists, with the same locked-down CSP.
+        global.MapGet("/run-reports", (GlobalDataStore store) => Results.Ok(store.LoadRunReports()))
+            .WithName("GetGlobalRunReports");
+
+        global.MapGet("/run-reports/{slug}", (string slug, GlobalDataStore store, HttpContext http) =>
+            {
+                var path = store.RunReportPath(slug);
+                if (path is null)
+                    return Results.NotFound();
+
+                http.Response.Headers["Content-Security-Policy"] = ReportContentSecurityPolicy;
+                http.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+                http.Response.Headers.CacheControl = "private, no-cache";
+                return Results.File(path, "text/html; charset=utf-8");
+            })
+            .WithName("GetGlobalRunReport");
+
         global.MapGet("/standards", (GlobalDataStore store) => Results.Ok(store.LoadStandards()))
             .WithName("GetGlobalStandards");
 

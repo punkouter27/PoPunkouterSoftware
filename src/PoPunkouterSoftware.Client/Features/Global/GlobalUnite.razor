@@ -4,19 +4,20 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-<PageTitle>Bodies &amp; rules · PoPunkouterSoftware</PageTitle>
+<PageTitle>UNITE · PoPunkouterSoftware</PageTitle>
 
-@* UNITE: the portable creature prefabs, the contract schema and the 28 rules every session
-   is meant to start from. The prefabs themselves live in docs/unite/creatures; this page
+@* UNITE: train a model and its brain once, so both work in every app without retraining. This page
+   states that definition first, then shows the portable creature prefabs, the contract schema and the
+   rules every session is meant to start from. The prefabs themselves live in docs/unite/creatures; this page
    reads the generated catalogue so a game can check what it can mount. *@
 <main id="main-content" class="app-page global-page" tabindex="-1">
     <GlobalTabs />
     <header class="global-head">
         <div>
-            <h1>Bodies &amp; rules</h1>
+            <h1>UNITE: train once, use in every app</h1>
             <p class="app-note">
-                Portable MJCF prefabs every Po sim can mount, all answering the same
-                observation and action interface. Files live under <code>docs/unite</code>.
+                The shared robot models, the rules and the brain standard every Po app trains to.
+                Files live under <code>docs/unite</code>.
             </p>
         </div>
         @if (_unite?.Generated is { } generated)
@@ -24,6 +25,30 @@
             <span class="global-stamp">Catalogue built @GlobalFormat.Ago(generated)</span>
         }
     </header>
+
+    <section class="global-unite-def" aria-labelledby="unite-def">
+        <h2 id="unite-def">What "use the UNITE framework" means</h2>
+        <p>
+            <strong>Train a robot model and its brain once, so that both can be used in every Po app without retraining.</strong>
+            All training follows it. A brain that only works in the app that trained it has not used the framework, even if it
+            was trained on a UNITE robot. A brain counts only when all six hold:
+        </p>
+        <ol>
+            <li><strong>The model comes from UNITE.</strong> The robot is one of the creatures below, pinned by hash; no app keeps its own copy.</li>
+            <li><strong>The brain speaks the shared language.</strong> 131 numbers in, 28 out, in the same order in every app, as a plain network.</li>
+            <li><strong>It carries its proof.</strong> A sidecar and a training card say exactly what it is and how it was trained.</li>
+            <li><strong>It passed all 10 test conditions.</strong> Slippery and grippy floors, ramps, bumps, shoves, extra weight, tired motors,
+                slow reactions and fuzzy senses, each at most one fall a minute. That makes it tier <code>release</code> and <code>portable</code>.</li>
+            <li><strong>It is in the shared brain store.</strong> Azure <code>stpobrains</code>, indexed by <code>docs/unite/brains.json</code>.</li>
+            <li><strong>Every other app loads it as it is.</strong> They check <code>portable</code> and refuse anything else.</li>
+        </ol>
+        <p class="global-note">
+            Each training run gets a plain-language report with this verdict: <a href="/global/rl?view=runs">Training reports</a>.
+            The rules are R1–R45 in <code>docs/unite/RULES.md</code>.
+        </p>
+    </section>
+
+    <h2>The robot models</h2>
 
     @if (_loading)
     {

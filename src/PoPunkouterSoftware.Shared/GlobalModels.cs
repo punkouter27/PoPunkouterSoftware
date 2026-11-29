@@ -247,10 +247,48 @@ public sealed class GlobalTrainJobDto
     public string? StopFile { get; set; }
 
     /// <summary>
+    /// True when the job trains the UNITE way: a UNITE creature, the shared 131/28 interface and the
+    /// real-Earth envelope, so the brain it makes can become portable (usable in every app without
+    /// retraining). False marks a legacy-format job whose brains only its own app can use.
+    /// </summary>
+    public bool Unite { get; set; }
+
+    /// <summary>
     /// The <see cref="Requires"/> paths that were absent on the owner's PC at the last crawl.
     /// Null when the crawl has not checked this job (no <c>queue.json</c> yet).
     /// </summary>
     public List<string>? Missing { get; set; }
+}
+
+/// <summary>
+/// <c>/api/global/run-reports</c>: the plain-language before/after report of each training run
+/// (UNITE R45), newest first, from <c>App_Data/global/reports/runs/index.json</c>, which
+/// <c>docs/unite/tools/run_report.py</c> writes.
+/// </summary>
+public sealed class GlobalRunReportsDto
+{
+    public List<GlobalRunReportDto> Reports { get; set; } = [];
+}
+
+/// <summary>One run report: which brain, and whether it meets the UNITE framework.</summary>
+public sealed class GlobalRunReportDto
+{
+    public string? Slug { get; set; }
+    public string? Title { get; set; }
+    public string? Brain { get; set; }
+    public string? App { get; set; }
+    public string? Creature { get; set; }
+    public string? Skill { get; set; }
+    public string? Date { get; set; }
+
+    /// <summary>All six UNITE checks pass: the brain can be used in every app without retraining.</summary>
+    public bool Unite { get; set; }
+
+    public bool Portable { get; set; }
+    public int Passed { get; set; }
+    public int Conditions { get; set; }
+    public string? Verdict { get; set; }
+    public string? Before { get; set; }
 }
 
 /// <summary>

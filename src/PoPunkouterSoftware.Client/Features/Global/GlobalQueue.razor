@@ -90,6 +90,11 @@
             job is missing something it needs, such as a headless player that has not been built; the runner skips it. Close Unity and
             Unreal before a night of GPU jobs.
         </p>
+        <p class="global-note">
+            All training follows UNITE. A <UniteTag Unite="true" /> job trains a brain that can become usable in every app
+            without retraining; a <UniteTag Unite="false" /> job makes a brain only its own app can use, so move that repo
+            onto a UNITE robot and the shared interface before training it further.
+        </p>
 
         <div class="queue-grid">
             <div class="queue-plan">
@@ -117,6 +122,10 @@
                                     @if (behavior.QuickWin)
                                     {
                                         <span class="global-tag">quick win</span>
+                                    }
+                                    @if (primaryLocal is { } pj)
+                                    {
+                                        <UniteTag Unite="@pj.Unite" />
                                     }
                                     @if (behavior.NextAction is { Length: > 0 })
                                     {
@@ -212,6 +221,7 @@
                                     {
                                         <SeverityBadge Tone="StatusTone.Muted" Text="Not checked" />
                                     }
+                                    <UniteTag Unite="@job.Unite" />
                                     @if (job.Device is { Length: > 0 })
                                     {
                                         <span class="global-tag">@job.Device.ToUpperInvariant()</span>

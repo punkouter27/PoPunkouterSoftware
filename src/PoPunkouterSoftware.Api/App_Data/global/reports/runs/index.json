@@ -1,0 +1,35 @@
+{
+  "_comment": "Written by docs/unite/tools/run_report.py (R45).",
+  "reports": [
+    {
+      "slug": "poboxunreal-stand-r1-gpu10c-dev",
+      "title": "PoBoxUnreal: stand on unitree_r1_a5",
+      "brain": "stand_r1_gpu10c_dev",
+      "app": "PoBoxUnreal",
+      "creature": "unitree_r1_a5",
+      "skill": "stand",
+      "date": "2026-11-29",
+      "unite": false,
+      "portable": false,
+      "passed": 0,
+      "conditions": 10,
+      "verdict": "Not UNITE-ready yet: only this app can use it.",
+      "before": "stand_r1_gpu10b_dev"
+    },
+    {
+      "slug": "poboxunreal-stand-r1-gpu10b-dev",
+      "title": "PoBoxUnreal: stand on unitree_r1_a5",
+      "brain": "stand_r1_gpu10b_dev",
+      "app": "PoBoxUnreal",
+      "creature": "unitree_r1_a5",
+      "skill": "stand",
+      "date": "2026-11-29",
+      "unite": false,
+      "portable": false,
+      "passed": 0,
+      "conditions": 10,
+      "verdict": "Not UNITE-ready yet: only this app can use it.",
+      "before": "stand_r1_gpu10_dev"
+    }
+  ]
+}

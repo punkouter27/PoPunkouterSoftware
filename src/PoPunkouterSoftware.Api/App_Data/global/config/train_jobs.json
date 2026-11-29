@@ -1,5 +1,5 @@
 {
-  "_readme": "Training jobs the Overnight GPU Queue can run. Edit freely. cwd is relative to _CODEMATT. {hours} is replaced with the hours you pick. self_limiting=true means the command stops itself at {hours}; otherwise run_gpu_queue.ps1 stops it at the time limit (stop_file first if given, then kills the process tree). requires = paths that must exist or the job is shown as BLOCKED. device=cpu jobs don't need GPU cooldown.",
+  "_readme": "Training jobs the Overnight GPU Queue can run. Edit freely. cwd is relative to _CODEMATT. {hours} is replaced with the hours you pick. self_limiting=true means the command stops itself at {hours}; otherwise run_gpu_queue.ps1 stops it at the time limit (stop_file first if given, then kills the process tree). requires = paths that must exist or the job is shown as BLOCKED. device=cpu jobs don't need GPU cooldown. unite=true means the job trains the UNITE way (a UNITE creature, the shared 131/28 interface, the real-Earth envelope), so its brain can become usable in every app without retraining; all new training should be unite=true.",
   "jobs": [
     {
       "id": "slap_v5_resume",
@@ -11,11 +11,15 @@
       "self_limiting": true,
       "device": "gpu",
       "default_hours": 6,
-      "requires": ["PoSlapUnreal/training/.venv/Scripts/python.exe", "PoSlapUnreal/training/runs/retrain_v5_queue.json"],
+      "requires": [
+        "PoSlapUnreal/training/.venv/Scripts/python.exe",
+        "PoSlapUnreal/training/runs/retrain_v5_queue.json"
+      ],
       "close_editor": true,
       "source": "PoSlapUnreal/training/overnight.py",
       "source_line": 23,
-      "after": ".venv/Scripts/python.exe eval_candidates.py <queue run>  (see eval_candidates.py docstring)"
+      "after": ".venv/Scripts/python.exe eval_candidates.py <queue run>  (see eval_candidates.py docstring)",
+      "unite": false
     },
     {
       "id": "bball_queue",
@@ -27,11 +31,15 @@
       "self_limiting": true,
       "device": "gpu",
       "default_hours": 6,
-      "requires": ["PoBasketball/sim/.venv", "PoBasketball/sim/streetball/queue.py"],
+      "requires": [
+        "PoBasketball/sim/.venv",
+        "PoBasketball/sim/streetball/queue.py"
+      ],
       "close_editor": true,
       "source": "PoBasketball/sim/streetball/queue.py",
       "source_line": 5,
-      "after": "uv run python -m streetball.evaluate --level <level> --ckpt runs/<run>/model.pt"
+      "after": "uv run python -m streetball.evaluate --level <level> --ckpt runs/<run>/model.pt",
+      "unite": false
     },
     {
       "id": "box_queue",
@@ -44,11 +52,16 @@
       "stop_file": "PoBox/training/logs/queue.hold",
       "device": "gpu",
       "default_hours": 6,
-      "requires": ["PoBox/.venv", "PoBox/training/tools/queue_runner.py", "PoBox/training/logs/queue.json"],
+      "requires": [
+        "PoBox/.venv",
+        "PoBox/training/tools/queue_runner.py",
+        "PoBox/training/logs/queue.json"
+      ],
       "close_editor": true,
       "source": "PoBox/AGENTS.md",
       "source_line": 254,
-      "after": "uv run python tools/exam_v2.py --only <boxer>"
+      "after": "uv run python tools/exam_v2.py --only <boxer>",
+      "unite": false
     },
     {
       "id": "hill_queue",
@@ -60,11 +73,15 @@
       "self_limiting": false,
       "device": "gpu",
       "default_hours": 4,
-      "requires": ["PoHillKing/Training/.venv", "PoHillKing/Training/scripts/queue_hill.py"],
+      "requires": [
+        "PoHillKing/Training/.venv",
+        "PoHillKing/Training/scripts/queue_hill.py"
+      ],
       "close_editor": true,
       "source": "PoHillKing/AGENTS.md",
       "source_line": 220,
-      "after": "uv run python scripts/eval.py --rung r4league --ckpt <ckpt> --opponent <opp> --seeds 3 --num-envs 256"
+      "after": "uv run python scripts/eval.py --rung r4league --ckpt <ckpt> --opponent <opp> --seeds 3 --num-envs 256",
+      "unite": false
     },
     {
       "id": "olympic_queue",
@@ -77,11 +94,16 @@
       "stop_file": "PoOlympic/Training/runs/queue.stop",
       "device": "gpu",
       "default_hours": 6,
-      "requires": ["PoOlympic/Training/.venv", "PoOlympic/Training/tools/train_queue.ps1", "PoOlympic/Training/runs/queue.txt"],
+      "requires": [
+        "PoOlympic/Training/.venv",
+        "PoOlympic/Training/tools/train_queue.ps1",
+        "PoOlympic/Training/runs/queue.txt"
+      ],
       "close_editor": true,
       "source": "PoOlympic/AGENTS.md",
       "source_line": 275,
-      "after": "uv run python tools/watch_gate.py <run_dir> <prefix> --gates S,2 --its 200,400,600"
+      "after": "uv run python tools/watch_gate.py <run_dir> <prefix> --gates S,2 --its 200,400,600",
+      "unite": false
     },
     {
       "id": "robot_level0",
@@ -93,11 +115,15 @@
       "self_limiting": true,
       "device": "gpu",
       "default_hours": 1,
-      "requires": ["PoRobotTrain/.venv", "PoRobotTrain/RobotControl/training/train_level0.py"],
+      "requires": [
+        "PoRobotTrain/.venv",
+        "PoRobotTrain/RobotControl/training/train_level0.py"
+      ],
       "close_editor": true,
       "source": "PoRobotTrain/README.md",
       "source_line": 41,
-      "after": ".venv\\Scripts\\python.exe RobotControl\\training\\validate_level0.py"
+      "after": ".venv\\Scripts\\python.exe RobotControl\\training\\validate_level0.py",
+      "unite": false
     },
     {
       "id": "race_resume_r1",
@@ -109,11 +135,14 @@
       "self_limiting": false,
       "device": "gpu",
       "default_hours": 2,
-      "requires": ["PoRaceUnreal/training/run.ps1"],
+      "requires": [
+        "PoRaceUnreal/training/run.ps1"
+      ],
       "close_editor": true,
       "source": "PoRaceUnreal/training/run.ps1",
       "source_line": 2,
-      "after": "powershell -File training\\run.ps1 eval.py --rung r1 --params runs/r1/params.pkl"
+      "after": "powershell -File training\\run.ps1 eval.py --rung r1 --params runs/r1/params.pkl",
+      "unite": false
     },
     {
       "id": "football_unattended",
@@ -125,11 +154,15 @@
       "self_limiting": true,
       "device": "cpu",
       "default_hours": 8,
-      "requires": ["PoFootball/.venv", "PoFootball/Builds/FootballEnv"],
+      "requires": [
+        "PoFootball/.venv",
+        "PoFootball/Builds/FootballEnv"
+      ],
       "close_editor": true,
       "source": "PoFootball/Tools/run_unattended.py",
       "source_line": 4,
-      "after": ".venv\\Scripts\\python.exe Tools\\checkpoint_realism.py --run football_base31 --last 4"
+      "after": ".venv\\Scripts\\python.exe Tools\\checkpoint_realism.py --run football_base31 --last 4",
+      "unite": false
     },
     {
       "id": "soccer_loop",
@@ -141,11 +174,15 @@
       "self_limiting": true,
       "device": "cpu",
       "default_hours": 8,
-      "requires": ["PoSoccer/.venv", "PoSoccer/Builds/PoSoccer/PoSoccer.exe"],
+      "requires": [
+        "PoSoccer/.venv",
+        "PoSoccer/Builds/PoSoccer/PoSoccer.exe"
+      ],
       "close_editor": true,
       "source": "PoSoccer/scripts/train-loop.ps1",
       "source_line": 3,
-      "after": ".\\scripts\\evaluate.ps1 -RunId <run> -Episodes 350"
+      "after": ".\\scripts\\evaluate.ps1 -RunId <run> -Episodes 350",
+      "unite": false
     },
     {
       "id": "sumo_extended",
@@ -157,11 +194,55 @@
       "self_limiting": true,
       "device": "cpu",
       "default_hours": 8,
-      "requires": ["PoSumo/Training/venv", "PoSumo/Builds/MattEnv"],
+      "requires": [
+        "PoSumo/Training/venv",
+        "PoSumo/Builds/MattEnv"
+      ],
       "close_editor": true,
       "source": "PoSumo/docs/20261110/unique01.md",
       "source_line": 77,
-      "after": "Check the ELO curve in TensorBoard (AGENTS.md 4.x)"
+      "after": "Check the ELO curve in TensorBoard (AGENTS.md 4.x)",
+      "unite": false
+    },
+    {
+      "id": "boxunreal_stand_release",
+      "label": "R1 stand (balance), UNITE release run: 2 h on the GPU, easy-to-hard curriculum, resumes",
+      "repo": "PoBoxUnreal",
+      "behavior_id": "boxunreal_r1_stand",
+      "cwd": "PoBoxUnreal",
+      "self_limiting": true,
+      "device": "gpu",
+      "requires": [
+        "PoBoxUnreal/training/gpu_ppo.py",
+        "PoBoxUnreal/training/requirements-gpu.txt",
+        "PoPunkouterSoftware/docs/unite/creatures/unitree_r1_a5/contract.json"
+      ],
+      "close_editor": true,
+      "source": "PoBoxUnreal/docs/ROADMAP.md",
+      "unite": true,
+      "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements training/requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python training/gpu_ppo.py --run stand_r1_release --worlds 1024 --lr 5e-4 --minutes 120 --curriculum-minutes 40 --allow-long --resume",
+      "default_hours": 2.2,
+      "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python training/export.py --run stand_r1_release"
+    },
+    {
+      "id": "boxunreal_stand_check",
+      "label": "R1 stand (balance), 10-minute UNITE check run + export + report",
+      "repo": "PoBoxUnreal",
+      "behavior_id": "boxunreal_r1_stand",
+      "cwd": "PoBoxUnreal",
+      "self_limiting": true,
+      "device": "gpu",
+      "requires": [
+        "PoBoxUnreal/training/gpu_ppo.py",
+        "PoBoxUnreal/training/requirements-gpu.txt",
+        "PoPunkouterSoftware/docs/unite/creatures/unitree_r1_a5/contract.json"
+      ],
+      "close_editor": true,
+      "source": "PoBoxUnreal/docs/ROADMAP.md",
+      "unite": true,
+      "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements training/requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python training/gpu_ppo.py --run stand_r1_check --worlds 1024 --lr 5e-4 --minutes 10",
+      "default_hours": 0.4,
+      "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python training/export.py --run stand_r1_check"
     }
   ]
 }

@@ -453,6 +453,25 @@
 
 .global-views .global-chip { text-decoration: none; color: inherit; }
 
+/* The UNITE rule under the tabs of every /global page */
+.global-unite-strip {
+    margin: 0 0 var(--po-space-3);
+    padding: var(--po-space-2) var(--po-space-3);
+    border-left: 4px solid var(--po-accent);
+    border-radius: var(--po-radius-sm);
+    background: var(--po-accent-soft);
+    font-size: var(--po-text-sm);
+}
+
+.global-unite-strip a { white-space: nowrap; }
+
+.global-tag.is-unite { background: var(--po-accent-soft); color: var(--po-accent); font-weight: 600; }
+.global-tag.is-not-unite { background: var(--po-surface-2); color: var(--po-text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+
+/* UNITE definition on /global/unite */
+.global-unite-def ol { margin: var(--po-space-2) 0 0; padding-left: 1.4em; }
+.global-unite-def li { margin-bottom: 4px; }
+
 @media (max-width: 480px) {
     .global-tab { padding: 6px 8px; }
 }

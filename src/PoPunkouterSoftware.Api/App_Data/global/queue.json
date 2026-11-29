@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-29T16:48:08+00:00",
+ "generated": "2026-11-29T17:46:47+00:00",
  "jobs": [
   {
    "id": "slap_v5_resume",
@@ -19,10 +19,8 @@
    "source": "PoSlapUnreal/training/overnight.py",
    "source_line": 23,
    "after": ".venv/Scripts/python.exe eval_candidates.py <queue run>  (see eval_candidates.py docstring)",
-   "missing": [
-    "PoSlapUnreal/training/.venv/Scripts/python.exe",
-    "PoSlapUnreal/training/runs/retrain_v5_queue.json"
-   ]
+   "unite": false,
+   "missing": []
   },
   {
    "id": "bball_queue",
@@ -42,6 +40,7 @@
    "source": "PoBasketball/sim/streetball/queue.py",
    "source_line": 5,
    "after": "uv run python -m streetball.evaluate --level <level> --ckpt runs/<run>/model.pt",
+   "unite": false,
    "missing": []
   },
   {
@@ -64,6 +63,7 @@
    "source": "PoBox/AGENTS.md",
    "source_line": 254,
    "after": "uv run python tools/exam_v2.py --only <boxer>",
+   "unite": false,
    "missing": []
   },
   {
@@ -84,6 +84,7 @@
    "source": "PoHillKing/AGENTS.md",
    "source_line": 220,
    "after": "uv run python scripts/eval.py --rung r4league --ckpt <ckpt> --opponent <opp> --seeds 3 --num-envs 256",
+   "unite": false,
    "missing": []
   },
   {
@@ -106,6 +107,7 @@
    "source": "PoOlympic/AGENTS.md",
    "source_line": 275,
    "after": "uv run python tools/watch_gate.py <run_dir> <prefix> --gates S,2 --its 200,400,600",
+   "unite": false,
    "missing": []
   },
   {
@@ -126,6 +128,7 @@
    "source": "PoRobotTrain/README.md",
    "source_line": 41,
    "after": ".venv\\Scripts\\python.exe RobotControl\\training\\validate_level0.py",
+   "unite": false,
    "missing": []
   },
   {
@@ -145,6 +148,7 @@
    "source": "PoRaceUnreal/training/run.ps1",
    "source_line": 2,
    "after": "powershell -File training\\run.ps1 eval.py --rung r1 --params runs/r1/params.pkl",
+   "unite": false,
    "missing": []
   },
   {
@@ -165,6 +169,7 @@
    "source": "PoFootball/Tools/run_unattended.py",
    "source_line": 4,
    "after": ".venv\\Scripts\\python.exe Tools\\checkpoint_realism.py --run football_base31 --last 4",
+   "unite": false,
    "missing": []
   },
   {
@@ -185,6 +190,7 @@
    "source": "PoSoccer/scripts/train-loop.ps1",
    "source_line": 3,
    "after": ".\\scripts\\evaluate.ps1 -RunId <run> -Episodes 350",
+   "unite": false,
    "missing": []
   },
   {
@@ -205,6 +211,49 @@
    "source": "PoSumo/docs/20261110/unique01.md",
    "source_line": 77,
    "after": "Check the ELO curve in TensorBoard (AGENTS.md 4.x)",
+   "unite": false,
+   "missing": []
+  },
+  {
+   "id": "boxunreal_stand_release",
+   "label": "R1 stand (balance), UNITE release run: 2 h on the GPU, easy-to-hard curriculum, resumes",
+   "repo": "PoBoxUnreal",
+   "behavior_id": "boxunreal_r1_stand",
+   "cwd": "PoBoxUnreal",
+   "self_limiting": true,
+   "device": "gpu",
+   "requires": [
+    "PoBoxUnreal/training/gpu_ppo.py",
+    "PoBoxUnreal/training/requirements-gpu.txt",
+    "PoPunkouterSoftware/docs/unite/creatures/unitree_r1_a5/contract.json"
+   ],
+   "close_editor": true,
+   "source": "PoBoxUnreal/docs/ROADMAP.md",
+   "unite": true,
+   "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements training/requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python training/gpu_ppo.py --run stand_r1_release --worlds 1024 --lr 5e-4 --minutes 120 --curriculum-minutes 40 --allow-long --resume",
+   "default_hours": 2.2,
+   "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python training/export.py --run stand_r1_release",
+   "missing": []
+  },
+  {
+   "id": "boxunreal_stand_check",
+   "label": "R1 stand (balance), 10-minute UNITE check run + export + report",
+   "repo": "PoBoxUnreal",
+   "behavior_id": "boxunreal_r1_stand",
+   "cwd": "PoBoxUnreal",
+   "self_limiting": true,
+   "device": "gpu",
+   "requires": [
+    "PoBoxUnreal/training/gpu_ppo.py",
+    "PoBoxUnreal/training/requirements-gpu.txt",
+    "PoPunkouterSoftware/docs/unite/creatures/unitree_r1_a5/contract.json"
+   ],
+   "close_editor": true,
+   "source": "PoBoxUnreal/docs/ROADMAP.md",
+   "unite": true,
+   "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements training/requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python training/gpu_ppo.py --run stand_r1_check --worlds 1024 --lr 5e-4 --minutes 10",
+   "default_hours": 0.4,
+   "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python training/export.py --run stand_r1_check",
    "missing": []
   }
  ],
@@ -260,6 +309,19 @@
   }
  ],
  "behaviors": [
+  {
+   "id": "boxunreal_r1_stand",
+   "repo": "PoBoxUnreal",
+   "behavior": "R1 stand (balance): the first UNITE brain",
+   "importance": 10,
+   "quality": 5,
+   "est_time": "2 h per run (about 20k sps)",
+   "quick_win": false,
+   "game_role": "The first brain to meet the UNITE framework: one R1 balance brain every app can load without retraining, and the base for footwork and boxing.",
+   "current_state": "Best brain falls 12.7 times a minute on flat ground and passes 0 of the 10 test conditions (goal: at most 1 fall a minute on each). A 2-hour curriculum run started 2026-11-29.",
+   "next_action": "Export the 2-hour run, read its training report; if it still fails on slopes and bumps, tune the stance reward before another long run.",
+   "urgency": 95
+  },
   {
    "id": "bball_move_shoot",
    "repo": "PoBasketball",
@@ -521,5 +583,76 @@
    "urgency": 2
   }
  ],
- "past_runs": []
+ "past_runs": [
+  {
+   "stamp": "20261127_062210",
+   "queue": null,
+   "has_summary": false,
+   "jobs": [
+    {
+     "id": "slap_v5_resume",
+     "repo": "PoSlapUnreal",
+     "outcome": "no summary",
+     "minutes": 0,
+     "hours": 3.0,
+     "new_onnx": []
+    },
+    {
+     "id": "bball_queue",
+     "repo": "PoBasketball",
+     "outcome": "no summary",
+     "minutes": 0,
+     "hours": 3.0,
+     "new_onnx": []
+    },
+    {
+     "id": "box_queue",
+     "repo": "PoBox",
+     "outcome": "no summary",
+     "minutes": 0,
+     "hours": 3.0,
+     "new_onnx": []
+    }
+   ],
+   "log": [
+    "[06:22:10] Queue 20261127_062210 - 3 job(s), cool to 70C, gap 5 min",
+    "[06:22:11] START slap_v5_resume (3 h) in PoSlapUnreal/training: .venv/Scripts/python.exe overnight.py --resume --hours 3 --queue retrain_v5_queue.json"
+   ]
+  },
+  {
+   "stamp": "20261125_214651",
+   "queue": null,
+   "has_summary": false,
+   "jobs": [
+    {
+     "id": "slap_v5_resume",
+     "repo": "PoSlapUnreal",
+     "outcome": "no summary",
+     "minutes": 0,
+     "hours": 3.0,
+     "new_onnx": []
+    },
+    {
+     "id": "bball_queue",
+     "repo": "PoBasketball",
+     "outcome": "no summary",
+     "minutes": 0,
+     "hours": 3.0,
+     "new_onnx": []
+    },
+    {
+     "id": "box_queue",
+     "repo": "PoBox",
+     "outcome": "no summary",
+     "minutes": 0,
+     "hours": 3.0,
+     "new_onnx": []
+    }
+   ],
+   "log": [
+    "[21:46:51] Queue 20261125_214651 - 3 job(s), cool to 70C, gap 5 min",
+    "[21:46:51] START slap_v5_resume (3 h) in PoSlapUnreal/training: .venv/Scripts/python.exe overnight.py --resume --hours 3 --queue retrain_v5_queue.json"
+   ]
+  }
+ ]
 }

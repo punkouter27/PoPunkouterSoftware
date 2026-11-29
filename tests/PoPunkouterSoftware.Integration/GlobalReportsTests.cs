@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Json;
+using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Integration;
 
@@ -62,6 +64,59 @@ public class GlobalReportsTests(TestWebApp app) : IClassFixture<TestWebApp>
         var response = await client.GetAsync($"/api/global/reports/{name}");
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task RunReports_ListTheCommittedReportsWithTheirUniteVerdict()
+    {
+        using var client = SignedIn();
+
+        var index = await client.GetFromJsonAsync("/api/global/run-reports", GlobalJsonContext.Default.GlobalRunReportsDto);
+
+        index.Should().NotBeNull();
+        index!.Reports.Should().NotBeEmpty();
+        index.Reports.Should().OnlyContain(r => r.Slug != null && r.Verdict != null && r.Conditions == 10);
+    }
+
+    [Fact]
+    public async Task RunReports_AreServedSandboxedLikeTheRlReports()
+    {
+        using var client = SignedIn();
+        var index = await client.GetFromJsonAsync("/api/global/run-reports", GlobalJsonContext.Default.GlobalRunReportsDto);
+        var slug = index!.Reports[0].Slug;
+
+        var response = await client.GetAsync($"/api/global/run-reports/{slug}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("text/html");
+        var csp = string.Join(" ", response.Headers.GetValues("Content-Security-Policy"));
+        csp.Should().StartWith("default-src 'none'").And.Contain("frame-ancestors 'self'").And.NotContain("allow-same-origin");
+        response.Headers.GetValues("X-Frame-Options").Should().ContainSingle().Which.Should().Be("SAMEORIGIN");
+        (await response.Content.ReadAsStringAsync()).Should().Contain("What UNITE means").And.Contain("The six UNITE checks");
+    }
+
+    [Theory]
+    [InlineData("not-in-the-index")]
+    [InlineData("..%2Findex")]
+    [InlineData("index.json")]
+    [InlineData("POBOXUNREAL-STAND-R1-GPU10B-DEV")]
+    public async Task OnlyRunReportsListedInTheIndexAreServed(string slug)
+    {
+        using var client = SignedIn();
+
+        var response = await client.GetAsync($"/api/global/run-reports/{slug}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task RunReports_RejectAnonymousRequests()
+    {
+        using var client = app.CreateClient(new() { AllowAutoRedirect = false });
+
+        var response = await client.GetAsync("/api/global/run-reports/poboxunreal-stand-r1-gpu10b-dev");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
