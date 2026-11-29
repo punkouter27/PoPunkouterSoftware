@@ -108,9 +108,17 @@ def check(cid, spec):
             if changed:
                 errs.append(f"joint axis/range changed in the split: {changed[:4]}")
             ma, mb = mass_table(standalone, root_body), mass_table(orig, root_body)
-            mchanged = [k for k in ma if k in mb and abs(ma[k] - mb[k]) > 1e-6]
+            # a declared correction (spec mass_target_kg, with its mass_source) scales every body by ONE factor;
+            # anything else that moves a mass is still a split error
+            target = spec.get("mass_target_kg")
+            factor = float(target) / sum(mb.values()) if target else 1.0
+            mchanged = [k for k in ma if k in mb and abs(ma[k] - mb[k] * factor) > 1e-5]
             if mchanged:
                 errs.append(f"body mass changed in the split: {mchanged[:4]}")
+            if target and abs(sum(ma.values()) - float(target)) > 1e-4:
+                errs.append(f"total mass {sum(ma.values()):.6f} != declared mass_target_kg {target}")
+            if target and not spec.get("mass_source"):
+                errs.append("mass_target_kg without a mass_source")
         except Exception as e:
             errs.append(f"could not compile the source for comparison: {e}")
 

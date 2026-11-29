@@ -1,5 +1,5 @@
 {
-"count": 710,
+"count": 699,
 "lessons": [
 {
 "repo": "PoBasketball",
@@ -237,434 +237,6 @@
 ],
 "tags": [
 "training"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 59,
-"heading": "Phase B \u2014 Engine Integration, tasks B1\u2013B7: PASS (6/6 automation tests) \u203a Decisions and deviations",
-"kind": "trap",
-"text": "**Bone drive is world-space-by-body, converted to component space per frame.** The character actor only translates (follows pelvis XY) and never rotates; the mesh component carries the standard \u221290\u00b0 yaw so Manny faces actor +X = sim +X. Offsets are captured in that frame, so the mapper never needs an explicit mesh yaw (the blueprint said the same).",
-"id": "cca1fc88a5bf8e",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 59
-}
-],
-"tags": [
-"unreal",
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 60,
-"heading": "Phase B \u2014 Engine Integration, tasks B1\u2013B7: PASS (6/6 automation tests) \u203a Decisions and deviations",
-"kind": "trap",
-"text": "**Pelvis position is driven directly in component space**; all other bone positions come from the skeleton's reference local translations (blueprint B.2). Pelvis bone lands within 0.000 cm of the sim pelvis.",
-"id": "e864cc35837ae3",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 60
-}
-],
-"tags": [
-"unreal",
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 61,
-"heading": "Phase B \u2014 Engine Integration, tasks B1\u2013B7: PASS (6/6 automation tests) \u203a Decisions and deviations",
-"kind": "trap",
-"text": "**Undriven bones keep their reference local transform** (spine_04/05, clavicles, neck, head, twist, finger, toe, IK bones), which realises the \"rigid with parent\" rule without listing them. The blueprint's \"lowerarm_twist takes 50 % of wrist rotation\" refinement is not implemented (twist bones are rigid with the forearm).",
-"id": "ce2e702d9cbdb6",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 61
-}
-],
-"tags": [
-"unreal",
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 62,
-"heading": "Phase B \u2014 Engine Integration, tasks B1\u2013B7: PASS (6/6 automation tests) \u203a Decisions and deviations",
-"kind": "trap",
-"text": "**Court visuals are engine primitives** (cube/sphere/cylinder/plane scaled to geom size) coloured from geom rgba; capsules are drawn as cylinders of length 2\u00b7half+2\u00b7r. Good enough for Phase B; Phase C/5 can swap in real meshes without touching the sim path.",
-"id": "e546a8ce8c6260",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 62
-}
-],
-"tags": [
-"windows",
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 63,
-"heading": "Phase B \u2014 Engine Integration, tasks B1\u2013B7: PASS (6/6 automation tests) \u203a Decisions and deviations",
-"kind": "trap",
-"text": "**Static geoms are set to Static mobility after placement**, dynamic ones stay Movable; humanoid geoms are hidden unless `bShowHumanoidGeoms` (the skeletal mesh is the visual).",
-"id": "6c4a199a27169b",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 63
-}
-],
-"tags": [
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 64,
-"heading": "Phase B \u2014 Engine Integration, tasks B1\u2013B7: PASS (6/6 automation tests) \u203a Decisions and deviations",
-"kind": "trap",
-"text": "**Obs builder also lives on `AStreetballWorld`** and runs the policy with a zero task block and `in_control=0`, `countdown=1` placeholders; the level/state machine (B8+) will fill those.",
-"id": "c653499c54939c",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 64
-}
-],
-"tags": [
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 65,
-"heading": "Phase B \u2014 Engine Integration, tasks B1\u2013B7: PASS (6/6 automation tests) \u203a Decisions and deviations",
-"kind": "trap",
-"text": "**The `-nullrhi` headless path does not work on 5.8** (engine fatal on first frame). Tests run with the real RHI, which is fine on this machine.",
-"id": "241c1d65dcb6ac",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 65
-}
-],
-"tags": [
-"unreal",
-"windows",
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 66,
-"heading": "Phase B \u2014 Engine Integration, tasks B1\u2013B7: PASS (6/6 automation tests) \u203a Decisions and deviations",
-"kind": "trap",
-"text": "**Interpolation keeps Prev exactly one physics step behind Curr** (snapshot rotated after every step), so a 30 FPS frame that takes 16\u201317 steps still blends across a 2 ms span. `MaxFrameDelta` = 0.1 s clamps hitch frames (slow-motion instead of spiral of death).",
-"id": "13698e9a959d71",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 66
-}
-],
-"tags": [
-"testing",
-"perf"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 70,
-"heading": "Phase B \u2014 Engine Integration, tasks B1\u2013B7: PASS (6/6 automation tests) \u203a Not verified / known gaps",
-"kind": "trap",
-"text": "No interactive run was done (no GUI allowed). `Court.umap` + `AStreetballWorld` were exercised only through the automation world; the Tick \u2192 clock \u2192 visuals loop ran in Setup/UpdateVisuals but no frames were rendered. Zero-allocation-in-Tick (plan B3 \"profiler shows zero allocations\") was **not** profiled.",
-"id": "8c751661f8777a",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 70
-}
-],
-"tags": [
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 71,
-"heading": "Phase B \u2014 Engine Integration, tasks B1\u2013B7: PASS (6/6 automation tests) \u203a Not verified / known gaps",
-"kind": "trap",
-"text": "`USimClock` frame-rate independence is verified by hash; render interpolation correctness is only verified by construction.",
-"id": "8f448507655fe0",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 71
-}
-],
-"tags": [
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 72,
-"heading": "Phase B \u2014 Engine Integration, tasks B1\u2013B7: PASS (6/6 automation tests) \u203a Not verified / known gaps",
-"kind": "trap",
-"text": "The packaged-build DLL staging (`RuntimeDependencies` \u2192 `$(BinaryOutputDir)/mujoco.dll`) is written but a packaged build was not produced.",
-"id": "d155853bb2f253",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 72
-}
-],
-"tags": [
-"mujoco",
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 73,
-"heading": "Phase B \u2014 Engine Integration, tasks B1\u2013B7: PASS (6/6 automation tests) \u203a Not verified / known gaps",
-"kind": "trap",
-"text": "Mannequin content was copied from the 5.8 template resources (`Content/Characters/Mannequins`, meshes/materials/textures/rigs only, no animations).",
-"id": "3365cf6a6911ff",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B1_B7.md",
-"line": 73
-}
-],
-"tags": [
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B8_B10.md",
-"line": 38,
-"heading": "Phase B \u2014 State machine (C.3), B8 camera, B9 audio, B10 HUD: PASS (12/12 automation tests) \u203a Decisions / deviations",
-"kind": "trap",
-"text": "**Scramble is only armed in ball states** (DRIBBLE_*, JUMP_SHOT); STAND and ROAM ignore the ball. A tier that starts with the ball at the hand calls `GrantControl()` so an untouched ball counts as lost after 0.6 s (see tracker note).",
-"id": "18ed5d04540652",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B8_B10.md",
-"line": 38
-}
-],
-"tags": [
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B8_B10.md",
-"line": 39,
-"heading": "Phase B \u2014 State machine (C.3), B8 camera, B9 audio, B10 HUD: PASS (12/12 automation tests) \u203a Decisions / deviations",
-"kind": "trap",
-"text": "**Tier 3 runs the crossover policy** (`l2c_crossover`, hand switches every 2\u20134 clean bounces) rather than separate right/left stages; the PRD lists all three as one tier.",
-"id": "a32f52ffbd1c75",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B8_B10.md",
-"line": 39
-}
-],
-"tags": [
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B8_B10.md",
-"line": 40,
-"heading": "Phase B \u2014 State machine (C.3), B8 camera, B9 audio, B10 HUD: PASS (12/12 automation tests) \u203a Decisions / deviations",
-"kind": "trap",
-"text": "**Jump shot: loss of the ball before release goes to SCRAMBLE** (returning to the shot), after release it cannot (the ball is supposed to leave the hands). A fall during a shot counts as a missed attempt. After 20 attempts under 30 %, the 20-shot block restarts.",
-"id": "f9e49cb058d8c2",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B8_B10.md",
-"line": 40
-}
-],
-"tags": [
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B8_B10.md",
-"line": 41,
-"heading": "Phase B \u2014 State machine (C.3), B8 camera, B9 audio, B10 HUD: PASS (12/12 automation tests) \u203a Decisions / deviations",
-"kind": "trap",
-"text": "**Pre-release scoring rule** is the training one: ball centre crosses 3.05 m downward within rim radius \u2212 8 cm.",
-"id": "f0fa68a4fe6459",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B8_B10.md",
-"line": 41
-}
-],
-"tags": [
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B8_B10.md",
-"line": 42,
-"heading": "Phase B \u2014 State machine (C.3), B8 camera, B9 audio, B10 HUD: PASS (12/12 automation tests) \u203a Decisions / deviations",
-"kind": "trap",
-"text": "**Shoe squeaks** fire on foot touchdown with lateral speed > 0.5 m/s only; quiet touchdowns are suppressed and do not retrigger later.",
-"id": "f0ddc1feaac0c9",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B8_B10.md",
-"line": 42
-}
-],
-"tags": [
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B8_B10.md",
-"line": 43,
-"heading": "Phase B \u2014 State machine (C.3), B8 camera, B9 audio, B10 HUD: PASS (12/12 automation tests) \u203a Decisions / deviations",
-"kind": "trap",
-"text": "**Camera sideline dolly sits at y = \u22129.3 m (sim)**, i.e. just inside the fence; the brief said \u22129.5, which is the fence plane itself.",
-"id": "e82944c35c5b94",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B8_B10.md",
-"line": 43
-}
-],
-"tags": [
-"testing"
-]
-},
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B8_B10.md",
-"line": 44,
-"heading": "Phase B \u2014 State machine (C.3), B8 camera, B9 audio, B10 HUD: PASS (12/12 automation tests) \u203a Decisions / deviations",
-"kind": "trap",
-"text": "`mj_objectVelocity` is declared in the 4.0 headers but not exported by the shipped import library; body velocities are derived from `cvel` (`UMuJoCoSim::GetBodyLinearVelocitySim`).",
-"id": "b409a104a0dbbe",
-"repos": [
-"PoBasketball"
-],
-"sources": [
-{
-"repo": "PoBasketball",
-"file": "PoBasketball/docs/phase_reports/PhaseB_B8_B10.md",
-"line": 44
-}
-],
-"tags": [
-"mujoco",
-"onnx",
-"testing"
 ]
 },
 {
@@ -1117,6 +689,114 @@
 ],
 "tags": [
 "onnx"
+]
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 117,
+"heading": "PoBoxUnreal roadmap \u203a 4. Boxing skills (app-specific, never portable)",
+"kind": "trap",
+"text": "**Exit:** a card with tier and skill kind recorded, registered as app-specific, and footwork brains unchanged.",
+"id": "2434054354c7a0",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 117
+}
+],
+"tags": []
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 147,
+"heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
+"kind": "trap",
+"text": "`PHYS_unitree_r1_a5_Query` was not created: UE 5.8's Python exposes no Physics Asset factory. The proxy has collision off and simulates nothing, so the substance of R33 holds, but the asset itself (and its automation check) is missing. It needs a small editor-module C++ call (`FPhysicsAssetUtils::CreateFromSkeletalMesh`).",
+"id": "eb1abcfffa5f9c",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 147
+}
+],
+"tags": [
+"unity",
+"unreal",
+"python/env"
+]
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 150,
+"heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
+"kind": "trap",
+"text": "Foot IK on the display mesh (cosmetic, \u2264 2 cm) is not implemented.",
+"id": "bfa1af3e6c4f9c",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 150
+}
+],
+"tags": []
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 151,
+"heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
+"kind": "trap",
+"text": "The proxy FBX carries a \u00d7100 scale on its `root` bone, from the Blender export's `FBX_SCALE_NONE`. The pose copy handles it, so R34 is 0.0000 mm, but re-exporting with `FBX_SCALE_ALL` would remove the special case.",
+"id": "72c5ff2efedace",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 151
+}
+],
+"tags": [
+"onnx"
+]
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 153,
+"heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
+"kind": "trap",
+"text": "Nothing is deployed: the first attempt has no web surface, and CI runs checks only.",
+"id": "8ce140c19252d6",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 153
+}
+],
+"tags": [
+"ci/deploy"
 ]
 },
 {
@@ -2343,91 +2023,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 494,
-"heading": "Architecture \u2014 PoPunkouterSoftware \u203a Graphics and audio \u203a Four bugs here that all failed silently \u2014 check for them before adding shader code",
-"kind": "trap",
-"text": "**An opaque `<body>` background hid every backdrop layer.** `#app-gpu-backdrop` and the `body::before` grid are both `position: fixed` with **negative** z-index, and negative-z descendants paint *before* an ancestor's in-flow block background. So `body` painting a colour covered both. The page colour now lives on `html`, and `html body` carries `background: transparent !important` \u2014 the `!important` is needed to beat something in the Radzen theme sheets. Proven by forcing the composite shader to solid opaque red and watching the page still render navy.",
-"id": "5637222d87f42f",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 494
-}
-],
-"tags": [
-"perf"
-]
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 501,
-"heading": "Architecture \u2014 PoPunkouterSoftware \u203a Graphics and audio \u203a Four bugs here that all failed silently \u2014 check for them before adding shader code",
-"kind": "trap",
-"text": "**`smoothstep(hi, lo, x)` is undefined** in both GLSL and WGSL when `edge0 > edge1`. It compiles, the layer reports itself healthy, and the driver may return zero everywhere. Always write `1.0 - smoothstep(lo, hi, x)`.",
-"id": "6057ba6062d22a",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 501
-}
-],
-"tags": []
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 504,
-"heading": "Architecture \u2014 PoPunkouterSoftware \u203a Graphics and audio \u203a Four bugs here that all failed silently \u2014 check for them before adding shader code",
-"kind": "trap",
-"text": "**`curl()` returns a true derivative** (the finite difference is divided by `2*epsilon`), so its magnitude is ~7, not ~1. Multiplying it by 0.085 displaced every sample point outside its own gaussian falloff and the whole field evaluated to zero \u2014 again with no error and no artefact. Check the *magnitude* of a noise term against the coordinate range it is perturbing.",
-"id": "58828d3e1656ea",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 504
-}
-],
-"tags": []
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 510,
-"heading": "Architecture \u2014 PoPunkouterSoftware \u203a Graphics and audio \u203a Four bugs here that all failed silently \u2014 check for them before adding shader code",
-"kind": "trap",
-"text": "**The canvas is non-premultiplied** (`premultipliedAlpha: false`), so anything added to `col.rgb` in the composite is multiplied by the field's near-zero alpha on screen \u2014 an effect lands at roughly its intensity squared. The shockwave, sweep and burst glow were all invisible this way while the layer reported `webgl2`. Emissive terms go into `emit` and are folded in premultiplied at the end of `COMPOSITE_FS`. The same trap hid the particles themselves (their blend squared alpha), which is why the particle pass uses `blendFuncSeparate(SRC_ALPHA, ONE, ONE, ONE)`.",
-"id": "7676ae1b7d3345",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 510
-}
-],
-"tags": [
-"ci/deploy"
-]
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 977,
+"line": 863,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**Client JSON is source-generated.** Every type the WASM client (de)serialises needs a `[JsonSerializable]` entry in [AppJsonContext.cs](../src/PoPunkouterSoftware.Client/AppJsonContext.cs). `PublishTrimmed` + `EnableTrimAnalyzer` are on for `.Client` with no `WarningsNotAsErrors` escape hatch, so reflection-based JSON fails the build.",
@@ -2439,7 +2035,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 977
+"line": 863
 }
 ],
 "tags": []
@@ -2447,27 +2043,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 981,
-"heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
-"kind": "trap",
-"text": "**The whole app has one rAF loop.** It lives in `js/motion-kit.js`. Do not add another \u2014 see [Graphics and audio](#graphics-and-audio).",
-"id": "fc4a1c92c55a7a",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 981
-}
-],
-"tags": []
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 983,
+"line": 867,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**The icon font is a SUBSET, and adding an icon means rebuilding it.** Radzen.Blazor ships the Material Symbols variable font (~3,600 glyphs, 1,068,920 bytes) and self-hosts it as family `\"Material Symbols\"`. This app draws about thirty of those glyphs, so [scripts/Build-IconFontSubset.py](../scripts/Build-IconFontSubset.py) builds `wwwroot/fonts/material-symbols-subset.woff2` (16,744 bytes, from the Radzen version pinned in `Directory.Packages.props` \u2014 the script used to take the \"newest\" cache folder by string sort, which picked 8.7.3) and `modern-ui.css` declares the family against that. **Material Symbols renders through LIGATURES** \u2014 the element's text is the icon's name \u2014 so a name mis",
@@ -2479,7 +2055,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 983
+"line": 867
 }
 ],
 "tags": []
@@ -2487,7 +2063,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1001,
+"line": 885,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**A `RadzenChart` over time needs a DATE category, not a formatted label.** Bound to strings, `RadzenCategoryAxis` draws one tick per category and honours neither `Step` nor `TickDistance` \u2014 30 day-labels on `/users` ran into each other and 90 were a solid grey band, through two attempts at thinning them from the markup. Give the axis `DateTime` values and a `FormatString`, and it thins its own ticks to the available width at every viewport with no breakpoint. `SignInTrendPoint.Day` is a `DateTime` for exactly this reason.",
@@ -2499,7 +2075,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1001
+"line": 885
 }
 ],
 "tags": []
@@ -2507,7 +2083,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1007,
+"line": 891,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**A page root that is `display: grid` needs `grid-template-columns: minmax(0, 1fr)`.** The default `auto` track is floored at the min-content width of its widest item, so one child with an intrinsic minimum \u2014 a `RadzenChart` with a legend \u2014 pushed `/users` to 441px inside a 390px viewport and every sibling stretched with it. **It does not show up as a horizontal scrollbar**: the overflow is clipped, `document.scrollWidth` stays exactly `clientWidth`, and the header, KPI tiles and card borders are simply cropped off the right. An E2E test that measures `scrollWidth` passes throughout. `Users_RostersRender_AndNothingOverflowsTheBody` therefore measures **element bounds**, excluding anything in",
@@ -2519,7 +2095,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1007
+"line": 891
 }
 ],
 "tags": [
@@ -2530,7 +2106,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1016,
+"line": 900,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**One application stylesheet.** `wwwroot/css/modern-ui.css` is the whole thing (plus `boot.css` for the pre-Blazor splash). It was a four-line aggregator over `modern-ui.base/.components/.responsive`; CSS `@import` is serial, so the split cost three extra round trips on the critical path and bought nothing a section comment does not. Order inside the file is load-bearing: tokens, then components that consume them, then breakpoint overrides.",
@@ -2542,7 +2118,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1016
+"line": 900
 }
 ],
 "tags": [
@@ -2552,7 +2128,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1021,
+"line": 905,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**Scoped CSS does not cross component boundaries.** Blazor stamps the scope attribute only on the owning component's own elements, so moving markup from a page into a child component silently kills every scoped rule that styled it. `AzureDashboard.razor.css` is written as `.azure-ops-page ::deep \u2026` for exactly that reason \u2014 keep **every** rule in that form, media-query overrides included. `::deep` also moves the scope attribute leftward, so mixing forms breaks specificity: `.azure-ops-page ::deep .x` compiles to `.azure-ops-page[b-id] .x` (0,3,0) while a bare `.x` compiles to `.x[b-id]` (0,2,0). Media queries add no specificity, so a bare override loses to its own base rule** and the layout ",
@@ -2564,7 +2140,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1021
+"line": 905
 }
 ],
 "tags": [
@@ -2574,7 +2150,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1031,
+"line": 915,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**A global rule that must beat a page-root scoped rule needs (0,2,1), not (0,2,0).** A page root such as `.azure-ops-page` carries a scoped rule compiling to `.azure-ops-page[b-hash]` \u2014 (0,2,0) \u2014 and `App.razor` loads `PoPunkouterSoftware.Client.styles.css` **after** `modern-ui.css`, so a global selector that merely ties loses the tie on document order. Prefix it with `html`. The removed phone pager learned this the hard way: its `display: block` lost to the scoped `display: grid`, the panes became grid rows a sixth of a screen tall painting over one another, and every E2E assertion that measured CONTENT still passed. Measure the rendered box.",
@@ -2586,7 +2162,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1031
+"line": 915
 }
 ],
 "tags": [
@@ -2597,7 +2173,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1038,
+"line": 922,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**The Integration fixture must hand back a developer's local report.** `TestWebApp` sets `App_Data/azure-full-report.json` aside, seeds its own, and restores on dispose. Its `Dispose(true)` runs TWICE (`WebApplicationFactory` reaches it from `DisposeAsync` and `Dispose`), and until 2026-11-03 the second pass deleted the real report the first had just put back \u2014 every test run wiped the local cache. It clears its fields before touching a file, and it never moves aside a seed it finds in place.",
@@ -2609,7 +2185,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1038
+"line": 922
 }
 ],
 "tags": [
@@ -2620,7 +2196,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1044,
+"line": 928,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**`Testing` is the hermetic switch.** It skips Key Vault entirely. Integration tests boot the real entry point via `WebApplicationFactory`, and collections run sequentially (`AssemblyInfo.cs`) because concurrent entry-point boots race.",
@@ -2632,7 +2208,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1044
+"line": 928
 }
 ],
 "tags": [
@@ -2642,7 +2218,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1047,
+"line": 931,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**UI tests must cover both viewports.** `PortfolioUiTests` drives every test at mobile-portrait (390\u00d7844) and desktop-landscape (1440\u00d71000) through the shared `Viewports` theory data. Visual parity is a hard rule, not a preference.",
@@ -2654,7 +2230,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1047
+"line": 931
 }
 ],
 "tags": [
@@ -2664,7 +2240,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1050,
+"line": 934,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**Screenshots are no longer captured; the app shows the last ones.** `screenshots.yml` was the only writer of the `app-screenshots` blob container (one PNG per host, plus PageSpeed scores) and was dropped on 2026-11-20 by the owner's choice, together with the PageSpeed score chips it fed (production never held a score: anonymous PageSpeed calls answered 429). `AppScreenshotStore` still reads the stored PNGs, so cards show the last captured picture and the home page says the pictures are no longer updated; a new app shows its placeholder. In-process capture (Playwright) was removed on 2026-11-07 and must not come back: the F1 sandbox has no Chromium (an install once filled the worker disk and",
@@ -2676,7 +2252,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1050
+"line": 934
 }
 ],
 "tags": []
@@ -2684,7 +2260,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 264,
+"line": 327,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Invent a role, or extend/reorder `canonical_order`.",
@@ -2696,7 +2272,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 264
+"line": 327
 }
 ],
 "tags": []
@@ -2704,7 +2280,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 265,
+"line": 328,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Hand-edit a `contract.json`.",
@@ -2716,7 +2292,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 265
+"line": 328
 }
 ],
 "tags": []
@@ -2724,11 +2300,11 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 266,
+"line": 329,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
-"text": "Copy `global/UNITE` files into a repo.",
-"id": "4192c6627ab770",
+"text": "Copy `PoPunkouterSoftware/docs/unite` files into a repo.",
+"id": "921bb7492cff77",
 "repos": [
 "PoPunkouterSoftware"
 ],
@@ -2736,7 +2312,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 266
+"line": 329
 }
 ],
 "tags": []
@@ -2744,7 +2320,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 267,
+"line": 330,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Bake normalisation into a graph.",
@@ -2756,7 +2332,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 267
+"line": 330
 }
 ],
 "tags": []
@@ -2764,7 +2340,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 268,
+"line": 331,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "\"Fix\" compatibility by reordering observations at load time.",
@@ -2776,7 +2352,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 268
+"line": 331
 }
 ],
 "tags": []
@@ -2784,7 +2360,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 269,
+"line": 332,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Upgrade a MuJoCo pin to make a test pass.",
@@ -2796,7 +2372,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 269
+"line": 332
 }
 ],
 "tags": [
@@ -2807,7 +2383,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 270,
+"line": 333,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Train against joint order instead of roles.",
@@ -2819,7 +2395,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 270
+"line": 333
 }
 ],
 "tags": []
@@ -2827,7 +2403,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 271,
+"line": 334,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Force apps onto identical worlds to fake compatibility.",
@@ -2839,7 +2415,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 271
+"line": 334
 }
 ],
 "tags": []
@@ -2847,7 +2423,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 272,
+"line": 335,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Claim sim-to-real fidelity without `sim_real_diff`.",
@@ -2859,7 +2435,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 272
+"line": 335
 }
 ],
 "tags": []
@@ -2867,7 +2443,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 273,
+"line": 336,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Reformat untouched files or add a second workflow.",
@@ -2879,7 +2455,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 273
+"line": 336
 }
 ],
 "tags": [
@@ -2889,11 +2465,11 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 288,
+"line": 351,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
-"text": "**R1 mass.** Twin is **30.150 kg**; training model and real A5 are **28.93 kg** \u2014 +1.2 kg above the pelvis. Fix by rebuilding from the mjlab model or setting `mass.torso_extra_mass_kg: -1.22`, then re-gate.",
-"id": "768b0cf59d5a2f",
+"text": "**R1 mass follows the manufacturer (2026-11-28).** The creature is **29.000 kg**: Unitree's published \"Weight (With Battery) About 29kg\" for the 26-DoF R1 / R1 EDU (unitree.com/R1), applied by `build_creatures.py` (`mass_target_kg`, one uniform factor 0.961852 on every body's mass and inertia, so the CoM is the source's). Before that, the twin was 30.150 kg**; mjlab's training model `r1.xml` is **28.932 kg**. The whole 1.218 kg is the twin's two head links (`head_pitch_link` 0.504 + `head_yaw_link` 0.714, from Unitree's `R1.urdf`), which mjlab's model omits; every other body mass is identical. The real A5 has head motors (bus slots 29/30), so 28.93 kg is the mjlab figure, **not** the robot's",
+"id": "6b89b058cec5e4",
 "repos": [
 "PoPunkouterSoftware"
 ],
@@ -2901,17 +2477,15 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 288
+"line": 351
 }
 ],
-"tags": [
-"training"
-]
+"tags": []
 },
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 291,
+"line": 361,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**Contacts.** Twin `condim 6` / foot friction 1.0 / floor 0.9 vs training `condim 3` / 0.6 randomised 0.3\u20131.6. The real floor is unmeasured.",
@@ -2923,7 +2497,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 291
+"line": 361
 }
 ],
 "tags": []
@@ -2931,7 +2505,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 293,
+"line": 363,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**Never calibrated.** `sim_calibration.yaml` has `last_calibrated_at: null`, `parity_rms_deg: null`. Every gain is an estimate.",
@@ -2943,7 +2517,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 293
+"line": 363
 }
 ],
 "tags": []
@@ -2951,7 +2525,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 295,
+"line": 365,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**No randomisation in the twin**, while training randomises encoder bias, CoM and pushes. The twin is the easier test.",
@@ -2963,7 +2537,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 295
+"line": 365
 }
 ],
 "tags": [
@@ -2974,11 +2548,11 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 297,
+"line": 367,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
-"text": "**Training model not vendored.** mjlab's `r1.xml` (28.93 kg) exists only inside the level-2 image.",
-"id": "2c128461cdb4e1",
+"text": "**mjlab training model.** mjlab's `r1.xml` (28.932 kg, no head links) is vendored at `PoRobotTrain/external/unitree_rl_mjlab/src/assets/robots/unitree_r1/xmls/r1.xml`. It is a different body from this contract (no head), so its policies are a `legacy_interfaces` bridge, not this creature.",
+"id": "546613b46d7061",
 "repos": [
 "PoPunkouterSoftware"
 ],
@@ -2986,7 +2560,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 297
+"line": 367
 }
 ],
 "tags": []
@@ -2994,7 +2568,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 299,
+"line": 371,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**Three contracts carry no `kd`.** `matthew`, `grandma` and `g1` have `\"kd\": null` on every joint, because their MJCF actuators are `biasprm=\"0 -kp\"` \u2014 the source models have no velocity damping. A runtime must read that as `0`, not as \"missing\". Writing `0.0` into the contracts would change `morphology_sha256` and invalidate every policy trained against them, so it is recorded here instead. `unitree_r1_a5` and `streetball_humanoid` carry real gains.",
@@ -3006,7 +2580,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 299
+"line": 371
 }
 ],
 "tags": [
@@ -3016,7 +2590,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 305,
+"line": 377,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**PoSlapUnreal has no creature to adopt.** Its five bodies (`grandpa`, `kim`, `matt`, `mom`, `tong`) use their own rig \u2014 `waist_twist` / `waist_flex` / `waist_side` / `neck_turn`, 30 joints \u2014 and share no joint name with the six creatures, so not even its `matt` is `matthew`. R28: this is reported, not invented. Giving it a portable brain means building contracts for those bodies through `tools/build_creatures.py` (a new creature per body, each needing a `role_map.json` and a golden), which is an owner decision. `PoRaceUnreal`'s stroller is the same kind of gap: 4 joints, no contract, named in its test.",
@@ -3028,12 +2602,56 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 305
+"line": 377
 }
 ],
 "tags": [
 "testing"
 ]
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 384,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
+"kind": "trap",
+"text": "**No portable brain exists yet.** The training standard (R35\u2013R43) is new on 2026-11-28. Every policy in the fleet, including `runs/ppo-*`, is at most *conforming*. `tools/role_ppo.py` and `tools/role_env.py` are interface references only: they do not randomise friction, mass, gains, latency or terrain, and do not write a card, so their exports carry `portable: false`. The first portable brain needs a GPU trainer that implements R36\u2013R40.",
+"id": "ada689835e8b84",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 384
+}
+],
+"tags": [
+"onnx",
+"training",
+"perf"
+]
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 390,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
+"kind": "trap",
+"text": "**The R1 twin's world is outside the envelope.** It uses `condim 6`, and R37 allows only 3 (see gap 2). Until that changes, the PoRobotTrain twin can run portable brains, but its `world.json` fails `check_training.py world`.",
+"id": "e37cc356c1b313",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 390
+}
+],
+"tags": []
 },
 {
 "repo": "PoRaceUnreal",
@@ -7473,8 +7091,8 @@
 "line": 63,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a Project notes (PoBasketball / Streetball Humanoid Gym)",
 "kind": "rule",
-"text": "**Cross-app agent interface (UNITE).** `sim/streetball/role_obs.py` builds the portable **131-float / 28-role** observation and action map from `global/UNITE/creatures/streetball_humanoid/contract.json`, and reproduces that creature's `golden_role_obs.npz` to 1e-5 (`sim/tests/test_role_obs.py`). It does not** replace `sim/streetball/obs.py`: the 119-float task observation (ball, palm, contact, level block) is still what the trainer, the UE plugin and the web twin speak. A portable brain \u2014 any creature, any app \u2014 is played with `python -m streetball.role_agent --policy <run dir>` from `sim/`; a brain trained for another body is accepted with `foreign=True` and labelled, never silently called ",
-"id": "1b3f12036a70cf",
+"text": "**Cross-app agent interface (UNITE).** `sim/streetball/role_obs.py` builds the portable **131-float / 28-role** observation and action map from `PoPunkouterSoftware/docs/unite/creatures/streetball_humanoid/contract.json`, and reproduces that creature's `golden_role_obs.npz` to 1e-5 (`sim/tests/test_role_obs.py`). It does not** replace `sim/streetball/obs.py`: the 119-float task observation (ball, palm, contact, level block) is still what the trainer, the UE plugin and the web twin speak. A portable brain \u2014 any creature, any app \u2014 is played with `python -m streetball.role_agent --policy <run dir>` from `sim/`; a brain trained for another body is accepted with `foreign=True` and labelled, neve",
+"id": "c47a296408733d",
 "repos": [
 "PoBasketball"
 ],
@@ -8940,6 +8558,136 @@
 ],
 "tags": [
 "git"
+]
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 9,
+"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
+"kind": "rule",
+"text": "**master only**, one CI workflow (`.github/workflows/deploy.yml`) on GitHub-hosted runners. Do not commit, push, start training longer than 15 minutes, or use GCP without an explicit ask from the owner.",
+"id": "a970b889470c19",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 9
+}
+],
+"tags": [
+"ci/deploy",
+"git"
+]
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 11,
+"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
+"kind": "rule",
+"text": "**Repos share no code.** UNITE is read at `../PoPunkouterSoftware/docs/unite` (never copied, never imported; its tools are only shelled out to). Third-party plugins are vendored: URLab via `Scripts/setup_urlab.ps1` (upstream `efbc5e2` + `Plugins/urlab_pobox.patch`).",
+"id": "6a92ae8a209476",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 11
+}
+],
+"tags": [
+"unreal",
+"windows"
+]
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 14,
+"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
+"kind": "rule",
+"text": "**Evidence for every claim**: `file:line`, or a command and its output. PASS / FAIL / N/A / NOT VERIFIED. Flaky is FAIL.",
+"id": "72e64455ec57c1",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 14
+}
+],
+"tags": []
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 15,
+"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
+"kind": "rule",
+"text": "**Screenshots** come from the engine render or a window-only capture, never a desktop grab. They go in `SCREENSHOTS/`.",
+"id": "8d8db6aec43edf",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 15
+}
+],
+"tags": []
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 16,
+"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
+"kind": "rule",
+"text": "**Home corners** (fleet rule): title upper-left, settings gear upper-right (no sign-in, so no email corner), version `YYMMDD` lower-right; `/diag` is the in-game status panel (Tab / F1).",
+"id": "93d0056490a2c6",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 16
+}
+],
+"tags": []
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 18,
+"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
+"kind": "rule",
+"text": "**The physical robot**: this app never sends a command to the robot and never copies an `.onnx` onto it. A brain reaches the R1 only through PoRobotTrain's deploy gate (R43). The virtual and the physical R1 must match; close gaps by measurement (weighing, `calibrate_sim.py`, `sim_real_diff`), never by copying another model's numbers.",
+"id": "6662633be296bb",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 18
+}
+],
+"tags": [
+"onnx",
+"training",
+"ci/deploy"
 ]
 },
 {
@@ -11735,8 +11483,8 @@
 "line": 30,
 "heading": "Agent guide \u2014 PoRaceUnreal \u203a Project contracts",
 "kind": "rule",
-"text": "**Cross-app agent interface (UNITE).** `training/racelib/role_obs.py` builds the portable 131-float / 28-role** observation and action map for any body that has a contract under `global/UNITE/creatures` (Go2, Matt, Grandma, G1), and reproduces each creature's `golden_role_obs.npz` to 1e-5 (`tests/test_role_obs.py`). It does **not** replace the racing layout in `racelib/human.py` / `go2racer.py`, which `Source/PoRaceUnreal/RacerHuman.cpp` mirrors line for line \u2014 changing that layout is a C++-and-Python change, not a Python one. The stroller has no contract (R28): `find_contract` returns `None` and the test names it rather than inventing one.",
-"id": "f35c7b9ebfecb5",
+"text": "**Cross-app agent interface (UNITE).** `training/racelib/role_obs.py` builds the portable 131-float / 28-role** observation and action map for any body that has a contract under `PoPunkouterSoftware/docs/unite/creatures` (Go2, Matt, Grandma, G1), and reproduces each creature's `golden_role_obs.npz` to 1e-5 (`tests/test_role_obs.py`). It does **not** replace the racing layout in `racelib/human.py` / `go2racer.py`, which `Source/PoRaceUnreal/RacerHuman.cpp` mirrors line for line \u2014 changing that layout is a C++-and-Python change, not a Python one. The stroller has no contract (R28): `find_contract` returns `None` and the test names it rather than inventing one.",
+"id": "125f3fcb11b510",
 "repos": [
 "PoRaceUnreal"
 ],
@@ -12005,8 +11753,8 @@
 "line": 35,
 "heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (applies to every policy trained from now on)",
 "kind": "rule",
-"text": "**The observation is shared data, the builder is not.** `global/UNITE/tools/role_obs.py` writes `golden_role_obs.npz` (100 states per creature). Any runtime that builds the 131 floats \u2014 C++ twin, web twin, a Unity plugin \u2014 must reproduce that golden to 1e-5. Two implementations agreeing is evidence; one library imported from two places is not.",
-"id": "e4b39010f411a6",
+"text": "**The observation is shared data, the builder is not.** `PoPunkouterSoftware/docs/unite/tools/role_obs.py` writes `golden_role_obs.npz` (100 states per creature). Any runtime that builds the 131 floats \u2014 C++ twin, web twin, a Unity plugin \u2014 must reproduce that golden to 1e-5. Two implementations agreeing is evidence; one library imported from two places is not.",
+"id": "cb55e5b47a60c0",
 "repos": [
 "PoRobotTrain"
 ],

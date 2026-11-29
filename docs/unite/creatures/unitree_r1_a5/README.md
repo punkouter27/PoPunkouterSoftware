@@ -98,7 +98,11 @@ Measured from the emitted contract and `PoRobotTrain`'s own config on 2026-11-26
 
 ### What is NOT yet proven, and must be before a brain reaches the robot
 
-1. **Mass is unmeasured.** The twin is **30.15 kg**; mjlab's training model `r1.xml` is **28.932 kg**
+1. **Mass: set to the manufacturer's figure, robot still unweighed.** Since 2026-11-28 this creature is **29.000 kg**,
+   Unitree's published "Weight (With Battery) About 29kg" (unitree.com/R1, R1 / R1 EDU), applied in `build_creatures.py`
+   as one uniform scale (0.961852) on every body's mass and inertia, so the centre of mass is unchanged. "About" is
+   not a measurement and the distribution is the source model's; weighing the robot (and `calibrate_sim.py`) remains the
+   evidence. History: The twin is **30.15 kg**; mjlab's training model `r1.xml` is **28.932 kg**
    (`docs/level2_walk.md`, "Known sim-to-sim differences"). The whole 1.218 kg is the twin's two head
    links, `head_pitch_link` 0.504 kg + `head_yaw_link` 0.714 kg from Unitree's `R1.urdf`; pelvis, waist,
    torso and every limb are identical. mjlab's model has no head, while the real A5 does (head motors on

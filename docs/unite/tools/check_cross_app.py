@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pocontract_lib as L  # noqa: E402
 
 ROOT = L.UNITE.parents[2]  # _CODEMATT (UNITE = PoPunkouterSoftware/docs/unite)
-APPS = ["PoRobotTrain", "PoBasketball", "PoRaceUnreal", "PoSlapUnreal"]
+APPS = ["PoRobotTrain", "PoBasketball", "PoRaceUnreal", "PoSlapUnreal", "PoBoxUnreal"]
 CODE_EXT = {".py", ".cs", ".cpp", ".h", ".js", ".ts"}
 SKIP_DIRS = {".venv", "Library", "Intermediate", "Saved", "DerivedDataCache", "node_modules", "bin", "obj"}
 
@@ -89,7 +89,8 @@ def check_policy(policy, creatures):
             continue
         shape_ok = act.shape == (contract["action"]["n_action"],)
         finite = bool(np.isfinite(act).all())
-        in_range = bool(np.abs(act).max() <= 1.0 + 1e-6)
+        lo, hi = (float(v) for v in contract["action"].get("clip", [-1.0, 1.0]))  # R7: the contract's action clip
+        in_range = bool(act.min() >= lo - 1e-6 and act.max() <= hi + 1e-6)
         morph = contract["roles"].get("morphology_id")
         own = (sc.get("morphology_sha256") == contract["hashes"]["morphology_sha256"])
         rows.append({
@@ -99,7 +100,7 @@ def check_policy(policy, creatures):
         if not (shape_ok and finite and in_range):
             problems.append(
                 f"{policy.name} on {cid}: bad output "
-                f"(shape {shape_ok}, finite {finite}, in [-1,1] {in_range})"
+                f"(shape {shape_ok}, finite {finite}, inside the contract's action clip [{lo}, {hi}] {in_range})"
             )
     return problems, {"trained_for": trained_for, "rows": rows}
 
@@ -181,7 +182,9 @@ def main():
             continue
         loadable = [r["creature"] for r in info["rows"] if r["shape_ok"] and r["finite"]]
         own = [r["creature"] for r in info["rows"] if r["is_own_creature"]]
-        print(f"   {pol.relative_to(L.UNITE)}  trained for {info['trained_for']}")
+        rp = pol.resolve()  # a policy from any app, not only UNITE's runs/
+        shown = rp.relative_to(ROOT) if rp.is_relative_to(ROOT) else rp
+        print(f"   {shown}  trained for {info['trained_for']}")
         print(f"     runs on {len(loadable)}/{len(creatures)} creatures: {', '.join(loadable)}")
         print(f"     correctly-typed for: {', '.join(own) or 'none'}"
               f"   (elsewhere role_mask/onehot describe another body — loadable, not correct)")
