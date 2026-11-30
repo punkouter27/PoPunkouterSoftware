@@ -51,7 +51,7 @@
         "--skill",
         "stand",
         "--init",
-        "logs/unite/r1_stand_release/model_3000.pt",
+        "logs/unite/r1_stand_release/model_4000.pt",
         "--keep-std",
         "--curriculum-frac",
         "0",
