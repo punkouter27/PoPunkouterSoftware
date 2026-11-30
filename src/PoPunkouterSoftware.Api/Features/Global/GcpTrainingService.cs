@@ -287,8 +287,12 @@ public sealed class GcpTrainingService
                     : await ReadProgressAsync(token, vm.RunId, ct);
                 result.Runs.Add(new TrainingRunStatusDto
                 {
-                    Id = vm.RunId ?? vm.Name, Location = "Google Cloud", Job = vm.Job, Status = vm.Status,
-                    StartedUtc = vm.Created, Detail = $"{vm.Name} · {vm.Zone} · {vm.Machine}" +
+                    Id = vm.RunId ?? vm.Name,
+                    Location = "Google Cloud",
+                    Job = vm.Job,
+                    Status = vm.Status,
+                    StartedUtc = vm.Created,
+                    Detail = $"{vm.Name} · {vm.Zone} · {vm.Machine}" +
                         (message is null ? "" : $" · {message}"),
                     Log = log,
                 });
@@ -296,8 +300,12 @@ public sealed class GcpTrainingService
             foreach (var vm in runners.Where(v => v.IsActive && training.All(t => t.Name != v.Name || t.Zone != v.Zone)))
                 result.Runs.Add(new TrainingRunStatusDto
                 {
-                    Id = vm.Name, Location = "Google Cloud", Job = "Runner VM", Status = "job status unknown",
-                    StartedUtc = vm.Created, Detail = $"{vm.Name} · {vm.Zone} · {vm.Status}; an active VM does not prove a job is running.",
+                    Id = vm.Name,
+                    Location = "Google Cloud",
+                    Job = "Runner VM",
+                    Status = "job status unknown",
+                    StartedUtc = vm.Created,
+                    Detail = $"{vm.Name} · {vm.Zone} · {vm.Status}; an active VM does not prove a job is running.",
                 });
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException

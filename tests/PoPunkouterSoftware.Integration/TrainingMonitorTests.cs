@@ -40,8 +40,12 @@ public class TrainingMonitorTests(TestWebApp app) : IClassFixture<TestWebApp>
             using var process = Process.GetCurrentProcess();
             var state = new LocalTrainingStateDto
             {
-                RunId = "000-old", Status = "running", Job = "basketball", Log = "job.log",
-                ProcessId = process.Id, ProcessStartedUtc = process.StartTime.ToUniversalTime(),
+                RunId = "000-old",
+                Status = "running",
+                Job = "basketball",
+                Log = "job.log",
+                ProcessId = process.Id,
+                ProcessStartedUtc = process.StartTime.ToUniversalTime(),
             };
             var statePath = Path.Combine(run, "status.json");
             void Save() => File.WriteAllText(statePath, JsonSerializer.Serialize(state, GlobalJsonContext.Default.LocalTrainingStateDto));
@@ -112,7 +116,8 @@ public class TrainingMonitorTests(TestWebApp app) : IClassFixture<TestWebApp>
         using var key = RSA.Create(2048);
         var keyJson = JsonSerializer.Serialize(new
         {
-            client_email = "test@example.invalid", private_key = key.ExportPkcs8PrivateKeyPem(),
+            client_email = "test@example.invalid",
+            private_key = key.ExportPkcs8PrivateKeyPem(),
             token_uri = "https://oauth2.googleapis.com/token",
         });
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>

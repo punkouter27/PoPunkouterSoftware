@@ -163,9 +163,14 @@ public sealed class LocalTrainingService
                     log = Path.Combine(dir, "queue.log");
                 runs.Add(new TrainingRunStatusDto
                 {
-                    Id = state.RunId, Location = "Local", Job = state.Job ?? state.Queue, Status = status,
-                    StartedUtc = state.StartedUtc, JobStartedUtc = state.JobStartedUtc,
-                    PlannedHours = state.PlannedHours, Detail = state.Dry ? "Dry run" : null,
+                    Id = state.RunId,
+                    Location = "Local",
+                    Job = state.Job ?? state.Queue,
+                    Status = status,
+                    StartedUtc = state.StartedUtc,
+                    JobStartedUtc = state.JobStartedUtc,
+                    PlannedHours = state.PlannedHours,
+                    Detail = state.Dry ? "Dry run" : null,
                     Log = File.Exists(log) ? ReadTail(log) : null,
                 });
             }
@@ -174,8 +179,11 @@ public sealed class LocalTrainingService
                 _logger.LogWarning(ex, "Could not read local training status {StatePath}", statePath);
                 runs.Add(new TrainingRunStatusDto
                 {
-                    Id = Path.GetFileName(dir), Location = "Local", Job = "Unknown",
-                    Status = "unknown", Detail = "Could not read this run's status.",
+                    Id = Path.GetFileName(dir),
+                    Location = "Local",
+                    Job = "Unknown",
+                    Status = "unknown",
+                    Detail = "Could not read this run's status.",
                 });
             }
         }
