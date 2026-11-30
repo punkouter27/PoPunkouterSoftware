@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30T20:26:29+00:00",
+ "generated": "2026-11-30T20:44:33+00:00",
  "jobs": [
   {
    "id": "r1_stand_pipeline",
@@ -20,7 +20,9 @@
    "source_line": 1,
    "after": "python scripts/global/unite_pipeline.py status   (then /global/brains)",
    "unite": true,
-   "missing": []
+   "missing": [
+    "PoRobotTrain/.venv-train/Scripts/python.exe"
+   ]
   },
   {
    "id": "slap_v5_resume",
@@ -41,7 +43,9 @@
    "source_line": 23,
    "after": ".venv/Scripts/python.exe eval_candidates.py <queue run>  (see eval_candidates.py docstring)",
    "unite": false,
-   "missing": []
+   "missing": [
+    "PoSlapUnreal/training/runs/retrain_v5_queue.json"
+   ]
   },
   {
    "id": "bball_queue",
@@ -85,7 +89,9 @@
    "source_line": 254,
    "after": "uv run python tools/exam_v2.py --only <boxer>",
    "unite": false,
-   "missing": []
+   "missing": [
+    "PoBox/training/logs/queue.json"
+   ]
   },
   {
    "id": "hill_queue",
@@ -129,7 +135,9 @@
    "source_line": 275,
    "after": "uv run python tools/watch_gate.py <run_dir> <prefix> --gates S,2 --its 200,400,600",
    "unite": false,
-   "missing": []
+   "missing": [
+    "PoOlympic/Training/runs/queue.txt"
+   ]
   },
   {
    "id": "robot_level0",
@@ -191,7 +199,9 @@
    "source_line": 4,
    "after": ".venv\\Scripts\\python.exe Tools\\checkpoint_realism.py --run football_base31 --last 4",
    "unite": false,
-   "missing": []
+   "missing": [
+    "PoFootball/Builds/FootballEnv"
+   ]
   },
   {
    "id": "soccer_loop",
@@ -212,7 +222,9 @@
    "source_line": 3,
    "after": ".\\scripts\\evaluate.ps1 -RunId <run> -Episodes 350",
    "unite": false,
-   "missing": []
+   "missing": [
+    "PoSoccer/Builds/PoSoccer/PoSoccer.exe"
+   ]
   },
   {
    "id": "sumo_extended",
@@ -233,7 +245,9 @@
    "source_line": 77,
    "after": "Check the ELO curve in TensorBoard (AGENTS.md 4.x)",
    "unite": false,
-   "missing": []
+   "missing": [
+    "PoSumo/Builds/MattEnv"
+   ]
   },
   {
    "id": "boxunreal_stand_release",
@@ -254,7 +268,10 @@
    "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements training/requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python training/gpu_ppo.py --run stand_r1_release --worlds 1024 --lr 5e-4 --minutes 120 --curriculum-minutes 40 --allow-long --resume",
    "default_hours": 2.2,
    "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python training/export.py --run stand_r1_release",
-   "missing": []
+   "missing": [
+    "PoBoxUnreal/training/gpu_ppo.py",
+    "PoBoxUnreal/training/requirements-gpu.txt"
+   ]
   },
   {
    "id": "boxunreal_stand_check",
@@ -275,7 +292,10 @@
    "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements training/requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python training/gpu_ppo.py --run stand_r1_check --worlds 1024 --lr 5e-4 --minutes 10",
    "default_hours": 0.4,
    "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python training/export.py --run stand_r1_check",
-   "missing": []
+   "missing": [
+    "PoBoxUnreal/training/gpu_ppo.py",
+    "PoBoxUnreal/training/requirements-gpu.txt"
+   ]
   }
  ],
  "cloud_jobs": [
@@ -529,34 +549,6 @@
    "kind": "trainer",
    "in_catalog": false,
    "job_ids": []
-  },
-  {
-   "repo": "PoBoxUnreal",
-   "path": "cloud-train.ps1",
-   "kind": "cloud launcher",
-   "in_catalog": true,
-   "job_ids": [
-    "boxunreal_stand_cpu"
-   ]
-  },
-  {
-   "repo": "PoBoxUnreal",
-   "path": "training/gpu_ppo.py",
-   "kind": "trainer",
-   "in_catalog": true,
-   "job_ids": [
-    "boxunreal_stand_check",
-    "boxunreal_stand_release"
-   ]
-  },
-  {
-   "repo": "PoBoxUnreal",
-   "path": "training/ppo.py",
-   "kind": "trainer",
-   "in_catalog": true,
-   "job_ids": [
-    "boxunreal_stand_cpu"
-   ]
   },
   {
    "repo": "PoFootball",
@@ -990,73 +982,23 @@
  ],
  "past_runs": [
   {
-   "stamp": "20261127_062210",
-   "queue": null,
-   "has_summary": false,
+   "stamp": "20261130_154308_bb8957e3",
+   "queue": "box_queue_20261130_154308_bb8957e3.json",
+   "has_summary": true,
    "jobs": [
-    {
-     "id": "slap_v5_resume",
-     "repo": "PoSlapUnreal",
-     "outcome": "no summary",
-     "minutes": 0,
-     "hours": 3.0,
-     "new_onnx": []
-    },
-    {
-     "id": "bball_queue",
-     "repo": "PoBasketball",
-     "outcome": "no summary",
-     "minutes": 0,
-     "hours": 3.0,
-     "new_onnx": []
-    },
     {
      "id": "box_queue",
      "repo": "PoBox",
-     "outcome": "no summary",
+     "outcome": "blocked: missing PoBox/training/logs/queue.json",
      "minutes": 0,
-     "hours": 3.0,
+     "hours": 6.0,
      "new_onnx": []
     }
    ],
    "log": [
-    "[06:22:10] Queue 20261127_062210 - 3 job(s), cool to 70C, gap 5 min",
-    "[06:22:11] START slap_v5_resume (3 h) in PoSlapUnreal/training: .venv/Scripts/python.exe overnight.py --resume --hours 3 --queue retrain_v5_queue.json"
-   ]
-  },
-  {
-   "stamp": "20261125_214651",
-   "queue": null,
-   "has_summary": false,
-   "jobs": [
-    {
-     "id": "slap_v5_resume",
-     "repo": "PoSlapUnreal",
-     "outcome": "no summary",
-     "minutes": 0,
-     "hours": 3.0,
-     "new_onnx": []
-    },
-    {
-     "id": "bball_queue",
-     "repo": "PoBasketball",
-     "outcome": "no summary",
-     "minutes": 0,
-     "hours": 3.0,
-     "new_onnx": []
-    },
-    {
-     "id": "box_queue",
-     "repo": "PoBox",
-     "outcome": "no summary",
-     "minutes": 0,
-     "hours": 3.0,
-     "new_onnx": []
-    }
-   ],
-   "log": [
-    "[21:46:51] Queue 20261125_214651 - 3 job(s), cool to 70C, gap 5 min",
-    "[21:46:51] START slap_v5_resume (3 h) in PoSlapUnreal/training: .venv/Scripts/python.exe overnight.py --resume --hours 3 --queue retrain_v5_queue.json"
+    "[15:43:14] Queue 20261130_154308_bb8957e3 - 1 job(s), cool to 70C, gap 5 min",
+    "[15:43:14] SKIP box_queue: blocked: missing PoBox/training/logs/queue.json",
+    "[15:43:14] Refreshing the site snapshot (refresh_and_push.ps1)"
    ]
   }
  ]

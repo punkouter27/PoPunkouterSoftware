@@ -52,8 +52,8 @@
         }
       ]
     },
-    "onnx_total_found": 24,
-    "onnx_shipped_count": 23,
+    "onnx_total_found": 25,
+    "onnx_shipped_count": 18,
     "onnx_samples": [
       {
         "rel": "PoBasketball/shared/dummy_policy.onnx",
@@ -431,43 +431,19 @@
         "rel": "PoBasketball/docs/20261119/dribble_overnight_147M.gif",
         "ext": ".gif",
         "kb": 6813.1,
-        "mtime": 1795234241
+        "mtime": 1795635113
       },
       {
         "rel": "PoBasketball/docs/20261120/dribble_drift_250M.gif",
         "ext": ".gif",
         "kb": 12071.1,
-        "mtime": 1795234241
+        "mtime": 1795635113
       },
       {
         "rel": "PoBasketball/docs/phase_reports/A3_pose.png",
         "ext": ".png",
         "kb": 401.2,
-        "mtime": 1795234241
-      },
-      {
-        "rel": "PoBasketball/SCREENSHOTS/grandma_after_front.png",
-        "ext": ".png",
-        "kb": 1534.0,
-        "mtime": 1794843867
-      },
-      {
-        "rel": "PoBasketball/SCREENSHOTS/grandma_after_side.png",
-        "ext": ".png",
-        "kb": 1486.3,
-        "mtime": 1794843867
-      },
-      {
-        "rel": "PoBasketball/SCREENSHOTS/grandma_before_front.png",
-        "ext": ".png",
-        "kb": 1541.5,
-        "mtime": 1794843861
-      },
-      {
-        "rel": "PoBasketball/SCREENSHOTS/grandma_before_side.png",
-        "ext": ".png",
-        "kb": 1486.5,
-        "mtime": 1794843861
+        "mtime": 1795635113
       }
     ]
   },
@@ -536,7 +512,7 @@
         }
       ]
     },
-    "onnx_total_found": 39,
+    "onnx_total_found": 34,
     "onnx_shipped_count": 34,
     "onnx_samples": [
       {
@@ -993,7 +969,7 @@
     "mjcf_count": 159,
     "mjcf_samples": [
       {
-        "rel": "PoBox/training/models/crew/cardwalker_bag.xml",
+        "rel": "PoBox/Training/models/crew/cardwalker_bag.xml",
         "bodies": 13,
         "joints_total": 23,
         "free_joints": 0,
@@ -1002,7 +978,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoBox/training/models/crew/cardwalker_solo.xml",
+        "rel": "PoBox/Training/models/crew/cardwalker_solo.xml",
         "bodies": 12,
         "joints_total": 22,
         "free_joints": 0,
@@ -1011,7 +987,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoBox/training/models/crew/cardwalker_spar.xml",
+        "rel": "PoBox/Training/models/crew/cardwalker_spar.xml",
         "bodies": 24,
         "joints_total": 43,
         "free_joints": 0,
@@ -1020,7 +996,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoBox/training/models/crew/referee_bag.xml",
+        "rel": "PoBox/Training/models/crew/referee_bag.xml",
         "bodies": 13,
         "joints_total": 23,
         "free_joints": 0,
@@ -1029,7 +1005,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoBox/training/models/crew/referee_solo.xml",
+        "rel": "PoBox/Training/models/crew/referee_solo.xml",
         "bodies": 12,
         "joints_total": 22,
         "free_joints": 0,
@@ -1038,7 +1014,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoBox/training/models/crew/referee_spar.xml",
+        "rel": "PoBox/Training/models/crew/referee_spar.xml",
         "bodies": 24,
         "joints_total": 43,
         "free_joints": 0,
@@ -1047,7 +1023,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoBox/training/models/v2/grandma_bag.xml",
+        "rel": "PoBox/Training/models/v2/grandma_bag.xml",
         "bodies": 21,
         "joints_total": 23,
         "free_joints": 0,
@@ -1056,7 +1032,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoBox/training/models/v2/grandma_solo.xml",
+        "rel": "PoBox/Training/models/v2/grandma_solo.xml",
         "bodies": 20,
         "joints_total": 22,
         "free_joints": 0,
@@ -1065,7 +1041,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoBox/training/models/v2/grandma_spar.xml",
+        "rel": "PoBox/Training/models/v2/grandma_spar.xml",
         "bodies": 32,
         "joints_total": 43,
         "free_joints": 0,
@@ -1074,7 +1050,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoBox/training/models/v2/grandma_vs_grandpa_spar.xml",
+        "rel": "PoBox/Training/models/v2/grandma_vs_grandpa_spar.xml",
         "bodies": 32,
         "joints_total": 43,
         "free_joints": 0,
@@ -1085,80 +1061,80 @@
     ],
     "yaml_configs": [],
     "reward_configs": [
-      "PoBox/training/config/reward.json"
+      "PoBox/Training/config/reward.json"
     ],
     "visuals": [
       {
         "rel": "PoBox/SCREENSHOTS/2026-11-25-inference-report/gif_fight.gif",
         "ext": ".gif",
         "kb": 811.6,
-        "mtime": 1795661267
+        "mtime": 1795641693
       },
       {
         "rel": "PoBox/SCREENSHOTS/2026-11-25-inference-report/gif_knockdown.gif",
         "ext": ".gif",
         "kb": 1477.9,
-        "mtime": 1795661267
+        "mtime": 1795641693
       },
       {
         "rel": "PoBox/SCREENSHOTS/2026-11-25-inference-report/gif_walkon.gif",
         "ext": ".gif",
         "kb": 852.5,
-        "mtime": 1795661267
-      },
-      {
-        "rel": "PoBox/SCREENSHOTS/2026-11-25-new-brains/gif_walkon_zombie_timmy.gif",
-        "ext": ".gif",
-        "kb": 2214.6,
-        "mtime": 1795618918
-      },
-      {
-        "rel": "PoBox/SCREENSHOTS/2026-11-25-new-brains/gif_timmy_trump.gif",
-        "ext": ".gif",
-        "kb": 3041.8,
-        "mtime": 1795618785
+        "mtime": 1795641693
       },
       {
         "rel": "PoBox/SCREENSHOTS/2026-11-25-new-brains/gif_knockdown_getup_zombie.gif",
         "ext": ".gif",
         "kb": 3723.6,
-        "mtime": 1795618397
+        "mtime": 1795635371
       },
       {
         "rel": "PoBox/SCREENSHOTS/2026-11-25-new-brains/gif_nick_zombie.gif",
         "ext": ".gif",
         "kb": 3408.9,
-        "mtime": 1795618288
+        "mtime": 1795635371
+      },
+      {
+        "rel": "PoBox/SCREENSHOTS/2026-11-25-new-brains/gif_timmy_trump.gif",
+        "ext": ".gif",
+        "kb": 3041.8,
+        "mtime": 1795635371
+      },
+      {
+        "rel": "PoBox/SCREENSHOTS/2026-11-25-new-brains/gif_walkon_zombie_timmy.gif",
+        "ext": ".gif",
+        "kb": 2214.6,
+        "mtime": 1795635371
       },
       {
         "rel": "PoBox/SCREENSHOTS/2026-11-25-inference-report/gizmo_after.png",
         "ext": ".png",
         "kb": 1829.2,
-        "mtime": 1795661267
+        "mtime": 1795641693
       },
       {
         "rel": "PoBox/SCREENSHOTS/2026-11-25-inference-report/gizmo_before.png",
         "ext": ".png",
         "kb": 1828.4,
-        "mtime": 1795661267
+        "mtime": 1795641693
       },
       {
         "rel": "PoBox/SCREENSHOTS/2026-11-25-inference-report/gizmo_pair.png",
         "ext": ".png",
         "kb": 865.8,
-        "mtime": 1795661267
+        "mtime": 1795641693
       },
       {
         "rel": "PoBox/SCREENSHOTS/2026-11-25-inference-report/shot_fight.png",
         "ext": ".png",
         "kb": 369.2,
-        "mtime": 1795661267
+        "mtime": 1795641693
       },
       {
         "rel": "PoBox/SCREENSHOTS/2026-11-25-inference-report/shot_limp.png",
         "ext": ".png",
         "kb": 394.0,
-        "mtime": 1795661267
+        "mtime": 1795641693
       }
     ]
   },
@@ -2143,7 +2119,6 @@
     "mjcf_count": 0,
     "mjcf_samples": [],
     "yaml_configs": [
-      "PoFootball/results/_benchmark.yaml",
       "PoFootball/Training/FootballBase31.yaml",
       "PoFootball/Training/FootballBase32.yaml",
       "PoFootball/Training/FootballBase33.yaml"
@@ -2151,76 +2126,76 @@
     "reward_configs": [],
     "visuals": [
       {
-        "rel": "PoFootball/SCREENSHOTS/new_features/gif_01_dropback_separation.gif",
-        "ext": ".gif",
-        "kb": 2190.5,
-        "mtime": 1794952337
-      },
-      {
-        "rel": "PoFootball/SCREENSHOTS/new_features/gif_02_pursuit_breakaway.gif",
-        "ext": ".gif",
-        "kb": 2385.6,
-        "mtime": 1794952337
-      },
-      {
         "rel": "PoFootball/SCREENSHOTS/new_features/gif_03_weather_night_rain.gif",
         "ext": ".gif",
         "kb": 1617.9,
-        "mtime": 1794952337
+        "mtime": 1795635481
       },
       {
         "rel": "PoFootball/SCREENSHOTS/new_features/gif_04_highlight_vcam.gif",
         "ext": ".gif",
         "kb": 2137.6,
-        "mtime": 1794952337
+        "mtime": 1795635478
       },
       {
-        "rel": "PoFootball/SCREENSHOTS/new_features/02_pursuit_surround.png",
-        "ext": ".png",
-        "kb": 606.9,
-        "mtime": 1794952337
+        "rel": "PoFootball/SCREENSHOTS/new_features/gif_01_dropback_separation.gif",
+        "ext": ".gif",
+        "kb": 2190.5,
+        "mtime": 1795635475
       },
       {
-        "rel": "PoFootball/SCREENSHOTS/new_features/03_weather_night_rain.png",
-        "ext": ".png",
-        "kb": 466.5,
-        "mtime": 1794952337
+        "rel": "PoFootball/SCREENSHOTS/new_features/gif_02_pursuit_breakaway.gif",
+        "ext": ".gif",
+        "kb": 2385.6,
+        "mtime": 1795635475
       },
       {
-        "rel": "PoFootball/SCREENSHOTS/new_features/04_debug_telemetry.png",
+        "rel": "PoFootball/SCREENSHOTS/ui_before/5_game_final_16x9.png",
         "ext": ".png",
-        "kb": 404.3,
-        "mtime": 1794952337
+        "kb": 828.4,
+        "mtime": 1795635498
       },
       {
-        "rel": "PoFootball/SCREENSHOTS/new_features/05_highlight_vcam.png",
+        "rel": "PoFootball/SCREENSHOTS/ui_wip1/2_menu_settings_16x9.png",
         "ext": ".png",
-        "kb": 468.5,
-        "mtime": 1794952337
+        "kb": 81.5,
+        "mtime": 1795635498
       },
       {
-        "rel": "PoFootball/SCREENSHOTS/new_features/annotated_01_separation_cinemachine.png",
+        "rel": "PoFootball/SCREENSHOTS/ui_wip1/2_menu_settings_18x9.png",
         "ext": ".png",
-        "kb": 406.6,
-        "mtime": 1794952337
+        "kb": 85.7,
+        "mtime": 1795635498
       },
       {
-        "rel": "PoFootball/SCREENSHOTS/new_features/annotated_02_pursuit_surround.png",
+        "rel": "PoFootball/SCREENSHOTS/ui_wip1/2_menu_settings_19.5x9.png",
         "ext": ".png",
-        "kb": 507.2,
-        "mtime": 1794952337
+        "kb": 89.0,
+        "mtime": 1795635498
       },
       {
-        "rel": "PoFootball/SCREENSHOTS/new_features/annotated_03_weather_night_rain.png",
+        "rel": "PoFootball/SCREENSHOTS/ui_wip1/5b_game_final_scoring_16x9.png",
         "ext": ".png",
-        "kb": 372.7,
-        "mtime": 1794952337
+        "kb": 766.8,
+        "mtime": 1795635498
       },
       {
-        "rel": "PoFootball/SCREENSHOTS/new_features/annotated_04_debug_telemetry.png",
+        "rel": "PoFootball/SCREENSHOTS/ui_wip1/5b_game_final_scoring_20x9.png",
         "ext": ".png",
-        "kb": 333.9,
-        "mtime": 1794952337
+        "kb": 1129.5,
+        "mtime": 1795635498
+      },
+      {
+        "rel": "PoFootball/SCREENSHOTS/ui_wip1/5_game_final_16x9.png",
+        "ext": ".png",
+        "kb": 781.7,
+        "mtime": 1795635498
+      },
+      {
+        "rel": "PoFootball/SCREENSHOTS/ui_wip1/5_game_final_19.5x9.png",
+        "ext": ".png",
+        "kb": 1104.8,
+        "mtime": 1795635498
       }
     ]
   },
@@ -2275,7 +2250,7 @@
         }
       ]
     },
-    "onnx_total_found": 30,
+    "onnx_total_found": 25,
     "onnx_shipped_count": 25,
     "onnx_samples": [
       {
@@ -2627,7 +2602,7 @@
     "mjcf_count": 118,
     "mjcf_samples": [
       {
-        "rel": "PoHillKing/training/assets/brawler/brawler_mjx.xml",
+        "rel": "PoHillKing/Training/assets/brawler/brawler_mjx.xml",
         "bodies": 30,
         "joints_total": 46,
         "free_joints": 0,
@@ -2636,7 +2611,7 @@
         "timestep": null
       },
       {
-        "rel": "PoHillKing/training/assets/brawler/scene_flat_1p.xml",
+        "rel": "PoHillKing/Training/assets/brawler/scene_flat_1p.xml",
         "bodies": 34,
         "joints_total": 46,
         "free_joints": 0,
@@ -2645,7 +2620,7 @@
         "timestep": "0.002"
       },
       {
-        "rel": "PoHillKing/training/assets/brawler/scene_flat_1p_train.xml",
+        "rel": "PoHillKing/Training/assets/brawler/scene_flat_1p_train.xml",
         "bodies": 34,
         "joints_total": 51,
         "free_joints": 5,
@@ -2654,7 +2629,7 @@
         "timestep": null
       },
       {
-        "rel": "PoHillKing/training/assets/brawler/scene_flat_1p_unity.xml",
+        "rel": "PoHillKing/Training/assets/brawler/scene_flat_1p_unity.xml",
         "bodies": 34,
         "joints_total": 51,
         "free_joints": 5,
@@ -2663,7 +2638,7 @@
         "timestep": null
       },
       {
-        "rel": "PoHillKing/training/assets/brawler/scene_koth_1p.xml",
+        "rel": "PoHillKing/Training/assets/brawler/scene_koth_1p.xml",
         "bodies": 34,
         "joints_total": 46,
         "free_joints": 0,
@@ -2672,7 +2647,7 @@
         "timestep": "0.002"
       },
       {
-        "rel": "PoHillKing/training/assets/brawler/scene_koth_1p_train.xml",
+        "rel": "PoHillKing/Training/assets/brawler/scene_koth_1p_train.xml",
         "bodies": 34,
         "joints_total": 51,
         "free_joints": 5,
@@ -2681,7 +2656,7 @@
         "timestep": null
       },
       {
-        "rel": "PoHillKing/training/assets/brawler/scene_koth_1p_unity.xml",
+        "rel": "PoHillKing/Training/assets/brawler/scene_koth_1p_unity.xml",
         "bodies": 34,
         "joints_total": 51,
         "free_joints": 5,
@@ -2690,7 +2665,7 @@
         "timestep": null
       },
       {
-        "rel": "PoHillKing/training/assets/brawler/scene_koth_2p.xml",
+        "rel": "PoHillKing/Training/assets/brawler/scene_koth_2p.xml",
         "bodies": 64,
         "joints_total": 75,
         "free_joints": 0,
@@ -2699,7 +2674,7 @@
         "timestep": "0.002"
       },
       {
-        "rel": "PoHillKing/training/assets/brawler/scene_koth_2p_train.xml",
+        "rel": "PoHillKing/Training/assets/brawler/scene_koth_2p_train.xml",
         "bodies": 64,
         "joints_total": 81,
         "free_joints": 6,
@@ -2708,7 +2683,7 @@
         "timestep": null
       },
       {
-        "rel": "PoHillKing/training/assets/brawler/scene_koth_2p_unity.xml",
+        "rel": "PoHillKing/Training/assets/brawler/scene_koth_2p_unity.xml",
         "bodies": 64,
         "joints_total": 81,
         "free_joints": 6,
@@ -2719,80 +2694,80 @@
     ],
     "yaml_configs": [],
     "reward_configs": [
-      "PoHillKing/training/config/reward_penalties.json"
+      "PoHillKing/Training/config/reward_penalties.json"
     ],
     "visuals": [
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/after-diag-1366.png",
+        "rel": "PoHillKing/SCREENSHOTS/clean-261021/after_settings_0.png",
         "ext": ".png",
-        "kb": 21.3,
-        "mtime": 1795527992
+        "kb": 1748.0,
+        "mtime": 1795635587
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/after-diag-390.png",
+        "rel": "PoHillKing/SCREENSHOTS/clean-261021/after_settings_1.png",
         "ext": ".png",
-        "kb": 17.3,
-        "mtime": 1795527992
+        "kb": 1764.5,
+        "mtime": 1795635587
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/after-game-1366.png",
+        "rel": "PoHillKing/SCREENSHOTS/clean-261021/after_settings_3.png",
         "ext": ".png",
-        "kb": 203.9,
-        "mtime": 1795527992
+        "kb": 1676.2,
+        "mtime": 1795635587
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/after-game-390.png",
+        "rel": "PoHillKing/SCREENSHOTS/clean-261021/before_settings_0.png",
         "ext": ".png",
-        "kb": 57.3,
-        "mtime": 1795527992
+        "kb": 2170.9,
+        "mtime": 1795635587
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/before-diag-1366.png",
+        "rel": "PoHillKing/SCREENSHOTS/clean-261021/before_settings_1.png",
         "ext": ".png",
-        "kb": 21.4,
-        "mtime": 1795527992
+        "kb": 2166.1,
+        "mtime": 1795635587
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/before-diag-390.png",
+        "rel": "PoHillKing/SCREENSHOTS/clean-261021/before_settings_3.png",
         "ext": ".png",
-        "kb": 17.3,
-        "mtime": 1795527992
+        "kb": 2136.0,
+        "mtime": 1795635587
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/before-game-1366.png",
+        "rel": "PoHillKing/SCREENSHOTS/clean-261021/hill_advanced.png",
         "ext": ".png",
-        "kb": 218.7,
-        "mtime": 1795527992
+        "kb": 1691.0,
+        "mtime": 1795635587
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/before-game-390.png",
+        "rel": "PoHillKing/SCREENSHOTS/clean-261021/hill_play.png",
         "ext": ".png",
-        "kb": 65.5,
-        "mtime": 1795527992
+        "kb": 1842.6,
+        "mtime": 1795635587
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/side-by-side.png",
+        "rel": "PoHillKing/SCREENSHOTS/collision-261019/g1_rest.png",
         "ext": ".png",
-        "kb": 240.4,
-        "mtime": 1795527992
+        "kb": 24.1,
+        "mtime": 1795635587
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/archive/mountain_ejection.png",
+        "rel": "PoHillKing/SCREENSHOTS/collision-261019/g1_tpose.png",
         "ext": ".png",
-        "kb": 5202.0,
-        "mtime": 1794757586
+        "kb": 23.4,
+        "mtime": 1795635587
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/archive/mountain_menu.png",
+        "rel": "PoHillKing/SCREENSHOTS/collision-261019/kim_rest.png",
         "ext": ".png",
-        "kb": 3580.3,
-        "mtime": 1794757586
+        "kb": 32.0,
+        "mtime": 1795635587
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/archive/mountain_overview.png",
+        "rel": "PoHillKing/SCREENSHOTS/collision-261019/kim_tpose.png",
         "ext": ".png",
-        "kb": 1329.0,
-        "mtime": 1794757586
+        "kb": 30.1,
+        "mtime": 1795635587
       }
     ]
   },
@@ -3355,80 +3330,80 @@
     ],
     "yaml_configs": [],
     "reward_configs": [
-      "PoOlympic/training/config/reward_penalties.json"
+      "PoOlympic/Training/config/reward_penalties.json"
     ],
     "visuals": [
       {
-        "rel": "PoOlympic/SCREENSHOTS/events_roster_after_assets.png",
+        "rel": "PoOlympic/parity/ui/shadows/phone_before_1.png",
         "ext": ".png",
-        "kb": 437.1,
-        "mtime": 1795387546
+        "kb": 1905.0,
+        "mtime": 1795635785
+      },
+      {
+        "rel": "PoOlympic/parity/ui/shadows/phone_before_2.png",
+        "ext": ".png",
+        "kb": 1698.9,
+        "mtime": 1795635785
+      },
+      {
+        "rel": "PoOlympic/parity/tensorboard/crawl_v3_track_lin.png",
+        "ext": ".png",
+        "kb": 20.2,
+        "mtime": 1795635784
+      },
+      {
+        "rel": "PoOlympic/parity/tensorboard/test2.png",
+        "ext": ".png",
+        "kb": 161.7,
+        "mtime": 1795635784
       },
       {
         "rel": "PoOlympic/parity/tensorboard/zcrawl_v3_hands_down.png",
         "ext": ".png",
         "kb": 22.6,
-        "mtime": 1794757738
+        "mtime": 1795635784
       },
       {
         "rel": "PoOlympic/parity/tensorboard/zcrawl_v3_progress.png",
         "ext": ".png",
         "kb": 23.3,
-        "mtime": 1794757738
+        "mtime": 1795635784
       },
       {
         "rel": "PoOlympic/parity/tensorboard/zcrawl_v3_track_yaw.png",
         "ext": ".png",
         "kb": 20.6,
-        "mtime": 1794757738
-      },
-      {
-        "rel": "PoOlympic/parity/ui/fx_menu_before_after.png",
-        "ext": ".png",
-        "kb": 773.1,
-        "mtime": 1794757738
+        "mtime": 1795635784
       },
       {
         "rel": "PoOlympic/parity/ui/menu_after.png",
         "ext": ".png",
         "kb": 69.7,
-        "mtime": 1794757738
+        "mtime": 1795635784
       },
       {
         "rel": "PoOlympic/parity/ui/menu_allfours_before_after.png",
         "ext": ".png",
         "kb": 96.5,
-        "mtime": 1794757738
+        "mtime": 1795635784
       },
       {
         "rel": "PoOlympic/parity/ui/menu_before.png",
         "ext": ".png",
         "kb": 69.7,
-        "mtime": 1794757738
-      },
-      {
-        "rel": "PoOlympic/parity/ui/menu_gauntlet_before_after.png",
-        "ext": ".png",
-        "kb": 514.5,
-        "mtime": 1794757738
-      },
-      {
-        "rel": "PoOlympic/parity/ui/series_observe_1.png",
-        "ext": ".png",
-        "kb": 1566.2,
-        "mtime": 1794757738
+        "mtime": 1795635784
       },
       {
         "rel": "PoOlympic/parity/ui/series_observe_final.png",
         "ext": ".png",
         "kb": 267.7,
-        "mtime": 1794757738
+        "mtime": 1795635784
       },
       {
-        "rel": "PoOlympic/parity/ui/after/dock_pedestal_result.png",
+        "rel": "PoOlympic/parity/ui/after/fx_menu.png",
         "ext": ".png",
-        "kb": 1132.1,
-        "mtime": 1794757738
+        "kb": 289.9,
+        "mtime": 1795635784
       }
     ]
   },
@@ -3721,7 +3696,7 @@
         ]
       }
     ],
-    "mjcf_count": 16,
+    "mjcf_count": 15,
     "mjcf_samples": [
       {
         "rel": "PoRaceUnreal/docs/parity/unity_generated.xml",
@@ -3731,15 +3706,6 @@
         "actuated_joints": 12,
         "actuators": 12,
         "timestep": "0.004"
-      },
-      {
-        "rel": "PoRaceUnreal/Plugins/UnrealRoboticsLab/Content/TestData/issue72_includes/parent.xml",
-        "bodies": 1,
-        "joints_total": 1,
-        "free_joints": 1,
-        "actuated_joints": 0,
-        "actuators": 0,
-        "timestep": null
       },
       {
         "rel": "PoRaceUnreal/training/assets/go2/go2_mjx.xml",
@@ -3812,86 +3778,93 @@
         "actuated_joints": 16,
         "actuators": 12,
         "timestep": "0.004"
+      },
+      {
+        "rel": "PoRaceUnreal/training/models/unity_flat/g1/g1_unity.xml",
+        "bodies": 30,
+        "joints_total": 48,
+        "free_joints": 1,
+        "actuated_joints": 47,
+        "actuators": 29,
+        "timestep": null
       }
     ],
-    "yaml_configs": [
-      "PoRaceUnreal/Plugins/UnrealRoboticsLab/mkdocs.yml"
-    ],
+    "yaml_configs": [],
     "reward_configs": [
       "PoRaceUnreal/training/reward_config.json"
     ],
     "visuals": [
       {
-        "rel": "PoRaceUnreal/SCREENSHOTS/261124-v4-audit.png",
+        "rel": "PoRaceUnreal/docs/unity_screens/roster_after/menu_default_00_3s.png",
         "ext": ".png",
-        "kb": 311.5,
-        "mtime": 1795528012
+        "kb": 54.9,
+        "mtime": 1795635856
       },
       {
-        "rel": "PoRaceUnreal/SCREENSHOTS/261124-v4-audit/after_diag_1366x768.png",
+        "rel": "PoRaceUnreal/docs/unity_screens/roster_before/menu_00_3s.png",
         "ext": ".png",
-        "kb": 50.8,
-        "mtime": 1795528012
+        "kb": 50.4,
+        "mtime": 1795635856
       },
       {
-        "rel": "PoRaceUnreal/SCREENSHOTS/261124-v4-audit/after_diag_390x844.png",
+        "rel": "PoRaceUnreal/docs/unity_screens/zbuffer_fix/track_zbuffer_before_00_1.5s.png",
         "ext": ".png",
-        "kb": 66.4,
-        "mtime": 1795528012
+        "kb": 165.0,
+        "mtime": 1795635856
       },
       {
-        "rel": "PoRaceUnreal/SCREENSHOTS/261124-v4-audit/after_root_1366x768.png",
+        "rel": "PoRaceUnreal/docs/unity_screens/zbuffer_fix/track_zbuffer_before_00_3.5s.png",
         "ext": ".png",
-        "kb": 134.0,
-        "mtime": 1795528012
+        "kb": 158.5,
+        "mtime": 1795635856
       },
       {
-        "rel": "PoRaceUnreal/SCREENSHOTS/261124-v4-audit/after_root_390x844.png",
+        "rel": "PoRaceUnreal/docs/unity_screens/r3_before/shot_02_24s.png",
         "ext": ".png",
-        "kb": 104.5,
-        "mtime": 1795528012
+        "kb": 310.0,
+        "mtime": 1795635855
       },
       {
-        "rel": "PoRaceUnreal/SCREENSHOTS/261124-v4-audit/after_viewer_1366x768.png",
+        "rel": "PoRaceUnreal/docs/unity_screens/zbuffer_fix/track_zbuffer_after_00_5.5s.png",
         "ext": ".png",
-        "kb": 28.1,
-        "mtime": 1795528012
+        "kb": 315.5,
+        "mtime": 1795635855
       },
       {
-        "rel": "PoRaceUnreal/SCREENSHOTS/261124-v4-audit/after_viewer_390x844.png",
+        "rel": "PoRaceUnreal/docs/unity_screens/zbuffer_fix/track_zbuffer_before_00_5.5s.png",
         "ext": ".png",
-        "kb": 21.8,
-        "mtime": 1795528012
+        "kb": 320.8,
+        "mtime": 1795635855
       },
       {
-        "rel": "PoRaceUnreal/SCREENSHOTS/261124-v4-audit/before_diag_1366x768.png",
+        "rel": "PoRaceUnreal/docs/unity_screens/after/oval_07_70s.png",
         "ext": ".png",
-        "kb": 47.0,
-        "mtime": 1795528012
+        "kb": 150.6,
+        "mtime": 1795635846
       },
       {
-        "rel": "PoRaceUnreal/SCREENSHOTS/261124-v4-audit/before_diag_390x844.png",
+        "rel": "PoRaceUnreal/docs/unity_screens/after/sprint_00_12s.png",
         "ext": ".png",
-        "kb": 60.2,
-        "mtime": 1795528012
+        "kb": 158.3,
+        "mtime": 1795635846
       },
       {
-        "rel": "PoRaceUnreal/SCREENSHOTS/261124-v4-audit/before_root_1366x768.png",
+        "rel": "PoRaceUnreal/docs/unity_screens/after/sprint_01_33.5s.png",
         "ext": ".png",
-        "kb": 147.7,
-        "mtime": 1795528012
+        "kb": 135.6,
+        "mtime": 1795635846
       },
       {
-        "rel": "PoRaceUnreal/SCREENSHOTS/261124-v4-audit/before_root_390x844.png",
+        "rel": "PoRaceUnreal/docs/unity_screens/after_final/steeple_00_0.3s.png",
         "ext": ".png",
-        "kb": 97.1,
-        "mtime": 1795528012
+        "kb": 51.7,
+        "mtime": 1795635846
       },
       {
-        "rel": "PoRaceUnreal/SCREENSHOTS/v3/demo_after_450x800.png",
+        "rel": "PoRaceUnreal/docs/unity_screens/after_final/steeple_02_16s.png",
         "ext": ".png",
-        "kb": 387.9,
-        "mtime": 1795387564
+        "kb": 150.9,
+        "mtime": 1795635846
       }
     ]
   },
@@ -3948,101 +3921,9 @@
         }
       ]
     },
-    "onnx_total_found": 26,
-    "onnx_shipped_count": 25,
+    "onnx_total_found": 21,
+    "onnx_shipped_count": 21,
     "onnx_samples": [
-      {
-        "rel": "PoRobotTrain/logs/head_skills/staging/hold_centre_ndfcejs_/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 39.2,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              9
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              2
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/logs/level2_training/candidate/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 823.6,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              83
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              24
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/logs/level2_training/rsl_rl/r1_velocity/2026-11-21_15-55-03/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 825.0,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              83
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              1,
-              24
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/logs/unite/head/hold_centre_20261129_180408/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 920.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              131
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              28
-            ]
-          ]
-        ]
-      },
       {
         "rel": "PoRobotTrain/RobotControl/models/head_skills/glance_around/policy.onnx",
         "name": "policy.onnx",
@@ -4295,46 +4176,102 @@
             ]
           ]
         ]
+      },
+      {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/look_at/versions/v1/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 39.2,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              9
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              2
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/look_at/versions/v2/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 106.5,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              131
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              28
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/nod_yes/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 106.5,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              131
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              28
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/nod_yes/versions/v1/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 37.4,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              6
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              1
+            ]
+          ]
+        ]
       }
     ],
-    "mjcf_count": 11,
+    "mjcf_count": 7,
     "mjcf_samples": [
-      {
-        "rel": "PoRobotTrain/external/urlab_bridge/assets/robots/g1/g1_29dof_rev_1_0.xml",
-        "bodies": 30,
-        "joints_total": 31,
-        "free_joints": 1,
-        "actuated_joints": 30,
-        "actuators": 29,
-        "timestep": null
-      },
-      {
-        "rel": "PoRobotTrain/external/urlab_bridge/assets/robots/g1/g1_mjlab.xml",
-        "bodies": 30,
-        "joints_total": 30,
-        "free_joints": 1,
-        "actuated_joints": 29,
-        "actuators": 29,
-        "timestep": null
-      },
-      {
-        "rel": "PoRobotTrain/external/urlab_bridge/tests/fixtures/golden_scene.xml",
-        "bodies": 3,
-        "joints_total": 2,
-        "free_joints": 0,
-        "actuated_joints": 2,
-        "actuators": 2,
-        "timestep": "0.002"
-      },
-      {
-        "rel": "PoRobotTrain/external/urlab_bridge/tests/fixtures/golden_scene_alt.xml",
-        "bodies": 1,
-        "joints_total": 1,
-        "free_joints": 0,
-        "actuated_joints": 1,
-        "actuators": 1,
-        "timestep": "0.002"
-      },
       {
         "rel": "PoRobotTrain/UnrealProject/MJCF/r1_twin.xml",
         "bodies": 27,
@@ -4388,97 +4325,103 @@
         "actuated_joints": 27,
         "actuators": 26,
         "timestep": "0.005"
+      },
+      {
+        "rel": "PoRobotTrain/UnrealProject/MJCF/scene_stand_ue.xml",
+        "bodies": 28,
+        "joints_total": 28,
+        "free_joints": 1,
+        "actuated_joints": 27,
+        "actuators": 26,
+        "timestep": "0.005"
       }
     ],
     "yaml_configs": [
-      "PoRobotTrain/dist/r1_level0_upperbody_20261115_1610/deploy.yaml",
-      "PoRobotTrain/dist/r1_level0_upperbody_20261115_1610/r1_joint_map.yaml",
-      "PoRobotTrain/external/unitree_rl_mjlab/simulate/config.yaml",
-      "PoRobotTrain/logs/head_skills/staging/hold_centre_ndfcejs_/deploy.yaml",
-      "PoRobotTrain/logs/level2_training/candidate/deploy.yaml",
       "PoRobotTrain/RobotControl/configs/r1_joint_map.yaml",
       "PoRobotTrain/RobotControl/configs/sim_calibration.yaml",
       "PoRobotTrain/RobotControl/models/head_skills/glance_around/deploy.yaml",
       "PoRobotTrain/RobotControl/models/head_skills/hold_centre/deploy.yaml",
       "PoRobotTrain/RobotControl/models/head_skills/look_at/deploy.yaml",
       "PoRobotTrain/RobotControl/models/head_skills/nod_yes/deploy.yaml",
-      "PoRobotTrain/RobotControl/models/head_skills/shake_no/deploy.yaml"
+      "PoRobotTrain/RobotControl/models/head_skills/shake_no/deploy.yaml",
+      "PoRobotTrain/RobotControl/models/r1_level0_upperbody/deploy.yaml",
+      "PoRobotTrain/RobotControl/models/r1_role_stand/deploy.yaml"
     ],
     "reward_configs": [
       "PoRobotTrain/RobotControl/configs/reward_config.json"
     ],
     "visuals": [
       {
-        "rel": "PoRobotTrain/SCREENSHOTS/v4_after_unreal_overlay_policy_1600x900.png",
+        "rel": "PoRobotTrain/SCREENSHOTS/behaviour_panel_after_check_offline.png",
         "ext": ".png",
-        "kb": 1315.5,
-        "mtime": 1795528020
+        "kb": 1691.0,
+        "mtime": 1795635887
       },
       {
-        "rel": "PoRobotTrain/SCREENSHOTS/v4_audit_after_diag_1366x768.png",
+        "rel": "PoRobotTrain/SCREENSHOTS/behaviour_panel_after_click.png",
         "ext": ".png",
-        "kb": 73.3,
-        "mtime": 1795528020
+        "kb": 226.5,
+        "mtime": 1795635887
       },
       {
-        "rel": "PoRobotTrain/SCREENSHOTS/v4_audit_after_diag_390x844.png",
+        "rel": "PoRobotTrain/SCREENSHOTS/behaviour_panel_after_done.png",
         "ext": ".png",
-        "kb": 63.3,
-        "mtime": 1795528020
+        "kb": 1684.9,
+        "mtime": 1795635887
       },
       {
-        "rel": "PoRobotTrain/SCREENSHOTS/v4_audit_after_root_1366x768.png",
+        "rel": "PoRobotTrain/SCREENSHOTS/behaviour_panel_after_idle.png",
         "ext": ".png",
-        "kb": 94.3,
-        "mtime": 1795528020
+        "kb": 1649.6,
+        "mtime": 1795635887
       },
       {
-        "rel": "PoRobotTrain/SCREENSHOTS/v4_audit_after_root_390x844.png",
+        "rel": "PoRobotTrain/SCREENSHOTS/behaviour_panel_after_moving.png",
         "ext": ".png",
-        "kb": 57.3,
-        "mtime": 1795528020
+        "kb": 1678.0,
+        "mtime": 1795635887
       },
       {
-        "rel": "PoRobotTrain/SCREENSHOTS/v4_audit_after_skills_1366x768.png",
+        "rel": "PoRobotTrain/SCREENSHOTS/behaviour_panel_before.png",
         "ext": ".png",
-        "kb": 85.5,
-        "mtime": 1795528020
+        "kb": 1303.2,
+        "mtime": 1795635887
       },
       {
-        "rel": "PoRobotTrain/SCREENSHOTS/v4_audit_after_skills_390x844.png",
+        "rel": "PoRobotTrain/SCREENSHOTS/behaviour_panel_head_readout.png",
         "ext": ".png",
-        "kb": 51.5,
-        "mtime": 1795528020
+        "kb": 1660.8,
+        "mtime": 1795635887
       },
       {
-        "rel": "PoRobotTrain/SCREENSHOTS/v4_audit_before_diag_1366x768.png",
+        "rel": "PoRobotTrain/SCREENSHOTS/behaviour_panel_head_readout_idle.png",
         "ext": ".png",
-        "kb": 72.5,
-        "mtime": 1795528020
+        "kb": 2097.3,
+        "mtime": 1795635887
       },
       {
-        "rel": "PoRobotTrain/SCREENSHOTS/v4_audit_before_diag_390x844.png",
+        "rel": "PoRobotTrain/SCREENSHOTS/codedstand_back_1600x1000.png",
         "ext": ".png",
-        "kb": 62.9,
-        "mtime": 1795528020
+        "kb": 181.8,
+        "mtime": 1795635887
       },
       {
-        "rel": "PoRobotTrain/SCREENSHOTS/v4_audit_before_root_1366x768.png",
+        "rel": "PoRobotTrain/SCREENSHOTS/console_after_chat_1600x900.png",
         "ext": ".png",
-        "kb": 94.3,
-        "mtime": 1795528020
+        "kb": 142.7,
+        "mtime": 1795635887
       },
       {
-        "rel": "PoRobotTrain/SCREENSHOTS/v4_audit_before_root_390x844.png",
+        "rel": "PoRobotTrain/SCREENSHOTS/console_after_control_1600x900.png",
         "ext": ".png",
-        "kb": 57.3,
-        "mtime": 1795528020
+        "kb": 142.4,
+        "mtime": 1795635887
       },
       {
-        "rel": "PoRobotTrain/SCREENSHOTS/v4_audit_before_skills_1366x768.png",
+        "rel": "PoRobotTrain/SCREENSHOTS/console_after_control_450x800.png",
         "ext": ".png",
-        "kb": 85.5,
-        "mtime": 1795528020
+        "kb": 48.8,
+        "mtime": 1795635887
       }
     ]
   },
@@ -4535,7 +4478,7 @@
         }
       ]
     },
-    "onnx_total_found": 34,
+    "onnx_total_found": 30,
     "onnx_shipped_count": 30,
     "onnx_samples": [
       {
@@ -4982,17 +4925,8 @@
         ]
       }
     ],
-    "mjcf_count": 132,
+    "mjcf_count": 127,
     "mjcf_samples": [
-      {
-        "rel": "PoSlapUnreal/Plugins/UnrealRoboticsLab/Content/TestData/issue72_includes/parent.xml",
-        "bodies": 1,
-        "joints_total": 1,
-        "free_joints": 1,
-        "actuated_joints": 0,
-        "actuators": 0,
-        "timestep": null
-      },
       {
         "rel": "PoSlapUnreal/training/models/grandpa_loco.xml",
         "bodies": 18,
@@ -5073,86 +5007,93 @@
         "actuated_joints": 61,
         "actuators": 60,
         "timestep": "0.005"
+      },
+      {
+        "rel": "PoSlapUnreal/training/models/grandpa_vs_mom_arena_ue.xml",
+        "bodies": 34,
+        "joints_total": 63,
+        "free_joints": 2,
+        "actuated_joints": 61,
+        "actuators": 60,
+        "timestep": "0.005"
       }
     ],
-    "yaml_configs": [
-      "PoSlapUnreal/Plugins/UnrealRoboticsLab/mkdocs.yml"
-    ],
+    "yaml_configs": [],
     "reward_configs": [
       "PoSlapUnreal/training/configs/reward_config.json"
     ],
     "visuals": [
       {
-        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/gif_02_overnight_matt_l4.gif",
-        "ext": ".gif",
-        "kb": 859.5,
-        "mtime": 1795529425
-      },
-      {
         "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/gif_01_slap_impact_120fps.gif",
         "ext": ".gif",
         "kb": 1714.4,
-        "mtime": 1795529423
+        "mtime": 1795635902
       },
       {
-        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/ed_03_pie_unbroken_ann.jpg",
-        "ext": ".jpg",
-        "kb": 243.4,
-        "mtime": 1795529426
+        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/gif_02_overnight_matt_l4.gif",
+        "ext": ".gif",
+        "kb": 859.5,
+        "mtime": 1795635902
       },
       {
-        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/ann_01_overnight_matt_overlay.jpg",
-        "ext": ".jpg",
-        "kb": 165.6,
-        "mtime": 1795529425
-      },
-      {
-        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/ann_02_overnight_mom_tong.jpg",
-        "ext": ".jpg",
-        "kb": 178.9,
-        "mtime": 1795529425
-      },
-      {
-        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/ann_03_rules2_flinch_strike.jpg",
-        "ext": ".jpg",
-        "kb": 214.1,
-        "mtime": 1795529425
-      },
-      {
-        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/ann_04_replay_and_demo.jpg",
-        "ext": ".jpg",
-        "kb": 208.9,
-        "mtime": 1795529425
-      },
-      {
-        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/ann_05_tournament_league.jpg",
-        "ext": ".jpg",
-        "kb": 121.1,
-        "mtime": 1795529425
-      },
-      {
-        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/ed_01_gizmo_before_ann.jpg",
-        "ext": ".jpg",
-        "kb": 363.2,
-        "mtime": 1795529425
-      },
-      {
-        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/ed_02_gizmo_after_ann.jpg",
-        "ext": ".jpg",
-        "kb": 363.7,
-        "mtime": 1795529425
-      },
-      {
-        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/raw/editor/ed_02_gizmo_after.png",
+        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/raw/run1_events/scouting.png",
         "ext": ".png",
-        "kb": 3043.1,
-        "mtime": 1795529311
+        "kb": 496.5,
+        "mtime": 1795636074
       },
       {
-        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/raw/editor/ed_01_gizmo_before.png",
+        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/raw/run1_events/strike.png",
         "ext": ".png",
-        "kb": 3042.2,
-        "mtime": 1795529308
+        "kb": 479.9,
+        "mtime": 1795636074
+      },
+      {
+        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/raw/run3_momtong/mom_vs_tong_overlay.png",
+        "ext": ".png",
+        "kb": 495.0,
+        "mtime": 1795636074
+      },
+      {
+        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/raw/run3_momtong/tournament_menu.png",
+        "ext": ".png",
+        "kb": 84.0,
+        "mtime": 1795636074
+      },
+      {
+        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/raw/run1_events/tab.png",
+        "ext": ".png",
+        "kb": 557.4,
+        "mtime": 1795636073
+      },
+      {
+        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/raw/run2_burst/SlapBurst_00000000.png",
+        "ext": ".png",
+        "kb": 524.6,
+        "mtime": 1795636073
+      },
+      {
+        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/raw/run2_burst/SlapBurst_00100000.png",
+        "ext": ".png",
+        "kb": 511.4,
+        "mtime": 1795636073
+      },
+      {
+        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/raw/run2_burst/SlapBurst_00200000.png",
+        "ext": ".png",
+        "kb": 551.4,
+        "mtime": 1795636073
+      },
+      {
+        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/raw/run2_burst/SlapBurst_00300000.png",
+        "ext": ".png",
+        "kb": 530.1,
+        "mtime": 1795636073
+      },
+      {
+        "rel": "PoSlapUnreal/SCREENSHOTS/review-261124/raw/run2_burst/SlapBurst_00400000.png",
+        "ext": ".png",
+        "kb": 526.2,
+        "mtime": 1795636073
       }
     ]
   },
@@ -5934,73 +5875,73 @@
         "rel": "PoSoccer/SCREENSHOTS/20261117/gameplay_1v1_ai.gif",
         "ext": ".gif",
         "kb": 5027.5,
-        "mtime": 1795012041
+        "mtime": 1795636085
       },
       {
         "rel": "PoSoccer/SCREENSHOTS/20261117/gameplay_4v4_1p.gif",
         "ext": ".gif",
         "kb": 4312.2,
-        "mtime": 1795012041
+        "mtime": 1795636085
       },
       {
         "rel": "PoSoccer/SCREENSHOTS/20261117/gameplay_goal_replay.gif",
         "ext": ".gif",
         "kb": 3133.9,
-        "mtime": 1795012041
+        "mtime": 1795636085
       },
       {
         "rel": "PoSoccer/SCREENSHOTS/20261123_v4-audit/diag-1366-after.png",
         "ext": ".png",
         "kb": 18.6,
-        "mtime": 1795528033
+        "mtime": 1795636096
       },
       {
         "rel": "PoSoccer/SCREENSHOTS/20261123_v4-audit/diag-1366-before.png",
         "ext": ".png",
         "kb": 17.4,
-        "mtime": 1795528033
+        "mtime": 1795636096
       },
       {
         "rel": "PoSoccer/SCREENSHOTS/20261123_v4-audit/diag-390-after.png",
         "ext": ".png",
         "kb": 15.5,
-        "mtime": 1795528033
+        "mtime": 1795636096
       },
       {
         "rel": "PoSoccer/SCREENSHOTS/20261123_v4-audit/diag-390-before.png",
         "ext": ".png",
         "kb": 14.8,
-        "mtime": 1795528033
+        "mtime": 1795636096
       },
       {
         "rel": "PoSoccer/SCREENSHOTS/20261123_v4-audit/home-390-after.png",
         "ext": ".png",
         "kb": 27.8,
-        "mtime": 1795528033
-      },
-      {
-        "rel": "PoSoccer/SCREENSHOTS/20261123_v4-audit/v4-audit.png",
-        "ext": ".png",
-        "kb": 101.7,
-        "mtime": 1795528033
+        "mtime": 1795636096
       },
       {
         "rel": "PoSoccer/SCREENSHOTS/20261117/feat_01_menu.png",
         "ext": ".png",
         "kb": 271.1,
-        "mtime": 1795012044
+        "mtime": 1795636095
       },
       {
-        "rel": "PoSoccer/SCREENSHOTS/20261117/feat_02_intro_stadium.png",
+        "rel": "PoSoccer/SCREENSHOTS/20261117/feat_07_settings_sheet.png",
         "ext": ".png",
-        "kb": 473.9,
-        "mtime": 1795012044
+        "kb": 221.9,
+        "mtime": 1795636095
       },
       {
-        "rel": "PoSoccer/SCREENSHOTS/20261117/feat_03_shaders_shadows.png",
+        "rel": "PoSoccer/SCREENSHOTS/20261117/feat_09_goal_replay.png",
         "ext": ".png",
-        "kb": 462.6,
-        "mtime": 1795012044
+        "kb": 182.6,
+        "mtime": 1795636095
+      },
+      {
+        "rel": "PoSoccer/SCREENSHOTS/20261117/feat_10_end_panel.png",
+        "ext": ".png",
+        "kb": 297.9,
+        "mtime": 1795636095
       }
     ]
   },
@@ -6798,76 +6739,76 @@
     "reward_configs": [],
     "visuals": [
       {
-        "rel": "PoSumo/SCREENSHOTS/20261124_v4-audit/v4-audit.png",
-        "ext": ".png",
-        "kb": 100.7,
-        "mtime": 1795528037
-      },
-      {
-        "rel": "PoSumo/SCREENSHOTS/20261124_v4-audit/after/diag_1366x768.png",
-        "ext": ".png",
-        "kb": 17.0,
-        "mtime": 1795528037
-      },
-      {
-        "rel": "PoSumo/SCREENSHOTS/20261124_v4-audit/before/diag_1366x768.png",
-        "ext": ".png",
-        "kb": 15.0,
-        "mtime": 1795528037
-      },
-      {
         "rel": "PoSumo/docs/ui_reports/2026-11-10_bracket16/after_bout.jpg",
         "ext": ".jpg",
         "kb": 73.9,
-        "mtime": 1795291763
+        "mtime": 1795636117
       },
       {
         "rel": "PoSumo/docs/ui_reports/2026-11-10_bracket16/after_running.jpg",
         "ext": ".jpg",
         "kb": 77.5,
-        "mtime": 1795291763
+        "mtime": 1795636117
       },
       {
         "rel": "PoSumo/docs/ui_reports/2026-11-10_bracket16/after_seeding.jpg",
         "ext": ".jpg",
         "kb": 84.6,
-        "mtime": 1795291763
+        "mtime": 1795636117
       },
       {
         "rel": "PoSumo/docs/ui_reports/2026-11-10_bracket16/before_bracket_2026-10-04.jpg",
         "ext": ".jpg",
         "kb": 55.1,
-        "mtime": 1795291763
+        "mtime": 1795636117
       },
       {
         "rel": "PoSumo/docs/ui_review/arena_after_broadcast.jpg",
         "ext": ".jpg",
         "kb": 65.2,
-        "mtime": 1795291763
+        "mtime": 1795636117
       },
       {
         "rel": "PoSumo/docs/ui_review/arena_after_full.jpg",
         "ext": ".jpg",
         "kb": 63.7,
-        "mtime": 1795291763
+        "mtime": 1795636117
       },
       {
         "rel": "PoSumo/docs/ui_review/arena_after_minimal.jpg",
         "ext": ".jpg",
         "kb": 48.8,
-        "mtime": 1795291763
+        "mtime": 1795636117
       },
       {
         "rel": "PoSumo/docs/ui_review/arena_before.jpg",
         "ext": ".jpg",
         "kb": 68.5,
-        "mtime": 1795291763
+        "mtime": 1795636117
       },
       {
         "rel": "PoSumo/docs/ui_review/bracket_after.jpg",
         "ext": ".jpg",
         "kb": 55.1,
-        "mtime": 1795291763
+        "mtime": 1795636117
+      },
+      {
+        "rel": "PoSumo/docs/ui_review/bracket_before.jpg",
+        "ext": ".jpg",
+        "kb": 48.9,
+        "mtime": 1795636117
+      },
+      {
+        "rel": "PoSumo/docs/ui_review/debug_panel.jpg",
+        "ext": ".jpg",
+        "kb": 98.1,
+        "mtime": 1795636117
+      },
+      {
+        "rel": "PoSumo/docs/ui_review/settings_display.jpg",
+        "ext": ".jpg",
+        "kb": 64.7,
+        "mtime": 1795636117
       }
     ]
   }

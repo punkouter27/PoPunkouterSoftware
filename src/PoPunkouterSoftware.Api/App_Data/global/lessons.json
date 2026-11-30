@@ -1,5 +1,5 @@
 {
-"count": 704,
+"count": 698,
 "lessons": [
 {
 "repo": "PoBasketball",
@@ -689,114 +689,6 @@
 ],
 "tags": [
 "onnx"
-]
-},
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 121,
-"heading": "PoBoxUnreal roadmap \u203a 4. Boxing skills (app-specific, never portable)",
-"kind": "trap",
-"text": "**Exit:** a card with tier and skill kind recorded, registered as app-specific, and footwork brains unchanged.",
-"id": "2434054354c7a0",
-"repos": [
-"PoBoxUnreal"
-],
-"sources": [
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 121
-}
-],
-"tags": []
-},
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 151,
-"heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
-"kind": "trap",
-"text": "`PHYS_unitree_r1_a5_Query` was not created: UE 5.8's Python exposes no Physics Asset factory. The proxy has collision off and simulates nothing, so the substance of R33 holds, but the asset itself (and its automation check) is missing. It needs a small editor-module C++ call (`FPhysicsAssetUtils::CreateFromSkeletalMesh`).",
-"id": "eb1abcfffa5f9c",
-"repos": [
-"PoBoxUnreal"
-],
-"sources": [
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 151
-}
-],
-"tags": [
-"unity",
-"unreal",
-"python/env"
-]
-},
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 154,
-"heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
-"kind": "trap",
-"text": "Foot IK on the display mesh (cosmetic, \u2264 2 cm) is not implemented.",
-"id": "bfa1af3e6c4f9c",
-"repos": [
-"PoBoxUnreal"
-],
-"sources": [
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 154
-}
-],
-"tags": []
-},
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 155,
-"heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
-"kind": "trap",
-"text": "The proxy FBX carries a \u00d7100 scale on its `root` bone, from the Blender export's `FBX_SCALE_NONE`. The pose copy handles it, so R34 is 0.0000 mm, but re-exporting with `FBX_SCALE_ALL` would remove the special case.",
-"id": "72c5ff2efedace",
-"repos": [
-"PoBoxUnreal"
-],
-"sources": [
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 155
-}
-],
-"tags": [
-"onnx"
-]
-},
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 157,
-"heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
-"kind": "trap",
-"text": "Nothing is deployed: the first attempt has no web surface, and CI runs checks only.",
-"id": "8ce140c19252d6",
-"repos": [
-"PoBoxUnreal"
-],
-"sources": [
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 157
-}
-],
-"tags": [
-"ci/deploy"
 ]
 },
 {
@@ -2023,7 +1915,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 863,
+"line": 872,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**Client JSON is source-generated.** Every type the WASM client (de)serialises needs a `[JsonSerializable]` entry in [AppJsonContext.cs](../src/PoPunkouterSoftware.Client/AppJsonContext.cs). `PublishTrimmed` + `EnableTrimAnalyzer` are on for `.Client` with no `WarningsNotAsErrors` escape hatch, so reflection-based JSON fails the build.",
@@ -2035,7 +1927,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 863
+"line": 872
 }
 ],
 "tags": []
@@ -2043,7 +1935,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 867,
+"line": 876,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**The icon font is a SUBSET, and adding an icon means rebuilding it.** Radzen.Blazor ships the Material Symbols variable font (~3,600 glyphs, 1,068,920 bytes) and self-hosts it as family `\"Material Symbols\"`. This app draws about thirty of those glyphs, so [scripts/Build-IconFontSubset.py](../scripts/Build-IconFontSubset.py) builds `wwwroot/fonts/material-symbols-subset.woff2` (16,744 bytes, from the Radzen version pinned in `Directory.Packages.props` \u2014 the script used to take the \"newest\" cache folder by string sort, which picked 8.7.3) and `modern-ui.css` declares the family against that. **Material Symbols renders through LIGATURES** \u2014 the element's text is the icon's name \u2014 so a name mis",
@@ -2055,7 +1947,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 867
+"line": 876
 }
 ],
 "tags": []
@@ -2063,7 +1955,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 885,
+"line": 894,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**A `RadzenChart` over time needs a DATE category, not a formatted label.** Bound to strings, `RadzenCategoryAxis` draws one tick per category and honours neither `Step` nor `TickDistance` \u2014 30 day-labels on `/users` ran into each other and 90 were a solid grey band, through two attempts at thinning them from the markup. Give the axis `DateTime` values and a `FormatString`, and it thins its own ticks to the available width at every viewport with no breakpoint. `SignInTrendPoint.Day` is a `DateTime` for exactly this reason.",
@@ -2075,7 +1967,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 885
+"line": 894
 }
 ],
 "tags": []
@@ -2083,7 +1975,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 891,
+"line": 900,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**A page root that is `display: grid` needs `grid-template-columns: minmax(0, 1fr)`.** The default `auto` track is floored at the min-content width of its widest item, so one child with an intrinsic minimum \u2014 a `RadzenChart` with a legend \u2014 pushed `/users` to 441px inside a 390px viewport and every sibling stretched with it. **It does not show up as a horizontal scrollbar**: the overflow is clipped, `document.scrollWidth` stays exactly `clientWidth`, and the header, KPI tiles and card borders are simply cropped off the right. An E2E test that measures `scrollWidth` passes throughout. `Users_RostersRender_AndNothingOverflowsTheBody` therefore measures **element bounds**, excluding anything in",
@@ -2095,7 +1987,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 891
+"line": 900
 }
 ],
 "tags": [
@@ -2106,7 +1998,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 900,
+"line": 909,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**One application stylesheet.** `wwwroot/css/modern-ui.css` is the whole thing (plus `boot.css` for the pre-Blazor splash). It was a four-line aggregator over `modern-ui.base/.components/.responsive`; CSS `@import` is serial, so the split cost three extra round trips on the critical path and bought nothing a section comment does not. Order inside the file is load-bearing: tokens, then components that consume them, then breakpoint overrides.",
@@ -2118,7 +2010,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 900
+"line": 909
 }
 ],
 "tags": [
@@ -2128,7 +2020,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 905,
+"line": 914,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**Scoped CSS does not cross component boundaries.** Blazor stamps the scope attribute only on the owning component's own elements, so moving markup from a page into a child component silently kills every scoped rule that styled it. `AzureDashboard.razor.css` is written as `.azure-ops-page ::deep \u2026` for exactly that reason \u2014 keep **every** rule in that form, media-query overrides included. `::deep` also moves the scope attribute leftward, so mixing forms breaks specificity: `.azure-ops-page ::deep .x` compiles to `.azure-ops-page[b-id] .x` (0,3,0) while a bare `.x` compiles to `.x[b-id]` (0,2,0). Media queries add no specificity, so a bare override loses to its own base rule** and the layout ",
@@ -2140,7 +2032,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 905
+"line": 914
 }
 ],
 "tags": [
@@ -2150,7 +2042,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 915,
+"line": 924,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**A global rule that must beat a page-root scoped rule needs (0,2,1), not (0,2,0).** A page root such as `.azure-ops-page` carries a scoped rule compiling to `.azure-ops-page[b-hash]` \u2014 (0,2,0) \u2014 and `App.razor` loads `PoPunkouterSoftware.Client.styles.css` **after** `modern-ui.css`, so a global selector that merely ties loses the tie on document order. Prefix it with `html`. The removed phone pager learned this the hard way: its `display: block` lost to the scoped `display: grid`, the panes became grid rows a sixth of a screen tall painting over one another, and every E2E assertion that measured CONTENT still passed. Measure the rendered box.",
@@ -2162,7 +2054,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 915
+"line": 924
 }
 ],
 "tags": [
@@ -2173,7 +2065,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 922,
+"line": 931,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**The Integration fixture must hand back a developer's local report.** `TestWebApp` sets `App_Data/azure-full-report.json` aside, seeds its own, and restores on dispose. Its `Dispose(true)` runs TWICE (`WebApplicationFactory` reaches it from `DisposeAsync` and `Dispose`), and until 2026-11-03 the second pass deleted the real report the first had just put back \u2014 every test run wiped the local cache. It clears its fields before touching a file, and it never moves aside a seed it finds in place.",
@@ -2185,7 +2077,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 922
+"line": 931
 }
 ],
 "tags": [
@@ -2196,7 +2088,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 928,
+"line": 937,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**`Testing` is the hermetic switch.** It skips Key Vault entirely. Integration tests boot the real entry point via `WebApplicationFactory`, and collections run sequentially (`AssemblyInfo.cs`) because concurrent entry-point boots race.",
@@ -2208,7 +2100,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 928
+"line": 937
 }
 ],
 "tags": [
@@ -2218,7 +2110,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 931,
+"line": 940,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**UI tests must cover both viewports.** `PortfolioUiTests` drives every test at mobile-portrait (390\u00d7844) and desktop-landscape (1440\u00d71000) through the shared `Viewports` theory data. Visual parity is a hard rule, not a preference.",
@@ -2230,7 +2122,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 931
+"line": 940
 }
 ],
 "tags": [
@@ -2240,7 +2132,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 934,
+"line": 943,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**Screenshots are no longer captured; the app shows the last ones.** `screenshots.yml` was the only writer of the `app-screenshots` blob container (one PNG per host, plus PageSpeed scores) and was dropped on 2026-11-20 by the owner's choice, together with the PageSpeed score chips it fed (production never held a score: anonymous PageSpeed calls answered 429). `AppScreenshotStore` still reads the stored PNGs, so cards show the last captured picture and the home page says the pictures are no longer updated; a new app shows its placeholder. In-process capture (Playwright) was removed on 2026-11-07 and must not come back: the F1 sandbox has no Chromium (an install once filled the worker disk and",
@@ -2252,7 +2144,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 934
+"line": 943
 }
 ],
 "tags": []
@@ -3576,6 +3468,102 @@
 ],
 "tags": [
 "unreal"
+]
+},
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 46,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx)",
+"kind": "trap",
+"text": "[ ] `gantry` - hanging, feet off the floor.",
+"id": "bddbd45ca10d9c",
+"repos": [
+"PoRobotTrain"
+],
+"sources": [
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 46
+}
+],
+"tags": [
+"onnx",
+"training",
+"ci/deploy"
+]
+},
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 47,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx)",
+"kind": "trap",
+"text": "[ ] `low_gain` - reduced gains, ready to cut power.",
+"id": "43c93c73bfdfac",
+"repos": [
+"PoRobotTrain"
+],
+"sources": [
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 47
+}
+],
+"tags": [
+"onnx",
+"training",
+"ci/deploy"
+]
+},
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 48,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx)",
+"kind": "trap",
+"text": "[ ] `supported_floor` - feet down, harness or spotter taking the load.",
+"id": "5f2eae20fdefa8",
+"repos": [
+"PoRobotTrain"
+],
+"sources": [
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 48
+}
+],
+"tags": [
+"onnx",
+"training",
+"ci/deploy"
+]
+},
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 49,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx)",
+"kind": "trap",
+"text": "[ ] `free` - only after every stage above passed, in order.",
+"id": "d7110cdcf73e72",
+"repos": [
+"PoRobotTrain"
+],
+"sources": [
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 49
+}
+],
+"tags": [
+"onnx",
+"training",
+"ci/deploy"
 ]
 },
 {
@@ -7133,6 +7121,34 @@
 "tags": []
 },
 {
+"repo": "PoBasketball",
+"file": "PoBasketball/AGENTS.md",
+"line": 265,
+"heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
+"kind": "rule",
+"text": "**Direction: this whole repo moves onto UNITE.** Owner direction (2026-11-30): every Po RL repo ends up fully on UNITE, not only its new runs. Whenever you touch training here, move it a step along `RULES.md` section 5 (Part 1 contract lock, Part 2 interface and export guard, Part 3 runtime refusal, Part 5 legacy registry), and retrain a grandfathered brain the UNITE way the next time it needs work. `/global/queue` on PoPunkouterSoftware tags every training job UNITE or legacy; the goal is no legacy jobs left.",
+"id": "811322204d6e9e",
+"repos": [
+"PoBasketball",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketball",
+"file": "PoBasketball/AGENTS.md",
+"line": 265
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 292
+}
+],
+"tags": [
+"onnx"
+]
+},
+{
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
 "line": 156,
@@ -8697,136 +8713,6 @@
 ]
 },
 {
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 9,
-"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
-"kind": "rule",
-"text": "**master only**, one CI workflow (`.github/workflows/deploy.yml`) on GitHub-hosted runners. Do not commit, push, start training longer than 15 minutes, or use GCP without an explicit ask from the owner.",
-"id": "a970b889470c19",
-"repos": [
-"PoBoxUnreal"
-],
-"sources": [
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 9
-}
-],
-"tags": [
-"ci/deploy",
-"git"
-]
-},
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 11,
-"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
-"kind": "rule",
-"text": "**Repos share no code.** UNITE is read at `../PoPunkouterSoftware/docs/unite` (never copied, never imported; its tools are only shelled out to). Third-party plugins are vendored: URLab via `Scripts/setup_urlab.ps1` (upstream `efbc5e2` + `Plugins/urlab_pobox.patch`).",
-"id": "6a92ae8a209476",
-"repos": [
-"PoBoxUnreal"
-],
-"sources": [
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 11
-}
-],
-"tags": [
-"unreal",
-"windows"
-]
-},
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 14,
-"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
-"kind": "rule",
-"text": "**Evidence for every claim**: `file:line`, or a command and its output. PASS / FAIL / N/A / NOT VERIFIED. Flaky is FAIL.",
-"id": "72e64455ec57c1",
-"repos": [
-"PoBoxUnreal"
-],
-"sources": [
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 14
-}
-],
-"tags": []
-},
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 15,
-"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
-"kind": "rule",
-"text": "**Screenshots** come from the engine render or a window-only capture, never a desktop grab. They go in `SCREENSHOTS/`.",
-"id": "8d8db6aec43edf",
-"repos": [
-"PoBoxUnreal"
-],
-"sources": [
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 15
-}
-],
-"tags": []
-},
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 16,
-"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
-"kind": "rule",
-"text": "**Home corners** (fleet rule): title upper-left, settings gear upper-right (no sign-in, so no email corner), version `YYMMDD` lower-right; `/diag` is the in-game status panel (Tab / F1).",
-"id": "93d0056490a2c6",
-"repos": [
-"PoBoxUnreal"
-],
-"sources": [
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 16
-}
-],
-"tags": []
-},
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 18,
-"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
-"kind": "rule",
-"text": "**The physical robot**: this app never sends a command to the robot and never copies an `.onnx` onto it. A brain reaches the R1 only through PoRobotTrain's deploy gate (R43). The virtual and the physical R1 must match; close gaps by measurement (weighing, `calibrate_sim.py`, `sim_real_diff`), never by copying another model's numbers.",
-"id": "6662633be296bb",
-"repos": [
-"PoBoxUnreal"
-],
-"sources": [
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 18
-}
-],
-"tags": [
-"onnx",
-"training",
-"ci/deploy"
-]
-},
-{
 "repo": "PoFootball",
 "file": "PoFootball/AGENTS.md",
 "line": 8,
@@ -9105,7 +8991,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 29,
+"line": 31,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 1. Naming",
 "kind": "rule",
 "text": "`Assets/_Project/RL_Models/<Name>_v<NN>/` \u2014 `.onnx`, `*_Character.asset`, `MANIFEST.md`.",
@@ -9117,7 +9003,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 29
+"line": 31
 }
 ],
 "tags": [
@@ -9129,7 +9015,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 30,
+"line": 32,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 1. Naming",
 "kind": "rule",
 "text": "Four script prefixes, each matching its folder (`Assets/_Project/Agents/{Agent,Sensor,Reward}`, `Assets/_Project/Core/Systems`, `Assets/_Project/UI/View`): `Agent_`, `Sensor_`, `Reward_`, `Systems_` (referees, presentation, UI \u2014 the largest). `Assets/_Project/Core/Editor/` follows the same folder-matching rule: everything there is `Editor_`, and every menu item hangs off the single root `Tools/PoFootball/`.",
@@ -9141,7 +9027,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 30
+"line": 32
 }
 ],
 "tags": [
@@ -9153,7 +9039,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 35,
+"line": 37,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 1. Naming",
 "kind": "rule",
 "text": "Scenes `SCN_`; training `SCN_TRAIN_<NAME>`, no suffixes. Envs `Builds/<Name>Env/`; configs `<Name><Phase><NN>.yaml` paired 1:1 with run-id `<name>_<phase><nn>`.",
@@ -9165,51 +9051,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 35
-}
-],
-"tags": [
-"ml-agents"
-]
-},
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 39,
-"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 2. Physics & Biomechanics",
-"kind": "rule",
-"text": "Earth gravity (\u22129.81), SI units, realistic friction, deterministic execution.",
-"id": "5284cdedeb02cb",
-"repos": [
-"PoFootball"
-],
-"sources": [
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 39
-}
-],
-"tags": [
-"ml-agents"
-]
-},
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 40,
-"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 2. Physics & Biomechanics",
-"kind": "rule",
-"text": "Actions apply only in `FixedUpdate`. Lock \u0394t = 0.02 s and solver iterations \u2014 an override silently changes the dynamics every brain was fitted against.",
-"id": "dc3e8b91910f31",
-"repos": [
-"PoFootball"
-],
-"sources": [
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 40
+"line": 37
 }
 ],
 "tags": [
@@ -9222,8 +9064,8 @@
 "line": 41,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 2. Physics & Biomechanics",
 "kind": "rule",
-"text": "Normalize actions to [\u22121, 1], scaled to real joint limits and DoF.",
-"id": "eb565a9d8c24a7",
+"text": "Earth gravity (\u22129.81), SI units, realistic friction, deterministic execution.",
+"id": "5284cdedeb02cb",
 "repos": [
 "PoFootball"
 ],
@@ -9235,8 +9077,7 @@
 }
 ],
 "tags": [
-"ml-agents",
-"training"
+"ml-agents"
 ]
 },
 {
@@ -9245,8 +9086,8 @@
 "line": 42,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 2. Physics & Biomechanics",
 "kind": "rule",
-"text": "Fatigue reads load from **applied torque, not the action vector** \u2014 isometric bracing is a near-zero action at near-maximum torque. Clear it on reset *before* restoring motors.",
-"id": "a0956db50739e8",
+"text": "Actions apply only in `FixedUpdate`. Lock \u0394t = 0.02 s and solver iterations \u2014 an override silently changes the dynamics every brain was fitted against.",
+"id": "dc3e8b91910f31",
 "repos": [
 "PoFootball"
 ],
@@ -9267,8 +9108,8 @@
 "line": 43,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 2. Physics & Biomechanics",
 "kind": "rule",
-"text": "Anchors derive from segment lengths \u2014 move a segment, everything above it moves.",
-"id": "11d958af9147be",
+"text": "Normalize actions to [\u22121, 1], scaled to real joint limits and DoF.",
+"id": "eb565a9d8c24a7",
 "repos": [
 "PoFootball"
 ],
@@ -9280,7 +9121,8 @@
 }
 ],
 "tags": [
-"ml-agents"
+"ml-agents",
+"training"
 ]
 },
 {
@@ -9289,8 +9131,8 @@
 "line": 44,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 2. Physics & Biomechanics",
 "kind": "rule",
-"text": "Verify joint ranges **parent-local**: gravity off, the body counter-rotates and a world-space test reads drift. Measure the `jointAngle` sign.",
-"id": "b57ca70d6e60cc",
+"text": "Fatigue reads load from **applied torque, not the action vector** \u2014 isometric bracing is a near-zero action at near-maximum torque. Clear it on reset *before* restoring motors.",
+"id": "a0956db50739e8",
 "repos": [
 "PoFootball"
 ],
@@ -9302,6 +9144,50 @@
 }
 ],
 "tags": [
+"ml-agents"
+]
+},
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 45,
+"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 2. Physics & Biomechanics",
+"kind": "rule",
+"text": "Anchors derive from segment lengths \u2014 move a segment, everything above it moves.",
+"id": "11d958af9147be",
+"repos": [
+"PoFootball"
+],
+"sources": [
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 45
+}
+],
+"tags": [
+"ml-agents"
+]
+},
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 46,
+"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 2. Physics & Biomechanics",
+"kind": "rule",
+"text": "Verify joint ranges **parent-local**: gravity off, the body counter-rotates and a world-space test reads drift. Measure the `jointAngle` sign.",
+"id": "b57ca70d6e60cc",
+"repos": [
+"PoFootball"
+],
+"sources": [
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 46
+}
+],
+"tags": [
 "ml-agents",
 "testing"
 ]
@@ -9309,7 +9195,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 48,
+"line": 50,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 3. Display",
 "kind": "rule",
 "text": "UI Toolkit only \u2014 no UGUI, no IMGUI, no `.uxml`/`.uss`. Screens built from C# at runtime.",
@@ -9321,7 +9207,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 48
+"line": 50
 }
 ],
 "tags": [
@@ -9331,7 +9217,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 49,
+"line": 51,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 3. Display",
 "kind": "rule",
 "text": "Portrait 9:16 on phones (the browser build also fills 16:9), 60 FPS (`vSyncCount = 0` or `targetFrameRate` is ignored).",
@@ -9343,7 +9229,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 49
+"line": 51
 }
 ],
 "tags": [
@@ -9354,7 +9240,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 50,
+"line": 52,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 3. Display",
 "kind": "rule",
 "text": "**One status HUD, five corners, every player-facing screen** \u2014 title top-left, FPS top-centre, MENU top-right, DEBUG bottom-left, `Application.version` bottom-right. It is spawned by `Systems_StatusHudBootstrap`, not authored in the scenes, so the two screens cannot drift apart; `Systems_UiTheme.STATUS_BAR_HEIGHT` / `STATUS_FOOTER_HEIGHT` are the strips every other screen must offset by. The version stamp used to be top-left of `SCN_MENU` alone \u2014 it is bottom-right on both* screens now, which is more of what that rule was asking for, not less. Everything is on an inset layer, outside any ScrollView, and non-pickable but the two chips.",
@@ -9366,7 +9252,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 50
+"line": 52
 }
 ],
 "tags": [
@@ -9377,33 +9263,11 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 59,
+"line": 61,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 3. Display",
 "kind": "rule",
 "text": "The DEBUG sheet is written in **English, worst finding first** \u2014 what is wrong, how bad, what to do \u2014 not rows of instrument readings. The readings are under it.",
 "id": "2fbb7eee598648",
-"repos": [
-"PoFootball"
-],
-"sources": [
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 59
-}
-],
-"tags": [
-"ml-agents"
-]
-},
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 61,
-"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 3. Display",
-"kind": "rule",
-"text": "The DEBUG sheet opens from its chip, TAB, or a three-finger tap; its PHYSICS switch draws colliders, velocity, facing and fatigue on the field (`Systems_PhysicsDebugView`, debug builds, game scenes only).",
-"id": "61776c74f979cc",
 "repos": [
 "PoFootball"
 ],
@@ -9421,7 +9285,29 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 64,
+"line": 63,
+"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 3. Display",
+"kind": "rule",
+"text": "The DEBUG sheet opens from its chip, TAB, or a three-finger tap; its PHYSICS switch draws colliders, velocity, facing and fatigue on the field (`Systems_PhysicsDebugView`, debug builds, game scenes only).",
+"id": "61776c74f979cc",
+"repos": [
+"PoFootball"
+],
+"sources": [
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 63
+}
+],
+"tags": [
+"ml-agents"
+]
+},
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 66,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 3. Display",
 "kind": "rule",
 "text": "**Android Back** (the Escape key) closes the topmost sheet or reel, then takes the MENU chip's way out: two presses to abandon a live game, one to leave a finished one, two to close the app from the menu. One route, `Systems_StatusHudView.RouteBack`; a screen opts in with `HandleBack`.",
@@ -9433,7 +9319,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 64
+"line": 66
 }
 ],
 "tags": [
@@ -9443,7 +9329,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 68,
+"line": 70,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 3. Display",
 "kind": "rule",
 "text": "No control in the top 40% of the screen but the MENU chip (`Systems_UiTheme.REACH_EXEMPT_CLASS`). `Systems_AspectSweepTests` holds that, and no cut-off, overflowing or scrolling text, on five ratios from 16:9 to 21:9.",
@@ -9455,7 +9341,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 68
+"line": 70
 }
 ],
 "tags": [
@@ -9465,7 +9351,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 71,
+"line": 73,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 3. Display",
 "kind": "rule",
 "text": "The result screen is one sheet with three tabs \u2014 BOX SCORE, SCORING, HIGHLIGHTS.",
@@ -9477,7 +9363,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 71
+"line": 73
 }
 ],
 "tags": [
@@ -9487,7 +9373,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 72,
+"line": 74,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 3. Display",
 "kind": "rule",
 "text": "The panel scales on width \u2014 size against a live capture (*Tools \u2192 PoFootball \u2192 UI \u2192 Capture Screens (5 ratios)*).",
@@ -9499,7 +9385,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 72
+"line": 74
 }
 ],
 "tags": [
@@ -9509,7 +9395,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 76,
+"line": 78,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 4. MLOps",
 "kind": "rule",
 "text": "C# and Python `mlagents` versions must match; comms API version **equal** or the handshake is refused.",
@@ -9521,53 +9407,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 76
-}
-],
-"tags": [
-"ml-agents",
-"python/env"
-]
-},
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 78,
-"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 4. MLOps",
-"kind": "rule",
-"text": "Overwrite `.onnx` in place to preserve `.meta` GUIDs.",
-"id": "f29fd6ef4a6579",
-"repos": [
-"PoFootball"
-],
-"sources": [
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
 "line": 78
-}
-],
-"tags": [
-"onnx",
-"ml-agents"
-]
-},
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 79,
-"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 4. MLOps",
-"kind": "rule",
-"text": "Headless: `--env --no-graphics` + explicit `--base-port` (envs take consecutive ports; collisions hang). 4\u20138 envs, leaving cores for torch. `--num-envs` changes how experience is batched \u2014 record it.",
-"id": "3ceda128e0fbd9",
-"repos": [
-"PoFootball"
-],
-"sources": [
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 79
 }
 ],
 "tags": [
@@ -9581,8 +9421,8 @@
 "line": 80,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 4. MLOps",
 "kind": "rule",
-"text": "Telemetry over HTTP *and* `StatsRecorder` (`Agent_Telemetry`, a component on `/Systems` in `SCN_TRAIN_FOOTBALL` only). Kill TensorBoard before `--force`: it holds Windows handles and the wipe silently no-ops. Clean up trainer \u2192 envs \u2192 TensorBoard.",
-"id": "d90452651c6458",
+"text": "Overwrite `.onnx` in place to preserve `.meta` GUIDs.",
+"id": "f29fd6ef4a6579",
 "repos": [
 "PoFootball"
 ],
@@ -9594,8 +9434,8 @@
 }
 ],
 "tags": [
-"ml-agents",
-"windows"
+"onnx",
+"ml-agents"
 ]
 },
 {
@@ -9604,8 +9444,8 @@
 "line": 81,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 4. MLOps",
 "kind": "rule",
-"text": "**Judge self-play on ELO, not mean reward** \u2014 *when self-play is actually running*. It is not, in any `FootballBase` config from base05 onward, so there is no `Self-play/ELO` for those; judge them on `Call/Entropy` and the play mix. The reason [docs/TRAINING_NOTES_base05.md](docs/TRAINING_NOTES_base05.md) gives for removing it \u2014 that ML-Agents self-play cannot model two different behaviors playing each other \u2014 is **wrong**: `GhostTrainer` handles one behavior per team, and the official `StrikersVsGoalie.yaml` is exactly that with `poca`. `Training/FootballSelf01.yaml` switches it back on as an experiment against the `football_base19` baseline; its header has the settings, the likely real cau",
-"id": "870696c7c29880",
+"text": "Headless: `--env --no-graphics` + explicit `--base-port` (envs take consecutive ports; collisions hang). 4\u20138 envs, leaving cores for torch. `--num-envs` changes how experience is batched \u2014 record it.",
+"id": "3ceda128e0fbd9",
 "repos": [
 "PoFootball"
 ],
@@ -9618,13 +9458,59 @@
 ],
 "tags": [
 "ml-agents",
+"python/env"
+]
+},
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 82,
+"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 4. MLOps",
+"kind": "rule",
+"text": "Telemetry over HTTP *and* `StatsRecorder` (`Agent_Telemetry`, a component on `/Systems` in `SCN_TRAIN_FOOTBALL` only). Kill TensorBoard before `--force`: it holds Windows handles and the wipe silently no-ops. Clean up trainer \u2192 envs \u2192 TensorBoard.",
+"id": "d90452651c6458",
+"repos": [
+"PoFootball"
+],
+"sources": [
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 82
+}
+],
+"tags": [
+"ml-agents",
+"windows"
+]
+},
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 83,
+"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a 4. MLOps",
+"kind": "rule",
+"text": "**Judge self-play on ELO, not mean reward** \u2014 *when self-play is actually running*. It is not, in any `FootballBase` config from base05 onward, so there is no `Self-play/ELO` for those; judge them on `Call/Entropy` and the play mix. The reason [docs/TRAINING_NOTES_base05.md](docs/TRAINING_NOTES_base05.md) gives for removing it \u2014 that ML-Agents self-play cannot model two different behaviors playing each other \u2014 is **wrong**: `GhostTrainer` handles one behavior per team, and the official `StrikersVsGoalie.yaml` is exactly that with `poca`. `Training/FootballSelf01.yaml` switches it back on as an experiment against the `football_base19` baseline; its header has the settings, the likely real cau",
+"id": "870696c7c29880",
+"repos": [
+"PoFootball"
+],
+"sources": [
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 83
+}
+],
+"tags": [
+"ml-agents",
 "training"
 ]
 },
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 113,
+"line": 115,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a How these rules land in this repo",
 "kind": "rule",
 "text": "**`Training/FootballBase31.yaml` is the config to run** (run-id `football_base31`): every brain warm-started from Football_v04's own checkpoints (football_base28 at 100k), no reward change, so the realism line reads the latch alone.",
@@ -9636,7 +9522,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 113
+"line": 115
 }
 ],
 "tags": [
@@ -9647,7 +9533,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 116,
+"line": 118,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a How these rules land in this repo",
 "kind": "rule",
 "text": "**`Assets/_Project/RL_Models/Football_v04`** (football_base28 at 100k, revision 17) is in the brain table and passed 4 of 5 realism bands (rush 2.29 yd/carry), but the stamp refuses it in this revision 18 build. Revision 17's runs: base25-27 never threw; base28 threw (v04); base29/30 charged the fouler his own flag (`Reward_Terminal .OwnFouls`) and cut flags to ~3%, yet base30 FAILED realism at 2.4M and 4.3M (`results/football_base30/MANIFEST.md`). Revision 17 is promotable only from commit a48dc7b.",
@@ -9659,7 +9545,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 116
+"line": 118
 }
 ],
 "tags": [
@@ -9671,7 +9557,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 123,
+"line": 125,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a How these rules land in this repo",
 "kind": "rule",
 "text": "`Tools/run_unattended.py` now starts the trainer through a shim that re-enables CTRL+C: base30, launched from an agent's shell, inherited \"ignore CTRL+C\", trained 4 h past a watcher HALT and was killed without exporting. Its end-of-run realism check still needs the Editor (`--realism-in-editor`, or run `Tools/checkpoint_realism.py --in-editor` afterwards).",
@@ -9683,7 +9569,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 123
+"line": 125
 }
 ],
 "tags": [
@@ -9696,35 +9582,11 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 128,
+"line": 130,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a How these rules land in this repo",
 "kind": "rule",
 "text": "**`Assets/_Project/RL_Models/Football_v03`** (from `football_base22`, revision 16) is on disk and committed, is NOT in a brain table and FAILED the realism gate on all five bands.",
 "id": "74be945b96d643",
-"repos": [
-"PoFootball"
-],
-"sources": [
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 128
-}
-],
-"tags": [
-"ml-agents",
-"training",
-"git"
-]
-},
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 130,
-"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a How these rules land in this repo",
-"kind": "rule",
-"text": "A run from an older revision is promoted only from the commit it was trained at; [docs/CONTRACT_HISTORY.md](docs/CONTRACT_HISTORY.md) names each one.",
-"id": "12878c31d90368",
 "repos": [
 "PoFootball"
 ],
@@ -9737,17 +9599,18 @@
 ],
 "tags": [
 "ml-agents",
+"training",
 "git"
 ]
 },
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 444,
-"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Tooling",
+"line": 132,
+"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a How these rules land in this repo",
 "kind": "rule",
-"text": "`unity status` \u2014 is an Editor connected?",
-"id": "b78bfcf6aaa721",
+"text": "A run from an older revision is promoted only from the commit it was trained at; [docs/CONTRACT_HISTORY.md](docs/CONTRACT_HISTORY.md) names each one.",
+"id": "12878c31d90368",
 "repos": [
 "PoFootball"
 ],
@@ -9755,35 +9618,12 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 444
+"line": 132
 }
 ],
 "tags": [
-"unity",
-"ml-agents"
-]
-},
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 445,
-"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Tooling",
-"kind": "rule",
-"text": "`unity list` / `unity command` \u2014 tools the Pipeline package exposes.",
-"id": "40a16a75b500f7",
-"repos": [
-"PoFootball"
-],
-"sources": [
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 445
-}
-],
-"tags": [
-"unity",
-"ml-agents"
+"ml-agents",
+"git"
 ]
 },
 {
@@ -9792,8 +9632,8 @@
 "line": 446,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Tooling",
 "kind": "rule",
-"text": "`unity test` / `unity build` \u2014 batch-mode runs.",
-"id": "38cc4bf1e668f1",
+"text": "`unity status` \u2014 is an Editor connected?",
+"id": "b78bfcf6aaa721",
 "repos": [
 "PoFootball"
 ],
@@ -9806,6 +9646,52 @@
 ],
 "tags": [
 "unity",
+"ml-agents"
+]
+},
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 447,
+"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Tooling",
+"kind": "rule",
+"text": "`unity list` / `unity command` \u2014 tools the Pipeline package exposes.",
+"id": "40a16a75b500f7",
+"repos": [
+"PoFootball"
+],
+"sources": [
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 447
+}
+],
+"tags": [
+"unity",
+"ml-agents"
+]
+},
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 448,
+"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Tooling",
+"kind": "rule",
+"text": "`unity test` / `unity build` \u2014 batch-mode runs.",
+"id": "38cc4bf1e668f1",
+"repos": [
+"PoFootball"
+],
+"sources": [
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 448
+}
+],
+"tags": [
+"unity",
 "ml-agents",
 "testing"
 ]
@@ -9813,7 +9699,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 508,
+"line": 510,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Android release & Play internal testing \u203a Secrets live OUTSIDE the repo",
 "kind": "rule",
 "text": "`pofootball-upload.jks` \u2014 the upload key. **NOT CREATED YET.** Nothing has been uploaded to Play under this application id, so it is still safe to create; the moment it is, losing it means losing the ability to update the app. One command, and it must be run by a human because generating signing material is exactly the action an agent should not be doing unattended:",
@@ -9825,51 +9711,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 508
-}
-],
-"tags": [
-"ml-agents"
-]
-},
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 526,
-"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Android release & Play internal testing \u203a Secrets live OUTSIDE the repo",
-"kind": "rule",
-"text": "`pofootball-upload.pass` \u2014 the store/alias password, one line, no trailing newline.",
-"id": "18d211a803157a",
-"repos": [
-"PoFootball"
-],
-"sources": [
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 526
-}
-],
-"tags": [
-"ml-agents"
-]
-},
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 527,
-"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Android release & Play internal testing \u203a Secrets live OUTSIDE the repo",
-"kind": "rule",
-"text": "`pofootball-upload.pem` \u2014 the public cert, for Play App Signing.",
-"id": "ad091627cb8774",
-"repos": [
-"PoFootball"
-],
-"sources": [
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 527
+"line": 510
 }
 ],
 "tags": [
@@ -9882,8 +9724,8 @@
 "line": 528,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Android release & Play internal testing \u203a Secrets live OUTSIDE the repo",
 "kind": "rule",
-"text": "`pofootball-play-service-account.json` \u2014 NOT created yet; see the SETUP block at the top of `Tools/play_publish.py`.",
-"id": "f6f35a64a21e25",
+"text": "`pofootball-upload.pass` \u2014 the store/alias password, one line, no trailing newline.",
+"id": "18d211a803157a",
 "repos": [
 "PoFootball"
 ],
@@ -9901,7 +9743,51 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 580,
+"line": 529,
+"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Android release & Play internal testing \u203a Secrets live OUTSIDE the repo",
+"kind": "rule",
+"text": "`pofootball-upload.pem` \u2014 the public cert, for Play App Signing.",
+"id": "ad091627cb8774",
+"repos": [
+"PoFootball"
+],
+"sources": [
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 529
+}
+],
+"tags": [
+"ml-agents"
+]
+},
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 530,
+"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Android release & Play internal testing \u203a Secrets live OUTSIDE the repo",
+"kind": "rule",
+"text": "`pofootball-play-service-account.json` \u2014 NOT created yet; see the SETUP block at the top of `Tools/play_publish.py`.",
+"id": "f6f35a64a21e25",
+"repos": [
+"PoFootball"
+],
+"sources": [
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 530
+}
+],
+"tags": [
+"ml-agents"
+]
+},
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 582,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Android release & Play internal testing \u203a What still needs a human in a browser",
 "kind": "rule",
 "text": "Play Console \u2192 Create app, with the application id above.",
@@ -9913,29 +9799,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 580
-}
-],
-"tags": [
-"ml-agents"
-]
-},
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 581,
-"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Android release & Play internal testing \u203a What still needs a human in a browser",
-"kind": "rule",
-"text": "Store listing, content rating and data-safety forms \u2014 drafted in `StoreAssets/play-listing.md`.",
-"id": "c3bbdde1e8bec1",
-"repos": [
-"PoFootball"
-],
-"sources": [
-{
-"repo": "PoFootball",
-"file": "PoFootball/CLAUDE.md",
-"line": 581
+"line": 582
 }
 ],
 "tags": [
@@ -9948,8 +9812,8 @@
 "line": 583,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Android release & Play internal testing \u203a What still needs a human in a browser",
 "kind": "rule",
-"text": "Upload the first bundle by hand; Play refuses an API upload before the app is set up.",
-"id": "a2a049de3a4410",
+"text": "Store listing, content rating and data-safety forms \u2014 drafted in `StoreAssets/play-listing.md`.",
+"id": "c3bbdde1e8bec1",
 "repos": [
 "PoFootball"
 ],
@@ -9967,7 +9831,29 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 584,
+"line": 585,
+"heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Android release & Play internal testing \u203a What still needs a human in a browser",
+"kind": "rule",
+"text": "Upload the first bundle by hand; Play refuses an API upload before the app is set up.",
+"id": "a2a049de3a4410",
+"repos": [
+"PoFootball"
+],
+"sources": [
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 585
+}
+],
+"tags": [
+"ml-agents"
+]
+},
+{
+"repo": "PoFootball",
+"file": "PoFootball/CLAUDE.md",
+"line": 586,
 "heading": "UNITY_RULES \u2014 ML-Agents Physics Simulation \u203a Android release & Play internal testing \u203a What still needs a human in a browser",
 "kind": "rule",
 "text": "Create a service account, grant it release permission ON THE APP, and drop its JSON key next to the keystore.",
@@ -9979,7 +9865,7 @@
 {
 "repo": "PoFootball",
 "file": "PoFootball/CLAUDE.md",
-"line": 584
+"line": 586
 }
 ],
 "tags": [
