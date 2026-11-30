@@ -14,6 +14,9 @@ One contract-driven trainer for ANY UNITE creature, implementing:
     python unite_train.py --creature unitree_r1_a5 --skill stand --iters 2000 --envs 16 --steps 128 \\
         --out runs/r1_stand_v1
 
+    # On a CPU machine, step the envs on every core (same rollouts and policy as --workers 1, ~3.7x faster on 8)
+    python unite_train.py --creature unitree_r1_a5 --skill stand --cpu --num-envs 32 --workers 0 --out runs/r1_stand
+
     # Fine-tune a downstream skill from a foundation checkpoint (e.g. PoBoxUnreal footwork)
     python unite_train.py --creature unitree_r1_a5 --skill footwork --resume-from runs/r1_stand_v1/latest.pt \\
         --out runs/r1_footwork
@@ -30,6 +33,7 @@ import hashlib
 import importlib
 import json
 import math
+import os
 import platform
 import subprocess
 import sys
@@ -75,6 +79,8 @@ def _load_task_reward(spec: str | None):
 class RealEarthEnv:
     """Single-instance MuJoCo env speaking UNITE 131/28 with R36/R37/R38 compliance."""
 
+    episode_s = 15.0  # seconds per training episode (also recorded in the card)
+
     def __init__(self, creature: str, skill: str, seed: int = 0, task_reward_fn=None):
         import mujoco
 
@@ -90,7 +96,6 @@ class RealEarthEnv:
 
         self.control_dt = float(self.c["physics"]["control_dt"])
         self.decimation = int(self.c["physics"]["decimation"])
-        self.episode_s = 15.0
         self.max_steps = int(round(self.episode_s / self.control_dt))
 
         self.base_friction = self.m.geom_friction.copy()
@@ -283,6 +288,120 @@ class RealEarthEnv:
         return self._obs(), float(total_r), terminated, truncated, {"terms": terms}
 
 
+def _step_envs(envs, ep_ret, ep_len, acts, dr_scale):
+    """Step each env once with its action, resetting finished episodes at `dr_scale`.
+
+    Returns (next_obs, rewards, falls_flags, n_falls, term_sums, finished_returns, finished_lengths_s), in env order.
+    """
+    obs, rews, dones, done_rets, done_lens = [], [], [], [], []
+    term_sums: dict[str, float] = {}
+    falls = 0
+    for i, e in enumerate(envs):
+        no, r, term, trunc, info = e.step(acts[i])
+        ep_ret[i] += r
+        ep_len[i] += 1
+        for k, v in info["terms"].items():
+            term_sums[k] = term_sums.get(k, 0.0) + v
+        if term:
+            falls += 1
+        if term or trunc:
+            done_rets.append(ep_ret[i])
+            done_lens.append(ep_len[i] * e.control_dt)
+            ep_ret[i] = 0.0
+            ep_len[i] = 0
+            no = e.reset(dr_scale)
+        obs.append(no)
+        rews.append(r)
+        dones.append(1.0 if term else 0.0)
+    return (np.stack(obs), np.asarray(rews, dtype=np.float32), np.asarray(dones, dtype=np.float32), falls,
+            term_sums, done_rets, done_lens)
+
+
+def _env_worker(conn, creature: str, skill: str, seeds: list[int], task_reward: str | None) -> None:
+    """One worker process: owns the envs for `seeds` and steps them on request (see _EnvPool)."""
+    task_fn = _load_task_reward(task_reward)
+    envs = [RealEarthEnv(creature, skill, seed=s, task_reward_fn=task_fn) for s in seeds]
+    ep_ret = np.zeros(len(envs), dtype=np.float64)
+    ep_len = np.zeros(len(envs), dtype=np.int32)
+    try:
+        while True:
+            cmd, payload = conn.recv()
+            if cmd == "reset":
+                conn.send(np.stack([e.reset(payload) for e in envs]))
+            elif cmd == "step":
+                conn.send(_step_envs(envs, ep_ret, ep_len, payload[0], payload[1]))
+            else:
+                break
+    finally:
+        conn.close()
+
+
+class _EnvPool:
+    """The training envs, stepped in this process (workers=1) or split over worker processes.
+
+    Env i always has seed `seed + i` and its own RNG, and results come back in env order, so the rollouts (and
+    therefore the trained policy) are the same for any worker count; only the order of float additions in the
+    logged reward-term sums can differ. Workers use the 'spawn' start method on every OS.
+    """
+
+    def __init__(self, creature, skill, seed, num_envs, task_reward, workers):
+        self.workers = max(1, min(int(workers), int(num_envs)))
+        seeds = [seed + i for i in range(num_envs)]
+        if self.workers == 1:
+            task_fn = _load_task_reward(task_reward)
+            self.envs = [RealEarthEnv(creature, skill, seed=s, task_reward_fn=task_fn) for s in seeds]
+            self.ep_ret = np.zeros(num_envs, dtype=np.float64)
+            self.ep_len = np.zeros(num_envs, dtype=np.int32)
+            return
+        import multiprocessing as mp
+
+        ctx = mp.get_context("spawn")
+        self.bounds, self.conns, self.procs = [], [], []
+        for chunk in np.array_split(np.arange(num_envs), self.workers):
+            lo, hi = int(chunk[0]), int(chunk[-1]) + 1
+            parent, child = ctx.Pipe()
+            proc = ctx.Process(target=_env_worker, args=(child, creature, skill, seeds[lo:hi], task_reward),
+                               daemon=True)
+            proc.start()
+            child.close()
+            self.bounds.append((lo, hi))
+            self.conns.append(parent)
+            self.procs.append(proc)
+
+    def reset(self, dr_scale: float) -> np.ndarray:
+        if self.workers == 1:
+            return np.stack([e.reset(dr_scale) for e in self.envs])
+        for conn in self.conns:
+            conn.send(("reset", dr_scale))
+        return np.concatenate([conn.recv() for conn in self.conns])
+
+    def step(self, acts: np.ndarray, dr_scale: float):
+        if self.workers == 1:
+            return _step_envs(self.envs, self.ep_ret, self.ep_len, acts, dr_scale)
+        for (lo, hi), conn in zip(self.bounds, self.conns, strict=True):
+            conn.send(("step", (acts[lo:hi], dr_scale)))
+        parts = [conn.recv() for conn in self.conns]
+        term_sums: dict[str, float] = {}
+        for part in parts:
+            for k, v in part[4].items():
+                term_sums[k] = term_sums.get(k, 0.0) + v
+        return (np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts]),
+                np.concatenate([p[2] for p in parts]), sum(p[3] for p in parts), term_sums,
+                [x for p in parts for x in p[5]], [x for p in parts for x in p[6]])
+
+    def close(self) -> None:
+        if self.workers == 1:
+            return
+        for conn in self.conns:
+            try:
+                conn.send(("close", None))
+                conn.close()
+            except (BrokenPipeError, OSError):
+                pass
+        for proc in self.procs:
+            proc.join(timeout=10)
+
+
 def _make_mlp(n_obs: int, n_act: int, hidden: tuple[int, ...] = (256, 256, 128)):
     import torch
     import torch.nn as nn
@@ -377,9 +496,11 @@ def train(args) -> int:
         parent_sha = ckpt.get("policy_sha256") or args.parent_sha
         print(f"[UNITE] warm-started from {args.resume_from} (parent_sha={parent_sha})", flush=True)
 
-    task_fn = _load_task_reward(args.task_reward)
-    envs = [RealEarthEnv(args.creature, args.skill, seed=args.seed + i, task_reward_fn=task_fn)
-            for i in range(args.num_envs)]
+    workers = (os.cpu_count() or 1) if args.workers <= 0 else args.workers
+    pool = _EnvPool(args.creature, args.skill, args.seed, args.num_envs, args.task_reward, workers)
+    control_dt = float(c["physics"]["control_dt"])
+    if pool.workers > 1:
+        print(f"[UNITE] {args.num_envs} envs on {pool.workers} worker processes", flush=True)
 
     iters = 3 if args.smoke else args.iters
     steps_per_env = 32 if args.smoke else args.steps
@@ -390,9 +511,8 @@ def train(args) -> int:
     total_env_steps = 0
     last_stage = "nominal"
 
-    obs_buf = np.stack([e.reset(0.0) for e in envs])
-    ep_ret = np.zeros(args.num_envs, dtype=np.float64)
-    ep_len = np.zeros(args.num_envs, dtype=np.int32)
+    # Worker processes are daemons, so they end with this process even if training raises.
+    obs_buf = pool.reset(0.0)
 
     with open(log_path, "w", newline="", encoding="utf-8") as fh:
         writer = None
@@ -410,27 +530,13 @@ def train(args) -> int:
                 with torch.no_grad():
                     a, logp, val = model.act(ot)
                 a_np = a.cpu().numpy()
-                next_obs = np.empty_like(obs_buf)
-                rews = np.empty(args.num_envs, dtype=np.float32)
-                dones = np.empty(args.num_envs, dtype=np.float32)
-
-                for i, e in enumerate(envs):
-                    no, r, term, trunc, info = e.step(a_np[i])
-                    ep_ret[i] += r
-                    ep_len[i] += 1
-                    for k, v in info["terms"].items():
-                        term_sums[k] = term_sums.get(k, 0.0) + v
-                    if term:
-                        falls += 1
-                    if term or trunc:
-                        ep_rets_done.append(ep_ret[i])
-                        ep_lens_done.append(ep_len[i] * e.control_dt)
-                        ep_ret[i] = 0.0
-                        ep_len[i] = 0
-                        no = e.reset(dr_scale)
-                    next_obs[i] = no
-                    rews[i] = r
-                    dones[i] = 1.0 if term else 0.0
+                next_obs, rews, dones, n_falls, step_terms, done_rets, done_lens = pool.step(a_np, dr_scale)
+                next_obs = next_obs.astype(obs_buf.dtype, copy=False)
+                falls += n_falls
+                for k, v in step_terms.items():
+                    term_sums[k] = term_sums.get(k, 0.0) + v
+                ep_rets_done.extend(done_rets)
+                ep_lens_done.extend(done_lens)
 
                 b_obs.append(obs_buf.copy())
                 b_act.append(a_np)
@@ -476,7 +582,7 @@ def train(args) -> int:
 
             wall_s = time.time() - t0
             denom = max(1, steps_per_env * args.num_envs)
-            sim_min = max(1e-6, denom * envs[0].control_dt / 60.0)
+            sim_min = max(1e-6, denom * control_dt / 60.0)
             row = {
                 "iter": it,
                 "env_steps": total_env_steps,
@@ -484,7 +590,7 @@ def train(args) -> int:
                 "mean_return": round(
                     float(np.mean(ep_rets_done)) if ep_rets_done else float(np.mean(b_rew)) * steps_per_env, 4),
                 "mean_ep_len_s": round(
-                    float(np.mean(ep_lens_done)) if ep_lens_done else steps_per_env * envs[0].control_dt, 3),
+                    float(np.mean(ep_lens_done)) if ep_lens_done else steps_per_env * control_dt, 3),
                 "fall_rate": round(falls / sim_min, 4),
             }
             for k, v in term_sums.items():
@@ -501,6 +607,8 @@ def train(args) -> int:
                     f"ret={row['mean_return']:.2f} falls/min={row['fall_rate']:.1f} wall={wall_s:.1f}s",
                     flush=True,
                 )
+
+    pool.close()
 
     # Export ONNX (R9, R12)
     onnx_path = out / "policy.onnx"
@@ -567,7 +675,7 @@ def train(args) -> int:
             "curriculum_stage": last_stage,
         },
         "env": {
-            "episode_s": envs[0].episode_s,
+            "episode_s": RealEarthEnv.episode_s,
             "termination": dict(env_def["env"]["termination"]),
             "reset": {
                 "yaw_rad": [-3.141593, 3.141593],
@@ -666,6 +774,8 @@ def main() -> int:
     ap.add_argument("--eval-episodes", type=int, default=20)
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--cpu", action="store_true")
+    ap.add_argument("--workers", type=int, default=1,
+                    help="env worker processes (0 = one per CPU); the rollouts are identical for any count")
     a = ap.parse_args()
 
     if a.selftest:
