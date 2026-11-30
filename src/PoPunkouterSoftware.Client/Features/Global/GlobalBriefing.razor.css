@@ -26,9 +26,4 @@
 
 .brief-commits { margin-bottom: var(--po-space-2); }
 
-.brief-log {
-    max-height: 14em;
-    margin-top: var(--po-space-2);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
+.brief-queue { margin-top: var(--po-space-3); }

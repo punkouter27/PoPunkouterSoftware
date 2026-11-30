@@ -37,41 +37,14 @@
 .fleet-dot.is-bad { background: var(--po-danger); }
 .fleet-dot.is-warn { background: var(--po-warning); }
 
-.fleet-grid {
+.fleet-h { margin-top: var(--po-space-4); }
+
+.fleet-dirty-list {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--po-space-4);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 28em), 1fr));
+    gap: var(--po-space-3);
     align-items: start;
-    margin-top: var(--po-space-4);
 }
-
-@media (max-width: 900px) {
-    .fleet-grid { grid-template-columns: minmax(0, 1fr); }
-}
-
-.fleet-h { margin-top: 0; }
-
-.fleet-feed {
-    margin: 6px 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--po-text-sm);
-}
-
-.fleet-feed li {
-    display: grid;
-    grid-template-columns: 7.5em 11em minmax(0, 1fr);
-    gap: 8px;
-    padding: 4px 0;
-    border-bottom: 1px solid var(--po-border);
-}
-
-@media (max-width: 520px) {
-    .fleet-feed li { grid-template-columns: minmax(0, 1fr); gap: 0; }
-}
-
-.fleet-feed-repo,
-.fleet-feed-msg { overflow-wrap: anywhere; }
 
 .fleet-dirty {
     max-height: 16em;
@@ -80,7 +53,7 @@
     overflow-wrap: anywhere;
 }
 
-/* Nine columns at desktop width: keep the long ones from pushing Disk off the edge. */
+/* Eight columns at desktop width: keep the long ones from pushing CI off the edge. */
 .fleet-commit {
     max-width: 18em;
     overflow: hidden;

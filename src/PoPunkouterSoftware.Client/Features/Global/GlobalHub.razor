@@ -3,17 +3,13 @@
 @rendermode WasmRenderModes.Interactive
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
-@inject LocalHelperClient Helper
 
 <PageTitle>Fleet &amp; training · PoPunkouterSoftware</PageTitle>
 
-@* The hub that GLOBAL/index.html was, cut to what you read first: how fresh the data is, three
-   numbers that change (each opens the page behind it), and what needs attention. The tabs above
-   are the menu, so there is no tile grid. Trends moved to Fleet → What changed and benchmarks to
-   RL → Benchmarks; the control panel and glossary stay folded at the bottom (the reports and
-   standards it used to list are the RL and Reference tabs).
-   Everything is computed by /api/global/home from the committed snapshot; the control panel
-   talks to the local helper. *@
+@* The hub: how fresh the data is, three numbers that change (each opens the page behind it), then
+   what needs attention. The tabs above are the menu. Refreshing the snapshot lives on Run → This PC
+   and the glossary on Reference → Standards; this page only links to them.
+   Everything is computed by /api/global/home from the committed snapshot. *@
 <main id="main-content" class="app-page global-page" tabindex="-1">
     <GlobalTabs />
     <header class="global-head global-head-compact">
@@ -21,9 +17,8 @@
         @if (_home is not null && _summary is not null)
         {
             <p class="global-fresh-line" aria-label="Data freshness">
-                <SeverityBadge Tone="@AgeTone(_home.FleetGenerated)" Text="@($"Repos crawled {GlobalFormat.Ago(_home.FleetGenerated)}")" />
-                <SeverityBadge Tone="@AgeTone(_home.RlRecorded)" Text="@($"RL snapshot {GlobalFormat.Ago(_home.RlRecorded)}")" />
-                <span class="global-stamp">@_summary.RlCount RL games · @(_summary.RepoCount - _summary.RlCount) apps &amp; tools · refreshed daily at 07:00</span>
+                <SeverityBadge Tone="@AgeTone(_home.FleetGenerated)" Text="@GlobalFormat.Crawled(_home.FleetGenerated)" />
+                <span class="global-stamp">RL snapshot @GlobalFormat.Ago(_home.RlRecorded) ago · @_summary.RlCount RL games · @(_summary.RepoCount - _summary.RlCount) apps &amp; tools</span>
             </p>
         }
     </header>
@@ -43,10 +38,12 @@
     else
     {
         <section class="global-kpis" aria-label="Fleet totals">
-            <KpiTile Href="/global/fleet?filter=ci" Value="@($"{_summary.CiFailing}")" Label="CI runs not passing">
+            <KpiTile Href="/global/fleet?filter=ci" Value="@($"{_summary.CiFailing}")" Label="CI runs not passing"
+                     Tone="@(_summary.CiFailing > 0 ? StatusTone.Bad : StatusTone.Good)">
                 @Delta(_home.Now.CiFailing, _home.Previous?.CiFailing, badWhenUp: true)
             </KpiTile>
-            <KpiTile Href="/global/fleet?filter=dirty" Value="@($"{_summary.DirtyRepos}")" Label="repos with uncommitted work">
+            <KpiTile Href="/global/fleet?filter=dirty" Value="@($"{_summary.DirtyRepos}")" Label="repos with uncommitted work"
+                     Tone="@(_summary.DirtyRepos > 0 ? StatusTone.Warn : StatusTone.Good)">
                 @Delta(_home.Now.Dirty, _home.Previous?.Dirty, badWhenUp: true)
             </KpiTile>
             <KpiTile Href="/global/vault" Value="@GlobalFormat.Number(_summary.BrainCount)"
@@ -64,77 +61,37 @@
             else
             {
                 // Broken things stay on screen; the "check" and "info" notes fold into one line.
-                var broken = _home.Attention.Where(a => a.Severity == "fix").ToList();
-                var rest = _home.Attention.Where(a => a.Severity != "fix").ToList();
-                @if (broken.Count > 0)
+                @if (_broken.Count > 0)
                 {
-                    @AttentionList(broken)
+                    @AttentionList(_broken)
                 }
                 else
                 {
                     <p><SeverityBadge Tone="StatusTone.Good" Text="nothing broken" /> No failing CI.</p>
                 }
-                @if (rest.Count > 0)
+                @if (_rest.Count > 0)
                 {
                     <details class="global-attention-more">
-                        <summary>@rest.Count more to look at (uncommitted work, sync, notes)</summary>
-                        @AttentionList(rest)
+                        <summary>@_rest.Count more to look at (uncommitted work, sync, notes)</summary>
+                        @AttentionList(_rest)
                     </details>
                 }
             }
         </section>
 
-        <div class="global-folds">
-            <details class="global-item">
-                <summary><strong>Control panel</strong> <span class="global-note">update the snapshot from this PC</span></summary>
-                <LocalHelperBar OnChanged="StateHasChanged" />
-                @if (Helper.IsConnected)
-                {
-                    <div class="global-actions">
-                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => Refresh(push: true)">⟳ Update everything (crawl, commit, push)</RadzenButton>
-                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => Refresh(push: false)">⟳ Crawl only</RadzenButton>
-                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="OpenRepo">Open PoPunkouterSoftware in VS Code</RadzenButton>
-                        <a class="global-chip" href="/global/pc">More on Run → This PC →</a>
-                    </div>
-                }
-                @if (_output is not null)
-                {
-                    <pre class="global-code global-output" role="status" aria-live="polite"><code>@_output</code></pre>
-                }
-            </details>
-
-            <details class="global-item">
-                <summary><strong>Glossary</strong> <span class="global-note">brain, socket, envs, sps…</span></summary>
-                <dl class="global-glossary">
-                    @foreach (var (term, meaning) in Glossary)
-                    {
-                        <dt>@term</dt>
-                        <dd>@meaning</dd>
-                    }
-                </dl>
-            </details>
-        </div>
+        <p class="global-note">
+            <a href="/global/pc">Refresh from this PC →</a> · Terms like brain, socket or sps: <a href="/global/standards#glossary">glossary</a>.
+        </p>
     }
 </main>
 
 @code {
     private GlobalSummaryDto? _summary;
     private GlobalHomeDto? _home;
+    private List<GlobalAttentionDto> _broken = [];
+    private List<GlobalAttentionDto> _rest = [];
     private bool _loading = true;
-    private bool _busy;
     private string? _error;
-    private string? _output;
-
-    private static readonly (string Term, string Meaning)[] Glossary =
-    [
-        ("brain / .onnx", "A trained AI model saved as a file the game can load."),
-        ("MJCF body", "The XML description of a robot or character used by the MuJoCo physics simulator."),
-        ("socket", "The inputs (observations) and outputs (actions) of a brain. Only brains with matching sockets can be swapped."),
-        ("envs", "How many copies of the game run in parallel while training. More = faster learning."),
-        ("sps", "Steps per second: how fast training runs. Only comparable between runs with similar envs."),
-        ("CI", "Automatic build and test run on GitHub after each push."),
-        ("dirty / uncommitted", "Files changed on this PC that are not saved to git yet."),
-    ];
 
     private static RenderFragment AttentionList(IEnumerable<GlobalAttentionDto> items) => __builder =>
     {
@@ -175,31 +132,6 @@
         builder.CloseElement();
     };
 
-    // ─── control panel ─────────────────────────────────────────────────────────
-
-    private async Task Send(LocalHelperRequest request)
-    {
-        _busy = true;
-        _output = "Working…";
-        StateHasChanged();
-        try
-        {
-            _output = (await Helper.SendAsync(request)).Output;
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    private async Task Refresh(bool push)
-    {
-        await Send(new LocalHelperRequest { Action = "refresh", Push = push });
-        _output += "\nProgress is on Run → This PC. Reload this page when it finishes.";
-    }
-
-    private Task OpenRepo() => Send(new LocalHelperRequest { Action = "open_vscode", Repo = "PoPunkouterSoftware" });
-
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
@@ -217,6 +149,8 @@
             var home = Api.GetGlobalHomeAsync(cts.Token);
             _summary = await summary;
             _home = await home;
+            _broken = _home?.Attention.Where(a => a.Severity == "fix").ToList() ?? [];
+            _rest = _home?.Attention.Where(a => a.Severity != "fix").ToList() ?? [];
         }
         catch (Exception ex)
         {

@@ -3,51 +3,53 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-@* The fleet over time (brains, disk, uncommitted work, failing CI per crawl), from
-   history/station_timeline.jsonl via /api/global/home. It used to sit on the hub; it now lives on
-   Fleet → What changed, beside the deltas it summarises. Loads its own data and renders nothing
-   until there are two crawls to draw. *@
+@* The fleet over time (brains, uncommitted work, failing CI per crawl), from
+   history/station_timeline.jsonl via /api/global/home, on Fleet → What changed beside the deltas it
+   summarises. Disk over time lives on Disk only. Loads its own data and renders nothing until there
+   are two crawls to draw; the chart points are rebuilt only when the metric changes. *@
 @if (_home is { Trend.Count: >= 2 } home)
 {
-    <section class="global-item" aria-labelledby="fleet-trend">
+    <section class="global-card" aria-labelledby="fleet-trend">
         <h2 id="fleet-trend">Fleet over time</h2>
         <div class="global-actions">
             @foreach (var metric in Metrics)
             {
                 var key = metric.Key;
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_metric == key ? "is-on" : null)}")" Click="() => _metric = key">@metric.Label</RadzenButton>
+                <FilterChip On="@(_metric == key)" Click="() => Select(key)">@metric.Label</FilterChip>
             }
         </div>
         @* A date axis, so point spacing still reflects elapsed time between crawls. *@
         <RadzenChart class="global-chart" aria-hidden="true">
-            <RadzenLineSeries TItem="TrendPoint" Data="@ChartData" CategoryProperty="When" ValueProperty="Value"
-                              Title="@Metrics.First(m => m.Key == _metric).Label">
+            <RadzenLineSeries TItem="TrendPoint" Data="@_points" CategoryProperty="When" ValueProperty="Value" Title="@Label">
                 <RadzenMarkers MarkerType="MarkerType.Circle" Size="5" />
             </RadzenLineSeries>
             <RadzenCategoryAxis FormatString="{0:MMM d}" />
-            <RadzenValueAxis Min="@ChartMin" Max="@ChartMax" Formatter="@(v => FormatMetric(Convert.ToDouble(v, CultureInfo.InvariantCulture)))" />
+            <RadzenValueAxis Min="@_min" Max="@_max" Formatter="@(v => Convert.ToDouble(v, CultureInfo.InvariantCulture).ToString("0", CultureInfo.InvariantCulture))" />
             <RadzenLegend Visible="false" />
         </RadzenChart>
-        <p class="app-sr-only">@ChartSummary</p>
-        <p class="global-note">Point spacing reflects elapsed time, over @home.Trend.Count crawls. RL history is on the <a href="/global/rl?view=progress">RL dashboard</a>.</p>
-        <div class="global-delta is-@DiskTone">@DiskText</div>
+        <p class="app-sr-only">@_summary</p>
+        <p class="global-note">Over @home.Trend.Count crawls. RL history is on the <a href="/global/rl?view=progress">RL dashboard</a>.</p>
     </section>
 }
 
 @code {
     private GlobalHomeDto? _home;
     private string _metric = "brains";
+    private List<TrendPoint> _points = [];
+    private double _min;
+    private double _max;
+    private string _summary = "";
 
     private sealed record Metric(string Key, string Label);
-
 
     private static readonly Metric[] Metrics =
     [
         new("brains", "Brains on disk"),
-        new("disk", "Disk used"),
         new("dirty", "Repos with uncommitted work"),
         new("failing", "CI not passing"),
     ];
+
+    private string Label => Metrics.First(m => m.Key == _metric).Label;
 
     protected override async Task OnInitializedAsync()
     {
@@ -55,6 +57,7 @@
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             _home = await Api.GetGlobalHomeAsync(cts.Token);
+            Select(_metric);
         }
         catch (Exception)
         {
@@ -63,50 +66,25 @@
         }
     }
 
-    private static string Stamp(DateTimeOffset? when) =>
-        when is { } value ? value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "never";
-
     private double Value(GlobalTrendPointDto point) => _metric switch
     {
-        "disk" => point.DiskBytes / 1e9,
         "dirty" => point.Dirty,
         "failing" => point.CiFailing,
         _ => point.Brains,
     };
 
-    private string FormatMetric(double value) =>
-        _metric == "disk" ? $"{value:0} GB" : value.ToString("0", CultureInfo.InvariantCulture);
-
-    private double ChartMax => Math.Max(_home!.Trend.Max(Value), ChartMin + 1);
-
-    private double ChartMin => _metric == "disk" || _metric == "brains" ? Math.Floor(_home!.Trend.Min(Value) * 0.9) : 0;
-
-    /// <summary>The crawls with a timestamp, for the chosen metric.</summary>
-    private List<TrendPoint> ChartData =>
-        _home!.Trend.Where(p => p.When is not null).Select(p => new TrendPoint(p.When!.Value.LocalDateTime, Value(p))).ToList();
-
-    private string ChartSummary =>
-        $"{Metrics.First(m => m.Key == _metric).Label} per crawl, from {FormatMetric(Value(_home!.Trend[0]))} on {Stamp(_home.Trend[0].When)} " +
-        $"to {FormatMetric(Value(_home.Trend[^1]))} on {Stamp(_home.Trend[^1].When)}";
-
-
-    private (string Text, string Tone) Disk
+    /// <summary>Switches the metric and rebuilds the chart points once.</summary>
+    private void Select(string metric)
     {
-        get
-        {
-            var now = _home!.Now.DiskBytes;
-            var before = _home.Previous?.DiskBytes;
-            if (before is not { } was || was == 0)
-                return ("Disk: first crawl, no trend yet.", "muted");
-            if (Math.Abs(now - was) / (double)was >= 0.5)
-                return ($"⚠ Disk: large change ({(now - was) / (double)was:+0%;-0%}); verify the crawl before treating it as reclaimed space.", "bad");
-            if (Math.Abs(now - was) < 50_000_000)
-                return ("Disk: no change since last refresh.", "muted");
-            return ($"Disk: {(now > was ? "▲" : "▼")} {(now - was) / 1e9:+0.0;-0.0} GB since last refresh.", "muted");
-        }
+        _metric = metric;
+        if (_home is not { Trend.Count: >= 2 } home)
+            return;
+
+        var values = home.Trend.Select(Value).ToList();
+        _min = _metric == "brains" ? Math.Floor(values.Min() * 0.9) : 0;
+        _max = Math.Max(values.Max(), _min + 1);
+        _points = home.Trend.Where(p => p.When is not null).Select(p => new TrendPoint(p.When!.Value.LocalDateTime, Value(p))).ToList();
+        _summary = $"{Label} per crawl, from {values[0]:0} on {GlobalFormat.Stamp(home.Trend[0].When)} " +
+            $"to {values[^1]:0} on {GlobalFormat.Stamp(home.Trend[^1].When)}";
     }
-
-    private string DiskText => Disk.Text;
-
-    private string DiskTone => Disk.Tone;
 }
