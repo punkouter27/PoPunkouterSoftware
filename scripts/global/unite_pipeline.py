@@ -75,6 +75,15 @@ def better(a: tuple[int, float] | None, b: tuple[int, float] | None) -> bool:
     return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1] - 1e-9)
 
 
+def last_iter(csv_path: Path) -> int:
+    """The iteration in the last row of a trainer's train_log.csv (first column), or 0."""
+    try:
+        rows = [ln for ln in csv_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        return int(rows[-1].split(",")[0]) if len(rows) > 1 else 0
+    except (OSError, ValueError):
+        return 0
+
+
 def read_json(path: Path) -> dict | None:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -199,6 +208,18 @@ def pipeline(job: dict, run: str, a) -> int:
     best = st.data.get("best")
     best_score = tuple(best["score"]) if best else None
     stale = int(st.data.get("stale") or 0)
+    if it == 0 and (last := last_iter(out / "train_log.csv")):
+        # A run this driver did not start (trained by hand): continue it with --resume, and let its current
+        # export be the first best.
+        it = last
+        ev0 = read_json(out / files["eval"])
+        if ev0 and best is None:
+            best_score = score(ev0)
+            sc0 = read_json(out / files["sidecar"]) or {}
+            best = {"iter": it, "score": list(best_score), "dir": str(snapshot(out, files, it)),
+                    "portable": bool(sc0.get("portable"))}
+        print(f"continuing the existing run at iteration {it} (best {best_score})", flush=True)
+        st.save(iter=it, best=best)
     verdict = None
     while verdict is None:
         target = min(max_iters, it + (job["first_iters"] if it == 0 else job["chunk_iters"]))

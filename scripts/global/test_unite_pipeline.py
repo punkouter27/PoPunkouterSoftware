@@ -98,6 +98,18 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(st["best"]["iter"], 100)
         self.assertEqual(len(st["chunks"]), 3)
 
+    def test_continues_a_run_it_did_not_start(self):
+        out = self.repo / "runs" / "r1"
+        out.mkdir(parents=True)
+        (out / "train_log.csv").write_text("iter,x\n199,0\n200,0\n")
+        ev = {c: {"pass": i < 7, "falls_per_min": 0.0} for i, c in enumerate(CORNERS)}
+        (out / "eval.json").write_text(json.dumps(ev))
+        (out / "policy.json").write_text(json.dumps({"portable": False}))
+        rc, st = self.run_with({"250": 10, "default": 0})
+        self.assertEqual((rc, st["state"]), (0, "portable"))
+        self.assertEqual([c["iter"] for c in st["chunks"]], [250])
+        self.assertIn("--resume", (out / "args.log").read_text())
+
     def test_budget_stops_at_max_iters(self):
         self.job["patience"] = 99
         self.job["max_iters"] = 200
