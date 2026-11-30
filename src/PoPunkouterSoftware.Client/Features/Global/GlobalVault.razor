@@ -8,22 +8,27 @@
 @inject LocalHelperClient Helper
 @inject IJSRuntime JS
 @inject ClipboardService Clipboard
+@inject NavigationManager Nav
 
 <PageTitle>Brain vault · PoPunkouterSoftware</PageTitle>
 
 @* The old GLOBAL/station/pages/vault.html: every .onnx brain and MuJoCo body in the fleet. A
-   brain's socket is its observation size → action size; two brains with the same socket plug
-   into the same controller. Stars are vault_gold.json (saved through the local helper, or kept
-   in this browser without it); Import copies a brain into another repo's vault_imports/ through
-   the helper's vault_import.py, which checks the socket first and never overwrites. *@
+   brain's interface (the crawl calls it the socket) is its observation size → action size; two
+   brains with the same interface plug into the same controller, and UNITE's 131 → 28 is the
+   standard. The UNITE column is GlobalUniteStatus (brain store index + interface). "Shipped" is
+   the crawl's rule: outside training-output folders; the RL summary counts the same way. Stars
+   are vault_gold.json (saved through the local helper, or kept in this browser without it);
+   Import goes through the helper's vault_import.py (rules in the note under the grid).
+   ?repo=<name> opens the grid filtered to one repo (the RL summary links here). *@
 <main id="main-content" class="app-page global-page" tabindex="-1">
     <GlobalTabs />
     <header class="global-head">
         <div>
             <h1>Brain vault</h1>
             <p class="app-note">
-                Every <code>.onnx</code> brain and MuJoCo body in the fleet. A brain's <strong>socket</strong> is its observation size →
-                action size: two brains with the same socket plug into the same controller; a different socket needs an adapter or a retrain.
+                Every <code>.onnx</code> brain and MuJoCo body in the fleet. A brain's <strong>interface</strong> is its observation size →
+                action size: two brains with the same interface plug into the same controller; a different one needs an adapter or a retrain.
+                <strong>131 → 28 is the UNITE standard</strong>: a portable brain on it loads in every UNITE app.
             </p>
         </div>
     </header>
@@ -45,19 +50,18 @@
     else
     {
         <section class="global-kpis vault-kpis" aria-label="Vault totals">
-            <KpiTile Value="@(GlobalFormat.Number(_vault.Brains.Count))" Label=".onnx files on disk" />
-            <KpiTile Value="@(GlobalFormat.Number(_vault.Brains.Count(IsPolicy)))" Label="policies (critics excluded)" />
-            <KpiTile Value="@(GlobalFormat.Number(_vault.Brains.Count(b => b.Shipped && IsPolicy(b))))" Label="shipped policies" />
-            <KpiTile Value="@(GlobalFormat.Number(UniqueFiles))" Label="unique files (by content)" />
-            <KpiTile Value="@($"{PolicySockets.Count}")" Label="distinct sockets" />
-            <KpiTile Value="@($"{SharedSockets.Count}")" Label="sockets shared across repos" />
+            <KpiTile Value="@(GlobalFormat.Number(_vault.Brains.Count(b => b.Shipped && IsPolicy(b))))"
+                     Label="@($"shipped policies (of {GlobalFormat.Number(_vault.Brains.Count)} .onnx files)")" title="@ShippedRule" />
+            <KpiTile Value="@(GlobalFormat.Number(_vault.Brains.Count(b => IsPolicy(b) && b.Unite != GlobalUniteStatus.None)))"
+                     Label="@($"UNITE brains ({_vault.Brains.Count(b => IsPolicy(b) && b.Unite == GlobalUniteStatus.Portable)} portable)")" />
+            <KpiTile Value="@($"{SharedSockets.Count}")" Label="interfaces shared across repos" />
             <KpiTile Value="@(GlobalFormat.Number(_vault.Models.Count))" Label="MJCF bodies" />
         </section>
 
-        <h2>Sockets shared by more than one repo</h2>
+        <h2>Interfaces shared by more than one repo</h2>
         @if (SharedSockets.Count == 0)
         {
-            <p class="global-note">No socket is shared across repos yet.</p>
+            <p class="global-note">No interface is shared across repos yet.</p>
         }
         else
         {
@@ -66,8 +70,12 @@
                 {
                     var s = socket.Socket;
                     <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain vault-sockcard {(_socket == s ? "is-on" : null)}")" Click="() => PickSocket(s)"
-                            aria-label="@($"Show brains with socket {s}")">
+                            aria-label="@($"Show brains with interface {s}")">
                         <span class="vault-sock">@s</span>
+                        @if (s == UniteSocket)
+                        {
+                            <span class="global-note">UNITE standard</span>
+                        }
                         <span><strong>@socket.Count</strong> brains</span>
                         <span class="global-note">@string.Join(", ", socket.Repos)</span>
                     </RadzenButton>
@@ -93,7 +101,7 @@
             {
                 <div class="global-actions vault-push">
                     <span class="global-note">Stars saved to <code>vault_gold.json</code> on this PC; the live site shows them after a push.</span>
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="PushGold">Push to the live site</RadzenButton>
+                    <FilterChip Disabled="@_busy" Click="PushGold">Push to the live site</FilterChip>
                 </div>
             }
             else if (!Helper.IsConnected && _localGold.Count > 0)
@@ -109,29 +117,28 @@
                         <RadzenDropDown TValue="string" Data="@_repos.Where(r => r != GlobalFormat.RepoOf(importRel)).ToList()" Placeholder="Target repo…"
                                         class="global-select vault-import-target" aria-label="Target repo" Value="@_importTarget"
                                         Change="@(v => { _importTarget = v as string ?? string.Empty; _confirmImport = false; })" />
-                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || _importTarget.Length == 0)" Click="() => Import(dry: true)">Check fit (copies nothing)</RadzenButton>
+                        <FilterChip Disabled="@(_busy || _importTarget.Length == 0)" Click="() => Import(dry: true)">Check fit (copies nothing)</FilterChip>
                         @if (_confirmImport)
                         {
-                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@(_busy || _importTarget.Length == 0)" Click="() => Import(dry: false)">Yes, copy it into @_importTarget</RadzenButton>
-                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => _confirmImport = false">Cancel</RadzenButton>
+                            <FilterChip On="true" Disabled="@(_busy || _importTarget.Length == 0)" Click="() => Import(dry: false)">Yes, copy it into @_importTarget</FilterChip>
+                            <FilterChip Click="() => _confirmImport = false">Cancel</FilterChip>
                         }
                         else
                         {
-                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || _importTarget.Length == 0)" Click="() => _confirmImport = true">Copy…</RadzenButton>
+                            <FilterChip Disabled="@(_busy || _importTarget.Length == 0)" Click="() => _confirmImport = true">Copy…</FilterChip>
                         }
-                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => _importRel = null">Close</RadzenButton>
+                        <FilterChip Click="() => _importRel = null">Close</FilterChip>
                     </div>
-                    <p class="global-note">Copies into the target's <code>vault_imports/@GlobalFormat.RepoOf(importRel)/</code>, never overwrites, and does not commit.</p>
                 </section>
             }
 
             <div class="global-toolbar">
-                <RadzenTextBox type="search" class="global-search" Placeholder="Search name, repo, socket, sha…" Immediate="true"
+                <RadzenTextBox type="search" class="global-search" Placeholder="Search name, repo, interface, sha…" Immediate="true"
                                @bind-Value="_search" aria-label="Search brains" />
                 <RadzenDropDown TValue="string" Data="@RepoChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_repo"
                                 class="global-select vault-select vault-repo" aria-label="Filter by repo" />
                 <RadzenDropDown TValue="string" Data="@SocketChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_socket"
-                                class="global-select vault-select vault-socket" aria-label="Filter by socket" />
+                                class="global-select vault-select vault-socket" aria-label="Filter by interface" />
             </div>
             <div class="global-actions vault-checks">
                 <span class="global-field">
@@ -140,7 +147,7 @@
                 </span>
                 <span class="global-field">
                     <RadzenCheckBox TValue="bool" Name="vault-shipped" @bind-Value="_shipped" />
-                    <RadzenLabel Component="vault-shipped" Text="shipped only" />
+                    <RadzenLabel Component="vault-shipped" Text="shipped only" title="@ShippedRule" />
                 </span>
                 <span class="global-field">
                     <RadzenCheckBox TValue="bool" Name="vault-dedupe" @bind-Value="_dedupe" />
@@ -194,8 +201,8 @@
                             }
                         </Template>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Title="Socket" WhiteSpace="WhiteSpace.Wrap">
-                        <HeaderTemplate>@SortButton("socket", "Socket")</HeaderTemplate>
+                    <RadzenDataGridColumn Title="Interface" WhiteSpace="WhiteSpace.Wrap">
+                        <HeaderTemplate>@SortButton("socket", "Interface (obs→act)")</HeaderTemplate>
                         <Template Context="brain">
                             <span class="vault-sock" title="@(brain.Io ?? "inputs and outputs not recorded")">@brain.Socket</span>
                             <div class="global-note">
@@ -211,6 +218,9 @@
                             </div>
                         </Template>
                     </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="UNITE">
+                        <Template Context="brain"><UniteTag Status="@brain.Unite" /></Template>
+                    </RadzenDataGridColumn>
                     <RadzenDataGridColumn Title="KB" TextAlign="TextAlign.Right">
                         <HeaderTemplate>@SortButton("kb", "KB")</HeaderTemplate>
                         <Template Context="brain">@brain.Kb.ToString("0", CultureInfo.InvariantCulture)</Template>
@@ -223,7 +233,7 @@
                         <HeaderTemplate>@SortButton("copies", "Copies")</HeaderTemplate>
                         <Template Context="brain">@brain.Copies</Template>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Title="Same socket in" WhiteSpace="WhiteSpace.Wrap">
+                    <RadzenDataGridColumn Title="Same interface in" WhiteSpace="WhiteSpace.Wrap">
                         <Template Context="brain">
                             @if (brain.Fits.Count == 0)
                             {
@@ -245,11 +255,11 @@
                             }
                             @if (Helper.IsConnected)
                             {
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => OpenImport(rel)">Import…</RadzenButton>
+                                <FilterChip Click="() => OpenImport(rel)">Import…</FilterChip>
                             }
                             else
                             {
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyImport(rel)">Copy import</RadzenButton>
+                                <FilterChip Click="() => CopyImport(rel)">Copy import</FilterChip>
                             }
                         </Template>
                     </RadzenDataGridColumn>
@@ -260,8 +270,8 @@
                 <p class="global-note">Showing the first 600. Narrow the filters to see the rest.</p>
             }
             <p class="global-note">
-                Import copies a brain into another repo's <code>vault_imports/&lt;source repo&gt;/</code> folder, never overwrites anything,
-                checks the socket against the target's brains, and writes a provenance file next to it.
+                Import copies a brain into another repo's <code>vault_imports/&lt;source repo&gt;/</code> folder: it checks the interface
+                against the target's brains first, never overwrites anything, writes a provenance file next to it and does not commit.
             </p>
         }
         else
@@ -354,13 +364,13 @@
     private Dictionary<string, string?> _localGold = new(StringComparer.Ordinal);
     private bool _goldUnpushed;
 
+    private const string ShippedRule =
+        "Shipped = outside training-output folders (runs, checkpoints, ckpt, results, wandb, outputs, archive, dist). "
+        + "The RL summary counts shipped policies the same way; its History report counts every shipped .onnx, critics included.";
+
+    private static readonly string UniteSocket = $"{GlobalUniteStatus.Obs} → {GlobalUniteStatus.Act}";
+
     private static bool IsPolicy(GlobalVaultBrainDto brain) => brain.Role != "critic";
-
-    private int UniqueFiles =>
-        _vault!.Brains.Where(b => b.Sha1 is { Length: > 0 }).Select(b => b.Sha1).Distinct(StringComparer.Ordinal).Count()
-        + _vault.Brains.Count(b => string.IsNullOrEmpty(b.Sha1));
-
-    private List<GlobalSocketDto> PolicySockets => _vault!.Sockets.Where(s => s.Repos.Count > 0).ToList();
 
     private List<GlobalSocketDto> SharedSockets => _vault!.Sockets.Where(s => s.Repos.Count > 1).ToList();
 
@@ -457,7 +467,7 @@
     {
         ["Brain"] = "name",
         ["Repo"] = "repo",
-        ["Socket"] = "socket",
+        ["Interface"] = "socket",
         ["KB"] = "kb",
         ["Updated"] = "mtime",
         ["Copies"] = "copies",
@@ -632,7 +642,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        // ?repo=PoBox (from the RL summary) opens the grid on that repo.
+        var match = System.Text.RegularExpressions.Regex.Match(new Uri(Nav.Uri).Query, @"[?&]repo=([^&]+)");
+        var wanted = match.Success ? Uri.UnescapeDataString(match.Groups[1].Value) : "";
         await LoadAsync();
+        if (wanted.Length > 0 && _repos.Contains(wanted, StringComparer.Ordinal))
+            _repo = wanted;
     }
 
     /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
@@ -648,7 +663,7 @@
             {
                 _repos = _vault.Brains.Select(b => b.Repo).Distinct().Order(StringComparer.OrdinalIgnoreCase).ToList();
                 _repoChoices = [new("", "All repos"), .. _repos.Select(r => new Choice(r, r))];
-                _socketChoices = [new("", "All sockets"), .. _vault.Sockets.Select(s => new Choice(s.Socket, $"{s.Socket} ({s.Count})"))];
+                _socketChoices = [new("", "All interfaces"), .. _vault.Sockets.Select(s => new Choice(s.Socket, $"{s.Socket} ({s.Count})"))];
                 _bodyRepoChoices =
                 [
                     new("", "All repos"),

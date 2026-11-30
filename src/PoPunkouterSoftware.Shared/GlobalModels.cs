@@ -610,6 +610,28 @@ public sealed class GlobalUniteDto
     public GlobalUniteRulesDto Rules { get; set; } = new();
     public List<GlobalUniteDocumentDto> Documents { get; set; } = [];
     public List<GlobalCreatureDto> Creatures { get; set; } = [];
+
+    /// <summary>The brain store index (<c>docs/unite/brains.json</c>): every published brain and whether it is portable.</summary>
+    public List<GlobalUniteBrainDto> Brains { get; set; } = [];
+}
+
+/// <summary>One published brain from <c>docs/unite/brains.json</c>.</summary>
+public sealed class GlobalUniteBrainDto
+{
+    public string Name { get; set; } = "";
+    public string? App { get; set; }
+    public string? Creature { get; set; }
+    public string? Skill { get; set; }
+
+    /// <summary><c>release</c>, <c>dev</c> or <c>legacy</c> as the store has it.</summary>
+    public string? Status { get; set; }
+
+    /// <summary>Passed all 10 test conditions: every app may load it unchanged.</summary>
+    public bool Portable { get; set; }
+    public string? Published { get; set; }
+
+    /// <summary>The <c>.onnx</c> file name in the store.</summary>
+    public string? File { get; set; }
 }
 
 public sealed class GlobalUniteRulesDto
@@ -727,6 +749,9 @@ public sealed class GlobalVaultBrainDto
 
     /// <summary>The file on GitHub, when the repo's remote is known.</summary>
     public string? Url { get; set; }
+
+    /// <summary><see cref="GlobalUniteStatus"/>: <c>portable</c>, <c>dev</c> or <c>none</c>.</summary>
+    public string Unite { get; set; } = GlobalUniteStatus.None;
 }
 
 public sealed class GlobalVaultModelDto
@@ -837,6 +862,9 @@ public sealed class GlobalRlDto
     public double EstStepsB { get; set; }
     public int Updated7d { get; set; }
     public string? RecordedAt { get; set; }
+
+    /// <summary>What to train next: the triage list (<c>config/behaviors.json</c>), most urgent first.</summary>
+    public List<GlobalBehaviorDto> TrainNext { get; set; } = [];
 }
 
 public sealed class GlobalRlRepoViewDto
@@ -851,6 +879,16 @@ public sealed class GlobalRlRepoViewDto
     public GlobalBenchmarkDto? Benchmark { get; set; }
     public string? Stack { get; set; }
     public bool InFleet { get; set; }
+
+    /// <summary>Shipped policies in the fleet crawl, counted as the vault counts them (critics and run output excluded).</summary>
+    public int VaultBrains { get; set; }
+
+    /// <summary>The newest of those policies, or null when the repo has none.</summary>
+    public string? LatestBrain { get; set; }
+    public DateTimeOffset? LatestBrainModified { get; set; }
+
+    /// <summary>The latest brain's <see cref="GlobalUniteStatus"/>.</summary>
+    public string LatestBrainUnite { get; set; } = GlobalUniteStatus.None;
 }
 
 // ─── Hub (the Central Station home page) ─────────────────────────────────────

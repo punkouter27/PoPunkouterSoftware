@@ -14,6 +14,12 @@ namespace PoPunkouterSoftware.Api;
 /// </remarks>
 internal static class GlobalEndpoints
 {
+    /// <summary>
+    /// The reports change only when the snapshot is rebuilt and pushed, so the browser may keep one for five
+    /// minutes instead of re-downloading 330 KB on every visit; <c>private</c> keeps shared caches out.
+    /// </summary>
+    internal const string ReportCacheControl = "private, max-age=300";
+
     internal const string ReportContentSecurityPolicy =
         "default-src 'none'; " +
         "img-src data: https://raw.githubusercontent.com https://media.githubusercontent.com; " +
@@ -94,7 +100,7 @@ internal static class GlobalEndpoints
 
                 http.Response.Headers["Content-Security-Policy"] = ReportContentSecurityPolicy;
                 http.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
-                http.Response.Headers.CacheControl = "private, no-cache";
+                http.Response.Headers.CacheControl = ReportCacheControl;
                 return Results.File(path, "text/html; charset=utf-8");
             })
             .WithName("GetGlobalReport");
@@ -112,7 +118,7 @@ internal static class GlobalEndpoints
 
                 http.Response.Headers["Content-Security-Policy"] = ReportContentSecurityPolicy;
                 http.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
-                http.Response.Headers.CacheControl = "private, no-cache";
+                http.Response.Headers.CacheControl = ReportCacheControl;
                 return Results.File(path, "text/html; charset=utf-8");
             })
             .WithName("GetGlobalRunReport");

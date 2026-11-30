@@ -4,8 +4,10 @@
 @inject PortfolioApiClient Api
 
 @* RL benchmarks: the latest benchmark attempt, speed per RL repo, and the data-quality flags that
-   say which numbers not to compare. Shown as the "Benchmarks" view of the RL dashboard (it used
-   to be folded on the hub). Data comes from /api/global/home. *@
+   say which numbers not to compare. The one home of benchmark numbers: the "Benchmarks" view of the
+   RL dashboard (the summary no longer repeats them). Its only read is /api/global/home, which holds
+   all three; the RL page does not fetch /api/global/rl for this view. One wording for results:
+   Passed / Failed / Timed out / Skipped. *@
 @if (_loading)
 {
     <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading benchmarks" />
@@ -27,15 +29,19 @@ else if (_home is not null)
         @if (_home.Benchmark is { } run)
         {
             <p class="global-note">
-                @run.Stamp · @run.Results.Count project(s) · @run.Results.Count(r => r.Result == "ok") passed ·
-                @run.Results.Count(r => r.Result.StartsWith("FAILED", StringComparison.Ordinal)) failed ·
-                @run.Results.Count(r => r.Result == "TIMEOUT") timed out · @run.Results.Count(r => r.Result == "skipped") skipped
+                @run.Stamp · @run.Results.Count project(s) · @run.Results.Count(r => ResultLabel(r.Result) == "Passed") passed ·
+                @run.Results.Count(r => ResultLabel(r.Result) == "Failed") failed ·
+                @run.Results.Count(r => ResultLabel(r.Result) == "Timed out") timed out · @run.Results.Count(r => ResultLabel(r.Result) == "Skipped") skipped
             </p>
             <RadzenDataGrid TItem="GlobalBenchmarkResultDto" Data="@run.Results" class="global-datagrid" Density="Density.Compact"
                             AriaLabel="Benchmark result per project">
                 <Columns>
                     <RadzenDataGridColumn Property="Repo" Title="Project" />
-                    <RadzenDataGridColumn Property="Result" Title="Result" />
+                    <RadzenDataGridColumn Title="Result">
+                        <Template Context="result">
+                            <SeverityBadge Tone="@ResultTone(result.Result)" Text="@ResultLabel(result.Result)" title="@result.Result" />
+                        </Template>
+                    </RadzenDataGridColumn>
                     <RadzenDataGridColumn Property="Seconds" Title="Seconds" TextAlign="TextAlign.Right" />
                     <RadzenDataGridColumn Title="Detail">
                         <Template Context="result">@(string.IsNullOrWhiteSpace(result.Detail) ? "No detail recorded." : result.Detail)</Template>
@@ -69,7 +75,7 @@ else if (_home is not null)
                             }
                             else
                             {
-                                <SeverityBadge Tone="@(b.Ok ? StatusTone.Good : StatusTone.Bad)" Text="@(b.Ok ? "Last success" : "Last failed")" />
+                                <SeverityBadge Tone="@(b.Ok ? StatusTone.Good : StatusTone.Bad)" Text="@(b.Ok ? "Passed" : "Failed")" />
                             }
                         </Template>
                     </RadzenDataGridColumn>
@@ -94,7 +100,7 @@ else if (_home is not null)
                         </Template>
                     </RadzenDataGridColumn>
                     <RadzenDataGridColumn Title="Recorded">
-                        <Template Context="repo"><span class="is-nowrap">@(repo.Benchmark?.When is { } when ? when.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "–")</span></Template>
+                        <Template Context="repo"><span class="is-nowrap">@(repo.Benchmark?.When is { } when ? GlobalFormat.Stamp(when) : "–")</span></Template>
                     </RadzenDataGridColumn>
                 </Columns>
             </RadzenDataGrid>
@@ -146,6 +152,23 @@ else if (_home is not null)
             _loading = false;
         }
     }
+
+    /// <summary>The one wording for a benchmark result (the runner writes ok / FAILED… / TIMEOUT / skipped).</summary>
+    private static string ResultLabel(string? result) => result switch
+    {
+        "ok" => "Passed",
+        "TIMEOUT" => "Timed out",
+        "skipped" => "Skipped",
+        { } r when r.StartsWith("FAILED", StringComparison.Ordinal) => "Failed",
+        _ => result ?? "–",
+    };
+
+    private static StatusTone ResultTone(string? result) => ResultLabel(result) switch
+    {
+        "Passed" => StatusTone.Good,
+        "Failed" or "Timed out" => StatusTone.Bad,
+        _ => StatusTone.Muted,
+    };
 
     private static string BenchLabel(GlobalBenchmarkRunDto run) =>
         run.Results.Any(r => r.Result.StartsWith("FAILED", StringComparison.Ordinal) || r.Result == "TIMEOUT") ? "Failed"

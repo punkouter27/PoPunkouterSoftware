@@ -117,6 +117,19 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         vault.Should().NotBeNull();
         vault!.Sockets.Should().NotBeEmpty();
         vault.Brains.Should().OnlyContain(b => b.Socket.Length > 0);
+        vault.Brains.Should().OnlyContain(b => b.Unite == GlobalUniteStatus.Portable || b.Unite == GlobalUniteStatus.Dev || b.Unite == GlobalUniteStatus.None);
+    }
+
+    [Fact]
+    public async Task Rl_CarriesWhatToTrainNextAndEachRepoLatestBrain()
+    {
+        using var client = SignedIn(app);
+
+        var rl = await client.GetFromJsonAsync("/api/global/rl", GlobalJsonContext.Default.GlobalRlDto);
+
+        rl.Should().NotBeNull();
+        rl!.TrainNext.Should().NotBeEmpty().And.BeInDescendingOrder(b => b.Urgency);
+        rl.Repos.Should().Contain(r => r.VaultBrains > 0 && r.LatestBrain != null);
     }
 
     [Fact]
@@ -128,6 +141,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
 
         unite.Should().NotBeNull();
         unite!.Creatures.Should().HaveCount(6);
+        unite.Brains.Should().NotBeEmpty("the brain store index comes along for the 'brains that count' list");
     }
 
     [Fact]

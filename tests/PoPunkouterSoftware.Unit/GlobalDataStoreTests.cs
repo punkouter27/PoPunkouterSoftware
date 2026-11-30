@@ -151,6 +151,64 @@ public sealed class GlobalDataStoreTests
     }
 
     [Fact]
+    public void Rl_LeadsWithWhatToTrainNext_AndEachRepoBrainsAsTheVaultCountsThem()
+    {
+        var store = Store();
+        var rl = store.LoadRl();
+        var vault = store.LoadVault();
+
+        rl.TrainNext.Should().NotBeEmpty().And.BeInDescendingOrder(b => b.Urgency);
+        foreach (var repo in rl.Repos.Where(r => r.InFleet))
+        {
+            var policies = vault.Brains.Where(b => b.Repo == repo.Name && b.Shipped && b.Role == "policy").ToList();
+            repo.VaultBrains.Should().Be(policies.Count, $"{repo.Name} links to the vault, so the counts must agree");
+            if (policies.Count > 0)
+            {
+                policies.Should().Contain(b => b.Name == repo.LatestBrain);
+                repo.LatestBrainModified.Should().Be(policies.Max(b => b.Modified));
+                repo.LatestBrainUnite.Should().BeOneOf(GlobalUniteStatus.Portable, GlobalUniteStatus.Dev, GlobalUniteStatus.None);
+            }
+        }
+    }
+
+    [Fact]
+    public void Unite_CarriesTheBrainStoreIndex()
+    {
+        var unite = Store().LoadUnite();
+
+        unite.Brains.Should().NotBeEmpty();
+        unite.Brains.Should().OnlyContain(b => b.Name.Length > 0 && b.File != null && b.File.EndsWith(".onnx"));
+    }
+
+    [Theory]
+    [InlineData("PoDemo", "walk.onnx", 103, 21, GlobalUniteStatus.None)]
+    [InlineData("PoDemo", "walk.onnx", 131, 28, GlobalUniteStatus.Dev)]
+    [InlineData("PoDemo", "stand_dev.onnx", 99, 9, GlobalUniteStatus.Dev)]
+    [InlineData("PoDemo", "stand_release.onnx", 131, 28, GlobalUniteStatus.Portable)]
+    [InlineData("PoOther", "policy.onnx", 131, 28, GlobalUniteStatus.Dev)]
+    [InlineData("PoDemo", "policy.onnx", 131, 28, GlobalUniteStatus.Portable)]
+    public void UniteStatus_ComesFromTheStoreIndexThenTheInterface(string repo, string file, int obs, int act, string expected)
+    {
+        GlobalUniteBrainDto[] store =
+        [
+            new() { Name = "stand_dev", App = "PoDemo", File = "stand_dev.onnx", Portable = false },
+            new() { Name = "stand_release", App = "PoDemo", File = "stand_release.onnx", Portable = true },
+            new() { Name = "ppo-demo", App = "PoDemo", File = "policy.onnx", Portable = true },
+        ];
+
+        GlobalUniteStatus.Of(repo, file, obs, act, store).Should().Be(expected);
+    }
+
+    [Fact]
+    public void UniteStatus_HasOneVocabulary()
+    {
+        GlobalUniteStatus.Label(GlobalUniteStatus.Portable).Should().Be("UNITE portable");
+        GlobalUniteStatus.Label(GlobalUniteStatus.Dev).Should().Be("UNITE dev");
+        GlobalUniteStatus.Label(GlobalUniteStatus.None).Should().Be("Not UNITE");
+        GlobalUniteStatus.Label(null).Should().Be("Not UNITE");
+    }
+
+    [Fact]
     public void Unite_CataloguesEveryCreature()
     {
         var unite = Store().LoadUnite();
@@ -382,6 +440,7 @@ public sealed class GlobalDataStoreTests
             vault.Brains.Single(b => b.Name == "a.onnx").Gold.Should().BeTrue();
             vault.Brains.Single(b => b.Name == "b.onnx").Gold.Should().BeFalse();
             vault.Sockets.Should().ContainSingle().Which.Socket.Should().Be("131 → 28");
+            vault.Brains.Should().OnlyContain(b => b.Unite == GlobalUniteStatus.Dev, "131 → 28 is the UNITE interface");
         }
         finally
         {

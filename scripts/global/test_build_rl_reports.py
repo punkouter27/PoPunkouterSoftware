@@ -31,7 +31,7 @@ class RewriteTests(unittest.TestCase):
 
     def test_links_between_reports_go_to_the_site_in_the_top_window(self):
         page, _ = br.rewrite('<a href="rl_progress_over_time.html">p</a> <a href="../../index.html">hub</a>', GITHUB)
-        self.assertIn('href="/global/rl?view=progress" target="_top"', page)
+        self.assertIn('href="/global/rl?view=history" target="_top"', page)
         self.assertIn('href="/global" target="_top"', page)
 
     def test_in_page_anchors_are_untouched(self):
@@ -46,6 +46,34 @@ class RewriteTests(unittest.TestCase):
         self.assertEqual(dropped, 2)
         self.assertNotIn("../", page)
         self.assertIn('src=""', page)
+
+
+class ThemeTests(unittest.TestCase):
+    PAGE = ('<html><head><style>\n  :root { --bg: #0a0f17; --text: #e6edf7; }\n  body { background: var(--bg); }\n'
+            '  .x { color: #f5c242; background: rgba(74, 222, 128, 0.16); box-shadow: 0 0 4px rgba(0,0,0,0.45); }\n'
+            '</style></head><body><h2 style="color:#93a4bc">\U0001F525 What Should I Train Next?</h2>'
+            '<a href="#facade">x</a><svg><text fill="#cbd5e1">⚡ 1</text></svg></body></html>')
+
+    def test_light_by_default_and_dark_under_prefers_color_scheme(self):
+        page = br.theme(self.PAGE)
+        self.assertEqual(page.count(":root {"), 2, "the dark :root became a light one + a dark one")
+        self.assertIn("@media (prefers-color-scheme: dark)", page)
+        self.assertNotIn("#0a0f17", page)
+        self.assertIn("--bg: #ffffff", page)
+
+    def test_hard_coded_colours_become_palette_variables(self):
+        page = br.theme(self.PAGE)
+        self.assertIn("color: var(--gold)", page)
+        self.assertIn("color-mix(in srgb, var(--green) 16%, transparent)", page)
+        self.assertIn('fill="var(--text)"', page)
+        self.assertIn("rgba(0,0,0,0.45)", page, "shadows stay as they are")
+        self.assertIn('href="#facade"', page, "anchors that look like colours are untouched")
+
+    def test_no_emoji_in_headings(self):
+        page = br.theme(self.PAGE)
+        self.assertIn("What Should I Train Next?</h2>", page)
+        self.assertNotIn("\U0001F525", page)
+        self.assertIn("⚡ 1", page, "only headings lose their emoji")
 
 
 if __name__ == "__main__":

@@ -3,8 +3,8 @@ using Microsoft.Playwright;
 namespace PoPunkouterSoftware.E2EUI;
 
 /// <summary>
-/// /global/rl shows GLOBAL's two RL reports in a sandboxed frame, plus the page's own summary;
-/// the hub links into them. GitHub images are answered locally so the run never depends on it.
+/// /global/rl opens on its own native summary and shows GLOBAL's two RL reports (Full report, History)
+/// in a sandboxed frame only when chosen; training reports live under Brains (/global/reports). GitHub images are answered locally so the run never depends on it.
 /// </summary>
 public class GlobalRlUiTests : IAsyncLifetime
 {
@@ -71,37 +71,61 @@ public class GlobalRlUiTests : IAsyncLifetime
     }
 
     [LiveAppFact]
-    public async Task Overview_IsTheOldComparisonAndTriageReport_InASandboxedFrame()
+    public async Task Summary_IsNative_AndTheFullReportLoadsInASandboxedFrameOnlyWhenChosen()
     {
         var page = await NewPageAsync();
         await page.GotoAsync($"{BaseUrl}/global/rl", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
+        // The default view is the page's own summary: no 330 KB frame until a report is chosen.
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "What to train next", Exact = true }))
+            .ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator("iframe.global-report")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".rl-repos a[href^='/global/vault?repo=']").First).ToBeVisibleAsync();
+        (await page.Locator(".global-kpis .app-kpi").CountAsync()).Should().BeLessThanOrEqualTo(4);
+        await CaptureAsync(page, "global-rl-summary-desktop.png");
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Full report", Exact = true }).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("view=full"));
         var frame = page.Locator("iframe.global-report");
         await Assertions.Expect(frame).ToBeVisibleAsync(new() { Timeout = 40_000 });
         (await frame.GetAttributeAsync("sandbox")).Should().NotContain("allow-same-origin");
+        (await frame.GetAttributeAsync("loading")).Should().BeNull("the visible frame must not wait for lazy loading");
         var report = page.FrameLocator("iframe.global-report");
         await Assertions.Expect(report.GetByRole(AriaRole.Heading, new() { NameRegex = new("What Should I Train Next") }).First)
             .ToBeVisibleAsync(new() { Timeout = 40_000 });
         await Assertions.Expect(report.GetByRole(AriaRole.Heading, new() { NameRegex = new("Can I Move This Agent") }).First)
             .ToBeAttachedAsync();
+        await Assertions.Expect(report.Locator("nav.top-nav")).ToHaveCountAsync(0);
         await CaptureAsync(page, "global-rl-overview-desktop.png");
     }
 
     [LiveAppFact]
-    public async Task Progress_And_Summary_ViewsSwitchFromTheChips()
+    public async Task History_And_Summary_ViewsSwitchFromTheChips()
     {
         var page = await NewPageAsync();
-        await page.GotoAsync($"{BaseUrl}/global/rl", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await page.GotoAsync($"{BaseUrl}/global/rl?view=benchmarks", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        await page.GetByRole(AriaRole.Link, new() { Name = "Progress over time", Exact = true }).ClickAsync();
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("view=progress"));
+        await page.GetByRole(AriaRole.Link, new() { Name = "History", Exact = true }).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("view=history"));
         var report = page.FrameLocator("iframe.global-report");
         await Assertions.Expect(report.GetByRole(AriaRole.Heading, new() { NameRegex = new("RL Agent Progress Over Time") }).First)
             .ToBeVisibleAsync(new() { Timeout = 40_000 });
 
         await page.GetByRole(AriaRole.Link, new() { Name = "Summary", Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator("iframe.global-report")).ToHaveCountAsync(0);
-        await Assertions.Expect(page.GetByText("peak env-steps/s").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.GetByText("shipped policies").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
+    }
+
+    [LiveAppFact]
+    public async Task TrainingReports_LiveUnderBrains_AndTheOldRlViewRedirects()
+    {
+        var page = await NewPageAsync();
+        await page.GotoAsync($"{BaseUrl}/global/rl?view=runs", new() { WaitUntil = WaitUntilState.NetworkIdle });
+
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/global/reports"), new() { Timeout = 40_000 });
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Training reports", Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("nav.global-views a[aria-current='page']", new() { HasText = "Training reports" })).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator("iframe.global-report")).ToBeVisibleAsync(new() { Timeout = 40_000 });
     }
 
     [LiveAppTheory]

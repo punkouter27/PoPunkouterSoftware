@@ -3,11 +3,11 @@
 """
 Time-Series RL Progress Tracker & Dashboard Generator.
 
-Every time this script runs (via GLOBAL/update_all.ps1), it:
-1. Reads GLOBAL/rl/rl_facts.json + scans real .onnx timestamps and benchmark/history.json across all 10 RL repos.
-2. Saves a full timestamped snapshot in GLOBAL/history/snapshots/<YYYY-MM-DD_HHMMSS>.json.
-3. Appends a compact run record to GLOBAL/history/timeline.jsonl (append-only history).
-4. Generates GLOBAL/history/rl_progress_over_time.html with interactive SVG graphs showing
+Every time this script runs (via scripts/global/build_global_data.py --only rl), it:
+1. Reads App_Data/global/rl_facts.json + scans real .onnx timestamps and benchmark/history.json across all 10 RL repos.
+2. Saves a full timestamped snapshot in App_Data/global/rl/snapshots/<YYYY-MM-DD_HHMMSS>.json (not committed).
+3. Appends a compact run record to App_Data/global/rl/rl_timeline.jsonl (append-only history).
+4. Generates the RL progress report (build_rl_reports.py serves it as reports/rl-progress.html) with SVG graphs showing
    brains/behaviors learned over time, training speed improvements, run-over-run deltas, and recent training activity.
 """
 from __future__ import annotations
@@ -126,15 +126,8 @@ def load_benchmark_histories() -> dict[str, list[dict]]:
     return out
 
 
-def record_snapshot(facts: dict, onnx_records: list[dict]) -> tuple[dict, list[dict]]:
-    """Save snapshot JSON and append to timeline.jsonl; return (current_entry, all_entries)."""
-    HIST_DIR.mkdir(parents=True, exist_ok=True)
-    SNAP_DIR.mkdir(parents=True, exist_ok=True)
-
-    now = dt.datetime.now()
-    ts_id = now.strftime("%Y-%m-%d_%H%M%S")
-    ts_label = now.strftime("%Y-%m-%d %H:%M")
-
+def summarize(facts: dict, onnx_records: list[dict], now: dt.datetime, ts_label: str, snap_file: str) -> dict:
+    """The full snapshot (fleet totals + per-repo summary) without writing anything."""
     per_repo_summary = {}
     total_shipped = 0
     total_all_onnx = len(onnx_records)
@@ -171,8 +164,7 @@ def record_snapshot(facts: dict, onnx_records: list[dict]) -> tuple[dict, list[d
             "updated_7d": recent_r,
         }
 
-    snap_file = f"{ts_id}.json"
-    full_snap = {
+    return {
         "timestamp": ts_label,
         "snapshot_file": snap_file,
         "total_shipped_onnx": total_shipped,
@@ -184,6 +176,22 @@ def record_snapshot(facts: dict, onnx_records: list[dict]) -> tuple[dict, list[d
         "est_total_steps_b": round(sum(REPO_EST_STEPS_B.values()), 2),
         "repos": per_repo_summary,
     }
+
+
+def record_snapshot(facts: dict, onnx_records: list[dict]) -> tuple[dict, list[dict]]:
+    """Save snapshot JSON and append to timeline.jsonl; return (current_entry, all_entries)."""
+    HIST_DIR.mkdir(parents=True, exist_ok=True)
+    SNAP_DIR.mkdir(parents=True, exist_ok=True)
+
+    now = dt.datetime.now()
+    snap_file = f"{now.strftime('%Y-%m-%d_%H%M%S')}.json"
+    full_snap = summarize(facts, onnx_records, now, now.strftime("%Y-%m-%d %H:%M"), snap_file)
+    total_shipped = full_snap["total_shipped_onnx"]
+    total_all_onnx = full_snap["total_all_onnx"]
+    recent_7d = full_snap["updated_7d_onnx"]
+    peak_sps = full_snap["peak_sps"]
+    per_repo_summary = full_snap["repos"]
+    ts_label = full_snap["timestamp"]
     (SNAP_DIR / snap_file).write_text(json.dumps(full_snap, indent=2), encoding="utf-8")
 
     # Load existing timeline
@@ -325,7 +333,7 @@ def make_pobox_speed_svg(bench_histories: dict[str, list[dict]]) -> str:
 
 
 def make_run_snapshots_svg(entries: list[dict]) -> str:
-    """Bar + trend chart across recorded timeline.jsonl runs (grows with every update_all.ps1 run)."""
+    """Bar + trend chart across recorded timeline.jsonl runs (grows with every crawl)."""
     w, h = 760, 230
     pl, pr, pt, pb = 54, 24, 24, 46
     pw, ph = w - pl - pr, h - pt - pb
@@ -424,7 +432,7 @@ def build_history_html(snap: dict, entries: list[dict], onnx_records: list[dict]
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RL Training Progress Over Time — GLOBAL History</title>
+<title>RL Training Progress Over Time</title>
 <style>
   :root {{
     --bg: #0a0f17; --panel: #111926; --panel2: #172233; --border: #243247;
@@ -484,19 +492,9 @@ def build_history_html(snap: dict, entries: list[dict], onnx_records: list[dict]
     <h1>RL Agent Progress Over Time</h1>
     <p class="subtitle">
       Tracks how your agents grow across every training session: newly learned <code>.onnx</code> skills, training speed gains,
-      cumulative hours &amp; simulated steps, and run-by-run deltas. Run <code>GLOBAL/update_all.ps1</code> after any training session to add a new point to every graph.
+      cumulative hours &amp; simulated steps, and run-by-run deltas. Run <code>python scripts/global/build_global_data.py --only rl</code> after any training session to add a new point to every graph.
     </p>
   </header>
-
-  <nav class="top-nav">
-    <a href="../../index.html">← Global Hub</a>
-    <a href="rl_training_overview.html">🤖 RL Comparison &amp; Portability</a>
-    <a href="../standards/README.md">🧩 Unity ↔ Unreal Standards</a>
-    <a href="#graphs">📈 Progress Graphs</a>
-    <a href="#repoProgress">📊 Per-Repo Activity</a>
-    <a href="#recentBrains">🧠 Recently Trained Brains</a>
-    <a href="#runLog">🗂️ Snapshot Log ({len(entries)} runs)</a>
-  </nav>
 
   <section class="kpis">
     <div class="kpi green">
@@ -521,8 +519,8 @@ def build_history_html(snap: dict, entries: list[dict], onnx_records: list[dict]
     </div>
     <div class="kpi">
       <div class="val">{len(entries)}</div>
-      <div class="lbl">Recorded Progress Snapshots in <code>timeline.jsonl</code></div>
-      <span class="delta flat">Appends on every update_all.ps1</span>
+      <div class="lbl">Recorded Progress Snapshots in <code>rl_timeline.jsonl</code></div>
+      <span class="delta flat">Appends on every crawl</span>
     </div>
   </section>
 
@@ -538,8 +536,8 @@ def build_history_html(snap: dict, entries: list[dict], onnx_records: list[dict]
       {make_pobox_speed_svg(bench_histories)}
     </div>
     <div class="chart-card full">
-      <h3>3. Run-by-Run Snapshot History (<code>GLOBAL/history/timeline.jsonl</code>)</h3>
-      <p class="chart-sub">Each bar is a snapshot recorded by <code>GLOBAL/update_all.ps1</code>. Re-run after overnight training to watch your fleet grow over weeks and months.</p>
+      <h3>3. Run-by-Run Snapshot History (<code>App_Data/global/rl/rl_timeline.jsonl</code>)</h3>
+      <p class="chart-sub">Each bar is a snapshot recorded by <code>build_global_data.py --only rl</code>. Re-run after overnight training to watch your fleet grow over weeks and months.</p>
       {make_run_snapshots_svg(entries)}
     </div>
   </section>
@@ -567,7 +565,7 @@ def build_history_html(snap: dict, entries: list[dict], onnx_records: list[dict]
     </table>
   </div>
 
-  <h2 id="runLog">Snapshot Run History (<code>GLOBAL/history/timeline.jsonl</code>)</h2>
+  <h2 id="runLog">Snapshot Run History (<code>App_Data/global/rl/rl_timeline.jsonl</code>)</h2>
   <div class="table-wrap">
     <table>
       <thead>
@@ -578,7 +576,7 @@ def build_history_html(snap: dict, entries: list[dict], onnx_records: list[dict]
   </div>
 
   <footer>
-    Auto-generated by <code>GLOBAL/rl_training/scripts/record_and_build_history.py</code>. Data stored in <code>GLOBAL/rl_training/history/timeline.jsonl</code> and <code>GLOBAL/rl_training/history/snapshots/</code>.
+    Generated by <code>scripts/global/rl_reports/record_and_build_history.py</code>. Data stored in <code>App_Data/global/rl/rl_timeline.jsonl</code> and <code>App_Data/global/rl/snapshots/</code>.
   </footer>
 </div>
 </body>

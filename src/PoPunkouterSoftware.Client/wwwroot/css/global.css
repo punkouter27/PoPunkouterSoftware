@@ -512,7 +512,7 @@ a.global-chip { text-decoration: none; color: inherit; }
     min-height: 520px;
     border: 1px solid var(--po-border);
     border-radius: var(--po-radius);
-    background: #0b1220;
+    background: var(--po-surface);
 }
 
 /* Hub: glossary */

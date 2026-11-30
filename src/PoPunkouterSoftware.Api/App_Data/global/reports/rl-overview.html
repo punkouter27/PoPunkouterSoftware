@@ -6,18 +6,20 @@
 <title>Global RL Training &amp; Agent Comparison Dashboard — _CODEMATT</title>
 <style>
   :root {
-    --bg: #0a0f17;
-    --panel: #111926;
-    --panel2: #172233;
-    --border: #243247;
-    --text: #e6edf7;
-    --muted: #93a4bc;
-    --gold: #f5c242;
-    --cyan: #60c6ff;
-    --green: #4ade80;
-    --purple: #c084fc;
-    --red: #f87171;
+    color-scheme: light dark;
+    --bg: #ffffff; --panel: #f6f7fb; --panel2: #eef0f6; --deep: #e9ecf3; --border: #dcdfe8;
+    --text: #141826; --muted: #555c70;
+    --gold: #8a5300; --cyan: #1a59b3; --green: #136f36; --purple: #4f46e5; --red: #b3232a; --orange: #9a4400;
   }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #171a23; --panel: #1f2330; --panel2: #262b3a; --deep: #0f1117; --border: #2c3142;
+      --text: #e8eaf2; --muted: #a1a8bd;
+      --gold: #f0b84f; --cyan: #79a8ff; --green: #5fd08c; --purple: #a29dff; --red: #ff7b7b; --orange: #fb923c;
+    }
+  }
+
+  
   * { box-sizing: border-box; }
   body {
     margin: 0;
@@ -46,8 +48,8 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--gold);
-    background: rgba(245, 194, 66, 0.12);
-    border: 1px solid rgba(245, 194, 66, 0.35);
+    background: color-mix(in srgb, var(--gold) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
     padding: 3px 10px;
     border-radius: 999px;
     margin-bottom: 8px;
@@ -133,9 +135,9 @@
     transition: all 0.12s ease;
   }
   button.flt-btn.active, button.lvl-btn.active, button.global-lvl.active {
-    background: rgba(245, 194, 66, 0.16);
+    background: color-mix(in srgb, var(--gold) 16%, transparent);
     color: var(--gold);
-    border-color: rgba(245, 194, 66, 0.5);
+    border-color: color-mix(in srgb, var(--gold) 50%, transparent);
   }
   button:hover { color: var(--text); border-color: var(--cyan); }
   .table-wrap {
@@ -157,7 +159,7 @@
     vertical-align: top;
   }
   table.master th {
-    background: #162132;
+    background: var(--panel2);
     color: var(--text);
     font-weight: 600;
     cursor: pointer;
@@ -165,7 +167,7 @@
     white-space: nowrap;
   }
   table.master th:hover { color: var(--gold); }
-  table.master tbody tr:hover { background: rgba(96, 198, 255, 0.05); }
+  table.master tbody tr:hover { background: color-mix(in srgb, var(--cyan) 5%, transparent); }
   .sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
   .stack-pill {
     display: inline-block;
@@ -175,9 +177,9 @@
     border-radius: 6px;
     white-space: nowrap;
   }
-  .stack-pill.unreal_mujoco { background: rgba(96, 198, 255, 0.15); color: var(--cyan); }
-  .stack-pill.unity_mujoco { background: rgba(245, 194, 66, 0.15); color: var(--gold); }
-  .stack-pill.unity_mlagents { background: rgba(192, 132, 252, 0.16); color: var(--purple); }
+  .stack-pill.unreal_mujoco { background: color-mix(in srgb, var(--cyan) 15%, transparent); color: var(--cyan); }
+  .stack-pill.unity_mujoco { background: color-mix(in srgb, var(--gold) 15%, transparent); color: var(--gold); }
+  .stack-pill.unity_mlagents { background: color-mix(in srgb, var(--purple) 16%, transparent); color: var(--purple); }
   .status-pill {
     display: inline-block;
     font-size: 11.5px;
@@ -186,9 +188,9 @@
     border-radius: 999px;
     white-space: nowrap;
   }
-  .status-pill.pass { background: rgba(74, 222, 128, 0.16); color: var(--green); }
-  .status-pill.info { background: rgba(96, 198, 255, 0.16); color: var(--cyan); }
-  .status-pill.warn { background: rgba(245, 194, 66, 0.16); color: var(--gold); }
+  .status-pill.pass { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+  .status-pill.info { background: color-mix(in srgb, var(--cyan) 16%, transparent); color: var(--cyan); }
+  .status-pill.warn { background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); }
   .repo-card {
     background: var(--panel);
     border: 1px solid var(--border);
@@ -197,7 +199,7 @@
     overflow: hidden;
   }
   .repo-head {
-    background: #151f2e;
+    background: var(--panel2);
     border-bottom: 1px solid var(--border);
     padding: 15px 20px;
     display: flex;
@@ -242,13 +244,13 @@
   .mini-stats span { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
   .mini-stats strong { font-size: 13px; color: var(--text); }
   .l1-thumb {
-    background: #070b11;
+    background: var(--deep);
     border: 1px solid var(--border);
     border-radius: 10px;
     overflow: hidden;
     text-align: center;
   }
-  .l1-thumb img { width: 100%; max-height: 290px; object-fit: contain; display: block; background: #070b11; }
+  .l1-thumb img { width: 100%; max-height: 290px; object-fit: contain; display: block; background: var(--deep); }
   .thumb-cap { padding: 6px 10px; font-size: 11.5px; color: var(--muted); border-top: 1px solid var(--border); }
   .media-grid {
     display: grid;
@@ -259,7 +261,7 @@
   .media-box {
     margin: 0;
     position: relative;
-    background: #070b11;
+    background: var(--deep);
     border: 1px solid var(--border);
     border-radius: 10px;
     overflow: hidden;
@@ -270,9 +272,9 @@
     position: absolute;
     top: 8px;
     left: 8px;
-    background: rgba(10, 15, 23, 0.85);
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
     color: var(--gold);
-    border: 1px solid rgba(245, 194, 66, 0.45);
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
     font-size: 10.5px;
     font-weight: 700;
     padding: 2px 7px;
@@ -314,15 +316,15 @@
     border-radius: 6px;
     text-transform: uppercase;
   }
-  .rew-tag.positive { background: rgba(74, 222, 128, 0.16); color: var(--green); }
-  .rew-tag.penalties { background: rgba(248, 113, 113, 0.16); color: var(--red); }
+  .rew-tag.positive { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+  .rew-tag.penalties { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red); }
   code {
     font-family: Consolas, "Cascadia Mono", monospace;
     font-size: 12px;
-    background: rgba(255,255,255,0.06);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
     padding: 1.5px 5px;
     border-radius: 4px;
-    color: #dbeafe;
+    color: var(--text);
   }
   footer {
     margin-top: 38px;
@@ -350,7 +352,7 @@
   .top-nav a:hover { border-color: var(--gold); color: var(--gold); text-decoration: none; }
   .pe-section { margin: 28px 0 34px; }
   .pe-banner {
-    background: linear-gradient(135deg, rgba(96,198,255,0.09), rgba(245,194,66,0.08));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--cyan) 9%, transparent), color-mix(in srgb, var(--gold) 8%, transparent));
     border: 1px solid var(--border);
     border-radius: 14px;
     padding: 20px 22px;
@@ -393,9 +395,9 @@
   }
   .pe-num {
     flex: 0 0 auto;
-    background: rgba(245, 194, 66, 0.16);
+    background: color-mix(in srgb, var(--gold) 16%, transparent);
     color: var(--gold);
-    border: 1px solid rgba(245, 194, 66, 0.45);
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
     font-size: 12px;
     font-weight: 800;
     padding: 3px 8px;
@@ -422,24 +424,24 @@
     margin-right: 6px;
     vertical-align: -1px;
   }
-  .dot.port-plug { background: #22c55e; }
-  .dot.port-adapt { background: #eab308; }
-  .dot.port-retrain { background: #f97316; }
-  .dot.port-rebuild { background: #ef4444; }
+  .dot.port-plug { background: var(--green); }
+  .dot.port-adapt { background: var(--gold); }
+  .dot.port-retrain { background: var(--orange); }
+  .dot.port-rebuild { background: var(--red); }
   table.port-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; }
   table.port-table th, table.port-table td {
     padding: 7px 6px;
     border: 1px solid var(--border);
   }
-  table.port-table th { background: #162132; color: var(--text); font-weight: 600; white-space: nowrap; }
+  table.port-table th { background: var(--panel2); color: var(--text); font-weight: 600; white-space: nowrap; }
   table.port-table tbody th { text-align: left; padding-left: 10px; }
   td.port-cell { cursor: pointer; font-weight: 700; transition: transform 0.08s ease, filter 0.1s ease; }
-  td.port-cell:hover { filter: brightness(1.25); outline: 1.5px solid #fff; }
-  td.port-self { background: #121a27; color: #52637a; }
-  td.port-plug { background: rgba(34, 197, 94, 0.22); color: #86efac; }
-  td.port-adapt { background: rgba(234, 179, 8, 0.20); color: #fde047; }
-  td.port-retrain { background: rgba(249, 115, 22, 0.20); color: #fdba74; }
-  td.port-rebuild { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+  td.port-cell:hover { filter: brightness(1.25); outline: 1.5px solid var(--text); }
+  td.port-self { background: var(--panel); color: var(--muted); }
+  td.port-plug { background: color-mix(in srgb, var(--green) 22%, transparent); color: var(--green); }
+  td.port-adapt { background: color-mix(in srgb, var(--gold) 20%, transparent); color: var(--gold); }
+  td.port-retrain { background: color-mix(in srgb, var(--orange) 20%, transparent); color: var(--orange); }
+  td.port-rebuild { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red); }
   .port-inspector {
     background: var(--panel2);
     border: 1px solid var(--border);
@@ -476,7 +478,7 @@
   .passport-body, .lane-tag {
     font-size: 11px;
     color: var(--muted);
-    background: rgba(255,255,255,0.06);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
     padding: 2px 7px;
     border-radius: 6px;
   }
@@ -485,28 +487,28 @@
     font-size: 11px;
     font-weight: 600;
     color: var(--cyan);
-    background: rgba(96, 198, 255, 0.13);
+    background: color-mix(in srgb, var(--cyan) 13%, transparent);
     padding: 2px 7px;
     border-radius: 5px;
   }
   .passport-card p, .lane-card p, .recipe-card p { margin: 0 0 6px; font-size: 12.8px; color: var(--muted); }
   .passport-card p strong, .lane-card p strong, .recipe-card p strong { color: var(--text); }
-  .passport-next, .lane-tip { color: #cbd5e1 !important; }
+  .passport-next, .lane-tip { color: var(--text) !important; }
 
   /* 04 Skill Matrix (0-10 scored heat-map) */
   table.skill-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; }
   table.skill-table th, table.skill-table td { padding: 7px 5px; border: 1px solid var(--border); }
-  table.skill-table th { background: #162132; color: var(--text); font-weight: 600; font-size: 11.5px; }
+  table.skill-table th { background: var(--panel2); color: var(--text); font-weight: 600; font-size: 11.5px; }
   table.skill-table th.sk-col-hdr { cursor: pointer; user-select: none; }
-  table.skill-table th.sk-col-hdr:hover { color: var(--gold); background: #1c2a40; }
+  table.skill-table th.sk-col-hdr:hover { color: var(--gold); background: var(--panel2); }
   table.skill-table tbody th { text-align: left; padding-left: 10px; white-space: nowrap; }
   td.sk-cell { cursor: pointer; font-weight: 800; font-size: 12.5px; transition: filter 0.1s ease; }
-  td.sk-cell:hover { filter: brightness(1.25); outline: 1.5px solid #fff; }
-  .sk-hi { background: rgba(34, 197, 94, 0.24); color: #86efac; }
-  .sk-good { background: rgba(56, 189, 248, 0.20); color: #7dd3fc; }
-  .sk-mid { background: rgba(245, 194, 66, 0.20); color: #fde047; }
-  .sk-low { background: rgba(248, 113, 113, 0.22); color: #fca5a5; }
-  .sk-0 { background: #101723; color: #475569; font-weight: 500 !important; }
+  td.sk-cell:hover { filter: brightness(1.25); outline: 1.5px solid var(--text); }
+  .sk-hi { background: color-mix(in srgb, var(--green) 24%, transparent); color: var(--green); }
+  .sk-good { background: color-mix(in srgb, var(--cyan) 20%, transparent); color: var(--cyan); }
+  .sk-mid { background: color-mix(in srgb, var(--gold) 20%, transparent); color: var(--gold); }
+  .sk-low { background: color-mix(in srgb, var(--red) 22%, transparent); color: var(--red); }
+  .sk-0 { background: var(--panel); color: var(--muted); font-weight: 500 !important; }
 
   /* 05 Lanes */
   .lane-grid {
@@ -523,8 +525,8 @@
     padding: 2px 8px;
     border-radius: 6px;
   }
-  .chk-mj { background: rgba(74, 222, 128, 0.16); color: var(--green); }
-  .chk-physx { background: rgba(192, 132, 252, 0.18); color: var(--purple); }
+  .chk-mj { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+  .chk-physx { background: color-mix(in srgb, var(--purple) 18%, transparent); color: var(--purple); }
   .sub-td { color: var(--muted) !important; font-size: 12.5px; }
 
   /* 07 Graduation Ladder */
@@ -544,7 +546,7 @@
   .lad-name strong { display: block; color: var(--text); }
   .lad-badge { font-size: 10.5px; color: var(--gold); }
   .lad-meter { display: flex; align-items: center; gap: 4px; }
-  .lad-dot { width: 11px; height: 11px; border-radius: 50%; background: #263449; display: inline-block; }
+  .lad-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--panel2); display: inline-block; }
   .lad-dot.on { background: var(--green); }
   .lad-score { font-size: 11px; color: var(--muted); margin-left: 4px; }
   .lad-time strong { display: block; color: var(--cyan); font-size: 12px; }
@@ -577,7 +579,7 @@
   }
   .pipe-box {
     flex: 1 1 135px;
-    background: #0e1624;
+    background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 8px 10px;
@@ -586,15 +588,15 @@
     color: var(--text);
   }
   .pipe-box small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); margin-top: 2px; }
-  .pipe-box.shared { border-color: var(--gold); background: rgba(245, 194, 66, 0.08); }
-  .pipe-box.done { border-color: var(--green); background: rgba(74, 222, 128, 0.08); }
+  .pipe-box.shared { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 8%, transparent); }
+  .pipe-box.done { border-color: var(--green); background: color-mix(in srgb, var(--green) 8%, transparent); }
   .pipe-arr { color: var(--cyan); font-weight: 800; font-size: 15px; }
   .pipe-bridge {
     text-align: center;
     font-size: 12px;
     color: var(--gold);
-    background: rgba(245, 194, 66, 0.10);
-    border: 1px dashed rgba(245, 194, 66, 0.5);
+    background: color-mix(in srgb, var(--gold) 10%, transparent);
+    border: 1px dashed color-mix(in srgb, var(--gold) 50%, transparent);
     border-radius: 8px;
     padding: 6px 12px;
   }
@@ -608,14 +610,14 @@
   .recipe-card h4 { margin: 0 0 7px; font-size: 14.5px; color: var(--text); }
   .recipe-route { font-size: 11.5px; font-weight: 700; color: var(--cyan); }
   .effort-pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
-  .effort-easy { background: rgba(74, 222, 128, 0.16); color: var(--green); }
-  .effort-med { background: rgba(245, 194, 66, 0.16); color: var(--gold); }
+  .effort-easy { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+  .effort-med { background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); }
 
 
   .tn-section { margin: 22px 0 34px; }
   .tn-banner {
-    background: linear-gradient(135deg, rgba(248,113,113,0.12), rgba(245,194,66,0.08));
-    border: 1px solid rgba(248,113,113,0.35);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--red) 12%, transparent), color-mix(in srgb, var(--gold) 8%, transparent));
+    border: 1px solid color-mix(in srgb, var(--red) 35%, transparent);
     border-radius: 14px;
     padding: 20px 22px;
     margin-bottom: 16px;
@@ -628,19 +630,19 @@
   }
   .top3-card {
     background: var(--panel);
-    border: 1px solid rgba(248,113,113,0.4);
-    border-top: 4px solid #f87171;
+    border: 1px solid color-mix(in srgb, var(--red) 40%, transparent);
+    border-top: 4px solid var(--red);
     border-radius: 12px;
     padding: 15px 17px;
     transition: transform 0.12s ease, border-color 0.12s ease;
   }
   .top3-card:hover { transform: translateY(-2px); border-color: var(--gold); }
   .top3-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-  .top3-rank { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #f87171; }
+  .top3-rank { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--red); }
   .top3-card h4 { margin: 0 0 8px; font-size: 15px; color: var(--text); }
   .top3-card p { margin: 0 0 6px; font-size: 12.8px; color: var(--muted); }
   .top3-card p strong { color: var(--text); }
-  .top3-foot { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12.2px; color: #cbd5e1; }
+  .top3-foot { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12.2px; color: var(--text); }
   .tn-controls {
     display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
@@ -650,7 +652,7 @@
     background: var(--panel2); color: var(--muted); border: 1px solid var(--border);
     border-radius: 8px; padding: 6px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
   }
-  button.tn-btn.active { background: rgba(248,113,113,0.16); color: #fca5a5; border-color: rgba(248,113,113,0.55); }
+  button.tn-btn.active { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red); border-color: color-mix(in srgb, var(--red) 55%, transparent); }
   .tn-select {
     background: var(--bg); color: var(--text); border: 1px solid var(--border);
     border-radius: 8px; padding: 6px 10px; font-size: 12.5px;
@@ -670,29 +672,29 @@
   .pi-block { margin-bottom: 10px; font-size: 13px; }
   .pi-block p { margin: 3px 0 0; color: var(--muted); }
   .pi-action {
-    background: rgba(96,198,255,0.09); border: 1px solid rgba(96,198,255,0.35);
+    background: color-mix(in srgb, var(--cyan) 9%, transparent); border: 1px solid color-mix(in srgb, var(--cyan) 35%, transparent);
     border-radius: 8px; padding: 10px 12px;
   }
   .pi-action p { color: var(--text); }
   .urg-score {
     display: inline-block; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 6px;
   }
-  .urg-urgent { background: rgba(248,113,113,0.2); color: #fca5a5; }
-  .urg-polish { background: rgba(245,194,66,0.18); color: var(--gold); }
-  .urg-shipped { background: rgba(74,222,128,0.16); color: var(--green); }
-  .urg-backlog { background: rgba(96,198,255,0.15); color: var(--cyan); }
+  .urg-urgent { background: color-mix(in srgb, var(--red) 20%, transparent); color: var(--red); }
+  .urg-polish { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); }
+  .urg-shipped { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+  .urg-backlog { background: color-mix(in srgb, var(--cyan) 15%, transparent); color: var(--cyan); }
   .q-pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
-  .q-urgent { background: rgba(248,113,113,0.16); color: #fca5a5; }
-  .q-polish { background: rgba(245,194,66,0.16); color: var(--gold); }
-  .q-shipped { background: rgba(74,222,128,0.16); color: var(--green); }
-  .q-backlog { background: rgba(96,198,255,0.15); color: var(--cyan); }
+  .q-urgent { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red); }
+  .q-polish { background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); }
+  .q-shipped { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+  .q-backlog { background: color-mix(in srgb, var(--cyan) 15%, transparent); color: var(--cyan); }
   .qw-pill {
     display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 5px;
-    background: rgba(245,194,66,0.18); color: var(--gold); margin-left: 4px;
+    background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); margin-left: 4px;
   }
-  .qual-bar { width: 84px; height: 7px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-bottom: 3px; }
+  .qual-bar { width: 84px; height: 7px; background: var(--panel2); border-radius: 999px; overflow: hidden; margin-bottom: 3px; }
   .qual-bar span { display: block; height: 100%; border-radius: 999px; }
-  tr.prio-row.selected { background: rgba(245,194,66,0.11) !important; }
+  tr.prio-row.selected { background: color-mix(in srgb, var(--gold) 11%, transparent) !important; }
 
 </style>
 </head>
@@ -717,19 +719,6 @@
     </div>
   </header>
 
-  <nav class="top-nav" aria-label="Quick section links">
-    <a href="/global" target="_top">← Global Hub</a>
-    <a href="/global/rl?view=progress" target="_top">📈 Progress Over Time</a>
-    <a href="/global/standards" target="_top">🧩 Unity ↔ Unreal Standards</a>
-    <a href="#trainNextSection" style="border-color:rgba(248,113,113,0.6);color:#fca5a5;">🔥 What Should I Train Next?</a>
-    <a href="#machineBench">🖥️ Benchmark by Computer</a>
-    <a href="#plainEnglishSection">★ Plain-English &amp; Portability (10 Views)</a>
-    <a href="#pe-portability">Can I Move This Agent?</a>
-    <a href="#pe-passports">Character Passports</a>
-    <a href="#pe-recipes">Starter Recipes</a>
-    <a href="#masterMatrix">Level 1 Master Matrix</a>
-    <a href="#repoCards">Per-Repo Deep Dive (L1–L3)</a>
-  </nav>
 
   <section class="kpis">
     <div class="kpi"><div class="val">10</div><div class="lbl">Active RL Repositories (4 Unreal · 3 Unity+MJ · 3 ML-Agents)</div></div>
@@ -742,11 +731,11 @@
   
   <section id="trainNextSection" class="tn-section">
     <div class="tn-banner">
-      <div class="eyebrow" style="color:#f87171;background:rgba(248,113,113,0.13);border-color:rgba(248,113,113,0.4);">Training Triage &amp; Decision Center · 7 Urgent · 5 Polish · 8 Healthy</div>
-      <h2 style="margin:0 0 6px;border:none;padding:0;">🔥 What Should I Train Next? — Behavior Quality vs. Game Importance</h2>
+      <div class="eyebrow" style="color:var(--red);background:color-mix(in srgb, var(--red) 13%, transparent);border-color:color-mix(in srgb, var(--red) 40%, transparent);">Training Triage &amp; Decision Center · 7 Urgent · 5 Polish · 8 Healthy</div>
+      <h2 style="margin:0 0 6px;border:none;padding:0;">What Should I Train Next? — Behavior Quality vs. Game Importance</h2>
       <p class="subtitle" style="max-width:920px;">
         Every major behavior across your 10 games is scored by <strong>how important it is to the game (1–10)</strong> and <strong>how good it is today (0–100%)</strong>.
-        Focus your GPU hours in the <strong style="color:#f87171;">top-left red zone</strong>—and skip retraining the <strong style="color:#4ade80;">top-right green zone</strong> that already works.
+        Focus your GPU hours in the <strong style="color:var(--red);">top-left red zone</strong>—and skip retraining the <strong style="color:var(--green);">top-right green zone</strong> that already works.
       </p>
     </div>
 
@@ -788,26 +777,26 @@
 <style>
 .qa-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin:18px 0 22px}
 @media(max-width:980px){.qa-wrap{grid-template-columns:minmax(0,1fr)}}
-.qa-col{background:var(--panel,#111926);border:1px solid var(--border,#243247);border-radius:14px;padding:14px 16px;min-width:0}
+.qa-col{background:var(--panel,var(--panel));border:1px solid var(--border,var(--border));border-radius:14px;padding:14px 16px;min-width:0}
 .qa-col h3{margin:0 0 4px;font-size:17px}
-.qa-sub{color:var(--muted,#93a4bc);font-size:12.5px;margin:0 0 10px}
-.qa-item{border:1px solid var(--border,#243247);border-radius:10px;padding:9px 11px;margin:8px 0;background:rgba(255,255,255,.02)}
+.qa-sub{color:var(--muted,var(--muted));font-size:12.5px;margin:0 0 10px}
+.qa-item{border:1px solid var(--border,var(--border));border-radius:10px;padding:9px 11px;margin:8px 0;background:color-mix(in srgb, var(--text) 2%, transparent)}
 .qa-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
 .qa-top strong{font-size:13.5px}
 .qa-badge{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap}
-.qa-finish{background:rgba(74,222,128,.15);color:#4ade80}.qa-slice{background:rgba(96,198,255,.15);color:#60c6ff}
-.qa-e1{background:rgba(74,222,128,.15);color:#4ade80}.qa-e2{background:rgba(245,194,66,.16);color:#f5c242}.qa-e3{background:rgba(248,113,113,.15);color:#f87171}
-.qa-why{font-size:12.5px;color:#cbd5e1;margin:4px 0}
-.qa-cmd{font-family:Consolas,monospace;font-size:11.3px;background:#070b11;border:1px solid var(--border,#243247);border-radius:7px;padding:5px 8px;color:#cbd5e1;word-break:break-all}
-.qa-src{font-size:11px;color:#64748b;margin-top:4px}
+.qa-finish{background:color-mix(in srgb, var(--green) 15%, transparent);color:var(--green)}.qa-slice{background:color-mix(in srgb, var(--cyan) 15%, transparent);color:var(--cyan)}
+.qa-e1{background:color-mix(in srgb, var(--green) 15%, transparent);color:var(--green)}.qa-e2{background:color-mix(in srgb, var(--gold) 16%, transparent);color:var(--gold)}.qa-e3{background:color-mix(in srgb, var(--red) 15%, transparent);color:var(--red)}
+.qa-why{font-size:12.5px;color:var(--text);margin:4px 0}
+.qa-cmd{font-family:Consolas,monospace;font-size:11.3px;background:var(--deep);border:1px solid var(--border,var(--border));border-radius:7px;padding:5px 8px;color:var(--text);word-break:break-all}
+.qa-src{font-size:11px;color:var(--muted);margin-top:4px}
 .qa-match{display:flex;gap:5px;flex-wrap:wrap;margin:5px 0}
-.qa-m{font-size:10.5px;padding:1px 7px;border-radius:6px;border:1px solid var(--border,#243247)}
-.qa-yes{color:#4ade80}.qa-partly,.qa-check,.qa-export{color:#f5c242}.qa-no{color:#f87171}
-.qa-note{font-size:12px;color:var(--muted,#93a4bc);border-left:3px solid #f5c242;padding:6px 10px;margin-top:10px}
+.qa-m{font-size:10.5px;padding:1px 7px;border-radius:6px;border:1px solid var(--border,var(--border))}
+.qa-yes{color:var(--green)}.qa-partly,.qa-check,.qa-export{color:var(--gold)}.qa-no{color:var(--red)}
+.qa-note{font-size:12px;color:var(--muted,var(--muted));border-left:3px solid var(--gold);padding:6px 10px;margin-top:10px}
 </style>
 <div class="qa-wrap" id="quickTransfer">
   <div class="qa-col">
-    <h3>⚡ 0–2 hour training actions</h3>
+    <h3>0–2 hour training actions</h3>
     <p class="qa-sub"><span class="qa-badge qa-finish">DONE IN</span> finishes inside 2 h. <span class="qa-badge qa-slice">2 H SLICE</span> a time-boxed run of a resumable queue: it keeps its state, so the next run continues. Queue several on the <a >GPU Queue</a> page.</p>
     <div class="qa-item"><div class="qa-top"><strong>Level 0 upper-body retrain + validate</strong><span class="qa-badge qa-finish">DONE IN ~20 min</span></div>
 <div class="qa-src" style="margin:0">PoRobotTrain</div>
@@ -819,12 +808,12 @@
 <div class="qa-src" style="margin:0">PoBasketball</div>
 <div class="qa-why">#1 urgent item (urgency 90). 26k steps/s ≈ 190M env-steps in 2 h; the queue picks up at the next level.</div><div class="qa-cmd">Set-Location &#x27;C:\Users\punko\Downloads\_CODEMATT\PoBasketball\sim&#x27;; uv run python -m streetball.queue --hours 2</div><div class="qa-src">Source: PoBasketball/sim/streetball/queue.py:5</div></div><div class="qa-item"><div class="qa-top"><strong>Hill queue, one short round (--iters 400)</strong><span class="qa-badge qa-slice">≤ 2 H SLICE · RESUMABLE</span></div>
 <div class="qa-src" style="margin:0">PoHillKing</div>
-<div class="qa-why">Polishes the 8-way platform balance item; 400 iterations is the queue&#x27;s own short setting.</div><div class="qa-cmd">Set-Location &#x27;C:\Users\punko\Downloads\_CODEMATT\PoHillKing\training&#x27;; .venv\Scripts\python.exe scripts\queue_hill.py --iters 400</div><div class="qa-src">Source: PoHillKing/AGENTS.md:220 + queue_hill.py docstring</div></div><div class="qa-item"><div class="qa-top"><strong>PartyMimic R1 whole-body tracker: refresh the Linux image</strong><span class="qa-badge qa-finish">DONE IN ~2 min (cached)</span></div>
+<div class="qa-why">Polishes the 8-way platform balance item; 400 iterations is the queue&#x27;s own short setting.</div><div class="qa-cmd">Set-Location &#x27;C:\Users\punko\Downloads\_CODEMATT\PoHillKing\Training&#x27;; .venv\Scripts\python.exe scripts\queue_hill.py --iters 400</div><div class="qa-src">Source: PoHillKing/AGENTS.md:220 + queue_hill.py docstring</div></div><div class="qa-item"><div class="qa-top"><strong>PartyMimic R1 whole-body tracker: refresh the Linux image</strong><span class="qa-badge qa-finish">DONE IN ~2 min (cached)</span></div>
 <div class="qa-src" style="margin:0">PoRobotTrain</div>
 <div class="qa-why">PartyMimic needs Linux (torch cu128 + mjlab), so it runs in Docker. This rebuilds partymimic-r1:scratch from Downloads/_rl_scratch/Dockerfile.partymimic (fast when the layers are cached). Training then runs with: docker run --rm --gpus all -v &quot;$PWD/PartyMimic:/pm&quot; -w /pm partymimic-r1:scratch uv run python -m partymimic.train --robot g1mj --motion_dir data/motions/g1_mix — fetch the clip library into PartyMimic/data/motions first, it ships empty.</div><div class="qa-cmd">Set-Location &#x27;C:\Users\punko\Downloads\_rl_scratch&#x27;; docker build -f Dockerfile.partymimic -t partymimic-r1:scratch .</div><div class="qa-src">Source: Downloads/_rl_scratch/Dockerfile.partymimic + PartyMimic README quickstart (MIT)</div></div>
   </div>
   <div class="qa-col">
-    <h3>🔁 TRANSFER: add agents without training from scratch</h3>
+    <h3>TRANSFER: add agents without training from scratch</h3>
     <p class="qa-sub">A brain moves cleanly when four things match: <strong>body</strong> (same joints), <strong>physics</strong> (same engine), <strong>senses</strong> (same inputs in the same order) and <strong>file</strong> (ONNX the game can load). Easiest first.</p>
     <div class="qa-item"><div class="qa-top"><strong>New PoOlympic athlete from an existing athlete&#x27;s brain</strong><span class="qa-badge qa-e1">EASY · MINUTES</span></div>
 <div class="qa-src" style="margin:0">PoOlympic slope_matt / slope_kim → PoOlympic (new 23-joint character)</div>
@@ -868,13 +857,13 @@
       <div class="pe-card">
         <h3 style="margin:0 0 4px;font-size:16px;">Interactive Priority Map (Click Any Bubble to Inspect)</h3>
         <p class="pe-sub" style="margin-bottom:10px;">Top-left = highest urgency to train next. Larger red dots = biggest blockers to playable fun.</p>
-        <svg viewBox="0 0 780 420" class="chart-svg" id="priorityScatterSvg"><rect x="64" y="28" width="378.4" height="132.2" fill="rgba(248,113,113,0.11)"/><rect x="442.4" y="28" width="309.6" height="132.2" fill="rgba(74,222,128,0.08)"/><rect x="64" y="160.2" width="378.4" height="207.8" fill="rgba(96,198,255,0.06)"/><rect x="442.4" y="160.2" width="309.6" height="207.8" fill="rgba(245,194,66,0.06)"/><text x="74" y="46" fill="#f87171" font-size="11.5" font-weight="800">🔥 TRAIN NOW (High Impact · Low Quality)</text><text x="742" y="46" text-anchor="end" fill="#4ade80" font-size="11.5" font-weight="800">✅ HEALTHY CORE (Keep Locked)</text><text x="74" y="358" fill="#60c6ff" font-size="11" font-weight="700">⏳ BACKLOG / LATER</text><text x="742" y="358" text-anchor="end" fill="#f5c242" font-size="11" font-weight="700">🛠️ POLISH WHEN FREE</text><line x1="442.4" y1="28" x2="442.4" y2="368" stroke="#475569" stroke-dasharray="5,4"/><line x1="64" y1="160.2" x2="752" y2="160.2" stroke="#475569" stroke-dasharray="5,4"/><text x="64.0" y="396" text-anchor="middle" fill="#93a4bc" font-size="11">0%</text><text x="236.0" y="396" text-anchor="middle" fill="#93a4bc" font-size="11">25%</text><text x="408.0" y="396" text-anchor="middle" fill="#93a4bc" font-size="11">50%</text><text x="580.0" y="396" text-anchor="middle" fill="#93a4bc" font-size="11">75%</text><text x="752.0" y="396" text-anchor="middle" fill="#93a4bc" font-size="11">100%</text><text x="54" y="334.2" text-anchor="end" fill="#93a4bc" font-size="11">2/10</text><text x="54" y="258.7" text-anchor="end" fill="#93a4bc" font-size="11">4/10</text><text x="54" y="183.1" text-anchor="end" fill="#93a4bc" font-size="11">6/10</text><text x="54" y="107.6" text-anchor="end" fill="#93a4bc" font-size="11">8/10</text><text x="54" y="32.0" text-anchor="end" fill="#93a4bc" font-size="11">10/10</text><text x="408.0" y="414" text-anchor="middle" fill="#cbd5e1" font-size="12" font-weight="600">Current Behavior Quality → (0% Missing · 100% Shipped)</text><text x="16" y="198.0" text-anchor="middle" fill="#cbd5e1" font-size="12" font-weight="600" transform="rotate(-90 16 198.0)">Importance to the Game ↑</text><g class="prio-node" data-id="boxunreal_r1_stand" data-repo="PoBoxUnreal" data-quad="urgent" data-quick="0" onclick="selectPrioNode('boxunreal_r1_stand')" style="cursor:pointer;"><circle cx="98.4" cy="28.0" r="11" fill="#f87171" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="98.4" y="13.0" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Box</text><title>PoBoxUnreal: R1 stand (balance): the first UNITE brain | Importance 10/10 | Quality 5% | Urgency 95</title></g><g class="prio-node" data-id="bball_move_shoot" data-repo="PoBasketball" data-quad="urgent" data-quick="1" onclick="selectPrioNode('bball_move_shoot')" style="cursor:pointer;"><circle cx="132.8" cy="28.0" r="11" fill="#f87171" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="132.8" y="13.0" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Basketball</text><title>PoBasketball: Moving Dribble &amp; Set Shot (L3a / L4) | Importance 10/10 | Quality 10% | Urgency 90</title></g><g class="prio-node" data-id="robot_l2_walk" data-repo="PoRobotTrain" data-quad="urgent" data-quick="1" onclick="selectPrioNode('robot_l2_walk')" style="cursor:pointer;"><circle cx="236.0" cy="65.8" r="11" fill="#f87171" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="236.0" y="50.8" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">RobotTrain</text><title>PoRobotTrain: Level 2 Omnidirectional Ground Walk (24 DoF) | Importance 9/10 | Quality 25% | Urgency 68</title></g><g class="prio-node" data-id="slap_mom_tong_g1" data-repo="PoSlapUnreal" data-quad="urgent" data-quick="1" onclick="selectPrioNode('slap_mom_tong_g1')" style="cursor:pointer;"><circle cx="304.8" cy="65.8" r="11" fill="#f87171" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="304.8" y="50.8" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Slap</text><title>PoSlapUnreal: Mom &amp; Tong L1–L4 + Knockdown Get-Up (G1) | Importance 9/10 | Quality 35% | Urgency 58</title></g><g class="prio-node" data-id="box_short_reach" data-repo="PoBox" data-quad="urgent" data-quick="0" onclick="selectPrioNode('box_short_reach')" style="cursor:pointer;"><circle cx="339.2" cy="65.8" r="11" fill="#f87171" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="339.2" y="50.8" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Box</text><title>PoBox: Short-Reach Boxers Under Pressure &amp; Punching | Importance 9/10 | Quality 40% | Urgency 54</title></g><g class="prio-node" data-id="race_grandma_g1" data-repo="PoRaceUnreal" data-quad="urgent" data-quick="1" onclick="selectPrioNode('race_grandma_g1')" style="cursor:pointer;"><circle cx="236.0" cy="141.3" r="11" fill="#f87171" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="236.0" y="126.3" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Race</text><title>PoRaceUnreal: Grandma &amp; G1 Humanoid Racers | Importance 7/10 | Quality 25% | Urgency 52</title></g><g class="prio-node" data-id="robot_l3_camera" data-repo="PoRobotTrain" data-quad="backlog" data-quick="0" onclick="selectPrioNode('robot_l3_camera')" style="cursor:pointer;"><circle cx="64.0" cy="216.9" r="7.5" fill="#60c6ff" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="64.0" y="205.4" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">RobotTrain</text><title>PoRobotTrain: Level 3 Camera-Driven Following | Importance 5/10 | Quality 0% | Urgency 50</title></g><g class="prio-node" data-id="olympic_zombie_events" data-repo="PoOlympic" data-quad="urgent" data-quick="0" onclick="selectPrioNode('olympic_zombie_events')" style="cursor:pointer;"><circle cx="304.8" cy="141.3" r="11" fill="#f87171" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="304.8" y="126.3" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Olympic</text><title>PoOlympic: Zombie Get-Up &amp; Remaining 12/30 Olympic Events | Importance 7/10 | Quality 35% | Urgency 46</title></g><g class="prio-node" data-id="slap_league" data-repo="PoSlapUnreal" data-quad="polish" data-quick="1" onclick="selectPrioNode('slap_league')" style="cursor:pointer;"><circle cx="463.0" cy="103.6" r="9" fill="#f5c242" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="463.0" y="90.6" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Slap</text><title>PoSlapUnreal: 5-Athlete League &amp; Cross-Fighter Sparring | Importance 8/10 | Quality 58% | Urgency 34</title></g><g class="prio-node" data-id="box_crowd_melee" data-repo="PoBox" data-quad="polish" data-quick="0" onclick="selectPrioNode('box_crowd_melee')" style="cursor:pointer;"><circle cx="442.4" cy="141.3" r="9" fill="#f5c242" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="442.4" y="128.3" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Box</text><title>PoBox: Phase F 8-Way Free-for-All Crowd Melee | Importance 7/10 | Quality 55% | Urgency 32</title></g><g class="prio-node" data-id="hill_balance_parity" data-repo="PoHillKing" data-quad="polish" data-quick="1" onclick="selectPrioNode('hill_balance_parity')" style="cursor:pointer;"><circle cx="511.2" cy="103.6" r="9" fill="#f5c242" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="511.2" y="90.6" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">HillKing</text><title>PoHillKing: 8-Way Platform Balance &amp; Unity Parity Sign-Off | Importance 8/10 | Quality 65% | Urgency 28</title></g><g class="prio-node" data-id="football_core" data-repo="PoFootball" data-quad="shipped" data-quick="0" onclick="selectPrioNode('football_core')" style="cursor:pointer;"><circle cx="648.8" cy="65.8" r="7.5" fill="#4ade80" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="648.8" y="54.3" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Football</text><title>PoFootball: 11v11 MA-POCA Offense, Defense &amp; QB Passing | Importance 9/10 | Quality 85% | Urgency 14</title></g><g class="prio-node" data-id="football_antistall" data-repo="PoFootball" data-quad="polish" data-quick="0" onclick="selectPrioNode('football_antistall')" style="cursor:pointer;"><circle cx="586.9" cy="179.1" r="9" fill="#f5c242" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="586.9" y="166.1" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Football</text><title>PoFootball: Base33 Anti-Stall Defense Verification | Importance 6/10 | Quality 76% | Urgency 14</title></g><g class="prio-node" data-id="soccer_c9_polish" data-repo="PoSoccer" data-quad="polish" data-quick="0" onclick="selectPrioNode('soccer_c9_polish')" style="cursor:pointer;"><circle cx="559.4" cy="216.9" r="9" fill="#f5c242" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="559.4" y="203.9" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Soccer</text><title>PoSoccer: C9 Smoothness &amp; Motion Penalty Retrain | Importance 5/10 | Quality 72% | Urgency 14</title></g><g class="prio-node" data-id="soccer_core" data-repo="PoSoccer" data-quad="shipped" data-quick="0" onclick="selectPrioNode('soccer_core')" style="cursor:pointer;"><circle cx="690.1" cy="65.8" r="7.5" fill="#4ade80" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="690.1" y="54.3" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Soccer</text><title>PoSoccer: 10 Named Profiles (1v1 &amp; 4v4 Bot-Curriculum) | Importance 9/10 | Quality 91% | Urgency 8</title></g><g class="prio-node" data-id="box_getup" data-repo="PoBox" data-quad="shipped" data-quick="0" onclick="selectPrioNode('box_getup')" style="cursor:pointer;"><circle cx="697.0" cy="65.8" r="7.5" fill="#4ade80" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="697.0" y="54.3" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Box</text><title>PoBox: Knockdown Get-Up &amp; 15-Step Carry-On Blend | Importance 9/10 | Quality 92% | Urgency 7</title></g><g class="prio-node" data-id="sumo_roster" data-repo="PoSumo" data-quad="shipped" data-quick="0" onclick="selectPrioNode('sumo_roster')" style="cursor:pointer;"><circle cx="704.0" cy="65.8" r="7.5" fill="#4ade80" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="704.0" y="54.3" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Sumo</text><title>PoSumo: 16-Fighter Self-Play Sumo Bracket | Importance 9/10 | Quality 92% | Urgency 7</title></g><g class="prio-node" data-id="olympic_core" data-repo="PoOlympic" data-quad="shipped" data-quick="0" onclick="selectPrioNode('olympic_core')" style="cursor:pointer;"><circle cx="717.6" cy="65.8" r="7.5" fill="#4ade80" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="717.6" y="54.3" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Olympic</text><title>PoOlympic: Sprint, All-Fours Crawl, 15° Ramp &amp; Stances | Importance 9/10 | Quality 95% | Urgency 4</title></g><g class="prio-node" data-id="race_core3" data-repo="PoRaceUnreal" data-quad="shipped" data-quick="0" onclick="selectPrioNode('race_core3')" style="cursor:pointer;"><circle cx="731.4" cy="65.8" r="7.5" fill="#4ade80" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="731.4" y="54.3" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Race</text><title>PoRaceUnreal: Go2 Dog, Matt &amp; Stroller Racing | Importance 9/10 | Quality 97% | Urgency 3</title></g><g class="prio-node" data-id="bball_dribble" data-repo="PoBasketball" data-quad="shipped" data-quick="0" onclick="selectPrioNode('bball_dribble')" style="cursor:pointer;"><circle cx="738.2" cy="65.8" r="7.5" fill="#4ade80" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="738.2" y="54.3" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">Basketball</text><title>PoBasketball: Stationary Dribble &amp; Loose-Ball Scramble | Importance 9/10 | Quality 98% | Urgency 2</title></g><g class="prio-node" data-id="robot_head5" data-repo="PoRobotTrain" data-quad="shipped" data-quick="0" onclick="selectPrioNode('robot_head5')" style="cursor:pointer;"><circle cx="738.2" cy="103.6" r="7.5" fill="#4ade80" fill-opacity="0.86" stroke="#0a0f17" stroke-width="2"/><text x="738.2" y="92.1" text-anchor="middle" fill="#e6edf7" font-size="10.5" font-weight="700">RobotTrain</text><title>PoRobotTrain: 5 Safety-Capped Head &amp; Upper-Body Skills | Importance 8/10 | Quality 98% | Urgency 2</title></g></svg>
+        <svg viewBox="0 0 780 420" class="chart-svg" id="priorityScatterSvg"><rect x="64" y="28" width="378.4" height="132.2" fill="color-mix(in srgb, var(--red) 11%, transparent)"/><rect x="442.4" y="28" width="309.6" height="132.2" fill="color-mix(in srgb, var(--green) 8%, transparent)"/><rect x="64" y="160.2" width="378.4" height="207.8" fill="color-mix(in srgb, var(--cyan) 6%, transparent)"/><rect x="442.4" y="160.2" width="309.6" height="207.8" fill="color-mix(in srgb, var(--gold) 6%, transparent)"/><text x="74" y="46" fill="var(--red)" font-size="11.5" font-weight="800">🔥 TRAIN NOW (High Impact · Low Quality)</text><text x="742" y="46" text-anchor="end" fill="var(--green)" font-size="11.5" font-weight="800">✅ HEALTHY CORE (Keep Locked)</text><text x="74" y="358" fill="var(--cyan)" font-size="11" font-weight="700">⏳ BACKLOG / LATER</text><text x="742" y="358" text-anchor="end" fill="var(--gold)" font-size="11" font-weight="700">🛠️ POLISH WHEN FREE</text><line x1="442.4" y1="28" x2="442.4" y2="368" stroke="var(--muted)" stroke-dasharray="5,4"/><line x1="64" y1="160.2" x2="752" y2="160.2" stroke="var(--muted)" stroke-dasharray="5,4"/><text x="64.0" y="396" text-anchor="middle" fill="var(--muted)" font-size="11">0%</text><text x="236.0" y="396" text-anchor="middle" fill="var(--muted)" font-size="11">25%</text><text x="408.0" y="396" text-anchor="middle" fill="var(--muted)" font-size="11">50%</text><text x="580.0" y="396" text-anchor="middle" fill="var(--muted)" font-size="11">75%</text><text x="752.0" y="396" text-anchor="middle" fill="var(--muted)" font-size="11">100%</text><text x="54" y="334.2" text-anchor="end" fill="var(--muted)" font-size="11">2/10</text><text x="54" y="258.7" text-anchor="end" fill="var(--muted)" font-size="11">4/10</text><text x="54" y="183.1" text-anchor="end" fill="var(--muted)" font-size="11">6/10</text><text x="54" y="107.6" text-anchor="end" fill="var(--muted)" font-size="11">8/10</text><text x="54" y="32.0" text-anchor="end" fill="var(--muted)" font-size="11">10/10</text><text x="408.0" y="414" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Current Behavior Quality → (0% Missing · 100% Shipped)</text><text x="16" y="198.0" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600" transform="rotate(-90 16 198.0)">Importance to the Game ↑</text><g class="prio-node" data-id="boxunreal_r1_stand" data-repo="PoBoxUnreal" data-quad="urgent" data-quick="0" onclick="selectPrioNode('boxunreal_r1_stand')" style="cursor:pointer;"><circle cx="98.4" cy="28.0" r="11" fill="var(--red)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="98.4" y="13.0" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Box</text><title>PoBoxUnreal: R1 stand (balance): the first UNITE brain | Importance 10/10 | Quality 5% | Urgency 95</title></g><g class="prio-node" data-id="bball_move_shoot" data-repo="PoBasketball" data-quad="urgent" data-quick="1" onclick="selectPrioNode('bball_move_shoot')" style="cursor:pointer;"><circle cx="132.8" cy="28.0" r="11" fill="var(--red)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="132.8" y="13.0" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Basketball</text><title>PoBasketball: Moving Dribble &amp; Set Shot (L3a / L4) | Importance 10/10 | Quality 10% | Urgency 90</title></g><g class="prio-node" data-id="robot_l2_walk" data-repo="PoRobotTrain" data-quad="urgent" data-quick="1" onclick="selectPrioNode('robot_l2_walk')" style="cursor:pointer;"><circle cx="236.0" cy="65.8" r="11" fill="var(--red)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="236.0" y="50.8" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">RobotTrain</text><title>PoRobotTrain: Level 2 Omnidirectional Ground Walk (24 DoF) | Importance 9/10 | Quality 25% | Urgency 68</title></g><g class="prio-node" data-id="slap_mom_tong_g1" data-repo="PoSlapUnreal" data-quad="urgent" data-quick="1" onclick="selectPrioNode('slap_mom_tong_g1')" style="cursor:pointer;"><circle cx="304.8" cy="65.8" r="11" fill="var(--red)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="304.8" y="50.8" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Slap</text><title>PoSlapUnreal: Mom &amp; Tong L1–L4 + Knockdown Get-Up (G1) | Importance 9/10 | Quality 35% | Urgency 58</title></g><g class="prio-node" data-id="box_short_reach" data-repo="PoBox" data-quad="urgent" data-quick="0" onclick="selectPrioNode('box_short_reach')" style="cursor:pointer;"><circle cx="339.2" cy="65.8" r="11" fill="var(--red)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="339.2" y="50.8" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Box</text><title>PoBox: Short-Reach Boxers Under Pressure &amp; Punching | Importance 9/10 | Quality 40% | Urgency 54</title></g><g class="prio-node" data-id="race_grandma_g1" data-repo="PoRaceUnreal" data-quad="urgent" data-quick="1" onclick="selectPrioNode('race_grandma_g1')" style="cursor:pointer;"><circle cx="236.0" cy="141.3" r="11" fill="var(--red)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="236.0" y="126.3" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Race</text><title>PoRaceUnreal: Grandma &amp; G1 Humanoid Racers | Importance 7/10 | Quality 25% | Urgency 52</title></g><g class="prio-node" data-id="robot_l3_camera" data-repo="PoRobotTrain" data-quad="backlog" data-quick="0" onclick="selectPrioNode('robot_l3_camera')" style="cursor:pointer;"><circle cx="64.0" cy="216.9" r="7.5" fill="var(--cyan)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="64.0" y="205.4" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">RobotTrain</text><title>PoRobotTrain: Level 3 Camera-Driven Following | Importance 5/10 | Quality 0% | Urgency 50</title></g><g class="prio-node" data-id="olympic_zombie_events" data-repo="PoOlympic" data-quad="urgent" data-quick="0" onclick="selectPrioNode('olympic_zombie_events')" style="cursor:pointer;"><circle cx="304.8" cy="141.3" r="11" fill="var(--red)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="304.8" y="126.3" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Olympic</text><title>PoOlympic: Zombie Get-Up &amp; Remaining 12/30 Olympic Events | Importance 7/10 | Quality 35% | Urgency 46</title></g><g class="prio-node" data-id="slap_league" data-repo="PoSlapUnreal" data-quad="polish" data-quick="1" onclick="selectPrioNode('slap_league')" style="cursor:pointer;"><circle cx="463.0" cy="103.6" r="9" fill="var(--gold)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="463.0" y="90.6" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Slap</text><title>PoSlapUnreal: 5-Athlete League &amp; Cross-Fighter Sparring | Importance 8/10 | Quality 58% | Urgency 34</title></g><g class="prio-node" data-id="box_crowd_melee" data-repo="PoBox" data-quad="polish" data-quick="0" onclick="selectPrioNode('box_crowd_melee')" style="cursor:pointer;"><circle cx="442.4" cy="141.3" r="9" fill="var(--gold)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="442.4" y="128.3" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Box</text><title>PoBox: Phase F 8-Way Free-for-All Crowd Melee | Importance 7/10 | Quality 55% | Urgency 32</title></g><g class="prio-node" data-id="hill_balance_parity" data-repo="PoHillKing" data-quad="polish" data-quick="1" onclick="selectPrioNode('hill_balance_parity')" style="cursor:pointer;"><circle cx="511.2" cy="103.6" r="9" fill="var(--gold)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="511.2" y="90.6" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">HillKing</text><title>PoHillKing: 8-Way Platform Balance &amp; Unity Parity Sign-Off | Importance 8/10 | Quality 65% | Urgency 28</title></g><g class="prio-node" data-id="football_core" data-repo="PoFootball" data-quad="shipped" data-quick="0" onclick="selectPrioNode('football_core')" style="cursor:pointer;"><circle cx="648.8" cy="65.8" r="7.5" fill="var(--green)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="648.8" y="54.3" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Football</text><title>PoFootball: 11v11 MA-POCA Offense, Defense &amp; QB Passing | Importance 9/10 | Quality 85% | Urgency 14</title></g><g class="prio-node" data-id="football_antistall" data-repo="PoFootball" data-quad="polish" data-quick="0" onclick="selectPrioNode('football_antistall')" style="cursor:pointer;"><circle cx="586.9" cy="179.1" r="9" fill="var(--gold)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="586.9" y="166.1" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Football</text><title>PoFootball: Base33 Anti-Stall Defense Verification | Importance 6/10 | Quality 76% | Urgency 14</title></g><g class="prio-node" data-id="soccer_c9_polish" data-repo="PoSoccer" data-quad="polish" data-quick="0" onclick="selectPrioNode('soccer_c9_polish')" style="cursor:pointer;"><circle cx="559.4" cy="216.9" r="9" fill="var(--gold)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="559.4" y="203.9" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Soccer</text><title>PoSoccer: C9 Smoothness &amp; Motion Penalty Retrain | Importance 5/10 | Quality 72% | Urgency 14</title></g><g class="prio-node" data-id="soccer_core" data-repo="PoSoccer" data-quad="shipped" data-quick="0" onclick="selectPrioNode('soccer_core')" style="cursor:pointer;"><circle cx="690.1" cy="65.8" r="7.5" fill="var(--green)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="690.1" y="54.3" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Soccer</text><title>PoSoccer: 10 Named Profiles (1v1 &amp; 4v4 Bot-Curriculum) | Importance 9/10 | Quality 91% | Urgency 8</title></g><g class="prio-node" data-id="box_getup" data-repo="PoBox" data-quad="shipped" data-quick="0" onclick="selectPrioNode('box_getup')" style="cursor:pointer;"><circle cx="697.0" cy="65.8" r="7.5" fill="var(--green)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="697.0" y="54.3" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Box</text><title>PoBox: Knockdown Get-Up &amp; 15-Step Carry-On Blend | Importance 9/10 | Quality 92% | Urgency 7</title></g><g class="prio-node" data-id="sumo_roster" data-repo="PoSumo" data-quad="shipped" data-quick="0" onclick="selectPrioNode('sumo_roster')" style="cursor:pointer;"><circle cx="704.0" cy="65.8" r="7.5" fill="var(--green)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="704.0" y="54.3" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Sumo</text><title>PoSumo: 16-Fighter Self-Play Sumo Bracket | Importance 9/10 | Quality 92% | Urgency 7</title></g><g class="prio-node" data-id="olympic_core" data-repo="PoOlympic" data-quad="shipped" data-quick="0" onclick="selectPrioNode('olympic_core')" style="cursor:pointer;"><circle cx="717.6" cy="65.8" r="7.5" fill="var(--green)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="717.6" y="54.3" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Olympic</text><title>PoOlympic: Sprint, All-Fours Crawl, 15° Ramp &amp; Stances | Importance 9/10 | Quality 95% | Urgency 4</title></g><g class="prio-node" data-id="race_core3" data-repo="PoRaceUnreal" data-quad="shipped" data-quick="0" onclick="selectPrioNode('race_core3')" style="cursor:pointer;"><circle cx="731.4" cy="65.8" r="7.5" fill="var(--green)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="731.4" y="54.3" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Race</text><title>PoRaceUnreal: Go2 Dog, Matt &amp; Stroller Racing | Importance 9/10 | Quality 97% | Urgency 3</title></g><g class="prio-node" data-id="bball_dribble" data-repo="PoBasketball" data-quad="shipped" data-quick="0" onclick="selectPrioNode('bball_dribble')" style="cursor:pointer;"><circle cx="738.2" cy="65.8" r="7.5" fill="var(--green)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="738.2" y="54.3" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Basketball</text><title>PoBasketball: Stationary Dribble &amp; Loose-Ball Scramble | Importance 9/10 | Quality 98% | Urgency 2</title></g><g class="prio-node" data-id="robot_head5" data-repo="PoRobotTrain" data-quad="shipped" data-quick="0" onclick="selectPrioNode('robot_head5')" style="cursor:pointer;"><circle cx="738.2" cy="103.6" r="7.5" fill="var(--green)" fill-opacity="0.86" stroke="var(--bg)" stroke-width="2"/><text x="738.2" y="92.1" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">RobotTrain</text><title>PoRobotTrain: 5 Safety-Capped Head &amp; Upper-Body Skills | Importance 8/10 | Quality 98% | Urgency 2</title></g></svg>
       </div>
       <div class="pe-card tn-inspector" id="prioInspector">
         <div class="tier-label">Selected Behavior Deep-Dive</div>
         <h3 id="piTitle" style="margin:0 0 6px;">PoBoxUnreal — R1 stand (balance): the first UNITE brain</h3>
         <div class="pi-metrics">
-          <div><span>Urgency Score</span><strong id="piUrgency" style="color:#f87171;">95 / 100</strong></div>
+          <div><span>Urgency Score</span><strong id="piUrgency" style="color:var(--red);">95 / 100</strong></div>
           <div><span>Game Importance</span><strong id="piImp">10 / 10</strong></div>
           <div><span>Quality Today</span><strong id="piQual">5%</strong></div>
           <div><span>Est. GPU Time</span><strong id="piTime">2 h per run (about 20k sps)</strong></div>
@@ -902,7 +891,7 @@
           <td><span class="q-pill q-urgent">Train Now</span> </td>
           <td><strong>10/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:5%;background:#f87171"></span></div>
+            <div class="qual-bar"><span style="width:5%;background:var(--red)"></span></div>
             <span class="sub">5%</span>
           </td>
           <td><code>2 h per run (about 20k sps)</code></td>
@@ -916,7 +905,7 @@
           <td><span class="q-pill q-urgent">Train Now</span> <span class="qw-pill">⚡ Quick GPU Win</span></td>
           <td><strong>10/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:10%;background:#f87171"></span></div>
+            <div class="qual-bar"><span style="width:10%;background:var(--red)"></span></div>
             <span class="sub">10%</span>
           </td>
           <td><code>4–8 hrs (26.4k sps)</code></td>
@@ -930,7 +919,7 @@
           <td><span class="q-pill q-urgent">Train Now</span> <span class="qw-pill">⚡ Quick GPU Win</span></td>
           <td><strong>9/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:25%;background:#f87171"></span></div>
+            <div class="qual-bar"><span style="width:25%;background:var(--red)"></span></div>
             <span class="sub">25%</span>
           </td>
           <td><code>2–4 hrs (20.2k sps)</code></td>
@@ -944,7 +933,7 @@
           <td><span class="q-pill q-urgent">Train Now</span> <span class="qw-pill">⚡ Quick GPU Win</span></td>
           <td><strong>9/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:35%;background:#f87171"></span></div>
+            <div class="qual-bar"><span style="width:35%;background:var(--red)"></span></div>
             <span class="sub">35%</span>
           </td>
           <td><code>6–10 hrs (32.5k sps)</code></td>
@@ -958,7 +947,7 @@
           <td><span class="q-pill q-urgent">Train Now</span> </td>
           <td><strong>9/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:40%;background:#f87171"></span></div>
+            <div class="qual-bar"><span style="width:40%;background:var(--red)"></span></div>
             <span class="sub">40%</span>
           </td>
           <td><code>6–12 hrs (11.1k sps)</code></td>
@@ -972,7 +961,7 @@
           <td><span class="q-pill q-urgent">Train Now</span> <span class="qw-pill">⚡ Quick GPU Win</span></td>
           <td><strong>7/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:25%;background:#f87171"></span></div>
+            <div class="qual-bar"><span style="width:25%;background:var(--red)"></span></div>
             <span class="sub">25%</span>
           </td>
           <td><code>1–3 hrs (26.5k sps)</code></td>
@@ -986,7 +975,7 @@
           <td><span class="q-pill q-backlog">Backlog / Later</span> </td>
           <td><strong>5/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:0%;background:#60c6ff"></span></div>
+            <div class="qual-bar"><span style="width:0%;background:var(--cyan)"></span></div>
             <span class="sub">0%</span>
           </td>
           <td><code>Future (after L2)</code></td>
@@ -1000,7 +989,7 @@
           <td><span class="q-pill q-urgent">Train Now</span> </td>
           <td><strong>7/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:35%;background:#f87171"></span></div>
+            <div class="qual-bar"><span style="width:35%;background:var(--red)"></span></div>
             <span class="sub">35%</span>
           </td>
           <td><code>4–8 hrs (22.3k sps)</code></td>
@@ -1014,7 +1003,7 @@
           <td><span class="q-pill q-polish">Polish Next</span> <span class="qw-pill">⚡ Quick GPU Win</span></td>
           <td><strong>8/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:58%;background:#f5c242"></span></div>
+            <div class="qual-bar"><span style="width:58%;background:var(--gold)"></span></div>
             <span class="sub">58%</span>
           </td>
           <td><code>3–5 hrs (32.5k sps)</code></td>
@@ -1028,7 +1017,7 @@
           <td><span class="q-pill q-polish">Polish Next</span> </td>
           <td><strong>7/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:55%;background:#f5c242"></span></div>
+            <div class="qual-bar"><span style="width:55%;background:var(--gold)"></span></div>
             <span class="sub">55%</span>
           </td>
           <td><code>4–6 hrs (11.1k sps)</code></td>
@@ -1042,7 +1031,7 @@
           <td><span class="q-pill q-polish">Polish Next</span> <span class="qw-pill">⚡ Quick GPU Win</span></td>
           <td><strong>8/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:65%;background:#f5c242"></span></div>
+            <div class="qual-bar"><span style="width:65%;background:var(--gold)"></span></div>
             <span class="sub">65%</span>
           </td>
           <td><code>2–4 hrs (22.0k sps)</code></td>
@@ -1056,7 +1045,7 @@
           <td><span class="q-pill q-shipped">Healthy / Shipped</span> </td>
           <td><strong>9/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:85%;background:#4ade80"></span></div>
+            <div class="qual-bar"><span style="width:85%;background:var(--green)"></span></div>
             <span class="sub">85%</span>
           </td>
           <td><code>Done</code></td>
@@ -1070,7 +1059,7 @@
           <td><span class="q-pill q-polish">Polish Next</span> </td>
           <td><strong>6/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:76%;background:#f5c242"></span></div>
+            <div class="qual-bar"><span style="width:76%;background:var(--gold)"></span></div>
             <span class="sub">76%</span>
           </td>
           <td><code>8–16 hrs (7 sps CPU)</code></td>
@@ -1084,7 +1073,7 @@
           <td><span class="q-pill q-polish">Polish Next</span> </td>
           <td><strong>5/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:72%;background:#f5c242"></span></div>
+            <div class="qual-bar"><span style="width:72%;background:var(--gold)"></span></div>
             <span class="sub">72%</span>
           </td>
           <td><code>6–12 hrs (119 sps)</code></td>
@@ -1098,7 +1087,7 @@
           <td><span class="q-pill q-shipped">Healthy / Shipped</span> </td>
           <td><strong>9/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:91%;background:#4ade80"></span></div>
+            <div class="qual-bar"><span style="width:91%;background:var(--green)"></span></div>
             <span class="sub">91%</span>
           </td>
           <td><code>Done</code></td>
@@ -1112,7 +1101,7 @@
           <td><span class="q-pill q-shipped">Healthy / Shipped</span> </td>
           <td><strong>9/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:92%;background:#4ade80"></span></div>
+            <div class="qual-bar"><span style="width:92%;background:var(--green)"></span></div>
             <span class="sub">92%</span>
           </td>
           <td><code>Done</code></td>
@@ -1126,7 +1115,7 @@
           <td><span class="q-pill q-shipped">Healthy / Shipped</span> </td>
           <td><strong>9/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:92%;background:#4ade80"></span></div>
+            <div class="qual-bar"><span style="width:92%;background:var(--green)"></span></div>
             <span class="sub">92%</span>
           </td>
           <td><code>Done</code></td>
@@ -1140,7 +1129,7 @@
           <td><span class="q-pill q-shipped">Healthy / Shipped</span> </td>
           <td><strong>9/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:95%;background:#4ade80"></span></div>
+            <div class="qual-bar"><span style="width:95%;background:var(--green)"></span></div>
             <span class="sub">95%</span>
           </td>
           <td><code>Done</code></td>
@@ -1154,7 +1143,7 @@
           <td><span class="q-pill q-shipped">Healthy / Shipped</span> </td>
           <td><strong>9/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:97%;background:#4ade80"></span></div>
+            <div class="qual-bar"><span style="width:97%;background:var(--green)"></span></div>
             <span class="sub">97%</span>
           </td>
           <td><code>Done</code></td>
@@ -1168,7 +1157,7 @@
           <td><span class="q-pill q-shipped">Healthy / Shipped</span> </td>
           <td><strong>9/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:98%;background:#4ade80"></span></div>
+            <div class="qual-bar"><span style="width:98%;background:var(--green)"></span></div>
             <span class="sub">98%</span>
           </td>
           <td><code>Done</code></td>
@@ -1182,7 +1171,7 @@
           <td><span class="q-pill q-shipped">Healthy / Shipped</span> </td>
           <td><strong>8/10</strong></td>
           <td>
-            <div class="qual-bar"><span style="width:98%;background:#4ade80"></span></div>
+            <div class="qual-bar"><span style="width:98%;background:var(--green)"></span></div>
             <span class="sub">98%</span>
           </td>
           <td><code>Done</code></td>
@@ -1197,18 +1186,18 @@
     <div class="chart-card">
       <h3>Training Throughput Comparison (env-steps/s)</h3>
       <p class="chart-sub">From each repo's <code>benchmark/history.json</code> (RTX 5070 Ti). GPU MuJoCo Warp runs ~200×–4,000× faster than CPU ML-Agents.</p>
-      <svg viewBox="0 0 680 368" class="chart-svg"><text x="120" y="30" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoBasketball</text><rect x="130" y="14" width="410" height="24" rx="5" fill="#182232"/><rect x="130" y="14" width="410" height="24" rx="5" fill="#60c6ff"/><text x="550" y="30" fill="#cbd5e1" font-size="12">60,973 sps (4096 envs)</text><text x="120" y="64" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoSlapUnreal</text><rect x="130" y="48" width="410" height="24" rx="5" fill="#182232"/><rect x="130" y="48" width="349" height="24" rx="5" fill="#60c6ff"/><text x="550" y="64" fill="#cbd5e1" font-size="12">51,962 sps (8192 envs)</text><text x="120" y="98" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoHillKing</text><rect x="130" y="82" width="410" height="24" rx="5" fill="#182232"/><rect x="130" y="82" width="266" height="24" rx="5" fill="#f5c242"/><text x="550" y="98" fill="#cbd5e1" font-size="12">39,690 sps (4096 envs)</text><text x="120" y="132" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoBox</text><rect x="130" y="116" width="410" height="24" rx="5" fill="#182232"/><rect x="130" y="116" width="256" height="24" rx="5" fill="#f5c242"/><text x="550" y="132" fill="#cbd5e1" font-size="12">38,206 sps (4592 envs)</text><text x="120" y="166" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoOlympic</text><rect x="130" y="150" width="410" height="24" rx="5" fill="#182232"/><rect x="130" y="150" width="249" height="24" rx="5" fill="#f5c242"/><text x="550" y="166" fill="#cbd5e1" font-size="12">37,109 sps (4096 envs)</text><text x="120" y="200" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoRobotTrain</text><rect x="130" y="184" width="410" height="24" rx="5" fill="#182232"/><rect x="130" y="184" width="235" height="24" rx="5" fill="#60c6ff"/><text x="550" y="200" fill="#cbd5e1" font-size="12">34,993 sps (512 envs)</text><text x="120" y="234" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoRaceUnreal</text><rect x="130" y="218" width="410" height="24" rx="5" fill="#182232"/><rect x="130" y="218" width="174" height="24" rx="5" fill="#60c6ff"/><text x="550" y="234" fill="#cbd5e1" font-size="12">25,990 sps (1024 envs)</text><text x="120" y="268" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoSumo</text><rect x="130" y="252" width="410" height="24" rx="5" fill="#182232"/><rect x="130" y="252" width="4" height="24" rx="5" fill="#c084fc"/><text x="550" y="268" fill="#cbd5e1" font-size="12">294 sps (2 envs)</text><text x="120" y="302" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoSoccer</text><rect x="130" y="286" width="410" height="24" rx="5" fill="#182232"/><rect x="130" y="286" width="4" height="24" rx="5" fill="#c084fc"/><text x="550" y="302" fill="#cbd5e1" font-size="12">174 sps (4 envs)</text><text x="120" y="336" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoFootball</text><rect x="130" y="320" width="410" height="24" rx="5" fill="#182232"/><rect x="130" y="320" width="4" height="24" rx="5" fill="#c084fc"/><text x="550" y="336" fill="#cbd5e1" font-size="12">9 sps (4 envs)</text></svg>
+      <svg viewBox="0 0 680 368" class="chart-svg"><text x="120" y="30" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoBasketball</text><rect x="130" y="14" width="410" height="24" rx="5" fill="var(--panel2)"/><rect x="130" y="14" width="410" height="24" rx="5" fill="var(--cyan)"/><text x="550" y="30" fill="var(--text)" font-size="12">60,973 sps (4096 envs)</text><text x="120" y="64" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoSlapUnreal</text><rect x="130" y="48" width="410" height="24" rx="5" fill="var(--panel2)"/><rect x="130" y="48" width="349" height="24" rx="5" fill="var(--cyan)"/><text x="550" y="64" fill="var(--text)" font-size="12">51,962 sps (8192 envs)</text><text x="120" y="98" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoHillKing</text><rect x="130" y="82" width="410" height="24" rx="5" fill="var(--panel2)"/><rect x="130" y="82" width="266" height="24" rx="5" fill="var(--gold)"/><text x="550" y="98" fill="var(--text)" font-size="12">39,690 sps (4096 envs)</text><text x="120" y="132" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoBox</text><rect x="130" y="116" width="410" height="24" rx="5" fill="var(--panel2)"/><rect x="130" y="116" width="256" height="24" rx="5" fill="var(--gold)"/><text x="550" y="132" fill="var(--text)" font-size="12">38,206 sps (4592 envs)</text><text x="120" y="166" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoOlympic</text><rect x="130" y="150" width="410" height="24" rx="5" fill="var(--panel2)"/><rect x="130" y="150" width="249" height="24" rx="5" fill="var(--gold)"/><text x="550" y="166" fill="var(--text)" font-size="12">37,109 sps (4096 envs)</text><text x="120" y="200" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoRobotTrain</text><rect x="130" y="184" width="410" height="24" rx="5" fill="var(--panel2)"/><rect x="130" y="184" width="235" height="24" rx="5" fill="var(--cyan)"/><text x="550" y="200" fill="var(--text)" font-size="12">34,993 sps (512 envs)</text><text x="120" y="234" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoRaceUnreal</text><rect x="130" y="218" width="410" height="24" rx="5" fill="var(--panel2)"/><rect x="130" y="218" width="174" height="24" rx="5" fill="var(--cyan)"/><text x="550" y="234" fill="var(--text)" font-size="12">25,990 sps (1024 envs)</text><text x="120" y="268" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoSumo</text><rect x="130" y="252" width="410" height="24" rx="5" fill="var(--panel2)"/><rect x="130" y="252" width="4" height="24" rx="5" fill="var(--purple)"/><text x="550" y="268" fill="var(--text)" font-size="12">294 sps (2 envs)</text><text x="120" y="302" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoSoccer</text><rect x="130" y="286" width="410" height="24" rx="5" fill="var(--panel2)"/><rect x="130" y="286" width="4" height="24" rx="5" fill="var(--purple)"/><text x="550" y="302" fill="var(--text)" font-size="12">174 sps (4 envs)</text><text x="120" y="336" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoFootball</text><rect x="130" y="320" width="410" height="24" rx="5" fill="var(--panel2)"/><rect x="130" y="320" width="4" height="24" rx="5" fill="var(--purple)"/><text x="550" y="336" fill="var(--text)" font-size="12">9 sps (4 envs)</text></svg>
     </div>
     <div class="chart-card">
       <h3>Agent Complexity (Observation Width vs. Actuated DoF)</h3>
       <p class="chart-sub">Blue bar = observation vector width · Green inner bar = actuated continuous joints (DoF).</p>
-      <svg viewBox="0 0 680 304" class="chart-svg"><text x="120" y="31" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoSlapUnreal</text><rect x="130" y="16" width="425" height="22" rx="5" fill="#182232"/><rect x="130" y="16" width="425" height="22" rx="5" fill="rgba(96,198,255,0.42)"/><rect x="130" y="20" width="89" height="14" rx="4" fill="#4ade80"/><text x="565" y="31" fill="#cbd5e1" font-size="12">142 obs · 30 DoF</text><text x="120" y="65" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoBasketball</text><rect x="130" y="50" width="425" height="22" rx="5" fill="#182232"/><rect x="130" y="50" width="374" height="22" rx="5" fill="rgba(96,198,255,0.42)"/><rect x="130" y="54" width="86" height="14" rx="4" fill="#4ade80"/><text x="565" y="65" fill="#cbd5e1" font-size="12">125 obs · 29 DoF</text><text x="120" y="99" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoHillKing</text><rect x="130" y="84" width="425" height="22" rx="5" fill="#182232"/><rect x="130" y="84" width="335" height="22" rx="5" fill="rgba(96,198,255,0.42)"/><rect x="130" y="88" width="86" height="14" rx="4" fill="#4ade80"/><text x="565" y="99" fill="#cbd5e1" font-size="12">112 obs · 29 DoF</text><text x="120" y="133" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoBox</text><rect x="130" y="118" width="425" height="22" rx="5" fill="#182232"/><rect x="130" y="118" width="308" height="22" rx="5" fill="rgba(96,198,255,0.42)"/><rect x="130" y="122" width="62" height="14" rx="4" fill="#4ade80"/><text x="565" y="133" fill="#cbd5e1" font-size="12">103 obs · 21 DoF</text><text x="120" y="167" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoOlympic</text><rect x="130" y="152" width="425" height="22" rx="5" fill="#182232"/><rect x="130" y="152" width="251" height="22" rx="5" fill="rgba(96,198,255,0.42)"/><rect x="130" y="156" width="68" height="14" rx="4" fill="#4ade80"/><text x="565" y="167" fill="#cbd5e1" font-size="12">84 obs · 23 DoF</text><text x="120" y="201" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoRaceUnreal</text><rect x="130" y="186" width="425" height="22" rx="5" fill="#182232"/><rect x="130" y="186" width="308" height="22" rx="5" fill="rgba(96,198,255,0.42)"/><rect x="130" y="190" width="86" height="14" rx="4" fill="#4ade80"/><text x="565" y="201" fill="#cbd5e1" font-size="12">103 obs · 29 DoF</text><text x="120" y="235" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoRobotTrain</text><rect x="130" y="220" width="425" height="22" rx="5" fill="#182232"/><rect x="130" y="220" width="248" height="22" rx="5" fill="rgba(96,198,255,0.42)"/><rect x="130" y="224" width="71" height="14" rx="4" fill="#4ade80"/><text x="565" y="235" fill="#cbd5e1" font-size="12">83 obs · 24 DoF</text><text x="120" y="269" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoSumo</text><rect x="130" y="254" width="425" height="22" rx="5" fill="#182232"/><rect x="130" y="254" width="158" height="22" rx="5" fill="rgba(96,198,255,0.42)"/><rect x="130" y="258" width="41" height="14" rx="4" fill="#4ade80"/><text x="565" y="269" fill="#cbd5e1" font-size="12">53 obs · 14 DoF</text></svg>
+      <svg viewBox="0 0 680 304" class="chart-svg"><text x="120" y="31" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoSlapUnreal</text><rect x="130" y="16" width="425" height="22" rx="5" fill="var(--panel2)"/><rect x="130" y="16" width="425" height="22" rx="5" fill="color-mix(in srgb, var(--cyan) 42%, transparent)"/><rect x="130" y="20" width="89" height="14" rx="4" fill="var(--green)"/><text x="565" y="31" fill="var(--text)" font-size="12">142 obs · 30 DoF</text><text x="120" y="65" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoBasketball</text><rect x="130" y="50" width="425" height="22" rx="5" fill="var(--panel2)"/><rect x="130" y="50" width="374" height="22" rx="5" fill="color-mix(in srgb, var(--cyan) 42%, transparent)"/><rect x="130" y="54" width="86" height="14" rx="4" fill="var(--green)"/><text x="565" y="65" fill="var(--text)" font-size="12">125 obs · 29 DoF</text><text x="120" y="99" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoHillKing</text><rect x="130" y="84" width="425" height="22" rx="5" fill="var(--panel2)"/><rect x="130" y="84" width="335" height="22" rx="5" fill="color-mix(in srgb, var(--cyan) 42%, transparent)"/><rect x="130" y="88" width="86" height="14" rx="4" fill="var(--green)"/><text x="565" y="99" fill="var(--text)" font-size="12">112 obs · 29 DoF</text><text x="120" y="133" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoBox</text><rect x="130" y="118" width="425" height="22" rx="5" fill="var(--panel2)"/><rect x="130" y="118" width="308" height="22" rx="5" fill="color-mix(in srgb, var(--cyan) 42%, transparent)"/><rect x="130" y="122" width="62" height="14" rx="4" fill="var(--green)"/><text x="565" y="133" fill="var(--text)" font-size="12">103 obs · 21 DoF</text><text x="120" y="167" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoOlympic</text><rect x="130" y="152" width="425" height="22" rx="5" fill="var(--panel2)"/><rect x="130" y="152" width="251" height="22" rx="5" fill="color-mix(in srgb, var(--cyan) 42%, transparent)"/><rect x="130" y="156" width="68" height="14" rx="4" fill="var(--green)"/><text x="565" y="167" fill="var(--text)" font-size="12">84 obs · 23 DoF</text><text x="120" y="201" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoRaceUnreal</text><rect x="130" y="186" width="425" height="22" rx="5" fill="var(--panel2)"/><rect x="130" y="186" width="308" height="22" rx="5" fill="color-mix(in srgb, var(--cyan) 42%, transparent)"/><rect x="130" y="190" width="86" height="14" rx="4" fill="var(--green)"/><text x="565" y="201" fill="var(--text)" font-size="12">103 obs · 29 DoF</text><text x="120" y="235" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoRobotTrain</text><rect x="130" y="220" width="425" height="22" rx="5" fill="var(--panel2)"/><rect x="130" y="220" width="248" height="22" rx="5" fill="color-mix(in srgb, var(--cyan) 42%, transparent)"/><rect x="130" y="224" width="71" height="14" rx="4" fill="var(--green)"/><text x="565" y="235" fill="var(--text)" font-size="12">83 obs · 24 DoF</text><text x="120" y="269" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoSumo</text><rect x="130" y="254" width="425" height="22" rx="5" fill="var(--panel2)"/><rect x="130" y="254" width="158" height="22" rx="5" fill="color-mix(in srgb, var(--cyan) 42%, transparent)"/><rect x="130" y="258" width="41" height="14" rx="4" fill="var(--green)"/><text x="565" y="269" fill="var(--text)" font-size="12">53 obs · 14 DoF</text></svg>
     </div>
   </section>
 
   
   <section id="machineBench" style="margin:18px 0 6px;padding:16px 18px;background:var(--panel);border:1px solid var(--border);border-radius:12px;">
-    <h3 style="margin:0 0 4px;font-size:15px;">🖥️ Benchmark Speed by Computer</h3>
+    <h3 style="margin:0 0 4px;font-size:15px;">Benchmark Speed by Computer</h3>
     <p class="chart-sub">Best <code>env-steps/s</code> per repository per machine hostname, read from each repo's <code>benchmark/history.json</code>
       (<code>runs[].machine.hostname</code>). Each laptop that runs its repo's benchmark and commits <code>benchmark/history.json</code> fills its own column.
       Compare only cells with the same env count and training setup — a faster GPU is not the only difference.</p>
@@ -1282,7 +1271,7 @@
           <p class="pe-sub">How much physical experience your agent gains in <strong>1 real hour</strong> on your laptop GPU (assuming 50 decisions/sec). A human training 8 hrs/day would need months to match 1 GPU hour.</p>
         </div>
       </div>
-      <svg viewBox="0 0 680 368" class="chart-svg"><text x="116" y="30" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoBasketball</text><rect x="126" y="14" width="379" height="24" rx="5" fill="#182232"/><rect x="126" y="14" width="379" height="24" rx="5" fill="#60c6ff"/><text x="515" y="30" fill="#cbd5e1" font-size="11.5">50.8 days/hr (~5.1 mo human)</text><text x="116" y="64" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoSlapUnreal</text><rect x="126" y="48" width="379" height="24" rx="5" fill="#182232"/><rect x="126" y="48" width="322" height="24" rx="5" fill="#60c6ff"/><text x="515" y="64" fill="#cbd5e1" font-size="11.5">43.3 days/hr (~4.3 mo human)</text><text x="116" y="98" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoHillKing</text><rect x="126" y="82" width="379" height="24" rx="5" fill="#182232"/><rect x="126" y="82" width="246" height="24" rx="5" fill="#f5c242"/><text x="515" y="98" fill="#cbd5e1" font-size="11.5">33.1 days/hr (~3.3 mo human)</text><text x="116" y="132" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoBox</text><rect x="126" y="116" width="379" height="24" rx="5" fill="#182232"/><rect x="126" y="116" width="237" height="24" rx="5" fill="#f5c242"/><text x="515" y="132" fill="#cbd5e1" font-size="11.5">31.8 days/hr (~3.2 mo human)</text><text x="116" y="166" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoOlympic</text><rect x="126" y="150" width="379" height="24" rx="5" fill="#182232"/><rect x="126" y="150" width="230" height="24" rx="5" fill="#f5c242"/><text x="515" y="166" fill="#cbd5e1" font-size="11.5">30.9 days/hr (~3.1 mo human)</text><text x="116" y="200" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoRobotTrain</text><rect x="126" y="184" width="379" height="24" rx="5" fill="#182232"/><rect x="126" y="184" width="217" height="24" rx="5" fill="#60c6ff"/><text x="515" y="200" fill="#cbd5e1" font-size="11.5">29.2 days/hr (~2.9 mo human)</text><text x="116" y="234" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoRaceUnreal</text><rect x="126" y="218" width="379" height="24" rx="5" fill="#182232"/><rect x="126" y="218" width="161" height="24" rx="5" fill="#60c6ff"/><text x="515" y="234" fill="#cbd5e1" font-size="11.5">21.7 days/hr (~2.2 mo human)</text><text x="116" y="268" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoSumo</text><rect x="126" y="252" width="379" height="24" rx="5" fill="#182232"/><rect x="126" y="252" width="5" height="24" rx="5" fill="#c084fc"/><text x="515" y="268" fill="#cbd5e1" font-size="11.5">353 min/hr (near real-time)</text><text x="116" y="302" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoSoccer</text><rect x="126" y="286" width="379" height="24" rx="5" fill="#182232"/><rect x="126" y="286" width="5" height="24" rx="5" fill="#c084fc"/><text x="515" y="302" fill="#cbd5e1" font-size="11.5">209 min/hr (near real-time)</text><text x="116" y="336" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoFootball</text><rect x="126" y="320" width="379" height="24" rx="5" fill="#182232"/><rect x="126" y="320" width="5" height="24" rx="5" fill="#c084fc"/><text x="515" y="336" fill="#cbd5e1" font-size="11.5">11 min/hr (near real-time)</text></svg>
+      <svg viewBox="0 0 680 368" class="chart-svg"><text x="116" y="30" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoBasketball</text><rect x="126" y="14" width="379" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="14" width="379" height="24" rx="5" fill="var(--cyan)"/><text x="515" y="30" fill="var(--text)" font-size="11.5">50.8 days/hr (~5.1 mo human)</text><text x="116" y="64" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoSlapUnreal</text><rect x="126" y="48" width="379" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="48" width="322" height="24" rx="5" fill="var(--cyan)"/><text x="515" y="64" fill="var(--text)" font-size="11.5">43.3 days/hr (~4.3 mo human)</text><text x="116" y="98" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoHillKing</text><rect x="126" y="82" width="379" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="82" width="246" height="24" rx="5" fill="var(--gold)"/><text x="515" y="98" fill="var(--text)" font-size="11.5">33.1 days/hr (~3.3 mo human)</text><text x="116" y="132" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoBox</text><rect x="126" y="116" width="379" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="116" width="237" height="24" rx="5" fill="var(--gold)"/><text x="515" y="132" fill="var(--text)" font-size="11.5">31.8 days/hr (~3.2 mo human)</text><text x="116" y="166" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoOlympic</text><rect x="126" y="150" width="379" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="150" width="230" height="24" rx="5" fill="var(--gold)"/><text x="515" y="166" fill="var(--text)" font-size="11.5">30.9 days/hr (~3.1 mo human)</text><text x="116" y="200" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoRobotTrain</text><rect x="126" y="184" width="379" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="184" width="217" height="24" rx="5" fill="var(--cyan)"/><text x="515" y="200" fill="var(--text)" font-size="11.5">29.2 days/hr (~2.9 mo human)</text><text x="116" y="234" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoRaceUnreal</text><rect x="126" y="218" width="379" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="218" width="161" height="24" rx="5" fill="var(--cyan)"/><text x="515" y="234" fill="var(--text)" font-size="11.5">21.7 days/hr (~2.2 mo human)</text><text x="116" y="268" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoSumo</text><rect x="126" y="252" width="379" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="252" width="5" height="24" rx="5" fill="var(--purple)"/><text x="515" y="268" fill="var(--text)" font-size="11.5">353 min/hr (near real-time)</text><text x="116" y="302" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoSoccer</text><rect x="126" y="286" width="379" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="286" width="5" height="24" rx="5" fill="var(--purple)"/><text x="515" y="302" fill="var(--text)" font-size="11.5">209 min/hr (near real-time)</text><text x="116" y="336" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoFootball</text><rect x="126" y="320" width="379" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="320" width="5" height="24" rx="5" fill="var(--purple)"/><text x="515" y="336" fill="var(--text)" font-size="11.5">11 min/hr (near real-time)</text></svg>
     </div>
       
     <div class="pe-card" id="pe-brains">
@@ -1293,7 +1282,7 @@
           <p class="pe-sub">Notice how tiny these brains are (often <strong>&lt;1 MB</strong>!)—and why repos using <strong>Specialist Teams</strong> (separate Walk, Crawl, Get-Up, Punch files) are the easiest to reuse in new games.</p>
         </div>
       </div>
-      <svg viewBox="0 0 680 368" class="chart-svg"><text x="116" y="30" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoOlympic</text><rect x="126" y="14" width="344" height="24" rx="5" fill="#182232"/><rect x="126" y="14" width="344" height="24" rx="5" fill="#f5c242"/><text x="480" y="30" fill="#cbd5e1" font-size="11.5">137 brains · 826 KB avg · Specialist Team</text><text x="116" y="64" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoBox</text><rect x="126" y="48" width="344" height="24" rx="5" fill="#182232"/><rect x="126" y="48" width="85" height="24" rx="5" fill="#f5c242"/><text x="480" y="64" fill="#cbd5e1" font-size="11.5">34 brains · 1.7 MB avg · Specialist Team</text><text x="116" y="98" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoSlapUnreal</text><rect x="126" y="82" width="344" height="24" rx="5" fill="#182232"/><rect x="126" y="82" width="75" height="24" rx="5" fill="#60c6ff"/><text x="480" y="98" fill="#cbd5e1" font-size="11.5">30 brains · 1.7 MB avg · Specialist Team</text><text x="116" y="132" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoHillKing</text><rect x="126" y="116" width="344" height="24" rx="5" fill="#182232"/><rect x="126" y="116" width="62" height="24" rx="5" fill="#f5c242"/><text x="480" y="132" fill="#cbd5e1" font-size="11.5">25 brains · 878 KB avg · Specialist Team</text><text x="116" y="166" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoRobotTrain</text><rect x="126" y="150" width="344" height="24" rx="5" fill="#182232"/><rect x="126" y="150" width="62" height="24" rx="5" fill="#60c6ff"/><text x="480" y="166" fill="#cbd5e1" font-size="11.5">25 brains · 288 KB avg · Skill Specialists</text><text x="116" y="200" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoBasketball</text><rect x="126" y="184" width="344" height="24" rx="5" fill="#182232"/><rect x="126" y="184" width="57" height="24" rx="5" fill="#60c6ff"/><text x="480" y="200" fill="#cbd5e1" font-size="11.5">23 brains · 908 KB avg · Role Specialists</text><text x="116" y="234" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoSumo</text><rect x="126" y="218" width="344" height="24" rx="5" fill="#182232"/><rect x="126" y="218" width="40" height="24" rx="5" fill="#c084fc"/><text x="480" y="234" fill="#cbd5e1" font-size="11.5">16 brains · 2.1 MB avg · Staged Brains</text><text x="116" y="268" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoFootball</text><rect x="126" y="252" width="344" height="24" rx="5" fill="#182232"/><rect x="126" y="252" width="30" height="24" rx="5" fill="#c084fc"/><text x="480" y="268" fill="#cbd5e1" font-size="11.5">12 brains · 312 KB avg · Role Brains</text><text x="116" y="302" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoRaceUnreal</text><rect x="126" y="286" width="344" height="24" rx="5" fill="#182232"/><rect x="126" y="286" width="25" height="24" rx="5" fill="#60c6ff"/><text x="480" y="302" fill="#cbd5e1" font-size="11.5">10 brains · 701 KB avg · Per-Racer Brains</text><text x="116" y="336" text-anchor="end" fill="#e6edf7" font-size="12.5" font-weight="600">PoSoccer</text><rect x="126" y="320" width="344" height="24" rx="5" fill="#182232"/><rect x="126" y="320" width="25" height="24" rx="5" fill="#c084fc"/><text x="480" y="336" fill="#cbd5e1" font-size="11.5">10 brains · 445 KB avg · All-in-One Team</text></svg>
+      <svg viewBox="0 0 680 368" class="chart-svg"><text x="116" y="30" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoOlympic</text><rect x="126" y="14" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="14" width="344" height="24" rx="5" fill="var(--gold)"/><text x="480" y="30" fill="var(--text)" font-size="11.5">137 brains · 826 KB avg · Specialist Team</text><text x="116" y="64" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoBox</text><rect x="126" y="48" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="48" width="85" height="24" rx="5" fill="var(--gold)"/><text x="480" y="64" fill="var(--text)" font-size="11.5">34 brains · 1.7 MB avg · Specialist Team</text><text x="116" y="98" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoSlapUnreal</text><rect x="126" y="82" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="82" width="75" height="24" rx="5" fill="var(--cyan)"/><text x="480" y="98" fill="var(--text)" font-size="11.5">30 brains · 1.7 MB avg · Specialist Team</text><text x="116" y="132" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoHillKing</text><rect x="126" y="116" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="116" width="62" height="24" rx="5" fill="var(--gold)"/><text x="480" y="132" fill="var(--text)" font-size="11.5">25 brains · 878 KB avg · Specialist Team</text><text x="116" y="166" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoRobotTrain</text><rect x="126" y="150" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="150" width="62" height="24" rx="5" fill="var(--cyan)"/><text x="480" y="166" fill="var(--text)" font-size="11.5">25 brains · 288 KB avg · Skill Specialists</text><text x="116" y="200" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoBasketball</text><rect x="126" y="184" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="184" width="57" height="24" rx="5" fill="var(--cyan)"/><text x="480" y="200" fill="var(--text)" font-size="11.5">23 brains · 908 KB avg · Role Specialists</text><text x="116" y="234" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoSumo</text><rect x="126" y="218" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="218" width="40" height="24" rx="5" fill="var(--purple)"/><text x="480" y="234" fill="var(--text)" font-size="11.5">16 brains · 2.1 MB avg · Staged Brains</text><text x="116" y="268" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoFootball</text><rect x="126" y="252" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="252" width="30" height="24" rx="5" fill="var(--purple)"/><text x="480" y="268" fill="var(--text)" font-size="11.5">12 brains · 312 KB avg · Role Brains</text><text x="116" y="302" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoRaceUnreal</text><rect x="126" y="286" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="286" width="25" height="24" rx="5" fill="var(--cyan)"/><text x="480" y="302" fill="var(--text)" font-size="11.5">10 brains · 701 KB avg · Per-Racer Brains</text><text x="116" y="336" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoSoccer</text><rect x="126" y="320" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="320" width="25" height="24" rx="5" fill="var(--purple)"/><text x="480" y="336" fill="var(--text)" font-size="11.5">10 brains · 445 KB avg · All-in-One Team</text></svg>
     </div>
       
     <div class="pe-card full-span" id="pe-passports">
@@ -1382,11 +1371,11 @@
         </div>
       </div>
       <div class="port-legend" style="margin-bottom:10px;">
-        <span><i class="dot" style="background:#22c55e;"></i><strong>8.5–10:</strong> Elite / Shipped</span>
-        <span><i class="dot" style="background:#38bdf8;"></i><strong>6.5–8.4:</strong> Strong / Playable</span>
-        <span><i class="dot" style="background:#f5c242;"></i><strong>4.0–6.4:</strong> Partial / Needs Polish</span>
-        <span><i class="dot" style="background:#f87171;"></i><strong>1–3.9:</strong> Early / Gap</span>
-        <span><i class="dot" style="background:#334155;"></i><strong>0:</strong> Not in this game</span>
+        <span><i class="dot" style="background:var(--green);"></i><strong>8.5–10:</strong> Elite / Shipped</span>
+        <span><i class="dot" style="background:var(--cyan);"></i><strong>6.5–8.4:</strong> Strong / Playable</span>
+        <span><i class="dot" style="background:var(--gold);"></i><strong>4.0–6.4:</strong> Partial / Needs Polish</span>
+        <span><i class="dot" style="background:var(--red);"></i><strong>1–3.9:</strong> Early / Gap</span>
+        <span><i class="dot" style="background:var(--border);"></i><strong>0:</strong> Not in this game</span>
       </div>
       <div class="table-wrap" style="margin-bottom:10px;">
         <table class="skill-table">
@@ -1836,7 +1825,7 @@
             </div>
             <div class="subpanel">
               <h4>Episode &amp; Director Flow</h4>
-              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#60c6ff"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="88.0" y="41" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Walk-In (S2)</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="266.0" y="41" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Coin Toss / Podium</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Striker (L4) vs</text><text x="444.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Defender</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="622.0" y="41" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Palm Impact / Flinch</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Stagger / 10s Count</text><text x="800.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">(G1)</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="#17332a" stroke="#4ade80" stroke-width="1.5"/><text x="978.0" y="41" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">KO or 3-Judge Score</text></svg>
+              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--cyan)"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="88.0" y="41" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Walk-In (S2)</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="266.0" y="41" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Coin Toss / Podium</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Striker (L4) vs</text><text x="444.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Defender</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="622.0" y="41" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Palm Impact / Flinch</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Stagger / 10s Count</text><text x="800.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">(G1)</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--green)" stroke-width="1.5"/><text x="978.0" y="41" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">KO or 3-Judge Score</text></svg>
             </div>
             <div class="subpanel">
               <h4>Reward &amp; Penalty Matrix</h4>
@@ -1921,7 +1910,7 @@
             </div>
             <div class="subpanel">
               <h4>Episode &amp; Director Flow</h4>
-              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#60c6ff"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="88.0" y="41" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">L0 Stand</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">L2a Stationary</text><text x="266.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Dribble</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Ball Loose (&gt;0.75</text><text x="444.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">m)?</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">L3b Scramble</text><text x="622.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Recovery</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="800.0" y="41" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Hand-back to Dribble</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="#17332a" stroke="#4ade80" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Tier 4/5 Walk &amp;</text><text x="978.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Shoot (WIP)</text></svg>
+              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--cyan)"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="88.0" y="41" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">L0 Stand</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">L2a Stationary</text><text x="266.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Dribble</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Ball Loose (&gt;0.75</text><text x="444.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">m)?</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">L3b Scramble</text><text x="622.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Recovery</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="800.0" y="41" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Hand-back to Dribble</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--green)" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Tier 4/5 Walk &amp;</text><text x="978.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Shoot (WIP)</text></svg>
             </div>
             <div class="subpanel">
               <h4>Reward &amp; Penalty Matrix</h4>
@@ -2006,7 +1995,7 @@
             </div>
             <div class="subpanel">
               <h4>Episode &amp; Director Flow</h4>
-              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#60c6ff"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="88.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Spawn on 2.5 m</text><text x="88.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Concrete Platform</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Fight (Fighter ONNX</text><text x="266.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">+ Shoves)</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Fallen? → Get-Up</text><text x="444.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">ONNX</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Crosses 2.8 m Rim →</text><text x="622.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Sea / KO</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Last Standing (1.5 s</text><text x="800.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Confirm)</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="#17332a" stroke="#4ade80" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Elo Update &amp; Next</text><text x="978.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Round</text></svg>
+              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--cyan)"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="88.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Spawn on 2.5 m</text><text x="88.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Concrete Platform</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Fight (Fighter ONNX</text><text x="266.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">+ Shoves)</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Fallen? → Get-Up</text><text x="444.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">ONNX</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Crosses 2.8 m Rim →</text><text x="622.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Sea / KO</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Last Standing (1.5 s</text><text x="800.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Confirm)</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--green)" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Elo Update &amp; Next</text><text x="978.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Round</text></svg>
             </div>
             <div class="subpanel">
               <h4>Reward &amp; Penalty Matrix</h4>
@@ -2091,7 +2080,7 @@
             </div>
             <div class="subpanel">
               <h4>Episode &amp; Director Flow</h4>
-              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#60c6ff"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="88.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Ring Bell (v3</text><text x="88.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Bodies)</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Match Policy</text><text x="266.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">(103→21)</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Clean Head/Body Hit</text><text x="444.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">(Daze)</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Knockdown → Get-Up</text><text x="622.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Policy</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">15-Step Blend</text><text x="800.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Handover</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="#17332a" stroke="#4ade80" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">KO / 10-Count /</text><text x="978.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Decision</text></svg>
+              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--cyan)"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="88.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Ring Bell (v3</text><text x="88.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Bodies)</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Match Policy</text><text x="266.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">(103→21)</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Clean Head/Body Hit</text><text x="444.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">(Daze)</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Knockdown → Get-Up</text><text x="622.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Policy</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">15-Step Blend</text><text x="800.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Handover</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--green)" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">KO / 10-Count /</text><text x="978.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Decision</text></svg>
             </div>
             <div class="subpanel">
               <h4>Reward &amp; Penalty Matrix</h4>
@@ -2176,7 +2165,7 @@
             </div>
             <div class="subpanel">
               <h4>Episode &amp; Director Flow</h4>
-              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#60c6ff"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="88.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Stadium Hub Event</text><text x="88.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Pick</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">8-Lane Roster (Crowd</text><text x="266.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Compose Contact)</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="444.0" y="41" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Countdown Hold</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Event Rules + + ONNX</text><text x="622.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Steering Policy</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">DQ / Fall / Finish</text><text x="800.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Judge</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="#17332a" stroke="#4ade80" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Podium, Records &amp;</text><text x="978.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Plackett-Luce Odds</text></svg>
+              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--cyan)"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="88.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Stadium Hub Event</text><text x="88.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Pick</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">8-Lane Roster (Crowd</text><text x="266.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Compose Contact)</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="444.0" y="41" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Countdown Hold</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Event Rules + + ONNX</text><text x="622.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Steering Policy</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">DQ / Fall / Finish</text><text x="800.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Judge</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--green)" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Podium, Records &amp;</text><text x="978.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Plackett-Luce Odds</text></svg>
             </div>
             <div class="subpanel">
               <h4>Reward &amp; Penalty Matrix</h4>
@@ -2261,7 +2250,7 @@
             </div>
             <div class="subpanel">
               <h4>Episode &amp; Director Flow</h4>
-              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#60c6ff"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="88.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Grid Spawn &amp;</text><text x="88.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Countdown</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Track Progress &amp;</text><text x="266.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Tactics (Pass/Block)</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Policy ONNX (NNE</text><text x="444.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">ORT)</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Fallen? → Get-Up / /</text><text x="622.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Unstick Reset</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="800.0" y="41" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Checkpoints &amp; Laps</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="#17332a" stroke="#4ade80" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Finish Window &amp;</text><text x="978.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Contact Audit</text></svg>
+              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--cyan)"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="88.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Grid Spawn &amp;</text><text x="88.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Countdown</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Track Progress &amp;</text><text x="266.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Tactics (Pass/Block)</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Policy ONNX (NNE</text><text x="444.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">ORT)</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Fallen? → Get-Up / /</text><text x="622.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Unstick Reset</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="800.0" y="41" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Checkpoints &amp; Laps</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--green)" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Finish Window &amp;</text><text x="978.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Contact Audit</text></svg>
             </div>
             <div class="subpanel">
               <h4>Reward &amp; Penalty Matrix</h4>
@@ -2346,7 +2335,7 @@
             </div>
             <div class="subpanel">
               <h4>Episode &amp; Director Flow</h4>
-              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#60c6ff"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="88.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Safety Check (±10°</text><text x="88.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Start Gate)</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="266.0" y="41" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">50 Hz Policy ONNX</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">JointSafetyChannel</text><text x="444.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">(Torque/Stale/Timeout)</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">200 Hz Sim / 500 Hz</text><text x="622.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Real Hardware</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Unreal Puppet Twin +</text><text x="800.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Blazor Lab</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="#17332a" stroke="#4ade80" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">1 s Hold-Centre</text><text x="978.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Release</text></svg>
+              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--cyan)"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="88.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Safety Check (±10°</text><text x="88.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Start Gate)</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="266.0" y="41" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">50 Hz Policy ONNX</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">JointSafetyChannel</text><text x="444.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">(Torque/Stale/Timeout)</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">200 Hz Sim / 500 Hz</text><text x="622.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Real Hardware</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Unreal Puppet Twin +</text><text x="800.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Blazor Lab</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--green)" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">1 s Hold-Centre</text><text x="978.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Release</text></svg>
             </div>
             <div class="subpanel">
               <h4>Reward &amp; Penalty Matrix</h4>
@@ -2431,7 +2420,7 @@
             </div>
             <div class="subpanel">
               <h4>Episode &amp; Director Flow</h4>
-              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#60c6ff"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="88.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Play-Call Brain</text><text x="88.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">(12→9)</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Snap Ball (22 Agents</text><text x="266.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Active)</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">QB Dropback + Routes</text><text x="444.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">+ Coverage</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Pass / Run /</text><text x="622.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Scramble</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Tackle / TD / /</text><text x="800.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Incomplete Stall</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="#17332a" stroke="#4ade80" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Down &amp; Yardage</text><text x="978.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Update</text></svg>
+              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--cyan)"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="88.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Play-Call Brain</text><text x="88.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">(12→9)</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Snap Ball (22 Agents</text><text x="266.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Active)</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">QB Dropback + Routes</text><text x="444.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">+ Coverage</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Pass / Run /</text><text x="622.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Scramble</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Tackle / TD / /</text><text x="800.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Incomplete Stall</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--green)" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Down &amp; Yardage</text><text x="978.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Update</text></svg>
             </div>
             <div class="subpanel">
               <h4>Reward &amp; Penalty Matrix</h4>
@@ -2516,7 +2505,7 @@
             </div>
             <div class="subpanel">
               <h4>Episode &amp; Director Flow</h4>
-              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#60c6ff"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="88.0" y="41" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Kickoff Spawn</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">4-Sensor Perception</text><text x="266.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">(173 floats)</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">PPO Policy (4 Cont</text><text x="444.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Actions)</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Ball Contact / Shot</text><text x="622.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">/ Save</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Goal or Timeout</text><text x="800.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Stalemate</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="#17332a" stroke="#4ade80" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Elo Update &amp; Goal</text><text x="978.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Replay</text></svg>
+              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--cyan)"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="88.0" y="41" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Kickoff Spawn</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">4-Sensor Perception</text><text x="266.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">(173 floats)</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">PPO Policy (4 Cont</text><text x="444.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Actions)</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Ball Contact / Shot</text><text x="622.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">/ Save</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Goal or Timeout</text><text x="800.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Stalemate</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--green)" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Elo Update &amp; Goal</text><text x="978.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Replay</text></svg>
             </div>
             <div class="subpanel">
               <h4>Reward &amp; Penalty Matrix</h4>
@@ -2601,7 +2590,7 @@
             </div>
             <div class="subpanel">
               <h4>Episode &amp; Director Flow</h4>
-              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#60c6ff"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="88.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Shikiri Crouch</text><text x="88.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Countdown</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Tachi-Ai Clash PPO)</text><text x="266.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">(53→14</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Ring Pushing &amp;</text><text x="444.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Balance</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Stamina Drain / Edge</text><text x="622.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Pressure</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="#1a283d" stroke="#60c6ff" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Ring-Out or Ground</text><text x="800.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Touch</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="#60c6ff" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="#17332a" stroke="#4ade80" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="#e6edf7" font-size="11.5" font-weight="600">Winner &amp; Tournament</text><text x="978.0" y="49" text-anchor="middle" fill="#b7c7de" font-size="11">Elo</text></svg>
+              <svg viewBox="0 0 1066 74" class="flow-svg" role="img" aria-label="Episode flow diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--cyan)"/></marker></defs><rect x="12" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="88.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Shikiri Crouch</text><text x="88.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Countdown</text><line x1="166" y1="37.0" x2="186" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="190" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="266.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Tachi-Ai Clash PPO)</text><text x="266.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">(53→14</text><line x1="344" y1="37.0" x2="364" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="368" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="444.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Ring Pushing &amp;</text><text x="444.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Balance</text><line x1="522" y1="37.0" x2="542" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="546" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="622.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Stamina Drain / Edge</text><text x="622.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Pressure</text><line x1="700" y1="37.0" x2="720" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="724" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--cyan)" stroke-width="1.5"/><text x="800.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Ring-Out or Ground</text><text x="800.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Touch</text><line x1="878" y1="37.0" x2="898" y2="37.0" stroke="var(--cyan)" stroke-width="2" marker-end="url(#arr)"/><rect x="902" y="14" width="152" height="46" rx="8" fill="var(--panel2)" stroke="var(--green)" stroke-width="1.5"/><text x="978.0" y="34" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="600">Winner &amp; Tournament</text><text x="978.0" y="49" text-anchor="middle" fill="var(--muted)" font-size="11">Elo</text></svg>
             </div>
             <div class="subpanel">
               <h4>Reward &amp; Penalty Matrix</h4>
@@ -2631,8 +2620,8 @@
   </section>
 
   <footer>
-    Auto-generated from live repository crawl (<code>GLOBAL/rl_training/scripts/collect_rl_facts.py</code> → <code>GLOBAL/rl_training/rl_facts.json</code>).
-    Run <code>GLOBAL/rl_training/update_rl.bat</code> anytime after future training runs to refresh all dashboards and record a new time-series snapshot.
+    Generated from the repository crawl (<code>scripts/global/collect_rl_facts.py</code> → <code>App_Data/global/rl_facts.json</code>).
+    Run <code>python scripts/global/build_global_data.py --only rl</code> and then <code>--only reports</code> after training to refresh this report and record a new snapshot.
   </footer>
 </div>
 
@@ -2691,15 +2680,15 @@ function showPortNote(key) {
   const info = (window.__PORT_NOTES || {})[key];
   const el = document.getElementById('portInspector');
   if (!info || !el) return;
-  const colorMap = { plug: '#4ade80', adapt: '#f5c242', retrain: '#fb923c', rebuild: '#f87171', self: '#60c6ff' };
-  el.style.borderLeftColor = colorMap[info.code] || '#60c6ff';
+  const colorMap = { plug: 'var(--green)', adapt: 'var(--gold)', retrain: 'var(--orange)', rebuild: 'var(--red)', self: 'var(--cyan)' };
+  el.style.borderLeftColor = colorMap[info.code] || 'var(--cyan)';
   el.innerHTML = '<strong>' + info.src + ' → ' + info.dst + '</strong> &nbsp;<span class="mini-pill">' + info.badge + '</span><br>' + info.reason;
 }
 function showSkillDetail(key) {
   const info = (window.__SKILL_NOTES || {})[key];
   const el = document.getElementById('skillInspector');
   if (!info || !el) return;
-  const col = info.score >= 8.5 ? '#4ade80' : info.score >= 6.5 ? '#38bdf8' : info.score >= 4 ? '#f5c242' : info.score > 0 ? '#f87171' : '#64748b';
+  const col = info.score >= 8.5 ? 'var(--green)' : info.score >= 6.5 ? 'var(--cyan)' : info.score >= 4 ? 'var(--gold)' : info.score > 0 ? 'var(--red)' : 'var(--muted)';
   el.style.borderLeftColor = col;
   el.innerHTML = '<strong>' + info.repo + ' — ' + info.skill + '</strong> &nbsp;<span class="mini-pill" style="color:' + col + ';">' + info.score + ' / 10</span><br>' + info.reason;
 }
@@ -2707,7 +2696,7 @@ function compareSkillCol(colIdx) {
   const col = (window.__SKILL_COLS || [])[colIdx];
   const el = document.getElementById('skillInspector');
   if (!col || !el) return;
-  el.style.borderLeftColor = '#f5c242';
+  el.style.borderLeftColor = 'var(--gold)';
   const items = col.ranked.map((r, i) => '<strong>#' + (i+1) + ' ' + r[0] + ' (' + r[1] + '/10)</strong>: ' + r[2]).join('<br>');
   el.innerHTML = '<strong>Head-to-Head Ranking — ' + col.skill + '</strong><br>' + (items || 'No repos train this skill yet.');
 }

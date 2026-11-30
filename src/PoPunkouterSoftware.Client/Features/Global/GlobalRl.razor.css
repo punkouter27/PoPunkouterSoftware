@@ -1,0 +1,31 @@
+/* RL summary: the "what to train next" list (layout only; the card is .global-card) */
+.rl-next {
+    margin: 0 0 var(--po-space-2);
+    padding: 0;
+    list-style: none;
+}
+
+.rl-next-item {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: var(--po-space-2);
+    align-items: center;
+    padding: var(--po-space-2) 0;
+    border-bottom: 1px solid var(--po-border);
+}
+
+.rl-next-item:last-child { border-bottom: 0; }
+
+.rl-next-text { min-width: 0; font-size: var(--po-text-sm); }
+
+.rl-score {
+    padding: 4px 0;
+    border-radius: var(--po-radius-sm);
+    color: var(--po-text);
+    font-weight: 700;
+    text-align: center;
+}
+
+.rl-score.is-bad { background: var(--po-danger-soft); box-shadow: inset 0 0 0 1px var(--po-danger); }
+.rl-score.is-warn { background: var(--po-warning-soft); box-shadow: inset 0 0 0 1px var(--po-warning); }
+.rl-score.is-good { background: var(--po-success-soft); box-shadow: inset 0 0 0 1px var(--po-success); }

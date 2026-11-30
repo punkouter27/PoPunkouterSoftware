@@ -1,10 +1,32 @@
 @namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
 
-@* Whether a training job trains the UNITE way (docs/unite: a brain usable in every app without
-   retraining) or makes a legacy brain only its own app can use. *@
-<span class="global-tag @(Unite ? "is-unite" : "is-not-unite")"
-      title="@(Unite ? "Trains the UNITE way: the brain can become usable in every app without retraining" : "Not UNITE: the brain will only work in its own app")">@(Unite ? "UNITE" : "not UNITE")</span>
+@* The one UNITE status tag on the /global pages (vault, RL summary, training reports, queue), in one
+   vocabulary from GlobalUniteStatus: "UNITE portable" (passed all 10 test conditions; every app may load
+   it), "UNITE dev" (UNITE interface 131 → 28, not portable yet) and "Not UNITE" (only its own app can use
+   it). A training job passes Unite: a UNITE job makes a UNITE dev brain until it passes the conditions. *@
+<span class="@CssClass" title="@Tooltip">@GlobalUniteStatus.Label(Effective)</span>
 
 @code {
+    /// <summary>A <see cref="GlobalUniteStatus"/> value (portable, dev, none). Wins over <see cref="Unite"/>.</summary>
+    [Parameter] public string? Status { get; set; }
+
+    /// <summary>For a training job: true when it trains the UNITE way.</summary>
     [Parameter] public bool Unite { get; set; }
+
+    private string Effective => Status ?? (Unite ? GlobalUniteStatus.Dev : GlobalUniteStatus.None);
+
+    private string CssClass => Effective switch
+    {
+        GlobalUniteStatus.Portable => "global-tag is-unite",
+        GlobalUniteStatus.Dev => "global-tag",
+        _ => "global-tag is-not-unite",
+    };
+
+    private string Tooltip => Effective switch
+    {
+        GlobalUniteStatus.Portable => "Passed all 10 test conditions: every app can load this brain unchanged",
+        GlobalUniteStatus.Dev => "UNITE interface (131 inputs → 28 outputs), not portable yet: it has not passed all 10 test conditions",
+        _ => "Not UNITE: the brain only works in its own app",
+    };
 }

@@ -45,9 +45,14 @@ public class GlobalReportsTests(TestWebApp app) : IClassFixture<TestWebApp>
         csp.Should().Contain("sandbox allow-scripts").And.Contain("frame-ancestors 'self'")
             .And.NotContain("allow-same-origin").And.NotContain("connect-src");
         response.Headers.GetValues("X-Frame-Options").Should().ContainSingle().Which.Should().Be("SAMEORIGIN");
+        response.Headers.CacheControl!.Private.Should().BeTrue();
+        response.Headers.CacheControl.MaxAge.Should().Be(TimeSpan.FromMinutes(5), "the reports change only with the snapshot");
 
         var html = await response.Content.ReadAsStringAsync();
         html.Should().Contain(heading);
+        html.Should().Contain("@media (prefers-color-scheme: dark)", "the report follows the site: light by default, dark on request");
+        html.Should().NotContain("<nav class=\"top-nav\"", "the site's tabs already lead between the reports");
+        html.Should().NotContain("GLOBAL/", "the old folder names are gone");
         html.Should().NotContain("src=\"../", "local file paths are rewritten to GitHub");
         html.Should().NotContain("href=\"../", "local file paths are rewritten to GitHub or the site");
     }
@@ -92,6 +97,7 @@ public class GlobalReportsTests(TestWebApp app) : IClassFixture<TestWebApp>
         var csp = string.Join(" ", response.Headers.GetValues("Content-Security-Policy"));
         csp.Should().StartWith("default-src 'none'").And.Contain("frame-ancestors 'self'").And.NotContain("allow-same-origin");
         response.Headers.GetValues("X-Frame-Options").Should().ContainSingle().Which.Should().Be("SAMEORIGIN");
+        response.Headers.CacheControl!.MaxAge.Should().Be(TimeSpan.FromMinutes(5));
         (await response.Content.ReadAsStringAsync()).Should().Contain("What UNITE means").And.Contain("The six UNITE checks");
     }
 
