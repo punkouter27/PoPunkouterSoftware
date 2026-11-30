@@ -1,6 +1,27 @@
 {
- "generated": "2026-11-30T18:04:52+00:00",
+ "generated": "2026-11-30T20:26:29+00:00",
  "jobs": [
+  {
+   "id": "r1_stand_pipeline",
+   "repo": "PoRobotTrain",
+   "label": "R1 stand until portable (UNITE pipeline: train in chunks, 10 corners, publish, PoBoxUnreal accepts)",
+   "behavior_id": null,
+   "cwd": "PoPunkouterSoftware",
+   "command": "python scripts/global/unite_pipeline.py run r1_stand --max-iters 4000",
+   "self_limiting": true,
+   "device": "gpu",
+   "default_hours": 3,
+   "requires": [
+    "PoRobotTrain/.venv-train/Scripts/python.exe",
+    "PoPunkouterSoftware/scripts/global/unite_pipeline.py"
+   ],
+   "close_editor": true,
+   "source": "PoPunkouterSoftware/scripts/global/unite_pipeline.py",
+   "source_line": 1,
+   "after": "python scripts/global/unite_pipeline.py status   (then /global/brains)",
+   "unite": true,
+   "missing": []
+  },
   {
    "id": "slap_v5_resume",
    "repo": "PoSlapUnreal",

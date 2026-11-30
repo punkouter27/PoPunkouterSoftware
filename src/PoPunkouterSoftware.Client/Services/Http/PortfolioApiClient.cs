@@ -85,6 +85,9 @@ public sealed class PortfolioApiClient
     public Task<GlobalVaultDto?> GetGlobalVaultAsync(CancellationToken ct = default) =>
         Cached("/api/global/vault", GlobalJsonContext.Default.GlobalVaultDto, ct);
 
+    public Task<GlobalBrainsDto?> GetGlobalBrainsAsync(CancellationToken ct = default) =>
+        _http.GetFromJsonAsync("/api/global/brains", GlobalJsonContext.Default.GlobalBrainsDto, ct);
+
     public Task<GlobalLessonsFileDto?> GetGlobalLessonsAsync(CancellationToken ct = default) =>
         Cached("/api/global/lessons", GlobalJsonContext.Default.GlobalLessonsFileDto, ct);
 

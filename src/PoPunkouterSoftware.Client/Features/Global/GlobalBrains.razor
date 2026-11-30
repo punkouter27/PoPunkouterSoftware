@@ -1,0 +1,321 @@
+@page "/global/brains"
+@attribute [Authorize]
+@rendermode WasmRenderModes.Interactive
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+@inject LocalHelperClient Helper
+@inject ClipboardService Clipboard
+
+<PageTitle>Brain store · PoPunkouterSoftware</PageTitle>
+
+@* The UNITE brain store (R44): docs/unite/brains.json as the last crawl saw it, with the R1 skills
+   backlog on top. The backlog lives here, not on the GPU queue, because its status is read off the
+   store and the run folders: the queue is "what can I start", this page is "what brains exist and which
+   skill still needs one". "Copy into repo" goes through the local helper's brain_fetch, which runs
+   brains.py fetch (hash + sidecar check) into <repo>/unite_brains/<name>/ and never overwrites; the
+   page sends only the brain's sha and a repo name. *@
+<main id="main-content" class="app-page global-page" tabindex="-1">
+    <GlobalTabs />
+    <header class="global-head">
+        <div>
+            <h1>Brain store</h1>
+            <p class="app-note">
+                Every brain in the shared UNITE store (<code>docs/unite/brains.json</code>, blobs in <code>stpobrains</code>), and the
+                Unitree R1 skills still to build.
+            </p>
+        </div>
+        @if (_data?.Generated is { } generated)
+        {
+            <span class="global-stamp">Crawled @GlobalFormat.Ago(generated)</span>
+        }
+    </header>
+
+    <LocalHelperBar OnChanged="StateHasChanged" />
+
+    @if (_loading)
+    {
+        <LoadingSkeleton Variant="summary" TileCount="4" AriaLabel="Loading the brain store" />
+    }
+    else if (_error is not null)
+    {
+        <ErrorRetryBanner Title="The brain store could not be loaded" Message="@_error" OnRetry="LoadAsync" />
+    }
+    else if (_data is null || (_data.Brains.Count == 0 && _data.Skills.Count == 0))
+    {
+        <EmptyState>No brain store snapshot yet. Run <code>python scripts/global/build_global_data.py --only brains</code>.</EmptyState>
+    }
+    else
+    {
+        @if (_data.Skills.Count > 0)
+        {
+            <section aria-labelledby="skills-head">
+                <h2 id="skills-head">R1 skills to build</h2>
+                <p class="global-note">
+                    From <code>config/unite_skills.json</code>. Status is the best brain the crawl found for the skill, in the store or in a run
+                    folder on the PC: no brain yet → dev → release (not portable) → portable → robot-ready. Legacy brains do not count.
+                </p>
+                <ul class="global-list brains-skills">
+                    @foreach (var skill in _data.Skills)
+                    {
+                        <li class="global-item brains-skill" data-tone="@GlobalBrainStore.SkillTone(skill.Status).Slug()">
+                            <div class="brains-row">
+                                <strong>@skill.Title</strong>
+                                <SeverityBadge Tone="@GlobalBrainStore.SkillTone(skill.Status)" Text="@GlobalBrainStore.SkillLabel(skill.Status)" />
+                                <span class="global-note">importance @skill.Importance/10 · @skill.Creature</span>
+                            </div>
+                            @if (skill.Description.Length > 0)
+                            {
+                                <div class="text">@skill.Description</div>
+                            }
+                            <div class="meta">
+                                @if (skill.Best is { } best)
+                                {
+                                    <span>Best: <span class="global-mono">@best.Name</span> (@best.Tier, @(best.Source == "store" ? "in the store" : "run folder, not published"))</span>
+                                    @if (GlobalBrainStore.Corners(best.CornersPassed, best.CornersTotal) is { } corners)
+                                    {
+                                        <span> · corners @corners</span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span>No brain yet.</span>
+                                }
+                                <span> · @skill.StoreBrains in the store, @skill.LocalRuns more on the PC</span>
+                            </div>
+                            <div class="meta">
+                                Trainer:
+                                @if (skill.Jobs.Count == 0)
+                                {
+                                    <span>none in the catalogs</span>
+                                }
+                                else
+                                {
+                                    @foreach (var job in skill.Jobs)
+                                    {
+                                        @if (job.Catalog == "missing")
+                                        {
+                                            <span class="global-tag" title="Not in train_jobs.json or cloud_jobs.json">@job.Id (missing)</span>
+                                        }
+                                        else
+                                        {
+                                            <a class="global-tag" href="/global/queue" title="@(job.Catalog == "cloud" ? "Cloud job" : "PC job")">@job.Id</a>
+                                        }
+                                    }
+                                }
+                            </div>
+                            <div class="text brains-next"><strong>Next:</strong> @skill.NextAction</div>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        <h2>Brains in the store</h2>
+        <p class="global-note brains-r41">
+            Only <strong>portable</strong> brains load in another app (R41): a non-portable brain is refused everywhere except the app that trained it.
+            Copy fetches the brain with <code>brains.py fetch</code> (hash and sidecar checked) into the target's
+            <code>@GlobalBrainStore.DestinationFolder/&lt;name&gt;/</code>, never overwrites, and does not commit.
+        </p>
+
+        <div class="global-toolbar">
+            <RadzenDropDown TValue="string" Data="@_creatureChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_creature"
+                            class="global-select brains-select" aria-label="Filter by creature" />
+            <span class="global-field">
+                <RadzenCheckBox TValue="bool" Name="brains-portable" @bind-Value="_portableOnly" />
+                <RadzenLabel Component="brains-portable" Text="portable only" />
+            </span>
+            <span class="global-count">@Visible.Count of @_data.Brains.Count shown</span>
+        </div>
+
+        @if (_output is not null)
+        {
+            <pre class="global-code global-output" role="status" aria-live="polite"><code>@_output</code></pre>
+        }
+
+        @if (Visible.Count == 0)
+        {
+            <p class="global-note">
+                No brain matches. @(_portableOnly ? "No brain of this creature is portable yet." : "Pick another creature.")
+            </p>
+        }
+        else
+        {
+            <ul class="global-list" aria-label="Brains">
+                @foreach (var brain in Visible)
+                {
+                    var sha = brain.PolicySha256;
+                    <li class="global-item brains-brain">
+                        <div class="brains-row">
+                            <strong class="brains-name">@brain.Name</strong>
+                            <SeverityBadge Tone="@GlobalBrainStore.TierTone(brain.Status)" Text="@brain.Status" />
+                            <SeverityBadge Tone="@(brain.Portable ? StatusTone.Good : StatusTone.Muted)" Text="@(brain.Portable ? "portable" : "not portable")" />
+                            @if (brain.RobotReady)
+                            {
+                                <SeverityBadge Tone="StatusTone.Good" Text="robot-ready" />
+                            }
+                            @if (GlobalBrainStore.Corners(brain.CornersPassed, brain.CornersTotal) is { } corners)
+                            {
+                                <SeverityBadge Tone="@GlobalBrainStore.CornersTone(brain.CornersPassed, brain.CornersTotal)" Text="@($"corners {corners}")"
+                                               title="@(brain.FailingCorners.Count > 0 ? "failing: " + string.Join(", ", brain.FailingCorners) : "all corners pass")" />
+                            }
+                        </div>
+                        <div class="meta">
+                            @brain.Creature · skill @(brain.Skill ?? "–") · trained by @brain.App ·
+                            <span class="global-mono" title="@sha">@GlobalBrainStore.ShortSha(sha)</span>
+                            @if (brain.Published is { Length: > 0 } published)
+                            {
+                                <span> · @published</span>
+                            }
+                        </div>
+                        @if (brain.Note is { Length: > 0 } note)
+                        {
+                            <div class="meta">@note</div>
+                        }
+
+                        @if (_copySha == sha)
+                        {
+                            <div class="global-actions brains-copy" aria-label="@($"Copy {brain.Name} into a repo")">
+                                <RadzenDropDown TValue="string" Data="@_data.TargetRepos" Placeholder="Target repo…" class="global-select brains-target"
+                                                aria-label="Target repo" Value="@_target"
+                                                Change="@(v => { _target = v as string ?? ""; _confirm = false; })" />
+                                @if (Helper.IsConnected)
+                                {
+                                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || _target.Length == 0)"
+                                                  Click="() => Fetch(dry: true)">Check (copies nothing)</RadzenButton>
+                                    @if (_confirm)
+                                    {
+                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@(_busy || _target.Length == 0)"
+                                                      Click="() => Fetch(dry: false)">Yes, fetch it into @_target/@GlobalBrainStore.DestinationFolder</RadzenButton>
+                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => _confirm = false">Cancel</RadzenButton>
+                                    }
+                                    else
+                                    {
+                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || _target.Length == 0)"
+                                                      Click="() => _confirm = true">Copy…</RadzenButton>
+                                    }
+                                }
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyCommand(sha)">Copy command</RadzenButton>
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="CloseCopy">Close</RadzenButton>
+                            </div>
+                            @if (!brain.Portable)
+                            {
+                                <p class="global-note">Not portable: another app will refuse it (R41). Copy it only into the app that trained it, @brain.App.</p>
+                            }
+                            @if (!Helper.IsConnected)
+                            {
+                                <p class="global-note">Connect the local helper above to copy from here; without it, copy the command and run it from the PoPunkouterSoftware folder.</p>
+                            }
+                        }
+                        else if (GlobalBrainStore.CanCopy(brain))
+                        {
+                            <div class="global-actions">
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => OpenCopy(sha)"
+                                              aria-label="@($"Copy {brain.Name} into a repo")">Copy into repo…</RadzenButton>
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyCommand(sha)"
+                                              aria-label="@($"Copy the fetch command for {brain.Name}")">Copy command</RadzenButton>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="meta">Legacy: kept as evidence, every loader refuses it.</div>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    }
+</main>
+
+@code {
+    private GlobalBrainsDto? _data;
+    private bool _loading = true;
+    private string? _error;
+    private string? _output;
+    private bool _busy;
+
+    private string _creature = GlobalBrainStore.DefaultCreature;
+    private bool _portableOnly;
+    private List<Choice> _creatureChoices = [];
+
+    private string? _copySha;
+    private string _target = "";
+    private bool _confirm;
+
+    private List<GlobalStoreBrainDto> Visible => GlobalBrainStore.Filter(_data?.Brains ?? [], _creature, _portableOnly);
+
+    private void OpenCopy(string sha)
+    {
+        _copySha = sha;
+        _confirm = false;
+        _output = null;
+        if (_target.Length > 0 && !(_data?.TargetRepos.Contains(_target) ?? false))
+            _target = "";
+    }
+
+    private void CloseCopy()
+    {
+        _copySha = null;
+        _confirm = false;
+    }
+
+    private async Task Fetch(bool dry)
+    {
+        if (_copySha is not { } sha || _target.Length == 0)
+            return;
+
+        _confirm = false;
+        _busy = true;
+        _output = dry ? "Checking…" : "Fetching from the brain store (a minute or two)…";
+        try
+        {
+            _output = (await Helper.SendAsync(new LocalHelperRequest { Action = "brain_fetch", Brain = sha, Target = _target, Dry = dry })).Output;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task CopyCommand(string sha)
+    {
+        var target = _copySha == sha && _target.Length > 0 ? _target : null;
+        var command = GlobalBrainStore.FetchCommand(sha, target);
+        var copied = await Clipboard.CopyAsync(command);
+        _output = copied
+            ? $"Copied. Run it from the PoPunkouterSoftware folder (needs az signed in, Storage Blob Data Reader on stpobrains):\n{command}"
+            : $"Copy failed. The command:\n{command}";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            _data = await Api.GetGlobalBrainsAsync(cts.Token);
+            if (_data is not null)
+            {
+                _creatureChoices =
+                [
+                    new("", "All creatures"),
+                    .. GlobalBrainStore.Creatures(_data.Brains).Select(c => new Choice(c, c == GlobalBrainStore.DefaultCreature ? $"{c} (your R1)" : c)),
+                ];
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

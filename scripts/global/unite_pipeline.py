@@ -1,0 +1,345 @@
+"""Train a UNITE brain until it is portable, then publish it and have the consuming apps accept it.
+
+    python scripts/global/unite_pipeline.py list
+    python scripts/global/unite_pipeline.py run r1_stand [--run r1_stand_v2] [--max-iters 4000] [--no-publish]
+                                                [--no-accept] [--cool-temp 80] [--dry-run]
+    python scripts/global/unite_pipeline.py status [<run>]
+
+The job (scripts/global/unite_pipelines.json) names a repo's own UNITE trainer. The driver runs it in that repo with
+the repo's own Python, in chunks: train to N iterations (the trainer itself exports, runs the certified 10-corner eval
+and writes the sidecar at the end of every invocation), read eval.json and the sidecar, keep the best chunk under
+<out>/chunks/it<N>/, then resume for the next chunk. It stops on the first of:
+
+  * portable   - the sidecar says portable: true (all 10 corners passed at release tier, R41);
+  * plateau    - `patience` chunks in a row did not beat the best corner count / total falls;
+  * budget     - max_iters reached.
+
+On `portable` it publishes the best chunk to the shared brain store (docs/unite/tools/brains.py publish, R44), writes
+the plain-language run report (docs/unite/tools/run_report.py, R45), and runs each consumer's own acceptance script
+(<Consumer>/Scripts/accept_brain.ps1 -Brain <onnx>, which must print one JSON line {"accepted": bool, ...}).
+Before each GPU chunk it waits for the GPU to cool below --cool-temp (laptop GPUs throttle hard when hot).
+
+Status lives in scripts/global/.local/unite_pipeline/<run>/status.json (read by the site crawler and `status`); the
+end of a pipeline raises a Windows notification, and, when PO_NTFY_TOPIC is set, an ntfy.sh push. This driver only
+runs commands from the job file, never from a page, and writes into another repo only through that repo's trainer.
+Python standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]  # PoPunkouterSoftware
+WORKSPACE = Path(os.environ.get("CODEMATT_ROOT", REPO.parent)).resolve()
+JOBS = HERE / "unite_pipelines.json"
+STATE = HERE / ".local" / "unite_pipeline"
+UNITE_TOOLS = REPO / "docs" / "unite" / "tools"
+
+DRY = False
+
+
+def now() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def load_jobs() -> dict[str, dict]:
+    return {j["id"]: j for j in json.loads(JOBS.read_text(encoding="utf-8"))["jobs"]}
+
+
+# --------------------------------------------------------------------------- eval reading
+
+
+def score(eval_res: dict) -> tuple[int, float]:
+    """(corners passed, total falls/min) - higher passed, then fewer falls, is better."""
+    passed = sum(1 for c in eval_res.values() if isinstance(c, dict) and c.get("pass"))
+    falls = sum(float(c.get("falls_per_min", 0.0)) for c in eval_res.values() if isinstance(c, dict))
+    return passed, round(falls, 4)
+
+
+def better(a: tuple[int, float] | None, b: tuple[int, float] | None) -> bool:
+    """True when score a beats score b."""
+    if b is None:
+        return a is not None
+    if a is None:
+        return False
+    return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1] - 1e-9)
+
+
+def last_iter(csv_path: Path) -> int:
+    """The iteration in the last row of a trainer's train_log.csv (first column), or 0."""
+    try:
+        rows = [ln for ln in csv_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        return int(rows[-1].split(",")[0]) if len(rows) > 1 else 0
+    except (OSError, ValueError):
+        return 0
+
+
+def read_json(path: Path) -> dict | None:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+# --------------------------------------------------------------------------- status / alerts
+
+
+class Status:
+    def __init__(self, job: dict, run: str):
+        self.path = STATE / run / "status.json"
+        self.data = read_json(self.path) or {
+            "job": job["id"], "run": run, "creature": job["creature"], "skill": job["skill"], "repo": job["repo"],
+            "started": now(), "state": "starting", "iter": 0, "chunks": [], "best": None,
+        }
+
+    def save(self, **changes) -> None:
+        self.data.update(changes)
+        self.data["updated"] = now()
+        if DRY:
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps(self.data, indent=1) + "\n", encoding="utf-8")
+
+
+def notify(title: str, text: str) -> None:
+    print(f"[notify] {title}: {text}", flush=True)
+    if DRY:
+        return
+    topic = os.environ.get("PO_NTFY_TOPIC", "").strip()
+    if topic:
+        try:
+            req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=text.encode("utf-8"),
+                                         headers={"Title": title}, method="POST")
+            urllib.request.urlopen(req, timeout=15).close()
+        except OSError as exc:
+            print(f"[notify] ntfy failed: {exc}", flush=True)
+    if os.name == "nt":
+        ps = (
+            "[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]"
+            "|Out-Null;$t=[Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent(1);"
+            "$x=$t.GetElementsByTagName('text');$x.Item(0).AppendChild($t.CreateTextNode($env:PO_T))|Out-Null;"
+            "$x.Item(1).AppendChild($t.CreateTextNode($env:PO_B))|Out-Null;"
+            "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('UNITE pipeline')"
+            ".Show([Windows.UI.Notifications.ToastNotification]::new($t))"
+        )
+        env = {**os.environ, "PO_T": title[:100], "PO_B": text[:250]}
+        subprocess.run(["powershell", "-NoProfile", "-Command", ps], env=env, capture_output=True, timeout=30)
+
+
+# --------------------------------------------------------------------------- GPU heat
+
+
+def gpu_temp() -> float | None:
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=20)
+        return float(out.stdout.strip().splitlines()[0])
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return None
+
+
+def wait_cool(limit: float, max_wait_s: int = 1200) -> None:
+    t0 = time.time()
+    while True:
+        temp = gpu_temp()
+        if temp is None or temp < limit or DRY:
+            return
+        if time.time() - t0 > max_wait_s:
+            print(f"[heat] still {temp:.0f} C after {max_wait_s // 60} min; starting anyway", flush=True)
+            return
+        print(f"[heat] GPU {temp:.0f} C >= {limit:.0f} C; waiting", flush=True)
+        time.sleep(30)
+
+
+# --------------------------------------------------------------------------- the pipeline
+
+
+def run_cmd(argv: list[str], cwd: Path, log: Path | None = None) -> int:
+    print("  $ " + " ".join(str(a) for a in argv), flush=True)
+    if DRY:
+        return 0
+    if log is None:
+        return subprocess.run([str(a) for a in argv], cwd=cwd).returncode
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "a", encoding="utf-8", errors="replace") as fh:
+        proc = subprocess.Popen([str(a) for a in argv], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, encoding="utf-8", errors="replace")
+        for line in proc.stdout:
+            fh.write(line)
+            fh.flush()
+            if line.startswith(("it ", "  ")) or "PASS" in line or "FAIL" in line or "sidecar" in line:
+                sys.stdout.write(line)
+                sys.stdout.flush()
+        return proc.wait()
+
+
+def snapshot(out: Path, files: dict, it: int) -> Path:
+    dest = out / "chunks" / f"it{it}"
+    if not DRY:
+        dest.mkdir(parents=True, exist_ok=True)
+        for name in files.values():
+            if (out / name).exists():
+                shutil.copy2(out / name, dest / name)
+    return dest
+
+
+def pipeline(job: dict, run: str, a) -> int:
+    repo = WORKSPACE / job["repo"]
+    cwd = repo / job.get("cwd", ".")
+    out = repo / job["out"].format(run=run)
+    files = job["files"]
+    py = repo / job["python"]
+    max_iters = a.max_iters or job["max_iters"]
+    st = Status(job, run)
+    log = STATE / run / "train.log"
+    print(f"UNITE pipeline {job['id']} run {run}: {job['repo']} -> {out} (max {max_iters} iters)", flush=True)
+
+    it = int(st.data.get("iter") or 0)
+    best = st.data.get("best")
+    best_score = tuple(best["score"]) if best else None
+    stale = int(st.data.get("stale") or 0)
+    if it == 0 and (last := last_iter(out / "train_log.csv")):
+        # A run this driver did not start (trained by hand): continue it with --resume, and let its current
+        # export be the first best.
+        it = last
+        ev0 = read_json(out / files["eval"])
+        if ev0 and best is None:
+            best_score = score(ev0)
+            sc0 = read_json(out / files["sidecar"]) or {}
+            best = {"iter": it, "score": list(best_score), "dir": str(snapshot(out, files, it)),
+                    "portable": bool(sc0.get("portable"))}
+        print(f"continuing the existing run at iteration {it} (best {best_score})", flush=True)
+        st.save(iter=it, best=best)
+    verdict = None
+    while verdict is None:
+        target = min(max_iters, it + (job["first_iters"] if it == 0 else job["chunk_iters"]))
+        if job.get("device") == "gpu":
+            wait_cool(a.cool_temp)
+        st.save(state="training", target=target)
+        argv = [py, *job["train"], job["out_flag"], job["out"].format(run=run), job["iters_flag"], str(target)]
+        if it > 0:
+            argv.append(job["resume_flag"])
+        rc = run_cmd(argv, cwd, log)
+        if rc != 0:
+            st.save(state="failed", error=f"trainer exited {rc} at chunk to {target}")
+            notify(f"UNITE {run} failed", f"trainer exited {rc}; log {log}")
+            return 1
+        it = target
+        ev = read_json(out / files["eval"]) or {}
+        sc = read_json(out / files["sidecar"]) or {}
+        s = score(ev) if ev else None
+        dest = snapshot(out, files, it)
+        chunk = {"iter": it, "score": list(s) if s else None, "portable": bool(sc.get("portable")),
+                 "tier": sc.get("tier"),
+                 "failed": [k for k, c in ev.items() if isinstance(c, dict) and not c.get("pass")],
+                 "at": now()}
+        st.data["chunks"].append(chunk)
+        if better(s, best_score):
+            best_score, stale = s, 0
+            best = {"iter": it, "score": list(s), "dir": str(dest), "portable": chunk["portable"]}
+        else:
+            stale += 1
+        print(f"[chunk] iter {it}: {s[0] if s else '?'}/10 corners, falls {s[1] if s else '?'}/min total, "
+              f"portable={chunk['portable']}  best=it{best['iter'] if best else '-'}", flush=True)
+        st.save(iter=it, best=best, stale=stale)
+        if chunk["portable"]:
+            verdict = "portable"
+        elif stale >= job["patience"]:
+            verdict = "plateau"
+        elif it >= max_iters:
+            verdict = "budget"
+
+    st.save(state=verdict, finished=now())
+    if verdict != "portable":
+        notify(f"UNITE {run}: {verdict}", f"best {best_score[0] if best_score else 0}/10 corners at iter "
+               f"{best['iter'] if best else '-'}; not portable")
+        return 3
+
+    best_dir = Path(best["dir"])
+    onnx = best_dir / files["onnx"]
+    if not a.no_publish:
+        rc = run_cmd([sys.executable, UNITE_TOOLS / "brains.py", "publish", onnx, "--app", job["app"],
+                      "--name", run, "--note", f"{job['label']} (unite_pipeline, iter {best['iter']})"], REPO)
+        st.save(published=rc == 0)
+        run_cmd([sys.executable, UNITE_TOOLS / "run_report.py", best_dir / files["card"]], REPO)
+    accept = {}
+    if not a.no_accept:
+        for consumer in job.get("consumers", []):
+            script = WORKSPACE / consumer / "Scripts" / "accept_brain.ps1"
+            if not script.exists():
+                accept[consumer] = {"accepted": None, "why": "no Scripts/accept_brain.ps1 in that repo yet"}
+                continue
+            res = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script),
+                                  "-Brain", str(onnx)], cwd=WORKSPACE / consumer, capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace") if not DRY else None
+            line = next((ln for ln in reversed((res.stdout if res else "").splitlines()) if ln.startswith("{")), "")
+            exit_code = res.returncode if res else "-"
+            accept[consumer] = read_json_text(line) or {"accepted": False, "why": f"no verdict (exit {exit_code})"}
+        st.save(acceptance=accept)
+    notify(f"UNITE {run}: portable", f"{best_score[0]}/10 corners at iter {best['iter']}; "
+           + ", ".join(f"{k} {'accepted' if v.get('accepted') else 'NOT accepted'}" for k, v in accept.items()))
+    return 0
+
+
+def read_json_text(text: str) -> dict | None:
+    try:
+        return json.loads(text)
+    except ValueError:
+        return None
+
+
+def cmd_status(run: str | None) -> int:
+    paths = [STATE / run / "status.json"] if run else sorted(STATE.glob("*/status.json"))
+    for p in paths:
+        s = read_json(p)
+        if not s:
+            continue
+        b = s.get("best") or {}
+        print(f"{s['run']:<28} {s['state']:<9} iter {s.get('iter', 0):>5}  best "
+              f"{(b.get('score') or ['-'])[0]}/10 at it{b.get('iter', '-')}  updated {s.get('updated', '-')}")
+    return 0
+
+
+def main(argv=None) -> int:
+    global DRY
+    ap = argparse.ArgumentParser(prog="unite_pipeline.py", description=__doc__.split("\n\n")[0])
+    ap.add_argument("--dry-run", action="store_true", help="print the commands, run nothing")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("list")
+    r = sub.add_parser("run")
+    r.add_argument("job")
+    r.add_argument("--run", help="run name (default <job>_<yymmdd_hhmm>); an existing run continues")
+    r.add_argument("--max-iters", type=int)
+    r.add_argument("--cool-temp", type=float, default=80.0, help="wait for the GPU to cool below this (C)")
+    r.add_argument("--no-publish", action="store_true")
+    r.add_argument("--no-accept", action="store_true")
+    s = sub.add_parser("status")
+    s.add_argument("run", nargs="?")
+    a = ap.parse_args(argv)
+    DRY = a.dry_run
+    jobs = load_jobs()
+    if a.cmd == "list":
+        for j in jobs.values():
+            print(f"{j['id']:<12} {j['repo']:<14} {j['device']}  {j['label']}")
+        return 0
+    if a.cmd == "status":
+        return cmd_status(a.run)
+    if a.job not in jobs:
+        print(f"unknown job {a.job!r}; known: {', '.join(jobs)}", file=sys.stderr)
+        return 2
+    run = a.run or f"{a.job}_{dt.datetime.now():%y%m%d_%H%M}"
+    return pipeline(jobs[a.job], run, a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

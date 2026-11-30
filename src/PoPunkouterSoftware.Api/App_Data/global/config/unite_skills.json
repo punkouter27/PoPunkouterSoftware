@@ -1,0 +1,46 @@
+{
+ "_readme": "The Unitree R1 skills to build (hand-edited). build_global_data.py --only brains matches each skill to the brain store (docs/unite/brains.json) and to the run folders in run_globs (UNITE sidecars on this PC), and writes its status (none / dev / release / portable / robot-ready) and next action into App_Data/global/brains.json. importance 1-10. jobs = ids in config/train_jobs.json or scripts/gcp/cloud_jobs.json, or null when no trainer exists yet. skill must equal the sidecar's skill field.",
+ "run_globs": [
+  "PoRobotTrain/logs/unite/*/policy.json",
+  "PoRobotTrain/logs/unite/*/*/policy.json",
+  "PoBoxUnreal/training/models/*/*.json"
+ ],
+ "skills": [
+  {
+   "id": "r1_stand",
+   "creature": "unitree_r1_a5",
+   "skill": "stand",
+   "title": "Stand (balance)",
+   "description": "Stand still and keep balance on every floor, shove, payload and sensor condition of the 10-corner envelope. Everything else on the R1 starts from it.",
+   "importance": 10,
+   "jobs": ["r1_stand_pipeline", "boxunreal_stand_release", "boxunreal_stand_check", "boxunreal_stand_cpu", "unite_r1_stand_release"]
+  },
+  {
+   "id": "r1_walk",
+   "creature": "unitree_r1_a5",
+   "skill": "walk",
+   "title": "Walk",
+   "description": "Follow a velocity command (forward, sideways, turn) on the ground, so the physical R1 can leave the stand.",
+   "importance": 9,
+   "jobs": null
+  },
+  {
+   "id": "r1_head_hold_centre",
+   "creature": "unitree_r1_a5",
+   "skill": "hold_centre",
+   "title": "Head: hold centre",
+   "description": "Keep the head pointed straight ahead while the body moves and gets pushed.",
+   "importance": 6,
+   "jobs": null
+  },
+  {
+   "id": "r1_footwork",
+   "creature": "unitree_r1_a5",
+   "skill": "footwork",
+   "title": "Footwork",
+   "description": "Boxing footwork: small steps in every direction while staying balanced (PoBoxUnreal's fighters).",
+   "importance": 7,
+   "jobs": null
+  }
+ ]
+}

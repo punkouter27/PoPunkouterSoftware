@@ -1,0 +1,27 @@
+{
+  "_readme": "UNITE train-until-portable jobs for scripts/global/unite_pipeline.py. Each job names a repo's own UNITE trainer (run in that repo with its own Python, never copied here), how it resumes, the files it writes, and the apps that should accept the result. Paths are relative to the job's repo. {run} is the run name. The driver trains in chunks of chunk_iters (first chunk first_iters), reads the 10-corner eval after each chunk, keeps the best chunk, and stops when the sidecar says portable, when patience chunks bring no improvement, or at max_iters. R1 only: the owner's robot is a Unitree R1.",
+  "jobs": [
+    {
+      "id": "r1_stand",
+      "label": "Unitree R1 stand (balance, zero command) - PoRobotTrain GPU trainer",
+      "creature": "unitree_r1_a5",
+      "skill": "stand",
+      "repo": "PoRobotTrain",
+      "cwd": ".",
+      "python": ".venv-train/Scripts/python.exe",
+      "train": ["-u", "-m", "robotcontrol.training.unite.train", "--skill", "stand"],
+      "out_flag": "--out",
+      "iters_flag": "--iters",
+      "resume_flag": "--resume",
+      "out": "logs/unite/{run}",
+      "first_iters": 1000,
+      "chunk_iters": 500,
+      "max_iters": 4000,
+      "patience": 2,
+      "device": "gpu",
+      "app": "PoRobotTrain",
+      "files": {"onnx": "policy.onnx", "sidecar": "policy.json", "card": "policy.training.json", "eval": "eval.json"},
+      "consumers": ["PoBoxUnreal"]
+    }
+  ]
+}

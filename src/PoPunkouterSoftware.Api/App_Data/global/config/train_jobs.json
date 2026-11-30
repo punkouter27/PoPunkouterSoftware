@@ -2,6 +2,26 @@
   "_readme": "Training jobs the Overnight GPU Queue can run. Edit freely. cwd is relative to _CODEMATT. {hours} is replaced with the hours you pick. self_limiting=true means the command stops itself at {hours}; otherwise run_gpu_queue.ps1 stops it at the time limit (stop_file first if given, then kills the process tree). requires = paths that must exist or the job is shown as BLOCKED. device=cpu jobs don't need GPU cooldown. unite=true means the job trains the UNITE way (a UNITE creature, the shared 131/28 interface, the real-Earth envelope), so its brain can become usable in every app without retraining; all new training should be unite=true.",
   "jobs": [
     {
+      "id": "r1_stand_pipeline",
+      "repo": "PoRobotTrain",
+      "label": "R1 stand until portable (UNITE pipeline: train in chunks, 10 corners, publish, PoBoxUnreal accepts)",
+      "behavior_id": null,
+      "cwd": "PoPunkouterSoftware",
+      "command": "python scripts/global/unite_pipeline.py run r1_stand --max-iters 4000",
+      "self_limiting": true,
+      "device": "gpu",
+      "default_hours": 3,
+      "requires": [
+        "PoRobotTrain/.venv-train/Scripts/python.exe",
+        "PoPunkouterSoftware/scripts/global/unite_pipeline.py"
+      ],
+      "close_editor": true,
+      "source": "PoPunkouterSoftware/scripts/global/unite_pipeline.py",
+      "source_line": 1,
+      "after": "python scripts/global/unite_pipeline.py status   (then /global/brains)",
+      "unite": true
+    },
+    {
       "id": "slap_v5_resume",
       "repo": "PoSlapUnreal",
       "label": "Resume v5 retrain queue (Mom/Tong L1-L4 + G1 get-up)",

@@ -19,6 +19,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         "/api/global/home",
         "/api/global/fleet",
         "/api/global/vault",
+        "/api/global/brains",
         "/api/global/lessons",
         "/api/global/readiness",
         "/api/global/briefing",
@@ -41,6 +42,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     [InlineData("/api/global/home")]
     [InlineData("/api/global/fleet")]
     [InlineData("/api/global/vault")]
+    [InlineData("/api/global/brains")]
     [InlineData("/api/global/lessons")]
     [InlineData("/api/global/readiness")]
     [InlineData("/api/global/briefing")]
@@ -131,6 +133,33 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         rl.Should().NotBeNull();
         rl!.TrainNext.Should().NotBeEmpty().And.BeInDescendingOrder(b => b.Urgency);
         rl.Repos.Should().Contain(r => r.VaultBrains > 0 && r.LatestBrain != null);
+    }
+
+    [Fact]
+    public async Task Brains_ListsTheStoreTheR1BacklogAndPoTargets()
+    {
+        using var client = SignedIn(app);
+
+        var brains = await client.GetFromJsonAsync("/api/global/brains", GlobalJsonContext.Default.GlobalBrainsDto);
+
+        brains.Should().NotBeNull();
+        brains!.Generated.Should().NotBeNull();
+        brains.Brains.Should().NotBeEmpty();
+        brains.Brains.Should().OnlyContain(b => b.PolicySha256.Length == 64 && b.Name.Length > 0);
+        brains.Skills.Should().Contain(s => s.Creature == "unitree_r1_a5" && s.Skill == "stand");
+        brains.Skills.Should().OnlyContain(s => s.NextAction.Length > 0);
+        brains.TargetRepos.Should().NotBeEmpty().And.OnlyContain(r => r.StartsWith("Po", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Brains_SendsCamelCaseOnTheWire()
+    {
+        using var client = SignedIn(app);
+
+        var text = await client.GetStringAsync("/api/global/brains");
+
+        text.Should().Contain("\"policySha256\"").And.Contain("\"targetRepos\"").And.Contain("\"nextAction\"");
+        text.Should().NotContain("\"blob\"", "the store's blob paths are not part of the page");
     }
 
     [Fact]
