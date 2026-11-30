@@ -9,7 +9,13 @@
       "repo": "PoRobotTrain",
       "cwd": ".",
       "python": ".venv-train/Scripts/python.exe",
-      "train": ["-u", "-m", "robotcontrol.training.unite.train", "--skill", "stand"],
+      "train": [
+        "-u",
+        "-m",
+        "robotcontrol.training.unite.train",
+        "--skill",
+        "stand"
+      ],
       "out_flag": "--out",
       "iters_flag": "--iters",
       "resume_flag": "--resume",
@@ -20,8 +26,67 @@
       "patience": 2,
       "device": "gpu",
       "app": "PoRobotTrain",
-      "files": {"onnx": "policy.onnx", "sidecar": "policy.json", "card": "policy.training.json", "eval": "eval.json"},
-      "consumers": ["PoBoxUnreal"]
+      "files": {
+        "onnx": "policy.onnx",
+        "sidecar": "policy.json",
+        "card": "policy.training.json",
+        "eval": "eval.json"
+      },
+      "consumers": [
+        "PoBoxUnreal"
+      ]
+    },
+    {
+      "id": "r1_stand_hard",
+      "label": "Unitree R1 stand, hard-case fine-tune from the release run (more slopes/rough near the max, stronger pushes, heavier torque and joint-stop penalties)",
+      "creature": "unitree_r1_a5",
+      "skill": "stand",
+      "repo": "PoRobotTrain",
+      "cwd": ".",
+      "python": ".venv-train/Scripts/python.exe",
+      "train": [
+        "-u",
+        "-m",
+        "robotcontrol.training.unite.train",
+        "--skill",
+        "stand",
+        "--init",
+        "logs/unite/r1_stand_release/model_3000.pt",
+        "--keep-std",
+        "--curriculum-frac",
+        "0",
+        "--terrain-mix",
+        "0.15,0.4",
+        "--terrain-hard",
+        "0.6",
+        "--push-interval",
+        "2,10",
+        "--push-bias",
+        "2",
+        "--weight",
+        "task_torque_sat=-4",
+        "--weight",
+        "task_joint_stop=-4"
+      ],
+      "out_flag": "--out",
+      "iters_flag": "--iters",
+      "resume_flag": "--resume",
+      "out": "logs/unite/{run}",
+      "first_iters": 500,
+      "chunk_iters": 500,
+      "max_iters": 2000,
+      "patience": 2,
+      "device": "gpu",
+      "app": "PoRobotTrain",
+      "files": {
+        "onnx": "policy.onnx",
+        "sidecar": "policy.json",
+        "card": "policy.training.json",
+        "eval": "eval.json"
+      },
+      "consumers": [
+        "PoBoxUnreal"
+      ]
     }
   ]
 }
