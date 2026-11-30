@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://punkoutersoftware.com/unite/contracts-lock.schema.json",
+  "title": "UNITE contracts.lock.json (v2 canonical)",
+  "description": "Canonical lockfile pinned at the root of every Po RL repository (RULES.md R26). Carries enough data for CI and offline clones to verify contract shapes, timing, hashes, and envelope version without PoPunkouterSoftware/docs/unite on disk.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "lock_version",
+    "generated_by",
+    "creatures",
+    "envelope"
+  ],
+  "properties": {
+    "_comment": {
+      "type": "string"
+    },
+    "lock_version": {
+      "type": "integer",
+      "const": 2
+    },
+    "generated_by": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "tool_version"],
+      "properties": {
+        "tool": { "type": "string" },
+        "tool_version": { "type": "string" },
+        "pinned_at": { "type": "string" }
+      }
+    },
+    "creatures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "contract_version",
+          "path",
+          "n_obs",
+          "n_action",
+          "control_dt",
+          "decimation",
+          "timestep",
+          "mujoco",
+          "hardware",
+          "hashes"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "contract_version": { "type": "integer", "minimum": 1 },
+          "path": { "type": "string", "minLength": 1 },
+          "n_obs": { "type": "integer", "minimum": 1 },
+          "n_action": { "type": "integer", "minimum": 1 },
+          "control_dt": { "type": "number", "exclusiveMinimum": 0 },
+          "decimation": { "type": "integer", "minimum": 1 },
+          "timestep": { "type": "number", "exclusiveMinimum": 0 },
+          "mujoco": { "type": "string", "minLength": 1 },
+          "hardware": { "type": "boolean" },
+          "hashes": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "interface_sha256",
+              "morphology_sha256",
+              "physics_sha256",
+              "interface_sha256_16"
+            ],
+            "properties": {
+              "interface_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "morphology_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "physics_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "interface_sha256_16": { "type": "string", "pattern": "^[0-9a-f]{16}$" }
+            }
+          }
+        }
+      }
+    },
+    "envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "version", "sha256"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "version": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "legacy_interfaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "n_obs", "n_action", "status"],
+        "properties": {
+          "name": { "type": "string" },
+          "n_obs": { "type": "integer", "minimum": 1 },
+          "n_action": { "type": "integer", "minimum": 1 },
+          "source": { "type": "string" },
+          "status": { "type": "string", "enum": ["live", "bridge", "retired"] }
+        }
+      }
+    }
+  }
+}

@@ -95,8 +95,51 @@ def cmd_list(a) -> int:
     ix = load_index()
     for b in ix["brains"]:
         port = "portable" if b.get("portable") else "-"
-        print(f"{b['policy_sha256'][:12]}  {b['status']:8} {port:9} {b['creature']:16} {b['app']:14} {b['name']}")
+        ckpt = "ckpt" if b.get("checkpoint") else "-"
+        parent = (b.get("parent_sha256") or "")[:8] or "-"
+        print(
+            f"{b['policy_sha256'][:12]}  {b['status']:8} {port:9} {ckpt:5} "
+            f"p:{parent:8} {b['creature']:16} {b['app']:14} {b['name']}"
+        )
     print(f"{len(ix['brains'])} brains in {INDEX.name}")
+    return 0
+
+
+def resolve_parent_sha(ix: dict, parent_key: str) -> str:
+    """Resolve a parent brain name or sha256 prefix from the index (or accept a full 64-hex sha256)."""
+    k = parent_key.strip()
+    hits = [b for b in ix["brains"] if b["name"] == k or b["policy_sha256"].startswith(k.lower())]
+    if len(hits) == 1:
+        return hits[0]["policy_sha256"]
+    if len(k) == 64 and all(c in "0123456789abcdef" for c in k.lower()):
+        return k.lower()
+    sys.exit(f"brains: parent '{parent_key}' matches {len(hits)} brains in index (provide exact name or sha256)")
+
+
+def cmd_lineage(a) -> int:
+    ix = load_index()
+    by_sha = {b["policy_sha256"]: b for b in ix["brains"]}
+    cur = find(ix, a.key)
+    chain = []
+    seen = set()
+    while cur is not None:
+        sha = cur["policy_sha256"]
+        if sha in seen:
+            chain.append(f"(cycle at {sha[:12]})")
+            break
+        seen.add(sha)
+        stage = cur.get("curriculum_stage") or "-"
+        ckpt = "ckpt" if cur.get("checkpoint") else "no-ckpt"
+        chain.append(f"{cur['name']} ({sha[:12]}, {cur['status']}, stage={stage}, {ckpt})")
+        psha = cur.get("parent_sha256")
+        if not psha:
+            break
+        cur = by_sha.get(psha)
+        if cur is None:
+            chain.append(f"(external parent {psha[:12]})")
+    for depth, line in enumerate(reversed(chain)):
+        prefix = "  " * depth + ("└─ " if depth else "")
+        print(prefix + line)
     return 0
 
 
@@ -126,6 +169,19 @@ def cmd_publish(a) -> int:
         log = onnx.parent / "train_log.csv"  # the card's check (R39) reads the training log beside it
         if log.is_file():
             files.append(log)
+
+    ckpt_path = Path(a.checkpoint).resolve() if a.checkpoint else None
+    ckpt_sha = None
+    if ckpt_path is not None:
+        if not ckpt_path.is_file():
+            print(f"brains: checkpoint not found: {ckpt_path}", file=sys.stderr)
+            return 2
+        ckpt_sha = sha256(ckpt_path)
+        files.append(ckpt_path)
+
+    ix = load_index()
+    parent_sha = resolve_parent_sha(ix, a.parent) if a.parent else None
+
     prefix = f"{creature}/{sha}"
     existing = set(json.loads(az("blob", "list", "-c", CONTAINER, "--prefix", prefix + "/", "--query", "[].name")))
     for f in files:
@@ -153,9 +209,15 @@ def cmd_publish(a) -> int:
         "files": [f.name for f in files],
         "published": dt.date.today().isoformat(),
     }
+    if ckpt_path is not None:
+        entry["checkpoint"] = ckpt_path.name
+        entry["checkpoint_sha256"] = ckpt_sha
+    if parent_sha:
+        entry["parent_sha256"] = parent_sha
+    if a.curriculum_stage:
+        entry["curriculum_stage"] = a.curriculum_stage
     if a.note:
         entry["note"] = a.note
-    ix = load_index()
     old = [b for b in ix["brains"] if b["policy_sha256"] == sha]
     if old:
         entry["published"] = old[0]["published"]
@@ -170,12 +232,22 @@ def cmd_fetch(a) -> int:
     out = Path(a.out).resolve() / b["name"]
     out.mkdir(parents=True, exist_ok=True)
     prefix = b["blob"].removeprefix(f"{ACCOUNT}/{CONTAINER}/")
-    for f in b["files"]:
+    ckpt_name = b.get("checkpoint")
+    want_files = [
+        f for f in b["files"]
+        if a.with_checkpoint or (f != ckpt_name and not f.endswith(".pt"))
+    ]
+    for f in want_files:
         az("blob", "download", "-c", CONTAINER, "-n", prefix + f, "-f", str(out / f), "--overwrite", "true")
     onnx = out / next(f for f in b["files"] if f.endswith(".onnx"))
     if sha256(onnx) != b["policy_sha256"]:
         print(f"REFUSED: downloaded {onnx.name} does not hash to {b['policy_sha256']}", file=sys.stderr)
         return 1
+    if a.with_checkpoint and ckpt_name:
+        ckpt_file = out / ckpt_name
+        if b.get("checkpoint_sha256") and sha256(ckpt_file) != b["checkpoint_sha256"]:
+            print(f"REFUSED: downloaded checkpoint {ckpt_name} hash mismatch", file=sys.stderr)
+            return 1
     ok, text = verify_sidecar(onnx, b["creature"])
     if not ok and b["status"] != "legacy":
         print(f"REFUSED: the sidecar check failed\n{text}", file=sys.stderr)
@@ -228,23 +300,73 @@ def cmd_check(a) -> int:
     return 1 if bad else 0
 
 
+def cmd_selftest() -> int:
+    """Offline selftest for lineage resolution, checkpoint indexing, and existing index checks."""
+    ix = {
+        "brains": [
+            {
+                "name": "base_stand",
+                "policy_sha256": "a" * 64,
+                "status": "release",
+                "checkpoint": "latest.pt",
+                "checkpoint_sha256": "c" * 64,
+                "curriculum_stage": "full_earth",
+            },
+            {
+                "name": "box_footwork",
+                "policy_sha256": "b" * 64,
+                "status": "release",
+                "parent_sha256": "a" * 64,
+                "checkpoint": "latest.pt",
+                "checkpoint_sha256": "d" * 64,
+                "curriculum_stage": "finetune",
+            },
+        ]
+    }
+    assert resolve_parent_sha(ix, "base_stand") == "a" * 64
+    assert resolve_parent_sha(ix, "aaaa") == "a" * 64
+    assert resolve_parent_sha(ix, "e" * 64) == "e" * 64
+    rc = cmd_check(argparse.Namespace(remote=False))
+    if rc != 0:
+        return rc
+    print("BRAINS SELFTEST OK")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    ap.add_argument("--selftest", action="store_true", help="run offline selftest")
+    sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("list")
     p = sub.add_parser("publish")
     p.add_argument("policy", help="the .onnx; its sidecar (.json) and training card sit beside it")
     p.add_argument("--app", required=True, help="the repo that trained it, e.g. PoBoxUnreal")
     p.add_argument("--legacy", action="store_true", help="store a refused-by-design brain as evidence")
+    p.add_argument("--checkpoint", help="optional .pt training checkpoint (actor+critic+optimizer) for warm-start/fine-tuning")
+    p.add_argument("--parent", help="optional parent brain name or policy_sha256 for lineage tracking")
+    p.add_argument("--curriculum-stage", help="optional curriculum stage label (e.g. nominal, mild_dr, full_earth, finetune)")
     p.add_argument("--note", help="one line for the index")
     p.add_argument("--name", help="index name when the sidecar's policy_name is generic (e.g. 'policy')")
     p = sub.add_parser("fetch")
     p.add_argument("key", help="brain name or policy_sha256 prefix")
     p.add_argument("--out", required=True, help="download into <out>/<name>/")
+    p.add_argument("--with-checkpoint", action="store_true", help="also download the .pt training checkpoint if stored")
+    p = sub.add_parser("lineage")
+    p.add_argument("key", help="brain name or policy_sha256 prefix")
     p = sub.add_parser("check")
     p.add_argument("--remote", action="store_true", help="also confirm every blob exists and hashes right")
     a = ap.parse_args()
-    return {"list": cmd_list, "publish": cmd_publish, "fetch": cmd_fetch, "check": cmd_check}[a.cmd](a)
+    if a.selftest:
+        return cmd_selftest()
+    if not a.cmd:
+        ap.error("a subcommand (list, publish, fetch, lineage, check) or --selftest is required")
+    return {
+        "list": cmd_list,
+        "publish": cmd_publish,
+        "fetch": cmd_fetch,
+        "lineage": cmd_lineage,
+        "check": cmd_check,
+    }[a.cmd](a)
 
 
 if __name__ == "__main__":
