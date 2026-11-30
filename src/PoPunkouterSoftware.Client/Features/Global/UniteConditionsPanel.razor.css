@@ -1,0 +1,67 @@
+.ucp {
+    margin-top: var(--po-space-4);
+    padding: var(--po-space-3) var(--po-space-4);
+    background: var(--po-surface);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius);
+}
+
+.ucp-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--po-space-2) var(--po-space-3);
+}
+
+.ucp-head h2 {
+    margin: 0;
+    font-size: var(--po-text-lg);
+}
+
+.ucp-corners {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--po-space-2);
+    margin: var(--po-space-3) 0;
+}
+
+.ucp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: var(--po-space-2) var(--po-space-5);
+}
+
+.ucp-row {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr) 4.5rem;
+    grid-template-areas: "label input value" ". hint hint";
+    align-items: center;
+    gap: 0 var(--po-space-2);
+    font-size: var(--po-text-sm);
+}
+
+.ucp-row > span:first-child {
+    grid-area: label;
+}
+
+.ucp-row input {
+    grid-area: input;
+    width: 100%;
+    accent-color: var(--po-accent);
+}
+
+.ucp-row input[type="checkbox"] {
+    justify-self: start;
+    width: auto;
+}
+
+.ucp-row .global-mono {
+    grid-area: value;
+    text-align: right;
+}
+
+.ucp-hint {
+    grid-area: hint;
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+}

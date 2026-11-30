@@ -22,6 +22,33 @@
       "published": "2026-11-29"
     },
     {
+      "name": "grandma_stand_v1_dev",
+      "app": "PoBasketball",
+      "creature": "grandma",
+      "skill": "stand",
+      "status": "release",
+      "portable": false,
+      "robot_ready": false,
+      "policy_sha256": "c6707401c8730c98a7237bca74e2ce9af18be60c97439d54c3954f72b5877f7a",
+      "interface_sha256_16": "94377ebae772ff6c",
+      "morphology_sha256_16": "f521052103079f68",
+      "physics_sha256_16": "91b9788c5632c4f7",
+      "envelope_version": 2,
+      "blob": "stpobrains/brains/grandma/c6707401c8730c98a7237bca74e2ce9af18be60c97439d54c3954f72b5877f7a/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-11-30",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "41e8838cab82c65eda3331dc48a55bc178a1d69c1a7554202ff175ae87664418",
+      "curriculum_stage": "full_earth",
+      "note": "first grandma stand run, 10.4M steps; not portable: falls ~1.2 s (contract kd=null)"
+    },
+    {
       "name": "ppo-streetball-stand",
       "app": "UNITE",
       "creature": "streetball_humanoid",

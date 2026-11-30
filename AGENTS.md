@@ -105,7 +105,7 @@ for ruff; Docker Desktop for Azurite).
 | Format | `dotnet format PoPunkouterSoftware.slnx --verify-no-changes` | — |
 | Python lint | `uvx ruff check .` (config: `ruff.toml`) | — |
 | Build | `dotnet build PoPunkouterSoftware.slnx -c Release` (warnings are errors) | — |
-| Unit (226) | `dotnet test tests/PoPunkouterSoftware.Unit -c Release --no-build` | nothing |
+| Unit (231) | `dotnet test tests/PoPunkouterSoftware.Unit -c Release --no-build` | nothing |
 | Integration (144) | `dotnet test tests/PoPunkouterSoftware.Integration -c Release --no-build` | Docker for the 6 Testcontainers Azurite tests; without it they skip with "Docker is not running…" || E2E API (22) | `BASE_URL=http://localhost:8000 dotnet test tests/PoPunkouterSoftware.E2EAPI -c Release --no-build` | a running app; without one every test skips ("No app is answering at …") |
 | E2E UI (69) | `BASE_URL=http://localhost:8000 dotnet test tests/PoPunkouterSoftware.E2EUI -c Release --no-build` | a running app with a stored Azure scan (on a fresh machine: `curl -s https://app-popunkoutersoftware2.azurewebsites.net/api/diag/report -o src/PoPunkouterSoftware.Api/App_Data/azure-full-report.json`) + Playwright Chromium (`pwsh tests/PoPunkouterSoftware.E2EUI/bin/Release/net10.0/playwright.ps1 install chromium` once); without either every test skips with the reason |
 | E2E on the trimmed Release build | `pwsh ./scripts/run-e2eui.ps1 -Tiers E2EAPI,E2EUI` (publishes Release like deploy.yml, seeds the scan, starts Azurite + the published app on :8000 with the pinger and outside probes off so no test traffic reaches the live Po apps, runs both tiers, stops the app and removes the Azurite container it started) | Docker + Playwright Chromium |

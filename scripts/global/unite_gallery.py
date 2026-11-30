@@ -182,7 +182,12 @@ def main() -> int:
         })
 
     generated = datetime.now().astimezone().isoformat(timespec="seconds")
-    payload = {"galleryVersion": GALLERY_VERSION, "generated": generated, "creatures": creatures}
+    corners = envelope["eval"]["corners"]
+    noise = {k: v for k, v in envelope["obs_noise_min_std"].items() if not k.startswith("_")}
+    noise["gyro_bias"] = corners.get("sensor_noise", {}).get("imu_gyro_bias_rad_s", 0.02)
+    payload = {"galleryVersion": GALLERY_VERSION, "generated": generated, "creatures": creatures,
+               # the live player's condition presets: the 10 eval corners and the sensor-noise levels (envelope v2)
+               "corners": corners, "noiseStd": noise}
     sc.write_json(OUT / "gallery.json", payload)
     print(f"unite_gallery: {len(creatures)} creature(s) -> {OUT / 'gallery.json'}")
     return 0

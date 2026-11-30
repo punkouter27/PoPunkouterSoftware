@@ -72,6 +72,8 @@ running long-lived cloud runner VM does not by itself prove a job is running.
   it against the trainer's own trajectory before it plays. Brains stream from the private store through
   `/api/global/unite/brains/{sha}/onnx|sidecar` with the site identity (Storage Blob Data Reader on `stpobrains`);
   they are never committed here. `scripts/unite-live/parity.mjs` runs the same check headless for every brain.
+  A "Test conditions" panel puts the body in any of the 10 envelope eval corners (or a custom mix of friction,
+  payload, motor strength, latency, slope, pushes, rough ground, sensor noise), applied as `unite_eval.py` does.
 - Sign-in is optional and owner-only: only the account in `MicrosoftAuth:OwnerEmail` can complete it,
   and only then does the header show Azure, Users and Fleet & training. Set it up once with
   `pwsh ./scripts/setup-microsoft-signin.ps1 -OwnerEmail <owner address>`.
@@ -133,7 +135,7 @@ Local tests may explicitly send `X-Fake-User`; those headers never authenticate 
 - Integration tests (`PoPunkouterSoftware.Integration`) cover host configuration, diagnostics endpoints, and Azure Table Storage behavior via `WebApplicationFactory` + Testcontainers Azurite.
 - E2E tests (`PoPunkouterSoftware.E2EAPI`, `PoPunkouterSoftware.E2EUI`) cover the HTTP contract and browser flows against a live instance; on demand, not in CI, and they skip with a clear message when no app answers at `BASE_URL`. E2EUI runs axe-core's WCAG 2.1 A/AA rules over every page (`Deque.AxeCore.Playwright`) and fails on serious or critical violations.
 - Integration runs in CI; locally its 6 Azurite tests skip with a clear message when Docker is not running.
-- Current counts: Unit 226, Integration 144 (6 need Docker), E2E API 22, E2E UI 69 (see [docs/testing.md](docs/testing.md)).
+- Current counts: Unit 231, Integration 144 (6 need Docker), E2E API 22, E2E UI 69 (see [docs/testing.md](docs/testing.md)).
 
 ## Developer Guidance
 

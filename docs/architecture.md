@@ -413,6 +413,11 @@ counts), and readiness suggests a stage from the crawl unless `config/readiness.
   `GlobalUniteGalleryEndpoints`. Brains: `UniteBrainStore` reads `stpobrains` with the site identity, re-hashes
   the `.onnx` against its policy hash, caches it in memory. The worker refuses a brain whose sidecar hashes do
   not match the generated runtime (R14). Libraries: `wwwroot/lib/unite` (pinned, see its README).
+- **Test conditions.** The live page's panel (`UniteConditionsPanel`, `UniteConditions`) offers the 10 eval
+  corners from `training-envelope.json` (shipped in `gallery.json`) and a slider per knob; the worker applies them
+  in `UniteSim.setConditions` exactly as `unite_eval._apply_corner` does (slope = tilted gravity, rough = reset
+  drop, push every 5 s, min-std sensor noise + gyro bias). The parity check always runs at nominal.
+  `parity.mjs --corners` plays every corner headless.
 - **Adopting a creature elsewhere** is not a copy (R27): `docs/unite/tools/adopt_creature.py`, run inside the
   app repo, writes its `contracts.lock.json` entry and generated runtime; the gallery shows the command.
 

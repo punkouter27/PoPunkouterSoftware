@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30T16:22:26-05:00",
+ "generated": "2026-11-30T16:35:56-05:00",
  "rules": {
   "path": "docs/unite/RULES.md",
   "sha256": "b67375448efac8ea",
@@ -251,6 +251,16 @@
    "status": "dev",
    "portable": false,
    "published": "2026-11-29",
+   "file": "policy.onnx"
+  },
+  {
+   "name": "grandma_stand_v1_dev",
+   "app": "PoBasketball",
+   "creature": "grandma",
+   "skill": "stand",
+   "status": "release",
+   "portable": false,
+   "published": "2026-11-30",
    "file": "policy.onnx"
   },
   {

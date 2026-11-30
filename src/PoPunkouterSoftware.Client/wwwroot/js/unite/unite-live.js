@@ -187,13 +187,20 @@ export function start(canvas, opts, dotnet) {
   };
   loop();
 
-  worker.postMessage({ type: "init", creature: opts.creature, gallery: opts.gallery, brain: opts.brain ?? null });
+  worker.postMessage({
+    type: "init", creature: opts.creature, gallery: opts.gallery, brain: opts.brain ?? null, noiseStd: opts.noiseStd ?? null,
+  });
   return id;
 }
 
 export function play(id) { players.get(id)?.worker.postMessage({ type: "play" }); }
 export function pause(id) { players.get(id)?.worker.postMessage({ type: "pause" }); }
 export function reset(id) { players.get(id)?.worker.postMessage({ type: "reset" }); }
+
+/** Envelope conditions (unite-sim.js setConditions fields) from the page's sliders; the episode restarts. */
+export function setConditions(id, conditions) {
+  players.get(id)?.worker.postMessage({ type: "conditions", conditions });
+}
 
 /** Shove the creature sideways at `speed` m/s in a random direction, like the trainer's push. */
 export function push(id, speed) {

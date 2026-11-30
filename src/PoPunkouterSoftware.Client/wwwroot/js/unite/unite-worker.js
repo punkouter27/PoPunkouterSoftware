@@ -8,6 +8,7 @@
 //
 // Messages in:  {type:"init", creature, gallery: <creature entry from gallery.json>, brain: <brain entry>|null}
 //               {type:"play"} {type:"pause"} {type:"reset"} {type:"push", vx, vy} {type:"dispose"}
+//               {type:"conditions", conditions}   (unite-sim.js setConditions fields; restarts the episode)
 // Messages out: {type:"progress", text}
 //               {type:"ready", geoms, parity, controlDt, homeZ}
 //               {type:"frame", time, fellAtStep, xpos: Float32Array, xmat: Float32Array}   (transferred)
@@ -86,7 +87,7 @@ async function tick() {
   timer = setTimeout(tick, 1000 / 60);
 }
 
-async function init({ creature, gallery, brain }) {
+async function init({ creature, gallery, brain, noiseStd }) {
   progress("Loading MuJoCo 4.0.0 (WASM)…");
   mujoco ??= await loadMujoco();
 
@@ -125,6 +126,7 @@ async function init({ creature, gallery, brain }) {
     mujoco, model, contract, runtime, policy,
     command: ref?.command ?? [0, 0, 0],
     termination: gallery.termination,
+    ...(noiseStd ? { noiseStd } : {}),
   });
 
   let par = null;
@@ -162,6 +164,12 @@ self.onmessage = async (e) => {
         break;
       case "push":
         sim?.push(Number(msg.vx) || 0, Number(msg.vy) || 0);
+        break;
+      case "conditions": // an envelope condition from the page's sliders; restarts the episode
+        if (!sim) break;
+        sim.setConditions(msg.conditions ?? {});
+        sim.reset();
+        frame();
         break;
       case "dispose":
         playing = false;

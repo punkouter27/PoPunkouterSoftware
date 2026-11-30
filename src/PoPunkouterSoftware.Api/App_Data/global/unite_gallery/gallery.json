@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-11-30T16:22:27-05:00",
+ "generated": "2026-11-30T16:39:14-05:00",
  "creatures": [
   {
    "id": "g1",
@@ -93,7 +93,24 @@
     "creature.xml",
     "contract.json"
    ],
-   "brains": []
+   "brains": [
+    {
+     "name": "grandma_stand_v1_dev",
+     "app": "PoBasketball",
+     "skill": "stand",
+     "status": "release",
+     "portable": false,
+     "published": "2026-11-30",
+     "policySha256": "c6707401c8730c98a7237bca74e2ce9af18be60c97439d54c3954f72b5877f7a",
+     "gif": "grandma/c6707401c8730c98.gif",
+     "ref": "grandma/c6707401c8730c98.ref.json",
+     "fellAtSeconds": 1.24,
+     "problem": null,
+     "blob": "stpobrains/brains/grandma/c6707401c8730c98a7237bca74e2ce9af18be60c97439d54c3954f72b5877f7a/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json"
+    }
+   ]
   },
   {
    "id": "matthew",
@@ -311,5 +328,43 @@
     }
    ]
   }
- ]
+ ],
+ "corners": {
+  "nominal": {},
+  "friction_lo": {
+   "floor_friction": 0.3
+  },
+  "friction_hi": {
+   "floor_friction": 1.5
+  },
+  "payload_hi": {
+   "base_payload_kg": 3.0
+  },
+  "motor_weak": {
+   "motor_strength_scale": 0.8
+  },
+  "latency_max": {
+   "action_latency_ms": 25.0
+  },
+  "push": {
+   "push_max_mps": 0.8
+  },
+  "slope": {
+   "terrain_slope_max_deg": 8.0
+  },
+  "rough": {
+   "terrain_rough_max_m": 0.03
+  },
+  "sensor_noise": {
+   "obs_noise": "min_std",
+   "imu_gyro_bias_rad_s": 0.02
+  }
+ },
+ "noiseStd": {
+  "joint_pos_rel": 0.01,
+  "joint_vel": 0.15,
+  "base_ang_vel": 0.2,
+  "projected_gravity": 0.05,
+  "gyro_bias": 0.02
+ }
 }

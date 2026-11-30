@@ -72,6 +72,11 @@
             <p class="global-note ul-error" role="alert">@_error</p>
         }
 
+        @if (_gallery.Corners.Count > 0)
+        {
+            <UniteConditionsPanel Corners="@_gallery.Corners" Value="@_conditions" ValueChanged="OnConditionsChanged" Disabled="@(!_ready)" />
+        }
+
         <section class="ul-facts" aria-label="What is running">
             @if (SelectedBrain is { } brain)
             {
@@ -132,6 +137,7 @@
     private int? _fellAtStep;
     private double _controlDt;
     private ParityResult? _parity;
+    private UniteConditions _conditions = UniteConditions.Nominal;
 
     private sealed record Choice(string Value, string Text);
 
@@ -217,7 +223,7 @@
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/unite/unite-live.js");
             _self ??= DotNetObjectReference.Create(this);
             _player = await _module.InvokeAsync<int>("start", _canvas,
-                new { creature = creature.Id, gallery = creature, brain = SelectedBrain }, _self);
+                new { creature = creature.Id, gallery = creature, brain = SelectedBrain, noiseStd = _gallery?.NoiseStd }, _self);
         }
         catch (JSException ex)
         {
@@ -272,6 +278,15 @@
         await _module.InvokeVoidAsync("reset", id);
     }
 
+    /// <summary>A preset or slider moved: the worker applies it and restarts the run.</summary>
+    private async Task OnConditionsChanged(UniteConditions next)
+    {
+        _conditions = next;
+        _fellAtStep = null;
+        if (_module is not null && _player is { } id)
+            await _module.InvokeVoidAsync("setConditions", id, next.ToJs());
+    }
+
     private async Task Push(double speed)
     {
         if (_module is not null && _player is { } id)
@@ -304,6 +319,9 @@
         }
 
         _ready = true;
+        // a new body or brain keeps the conditions the page shows
+        if (!_conditions.IsNominal && _module is not null && _player is { } id)
+            _ = _module.InvokeVoidAsync("setConditions", id, _conditions.ToJs()).AsTask();
         StateHasChanged();
     }
 

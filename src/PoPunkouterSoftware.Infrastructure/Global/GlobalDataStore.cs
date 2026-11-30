@@ -132,6 +132,8 @@ public sealed partial class GlobalDataStore
         var gallery = Load(Path.Combine("unite_gallery", "gallery.json"), GlobalJsonContext.Default.GlobalUniteGalleryDto,
             static () => new GlobalUniteGalleryDto());
         gallery.Creatures ??= [];
+        gallery.Corners ??= [];
+        gallery.NoiseStd ??= [];
         foreach (var creature in gallery.Creatures)
         {
             creature.Files ??= [];

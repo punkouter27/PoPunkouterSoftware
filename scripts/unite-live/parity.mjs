@@ -6,7 +6,10 @@
 // trainer-side reference docs/unite/tools/render_brain.py wrote. Exit 1 when any brain drifts more than
 // --tol degrees or falls at a different step.
 //
-//   cd scripts/unite-live && npm install && node parity.mjs [--creature grandma] [--tol 0.5]
+//   cd scripts/unite-live && npm install && node parity.mjs [--creature grandma] [--tol 0.5] [--corners]
+//
+// --corners also plays one 10 s sample of each of the 10 envelope corners per brain (the live page's condition
+// presets) and prints when it fell; a sanity view next to unite_eval.py, not a certification.
 //
 // Brains come from the local cache unite_gallery.py fills (%LOCALAPPDATA%/PoPunkouterSoftware/brains); a brain
 // not cached there is skipped with a note. Measured 2026-11-30: 8 brains on 4 bodies, worst gap 2.2e-4 degrees,
@@ -26,8 +29,10 @@ const cache = path.join(process.env.LOCALAPPDATA ?? path.join(process.env.HOME ?
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
 const only = arg("creature", null);
 const tol = Number(arg("tol", "0.5"));
+const corners = process.argv.includes("--corners");
+const envelope = JSON.parse(fs.readFileSync(path.join(repo, "docs/unite/training-envelope.json"), "utf8"));
 
-const { loadModel, UniteSim, parity } = await import(pathToFileURL(path.join(repo, "src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js")).href);
+const { loadModel, UniteSim, parity, conditionsFromCorner, NOMINAL } = await import(pathToFileURL(path.join(repo, "src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js")).href);
 const mujoco = await loadMujoco();
 ort.env.wasm.numThreads = 1;
 ort.env.logLevel = "error";
@@ -51,11 +56,23 @@ for (const c of index.creatures) {
     const ref = JSON.parse(fs.readFileSync(path.join(gallery, b.ref), "utf8"));
     const sim = new UniteSim({ mujoco, model: loadModel(mujoco, c.id, files), contract, runtime, policy, command: ref.command, termination: c.termination });
     const r = await parity(sim, ref, ref.steps);
-    sim.dispose();
     const ok = r.worstDeg <= tol && r.simFellAtStep === r.refFellAtStep;
     checked += 1;
     if (!ok) failed += 1;
     console.log(`${ok ? "ok   " : "FAIL "} ${c.id}/${b.name}: worst ${r.worstDeg.toExponential(1)} deg at ${r.worstRole} (step ${r.worstStep}); fell ${r.simFellAtStep ?? "-"} vs trainer ${r.refFellAtStep ?? "-"}`);
+    if (corners) {
+      // --corners: one 10 s sample of each envelope corner, as the page's condition presets play it
+      const line = [];
+      for (const [name, spec] of Object.entries(envelope.eval.corners)) {
+        sim.setConditions(conditionsFromCorner(spec));
+        sim.reset();
+        for (let t = 0; t < Math.round(10 / sim.controlDt); t++) await sim.step();
+        line.push(`${name}=${sim.fellAtStep === null ? "up" : (sim.fellAtStep * sim.controlDt).toFixed(1) + "s"}`);
+      }
+      sim.setConditions(NOMINAL);
+      console.log(`      corners: ${line.join("  ")}`);
+    }
+    sim.dispose();
   }
 }
 console.log(`${checked} brain(s) checked, ${failed} drifted (tolerance ${tol} deg)`);

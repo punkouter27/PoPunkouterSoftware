@@ -1006,6 +1006,12 @@ public sealed class GlobalUniteGalleryDto
     public int GalleryVersion { get; set; }
     public DateTimeOffset? Generated { get; set; }
     public List<GlobalUniteGalleryCreatureDto> Creatures { get; set; } = [];
+
+    /// <summary>The 10 eval corners of <c>training-envelope.json</c> (<c>eval.corners</c>), name to spec.</summary>
+    public Dictionary<string, Dictionary<string, System.Text.Json.JsonElement>> Corners { get; set; } = [];
+
+    /// <summary>Sensor-noise levels the sensor_noise corner uses (<c>obs_noise_min_std</c> plus <c>gyro_bias</c>).</summary>
+    public Dictionary<string, double> NoiseStd { get; set; } = [];
 }
 
 public sealed class GlobalUniteGalleryCreatureDto
