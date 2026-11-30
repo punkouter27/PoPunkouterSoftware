@@ -1,0 +1,59 @@
+/* UNITE (/global/unite): "Adoption by repo". A row per RL repo on wide screens (name | ticks), a card on phones. */
+.adopt { margin-bottom: var(--po-space-5); }
+.adopt-lead { margin: 0 0 var(--po-space-2); font-size: var(--po-text-md); }
+
+.adopt-row {
+    display: grid;
+    grid-template-columns: minmax(180px, 260px) minmax(0, 1fr);
+    gap: var(--po-space-2) var(--po-space-3);
+    align-items: start;
+    min-width: 0;
+}
+
+.adopt-row[data-tone="good"] { border-left-color: var(--po-success); }
+.adopt-row[data-tone="info"] { border-left-color: var(--po-info); }
+.adopt-row[data-tone="warn"] { border-left-color: var(--po-warning); }
+
+.adopt-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.adopt-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-width: 0;
+}
+
+.adopt-check {
+    padding: 2px 8px;
+    border-radius: var(--po-radius-pill);
+    border: 1px solid var(--po-border);
+    background: var(--po-surface-2);
+    color: var(--po-text);
+    font-size: var(--po-text-xs);
+    white-space: nowrap;
+    cursor: help;
+}
+
+.adopt-check[data-state="ok"] { background: var(--po-success-soft); border-color: var(--po-success); }
+.adopt-check[data-state="missing"] { background: var(--po-surface); border-style: dashed; }
+.adopt-check[data-state="na"] { color: var(--po-text-muted); background: var(--po-surface); }
+
+.adopt-evidence { grid-column: 1 / -1; font-size: var(--po-text-sm); min-width: 0; }
+.adopt-evidence > summary { cursor: pointer; color: var(--po-text-muted); }
+.adopt-evidence ul { margin: 4px 0 0; padding-left: var(--po-space-4); }
+.adopt-evidence li { overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+    .adopt-row { grid-template-columns: minmax(0, 1fr); }
+    .adopt-check { white-space: normal; }
+}

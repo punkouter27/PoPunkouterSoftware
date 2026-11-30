@@ -14,6 +14,7 @@ PoPunkouterSoftware (Blazor, behind Microsoft sign-in), so this script produces 
   App_Data/global/brains.json                 UNITE brain store + R1 skills backlog (build_brains.py)
   App_Data/global/standards.json              docs/global-standards prose (this file)
   App_Data/global/reports/rl-*.html           GLOBAL's RL reports (build_rl_reports.py)
+  App_Data/global/unite_adoption.json         UNITE adoption per repo (build_unite_adoption.py)
 
 Usage (from the repo root):
   python scripts/global/build_global_data.py              # everything
@@ -32,6 +33,7 @@ import sys
 from pathlib import Path
 
 import build_brains
+import build_unite_adoption
 import station_common as sc
 
 UNITE = sc.REPO / "docs" / "unite"
@@ -338,7 +340,8 @@ def build_benchmark() -> Path | None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Refresh the GLOBAL data snapshot the app serves.")
-    steps = ["fleet", "thumbs", "lessons", "rl", "unite", "queue", "brains", "standards", "benchmark", "reports"]
+    steps = ["fleet", "thumbs", "lessons", "rl", "unite", "queue", "brains", "standards", "benchmark", "reports",
+             "adoption"]
     parser.add_argument("--only", choices=steps, help="run a single step")
     parser.add_argument("--no-gh", action="store_true", help="skip GitHub CI lookups (offline / rate limited)")
     args = parser.parse_args()
@@ -367,6 +370,8 @@ def main() -> int:
         build_benchmark()
     if only in (None, "reports"):
         _run("build_rl_reports.py")
+    if only in (None, "adoption"):
+        build_unite_adoption.write()
 
     print("\nDone. Restart the app (or reload /global) to see the new snapshot.")
     return 0

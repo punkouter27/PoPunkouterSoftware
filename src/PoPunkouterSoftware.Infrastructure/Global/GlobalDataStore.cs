@@ -220,6 +220,45 @@ public sealed partial class GlobalDataStore
         return brains;
     }
 
+    /// <summary>
+    /// UNITE adoption per repo (<c>unite_adoption.json</c>, crawler step <c>adoption</c>). JSON nulls from a
+    /// half-written file are filled back in, nameless repos and id-less checks are dropped, and a repo without a
+    /// class is shown as "not started" rather than guessed.
+    /// </summary>
+    public GlobalAdoptionDto LoadAdoption()
+    {
+        var adoption = Load("unite_adoption.json", GlobalCrawlerJsonContext.Default.GlobalAdoptionDto, static () => new GlobalAdoptionDto());
+        adoption.Rules ??= "";
+        adoption.Summary ??= new GlobalAdoptionSummaryDto();
+        adoption.Checks = (adoption.Checks ?? []).Where(c => c is not null && !string.IsNullOrEmpty(c.Id)).ToList();
+        foreach (var info in adoption.Checks)
+        {
+            info.Label = string.IsNullOrEmpty(info.Label) ? info.Id : info.Label;
+            info.Part ??= "";
+            info.Meaning ??= "";
+        }
+
+        adoption.Repos = (adoption.Repos ?? []).Where(r => r is not null && !string.IsNullOrEmpty(r.Name)).ToList();
+        foreach (var repo in adoption.Repos)
+        {
+            repo.Class = string.IsNullOrEmpty(repo.Class) ? GlobalAdoptionClass.NotStarted : repo.Class;
+            repo.Reason ??= "";
+            repo.RlStack ??= "";
+            repo.Brains ??= new GlobalAdoptionBrainsDto();
+            repo.Checks = (repo.Checks ?? []).Where(c => c is not null && !string.IsNullOrEmpty(c.Id)).ToList();
+            foreach (var check in repo.Checks)
+            {
+                check.Label = string.IsNullOrEmpty(check.Label) ? check.Id : check.Label;
+                check.Part ??= "";
+                check.Meaning ??= "";
+                check.Detail ??= "";
+                check.Extra = (check.Extra ?? []).Where(e => !string.IsNullOrEmpty(e)).ToList();
+            }
+        }
+
+        return adoption;
+    }
+
     /// <summary>The generated RL reports, by the name the API takes. Nothing else is ever served.</summary>
     public static IReadOnlyList<string> ReportNames { get; } = ["rl-overview", "rl-progress"];
 

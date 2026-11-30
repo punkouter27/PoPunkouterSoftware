@@ -10,12 +10,11 @@ One contract-driven trainer for ANY UNITE creature, implementing:
     # Fast smoke test (verifies full pipeline: train -> checkpoint -> ONNX -> eval -> card -> sidecar)
     python unite_train.py --creature unitree_r1_a5 --out /tmp/unite_smoke --smoke
 
-    # Full foundation training run (curriculum across real-Earth envelope)
-    python unite_train.py --creature unitree_r1_a5 --skill stand --iters 2000 --envs 16 --steps 128 \\
-        --out runs/r1_stand_v1
-
-    # On a CPU machine, step the envs on every core (same rollouts and policy as --workers 1, ~3.7x faster on 8)
-    python unite_train.py --creature unitree_r1_a5 --skill stand --cpu --num-envs 32 --workers 0 --out runs/r1_stand
+    # Release-tier foundation run on a CPU machine: 40 envs x 64 steps x 3910 iters = 10.0M steps, curriculum across
+    # the real-Earth envelope. --workers steps the envs in that many processes (0 = one per CPU); the rollouts and
+    # the policy are the same as with --workers 1, only faster.
+    python unite_train.py --creature unitree_r1_a5 --skill stand --iters 3910 --num-envs 40 --steps 64 --cpu \\
+        --workers 8 --out runs/r1_stand_v1
 
     # Fine-tune a downstream skill from a foundation checkpoint (e.g. PoBoxUnreal footwork)
     python unite_train.py --creature unitree_r1_a5 --skill footwork --resume-from runs/r1_stand_v1/latest.pt \\
@@ -50,17 +49,31 @@ import pocontract_lib as L  # noqa: E402
 import role_obs as RO  # noqa: E402
 import unite_eval as E  # noqa: E402
 
-CURRICULUM_STAGES = (
+GAMMA, LAM, CLIP, VALUE_COEF = 0.99, 0.95, 0.2, 1.0
+
+# Built-in task_* terms (R38 extras) that shape what the R40 eval fails a brain for: any single step above 0.9 of an
+# actuator's force limit, or a joint within 0.01 rad of its hard stop. Both cost 1.0 per actuator/joint at the limit.
+TASK_WEIGHTS = {"task_torque_sat": -2.0, "task_joint_stop": -2.0}
+TORQUE_SOFT_FRAC = 0.75  # |force| / limit above this is penalised (quadratic)
+STOP_MARGIN_RAD = 0.04   # closer than this to a hard joint stop is penalised (quadratic)
+N_PRIV = 11  # critic-only extras appended to each observation by the env pool (see RealEarthEnv.privileged)
+
+CURRICULUM_STAGES = (  # (stage, R37 envelope fraction reached at the stage's end, end as fraction of iters)
     ("nominal", 0.0, 0.25),      # 0..25% iters: clean nominal Earth
-    ("mild_dr", 0.5, 0.60),      # 25..60% iters: 50% of R37 real-Earth envelope
-    ("full_earth", 1.0, 1.00),   # 60..100% iters: 100% of R37 real-Earth envelope
+    ("mild_dr", 0.5, 0.45),      # 25..45% iters: ramp to 50% of the R37 real-Earth envelope
+    ("full_earth", 1.0, 0.60),   # 45..60% iters: ramp to 100%, then 100% of the envelope to the end
 )
 
 
 def _stage_for_progress(frac: float) -> tuple[str, float]:
+    """Stage name and randomisation scale. The scale ramps linearly through each stage to the stage's level: a
+    step from 0 straight to 0.5 knocked a policy that stood 15 s on nominal Earth down to 3 s episodes (measured)."""
+    prev_scale, prev_end = 0.0, 0.0
     for name, scale, end_frac in CURRICULUM_STAGES:
         if frac <= end_frac:
-            return name, scale
+            t = (frac - prev_end) / max(1e-9, end_frac - prev_end)
+            return name, prev_scale + (scale - prev_scale) * min(1.0, max(0.0, t))
+        prev_scale, prev_end = scale, end_frac
     return "full_earth", 1.0
 
 
@@ -91,6 +104,13 @@ class RealEarthEnv:
         self.d = mujoco.MjData(self.m)
         self.ro = RO.RoleObs(self.c)
         self.jm = E._joint_maps(self.m, self.c)
+        # Index arrays for the vectorised action -> ctrl map and joint-limit count (same maths as unite_eval's loop)
+        jm = self.jm
+        self._act_ri = np.array(sorted(jm["act"]), dtype=np.int64)
+        self._act_ai = np.array([jm["act"][ri] for ri in self._act_ri], dtype=np.int64)
+        self._act_on = jm["mask"][self._act_ri] != 0
+        self._q_ri = np.array(sorted(jm["qpos"]), dtype=np.int64)
+        self._q_adr = np.array([jm["qpos"][ri] for ri in self._q_ri], dtype=np.int64)
         self.rng = np.random.default_rng(seed)
         self.task_reward_fn = task_reward_fn
 
@@ -188,6 +208,21 @@ class RealEarthEnv:
         self.push_timer = int(round(self.rng.uniform(4.0, 10.0) / self.control_dt))
         return self._obs()
 
+    def privileged(self) -> np.ndarray:
+        """Critic-only extras (never exported, never seen by the actor): the true gravity direction in the body frame
+        (slope), base linear velocity in the body frame, base height, and this episode's friction, latency, motor
+        strength and payload. Without them the critic cannot tell a tilted floor or a late actuator from a clean
+        world, and its values under randomisation are mostly noise."""
+        rot_t = RO.quat_to_mat(self.d.qpos[3:7]).T if self.m.nq >= 7 else np.eye(3)
+        g = np.asarray(self.m.opt.gravity, dtype=np.float64)
+        g_body = rot_t @ (g / max(1e-9, float(np.linalg.norm(g))))
+        v_body = rot_t @ np.asarray(self.d.qvel[0:3], dtype=np.float64) if self.m.nv >= 3 else np.zeros(3)
+        strength = float(self.m.actuator_forcerange[0, 1] / self.base_forcerange[0, 1]) if self.m.nu else 1.0
+        payload = float(self.m.body_mass[1] - self.base_mass[1]) if self.m.nbody > 1 else 0.0
+        extra = [*g_body, *v_body, float(self.d.qpos[2]) - self.home_z, float(self.m.geom_friction[0, 0]),
+                 float(len(self.act_queue) - 1), strength - 1.0, 0.25 * payload]
+        return np.asarray(extra, dtype=np.float32)
+
     def _obs(self) -> np.ndarray:
         ns = self.env_def["obs_noise_min_std"]
         jp = {jn: float(self.d.qpos[self.jm["qpos"][ri]]) for ri, jn in self.jm["jnt"].items()}
@@ -220,13 +255,10 @@ class RealEarthEnv:
         applied = self.act_queue[0]
         self.prev_act = act
 
-        for ri, ai in self.jm["act"].items():
-            if self.jm["mask"][ri] == 0:
-                self.d.ctrl[ai] = self.jm["default"][ri]
-            else:
-                a = float(np.clip(applied[ri], self.jm["clip_lo"], self.jm["clip_hi"]))
-                q_star = self.jm["default"][ri] + a * self.jm["scale"][ri]
-                self.d.ctrl[ai] = float(np.clip(q_star, self.jm["soft_lo"][ri], self.jm["soft_hi"][ri]))
+        jm, ri = self.jm, self._act_ri
+        a = np.clip(applied[ri], jm["clip_lo"], jm["clip_hi"]).astype(np.float64)
+        q_star = np.clip(jm["default"][ri] + a * jm["scale"][ri], jm["soft_lo"][ri], jm["soft_hi"][ri])
+        self.d.ctrl[self._act_ai] = np.where(self._act_on, q_star, jm["default"][ri])
 
         self.push_timer -= 1
         if self.push_mps > 0.0 and self.push_timer <= 0 and self.m.nv >= 2:
@@ -261,10 +293,8 @@ class RealEarthEnv:
         lin_err2 = (self.cmd[0] - vx) ** 2 + (self.cmd[1] - vy) ** 2
         ang_err2 = (self.cmd[2] - wz) ** 2
         tau_sq = float(np.sum(self.d.actuator_force ** 2)) if self.m.nu > 0 else 0.0
-        over_lim = sum(
-            1.0 for ri, qp in self.jm["qpos"].items()
-            if float(self.d.qpos[qp]) < self.jm["soft_lo"][ri] or float(self.d.qpos[qp]) > self.jm["soft_hi"][ri]
-        )
+        q = self.d.qpos[self._q_adr]
+        over_lim = float(np.sum((q < self.jm["soft_lo"][self._q_ri]) | (q > self.jm["soft_hi"][self._q_ri])))
 
         terms = {
             "alive": float(rw["alive"]) * (0.0 if terminated else 1.0),
@@ -278,6 +308,12 @@ class RealEarthEnv:
             "joint_limit": float(rw["joint_limit"]) * over_lim,
             "fall": float(rw["fall"]) if terminated else 0.0,
         }
+        frac = np.abs(self.d.actuator_force) / np.maximum(np.abs(self.m.actuator_forcerange[:, 1]), 1e-6)
+        sat = np.clip((frac - TORQUE_SOFT_FRAC) / (1.0 - TORQUE_SOFT_FRAC), 0.0, None)
+        to_stop = np.minimum(self.jm["hard_hi"][self._q_ri] - q, q - self.jm["hard_lo"][self._q_ri])
+        stop = np.clip((STOP_MARGIN_RAD - to_stop) / STOP_MARGIN_RAD, 0.0, None)
+        terms["task_torque_sat"] = TASK_WEIGHTS["task_torque_sat"] * float(np.sum(sat * sat))
+        terms["task_joint_stop"] = TASK_WEIGHTS["task_joint_stop"] * float(np.sum(stop * stop))
         if self.task_reward_fn is not None:
             extra = self.task_reward_fn(self) or {}
             for k, v in extra.items():
@@ -291,9 +327,10 @@ class RealEarthEnv:
 def _step_envs(envs, ep_ret, ep_len, acts, dr_scale):
     """Step each env once with its action, resetting finished episodes at `dr_scale`.
 
-    Returns (next_obs, rewards, falls_flags, n_falls, term_sums, finished_returns, finished_lengths_s), in env order.
+    Returns (next_obs, rewards, falls_flags, n_falls, term_sums, finished_returns, finished_lengths_s,
+    timeout_flags), in env order. Each next_obs row is the contract observation followed by the N_PRIV critic extras.
     """
-    obs, rews, dones, done_rets, done_lens = [], [], [], [], []
+    obs, rews, dones, done_rets, done_lens, truncs = [], [], [], [], [], []
     term_sums: dict[str, float] = {}
     falls = 0
     for i, e in enumerate(envs):
@@ -310,11 +347,12 @@ def _step_envs(envs, ep_ret, ep_len, acts, dr_scale):
             ep_ret[i] = 0.0
             ep_len[i] = 0
             no = e.reset(dr_scale)
-        obs.append(no)
+        obs.append(np.concatenate([no, e.privileged()]))
         rews.append(r)
         dones.append(1.0 if term else 0.0)
+        truncs.append(1.0 if (trunc and not term) else 0.0)
     return (np.stack(obs), np.asarray(rews, dtype=np.float32), np.asarray(dones, dtype=np.float32), falls,
-            term_sums, done_rets, done_lens)
+            term_sums, done_rets, done_lens, np.asarray(truncs, dtype=np.float32))
 
 
 def _env_worker(conn, creature: str, skill: str, seeds: list[int], task_reward: str | None) -> None:
@@ -327,7 +365,7 @@ def _env_worker(conn, creature: str, skill: str, seeds: list[int], task_reward: 
         while True:
             cmd, payload = conn.recv()
             if cmd == "reset":
-                conn.send(np.stack([e.reset(payload) for e in envs]))
+                conn.send(np.stack([np.concatenate([e.reset(payload), e.privileged()]) for e in envs]))
             elif cmd == "step":
                 conn.send(_step_envs(envs, ep_ret, ep_len, payload[0], payload[1]))
             else:
@@ -370,7 +408,7 @@ class _EnvPool:
 
     def reset(self, dr_scale: float) -> np.ndarray:
         if self.workers == 1:
-            return np.stack([e.reset(dr_scale) for e in self.envs])
+            return np.stack([np.concatenate([e.reset(dr_scale), e.privileged()]) for e in self.envs])
         for conn in self.conns:
             conn.send(("reset", dr_scale))
         return np.concatenate([conn.recv() for conn in self.conns])
@@ -387,7 +425,8 @@ class _EnvPool:
                 term_sums[k] = term_sums.get(k, 0.0) + v
         return (np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts]),
                 np.concatenate([p[2] for p in parts]), sum(p[3] for p in parts), term_sums,
-                [x for p in parts for x in p[5]], [x for p in parts for x in p[6]])
+                [x for p in parts for x in p[5]], [x for p in parts for x in p[6]],
+                np.concatenate([p[7] for p in parts]))
 
     def close(self) -> None:
         if self.workers == 1:
@@ -402,7 +441,10 @@ class _EnvPool:
             proc.join(timeout=10)
 
 
-def _make_mlp(n_obs: int, n_act: int, hidden: tuple[int, ...] = (256, 256, 128)):
+def _make_mlp(n_obs: int, n_act: int, hidden: tuple[int, ...] = (256, 256, 128), init_std: float = 0.45,
+              n_priv: int = N_PRIV):
+    """Actor: plain MLP over the contract's n_obs floats (this is all that is exported). Critic: MLP over the same
+    floats plus n_priv privileged extras; it exists only during training. Both take the full row (obs + extras)."""
     import torch
     import torch.nn as nn
 
@@ -416,28 +458,36 @@ def _make_mlp(n_obs: int, n_act: int, hidden: tuple[int, ...] = (256, 256, 128))
                 d = h
             layers.append(nn.Linear(d, n_act))
             self.actor = nn.Sequential(*layers)
-            self.log_std = nn.Parameter(torch.full((n_act,), -0.8))
+            # Small last layer: the untrained policy outputs ~0, i.e. holds the default pose (PD targets = defaults)
+            # instead of random joint targets that throw the robot over before it can learn anything.
+            with torch.no_grad():
+                self.actor[-1].weight.mul_(0.01)
+                self.actor[-1].bias.zero_()
+            self.log_std = nn.Parameter(torch.full((n_act,), math.log(init_std)))
 
             clayers = []
-            d = n_obs
+            d = n_obs + n_priv
             for h in hidden:
                 clayers += [nn.Linear(d, h), nn.ELU()]
                 d = h
             clayers.append(nn.Linear(d, 1))
             self.critic = nn.Sequential(*clayers)
 
-        def act(self, obs):
-            mean = self.actor(obs)
+        def value(self, full):
+            return self.critic(full).squeeze(-1)
+
+        def act(self, full):
+            mean = self.actor(full[:, :n_obs])
             std = self.log_std.exp().expand_as(mean)
             dist = torch.distributions.Normal(mean, std)
             a = dist.sample()
-            return a, dist.log_prob(a).sum(-1), self.critic(obs).squeeze(-1)
+            return a, dist.log_prob(a).sum(-1), self.value(full), mean
 
-        def evaluate(self, obs, act):
-            mean = self.actor(obs)
+        def evaluate(self, full, act):
+            mean = self.actor(full[:, :n_obs])
             std = self.log_std.exp().expand_as(mean)
             dist = torch.distributions.Normal(mean, std)
-            return dist.log_prob(act).sum(-1), dist.entropy().sum(-1), self.critic(obs).squeeze(-1)
+            return dist.log_prob(act).sum(-1), dist.entropy().sum(-1), self.value(full), mean, std
 
     return ActorCritic()
 
@@ -484,15 +534,30 @@ def train(args) -> int:
 
     device = torch.device("cuda" if (torch.cuda.is_available() and not args.cpu) else "cpu")
     torch.manual_seed(args.seed)
-    model = _make_mlp(n_obs, n_act).to(device)
-    opt = torch.optim.Adam(model.parameters(), lr=args.lr)
+    # The nets are small: a few threads are fastest, and more only fight the env workers for the cores. The count
+    # does not depend on --workers, so the policy stays the same for any worker count.
+    torch.set_num_threads(max(1, args.torch_threads))
+    model = _make_mlp(n_obs, n_act, init_std=args.init_std).to(device)
+    # Policy (actor + log_std) and critic get separate optimisers: the policy lr adapts to the KL target, the
+    # critic keeps a fixed one.
+    opt = torch.optim.Adam(list(model.actor.parameters()) + [model.log_std], lr=args.lr)
+    opt_v = torch.optim.Adam(model.critic.parameters(), lr=args.critic_lr)
+    lr = float(args.lr)
 
     parent_sha = None
     if args.resume_from:
         ckpt = torch.load(str(args.resume_from), map_location=device, weights_only=False)
-        model.load_state_dict(ckpt["model"])
-        if "optimizer" in ckpt and not args.reset_optimizer:
+        sd = ckpt["model"]
+        if tuple(sd["critic.0.weight"].shape) != tuple(model.critic[0].weight.shape):
+            # older checkpoint (critic without the privileged extras): keep its policy, start a fresh critic
+            sd = {k: v for k, v in sd.items() if not k.startswith("critic.")}
+            print("[UNITE] checkpoint critic has no privileged inputs: policy loaded, critic starts fresh", flush=True)
+        model.load_state_dict(sd, strict=False)
+        # (older checkpoints had one shared optimiser, or a critic of another shape: their optimisers start fresh)
+        if "optimizer_v" in ckpt and not args.reset_optimizer and len(sd) == len(ckpt["model"]):
             opt.load_state_dict(ckpt["optimizer"])
+            opt_v.load_state_dict(ckpt["optimizer_v"])
+            lr = float(opt.param_groups[0]["lr"])
         parent_sha = ckpt.get("policy_sha256") or args.parent_sha
         print(f"[UNITE] warm-started from {args.resume_from} (parent_sha={parent_sha})", flush=True)
 
@@ -520,7 +585,7 @@ def train(args) -> int:
             stage, dr_scale = _stage_for_progress(it / max(1, iters))
             last_stage = stage
 
-            b_obs, b_act, b_logp, b_rew, b_done, b_val = [], [], [], [], [], []
+            b_obs, b_act, b_logp, b_rew, b_done, b_val, b_mu = [], [], [], [], [], [], []
             term_sums = {k: 0.0 for k in core_terms}
             ep_rets_done, ep_lens_done = [], []
             falls = 0
@@ -528,9 +593,10 @@ def train(args) -> int:
             for _ in range(steps_per_env):
                 ot = torch.as_tensor(obs_buf, dtype=torch.float32, device=device)
                 with torch.no_grad():
-                    a, logp, val = model.act(ot)
+                    a, logp, val, mu = model.act(ot)
                 a_np = a.cpu().numpy()
-                next_obs, rews, dones, n_falls, step_terms, done_rets, done_lens = pool.step(a_np, dr_scale)
+                val_np = val.cpu().numpy()
+                next_obs, rews, dones, n_falls, step_terms, done_rets, done_lens, truncs = pool.step(a_np, dr_scale)
                 next_obs = next_obs.astype(obs_buf.dtype, copy=False)
                 falls += n_falls
                 for k, v in step_terms.items():
@@ -541,44 +607,90 @@ def train(args) -> int:
                 b_obs.append(obs_buf.copy())
                 b_act.append(a_np)
                 b_logp.append(logp.cpu().numpy())
-                b_rew.append(rews)
-                b_done.append(dones)
-                b_val.append(val.cpu().numpy())
+                # A timeout is truncation, not failure (R36): bootstrap through it with V(s_t) and cut the GAE chain
+                # there (the env has already been reset, so b_val[t + 1] belongs to the next episode).
+                b_rew.append(rews + GAMMA * val_np * truncs)
+                b_done.append(np.maximum(dones, truncs))
+                b_val.append(val_np)
+                b_mu.append(mu.cpu().numpy())
                 obs_buf = next_obs
                 total_env_steps += args.num_envs
 
             # GAE + PPO update
             with torch.no_grad():
                 obs_t = torch.as_tensor(obs_buf, dtype=torch.float32, device=device)
-                last_v = model.critic(obs_t).squeeze(-1).cpu().numpy()
+                last_v = model.value(obs_t).cpu().numpy()
             T_len = len(b_rew)
             adv = np.zeros((T_len, args.num_envs), dtype=np.float32)
             gae = np.zeros(args.num_envs, dtype=np.float32)
             for t in reversed(range(T_len)):
                 nv = last_v if t == T_len - 1 else b_val[t + 1]
                 mask = 1.0 - b_done[t]
-                delta = b_rew[t] + 0.99 * nv * mask - b_val[t]
-                gae = delta + 0.99 * 0.95 * mask * gae
+                delta = b_rew[t] + GAMMA * nv * mask - b_val[t]
+                gae = delta + GAMMA * LAM * mask * gae
                 adv[t] = gae
             ret = adv + np.stack(b_val)
 
-            f_obs = torch.as_tensor(np.stack(b_obs).reshape(-1, n_obs), dtype=torch.float32, device=device)
-            f_act = torch.as_tensor(np.stack(b_act).reshape(-1, n_act), dtype=torch.float32, device=device)
-            f_logp = torch.as_tensor(np.stack(b_logp).reshape(-1), dtype=torch.float32, device=device)
+            def _flat(x, *shape):
+                return torch.as_tensor(np.stack(x).reshape(-1, *shape), dtype=torch.float32, device=device)
+
+            f_obs, f_act, f_mu = _flat(b_obs, n_obs + N_PRIV), _flat(b_act, n_act), _flat(b_mu, n_act)
+            f_logp = _flat(b_logp)
             f_adv = torch.as_tensor(adv.reshape(-1), dtype=torch.float32, device=device)
             f_adv = (f_adv - f_adv.mean()) / (f_adv.std() + 1e-8)
             f_ret = torch.as_tensor(ret.reshape(-1), dtype=torch.float32, device=device)
+            f_sig = model.log_std.detach().exp().expand_as(f_mu)  # the rollout policy's std (unchanged since)
 
-            for _ in range(4):
-                nlp, ent, val = model.evaluate(f_obs, f_act)
-                ratio = (nlp - f_logp).exp()
-                s1 = ratio * f_adv
-                s2 = torch.clamp(ratio, 0.8, 1.2) * f_adv
-                loss = -torch.min(s1, s2).mean() + 0.5 * ((val - f_ret) ** 2).mean() - 0.005 * ent.mean()
-                opt.zero_grad()
-                loss.backward()
-                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-                opt.step()
+            # Minibatch PPO. The rollout is small on a CPU, so every sample is used for several minibatch steps (the
+            # old trainer took 4 full-batch steps at a fixed 3e-4 per iteration: far too little to learn to balance).
+            # The policy step size is held at --desired-kl: policy steps stop for this rollout once the KL to the
+            # rollout policy passes 2x the target, and the policy lr adapts once per iteration. (Adapting it on every
+            # minibatch, as GPU trainers with 25k-sample minibatches do, collapses it to the floor here: Adam's
+            # momentum keeps raising the KL after each cut.) The critic trains every minibatch at its own fixed lr.
+            n_b = f_obs.shape[0]
+            mb = max(1, n_b // max(1, args.minibatches))
+            st = {"loss_v": 0.0, "entropy": 0.0}
+            n_upd = 0
+            kl = 0.0
+            policy_on = True
+            for _ in range(args.epochs):
+                perm = torch.randperm(n_b, device=device)
+                for k in range(max(1, args.minibatches)):
+                    idx = perm[k * mb:(k + 1) * mb]
+                    nlp, ent, val, mean, std = model.evaluate(f_obs[idx], f_act[idx])
+                    with torch.no_grad():
+                        s0 = f_sig[idx]
+                        kl_t = torch.log(std / s0) + (s0 ** 2 + (f_mu[idx] - mean) ** 2) / (2 * std ** 2) - 0.5
+                        kl = float(kl_t.sum(-1).mean())
+                    if args.desired_kl > 0 and kl > 2.0 * args.desired_kl:
+                        policy_on = False
+                    l_v = ((val - f_ret[idx]) ** 2).mean()
+                    loss = VALUE_COEF * l_v
+                    if policy_on:
+                        ratio = (nlp - f_logp[idx]).exp()
+                        a_mb = f_adv[idx]
+                        l_pi = -torch.min(ratio * a_mb, torch.clamp(ratio, 1.0 - CLIP, 1.0 + CLIP) * a_mb).mean()
+                        loss = loss + l_pi - args.entropy_coef * ent.mean()
+                    opt.zero_grad()
+                    opt_v.zero_grad()
+                    loss.backward()
+                    # Clip actor and critic separately: returns are O(100), so a shared norm would let the value
+                    # gradient shrink every policy step to almost nothing.
+                    torch.nn.utils.clip_grad_norm_(list(model.actor.parameters()) + [model.log_std], 1.0)
+                    torch.nn.utils.clip_grad_norm_(model.critic.parameters(), 1.0)
+                    if policy_on:
+                        opt.step()
+                    opt_v.step()
+                    st["loss_v"] += float(l_v.detach())
+                    st["entropy"] += float(ent.detach().mean())
+                    n_upd += 1
+            if args.desired_kl > 0:
+                if kl > 2.0 * args.desired_kl:
+                    lr = max(1e-5, lr / 1.5)
+                elif kl < 0.5 * args.desired_kl:
+                    lr = min(1e-2, lr * 1.5)
+                for g in opt.param_groups:
+                    g["lr"] = lr
 
             wall_s = time.time() - t0
             denom = max(1, steps_per_env * args.num_envs)
@@ -595,6 +707,10 @@ def train(args) -> int:
             }
             for k, v in term_sums.items():
                 row[f"r_{k}"] = round(v / denom, 5)
+            row["lr"] = round(lr, 7)
+            row["kl"] = round(kl, 5)
+            row["loss_v"] = round(st["loss_v"] / max(1, n_upd), 4)
+            row["action_std"] = round(float(model.log_std.detach().exp().mean()), 4)
             if writer is None:
                 writer = csv.DictWriter(fh, fieldnames=list(row.keys()))
                 writer.writeheader()
@@ -604,7 +720,8 @@ def train(args) -> int:
             if it == 1 or it == iters or it % max(1, iters // 10) == 0:
                 print(
                     f"  iter {it:4d}/{iters} [{stage:10s}] steps={total_env_steps} "
-                    f"ret={row['mean_return']:.2f} falls/min={row['fall_rate']:.1f} wall={wall_s:.1f}s",
+                    f"ret={row['mean_return']:.2f} ep={row['mean_ep_len_s']:.2f}s falls/min={row['fall_rate']:.1f} "
+                    f"lr={lr:.1e} std={row['action_std']:.2f} wall={wall_s:.1f}s",
                     flush=True,
                 )
 
@@ -621,6 +738,7 @@ def train(args) -> int:
         {
             "model": model.state_dict(),
             "optimizer": opt.state_dict(),
+            "optimizer_v": opt_v.state_dict(),
             "creature": args.creature,
             "skill": args.skill,
             "policy_sha256": policy_sha,
@@ -688,14 +806,18 @@ def train(args) -> int:
         "randomisation": {k: v for k, v in env_def["randomisation_min"].items() if not k.startswith("_")},
         "obs_noise_std": {k: v for k, v in env_def["obs_noise_min_std"].items() if not k.startswith("_")},
         "reward": {
-            "terms": {k: float(rw[k]) for k in core_terms},
+            "terms": {**{k: float(rw[k]) for k in core_terms}, **TASK_WEIGHTS},
         },
         "trainer": {
             "algorithm": "ppo",
             "seed": args.seed,
             "env_steps": total_env_steps,
             "num_envs": args.num_envs,
-            "hyperparameters": {"lr": args.lr, "steps_per_env": steps_per_env, "iters": iters},
+            "hyperparameters": {
+                "lr": args.lr, "critic_lr": args.critic_lr, "steps_per_env": steps_per_env, "iters": iters,
+                "epochs": args.epochs, "minibatches": args.minibatches, "desired_kl": args.desired_kl,
+                "init_std": args.init_std, "entropy_coef": args.entropy_coef, "gamma": GAMMA, "lam": LAM, "clip": CLIP,
+            },
             "network": {"kind": "mlp", "hidden": [256, 256, 128], "export": "deterministic_mean"},
             "hardware": f"{device} ({platform.machine()})",
             "wall_s": round(wall_total, 2),
@@ -728,7 +850,8 @@ def selftest() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         ns = argparse.Namespace(
             creature="go2", skill="stand", app="UNITE", out=tmp,
-            iters=2, num_envs=2, steps=16, lr=3e-4, seed=0,
+            iters=2, num_envs=2, steps=16, lr=1e-3, seed=0, workers=1, epochs=5, minibatches=4,
+            desired_kl=0.01, init_std=0.8, entropy_coef=0.005, critic_lr=1e-3, torch_threads=4,
             resume_from=None, parent_sha=None, reset_optimizer=False,
             task_reward=None, eval_episodes=1, smoke=True, cpu=True,
         )
@@ -763,9 +886,16 @@ def main() -> int:
     ap.add_argument("--app", default="UNITE")
     ap.add_argument("--out", default="runs/unite_run")
     ap.add_argument("--iters", type=int, default=100)
-    ap.add_argument("--num-envs", type=int, default=8)
+    ap.add_argument("--num-envs", type=int, default=40)
     ap.add_argument("--steps", type=int, default=64)
-    ap.add_argument("--lr", type=float, default=3e-4)
+    ap.add_argument("--lr", type=float, default=1e-3, help="initial learning rate (then adapted to --desired-kl)")
+    ap.add_argument("--critic-lr", type=float, default=1e-3)
+    ap.add_argument("--torch-threads", type=int, default=4, help="torch CPU threads for the policy and the update")
+    ap.add_argument("--epochs", type=int, default=5, help="PPO epochs over each rollout")
+    ap.add_argument("--minibatches", type=int, default=4, help="PPO minibatches per epoch")
+    ap.add_argument("--desired-kl", type=float, default=0.01, help="KL target of the adaptive lr (0 = fixed lr)")
+    ap.add_argument("--init-std", type=float, default=0.8, help="initial action std (policy units)")
+    ap.add_argument("--entropy-coef", type=float, default=0.005)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--resume-from", type=Path, help="warm-start from a saved .pt checkpoint")
     ap.add_argument("--parent-sha", help="override parent policy_sha256 if checkpoint has none")

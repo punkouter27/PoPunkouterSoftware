@@ -145,6 +145,9 @@ public sealed class PortfolioApiClient
     public Task<GlobalUniteDto?> GetGlobalUniteAsync(CancellationToken ct = default) =>
         Cached("/api/global/unite", GlobalJsonContext.Default.GlobalUniteDto, ct);
 
+    public Task<GlobalAdoptionDto?> GetGlobalUniteAdoptionAsync(CancellationToken ct = default) =>
+        Cached("/api/global/unite-adoption", GlobalJsonContext.Default.GlobalAdoptionDto, ct);
+
     public Task<GlobalRunReportsDto?> GetGlobalRunReportsAsync(CancellationToken ct = default) =>
         Cached("/api/global/run-reports", GlobalJsonContext.Default.GlobalRunReportsDto, ct);
 

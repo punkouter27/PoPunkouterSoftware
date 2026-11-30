@@ -26,6 +26,7 @@ Then reload `/global` — the API re-reads a file when its timestamp changes, so
 | `benchmark` | `build_global_data.py` (inline) | `benchmark_last.json` (newest `run_benchmarks.ps1` attempt) | `/api/global/home` |
 | `reports` | `build_rl_reports.py` → `rl_reports/` (GLOBAL's generators, vendored) | `reports/rl-overview.html`, `reports/rl-progress.html` | `/api/global/reports/{name}` |
 | `standards` | `build_global_data.py` (inline) | `standards.json` (from `docs/global-standards`) | `/api/global/standards` |
+| `adoption` | `build_unite_adoption.py` | `unite_adoption.json`: per Po repo, the UNITE adoption checks of `docs/unite/RULES.md` sections 5 and 8 (lock + hashes, contract loader, export guard, runtime refusal + test, `agents/registry.json`, R24 line), each with the file it found, the repo's brains in the store, and its class (UNITE native / adopting / consumer only / not started / no RL). Heuristics in the module docstring | `/api/global/unite-adoption` (shown on `/global/unite`) |
 
 `config/` holds the hand-edited inputs the previous station kept: `train_jobs.json`,
 `readiness.json`, `vault_gold.json`, `lessons_manual.json`, and `unite_skills.json` (the R1 skills to
@@ -53,6 +54,7 @@ Nothing here deletes anything.
 | `vault_import.py` | Copies a brain between repos (above) |
 | `test_local_helper.py` | `python -m unittest scripts/global/test_local_helper.py` |
 | `test_brains.py` | `python -m pytest -q scripts/global/test_brains.py` (the `brains` step's statuses and corner counts; `brain_fetch` refusing unknown shas, legacy brains, non-Po targets, path tricks and existing folders) |
+| `test_unite_adoption.py` | `python -m pytest -q scripts/global/test_unite_adoption.py` (the `adoption` step on fake repos: each class, stale and v1 locks, refusal without a test, a repo's own non-UNITE contract) |
 | `test_build_rl_reports.py` | `python -m unittest scripts/global/test_build_rl_reports.py` (link rewriting in the RL reports) |
 
 `.local/` (git-ignored) holds the helper token, saved queues, queue runs, benchmark logs and

@@ -163,3 +163,6 @@ scripts/global/.local/
 
 # Cloud training runs pulled back by scripts/gcp/gcp_queue.py pull --into-repo (big; publish brains through tools/brains.py)
 docs/unite/cloud_runs/
+
+# Claude Code agent worktrees (local scratch, never committed)
+.claude/worktrees/
