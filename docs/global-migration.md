@@ -41,7 +41,7 @@ pages shows a row of views under it; every page keeps its own URL, so old links 
 | Run | GPU queue `/global/queue` | Every job in `config/train_jobs.json`, whether the crawl found what it needs, and (with the helper connected) dry run / start on the PC's GPU or send to the Google Cloud GPU |
 | | This PC `/global/pc` | Refresh and push the snapshot, run benchmarks, copy a brain, drive the cloud GPU VM |
 | RL | `/global/rl` | Four views: **Summary** (default, native) is what to train next, each repo's brains in the vault with the newest one's UNITE status, and four totals; **Full report** and **History** are GLOBAL's two RL reports, framed only when chosen (`?view=full`, `?view=history`; the old `overview` / `progress` keys still work); **Benchmarks** is the one home of benchmark numbers |
-| Brains | UNITE `/global/unite` | The brains that count (portable, in the store: `docs/unite/brains.json`), the 6 UNITE prefabs and the rules |
+| Brains | UNITE `/global/unite` | The brains that count (portable, in the store: `docs/unite/brains.json`), **Adoption by repo** ("N of M RL repos on UNITE", then per RL repo its class and the RULES.md section 5 checks as ticks with the file each found; `unite_adoption.json`, step `adoption`, `/api/global/unite-adoption`), the 6 UNITE prefabs and the rules |
 | | Brain store `/global/brains` | The R1 skills backlog (`config/unite_skills.json`: stand, walk, head hold-centre, footwork; status none / dev / release / portable / robot-ready from the store and the run folders, trainer jobs, next action), then every brain in the UNITE store (`docs/unite/brains.json`) with tier, portable, 10-corner pass count, sha and date; creature filter (default the R1) and portable-only. Per brain: Copy into repo (helper `brain_fetch`) and Copy command |
 | | Brain vault `/global/vault` | Every `.onnx` by interface (obs → act; 131 → 28 is the UNITE standard) with its UNITE status, starred brains, every MJCF body; `?repo=` filters |
 | | Training reports `/global/reports` | One plain-language page per training run (`docs/unite/tools/run_report.py`); `/global/rl?view=runs` redirects here |
@@ -165,6 +165,9 @@ The recorded history did come across: `history/station_timeline.jsonl` and
   socket grouping, gold stars and readiness-suggestion cases.
 - Helper: `python -m unittest scripts/global/test_local_helper.py` — who may call it, and that a page
   can never supply a command (15 tests; nothing is started on the PC).
+- UNITE adoption: `python -m pytest -q scripts/global/test_unite_adoption.py` — the `adoption` step on fake repo trees
+  (15 tests); `tests/PoPunkouterSoftware.Unit/GlobalAdoptionTests.cs` covers the loader's null guards and the section's
+  headline, tones and tick titles.
 - Brain store: `python -m pytest -q scripts/global/test_brains.py` — the `brains` step's statuses and
   corner counts, and `brain_fetch`'s refusals (15 tests, in a temporary workspace; nothing is downloaded).
   `tests/PoPunkouterSoftware.Unit/GlobalBrainsTests.cs` covers the loader's null guards and the page's filter.

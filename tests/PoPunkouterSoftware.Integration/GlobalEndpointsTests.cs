@@ -20,6 +20,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         "/api/global/fleet",
         "/api/global/vault",
         "/api/global/brains",
+        "/api/global/unite-adoption",
         "/api/global/lessons",
         "/api/global/readiness",
         "/api/global/briefing",
@@ -43,6 +44,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     [InlineData("/api/global/fleet")]
     [InlineData("/api/global/vault")]
     [InlineData("/api/global/brains")]
+    [InlineData("/api/global/unite-adoption")]
     [InlineData("/api/global/lessons")]
     [InlineData("/api/global/readiness")]
     [InlineData("/api/global/briefing")]
@@ -159,6 +161,24 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
 
         text.Should().Contain("\"policySha256\"").And.Contain("\"targetRepos\"").And.Contain("\"nextAction\"");
         text.Should().NotContain("\"blob\"", "the store's blob paths are not part of the page");
+    }
+
+    [Fact]
+    public async Task UniteAdoption_ListsEveryRepoWithCheckEvidenceInCamelCase()
+    {
+        using var client = SignedIn(app);
+
+        var adoption = await client.GetFromJsonAsync("/api/global/unite-adoption", GlobalJsonContext.Default.GlobalAdoptionDto);
+
+        adoption.Should().NotBeNull();
+        adoption!.Generated.Should().NotBeNull();
+        adoption.Repos.Should().NotBeEmpty().And.OnlyContain(r => r.Name.Length > 0 && r.Checks.Count == adoption.Checks.Count);
+        adoption.Summary.RlRepos.Should().BeGreaterThan(0);
+        adoption.Summary.OnUnite.Should().BeLessThanOrEqualTo(adoption.Summary.RlRepos);
+        adoption.Repos.SelectMany(r => r.Checks).Where(c => c.Ok).Should().OnlyContain(c => !string.IsNullOrEmpty(c.Evidence));
+
+        var text = await client.GetStringAsync("/api/global/unite-adoption");
+        text.Should().Contain("\"onUnite\"").And.Contain("\"rlRepos\"").And.NotContain("\"on_unite\"");
     }
 
     [Fact]

@@ -350,7 +350,7 @@ crawls, spawns processes or writes to another repo at runtime.
 
 ```
 scripts/global/build_global_data.py        (owner's machine, read-only crawl)
-        │  fleet.json, lessons.json, rl_facts.json, unite.json, config/*.json,
+        │  fleet.json, lessons.json, rl_facts.json, unite.json, unite_adoption.json, config/*.json,
         │  history/station_timeline.jsonl, rl/timeline.jsonl
         ▼
 src/PoPunkouterSoftware.Api/App_Data/global/     committed, under the CONTENT root
