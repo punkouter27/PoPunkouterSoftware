@@ -1,0 +1,109 @@
+"""Offline tests for unite_pipeline.py: a fake trainer stands in for the repo's UNITE trainer."""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import unite_pipeline as up  # noqa: E402
+
+CORNERS = ["nominal", "friction_lo", "friction_hi", "payload_hi", "motor_weak", "latency_max", "push", "slope",
+           "rough", "sensor_noise"]
+
+# Writes eval.json + sidecar for the iteration it is asked to train to. PASSES maps iteration -> corners passed.
+FAKE_TRAINER = """
+import json, sys
+from pathlib import Path
+a = sys.argv[1:]
+out = Path(a[a.index("--out") + 1]); it = int(a[a.index("--iters") + 1])
+passes = json.loads(Path(__file__).with_name("passes.json").read_text())
+n = passes.get(str(it), passes["default"])
+corners = {CORNERS}
+out.mkdir(parents=True, exist_ok=True)
+ev = {c: {"pass": i < n, "falls_per_min": 0.0 if i < n else 2.0} for i, c in enumerate(corners)}
+(out / "eval.json").write_text(json.dumps(ev))
+(out / "policy.json").write_text(json.dumps({"portable": n == 10, "tier": "release"}))
+(out / "policy.onnx").write_bytes(b"onnx")
+(out / "policy.training.json").write_text("{}")
+(out / "args.log").open("a").write(" ".join(a) + "\\n")
+""".replace("{CORNERS}", repr(CORNERS))
+
+
+class ScoreTest(unittest.TestCase):
+    def test_more_corners_then_fewer_falls_is_better(self):
+        self.assertTrue(up.better((8, 3.0), (7, 0.0)))
+        self.assertTrue(up.better((7, 1.0), (7, 2.0)))
+        self.assertFalse(up.better((7, 2.0), (7, 2.0)))
+        self.assertTrue(up.better((0, 9.0), None))
+        self.assertFalse(up.better(None, (1, 0.0)))
+
+    def test_score_counts_passes_and_sums_falls(self):
+        ev = {"a": {"pass": True, "falls_per_min": 0.5}, "b": {"pass": False, "falls_per_min": 2.0}}
+        self.assertEqual(up.score(ev), (1, 2.5))
+
+
+class PipelineTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        repo = self.tmp / "PoFake"
+        repo.mkdir()
+        (repo / "trainer.py").write_text(FAKE_TRAINER, encoding="utf-8")
+        self.repo = repo
+        self.job = {
+            "id": "fake", "label": "fake", "creature": "unitree_r1_a5", "skill": "stand", "repo": "PoFake",
+            "cwd": ".", "python": sys.executable, "train": [str(repo / "trainer.py")], "out_flag": "--out",
+            "iters_flag": "--iters", "resume_flag": "--resume", "out": "runs/{run}", "first_iters": 100,
+            "chunk_iters": 50, "max_iters": 400, "patience": 2, "device": "cpu", "app": "PoFake",
+            "files": {"onnx": "policy.onnx", "sidecar": "policy.json", "card": "policy.training.json",
+                      "eval": "eval.json"},
+            "consumers": [],
+        }
+        self.saved = (up.WORKSPACE, up.STATE, up.notify)
+        up.WORKSPACE, up.STATE = self.tmp, self.tmp / "state"
+        self.notes = []
+        up.notify = lambda title, text: self.notes.append(title)
+        up.DRY = False
+
+    def tearDown(self):
+        up.WORKSPACE, up.STATE, up.notify = self.saved
+
+    def run_with(self, passes: dict) -> tuple[int, dict]:
+        (self.repo / "passes.json").write_text(json.dumps(passes))
+        args = SimpleNamespace(max_iters=None, cool_temp=80.0, no_publish=True, no_accept=True)
+        rc = up.pipeline(self.job, "r1", args)
+        return rc, json.loads((self.tmp / "state" / "r1" / "status.json").read_text())
+
+    def test_stops_when_portable_and_resumes_between_chunks(self):
+        rc, st = self.run_with({"100": 7, "150": 9, "200": 10, "default": 0})
+        self.assertEqual(rc, 0)
+        self.assertEqual(st["state"], "portable")
+        self.assertEqual([c["iter"] for c in st["chunks"]], [100, 150, 200])
+        self.assertEqual(st["best"]["iter"], 200)
+        self.assertTrue((self.repo / "runs" / "r1" / "chunks" / "it200" / "policy.onnx").exists())
+        calls = (self.repo / "runs" / "r1" / "args.log").read_text().splitlines()
+        self.assertNotIn("--resume", calls[0])
+        self.assertIn("--resume", calls[1])
+        self.assertIn("UNITE r1: portable", self.notes)
+
+    def test_plateau_keeps_the_best_chunk(self):
+        rc, st = self.run_with({"100": 8, "150": 7, "200": 8, "default": 0})
+        self.assertEqual(rc, 3)
+        self.assertEqual(st["state"], "plateau")
+        self.assertEqual(st["best"]["iter"], 100)
+        self.assertEqual(len(st["chunks"]), 3)
+
+    def test_budget_stops_at_max_iters(self):
+        self.job["patience"] = 99
+        self.job["max_iters"] = 200
+        rc, st = self.run_with({"100": 1, "150": 2, "200": 3, "default": 0})
+        self.assertEqual((rc, st["state"], st["iter"]), (3, "budget", 200))
+
+
+if __name__ == "__main__":
+    unittest.main()
