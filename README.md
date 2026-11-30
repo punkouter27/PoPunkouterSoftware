@@ -61,6 +61,19 @@ the monitor was added and Google Cloud training VMs. It refreshes every 15 secon
 Cloud logs can lag by five minutes. Independent local trainers are not discovered, and a
 running long-lived cloud runner VM does not by itself prove a job is running.
 
+The local R1 stand UNITE pipeline uses an isolated Python environment under
+`scripts/global/.local/envs/robottrain` in this repo. Set it up from the repo root:
+
+```powershell
+uv venv scripts\global\.local\envs\robottrain --python 3.12
+uv pip install --system-certs --python scripts\global\.local\envs\robottrain\Scripts\python.exe mujoco==4.0.0 mujoco-warp==4.0.0 warp-lang==1.19.0 numpy torch==2.14.1+cu130 onnx onnxruntime pyyaml --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match
+uv pip install --system-certs --python scripts\global\.local\envs\robottrain\Scripts\python.exe --no-deps -e ..\PoRobotTrain\RobotControl
+python scripts\global\build_global_data.py --only queue
+```
+
+Reload the queue page after refreshing. Other trainers keep their existing environments;
+their dependency versions are not necessarily compatible with this one.
+
 ## Runtime Notes
 
 - The portfolio (`/`) and friendly `/diag` remain public. `/azure`, `/users`, their
