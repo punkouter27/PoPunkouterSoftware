@@ -134,7 +134,8 @@ def main() -> int:
         print(json.dumps({"names": list(DESCRIPTOR_NAMES), "creatures": rows}, indent=2))
         return 0
 
-    print(f"{'creature':22s} {'kind':10s} {'mass':>6s} {'z':>5s} {'leg':>5s} {'span':>5s} {'w':>5s} {'dof':>5s} {'tau':>6s} {'head':>4s}")
+    print(f"{'creature':22s} {'kind':10s} {'mass':>6s} {'z':>5s} {'leg':>5s} "
+          f"{'span':>5s} {'w':>5s} {'dof':>5s} {'tau':>6s} {'head':>4s}")
     for r in rows:
         raw = r["raw"]
         print(

@@ -11,10 +11,12 @@ One contract-driven trainer for ANY UNITE creature, implementing:
     python unite_train.py --creature unitree_r1_a5 --out /tmp/unite_smoke --smoke
 
     # Full foundation training run (curriculum across real-Earth envelope)
-    python unite_train.py --creature unitree_r1_a5 --skill stand --iters 2000 --envs 16 --steps 128 --out runs/r1_stand_v1
+    python unite_train.py --creature unitree_r1_a5 --skill stand --iters 2000 --envs 16 --steps 128 \\
+        --out runs/r1_stand_v1
 
     # Fine-tune a downstream skill from a foundation checkpoint (e.g. PoBoxUnreal footwork)
-    python unite_train.py --creature unitree_r1_a5 --skill footwork --resume-from runs/r1_stand_v1/latest.pt --out runs/r1_footwork
+    python unite_train.py --creature unitree_r1_a5 --skill footwork --resume-from runs/r1_stand_v1/latest.pt \\
+        --out runs/r1_footwork
 
     # Selftest (runs a tiny smoke run + verifies card & sidecar pass UNITE guards)
     python unite_train.py --selftest
@@ -154,7 +156,8 @@ class RealEarthEnv:
                 rad = math.radians(slope_deg)
                 hdg = float(self.rng.uniform(-math.pi, math.pi))
                 g = abs(float(self.base_gravity[2]))
-                self.m.opt.gravity[:] = [g * math.sin(rad) * math.cos(hdg), g * math.sin(rad) * math.sin(hdg), -g * math.cos(rad)]
+                self.m.opt.gravity[:] = [
+                    g * math.sin(rad) * math.cos(hdg), g * math.sin(rad) * math.sin(hdg), -g * math.cos(rad)]
             lat_ms = float(self.rng.uniform(0.0, dr["action_latency_ms"][1] * self.dr_scale))
             delay_steps = int(round(lat_ms / (self.control_dt * 1000.0)))
             self.push_mps = float(self.rng.uniform(0.0, dr["push_max_mps"][1] * self.dr_scale))
@@ -375,7 +378,8 @@ def train(args) -> int:
         print(f"[UNITE] warm-started from {args.resume_from} (parent_sha={parent_sha})", flush=True)
 
     task_fn = _load_task_reward(args.task_reward)
-    envs = [RealEarthEnv(args.creature, args.skill, seed=args.seed + i, task_reward_fn=task_fn) for i in range(args.num_envs)]
+    envs = [RealEarthEnv(args.creature, args.skill, seed=args.seed + i, task_reward_fn=task_fn)
+            for i in range(args.num_envs)]
 
     iters = 3 if args.smoke else args.iters
     steps_per_env = 32 if args.smoke else args.steps
@@ -439,7 +443,8 @@ def train(args) -> int:
 
             # GAE + PPO update
             with torch.no_grad():
-                last_v = model.critic(torch.as_tensor(obs_buf, dtype=torch.float32, device=device)).squeeze(-1).cpu().numpy()
+                obs_t = torch.as_tensor(obs_buf, dtype=torch.float32, device=device)
+                last_v = model.critic(obs_t).squeeze(-1).cpu().numpy()
             T_len = len(b_rew)
             adv = np.zeros((T_len, args.num_envs), dtype=np.float32)
             gae = np.zeros(args.num_envs, dtype=np.float32)
@@ -476,8 +481,10 @@ def train(args) -> int:
                 "iter": it,
                 "env_steps": total_env_steps,
                 "wall_s": round(wall_s, 2),
-                "mean_return": round(float(np.mean(ep_rets_done)) if ep_rets_done else float(np.mean(b_rew)) * steps_per_env, 4),
-                "mean_ep_len_s": round(float(np.mean(ep_lens_done)) if ep_lens_done else steps_per_env * envs[0].control_dt, 3),
+                "mean_return": round(
+                    float(np.mean(ep_rets_done)) if ep_rets_done else float(np.mean(b_rew)) * steps_per_env, 4),
+                "mean_ep_len_s": round(
+                    float(np.mean(ep_lens_done)) if ep_lens_done else steps_per_env * envs[0].control_dt, 3),
                 "fall_rate": round(falls / sim_min, 4),
             }
             for k, v in term_sums.items():
@@ -629,7 +636,8 @@ def selftest() -> int:
         assert (out / "eval.json").is_file()
 
         # Test warm-start fine-tuning from latest.pt
-        ns2 = argparse.Namespace(**{**vars(ns), "out": str(out / "ft"), "resume_from": str(out / "latest.pt"), "iters": 1})
+        ns2 = argparse.Namespace(
+            **{**vars(ns), "out": str(out / "ft"), "resume_from": str(out / "latest.pt"), "iters": 1})
         rc2 = train(ns2)
         if rc2 != 0:
             return rc2

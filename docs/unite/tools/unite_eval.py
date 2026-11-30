@@ -26,7 +26,6 @@ import json
 import math
 import subprocess
 import sys
-import tempfile
 from collections import deque
 from pathlib import Path
 
@@ -196,7 +195,8 @@ def evaluate_policy(
     env_def = T.load_envelope()
     if not smoke and episodes < int(env_def["eval"]["episodes_min"]):
         raise SystemExit(
-            f"unite_eval: episodes={episodes} < envelope minimum {env_def['eval']['episodes_min']} (use --smoke for dev)"
+            f"unite_eval: episodes={episodes} < envelope minimum {env_def['eval']['episodes_min']} "
+            "(use --smoke for dev)"
         )
 
     m, c = _build_eval_model(creature)
@@ -241,7 +241,7 @@ def evaluate_policy(
         peak_torque = 0.0
         total_steps = episodes * steps_per_ep
 
-        for ep in range(episodes):
+        for _ep in range(episodes):
             mujoco.mj_resetData(m, d)
             if m.nkey > 0:
                 mujoco.mj_resetDataKeyframe(m, d, 0)
@@ -286,7 +286,8 @@ def evaluate_policy(
                 )
                 if cfg["noise_on"]:
                     g_start = ro.slots["projected_gravity"][0]
-                    obs[g_start:g_start + 3] += rng.normal(0.0, noise_std["projected_gravity"], size=3).astype(np.float32)
+                    g_noise = rng.normal(0.0, noise_std["projected_gravity"], size=3)
+                    obs[g_start:g_start + 3] += g_noise.astype(np.float32)
 
                 raw_act = sess.run(None, {inp_name: obs.reshape(1, -1).astype(np.float32)})[0].reshape(-1)
                 act_queue.append(raw_act.copy())
@@ -387,7 +388,8 @@ def selftest() -> int:
     res = evaluate_policy(pol, "go2", episodes=1, episode_s=0.5, smoke=True)
     assert len(res) == 10, f"expected 10 corners, got {len(res)}"
     for name, r in res.items():
-        for k in ("episodes", "falls_per_min", "lin_vel_err_mps", "peak_torque_frac", "joint_limit_hits_per_min", "pass"):
+        for k in ("episodes", "falls_per_min", "lin_vel_err_mps", "peak_torque_frac",
+                  "joint_limit_hits_per_min", "pass"):
             assert k in r, f"corner {name} missing {k}"
     print("UNITE_EVAL SELFTEST OK (10/10 corners evaluated)")
     return 0
@@ -403,7 +405,8 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=100)
     ap.add_argument("--smoke", action="store_true", help="fast 2 ep x 2 s per corner (not portable certification)")
     ap.add_argument("--out", type=Path, help="write eval.json here (default: beside policy)")
-    ap.add_argument("--stamp-card", action="store_true", help="update <policy>.training.json eval block & re-run verify_policy --write")
+    ap.add_argument("--stamp-card", action="store_true",
+                    help="update <policy>.training.json eval block & re-run verify_policy --write")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
 
@@ -432,7 +435,8 @@ def main() -> int:
         card["eval"] = {"episodes": eps, "corners": res}
         card_p.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
         vp = L.UNITE / "tools" / "verify_policy.py"
-        r = subprocess.run([sys.executable, str(vp), str(a.policy), "--creature", a.creature, "--write", "--require-card"])
+        r = subprocess.run(
+            [sys.executable, str(vp), str(a.policy), "--creature", a.creature, "--write", "--require-card"])
         if r.returncode != 0:
             return r.returncode
 

@@ -342,9 +342,11 @@ def main() -> int:
     p.add_argument("policy", help="the .onnx; its sidecar (.json) and training card sit beside it")
     p.add_argument("--app", required=True, help="the repo that trained it, e.g. PoBoxUnreal")
     p.add_argument("--legacy", action="store_true", help="store a refused-by-design brain as evidence")
-    p.add_argument("--checkpoint", help="optional .pt training checkpoint (actor+critic+optimizer) for warm-start/fine-tuning")
+    p.add_argument("--checkpoint",
+                   help="optional .pt training checkpoint (actor+critic+optimizer) for warm-start/fine-tuning")
     p.add_argument("--parent", help="optional parent brain name or policy_sha256 for lineage tracking")
-    p.add_argument("--curriculum-stage", help="optional curriculum stage label (e.g. nominal, mild_dr, full_earth, finetune)")
+    p.add_argument("--curriculum-stage",
+                   help="optional curriculum stage label (e.g. nominal, mild_dr, full_earth, finetune)")
     p.add_argument("--note", help="one line for the index")
     p.add_argument("--name", help="index name when the sidecar's policy_name is generic (e.g. 'policy')")
     p = sub.add_parser("fetch")
