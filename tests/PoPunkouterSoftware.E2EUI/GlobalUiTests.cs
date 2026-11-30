@@ -174,22 +174,21 @@ public class GlobalUiTests : IAsyncLifetime
         var page = await NewPageAsync(Helper.Connected);
         await page.GotoAsync($"{BaseUrl}/global/queue", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        var send = page.GetByRole(AriaRole.Button, new() { Name = "Send to the cloud GPU…" }).First;
+        // The cloud button talks to the API (one Spot VM per run), not to the PC helper.
+        var send = page.GetByRole(AriaRole.Button, new() { Name = "Train in cloud…" }).First;
         await Assertions.Expect(send).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await send.ClickAsync();
         _actions.Should().BeEmpty("the first click only asks");
 
-        var confirm = page.GetByRole(AriaRole.Button, new() { NameRegex = new("costs money") });
+        var confirm = page.GetByRole(AriaRole.Button, new() { NameRegex = new("uses GCP credits") });
         await Assertions.Expect(confirm).ToBeVisibleAsync();
-        await confirm.ClickAsync();
-        await Assertions.Expect(page.Locator(".global-output")).ToContainTextAsync("helper reply: done");
+        await Assertions.Expect(confirm).ToContainTextAsync("CPU VM");
+        await Assertions.Expect(confirm).ToContainTextAsync("~$");
 
-        var sent = _actions.Should().ContainSingle().Subject;
-        sent.GetProperty("action").GetString().Should().Be("cloud");
-        sent.GetProperty("command").GetString().Should().Be("run");
-        sent.GetProperty("id").GetString().Should().NotBeNullOrEmpty();
-        sent.TryGetProperty("dry", out var dry).Should().BeTrue();
-        dry.GetBoolean().Should().BeFalse();
+        // The dry run beside it starts nothing and shows the VM script.
+        await page.GetByRole(AriaRole.Button, new() { Name = "Dry run (shows the VM script)" }).First.ClickAsync();
+        await Assertions.Expect(page.Locator(".global-output")).ToContainTextAsync("DRY RUN");
+        _actions.Should().BeEmpty("cloud training never goes through the PC helper");
     }
 
     [LiveAppTheory]
@@ -204,7 +203,6 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.GetByText("Helper found")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#local-helper-token")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Start on this PC…" })).ToHaveCountAsync(0);
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Send to the cloud GPU…" })).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(".global-list input[type=checkbox]")).ToHaveCountAsync(0);
         var overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
         overflow.Should().BeLessThanOrEqualTo(1, $"the queue page must not scroll sideways at {label}");

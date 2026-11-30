@@ -1,22 +1,55 @@
 {
-  "_readme": "One entry per training job that can run on the Google Cloud GPU. `source` is the sibling repo folder (relative to the folder holding the Po repos) that is packed and shipped; `cwd` is where the trainer runs inside it; `setup` prepares the Linux environment; `command` is the trainer command the repo already uses locally, with {hours} replaced by the time budget. Commands run on Linux (bash, forward slashes, no .venv/Scripts), so they are not the Windows commands. `excludes` are paths relative to `source` that never leave this PC (Unity Library/Temp/Build, .venv, .git, old runs); `artifacts` are directories the job writes that are streamed to Cloud Storage while it runs and pulled back with `pull`. Runbook: docs/gcp-training.md.",
+  "_readme": "One entry per training job that can run on a Google Cloud Spot VM. `device` picks the VM profile in `defaults.profiles` (cpu or gpu); a gpu job only launches while `defaults.gpu_enabled` is true (the project has no GPU quota). `repo` is the public GitHub repo the VM clones (the web app) or the sibling folder `source` that gcp_queue.py packs; `extra_repos` are cloned or packed beside it (`<Repo>/<path>`: the web app clones the whole public repo, gcp_queue.py packs only that path; e.g. PoPunkouterSoftware/docs/unite for the UNITE inputs). `cwd` is where the trainer runs inside the repo; `setup` prepares the Linux environment; `command` is the trainer command, with {hours}, {minutes} and {run_id} replaced. Commands run on Linux (bash, forward slashes, no .venv/Scripts). `excludes` never leave this PC when packing; `artifacts` are directories streamed to Cloud Storage while it runs. Runbook: docs/gcp-training.md.",
   "defaults": {
-    "instance": "po-rl-runner",
-    "machine_type": "g2-standard-8",
-    "zones": ["us-east4-a", "us-east4-b", "us-east4-c"],
-    "image_families": [
-      "common-cu130-ubuntu-2204",
-      "common-cu129-ubuntu-2204",
-      "common-cu128-ubuntu-2204",
-      "pytorch-latest-gpu"
-    ],
-    "image_project": "deeplearning-platform-release",
-    "boot_disk_size": "150GB",
-    "boot_disk_type": "pd-balanced",
-    "max_run_duration_hours": 8,
+    "_comment": "Project po-rl-training-7106 (paid account, credit to 2027-01-29). Quota checked 2026-11-28: CPUS_ALL_REGIONS 12, GPUS_ALL_REGIONS 0, so one 8-vCPU CPU VM at a time and no GPU VMs. Set gpu_enabled true only after GPU quota is granted.",
+    "project": "po-rl-training-7106",
+    "bucket": "po-rl-training-7106-jobs",
+    "bucket_location": "us-central1",
+    "gpu_enabled": false,
+    "gpu_note": "GPU quota is 0 on po-rl-training-7106 (requests denied 2026-11-28); train GPU jobs on the PC.",
+    "max_run_duration_hours": 24,
     "sync_seconds": 300,
-    "bucket_suffix": "po-rl-runs",
-    "bucket_location": "us-east4"
+    "boot_disk_type": "pd-balanced",
+    "profiles": {
+      "cpu": {
+        "instance": "po-rl-cpu",
+        "machine_types": [
+          "c2d-highcpu-8",
+          "n2d-highcpu-8",
+          "e2-highcpu-8"
+        ],
+        "zones": [
+          "us-central1-a",
+          "us-central1-b",
+          "us-central1-c",
+          "us-central1-f"
+        ],
+        "image_families": [
+          "ubuntu-2204-lts"
+        ],
+        "image_project": "ubuntu-os-cloud",
+        "boot_disk_size": "50GB",
+        "approx_usd_per_hour": 0.08
+      },
+      "gpu": {
+        "instance": "po-rl-gpu",
+        "machine_types": [
+          "g2-standard-8"
+        ],
+        "zones": [
+          "us-central1-a",
+          "us-central1-b",
+          "us-central1-c"
+        ],
+        "image_families": [
+          "common-cu129-ubuntu-2204-nvidia-580",
+          "common-cu130-ubuntu-2204"
+        ],
+        "image_project": "deeplearning-platform-release",
+        "boot_disk_size": "150GB",
+        "approx_usd_per_hour": 0.35
+      }
+    }
   },
   "common_excludes": [
     ".git",
@@ -31,6 +64,38 @@
   ],
   "jobs": [
     {
+      "id": "boxunreal_stand_cpu",
+      "label": "PoBoxUnreal stand skill on CPU MuJoCo (ppo.py, UNITE R1)",
+      "repo": "PoBoxUnreal",
+      "source": "PoBoxUnreal",
+      "extra_repos": [
+        "PoPunkouterSoftware/docs/unite"
+      ],
+      "device": "cpu",
+      "cwd": ".",
+      "python": "3.12",
+      "setup": "uv run --no-project --python 3.12 --with-requirements training/requirements.txt python training/contract.py --check",
+      "command": "POBOX_SKILL=stand uv run --no-project --python 3.12 --with-requirements training/requirements.txt python training/ppo.py --run cloud_{run_id} --minutes {minutes} --allow-long --resume",
+      "hours": 6,
+      "timeout_grace_minutes": 15,
+      "self_limiting": true,
+      "artifacts": [
+        "training/runs"
+      ],
+      "excludes": [
+        "Content",
+        "Binaries",
+        "Intermediate",
+        "Saved",
+        "DerivedDataCache",
+        "Build",
+        "Plugins",
+        "SCREENSHOTS",
+        "training/runs"
+      ],
+      "notes": "CPU MuJoCo trainer (PoBoxUnreal/cloud-train.ps1 is the repo's own launcher). contract.py checks the UNITE lock against ../PoPunkouterSoftware/docs/unite, which is why PoPunkouterSoftware is cloned beside it. ~4,200 env steps/s on c2d-highcpu-8. Export runs on the PC afterwards: training/export.py --run <run>."
+    },
+    {
       "id": "bball_queue",
       "label": "Streetball curriculum queue (l1 -> l4, gates, ONNX export)",
       "repo": "PoBasketball",
@@ -42,7 +107,10 @@
       "hours": 6,
       "timeout_grace_minutes": 30,
       "self_limiting": true,
-      "artifacts": ["sim/runs", "docs"],
+      "artifacts": [
+        "sim/runs",
+        "docs"
+      ],
       "excludes": [
         "sim/.venv",
         "sim/runs",
@@ -60,7 +128,9 @@
         "unreal",
         "web"
       ],
-      "notes": "Needs the sibling shared/obs_spec.json (version_tags hashes it) and writes docs/<date>/ reports; both travel with the source tree. torch is pinned to 2.14.1+cu130 from the explicit cu130 index, so the VM driver must be >= 580."
+      "notes": "Needs the sibling shared/obs_spec.json (version_tags hashes it) and writes docs/<date>/ reports; both travel with the source tree. torch is pinned to 2.14.1+cu130 from the explicit cu130 index, so the VM driver must be >= 580.",
+      "device": "gpu",
+      "extra_repos": []
     },
     {
       "id": "box_queue",
@@ -75,7 +145,12 @@
       "timeout_grace_minutes": 20,
       "self_limiting": false,
       "stop_file": "Training/logs/queue.hold",
-      "artifacts": ["Training/checkpoints", "Training/logs", "Training/models", "Training/queues"],
+      "artifacts": [
+        "Training/checkpoints",
+        "Training/logs",
+        "Training/models",
+        "Training/queues"
+      ],
       "excludes": [
         "Library",
         "Temp",
@@ -94,7 +169,9 @@
         "training/logs/*.csv",
         "training/logs/tb"
       ],
-      "notes": "The on-disk folder is training (lower case) - Windows hides that, Linux does not. The queue resumes from training/checkpoints/shipped (67 MB, ships with the tarball) and training/logs/queue.json. PyPI torch on Linux is already the CUDA build, so no extra uv pip step is needed."
+      "notes": "The on-disk folder is training (lower case) - Windows hides that, Linux does not. The queue resumes from training/checkpoints/shipped (67 MB, ships with the tarball) and training/logs/queue.json. PyPI torch on Linux is already the CUDA build, so no extra uv pip step is needed.",
+      "device": "gpu",
+      "extra_repos": []
     },
     {
       "id": "slap_queue",
@@ -108,7 +185,11 @@
       "hours": 6,
       "timeout_grace_minutes": 30,
       "self_limiting": true,
-      "artifacts": ["training/runs", "training/models", "training/configs"],
+      "artifacts": [
+        "training/runs",
+        "training/models",
+        "training/configs"
+      ],
       "excludes": [
         "training/.venv",
         "Library",
@@ -123,7 +204,41 @@
         "Web",
         "SCREENSHOTS"
       ],
-      "notes": "overnight.py resolves --queue against training/runs, so runs/retrain_v5_queue.json travels with the tree. --torch-backend=auto picks the CUDA wheel that matches the VM driver."
+      "notes": "overnight.py resolves --queue against training/runs, so runs/retrain_v5_queue.json travels with the tree. --torch-backend=auto picks the CUDA wheel that matches the VM driver.",
+      "device": "gpu",
+      "extra_repos": []
+    },
+    {
+      "id": "hill_train",
+      "label": "PoHillKing rung kim_r0b (MuJoCo Warp, GPU)",
+      "repo": "PoHillKing",
+      "source": "PoHillKing",
+      "extra_repos": [],
+      "device": "gpu",
+      "cwd": "Training",
+      "python": "3.12",
+      "setup": "uv sync --frozen",
+      "command": "uv run --frozen python scripts/train.py --rung kim_r0b --name cloud_{run_id} --num-envs 4096 --iters 600",
+      "hours": 6,
+      "timeout_grace_minutes": 20,
+      "self_limiting": false,
+      "artifacts": [
+        "Training/runs"
+      ],
+      "excludes": [
+        "Library",
+        "Temp",
+        "Obj",
+        "Build",
+        "Builds",
+        "UserSettings",
+        "Assets",
+        "Packages",
+        "ProjectSettings",
+        "SCREENSHOTS",
+        "Training/runs"
+      ],
+      "notes": "The example from PoHillKing/cloud-train.ps1 (its own GPU launcher). GPU only: waits for gpu_enabled."
     }
   ]
 }

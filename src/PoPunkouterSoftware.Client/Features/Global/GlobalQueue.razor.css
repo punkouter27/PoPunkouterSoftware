@@ -146,3 +146,22 @@
 .queue-cmd code { flex: 1 1 auto; min-width: 0; }
 .queue-json { max-height: 18em; overflow: auto; }
 .queue-run ::deep .global-datagrid { margin-top: 6px; }
+
+/* "Found in the repos": trainer files the crawl saw that no job runs yet. */
+.queue-found-files {
+    list-style: none;
+    margin: var(--po-space-2) 0 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+}
+
+.queue-found-files li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+    min-width: 0;
+}
+
+.queue-found-files a { overflow-wrap: anywhere; }

@@ -12,16 +12,16 @@
 <PageTitle>GPU queue · PoPunkouterSoftware</PageTitle>
 
 @* Top 10 behaviors that need training most (config/behaviors.json, ranked by urgency), with
-   direct Train locally (available when running the web app locally) and Train in cloud
-   (always available via Google Cloud Spot L4 credits) buttons on each item, plus the full
-   job catalog, multi-job tonight's queue, and past runs. *@
+   Train locally (when the web app runs on the PC) and Train in cloud (Google Cloud Spot VM, CPU or
+   GPU per job; GPU jobs wait for GPU quota) on each item, the trainers the crawl found in the repos,
+   the full job catalog, tonight's multi-job queue, and past runs. *@
 <main id="main-content" class="app-page global-page" tabindex="-1">
     <GlobalTabs />
     <header class="global-head">
         <div>
             <h1>GPU queue</h1>
             <p class="app-note">
-                Top 10 items that need training most, ranked by urgency. Start training in Google Cloud (Spot L4 credits) from anywhere,
+                Top 10 items that need training most, ranked by urgency. Start training on a Google Cloud Spot VM from anywhere,
                 or train locally when running the web app on your PC.
             </p>
         </div>
@@ -43,18 +43,30 @@
                 <SeverityBadge Tone="StatusTone.Muted" Text="Local training: run app locally" />
             }
 
-            @if (_queue.CloudTrainingMode is "gcp-api" or "local-cli")
+            @if (CloudReady)
             {
-                <SeverityBadge Tone="StatusTone.Info" Text="@($"Cloud GPU ready ({_queue.CloudProject ?? "GCP"})")" />
+                <SeverityBadge Tone="StatusTone.Info" Text="@($"Cloud CPU ready ({_queue.CloudProject ?? "GCP"})")" />
             }
             else
             {
-                <SeverityBadge Tone="StatusTone.Warn" Text="@($"Cloud GPU ({_queue.CloudProject ?? "GCP"} · setup needed)")" />
+                <SeverityBadge Tone="StatusTone.Warn" Text="@($"Cloud ({_queue.CloudProject ?? "GCP"} · setup needed)")" />
+            }
+            @if (!GpuEnabled)
+            {
+                <SeverityBadge Tone="StatusTone.Muted" Text="Cloud GPU off (no quota)" />
             }
 
             <span class="queue-env-actions">
                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => CloudVmAction("status")'>Cloud VM status</RadzenButton>
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => CloudVmAction("stop")'>Stop cloud VM</RadzenButton>
+                @if (_confirmStopAll)
+                {
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@_busy" Click='() => CloudVmAction("stop")'>Yes, delete every training VM</RadzenButton>
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => _confirmStopAll = false">Cancel</RadzenButton>
+                }
+                else
+                {
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => _confirmStopAll = true">Stop cloud VMs…</RadzenButton>
+                }
             </span>
         </section>
     }
@@ -83,6 +95,7 @@
             <KpiTile Value="@($"{_queue.Jobs.Count(IsReady)}")" Label="ready to run" />
             <KpiTile Value="@($"{_queue.Jobs.Count(IsBlocked)}")" Label="blocked" />
             <KpiTile Value="@($"{_queue.Jobs.Count(NeedsGpu)}")" Label="need the GPU" />
+            <KpiTile Value="@($"{NewTrainers.Count}")" Label="trainers not in the catalog" />
         </section>
 
         <p class="global-note">
@@ -136,14 +149,19 @@
                                     </div>
                                 </div>
                                 <div class="queue-urg-jobs">
-                                    @if (primaryCloud is not null)
+                                    @if (primaryCloud is not null && IsCloudBlocked(primaryCloud))
+                                    {
+                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip queue-cloud-btn" Disabled="true"
+                                                title="@GpuOffNote">Cloud needs GPU</RadzenButton>
+                                    }
+                                    else if (primaryCloud is not null)
                                     {
                                         var cJob = primaryCloud;
                                         var cHours = CloudHoursFor(cJob);
                                         if (_confirmItem == cloudConfirmKey)
                                         {
                                             <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@_busy"
-                                                    Click="() => SendToCloud(cJob, dry: false)">Yes, cloud (@Hours(cHours) h)</RadzenButton>
+                                                    Click="() => SendToCloud(cJob, dry: false)">Yes, cloud @DeviceLabel(cJob) (@Hours(cHours) h@(CostText(cJob, cHours)))</RadzenButton>
                                             <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy"
                                                     Click="() => SendToCloud(cJob, dry: true)">Dry run</RadzenButton>
                                             <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip"
@@ -152,7 +170,7 @@
                                         else
                                         {
                                             <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip queue-cloud-btn" Disabled="@_busy"
-                                                    title="@($"Train {cJob.Id} on Google Cloud Spot L4 ({Hours(cHours)} h)")"
+                                                    title="@($"Train {cJob.Id} on a Google Cloud Spot {DeviceLabel(cJob)} VM ({Hours(cHours)} h)")"
                                                     Click="() => _confirmItem = cloudConfirmKey">Train in cloud</RadzenButton>
                                         }
                                     }
@@ -272,46 +290,102 @@
 
                 @if (_queue.CloudJobs.Count > 0)
                 {
-                    <h2>Google Cloud GPU</h2>
+                    <h2>Google Cloud</h2>
                     <p class="global-note">
-                        Runs on a Spot NVIDIA L4 VM using your free Google Cloud credits (from <code>scripts/gcp/cloud_jobs.json</code>).
-                        Checkpoints stream to Cloud Storage every 5 minutes and the VM shuts itself down when done.
+                        One Spot VM per run in <span class="global-mono">@(_queue.CloudProject)</span> (jobs from <code>scripts/gcp/cloud_jobs.json</code>).
+                        The VM clones the pushed repo from GitHub, streams checkpoints to Cloud Storage every 5 minutes and deletes itself when the run ends.
+                        @if (!GpuEnabled)
+                        {
+                            <text> GPU jobs are listed but stay on the PC: @GpuOffNote</text>
+                        }
                     </p>
                     <ul class="global-list">
                         @foreach (var job in _queue.CloudJobs)
                         {
                             var id = job.Id;
+                            var blocked = IsCloudBlocked(job);
                             <li class="global-item">
-                                <div class="text"><strong>@id</strong> <SeverityBadge Tone="StatusTone.Info" Text="Cloud" /></div>
+                                <div class="text queue-job-head">
+                                    <span><strong>@(job.Label ?? id)</strong> <span class="global-note">· @(job.Repo ?? job.Source)</span></span>
+                                    <span class="queue-job-tags">
+                                        <span class="global-tag">@DeviceLabel(job)</span>
+                                        @if (blocked)
+                                        {
+                                            <SeverityBadge Tone="StatusTone.Muted" Text="needs GPU quota" />
+                                        }
+                                        else
+                                        {
+                                            <SeverityBadge Tone="StatusTone.Info" Text="Cloud" />
+                                        }
+                                    </span>
+                                </div>
                                 <div class="meta">
-                                    <strong>@(job.Repo ?? job.Source)</strong>
-                                    @if (job.Hours is { } hours)
+                                    @ProfileText(job)
+                                    @if (job.ExtraRepos.Count > 0)
                                     {
-                                        <span class="global-tags"><span class="global-tag">@Hours(hours) h default</span></span>
+                                        <text> · also clones <span class="global-mono">@string.Join(", ", job.ExtraRepos)</span></text>
                                     }
                                 </div>
                                 @if (job.Command is { Length: > 0 })
                                 {
-                                    <pre class="global-code"><code>@job.Command</code></pre>
+                                    <pre class="global-code"><code>@(job.Cwd)$ @job.Command</code></pre>
                                 }
                                 <div class="global-actions">
                                     <label class="global-field">Hours
                                         <RadzenNumeric TValue="double" class="global-num" Min="0.1m" Max="24m" Step="0.5" Format="0.##"
                                                        Value="@CloudHoursFor(job)" Change="@((double v) => _cloudHours[id] = v)" />
                                     </label>
-                                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => SendToCloud(job, dry: true)">Dry run (prints the commands)</RadzenButton>
-                                    @if (_confirmCloud == id)
+                                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => SendToCloud(job, dry: true)">Dry run (shows the VM script)</RadzenButton>
+                                    @if (blocked)
+                                    {
+                                        <span class="global-note">Train it locally; it launches here once GPU quota exists.</span>
+                                    }
+                                    else if (_confirmCloud == id)
                                     {
                                         <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@_busy" Click="() => SendToCloud(job, dry: false)">
-                                            Yes, run @id on the cloud GPU for @Hours(CloudHoursFor(job)) h (uses GCP credits)
+                                            Yes, run @id on a cloud @DeviceLabel(job) VM for @Hours(CloudHoursFor(job)) h@(CostText(job, CloudHoursFor(job))), uses GCP credits
                                         </RadzenButton>
                                         <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => _confirmCloud = null">Cancel</RadzenButton>
                                     }
                                     else
                                     {
-                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => _confirmCloud = id">Send to the cloud GPU…</RadzenButton>
+                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => _confirmCloud = id">Train in cloud…</RadzenButton>
                                     }
                                 </div>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                <h2>Found in the repos</h2>
+                <p class="global-note">
+                    The morning crawl reads every Po repo (tracked files only, nothing is changed) for trainers: cloud launchers, queue
+                    runners and <span class="global-mono">train*.py</span> / <span class="global-mono">ppo.py</span>. These are not run by any job yet; add the
+                    ones worth running to <code>config/train_jobs.json</code> (PC) or <code>scripts/gcp/cloud_jobs.json</code> (cloud).
+                </p>
+                @if (NewTrainers.Count == 0)
+                {
+                    <p class="global-note">Every trainer the crawl found is in the catalog.</p>
+                }
+                else
+                {
+                    <ul class="global-list queue-found">
+                        @foreach (var group in NewTrainers.GroupBy(t => t.Repo))
+                        {
+                            var covered = _queue.Discovered.Count(t => t.Repo == group.Key && t.InCatalog);
+                            <li class="global-item">
+                                <div class="text"><strong>@group.Key</strong>
+                                    <span class="global-note">· @group.Count() not in the catalog@(covered > 0 ? $", {covered} already are" : ", no job yet")</span>
+                                </div>
+                                <ul class="queue-found-files">
+                                    @foreach (var t in group)
+                                    {
+                                        <li>
+                                            <a href="@($"https://github.com/{GitHubOwner}/{t.Repo}/blob/HEAD/{t.Path}")" rel="noopener noreferrer" class="global-mono">@t.Path</a>
+                                            <span class="global-tag">@t.Kind</span>
+                                        </li>
+                                    }
+                                </ul>
                             </li>
                         }
                     </ul>
@@ -496,6 +570,7 @@
     private string? _error;
     private string? _output;
     private string? _confirmCloud;
+    private bool _confirmStopAll;
     private string? _confirmItem;
     private string _filter = "all";
     private bool _busy;
@@ -547,9 +622,38 @@
 
     private GlobalTrainJobDto? Job(string id) => _queue?.Jobs.FirstOrDefault(j => j.Id == id);
 
+    /// <summary>The repo's cloud job, preferring one that can launch now (CPU, or GPU once quota exists).</summary>
     private GlobalCloudJobDto? CloudJobFor(string repo) =>
-        _queue?.CloudJobs.FirstOrDefault(j =>
-            string.Equals(j.Repo ?? j.Source, repo, StringComparison.OrdinalIgnoreCase));
+        _queue?.CloudJobs
+            .Where(j => string.Equals(j.Repo ?? j.Source, repo, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(j => IsCloudBlocked(j) ? 1 : 0)
+            .FirstOrDefault();
+
+    private bool CloudReady => _queue?.CloudTrainingMode is "gcp-api" or "gcloud-login";
+
+    private bool GpuEnabled => _queue?.CloudSettings?.GpuEnabled ?? false;
+
+    private string GpuOffNote => _queue?.CloudSettings?.GpuNote ?? "the Google Cloud project has no GPU quota; train GPU jobs on the PC.";
+
+    private bool IsCloudBlocked(GlobalCloudJobDto job) => IsGpuJob(job) && !GpuEnabled;
+
+    private static bool IsGpuJob(GlobalCloudJobDto job) => !string.Equals(job.Device, "cpu", StringComparison.OrdinalIgnoreCase);
+
+    private static string DeviceLabel(GlobalCloudJobDto job) => IsGpuJob(job) ? "GPU" : "CPU";
+
+    private GlobalCloudProfileDto? ProfileFor(GlobalCloudJobDto job) =>
+        _queue?.CloudSettings?.Profiles.GetValueOrDefault(IsGpuJob(job) ? "gpu" : "cpu");
+
+    private string ProfileText(GlobalCloudJobDto job) =>
+        ProfileFor(job) is { } p
+            ? $"Spot {string.Join(" / ", p.MachineTypes)} in {string.Join(", ", p.Zones)}{(p.ApproxUsdPerHour is { } usd ? $" · ~${usd.ToString("0.00", CultureInfo.InvariantCulture)}/h" : "")}"
+            : $"Spot {DeviceLabel(job)} VM";
+
+    private string CostText(GlobalCloudJobDto job, double hours) =>
+        ProfileFor(job)?.ApproxUsdPerHour is { } usd ? $", ~${(usd * hours).ToString("0.00", CultureInfo.InvariantCulture)}" : "";
+
+    private List<GlobalDiscoveredTrainerDto> NewTrainers =>
+        _queue?.Discovered.Where(t => !t.InCatalog).ToList() ?? [];
 
     private double CloudHoursFor(GlobalCloudJobDto job) =>
         _cloudHours.TryGetValue(job.Id, out var hours) ? hours : job.Hours ?? 1;
@@ -760,8 +864,11 @@
         return RunActionAsync(ct => Api.TrainCloudAsync(req, ct));
     }
 
-    private Task CloudVmAction(string action) =>
-        RunActionAsync(ct => Api.TrainCloudAsync(new CloudTrainRequest { Action = action }, ct));
+    private Task CloudVmAction(string action)
+    {
+        _confirmStopAll = false;
+        return RunActionAsync(ct => Api.TrainCloudAsync(new CloudTrainRequest { Action = action }, ct));
+    }
 
     protected override async Task OnInitializedAsync()
     {

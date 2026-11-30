@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30T12:02:14+00:00",
+ "generated": "2026-11-30T17:02:33+00:00",
  "jobs": [
   {
    "id": "slap_v5_resume",
@@ -259,9 +259,31 @@
  ],
  "cloud_jobs": [
   {
+   "id": "boxunreal_stand_cpu",
+   "label": "PoBoxUnreal stand skill on CPU MuJoCo (ppo.py, UNITE R1)",
+   "repo": "PoBoxUnreal",
+   "source": "PoBoxUnreal",
+   "extra_repos": [
+    "PoPunkouterSoftware/docs/unite"
+   ],
+   "device": "cpu",
+   "cwd": ".",
+   "setup": "uv run --no-project --python 3.12 --with-requirements training/requirements.txt python training/contract.py --check",
+   "command": "POBOX_SKILL=stand uv run --no-project --python 3.12 --with-requirements training/requirements.txt python training/ppo.py --run cloud_{run_id} --minutes {minutes} --allow-long --resume",
+   "hours": 6,
+   "timeout_grace_minutes": 15,
+   "self_limiting": true,
+   "artifacts": [
+    "training/runs"
+   ]
+  },
+  {
    "id": "bball_queue",
+   "label": "Streetball curriculum queue (l1 -> l4, gates, ONNX export)",
    "repo": "PoBasketball",
    "source": "PoBasketball",
+   "extra_repos": [],
+   "device": "gpu",
    "cwd": "sim",
    "setup": "uv sync",
    "command": "uv run python -m streetball.queue --hours {hours}",
@@ -275,8 +297,11 @@
   },
   {
    "id": "box_queue",
+   "label": "PoBox queue runner (works through Training/logs/queue.json)",
    "repo": "PoBox",
    "source": "PoBox",
+   "extra_repos": [],
+   "device": "gpu",
    "cwd": "Training",
    "setup": "uv sync --group train",
    "command": "uv run python tools/queue_runner.py",
@@ -293,8 +318,11 @@
   },
   {
    "id": "slap_queue",
+   "label": "Slap Unreal v5 retrain queue (Mom/Tong L1-L4 + G1 get-up)",
    "repo": "PoSlapUnreal",
    "source": "PoSlapUnreal",
+   "extra_repos": [],
+   "device": "gpu",
    "cwd": "training",
    "setup": "uv venv --python 3.10 .venv && uv pip install --python .venv/bin/python -r requirements.txt && uv pip install --python .venv/bin/python --torch-backend=auto torch",
    "command": ".venv/bin/python -u overnight.py --resume --hours {hours} --queue retrain_v5_queue.json",
@@ -306,6 +334,345 @@
     "training/models",
     "training/configs"
    ]
+  },
+  {
+   "id": "hill_train",
+   "label": "PoHillKing rung kim_r0b (MuJoCo Warp, GPU)",
+   "repo": "PoHillKing",
+   "source": "PoHillKing",
+   "extra_repos": [],
+   "device": "gpu",
+   "cwd": "Training",
+   "setup": "uv sync --frozen",
+   "command": "uv run --frozen python scripts/train.py --rung kim_r0b --name cloud_{run_id} --num-envs 4096 --iters 600",
+   "hours": 6,
+   "timeout_grace_minutes": 20,
+   "self_limiting": false,
+   "artifacts": [
+    "Training/runs"
+   ]
+  }
+ ],
+ "cloud_settings": {
+  "project": "po-rl-training-7106",
+  "bucket": "po-rl-training-7106-jobs",
+  "bucket_location": "us-central1",
+  "gpu_enabled": false,
+  "gpu_note": "GPU quota is 0 on po-rl-training-7106 (requests denied 2026-11-28); train GPU jobs on the PC.",
+  "max_run_duration_hours": 24,
+  "sync_seconds": 300,
+  "boot_disk_type": "pd-balanced",
+  "profiles": {
+   "cpu": {
+    "instance": "po-rl-cpu",
+    "machine_types": [
+     "c2d-highcpu-8",
+     "n2d-highcpu-8",
+     "e2-highcpu-8"
+    ],
+    "zones": [
+     "us-central1-a",
+     "us-central1-b",
+     "us-central1-c",
+     "us-central1-f"
+    ],
+    "image_families": [
+     "ubuntu-2204-lts"
+    ],
+    "image_project": "ubuntu-os-cloud",
+    "boot_disk_size": "50GB",
+    "approx_usd_per_hour": 0.08
+   },
+   "gpu": {
+    "instance": "po-rl-gpu",
+    "machine_types": [
+     "g2-standard-8"
+    ],
+    "zones": [
+     "us-central1-a",
+     "us-central1-b",
+     "us-central1-c"
+    ],
+    "image_families": [
+     "common-cu129-ubuntu-2204-nvidia-580",
+     "common-cu130-ubuntu-2204"
+    ],
+    "image_project": "deeplearning-platform-release",
+    "boot_disk_size": "150GB",
+    "approx_usd_per_hour": 0.35
+   }
+  }
+ },
+ "discovered": [
+  {
+   "repo": "PoBasketball",
+   "path": "sim/streetball/ppo.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoBasketball",
+   "path": "sim/streetball/queue.py",
+   "kind": "queue runner",
+   "in_catalog": true,
+   "job_ids": [
+    "bball_queue"
+   ]
+  },
+  {
+   "repo": "PoBasketball",
+   "path": "sim/streetball/train.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoBasketball",
+   "path": "sim/streetball/train_amp.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoBox",
+   "path": "Training/ppo.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoBox",
+   "path": "Training/tools/queue_runner.py",
+   "kind": "queue runner",
+   "in_catalog": true,
+   "job_ids": [
+    "box_queue"
+   ]
+  },
+  {
+   "repo": "PoBox",
+   "path": "Training/tools/train_resilient.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoBox",
+   "path": "Training/train_box.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoBox",
+   "path": "Training/train_distill.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoBox",
+   "path": "Training/train_gauntlet.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoBox",
+   "path": "Training/train_getup.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoBox",
+   "path": "Training/train_getup_cpu.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoBoxUnreal",
+   "path": "cloud-train.ps1",
+   "kind": "cloud launcher",
+   "in_catalog": true,
+   "job_ids": [
+    "boxunreal_stand_cpu"
+   ]
+  },
+  {
+   "repo": "PoBoxUnreal",
+   "path": "training/gpu_ppo.py",
+   "kind": "trainer",
+   "in_catalog": true,
+   "job_ids": [
+    "boxunreal_stand_check",
+    "boxunreal_stand_release"
+   ]
+  },
+  {
+   "repo": "PoBoxUnreal",
+   "path": "training/ppo.py",
+   "kind": "trainer",
+   "in_catalog": true,
+   "job_ids": [
+    "boxunreal_stand_cpu"
+   ]
+  },
+  {
+   "repo": "PoFootball",
+   "path": "Tools/run_unattended.py",
+   "kind": "queue runner",
+   "in_catalog": true,
+   "job_ids": [
+    "football_unattended"
+   ]
+  },
+  {
+   "repo": "PoHillKing",
+   "path": "Training/scripts/queue_hill.py",
+   "kind": "queue runner",
+   "in_catalog": true,
+   "job_ids": [
+    "hill_queue"
+   ]
+  },
+  {
+   "repo": "PoHillKing",
+   "path": "Training/scripts/queue_hill4.py",
+   "kind": "queue runner",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoHillKing",
+   "path": "Training/scripts/queue_human_fixes.py",
+   "kind": "queue runner",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoHillKing",
+   "path": "Training/scripts/train.py",
+   "kind": "trainer",
+   "in_catalog": true,
+   "job_ids": [
+    "hill_train"
+   ]
+  },
+  {
+   "repo": "PoHillKing",
+   "path": "cloud-train.ps1",
+   "kind": "cloud launcher",
+   "in_catalog": true,
+   "job_ids": [
+    "hill_train"
+   ]
+  },
+  {
+   "repo": "PoOlympic",
+   "path": "Training/tools/train_queue.ps1",
+   "kind": "queue runner",
+   "in_catalog": true,
+   "job_ids": [
+    "olympic_queue"
+   ]
+  },
+  {
+   "repo": "PoRaceUnreal",
+   "path": "training/train.py",
+   "kind": "trainer",
+   "in_catalog": true,
+   "job_ids": [
+    "race_resume_r1"
+   ]
+  },
+  {
+   "repo": "PoRobotTrain",
+   "path": "RobotControl/training/ppo.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoRobotTrain",
+   "path": "RobotControl/training/train_head_skill.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoRobotTrain",
+   "path": "RobotControl/training/train_level0.py",
+   "kind": "trainer",
+   "in_catalog": true,
+   "job_ids": [
+    "robot_level0"
+   ]
+  },
+  {
+   "repo": "PoRobotTrain",
+   "path": "RobotControl/training/unite/ppo.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoRobotTrain",
+   "path": "RobotControl/training/unite/train.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoSlapUnreal",
+   "path": "training/overnight.py",
+   "kind": "queue runner",
+   "in_catalog": true,
+   "job_ids": [
+    "slap_queue",
+    "slap_v5_resume"
+   ]
+  },
+  {
+   "repo": "PoSlapUnreal",
+   "path": "training/ppo.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoSlapUnreal",
+   "path": "training/train.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoSoccer",
+   "path": "scripts/train-loop.ps1",
+   "kind": "queue runner",
+   "in_catalog": true,
+   "job_ids": [
+    "soccer_loop"
+   ]
+  },
+  {
+   "repo": "PoSumo",
+   "path": "Training/Run-Extended8h.ps1",
+   "kind": "queue runner",
+   "in_catalog": true,
+   "job_ids": [
+    "sumo_extended"
+   ]
+  },
+  {
+   "repo": "PoSumo",
+   "path": "cloud-train.ps1",
+   "kind": "cloud launcher",
+   "in_catalog": false,
+   "job_ids": []
   }
  ],
  "behaviors": [

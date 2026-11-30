@@ -34,25 +34,44 @@ class CatalogTest(unittest.TestCase):
                 for rel in job["artifacts"]:
                     self.assertNotIn("\\", rel)
 
-    def test_paths_match_disk_casing(self):
-        """Windows hides `training` vs `Training`; Linux does not, and cwd is used there."""
+    def test_paths_match_git_casing(self):
+        """Windows hides `training` vs `Training`; Linux does not. The web app clones from GitHub, so cwd and
+        artifacts must use git's casing (gcp_queue.py maps them to the disk's casing when it packs, see on_disk)."""
 
-        def exact(path, base):
-            current = base
-            for part in pathlib.PurePosixPath(path).parts:
-                names = os.listdir(current) if current.is_dir() else []
-                if part in names:
-                    current = current / part
-                    continue
-                if any(name.lower() == part.lower() for name in names):
-                    raise AssertionError(f"{path}: {part!r} is the wrong case for {current}")
-                return  # not created yet: the job makes it on the VM
+        def tracked(source):
+            out = subprocess.run(["git", "-C", str(gcp_queue.ROOT / source), "ls-files"],
+                                 capture_output=True, text=True, encoding="utf-8")
+            if out.returncode != 0:
+                self.skipTest(f"{source} is not a git repo here")
+            return out.stdout.splitlines()
+
+        def exact(path, files):
+            if path in (".", ""):
+                return
+            prefix = path.strip("/") + "/"
+            if any(f.startswith(prefix) for f in files):
+                return
+            wrong = [f for f in files if f.lower().startswith(prefix.lower())]
+            if wrong:
+                raise AssertionError(f"{path}: git has {wrong[0][:len(prefix)]!r}")
+            # not tracked (ignored output folder): the job makes it on the VM
 
         for job in self.cfg["jobs"]:
             with self.subTest(job=job["id"]):
-                exact(job["cwd"], gcp_queue.ROOT / job["source"])
+                files = tracked(job["source"])
+                exact(job["cwd"], files)
                 for rel in job["artifacts"]:
-                    exact(rel, gcp_queue.ROOT / job["source"])
+                    exact(rel, files)
+
+    def test_on_disk_maps_to_the_disk_casing(self):
+        for job in self.cfg["jobs"]:
+            with self.subTest(job=job["id"]):
+                mapped = gcp_queue.on_disk(job["source"], job["cwd"])
+                self.assertTrue((gcp_queue.ROOT / job["source"] / mapped).is_dir(), mapped)
+                current = gcp_queue.ROOT / job["source"]
+                for part in pathlib.PurePosixPath(mapped).parts:
+                    self.assertIn(part, os.listdir(current))
+                    current = current / part
 
     def test_commands_are_not_the_windows_ones(self):
         for job in self.cfg["jobs"]:
@@ -133,6 +152,27 @@ class EnvFileTest(unittest.TestCase):
         text = gcp_queue.env_file_text({"SETUP": "uv sync --group train"})
         self.assertEqual(text, "SETUP='uv sync --group train'\n")
         self.assertEqual(gcp_queue.env_file_text({"X": "it's"}), "X='it'\\''s'\n")
+
+    def test_cpu_job_uses_the_cpu_profile_and_fills_every_placeholder(self):
+        cfg = json.loads(gcp_queue.JOBS_FILE.read_text(encoding="utf-8"))
+        settings = gcp_queue.Settings(_args(zone=None), cfg)
+        job = settings.job("boxunreal_stand_cpu")
+        settings.use_device(job["device"])
+        self.assertEqual(settings.device, "cpu")
+        self.assertTrue(settings.machine_type.endswith("highcpu-8"))
+        self.assertEqual(settings.image_project, "ubuntu-os-cloud")
+        self.assertNotIn("--metadata=install-nvidia-driver=True", gcp_queue.create_args(settings, "z", "f"))
+        env = gcp_queue.job_env(settings, job, 2, "run_x", self_stop=True)
+        self.assertIn("--run cloud_run_x --minutes 120", env["COMMAND"])
+        self.assertEqual(env["SOURCE"], "PoBoxUnreal")
+        self.assertEqual(settings.project, "demo-project")
+
+    def test_gpu_jobs_wait_for_gpu_quota(self):
+        cfg = json.loads(gcp_queue.JOBS_FILE.read_text(encoding="utf-8"))
+        self.assertFalse(cfg["defaults"]["gpu_enabled"], "the project has no GPU quota (checked 2026-11-28)")
+        settings = gcp_queue.Settings(_args(), cfg)
+        settings.use_device("gpu")
+        self.assertIn("--metadata=install-nvidia-driver=True", gcp_queue.create_args(settings, "z", "f"))
 
 
 def _args(**overrides):

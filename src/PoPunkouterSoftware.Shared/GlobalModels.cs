@@ -301,8 +301,17 @@ public sealed class GlobalQueueDto
     public DateTimeOffset? Generated { get; set; }
     public List<GlobalTrainJobDto> Jobs { get; set; } = [];
 
-    /// <summary>The jobs <c>scripts/gcp/cloud_jobs.json</c> can run on the Google Cloud GPU.</summary>
+    /// <summary>The jobs <c>scripts/gcp/cloud_jobs.json</c> can run on a Google Cloud Spot VM (CPU or GPU).</summary>
     public List<GlobalCloudJobDto> CloudJobs { get; set; } = [];
+
+    /// <summary>Project, bucket and the CPU/GPU VM profiles from <c>cloud_jobs.json</c> <c>defaults</c>.</summary>
+    public GlobalCloudSettingsDto? CloudSettings { get; set; }
+
+    /// <summary>
+    /// Trainer scripts the crawl found in the sibling Po repos (read-only scan), each marked with
+    /// whether a catalog job already runs it.
+    /// </summary>
+    public List<GlobalDiscoveredTrainerDto> Discovered { get; set; } = [];
 
     /// <summary>The RL triage list (<c>config/behaviors.json</c>), most urgent first.</summary>
     public List<GlobalBehaviorDto> Behaviors { get; set; } = [];
@@ -313,7 +322,10 @@ public sealed class GlobalQueueDto
     /// <summary>True only when the web app is running locally on the owner's PC with the sibling workspace present.</summary>
     public bool LocalTrainingAvailable { get; set; }
 
-    /// <summary>How cloud training will run: <c>gcp-api</c>, <c>local-cli</c>, or <c>unconfigured</c>.</summary>
+    /// <summary>
+    /// How cloud training will run: <c>gcp-api</c> (service-account key), <c>gcloud-login</c>
+    /// (local PC, the owner's gcloud login), or <c>unconfigured</c>.
+    /// </summary>
     public string CloudTrainingMode { get; set; } = "unconfigured";
 
     /// <summary>The configured Google Cloud project id, when known.</summary>
@@ -363,8 +375,15 @@ public sealed class GlobalQueueRunJobDto
 public sealed class GlobalCloudJobDto
 {
     public string Id { get; set; } = "";
+    public string? Label { get; set; }
     public string? Repo { get; set; }
     public string? Source { get; set; }
+
+    /// <summary><c>cpu</c> or <c>gpu</c>: which VM profile in <see cref="GlobalCloudSettingsDto.Profiles"/> runs it.</summary>
+    public string Device { get; set; } = "gpu";
+
+    /// <summary><c>Repo/path</c> entries cloned beside the main repo (e.g. <c>PoPunkouterSoftware/docs/unite</c>).</summary>
+    public List<string> ExtraRepos { get; set; } = [];
     public string? Cwd { get; set; }
     public string? Setup { get; set; }
     public string? Command { get; set; }
@@ -373,6 +392,50 @@ public sealed class GlobalCloudJobDto
     public bool SelfLimiting { get; set; }
     public string? StopFile { get; set; }
     public List<string> Artifacts { get; set; } = [];
+}
+
+/// <summary>The <c>defaults</c> block of <c>scripts/gcp/cloud_jobs.json</c>.</summary>
+public sealed class GlobalCloudSettingsDto
+{
+    public string? Project { get; set; }
+    public string? Bucket { get; set; }
+    public string? BucketLocation { get; set; }
+
+    /// <summary>False while the project has no GPU quota: GPU jobs are listed but do not launch.</summary>
+    public bool GpuEnabled { get; set; }
+    public string? GpuNote { get; set; }
+    public double? MaxRunDurationHours { get; set; }
+
+    /// <summary>VM profiles keyed by device (<c>cpu</c>, <c>gpu</c>).</summary>
+    public Dictionary<string, GlobalCloudProfileDto> Profiles { get; set; } = [];
+}
+
+/// <summary>One VM profile: the machine types and zones to try in order, and the boot image.</summary>
+public sealed class GlobalCloudProfileDto
+{
+    public string? Instance { get; set; }
+    public List<string> MachineTypes { get; set; } = [];
+    public List<string> Zones { get; set; } = [];
+    public List<string> ImageFamilies { get; set; } = [];
+    public string? ImageProject { get; set; }
+    public string? BootDiskSize { get; set; }
+    public double? ApproxUsdPerHour { get; set; }
+}
+
+/// <summary>A trainer script the crawl found in a Po repo.</summary>
+public sealed class GlobalDiscoveredTrainerDto
+{
+    public string Repo { get; set; } = "";
+
+    /// <summary>Path relative to the repo, forward slashes.</summary>
+    public string Path { get; set; } = "";
+
+    /// <summary><c>cloud launcher</c>, <c>queue runner</c> or <c>trainer</c>.</summary>
+    public string Kind { get; set; } = "";
+
+    /// <summary>True when a local or cloud catalog job already runs this file.</summary>
+    public bool InCatalog { get; set; }
+    public List<string> JobIds { get; set; } = [];
 }
 
 /// <summary>Request body for <c>POST /api/global/train/local</c> (only works when running locally).</summary>

@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Run the Po MuJoCo Warp trainings on a Google Cloud Spot L4 VM.
+"""Run Po trainings on a Google Cloud Spot VM (CPU or GPU) from this PC's working tree.
 
-The Po games train locally on the Windows GPU through each repo's own queue runner
-(`PoBasketball/sim/streetball/queue.py`, `PoBox/Training/tools/queue_runner.py`,
-`PoSlapUnreal/training/overnight.py`). This is the same idea on a rented GPU: one Spot
-g2-standard-8 (1x NVIDIA L4, 24 GB) is created once, a repo's source tree is shipped to
-it, the repo's own trainer command runs there unchanged, and every artifact directory is
-rsynced to Cloud Storage while it trains. A Spot reclaim, the max-run-duration stop or a
-killed ssh session therefore costs at most SYNC_SECONDS of work.
+The Po games train locally through each repo's own queue runner. This is the same idea on a
+rented VM: one Spot runner per device profile (`defaults.profiles` in cloud_jobs.json: cpu =
+c2d-highcpu-8, gpu = g2-standard-8 with 1x L4) is created once, a repo's source tree (plus its
+`extra_repos` paths) is shipped to it, the repo's own trainer command runs there unchanged, and
+every artifact directory is rsynced to Cloud Storage while it trains. A Spot reclaim, the
+max-run-duration stop or a killed ssh session therefore costs at most SYNC_SECONDS of work.
+GPU jobs refuse to start while `defaults.gpu_enabled` is false (the project has no GPU quota).
+
+The web app (/global/queue) launches the same jobs without this script: it creates one
+self-deleting VM per run that clones the pushed repo from GitHub (GcpTrainingService).
 
     python scripts/gcp/gcp_queue.py doctor
     python scripts/gcp/gcp_queue.py quota
@@ -128,28 +131,43 @@ class Settings:
     def __init__(self, args, cfg):
         defaults = cfg["defaults"]
         self.cfg = cfg
+        self.args = args
         self.project = (
-            args.project or os.environ.get("PO_GCP_PROJECT") or gcloud_value("config", "get-value", "project")
+            args.project
+            or os.environ.get("PO_GCP_PROJECT")
+            or defaults.get("project")
+            or gcloud_value("config", "get-value", "project")
         )
         if not self.project or self.project == "(unset)":
             self.project = "<project>" if DRY_RUN else ""
         if not self.project:
-            raise Failed("no project: run `gcloud config set project <id>`, or pass --project / set PO_GCP_PROJECT")
-        self.instance = args.instance or os.environ.get("PO_GCP_INSTANCE") or defaults["instance"]
-        zone = args.zone or os.environ.get("PO_GCP_ZONE") or ""
-        self.zone = zone
-        self.zones = [zone] if zone else list(defaults["zones"])
-        self.machine_type = args.machine_type or os.environ.get("PO_GCP_MACHINE") or defaults["machine_type"]
+            raise Failed("no project: set defaults.project in cloud_jobs.json, or pass --project / set PO_GCP_PROJECT")
         self.bucket_name = (
-            args.bucket or os.environ.get("PO_GCP_BUCKET") or f"{self.project}-{defaults['bucket_suffix']}"
+            args.bucket or os.environ.get("PO_GCP_BUCKET") or defaults.get("bucket") or f"{self.project}-jobs"
         )
         self.bucket = "gs://" + self.bucket_name
-        self.region = defaults["bucket_location"]
-        self.sync_seconds = int(getattr(args, "sync_seconds", None) or defaults["sync_seconds"])
-        self.max_run_hours = defaults.get("max_run_duration_hours", 8)
-        self.image_project = defaults["image_project"]
-        self.boot_disk_size = defaults["boot_disk_size"]
-        self.boot_disk_type = defaults["boot_disk_type"]
+        self.region = defaults.get("bucket_location", "us-central1")
+        self.sync_seconds = int(getattr(args, "sync_seconds", None) or defaults.get("sync_seconds", 300))
+        self.max_run_hours = defaults.get("max_run_duration_hours", 24)
+        self.boot_disk_type = defaults.get("boot_disk_type", "pd-balanced")
+        self.gpu_enabled = bool(defaults.get("gpu_enabled", False))
+        self.gpu_note = defaults.get("gpu_note", "the project has no GPU quota")
+        self.use_device(getattr(args, "device", None) or "cpu")
+
+    def use_device(self, device):
+        """Pick the VM profile (cpu or gpu): its runner name, machine type, zones and boot image."""
+        self.device = "gpu" if device == "gpu" else "cpu"
+        profile = self.cfg["defaults"]["profiles"][self.device]
+        self.profile = profile
+        args = self.args
+        self.instance = args.instance or os.environ.get("PO_GCP_INSTANCE") or profile["instance"]
+        zone = args.zone or os.environ.get("PO_GCP_ZONE") or ""
+        self.zone = zone
+        self.zones = [zone] if zone else list(profile["zones"])
+        self.machine_type = args.machine_type or os.environ.get("PO_GCP_MACHINE") or profile["machine_types"][0]
+        self.image_families = list(profile["image_families"])
+        self.image_project = profile["image_project"]
+        self.boot_disk_size = profile["boot_disk_size"]
 
     def job(self, job_id):
         for job in self.cfg["jobs"]:
@@ -197,7 +215,7 @@ def exclude_patterns(cfg, job) -> list[str]:
 def tar_argv(job, tarball, excludes):
     argv = ["tar", "-czf", str(tarball)]
     argv += [f"--exclude={pattern}" for pattern in excludes]
-    argv += ["-C", str(ROOT), job["source"]]
+    argv += ["-C", str(ROOT), job["source"], *job.get("extra_repos", [])]
     return argv
 
 
@@ -218,23 +236,51 @@ def pack(s, job, run_id, extra_excludes=()):
 # --------------------------------------------------------------------------- job env
 
 
+def on_disk(source: str, rel: str) -> str:
+    """`rel` in the casing it has on this PC's disk, which is what the tarball carries.
+
+    cloud_jobs.json uses git's casing (what the web app's GitHub clone sees), but Windows folders can differ only
+    in case (PoBox and PoHillKing: git `Training`, disk `training`). Parts that do not exist yet stay as written.
+    """
+    current = ROOT / source
+    out = []
+    for part in pathlib.PurePosixPath(rel).parts:
+        names = os.listdir(current) if current.is_dir() else []
+        match = part if part in names else next((n for n in names if n.lower() == part.lower()), part)
+        out.append(match)
+        current = current / match
+    return "/".join(out) if out else rel
+
+
 def job_env(s, job, hours, run_id, self_stop) -> dict[str, str]:
     grace = int(job.get("timeout_grace_minutes", 20))
     return {
         "JOB_ID": job["id"],
         "RUN_ID": run_id,
         "REPO": job["repo"],
-        "CWD": job["cwd"],
-        "SETUP": job["setup"],
-        "COMMAND": job["command"].replace("{hours}", fmt_hours(hours)),
-        "ARTIFACT_DIRS": " ".join(job.get("artifacts", [])),
+        # The tarball unpacks as <source>/...; paths below are relative to it, in the case they have on disk.
+        "SOURCE": job["source"],
+        "CWD": on_disk(job["source"], job["cwd"]),
+        "SETUP": expand(job.get("setup", ""), hours, run_id),
+        "COMMAND": expand(job["command"], hours, run_id),
+        "ARTIFACT_DIRS": " ".join(on_disk(job["source"], rel) for rel in job.get("artifacts", [])),
         "BUCKET_URI": s.gcs_job_uri(run_id),
         "HOURS": fmt_hours(hours),
         "TIMEOUT_SECONDS": str(int(float(hours) * 3600) + grace * 60),
         "SYNC_SECONDS": str(s.sync_seconds),
         "SELF_STOP": "1" if self_stop else "0",
-        "STOP_FILE": job.get("stop_file", ""),
+        "STOP_FILE": on_disk(job["source"], job["stop_file"]) if job.get("stop_file") else "",
     }
+
+
+def expand(command, hours, run_id) -> str:
+    """Fill the {hours}, {minutes} and {run_id} placeholders (the same ones the web app fills)."""
+    return (
+        str(command)
+        .replace("{hours}", fmt_hours(hours))
+        .replace("{minutes}", str(int(float(hours) * 60)))
+        .replace("{run_id}", run_id)
+    )
 
 
 def env_file_text(env) -> str:
@@ -278,7 +324,7 @@ def instance_status(s):
 
 
 def resolve_image_family(s):
-    for family in s.cfg["defaults"]["image_families"]:
+    for family in s.image_families:
         if DRY_RUN:
             return family
         out = gcloud(
@@ -294,7 +340,7 @@ def resolve_image_family(s):
         if out.strip():
             print(f"[vm] image family {family} ({out.strip()})", flush=True)
             return family
-    raise Failed(f"none of {s.cfg['defaults']['image_families']} exist in {s.image_project}")
+    raise Failed(f"none of {s.image_families} exist in {s.image_project}")
 
 
 def create_args(s, zone, family):
@@ -317,13 +363,13 @@ def create_args(s, zone, family):
         family,
         "--image-project",
         s.image_project,
-        "--metadata=install-nvidia-driver=True",
+        *(["--metadata=install-nvidia-driver=True"] if s.device == "gpu" else []),
         "--boot-disk-size",
         s.boot_disk_size,
         "--boot-disk-type",
         s.boot_disk_type,
         "--scopes=cloud-platform",
-        "--labels=app=po-rl",
+        f"--labels=app=po-rl,po-device={s.device}",
         "--quiet",
     ]
 
@@ -377,7 +423,7 @@ def ensure_vm(s, wait=True):
     errors = []
     for zone in s.zones:
         s.zone = zone
-        print(f"[vm] creating {s.instance} ({s.machine_type}, Spot L4) in {zone}", flush=True)
+        print(f"[vm] creating {s.instance} ({s.machine_type}, Spot {s.device.upper()}) in {zone}", flush=True)
         try:
             gcloud(*create_args(s, zone, family), capture=False)
         except Failed as exc:
@@ -388,7 +434,7 @@ def ensure_vm(s, wait=True):
             wait_ssh(s)
         return
     raise Failed(
-        "no zone had Spot L4 capacity ("
+        f"no zone had Spot {s.machine_type} capacity ("
         + "; ".join(errors)
         + "). Try another region with --zone, or request quota with `quota`."
     )
@@ -439,8 +485,8 @@ def prepare_vm(s):
             s.project,
             "--quiet",
         )
-    print("[vm] bootstrap (driver check, EGL, uv)", flush=True)
-    ssh(s, "bash /tmp/po-bootstrap.sh", capture=False)
+    print(f"[vm] bootstrap ({'driver check, ' if s.device == 'gpu' else ''}EGL, uv)", flush=True)
+    ssh(s, f"PO_DEVICE={s.device} bash /tmp/po-bootstrap.sh", capture=False)
 
 
 # --------------------------------------------------------------------------- commands
@@ -454,7 +500,8 @@ def cmd_doctor(s, args):
     accounts = [a for a in gcloud_value("auth", "list", "--format=value(account)").splitlines() if a]
     print(f"account : {', '.join(accounts) if accounts else 'NONE - run: gcloud auth login'}")
     print(f"project : {s.project}")
-    print(f"instance: {s.instance}")
+    print(f"device  : {s.device} (gpu jobs {'enabled' if s.gpu_enabled else 'OFF: ' + s.gpu_note})")
+    print(f"instance: {s.instance} ({s.machine_type})")
     print(f"bucket  : {s.bucket}")
     zone, status = instance_status(s)
     print(f"vm      : {status} in {zone or '-'}")
@@ -465,7 +512,7 @@ def cmd_doctor(s, args):
     print("\njobs:")
     for job in s.cfg["jobs"]:
         mark = "ok     " if (ROOT / job["source"]).is_dir() else "MISSING"
-        print(f"  {job['id']:<12} {job['repo']:<14} {mark} ({job['cwd']})")
+        print(f"  {job['id']:<20} {job.get('device', 'gpu'):<4} {job['repo']:<14} {mark} ({job['cwd']})")
     print(f"\nlocal tools: python {sys.version.split()[0]}, tar {shutil.which('tar') or 'MISSING'}")
     return 0
 
@@ -643,6 +690,12 @@ def cmd_run(s, args):
     jobs = [s.job(job_id) for job_id in args.job]
     if len(jobs) > 1 and not args.wait:
         raise Failed("several --job values run one after another; add --wait")
+    devices = {job.get("device", "gpu") for job in jobs}
+    if len(devices) > 1:
+        raise Failed("CPU and GPU jobs run on different VMs; run them separately")
+    s.use_device(devices.pop())
+    if s.device == "gpu" and not s.gpu_enabled and not DRY_RUN:
+        raise Failed(f"GPU jobs are switched off ({s.gpu_note}); train on the PC or set defaults.gpu_enabled")
 
     ensure_bucket(s)
     ensure_vm(s)
@@ -667,19 +720,20 @@ def cmd_run(s, args):
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="gcp_queue.py",
-        description="Run the Po MuJoCo Warp trainings on a Google Cloud Spot L4 VM.",
+        description="Run Po trainings on a Google Cloud Spot VM (CPU or GPU profile from cloud_jobs.json).",
         epilog="Runbook: docs/gcp-training.md. Job catalog: scripts/gcp/cloud_jobs.json.",
     )
     parser.add_argument("--project", help="GCP project (default: gcloud config core/project)")
-    parser.add_argument("--zone", help="zone (default: try us-east4-a/b/c)")
+    parser.add_argument("--device", choices=("cpu", "gpu"), help="VM profile for up/down/status (run: the job's)")
+    parser.add_argument("--zone", help="zone (default: the profile's zones, in order)")
     parser.add_argument("--instance", help="VM name (default: defaults.instance)")
-    parser.add_argument("--machine-type", help="default g2-standard-8 = 1x NVIDIA L4")
-    parser.add_argument("--bucket", help="GCS bucket name (default: <project>-po-rl-runs)")
+    parser.add_argument("--machine-type", help="default: the profile's first machine type")
+    parser.add_argument("--bucket", help="GCS bucket name (default: defaults.bucket)")
     parser.add_argument("--dry-run", action="store_true", help="print the commands, touch nothing")
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("doctor", help="what is installed, logged in and provisioned")
-    quota = sub.add_parser("quota", help="L4 GPU quota per region")
+    quota = sub.add_parser("quota", help="CPU and L4 GPU quota per region")
     quota.add_argument("--region", action="append", help="repeatable; default the bucket region")
     sub.add_parser("up", help="create or start the runner VM")
     sub.add_parser("down", help="stop the runner VM")

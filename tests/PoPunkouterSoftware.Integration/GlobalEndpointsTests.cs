@@ -169,7 +169,47 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         queue!.CloudJobs.Should().NotBeEmpty();
         queue.CloudJobs.Should().OnlyContain(j => j.Id.Length > 0 && !string.IsNullOrEmpty(j.Command));
         queue.LocalTrainingAvailable.Should().BeFalse("Testing environment must not expose local training");
-        queue.CloudProject.Should().NotBeNullOrWhiteSpace();
+        queue.CloudProject.Should().Be("po-rl-training-7106");
+        queue.CloudJobs.Should().Contain(j => j.Device == "cpu", "the project has CPU quota, so at least one job can launch");
+        queue.CloudSettings!.Profiles.Keys.Should().Contain(["cpu", "gpu"]);
+        queue.Discovered.Should().NotBeEmpty("the crawl scans the repos for trainers");
+    }
+
+    [Fact]
+    public async Task TrainCloud_CpuDryRun_ShowsACpuSpotVmThatClonesTheUniteRepo()
+    {
+        using var client = SignedIn(app);
+        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
+
+        var resp = await client.PostAsJsonAsync(
+            "/api/global/train/cloud",
+            new CloudTrainRequest { Action = "run", JobId = "boxunreal_stand_cpu", Hours = 1, Dry = true },
+            GlobalJsonContext.Default.CloudTrainRequest);
+
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var result = await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainActionResponse);
+        result!.Ok.Should().BeTrue();
+        result.Output.Should().Contain("Spot CPU").And.Contain("c2d-highcpu-8").And.Contain("ubuntu-2204-lts");
+        result.Output.Should().Contain("PoPunkouterSoftware.git", "contract.py checks the UNITE lock beside the repo");
+        result.Output.Should().Contain("--minutes 60");
+        result.Output.Should().NotContain("nvidia-smi");
+    }
+
+    [Fact]
+    public async Task TrainCloud_GpuJob_IsRefusedWhileThereIsNoGpuQuota()
+    {
+        using var client = SignedIn(app);
+        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
+
+        var resp = await client.PostAsJsonAsync(
+            "/api/global/train/cloud",
+            new CloudTrainRequest { Action = "run", JobId = "bball_queue", Hours = 1, Dry = false },
+            GlobalJsonContext.Default.CloudTrainRequest);
+
+        resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var result = await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainActionResponse);
+        result!.Ok.Should().BeFalse();
+        result.Output.Should().Contain("GPU").And.Contain("locally");
     }
 
     [Fact]

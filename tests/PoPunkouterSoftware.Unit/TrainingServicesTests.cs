@@ -71,38 +71,122 @@ public sealed class TrainingServicesTests
         error.Should().Contain("evil_injected_job");
     }
 
+    private static readonly GlobalCloudJobDto SampleCpuJob = new()
+    {
+        Id = "boxunreal_stand_cpu",
+        Repo = "PoBoxUnreal",
+        Source = "PoBoxUnreal",
+        ExtraRepos = ["PoPunkouterSoftware/docs/unite"],
+        Device = "cpu",
+        Cwd = ".",
+        Setup = "uv run python training/contract.py --check",
+        Command = "uv run python training/ppo.py --run cloud_{run_id} --minutes {minutes} --resume",
+        Hours = 6,
+        TimeoutGraceMinutes = 15,
+        SelfLimiting = true,
+        Artifacts = ["training/runs"],
+    };
+
+    private static readonly GlobalCloudProfileDto CpuProfile = new()
+    {
+        MachineTypes = ["c2d-highcpu-8"],
+        Zones = ["us-central1-a"],
+        ImageFamilies = ["ubuntu-2204-lts"],
+        ImageProject = "ubuntu-os-cloud",
+        BootDiskSize = "50GB",
+    };
+
+    private static readonly GlobalCloudProfileDto GpuProfile = new()
+    {
+        MachineTypes = ["g2-standard-8"],
+        Zones = ["us-central1-a"],
+        ImageFamilies = ["common-cu129-ubuntu-2204-nvidia-580"],
+        ImageProject = "deeplearning-platform-release",
+        BootDiskSize = "150GB",
+    };
+
     [Fact]
-    public void BuildStartupScript_SubstitutesHoursAndRedactsTokenOnDryRun()
+    public void BuildStartupScript_GpuJob_WaitsForTheDriverAndClonesWithoutAToken()
     {
         var script = TrainingPayloadBuilder.BuildGcpStartupScript(
             SampleCloudJob,
             "bball_queue_20261129_120000",
             hours: 4.5,
-            bucketUri: "gs://demo-po-rl-runs/jobs/bball_queue_20261129_120000",
-            githubToken: "ghp_super_secret_token",
-            redactToken: true);
+            bucketUri: "gs://demo-jobs/jobs/bball_queue_20261129_120000");
 
         script.Should().Contain("streetball.queue --hours 4.5");
-        script.Should().Contain("sim/runs docs");
-        script.Should().Contain("sudo shutdown -h +1");
-        script.Should().NotContain("ghp_super_secret_token");
+        script.Should().Contain("'sim/runs' 'docs'");
+        script.Should().Contain("nvidia-smi");
+        script.Should().Contain("https://github.com/punkouter27/PoBasketball.git");
+        script.Should().NotContain("x-access-token", "the Po repos are public, so no secret goes into VM metadata");
+        script.Should().Contain("gcloud compute instances delete \"$VM_NAME\"");
+        script.Should().NotContain("\r", "the VM runs it with bash");
     }
 
     [Fact]
-    public void BuildCreateInstanceJson_ConfiguresSpotL4WithMaxDuration()
+    public void BuildStartupScript_CpuJob_ClonesTheExtraRepoAndFillsPlaceholders()
+    {
+        var script = TrainingPayloadBuilder.BuildGcpStartupScript(
+            SampleCpuJob,
+            "boxunreal_stand_cpu_20261130_080000",
+            hours: 2,
+            bucketUri: "gs://demo-jobs/jobs/boxunreal_stand_cpu_20261130_080000");
+
+        script.Should().NotContain("nvidia-smi", "a CPU VM has no GPU to wait for");
+        script.Should().Contain("https://github.com/punkouter27/PoBoxUnreal.git");
+        script.Should().Contain("'https://github.com/punkouter27/PoPunkouterSoftware.git' \"$WORKDIR/PoPunkouterSoftware\"");
+        script.Should().Contain("--run cloud_boxunreal_stand_cpu_20261130_080000 --minutes 120");
+        script.Should().Contain("|| finish 93 \"setup failed\"");
+    }
+
+    [Fact]
+    public void ExpandCommand_ReplacesEveryPlaceholder()
+    {
+        TrainingPayloadBuilder.ExpandCommand("a {hours} b {minutes} c {run_id}", "r1", 1.5)
+            .Should().Be("a 1.5 b 90 c r1");
+    }
+
+    [Fact]
+    public void BuildCreateInstanceJson_CpuJob_IsASpotVmThatDeletesItselfWithoutGpu()
     {
         var json = TrainingPayloadBuilder.BuildCreateInstanceJson(
-            "us-east4-a",
-            "po-rl-runner",
-            "#!/usr/bin/env bash\necho hi",
-            maxRunDurationSeconds: 25200);
+            "us-central1-a", "po-rl-box-1", "c2d-highcpu-8", CpuProfile, SampleCpuJob, "run_1", "#!/bin/bash", 25200);
+
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        root.GetProperty("machineType").GetString().Should().EndWith("/c2d-highcpu-8");
+        root.TryGetProperty("guestAccelerators", out _).Should().BeFalse();
+        var scheduling = root.GetProperty("scheduling");
+        scheduling.GetProperty("provisioningModel").GetString().Should().Be("SPOT");
+        scheduling.GetProperty("instanceTerminationAction").GetString().Should().Be("DELETE");
+        scheduling.GetProperty("maxRunDuration").GetProperty("seconds").GetString().Should().Be("25200");
+        root.GetProperty("disks")[0].GetProperty("initializeParams").GetProperty("sourceImage").GetString()
+            .Should().Be("projects/ubuntu-os-cloud/global/images/family/ubuntu-2204-lts");
+        root.GetProperty("labels").GetProperty("po-device").GetString().Should().Be("cpu");
+        root.GetProperty("labels").GetProperty("purpose").GetString().Should().Be("rl-training");
+        root.GetProperty("metadata").GetProperty("items").GetRawText().Should().NotContain("install-nvidia-driver");
+    }
+
+    [Fact]
+    public void BuildCreateInstanceJson_GpuJob_UsesTheDeepLearningImageAndDriverMetadata()
+    {
+        var json = TrainingPayloadBuilder.BuildCreateInstanceJson(
+            "us-central1-a", "po-rl-bball-1", "g2-standard-8", GpuProfile, SampleCloudJob, "run_1", "#!/bin/bash", 3600);
 
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         root.GetProperty("machineType").GetString().Should().EndWith("/g2-standard-8");
-        root.GetProperty("scheduling").GetProperty("provisioningModel").GetString().Should().Be("SPOT");
-        root.GetProperty("scheduling").GetProperty("instanceTerminationAction").GetString().Should().Be("STOP");
-        root.GetProperty("scheduling").GetProperty("maxRunDuration").GetProperty("seconds").GetString().Should().Be("25200");
-        root.GetProperty("guestAccelerators")[0].GetProperty("acceleratorType").GetString().Should().EndWith("/nvidia-l4");
+        root.GetProperty("scheduling").GetProperty("onHostMaintenance").GetString().Should().Be("TERMINATE");
+        root.GetProperty("metadata").GetProperty("items").GetRawText().Should().Contain("install-nvidia-driver");
+        root.GetProperty("labels").GetProperty("po-device").GetString().Should().Be("gpu");
+    }
+
+    [Fact]
+    public void InstanceName_IsAValidComputeEngineName()
+    {
+        var name = TrainingPayloadBuilder.InstanceName(SampleCpuJob, new DateTimeOffset(2026, 11, 30, 8, 5, 9, TimeSpan.Zero));
+
+        name.Should().Be("po-rl-boxunreal-stand-cpu-261130-080509");
+        name.Should().MatchRegex("^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$");
     }
 }

@@ -7,13 +7,11 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
-/// Pure, no-I/O builders for local training queue JSON and Google Cloud Spot L4 VM payloads.
+/// Pure, no-I/O builders for local training queue JSON and Google Cloud Spot VM (CPU or GPU) payloads.
 /// Shared by the API services and tested directly by the Unit tier.
 /// </summary>
 public static class TrainingPayloadBuilder
 {
-    public const string DefaultMachineType = "g2-standard-8";
-    public const string DefaultImageFamily = "projects/deeplearning-platform-release/global/images/family/common-cu130-ubuntu-2204";
     public const string GitHubOwner = "punkouter27";
 
     /// <summary>
@@ -87,32 +85,44 @@ public static class TrainingPayloadBuilder
     }
 
     /// <summary>
-    /// Builds the self-contained Linux startup script run on the Spot L4 VM: waits for NVIDIA driver,
-    /// installs EGL + uv, clones the repo from GitHub, runs setup + trainer, rsyncs artifacts to GCS
-    /// every 5 minutes, writes SUMMARY.txt, and shuts the VM down.
+    /// Builds the self-contained Linux startup script a training VM runs once at boot: (GPU only) waits for the
+    /// NVIDIA driver, installs EGL + uv, clones the job's public GitHub repo plus its <c>extra_repos</c> side by
+    /// side, runs setup then the trainer under a hard time limit, rsyncs the artifact folders to Cloud Storage every
+    /// 5 minutes, writes SUMMARY.txt, and deletes its own VM (falling back to a shutdown).
     /// </summary>
-    public static string BuildGcpStartupScript(
-        GlobalCloudJobDto job,
-        string runId,
-        double hours,
-        string bucketUri,
-        string? githubToken,
-        bool redactToken)
+    public static string BuildGcpStartupScript(GlobalCloudJobDto job, string runId, double hours, string bucketUri)
     {
-        var repo = string.IsNullOrWhiteSpace(job.Repo) ? job.Source ?? "" : job.Repo;
+        var repo = RepoName(job);
+        var gpu = IsGpu(job);
+        var device = gpu ? "gpu" : "cpu";
         var hoursStr = hours.ToString("0.##", CultureInfo.InvariantCulture);
-        var command = (job.Command ?? "").Replace("{hours}", hoursStr, StringComparison.Ordinal);
+        var command = ExpandCommand(job.Command, runId, hours);
+        var setup = ExpandCommand(job.Setup, runId, hours);
         var graceMin = job.TimeoutGraceMinutes ?? 25;
         var timeoutSeconds = (int)Math.Ceiling(hours * 3600) + graceMin * 60;
-        var artifacts = job.Artifacts is { Count: > 0 } list ? string.Join(' ', list) : "";
-        var cloneUrl = !string.IsNullOrWhiteSpace(githubToken) && !redactToken
-            ? $"https://x-access-token:{githubToken}@github.com/{GitHubOwner}/{repo}.git"
-            : $"https://github.com/{GitHubOwner}/{repo}.git";
+        var artifacts = job.Artifacts is { Count: > 0 } list ? string.Join(' ', list.Select(ShellQuote)) : "";
+        var cwd = string.IsNullOrWhiteSpace(job.Cwd) ? "." : job.Cwd;
 
-        return $$"""
+        var extraClones = new StringBuilder();
+        foreach (var extra in ExtraRepoNames(job, repo))
+        {
+            extraClones.Append(CultureInfo.InvariantCulture, $"log \"Cloning {extra} beside it\"\n");
+            extraClones.Append(CultureInfo.InvariantCulture,
+                $"git clone --depth 1 {ShellQuote($"https://github.com/{GitHubOwner}/{extra}.git")} \"$WORKDIR/{extra}\" >>\"$LOG\" 2>&1 || finish 91 \"git clone {extra} failed\"\n");
+        }
+
+        var deviceCheck = gpu
+            ? "for _ in $(seq 1 60); do\n  command -v nvidia-smi >/dev/null 2>&1 && break\n  sleep 10\ndone\n"
+              + "log \"GPU: $(nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader 2>/dev/null | head -n1)\"\n"
+            : "log \"CPU: $(nproc) vCPU, $(free -g | awk '/Mem:/{print $2}') GB RAM\"\n";
+
+        var script = new StringBuilder();
+        script.Append(CultureInfo.InvariantCulture, $$"""
             #!/usr/bin/env bash
+            # Po RL cloud job {{job.Id}} ({{device}}), run {{runId}}. Written by PoPunkouterSoftware.
             set -uo pipefail
-            export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+            export HOME=/root
+            export PATH="$HOME/.local/bin:/usr/local/bin:/snap/bin:$PATH"
             export MUJOCO_GL=egl
             export PYOPENGL_PLATFORM=egl
             export WARP_CACHE_PATH="/opt/po/cache/warp"
@@ -125,85 +135,134 @@ public static class TrainingPayloadBuilder
             BUCKET_URI="{{bucketUri}}"
             START_EPOCH=$(date +%s)
             STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            md() { curl -sf -H 'Metadata-Flavor: Google' "http://metadata.google.internal/computeMetadata/v1/instance/$1"; }
+            VM_NAME=$(md name)
+            VM_ZONE=$(md zone | awk -F/ '{print $NF}')
+            SYNC_PID=""
 
             log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$PROGRESS"; }
 
-            for _ in $(seq 1 60); do
-              command -v nvidia-smi >/dev/null 2>&1 && break
-              sleep 10
-            done
-            log "GPU: $(nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader 2>/dev/null | head -n1)"
+            sync_once() {
+              for rel in {{artifacts}}; do
+                [ -e "$WORKDIR/{{repo}}/$rel" ] || continue
+                gcloud storage rsync --recursive --quiet "$WORKDIR/{{repo}}/$rel" "$BUCKET_URI/$rel" >/dev/null 2>&1 || true
+              done
+              gcloud storage cp --quiet "$PROGRESS" "$BUCKET_URI/progress.log" >/dev/null 2>&1 || true
+              [ -f "$LOG" ] && gcloud storage cp --quiet "$LOG" "$BUCKET_URI/train.log" >/dev/null 2>&1 || true
+            }
+
+            self_delete() {
+              gcloud compute instances delete "$VM_NAME" --zone "$VM_ZONE" --quiet >/dev/null 2>&1 || shutdown -h now
+            }
+
+            finish() {
+              local rc="$1"; shift
+              [ -n "$SYNC_PID" ] && kill "$SYNC_PID" 2>/dev/null
+              log "$* (exit $rc)"
+              sync_once
+              {
+                echo "job       : {{job.Id}}"
+                echo "run       : {{runId}}"
+                echo "repo      : {{repo}} ({{cwd}})"
+                echo "device    : {{device}} on $VM_NAME ($VM_ZONE)"
+                echo "exit code : $rc"
+                echo "result    : $*"
+                echo "started   : $STARTED"
+                echo "ended     : $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+                echo "seconds   : $(( $(date +%s) - START_EPOCH ))"
+                echo "bucket    : $BUCKET_URI"
+              } > "$WORKDIR/SUMMARY.txt"
+              gcloud storage cp --quiet "$WORKDIR/SUMMARY.txt" "$BUCKET_URI/SUMMARY.txt" >/dev/null 2>&1 || true
+              self_delete
+              exit "$rc"
+            }
+
+            # Runs once: a VM booted again after its run ended must not train on top of it.
+            if gcloud storage ls "$BUCKET_URI/SUMMARY.txt" >/dev/null 2>&1; then
+              self_delete
+              exit 0
+            fi
+
+            """);
+        script.Append(deviceCheck);
+        script.Append(CultureInfo.InvariantCulture, $$"""
 
             apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
               libegl1 libgl1 libglib2.0-0 libegl1-mesa-dev libgles2-mesa-dev git curl rsync >/dev/null 2>&1
             if ! command -v uv >/dev/null 2>&1; then
-              curl -LsSf https://astral.sh/uv/install.sh | sh
+              curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1
               export PATH="$HOME/.local/bin:$PATH"
             fi
+            command -v uv >/dev/null 2>&1 || finish 92 "uv install failed"
 
             log "Cloning {{repo}} from GitHub"
-            git clone --depth 1 {{ShellQuote(cloneUrl)}} "$WORKDIR/repo" >>"$LOG" 2>&1
-            CLONE_RC=$?
-            if [ "$CLONE_RC" -ne 0 ]; then
-              log "git clone failed ($CLONE_RC)"
-              gcloud storage cp --quiet "$PROGRESS" "$BUCKET_URI/progress.log" >/dev/null 2>&1 || true
-              sudo shutdown -h +1 >/dev/null 2>&1
-              exit "$CLONE_RC"
-            fi
+            git clone --depth 1 {{ShellQuote($"https://github.com/{GitHubOwner}/{repo}.git")}} "$WORKDIR/{{repo}}" >>"$LOG" 2>&1 || finish 91 "git clone {{repo}} failed"
 
-            sync_once() {
-              for rel in {{artifacts}}; do
-                [ -e "$WORKDIR/repo/$rel" ] || continue
-                gcloud storage rsync --recursive --quiet "$WORKDIR/repo/$rel" "$BUCKET_URI/$rel" >/dev/null 2>&1 || true
-              done
-              gcloud storage cp --quiet "$PROGRESS" "$BUCKET_URI/progress.log" >/dev/null 2>&1 || true
-              [ -f "$LOG" ] && gcloud storage cp --quiet "$LOG" "$BUCKET_URI/runner.log" >/dev/null 2>&1 || true
-            }
+            """);
+        script.Append(extraClones);
+        script.Append(CultureInfo.InvariantCulture, $$"""
+            log "{{repo}} at $(git -C "$WORKDIR/{{repo}}" rev-parse --short HEAD)"
 
             ( while :; do sleep 300; sync_once; done ) &
             SYNC_PID=$!
-            trap 'kill $SYNC_PID 2>/dev/null || true' EXIT
 
-            cd "$WORKDIR/repo/{{job.Cwd}}" || { log "cwd {{job.Cwd}} missing"; sync_once; sudo shutdown -h +1; exit 90; }
+            cd "$WORKDIR/{{repo}}/{{cwd}}" || finish 90 "cwd {{cwd}} missing"
 
-            if [ -n {{ShellQuote(job.Setup ?? "")}} ]; then
+            if [ -n {{ShellQuote(setup)}} ]; then
               log "Running setup"
-              bash -lc {{ShellQuote(job.Setup ?? "")}} >>"$LOG" 2>&1
+              bash -lc {{ShellQuote(setup)}} >>"$LOG" 2>&1 || finish 93 "setup failed"
             fi
 
             log "Starting trainer ({{job.Id}}, budget {{hoursStr}}h)"
             timeout -s INT -k 180 {{timeoutSeconds}} bash -lc {{ShellQuote(command)}} >>"$LOG" 2>&1
             RC=$?
+            if [ "$RC" -eq 0 ]; then finish 0 "finished"; fi
+            if [ "$RC" -eq 124 ]; then finish 0 "stopped at the time limit"; fi
+            finish "$RC" "trainer failed"
 
-            kill $SYNC_PID 2>/dev/null || true
-            sync_once
-            SECONDS_RAN=$(( $(date +%s) - START_EPOCH ))
-            {
-              echo "job       : {{job.Id}}"
-              echo "run       : {{runId}}"
-              echo "repo      : {{repo}} ({{job.Cwd}})"
-              echo "exit code : $RC"
-              echo "started   : $STARTED"
-              echo "ended     : $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-              echo "seconds   : $SECONDS_RAN"
-              echo "bucket    : $BUCKET_URI"
-            } > "$WORKDIR/SUMMARY.txt"
-            gcloud storage cp --quiet "$WORKDIR/SUMMARY.txt" "$BUCKET_URI/SUMMARY.txt" >/dev/null 2>&1 || true
-            log "Finished (exit $RC) after ${SECONDS_RAN}s — shutting down VM"
-            sudo shutdown -h +1 >/dev/null 2>&1
-            """;
+            """);
+        return script.ToString().Replace("\r\n", "\n", StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The Compute Engine <c>instances.insert</c> body for one training run: a Spot VM of the profile's machine
+    /// type that is deleted (not stopped) on reclaim or when <paramref name="maxRunDurationSeconds"/> runs out, so
+    /// nothing keeps billing. GPU profiles use accelerator-optimised machine types (g2 = 1x L4), whose GPU comes
+    /// with the machine type, plus the driver-install metadata.
+    /// </summary>
     public static string BuildCreateInstanceJson(
         string zone,
         string instanceName,
+        string machineType,
+        GlobalCloudProfileDto profile,
+        GlobalCloudJobDto job,
+        string runId,
         string startupScript,
         int maxRunDurationSeconds)
     {
+        var gpu = IsGpu(job);
+        var family = profile.ImageFamilies.FirstOrDefault() ?? (gpu ? "common-cu129-ubuntu-2204-nvidia-580" : "ubuntu-2204-lts");
+        var imageProject = profile.ImageProject ?? (gpu ? "deeplearning-platform-release" : "ubuntu-os-cloud");
+        var diskGb = new string((profile.BootDiskSize ?? "").Where(char.IsAsciiDigit).ToArray());
+
+        var metadata = new JsonArray { new JsonObject { ["key"] = "startup-script", ["value"] = startupScript } };
+        if (gpu)
+            metadata.Add(new JsonObject { ["key"] = "install-nvidia-driver", ["value"] = "True" });
+
+        var scheduling = new JsonObject
+        {
+            ["automaticRestart"] = false,
+            ["provisioningModel"] = "SPOT",
+            ["instanceTerminationAction"] = "DELETE",
+            ["maxRunDuration"] = new JsonObject { ["seconds"] = maxRunDurationSeconds.ToString(CultureInfo.InvariantCulture) },
+        };
+        if (gpu)
+            scheduling["onHostMaintenance"] = "TERMINATE";
+
         var payload = new JsonObject
         {
             ["name"] = instanceName,
-            ["machineType"] = $"zones/{zone}/machineTypes/{DefaultMachineType}",
+            ["machineType"] = $"zones/{zone}/machineTypes/{machineType}",
             ["disks"] = new JsonArray
             {
                 new JsonObject
@@ -212,18 +271,10 @@ public static class TrainingPayloadBuilder
                     ["autoDelete"] = true,
                     ["initializeParams"] = new JsonObject
                     {
-                        ["sourceImage"] = DefaultImageFamily,
-                        ["diskSizeGb"] = "150",
+                        ["sourceImage"] = $"projects/{imageProject}/global/images/family/{family}",
+                        ["diskSizeGb"] = diskGb.Length > 0 ? diskGb : (gpu ? "150" : "50"),
                         ["diskType"] = $"zones/{zone}/diskTypes/pd-balanced",
                     },
-                },
-            },
-            ["guestAccelerators"] = new JsonArray
-            {
-                new JsonObject
-                {
-                    ["acceleratorType"] = $"zones/{zone}/acceleratorTypes/nvidia-l4",
-                    ["acceleratorCount"] = 1,
                 },
             },
             ["networkInterfaces"] = new JsonArray
@@ -237,39 +288,66 @@ public static class TrainingPayloadBuilder
                     },
                 },
             },
-            ["scheduling"] = new JsonObject
-            {
-                ["onHostMaintenance"] = "TERMINATE",
-                ["automaticRestart"] = false,
-                ["provisioningModel"] = "SPOT",
-                ["instanceTerminationAction"] = "STOP",
-                ["maxRunDuration"] = new JsonObject { ["seconds"] = maxRunDurationSeconds.ToString(CultureInfo.InvariantCulture) },
-            },
+            ["scheduling"] = scheduling,
             ["serviceAccounts"] = new JsonArray
             {
                 new JsonObject
                 {
                     ["email"] = "default",
-                    ["scopes"] = new JsonArray { "https://www.googleapis.com/auth/devstorage.read_write" },
+                    // cloud-platform: the VM writes to the bucket and deletes itself when the run ends.
+                    ["scopes"] = new JsonArray { "https://www.googleapis.com/auth/cloud-platform" },
                 },
             },
-            ["metadata"] = new JsonObject
-            {
-                ["items"] = new JsonArray
-                {
-                    new JsonObject { ["key"] = "install-nvidia-driver", ["value"] = "True" },
-                    new JsonObject { ["key"] = "startup-script", ["value"] = startupScript },
-                },
-            },
+            ["metadata"] = new JsonObject { ["items"] = metadata },
             ["labels"] = new JsonObject
             {
                 ["app"] = "popunkoutersoftware",
                 ["purpose"] = "rl-training",
+                ["po-device"] = gpu ? "gpu" : "cpu",
+                ["po-job"] = LabelValue(job.Id),
+                ["po-run"] = LabelValue(runId),
             },
         };
 
         return payload.ToJsonString();
     }
+
+    /// <summary>A VM name for one run: lowercase, starts with a letter, at most 63 characters.</summary>
+    public static string InstanceName(GlobalCloudJobDto job, DateTimeOffset now)
+    {
+        var stem = LabelValue(job.Id).Replace('_', '-');
+        stem = stem[..Math.Min(stem.Length, 40)].Trim('-');
+        return $"po-rl-{stem}-{now.ToString("yyMMdd-HHmmss", CultureInfo.InvariantCulture)}";
+    }
+
+    public static bool IsGpu(GlobalCloudJobDto job) =>
+        !string.Equals(job.Device, "cpu", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The trainer command with <c>{hours}</c>, <c>{minutes}</c> and <c>{run_id}</c> filled in.</summary>
+    public static string ExpandCommand(string? command, string runId, double hours) =>
+        (command ?? "")
+            .Replace("{hours}", hours.ToString("0.##", CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("{minutes}", ((int)Math.Floor(hours * 60)).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("{run_id}", runId, StringComparison.Ordinal);
+
+    /// <summary>A Compute Engine label value: lowercase letters, digits, <c>_</c> and <c>-</c>, at most 63.</summary>
+    public static string LabelValue(string value)
+    {
+        var clean = new string(value.ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' ? c : '-').ToArray());
+        return clean[..Math.Min(63, clean.Length)];
+    }
+
+    private static string RepoName(GlobalCloudJobDto job) =>
+        SafeRepo(string.IsNullOrWhiteSpace(job.Repo) ? job.Source ?? "" : job.Repo);
+
+    private static IEnumerable<string> ExtraRepoNames(GlobalCloudJobDto job, string mainRepo) =>
+        (job.ExtraRepos ?? [])
+            .Select(e => SafeRepo(e.Replace('\\', '/').Split('/')[0]))
+            .Where(r => r.Length > 0 && !string.Equals(r, mainRepo, StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal);
+
+    private static string SafeRepo(string name) =>
+        new(name.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.').ToArray());
 
     public static double ClampHours(double hours) =>
         Math.Clamp(double.IsNaN(hours) || double.IsInfinity(hours) ? 1 : hours, 0.1, 24.0);

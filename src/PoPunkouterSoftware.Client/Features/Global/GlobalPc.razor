@@ -106,10 +106,11 @@
         </section>
 
         <section class="global-item">
-            <div class="text"><strong>Cloud GPU (Google Cloud)</strong></div>
+            <div class="text"><strong>Cloud runner VM (Google Cloud)</strong></div>
             <p class="global-note">
-                The rented GPU VM that cloud training jobs run on. It costs money while it is running, so stop it when a job has finished.
-                Jobs are sent from the <a href="/global/queue">Training queue</a>.
+                The rented CPU runner VM that <code>scripts/gcp/gcp_queue.py</code> ships this PC's working tree to. It costs money while it is
+                running, so stop it when a job has finished. The <a href="/global/queue">Training queue</a>'s "Train in cloud" uses its own VM per run,
+                which deletes itself.
             </p>
             <div class="global-actions">
                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => Cloud("status")'>Status</RadzenButton>

@@ -12,71 +12,66 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Api;
 
 /// <summary>
-/// Runs RL training on a Google Cloud Spot L4 GPU VM (<c>g2-standard-8</c>) and streams
-/// checkpoints to Cloud Storage — covered by free Google Cloud credits (no Vertex AI / Gemini
-/// endpoints are called).
+/// Runs RL training on Google Cloud Spot VMs: one VM per run, CPU or GPU as the job's <c>device</c> says
+/// (profiles in <c>scripts/gcp/cloud_jobs.json</c> <c>defaults</c>, carried into <c>queue.json</c>). The VM
+/// clones the job's public GitHub repo, trains, streams artifacts to Cloud Storage every 5 minutes and deletes
+/// itself. No Vertex AI / Gemini endpoints are called.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-///   <item>When <c>Gcp:ServiceAccountJson</c> is configured (Key Vault secret
-///     <c>PoPunkouterSoftware--Gcp--ServiceAccountJson</c>), calls the Compute Engine REST API
-///     directly from Azure or locally; the VM clones the repo from GitHub, runs the trainer,
-///     streams checkpoints to GCS, and stops itself when finished.</item>
-///   <item>When running locally without a service account key, falls back to
-///     <c>scripts/gcp/gcp_queue.py</c> using the local <c>gcloud</c> CLI login (which packs and
-///     uploads the local repo tree).</item>
+///   <item><c>gcp-api</c>: <c>Gcp:ServiceAccountJson</c> is configured (Key Vault secret
+///     <c>PoPunkouterSoftware--Gcp--ServiceAccountJson</c>, made by <c>scripts/setup-gcp-training.ps1</c>);
+///     works from Azure and locally.</item>
+///   <item><c>gcloud-login</c>: running locally (Development) without a key; the same REST calls use the
+///     owner's <c>gcloud auth print-access-token</c>.</item>
 ///   <item>Dry-run works in every mode without calling GCP or spending credits.</item>
+///   <item>GPU jobs do not launch while <c>gpu_enabled</c> is false (the project has no GPU quota).</item>
 /// </list>
 /// </remarks>
 public sealed class GcpTrainingService
 {
     public const string HttpClientName = "gcp-api";
-    private const string DefaultProject = "poredomedia-publishing";
-    private const string DefaultInstance = "po-rl-runner";
-    private const string DefaultMachineType = TrainingPayloadBuilder.DefaultMachineType;
-    private static readonly string[] DefaultZones = ["us-east4-a", "us-east4-b", "us-east4-c"];
+    public const string DefaultProject = "po-rl-training-7106";
+    private const string TrainingLabelFilter = "labels.purpose=rl-training";
 
     private readonly IHttpClientFactory _httpFactory;
     private readonly IConfiguration _config;
     private readonly IWebHostEnvironment _env;
     private readonly GlobalDataStore _store;
-    private readonly LocalTrainingService _local;
     private readonly ILogger<GcpTrainingService> _logger;
-    private readonly string? _gcpQueueScript;
+    private readonly Lazy<string?> _gcloud;
 
     public GcpTrainingService(
         IHttpClientFactory httpFactory,
         IConfiguration config,
         IWebHostEnvironment env,
         GlobalDataStore store,
-        LocalTrainingService local,
         ILogger<GcpTrainingService> logger)
     {
         _httpFactory = httpFactory;
         _config = config;
         _env = env;
         _store = store;
-        _local = local;
         _logger = logger;
-
-        var script = _local.RepoRoot is null ? null : Path.Combine(_local.RepoRoot, "scripts", "gcp", "gcp_queue.py");
-        _gcpQueueScript = script is not null && File.Exists(script) ? script : null;
+        _gcloud = new Lazy<string?>(FindGcloud);
     }
 
     private string? ServiceAccountJson => _config["Gcp:ServiceAccountJson"];
 
-    /// <summary>The configured GCP project id, or the default <c>poredomedia-publishing</c>.</summary>
-    public string ProjectId =>
-        !string.IsNullOrWhiteSpace(_config["Gcp:ProjectId"])
-            ? _config["Gcp:ProjectId"]!.Trim()
-            : TryReadProjectIdFromKey(ServiceAccountJson) ?? DefaultProject;
+    private GlobalCloudSettingsDto Settings => _store.LoadQueue().CloudSettings ?? new GlobalCloudSettingsDto();
 
-    /// <summary>How cloud training will execute on this host: <c>gcp-api</c>, <c>local-cli</c>, or <c>unconfigured</c>.</summary>
+    /// <summary><c>Gcp:ProjectId</c>, else <c>cloud_jobs.json</c>'s project, else the key's project, else the default.</summary>
+    public string ProjectId =>
+        FirstNonEmpty(_config["Gcp:ProjectId"], Settings.Project, TryReadProjectIdFromKey(ServiceAccountJson)) ?? DefaultProject;
+
+    private string Bucket => FirstNonEmpty(_config["Gcp:Bucket"], Settings.Bucket) ?? $"{ProjectId}-jobs";
+
+    /// <summary>How cloud training will execute on this host: <c>gcp-api</c>, <c>gcloud-login</c>, or <c>unconfigured</c>.</summary>
     public string Mode =>
         !string.IsNullOrWhiteSpace(ServiceAccountJson)
             ? "gcp-api"
-            : _env.IsDevelopment() && _gcpQueueScript is not null
-                ? "local-cli"
+            : _env.IsDevelopment() && _gcloud.Value is not null
+                ? "gcloud-login"
                 : "unconfigured";
 
     public async Task<TrainActionResponse> ExecuteAsync(CloudTrainRequest request, CancellationToken ct)
@@ -86,7 +81,7 @@ public sealed class GcpTrainingService
         {
             "run" => await RunJobAsync(request, ct),
             "status" => await GetStatusAsync(ct),
-            "stop" => await StopVmAsync(ct),
+            "stop" => await StopVmsAsync(request.JobId, ct),
             _ => new TrainActionResponse { Ok = false, Mode = Mode, Output = $"Unknown cloud action '{request.Action}'." },
         };
     }
@@ -94,30 +89,36 @@ public sealed class GcpTrainingService
     private async Task<TrainActionResponse> RunJobAsync(CloudTrainRequest request, CancellationToken ct)
     {
         var queue = _store.LoadQueue();
+        var settings = queue.CloudSettings ?? new GlobalCloudSettingsDto();
         var job = queue.CloudJobs.FirstOrDefault(j => string.Equals(j.Id, request.JobId, StringComparison.Ordinal));
         if (job is null)
-        {
-            return new TrainActionResponse
-            {
-                Ok = false,
-                Mode = Mode,
-                Output = $"Cloud job '{request.JobId}' is not in the catalog.",
-            };
-        }
+            return Fail($"Cloud job '{request.JobId}' is not in the catalog.");
 
-        var hours = TrainingPayloadBuilder.ClampHours(request.Hours ?? job.Hours ?? 6);
-        var runId = $"{job.Id}_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}";
-        var bucket = $"{ProjectId}-po-rl-runs";
-        var bucketUri = $"gs://{bucket}/jobs/{runId}";
+        var gpu = TrainingPayloadBuilder.IsGpu(job);
+        var device = gpu ? "gpu" : "cpu";
+        var profile = settings.Profiles.TryGetValue(device, out var p) ? p : DefaultProfile(gpu);
+        var maxHours = settings.MaxRunDurationHours ?? 24;
+        var hours = Math.Min(TrainingPayloadBuilder.ClampHours(request.Hours ?? job.Hours ?? 6), maxHours);
+        var now = DateTimeOffset.UtcNow;
+        var runId = $"{job.Id}_{now:yyyyMMdd_HHmmss}";
+        var bucketUri = $"gs://{Bucket}/jobs/{runId}";
+        var instance = TrainingPayloadBuilder.InstanceName(job, now);
+        var script = TrainingPayloadBuilder.BuildGcpStartupScript(job, runId, hours, bucketUri);
+        var maxSeconds = (int)Math.Ceiling((hours + 0.75) * 3600);
+        var gpuBlocked = gpu && !settings.GpuEnabled;
 
         if (request.Dry)
         {
-            var script = TrainingPayloadBuilder.BuildGcpStartupScript(job, runId, hours, bucketUri, githubToken: null, redactToken: true);
             var preview = new StringBuilder();
             preview.AppendLine(CultureInfo.InvariantCulture, $"DRY RUN — nothing started, $0 spent (mode: {Mode})");
+            if (gpuBlocked)
+                preview.AppendLine(CultureInfo.InvariantCulture, $"NOTE    : a real run is refused: {settings.GpuNote ?? "GPU quota is 0."}");
             preview.AppendLine(CultureInfo.InvariantCulture, $"Project : {ProjectId}");
-            preview.AppendLine(CultureInfo.InvariantCulture, $"VM      : {DefaultInstance} ({DefaultMachineType}, Spot 1x NVIDIA L4, zones: {string.Join(", ", DefaultZones)})");
-            preview.AppendLine(CultureInfo.InvariantCulture, $"Job     : {job.Id} ({job.Repo ?? job.Source}) for {hours:0.##} h");
+            preview.AppendLine(CultureInfo.InvariantCulture, $"VM      : {instance} — Spot {device.ToUpperInvariant()}, first free of {string.Join(" / ", profile.MachineTypes)} in {string.Join(", ", profile.Zones)}");
+            preview.AppendLine(CultureInfo.InvariantCulture, $"Image   : {profile.ImageProject}/{profile.ImageFamilies.FirstOrDefault()}");
+            preview.AppendLine(CultureInfo.InvariantCulture, $"Job     : {job.Id} ({job.Repo ?? job.Source}) for {hours:0.##} h, VM deleted after {maxSeconds / 3600.0:0.##} h at most");
+            if (profile.ApproxUsdPerHour is { } usd)
+                preview.AppendLine(CultureInfo.InvariantCulture, $"Cost    : ~${usd * hours:0.00} ({usd:0.00} $/h, Billing → Reports is the truth)");
             preview.AppendLine(CultureInfo.InvariantCulture, $"Bucket  : {bucketUri}");
             preview.AppendLine();
             preview.AppendLine("--- VM startup-script ---");
@@ -125,302 +126,201 @@ public sealed class GcpTrainingService
             return new TrainActionResponse { Ok = true, Mode = Mode, RunId = runId, Output = preview.ToString() };
         }
 
-        if (Mode == "gcp-api")
-            return await StartViaGcpApiAsync(job, runId, hours, bucket, bucketUri, ct);
-
-        if (Mode == "local-cli")
-            return RunLocalGcpCli("run", job.Id, hours, dry: false);
-
-        return new TrainActionResponse
+        if (gpuBlocked)
         {
-            Ok = false,
-            Mode = "unconfigured",
-            Output =
-                "Google Cloud training from Azure needs a GCP Service Account key in Key Vault (kv-poshared2).\n" +
-                "Run once on your PC:\n" +
-                "  pwsh ./scripts/setup-gcp-training.ps1 -ProjectId " + ProjectId + "\n" +
-                "This creates a least-privilege Compute + Storage service account (covered by your free GCP credits) " +
-                "and stores PoPunkouterSoftware--Gcp--ServiceAccountJson in kv-poshared2.",
-        };
+            return Fail(
+                $"{job.Id} needs a GPU VM, and GPU training in Google Cloud is switched off: {settings.GpuNote ?? "the project has no GPU quota."}\n" +
+                "Train it locally instead, or set defaults.gpu_enabled = true in scripts/gcp/cloud_jobs.json once GPU quota is granted.");
+        }
+
+        if (Mode == "unconfigured")
+            return Unconfigured();
+
+        try
+        {
+            var token = await GetAccessTokenAsync(ct);
+            await EnsureBucketAsync(token, settings.BucketLocation ?? "us-central1", ct);
+
+            var active = (await ListTrainingVmsAsync(token, ct)).Where(v => v.IsActive).ToList();
+            if (active.FirstOrDefault(v => v.Job == TrainingPayloadBuilder.LabelValue(job.Id)) is { } same)
+                return Fail($"{job.Id} is already running on {same.Name} ({same.Zone}, {same.Status}). Stop it first or wait for it to finish.");
+
+            var errors = new List<string>();
+            foreach (var machine in profile.MachineTypes)
+            {
+                foreach (var zone in profile.Zones)
+                {
+                    var body = TrainingPayloadBuilder.BuildCreateInstanceJson(zone, instance, machine, profile, job, runId, script, maxSeconds);
+                    var url = $"https://compute.googleapis.com/compute/v1/projects/{ProjectId}/zones/{zone}/instances";
+                    using var resp = await SendGcpAsync(HttpMethod.Post, url, token, body, ct);
+                    if (resp.IsSuccessStatusCode)
+                    {
+                        _logger.LogInformation("Created Spot {Device} VM {Instance} ({Machine}, {Zone}) for {JobId} ({RunId})",
+                            device, instance, machine, zone, job.Id, runId);
+                        return new TrainActionResponse
+                        {
+                            Ok = true,
+                            Mode = Mode,
+                            RunId = runId,
+                            Output =
+                                $"Started {job.Id} on Spot {device.ToUpperInvariant()} VM '{instance}' ({machine}) in {ProjectId}/{zone} for {hours:0.##} h.\n" +
+                                $"Run ID      : {runId}\n" +
+                                $"Artifacts   : {bucketUri} (synced every 5 min; progress.log, train.log, SUMMARY.txt)\n" +
+                                $"Pull later  : python scripts/gcp/gcp_queue.py pull --job {job.Id} --run-id {runId} --into-repo\n" +
+                                "The VM clones the pushed repo from GitHub and deletes itself when the run ends (or at the time limit).",
+                        };
+                    }
+
+                    var detail = await resp.Content.ReadAsStringAsync(ct);
+                    errors.Add($"{machine} in {zone}: {(int)resp.StatusCode} {GcpErrorMessage(detail)}");
+                    if (resp.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                        return Fail("Google Cloud refused the request:\n" + string.Join("\n", errors));
+                }
+            }
+
+            return Fail($"Could not create a Spot {device.ToUpperInvariant()} VM (quota or no capacity" +
+                        (active.Count > 0 ? $"; {active.Count} training VM(s) already running use the quota" : "") + "):\n" +
+                        string.Join("\n", errors));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "GCP cloud training launch failed for {JobId}", job.Id);
+            return Fail($"GCP launch failed: {ex.Message}");
+        }
     }
 
     private async Task<TrainActionResponse> GetStatusAsync(CancellationToken ct)
     {
-        if (Mode == "local-cli")
-            return RunLocalGcpCli("status", jobId: null, hours: null, dry: false);
-
-        if (Mode != "gcp-api")
-        {
-            return new TrainActionResponse
-            {
-                Ok = false,
-                Mode = "unconfigured",
-                Output = "GCP Service Account key is not configured yet. Run pwsh ./scripts/setup-gcp-training.ps1 once on your PC.",
-            };
-        }
+        if (Mode == "unconfigured")
+            return Unconfigured();
 
         try
         {
             var token = await GetAccessTokenAsync(ct);
-            var (zone, status) = await FindInstanceAsync(token, ct);
-            if (zone is null)
+            var vms = await ListTrainingVmsAsync(token, ct);
+            var runs = await ListRecentRunsAsync(token, ct);
+            var output = new StringBuilder();
+            output.AppendLine(CultureInfo.InvariantCulture, $"Project {ProjectId} · bucket gs://{Bucket}");
+            if (vms.Count == 0)
             {
-                return new TrainActionResponse
-                {
-                    Ok = true,
-                    Mode = "gcp-api",
-                    Output = $"VM '{DefaultInstance}' does not exist in {ProjectId} ({string.Join(", ", DefaultZones)}) — $0/hr compute cost.",
-                };
+                output.AppendLine("No training VMs exist — $0/h compute.");
+            }
+            else
+            {
+                output.AppendLine("Training VMs:");
+                foreach (var vm in vms)
+                    output.AppendLine(CultureInfo.InvariantCulture, $"  {vm.Name}  {vm.Status}  {vm.Machine}  {vm.Zone}  job {vm.Job}  since {vm.Created}");
             }
 
-            return new TrainActionResponse
+            if (runs.Count > 0)
             {
-                Ok = true,
-                Mode = "gcp-api",
-                Output = $"VM '{DefaultInstance}' in {ProjectId}/{zone}: {status}",
-            };
+                output.AppendLine("Latest runs in the bucket (jobs/<run>):");
+                foreach (var run in runs)
+                    output.AppendLine(CultureInfo.InvariantCulture, $"  {run}");
+            }
+
+            return new TrainActionResponse { Ok = true, Mode = Mode, Output = output.ToString().TrimEnd() };
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex, "GCP status check failed");
-            return new TrainActionResponse { Ok = false, Mode = "gcp-api", Output = $"GCP status check failed: {ex.Message}" };
+            return Fail($"GCP status check failed: {ex.Message}");
         }
     }
 
-    private async Task<TrainActionResponse> StopVmAsync(CancellationToken ct)
+    /// <summary>Deletes the training VMs (all of them, or only <paramref name="jobId"/>'s). Their last 5 minutes are not synced.</summary>
+    private async Task<TrainActionResponse> StopVmsAsync(string? jobId, CancellationToken ct)
     {
-        if (Mode == "local-cli")
-            return RunLocalGcpCli("down", jobId: null, hours: null, dry: false);
-
-        if (Mode != "gcp-api")
-        {
-            return new TrainActionResponse
-            {
-                Ok = false,
-                Mode = "unconfigured",
-                Output = "GCP Service Account key is not configured yet. Run pwsh ./scripts/setup-gcp-training.ps1 once on your PC.",
-            };
-        }
+        if (Mode == "unconfigured")
+            return Unconfigured();
 
         try
         {
             var token = await GetAccessTokenAsync(ct);
-            var (zone, status) = await FindInstanceAsync(token, ct);
-            if (zone is null)
+            var vms = (await ListTrainingVmsAsync(token, ct))
+                .Where(v => string.IsNullOrWhiteSpace(jobId) || v.Job == TrainingPayloadBuilder.LabelValue(jobId))
+                .ToList();
+            if (vms.Count == 0)
+                return new TrainActionResponse { Ok = true, Mode = Mode, Output = "No training VMs to stop — $0/h compute." };
+
+            var lines = new List<string>();
+            var ok = true;
+            foreach (var vm in vms)
             {
-                return new TrainActionResponse
-                {
-                    Ok = true,
-                    Mode = "gcp-api",
-                    Output = $"VM '{DefaultInstance}' does not exist — nothing to stop.",
-                };
+                var url = $"https://compute.googleapis.com/compute/v1/projects/{ProjectId}/zones/{vm.Zone}/instances/{vm.Name}";
+                using var resp = await SendGcpAsync(HttpMethod.Delete, url, token, body: null, ct);
+                ok &= resp.IsSuccessStatusCode;
+                lines.Add(resp.IsSuccessStatusCode
+                    ? $"Deleting {vm.Name} ({vm.Zone}, job {vm.Job})."
+                    : $"Could not delete {vm.Name}: {(int)resp.StatusCode} {GcpErrorMessage(await resp.Content.ReadAsStringAsync(ct))}");
             }
 
-            if (string.Equals(status, "TERMINATED", StringComparison.OrdinalIgnoreCase))
-            {
-                return new TrainActionResponse
-                {
-                    Ok = true,
-                    Mode = "gcp-api",
-                    Output = $"VM '{DefaultInstance}' in {zone} is already stopped (TERMINATED).",
-                };
-            }
-
-            var url = $"https://compute.googleapis.com/compute/v1/projects/{ProjectId}/zones/{zone}/instances/{DefaultInstance}/stop";
-            using var resp = await SendGcpAsync(HttpMethod.Post, url, token, body: null, ct);
-            if (!resp.IsSuccessStatusCode)
-            {
-                var detail = await resp.Content.ReadAsStringAsync(ct);
-                return new TrainActionResponse { Ok = false, Mode = "gcp-api", Output = $"Stop failed ({(int)resp.StatusCode}): {detail}" };
-            }
-
-            return new TrainActionResponse
-            {
-                Ok = true,
-                Mode = "gcp-api",
-                Output = $"Stop requested for '{DefaultInstance}' in {ProjectId}/{zone}. Compute billing stops once terminated.",
-            };
+            lines.Add("Artifacts synced up to 5 minutes ago stay in the bucket.");
+            return new TrainActionResponse { Ok = ok, Mode = Mode, Output = string.Join("\n", lines) };
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex, "GCP VM stop failed");
-            return new TrainActionResponse { Ok = false, Mode = "gcp-api", Output = $"GCP stop failed: {ex.Message}" };
+            return Fail($"GCP stop failed: {ex.Message}");
         }
     }
 
-    private async Task<TrainActionResponse> StartViaGcpApiAsync(
-        GlobalCloudJobDto job,
-        string runId,
-        double hours,
-        string bucket,
-        string bucketUri,
-        CancellationToken ct)
+    private sealed record TrainingVm(string Name, string Zone, string Status, string Machine, string Job, string Created)
     {
-        try
+        public bool IsActive => Status is "RUNNING" or "PROVISIONING" or "STAGING" or "REPAIRING";
+    }
+
+    private async Task<List<TrainingVm>> ListTrainingVmsAsync(string token, CancellationToken ct)
+    {
+        var url = $"https://compute.googleapis.com/compute/v1/projects/{ProjectId}/aggregated/instances?filter={Uri.EscapeDataString(TrainingLabelFilter)}";
+        using var resp = await SendGcpAsync(HttpMethod.Get, url, token, body: null, ct);
+        var text = await resp.Content.ReadAsStringAsync(ct);
+        if (!resp.IsSuccessStatusCode)
+            throw new InvalidOperationException($"listing VMs failed ({(int)resp.StatusCode}): {GcpErrorMessage(text)}");
+
+        var list = new List<TrainingVm>();
+        if (JsonNode.Parse(text)?["items"] is not JsonObject items)
+            return list;
+
+        foreach (var (_, scope) in items)
         {
-            var token = await GetAccessTokenAsync(ct);
-            await EnsureBucketAsync(token, bucket, ct);
+            if (scope?["instances"] is not JsonArray instances)
+                continue;
 
-            var startupScript = TrainingPayloadBuilder.BuildGcpStartupScript(job, runId, hours, bucketUri, _config["GitHub:PersonalAccessToken"], redactToken: false);
-            var (existingZone, existingStatus) = await FindInstanceAsync(token, ct);
-
-            if (existingZone is not null)
+            foreach (var vm in instances)
             {
-                if (string.Equals(existingStatus, "RUNNING", StringComparison.OrdinalIgnoreCase))
-                {
-                    return new TrainActionResponse
-                    {
-                        Ok = false,
-                        Mode = "gcp-api",
-                        Output = $"VM '{DefaultInstance}' in {existingZone} is already RUNNING. Stop it first or wait for the current job to finish.",
-                    };
-                }
-
-                // Update startup-script metadata and start the stopped VM.
-                var getUrl = $"https://compute.googleapis.com/compute/v1/projects/{ProjectId}/zones/{existingZone}/instances/{DefaultInstance}";
-                using var getResp = await SendGcpAsync(HttpMethod.Get, getUrl, token, body: null, ct);
-                getResp.EnsureSuccessStatusCode();
-                var doc = JsonNode.Parse(await getResp.Content.ReadAsStringAsync(ct))?.AsObject();
-                var fingerprint = doc?["metadata"]?["fingerprint"]?.GetValue<string>() ?? "";
-
-                var metaPayload = new JsonObject
-                {
-                    ["fingerprint"] = fingerprint,
-                    ["items"] = new JsonArray
-                    {
-                        new JsonObject { ["key"] = "install-nvidia-driver", ["value"] = "True" },
-                        new JsonObject { ["key"] = "startup-script", ["value"] = startupScript },
-                    },
-                };
-
-                using var metaResp = await SendGcpAsync(HttpMethod.Post, $"{getUrl}/setMetadata", token, metaPayload.ToJsonString(), ct);
-                if (!metaResp.IsSuccessStatusCode)
-                {
-                    var detail = await metaResp.Content.ReadAsStringAsync(ct);
-                    return new TrainActionResponse { Ok = false, Mode = "gcp-api", Output = $"Failed to set VM metadata ({(int)metaResp.StatusCode}): {detail}" };
-                }
-
-                using var startResp = await SendGcpAsync(HttpMethod.Post, $"{getUrl}/start", token, body: null, ct);
-                if (!startResp.IsSuccessStatusCode)
-                {
-                    var detail = await startResp.Content.ReadAsStringAsync(ct);
-                    return new TrainActionResponse { Ok = false, Mode = "gcp-api", Output = $"Failed to start VM ({(int)startResp.StatusCode}): {detail}" };
-                }
-
-                _logger.LogInformation("Started GCP Spot L4 VM {Instance} in {Zone} for {JobId} ({RunId})", DefaultInstance, existingZone, job.Id, runId);
-                return new TrainActionResponse
-                {
-                    Ok = true,
-                    Mode = "gcp-api",
-                    RunId = runId,
-                    Output =
-                        $"Started '{DefaultInstance}' in {ProjectId}/{existingZone} for {job.Id} ({hours:0.##} h).\n" +
-                        $"Run ID      : {runId}\n" +
-                        $"Checkpoints : {bucketUri}\n" +
-                        $"Pull later  : python scripts/gcp/gcp_queue.py pull --job {job.Id} --run-id {runId} --into-repo\n" +
-                        "The VM shuts itself down automatically when finished.",
-                };
+                list.Add(new TrainingVm(
+                    vm?["name"]?.GetValue<string>() ?? "?",
+                    LastSegment(vm?["zone"]?.GetValue<string>()),
+                    vm?["status"]?.GetValue<string>() ?? "UNKNOWN",
+                    LastSegment(vm?["machineType"]?.GetValue<string>()),
+                    vm?["labels"]?["po-job"]?.GetValue<string>() ?? "?",
+                    vm?["creationTimestamp"]?.GetValue<string>() ?? "?"));
             }
-
-            // Create a new Spot L4 VM, trying each configured zone until one has capacity.
-            var maxSeconds = (int)Math.Ceiling((hours + 1.0) * 3600);
-            var errors = new List<string>();
-            foreach (var zone in DefaultZones)
-            {
-                var body = TrainingPayloadBuilder.BuildCreateInstanceJson(zone, DefaultInstance, startupScript, maxSeconds);
-                var createUrl = $"https://compute.googleapis.com/compute/v1/projects/{ProjectId}/zones/{zone}/instances";
-                using var createResp = await SendGcpAsync(HttpMethod.Post, createUrl, token, body, ct);
-                if (createResp.IsSuccessStatusCode)
-                {
-                    _logger.LogInformation("Created GCP Spot L4 VM {Instance} in {Zone} for {JobId} ({RunId})", DefaultInstance, zone, job.Id, runId);
-                    return new TrainActionResponse
-                    {
-                        Ok = true,
-                        Mode = "gcp-api",
-                        RunId = runId,
-                        Output =
-                            $"Created Spot L4 VM '{DefaultInstance}' in {ProjectId}/{zone} for {job.Id} ({hours:0.##} h).\n" +
-                            $"Run ID      : {runId}\n" +
-                            $"Checkpoints : {bucketUri}\n" +
-                            $"Pull later  : python scripts/gcp/gcp_queue.py pull --job {job.Id} --run-id {runId} --into-repo\n" +
-                            "The VM installs drivers + uv on first boot, clones the repo, streams checkpoints every 5 min, and shuts itself down when done.",
-                    };
-                }
-
-                var detail = await createResp.Content.ReadAsStringAsync(ct);
-                errors.Add($"{zone}: {(int)createResp.StatusCode} {TrimError(detail)}");
-            }
-
-            return new TrainActionResponse
-            {
-                Ok = false,
-                Mode = "gcp-api",
-                Output = "Could not create Spot L4 VM in any zone:\n" + string.Join("\n", errors),
-            };
         }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "GCP cloud training launch failed for {JobId}", job.Id);
-            return new TrainActionResponse { Ok = false, Mode = "gcp-api", Output = $"GCP launch failed: {ex.Message}" };
-        }
+
+        return list;
     }
 
-    private TrainActionResponse RunLocalGcpCli(string command, string? jobId, double? hours, bool dry)
+    private async Task<List<string>> ListRecentRunsAsync(string token, CancellationToken ct)
     {
-        var args = new StringBuilder($"\"{_gcpQueueScript}\"");
-        if (dry)
-            args.Append(" --dry-run");
-        args.Append(' ').Append(command);
-        if (command == "run" && !string.IsNullOrWhiteSpace(jobId))
-        {
-            args.Append(" --job ").Append(jobId);
-            if (hours is { } h)
-                args.Append(CultureInfo.InvariantCulture, $" --hours {h:0.##}");
-        }
+        var url = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o?prefix=jobs%2F&delimiter=%2F&fields=prefixes";
+        using var resp = await SendGcpAsync(HttpMethod.Get, url, token, body: null, ct);
+        if (!resp.IsSuccessStatusCode)
+            return [];
 
-        if (command == "status" || dry)
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "python",
-                Arguments = args.ToString(),
-                WorkingDirectory = _local.RepoRoot!,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            using var proc = Process.Start(psi);
-            if (proc is null)
-                return new TrainActionResponse { Ok = false, Mode = "local-cli", Output = "Could not start python." };
-            var stdout = proc.StandardOutput.ReadToEnd();
-            var stderr = proc.StandardError.ReadToEnd();
-            proc.WaitForExit(TimeSpan.FromMinutes(2));
-            var combined = (stdout + "\n" + stderr).Trim();
-            return new TrainActionResponse { Ok = proc.ExitCode == 0, Mode = "local-cli", Output = combined };
-        }
-
-        var consolePsi = new ProcessStartInfo
-        {
-            FileName = "cmd",
-            Arguments = $"/k python {args}",
-            WorkingDirectory = _local.RepoRoot!,
-            UseShellExecute = true,
-        };
-        Process.Start(consolePsi);
-        return new TrainActionResponse
-        {
-            Ok = true,
-            Mode = "local-cli",
-            Output = command == "run"
-                ? $"Sending {jobId} to your Google Cloud Spot L4 VM ({hours:0.##} h) in a new console window via gcp_queue.py."
-                : $"gcp_queue.py {command} started in a new console window.",
-        };
+        var prefixes = JsonNode.Parse(await resp.Content.ReadAsStringAsync(ct))?["prefixes"] as JsonArray;
+        return (prefixes ?? [])
+            .Select(n => n?.GetValue<string>()?.Replace("jobs/", "", StringComparison.Ordinal).TrimEnd('/') ?? "")
+            .Where(n => n.Length > 0)
+            .OrderByDescending(n => n.Length >= 15 ? n[^15..] : n, StringComparer.Ordinal)
+            .Take(8)
+            .ToList();
     }
 
-    private async Task EnsureBucketAsync(string token, string bucket, CancellationToken ct)
+    private async Task EnsureBucketAsync(string token, string location, CancellationToken ct)
     {
-        var checkUrl = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(bucket)}";
+        var checkUrl = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}";
         using var checkResp = await SendGcpAsync(HttpMethod.Get, checkUrl, token, body: null, ct);
         if (checkResp.IsSuccessStatusCode)
             return;
@@ -428,11 +328,12 @@ public sealed class GcpTrainingService
         var createUrl = $"https://storage.googleapis.com/storage/v1/b?project={Uri.EscapeDataString(ProjectId)}";
         var body = new JsonObject
         {
-            ["name"] = bucket,
-            ["location"] = "US-EAST4",
+            ["name"] = Bucket,
+            ["location"] = location.ToUpperInvariant(),
             ["iamConfiguration"] = new JsonObject
             {
                 ["uniformBucketLevelAccess"] = new JsonObject { ["enabled"] = true },
+                ["publicAccessPrevention"] = "enforced",
             },
         }.ToJsonString();
 
@@ -440,25 +341,8 @@ public sealed class GcpTrainingService
         if (!createResp.IsSuccessStatusCode && createResp.StatusCode != HttpStatusCode.Conflict)
         {
             var detail = await createResp.Content.ReadAsStringAsync(ct);
-            _logger.LogWarning("Could not ensure GCS bucket {Bucket}: {Status} {Detail}", bucket, createResp.StatusCode, detail);
+            _logger.LogWarning("Could not ensure GCS bucket {Bucket}: {Status} {Detail}", Bucket, createResp.StatusCode, detail);
         }
-    }
-
-    private async Task<(string? Zone, string? Status)> FindInstanceAsync(string token, CancellationToken ct)
-    {
-        foreach (var zone in DefaultZones)
-        {
-            var url = $"https://compute.googleapis.com/compute/v1/projects/{ProjectId}/zones/{zone}/instances/{DefaultInstance}";
-            using var resp = await SendGcpAsync(HttpMethod.Get, url, token, body: null, ct);
-            if (resp.StatusCode == HttpStatusCode.NotFound)
-                continue;
-            if (!resp.IsSuccessStatusCode)
-                continue;
-            var doc = JsonNode.Parse(await resp.Content.ReadAsStringAsync(ct))?.AsObject();
-            return (zone, doc?["status"]?.GetValue<string>() ?? "UNKNOWN");
-        }
-
-        return (null, null);
     }
 
     private async Task<HttpResponseMessage> SendGcpAsync(HttpMethod method, string url, string token, string? body, CancellationToken ct)
@@ -471,7 +355,38 @@ public sealed class GcpTrainingService
         return await client.SendAsync(req, ct);
     }
 
-    private async Task<string> GetAccessTokenAsync(CancellationToken ct)
+    private Task<string> GetAccessTokenAsync(CancellationToken ct) =>
+        !string.IsNullOrWhiteSpace(ServiceAccountJson)
+            ? GetServiceAccountTokenAsync(ct)
+            : GetGcloudTokenAsync(ct);
+
+    /// <summary>Local PC only: the owner's own gcloud login (the CLI the PoHillKing / PoBoxUnreal launchers use).</summary>
+    private async Task<string> GetGcloudTokenAsync(CancellationToken ct)
+    {
+        var gcloud = _gcloud.Value ?? throw new InvalidOperationException("gcloud was not found.");
+        var psi = new ProcessStartInfo
+        {
+            FileName = gcloud,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        psi.ArgumentList.Add("auth");
+        psi.ArgumentList.Add("print-access-token");
+        using var proc = Process.Start(psi) ?? throw new InvalidOperationException("Could not start gcloud.");
+        var stdout = proc.StandardOutput.ReadToEndAsync(ct);
+        var stderr = proc.StandardError.ReadToEndAsync(ct);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(60));
+        await proc.WaitForExitAsync(timeout.Token);
+        var token = (await stdout).Trim();
+        if (proc.ExitCode != 0 || token.Length == 0)
+            throw new InvalidOperationException($"gcloud auth print-access-token failed — run `gcloud auth login`. {(await stderr).Trim()}");
+        return token;
+    }
+
+    private async Task<string> GetServiceAccountTokenAsync(CancellationToken ct)
     {
         using var doc = JsonDocument.Parse(ServiceAccountJson!);
         var root = doc.RootElement;
@@ -486,7 +401,8 @@ public sealed class GcpTrainingService
         var claims = new JsonObject
         {
             ["iss"] = clientEmail,
-            ["scope"] = "https://www.googleapis.com/auth/compute https://www.googleapis.com/auth/devstorage.read_write",
+            // IAM roles (setup-gcp-training.ps1) limit what the key can do; the scope just doesn't narrow it further.
+            ["scope"] = "https://www.googleapis.com/auth/cloud-platform",
             ["aud"] = tokenUri,
             ["iat"] = now,
             ["exp"] = now + 3600,
@@ -513,6 +429,63 @@ public sealed class GcpTrainingService
         return tokenDoc.RootElement.GetProperty("access_token").GetString()!;
     }
 
+    private string? FindGcloud()
+    {
+        if (!_env.IsDevelopment())
+            return null;
+
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            foreach (var name in new[] { "gcloud.cmd", "gcloud.exe", "gcloud" })
+            {
+                var candidate = Path.Combine(dir.Trim(), name);
+                if (File.Exists(candidate))
+                    return candidate;
+            }
+        }
+
+        var local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Google", "Cloud SDK", "google-cloud-sdk", "bin", "gcloud.cmd");
+        return File.Exists(local) ? local : null;
+    }
+
+    private TrainActionResponse Fail(string output) => new() { Ok = false, Mode = Mode, Output = output };
+
+    private TrainActionResponse Unconfigured() => new()
+    {
+        Ok = false,
+        Mode = "unconfigured",
+        Output =
+            "Google Cloud training from Azure needs a GCP service-account key in Key Vault (kv-poshared2).\n" +
+            "Run once on your PC:\n" +
+            $"  pwsh ./scripts/setup-gcp-training.ps1 -ProjectId {ProjectId}\n" +
+            "Locally, `gcloud auth login` is enough.",
+    };
+
+    private static GlobalCloudProfileDto DefaultProfile(bool gpu) => gpu
+        ? new GlobalCloudProfileDto
+        {
+            MachineTypes = ["g2-standard-8"],
+            Zones = ["us-central1-a", "us-central1-b", "us-central1-c"],
+            ImageFamilies = ["common-cu129-ubuntu-2204-nvidia-580"],
+            ImageProject = "deeplearning-platform-release",
+            BootDiskSize = "150GB",
+        }
+        : new GlobalCloudProfileDto
+        {
+            MachineTypes = ["c2d-highcpu-8", "n2d-highcpu-8", "e2-highcpu-8"],
+            Zones = ["us-central1-a", "us-central1-b", "us-central1-c", "us-central1-f"],
+            ImageFamilies = ["ubuntu-2204-lts"],
+            ImageProject = "ubuntu-os-cloud",
+            BootDiskSize = "50GB",
+        };
+
+    private static string? FirstNonEmpty(params string?[] values) =>
+        values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();
+
+    private static string LastSegment(string? url) =>
+        string.IsNullOrEmpty(url) ? "?" : url[(url.LastIndexOf('/') + 1)..];
+
     private static string? TryReadProjectIdFromKey(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
@@ -526,6 +499,21 @@ public sealed class GcpTrainingService
         {
             return null;
         }
+    }
+
+    /// <summary>The <c>error.message</c> of a Google API error body, or the trimmed body.</summary>
+    internal static string GcpErrorMessage(string body)
+    {
+        try
+        {
+            if (JsonNode.Parse(body)?["error"]?["message"]?.GetValue<string>() is { Length: > 0 } message)
+                return TrimError(message);
+        }
+        catch (JsonException)
+        {
+        }
+
+        return TrimError(body);
     }
 
     private static string Base64Url(byte[] bytes) =>

@@ -351,7 +351,9 @@ def do_action(body: dict) -> dict:
                 ok, out = run_capture(run_args, cwd=REPO, timeout=180)
                 return {"ok": ok, "output": out}
             subprocess.Popen(["cmd", "/k", *run_args], cwd=REPO, creationflags=NEW_CONSOLE)
-            return {"ok": True, "output": f"Sending {job['id']} to the cloud GPU for {hours:g} h in a new window. "
+            device = job.get("device", "gpu").upper()
+            return {"ok": True, "output": f"Sending {job['id']} to the cloud {device} runner for {hours:g} h "
+                                          "in a new window. "
                                           "This costs money while the VM runs; stop it with 'down' when finished."}
         return {"ok": False, "output": f"unknown cloud command {command!r}"}
 

@@ -146,23 +146,122 @@ def build_queue() -> Path:
     jobs = json.loads(source.read_text(encoding="utf-8")).get("jobs", []) if source.exists() else []
     for job in jobs:
         job["missing"] = [p for p in job.get("requires", []) if not (sc.WORKSPACE / p).exists()]
-    cloud = sc.load_json(sc.REPO / "scripts" / "gcp" / "cloud_jobs.json", {}).get("jobs", [])
+    cloud_cfg = sc.load_json(sc.REPO / "scripts" / "gcp" / "cloud_jobs.json", {})
+    cloud = cloud_cfg.get("jobs", [])
     cloud_keys = (
-        "id", "repo", "source", "cwd", "setup", "command", "hours",
+        "id", "label", "repo", "source", "extra_repos", "device", "cwd", "setup", "command", "hours",
         "timeout_grace_minutes", "self_limiting", "stop_file", "artifacts",
     )
     cloud_jobs = [{key: job.get(key) for key in cloud_keys if job.get(key) is not None} for job in cloud]
+    cloud_settings = {k: v for k, v in cloud_cfg.get("defaults", {}).items() if not k.startswith("_")}
     behaviors = sc.load_json(sc.CONFIG / "behaviors.json", {}).get("behaviors", [])
     for item in behaviors:
         item["urgency"] = round((item.get("importance") or 0) * (100 - (item.get("quality") or 0)) / 10)
     behaviors.sort(key=lambda item: -item["urgency"])
     out = sc.OUT / "queue.json"
     payload = {"generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "jobs": jobs,
-               "cloud_jobs": cloud_jobs, "behaviors": behaviors, "past_runs": _past_runs()}
+               "cloud_jobs": cloud_jobs, "cloud_settings": cloud_settings,
+               "discovered": discover_trainers(sc.WORKSPACE, jobs, cloud_jobs),
+               "behaviors": behaviors, "past_runs": _past_runs()}
     out.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")
     blocked = sum(1 for job in jobs if job["missing"])
-    print(f"queue: {len(jobs)} jobs, {blocked} blocked -> {out}")
+    new = sum(1 for item in payload["discovered"] if not item["in_catalog"])
+    print(f"queue: {len(jobs)} jobs, {blocked} blocked, {new} trainers found outside the catalog -> {out}")
     return out
+
+
+# Folders a trainer never lives in (engines, envs, outputs); pruned while walking a repo.
+_DISCOVER_SKIP = {
+    ".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache", "site-packages",
+    "Library", "Temp", "Obj", "obj", "bin", "Build", "Builds", "Binaries", "Intermediate", "Saved",
+    "DerivedDataCache", "Content", "Plugins", "Packages", "ProjectSettings", "UserSettings", "Assets",
+    "runs", "checkpoints", "logs", "models", "Models", "results", "wandb", "SCREENSHOTS", "web", "wwwroot",
+    "tests", "test", "docs", "BLENDER", ".local", "dist", "archive", "external", "third_party", "vendor",
+}
+_DISCOVER_KINDS = (
+    ("cloud launcher", ("cloud-train.ps1",)),
+    ("queue runner", ("overnight.py", "queue_runner.py", "run_unattended.py", "train_queue.ps1", "train-loop.ps1")),
+)
+_DISCOVER_DEPTH = 4
+
+
+def _trainer_kind(name: str) -> str | None:
+    lower = name.lower()
+    for kind, names in _DISCOVER_KINDS:
+        if lower in names:
+            return kind
+    if lower.endswith(".py") and (lower.startswith("queue") or lower.endswith("_queue.py")):
+        return "queue runner"
+    if lower.endswith(".py") and lower.startswith("training_"):
+        return None  # reports and montages about training, not trainers
+    if lower.endswith(".py") and (lower.startswith("train") or lower in ("ppo.py", "gpu_ppo.py")):
+        return "trainer"
+    if lower.endswith(".ps1") and lower.startswith("run-extended"):
+        return "queue runner"
+    return None
+
+
+def _job_text(job: dict) -> str:
+    """Everything in a job that can name a file: cwd + command + source, slashes normalised, -m modules as paths."""
+    text = " ".join(str(job.get(key) or "") for key in ("cwd", "command", "source", "setup")).replace("\\", "/")
+    modules = [token.replace(".", "/") + ".py" for token in text.split() if token.count(".") >= 1 and "/" not in token]
+    return text + " " + " ".join(modules)
+
+
+def _repo_files(repo_dir: Path) -> list[str]:
+    """Tracked files (git's own path casing, which is what GitHub links need); a plain walk when it is not a repo."""
+    import os
+
+    try:
+        out = subprocess.run(["git", "-C", str(repo_dir), "ls-files"], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=60)
+        if out.returncode == 0:
+            return [line for line in out.stdout.splitlines() if line]
+    except (OSError, subprocess.SubprocessError):
+        pass
+    files = []
+    for root, dirs, names in os.walk(repo_dir):
+        rel_root = Path(root).relative_to(repo_dir)
+        dirs[:] = [] if len(rel_root.parts) >= _DISCOVER_DEPTH else [
+            d for d in dirs if d not in _DISCOVER_SKIP and not d.startswith(".")]
+        files += [(rel_root / name).as_posix() for name in names]
+    return files
+
+
+def discover_trainers(workspace: Path, jobs: list[dict], cloud_jobs: list[dict]) -> list[dict]:
+    """Read-only scan of every sibling Po repo for trainer scripts, marked with the catalog jobs that run them.
+
+    Nothing in the repos is written. A file counts as in the catalog when a local or cloud job of the same repo
+    names it (path or file name in its command/cwd/source, or as a `python -m` module).
+    """
+    by_repo: dict[str, list[tuple[str, str]]] = {}
+    for job in [*jobs, *cloud_jobs]:
+        repo = str(job.get("repo") or job.get("source") or "").split("/")[0]
+        if repo:
+            by_repo.setdefault(repo, []).append((str(job.get("id") or ""), _job_text(job).lower()))
+
+    found = []
+    for repo_dir in sorted(p for p in workspace.iterdir() if p.is_dir() and p.name.startswith("Po")):
+        if repo_dir.name == sc.REPO.name:
+            continue  # this repo's own tools (UNITE reference trainer) are not a game's training
+        for rel in _repo_files(repo_dir):
+            parts = rel.split("/")
+            skipped = any(part in _DISCOVER_SKIP or part.startswith(".") for part in parts[:-1])
+            if skipped or len(parts) > _DISCOVER_DEPTH + 1:
+                continue
+            name = parts[-1]
+            kind = _trainer_kind(name)
+            if kind is None:
+                continue
+            # Windows folders are case-insensitive (PoBox `training` vs git `Training`): match without case.
+            low, low_name = rel.lower(), name.lower()
+            ids = [jid for jid, text in by_repo.get(repo_dir.name, [])
+                   if low in text or f"/{low_name}" in text or f" {low_name}" in text or text.startswith(low_name)]
+            if kind == "cloud launcher":  # the repo's own cloud launcher is covered by any cloud job for that repo
+                ids += [str(c.get("id")) for c in cloud_jobs if c.get("repo") == repo_dir.name]
+            found.append({"repo": repo_dir.name, "path": rel, "kind": kind,
+                          "in_catalog": bool(ids), "job_ids": sorted(set(ids))})
+    return found
 
 
 def build_standards() -> Path:

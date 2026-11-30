@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepare a Po RL runner VM (Spot g2-standard-8, NVIDIA L4) to run the trainers.
+# Prepare a Po RL runner VM (Spot CPU c2d-highcpu-8, or GPU g2-standard-8 with an NVIDIA L4) to run the trainers.
 #
 # Idempotent: safe to run on every `up`/`run`. It waits for the NVIDIA driver the Deep
 # Learning VM installs from metadata (install-nvidia-driver=True), adds the headless
@@ -11,23 +11,27 @@ set -uo pipefail
 
 log() { printf '[bootstrap %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 
-# --- GPU + driver ---------------------------------------------------------------
-if ! command -v nvidia-smi >/dev/null 2>&1; then
-  log "nvidia-smi not there yet; waiting for the driver agent (up to 10 min)"
-  for _ in $(seq 1 60); do
-    command -v nvidia-smi >/dev/null 2>&1 && break
-    sleep 10
-  done
-fi
-if ! command -v nvidia-smi >/dev/null 2>&1; then
-  log "NO nvidia-smi. The VM was probably created without --metadata=install-nvidia-driver=True."
-  exit 3
-fi
-GPU_INFO=$(nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader | head -n1)
-log "GPU: $GPU_INFO"
-DRIVER_MAJOR=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -n1 | cut -d. -f1)
-if [ "${DRIVER_MAJOR:-0}" -lt 580 ] 2>/dev/null; then
-  log "WARNING: driver $DRIVER_MAJOR.x is older than 580; the CUDA 13 wheels PoBasketball pins (torch cu130) need >= 580."
+# --- GPU + driver (gpu profile only; PO_DEVICE=cpu skips it) ----------------------
+if [ "${PO_DEVICE:-gpu}" = gpu ]; then
+  if ! command -v nvidia-smi >/dev/null 2>&1; then
+    log "nvidia-smi not there yet; waiting for the driver agent (up to 10 min)"
+    for _ in $(seq 1 60); do
+      command -v nvidia-smi >/dev/null 2>&1 && break
+      sleep 10
+    done
+  fi
+  if ! command -v nvidia-smi >/dev/null 2>&1; then
+    log "NO nvidia-smi. The VM was probably created without --metadata=install-nvidia-driver=True."
+    exit 3
+  fi
+  GPU_INFO=$(nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader | head -n1)
+  log "GPU: $GPU_INFO"
+  DRIVER_MAJOR=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -n1 | cut -d. -f1)
+  if [ "${DRIVER_MAJOR:-0}" -lt 580 ] 2>/dev/null; then
+    log "WARNING: driver $DRIVER_MAJOR.x is older than 580; the CUDA 13 wheels PoBasketball pins (torch cu130) need >= 580."
+  fi
+else
+  log "CPU runner: $(nproc) vCPU, no GPU driver needed"
 fi
 
 # --- libraries ------------------------------------------------------------------
@@ -68,4 +72,4 @@ do
 done
 
 command -v gcloud >/dev/null 2>&1 || log "WARNING: gcloud missing - checkpoint sync to GCS will fail"
-log "ready: $(nvidia-smi --query-gpu=name --format=csv,noheader | head -n1), uv $(uv --version 2>/dev/null | head -n1), disk $(df -h / | awk 'NR==2{print $4}') free"
+log "ready: $(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -n1 || nproc) uv $(uv --version 2>/dev/null | head -n1), disk $(df -h / | awk 'NR==2{print $4}') free"

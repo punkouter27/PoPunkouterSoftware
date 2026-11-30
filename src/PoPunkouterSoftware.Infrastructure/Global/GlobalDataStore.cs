@@ -148,10 +148,21 @@ public sealed partial class GlobalDataStore
         queue.CloudJobs ??= [];
         queue.Behaviors ??= [];
         queue.PastRuns ??= [];
+        queue.Discovered ??= [];
         foreach (var job in queue.Jobs)
             job.Requires ??= [];
         foreach (var cloudJob in queue.CloudJobs)
+        {
             cloudJob.Artifacts ??= [];
+            cloudJob.ExtraRepos ??= [];
+            cloudJob.Device = string.Equals(cloudJob.Device, "cpu", StringComparison.OrdinalIgnoreCase) ? "cpu" : "gpu";
+        }
+
+        foreach (var found in queue.Discovered)
+            found.JobIds ??= [];
+
+        if (queue.CloudSettings is { } settings)
+            settings.Profiles ??= [];
 
         return queue;
     }
@@ -739,8 +750,12 @@ public sealed partial class GlobalDataStore
             }
 
             var freshSet = fresh.ToHashSet(StringComparer.Ordinal);
+            // One row per new brain: a brain saved at two paths (a run folder and its versions/ copy) has one
+            // sha, so it counts once in NewBrains and is listed once here, at its newest copy.
             var brainFiles = repoFleet?.Onnx
                 .Where(o => freshSet.Contains(o.Sha1 ?? o.Rel))
+                .GroupBy(o => o.Sha1 ?? o.Rel, StringComparer.Ordinal)
+                .Select(g => g.OrderByDescending(o => o.Mtime).First())
                 .OrderByDescending(o => o.Mtime)
                 .Select(o => new GlobalBriefingBrainDto { Name = o.Name, Rel = o.Rel })
                 .ToList() ?? [];

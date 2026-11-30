@@ -3,7 +3,7 @@
 #
 #   bash $HOME/po/run_job.sh $HOME/po/jobs/<run-id>/job.env
 #
-# job.env (written by gcp_queue.py) carries: JOB_ID RUN_ID REPO CWD SETUP COMMAND
+# job.env (written by gcp_queue.py) carries: JOB_ID RUN_ID REPO SOURCE CWD SETUP COMMAND
 # ARTIFACT_DIRS BUCKET_URI HOURS TIMEOUT_SECONDS SYNC_SECONDS SELF_STOP STOP_FILE.
 #
 # The trainer is the repo's own command from cloud_jobs.json - nothing here changes how
@@ -18,6 +18,8 @@ ENV_FILE="${1:?usage: run_job.sh <job.env>}"
 . "$ENV_FILE"
 
 WORKDIR="$(cd "$(dirname "$ENV_FILE")" && pwd)"
+# The tarball unpacks as <source>/...; CWD and ARTIFACT_DIRS are relative to that folder.
+REPO_DIR="$WORKDIR/${SOURCE:-.}"
 LOG="$WORKDIR/train.log"
 PROGRESS="$WORKDIR/progress.log"
 STOP_MARKER="$BUCKET_URI/STOP"
@@ -38,8 +40,8 @@ log() {
 sync_once() {
   local rel
   for rel in $ARTIFACT_DIRS; do
-    [ -e "$WORKDIR/$rel" ] || continue
-    gcloud storage rsync --recursive --quiet "$WORKDIR/$rel" "$BUCKET_URI/$rel" \
+    [ -e "$REPO_DIR/$rel" ] || continue
+    gcloud storage rsync --recursive --quiet "$REPO_DIR/$rel" "$BUCKET_URI/$rel" \
       >/dev/null 2>>"$WORKDIR/sync.err" || log "sync failed: $rel"
   done
   gcloud storage cp --quiet "$PROGRESS" "$BUCKET_URI/progress.log" >/dev/null 2>&1
@@ -100,12 +102,12 @@ finish() {
 trap 'stop_sync_loop' EXIT INT TERM
 
 log "job $JOB_ID ($REPO) run $RUN_ID, budget ${HOURS}h, sync every ${SYNC_SECONDS}s"
-nvidia-smi --query-gpu=name,memory.total --format=csv,noheader | head -n1 | while read -r line; do log "gpu: $line"; done
+nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null | head -n1 | while read -r line; do log "gpu: $line"; done
 gcloud storage cp --quiet "$ENV_FILE" "$BUCKET_URI/job.env" >/dev/null 2>&1
 
 start_sync_loop
 
-cd "$WORKDIR/$CWD" || finish 90 "working directory $CWD missing"
+cd "$REPO_DIR/$CWD" || finish 90 "working directory $CWD missing"
 
 if [ -n "${SETUP:-}" ]; then
   log "setup: $SETUP"
