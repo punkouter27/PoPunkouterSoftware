@@ -1,0 +1,143 @@
+@page "/global/behaviours"
+@attribute [Authorize]
+@rendermode WasmRenderModes.Interactive
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+<PageTitle>Behaviours · PoPunkouterSoftware</PageTitle>
+
+@* The R1 behaviour workshop (docs/prd.md, SPEC.md). Slice 1: the list, read-only. The owner's status
+   (Not trained / In progress / Complete) comes from the UniteBehaviours table; the UNITE tier badge,
+   corner counts and brain counts are the crawl's evidence for the same skill. Only the owner marks
+   Complete (later slice); the tier badge never changes the status. *@
+<main id="main-content" class="app-page global-page" tabindex="-1">
+    <GlobalTabs />
+    <header class="global-head">
+        <div>
+            <h1>Behaviours</h1>
+            <p class="app-note">
+                Every Unitree R1 behaviour: trained here in the UNITE sandbox until you mark it Complete, then versioned and
+                ready to copy into your UNITE apps.
+            </p>
+        </div>
+        @if (_data?.Crawled is { } crawled)
+        {
+            <span class="global-stamp">Evidence crawled @GlobalFormat.Ago(crawled) ago</span>
+        }
+    </header>
+
+    @if (_loading)
+    {
+        <LoadingSkeleton Variant="summary" TileCount="3" AriaLabel="Loading the behaviours" />
+    }
+    else if (_error is not null)
+    {
+        <ErrorRetryBanner Title="The behaviours could not be loaded" Message="@_error" OnRetry="LoadAsync" />
+    }
+    else if (_data is null || _data.Behaviours.Count == 0)
+    {
+        <EmptyState>No R1 behaviours yet. They are seeded from <code>config/unite_skills.json</code> on the first visit.</EmptyState>
+    }
+    else
+    {
+        @if (!_data.Saved)
+        {
+            <p class="global-note behaviours-unsaved" role="status">
+                The behaviour table could not be reached, so this is the list from the last crawl and nothing can be saved yet.
+            </p>
+        }
+
+        <div class="global-toolbar">
+            <RadzenDropDown TValue="string" Data="@StatusChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_status"
+                            class="global-select behaviours-select" aria-label="Filter by status" />
+            <span class="global-count">@Visible.Count() of @_data.Behaviours.Count shown</span>
+        </div>
+
+        @foreach (var status in BehaviourStatuses.All)
+        {
+            var group = Visible.Where(b => b.Status == status).ToList();
+            if (group.Count == 0)
+            {
+                continue;
+            }
+
+            <section aria-labelledby="@($"group-{status}")">
+                <h2 id="@($"group-{status}")">@BehaviourStatuses.Label(status) <span class="global-count">@group.Count</span></h2>
+                <ul class="global-list behaviours-list">
+                    @foreach (var b in group)
+                    {
+                        <li class="global-item behaviours-item" data-tone="@GlobalBrainStore.BehaviourTone(b.Status).Slug()">
+                            <div class="brains-row">
+                                <strong>@b.Title</strong>
+                                <SeverityBadge Tone="@GlobalBrainStore.BehaviourTone(b.Status)" Text="@BehaviourStatuses.Label(b.Status)" />
+                                @if (b.LatestVersion is { } v)
+                                {
+                                    <span class="global-tag">v@v</span>
+                                }
+                                <SeverityBadge Tone="@GlobalBrainStore.SkillTone(b.Tier)" Text="@($"UNITE: {GlobalBrainStore.SkillLabel(b.Tier)}")" />
+                                <span class="global-note">importance @b.Importance/10</span>
+                            </div>
+                            @if (b.Requirements.Length > 0)
+                            {
+                                <div class="text"><strong>Must:</strong> @b.Requirements</div>
+                            }
+                            <div class="meta">
+                                @if (b.Best is { } best)
+                                {
+                                    <span>Best result: <span class="global-mono">@best.Name</span> (@best.Tier@(best.Date is { } d ? $", {d}" : ""))</span>
+                                    @if (GlobalBrainStore.Corners(best.CornersPassed, best.CornersTotal) is { } corners)
+                                    {
+                                        <span> · held up in @corners environments</span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span>No training result yet.</span>
+                                }
+                                <span> · @b.StoreBrains in the brain store, @b.LocalRuns run folders on the PC</span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    }
+</main>
+
+@code {
+    private static readonly Choice[] StatusChoices =
+    [
+        new("", "All statuses"),
+        .. BehaviourStatuses.All.Select(s => new Choice(s, BehaviourStatuses.Label(s))),
+    ];
+
+    private UniteBehaviourListDto? _data;
+    private bool _loading = true;
+    private string? _error;
+    private string _status = "";
+
+    private IEnumerable<UniteBehaviourDto> Visible =>
+        (_data?.Behaviours ?? []).Where(b => _status.Length == 0 || b.Status == _status);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    /// <summary>Loads the list; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            _data = await Api.GetGlobalBehavioursAsync(cts.Token);
+        }
+        catch (Exception ex)
+        {
+            _error = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

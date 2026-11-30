@@ -168,10 +168,56 @@ public sealed class GlobalBrainsTests : IDisposable
         GlobalBrainStore.Corners(null, null).Should().BeNull();
     }
 
+    // The behaviour workshop (SPEC.md §2): the seed from the committed R1 backlog, the status order, and the
+    // table row round-trip. Nothing is ever seeded or read back as Complete: only the owner says that.
+    private static void Behaviours_SeedFromTheR1Backlog_ProjectInStatusOrder_AndRoundTripTheRow()
+    {
+        var now = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        var skills = new GlobalDataStore(SnapshotDir()).LoadBrains().Skills;
+        var other = new GlobalUniteSkillDto { Id = "go2_walk", Creature = "go2", Skill = "walk", Title = "Go2 walk" };
+        var badId = new GlobalUniteSkillDto { Id = "R1 Walk!", Creature = UniteBehaviourCatalog.R1, Skill = "walk" };
+
+        var seed = UniteBehaviourCatalog.Seed([.. skills, other, badId], now);
+
+        seed.Select(r => r.Skill).Should().Contain(["stand", "walk", "hold_centre", "footwork"]);
+        seed.Should().OnlyContain(r => r.Creature == UniteBehaviourCatalog.R1 && r.Status != BehaviourStatuses.Complete,
+            "only the R1 is in the workshop, and only the owner marks Complete");
+        seed.Should().NotContain(r => r.Id == "go2_walk" || r.Id == "R1 Walk!");
+        foreach (var record in seed)
+            record.Status.Should().Be(skills.Single(s => s.Id == record.Id).Best is null ? BehaviourStatuses.NotTrained : BehaviourStatuses.InProgress);
+
+        var done = seed[^1] with { Status = BehaviourStatuses.Complete, LatestVersion = 2, Importance = 1 };
+        var retired = seed[0] with { Id = "r1_old", Retired = true };
+        var list = UniteBehaviourCatalog.Project([.. seed.SkipLast(1), done, retired], skills);
+
+        list[0].Id.Should().Be(done.Id, "Complete comes first, whatever its importance");
+        list.Select(b => BehaviourStatusesOrder(b.Status)).Should().BeInAscendingOrder();
+        list.Should().NotContain(b => b.Id == "r1_old");
+        list.Single(b => b.Id == "r1_stand").Tier.Should().Be(skills.Single(s => s.Id == "r1_stand").Status);
+
+        var row = UniteBehaviourStore.ToEntity(done);
+        row.PartitionKey.Should().Be(done.Id);
+        row.RowKey.Should().Be(UniteBehaviourStore.MetaRow);
+        UniteBehaviourStore.FromEntity(row).Should().Be(done);
+        row["Status"] = "approved-by-magic";
+        UniteBehaviourStore.FromEntity(row)!.Status.Should().Be(BehaviourStatuses.NotTrained, "an unknown status never reads as Complete");
+        row.Remove("Title");
+        UniteBehaviourStore.FromEntity(row).Should().BeNull();
+
+        UniteBehaviourCatalog.IsValidId("r1_walk").Should().BeTrue();
+        UniteBehaviourCatalog.IsValidId("r1/walk").Should().BeFalse();
+        UniteBehaviourCatalog.IsValidId("").Should().BeFalse();
+        GlobalBrainStore.BehaviourTone(BehaviourStatuses.Complete).Should().Be(StatusTone.Good);
+        GlobalBrainStore.BehaviourTone(BehaviourStatuses.NotTrained).Should().Be(StatusTone.Muted);
+    }
+
+    private static int BehaviourStatusesOrder(string status) => BehaviourStatuses.All.ToList().IndexOf(status);
+
     [Fact]
     public void GlobalBrainsTests_Group01()
     {
         CommittedSnapshot_ReadsTheStoreAndTheR1Backlog();
+        Behaviours_SeedFromTheR1Backlog_ProjectInStatusOrder_AndRoundTripTheRow();
         NullFields_AreFilledBackInAndNamelessRowsDropped();
         NullCollections_AndACorruptFile_DegradeToEmpty();
     }

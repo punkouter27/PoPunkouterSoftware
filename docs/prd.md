@@ -1,7 +1,13 @@
 # PoPunkouterSoftware — Product Requirements
 
-Status: draft for owner approval · 2026-11-30 · implementation-agnostic (no stack or architecture here; see
-[architecture.md](architecture.md) for that).
+Status: **approved by the owner 2026-11-30** · implementation-agnostic (no stack or architecture here; see
+[SPEC.md](../SPEC.md) and [architecture.md](architecture.md) for that).
+
+**Owner decisions (2026-11-30):**
+- The behaviour workshop covers **only the Unitree R1** (the one physical robot the owner owns and will load brains onto).
+- Every behaviour created here from now on **must follow UNITE and be usable across apps**. Existing trainers in other
+  repos that are not UNITE-compatible are left alone, outside the workshop.
+- UNITE's automatic tiers (dev / release / portable / robot-ready) stay visible as **badges** beside the owner's status.
 
 ## 1. Executive summary & vision
 
@@ -46,7 +52,8 @@ Priority: **P0** = MVP, **P1** = soon after, **P2** = later.
   can see at a glance what is done and what is next.
   - *AC:* each row shows behaviour name, creature, status, latest version, approved version (if any), last trained, and
     key stats (training time/steps, environment results, which apps have it).
-  - *AC:* filter by creature and status; the R1 is the default creature.
+  - *AC:* filter by status; every behaviour is for the R1 (one creature in this release).
+  - *AC:* each row also shows the UNITE tier badges (dev / release / portable / robot-ready) of its newest result.
 - **B2 (P0)** As the owner, I want to add a planned behaviour (name, creature, what it must do, importance), so it
   appears as *Not trained* before any training exists.
 - **B3 (P0)** As the owner, I want a behaviour's detail view with its versions, the requirements for each version,
@@ -72,6 +79,8 @@ Priority: **P0** = MVP, **P1** = soon after, **P2** = later.
 - **D3 (P0)** As the owner, I want to **mark it Complete**, so that it becomes a numbered version and can be exported.
   - *AC:* marking Complete freezes that exact result as version *N* (v1, v2, …) with its stats and environment results.
   - *AC:* only the owner's action changes status; nothing is promoted automatically.
+  - *AC:* marking Complete is refused, with the reason shown, when the result does not follow UNITE or is not usable
+    across apps (rule 11). This is a conformance check, not a quality score: quality stays the owner's call.
 - **D4 (P0)** As the owner, I want to **improve a Complete behaviour** with new requirements, so I get a new version
   without disturbing the approved one.
   - *AC:* the behaviour goes back to *In progress* for the new version; the previous Complete version stays exportable
@@ -139,8 +148,10 @@ start/stop/continue training here; 3D watch with environment variations; held-up
 version; improve → new version; package download; copy to a UNITE app (PC connected); who-has-what record; existing
 fleet/Azure pages unchanged.
 
-**Out of scope (later):** public 3D viewer; purpose-built scenes; automatic promotion by score; side-by-side version
-compare (P1); pushing a version to the physical R1 directly; multi-user access; editing the environment set from the UI.
+**Out of scope (later):** creatures other than the R1; the non-UNITE trainers in other repos; public 3D viewer;
+purpose-built scenes; automatic promotion by score; side-by-side version compare (P1); pushing a version onto the
+physical R1 directly from the app (the package must already be fit for it; the copy onto the robot stays manual);
+multi-user access; editing the environment set from the UI.
 
 ## 6. Business rules & invariants
 
@@ -157,6 +168,9 @@ compare (P1); pushing a version to the physical R1 directly; multi-user access; 
 9. One active training run per behaviour; starting while one runs is refused with a reason.
 10. Export copy requires the owner's PC to be connected; without it, only the download is offered. The who-has-what
     record is written only after a successful copy.
+11. Every behaviour made here follows UNITE and is usable across UNITE apps: a version that fails that check cannot
+    be marked Complete or exported.
+12. All behaviours are for the Unitree R1 in this release.
 
 **Edge cases:** training stopped by a machine failure keeps the last saved progress; marking Complete with no result
 is refused; a target app that already has a newer version gets a warning before downgrade; a behaviour with Complete

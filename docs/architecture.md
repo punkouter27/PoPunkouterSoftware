@@ -427,6 +427,22 @@ counts), and readiness suggests a stage from the crawl unless `config/readiness.
 - **Adopting a creature elsewhere** is not a copy (R27): `docs/unite/tools/adopt_creature.py`, run inside the
   app repo, writes its `contracts.lock.json` entry and generated runtime; the gallery shows the command.
 
+### R1 behaviour workshop (`/global/behaviours`, 2026-11-30)
+
+Product: [docs/prd.md](prd.md). Spec and slices: [SPEC.md](../SPEC.md), [tasks/plan.md](../tasks/plan.md).
+
+- **Owner state is in Table Storage, not in `App_Data/global`.** `UniteBehaviourStore` keeps one partition per
+  behaviour in its own table `UniteBehaviours` (config `UniteBehaviours:TableName`, same account and credential
+  as the report; `TableClientProvider` takes the table name). The crawl's JSON is regenerated and committed, so
+  it cannot hold decisions the site or the laptop make.
+- **Status vs tier.** The owner's status (Not trained / In progress / Complete) is the one that counts; UNITE's
+  automatic tier (dev / release / portable / robot-ready) is joined from the crawl's skill evidence on every read
+  and shown only as a badge (`UniteBehaviourCatalog.Project`).
+- **Seed.** The first read of an empty table adds the crawl's R1 skills (`config/unite_skills.json`) with `Add`,
+  never `Upsert`, so a seed cannot overwrite the owner's status. Table unreachable → the same seed with
+  `saved: false`, shown read-only. Only `unitree_r1_a5` is in the workshop.
+- **Brains are not copied here** (public repo): versions point at `stpobrains` by `policy_sha256`.
+
 ## Scripts (wwwroot/js)
 
 Six small files in [wwwroot/js/](../src/PoPunkouterSoftware.Client/wwwroot/js/), all external

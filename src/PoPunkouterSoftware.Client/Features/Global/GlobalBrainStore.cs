@@ -64,6 +64,14 @@ public static class GlobalBrainStore
         _ => StatusTone.Bad,
     };
 
+    /// <summary>The tone of the owner's behaviour status (Complete, In progress, Not trained).</summary>
+    public static StatusTone BehaviourTone(string? status) => status switch
+    {
+        BehaviourStatuses.Complete => StatusTone.Good,
+        BehaviourStatuses.InProgress => StatusTone.Info,
+        _ => StatusTone.Muted,
+    };
+
     public static string SkillLabel(string? status) => status switch
     {
         "robot-ready" => "robot-ready",

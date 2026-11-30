@@ -29,6 +29,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         "/api/global/standards",
         "/api/global/unite",
         "/api/global/run-reports",
+        "/api/global/behaviours",
     ];
 
     private static HttpClient SignedIn(TestWebApp app)
@@ -128,6 +129,20 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         brains.Skills.Should().Contain(s => s.Creature == "unitree_r1_a5" && s.Skill == "stand");
         brains.Skills.Should().OnlyContain(s => s.NextAction.Length > 0);
         brains.TargetRepos.Should().NotBeEmpty().And.OnlyContain(r => r.StartsWith("Po", StringComparison.Ordinal));
+    }
+
+    // The test host has no table storage, so the list is the crawl seed, flagged as not saved.
+    private async Task Behaviours_FallBackToTheR1SeedWhenTheTableIsUnreachable()
+    {
+        using var client = SignedIn(app);
+
+        var list = await client.GetFromJsonAsync("/api/global/behaviours", GlobalJsonContext.Default.UniteBehaviourListDto);
+
+        list.Should().NotBeNull();
+        list!.Saved.Should().BeFalse();
+        list.Crawled.Should().NotBeNull();
+        list.Behaviours.Select(b => b.Skill).Should().Contain(["stand", "walk"]);
+        list.Behaviours.Should().OnlyContain(b => b.Creature == "unitree_r1_a5" && b.Status != BehaviourStatuses.Complete);
     }
 
     private async Task Brains_SendsCamelCaseOnTheWire()
@@ -342,6 +357,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await GlobalEndpoints_RejectAnonymousRequests("/api/global/standards");
         await GlobalEndpoints_RejectAnonymousRequests("/api/global/unite");
         await GlobalEndpoints_RejectAnonymousRequests("/api/global/run-reports");
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/behaviours");
         await Snapshot_IsCopiedNextToTheApp();
         await EveryGlobalRoute_AnswersSignedIn();
         await Summary_ReportsTheCommittedFleet();
@@ -355,6 +371,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Rl_CarriesWhatToTrainNextAndEachRepoLatestBrain();
         await Brains_ListsTheStoreTheR1BacklogAndPoTargets();
         await Brains_SendsCamelCaseOnTheWire();
+        await Behaviours_FallBackToTheR1SeedWhenTheTableIsUnreachable();
     }
 
     [Fact]

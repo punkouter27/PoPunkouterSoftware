@@ -103,6 +103,8 @@ try
         Path.Combine(sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath, "App_Data", "global")));
     // The UNITE live player reads brains from the private brain store (stpobrains) with the site identity.
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteBrainStore>();
+    // The owner's behaviour records (UniteBehaviours table): writable from Azure and from the laptop alike.
+    builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteBehaviourStore>();
     builder.Services.AddSingleton<LocalTrainingService>();
     builder.Services.AddSingleton<GcpTrainingService>();
     builder.Services.AddSingleton<AppScreenshotStore>();
@@ -298,6 +300,7 @@ try
     app.MapGlobalEndpoints();
     app.MapGlobalShowroomEndpoints();
     app.MapGlobalUniteGalleryEndpoints();
+    app.MapGlobalBehaviourEndpoints();
     app.MapVisitEndpoints();
     app.MapHub<RefreshHub>("/hubs/refresh").RequireAuthorization();
 

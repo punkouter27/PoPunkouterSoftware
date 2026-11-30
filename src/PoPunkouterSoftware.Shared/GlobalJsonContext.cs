@@ -21,6 +21,7 @@ namespace PoPunkouterSoftware.Shared;
 [JsonSerializable(typeof(GlobalTrainJobsFileDto))]
 [JsonSerializable(typeof(GlobalQueueDto))]
 [JsonSerializable(typeof(GlobalBrainsDto))]
+[JsonSerializable(typeof(UniteBehaviourListDto))]
 [JsonSerializable(typeof(GlobalAdoptionDto))]
 [JsonSerializable(typeof(GlobalHomeDto))]
 [JsonSerializable(typeof(GlobalBenchmarkRunDto))]

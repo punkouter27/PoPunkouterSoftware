@@ -1,0 +1,17 @@
+/* Behaviours (/global/behaviours) */
+.behaviours-list { margin-bottom: var(--po-space-4); }
+.behaviours-item[data-tone="good"] { border-left-color: var(--po-success); }
+.behaviours-item[data-tone="info"] { border-left-color: var(--po-info); }
+.behaviours-item[data-tone="muted"] { border-left-color: var(--po-border); }
+.behaviours-item .meta { overflow-wrap: anywhere; }
+.behaviours-unsaved { border-left: 3px solid var(--po-warning); padding-left: 8px; }
+
+.brains-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+}
+
+::deep .behaviours-select { flex: 0 1 220px; min-width: 0; }
