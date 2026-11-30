@@ -17,9 +17,24 @@
       "before": null
     },
     {
-      "slug": "pobasketball-policy",
+      "slug": "pobasketball-grandma-stand-v3",
       "title": "PoBasketball: stand on grandma",
-      "brain": "policy",
+      "brain": "grandma_stand_v3",
+      "app": "PoBasketball",
+      "creature": "grandma",
+      "skill": "stand",
+      "date": "2026-11-30",
+      "unite": false,
+      "portable": false,
+      "passed": 8,
+      "conditions": 10,
+      "verdict": "Not UNITE-ready yet: only this app can use it.",
+      "before": "policy"
+    },
+    {
+      "slug": "pobasketball-grandma-stand-v1",
+      "title": "PoBasketball: stand on grandma",
+      "brain": "grandma_stand_v1",
       "app": "PoBasketball",
       "creature": "grandma",
       "skill": "stand",

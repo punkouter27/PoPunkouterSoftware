@@ -59,8 +59,8 @@
                 <joint name="right_ankle_pitch_joint" axis="0 1 0" range="-0.6 0.8" damping="2.52" armature="0.02" />
                 <body name="right_ankle_roll_link">
                   <joint name="right_ankle_roll_joint" axis="1 0 0" range="-0.35 0.35" damping="2.52" armature="0.02" />
-                  <geom name="right_foot" type="box" size="0.1053 0.0341 0.03" pos="0.05092 -0.057674 -0.040713" quat="0.97037 0 0 -0.24160" mass="1.0440" />
-                  <site name="right_foot" size="0.01" pos="0.05092 -0.057674 -0.050713" />
+                  <geom name="right_foot" type="box" size="0.1053 0.0341 0.03" pos="0.05092 -0.057674 -0.060191" quat="0.97037 0 0 -0.24160" mass="1.0440" />
+                  <site name="right_foot" size="0.01" pos="0.05092 -0.057674 -0.070191" />
                 </body>
               </body>
             </body>
@@ -159,14 +159,14 @@
     <general name="left_hip_roll_joint" joint="left_hip_roll_joint" ctrlrange="-0.15 0.8" forcerange="-100 100" forcelimited="true" biastype="affine" gainprm="189" biasprm="0 -189" />
     <general name="left_hip_yaw_joint" joint="left_hip_yaw_joint" ctrlrange="-0.6 0.6" forcerange="-50 50" forcelimited="true" biastype="affine" gainprm="189" biasprm="0 -189" />
     <general name="left_knee_joint" joint="left_knee_joint" ctrlrange="0.0 2.2" forcerange="-125 125" forcelimited="true" biastype="affine" gainprm="189" biasprm="0 -189" />
-    <general name="left_ankle_pitch_joint" joint="left_ankle_pitch_joint" ctrlrange="-0.6 0.8" forcerange="-90 90" forcelimited="true" biastype="affine" gainprm="50" biasprm="0 -50" />
-    <general name="left_ankle_roll_joint" joint="left_ankle_roll_joint" ctrlrange="-0.35 0.35" forcerange="-30 30" forcelimited="true" biastype="affine" gainprm="50" biasprm="0 -50" />
+    <general name="left_ankle_pitch_joint" joint="left_ankle_pitch_joint" ctrlrange="-0.6 0.8" forcerange="-90 90" forcelimited="true" biastype="affine" gainprm="100" biasprm="0 -100" />
+    <general name="left_ankle_roll_joint" joint="left_ankle_roll_joint" ctrlrange="-0.35 0.35" forcerange="-30 30" forcelimited="true" biastype="affine" gainprm="100" biasprm="0 -100" />
     <general name="right_hip_pitch_joint" joint="right_hip_pitch_joint" ctrlrange="-1.6 0.35" forcerange="-125 125" forcelimited="true" biastype="affine" gainprm="189" biasprm="0 -189" />
     <general name="right_hip_roll_joint" joint="right_hip_roll_joint" ctrlrange="-0.8 0.15" forcerange="-100 100" forcelimited="true" biastype="affine" gainprm="189" biasprm="0 -189" />
     <general name="right_hip_yaw_joint" joint="right_hip_yaw_joint" ctrlrange="-0.6 0.6" forcerange="-50 50" forcelimited="true" biastype="affine" gainprm="189" biasprm="0 -189" />
     <general name="right_knee_joint" joint="right_knee_joint" ctrlrange="0.0 2.2" forcerange="-125 125" forcelimited="true" biastype="affine" gainprm="189" biasprm="0 -189" />
-    <general name="right_ankle_pitch_joint" joint="right_ankle_pitch_joint" ctrlrange="-0.6 0.8" forcerange="-90 90" forcelimited="true" biastype="affine" gainprm="50" biasprm="0 -50" />
-    <general name="right_ankle_roll_joint" joint="right_ankle_roll_joint" ctrlrange="-0.35 0.35" forcerange="-30 30" forcelimited="true" biastype="affine" gainprm="50" biasprm="0 -50" />
+    <general name="right_ankle_pitch_joint" joint="right_ankle_pitch_joint" ctrlrange="-0.6 0.8" forcerange="-90 90" forcelimited="true" biastype="affine" gainprm="100" biasprm="0 -100" />
+    <general name="right_ankle_roll_joint" joint="right_ankle_roll_joint" ctrlrange="-0.35 0.35" forcerange="-30 30" forcelimited="true" biastype="affine" gainprm="100" biasprm="0 -100" />
     <general name="waist_yaw_joint" joint="waist_yaw_joint" ctrlrange="-0.4 0.4" forcerange="-50 50" forcelimited="true" biastype="affine" gainprm="189" biasprm="0 -189" />
     <general name="waist_roll_joint" joint="waist_roll_joint" ctrlrange="-0.25 0.25" forcerange="-75 75" forcelimited="true" biastype="affine" gainprm="189" biasprm="0 -189" />
     <general name="waist_pitch_joint" joint="waist_pitch_joint" ctrlrange="-0.2 0.5" forcerange="-100 100" forcelimited="true" biastype="affine" gainprm="189" biasprm="0 -189" />

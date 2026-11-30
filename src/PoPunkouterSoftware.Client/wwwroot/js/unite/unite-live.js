@@ -1,6 +1,8 @@
 // UNITE live player, page side: draws what unite-worker.js simulates. three.js only; no physics here.
 // GlobalUniteLive.razor imports this module and calls start / play / pause / reset / push / dispose.
-// Coordinates stay MuJoCo's (Z up): the camera's up vector is +Z instead of rotating the world.
+// Coordinates stay MuJoCo's (Z up): the camera's up vector is +Z. Everything MuJoCo draws sits in one `world` group.
+// A slope condition is gravity tilted under a flat floor (as unite_eval.py models it); the page shows the same physics
+// the natural way round by turning that group until gravity points straight down, so the floor looks sloped.
 
 import * as THREE from "../../lib/unite/three/three.module.min.js";
 import { OrbitControls } from "../../lib/unite/three/OrbitControls.js";
@@ -58,8 +60,8 @@ function geometryFor(d) {
 }
 
 function buildScene(p, geoms, homeZ) {
-  const { scene } = p;
-  for (const obj of p.objects.values()) scene.remove(obj);
+  const { world } = p;
+  for (const obj of p.objects.values()) world.remove(obj);
   p.objects.clear();
   for (const d of geoms) {
     let obj;
@@ -79,7 +81,7 @@ function buildScene(p, geoms, homeZ) {
     }
     obj.matrixAutoUpdate = false;
     obj.userData.body = d.body;
-    scene.add(obj);
+    world.add(obj);
     p.objects.set(d.id, obj);
   }
   p.homeZ = homeZ || 0.8;
@@ -89,6 +91,16 @@ function buildScene(p, geoms, homeZ) {
 }
 
 const tmpM = new THREE.Matrix4();
+const tmpV = new THREE.Vector3();
+const DOWN = new THREE.Vector3(0, 0, -1);
+
+/** Turn the drawn world so the condition's gravity points straight down (a flat world when there is no slope). */
+function tiltWorld(p, slopeDeg, headingDeg) {
+  const r = (slopeDeg || 0) * Math.PI / 180, h = (headingDeg || 0) * Math.PI / 180;
+  const g = new THREE.Vector3(Math.sin(r) * Math.cos(h), Math.sin(r) * Math.sin(h), -Math.cos(r));
+  p.world.quaternion.setFromUnitVectors(g, DOWN);
+  p.world.updateMatrixWorld(true);
+}
 
 function applyFrame(p, xpos, xmat) {
   let rootSet = false;
@@ -104,8 +116,9 @@ function applyFrame(p, xpos, xmat) {
     obj.matrixWorldNeedsUpdate = true;
     if (!rootSet && obj.userData.body === 1) {
       // follow the root body sideways so a walking brain stays in view; keep the user's orbit
-      const dx = xpos[i3] - p.follow.x, dy = xpos[i3 + 1] - p.follow.y;
-      p.follow.set(xpos[i3], xpos[i3 + 1], 0);
+      tmpV.set(xpos[i3], xpos[i3 + 1], xpos[i3 + 2]).applyQuaternion(p.world.quaternion);
+      const dx = tmpV.x - p.follow.x, dy = tmpV.y - p.follow.y;
+      p.follow.set(tmpV.x, tmpV.y, 0);
       p.camera.position.x += dx; p.camera.position.y += dy;
       p.controls.target.x += dx; p.controls.target.y += dy;
       rootSet = true;
@@ -135,13 +148,15 @@ export function start(canvas, opts, dotnet) {
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 20 });
   scene.add(sun, sun.target);
+  const world = new THREE.Group();
+  scene.add(world);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
 
   const worker = new Worker(new URL("./unite-worker.js", import.meta.url), { type: "module" });
   const id = nextId++;
   const p = {
-    renderer, scene, camera, controls, worker, sun, objects: new Map(), follow: new THREE.Vector3(),
+    renderer, scene, world, camera, controls, worker, sun, objects: new Map(), follow: new THREE.Vector3(),
     raf: 0, last: null, dotnet, lastReport: 0, homeZ: 0.8,
   };
   players.set(id, p);
@@ -199,7 +214,10 @@ export function reset(id) { players.get(id)?.worker.postMessage({ type: "reset" 
 
 /** Envelope conditions (unite-sim.js setConditions fields) from the page's sliders; the episode restarts. */
 export function setConditions(id, conditions) {
-  players.get(id)?.worker.postMessage({ type: "conditions", conditions });
+  const p = players.get(id);
+  if (!p) return;
+  tiltWorld(p, conditions?.slopeDeg, conditions?.slopeHeadingDeg);
+  p.worker.postMessage({ type: "conditions", conditions });
 }
 
 /** Shove the creature sideways at `speed` m/s in a random direction, like the trainer's push. */

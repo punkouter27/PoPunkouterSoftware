@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30T16:53:11-05:00",
+ "generated": "2026-11-30T18:18:18-05:00",
  "rules": {
   "path": "docs/unite/RULES.md",
   "sha256": "b67375448efac8ea",
@@ -9,7 +9,7 @@
   {
    "path": "docs/unite/creatures/INDEX.md",
    "name": "INDEX.md",
-   "bytes": 2971
+   "bytes": 3007
   },
   {
    "path": "docs/unite/creatures/unitree_r1_a5/README.md",
@@ -97,12 +97,12 @@
    "controlDt": 0.02,
    "hardware": false,
    "source": "PoRaceUnreal/training/g1/assets/g1_porace.xml",
-   "generatedAt": "2026-11-28T19:10:24Z",
+   "generatedAt": "2026-11-30T22:37:12Z",
    "notes": "KNOWN DEFECT: only 2 of 13 geoms collide (left_foot, right_foot, both thin meshes), so the creature sinks through the floor within ~6 s of falling (pelvis z +0.43 -> -0.74). It is usable for kinematic/render work but not for physics training until collision geoms are added to the body links.",
    "interfaceSha": "94377ebae772ff6c",
    "meshes": 0,
    "files": {
-    "contract.json": 53123,
+    "contract.json": 55918,
     "creature.xml": 21493,
     "golden_role_obs.npz": 145388,
     "role_map.json": 1438,
@@ -123,12 +123,12 @@
    "controlDt": 0.02,
    "hardware": false,
    "source": "PoRaceUnreal/training/assets/go2/go2_porace.xml",
-   "generatedAt": "2026-11-28T19:10:25Z",
+   "generatedAt": "2026-11-30T22:37:13Z",
    "notes": "Unitree Go2 quadruped. Legs map positionally into the humanoid limb block (hip->hip_pitch, thigh->hip_roll, calf->hip_yaw) because a quadruped has no humanoid roles; the mask and morphology one-hot tell a shared brain what it is driving.",
    "interfaceSha": "94377ebae772ff6c",
    "meshes": 16,
    "files": {
-    "contract.json": 23990,
+    "contract.json": 25299,
     "creature.xml": 12269,
     "golden_role_obs.npz": 72590,
     "role_map.json": 634,
@@ -148,17 +148,17 @@
    "timestep": 0.004,
    "controlDt": 0.02,
    "hardware": false,
-   "source": "PoRaceUnreal/training/grandma/assets/grandma_porace.xml",
-   "generatedAt": "2026-11-28T19:10:25Z",
-   "notes": "",
+   "source": "PoBasketball/sim/assets/grandma_unite.xml",
+   "generatedAt": "2026-11-30T22:37:13Z",
+   "notes": "Derived from PoRaceUnreal/training/grandma/assets/grandma_porace.xml by PoBasketball's sim/tools/build_grandma_unite.py (2026-11-30): level soles, a balanced home pose (CoM 5.3 cm ahead of the ankles, was 13.5) and ankle kp 50 -> 100, so ankle authority is 3.8x the static need (was 0.8x: no brain could stand her). PoRaceUnreal's own file and legacy brains are untouched.",
    "interfaceSha": "94377ebae772ff6c",
    "meshes": 0,
    "files": {
-    "contract.json": 52278,
-    "creature.xml": 17527,
-    "golden_role_obs.npz": 144989,
+    "contract.json": 55453,
+    "creature.xml": 17535,
+    "golden_role_obs.npz": 144982,
     "role_map.json": 1438,
-    "scene.xml": 3318
+    "scene.xml": 3338
    }
   },
   {
@@ -175,12 +175,12 @@
    "controlDt": 0.02,
    "hardware": false,
    "source": "PoRaceUnreal/training/matt/assets/matt_porace.xml",
-   "generatedAt": "2026-11-28T19:10:25Z",
+   "generatedAt": "2026-11-30T22:37:13Z",
    "notes": "The Matt human racer (G1 joint layout). Source is a full scene; the floor, light, option and keyframe are split out into scene.xml.",
    "interfaceSha": "94377ebae772ff6c",
    "meshes": 0,
    "files": {
-    "contract.json": 52360,
+    "contract.json": 55155,
     "creature.xml": 17456,
     "golden_role_obs.npz": 145052,
     "role_map.json": 1438,
@@ -201,12 +201,12 @@
    "controlDt": 0.02,
    "hardware": false,
    "source": "PoBasketball/sim/assets/humanoid.xml",
-   "generatedAt": "2026-11-28T19:10:25Z",
+   "generatedAt": "2026-11-30T22:37:13Z",
    "notes": "The basketball mannequin. Source uses compiler angle=degree; every angle is converted to radians here so one unit system holds across the family (a host's <compiler> wins over an included file's, so mixed units would silently corrupt the model).",
    "interfaceSha": "94377ebae772ff6c",
    "meshes": 0,
    "files": {
-    "contract.json": 47441,
+    "contract.json": 50000,
     "creature.xml": 12957,
     "golden_role_obs.npz": 144194,
     "role_map.json": 1160,
@@ -227,13 +227,13 @@
    "controlDt": 0.02,
    "hardware": true,
    "source": "PoRobotTrain/UnrealProject/MJCF/r1_twin.xml",
-   "generatedAt": "2026-11-28T19:10:26Z",
+   "generatedAt": "2026-11-30T22:37:14Z",
    "notes": "Hardware-backed: this contract is the one the physical Unitree R1 A5 is driven with. Blueprints and the deploy gate live in PoRobotTrain; this folder is the portable twin. Any brain exported here must pass pocontract verify + the PoRobotTrain gate before it is copied on. Earth and timing verified: gravity [0,0,-9.81], SI metres/radians, 5 ms implicitfast, 50 Hz policy. KNOWN GAPS vs the physical A5 (from PoRobotTrain/docs/level2_walk.md and configs/sim_calibration.yaml, tracked in this folder's README): twin mass set to Unitree's published 'about 29 kg with battery' (source MJCF 30.15 kg incl. head links, scaled uniformly; the robot itself is still unweighed); contacts condim 6 / friction 1.0 vs training condim 3 / 0.6 randomised 0.3-1.6; sim_calibration last_calibrated_at is null and parity_rms_deg is null, so the actuator chain has never been identified against the robot; the twin applies no domain randomisation. Do not treat this contract alone as proof of sim-to-real fidelity.",
    "interfaceSha": "94377ebae772ff6c",
    "meshes": 42,
    "files": {
-    "contract.json": 58633,
-    "creature.xml": 31862,
+    "contract.json": 61591,
+    "creature.xml": 32227,
     "golden_role_obs.npz": 137048,
     "hardware.json": 8680,
     "README.md": 9046,
@@ -255,6 +255,16 @@
   },
   {
    "name": "grandma_stand_v1_dev",
+   "app": "PoBasketball",
+   "creature": "grandma",
+   "skill": "stand",
+   "status": "legacy",
+   "portable": false,
+   "published": "2026-11-30",
+   "file": "policy.onnx"
+  },
+  {
+   "name": "grandma_stand_v3_dev",
    "app": "PoBasketball",
    "creature": "grandma",
    "skill": "stand",

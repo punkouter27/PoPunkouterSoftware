@@ -416,7 +416,13 @@ counts), and readiness suggests a stage from the crawl unless `config/readiness.
 - **Test conditions.** The live page's panel (`UniteConditionsPanel`, `UniteConditions`) offers the 10 eval
   corners from `training-envelope.json` (shipped in `gallery.json`) and a slider per knob; the worker applies them
   in `UniteSim.setConditions` exactly as `unite_eval._apply_corner` does (slope = tilted gravity, rough = reset
-  drop, push every 5 s, min-std sensor noise + gyro bias). The parity check always runs at nominal.
+  drop, push every 5 s, min-std sensor noise + gyro bias). The parity check always runs at nominal. A slope is
+  drawn by turning the page's `world` group until that tilted gravity points down, so the floor looks sloped.
+- **Corner strip.** Each brain in the gallery carries its certified 10-corner eval (R40): from its own training
+  card, or `unite_eval.evaluate_policy` (20 episodes) run once by the bake when it has none; kept by hash in
+  `gallery.json` and drawn by `UniteCornerStrip` (green pass, red fail, the limits in the tooltip). A brain trained
+  on an earlier version of its body (its morphology hash no longer matches) keeps its strip as evidence but gets no
+  GIF, reference or live replay, as a loader would refuse it (R14).
   `parity.mjs --corners` plays every corner headless.
 - **Adopting a creature elsewhere** is not a copy (R27): `docs/unite/tools/adopt_creature.py`, run inside the
   app repo, writes its `contracts.lock.json` entry and generated runtime; the gallery shows the command.

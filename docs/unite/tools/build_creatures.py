@@ -83,8 +83,12 @@ REGISTRY = {
               "keyframe are split out into scene.xml.",
     ),
     "grandma": dict(
-        source=TRAIN / "grandma" / "assets" / "grandma_porace.xml", kind="humanoid", root_body="pelvis",
-        label="PoRaceUnreal/training/grandma/assets/grandma_porace.xml",
+        source=BB / "grandma_unite.xml", kind="humanoid", root_body="pelvis",
+        label="PoBasketball/sim/assets/grandma_unite.xml",
+        notes="Derived from PoRaceUnreal/training/grandma/assets/grandma_porace.xml by PoBasketball's "
+              "sim/tools/build_grandma_unite.py (2026-11-30): level soles, a balanced home pose (CoM 5.3 cm "
+              "ahead of the ankles, was 13.5) and ankle kp 50 -> 100, so ankle authority is 3.8x the static "
+              "need (was 0.8x: no brain could stand her). PoRaceUnreal's own file and legacy brains are untouched.",
     ),
     "g1": dict(
         source=TRAIN / "g1" / "assets" / "g1_porace.xml", kind="humanoid", root_body="pelvis",

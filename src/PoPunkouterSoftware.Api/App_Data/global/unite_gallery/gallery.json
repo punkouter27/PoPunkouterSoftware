@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-11-30T16:53:13-05:00",
+ "generated": "2026-11-30T18:18:29-05:00",
  "creatures": [
   {
    "id": "g1",
@@ -69,6 +69,79 @@
      "ref": "go2/6ed0348dfdedcf70.ref.json",
      "fellAtSeconds": null,
      "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0014,
+       "peakTorqueFrac": 0.4572,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0011,
+       "peakTorqueFrac": 0.4488,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0007,
+       "peakTorqueFrac": 0.4501,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0002,
+       "peakTorqueFrac": 0.5911,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0014,
+       "peakTorqueFrac": 0.5687,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0014,
+       "peakTorqueFrac": 0.457,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0226,
+       "peakTorqueFrac": 0.6454,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0878,
+       "peakTorqueFrac": 0.5191,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0016,
+       "peakTorqueFrac": 0.4736,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0014,
+       "peakTorqueFrac": 0.4564,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "unite_eval",
      "blob": "stpobrains/brains/go2/6ed0348dfdedcf7044b1bfa164d1dac262efb661949958f6bbaee649205d8b93/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json"
@@ -78,7 +151,7 @@
   {
    "id": "grandma",
    "kind": "humanoid",
-   "morphology16": "f521052103079f68",
+   "morphology16": "852422c1a012661c",
    "interface16": "94377ebae772ff6c",
    "mujocoVersion": "4.0.0",
    "gif": "grandma.gif",
@@ -98,15 +171,177 @@
      "name": "grandma_stand_v1_dev",
      "app": "PoBasketball",
      "skill": "stand",
-     "status": "release",
+     "status": "legacy",
      "portable": false,
      "published": "2026-11-30",
      "policySha256": "c6707401c8730c98a7237bca74e2ce9af18be60c97439d54c3954f72b5877f7a",
-     "gif": "grandma/c6707401c8730c98.gif",
-     "ref": "grandma/c6707401c8730c98.ref.json",
-     "fellAtSeconds": 1.24,
-     "problem": null,
+     "gif": null,
+     "ref": null,
+     "fellAtSeconds": null,
+     "problem": "trained on an earlier version of this body; kept as evidence, not rendered",
+     "corners": {
+      "nominal": {
+       "pass": false,
+       "fallsPerMin": 47.7,
+       "linVelErr": 1.4833,
+       "peakTorqueFrac": 0.8539,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": false,
+       "fallsPerMin": 45.0,
+       "linVelErr": 1.2853,
+       "peakTorqueFrac": 0.914,
+       "limitHitsPerMin": 0.3
+      },
+      "friction_hi": {
+       "pass": false,
+       "fallsPerMin": 48.0,
+       "linVelErr": 1.5563,
+       "peakTorqueFrac": 0.9116,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": false,
+       "fallsPerMin": 48.0,
+       "linVelErr": 1.5018,
+       "peakTorqueFrac": 0.9149,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": false,
+       "fallsPerMin": 47.4,
+       "linVelErr": 1.481,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": false,
+       "fallsPerMin": 48.0,
+       "linVelErr": 1.5774,
+       "peakTorqueFrac": 0.8673,
+       "limitHitsPerMin": 4.2
+      },
+      "push": {
+       "pass": false,
+       "fallsPerMin": 47.1,
+       "linVelErr": 1.4708,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 3.9
+      },
+      "slope": {
+       "pass": false,
+       "fallsPerMin": 36.0,
+       "linVelErr": 1.2923,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 37.8
+      },
+      "rough": {
+       "pass": false,
+       "fallsPerMin": 48.0,
+       "linVelErr": 1.4933,
+       "peakTorqueFrac": 0.8718,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": false,
+       "fallsPerMin": 47.7,
+       "linVelErr": 1.4654,
+       "peakTorqueFrac": 0.8852,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
      "blob": "stpobrains/brains/grandma/c6707401c8730c98a7237bca74e2ce9af18be60c97439d54c3954f72b5877f7a/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json"
+    },
+    {
+     "name": "grandma_stand_v3_dev",
+     "app": "PoBasketball",
+     "skill": "stand",
+     "status": "release",
+     "portable": false,
+     "published": "2026-11-30",
+     "policySha256": "8bada04a08455db05f6e8863fb21c69e4e5402f24f69f7b791c0e4328a845abd",
+     "gif": "grandma/8bada04a08455db0.gif",
+     "ref": "grandma/8bada04a08455db0.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0143,
+       "peakTorqueFrac": 0.5664,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0206,
+       "peakTorqueFrac": 0.7558,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0082,
+       "peakTorqueFrac": 0.5685,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0205,
+       "peakTorqueFrac": 0.6769,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0181,
+       "peakTorqueFrac": 0.7613,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0451,
+       "peakTorqueFrac": 0.6672,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": false,
+       "fallsPerMin": 6.0,
+       "linVelErr": 0.0969,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.9
+      },
+      "slope": {
+       "pass": false,
+       "fallsPerMin": 42.0,
+       "linVelErr": 1.5605,
+       "peakTorqueFrac": 0.8248,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0199,
+       "peakTorqueFrac": 0.6475,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0913,
+       "peakTorqueFrac": 0.7816,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/grandma/8bada04a08455db05f6e8863fb21c69e4e5402f24f69f7b791c0e4328a845abd/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json"
     }
@@ -163,6 +398,79 @@
      "ref": "streetball_humanoid/c5f30f340afb1620.ref.json",
      "fellAtSeconds": 1.98,
      "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": false,
+       "fallsPerMin": 27.0,
+       "linVelErr": 0.749,
+       "peakTorqueFrac": 0.2651,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": false,
+       "fallsPerMin": 27.3,
+       "linVelErr": 0.6295,
+       "peakTorqueFrac": 0.7149,
+       "limitHitsPerMin": 0.6
+      },
+      "friction_hi": {
+       "pass": false,
+       "fallsPerMin": 29.4,
+       "linVelErr": 0.8031,
+       "peakTorqueFrac": 0.2672,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": false,
+       "fallsPerMin": 28.8,
+       "linVelErr": 0.7839,
+       "peakTorqueFrac": 0.7287,
+       "limitHitsPerMin": 0.6
+      },
+      "motor_weak": {
+       "pass": false,
+       "fallsPerMin": 28.2,
+       "linVelErr": 0.7566,
+       "peakTorqueFrac": 0.8774,
+       "limitHitsPerMin": 0.6
+      },
+      "latency_max": {
+       "pass": false,
+       "fallsPerMin": 29.1,
+       "linVelErr": 0.7886,
+       "peakTorqueFrac": 0.2571,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": false,
+       "fallsPerMin": 28.2,
+       "linVelErr": 0.7737,
+       "peakTorqueFrac": 0.9319,
+       "limitHitsPerMin": 1.2
+      },
+      "slope": {
+       "pass": false,
+       "fallsPerMin": 42.0,
+       "linVelErr": 1.5815,
+       "peakTorqueFrac": 0.8471,
+       "limitHitsPerMin": 42.0
+      },
+      "rough": {
+       "pass": false,
+       "fallsPerMin": 25.2,
+       "linVelErr": 0.6745,
+       "peakTorqueFrac": 0.757,
+       "limitHitsPerMin": 3.0
+      },
+      "sensor_noise": {
+       "pass": false,
+       "fallsPerMin": 28.2,
+       "linVelErr": 0.7733,
+       "peakTorqueFrac": 0.2824,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "unite_eval",
      "blob": "stpobrains/brains/streetball_humanoid/c5f30f340afb162062231fac15cd4b81a09b610f613437ecfbeda79c71a74315/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json"
@@ -242,6 +550,79 @@
      "ref": "unitree_r1_a5/019d53ba4dfddcc5.ref.json",
      "fellAtSeconds": 0.9,
      "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": false,
+       "fallsPerMin": 54.299,
+       "linVelErr": 0.6828,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 206.335
+      },
+      "friction_lo": {
+       "pass": false,
+       "fallsPerMin": 58.252,
+       "linVelErr": 0.6052,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 265.049
+      },
+      "friction_hi": {
+       "pass": false,
+       "fallsPerMin": 55.659,
+       "linVelErr": 0.7074,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 205.937
+      },
+      "payload_hi": {
+       "pass": false,
+       "fallsPerMin": 53.86,
+       "linVelErr": 0.6857,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 226.212
+      },
+      "motor_weak": {
+       "pass": false,
+       "fallsPerMin": 54.25,
+       "linVelErr": 0.6809,
+       "peakTorqueFrac": 0.8,
+       "limitHitsPerMin": 206.148
+      },
+      "latency_max": {
+       "pass": false,
+       "fallsPerMin": 58.708,
+       "linVelErr": 0.7113,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 220.157
+      },
+      "push": {
+       "pass": false,
+       "fallsPerMin": 54.299,
+       "linVelErr": 0.6828,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 206.335
+      },
+      "slope": {
+       "pass": false,
+       "fallsPerMin": 59.23,
+       "linVelErr": 0.7969,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 210.267
+      },
+      "rough": {
+       "pass": false,
+       "fallsPerMin": 57.088,
+       "linVelErr": 0.7071,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 214.082
+      },
+      "sensor_noise": {
+       "pass": false,
+       "fallsPerMin": 57.582,
+       "linVelErr": 0.63,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 218.81
+      }
+     },
+     "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/019d53ba4dfddcc512a53aaed0432a5f1fe1b7d710b9ca138bba64bb4f0632df/",
      "onnxFile": "footwork_r1_gpu10_dev.onnx",
      "sidecarFile": "footwork_r1_gpu10_dev.json"
@@ -258,6 +639,79 @@
      "ref": "unitree_r1_a5/fd096c0dd47ad033.ref.json",
      "fellAtSeconds": 2.06,
      "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": false,
+       "fallsPerMin": 29.571,
+       "linVelErr": 0.6283,
+       "peakTorqueFrac": 0.6873,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": false,
+       "fallsPerMin": 31.315,
+       "linVelErr": 0.5467,
+       "peakTorqueFrac": 0.6873,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_hi": {
+       "pass": false,
+       "fallsPerMin": 30.612,
+       "linVelErr": 0.6471,
+       "peakTorqueFrac": 0.6873,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": false,
+       "fallsPerMin": 31.881,
+       "linVelErr": 0.5896,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": false,
+       "fallsPerMin": 29.571,
+       "linVelErr": 0.6283,
+       "peakTorqueFrac": 0.6873,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": false,
+       "fallsPerMin": 30.045,
+       "linVelErr": 0.5915,
+       "peakTorqueFrac": 0.6873,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": false,
+       "fallsPerMin": 29.571,
+       "linVelErr": 0.6283,
+       "peakTorqueFrac": 0.6873,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": false,
+       "fallsPerMin": 49.342,
+       "linVelErr": 0.7673,
+       "peakTorqueFrac": 0.6873,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": false,
+       "fallsPerMin": 38.071,
+       "linVelErr": 0.6137,
+       "peakTorqueFrac": 0.4949,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": false,
+       "fallsPerMin": 34.582,
+       "linVelErr": 0.5556,
+       "peakTorqueFrac": 0.474,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/fd096c0dd47ad033f43885bdc0b57682cbe74147fcfef44172bb982968d11065/",
      "onnxFile": "footwork_r1_gpu_dev.onnx",
      "sidecarFile": "footwork_r1_gpu_dev.json"
@@ -270,10 +724,83 @@
      "portable": false,
      "published": "2026-11-29",
      "policySha256": "c76f63a83fc97fb8ab9b2389390c03e216c76f15000c027f8f42ae0be3f8ddc2",
-     "gif": "unitree_r1_a5/c76f63a83fc97fb8.gif",
-     "ref": "unitree_r1_a5/c76f63a83fc97fb8.ref.json",
-     "fellAtSeconds": 1.6,
-     "problem": null,
+     "gif": null,
+     "ref": null,
+     "fellAtSeconds": null,
+     "problem": "trained on an earlier version of this body; kept as evidence, not rendered",
+     "corners": {
+      "nominal": {
+       "pass": false,
+       "fallsPerMin": 33.389,
+       "linVelErr": 0.4924,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": false,
+       "fallsPerMin": 34.783,
+       "linVelErr": 0.452,
+       "peakTorqueFrac": 0.6873,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_hi": {
+       "pass": false,
+       "fallsPerMin": 33.149,
+       "linVelErr": 0.4911,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": false,
+       "fallsPerMin": 35.778,
+       "linVelErr": 0.4983,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": false,
+       "fallsPerMin": 33.389,
+       "linVelErr": 0.4924,
+       "peakTorqueFrac": 0.8,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": false,
+       "fallsPerMin": 33.708,
+       "linVelErr": 0.5013,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": false,
+       "fallsPerMin": 33.389,
+       "linVelErr": 0.4924,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": false,
+       "fallsPerMin": 50.167,
+       "linVelErr": 0.7656,
+       "peakTorqueFrac": 0.6873,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": false,
+       "fallsPerMin": 42.857,
+       "linVelErr": 0.6511,
+       "peakTorqueFrac": 0.486,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": false,
+       "fallsPerMin": 37.36,
+       "linVelErr": 0.5335,
+       "peakTorqueFrac": 0.5364,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/c76f63a83fc97fb8ab9b2389390c03e216c76f15000c027f8f42ae0be3f8ddc2/",
      "onnxFile": "footwork_r1_smoke.onnx",
      "sidecarFile": "footwork_r1_smoke.json"
@@ -290,6 +817,79 @@
      "ref": "unitree_r1_a5/1a566fbe96c96774.ref.json",
      "fellAtSeconds": 2.52,
      "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": false,
+       "fallsPerMin": 22.506,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6046,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": false,
+       "fallsPerMin": 20.79,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6046,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_hi": {
+       "pass": false,
+       "fallsPerMin": 24.116,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6046,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": false,
+       "fallsPerMin": 25.316,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": false,
+       "fallsPerMin": 22.506,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6046,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": false,
+       "fallsPerMin": 25.795,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.8344,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": false,
+       "fallsPerMin": 23.734,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6046,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": false,
+       "fallsPerMin": 47.356,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6046,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": false,
+       "fallsPerMin": 34.091,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.5288,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": false,
+       "fallsPerMin": 28.423,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.5774,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/1a566fbe96c96774ef9e5f488a863bf28ff02acdffec9f241bdd9829c0898fa2/",
      "onnxFile": "stand_r1_gpu10_dev.onnx",
      "sidecarFile": "stand_r1_gpu10_dev.json"
@@ -306,6 +906,79 @@
      "ref": "unitree_r1_a5/cce5bfe5ca348334.ref.json",
      "fellAtSeconds": null,
      "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": false,
+       "fallsPerMin": 12.678,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6914,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": false,
+       "fallsPerMin": 10.487,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6914,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_hi": {
+       "pass": false,
+       "fallsPerMin": 15.56,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6914,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": false,
+       "fallsPerMin": 24.029,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6916,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": false,
+       "fallsPerMin": 12.678,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6914,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": false,
+       "fallsPerMin": 13.12,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6046,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": false,
+       "fallsPerMin": 15.86,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6914,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": false,
+       "fallsPerMin": 46.189,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6914,
+       "limitHitsPerMin": 6.928
+      },
+      "rough": {
+       "pass": false,
+       "fallsPerMin": 31.949,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.6393,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": false,
+       "fallsPerMin": 17.606,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.5774,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/cce5bfe5ca348334f82f5c52a4ba71ed7a92aa8aa8dfd49c85a1e55e57d3d9ab/",
      "onnxFile": "stand_r1_gpu10b_dev.onnx",
      "sidecarFile": "stand_r1_gpu10b_dev.json"
@@ -318,10 +991,83 @@
      "portable": false,
      "published": "2026-11-29",
      "policySha256": "69bc0b4f1dcd8f1f4ab6dd815a6d8c303b41b72d74be942968c2c718b4d42dfa",
-     "gif": "unitree_r1_a5/69bc0b4f1dcd8f1f.gif",
-     "ref": "unitree_r1_a5/69bc0b4f1dcd8f1f.ref.json",
-     "fellAtSeconds": 1.96,
-     "problem": null,
+     "gif": null,
+     "ref": null,
+     "fellAtSeconds": null,
+     "problem": "trained on an earlier version of this body; kept as evidence, not rendered",
+     "corners": {
+      "nominal": {
+       "pass": false,
+       "fallsPerMin": 29.7,
+       "linVelErr": 0.6214,
+       "peakTorqueFrac": 0.7289,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": false,
+       "fallsPerMin": 24.3,
+       "linVelErr": 0.4196,
+       "peakTorqueFrac": 0.6899,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_hi": {
+       "pass": false,
+       "fallsPerMin": 28.5,
+       "linVelErr": 0.6304,
+       "peakTorqueFrac": 0.8271,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": false,
+       "fallsPerMin": 34.5,
+       "linVelErr": 0.8302,
+       "peakTorqueFrac": 0.5661,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": false,
+       "fallsPerMin": 29.1,
+       "linVelErr": 0.6112,
+       "peakTorqueFrac": 0.8139,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": false,
+       "fallsPerMin": 29.1,
+       "linVelErr": 0.613,
+       "peakTorqueFrac": 1.0,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": false,
+       "fallsPerMin": 29.1,
+       "linVelErr": 0.6242,
+       "peakTorqueFrac": 0.7725,
+       "limitHitsPerMin": 0.6
+      },
+      "slope": {
+       "pass": false,
+       "fallsPerMin": 60.0,
+       "linVelErr": 1.7444,
+       "peakTorqueFrac": 0.9049,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": false,
+       "fallsPerMin": 30.0,
+       "linVelErr": 0.641,
+       "peakTorqueFrac": 0.8572,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": false,
+       "fallsPerMin": 29.1,
+       "linVelErr": 0.6014,
+       "peakTorqueFrac": 0.7308,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "unite_eval",
      "blob": "stpobrains/brains/unitree_r1_a5/69bc0b4f1dcd8f1f4ab6dd815a6d8c303b41b72d74be942968c2c718b4d42dfa/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json"

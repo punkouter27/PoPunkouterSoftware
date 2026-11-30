@@ -176,6 +176,8 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
     skill = card.get("skill", {}).get("name", "?")
     app = card.get("skill", {}).get("app") or sc.get("app") or "?"
     name = sc.get("policy_name") or card_path.name.replace(".training.json", "")
+    if name in ("policy", "model", "latest"):  # unite_train exports every brain as "policy": name it by its run folder
+        name = card_path.parent.name
     tr = card.get("trainer", {})
     hp = tr.get("hyperparameters", {})
     cur = hp.get("curriculum") or None

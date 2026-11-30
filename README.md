@@ -74,6 +74,7 @@ running long-lived cloud runner VM does not by itself prove a job is running.
   they are never committed here. `scripts/unite-live/parity.mjs` runs the same check headless for every brain.
   A "Test conditions" panel puts the body in any of the 10 envelope eval corners (or a custom mix of friction,
   payload, motor strength, latency, slope, pushes, rough ground, sensor noise), applied as `unite_eval.py` does.
+  Each brain in the gallery shows its certified 10-corner eval as a pass/fail strip.
 - Sign-in is optional and owner-only: only the account in `MicrosoftAuth:OwnerEmail` can complete it,
   and only then does the header show Azure, Users and Fleet & training. Set it up once with
   `pwsh ./scripts/setup-microsoft-signin.ps1 -OwnerEmail <owner address>`.

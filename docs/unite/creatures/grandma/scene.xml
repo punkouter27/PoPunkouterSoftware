@@ -10,7 +10,7 @@
 <size nkey="2" />
   
   <keyframe>
-    <key name="home" qpos="0 0 0.7954 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -0.3 0 -0.15 0 0 0 0 0.3 0 -0.15 0 0 0"/>
+    <key name="home" qpos="0 0 0.786472 1 0 0 0 -0.3 0 0 0.25 0.05 0 -0.3 0 0 0.25 0.05 0 0 0 0 0 -0.3 0 -0.15 0 0 0 0 0.3 0 -0.15 0 0 0"/>
   </keyframe>
   <!-- scene-level sensors / contacts moved out of creature.xml because they reference
        the floor or scene props that a portable creature does not own. -->
