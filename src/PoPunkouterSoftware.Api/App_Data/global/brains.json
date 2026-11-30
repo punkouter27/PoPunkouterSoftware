@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30T19:59:51+00:00",
+ "generated": "2026-11-30T20:26:31+00:00",
  "brains": [
   {
    "name": "ppo-go2",
@@ -262,6 +262,26 @@
    "tier": "release",
    "portable": false,
    "robot_ready": false,
+   "policy_sha256": "82f2335dbb8ad0dfbb04522c3ed5a9f19ad8c0184b98e5c737376f8841f5723d",
+   "corners_passed": 7,
+   "corners_total": 10,
+   "failing_corners": [
+    "push",
+    "rough",
+    "slope"
+   ],
+   "in_store": false,
+   "modified": "2026-11-30"
+  },
+  {
+   "path": "PoRobotTrain/logs/unite/r1_stand_release/it1000/policy.json",
+   "repo": "PoRobotTrain",
+   "name": "it1000",
+   "creature": "unitree_r1_a5",
+   "skill": "stand",
+   "tier": "release",
+   "portable": false,
+   "robot_ready": false,
    "policy_sha256": "fd184220b1ee1f80b3a90e780333c659aba3044c12940b3a73a501ac38eae9b8",
    "corners_passed": 7,
    "corners_total": 10,
@@ -495,6 +515,10 @@
    "importance": 10,
    "jobs": [
     {
+     "id": "r1_stand_pipeline",
+     "catalog": "local"
+    },
+    {
      "id": "boxunreal_stand_release",
      "catalog": "local"
     },
@@ -514,7 +538,7 @@
    "status": "release",
    "best": {
     "name": "r1_stand_release",
-    "policy_sha256": "fd184220b1ee1f80b3a90e780333c659aba3044c12940b3a73a501ac38eae9b8",
+    "policy_sha256": "82f2335dbb8ad0dfbb04522c3ed5a9f19ad8c0184b98e5c737376f8841f5723d",
     "source": "run",
     "tier": "release",
     "portable": false,
@@ -530,9 +554,9 @@
     "path": "PoRobotTrain/logs/unite/r1_stand_release/policy.json",
     "date": "2026-11-30"
    },
-   "next_action": "Close the envelope: 7/10 corners pass (failing: push, rough, slope). Retrain with boxunreal_stand_release until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "next_action": "Close the envelope: 7/10 corners pass (failing: push, rough, slope). Retrain with r1_stand_pipeline until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
    "store_brains": 2,
-   "local_runs": 3
+   "local_runs": 4
   },
   {
    "id": "r1_walk",
