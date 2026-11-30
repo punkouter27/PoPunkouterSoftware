@@ -59,6 +59,8 @@
     <!-- The RL reports (scripts/global/build_rl_reports.py), served by /api/global/reports/{name}, and the training
          run reports in reports/runs (docs/unite/tools/run_report.py), served by /api/global/run-reports/{slug}. -->
     <Content Include="App_Data\global\reports\**\*.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Showroom thumbnails (scripts/global/showroom_thumbs.py), served by /api/global/showroom/{name}. -->
+    <Content Include="App_Data\global\showroom\*.webp" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

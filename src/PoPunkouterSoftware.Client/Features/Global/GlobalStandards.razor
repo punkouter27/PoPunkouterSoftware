@@ -7,23 +7,35 @@
 
 <PageTitle>Standards · PoPunkouterSoftware</PageTitle>
 
-@* The prose that lived in GLOBAL/blazor_apps and GLOBAL/rl_training: the Blazor standards,
-   the cross-engine RL portability contract and the two saved analysis prompts. The files are
+@* The glossary of the words every /global page uses (moved here from the hub, which links
+   /global/standards#glossary), then the prose that lived in GLOBAL/blazor_apps and
+   GLOBAL/rl_training: the Blazor standards and the RL portability contract, with the saved audit
+   prompts and the tracking-folder note in a closed "Prompts & notes" group. The files are
    docs/global-standards/*.md in this repo; the crawl copies their text into the snapshot. *@
 <main id="main-content" class="app-page global-page" tabindex="-1">
     <GlobalTabs />
     <header class="global-head">
         <div>
             <h1>Standards</h1>
-            <p class="app-note">
-                The Blazor and RL standards and the saved analysis prompts. Edit them in <code>docs/global-standards/</code>.
-            </p>
+            <p class="app-note">The glossary, the Blazor and RL standards and the saved prompts; edit them in <code>docs/global-standards/</code>.</p>
         </div>
-        @if (_standards is { Documents.Count: > 0 })
+        @if (_standards is { } standards)
         {
-            <span class="global-stamp">@_standards.Documents.Count documents</span>
+            <span class="global-stamp">@GlobalFormat.Crawled(standards.Generated)</span>
         }
     </header>
+
+    @* Static, so it is on the page at once and /global/standards#glossary can scroll to it. *@
+    <section id="glossary" aria-labelledby="glossary-title">
+        <h2 id="glossary-title">Glossary</h2>
+        <dl class="global-glossary">
+            @foreach (var (term, meaning) in Glossary)
+            {
+                <dt>@term</dt>
+                <dd>@meaning</dd>
+            }
+        </dl>
+    </section>
 
     @if (_loading)
     {
@@ -39,29 +51,70 @@
     }
     else
     {
-        @foreach (var group in _standards.Documents.GroupBy(d => d.Group))
+        @foreach (var group in _groups)
         {
             <h2>@group.Key</h2>
             @foreach (var doc in group)
             {
-                <details class="global-item" id="@Key(doc)" open="@(_open is { } open && Key(doc) == open)">
-                    <summary><strong>@doc.Title</strong> <span class="global-note global-mono">@doc.Path</span></summary>
-                    <div class="global-doc">
-                        @((MarkupString)GlobalMarkdown.ToHtml(doc.Markdown))
-                    </div>
-                </details>
+                @Document(doc)
             }
+        }
+
+        @if (_notes.Count > 0)
+        {
+            <details class="global-item" id="prompts-and-notes" open="@(_open is { } open && _notes.Any(d => Key(d) == open))">
+                <summary><strong>Prompts &amp; notes</strong> <span class="global-note">@_notes.Count saved audit prompts and notes</span></summary>
+                @foreach (var doc in _notes)
+                {
+                    @Document(doc)
+                }
+            </details>
         }
     }
 </main>
 
 @code {
     private GlobalStandardsDto? _standards;
+    private List<IGrouping<string, GlobalStandardDocDto>> _groups = [];
+    private List<GlobalStandardDocDto> _notes = [];
     private bool _loading = true;
     private string? _error;
     private string? _open;
 
-    /// <summary>"blazor-standards", "rl-portability-contract", … — what ?open= takes.</summary>
+    private static readonly (string Term, string Meaning)[] Glossary =
+    [
+        ("brain / .onnx", "A trained AI model saved as a file the game can load."),
+        ("MJCF body", "The XML description of a robot or character used by the MuJoCo physics simulator."),
+        ("socket", "The inputs (observations) and outputs (actions) of a brain. Only brains with matching sockets can be swapped."),
+        ("envs", "How many copies of the game run in parallel while training. More = faster learning."),
+        ("sps", "Steps per second: how fast training runs. Only comparable between runs with similar envs."),
+        ("CI", "Automatic build and test run on GitHub after each push."),
+        ("dirty / uncommitted", "Files changed on this PC that are not saved to git yet."),
+    ];
+
+    private RenderFragment Document(GlobalStandardDocDto doc) => __builder =>
+    {
+        <details class="global-item" id="@Key(doc)" open="@(_open is { } open && Key(doc) == open)">
+            <summary><strong>@doc.Title</strong> <span class="global-note global-mono">@doc.Path</span></summary>
+            @if (IsPortabilityContract(doc))
+            {
+                <p class="global-note">Superseded by UNITE: new training follows <a href="/global/unite">the UNITE rules</a>, which win wherever the two differ.</p>
+            }
+            <div class="global-doc">
+                @((MarkupString)GlobalMarkdown.ToHtml(doc.Markdown))
+            </div>
+        </details>
+    };
+
+    /// <summary>The saved audit prompts and the tracking-folder note: reference, not standards.</summary>
+    private static bool IsNote(GlobalStandardDocDto doc) =>
+        doc.Path.EndsWith("/prompt.md", StringComparison.OrdinalIgnoreCase)
+        || doc.Path.EndsWith("/tracking.md", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsPortabilityContract(GlobalStandardDocDto doc) =>
+        doc.Path.EndsWith("rl/portability-contract.md", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>"blazor-standards", "portability-contract", … — what ?open= takes.</summary>
     private static string Key(GlobalStandardDocDto doc)
     {
         var parts = doc.Path.Split('/');
@@ -85,6 +138,9 @@
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             _standards = await Api.GetGlobalStandardsAsync(cts.Token);
+            var documents = _standards?.Documents ?? [];
+            _groups = documents.Where(d => !IsNote(d)).GroupBy(d => d.Group).ToList();
+            _notes = documents.Where(IsNote).ToList();
         }
         catch (Exception ex)
         {

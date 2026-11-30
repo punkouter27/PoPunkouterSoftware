@@ -127,6 +127,13 @@ public sealed class GlobalMediaItemDto
     public string? Ext { get; set; }
     public double Kb { get; set; }
     public long Mtime { get; set; }
+
+    // Written by scripts/global/showroom_thumbs.py: the small WebP copies served by
+    // /api/global/showroom/{name}, and whether GitHub has the file (null = unknown) and in Git LFS.
+    public string? Thumb { get; set; }
+    public string? Hero { get; set; }
+    public bool? Pushed { get; set; }
+    public bool Lfs { get; set; }
 }
 
 public sealed class GlobalBrainDto

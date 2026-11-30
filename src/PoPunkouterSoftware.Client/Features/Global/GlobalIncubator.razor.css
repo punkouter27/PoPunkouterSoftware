@@ -11,9 +11,6 @@
 
 .inc-panel {
     padding: var(--po-space-3);
-    background: var(--po-surface);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
 }
 
 .inc-q { margin-bottom: var(--po-space-3); }
@@ -33,9 +30,6 @@
 .inc-rec {
     margin-bottom: var(--po-space-2);
     padding: var(--po-space-3);
-    background: var(--po-surface);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
     font-size: var(--po-text-sm);
 }
 
@@ -64,12 +58,14 @@
 
 .inc-why li { margin: 2px 0; }
 
-.inc-why li.is-bad {
-    color: var(--po-text);
-    font-weight: 600;
+.inc-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
 }
 
-.inc-why li.is-bad::marker { color: var(--po-danger); }
+.inc-bad { font-weight: 600; }
 
 .inc-line {
     margin: 4px 0;

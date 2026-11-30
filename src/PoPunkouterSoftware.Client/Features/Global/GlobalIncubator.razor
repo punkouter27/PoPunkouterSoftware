@@ -9,21 +9,19 @@
 
 <PageTitle>New idea · PoPunkouterSoftware</PageTitle>
 
-@* GLOBAL's Idea-to-Repo Incubator, ported as it was: five questions about a new idea rank the
-   existing repos as starting points, with a transparent score (type 4, cast 3, play mode 2,
-   target 2, training speed up to 2, health up to 2). For each pick: why it fits, the brains
-   that carry over on day one, the same-physics siblings whose brains move with at most a joint
-   map, the lessons to read first, and a clone command for a fresh copy with no shared history.
-   The traits per RL repo are the station's own (station/scripts/pages_c.py RL_TRAITS). *@
+@* GLOBAL's Idea-to-Repo Incubator: five questions about a new idea rank the existing repos as
+   starting points, with a transparent score (the weights are stated once, on the page, under the
+   questions). For each pick: why it fits, the brains that carry over on day one, the same-stack
+   siblings whose brains move with at most a joint map, the lessons to read first, and a clone
+   command for a fresh copy with no shared history. What the crawl knows comes from the snapshot
+   (RL or not, stack, measured env steps/s, brains, CI, stage); only the play traits and the one-line
+   pitch per RL repo are hand-written (GLOBAL's pages_c.py RL_TRAITS). *@
 <main id="main-content" class="app-page global-page" tabindex="-1">
     <GlobalTabs />
     <header class="global-head">
         <div>
             <h1>New idea</h1>
-            <p class="app-note">
-                Answer five questions about a new idea. The wizard ranks your existing repos as starting points. For each one you get
-                what carries over on day one: brains, compatible bodies, lessons to read first, and a clone command.
-            </p>
+            <p class="app-note">Answer five questions and see which repos to start from, with what carries over on day one.</p>
         </div>
     </header>
 
@@ -37,12 +35,12 @@
     }
     else if (_templates.Count == 0)
     {
-        <EmptyState>No crawl yet.</EmptyState>
+        <EmptyState>No crawl yet. Run <code>python scripts/global/build_global_data.py --only fleet</code>.</EmptyState>
     }
     else
     {
         <div class="inc-wiz">
-            <section class="inc-panel" aria-label="Questions">
+            <section class="global-card inc-panel" aria-label="Questions">
                 @foreach (var question in Questions)
                 {
                     var q = question;
@@ -52,82 +50,72 @@
                             @foreach (var (value, label) in q.Options)
                             {
                                 var v = value;
-                                var on = _answers[q.Key] == v;
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(on ? "is-on" : null)}")" aria-pressed="@(on ? "true" : "false")"
-                                        Click="() => Answer(q.Key, v)">@label</RadzenButton>
+                                <FilterChip On="@(_answers[q.Key] == v)" Click="() => Answer(q.Key, v)">@label</FilterChip>
                             }
                         </div>
                     </div>
                 }
                 <p class="global-note">
-                    Scores: type match 4, cast 3, play mode 2, target 2, training speed up to 2, plus health (green CI, tests, recent commits) up to 2.
+                    Scores: type match 4, cast 3, play mode 2, target 2, training speed up to 2 (from the measured env steps/s),
+                    plus health (green CI, tests, a commit this week) up to 2.
                 </p>
             </section>
 
             <section aria-label="Recommendations">
-                @{
-                    var rank = 0;
-                }
-                @foreach (var pick in Ranked)
+                @foreach (var pick in _ranked)
                 {
-                    var top = rank++ == 0;
-                    var siblings = Siblings(pick.Template);
-                    var clone = CloneCommand(pick.Template);
-                    <article class="inc-rec @(top ? "is-top" : null)">
+                    var t = pick.Template;
+                    <article class="global-card inc-rec @(pick.Top ? "is-top" : null)">
                         <span class="inc-score" aria-label="score @Score(pick.Score)">@Score(pick.Score)</span>
                         <h2>
-                            @(top ? "⭐ " : "")Start from @pick.Template.Name
-                            <span class="global-tag">@pick.Template.KindLabel</span>
+                            @(pick.Top ? "⭐ " : "")Start from @t.Name
+                            <span class="global-tag">@GlobalFormat.KindLabel(t.Kind)</span>
                         </h2>
-                        <p class="inc-why-line">@pick.Template.Traits.Why</p>
+                        <p class="inc-why-line">@t.Pitch</p>
                         <ul class="inc-why">
                             @foreach (var reason in pick.Reasons)
                             {
                                 <li>@reason</li>
                             }
-                            @if (pick.Template.Ci == "success")
-                            {
-                                <li>CI is green</li>
-                            }
-                            else if (pick.Template.Ci == "failure")
-                            {
-                                <li class="is-bad">CI is failing right now — fix before cloning</li>
-                            }
                         </ul>
-                        @if (pick.Template.IsRl)
+                        <p class="inc-line inc-badges">
+                            <CiBadge Conclusion="@t.Ci" />
+                            <StageBadge Stage="@t.Stage" />
+                            @if (GlobalFormat.CiFailing(t.Ci))
+                            {
+                                <span class="inc-bad">fix CI before cloning</span>
+                            }
+                        </p>
+                        @if (t.IsRl)
                         {
                             <p class="inc-line">
-                                <strong>Day-1 brains:</strong> @pick.Template.Brains on disk@(pick.Template.BrainNames.Count > 0 ? " — e.g. " : ".")
-                                @foreach (var brain in pick.Template.BrainNames.Take(5))
+                                <strong>Day-1 brains:</strong> @t.Brains on disk@(t.BrainNames.Count > 0 ? " — e.g. " : ".")
+                                @foreach (var brain in t.BrainNames.Take(5))
                                 {
                                     <code>@brain</code><text> </text>
                                 }
-                                @if (siblings.Count > 0)
+                                @if (pick.Siblings.Count > 0)
                                 {
                                     <br />
                                     <strong>Same physics family</strong>
-                                    <text> (brains move with a joint map at most): @string.Join(", ", siblings.Select(s => $"{s.Name} ({s.Brains})")). </text>
+                                    <text> (@t.Family; brains move with a joint map at most): @string.Join(", ", pick.Siblings.Select(s => $"{s.Name} ({s.Brains})")). </text>
                                     <a href="/global/vault">Open vault →</a>
                                 }
                             </p>
                         }
                         <p class="inc-line">
                             <strong>Read first:</strong>
-                            <a href="@($"/global/lessons#repo={Uri.EscapeDataString(pick.Template.Name)}")">@pick.Template.Lessons lessons from @pick.Template.Name</a>
-                            @if (pick.Template.Live is { Length: > 0 } live)
+                            <a href="@($"/global/lessons#repo={Uri.EscapeDataString(t.Name)}")">@t.Lessons lessons from @t.Name</a>
+                            @if (t.Live is { Length: > 0 } live)
                             {
                                 <text> · </text><a href="@live" target="_blank" rel="noopener noreferrer">see it live ↗</a>
                             }
-                            @if (pick.Template.Stage is { Length: > 0 } stage)
-                            {
-                                <text> · stage: @stage</text>
-                            }
                         </p>
-                        @if (clone is not null)
+                        @if (pick.CloneCmd is { } clone)
                         {
                             <div class="inc-cmd">
                                 <code>@clone</code>
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => Copy(clone)">Copy</RadzenButton>
+                                <FilterChip Click="() => Copy(clone)">Copy</FilterChip>
                             </div>
                             <p class="global-note">A fresh copy with no shared history — repos stay self-contained.</p>
                         }
@@ -147,12 +135,13 @@
 
     private sealed record Question(string Key, string Title, (string Value, string Label)[] Options);
 
-    private sealed record Traits(string[] Type, string[] Cast, string[] Mode, string[] Target, int Speed, string Why);
+    /// <summary>What the crawl cannot tell: the kinds of game, cast, play modes and targets, and a one-line pitch.</summary>
+    private sealed record Traits(string[] Type, string[] Cast, string[] Mode, string[] Target, string Pitch);
 
-    private sealed record Template(string Name, string Kind, string KindLabel, bool IsRl, Traits Traits, string Family,
+    private sealed record Template(string Name, string Kind, bool IsRl, Traits Traits, string Pitch, string Family, int Speed,
         string Ci, bool Tests, string? Live, double? Days, string? Remote, int Brains, List<string> BrainNames, int Lessons, string? Stage);
 
-    private sealed record Pick(Template Template, double Score, List<string> Reasons);
+    private sealed record Pick(Template Template, double Score, List<string> Reasons, bool Top, List<Template> Siblings, string? CloneCmd);
 
     private static readonly Question[] Questions =
     [
@@ -168,33 +157,20 @@
             [("fast", "Hours — I want to prototype fast"), ("slow", "Overnight / days is fine")]),
     ];
 
-    // GLOBAL/station/scripts/pages_c.py RL_TRAITS and MJ_FAMILY, grounded in the RL dashboard facts.
+    // GLOBAL/station/scripts/pages_c.py RL_TRAITS, without what the snapshot now supplies (steps/s,
+    // speed rating, physics family): only the play traits and the pitch are hand-written.
     private static readonly Dictionary<string, Traits> RlTraits = new(StringComparer.Ordinal)
     {
-        ["PoOlympic"] = new(["physics"], ["humanoid"], ["solo", "ffa"], ["browser", "desktop"], 4, "Best locomotion skill factory: sprint, crawl, ramps, get-up, 4 bodies, 6 parity gates."),
-        ["PoHillKing"] = new(["physics"], ["humanoid"], ["ffa", "1v1"], ["browser", "desktop"], 4, "Crowd shoving / king-of-the-hill sandbox with league training (22k steps/s)."),
-        ["PoBox"] = new(["physics"], ["humanoid"], ["1v1"], ["browser", "desktop"], 3, "Self-play 1v1 combat with footwork → guard → punching exams."),
-        ["PoSlapUnreal"] = new(["physics"], ["humanoid"], ["1v1"], ["desktop"], 5, "Fastest gym in the fleet (32.5k steps/s); 1v1 strike/absorb with overnight queue runner."),
-        ["PoBasketball"] = new(["ball", "physics"], ["humanoid"], ["team", "1v1"], ["desktop", "browser"], 4, "29-DoF humanoid + ball contact on Warp (26k steps/s); browser viewer runs the policy with onnxruntime-web."),
-        ["PoRaceUnreal"] = new(["physics"], ["animal", "vehicle", "humanoid", "robot"], ["solo", "ffa"], ["desktop"], 5, "Mixed cast racing (Go2 dog, stroller, humanoids) with 0.000 cm UE parity; stroller graduated in 16 min."),
-        ["PoRobotTrain"] = new(["robot"], ["robot"], ["solo"], ["hardware", "desktop"], 4, "Sim-to-real Unitree R1 pipeline with hardware safety caps and validation gates."),
-        ["PoFootball"] = new(["ball"], ["2d"], ["team"], ["browser"], 1, "11v11 ML-Agents team play in 2D Rigidbody physics; CPU-bound long campaigns."),
-        ["PoSoccer"] = new(["ball"], ["2d"], ["team", "1v1"], ["browser"], 2, "Small-sided ML-Agents MA-POCA team play with evaluate.ps1 win-rate gate."),
-        ["PoSumo"] = new(["physics"], ["humanoid"], ["1v1"], ["browser"], 2, "ML-Agents self-play ring-out with ELO tracking; simple rules."),
-    };
-
-    private static readonly Dictionary<string, string> MjFamily = new(StringComparer.Ordinal)
-    {
-        ["PoOlympic"] = "unity_mj",
-        ["PoHillKing"] = "unity_mj",
-        ["PoBox"] = "unity_mj",
-        ["PoSlapUnreal"] = "unreal_mj",
-        ["PoBasketball"] = "unreal_mj",
-        ["PoRaceUnreal"] = "unreal_mj",
-        ["PoRobotTrain"] = "unreal_mj",
-        ["PoFootball"] = "mlagents",
-        ["PoSoccer"] = "mlagents",
-        ["PoSumo"] = "mlagents",
+        ["PoOlympic"] = new(["physics"], ["humanoid"], ["solo", "ffa"], ["browser", "desktop"], "Best locomotion skill factory: sprint, crawl, ramps, get-up, 4 bodies, 6 parity gates."),
+        ["PoHillKing"] = new(["physics"], ["humanoid"], ["ffa", "1v1"], ["browser", "desktop"], "Crowd shoving / king-of-the-hill sandbox with league training."),
+        ["PoBox"] = new(["physics"], ["humanoid"], ["1v1"], ["browser", "desktop"], "Self-play 1v1 combat with footwork → guard → punching exams."),
+        ["PoSlapUnreal"] = new(["physics"], ["humanoid"], ["1v1"], ["desktop"], "1v1 strike/absorb with an overnight queue runner."),
+        ["PoBasketball"] = new(["ball", "physics"], ["humanoid"], ["team", "1v1"], ["desktop", "browser"], "29-DoF humanoid + ball contact on Warp; the browser viewer runs the policy with onnxruntime-web."),
+        ["PoRaceUnreal"] = new(["physics"], ["animal", "vehicle", "humanoid", "robot"], ["solo", "ffa"], ["desktop"], "Mixed cast racing (Go2 dog, stroller, humanoids) with 0.000 cm UE parity."),
+        ["PoRobotTrain"] = new(["robot"], ["robot"], ["solo"], ["hardware", "desktop"], "Sim-to-real Unitree R1 pipeline with hardware safety caps and validation gates."),
+        ["PoFootball"] = new(["ball"], ["2d"], ["team"], ["browser"], "11v11 ML-Agents team play in 2D Rigidbody physics; CPU-bound long campaigns."),
+        ["PoSoccer"] = new(["ball"], ["2d"], ["team", "1v1"], ["browser"], "Small-sided ML-Agents MA-POCA team play with an evaluate.ps1 win-rate gate."),
+        ["PoSumo"] = new(["physics"], ["humanoid"], ["1v1"], ["browser"], "ML-Agents self-play ring-out with ELO tracking; simple rules."),
     };
 
     private readonly Dictionary<string, string> _answers = new(StringComparer.Ordinal)
@@ -207,26 +183,26 @@
     };
 
     private List<Template> _templates = [];
+    private List<Pick> _ranked = [];
     private bool _loading = true;
     private string? _error;
     private string? _copied;
 
-    private static string KindLabel(string? kind) => kind switch
-    {
-        "unity" => "Unity",
-        "unreal" => "Unreal",
-        "blazor" => "Blazor",
-        "dotnet" => ".NET",
-        "python" => "Python",
-        "web" => "Web",
-        "folder" => "Folder",
-        _ => kind ?? "Other",
-    };
-
     private static string Score(double score) => score.ToString("0.#", CultureInfo.InvariantCulture);
 
-    /// <summary>The old page's score(t), unchanged: the same weights, penalties and rounding.</summary>
-    private Pick Rate(Template t)
+    /// <summary>Training speed 1–5 from the newest benchmark's env steps/s (0 when there is none).</summary>
+    private static int SpeedOf(double? stepsPerSecond) => stepsPerSecond switch
+    {
+        null or <= 0 => 0,
+        >= 50_000 => 5,
+        >= 35_000 => 4,
+        >= 20_000 => 3,
+        >= 1_000 => 2,
+        _ => 1,
+    };
+
+    /// <summary>The old page's score(t): the weights on the page, its penalties and rounding.</summary>
+    private Pick Rate(Template t, bool top)
     {
         var (type, cast, mode, target, speed) = (_answers["type"], _answers["cast"], _answers["mode"], _answers["target"], _answers["speed"]);
         var tr = t.Traits;
@@ -256,9 +232,9 @@
         {
             if (speed == "fast")
             {
-                s += tr.Speed * 0.4;
-                if (tr.Speed >= 4)
-                    why.Add($"fast training gym ({tr.Speed}/5)");
+                s += t.Speed * 0.4;
+                if (t.Speed >= 4)
+                    why.Add($"fast training gym ({t.Speed}/5)");
             }
             else
             {
@@ -278,10 +254,19 @@
             s -= 4;
         if (type != "web" && !t.IsRl)
             s -= 4;
-        return new Pick(t, Math.Round(s * 10, MidpointRounding.AwayFromZero) / 10, why);
+        return new Pick(t, Math.Round(s * 10, MidpointRounding.AwayFromZero) / 10, why, top, [], null);
     }
 
-    private IEnumerable<Pick> Ranked => _templates.Select(Rate).OrderByDescending(p => p.Score).Take(3);
+    /// <summary>The top three for the current answers, with siblings and clone command; once per answer change.</summary>
+    private void Rank()
+    {
+        _ranked = _templates
+            .Select(t => Rate(t, top: false))
+            .OrderByDescending(p => p.Score)
+            .Take(3)
+            .Select((p, i) => p with { Top = i == 0, Siblings = Siblings(p.Template), CloneCmd = CloneCommand(p.Template) })
+            .ToList();
+    }
 
     private List<Template> Siblings(Template t) =>
         t.Family.Length == 0 ? [] : _templates.Where(x => x.Name != t.Name && x.Family == t.Family).ToList();
@@ -298,6 +283,7 @@
     {
         _answers[key] = value;
         _copied = null;
+        Rank();
         try
         {
             // "type=physics;cast=humanoid;…" — no serializer needed for five short answers.
@@ -345,6 +331,18 @@
         await LoadAsync();
     }
 
+    private static async Task<T?> OrNull<T>(Task<T?> task, CancellationTokenSource cts) where T : class
+    {
+        try
+        {
+            return await task;
+        }
+        catch (Exception) when (!cts.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
     private async Task LoadAsync()
     {
@@ -354,56 +352,59 @@
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var fleetTask = Api.GetGlobalFleetAsync(cts.Token);
+            // No per-repo lesson count exists elsewhere in the snapshot (the summary has only the total), so the
+            // lessons file is read here too; the session cache shares it with the Lessons page.
             var lessonsTask = Api.GetGlobalLessonsAsync(cts.Token);
             var boardTask = Api.GetGlobalReadinessAsync(cts.Token);
+            var rlTask = Api.GetGlobalRlAsync(cts.Token);
             var fleet = await fleetTask;
 
-            // Lessons and stages enrich the picks; a failed read of either must not hide them.
-            GlobalLessonsFileDto? lessons = null;
-            GlobalReadinessDto? board = null;
-            try
-            {
-                lessons = await lessonsTask;
-            }
-            catch (Exception) when (!cts.IsCancellationRequested)
-            {
-            }
-            try
-            {
-                board = await boardTask;
-            }
-            catch (Exception) when (!cts.IsCancellationRequested)
-            {
-            }
+            // Lessons, stages and benchmarks enrich the picks; a failed read of any must not hide them.
+            var lessons = await OrNull(lessonsTask, cts);
+            var board = await OrNull(boardTask, cts);
+            var rl = await OrNull(rlTask, cts);
 
             var lessonCount = (lessons?.Lessons ?? [])
                 .SelectMany(l => l.Repos)
                 .GroupBy(r => r, StringComparer.Ordinal)
                 .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
             var stages = board?.Apps.ToDictionary(a => a.Name, a => a.Effective, StringComparer.Ordinal) ?? [];
+            var rlRepos = (rl?.Repos ?? []).ToDictionary(r => r.Name, StringComparer.Ordinal);
 
             _templates = (fleet?.Repos ?? [])
                 .Where(r => r.Git.IsGit)
-                .Select(r => new Template(
-                    r.Name,
-                    r.Kind,
-                    KindLabel(r.Kind),
-                    RlTraits.ContainsKey(r.Name),
-                    RlTraits.GetValueOrDefault(r.Name) ?? new Traits(["web"], ["none"], ["none"], ["browser"], 0,
-                        r.Kind == "blazor" ? "Blazor/.NET app with CI deploy" : $"{KindLabel(r.Kind)} project"),
-                    MjFamily.GetValueOrDefault(r.Name) ?? "",
-                    r.Ci.LatestRun?.Conclusion ?? "",
-                    r.Docs.Tests.Count > 0,
-                    r.Docs.LiveUrl,
-                    r.Git.DaysSinceCommit,
-                    r.Git.Remote,
-                    r.Onnx.Count,
-                    r.Onnx.Where(b => b.Shipped).Select(b => b.Name).Distinct(StringComparer.Ordinal).Take(8).ToList(),
-                    lessonCount.GetValueOrDefault(r.Name),
-                    stages.GetValueOrDefault(r.Name)))
+                .Select(r =>
+                {
+                    var facts = rlRepos.GetValueOrDefault(r.Name);
+                    var sps = facts?.Benchmark is { Ok: true } bench ? bench.EnvStepsPerS : null;
+                    var traits = RlTraits.GetValueOrDefault(r.Name) ?? new Traits(["web"], ["none"], ["none"], ["browser"],
+                        r.Kind == "blazor" ? "Blazor/.NET app with CI deploy" : $"{GlobalFormat.KindLabel(r.Kind)} project");
+                    var stack = r.RlStack is { Length: > 0 } fleetStack ? fleetStack : facts?.Stack ?? "";
+                    var pitch = sps is > 0
+                        ? $"{traits.Pitch} Measured {sps.Value.ToString("N0", CultureInfo.InvariantCulture)} env steps/s{(facts!.Benchmark!.NumEnvs is { } envs ? $" ({envs.ToString("N0", CultureInfo.InvariantCulture)} envs)" : "")}."
+                        : traits.Pitch;
+                    return new Template(
+                        r.Name,
+                        r.Kind,
+                        r.IsRl,
+                        traits,
+                        pitch,
+                        r.IsRl ? stack : "",
+                        SpeedOf(sps),
+                        r.Ci.LatestRun?.Conclusion ?? "",
+                        r.Docs.Tests.Count > 0,
+                        r.Docs.LiveUrl,
+                        r.Git.DaysSinceCommit,
+                        r.Git.Remote,
+                        r.Onnx.Count,
+                        r.Onnx.Where(b => b.Shipped).Select(b => b.Name).Distinct(StringComparer.Ordinal).Take(8).ToList(),
+                        lessonCount.GetValueOrDefault(r.Name),
+                        stages.GetValueOrDefault(r.Name));
+                })
                 .ToList();
 
             await RestoreAnswers();
+            Rank();
         }
         catch (Exception ex)
         {

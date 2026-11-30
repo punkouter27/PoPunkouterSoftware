@@ -56,6 +56,12 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         {
             Headers = new Dictionary<string, string>(route.Request.Headers) { ["X-Fake-User"] = "browser-test" },
         }));
+        if (imagesMissing)
+        {
+            // The wall's own thumbnails gone too (a deploy without App_Data/global/showroom).
+            await page.RouteAsync($"{BaseUrl}/api/global/showroom/**", route => route.FulfillAsync(new() { Status = 404, Body = "" }));
+        }
+
         await page.RouteAsync("https://*.githubusercontent.com/**", async route =>
         {
             _imageRequests.Add(route.Request.Url);
@@ -116,16 +122,17 @@ public class GlobalStationUiTestsC : IAsyncLifetime
     [LiveAppTheory]
     [InlineData("desktop", 1440, 1000, false)]
     [InlineData("mobile", 390, 844, true)]
-    public async Task Showroom_ShowsCapturesInlineFromGitHub_AndPagesThroughTheReel(string label, int width, int height, bool isMobile)
+    public async Task Showroom_ShowsSmallThumbnails_AndPagesThroughTheOriginalsOnGitHub(string label, int width, int height, bool isMobile)
     {
         var (context, page) = await NewPageAsync(helperConnected: false, width: width, height: height, isMobile: isMobile);
         await page.GotoAsync($"{BaseUrl}/global/showroom", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        var hero = page.Locator(".sr-hero img").First;
+        // The wall draws the crawler's small WebP copies, never the multi-megabyte originals.
+        var hero = page.Locator(".sr-hero img[src^='/api/global/showroom/']").First;
         await Assertions.Expect(hero).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        (await hero.GetAttributeAsync("src")).Should().StartWith("https://raw.githubusercontent.com/punkouter27/");
-        (await hero.GetAttributeAsync("src")).Should().NotContain("/PoBox/PoBox/", "the path inside the repo drops the repo folder");
-        await Assertions.Expect(page.GetByText("Only captures pushed to GitHub appear")).ToBeVisibleAsync();
+        (await hero.GetAttributeAsync("src")).Should().MatchRegex("/api/global/showroom/[0-9a-f]{16}-h\\.webp$");
+        (await page.Locator(".sr-thumb img[src^='/api/global/showroom/']").CountAsync()).Should().BeGreaterThan(0);
+        await Assertions.Expect(page.GetByText("only captures pushed to GitHub appear")).ToBeVisibleAsync();
         (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1, $"the wall must not scroll sideways at {label}");
         await CaptureAsync(page, $"global-showroom-{label}.png");
 
@@ -135,6 +142,9 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         var dialog = page.GetByRole(AriaRole.Dialog);
         await Assertions.Expect(dialog).ToBeVisibleAsync();
         await Assertions.Expect(dialog.Locator(".sr-caption")).ToContainTextAsync("(1/");
+        var original = await dialog.Locator("img").GetAttributeAsync("src");
+        original.Should().MatchRegex("^https://(raw|media)\\.githubusercontent\\.com/", "the lightbox shows the original");
+        original.Should().NotContain("/PoBox/PoBox/", "the path inside the repo drops the repo folder");
         await page.Keyboard.PressAsync("ArrowRight");
         await Assertions.Expect(dialog.Locator(".sr-caption")).ToContainTextAsync("(2/");
         await page.Keyboard.PressAsync("ArrowLeft");
@@ -154,7 +164,7 @@ public class GlobalStationUiTestsC : IAsyncLifetime
     }
 
     [LiveAppFact]
-    public async Task Showroom_APictureThatIsNotOnGitHub_ShowsAQuietPlaceholder()
+    public async Task Showroom_APictureThatWillNotLoad_ShowsAQuietPlaceholder()
     {
         var (context, page) = await NewPageAsync(helperConnected: false, imagesMissing: true);
         await page.GotoAsync($"{BaseUrl}/global/showroom", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -162,8 +172,8 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         var placeholder = page.Locator(".sr-hero .sr-missing").First;
         await Assertions.Expect(placeholder).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await Assertions.Expect(placeholder).ToHaveTextAsync("picture not on GitHub");
-        _imageRequests.Should().Contain(u => u.StartsWith("https://media.githubusercontent.com/media/", StringComparison.Ordinal),
-            "a raw 404 retries the Git LFS address before giving up");
+        // A failed thumbnail goes straight to the placeholder; it never falls back to a multi-megabyte original.
+        (await page.Locator(".sr-hero img").CountAsync()).Should().Be(0, "every hero, thumbnail or not, ends as the placeholder");
         await context.CloseAsync();
     }
 

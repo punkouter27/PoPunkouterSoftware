@@ -6,7 +6,7 @@ namespace PoPunkouterSoftware.Unit;
 
 /// <summary>
 /// The station pages ported from GLOBAL: the briefing's per-repo commits and brain files, the
-/// lessons' sources, the Disk page's cleanup commands and the Lessons page's inline markdown.
+/// lessons' sources, and the Disk page's cleanup commands (the lessons' inline markdown is in GlobalMarkdownTests).
 /// </summary>
 public sealed class GlobalStationPagesTests
 {
@@ -116,14 +116,6 @@ public sealed class GlobalStationPagesTests
         lessons.Should().Contain(l => l.Sources.Count > 1, "a bullet found in several repos keeps each source");
         lessons.Where(l => !l.Manual).Should().OnlyContain(l => l.Sources.Count > 0 && l.Sources.All(s => !string.IsNullOrEmpty(s.File)));
     }
-
-    [Theory]
-    [InlineData("Run `uv sync` first", "Run <code>uv sync</code> first")]
-    [InlineData("**Never** push", "<strong>Never</strong> push")]
-    [InlineData("See [the docs](https://example.invalid/x)", "See the docs")]
-    [InlineData("<script>alert(1)</script> `<b>`", "&lt;script&gt;alert(1)&lt;/script&gt; <code>&lt;b&gt;</code>")]
-    public void Lessons_InlineMarkdown_IsEscapedFirst(string text, string expected) =>
-        GlobalLessons.Inline(text).Should().Be(expected);
 
     // ─── Disk ────────────────────────────────────────────────────────────────
 

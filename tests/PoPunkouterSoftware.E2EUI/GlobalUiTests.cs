@@ -264,6 +264,10 @@ public class GlobalUiTests : IAsyncLifetime
         (await docs.CountAsync()).Should().BeGreaterThanOrEqualTo(4);
         await docs.First.Locator("summary").ClickAsync();
         await Assertions.Expect(docs.First.Locator(".global-doc")).ToBeVisibleAsync();
+
+        // The glossary (moved from the hub) is on top, and the prompts & notes group starts closed.
+        await Assertions.Expect(page.Locator("#glossary dt")).ToHaveCountAsync(7);
+        await Assertions.Expect(page.Locator("details#prompts-and-notes")).Not.ToHaveAttributeAsync("open", "");
         await CaptureAsync(page, "global-standards-desktop.png");
     }
 }
