@@ -265,40 +265,116 @@ public sealed class GcpTrainingService
         }
     }
 
-    private sealed record TrainingVm(string Name, string Zone, string Status, string Machine, string Job, string Created)
+    /// <summary>Read active training VM state and the latest available cloud progress log.</summary>
+    public async Task<TrainingMonitorDto> GetMonitorAsync(CancellationToken ct)
+    {
+        var result = new TrainingMonitorDto();
+        if (Mode == "unconfigured")
+        {
+            result.CloudMessage = "Google Cloud status unavailable: configure GCP credentials or sign in with gcloud.";
+            return result;
+        }
+
+        try
+        {
+            var token = await GetAccessTokenAsync(ct);
+            var training = await ListTrainingVmsAsync(token, ct);
+            var runners = await ListTrainingVmsAsync(token, ct, "labels.app=po-rl");
+            foreach (var vm in training.Where(v => v.IsActive))
+            {
+                var (log, message) = string.IsNullOrEmpty(vm.RunId)
+                    ? (null, "This VM has no run label.")
+                    : await ReadProgressAsync(token, vm.RunId, ct);
+                result.Runs.Add(new TrainingRunStatusDto
+                {
+                    Id = vm.RunId ?? vm.Name, Location = "Google Cloud", Job = vm.Job, Status = vm.Status,
+                    StartedUtc = vm.Created, Detail = $"{vm.Name} · {vm.Zone} · {vm.Machine}" +
+                        (message is null ? "" : $" · {message}"),
+                    Log = log,
+                });
+            }
+            foreach (var vm in runners.Where(v => v.IsActive && training.All(t => t.Name != v.Name || t.Zone != v.Zone)))
+                result.Runs.Add(new TrainingRunStatusDto
+                {
+                    Id = vm.Name, Location = "Google Cloud", Job = "Runner VM", Status = "job status unknown",
+                    StartedUtc = vm.Created, Detail = $"{vm.Name} · {vm.Zone} · {vm.Status}; an active VM does not prove a job is running.",
+                });
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException
+            or IOException or CryptographicException or System.ComponentModel.Win32Exception)
+        {
+            _logger.LogWarning(ex, "Could not read Google Cloud training status");
+            result.CloudMessage = $"Google Cloud status unavailable: {ex.Message}";
+        }
+        return result;
+    }
+
+    private async Task<(string? Log, string? Message)> ReadProgressAsync(string token, string runId, CancellationToken ct)
+    {
+        var objectName = Uri.EscapeDataString($"jobs/{runId}/progress.log");
+        var url = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o/{objectName}?alt=media";
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.Range = new RangeHeaderValue(null, 16384);
+        using var response = await _httpFactory.CreateClient(HttpClientName)
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            return (null, "Progress log not uploaded yet (syncs every 5 minutes).");
+        if (!response.IsSuccessStatusCode)
+            return (null, $"Progress log unavailable (HTTP {(int)response.StatusCode}).");
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        var bytes = new byte[16384];
+        var count = 0;
+        while (count < bytes.Length)
+        {
+            var read = await stream.ReadAsync(bytes.AsMemory(count), ct);
+            if (read == 0)
+                break;
+            count += read;
+        }
+        if (response.StatusCode == HttpStatusCode.OK && count == bytes.Length
+            && await stream.ReadAsync(new byte[1], ct) != 0)
+            return (null, "Progress log unavailable: Cloud Storage did not return the requested tail.");
+        return (Encoding.UTF8.GetString(bytes, 0, count), "Cloud log may be up to 5 minutes old.");
+    }
+
+    private sealed record TrainingVm(string Name, string Zone, string Status, string Machine, string Job, string Created, string? RunId)
     {
         public bool IsActive => Status is "RUNNING" or "PROVISIONING" or "STAGING" or "REPAIRING";
     }
 
-    private async Task<List<TrainingVm>> ListTrainingVmsAsync(string token, CancellationToken ct)
+    private async Task<List<TrainingVm>> ListTrainingVmsAsync(string token, CancellationToken ct, string filter = TrainingLabelFilter)
     {
-        var url = $"https://compute.googleapis.com/compute/v1/projects/{ProjectId}/aggregated/instances?filter={Uri.EscapeDataString(TrainingLabelFilter)}";
-        using var resp = await SendGcpAsync(HttpMethod.Get, url, token, body: null, ct);
-        var text = await resp.Content.ReadAsStringAsync(ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new InvalidOperationException($"listing VMs failed ({(int)resp.StatusCode}): {GcpErrorMessage(text)}");
-
         var list = new List<TrainingVm>();
-        if (JsonNode.Parse(text)?["items"] is not JsonObject items)
-            return list;
-
-        foreach (var (_, scope) in items)
+        string? pageToken = null;
+        do
         {
-            if (scope?["instances"] is not JsonArray instances)
-                continue;
-
-            foreach (var vm in instances)
+            var url = $"https://compute.googleapis.com/compute/v1/projects/{ProjectId}/aggregated/instances?filter={Uri.EscapeDataString(filter)}"
+                + (pageToken is null ? "" : $"&pageToken={Uri.EscapeDataString(pageToken)}");
+            using var resp = await SendGcpAsync(HttpMethod.Get, url, token, body: null, ct);
+            var text = await resp.Content.ReadAsStringAsync(ct);
+            if (!resp.IsSuccessStatusCode)
+                throw new InvalidOperationException($"listing VMs failed ({(int)resp.StatusCode}): {GcpErrorMessage(text)}");
+            var data = JsonNode.Parse(text);
+            if (data?["items"] is JsonObject items)
             {
-                list.Add(new TrainingVm(
-                    vm?["name"]?.GetValue<string>() ?? "?",
-                    LastSegment(vm?["zone"]?.GetValue<string>()),
-                    vm?["status"]?.GetValue<string>() ?? "UNKNOWN",
-                    LastSegment(vm?["machineType"]?.GetValue<string>()),
-                    vm?["labels"]?["po-job"]?.GetValue<string>() ?? "?",
-                    vm?["creationTimestamp"]?.GetValue<string>() ?? "?"));
+                foreach (var (_, scope) in items)
+                {
+                    if (scope?["instances"] is not JsonArray instances)
+                        continue;
+                    foreach (var vm in instances)
+                        list.Add(new TrainingVm(
+                            vm?["name"]?.GetValue<string>() ?? "?",
+                            LastSegment(vm?["zone"]?.GetValue<string>()),
+                            vm?["status"]?.GetValue<string>() ?? "UNKNOWN",
+                            LastSegment(vm?["machineType"]?.GetValue<string>()),
+                            vm?["labels"]?["po-job"]?.GetValue<string>() ?? "?",
+                            vm?["creationTimestamp"]?.GetValue<string>() ?? "?",
+                            vm?["labels"]?["po-run"]?.GetValue<string>()));
+                }
             }
-        }
-
+            pageToken = data?["nextPageToken"]?.GetValue<string>();
+        } while (!string.IsNullOrEmpty(pageToken));
         return list;
     }
 

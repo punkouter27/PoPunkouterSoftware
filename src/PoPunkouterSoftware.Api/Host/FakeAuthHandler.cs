@@ -1,8 +1,10 @@
+using System.Net;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Api;
 
@@ -31,6 +33,24 @@ public sealed class FakeAuthHandler : AuthenticationHandler<AuthenticationScheme
 
     public const string ManagementRole = "management";
 
+    internal static bool CanUseLocalFleet(HttpContext context, IHostEnvironment environment)
+    {
+        var host = context.Request.Host.Host;
+        var loopbackHost = host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || (IPAddress.TryParse(host.Trim('[', ']'), out var hostAddress) && IPAddress.IsLoopback(hostAddress));
+        var remote = context.Connection.RemoteIpAddress;
+        var path = context.Request.Path;
+        return environment.IsDevelopment()
+            && remote is not null && IPAddress.IsLoopback(remote)
+            && loopbackHost
+            && !context.Request.Headers.ContainsKey("Forwarded")
+            && !context.Request.Headers.ContainsKey("X-Forwarded-For")
+            && !context.Request.Headers.ContainsKey("X-Forwarded-Host")
+            && ((HttpMethods.IsGet(context.Request.Method)
+                    && (path == "/" || path.StartsWithSegments("/global") || path.StartsWithSegments("/api/global")))
+                || (HttpMethods.IsPost(context.Request.Method) && path == "/api/global/train/local"));
+    }
+
     public FakeAuthHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
@@ -54,7 +74,16 @@ public sealed class FakeAuthHandler : AuthenticationHandler<AuthenticationScheme
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (!Request.Headers.TryGetValue(UserHeader, out var explicitUser) || string.IsNullOrWhiteSpace(explicitUser))
-            return Task.FromResult(AuthenticateResult.NoResult());
+        {
+            if (!CanUseLocalFleet(Context, Context.RequestServices.GetRequiredService<IHostEnvironment>()))
+                return Task.FromResult(AuthenticateResult.NoResult());
+
+            var localIdentity = new ClaimsIdentity(
+                [new Claim(ClaimTypes.Name, "Local fleet"), new Claim(ClaimTypes.Role, LocalFleetAccess.Role)],
+                SchemeName);
+            return Task.FromResult(AuthenticateResult.Success(
+                new AuthenticationTicket(new ClaimsPrincipal(localIdentity), SchemeName)));
+        }
 
         var user = AnonymousUser;
         var roles = new List<string>();

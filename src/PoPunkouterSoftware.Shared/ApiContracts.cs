@@ -3,6 +3,12 @@ using FluentValidation;
 
 namespace PoPunkouterSoftware.Shared;
 
+/// <summary>Identifies the local development fleet session.</summary>
+public static class LocalFleetAccess
+{
+    public const string Role = "local-fleet";
+}
+
 /// <summary>
 /// Environment/config carrier returned by <c>/api/config</c>.
 /// </summary>

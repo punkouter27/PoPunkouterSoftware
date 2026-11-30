@@ -100,16 +100,15 @@ public sealed class PortfolioApiClient
     public Task<GlobalQueueDto?> GetGlobalQueueAsync(CancellationToken ct = default) =>
         Cached("/api/global/queue", GlobalJsonContext.Default.GlobalQueueDto, ct);
 
+    public Task<TrainingMonitorDto?> GetTrainingStatusAsync(CancellationToken ct = default) =>
+        _http.GetFromJsonAsync("/api/global/training/status", GlobalJsonContext.Default.TrainingMonitorDto, ct);
+
     public async Task<TrainActionResponse> TrainLocalAsync(LocalTrainRequest request, CancellationToken ct = default)
     {
         var payload = JsonSerializer.Serialize(request, GlobalJsonContext.Default.LocalTrainRequest);
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var resp = await _http.PostAsync("/api/global/train/local", content, ct);
-        var body = await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainActionResponse, ct);
-        if (body is not null)
-            return body;
-        var detail = await ProblemDetailsParser.TryReadDetailAsync(resp, ct);
-        return new TrainActionResponse { Ok = false, Output = detail ?? $"Local training request failed ({(int)resp.StatusCode})." };
+        return await ReadTrainingResponseAsync(resp, "Local", ct);
     }
 
     public async Task<TrainActionResponse> TrainCloudAsync(CloudTrainRequest request, CancellationToken ct = default)
@@ -117,11 +116,24 @@ public sealed class PortfolioApiClient
         var payload = JsonSerializer.Serialize(request, GlobalJsonContext.Default.CloudTrainRequest);
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var resp = await _http.PostAsync("/api/global/train/cloud", content, ct);
+        return await ReadTrainingResponseAsync(resp, "Cloud", ct);
+    }
+
+    private static async Task<TrainActionResponse> ReadTrainingResponseAsync(
+        HttpResponseMessage resp, string kind, CancellationToken ct)
+    {
+        if (!resp.IsSuccessStatusCode)
+        {
+            var detail = await ProblemDetailsParser.TryReadDetailAsync(resp, ct);
+            if (!string.IsNullOrWhiteSpace(detail))
+                return new TrainActionResponse { Ok = false, Output = detail };
+            if (resp.Content.Headers.ContentType?.MediaType != "application/json")
+                return new TrainActionResponse { Ok = false, Output = $"{kind} training request failed ({(int)resp.StatusCode})." };
+        }
         var body = await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainActionResponse, ct);
-        if (body is not null)
+        if (body is not null && !string.IsNullOrWhiteSpace(body.Output))
             return body;
-        var detail = await ProblemDetailsParser.TryReadDetailAsync(resp, ct);
-        return new TrainActionResponse { Ok = false, Output = detail ?? $"Cloud training request failed ({(int)resp.StatusCode})." };
+        return new TrainActionResponse { Ok = false, Output = $"{kind} training request failed ({(int)resp.StatusCode}): empty response." };
     }
 
     public Task<GlobalStandardsDto?> GetGlobalStandardsAsync(CancellationToken ct = default) =>

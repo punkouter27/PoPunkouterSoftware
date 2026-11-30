@@ -1,0 +1,19 @@
+.training-monitor {
+    margin-bottom: var(--po-space-6);
+}
+
+.training-monitor__scroll {
+    overflow-x: auto;
+}
+
+.training-monitor table {
+    width: 100%;
+    text-align: left;
+    border-collapse: collapse;
+}
+
+.training-monitor th,
+.training-monitor td {
+    padding: var(--po-space-2);
+    border-bottom: 1px solid var(--po-border);
+}

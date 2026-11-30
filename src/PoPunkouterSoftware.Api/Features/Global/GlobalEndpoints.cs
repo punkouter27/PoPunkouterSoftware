@@ -8,7 +8,8 @@ namespace PoPunkouterSoftware.Api;
 /// briefing, RL facts and the UNITE catalogue that used to be generated static HTML in GLOBAL.
 /// </summary>
 /// <remarks>
-/// Every route requires Microsoft sign-in (owner decision, 2026-11-27). The snapshot describes
+/// Every route requires authorization; loopback Development requests may read and start local
+/// training without Microsoft sign-in. The snapshot describes
 /// the owner's machine — local paths, uncommitted files, commit hashes — so it is private by
 /// default, and the browser asks for it only on a signed-in page.
 /// </remarks>
@@ -71,6 +72,35 @@ internal static class GlobalEndpoints
                 return Results.Ok(queue);
             })
             .WithName("GetGlobalQueue");
+
+        global.MapGet("/training/status", async (LocalTrainingService local, GcpTrainingService gcp, ILoggerFactory loggerFactory, CancellationToken ct) =>
+            {
+                var localRuns = new List<TrainingRunStatusDto>();
+                string? localMessage = null;
+                if (local.IsAvailable)
+                {
+                    try { localRuns = local.GetRuns(); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        loggerFactory.CreateLogger("TrainingStatus").LogWarning(ex, "Could not read local training runs");
+                        localMessage = "Local training status could not be read.";
+                    }
+                }
+                else
+                    localMessage = "Local training status is only available on the PC running the app.";
+                using var cloudTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                cloudTimeout.CancelAfter(TimeSpan.FromSeconds(10));
+                TrainingMonitorDto result;
+                try { result = await gcp.GetMonitorAsync(cloudTimeout.Token); }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    result = new TrainingMonitorDto { CloudMessage = "Google Cloud status timed out." };
+                }
+                result.Runs.InsertRange(0, localRuns);
+                result.LocalMessage = localMessage;
+                return Results.Ok(result);
+            })
+            .WithName("GetTrainingStatus");
 
         global.MapPost("/train/local", (LocalTrainRequest request, LocalTrainingService local) =>
             {

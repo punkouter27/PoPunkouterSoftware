@@ -476,6 +476,44 @@ public sealed class TrainActionResponse
     public string? Mode { get; set; }
 }
 
+/// <summary>Live state reported by a local queue or a Google Cloud training VM.</summary>
+public sealed class TrainingRunStatusDto
+{
+    public string Id { get; set; } = "";
+    public string Location { get; set; } = "";
+    public string Job { get; set; } = "";
+    public string Status { get; set; } = "";
+    public string? StartedUtc { get; set; }
+    public string? JobStartedUtc { get; set; }
+    public double? PlannedHours { get; set; }
+    public string? Detail { get; set; }
+    public string? Log { get; set; }
+}
+
+/// <summary>Live monitor data; errors distinguish unavailable sources from an empty list.</summary>
+public sealed class TrainingMonitorDto
+{
+    public List<TrainingRunStatusDto> Runs { get; set; } = [];
+    public string? LocalMessage { get; set; }
+    public string? CloudMessage { get; set; }
+}
+
+/// <summary>On-disk state written by the local queue runner.</summary>
+public sealed class LocalTrainingStateDto
+{
+    public string RunId { get; set; } = "";
+    public string Status { get; set; } = "";
+    public string Queue { get; set; } = "";
+    public int ProcessId { get; set; }
+    public DateTimeOffset ProcessStartedUtc { get; set; }
+    public string? StartedUtc { get; set; }
+    public string? Job { get; set; }
+    public string? Log { get; set; }
+    public string? JobStartedUtc { get; set; }
+    public double? PlannedHours { get; set; }
+    public bool Dry { get; set; }
+}
+
 /// <summary><c>/api/global/standards</c>: the prose under <c>docs/global-standards</c>.</summary>
 public sealed class GlobalStandardsDto
 {

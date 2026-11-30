@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
+using System.ComponentModel;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
@@ -62,7 +64,9 @@ public sealed class LocalTrainingService
 
         var queuesDir = Path.Combine(_repoRoot!, "scripts", "global", ".local", "queues");
         Directory.CreateDirectory(queuesDir);
-        var queueFile = Path.Combine(queuesDir, $"{TrainingPayloadBuilder.SafeName(request.Name)}.json");
+        var runId = $"{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}"[..24];
+        var queueName = TrainingPayloadBuilder.SafeName(request.Name);
+        var queueFile = Path.Combine(queuesDir, request.SaveOnly ? $"{queueName}.json" : $"{queueName}_{runId}.json");
         File.WriteAllText(queueFile, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
         if (request.SaveOnly)
@@ -75,7 +79,7 @@ public sealed class LocalTrainingService
             };
         }
 
-        var args = $"-NoExit -ExecutionPolicy Bypass -File \"{_runQueueScript}\" -QueueFile \"{queueFile}\""
+        var args = $"-NoExit -ExecutionPolicy Bypass -File \"{_runQueueScript}\" -QueueFile \"{queueFile}\" -RunId \"{runId}\""
             + (request.Dry ? " -DryRun" : "");
         var psi = new ProcessStartInfo
         {
@@ -87,7 +91,9 @@ public sealed class LocalTrainingService
 
         try
         {
-            Process.Start(psi);
+            using var process = Process.Start(psi);
+            if (process is null)
+                throw new InvalidOperationException("PowerShell did not start.");
         }
         catch (Exception ex)
         {
@@ -106,8 +112,84 @@ public sealed class LocalTrainingService
         {
             Ok = true,
             Mode = "local",
+            RunId = runId,
             Output = $"{kind} started in a new PowerShell window: {summary}.\nQueue file: {queueFile}\nReport: scripts/global/.local/runs/<stamp>/summary.md",
         };
+    }
+
+    /// <summary>Read queue runner state and a bounded tail of its current log.</summary>
+    public List<TrainingRunStatusDto> GetRuns()
+    {
+        var runs = new List<TrainingRunStatusDto>();
+        if (!IsAvailable)
+            return runs;
+        var root = Path.Combine(_repoRoot!, "scripts", "global", ".local", "runs");
+        if (!Directory.Exists(root))
+            return runs;
+        foreach (var dir in Directory.EnumerateDirectories(root).OrderByDescending(Path.GetFileName))
+        {
+            var statePath = Path.Combine(dir, "status.json");
+            if (!File.Exists(statePath))
+                continue;
+            try
+            {
+                using var stateStream = new FileStream(statePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var stateReader = new StreamReader(stateStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                var state = JsonSerializer.Deserialize(stateReader.ReadToEnd(), GlobalJsonContext.Default.LocalTrainingStateDto)
+                    ?? throw new JsonException("Empty local training state.");
+                if (!string.Equals(state.RunId, Path.GetFileName(dir), StringComparison.Ordinal))
+                    throw new JsonException("Training run ID does not match its directory.");
+                var status = state.Status;
+                if (status is "starting" or "waiting" or "running")
+                {
+                    try
+                    {
+                        using var process = Process.GetProcessById(state.ProcessId);
+                        if (process.HasExited || Math.Abs((process.StartTime.ToUniversalTime() - state.ProcessStartedUtc.UtcDateTime).TotalSeconds) > 2)
+                            status = "interrupted";
+                    }
+                    catch (ArgumentException) { status = "interrupted"; }
+                    catch (InvalidOperationException) { status = "interrupted"; }
+                    catch (Win32Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Cannot check local training process for {RunId}", state.RunId);
+                        status = "unknown";
+                    }
+                }
+                var logName = state.Log;
+                var log = !string.IsNullOrEmpty(logName) && Path.GetFileName(logName) == logName
+                    ? Path.Combine(dir, logName) : Path.Combine(dir, "queue.log");
+                if (!File.Exists(log))
+                    log = Path.Combine(dir, "queue.log");
+                runs.Add(new TrainingRunStatusDto
+                {
+                    Id = state.RunId, Location = "Local", Job = state.Job ?? state.Queue, Status = status,
+                    StartedUtc = state.StartedUtc, JobStartedUtc = state.JobStartedUtc,
+                    PlannedHours = state.PlannedHours, Detail = state.Dry ? "Dry run" : null,
+                    Log = File.Exists(log) ? ReadTail(log) : null,
+                });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                _logger.LogWarning(ex, "Could not read local training status {StatePath}", statePath);
+                runs.Add(new TrainingRunStatusDto
+                {
+                    Id = Path.GetFileName(dir), Location = "Local", Job = "Unknown",
+                    Status = "unknown", Detail = "Could not read this run's status.",
+                });
+            }
+        }
+        return runs.Where(IsActive).Concat(runs.Where(run => !IsActive(run)).Take(30)).ToList();
+    }
+
+    private static bool IsActive(TrainingRunStatusDto run) => run.Status is "starting" or "waiting" or "running";
+
+    private static string ReadTail(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        stream.Seek(Math.Max(0, stream.Length - 16384), SeekOrigin.Begin);
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
     }
 
     internal static string? FindRepoRoot(string contentRootPath)

@@ -20,7 +20,9 @@ internal static class MicrosoftAuthentication
         });
         auth.AddPolicyScheme("PoPunkouterSoftware.Auth", null, options =>
             options.ForwardDefaultSelector = context =>
-                local && context.Request.Headers.ContainsKey(FakeAuthHandler.UserHeader)
+                local && (context.Request.Headers.ContainsKey(FakeAuthHandler.UserHeader)
+                    || (!context.Request.Cookies.ContainsKey(PoPlatform.SessionCookieName(secure: false))
+                        && FakeAuthHandler.CanUseLocalFleet(context, builder.Environment)))
                     ? FakeAuthHandler.SchemeName : SessionScheme);
         if (local)
             auth.AddScheme<AuthenticationSchemeOptions, FakeAuthHandler>(FakeAuthHandler.SchemeName, _ => { });

@@ -46,6 +46,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     [InlineData("/api/global/briefing")]
     [InlineData("/api/global/rl")]
     [InlineData("/api/global/queue")]
+    [InlineData("/api/global/training/status")]
     [InlineData("/api/global/standards")]
     [InlineData("/api/global/unite")]
     [InlineData("/api/global/run-reports")]

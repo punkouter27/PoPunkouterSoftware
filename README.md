@@ -50,6 +50,16 @@ Available VS Code tasks in this workspace include:
 - `deep-clean` (removes every `bin/` and `obj/`; `dotnet clean` leaves `obj/` behind)
 
 The app runs locally on HTTP port `8000`.
+In Development, requests from this computer to `localhost` or a loopback IP can browse the
+fleet pages and their APIs without Microsoft sign-in, and start local training using the
+same-origin management control. Cloud training, other management actions, Azure and Users
+still require a Microsoft session. This bypass is not available in Testing, Staging,
+Production, through a proxy, or to remote clients. Local training opens a PowerShell window
+and writes its queue log and summary under `scripts/global/.local/runs/`.
+The training queue page shows a live grid and progress dialog for queue runs started after
+the monitor was added and Google Cloud training VMs. It refreshes every 15 seconds; Google
+Cloud logs can lag by five minutes. Independent local trainers are not discovered, and a
+running long-lived cloud runner VM does not by itself prove a job is running.
 
 ## Runtime Notes
 

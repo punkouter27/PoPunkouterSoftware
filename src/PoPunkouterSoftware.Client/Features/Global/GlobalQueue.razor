@@ -8,6 +8,7 @@
 @inject PortfolioApiClient Api
 @inject IJSRuntime JS
 @inject ClipboardService Clipboard
+@inject DialogNotificationHelper Notifications
 
 <PageTitle>Training queue · PoPunkouterSoftware</PageTitle>
 
@@ -27,6 +28,8 @@
             <span class="global-stamp">@GlobalFormat.Crawled(_queue.Generated)</span>
         }
     </header>
+
+    <TrainingStatus @ref="_trainingStatus" />
 
     @if (_output is not null)
     {
@@ -584,6 +587,7 @@
     private bool _allRuns;
     private bool _foundOpen;
     private string? _queueJson;
+    private TrainingStatus? _trainingStatus;
 
     private IEnumerable<GlobalTrainJobDto> CatalogJobs => _queue!.Jobs.Where(j => _filter switch
     {
@@ -833,7 +837,7 @@
         Jobs = _plan.Jobs.Select(j => new LocalHelperQueueItem { Id = j.Id, Hours = Math.Clamp(j.Hours, 0.1, 24) }).ToList(),
     };
 
-    private async Task RunActionAsync(Func<CancellationToken, Task<TrainActionResponse>> call)
+    private async Task RunActionAsync(Func<CancellationToken, Task<TrainActionResponse>> call, bool showProgress = false)
     {
         _busy = true;
         _output = "Working…";
@@ -843,10 +847,19 @@
             using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             var result = await call(cts.Token);
             _output = result.Output;
+            if (result.Ok)
+            {
+                Notifications.Success("Training request", result.Output);
+                if (showProgress && result.RunId is { Length: > 0 })
+                    _trainingStatus?.OpenProgress(result.RunId);
+            }
+            else
+                Notifications.Error("Training request failed", result.Output);
         }
         catch (Exception ex)
         {
             _output = FriendlyError.Describe(ex);
+            Notifications.Error("Training request failed", _output);
         }
         finally
         {
@@ -859,7 +872,7 @@
     private Task Launch(bool dry)
     {
         _confirmLaunch = false;
-        return RunActionAsync(ct => Api.TrainLocalAsync(BuildLocalRequest(saveOnly: false, dry: dry), ct));
+        return RunActionAsync(ct => Api.TrainLocalAsync(BuildLocalRequest(saveOnly: false, dry: dry), ct), showProgress: !dry);
     }
 
     private Task TrainOneLocal(GlobalTrainJobDto job, bool dry)
@@ -874,7 +887,7 @@
             Dry = dry,
             Jobs = [new LocalHelperQueueItem { Id = job.Id ?? "", Hours = Math.Clamp(job.DefaultHours ?? 2, 0.1, 24) }],
         };
-        return RunActionAsync(ct => Api.TrainLocalAsync(req, ct));
+        return RunActionAsync(ct => Api.TrainLocalAsync(req, ct), showProgress: !dry);
     }
 
     private Task SendToCloud(GlobalCloudJobDto job, bool dry)
@@ -888,7 +901,7 @@
             Hours = CloudHoursFor(job),
             Dry = dry,
         };
-        return RunActionAsync(ct => Api.TrainCloudAsync(req, ct));
+        return RunActionAsync(ct => Api.TrainCloudAsync(req, ct), showProgress: !dry);
     }
 
     private Task CloudVmAction(string action)

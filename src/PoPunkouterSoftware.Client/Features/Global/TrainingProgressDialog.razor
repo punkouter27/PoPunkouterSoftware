@@ -1,0 +1,59 @@
+@namespace PoPunkouterSoftware.Client
+@implements IDisposable
+
+@if (Monitor.Find(RunId) is { } run)
+{
+    <p><strong>@run.Job</strong> · @run.Location · @run.Status</p>
+    @if (run.Detail is { Length: > 0 })
+    {
+        <p>@run.Detail</p>
+    }
+    @if (run.JobStartedUtc is { } started && DateTimeOffset.TryParse(started, out var start))
+    {
+        var elapsed = DateTimeOffset.UtcNow - start;
+        <p>Job started @start.ToLocalTime().ToString("g")
+            @if (run.Status == "running")
+            {
+                <span> · elapsed @FormatElapsed(elapsed)</span>
+            }
+            @if (run.PlannedHours is > 0 and { } hours)
+            {
+                <span> · planned @hours.ToString("0.##") hours</span>
+            }
+        </p>
+        @if (run.Status == "running" && run.PlannedHours is > 0 and { } planned)
+        {
+            <label>Elapsed time against planned duration (not training completion)
+                <progress value="@Math.Clamp(elapsed.TotalHours / planned * 100, 0, 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" max="100"></progress>
+            </label>
+        }
+    }
+    <h3>Latest log</h3>
+    @if (string.IsNullOrWhiteSpace(run.Log))
+    {
+        <p>No log is available yet.</p>
+    }
+    else
+    {
+        <pre class="training-progress-log"><code>@run.Log</code></pre>
+    }
+}
+else
+{
+    <p>Waiting for this run to report, or it is no longer visible. Refreshes every 15 seconds.</p>
+}
+@if (Monitor.Error is { } error)
+{
+    <p role="alert">@error</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public TrainingStatus Monitor { get; set; } = default!;
+    [Parameter, EditorRequired] public string RunId { get; set; } = "";
+
+    protected override void OnInitialized() => Monitor.Changed += OnChanged;
+    private static string FormatElapsed(TimeSpan elapsed) =>
+        elapsed < TimeSpan.Zero ? "0 min" : $"{(int)elapsed.TotalHours} h {elapsed.Minutes} min";
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Monitor.Changed -= OnChanged;
+}

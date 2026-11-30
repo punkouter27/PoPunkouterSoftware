@@ -84,6 +84,11 @@ To turn GPU on later: get `GPUS_ALL_REGIONS` ≥ 1 and Spot L4 quota in us-centr
 5. "Cloud VM status" lists the training VMs and the latest runs in the bucket; "Stop cloud VMs…"
    deletes every training VM.
 
+The queue page's live grid shows the web launcher's active VMs and their latest `progress.log`
+(updated by the VM every five minutes). Long-lived PC launcher VMs appear with job status
+unknown: a running VM is not proof that a job is running. Missing credentials or failed cloud
+checks are shown as unavailable, not as an empty list.
+
 Pull the results on the PC:
 
 ```powershell

@@ -1,13 +1,17 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using PoPunkouterSoftware.Api;
+using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Integration;
 
@@ -35,6 +39,72 @@ internal static class SessionTestClient
 
 public class MicrosoftAuthenticationTests
 {
+    private sealed class TestRemoteAddressFilter : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (context, following) =>
+            {
+                context.Connection.RemoteIpAddress = context.Request.Headers.ContainsKey("X-Test-Remote")
+                    ? IPAddress.Parse("192.0.2.1") : IPAddress.Loopback;
+                await following(context);
+            });
+            next(app);
+        };
+    }
+
+    [Fact]
+    public async Task DevelopmentLoopback_CanBrowseFleetWithoutMicrosoftSignIn()
+    {
+        await using var app = new ManagementGateApp(environment: "Development")
+            .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+                services.AddSingleton<IStartupFilter, TestRemoteAddressFilter>()));
+        using var client = app.CreateClient(new() { AllowAutoRedirect = false });
+
+        var home = await client.GetStringAsync("/");
+        home.Should().Contain("Fleet &amp; training").And.Contain("Local fleet")
+            .And.NotContain("href=\"/azure\"").And.NotContain("Sign out");
+        (await client.GetAsync("/global")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.GetAsync("/global/fleet")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.GetAsync("/api/global/summary")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.GetAsync("/api/signins")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        var trainingWithoutHeader = await client.PostAsJsonAsync("/api/global/train/local",
+            new LocalTrainRequest { Jobs = [] }, GlobalJsonContext.Default.LocalTrainRequest);
+        trainingWithoutHeader.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
+        var training = await client.PostAsJsonAsync("/api/global/train/local",
+            new LocalTrainRequest { Jobs = [] }, GlobalJsonContext.Default.LocalTrainRequest);
+        training.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var cloud = await client.PostAsJsonAsync("/api/global/train/cloud",
+            new CloudTrainRequest(), GlobalJsonContext.Default.CloudTrainRequest);
+        cloud.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Theory]
+    [InlineData("Development", "http://localhost", true, false)]
+    [InlineData("Development", "http://example.invalid", false, false)]
+    [InlineData("Development", "http://localhost", false, true)]
+    [InlineData("Testing", "http://localhost", false, false)]
+    [InlineData("Production", "http://localhost", false, false)]
+    public async Task LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments(
+        string environment, string baseAddress, bool remote, bool forwarded)
+    {
+        await using var app = new ManagementGateApp(environment: environment)
+            .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+                services.AddSingleton<IStartupFilter, TestRemoteAddressFilter>()));
+        using var client = app.CreateClient(new() { BaseAddress = new Uri(baseAddress), AllowAutoRedirect = false });
+        if (remote)
+            client.DefaultRequestHeaders.Add("X-Test-Remote", "1");
+        if (forwarded)
+            client.DefaultRequestHeaders.Add("X-Forwarded-For", "192.0.2.1");
+
+        (await client.GetAsync("/api/global/summary")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
+        var training = await client.PostAsJsonAsync("/api/global/train/local",
+            new LocalTrainRequest { Jobs = [] }, GlobalJsonContext.Default.LocalTrainRequest);
+        training.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
     [Theory]
     [InlineData("/api/signins")]
     [InlineData("/api/diag/report")]

@@ -1,0 +1,123 @@
+@namespace PoPunkouterSoftware.Client
+@implements IAsyncDisposable
+@inject PortfolioApiClient Api
+@inject DialogService Dialogs
+
+<section class="training-monitor" aria-labelledby="training-monitor-title">
+    <h2 id="training-monitor-title">Running training</h2>
+    <p class="global-note">Local queue runs and Google Cloud training VMs. Refreshes every 15 seconds.</p>
+    @if (_error is not null)
+    {
+        <p role="alert">@_error</p>
+    }
+    @if (_monitor?.LocalMessage is { } localMessage)
+    {
+        <p class="global-note">@localMessage</p>
+    }
+    @if (_monitor?.CloudMessage is { } cloudMessage)
+    {
+        <p class="global-note">@cloudMessage</p>
+    }
+    @if (_monitor is null && _error is null)
+    {
+        <p>Loading training status…</p>
+    }
+    else if (_monitor?.Runs.Count > 0)
+    {
+        <div class="training-monitor__scroll">
+            <table>
+                <thead><tr><th>Where</th><th>Job</th><th>Status</th><th>Started</th><th>Progress</th></tr></thead>
+                <tbody>
+                    @foreach (var run in _monitor.Runs)
+                    {
+                        <tr>
+                            <td>@run.Location</td><td>@run.Job</td><td>@run.Status</td>
+                            <td>@FormatTime(run.StartedUtc)</td>
+                            <td><button class="po-link-btn small" @onclick="() => OpenProgress(run.Id)">View progress</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else if (_monitor is not null)
+    {
+        <p>No tracked runs found. Other trainers started outside the queue are not monitored here.</p>
+    }
+</section>
+
+@code {
+    private readonly CancellationTokenSource _stop = new();
+    private TrainingMonitorDto? _monitor;
+    private string? _error;
+    private Task? _poll;
+    private bool _refreshing;
+
+    public event Action? Changed;
+    public TrainingRunStatusDto? Find(string id) => _monitor?.Runs.FirstOrDefault(run => run.Id == id);
+    public string? Error => _error;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        await RefreshAsync();
+        _poll = PollAsync();
+    }
+
+    private async Task PollAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_stop.Token))
+                await InvokeAsync(RefreshAsync);
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (_refreshing)
+            return;
+        _refreshing = true;
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(60));
+            _monitor = await Api.GetTrainingStatusAsync(timeout.Token)
+                ?? throw new InvalidOperationException("The training status response was empty.");
+            _error = null;
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            _error = $"Training status could not be refreshed: {FriendlyError.Describe(ex)}";
+        }
+        finally
+        {
+            _refreshing = false;
+        }
+        Changed?.Invoke();
+        StateHasChanged();
+    }
+
+    public void OpenProgress(string id)
+    {
+        _ = Dialogs.OpenAsync<TrainingProgressDialog>("Training progress",
+            new Dictionary<string, object?> { [nameof(TrainingProgressDialog.Monitor)] = this, [nameof(TrainingProgressDialog.RunId)] = id },
+            new DialogOptions { Width = "min(48rem, 95vw)" });
+        _ = RefreshAsync();
+    }
+
+    private static string FormatTime(string? value) =>
+        DateTimeOffset.TryParse(value, out var date) ? date.ToLocalTime().ToString("g") : "—";
+
+    public async ValueTask DisposeAsync()
+    {
+        _stop.Cancel();
+        if (_poll is not null)
+            await _poll;
+        _stop.Dispose();
+    }
+}
