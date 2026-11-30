@@ -1,0 +1,336 @@
+@page "/global/unite/live"
+@attribute [Authorize]
+@rendermode WasmRenderModes.Interactive
+@implements IAsyncDisposable
+@using PoPunkouterSoftware.Shared
+@using System.Text.Json
+@inject PortfolioApiClient Api
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<PageTitle>UNITE live · PoPunkouterSoftware</PageTitle>
+
+@* The live player: a UNITE creature in browser MuJoCo 4.0.0 (the version every contract pins), driven by a brain
+   from the private store through onnxruntime-web, stepped exactly as the UNITE trainer steps it at nominal Earth.
+   Physics and the brain run in a worker (js/unite/unite-worker.js); this page draws (js/unite/unite-live.js).
+   Before it plays, the worker replays the brain's 6 s reference (docs/unite/tools/render_brain.py) and reports
+   the worst joint-angle gap, so a browser that drifts from the trainer says so. *@
+<main id="main-content" class="app-page global-page" tabindex="-1">
+    <GlobalTabs />
+    <header class="global-head">
+        <div>
+            <h1>UNITE live player</h1>
+            <p class="app-note">
+                Runs a brain on its body in your browser: same physics, same 131 inputs → 28 outputs as training.
+                GIFs of every brain are in the <a href="/global/unite/gallery">gallery</a>.
+            </p>
+        </div>
+    </header>
+
+    @if (_error is not null && _gallery is null)
+    {
+        <ErrorRetryBanner Title="The UNITE gallery could not be loaded" Message="@_error" OnRetry="LoadAsync" />
+    }
+    else if (_gallery is null)
+    {
+        <LoadingSkeleton Variant="cards" TileCount="1" AriaLabel="Loading the UNITE gallery" />
+    }
+    else
+    {
+        <div class="global-actions ul-pickers">
+            <RadzenDropDown TValue="string" Data="@CreatureIds" Value="@_creatureId" ValueChanged="@OnCreatureChanged"
+                            class="global-select" aria-label="Body" title="Body" />
+            <RadzenDropDown TValue="string" Data="@BrainChoices" TextProperty="Text" ValueProperty="Value"
+                            Value="@(_brainSha ?? "")" ValueChanged="@OnBrainChanged"
+                            class="global-select ul-brain-select" aria-label="Brain" title="Brain" />
+        </div>
+
+        <div class="ul-stage">
+            <canvas @ref="_canvas" class="ul-canvas" aria-label="@($"{_creatureId} simulated live")"></canvas>
+            @if (!_ready)
+            {
+                <div class="ul-overlay" role="status">@(_error ?? _progress)</div>
+            }
+        </div>
+
+        <div class="global-actions ul-controls">
+            <FilterChip Disabled="@(!_ready)" On="@_playing" Click="TogglePlay">@(_playing ? "Pause" : "Play")</FilterChip>
+            <FilterChip Disabled="@(!_ready)" Click="Restart">Restart</FilterChip>
+            <FilterChip Disabled="@(!_ready || !_playing)" Click="() => Push(0.5)" Title="0.5 m/s sideways, like the trainer's push">Push</FilterChip>
+            <FilterChip Disabled="@(!_ready || !_playing)" Click="() => Push(1.5)" Title="1.5 m/s, the strongest push in the envelope">Shove</FilterChip>
+            <span class="ul-clock global-mono" role="status" aria-live="off">
+                t = @_time.ToString("0.0") s
+                @if (_fellAtStep is { } fell && _controlDt > 0)
+                {
+                    <SeverityBadge Tone="StatusTone.Warn" Text="@($"fell at {fell * _controlDt:0.00} s")" />
+                }
+            </span>
+        </div>
+
+        @if (_ready && _error is not null)
+        {
+            <p class="global-note ul-error" role="alert">@_error</p>
+        }
+
+        <section class="ul-facts" aria-label="What is running">
+            @if (SelectedBrain is { } brain)
+            {
+                <p>
+                    <strong>@brain.Name</strong> · @(brain.Skill ?? "no skill") · from @brain.App ·
+                    <SeverityBadge Tone="@(brain.Portable ? StatusTone.Good : StatusTone.Muted)" Text="@(brain.Portable ? "portable" : brain.Status ?? "dev")" />
+                    <span class="global-mono ul-sha">@brain.PolicySha256[..16]</span>
+                </p>
+                @if (_parity is { } par)
+                {
+                    <p class="ul-parity">
+                        <SeverityBadge Tone="@(par.WorstDeg <= ParityToleranceDeg ? StatusTone.Good : StatusTone.Bad)"
+                                       Text="@(par.WorstDeg <= ParityToleranceDeg ? "matches the trainer" : "drifts from the trainer")" />
+                        Worst joint gap against the trainer's own rollout: <strong>@FormatDeg(par.WorstDeg)</strong>
+                        over @(par.Steps) steps (@((par.Steps * _controlDt).ToString("0.#")) s)@(par.WorstRole is { } role && par.WorstDeg > 0 ? $", at {role}" : "").
+                        @if (par.RefFellAtStep is { } rf)
+                        {
+                            <text>The trainer saw it fall at step @rf; this browser at step @(par.SimFellAtStep?.ToString() ?? "never").</text>
+                        }
+                        else
+                        {
+                            <text>It stayed up in both.</text>
+                        }
+                    </p>
+                }
+            }
+            else
+            {
+                <p class="global-note">
+                    No brain: every joint is held at its default pose by the motors (zero action). This is how the body
+                    behaves before any training.
+                </p>
+            }
+        </section>
+    }
+</main>
+
+@code {
+    /// <summary>Gaps above this are a browser/trainer mismatch, not float noise (measured: at most 2.2e-4 degrees over 8 brains).</summary>
+    private const double ParityToleranceDeg = 0.5;
+
+    [SupplyParameterFromQuery(Name = "creature")] public string? CreatureQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "brain")] public string? BrainQuery { get; set; }
+
+    private GlobalUniteGalleryDto? _gallery;
+    private string _creatureId = "";
+    private string? _brainSha;
+    private ElementReference _canvas;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<GlobalUniteLive>? _self;
+    private int? _player;
+    private bool _ready;
+    private bool _playing;
+    private bool _startPending;
+    private string _progress = "Loading…";
+    private string? _error;
+    private double _time;
+    private int? _fellAtStep;
+    private double _controlDt;
+    private ParityResult? _parity;
+
+    private sealed record Choice(string Value, string Text);
+
+    private sealed class ParityResult
+    {
+        public int Steps { get; set; }
+        public double WorstDeg { get; set; }
+        public string? WorstRole { get; set; }
+        public int? SimFellAtStep { get; set; }
+        public int? RefFellAtStep { get; set; }
+    }
+
+    private IEnumerable<string> CreatureIds => _gallery?.Creatures.Select(c => c.Id) ?? [];
+
+    private GlobalUniteGalleryCreatureDto? Creature => _gallery?.Creatures.FirstOrDefault(c => c.Id == _creatureId);
+
+    private GlobalUniteGalleryBrainDto? SelectedBrain =>
+        _brainSha is null ? null : Creature?.Brains.FirstOrDefault(b => b.PolicySha256 == _brainSha);
+
+    private IEnumerable<Choice> BrainChoices =>
+        new[] { new Choice("", "No brain (hold the default pose)") }
+            .Concat(Creature?.Brains.Where(b => b.Ref is not null)
+                        .Select(b => new Choice(b.PolicySha256, $"{b.Name} · {(b.Portable ? "portable" : b.Status ?? "dev")}"))
+                    ?? []);
+
+    internal static string FormatDeg(double deg) => deg < 0.001 ? $"{deg:0.0e0}°" : $"{deg:0.###}°";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            _gallery = await Api.GetGlobalUniteGalleryAsync(cts.Token);
+            if (_gallery is null || _gallery.Creatures.Count == 0)
+            {
+                _error = "No gallery yet: run scripts/global/build_global_data.py --only gallery.";
+                _gallery = null;
+                return;
+            }
+
+            var creature = _gallery.Creatures.FirstOrDefault(c => c.Id == CreatureQuery)
+                ?? _gallery.Creatures.FirstOrDefault(c => c.Brains.Any(b => b.Ref is not null))
+                ?? _gallery.Creatures[0];
+            _creatureId = creature.Id;
+            _brainSha = BrainQuery is { Length: >= 16 } q
+                ? creature.Brains.FirstOrDefault(b => b.Ref is not null && b.PolicySha256.StartsWith(q, StringComparison.OrdinalIgnoreCase))?.PolicySha256
+                : CreatureQuery is null ? creature.Brains.FirstOrDefault(b => b.Ref is not null)?.PolicySha256 : null;
+            _startPending = true;
+        }
+        catch (Exception ex)
+        {
+            _error = FriendlyError.Describe(ex);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_startPending && _gallery is not null)
+        {
+            _startPending = false;
+            await StartPlayerAsync();
+        }
+    }
+
+    private async Task StartPlayerAsync()
+    {
+        if (Creature is not { } creature)
+            return;
+        await StopPlayerAsync();
+        _ready = false;
+        _playing = false;
+        _parity = null;
+        _error = null;
+        _time = 0;
+        _fellAtStep = null;
+        _progress = "Starting the physics worker…";
+        StateHasChanged();
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/unite/unite-live.js");
+            _self ??= DotNetObjectReference.Create(this);
+            _player = await _module.InvokeAsync<int>("start", _canvas,
+                new { creature = creature.Id, gallery = creature, brain = SelectedBrain }, _self);
+        }
+        catch (JSException ex)
+        {
+            _error = $"The live player could not start: {ex.Message}";
+        }
+    }
+
+    private async Task StopPlayerAsync()
+    {
+        if (_module is not null && _player is { } id)
+        {
+            try { await _module.InvokeVoidAsync("dispose", id); }
+            catch (JSDisconnectedException) { }
+        }
+
+        _player = null;
+    }
+
+    private void SyncUrl() =>
+        Nav.NavigateTo(_brainSha is null
+            ? $"/global/unite/live?creature={Uri.EscapeDataString(_creatureId)}"
+            : $"/global/unite/live?creature={Uri.EscapeDataString(_creatureId)}&brain={_brainSha[..16]}", replace: true);
+
+    private async Task OnCreatureChanged(string id)
+    {
+        _creatureId = id;
+        _brainSha = Creature?.Brains.FirstOrDefault(b => b.Ref is not null)?.PolicySha256;
+        SyncUrl();
+        await StartPlayerAsync();
+    }
+
+    private async Task OnBrainChanged(string sha)
+    {
+        _brainSha = string.IsNullOrEmpty(sha) ? null : sha;
+        SyncUrl();
+        await StartPlayerAsync();
+    }
+
+    private async Task TogglePlay()
+    {
+        if (_module is null || _player is not { } id)
+            return;
+        _playing = !_playing;
+        await _module.InvokeVoidAsync(_playing ? "play" : "pause", id);
+    }
+
+    private async Task Restart()
+    {
+        if (_module is null || _player is not { } id)
+            return;
+        _fellAtStep = null;
+        await _module.InvokeVoidAsync("reset", id);
+    }
+
+    private async Task Push(double speed)
+    {
+        if (_module is not null && _player is { } id)
+            await _module.InvokeVoidAsync("push", id, speed);
+    }
+
+    [JSInvokable]
+    public void OnProgress(string text)
+    {
+        _progress = text;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnReady(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        _controlDt = root.GetProperty("controlDt").GetDouble();
+        if (root.TryGetProperty("parity", out var p) && p.ValueKind == JsonValueKind.Object)
+        {
+            _parity = new ParityResult
+            {
+                Steps = p.GetProperty("steps").GetInt32(),
+                WorstDeg = p.GetProperty("worstDeg").GetDouble(),
+                WorstRole = p.TryGetProperty("worstRole", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null,
+                SimFellAtStep = p.TryGetProperty("simFellAtStep", out var s) && s.ValueKind == JsonValueKind.Number ? s.GetInt32() : null,
+                RefFellAtStep = p.TryGetProperty("refFellAtStep", out var f) && f.ValueKind == JsonValueKind.Number ? f.GetInt32() : null,
+            };
+        }
+
+        _ready = true;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnFrame(double time, int fellAtStep)
+    {
+        _time = time;
+        _fellAtStep = fellAtStep >= 0 ? fellAtStep : null;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnError(string text)
+    {
+        _error = text;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopPlayerAsync();
+        if (_module is not null)
+        {
+            try { await _module.DisposeAsync(); }
+            catch (JSDisconnectedException) { }
+        }
+
+        _self?.Dispose();
+    }
+}

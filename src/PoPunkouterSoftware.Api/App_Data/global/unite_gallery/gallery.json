@@ -1,0 +1,315 @@
+{
+ "galleryVersion": 1,
+ "generated": "2026-11-30T16:22:27-05:00",
+ "creatures": [
+  {
+   "id": "g1",
+   "kind": "humanoid",
+   "morphology16": "8d58f80916042550",
+   "interface16": "94377ebae772ff6c",
+   "mujocoVersion": "4.0.0",
+   "gif": "g1.gif",
+   "runtime": "runtime/g1.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "brains": []
+  },
+  {
+   "id": "go2",
+   "kind": "quadruped",
+   "morphology16": "a0a6c46d0be178ed",
+   "interface16": "94377ebae772ff6c",
+   "mujocoVersion": "4.0.0",
+   "gif": "go2.gif",
+   "runtime": "runtime/go2.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json",
+    "meshes/base_0.obj",
+    "meshes/base_1.obj",
+    "meshes/base_2.obj",
+    "meshes/base_3.obj",
+    "meshes/base_4.obj",
+    "meshes/calf_0.obj",
+    "meshes/calf_1.obj",
+    "meshes/calf_mirror_0.obj",
+    "meshes/calf_mirror_1.obj",
+    "meshes/foot.obj",
+    "meshes/hip_0.obj",
+    "meshes/hip_1.obj",
+    "meshes/thigh_0.obj",
+    "meshes/thigh_1.obj",
+    "meshes/thigh_mirror_0.obj",
+    "meshes/thigh_mirror_1.obj"
+   ],
+   "brains": [
+    {
+     "name": "ppo-go2",
+     "app": "UNITE",
+     "skill": null,
+     "status": "dev",
+     "portable": false,
+     "published": "2026-11-29",
+     "policySha256": "6ed0348dfdedcf7044b1bfa164d1dac262efb661949958f6bbaee649205d8b93",
+     "gif": "go2/6ed0348dfdedcf70.gif",
+     "ref": "go2/6ed0348dfdedcf70.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "blob": "stpobrains/brains/go2/6ed0348dfdedcf7044b1bfa164d1dac262efb661949958f6bbaee649205d8b93/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json"
+    }
+   ]
+  },
+  {
+   "id": "grandma",
+   "kind": "humanoid",
+   "morphology16": "f521052103079f68",
+   "interface16": "94377ebae772ff6c",
+   "mujocoVersion": "4.0.0",
+   "gif": "grandma.gif",
+   "runtime": "runtime/grandma.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "brains": []
+  },
+  {
+   "id": "matthew",
+   "kind": "humanoid",
+   "morphology16": "28cd2d63851fb60b",
+   "interface16": "94377ebae772ff6c",
+   "mujocoVersion": "4.0.0",
+   "gif": "matthew.gif",
+   "runtime": "runtime/matthew.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "brains": []
+  },
+  {
+   "id": "streetball_humanoid",
+   "kind": "humanoid",
+   "morphology16": "d87e871c0ec35c9d",
+   "interface16": "94377ebae772ff6c",
+   "mujocoVersion": "4.0.0",
+   "gif": "streetball_humanoid.gif",
+   "runtime": "runtime/streetball_humanoid.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "brains": [
+    {
+     "name": "ppo-streetball-stand",
+     "app": "UNITE",
+     "skill": null,
+     "status": "dev",
+     "portable": false,
+     "published": "2026-11-29",
+     "policySha256": "c5f30f340afb162062231fac15cd4b81a09b610f613437ecfbeda79c71a74315",
+     "gif": "streetball_humanoid/c5f30f340afb1620.gif",
+     "ref": "streetball_humanoid/c5f30f340afb1620.ref.json",
+     "fellAtSeconds": 1.98,
+     "problem": null,
+     "blob": "stpobrains/brains/streetball_humanoid/c5f30f340afb162062231fac15cd4b81a09b610f613437ecfbeda79c71a74315/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json"
+    }
+   ]
+  },
+  {
+   "id": "unitree_r1_a5",
+   "kind": "humanoid",
+   "morphology16": "b49bb36630232e25",
+   "interface16": "94377ebae772ff6c",
+   "mujocoVersion": "4.0.0",
+   "gif": "unitree_r1_a5.gif",
+   "runtime": "runtime/unitree_r1_a5.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json",
+    "meshes/head_pitch_link.STL",
+    "meshes/head_yaw_link.STL",
+    "meshes/imu_in_pelvis_link.STL",
+    "meshes/left_ankle_A_link.STL",
+    "meshes/left_ankle_A_rod_link.STL",
+    "meshes/left_ankle_B_link.STL",
+    "meshes/left_ankle_B_rod_link.STL",
+    "meshes/left_ankle_constraint_A_link.STL",
+    "meshes/left_ankle_constraint_B_link.STL",
+    "meshes/left_ankle_pitch_link.STL",
+    "meshes/left_ankle_roll_link.STL",
+    "meshes/left_elbow_link.STL",
+    "meshes/left_hip_pitch_link.STL",
+    "meshes/left_hip_roll_link.STL",
+    "meshes/left_hip_yaw_link.STL",
+    "meshes/left_knee_collision.STL",
+    "meshes/left_knee_link.STL",
+    "meshes/left_shoulder_pitch_link.STL",
+    "meshes/left_shoulder_roll_link.STL",
+    "meshes/left_shoulder_yaw_link.STL",
+    "meshes/left_wrist_roll_link.STL",
+    "meshes/pelvis_link.STL",
+    "meshes/right_ankle_A_link.STL",
+    "meshes/right_ankle_A_rod_link.STL",
+    "meshes/right_ankle_B_link.STL",
+    "meshes/right_ankle_B_rod_link.STL",
+    "meshes/right_ankle_constraint_A_link.STL",
+    "meshes/right_ankle_constraint_B_link.STL",
+    "meshes/right_ankle_pitch_link.STL",
+    "meshes/right_ankle_roll_link.STL",
+    "meshes/right_elbow_link.STL",
+    "meshes/right_hip_pitch_link.STL",
+    "meshes/right_hip_roll_link.STL",
+    "meshes/right_hip_yaw_link.STL",
+    "meshes/right_knee_collision.STL",
+    "meshes/right_knee_link.STL",
+    "meshes/right_shoulder_pitch_link.STL",
+    "meshes/right_shoulder_roll_link.STL",
+    "meshes/right_shoulder_yaw_link.STL",
+    "meshes/right_wrist_roll_link.STL",
+    "meshes/waist_roll_link.STL",
+    "meshes/waist_yaw_link.STL"
+   ],
+   "brains": [
+    {
+     "name": "footwork_r1_gpu10_dev",
+     "app": "PoBoxUnreal",
+     "skill": "footwork",
+     "status": "dev",
+     "portable": false,
+     "published": "2026-11-29",
+     "policySha256": "019d53ba4dfddcc512a53aaed0432a5f1fe1b7d710b9ca138bba64bb4f0632df",
+     "gif": "unitree_r1_a5/019d53ba4dfddcc5.gif",
+     "ref": "unitree_r1_a5/019d53ba4dfddcc5.ref.json",
+     "fellAtSeconds": 0.9,
+     "problem": null,
+     "blob": "stpobrains/brains/unitree_r1_a5/019d53ba4dfddcc512a53aaed0432a5f1fe1b7d710b9ca138bba64bb4f0632df/",
+     "onnxFile": "footwork_r1_gpu10_dev.onnx",
+     "sidecarFile": "footwork_r1_gpu10_dev.json"
+    },
+    {
+     "name": "footwork_r1_gpu_dev",
+     "app": "PoBoxUnreal",
+     "skill": "footwork",
+     "status": "dev",
+     "portable": false,
+     "published": "2026-11-29",
+     "policySha256": "fd096c0dd47ad033f43885bdc0b57682cbe74147fcfef44172bb982968d11065",
+     "gif": "unitree_r1_a5/fd096c0dd47ad033.gif",
+     "ref": "unitree_r1_a5/fd096c0dd47ad033.ref.json",
+     "fellAtSeconds": 2.06,
+     "problem": null,
+     "blob": "stpobrains/brains/unitree_r1_a5/fd096c0dd47ad033f43885bdc0b57682cbe74147fcfef44172bb982968d11065/",
+     "onnxFile": "footwork_r1_gpu_dev.onnx",
+     "sidecarFile": "footwork_r1_gpu_dev.json"
+    },
+    {
+     "name": "footwork_r1_smoke",
+     "app": "PoBoxUnreal",
+     "skill": "footwork",
+     "status": "legacy",
+     "portable": false,
+     "published": "2026-11-29",
+     "policySha256": "c76f63a83fc97fb8ab9b2389390c03e216c76f15000c027f8f42ae0be3f8ddc2",
+     "gif": "unitree_r1_a5/c76f63a83fc97fb8.gif",
+     "ref": "unitree_r1_a5/c76f63a83fc97fb8.ref.json",
+     "fellAtSeconds": 1.6,
+     "problem": null,
+     "blob": "stpobrains/brains/unitree_r1_a5/c76f63a83fc97fb8ab9b2389390c03e216c76f15000c027f8f42ae0be3f8ddc2/",
+     "onnxFile": "footwork_r1_smoke.onnx",
+     "sidecarFile": "footwork_r1_smoke.json"
+    },
+    {
+     "name": "stand_r1_gpu10_dev",
+     "app": "PoBoxUnreal",
+     "skill": "stand",
+     "status": "dev",
+     "portable": false,
+     "published": "2026-11-29",
+     "policySha256": "1a566fbe96c96774ef9e5f488a863bf28ff02acdffec9f241bdd9829c0898fa2",
+     "gif": "unitree_r1_a5/1a566fbe96c96774.gif",
+     "ref": "unitree_r1_a5/1a566fbe96c96774.ref.json",
+     "fellAtSeconds": 2.52,
+     "problem": null,
+     "blob": "stpobrains/brains/unitree_r1_a5/1a566fbe96c96774ef9e5f488a863bf28ff02acdffec9f241bdd9829c0898fa2/",
+     "onnxFile": "stand_r1_gpu10_dev.onnx",
+     "sidecarFile": "stand_r1_gpu10_dev.json"
+    },
+    {
+     "name": "stand_r1_gpu10b_dev",
+     "app": "PoBoxUnreal",
+     "skill": "stand",
+     "status": "dev",
+     "portable": false,
+     "published": "2026-11-29",
+     "policySha256": "cce5bfe5ca348334f82f5c52a4ba71ed7a92aa8aa8dfd49c85a1e55e57d3d9ab",
+     "gif": "unitree_r1_a5/cce5bfe5ca348334.gif",
+     "ref": "unitree_r1_a5/cce5bfe5ca348334.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "blob": "stpobrains/brains/unitree_r1_a5/cce5bfe5ca348334f82f5c52a4ba71ed7a92aa8aa8dfd49c85a1e55e57d3d9ab/",
+     "onnxFile": "stand_r1_gpu10b_dev.onnx",
+     "sidecarFile": "stand_r1_gpu10b_dev.json"
+    },
+    {
+     "name": "ppo-r1-edu-stand",
+     "app": "UNITE",
+     "skill": null,
+     "status": "legacy",
+     "portable": false,
+     "published": "2026-11-29",
+     "policySha256": "69bc0b4f1dcd8f1f4ab6dd815a6d8c303b41b72d74be942968c2c718b4d42dfa",
+     "gif": "unitree_r1_a5/69bc0b4f1dcd8f1f.gif",
+     "ref": "unitree_r1_a5/69bc0b4f1dcd8f1f.ref.json",
+     "fellAtSeconds": 1.96,
+     "problem": null,
+     "blob": "stpobrains/brains/unitree_r1_a5/69bc0b4f1dcd8f1f4ab6dd815a6d8c303b41b72d74be942968c2c718b4d42dfa/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json"
+    }
+   ]
+  }
+ ]
+}

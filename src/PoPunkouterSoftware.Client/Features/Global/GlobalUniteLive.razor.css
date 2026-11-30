@@ -1,0 +1,71 @@
+.ul-pickers {
+    margin-bottom: var(--po-space-3);
+}
+
+::deep .ul-brain-select {
+    min-width: min(100%, 320px);
+}
+
+.ul-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: 70vh;
+    background: #1b1e24;
+    border-radius: var(--po-radius);
+    overflow: hidden;
+}
+
+.ul-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+}
+
+.ul-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--po-space-4);
+    text-align: center;
+    color: #e8ecf2;
+    background: rgba(27, 30, 36, 0.82);
+}
+
+.ul-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+    margin-top: var(--po-space-3);
+}
+
+.ul-clock {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--po-space-2);
+    margin-left: auto;
+}
+
+.ul-facts {
+    margin-top: var(--po-space-3);
+}
+
+.ul-sha {
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+}
+
+.ul-parity {
+    overflow-wrap: anywhere;
+}
+
+.ul-error {
+    color: var(--po-text);
+    background: var(--po-danger-soft);
+    padding: var(--po-space-2) var(--po-space-3);
+    border-radius: var(--po-radius-sm);
+}

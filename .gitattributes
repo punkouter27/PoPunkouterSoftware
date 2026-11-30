@@ -9,3 +9,5 @@
 *.jpg binary
 *.ico binary
 *.woff2 binary
+*.gif binary
+*.wasm binary

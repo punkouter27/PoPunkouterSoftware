@@ -67,6 +67,11 @@ running long-lived cloud runner VM does not by itself prove a job is running.
   report/summary/sign-in APIs, Azure mutation APIs, and `/hubs/refresh` require Microsoft sign-in.
   The GLOBAL/RL pages moved into this app on 2026-11-27 and sit behind the same boundary
   (`/global` and `/api/global/*`). See [docs/global-migration.md](docs/global-migration.md).
+- `/global/unite/gallery` shows every UNITE creature and every brain in the store as GIFs; `/global/unite/live` runs a
+  brain on its body in the browser (MuJoCo WASM 4.0.0 + onnxruntime-web in a worker, three.js on the page) and checks
+  it against the trainer's own trajectory before it plays. Brains stream from the private store through
+  `/api/global/unite/brains/{sha}/onnx|sidecar` with the site identity (Storage Blob Data Reader on `stpobrains`);
+  they are never committed here. `scripts/unite-live/parity.mjs` runs the same check headless for every brain.
 - Sign-in is optional and owner-only: only the account in `MicrosoftAuth:OwnerEmail` can complete it,
   and only then does the header show Azure, Users and Fleet & training. Set it up once with
   `pwsh ./scripts/setup-microsoft-signin.ps1 -OwnerEmail <owner address>`.
@@ -95,6 +100,7 @@ Vault `kv-poshared2` under the prefix `PoPunkouterSoftware--` and are never comm
 
 | Key | What it does |
 |---|---|
+| `UniteBrains:BlobServiceUri` | Blob endpoint of the UNITE brain store the live player reads (default `https://stpobrains.blob.core.windows.net`, container `brains`), with the shared `DefaultAzureCredential`. |
 | `AzureBlobStorage:Endpoint` | Public endpoint of the account holding the `app-screenshots` container (the last captured card pictures; nothing writes them since 2026-11-20), used on the managed-identity path. Without it stored screenshots never serve. Azurite wins in Development. |
 | `ApplicationInsights:ConnectionString` | Left blank; supplied by the vault secret `ApplicationInsights--ConnectionString` or `APPLICATIONINSIGHTS_CONNECTION_STRING`. |
 | `FeatureFlags:EnableManagementActions` | Enables Azure controls for authenticated users. Mutations also require the same-origin `X-Management-Request: 1` header, sent by the client. `/api/config` reports whether this browser can use the controls. |
@@ -127,7 +133,7 @@ Local tests may explicitly send `X-Fake-User`; those headers never authenticate 
 - Integration tests (`PoPunkouterSoftware.Integration`) cover host configuration, diagnostics endpoints, and Azure Table Storage behavior via `WebApplicationFactory` + Testcontainers Azurite.
 - E2E tests (`PoPunkouterSoftware.E2EAPI`, `PoPunkouterSoftware.E2EUI`) cover the HTTP contract and browser flows against a live instance; on demand, not in CI, and they skip with a clear message when no app answers at `BASE_URL`. E2EUI runs axe-core's WCAG 2.1 A/AA rules over every page (`Deque.AxeCore.Playwright`) and fails on serious or critical violations.
 - Integration runs in CI; locally its 6 Azurite tests skip with a clear message when Docker is not running.
-- Current counts: Unit 152, Integration 101 (6 need Docker), E2E API 22, E2E UI 69 (see [docs/testing.md](docs/testing.md)).
+- Current counts: Unit 226, Integration 144 (6 need Docker), E2E API 22, E2E UI 69 (see [docs/testing.md](docs/testing.md)).
 
 ## Developer Guidance
 

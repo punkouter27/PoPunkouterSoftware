@@ -1,0 +1,148 @@
+@page "/global/unite/gallery"
+@attribute [Authorize]
+@rendermode WasmRenderModes.Interactive
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+<PageTitle>UNITE gallery · PoPunkouterSoftware</PageTitle>
+
+@* Every UNITE creature and every brain in the store, as GIFs: the body turning on its home pose, then each brain
+   for 6 s on nominal Earth (docs/unite/tools/render_brain.py, baked by scripts/global/unite_gallery.py). Each brain
+   links to the live player, which runs the same brain in browser MuJoCo. "Use in another repo" shows how an app
+   adopts the creature (docs/unite/tools/adopt_creature.py): a lock entry and a generated runtime, never a copy
+   of the UNITE files (R27). *@
+<main id="main-content" class="app-page global-page" tabindex="-1">
+    <GlobalTabs />
+    <header class="global-head">
+        <div>
+            <h1>UNITE gallery</h1>
+            <p class="app-note">
+                Every robot model and every brain in the store, filmed on nominal Earth for 6 seconds. Open one in the
+                <a href="/global/unite/live">live player</a> to run it in your browser, push it, and check it against the trainer.
+            </p>
+        </div>
+        @if (_gallery?.Generated is { } generated)
+        {
+            <span class="global-stamp">@GlobalFormat.Crawled(generated)</span>
+        }
+    </header>
+
+    @if (_loading)
+    {
+        <LoadingSkeleton Variant="cards" TileCount="6" AriaLabel="Loading the UNITE gallery" />
+    }
+    else if (_error is not null)
+    {
+        <ErrorRetryBanner Title="The UNITE gallery could not be loaded" Message="@_error" OnRetry="LoadAsync" />
+    }
+    else if (_gallery is null || _gallery.Creatures.Count == 0)
+    {
+        <EmptyState>No gallery yet. Run <code>python scripts/global/build_global_data.py --only gallery</code>.</EmptyState>
+    }
+    else
+    {
+        @foreach (var creature in _gallery.Creatures)
+        {
+            <section class="ug-creature" aria-labelledby="@($"ug-{creature.Id}")">
+                <div class="ug-body">
+                    @if (creature.Gif is { } gif)
+                    {
+                        <img class="ug-gif" src="@GalleryUrl(gif)" alt="@($"{creature.Id} turning on its home pose")" loading="lazy" width="240" height="180" />
+                    }
+                    <div class="ug-meta">
+                        <h2 id="@($"ug-{creature.Id}")">@creature.Id</h2>
+                        <span class="global-note">@creature.Kind · MuJoCo @creature.MujocoVersion · @creature.Brains.Count brain(s)</span>
+                        <span class="global-mono ug-hash">interface @creature.Interface16 · body @creature.Morphology16</span>
+                        <a class="ug-live" href="@LiveUrl(creature.Id, null)">Open the body in the live player</a>
+                        <details class="ug-adopt">
+                            <summary>Use in another repo</summary>
+                            <p class="global-note">
+                                Run this inside the app repo. It adds <strong>@creature.Id</strong> to that repo's
+                                <code>contracts.lock.json</code> and generates the runtime; it copies no UNITE files
+                                (R27): the app reads <code>scene.xml</code> by path (R26).
+                            </p>
+                            <pre class="global-mono ug-cmd">python ../PoPunkouterSoftware/docs/unite/tools/adopt_creature.py @creature.Id --lang py</pre>
+                            <p class="global-note">
+                                <code>--lang js cs cpp</code> for a browser, Unity or Unreal app; <code>--check</code> in CI
+                                fails when the contract moved.
+                            </p>
+                        </details>
+                    </div>
+                </div>
+
+                @if (creature.Brains.Count == 0)
+                {
+                    <p class="global-note">No brain for this body in the store yet.</p>
+                }
+                else
+                {
+                    <ul class="ug-brains" aria-label="@($"Brains for {creature.Id}")">
+                        @foreach (var brain in creature.Brains)
+                        {
+                            <li class="ug-brain">
+                                @if (brain.Gif is { } bgif)
+                                {
+                                    <img class="ug-gif" src="@GalleryUrl(bgif)" alt="@($"{brain.Name} running for 6 seconds")" loading="lazy" width="240" height="180" />
+                                }
+                                else
+                                {
+                                    <div class="ug-gif is-empty">@(brain.Problem ?? "not rendered")</div>
+                                }
+                                <div class="ug-brain-text">
+                                    <strong>@brain.Name</strong>
+                                    <span class="ug-tags">
+                                        <SeverityBadge Tone="@(brain.Portable ? StatusTone.Good : StatusTone.Muted)" Text="@(brain.Portable ? "portable" : brain.Status ?? "dev")" />
+                                        @if (brain.Gif is not null)
+                                        {
+                                            <SeverityBadge Tone="@(brain.FellAtSeconds is null ? StatusTone.Good : StatusTone.Warn)"
+                                                           Text="@(brain.FellAtSeconds is { } fell ? $"fell at {fell:0.0} s" : "stayed up 6 s")" />
+                                        }
+                                    </span>
+                                    <span class="global-note">@(brain.Skill ?? "no skill") · @brain.App@(brain.Published is { } p ? $" · {p}" : "")</span>
+                                    @if (brain.Gif is not null)
+                                    {
+                                        <a href="@LiveUrl(creature.Id, brain.PolicySha256)">Play live</a>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
+    }
+</main>
+
+@code {
+    private GlobalUniteGalleryDto? _gallery;
+    private bool _loading = true;
+    private string? _error;
+
+    internal static string GalleryUrl(string relative) => $"/api/global/unite/gallery/{relative}";
+
+    internal static string LiveUrl(string creature, string? sha) =>
+        sha is null ? $"/global/unite/live?creature={Uri.EscapeDataString(creature)}"
+                    : $"/global/unite/live?creature={Uri.EscapeDataString(creature)}&brain={sha[..16]}";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            _gallery = await Api.GetGlobalUniteGalleryAsync(cts.Token);
+        }
+        catch (Exception ex)
+        {
+            _error = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

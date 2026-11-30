@@ -5,6 +5,7 @@ PoPunkouterSoftware (Blazor, behind Microsoft sign-in), so this script produces 
 
   App_Data/global/fleet.json                  crawl of every repo (collect_fleet.py)
   App_Data/global/showroom/*.webp             small showroom pictures (showroom_thumbs.py)
+  App_Data/global/unite_gallery/              UNITE GIFs, reference trajectories, runtimes (unite_gallery.py)
   App_Data/global/history/station_timeline.jsonl
   App_Data/global/lessons.json                (harvest_lessons.py)
   App_Data/global/rl_facts.json               (collect_rl_facts.py)
@@ -340,8 +341,8 @@ def build_benchmark() -> Path | None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Refresh the GLOBAL data snapshot the app serves.")
-    steps = ["fleet", "thumbs", "lessons", "rl", "unite", "queue", "brains", "standards", "benchmark", "reports",
-             "adoption"]
+    steps = ["fleet", "thumbs", "lessons", "rl", "unite", "gallery", "queue", "brains", "standards", "benchmark",
+             "reports", "adoption"]
     parser.add_argument("--only", choices=steps, help="run a single step")
     parser.add_argument("--no-gh", action="store_true", help="skip GitHub CI lookups (offline / rate limited)")
     args = parser.parse_args()
@@ -360,6 +361,8 @@ def main() -> int:
         _run("record_rl_history.py")
     if only in (None, "unite"):
         build_unite()
+    if only in (None, "unite", "gallery"):
+        _run("unite_gallery.py")
     if only in (None, "queue"):
         build_queue()
     if only in (None, "brains"):

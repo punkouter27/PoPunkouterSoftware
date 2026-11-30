@@ -393,6 +393,29 @@ the last two `station_timeline.jsonl` entries (commits, brain hashes, disk, CI f
 counts), and readiness suggests a stage from the crawl unless `config/readiness.json` sets one.
 `docs/global-migration.md` is the full record, including what was retired.
 
+### UNITE gallery and live player (`/global/unite/gallery`, `/global/unite/live`)
+
+- **Gallery = baked.** `scripts/global/unite_gallery.py` (the `gallery` step) calls
+  `docs/unite/tools/render_brain.py` per creature (turntable) and per brain (6 s on nominal Earth, plus a
+  reference trajectory: qpos after every control step). Brains are fetched from the private store into a cache
+  outside the repo; the folder `App_Data/global/unite_gallery` holds GIFs, refs, generated runtimes and
+  `gallery.json`, never an `.onnx` (UNITE R44, `GlobalUniteGalleryTests`).
+- **Live = the trainer's step, in the browser.** `wwwroot/js/unite/unite-sim.js` reimplements
+  `RealEarthEnv.step` at `dr_scale = 0`: contract physics option reapplied, deterministic reset, the generated
+  `buildObs`, clip → default + a·scale → soft limits in float64, `decimation` mj_steps. It has no DOM, so
+  `unite-worker.js` runs it in the browser and `scripts/unite-live/parity.mjs` runs it in Node. Before playing,
+  the worker replays the reference and the page shows the worst joint gap (measured ≤ 2.2e-4° over 8 brains).
+- **Why a worker.** MuJoCo's Embind bindings use `new Function`. The page CSP stays strict; only
+  `/js/unite/unite-worker.js` is served with `'unsafe-eval'` (`SecurityHeaders`), and a dedicated worker obeys
+  its own script's CSP. The page side (`unite-live.js`) is three.js only and draws the geom poses the worker posts.
+- **Where files come from.** Creature XML, contract and meshes: `docs/unite/creatures` (published as
+  `App_Data/unite/creatures`, local runs walk up to `docs/unite`), allow-listed by
+  `GlobalUniteGalleryEndpoints`. Brains: `UniteBrainStore` reads `stpobrains` with the site identity, re-hashes
+  the `.onnx` against its policy hash, caches it in memory. The worker refuses a brain whose sidecar hashes do
+  not match the generated runtime (R14). Libraries: `wwwroot/lib/unite` (pinned, see its README).
+- **Adopting a creature elsewhere** is not a copy (R27): `docs/unite/tools/adopt_creature.py`, run inside the
+  app repo, writes its `contracts.lock.json` entry and generated runtime; the gallery shows the command.
+
 ## Scripts (wwwroot/js)
 
 Six small files in [wwwroot/js/](../src/PoPunkouterSoftware.Client/wwwroot/js/), all external
@@ -408,6 +431,7 @@ Six small files in [wwwroot/js/](../src/PoPunkouterSoftware.Client/wwwroot/js/),
 | `command-palette.js` | Ctrl+K / Cmd+K overlay: navigation, "Open developer window", and a launcher — open / copy link / show uptime / repo / GitHub Actions for every app (from `/api/portfolio`, fetched on first open; only `http(s)` links). No Azure portal row: a portal deep link carries the subscription id every anonymous endpoint here masks. "Rescan Azure" appears when management actions are on. |
 | `po-devwindow.js` + `po-dev.js` | Collects frame rate, errors, long tasks and navigations for the developer window (`/po-dev.html`), which Ctrl+K opens. It used to open on the first Tab of a page, which stole the "Skip to content" keypress. |
 | `visit.js` | One anonymous visit per browser per day (`POST /api/visit`), so this login-free site shows on `/users`. |
+| `unite/unite-sim.js`, `unite/unite-worker.js`, `unite/unite-live.js` | The UNITE live player: sim core (also run by `scripts/unite-live/parity.mjs`), the physics worker (its own CSP), and the three.js page side. See "UNITE gallery and live player". |
 
 **There is no service worker and no offline mode** (owner's call, 2026-10-19). One served every
 page and script cache-first under a hand-bumped cache name, so a returning visitor saw the

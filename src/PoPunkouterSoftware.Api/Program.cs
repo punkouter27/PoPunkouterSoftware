@@ -101,6 +101,8 @@ try
     // these files are never served statically; /api/global/* is the only way in.
     builder.Services.AddSingleton(sp => new PoPunkouterSoftware.Infrastructure.GlobalDataStore(
         Path.Combine(sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath, "App_Data", "global")));
+    // The UNITE live player reads brains from the private brain store (stpobrains) with the site identity.
+    builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteBrainStore>();
     builder.Services.AddSingleton<LocalTrainingService>();
     builder.Services.AddSingleton<GcpTrainingService>();
     builder.Services.AddSingleton<AppScreenshotStore>();
@@ -295,6 +297,7 @@ try
     app.MapSignInEndpoints();
     app.MapGlobalEndpoints();
     app.MapGlobalShowroomEndpoints();
+    app.MapGlobalUniteGalleryEndpoints();
     app.MapVisitEndpoints();
     app.MapHub<RefreshHub>("/hubs/refresh").RequireAuthorization();
 

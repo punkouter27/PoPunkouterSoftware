@@ -1,0 +1,213 @@
+// UNITE live player, page side: draws what unite-worker.js simulates. three.js only; no physics here.
+// GlobalUniteLive.razor imports this module and calls start / play / pause / reset / push / dispose.
+// Coordinates stay MuJoCo's (Z up): the camera's up vector is +Z instead of rotating the world.
+
+import * as THREE from "../../lib/unite/three/three.module.min.js";
+import { OrbitControls } from "../../lib/unite/three/OrbitControls.js";
+
+const players = new Map();
+let nextId = 1;
+
+const GEOM = { PLANE: 0, SPHERE: 2, CAPSULE: 3, ELLIPSOID: 4, CYLINDER: 5, BOX: 6, MESH: 7 };
+
+function checkerTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
+    g.fillStyle = (x + y) % 2 ? "#2a2e35" : "#3a3f48";
+    g.fillRect(x * 64, y * 64, 64, 64);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(40, 40);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function geometryFor(d) {
+  const [a, b, c] = d.size;
+  switch (d.type) {
+    case GEOM.SPHERE: return new THREE.SphereGeometry(a, 24, 16);
+    case GEOM.ELLIPSOID: {
+      const s = new THREE.SphereGeometry(1, 24, 16);
+      s.scale(a, b, c);
+      return s;
+    }
+    case GEOM.CAPSULE: {
+      const s = new THREE.CapsuleGeometry(a, 2 * b, 8, 16);
+      s.rotateX(Math.PI / 2); // three's capsule runs along Y, MuJoCo's along Z
+      return s;
+    }
+    case GEOM.CYLINDER: {
+      const s = new THREE.CylinderGeometry(a, a, 2 * b, 24);
+      s.rotateX(Math.PI / 2);
+      return s;
+    }
+    case GEOM.BOX: return new THREE.BoxGeometry(2 * a, 2 * b, 2 * c);
+    case GEOM.MESH: {
+      if (!d.vertices) return null;
+      const s = new THREE.BufferGeometry();
+      s.setAttribute("position", new THREE.BufferAttribute(d.vertices, 3));
+      s.setIndex(new THREE.BufferAttribute(d.faces, 1));
+      s.computeVertexNormals();
+      return s;
+    }
+    default: return null;
+  }
+}
+
+function buildScene(p, geoms, homeZ) {
+  const { scene } = p;
+  for (const obj of p.objects.values()) scene.remove(obj);
+  p.objects.clear();
+  for (const d of geoms) {
+    let obj;
+    if (d.type === GEOM.PLANE) {
+      obj = new THREE.Mesh(new THREE.PlaneGeometry(80, 80),
+        new THREE.MeshStandardMaterial({ map: checkerTexture(), roughness: 0.95 }));
+      obj.receiveShadow = true;
+    } else {
+      const geo = geometryFor(d);
+      if (!geo) continue;
+      const [r, g, b, alpha] = d.rgba;
+      obj = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+        color: new THREE.Color(r, g, b), roughness: 0.55, metalness: 0.1,
+        transparent: alpha < 1, opacity: alpha,
+      }));
+      obj.castShadow = true;
+    }
+    obj.matrixAutoUpdate = false;
+    obj.userData.body = d.body;
+    scene.add(obj);
+    p.objects.set(d.id, obj);
+  }
+  p.homeZ = homeZ || 0.8;
+  p.camera.position.set(2.2 * p.homeZ + 1, -2.6 * p.homeZ - 1, 1.2 * p.homeZ + 0.3);
+  p.controls.target.set(0, 0, 0.7 * p.homeZ);
+  p.controls.update();
+}
+
+const tmpM = new THREE.Matrix4();
+
+function applyFrame(p, xpos, xmat) {
+  let rootSet = false;
+  for (const [id, obj] of p.objects) {
+    const i3 = id * 3, i9 = id * 9;
+    // geom_xmat is row-major 3x3; Matrix4.set takes row-major arguments too.
+    tmpM.set(
+      xmat[i9], xmat[i9 + 1], xmat[i9 + 2], xpos[i3],
+      xmat[i9 + 3], xmat[i9 + 4], xmat[i9 + 5], xpos[i3 + 1],
+      xmat[i9 + 6], xmat[i9 + 7], xmat[i9 + 8], xpos[i3 + 2],
+      0, 0, 0, 1);
+    obj.matrix.copy(tmpM);
+    obj.matrixWorldNeedsUpdate = true;
+    if (!rootSet && obj.userData.body === 1) {
+      // follow the root body sideways so a walking brain stays in view; keep the user's orbit
+      const dx = xpos[i3] - p.follow.x, dy = xpos[i3 + 1] - p.follow.y;
+      p.follow.set(xpos[i3], xpos[i3 + 1], 0);
+      p.camera.position.x += dx; p.camera.position.y += dy;
+      p.controls.target.x += dx; p.controls.target.y += dy;
+      rootSet = true;
+    }
+  }
+}
+
+/**
+ * Start a player on `canvas`.
+ * opts: { creature, gallery (creature entry), brain (entry or null) }
+ * dotnet: DotNetObjectReference with [JSInvokable] OnProgress(string), OnReady(json), OnFrame(time, fellAtStep),
+ *         OnError(string)
+ */
+export function start(canvas, opts, dotnet) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x1b1e24);
+  scene.fog = new THREE.Fog(0x1b1e24, 12, 40);
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 200);
+  camera.up.set(0, 0, 1);
+  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3020, 1.0));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(3, -2, 6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 20 });
+  scene.add(sun, sun.target);
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+
+  const worker = new Worker(new URL("./unite-worker.js", import.meta.url), { type: "module" });
+  const id = nextId++;
+  const p = {
+    renderer, scene, camera, controls, worker, sun, objects: new Map(), follow: new THREE.Vector3(),
+    raf: 0, last: null, dotnet, lastReport: 0, homeZ: 0.8,
+  };
+  players.set(id, p);
+
+  const resize = () => {
+    const w = canvas.clientWidth || 640, h = canvas.clientHeight || 400;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  p.resizeObserver = new ResizeObserver(resize);
+  p.resizeObserver.observe(canvas);
+  resize();
+
+  worker.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === "progress") dotnet.invokeMethodAsync("OnProgress", m.text);
+    else if (m.type === "error") dotnet.invokeMethodAsync("OnError", m.text);
+    else if (m.type === "ready") {
+      buildScene(p, m.geoms, m.homeZ);
+      dotnet.invokeMethodAsync("OnReady", JSON.stringify({ parity: m.parity, controlDt: m.controlDt }));
+    } else if (m.type === "frame") {
+      p.last = m;
+      const now = performance.now();
+      if (now - p.lastReport > 200) { // the status line does not need 60 Hz
+        p.lastReport = now;
+        dotnet.invokeMethodAsync("OnFrame", m.time, m.fellAtStep ?? -1);
+      }
+    }
+  };
+  worker.onerror = (e) => dotnet.invokeMethodAsync("OnError", e.message || "The physics worker failed to start.");
+
+  const loop = () => {
+    p.raf = requestAnimationFrame(loop);
+    if (p.last) {
+      applyFrame(p, p.last.xpos, p.last.xmat);
+      sun.position.set(p.follow.x + 3, p.follow.y - 2, 6);
+      sun.target.position.set(p.follow.x, p.follow.y, 0);
+      p.last = null;
+    }
+    controls.update();
+    renderer.render(scene, camera);
+  };
+  loop();
+
+  worker.postMessage({ type: "init", creature: opts.creature, gallery: opts.gallery, brain: opts.brain ?? null });
+  return id;
+}
+
+export function play(id) { players.get(id)?.worker.postMessage({ type: "play" }); }
+export function pause(id) { players.get(id)?.worker.postMessage({ type: "pause" }); }
+export function reset(id) { players.get(id)?.worker.postMessage({ type: "reset" }); }
+
+/** Shove the creature sideways at `speed` m/s in a random direction, like the trainer's push. */
+export function push(id, speed) {
+  const a = Math.random() * 2 * Math.PI;
+  players.get(id)?.worker.postMessage({ type: "push", vx: speed * Math.cos(a), vy: speed * Math.sin(a) });
+}
+
+export function dispose(id) {
+  const p = players.get(id);
+  if (!p) return;
+  cancelAnimationFrame(p.raf);
+  p.resizeObserver.disconnect();
+  p.worker.postMessage({ type: "dispose" });
+  p.controls.dispose();
+  p.renderer.dispose();
+  players.delete(id);
+}

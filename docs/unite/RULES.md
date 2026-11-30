@@ -259,7 +259,8 @@ The R1 is compatible and not yet fidelity-verified (§9).
 2. Resolve each to `PoPunkouterSoftware/docs/unite/creatures/<id>/contract.json`. If one does not exist, stop that
    creature and report it.
 3. Add `contracts.lock.json` at the repo root: per creature `{id, path, interface_sha256,
-   morphology_sha256, physics_sha256}`.
+   morphology_sha256, physics_sha256}`. `tools/adopt_creature.py <id> --lang <py|js|cs|cpp>`, run inside the
+   repo, writes the lock entry and the generated runtime in one go; `--check` is the drift test of step 6.
 4. Add one loader module (`.py` / `.cs` / `.h`) that reads the contract. It must be the **only** source
    of `n_obs`, `n_action`, joint order, roles, gains, `action_scale`, `control_dt`, `decimation`,
    `timestep` and the solver `option`.
@@ -462,6 +463,8 @@ All under `PoPunkouterSoftware/docs/unite/` unless marked otherwise:
 | [`tools/emit_contract.py`](tools/emit_contract.py) + [`contracts-lock.schema.json`](contracts-lock.schema.json) | **the code & lockfile generator** (R26): emits canonical `contracts.lock.json` (`lock_version: 2`) and zero-allocation `build_obs` / `map_action` / `verify_sidecar` runtimes for Python, UE5 C++, Unity C#, and Browser JS (`--check` in CI) |
 | [`tools/unite_train.py`](tools/unite_train.py) | **the reference R35–R42 PPO trainer**: 3-stage real-Earth curriculum, all 10 R38 core rewards + pluggable `--task-reward`, `.pt` checkpoints + `--resume-from` fine-tuning (`parent_sha256`), ONNX export + card + sidecar guard |
 | [`tools/unite_eval.py`](tools/unite_eval.py) | **the certified 10-corner evaluator** (R40/R41): evaluates exported `.onnx` in ORT CPU across all 10 envelope corners and stamps `<policy>.training.json` (`--stamp-card`) |
+| [`tools/adopt_creature.py`](tools/adopt_creature.py) | **adopt a creature into an app repo** (R26/R27): run inside that repo; merges the creature into its `contracts.lock.json` and generates the runtime (`--lang py js cs cpp`); copies no UNITE file; `--check` is the CI drift guard |
+| [`tools/render_brain.py`](tools/render_brain.py) | **film a creature or a brain**: turntable GIF of the body, or 6 s of a brain on nominal Earth (deterministic reset) plus `--ref`, the qpos trajectory a live player must reproduce |
 | [`tools/role_obs.py`](tools/role_obs.py) | **the reference 131-float builder** (R6/R8) and the per-creature goldens every other runtime must reproduce |
 | [`tools/role_env.py`](tools/role_env.py) | one virtual env for every creature: 28 actions in, 131 observations out, masked roles PD-held |
 | [`tools/role_agent.py`](tools/role_agent.py) | **the runtime**: sidecar refusal, any creature in MuJoCo, and the R1's 31-slot `unitree_hg` command vector (`--hardware`) |
@@ -517,6 +520,9 @@ cd PoPunkouterSoftware\docs\unite; uv run --no-project --with jsonschema python 
 
 # codegen, reference trainer, certified 10-corner eval, and v2 descriptors
 & $py PoPunkouterSoftware\docs\unite\tools\emit_contract.py --selftest
+& $py ..\PoPunkouterSoftware\docs\unite\tools\adopt_creature.py <id> --lang py [js cs cpp]   # run INSIDE the app repo
+& $py ..\PoPunkouterSoftware\docs\unite\tools\adopt_creature.py --check                      # CI: lock + runtimes current
+& $py PoPunkouterSoftware\docs\unite\tools\render_brain.py --creature <id> [--onnx p.onnx --ref p.ref.json] --gif out.gif
 & $py PoPunkouterSoftware\docs\unite\tools\emit_contract.py --creature <id> --emit-lock contracts.lock.json --emit-py out.py --emit-cpp out.h [--check]
 & $py PoPunkouterSoftware\docs\unite\tools\unite_train.py --creature <id> --skill stand --out runs/<run> [--resume-from parent/latest.pt] [--smoke]
 & $py PoPunkouterSoftware\docs\unite\tools\unite_eval.py <policy.onnx> --creature <id> --episodes 20 [--stamp-card]
