@@ -1,0 +1,16 @@
+@namespace PoPunkouterSoftware.Client
+
+@* The one CI badge on the /global pages: tone from GlobalFormat.CiTone (one failing rule, GlobalCi),
+   text "CI <conclusion>". Ship board, Showroom, Fleet and New idea each drew this differently before. *@
+<SeverityBadge Tone="@GlobalFormat.CiTone(Conclusion)" Text="@Label" Class="@Class" title="@Title" />
+
+@code {
+    /// <summary>A GitHub Actions conclusion (success, failure, timed_out, cancelled, …) or null.</summary>
+    [Parameter] public string? Conclusion { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    [Parameter] public string? Title { get; set; }
+
+    private string Label => string.IsNullOrEmpty(Conclusion) ? "CI –" : $"CI {Conclusion.Replace('_', ' ')}";
+}

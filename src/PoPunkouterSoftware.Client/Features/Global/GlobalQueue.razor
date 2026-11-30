@@ -253,7 +253,7 @@
                                 <pre class="global-code"><code>@(job.Cwd)&gt; @job.Command</code></pre>
                             }
                             <div class="meta">
-                                @(job.SelfLimiting ? "Stops itself at {hours}" : "Stopped by the runner at the time limit")
+                                @(job.SelfLimiting ? "Stops itself when its hours run out" : "Stopped by the runner at the time limit")
                                 @if (!job.SelfLimiting && job.StopFile is { Length: > 0 })
                                 {
                                     <text> (stop file <span class="global-mono">@job.StopFile</span> first)</text>

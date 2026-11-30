@@ -1,4 +1,5 @@
 using System.Globalization;
+using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Client;
 
@@ -33,14 +34,55 @@ public static class GlobalFormat
     public static string Milliseconds(double? ms) =>
         ms is null or 0 ? "—" : ms.Value.ToString("0.0", CultureInfo.InvariantCulture) + " ms";
 
-    /// <summary>Status tone for a GitHub Actions conclusion.</summary>
-    public static StatusTone CiTone(string? conclusion) => conclusion?.ToLowerInvariant() switch
+    /// <summary>The one timestamp format on every /global page: local time, <c>yyyy-MM-dd HH:mm</c>.</summary>
+    public static string Stamp(DateTimeOffset? when) =>
+        when is { } value ? value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "never";
+
+    /// <summary>The freshness line under every page title: "Crawled 2026-11-30 07:00 · 3h ago".</summary>
+    public static string Crawled(DateTimeOffset? when) =>
+        when is null ? "Not crawled yet" : $"Crawled {Stamp(when)} · {Ago(when)} ago";
+
+    public static string Shorten(string? text, int max) =>
+        string.IsNullOrEmpty(text) ? "" : text.Length <= max ? text : string.Concat(text.AsSpan(0, max), "…");
+
+    /// <summary>Display name for a crawler repo kind (unity, unreal, blazor, …).</summary>
+    public static string KindLabel(string? kind) => kind switch
     {
-        "success" => StatusTone.Good,
-        "failure" or "timed_out" or "action_required" => StatusTone.Bad,
-        "cancelled" => StatusTone.Warn,
-        _ => StatusTone.Muted,
+        "unity" => "Unity",
+        "unreal" => "Unreal",
+        "blazor" => "Blazor",
+        "dotnet" => ".NET",
+        "python" => "Python",
+        "web" => "Web",
+        "folder" => "Folder",
+        null or "" => "Other",
+        _ => kind,
     };
+
+    /// <summary>True when a CI conclusion counts as failing (one rule: <see cref="GlobalCi.IsFailing"/>).</summary>
+    public static bool CiFailing(string? conclusion) => GlobalCi.IsFailing(conclusion);
+
+    /// <summary>Status tone for a GitHub Actions conclusion.</summary>
+    public static StatusTone CiTone(string? conclusion) =>
+        GlobalCi.IsFailing(conclusion) ? StatusTone.Bad : conclusion?.ToLowerInvariant() switch
+        {
+            "success" => StatusTone.Good,
+            "cancelled" => StatusTone.Warn,
+            _ => StatusTone.Muted,
+        };
+
+    /// <summary>owner/repo from a repo's slug or its GitHub remote; null when it is not on GitHub.</summary>
+    public static string? Slug(string? remote, string? slug)
+    {
+        if (slug is { Length: > 0 })
+            return slug;
+        var r = remote?.Trim();
+        const string prefix = "https://github.com/";
+        if (r is null || !r.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            return null;
+        var path = r[prefix.Length..].TrimEnd('/');
+        return path.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? path[..^4] : path;
+    }
 
     public static StatusTone StageTone(string stage) => stage switch
     {
@@ -56,11 +98,7 @@ public static class GlobalFormat
         if (string.IsNullOrEmpty(relativePath))
             return null;
 
-        var repo = slug is { Length: > 0 } s
-            ? s
-            : remote?.TrimEnd('/')
-                .Replace("https://github.com/", "", StringComparison.OrdinalIgnoreCase)
-                .Replace(".git", "", StringComparison.OrdinalIgnoreCase);
+        var repo = Slug(remote, slug);
         if (repo is not { Length: > 0 })
             return null;
 

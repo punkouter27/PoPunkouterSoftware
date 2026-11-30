@@ -338,7 +338,7 @@ public sealed partial class GlobalDataStore
             BrainCount = repos.Sum(r => r.Onnx.Count),
             ShippedBrainCount = repos.Sum(r => r.Onnx.Count(b => b.Shipped)),
             ModelCount = repos.Sum(r => r.Mjcf.Count),
-            CiFailing = repos.Count(r => IsCiConclusion(r, "failure")),
+            CiFailing = repos.Count(r => GlobalCi.IsFailing(r.Ci.LatestRun?.Conclusion)),
             DirtyRepos = repos.Count(r => r.Git.IsGit && r.Git.DirtyCount > 0),
             DiskBytes = repos.Sum(r => r.Disk.TotalBytes ?? 0),
             ReclaimableBytes = reclaimable,
@@ -706,7 +706,7 @@ public sealed partial class GlobalDataStore
     {
         var fleet = LoadFleet();
         var timeline = LoadStationTimeline();
-        var failing = fleet.Repos.Values.Where(r => IsCiConclusion(r, "failure")).Select(r => r.Name).ToList();
+        var failing = fleet.Repos.Values.Where(r => GlobalCi.IsFailing(r.Ci.LatestRun?.Conclusion)).Select(r => r.Name).ToList();
 
         if (timeline.Count == 0)
         {
@@ -945,9 +945,6 @@ public sealed partial class GlobalDataStore
         var path = remote[prefix.Length..];
         return path.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? path[..^4] : path;
     }
-
-    private static bool IsCiConclusion(GlobalRepoDto repo, string conclusion) =>
-        string.Equals(repo.Ci.LatestRun?.Conclusion, conclusion, StringComparison.OrdinalIgnoreCase);
 
     private static string Socket(int? obs, int? act) =>
         obs is > 0 && act is > 0 ? $"{obs} → {act}" : "unknown";
