@@ -1,5 +1,5 @@
 {
-"count": 698,
+"count": 709,
 "lessons": [
 {
 "repo": "PoBasketball",
@@ -689,6 +689,114 @@
 ],
 "tags": [
 "onnx"
+]
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 121,
+"heading": "PoBoxUnreal roadmap \u203a 4. Boxing skills (app-specific, never portable)",
+"kind": "trap",
+"text": "**Exit:** a card with tier and skill kind recorded, registered as app-specific, and footwork brains unchanged.",
+"id": "2434054354c7a0",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 121
+}
+],
+"tags": []
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 151,
+"heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
+"kind": "trap",
+"text": "`PHYS_unitree_r1_a5_Query` was not created: UE 5.8's Python exposes no Physics Asset factory. The proxy has collision off and simulates nothing, so the substance of R33 holds, but the asset itself (and its automation check) is missing. It needs a small editor-module C++ call (`FPhysicsAssetUtils::CreateFromSkeletalMesh`).",
+"id": "eb1abcfffa5f9c",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 151
+}
+],
+"tags": [
+"unity",
+"unreal",
+"python/env"
+]
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 154,
+"heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
+"kind": "trap",
+"text": "Foot IK on the display mesh (cosmetic, \u2264 2 cm) is not implemented.",
+"id": "bfa1af3e6c4f9c",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 154
+}
+],
+"tags": []
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 155,
+"heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
+"kind": "trap",
+"text": "The proxy FBX carries a \u00d7100 scale on its `root` bone, from the Blender export's `FBX_SCALE_NONE`. The pose copy handles it, so R34 is 0.0000 mm, but re-exporting with `FBX_SCALE_ALL` would remove the special case.",
+"id": "72c5ff2efedace",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 155
+}
+],
+"tags": [
+"onnx"
+]
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 157,
+"heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
+"kind": "trap",
+"text": "Nothing is deployed: the first attempt has no web surface, and CI runs checks only.",
+"id": "8ce140c19252d6",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/docs/ROADMAP.md",
+"line": 157
+}
+],
+"tags": [
+"ci/deploy"
 ]
 },
 {
@@ -8710,6 +8818,136 @@
 ],
 "tags": [
 "git"
+]
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 9,
+"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
+"kind": "rule",
+"text": "**master only**, one CI workflow (`.github/workflows/deploy.yml`) on GitHub-hosted runners. Do not commit, push, start training longer than 15 minutes, or use GCP without an explicit ask from the owner.",
+"id": "a970b889470c19",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 9
+}
+],
+"tags": [
+"ci/deploy",
+"git"
+]
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 11,
+"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
+"kind": "rule",
+"text": "**Repos share no code.** UNITE is read at `../PoPunkouterSoftware/docs/unite` (never copied, never imported; its tools are only shelled out to). Third-party plugins are vendored: URLab via `Scripts/setup_urlab.ps1` (upstream `efbc5e2` + `Plugins/urlab_pobox.patch`).",
+"id": "6a92ae8a209476",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 11
+}
+],
+"tags": [
+"unreal",
+"windows"
+]
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 14,
+"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
+"kind": "rule",
+"text": "**Evidence for every claim**: `file:line`, or a command and its output. PASS / FAIL / N/A / NOT VERIFIED. Flaky is FAIL.",
+"id": "72e64455ec57c1",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 14
+}
+],
+"tags": []
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 15,
+"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
+"kind": "rule",
+"text": "**Screenshots** come from the engine render or a window-only capture, never a desktop grab. They go in `SCREENSHOTS/`.",
+"id": "8d8db6aec43edf",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 15
+}
+],
+"tags": []
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 16,
+"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
+"kind": "rule",
+"text": "**Home corners** (fleet rule): title upper-left, settings gear upper-right (no sign-in, so no email corner), version `YYMMDD` lower-right; `/diag` is the in-game status panel (Tab / F1).",
+"id": "93d0056490a2c6",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 16
+}
+],
+"tags": []
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 18,
+"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
+"kind": "rule",
+"text": "**The physical robot**: this app never sends a command to the robot and never copies an `.onnx` onto it. A brain reaches the R1 only through PoRobotTrain's deploy gate (R43). The virtual and the physical R1 must match; close gaps by measurement (weighing, `calibrate_sim.py`, `sim_real_diff`), never by copying another model's numbers.",
+"id": "6662633be296bb",
+"repos": [
+"PoBoxUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 18
+}
+],
+"tags": [
+"onnx",
+"training",
+"ci/deploy"
 ]
 },
 {

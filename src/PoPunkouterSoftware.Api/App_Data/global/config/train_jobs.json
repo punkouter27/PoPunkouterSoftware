@@ -12,7 +12,7 @@
       "device": "gpu",
       "default_hours": 3,
       "requires": [
-        "PoRobotTrain/.venv-train/Scripts/python.exe",
+        "PoPunkouterSoftware/scripts/global/.local/envs/robottrain/Scripts/python.exe",
         "PoPunkouterSoftware/scripts/global/unite_pipeline.py"
       ],
       "close_editor": true,

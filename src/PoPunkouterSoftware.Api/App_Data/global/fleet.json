@@ -1,6 +1,6 @@
 {
- "generated": "2026-11-30T15:43:16-05:00",
- "stamp": "20261130_154316",
+ "generated": "2026-11-30T17:40:14-05:00",
+ "stamp": "20261130_174014",
  "root": "C:\\Users\\usmh164798\\Downloads\\_CODEMATT",
  "used_gh": true,
  "repos": {
@@ -19,17 +19,22 @@
     "dirty_count": 0,
     "dirty_files": [],
     "ahead": 0,
-    "behind": 1,
-    "last_commit_iso": "2026-11-30T14:04:04-05:00",
-    "last_commit_msg": "Adjust L3 approach curriculum and log UNITE metadata",
-    "last_commit_hash": "e9102c8",
+    "behind": 0,
+    "last_commit_iso": "2026-11-30T14:59:59-05:00",
+    "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
+    "last_commit_hash": "2a01905",
     "days_since_commit": 0.1,
-    "commits_7d": 35,
-    "commits_30d": 166,
-    "commits_total": 166,
+    "commits_7d": 36,
+    "commits_30d": 167,
+    "commits_total": 167,
     "remote": "https://github.com/punkouter27/PoBasketball.git",
     "slug": "punkouter27/PoBasketball",
     "recent_commits": [
+     {
+      "iso": "2026-11-30T14:59:59-05:00",
+      "hash": "2a01905",
+      "msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time"
+     },
      {
       "iso": "2026-11-30T14:04:04-05:00",
       "hash": "e9102c8",
@@ -64,11 +69,6 @@
       "iso": "2026-11-28T10:59:45-05:00",
       "hash": "2e7999b",
       "msg": "Merge branch 'master' of https://github.com/punkouter27/PoBasketball"
-     },
-     {
-      "iso": "2026-11-28T10:59:44-05:00",
-      "hash": "f99a2ee",
-      "msg": "Update paths in documentation and code to reflect new directory structure for UNITE resources"
      }
     ]
    },
@@ -900,13 +900,13 @@
     }
    ],
    "disk": {
-    "total_bytes": 5049631730,
+    "total_bytes": 5049632555,
     "categories": {
-     "git": 457780018,
+     "git": 457780317,
      "builds": 11489615,
      "python_env": 3692352765,
      "training_output": 470012135,
-     "source_other": 417997197
+     "source_other": 417997723
     },
     "heavy_dirs": [
      {
@@ -927,8 +927,8 @@
       "rel": "PoBasketball/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 457780018,
-      "files": 224
+      "bytes": 457780317,
+      "files": 223
      }
     ],
     "scan_errors": 0,
@@ -950,17 +950,22 @@
     "dirty_count": 0,
     "dirty_files": [],
     "ahead": 0,
-    "behind": 1,
-    "last_commit_iso": "2026-11-30T11:45:49-05:00",
-    "last_commit_msg": "docs: add UNITE framework training directive to CLAUDE.md",
-    "last_commit_hash": "9c69752",
-    "days_since_commit": 0.2,
-    "commits_7d": 27,
-    "commits_30d": 138,
-    "commits_total": 446,
+    "behind": 0,
+    "last_commit_iso": "2026-11-30T15:00:03-05:00",
+    "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
+    "last_commit_hash": "f31f53e",
+    "days_since_commit": 0.1,
+    "commits_7d": 28,
+    "commits_30d": 126,
+    "commits_total": 447,
     "remote": "https://github.com/punkouter27/PoBox.git",
     "slug": "punkouter27/PoBox",
     "recent_commits": [
+     {
+      "iso": "2026-11-30T15:00:03-05:00",
+      "hash": "f31f53e",
+      "msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time"
+     },
      {
       "iso": "2026-11-30T11:45:49-05:00",
       "hash": "9c69752",
@@ -994,11 +999,6 @@
      {
       "iso": "2026-11-26T12:19:07-05:00",
       "hash": "445de08",
-      "msg": "Record RL benchmark results"
-     },
-     {
-      "iso": "2026-11-26T11:50:13-05:00",
-      "hash": "0080309",
       "msg": "Record RL benchmark results"
      }
     ]
@@ -4295,10 +4295,10 @@
     }
    ],
    "disk": {
-    "total_bytes": 5037615732,
+    "total_bytes": 5038791111,
     "categories": {
      "git": 563487998,
-     "python_env": 3724182270,
+     "python_env": 3725357649,
      "media": 25215822,
      "training_output": 14165215,
      "source_other": 710564427
@@ -4308,8 +4308,8 @@
       "rel": "PoBox/.venv",
       "category": "python_env",
       "safety": "recreate",
-      "bytes": 3724182270,
-      "files": 24948
+      "bytes": 3725357649,
+      "files": 25019
      },
      {
       "rel": "PoBox/.git",
@@ -4344,6 +4344,136 @@
     "complete": true
    }
   },
+  "PoBoxUnreal": {
+   "name": "PoBoxUnreal",
+   "kind": "unreal",
+   "unity_version": "",
+   "uproject": "PoBoxUnreal/PoBoxUnreal.uproject",
+   "has_csproj": false,
+   "has_sln": false,
+   "is_rl": false,
+   "rl_stack": "",
+   "git": {
+    "is_git": true,
+    "branch": "master",
+    "dirty_count": 535,
+    "dirty_files": [
+     "D  .gitattributes",
+     "D  .github/workflows/deploy.yml",
+     "D  .gitignore",
+     "D  AGENTS.md",
+     "D  Art/Blend/arena.blend",
+     "D  Art/Blend/r1_proxy.blend",
+     "D  Art/Export/SK_unitree_r1_a5_Proxy.fbx",
+     "D  Art/Export/arena/SM_Crowd.fbx",
+     "D  Art/Export/arena/SM_Crowd_Stands.fbx",
+     "D  Art/Export/arena/SM_Lighting_Truss.fbx",
+     "D  Art/Export/arena/SM_Ring_Platform.fbm/Fabric030_Normal.jpg",
+     "D  Art/Export/arena/SM_Ring_Platform.fbm/T_CanvasFabric_Color.jpg",
+     "D  Art/Export/arena/SM_Ring_Platform.fbm/T_Leather_Normal.jpg",
+     "D  Art/Export/arena/SM_Ring_Platform.fbx",
+     "D  Art/Export/arena/SM_Ring_Posts.fbm/T_Leather_Normal.jpg"
+    ],
+    "ahead": 0,
+    "behind": 0,
+    "last_commit_iso": "2026-11-30T15:25:20-05:00",
+    "last_commit_msg": "accept_brain.ps1: one-command acceptance check for a brain from another app",
+    "last_commit_hash": "7dcb460",
+    "days_since_commit": 0.1,
+    "commits_7d": 10,
+    "commits_30d": 10,
+    "commits_total": 10,
+    "remote": "https://github.com/punkouter27/PoBoxUnreal.git",
+    "slug": "punkouter27/PoBoxUnreal",
+    "recent_commits": [
+     {
+      "iso": "2026-11-30T15:25:20-05:00",
+      "hash": "7dcb460",
+      "msg": "accept_brain.ps1: one-command acceptance check for a brain from another app"
+     },
+     {
+      "iso": "2026-11-29T13:11:35-05:00",
+      "hash": "c3c2ea2",
+      "msg": "Training: stop infinite observations and non-finite updates"
+     },
+     {
+      "iso": "2026-11-29T12:57:45-05:00",
+      "hash": "48ec093",
+      "msg": "Trainer: adaptive learning rate, keep the best brain, run report on export"
+     },
+     {
+      "iso": "2026-11-29T12:49:39-05:00",
+      "hash": "3d4b0b8",
+      "msg": "Add run report generation and best previous card retrieval to export process"
+     },
+     {
+      "iso": "2026-11-29T11:33:08-05:00",
+      "hash": "374fb84",
+      "msg": "Training: curriculum ramp, lint fix, 10-minute check of the divergence guards"
+     },
+     {
+      "iso": "2026-11-29T11:10:27-05:00",
+      "hash": "f6c5e28",
+      "msg": "Add divergence handling and reward clipping in training environments"
+     },
+     {
+      "iso": "2026-11-28T18:10:05-05:00",
+      "hash": "9cdfd67",
+      "msg": "Add GPU training requirements for MuJoCo and PyTorch"
+     },
+     {
+      "iso": "2026-11-28T17:31:07-05:00",
+      "hash": "82fa3c0",
+      "msg": "..."
+     }
+    ]
+   },
+   "ci": {
+    "workflows": [
+     "deploy.yml"
+    ],
+    "latest_run": null
+   },
+   "docs": {
+    "files": {
+     "README.md": true,
+     "CLAUDE.md": true,
+     "AGENTS.md": true,
+     "tasks.md": false
+    },
+    "tests": [
+     "tests"
+    ],
+    "live_url": "",
+    "benchmark_ps1": true,
+    "benchmark_history": true
+   },
+   "media": {
+    "count": 0,
+    "gif_count": 0,
+    "newest": [],
+    "showcase": []
+   },
+   "disk": {
+    "total_bytes": 399916092,
+    "categories": {
+     "git": 237616095,
+     "media": 0,
+     "source_other": 162299997
+    },
+    "heavy_dirs": [
+     {
+      "rel": "PoBoxUnreal/.git",
+      "category": "git",
+      "safety": "never",
+      "bytes": 237616095,
+      "files": 133
+     }
+    ],
+    "scan_errors": 0,
+    "complete": true
+   }
+  },
   "PoFightJudge": {
    "name": "PoFightJudge",
    "kind": "blazor",
@@ -4363,8 +4493,8 @@
     "last_commit_iso": "2026-11-30T15:00:07-05:00",
     "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
     "last_commit_hash": "70392c7",
-    "days_since_commit": 0.0,
-    "commits_7d": 7,
+    "days_since_commit": 0.1,
+    "commits_7d": 6,
     "commits_30d": 41,
     "commits_total": 351,
     "remote": "https://github.com/punkouter27/PoFightJudge.git",
@@ -4470,7 +4600,7 @@
     "last_commit_iso": "2026-11-30T15:00:12-05:00",
     "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
     "last_commit_hash": "3a9d250",
-    "days_since_commit": 0.0,
+    "days_since_commit": 0.1,
     "commits_7d": 14,
     "commits_30d": 54,
     "commits_total": 166,
@@ -5689,7 +5819,7 @@
     "last_commit_iso": "2026-11-30T15:00:19-05:00",
     "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
     "last_commit_hash": "12b32c3",
-    "days_since_commit": 0.0,
+    "days_since_commit": 0.1,
     "commits_7d": 17,
     "commits_30d": 73,
     "commits_total": 167,
@@ -8083,8 +8213,8 @@
     "last_commit_iso": "2026-11-30T15:00:24-05:00",
     "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
     "last_commit_hash": "ac5688a",
-    "days_since_commit": 0.0,
-    "commits_7d": 8,
+    "days_since_commit": 0.1,
+    "commits_7d": 7,
     "commits_30d": 43,
     "commits_total": 219,
     "remote": "https://github.com/punkouter27/PoLocalCompare.git",
@@ -8254,7 +8384,7 @@
     "last_commit_msg": "fix: update subsurface scattering color handling to avoid rendering issues",
     "last_commit_hash": "f82efd50",
     "days_since_commit": 0.2,
-    "commits_7d": 98,
+    "commits_7d": 95,
     "commits_30d": 369,
     "commits_total": 954,
     "remote": "https://github.com/punkouter27/PoMiniGames.git",
@@ -8495,7 +8625,7 @@
     "last_commit_iso": "2026-11-30T15:00:31-05:00",
     "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
     "last_commit_hash": "3296b24",
-    "days_since_commit": 0.0,
+    "days_since_commit": 0.1,
     "commits_7d": 6,
     "commits_30d": 46,
     "commits_total": 231,
@@ -8601,7 +8731,7 @@
     "last_commit_iso": "2026-11-30T15:00:36-05:00",
     "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
     "last_commit_hash": "c0f9aa2",
-    "days_since_commit": 0.0,
+    "days_since_commit": 0.1,
     "commits_7d": 10,
     "commits_30d": 65,
     "commits_total": 238,
@@ -15273,75 +15403,65 @@
    "git": {
     "is_git": true,
     "branch": "master",
-    "dirty_count": 23,
+    "dirty_count": 5,
     "dirty_files": [
      "M README.md",
-     " M docs/gcp-training.md",
-     " M scripts/global/run_gpu_queue.ps1",
-     " M src/PoPunkouterSoftware.Api/Features/Global/GcpTrainingService.cs",
-     " M src/PoPunkouterSoftware.Api/Features/Global/GlobalEndpoints.cs",
-     " M src/PoPunkouterSoftware.Api/Features/Global/LocalTrainingService.cs",
-     " M src/PoPunkouterSoftware.Api/Host/FakeAuthHandler.cs",
-     " M src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs",
-     " M src/PoPunkouterSoftware.Client/Features/Global/GlobalQueue.razor",
-     " M src/PoPunkouterSoftware.Client/Layout/BottomNav.razor",
-     " M src/PoPunkouterSoftware.Client/Layout/PoHeader.razor",
-     " M src/PoPunkouterSoftware.Client/Services/Http/PortfolioApiClient.cs",
-     " M src/PoPunkouterSoftware.Shared/ApiContracts.cs",
-     " M src/PoPunkouterSoftware.Shared/GlobalJsonContext.cs",
-     " M src/PoPunkouterSoftware.Shared/GlobalModels.cs"
+     " M scripts/global/test_unite_pipeline.py",
+     " M scripts/global/unite_pipelines.json",
+     " M src/PoPunkouterSoftware.Api/App_Data/global/config/train_jobs.json",
+     " M src/PoPunkouterSoftware.Api/App_Data/global/queue.json"
     ],
     "ahead": 0,
-    "behind": 6,
-    "last_commit_iso": "2026-11-30T14:05:28-05:00",
-    "last_commit_msg": "saved the R1 smoke run and the stand run so far",
-    "last_commit_hash": "ba0bb74",
-    "days_since_commit": 0.1,
-    "commits_7d": 91,
-    "commits_30d": 167,
-    "commits_total": 467,
+    "behind": 5,
+    "last_commit_iso": "2026-11-30T16:39:44-05:00",
+    "last_commit_msg": "unite_pipelines: r1_stand_hard starts from the 9/10 iteration-4000 weights",
+    "last_commit_hash": "02e43bd",
+    "days_since_commit": 0.0,
+    "commits_7d": 105,
+    "commits_30d": 181,
+    "commits_total": 481,
     "remote": "https://github.com/punkouter27/PoPunkouterSoftware.git",
     "slug": "punkouter27/PoPunkouterSoftware",
     "recent_commits": [
      {
-      "iso": "2026-11-30T14:05:28-05:00",
-      "hash": "ba0bb74",
-      "msg": "saved the R1 smoke run and the stand run so far"
+      "iso": "2026-11-30T16:39:44-05:00",
+      "hash": "02e43bd",
+      "msg": "unite_pipelines: r1_stand_hard starts from the 9/10 iteration-4000 weights"
      },
      {
-      "iso": "2026-11-30T14:03:39-05:00",
-      "hash": "cddbae5",
-      "msg": "before/after shots for the global page cleanup"
+      "iso": "2026-11-30T16:34:19-05:00",
+      "hash": "afdf55d",
+      "msg": "merged the latest unite updates"
      },
      {
-      "iso": "2026-11-30T13:52:15-05:00",
-      "hash": "a52c164",
-      "msg": "cleaned up the global pages, dropped dead css"
+      "iso": "2026-11-30T16:34:07-05:00",
+      "hash": "236e63e",
+      "msg": "updated the unite dashboard and snapshot"
      },
      {
-      "iso": "2026-11-30T13:48:12-05:00",
-      "hash": "8eed1ce",
-      "msg": "Merge branch 'ui-cleanup-brains'"
+      "iso": "2026-11-30T16:31:15-05:00",
+      "hash": "d38e324",
+      "msg": "UNITE CPU reference trainer learns R1 stand (PPO fixes, privileged critic)"
      },
      {
-      "iso": "2026-11-30T13:48:07-05:00",
-      "hash": "633ac74",
-      "msg": "Merge branch 'ui-cleanup-apps'"
+      "iso": "2026-11-30T16:03:44-05:00",
+      "hash": "0da1086",
+      "msg": "unite_pipelines: r1_stand_hard fine-tune job (hard terrain, strong pushes, heavier torque/joint-stop penalties)"
      },
      {
-      "iso": "2026-11-30T13:48:06-05:00",
-      "hash": "2b12cb6",
-      "msg": "Merge branch 'ui-cleanup-fleet'"
+      "iso": "2026-11-30T15:47:20-05:00",
+      "hash": "f7fb47f",
+      "msg": "UNITE page: adoption by repo (2 of 11 RL repos on UNITE)"
      },
      {
-      "iso": "2026-11-30T13:48:06-05:00",
-      "hash": "2930ab4",
-      "msg": "Global pages: showroom thumbnails, ship board, standards glossary, markdown tables, lessons, new idea"
+      "iso": "2026-11-30T15:45:16-05:00",
+      "hash": "455b2cb",
+      "msg": "merged latest updates"
      },
      {
-      "iso": "2026-11-30T13:48:06-05:00",
-      "hash": "18d3374",
-      "msg": "Merge branch 'ui-cleanup-run'"
+      "iso": "2026-11-30T15:44:06-05:00",
+      "hash": "fc63da6",
+      "msg": "added training progress dashboard"
      }
     ]
    },
@@ -15366,14 +15486,14 @@
     "benchmark_history": false
    },
    "media": {
-    "count": 18,
+    "count": 19,
     "gif_count": 0,
     "newest": [
      {
-      "rel": "PoPunkouterSoftware/SCREENSHOTS/261128-plain-background.png",
+      "rel": "PoPunkouterSoftware/SCREENSHOTS/261130-unite-behavior-placeholder.png",
       "ext": ".png",
-      "kb": 149.6,
-      "mtime": 1796065468
+      "kb": 36.1,
+      "mtime": 1796072694
      }
     ],
     "showcase": [
@@ -15435,20 +15555,20 @@
     ]
    },
    "disk": {
-    "total_bytes": 953449552,
+    "total_bytes": 4639140122,
     "categories": {
-     "git": 66566637,
-     "media": 48966607,
-     "dotnet_build": 774941777,
-     "training_output": 4483523,
-     "source_other": 58491008
+     "git": 123470202,
+     "media": 49334291,
+     "dotnet_build": 776996914,
+     "training_output": 4620356,
+     "source_other": 3684718359
     },
     "heavy_dirs": [
      {
       "rel": "PoPunkouterSoftware/src/PoPunkouterSoftware.Client/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 179387845,
+      "bytes": 179917923,
       "files": 1179
      },
      {
@@ -15457,6 +15577,13 @@
       "safety": "regenerable",
       "bytes": 158590171,
       "files": 1169
+     },
+     {
+      "rel": "PoPunkouterSoftware/.git",
+      "category": "git",
+      "safety": "never",
+      "bytes": 123470202,
+      "files": 403
      },
      {
       "rel": "PoPunkouterSoftware/tests/PoPunkouterSoftware.E2EUI/bin",
@@ -15469,42 +15596,35 @@
       "rel": "PoPunkouterSoftware/src/PoPunkouterSoftware.Client/obj",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 114942484,
-      "files": 1153
+      "bytes": 115225325,
+      "files": 1154
      },
      {
       "rel": "PoPunkouterSoftware/src/PoPunkouterSoftware.Api/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 99598807,
-      "files": 344
+      "bytes": 100009963,
+      "files": 359
      },
      {
       "rel": "PoPunkouterSoftware/tests/PoPunkouterSoftware.Unit/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 74608501,
+      "bytes": 74842265,
       "files": 330
-     },
-     {
-      "rel": "PoPunkouterSoftware/.git",
-      "category": "git",
-      "safety": "never",
-      "bytes": 66566637,
-      "files": 161
      },
      {
       "rel": "PoPunkouterSoftware/SCREENSHOTS",
       "category": "media",
       "safety": "review",
-      "bytes": 48966607,
-      "files": 36
+      "bytes": 49334291,
+      "files": 38
      },
      {
       "rel": "PoPunkouterSoftware/docs/unite/runs",
       "category": "training_output",
       "safety": "review",
-      "bytes": 4419993,
+      "bytes": 4552627,
       "files": 17
      },
      {
@@ -15518,8 +15638,8 @@
       "rel": "PoPunkouterSoftware/scripts/global/.local/runs",
       "category": "training_output",
       "safety": "review",
-      "bytes": 2222,
-      "files": 5
+      "bytes": 6421,
+      "files": 11
      }
     ],
     "scan_errors": 0,
@@ -15545,7 +15665,7 @@
     "last_commit_iso": "2026-11-30T15:00:43-05:00",
     "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
     "last_commit_hash": "45b9937",
-    "days_since_commit": 0.0,
+    "days_since_commit": 0.1,
     "commits_7d": 11,
     "commits_30d": 40,
     "commits_total": 40,
@@ -16228,7 +16348,7 @@
     "last_commit_iso": "2026-11-30T15:00:52-05:00",
     "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
     "last_commit_hash": "17d463f",
-    "days_since_commit": 0.0,
+    "days_since_commit": 0.1,
     "commits_7d": 10,
     "commits_30d": 73,
     "commits_total": 146,
@@ -16342,7 +16462,7 @@
     "last_commit_iso": "2026-11-30T15:00:57-05:00",
     "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
     "last_commit_hash": "f981648",
-    "days_since_commit": 0.0,
+    "days_since_commit": 0.1,
     "commits_7d": 28,
     "commits_30d": 73,
     "commits_total": 333,
@@ -16516,17 +16636,22 @@
     "dirty_count": 0,
     "dirty_files": [],
     "ahead": 0,
-    "behind": 0,
-    "last_commit_iso": "2026-11-30T15:25:31-05:00",
-    "last_commit_msg": "docs: from a portable UNITE brain to the physical R1 (R43 checklist)",
-    "last_commit_hash": "7ebebeb",
-    "days_since_commit": 0.0,
-    "commits_7d": 27,
-    "commits_30d": 66,
-    "commits_total": 66,
+    "behind": 3,
+    "last_commit_iso": "2026-11-30T16:00:35-05:00",
+    "last_commit_msg": "UNITE trainer: hard-case options to train nearer the 10-corner extremes",
+    "last_commit_hash": "756807c",
+    "days_since_commit": 0.1,
+    "commits_7d": 28,
+    "commits_30d": 67,
+    "commits_total": 67,
     "remote": "https://github.com/punkouter27/PoRobotTrain.git",
     "slug": "punkouter27/PoRobotTrain",
     "recent_commits": [
+     {
+      "iso": "2026-11-30T16:00:35-05:00",
+      "hash": "756807c",
+      "msg": "UNITE trainer: hard-case options to train nearer the 10-corner extremes"
+     },
      {
       "iso": "2026-11-30T15:25:31-05:00",
       "hash": "7ebebeb",
@@ -16561,11 +16686,6 @@
       "iso": "2026-11-29T11:20:12-05:00",
       "hash": "2f09858",
       "msg": "Add UNITE training, evaluation, and export functionality"
-     },
-     {
-      "iso": "2026-11-28T17:31:16-05:00",
-      "hash": "b011566",
-      "msg": "Add full-body UNITE brain implementation and automation tests"
      }
     ]
    },
@@ -17357,13 +17477,13 @@
     }
    ],
    "disk": {
-    "total_bytes": 4892390250,
+    "total_bytes": 4892585931,
     "categories": {
-     "git": 122781357,
+     "git": 122833639,
      "python_env": 4645497972,
      "media": 56874778,
      "dotnet_build": 987921,
-     "source_other": 66248222
+     "source_other": 66391621
     },
     "heavy_dirs": [
      {
@@ -17377,8 +17497,8 @@
       "rel": "PoRobotTrain/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 122781357,
-      "files": 89
+      "bytes": 122833639,
+      "files": 105
      },
      {
       "rel": "PoRobotTrain/SCREENSHOTS",
@@ -17411,8 +17531,8 @@
     "last_commit_iso": "2026-11-30T15:01:06-05:00",
     "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
     "last_commit_hash": "679eba0",
-    "days_since_commit": 0.0,
-    "commits_7d": 4,
+    "days_since_commit": 0.1,
+    "commits_7d": 3,
     "commits_30d": 51,
     "commits_total": 219,
     "remote": "https://github.com/punkouter27/PoSeeReview.git",
@@ -17517,8 +17637,8 @@
     "last_commit_iso": "2026-11-30T15:01:10-05:00",
     "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
     "last_commit_hash": "bc98743",
-    "days_since_commit": 0.0,
-    "commits_7d": 29,
+    "days_since_commit": 0.1,
+    "commits_7d": 28,
     "commits_30d": 139,
     "commits_total": 354,
     "remote": "https://github.com/punkouter27/PoSlapUnreal.git",
@@ -20336,7 +20456,7 @@
     "last_commit_iso": "2026-11-30T15:01:19-05:00",
     "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
     "last_commit_hash": "40e8e90",
-    "days_since_commit": 0.0,
+    "days_since_commit": 0.1,
     "commits_7d": 13,
     "commits_30d": 69,
     "commits_total": 276,
@@ -21325,7 +21445,7 @@
     "last_commit_iso": "2026-11-30T15:01:27-05:00",
     "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
     "last_commit_hash": "48eee6b",
-    "days_since_commit": 0.0,
+    "days_since_commit": 0.1,
     "commits_7d": 15,
     "commits_30d": 67,
     "commits_total": 239,
@@ -22386,7 +22506,7 @@
     "last_commit_iso": "2026-11-30T15:01:31-05:00",
     "last_commit_msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time",
     "last_commit_hash": "eb740bc",
-    "days_since_commit": 0.0,
+    "days_since_commit": 0.1,
     "commits_7d": 6,
     "commits_30d": 47,
     "commits_total": 234,
@@ -22492,9 +22612,9 @@
     "last_commit_iso": "2026-11-30T15:40:34-05:00",
     "last_commit_msg": "Merge branch 'master' of https://github.com/punkouter27/PoWatch",
     "last_commit_hash": "e10e458",
-    "days_since_commit": 0.0,
-    "commits_7d": 38,
-    "commits_30d": 125,
+    "days_since_commit": 0.1,
+    "commits_7d": 37,
+    "commits_30d": 120,
     "commits_total": 323,
     "remote": "https://github.com/punkouter27/PoWatch.git",
     "slug": "punkouter27/PoWatch",

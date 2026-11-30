@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30T20:26:31+00:00",
+ "generated": "2026-11-30T22:42:09+00:00",
  "brains": [
   {
    "name": "ppo-go2",
@@ -254,95 +254,6 @@
  ],
  "runs": [
   {
-   "path": "PoRobotTrain/logs/unite/r1_stand_release/policy.json",
-   "repo": "PoRobotTrain",
-   "name": "r1_stand_release",
-   "creature": "unitree_r1_a5",
-   "skill": "stand",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "82f2335dbb8ad0dfbb04522c3ed5a9f19ad8c0184b98e5c737376f8841f5723d",
-   "corners_passed": 7,
-   "corners_total": 10,
-   "failing_corners": [
-    "push",
-    "rough",
-    "slope"
-   ],
-   "in_store": false,
-   "modified": "2026-11-30"
-  },
-  {
-   "path": "PoRobotTrain/logs/unite/r1_stand_release/it1000/policy.json",
-   "repo": "PoRobotTrain",
-   "name": "it1000",
-   "creature": "unitree_r1_a5",
-   "skill": "stand",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "fd184220b1ee1f80b3a90e780333c659aba3044c12940b3a73a501ac38eae9b8",
-   "corners_passed": 7,
-   "corners_total": 10,
-   "failing_corners": [
-    "push",
-    "rough",
-    "slope"
-   ],
-   "in_store": false,
-   "modified": "2026-11-30"
-  },
-  {
-   "path": "PoRobotTrain/logs/unite/r1_stand_smoke/policy.json",
-   "repo": "PoRobotTrain",
-   "name": "r1_stand_smoke",
-   "creature": "unitree_r1_a5",
-   "skill": "stand",
-   "tier": "smoke",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "b0d04cab10ec9041d9d04e0d1e642b159e9cadd3c51f32a08bd75c55ab1cacd8",
-   "corners_passed": 0,
-   "corners_total": 10,
-   "failing_corners": [
-    "friction_hi",
-    "friction_lo",
-    "latency_max",
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "push",
-    "rough",
-    "sensor_noise",
-    "slope"
-   ],
-   "in_store": false,
-   "modified": "2026-11-30"
-  },
-  {
-   "path": "PoRobotTrain/logs/unite/head/hold_centre_20261129_180408/policy.json",
-   "repo": "PoRobotTrain",
-   "name": "r1_head_hold_centre",
-   "creature": "unitree_r1_a5",
-   "skill": "hold_centre",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "6345023dbac3c18eb4228e67f9b63cfe9a0c083ad88b80c102a0afc9ec3639ae",
-   "corners_passed": 5,
-   "corners_total": 10,
-   "failing_corners": [
-    "latency_max",
-    "motor_weak",
-    "push",
-    "rough",
-    "slope"
-   ],
-   "in_store": false,
-   "modified": "2026-11-30"
-  },
-  {
    "path": "PoBoxUnreal/training/models/stand_r1_gpu10c_dev/stand_r1_gpu10c_dev.json",
    "repo": "PoBoxUnreal",
    "name": "stand_r1_gpu10c_dev",
@@ -367,7 +278,7 @@
     "slope"
    ],
    "in_store": false,
-   "modified": "2026-11-29"
+   "modified": "2026-11-30"
   },
   {
    "path": "PoBoxUnreal/training/models/stand_r1_gpu10b_dev/stand_r1_gpu10b_dev.json",
@@ -394,7 +305,7 @@
     "slope"
    ],
    "in_store": true,
-   "modified": "2026-11-28"
+   "modified": "2026-11-30"
   },
   {
    "path": "PoBoxUnreal/training/models/stand_r1_gpu10_dev/stand_r1_gpu10_dev.json",
@@ -421,61 +332,7 @@
     "slope"
    ],
    "in_store": true,
-   "modified": "2026-11-28"
-  },
-  {
-   "path": "PoBoxUnreal/training/models/footwork_r1_gpu10_dev/footwork_r1_gpu10_dev.json",
-   "repo": "PoBoxUnreal",
-   "name": "footwork_r1_gpu10_dev",
-   "creature": "unitree_r1_a5",
-   "skill": "footwork",
-   "tier": "dev",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "019d53ba4dfddcc512a53aaed0432a5f1fe1b7d710b9ca138bba64bb4f0632df",
-   "corners_passed": 0,
-   "corners_total": 10,
-   "failing_corners": [
-    "friction_hi",
-    "friction_lo",
-    "latency_max",
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "push",
-    "rough",
-    "sensor_noise",
-    "slope"
-   ],
-   "in_store": true,
-   "modified": "2026-11-28"
-  },
-  {
-   "path": "PoBoxUnreal/training/models/footwork_r1_gpu_dev/footwork_r1_gpu_dev.json",
-   "repo": "PoBoxUnreal",
-   "name": "footwork_r1_gpu_dev",
-   "creature": "unitree_r1_a5",
-   "skill": "footwork",
-   "tier": "dev",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "fd096c0dd47ad033f43885bdc0b57682cbe74147fcfef44172bb982968d11065",
-   "corners_passed": 0,
-   "corners_total": 10,
-   "failing_corners": [
-    "friction_hi",
-    "friction_lo",
-    "latency_max",
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "push",
-    "rough",
-    "sensor_noise",
-    "slope"
-   ],
-   "in_store": true,
-   "modified": "2026-11-28"
+   "modified": "2026-11-30"
   },
   {
    "path": "PoBoxUnreal/training/models/footwork_r1_smoke/footwork_r1_smoke.json",
@@ -502,7 +359,61 @@
     "slope"
    ],
    "in_store": true,
-   "modified": "2026-11-28"
+   "modified": "2026-11-30"
+  },
+  {
+   "path": "PoBoxUnreal/training/models/footwork_r1_gpu_dev/footwork_r1_gpu_dev.json",
+   "repo": "PoBoxUnreal",
+   "name": "footwork_r1_gpu_dev",
+   "creature": "unitree_r1_a5",
+   "skill": "footwork",
+   "tier": "dev",
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "fd096c0dd47ad033f43885bdc0b57682cbe74147fcfef44172bb982968d11065",
+   "corners_passed": 0,
+   "corners_total": 10,
+   "failing_corners": [
+    "friction_hi",
+    "friction_lo",
+    "latency_max",
+    "motor_weak",
+    "nominal",
+    "payload_hi",
+    "push",
+    "rough",
+    "sensor_noise",
+    "slope"
+   ],
+   "in_store": true,
+   "modified": "2026-11-30"
+  },
+  {
+   "path": "PoBoxUnreal/training/models/footwork_r1_gpu10_dev/footwork_r1_gpu10_dev.json",
+   "repo": "PoBoxUnreal",
+   "name": "footwork_r1_gpu10_dev",
+   "creature": "unitree_r1_a5",
+   "skill": "footwork",
+   "tier": "dev",
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "019d53ba4dfddcc512a53aaed0432a5f1fe1b7d710b9ca138bba64bb4f0632df",
+   "corners_passed": 0,
+   "corners_total": 10,
+   "failing_corners": [
+    "friction_hi",
+    "friction_lo",
+    "latency_max",
+    "motor_weak",
+    "nominal",
+    "payload_hi",
+    "push",
+    "rough",
+    "sensor_noise",
+    "slope"
+   ],
+   "in_store": true,
+   "modified": "2026-11-30"
   }
  ],
  "skills": [
@@ -535,28 +446,35 @@
      "catalog": "cloud"
     }
    ],
-   "status": "release",
+   "status": "dev",
    "best": {
-    "name": "r1_stand_release",
-    "policy_sha256": "82f2335dbb8ad0dfbb04522c3ed5a9f19ad8c0184b98e5c737376f8841f5723d",
-    "source": "run",
-    "tier": "release",
+    "name": "stand_r1_gpu10_dev",
+    "policy_sha256": "1a566fbe96c96774ef9e5f488a863bf28ff02acdffec9f241bdd9829c0898fa2",
+    "source": "store",
+    "tier": "dev",
     "portable": false,
     "robot_ready": false,
-    "in_store": false,
-    "corners_passed": 7,
+    "in_store": true,
+    "corners_passed": 0,
     "corners_total": 10,
     "failing_corners": [
+     "friction_hi",
+     "friction_lo",
+     "latency_max",
+     "motor_weak",
+     "nominal",
+     "payload_hi",
      "push",
      "rough",
+     "sensor_noise",
      "slope"
     ],
-    "path": "PoRobotTrain/logs/unite/r1_stand_release/policy.json",
-    "date": "2026-11-30"
+    "path": "PoBoxUnreal/training/models/stand_r1_gpu10_dev/stand_r1_gpu10_dev.json",
+    "date": "2026-11-29"
    },
-   "next_action": "Close the envelope: 7/10 corners pass (failing: push, rough, slope). Retrain with r1_stand_pipeline until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "next_action": "Retrain at release tier (at least 10,000,000 steps) with r1_stand_pipeline; dev brains are never portable.",
    "store_brains": 2,
-   "local_runs": 4
+   "local_runs": 1
   },
   {
    "id": "r1_walk",
@@ -618,30 +536,11 @@
    "description": "Keep the head pointed straight ahead while the body moves and gets pushed.",
    "importance": 6,
    "jobs": [],
-   "status": "release",
-   "best": {
-    "name": "r1_head_hold_centre",
-    "policy_sha256": "6345023dbac3c18eb4228e67f9b63cfe9a0c083ad88b80c102a0afc9ec3639ae",
-    "source": "run",
-    "tier": "release",
-    "portable": false,
-    "robot_ready": false,
-    "in_store": false,
-    "corners_passed": 5,
-    "corners_total": 10,
-    "failing_corners": [
-     "latency_max",
-     "motor_weak",
-     "push",
-     "rough",
-     "slope"
-    ],
-    "path": "PoRobotTrain/logs/unite/head/hold_centre_20261129_180408/policy.json",
-    "date": "2026-11-30"
-   },
-   "next_action": "Close the envelope: 5/10 corners pass (failing: latency_max, motor_weak, push, rough, slope). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
+   "status": "none",
+   "best": null,
+   "next_action": "No trainer yet: add a UNITE job for it to config/train_jobs.json or scripts/gcp/cloud_jobs.json.",
    "store_brains": 0,
-   "local_runs": 1
+   "local_runs": 0
   }
  ]
 }
