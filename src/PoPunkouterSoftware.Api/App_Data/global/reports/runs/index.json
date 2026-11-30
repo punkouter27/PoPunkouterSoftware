@@ -2,6 +2,21 @@
   "_comment": "Written by docs/unite/tools/run_report.py (R45).",
   "reports": [
     {
+      "slug": "porobottrain-r1-head-hold-centre",
+      "title": "PoRobotTrain: hold_centre on unitree_r1_a5",
+      "brain": "r1_head_hold_centre",
+      "app": "PoRobotTrain",
+      "creature": "unitree_r1_a5",
+      "skill": "hold_centre",
+      "date": "2026-11-30",
+      "unite": false,
+      "portable": false,
+      "passed": 0,
+      "conditions": 10,
+      "verdict": "Not UNITE-ready yet: only this app can use it.",
+      "before": null
+    },
+    {
       "slug": "poboxunreal-stand-r1-gpu10c-dev",
       "title": "PoBoxUnreal: stand on unitree_r1_a5",
       "brain": "stand_r1_gpu10c_dev",

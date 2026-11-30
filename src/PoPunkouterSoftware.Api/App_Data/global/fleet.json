@@ -1,6 +1,6 @@
 {
- "generated": "2026-11-29T07:00:02-05:00",
- "stamp": "20261129_070002",
+ "generated": "2026-11-30T07:00:04-05:00",
+ "stamp": "20261130_070004",
  "root": "C:\\Users\\punko\\Downloads\\_CODEMATT",
  "used_gh": true,
  "repos": {
@@ -20,16 +20,31 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-28T17:50:55-05:00",
-    "last_commit_msg": "Enhance L3Approach level with curriculum adjustments and success tracking; update tests and live viewer for new spawn distance logic",
-    "last_commit_hash": "d9ab511",
-    "days_since_commit": 0.5,
-    "commits_7d": 42,
-    "commits_30d": 161,
-    "commits_total": 161,
+    "last_commit_iso": "2026-11-29T12:48:29-05:00",
+    "last_commit_msg": "AGENTS.md: future RL training must use the UNITE framework",
+    "last_commit_hash": "e876dfe",
+    "days_since_commit": 0.8,
+    "commits_7d": 34,
+    "commits_30d": 164,
+    "commits_total": 164,
     "remote": "https://github.com/punkouter27/PoBasketball.git",
     "slug": "punkouter27/PoBasketball",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:48:29-05:00",
+      "hash": "e876dfe",
+      "msg": "AGENTS.md: future RL training must use the UNITE framework"
+     },
+     {
+      "iso": "2026-11-29T11:20:26-05:00",
+      "hash": "c597f03",
+      "msg": "Merge branch 'master' of https://github.com/punkouter27/PoBasketball"
+     },
+     {
+      "iso": "2026-11-29T11:20:24-05:00",
+      "hash": "c64f1b7",
+      "msg": "Add r1_guest.py for Unitree R1 guest creature simulation with UNITE brain"
+     },
      {
       "iso": "2026-11-28T17:50:55-05:00",
       "hash": "d9ab511",
@@ -54,21 +69,6 @@
       "iso": "2026-11-27T14:21:17-05:00",
       "hash": "4b821e8",
       "msg": "Refactor code structure for improved readability and maintainability"
-     },
-     {
-      "iso": "2026-11-27T13:16:51-05:00",
-      "hash": "7070f91",
-      "msg": "Add hourly status updates for l1_traverse_q1 runs"
-     },
-     {
-      "iso": "2026-11-27T11:30:32-05:00",
-      "hash": "d1d1061",
-      "msg": "Add live MuJoCo viewer for real-time training checkpoint visualization"
-     },
-     {
-      "iso": "2026-11-27T10:45:03-05:00",
-      "hash": "d89e85f",
-      "msg": "Add station_train.json for Streetball curriculum queue configuration"
      }
     ]
    },
@@ -78,11 +78,11 @@
     ],
     "latest_run": {
      "conclusion": "failure",
-     "createdAt": "2026-11-28T22:51:08Z",
+     "createdAt": "2026-11-29T17:57:22Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoBasketball/actions/runs/46198701200",
+     "url": "https://github.com/punkouter27/PoBasketball/actions/runs/46292460056",
      "workflowName": "Test & Deploy",
      "recent": [
       "failure",
@@ -918,9 +918,9 @@
     }
    ],
    "disk": {
-    "total_bytes": 14254625285,
+    "total_bytes": 14254658853,
     "categories": {
-     "git": 384304572,
+     "git": 384325659,
      "media": 6211622,
      "builds": 5423403,
      "unreal_binaries": 151461440,
@@ -928,7 +928,7 @@
      "unreal_saved": 665756124,
      "python_env": 3695888580,
      "training_output": 849550620,
-     "source_other": 492478489
+     "source_other": 492490970
     },
     "heavy_dirs": [
      {
@@ -963,8 +963,8 @@
       "rel": "PoBasketball/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 384304572,
-      "files": 285
+      "bytes": 384325659,
+      "files": 297
      },
      {
       "rel": "PoBasketball/unreal/StreetballGym/Binaries",
@@ -994,16 +994,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-27T10:44:43-05:00",
-    "last_commit_msg": "Add station_train.json configuration for PoBox queue runner",
-    "last_commit_hash": "1805986",
-    "days_since_commit": 1.8,
-    "commits_7d": 50,
-    "commits_30d": 172,
-    "commits_total": 444,
+    "last_commit_iso": "2026-11-29T12:48:30-05:00",
+    "last_commit_msg": "Add UNITE R1 guest loader and tests; AGENTS.md: future RL training must use UNITE",
+    "last_commit_hash": "61c2cc0",
+    "days_since_commit": 0.8,
+    "commits_7d": 33,
+    "commits_30d": 153,
+    "commits_total": 445,
     "remote": "https://github.com/punkouter27/PoBox.git",
     "slug": "punkouter27/PoBox",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:48:30-05:00",
+      "hash": "61c2cc0",
+      "msg": "Add UNITE R1 guest loader and tests; AGENTS.md: future RL training must use UNITE"
+     },
      {
       "iso": "2026-11-27T10:44:43-05:00",
       "hash": "1805986",
@@ -1038,11 +1043,6 @@
       "iso": "2026-11-26T11:00:55-05:00",
       "hash": "f7a5f3d",
       "msg": "Merge branch 'master' of https://github.com/punkouter27/PoBox"
-     },
-     {
-      "iso": "2026-11-26T11:00:53-05:00",
-      "hash": "fc26e99",
-      "msg": "...."
      }
     ]
    },
@@ -1052,11 +1052,11 @@
     ],
     "latest_run": {
      "conclusion": "success",
-     "createdAt": "2026-11-27T15:44:49Z",
+     "createdAt": "2026-11-29T17:57:26Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoBox/actions/runs/46027618243",
+     "url": "https://github.com/punkouter27/PoBox/actions/runs/46292466934",
      "workflowName": "Deploy WebGL",
      "recent": [
       "success",
@@ -4496,15 +4496,15 @@
     }
    ],
    "disk": {
-    "total_bytes": 13074619049,
+    "total_bytes": 13074676620,
     "categories": {
-     "git": 1483697290,
+     "git": 1483726534,
      "python_env": 3738241031,
      "builds": 258714768,
      "unity_cache": 5315081424,
      "media": 25215822,
      "training_output": 1227876193,
-     "source_other": 1025792521
+     "source_other": 1025820848
     },
     "heavy_dirs": [
      {
@@ -4525,8 +4525,8 @@
       "rel": "PoBox/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 1483697290,
-      "files": 145
+      "bytes": 1483726534,
+      "files": 152
      },
      {
       "rel": "PoBox/training/checkpoints",
@@ -4577,16 +4577,41 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-28T18:10:05-05:00",
-    "last_commit_msg": "Add GPU training requirements for MuJoCo and PyTorch",
-    "last_commit_hash": "9cdfd67",
-    "days_since_commit": 0.5,
-    "commits_7d": 4,
-    "commits_30d": 4,
-    "commits_total": 4,
+    "last_commit_iso": "2026-11-29T13:11:35-05:00",
+    "last_commit_msg": "Training: stop infinite observations and non-finite updates",
+    "last_commit_hash": "c3c2ea2",
+    "days_since_commit": 0.7,
+    "commits_7d": 9,
+    "commits_30d": 9,
+    "commits_total": 9,
     "remote": "https://github.com/punkouter27/PoBoxUnreal.git",
     "slug": "punkouter27/PoBoxUnreal",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T13:11:35-05:00",
+      "hash": "c3c2ea2",
+      "msg": "Training: stop infinite observations and non-finite updates"
+     },
+     {
+      "iso": "2026-11-29T12:57:45-05:00",
+      "hash": "48ec093",
+      "msg": "Trainer: adaptive learning rate, keep the best brain, run report on export"
+     },
+     {
+      "iso": "2026-11-29T12:49:39-05:00",
+      "hash": "3d4b0b8",
+      "msg": "Add run report generation and best previous card retrieval to export process"
+     },
+     {
+      "iso": "2026-11-29T11:33:08-05:00",
+      "hash": "374fb84",
+      "msg": "Training: curriculum ramp, lint fix, 10-minute check of the divergence guards"
+     },
+     {
+      "iso": "2026-11-29T11:10:27-05:00",
+      "hash": "f6c5e28",
+      "msg": "Add divergence handling and reward clipping in training environments"
+     },
      {
       "iso": "2026-11-28T18:10:05-05:00",
       "hash": "9cdfd67",
@@ -4601,11 +4626,6 @@
       "iso": "2026-11-28T13:03:36-05:00",
       "hash": "c71e04a",
       "msg": "Add policy_guard script to enforce ONNX file compliance"
-     },
-     {
-      "iso": "2026-11-28T12:45:41-05:00",
-      "hash": "55212ee",
-      "msg": "..."
      }
     ]
    },
@@ -4615,14 +4635,17 @@
     ],
     "latest_run": {
      "conclusion": "success",
-     "createdAt": "2026-11-28T23:10:19Z",
+     "createdAt": "2026-11-29T18:11:43Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoBoxUnreal/actions/runs/46200279302",
+     "url": "https://github.com/punkouter27/PoBoxUnreal/actions/runs/46293823599",
      "workflowName": "Checks",
      "recent": [
       "success",
+      "success",
+      "success",
+      "failure",
       "success"
      ]
     }
@@ -4692,17 +4715,17 @@
     ]
    },
    "disk": {
-    "total_bytes": 7931870281,
+    "total_bytes": 7988845999,
     "categories": {
-     "git": 1005392701,
+     "git": 1006076422,
      "unreal_binaries": 134087165,
      "unreal_cache": 2817403765,
      "unreal_saved": 167997315,
      "media": 13386649,
      "python_env": 755987191,
-     "training_output": 223704744,
+     "training_output": 279392561,
      "builds": 274134341,
-     "source_other": 2539776410
+     "source_other": 2540380590
     },
     "heavy_dirs": [
      {
@@ -4723,8 +4746,8 @@
       "rel": "PoBoxUnreal/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 319356516,
-      "files": 1192
+      "bytes": 320040237,
+      "files": 1232
      },
      {
       "rel": "PoBoxUnreal/Plugins/UnrealRoboticsLab/.git",
@@ -4734,18 +4757,18 @@
       "files": 303
      },
      {
+      "rel": "PoBoxUnreal/training/runs",
+      "category": "training_output",
+      "safety": "review",
+      "bytes": 276164000,
+      "files": 53
+     },
+     {
       "rel": "PoBoxUnreal/Plugins/UnrealRoboticsLab/Intermediate/Build",
       "category": "builds",
       "safety": "review",
       "bytes": 271439373,
       "files": 1051
-     },
-     {
-      "rel": "PoBoxUnreal/training/runs",
-      "category": "training_output",
-      "safety": "review",
-      "bytes": 220476183,
-      "files": 44
      },
      {
       "rel": "PoBoxUnreal/Saved",
@@ -4801,6 +4824,60 @@
     "complete": true
    }
   },
+  "PoDrunk": {
+   "name": "PoDrunk",
+   "kind": "folder",
+   "is_rl": false,
+   "git": {
+    "is_git": false
+   },
+   "disk": {
+    "total_bytes": 1490023748,
+    "categories": {
+     "dotnet_build": 798615989,
+     "source_other": 691407759
+    },
+    "heavy_dirs": [
+     {
+      "rel": "PoDrunk/src/PoDrunk.Mobile/obj",
+      "category": "dotnet_build",
+      "safety": "regenerable",
+      "bytes": 452322482,
+      "files": 5595
+     },
+     {
+      "rel": "PoDrunk/tests/PoDrunk.Tests/bin",
+      "category": "dotnet_build",
+      "safety": "regenerable",
+      "bytes": 150853732,
+      "files": 532
+     },
+     {
+      "rel": "PoDrunk/src/PoDrunk.Api/bin",
+      "category": "dotnet_build",
+      "safety": "regenerable",
+      "bytes": 133534147,
+      "files": 134
+     },
+     {
+      "rel": "PoDrunk/src/PoDrunk.Mobile/bin",
+      "category": "dotnet_build",
+      "safety": "regenerable",
+      "bytes": 33123810,
+      "files": 9
+     },
+     {
+      "rel": "PoDrunk/src/PoDrunk.Trainer/bin",
+      "category": "dotnet_build",
+      "safety": "regenerable",
+      "bytes": 26101750,
+      "files": 82
+     }
+    ],
+    "scan_errors": 0,
+    "complete": true
+   }
+  },
   "PoFightJudge": {
    "name": "PoFightJudge",
    "kind": "blazor",
@@ -4817,16 +4894,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-24T19:51:58-05:00",
-    "last_commit_msg": "fights are back on, the AI host finally showed up",
-    "last_commit_hash": "79e7547",
-    "days_since_commit": 4.5,
-    "commits_7d": 7,
-    "commits_30d": 39,
-    "commits_total": 349,
+    "last_commit_iso": "2026-11-29T12:48:29-05:00",
+    "last_commit_msg": "AGENTS.md: future RL training must use the UNITE framework",
+    "last_commit_hash": "6e182cd",
+    "days_since_commit": 0.8,
+    "commits_7d": 6,
+    "commits_30d": 40,
+    "commits_total": 350,
     "remote": "https://github.com/punkouter27/PoFightJudge.git",
     "slug": "punkouter27/PoFightJudge",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:48:29-05:00",
+      "hash": "6e182cd",
+      "msg": "AGENTS.md: future RL training must use the UNITE framework"
+     },
      {
       "iso": "2026-11-24T19:51:58-05:00",
       "hash": "79e7547",
@@ -4861,11 +4943,6 @@
       "iso": "2026-11-22T17:42:19-05:00",
       "hash": "04d2562",
       "msg": "docs(AGENTS.md): one verify command, deliberate-deviations table, hosting limits"
-     },
-     {
-      "iso": "2026-11-21T16:56:41-05:00",
-      "hash": "d8e2823",
-      "msg": "fix: validators by type, /diag shows Off, UI tests run on the trimmed publish"
      }
     ]
    },
@@ -4956,12 +5033,12 @@
     ]
    },
    "disk": {
-    "total_bytes": 1969288305,
+    "total_bytes": 1969308287,
     "categories": {
-     "git": 27543644,
+     "git": 27562198,
      "media": 1205306,
      "dotnet_build": 1928582860,
-     "source_other": 11956495
+     "source_other": 11957923
     },
     "heavy_dirs": [
      {
@@ -5038,8 +5115,8 @@
       "rel": "PoFightJudge/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 27543644,
-      "files": 681
+      "bytes": 27562198,
+      "files": 684
      }
     ],
     "scan_errors": 0,
@@ -5062,16 +5139,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-26T18:39:31-05:00",
-    "last_commit_msg": "Update plugin metadata to enable platform data for NuGet packages and increment bundle version",
-    "last_commit_hash": "0d922ee",
-    "days_since_commit": 2.5,
-    "commits_7d": 19,
-    "commits_30d": 51,
-    "commits_total": 163,
+    "last_commit_iso": "2026-11-29T12:47:27-05:00",
+    "last_commit_msg": "Add reinforcement learning training guidelines and new test suite for R1 guest creature",
+    "last_commit_hash": "c8a3b4e",
+    "days_since_commit": 0.8,
+    "commits_7d": 12,
+    "commits_30d": 52,
+    "commits_total": 164,
     "remote": "https://github.com/punkouter27/PoFootball.git",
     "slug": "punkouter27/PoFootball",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:47:27-05:00",
+      "hash": "c8a3b4e",
+      "msg": "Add reinforcement learning training guidelines and new test suite for R1 guest creature"
+     },
      {
       "iso": "2026-11-26T18:39:31-05:00",
       "hash": "0d922ee",
@@ -5106,11 +5188,6 @@
       "iso": "2026-11-26T12:19:08-05:00",
       "hash": "c4484c1",
       "msg": "Record RL benchmark results"
-     },
-     {
-      "iso": "2026-11-26T11:50:14-05:00",
-      "hash": "27ec369",
-      "msg": "Record RL benchmark results"
      }
     ]
    },
@@ -5119,15 +5196,15 @@
      "webgl.yml"
     ],
     "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-11-26T23:39:40Z",
+     "conclusion": "failure",
+     "createdAt": "2026-11-29T17:57:31Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoFootball/actions/runs/45912237587",
+     "url": "https://github.com/punkouter27/PoFootball/actions/runs/46292473468",
      "workflowName": "Deploy WebGL",
      "recent": [
-      "success",
+      "failure",
       "success",
       "success",
       "success",
@@ -6215,15 +6292,15 @@
    ],
    "mjcf": [],
    "disk": {
-    "total_bytes": 10985582158,
+    "total_bytes": 10985638582,
     "categories": {
-     "git": 472426339,
+     "git": 472447990,
      "python_env": 4783448937,
      "builds": 208553772,
      "unity_cache": 5042167044,
      "training_output": 14517,
      "media": 195348260,
-     "source_other": 283623289
+     "source_other": 283658062
     },
     "heavy_dirs": [
      {
@@ -6244,8 +6321,8 @@
       "rel": "PoFootball/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 472426339,
-      "files": 733
+      "bytes": 472447990,
+      "files": 740
      },
      {
       "rel": "PoFootball/Builds",
@@ -6289,16 +6366,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-28T10:21:56-05:00",
-    "last_commit_msg": "Fix job hours calculation to ensure floating-point precision and update log synchronization in startup script",
-    "last_commit_hash": "348147e2",
-    "days_since_commit": 0.9,
-    "commits_7d": 42,
-    "commits_30d": 74,
-    "commits_total": 164,
+    "last_commit_iso": "2026-11-29T12:48:30-05:00",
+    "last_commit_msg": "Add UNITE R1 guest loader and tests; AGENTS.md: future RL training must use UNITE",
+    "last_commit_hash": "3683d3a9",
+    "days_since_commit": 0.8,
+    "commits_7d": 26,
+    "commits_30d": 71,
+    "commits_total": 165,
     "remote": "https://github.com/punkouter27/PoHillKing.git",
     "slug": "punkouter27/PoHillKing",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:48:30-05:00",
+      "hash": "3683d3a9",
+      "msg": "Add UNITE R1 guest loader and tests; AGENTS.md: future RL training must use UNITE"
+     },
      {
       "iso": "2026-11-28T10:21:56-05:00",
       "hash": "348147e2",
@@ -6333,11 +6415,6 @@
       "iso": "2026-11-26T12:19:10-05:00",
       "hash": "03d4e8cf",
       "msg": "Record RL benchmark results"
-     },
-     {
-      "iso": "2026-11-26T11:50:17-05:00",
-      "hash": "236ec2e3",
-      "msg": "Record RL benchmark results"
      }
     ]
    },
@@ -6347,17 +6424,17 @@
     ],
     "latest_run": {
      "conclusion": "failure",
-     "createdAt": "2026-11-28T15:22:06Z",
+     "createdAt": "2026-11-29T17:57:28Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoHillKing/actions/runs/46159495546",
+     "url": "https://github.com/punkouter27/PoHillKing/actions/runs/46292468844",
      "workflowName": "PoHillKing",
      "recent": [
       "failure",
       "failure",
       "failure",
-      "success",
+      "failure",
       "success"
      ]
     }
@@ -8766,15 +8843,15 @@
     }
    ],
    "disk": {
-    "total_bytes": 11571365188,
+    "total_bytes": 11571442618,
     "categories": {
-     "git": 651050592,
+     "git": 651092587,
      "builds": 223401906,
      "unity_cache": 4431523660,
      "media": 175486697,
      "python_env": 5198153260,
      "training_output": 155752012,
-     "source_other": 735997061
+     "source_other": 736032496
     },
     "heavy_dirs": [
      {
@@ -8795,8 +8872,8 @@
       "rel": "PoHillKing/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 651050592,
-      "files": 131
+      "bytes": 651092587,
+      "files": 139
      },
      {
       "rel": "PoHillKing/Builds",
@@ -8840,16 +8917,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-25T09:41:48-05:00",
-    "last_commit_msg": "judge finally gets eyeballs in prod: screenshots come from a scale-to-zero container now, so no more flat cards beating real 3D heads",
-    "last_commit_hash": "6c29acc",
-    "days_since_commit": 3.9,
-    "commits_7d": 8,
-    "commits_30d": 41,
-    "commits_total": 217,
+    "last_commit_iso": "2026-11-29T12:47:25-05:00",
+    "last_commit_msg": "Add guidelines for reinforcement-learning training using UNITE framework",
+    "last_commit_hash": "56877e3",
+    "days_since_commit": 0.8,
+    "commits_7d": 7,
+    "commits_30d": 42,
+    "commits_total": 218,
     "remote": "https://github.com/punkouter27/PoLocalCompare.git",
     "slug": "punkouter27/PoLocalCompare",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:47:25-05:00",
+      "hash": "56877e3",
+      "msg": "Add guidelines for reinforcement-learning training using UNITE framework"
+     },
      {
       "iso": "2026-11-25T09:41:48-05:00",
       "hash": "6c29acc",
@@ -8883,11 +8965,6 @@
      {
       "iso": "2026-11-22T17:56:56-05:00",
       "hash": "8f10014",
-      "msg": "docs(AGENTS.md): one verify command, deliberate-deviations table, hosting limits"
-     },
-     {
-      "iso": "2026-11-22T17:43:00-05:00",
-      "hash": "f3fab5d",
       "msg": "docs(AGENTS.md): one verify command, deliberate-deviations table, hosting limits"
      }
     ]
@@ -8978,12 +9055,12 @@
     ]
    },
    "disk": {
-    "total_bytes": 2085558536,
+    "total_bytes": 2085600598,
     "categories": {
-     "git": 49042538,
+     "git": 49084279,
      "media": 10861700,
      "dotnet_build": 2016206004,
-     "source_other": 9448294
+     "source_other": 9448615
     },
     "heavy_dirs": [
      {
@@ -9053,8 +9130,8 @@
       "rel": "PoLocalCompare/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 49042538,
-      "files": 628
+      "bytes": 49084279,
+      "files": 631
      }
     ],
     "scan_errors": 0,
@@ -9077,16 +9154,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-28T18:00:09-05:00",
-    "last_commit_msg": "deploy: gate on the zipped package (<= 250 MB) and upload that zip",
-    "last_commit_hash": "8b7b3adc",
-    "days_since_commit": 0.5,
-    "commits_7d": 103,
-    "commits_30d": 348,
-    "commits_total": 933,
+    "last_commit_iso": "2026-11-29T12:47:21-05:00",
+    "last_commit_msg": "docs: add guidelines for reinforcement-learning training using UNITE framework",
+    "last_commit_hash": "6a47f90d",
+    "days_since_commit": 0.8,
+    "commits_7d": 92,
+    "commits_30d": 349,
+    "commits_total": 934,
     "remote": "https://github.com/punkouter27/PoMiniGames.git",
     "slug": "punkouter27/PoMiniGames",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:47:21-05:00",
+      "hash": "6a47f90d",
+      "msg": "docs: add guidelines for reinforcement-learning training using UNITE framework"
+     },
      {
       "iso": "2026-11-28T18:00:09-05:00",
       "hash": "8b7b3adc",
@@ -9121,11 +9203,6 @@
       "iso": "2026-11-28T14:18:59-05:00",
       "hash": "0c01de6e",
       "msg": "client: root namespace PoMiniGames.Client (was PoMiniGamesClient), matching the assembly and the Api/Shared roots"
-     },
-     {
-      "iso": "2026-11-28T14:12:35-05:00",
-      "hash": "6f60d662",
-      "msg": "Merge cleanup/server: shared fighter DTOs/Elo store, score Admit helper, static Elo, dead routes out"
      }
     ]
    },
@@ -9134,18 +9211,18 @@
      "deploy.yml"
     ],
     "latest_run": {
-     "conclusion": "failure",
-     "createdAt": "2026-11-28T23:00:13Z",
+     "conclusion": "success",
+     "createdAt": "2026-11-29T20:12:15Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoMiniGames/actions/runs/46199419861",
+     "url": "https://github.com/punkouter27/PoMiniGames/actions/runs/46305160269",
      "workflowName": "Build & Deploy",
      "recent": [
-      "failure",
-      "failure",
       "success",
-      "failure",
+      "success",
+      "success",
+      "success",
       "failure"
      ]
     }
@@ -9215,13 +9292,13 @@
     ]
    },
    "disk": {
-    "total_bytes": 6927145001,
+    "total_bytes": 6927165147,
     "categories": {
-     "git": 679659748,
+     "git": 679678466,
      "media": 9084388,
      "dotnet_build": 4862517855,
      "node": 34160584,
-     "source_other": 1341722426
+     "source_other": 1341723854
     },
     "heavy_dirs": [
      {
@@ -9249,8 +9326,8 @@
       "rel": "PoMiniGames/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 679659748,
-      "files": 320
+      "bytes": 679678466,
+      "files": 323
      },
      {
       "rel": "PoMiniGames/tests/PoMiniGames.Integration/bin",
@@ -9315,16 +9392,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-27T11:09:38-05:00",
-    "last_commit_msg": "Add missing workload pack configuration for .NET Runtime MonoTargets",
-    "last_commit_hash": "e173b6e",
-    "days_since_commit": 1.8,
+    "last_commit_iso": "2026-11-29T12:47:18-05:00",
+    "last_commit_msg": "docs(AGENTS.md): add guidelines for reinforcement-learning training using UNITE framework",
+    "last_commit_hash": "7728999",
+    "days_since_commit": 0.8,
     "commits_7d": 5,
-    "commits_30d": 48,
-    "commits_total": 229,
+    "commits_30d": 45,
+    "commits_total": 230,
     "remote": "https://github.com/punkouter27/PoMode.git",
     "slug": "punkouter27/PoMode",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:47:18-05:00",
+      "hash": "7728999",
+      "msg": "docs(AGENTS.md): add guidelines for reinforcement-learning training using UNITE framework"
+     },
      {
       "iso": "2026-11-27T11:09:38-05:00",
       "hash": "e173b6e",
@@ -9359,11 +9441,6 @@
       "iso": "2026-11-21T18:08:53-05:00",
       "hash": "9999ee2",
       "msg": "diag shows switched-off services as Off, validators registered by type, mode lab toggle stops overflowing phones"
-     },
-     {
-      "iso": "2026-11-21T11:06:42-05:00",
-      "hash": "cd6d0d6",
-      "msg": "agents.md: radzen decision, phone stamp, diag services, ci runs integration + mobile"
      }
     ]
    },
@@ -9453,12 +9530,12 @@
     ]
    },
    "disk": {
-    "total_bytes": 8509191100,
+    "total_bytes": 8509204340,
     "categories": {
-     "git": 8561293,
+     "git": 8573105,
      "media": 73686608,
      "dotnet_build": 7411782923,
-     "source_other": 1015160276
+     "source_other": 1015161704
     },
     "heavy_dirs": [
      {
@@ -9552,16 +9629,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-26T12:33:10-05:00",
-    "last_commit_msg": "Merge remote-tracking branch 'origin/master'",
-    "last_commit_hash": "d5aae2a",
-    "days_since_commit": 2.8,
-    "commits_7d": 24,
-    "commits_30d": 62,
-    "commits_total": 235,
+    "last_commit_iso": "2026-11-29T12:47:12-05:00",
+    "last_commit_msg": "Add reinforcement learning training guidelines and tests for R1 guest creature",
+    "last_commit_hash": "de8f49d",
+    "days_since_commit": 0.8,
+    "commits_7d": 8,
+    "commits_30d": 63,
+    "commits_total": 236,
     "remote": "https://github.com/punkouter27/PoOlympic.git",
     "slug": "punkouter27/PoOlympic",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:47:12-05:00",
+      "hash": "de8f49d",
+      "msg": "Add reinforcement learning training guidelines and tests for R1 guest creature"
+     },
      {
       "iso": "2026-11-26T12:33:10-05:00",
       "hash": "d5aae2a",
@@ -9596,11 +9678,6 @@
       "iso": "2026-11-23T19:11:43-05:00",
       "hash": "8b11439",
       "msg": "Po standard audit: attract/camera clocks skip long frames, inference log line, per-term reward log test, physics test for every body, /diag cache"
-     },
-     {
-      "iso": "2026-11-22T23:43:28-05:00",
-      "hash": "3c81d2a",
-      "msg": "Enhance benchmark detail display with improved result metrics and additional columns for GPU and CPU performance"
      }
     ]
    },
@@ -9610,11 +9687,11 @@
     ],
     "latest_run": {
      "conclusion": "success",
-     "createdAt": "2026-11-26T17:33:42Z",
+     "createdAt": "2026-11-29T17:47:23Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoOlympic/actions/runs/45868770698",
+     "url": "https://github.com/punkouter27/PoOlympic/actions/runs/46291550218",
      "workflowName": "Deploy WebGL",
      "recent": [
       "success",
@@ -16169,15 +16246,15 @@
     }
    ],
    "disk": {
-    "total_bytes": 14069282766,
+    "total_bytes": 14069342655,
     "categories": {
-     "git": 2052491529,
+     "git": 2052519198,
      "python_env": 4214336644,
      "builds": 311906563,
      "unity_cache": 5260061679,
      "media": 41651020,
      "training_output": 514649135,
-     "source_other": 1674186196
+     "source_other": 1674218416
     },
     "heavy_dirs": [
      {
@@ -16198,8 +16275,8 @@
       "rel": "PoOlympic/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 2052491529,
-      "files": 765
+      "bytes": 2052519198,
+      "files": 773
      },
      {
       "rel": "PoOlympic/training/runs",
@@ -16239,59 +16316,62 @@
    "git": {
     "is_git": true,
     "branch": "master",
-    "dirty_count": 0,
-    "dirty_files": [],
+    "dirty_count": 2,
+    "dirty_files": [
+     "M src/PoPunkouterSoftware.Api/App_Data/global/reports/runs/index.json",
+     "?? src/PoPunkouterSoftware.Api/App_Data/global/reports/runs/porobottrain-r1-head-hold-centre.html"
+    ],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-28T17:32:09-05:00",
-    "last_commit_msg": "Merge branch 'master' of https://github.com/punkouter27/PoPunkouterSoftware",
-    "last_commit_hash": "196683a",
-    "days_since_commit": 0.6,
-    "commits_7d": 64,
-    "commits_30d": 139,
-    "commits_total": 436,
+    "last_commit_iso": "2026-11-29T12:58:40-05:00",
+    "last_commit_msg": "Site: training run reports and UNITE on every training page",
+    "last_commit_hash": "290a153",
+    "days_since_commit": 0.8,
+    "commits_7d": 72,
+    "commits_30d": 147,
+    "commits_total": 447,
     "remote": "https://github.com/punkouter27/PoPunkouterSoftware.git",
     "slug": "punkouter27/PoPunkouterSoftware",
     "recent_commits": [
      {
-      "iso": "2026-11-28T17:32:09-05:00",
-      "hash": "196683a",
+      "iso": "2026-11-29T12:58:40-05:00",
+      "hash": "290a153",
+      "msg": "Site: training run reports and UNITE on every training page"
+     },
+     {
+      "iso": "2026-11-29T12:58:40-05:00",
+      "hash": "1cf526b",
+      "msg": "Add training report and global run reports feature"
+     },
+     {
+      "iso": "2026-11-29T12:47:16-05:00",
+      "hash": "8578034",
       "msg": "Merge branch 'master' of https://github.com/punkouter27/PoPunkouterSoftware"
      },
      {
-      "iso": "2026-11-28T17:32:05-05:00",
-      "hash": "ecf0401",
-      "msg": ".."
+      "iso": "2026-11-29T12:47:11-05:00",
+      "hash": "4aa8793",
+      "msg": "Add guidelines for reinforcement-learning training using UNITE framework"
      },
      {
-      "iso": "2026-11-28T15:45:13-05:00",
-      "hash": "9ce7245",
-      "msg": "refactor: switch from sessionStorage to localStorage for token management"
+      "iso": "2026-11-29T12:07:31-05:00",
+      "hash": "1956c4d",
+      "msg": "UNITE: define what \"use the UNITE framework\" means"
      },
      {
-      "iso": "2026-11-28T14:28:10-05:00",
-      "hash": "e2fb060",
-      "msg": "before/after shots for the cleanup"
+      "iso": "2026-11-29T12:05:25-05:00",
+      "hash": "5bd598a",
+      "msg": "UNITE: wrap two long strings in build_creatures.py (ruff E501)"
      },
      {
-      "iso": "2026-11-28T14:22:37-05:00",
-      "hash": "4dbd10d",
-      "msg": "badges keep their casing and the hours spinner stops eating clicks"
+      "iso": "2026-11-29T12:04:31-05:00",
+      "hash": "2e3a235",
+      "msg": "UNITE: shared brain store (R44)"
      },
      {
-      "iso": "2026-11-28T13:49:01-05:00",
-      "hash": "9b071a0",
-      "msg": "pulled the last backdrop hooks and css"
-     },
-     {
-      "iso": "2026-11-28T13:47:15-05:00",
-      "hash": "061788e",
-      "msg": "merged the radzen ui cleanup"
-     },
-     {
-      "iso": "2026-11-28T13:47:15-05:00",
-      "hash": "f3100c1",
-      "msg": "dropped the duplicate download helper"
+      "iso": "2026-11-29T11:59:11-05:00",
+      "hash": "ecceca0",
+      "msg": "Add direct local & always-available GCP training to Top 10 GPU queue"
      }
     ]
    },
@@ -16300,15 +16380,15 @@
      "deploy.yml"
     ],
     "latest_run": {
-     "conclusion": "failure",
-     "createdAt": "2026-11-28T22:32:15Z",
+     "conclusion": "success",
+     "createdAt": "2026-11-29T18:03:17Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoPunkouterSoftware/actions/runs/46197144875",
+     "url": "https://github.com/punkouter27/PoPunkouterSoftware/actions/runs/46293014578",
      "workflowName": "Build & Deploy",
      "recent": [
-      "failure",
+      "success",
       "success",
       "success",
       "failure",
@@ -16331,17 +16411,23 @@
     "benchmark_history": false
    },
    "media": {
-    "count": 16,
+    "count": 17,
     "gif_count": 0,
     "newest": [
      {
-      "rel": "PoPunkouterSoftware/SCREENSHOTS/261128-cleanup-audit.png",
+      "rel": "PoPunkouterSoftware/SCREENSHOTS/261128-plain-background.png",
       "ext": ".png",
-      "kb": 340.0,
-      "mtime": 1795905129
+      "kb": 149.6,
+      "mtime": 1795971871
      }
     ],
     "showcase": [
+     {
+      "rel": "PoPunkouterSoftware/SCREENSHOTS/261128-plain-background.png",
+      "ext": ".png",
+      "kb": 149.6,
+      "mtime": 1795971871
+     },
      {
       "rel": "PoPunkouterSoftware/SCREENSHOTS/261128-cleanup-audit.png",
       "ext": ".png",
@@ -16371,80 +16457,74 @@
       "ext": ".png",
       "kb": 231.0,
       "mtime": 1795528009
-     },
-     {
-      "rel": "PoPunkouterSoftware/SCREENSHOTS/261123-radzen-css-first.png",
-      "ext": ".png",
-      "kb": 149.2,
-      "mtime": 1795480480
      }
     ]
    },
    "disk": {
-    "total_bytes": 1228854476,
+    "total_bytes": 1240855799,
     "categories": {
-     "git": 198926363,
-     "media": 40294641,
-     "dotnet_build": 921092577,
-     "training_output": 460886,
-     "source_other": 68080009
+     "git": 200359997,
+     "media": 41410171,
+     "dotnet_build": 929840004,
+     "training_output": 522350,
+     "source_other": 68723277
     },
     "heavy_dirs": [
      {
       "rel": "PoPunkouterSoftware/tests/PoPunkouterSoftware.E2EUI/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 233840018,
+      "bytes": 233831098,
       "files": 418
      },
      {
       "rel": "PoPunkouterSoftware/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 198926363,
-      "files": 576
+      "bytes": 200359997,
+      "files": 728
      },
      {
       "rel": "PoPunkouterSoftware/src/PoPunkouterSoftware.Client/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 182043838,
-      "files": 1182
+      "bytes": 182313669,
+      "files": 1179
      },
      {
       "rel": "PoPunkouterSoftware/tests/PoPunkouterSoftware.Integration/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 157182793,
-      "files": 1072
+      "bytes": 164105196,
+      "files": 1106
      },
      {
       "rel": "PoPunkouterSoftware/src/PoPunkouterSoftware.Client/obj",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 130767242,
-      "files": 1256
+      "bytes": 130801832,
+      "files": 1245
      },
      {
       "rel": "PoPunkouterSoftware/src/PoPunkouterSoftware.Api/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 103852155,
-      "files": 270
+      "bytes": 104934109,
+      "files": 275
      },
      {
       "rel": "PoPunkouterSoftware/tests/PoPunkouterSoftware.Unit/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 72331766,
-      "files": 268
+      "bytes": 72432768,
+      "files": 267
      },
      {
       "rel": "PoPunkouterSoftware/SCREENSHOTS",
       "category": "media",
       "safety": "review",
-      "bytes": 40294641,
-      "files": 32
+      "bytes": 41410171,
+      "files": 34
      },
      {
       "rel": "PoPunkouterSoftware/docs/unite/runs",
@@ -16452,6 +16532,13 @@
       "safety": "review",
       "bytes": 454270,
       "files": 10
+     },
+     {
+      "rel": "PoPunkouterSoftware/src/PoPunkouterSoftware.Api/App_Data/global/reports/runs",
+      "category": "training_output",
+      "safety": "review",
+      "bytes": 61464,
+      "files": 4
      },
      {
       "rel": "PoPunkouterSoftware/scripts/global/.local/runs",
@@ -16481,16 +16568,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-28T11:01:02-05:00",
-    "last_commit_msg": "Update references from global/UNITE to PoPunkouterSoftware/docs/unite in documentation and tests",
-    "last_commit_hash": "ecbf2b3",
+    "last_commit_iso": "2026-11-29T12:47:09-05:00",
+    "last_commit_msg": "Add UNITE framework guidelines and tests for R1 creature integration",
+    "last_commit_hash": "e650f77",
     "days_since_commit": 0.8,
-    "commits_7d": 18,
-    "commits_30d": 37,
-    "commits_total": 37,
+    "commits_7d": 9,
+    "commits_30d": 38,
+    "commits_total": 38,
     "remote": "https://github.com/punkouter27/PoRaceUnreal.git",
     "slug": "punkouter27/PoRaceUnreal",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:47:09-05:00",
+      "hash": "e650f77",
+      "msg": "Add UNITE framework guidelines and tests for R1 creature integration"
+     },
      {
       "iso": "2026-11-28T11:01:02-05:00",
       "hash": "ecbf2b3",
@@ -16525,11 +16617,6 @@
       "iso": "2026-11-24T03:22:33-05:00",
       "hash": "80510cc",
       "msg": "regress.ps1 survives uv's stderr and a silent Unreal; README; screenshots.ps1"
-     },
-     {
-      "iso": "2026-11-23T17:44:11-05:00",
-      "hash": "761b263",
-      "msg": "Web policy viewer (brains run in the browser), Tab overlay, tested demo clock, /diag cache; per-term penalty log; rendered Unreal gates"
      }
     ]
    },
@@ -16539,15 +16626,15 @@
     ],
     "latest_run": {
      "conclusion": "failure",
-     "createdAt": "2026-11-28T16:01:10Z",
+     "createdAt": "2026-11-29T17:47:21Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoRaceUnreal/actions/runs/46162887930",
+     "url": "https://github.com/punkouter27/PoRaceUnreal/actions/runs/46291546695",
      "workflowName": "Test & Deploy Showcase",
      "recent": [
       "failure",
-      "success",
+      "failure",
       "success",
       "success",
       "success"
@@ -19481,16 +19568,16 @@
     }
    ],
    "disk": {
-    "total_bytes": 6599632939,
+    "total_bytes": 6599671983,
     "categories": {
-     "git": 935961911,
+     "git": 935982164,
      "unreal_binaries": 70905564,
      "unreal_cache": 2694843546,
      "unreal_saved": 132,
      "media": 12747272,
      "training_output": 5244387,
      "builds": 273802757,
-     "source_other": 2606127370
+     "source_other": 2606146161
     },
     "heavy_dirs": [
      {
@@ -19504,8 +19591,8 @@
       "rel": "PoRaceUnreal/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 403276111,
-      "files": 1130
+      "bytes": 403296364,
+      "files": 1138
      },
      {
       "rel": "PoRaceUnreal/Plugins/UnrealRoboticsLab/Intermediate/Build",
@@ -19584,16 +19671,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-27T11:09:51-05:00",
-    "last_commit_msg": "feat: Add project file for missing workload pack configuration",
-    "last_commit_hash": "8b53a6a",
-    "days_since_commit": 1.8,
+    "last_commit_iso": "2026-11-29T12:47:06-05:00",
+    "last_commit_msg": "docs: Update AGENTS.md to include reinforcement-learning training guidelines using UNITE framework",
+    "last_commit_hash": "e791fa4",
+    "days_since_commit": 0.8,
     "commits_7d": 9,
-    "commits_30d": 78,
-    "commits_total": 144,
+    "commits_30d": 72,
+    "commits_total": 145,
     "remote": "https://github.com/punkouter27/PoRedoMedia.git",
     "slug": "punkouter27/PoRedoMedia",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:47:06-05:00",
+      "hash": "e791fa4",
+      "msg": "docs: Update AGENTS.md to include reinforcement-learning training guidelines using UNITE framework"
+     },
      {
       "iso": "2026-11-27T11:09:51-05:00",
       "hash": "8b53a6a",
@@ -19628,11 +19720,6 @@
       "iso": "2026-11-23T20:25:30-05:00",
       "hash": "5627dd6",
       "msg": "one layout, one sign-in button, /diag reads a report cached for a minute"
-     },
-     {
-      "iso": "2026-11-23T20:05:56-05:00",
-      "hash": "15d2983",
-      "msg": "feat(comics): turn a camera log into a comic with a plot"
      }
     ]
    },
@@ -19678,11 +19765,11 @@
     "showcase": []
    },
    "disk": {
-    "total_bytes": 5731624417,
+    "total_bytes": 5731636744,
     "categories": {
-     "git": 36178275,
+     "git": 36189174,
      "dotnet_build": 5691948898,
-     "source_other": 3497244
+     "source_other": 3498672
     },
     "heavy_dirs": [
      {
@@ -19752,8 +19839,8 @@
       "rel": "PoRedoMedia/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 36178275,
-      "files": 1339
+      "bytes": 36189174,
+      "files": 1342
      }
     ],
     "scan_errors": 0,
@@ -19776,16 +19863,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-24T02:16:58-05:00",
-    "last_commit_msg": "one command makes the before/after page now (scripts/screenshots.ps1), backfilled the v4 audit page",
-    "last_commit_hash": "c04460f",
-    "days_since_commit": 5.2,
+    "last_commit_iso": "2026-11-29T12:47:05-05:00",
+    "last_commit_msg": "docs(AGENTS.md): add guidelines for reinforcement-learning training using UNITE framework",
+    "last_commit_hash": "ac6cac3",
+    "days_since_commit": 0.8,
     "commits_7d": 3,
-    "commits_30d": 46,
-    "commits_total": 306,
+    "commits_30d": 47,
+    "commits_total": 307,
     "remote": "https://github.com/punkouter27/PoRepoLineTracker.git",
     "slug": "punkouter27/PoRepoLineTracker",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:47:05-05:00",
+      "hash": "ac6cac3",
+      "msg": "docs(AGENTS.md): add guidelines for reinforcement-learning training using UNITE framework"
+     },
      {
       "iso": "2026-11-24T02:16:58-05:00",
       "hash": "c04460f",
@@ -19820,11 +19912,6 @@
       "iso": "2026-11-20T16:12:24-05:00",
       "hash": "cb250dc",
       "msg": "fix the deploy.yml header: a stray line broke the workflow file"
-     },
-     {
-      "iso": "2026-11-20T14:21:57-05:00",
-      "hash": "ac56b34",
-      "msg": "follow the Po web standard: one diag contract, one version key, docs in docs/"
      }
     ]
    },
@@ -19834,11 +19921,11 @@
     ],
     "latest_run": {
      "conclusion": "success",
-     "createdAt": "2026-11-24T07:17:03Z",
+     "createdAt": "2026-11-29T20:40:54Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoRepoLineTracker/actions/runs/45346794655",
+     "url": "https://github.com/punkouter27/PoRepoLineTracker/actions/runs/46307870821",
      "workflowName": "Build & Deploy",
      "recent": [
       "success",
@@ -19914,12 +20001,12 @@
     ]
    },
    "disk": {
-    "total_bytes": 1192758443,
+    "total_bytes": 1192774411,
     "categories": {
-     "git": 199141526,
+     "git": 199156066,
      "media": 35563018,
      "dotnet_build": 939953012,
-     "source_other": 18100887
+     "source_other": 18102315
     },
     "heavy_dirs": [
      {
@@ -19933,8 +20020,8 @@
       "rel": "PoRepoLineTracker/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 199141526,
-      "files": 382
+      "bytes": 199156066,
+      "files": 385
      },
      {
       "rel": "PoRepoLineTracker/src/PoRepoLineTracker.Client/bin",
@@ -19995,20 +20082,56 @@
    "git": {
     "is_git": true,
     "branch": "master",
-    "dirty_count": 0,
-    "dirty_files": [],
+    "dirty_count": 16,
+    "dirty_files": [
+     "M README.md",
+     " M RobotControl/behaviours/skill_versions.py",
+     " M RobotControl/tests/test_unite_env.py",
+     " M RobotControl/training/train_head_skill.py",
+     " M RobotControl/training/unite/env.py",
+     " M RobotControl/training/unite/evaluate.py",
+     " M RobotControl/training/unite/scene.py",
+     " M RobotControl/training/unite/train.py",
+     " M RobotControl/training/validate_head_skill.py",
+     " M UnrealProject/Source/R1Twin/Private/R1SkillBrain.cpp",
+     " M UnrealProject/Source/R1Twin/Private/R1SkillLibrary.cpp",
+     " M UnrealProject/Source/R1Twin/Public/R1SkillLibrary.h",
+     " M docs/cross_compatibility.md",
+     " M src/PoRobotTrain.Client/Features/Skills/TrainProgressModal.razor",
+     " M src/PoRobotTrain.Shared/Contracts/SandboxContracts.cs"
+    ],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-28T17:31:16-05:00",
-    "last_commit_msg": "Add full-body UNITE brain implementation and automation tests",
-    "last_commit_hash": "b011566",
+    "last_commit_iso": "2026-11-29T16:37:20-05:00",
+    "last_commit_msg": "....",
+    "last_commit_hash": "60a7de3",
     "days_since_commit": 0.6,
-    "commits_7d": 40,
-    "commits_30d": 59,
-    "commits_total": 59,
+    "commits_7d": 24,
+    "commits_30d": 63,
+    "commits_total": 63,
     "remote": "https://github.com/punkouter27/PoRobotTrain.git",
     "slug": "punkouter27/PoRobotTrain",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T16:37:20-05:00",
+      "hash": "60a7de3",
+      "msg": "...."
+     },
+     {
+      "iso": "2026-11-29T12:43:11-05:00",
+      "hash": "74a87af",
+      "msg": "Add guidelines for using UNITE framework in reinforcement learning training"
+     },
+     {
+      "iso": "2026-11-29T11:20:15-05:00",
+      "hash": "c5b6c35",
+      "msg": "Merge branch 'master' of https://github.com/punkouter27/PoRobotTrain"
+     },
+     {
+      "iso": "2026-11-29T11:20:12-05:00",
+      "hash": "2f09858",
+      "msg": "Add UNITE training, evaluation, and export functionality"
+     },
      {
       "iso": "2026-11-28T17:31:16-05:00",
       "hash": "b011566",
@@ -20028,26 +20151,6 @@
       "iso": "2026-11-27T10:45:00-05:00",
       "hash": "bf102ae",
       "msg": "Merge branch 'master' of https://github.com/punkouter27/PoRobotTrain"
-     },
-     {
-      "iso": "2026-11-27T10:44:50-05:00",
-      "hash": "cfd73e8",
-      "msg": "Refactor code structure for improved readability and maintainability"
-     },
-     {
-      "iso": "2026-11-27T09:43:24-05:00",
-      "hash": "f42aa7e",
-      "msg": "Add validation JSON for shake_no skill with error metrics and policy details"
-     },
-     {
-      "iso": "2026-11-27T08:06:09-05:00",
-      "hash": "7a24889",
-      "msg": "Merge branch 'master' of https://github.com/punkouter27/PoRobotTrain"
-     },
-     {
-      "iso": "2026-11-27T08:06:07-05:00",
-      "hash": "97862f7",
-      "msg": "feat: Implement role-ordered interface for robot control"
      }
     ]
    },
@@ -20057,11 +20160,11 @@
     ],
     "latest_run": {
      "conclusion": "failure",
-     "createdAt": "2026-11-28T22:31:19Z",
+     "createdAt": "2026-11-29T21:37:47Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoRobotTrain/actions/runs/46197067367",
+     "url": "https://github.com/punkouter27/PoRobotTrain/actions/runs/46313209282",
      "workflowName": "Test & Deploy Showcase",
      "recent": [
       "failure",
@@ -20138,6 +20241,180 @@
     ]
    },
    "onnx": [
+    {
+     "rel": "PoRobotTrain/logs/unite/head/hold_centre_20261129_180408/policy.onnx",
+     "name": "policy.onnx",
+     "kb": 920.7,
+     "mtime": 1796032360,
+     "sha1": "ab09dbcf31c0",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        "batch",
+        131
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "actions",
+       [
+        "batch",
+        28
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 131,
+     "act": 28
+    },
+    {
+     "rel": "PoRobotTrain/RobotControl/models/head_skills/hold_centre/versions/v6/policy.onnx",
+     "name": "policy.onnx",
+     "kb": 920.7,
+     "mtime": 1796032360,
+     "sha1": "ab09dbcf31c0",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        "batch",
+        131
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "actions",
+       [
+        "batch",
+        28
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 131,
+     "act": 28
+    },
+    {
+     "rel": "PoRobotTrain/RobotControl/models/head_skills/hold_centre/policy.onnx",
+     "name": "policy.onnx",
+     "kb": 106.5,
+     "mtime": 1795979555,
+     "sha1": "4b1ece0cde4f",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        "batch",
+        131
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "actions",
+       [
+        "batch",
+        28
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 131,
+     "act": 28
+    },
+    {
+     "rel": "PoRobotTrain/RobotControl/models/head_skills/hold_centre/versions/v5/policy.onnx",
+     "name": "policy.onnx",
+     "kb": 106.5,
+     "mtime": 1795979555,
+     "sha1": "4b1ece0cde4f",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        "batch",
+        131
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "actions",
+       [
+        "batch",
+        28
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 131,
+     "act": 28
+    },
+    {
+     "rel": "PoRobotTrain/RobotControl/models/head_skills/hold_centre/versions/v4/policy.onnx",
+     "name": "policy.onnx",
+     "kb": 106.5,
+     "mtime": 1795978756,
+     "sha1": "2fb1a2bb5946",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        "batch",
+        131
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "actions",
+       [
+        "batch",
+        28
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 131,
+     "act": 28
+    },
+    {
+     "rel": "PoRobotTrain/RobotControl/models/head_skills/hold_centre/versions/v3/policy.onnx",
+     "name": "policy.onnx",
+     "kb": 106.5,
+     "mtime": 1795978293,
+     "sha1": "75e675185a9a",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        "batch",
+        131
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "actions",
+       [
+        "batch",
+        28
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 131,
+     "act": 28
+    },
     {
      "rel": "PoRobotTrain/RobotControl/models/r1_level0_upperbody/policy.onnx",
      "name": "policy.onnx",
@@ -20318,35 +20595,6 @@
      "kb": 106.5,
      "mtime": 1795787504,
      "sha1": "5dc2dadb0f8a",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        "batch",
-        131
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "actions",
-       [
-        "batch",
-        28
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 131,
-     "act": 28
-    },
-    {
-     "rel": "PoRobotTrain/RobotControl/models/head_skills/hold_centre/policy.onnx",
-     "name": "policy.onnx",
-     "kb": 106.5,
-     "mtime": 1795786220,
-     "sha1": "4c8121981274",
      "shipped": true,
      "inputs": [
       [
@@ -21852,21 +22100,69 @@
      "timestep": "0.002",
      "includes": 0,
      "mtime": 1794779180
+    },
+    {
+     "rel": "PoRobotTrain/logs/unite/_prof_scenes/host_flat.xml",
+     "name": "host_flat.xml",
+     "model": "unite_train_unitree_r1_a5",
+     "bodies": 0,
+     "joints": 0,
+     "free_joints": 0,
+     "actuators": 0,
+     "timestep": "0.005",
+     "includes": 1,
+     "mtime": 1795990774
+    },
+    {
+     "rel": "PoRobotTrain/logs/unite/_prof_scenes/host_mixed.xml",
+     "name": "host_mixed.xml",
+     "model": "unite_train_unitree_r1_a5",
+     "bodies": 0,
+     "joints": 0,
+     "free_joints": 0,
+     "actuators": 0,
+     "timestep": "0.005",
+     "includes": 1,
+     "mtime": 1795991049
+    },
+    {
+     "rel": "PoRobotTrain/logs/unite/_prof_scenes/host_plane.xml",
+     "name": "host_plane.xml",
+     "model": "unite_train_unitree_r1_a5",
+     "bodies": 2,
+     "joints": 0,
+     "free_joints": 0,
+     "actuators": 0,
+     "timestep": "0.005",
+     "includes": 1,
+     "mtime": 1795991610
+    },
+    {
+     "rel": "PoRobotTrain/logs/unite/head/hold_centre_20261129_180408/scenes/host_plane.xml",
+     "name": "host_plane.xml",
+     "model": "unite_train_unitree_r1_a5",
+     "bodies": 2,
+     "joints": 0,
+     "free_joints": 0,
+     "actuators": 0,
+     "timestep": "0.005",
+     "includes": 1,
+     "mtime": 1796033450
     }
    ],
    "disk": {
-    "total_bytes": 13015727441,
+    "total_bytes": 16973654044,
     "categories": {
-     "git": 855014245,
+     "git": 855855746,
      "python_env": 4859650237,
      "builds": 474728969,
      "media": 56874820,
-     "unreal_binaries": 75884268,
-     "unreal_cache": 2898207849,
-     "unreal_saved": 18797845,
+     "unreal_binaries": 75846892,
+     "unreal_cache": 2900394649,
+     "unreal_saved": 12321208,
      "training_output": 3229120,
-     "dotnet_build": 834735731,
-     "source_other": 2938604357
+     "dotnet_build": 836845964,
+     "source_other": 6897906439
     },
     "heavy_dirs": [
      {
@@ -21880,7 +22176,7 @@
       "rel": "PoRobotTrain/UnrealProject/Intermediate",
       "category": "unreal_cache",
       "safety": "regenerable",
-      "bytes": 2896580021,
+      "bytes": 2898766821,
       "files": 232
      },
      {
@@ -21901,14 +22197,14 @@
       "rel": "PoRobotTrain/tests/PoRobotTrain.E2EUI/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 229994238,
+      "bytes": 230011862,
       "files": 416
      },
      {
       "rel": "PoRobotTrain/src/PoRobotTrain.Client/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 225673400,
+      "bytes": 225839069,
       "files": 1357
      },
      {
@@ -21922,8 +22218,8 @@
       "rel": "PoRobotTrain/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 143216578,
-      "files": 1429
+      "bytes": 144058079,
+      "files": 1568
      },
      {
       "rel": "PoRobotTrain/UnrealProject/Plugins/UnrealRoboticsLab/third_party/CoACD/src/build/_deps/openvdb-src/.git",
@@ -21936,14 +22232,14 @@
       "rel": "PoRobotTrain/src/PoRobotTrain.Client/obj",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 134862748,
-      "files": 1303
+      "bytes": 134997872,
+      "files": 1305
      },
      {
       "rel": "PoRobotTrain/tests/PoRobotTrain.Integration/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 93927797,
+      "bytes": 94659801,
       "files": 930
      },
      {
@@ -21957,14 +22253,14 @@
       "rel": "PoRobotTrain/UnrealProject/Binaries",
       "category": "unreal_binaries",
       "safety": "slow_rebuild",
-      "bytes": 75884268,
+      "bytes": 75846892,
       "files": 4
      },
      {
       "rel": "PoRobotTrain/tests/PoRobotTrain.Unit/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 68744824,
+      "bytes": 69500404,
       "files": 306
      },
      {
@@ -21978,7 +22274,7 @@
       "rel": "PoRobotTrain/src/PoRobotTrain.Api/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 58435510,
+      "bytes": 58518614,
       "files": 134
      },
      {
@@ -22037,16 +22333,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-24T02:32:59-05:00",
-    "last_commit_msg": "one command makes the before/after page now (scripts/screenshots.ps1)",
-    "last_commit_hash": "147bae0",
-    "days_since_commit": 5.2,
+    "last_commit_iso": "2026-11-29T12:43:10-05:00",
+    "last_commit_msg": "docs(AGENTS.md): add guidelines for reinforcement-learning training using UNITE framework",
+    "last_commit_hash": "b0e0de2",
+    "days_since_commit": 0.8,
     "commits_7d": 3,
-    "commits_30d": 49,
-    "commits_total": 217,
+    "commits_30d": 50,
+    "commits_total": 218,
     "remote": "https://github.com/punkouter27/PoSeeReview.git",
     "slug": "punkouter27/PoSeeReview",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:43:10-05:00",
+      "hash": "b0e0de2",
+      "msg": "docs(AGENTS.md): add guidelines for reinforcement-learning training using UNITE framework"
+     },
      {
       "iso": "2026-11-24T02:32:59-05:00",
       "hash": "147bae0",
@@ -22081,11 +22382,6 @@
       "iso": "2026-11-20T23:33:25-05:00",
       "hash": "767e5f3",
       "msg": "chore: remove stale shared-file comments from app.css and development.md"
-     },
-     {
-      "iso": "2026-11-20T16:30:51-05:00",
-      "hash": "abf33a3",
-      "msg": "AGENTS.md: ownership, concurrent-work and verification sections"
      }
     ]
    },
@@ -22145,12 +22441,12 @@
     ]
    },
    "disk": {
-    "total_bytes": 8121021943,
+    "total_bytes": 8121034628,
     "categories": {
-     "git": 24340497,
+     "git": 24351754,
      "media": 4268109,
      "dotnet_build": 5587537054,
-     "source_other": 2504876283
+     "source_other": 2504877711
     },
     "heavy_dirs": [
      {
@@ -22220,8 +22516,8 @@
       "rel": "PoSeeReview/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 24340497,
-      "files": 582
+      "bytes": 24351754,
+      "files": 585
      }
     ],
     "scan_errors": 0,
@@ -22244,16 +22540,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-28T10:21:11-05:00",
-    "last_commit_msg": "Add new training configuration snapshots for character 'tong'",
-    "last_commit_hash": "325a476",
-    "days_since_commit": 0.9,
-    "commits_7d": 39,
-    "commits_30d": 152,
-    "commits_total": 351,
+    "last_commit_iso": "2026-11-29T12:43:07-05:00",
+    "last_commit_msg": "Add UNITE framework requirements and new R1 guest training script",
+    "last_commit_hash": "cd59705",
+    "days_since_commit": 0.8,
+    "commits_7d": 27,
+    "commits_30d": 137,
+    "commits_total": 352,
     "remote": "https://github.com/punkouter27/PoSlapUnreal.git",
     "slug": "punkouter27/PoSlapUnreal",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:43:07-05:00",
+      "hash": "cd59705",
+      "msg": "Add UNITE framework requirements and new R1 guest training script"
+     },
      {
       "iso": "2026-11-28T10:21:11-05:00",
       "hash": "325a476",
@@ -22288,11 +22589,6 @@
       "iso": "2026-11-27T08:19:45-05:00",
       "hash": "0d775e4",
       "msg": "Update configuration for kim character: adjust start time, training duration, and GPU metrics"
-     },
-     {
-      "iso": "2026-11-27T07:51:08-05:00",
-      "hash": "bba41e8",
-      "msg": "Add configuration snapshots for grandpa, kim, and tong characters"
      }
     ]
    },
@@ -22302,11 +22598,11 @@
     ],
     "latest_run": {
      "conclusion": "success",
-     "createdAt": "2026-11-28T15:21:24Z",
+     "createdAt": "2026-11-29T17:43:20Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoSlapUnreal/actions/runs/46159433206",
+     "url": "https://github.com/punkouter27/PoSlapUnreal/actions/runs/46291177463",
      "workflowName": "Build & Deploy",
      "recent": [
       "success",
@@ -26987,9 +27283,9 @@
     }
    ],
    "disk": {
-    "total_bytes": 14720973830,
+    "total_bytes": 14721039641,
     "categories": {
-     "git": 2376443716,
+     "git": 2376469963,
      "unreal_binaries": 3186648,
      "unreal_cache": 2903725213,
      "unreal_saved": 14937232,
@@ -26997,8 +27293,8 @@
      "builds": 320913099,
      "node": 196289144,
      "python_env": 5064267443,
-     "training_output": 331223740,
-     "source_other": 3467294870
+     "training_output": 331231072,
+     "source_other": 3467327102
     },
     "heavy_dirs": [
      {
@@ -27019,14 +27315,14 @@
       "rel": "PoSlapUnreal/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 1700632029,
-      "files": 3072
+      "bytes": 1700658276,
+      "files": 3079
      },
      {
       "rel": "PoSlapUnreal/training/runs",
       "category": "training_output",
       "safety": "review",
-      "bytes": 327995179,
+      "bytes": 328002511,
       "files": 197
      },
      {
@@ -27120,16 +27416,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-26T18:39:38-05:00",
-    "last_commit_msg": "Update sprite importer settings for adaptive and legacy app icons",
-    "last_commit_hash": "cb8f379",
-    "days_since_commit": 2.5,
-    "commits_7d": 22,
-    "commits_30d": 66,
-    "commits_total": 273,
+    "last_commit_iso": "2026-11-29T12:43:03-05:00",
+    "last_commit_msg": "Add R1 guest script and tests for UNITE contract compliance",
+    "last_commit_hash": "8043671",
+    "days_since_commit": 0.8,
+    "commits_7d": 11,
+    "commits_30d": 67,
+    "commits_total": 274,
     "remote": "https://github.com/punkouter27/PoSoccer.git",
     "slug": "punkouter27/PoSoccer",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:43:03-05:00",
+      "hash": "8043671",
+      "msg": "Add R1 guest script and tests for UNITE contract compliance"
+     },
      {
       "iso": "2026-11-26T18:39:38-05:00",
       "hash": "cb8f379",
@@ -27164,11 +27465,6 @@
       "iso": "2026-11-26T11:50:24-05:00",
       "hash": "c67d3d0",
       "msg": "Record RL benchmark results"
-     },
-     {
-      "iso": "2026-11-25T21:47:29-05:00",
-      "hash": "3b94cb2",
-      "msg": "refactor: update tournament structure to use 8-slot brackets for 1v1 and 4v4 cups"
      }
     ]
    },
@@ -27178,11 +27474,11 @@
     ],
     "latest_run": {
      "conclusion": "success",
-     "createdAt": "2026-11-26T23:39:51Z",
+     "createdAt": "2026-11-29T17:43:12Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoSoccer/actions/runs/45912254086",
+     "url": "https://github.com/punkouter27/PoSoccer/actions/runs/46291164977",
      "workflowName": "PoSoccer",
      "recent": [
       "success",
@@ -28030,16 +28326,16 @@
    ],
    "mjcf": [],
    "disk": {
-    "total_bytes": 6074459946,
+    "total_bytes": 6074516674,
     "categories": {
-     "git": 300110355,
+     "git": 300136416,
      "python_env": 1586883705,
      "builds": 211992882,
      "unity_cache": 3689704305,
      "training_output": 17715,
      "media": 25613662,
      "dotnet_build": 97842,
-     "source_other": 260039480
+     "source_other": 260070147
     },
     "heavy_dirs": [
      {
@@ -28067,8 +28363,8 @@
       "rel": "PoSoccer/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 186275290,
-      "files": 576
+      "bytes": 186301351,
+      "files": 583
      },
      {
       "rel": "PoSoccer/.tooling/ml-agents/.git",
@@ -28119,16 +28415,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-28T10:21:33-05:00",
-    "last_commit_msg": "Add cloud training scripts and configurations for Google Cloud VM",
-    "last_commit_hash": "14267a1",
-    "days_since_commit": 0.9,
-    "commits_7d": 28,
-    "commits_30d": 64,
-    "commits_total": 236,
+    "last_commit_iso": "2026-11-29T12:43:04-05:00",
+    "last_commit_msg": "Add reinforcement learning guidelines and implement R1 role interface tests",
+    "last_commit_hash": "acfbf57",
+    "days_since_commit": 0.8,
+    "commits_7d": 13,
+    "commits_30d": 65,
+    "commits_total": 237,
     "remote": "https://github.com/punkouter27/PoSumo.git",
     "slug": "punkouter27/PoSumo",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:43:04-05:00",
+      "hash": "acfbf57",
+      "msg": "Add reinforcement learning guidelines and implement R1 role interface tests"
+     },
      {
       "iso": "2026-11-28T10:21:33-05:00",
       "hash": "14267a1",
@@ -28163,11 +28464,6 @@
       "iso": "2026-11-26T12:19:18-05:00",
       "hash": "94459c0",
       "msg": "Record RL benchmark results"
-     },
-     {
-      "iso": "2026-11-26T11:50:26-05:00",
-      "hash": "5f6b651",
-      "msg": "Record RL benchmark results"
      }
     ]
    },
@@ -28177,11 +28473,11 @@
     ],
     "latest_run": {
      "conclusion": "success",
-     "createdAt": "2026-11-28T15:21:43Z",
+     "createdAt": "2026-11-29T17:43:19Z",
      "event": "push",
      "headBranch": "master",
      "status": "completed",
-     "url": "https://github.com/punkouter27/PoSumo/actions/runs/46159460690",
+     "url": "https://github.com/punkouter27/PoSumo/actions/runs/46291176253",
      "workflowName": "PoSumo CI and WebGL deploy",
      "recent": [
       "success",
@@ -29125,16 +29421,16 @@
    ],
    "mjcf": [],
    "disk": {
-    "total_bytes": 8031406143,
+    "total_bytes": 8031485281,
     "categories": {
-     "git": 1418933160,
+     "git": 1418979288,
      "builds": 699656293,
      "unity_cache": 4274411366,
      "media": 45789723,
      "training_output": 3305278,
      "python_env": 1385932709,
      "dotnet_build": 55763217,
-     "source_other": 147614397
+     "source_other": 147647407
     },
     "heavy_dirs": [
      {
@@ -29148,8 +29444,8 @@
       "rel": "PoSumo/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 1418933160,
-      "files": 369
+      "bytes": 1418979288,
+      "files": 376
      },
      {
       "rel": "PoSumo/Training/venv",
@@ -29225,16 +29521,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-27T11:10:02-05:00",
-    "last_commit_msg": "chore: add backup project file for missing workload pack configuration",
-    "last_commit_hash": "93a4d86",
-    "days_since_commit": 1.8,
-    "commits_7d": 6,
-    "commits_30d": 45,
-    "commits_total": 232,
+    "last_commit_iso": "2026-11-29T12:38:46-05:00",
+    "last_commit_msg": "docs(AGENTS.md): add guidelines for reinforcement-learning training using UNITE framework",
+    "last_commit_hash": "f3a31f8",
+    "days_since_commit": 0.8,
+    "commits_7d": 5,
+    "commits_30d": 46,
+    "commits_total": 233,
     "remote": "https://github.com/punkouter27/PoTraffic.git",
     "slug": "punkouter27/PoTraffic",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:38:46-05:00",
+      "hash": "f3a31f8",
+      "msg": "docs(AGENTS.md): add guidelines for reinforcement-learning training using UNITE framework"
+     },
      {
       "iso": "2026-11-27T11:10:02-05:00",
       "hash": "93a4d86",
@@ -29269,11 +29570,6 @@
       "iso": "2026-11-21T22:39:15-05:00",
       "hash": "9c06ec4",
       "msg": "/diag Google Maps probe checks the key without a billable answer; optional services degrade"
-     },
-     {
-      "iso": "2026-11-21T22:30:00-05:00",
-      "hash": "3ee28fb",
-      "msg": "Radzen controls, live /diag probes, phone stamp in the flow, one-button sign-in"
      }
     ]
    },
@@ -29363,12 +29659,12 @@
     ]
    },
    "disk": {
-    "total_bytes": 2123463391,
+    "total_bytes": 2123476663,
     "categories": {
-     "git": 12994339,
+     "git": 13006183,
      "media": 1909411,
      "dotnet_build": 1622177430,
-     "source_other": 486382211
+     "source_other": 486383639
     },
     "heavy_dirs": [
      {
@@ -29455,16 +29751,21 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-11-27T16:42:13-05:00",
-    "last_commit_msg": "feat: Enhance live environment insights and session timeline",
-    "last_commit_hash": "299c4b3",
-    "days_since_commit": 1.6,
-    "commits_7d": 34,
-    "commits_30d": 135,
-    "commits_total": 317,
+    "last_commit_iso": "2026-11-29T12:38:44-05:00",
+    "last_commit_msg": "feat: Add guidelines for reinforcement-learning training using UNITE framework",
+    "last_commit_hash": "eab92f0",
+    "days_since_commit": 0.8,
+    "commits_7d": 33,
+    "commits_30d": 136,
+    "commits_total": 318,
     "remote": "https://github.com/punkouter27/PoWatch.git",
     "slug": "punkouter27/PoWatch",
     "recent_commits": [
+     {
+      "iso": "2026-11-29T12:38:44-05:00",
+      "hash": "eab92f0",
+      "msg": "feat: Add guidelines for reinforcement-learning training using UNITE framework"
+     },
      {
       "iso": "2026-11-27T16:42:13-05:00",
       "hash": "299c4b3",
@@ -29499,11 +29800,6 @@
       "iso": "2026-11-27T07:28:59-05:00",
       "hash": "47bd9f9",
       "msg": "feat: Enhance face recognition and profiling features"
-     },
-     {
-      "iso": "2026-11-27T07:16:14-05:00",
-      "hash": "09e774c",
-      "msg": "feat: Implement person profile management with Azure Table Storage"
      }
     ]
    },
@@ -29593,12 +29889,12 @@
     ]
    },
    "disk": {
-    "total_bytes": 3669353841,
+    "total_bytes": 3669358362,
     "categories": {
-     "git": 39671721,
+     "git": 39674814,
      "media": 4825214,
      "dotnet_build": 2652666794,
-     "source_other": 972190112
+     "source_other": 972191540
     },
     "heavy_dirs": [
      {
@@ -29668,8 +29964,8 @@
       "rel": "PoWatch/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 39671721,
-      "files": 192
+      "bytes": 39674814,
+      "files": 195
      }
     ],
     "scan_errors": 0,

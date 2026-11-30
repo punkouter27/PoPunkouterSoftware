@@ -1,5 +1,5 @@
 {
-"count": 699,
+"count": 704,
 "lessons": [
 {
 "repo": "PoBasketball",
@@ -694,7 +694,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 117,
+"line": 121,
 "heading": "PoBoxUnreal roadmap \u203a 4. Boxing skills (app-specific, never portable)",
 "kind": "trap",
 "text": "**Exit:** a card with tier and skill kind recorded, registered as app-specific, and footwork brains unchanged.",
@@ -706,7 +706,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 117
+"line": 121
 }
 ],
 "tags": []
@@ -714,7 +714,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 147,
+"line": 151,
 "heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
 "kind": "trap",
 "text": "`PHYS_unitree_r1_a5_Query` was not created: UE 5.8's Python exposes no Physics Asset factory. The proxy has collision off and simulates nothing, so the substance of R33 holds, but the asset itself (and its automation check) is missing. It needs a small editor-module C++ call (`FPhysicsAssetUtils::CreateFromSkeletalMesh`).",
@@ -726,7 +726,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 147
+"line": 151
 }
 ],
 "tags": [
@@ -738,7 +738,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 150,
+"line": 154,
 "heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
 "kind": "trap",
 "text": "Foot IK on the display mesh (cosmetic, \u2264 2 cm) is not implemented.",
@@ -750,7 +750,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 150
+"line": 154
 }
 ],
 "tags": []
@@ -758,7 +758,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 151,
+"line": 155,
 "heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
 "kind": "trap",
 "text": "The proxy FBX carries a \u00d7100 scale on its `root` bone, from the Blender export's `FBX_SCALE_NONE`. The pose copy handles it, so R34 is 0.0000 mm, but re-exporting with `FBX_SCALE_ALL` would remove the special case.",
@@ -770,7 +770,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 151
+"line": 155
 }
 ],
 "tags": [
@@ -780,7 +780,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 153,
+"line": 157,
 "heading": "PoBoxUnreal roadmap \u203a Known gaps carried forward",
 "kind": "trap",
 "text": "Nothing is deployed: the first attempt has no web surface, and CI runs checks only.",
@@ -792,7 +792,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/docs/ROADMAP.md",
-"line": 153
+"line": 157
 }
 ],
 "tags": [
@@ -2260,7 +2260,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 327,
+"line": 358,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Invent a role, or extend/reorder `canonical_order`.",
@@ -2272,7 +2272,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 327
+"line": 358
 }
 ],
 "tags": []
@@ -2280,7 +2280,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 328,
+"line": 359,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Hand-edit a `contract.json`.",
@@ -2292,7 +2292,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 328
+"line": 359
 }
 ],
 "tags": []
@@ -2300,7 +2300,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 329,
+"line": 360,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Copy `PoPunkouterSoftware/docs/unite` files into a repo.",
@@ -2312,172 +2312,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 329
-}
-],
-"tags": []
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 330,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
-"kind": "trap",
-"text": "Bake normalisation into a graph.",
-"id": "71bbdb8e60e497",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 330
-}
-],
-"tags": []
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 331,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
-"kind": "trap",
-"text": "\"Fix\" compatibility by reordering observations at load time.",
-"id": "1ea38268b5c3a0",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 331
-}
-],
-"tags": []
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 332,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
-"kind": "trap",
-"text": "Upgrade a MuJoCo pin to make a test pass.",
-"id": "b72dff6936de4e",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 332
-}
-],
-"tags": [
-"mujoco",
-"testing"
-]
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 333,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
-"kind": "trap",
-"text": "Train against joint order instead of roles.",
-"id": "8b9fe348a64b1c",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 333
-}
-],
-"tags": []
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 334,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
-"kind": "trap",
-"text": "Force apps onto identical worlds to fake compatibility.",
-"id": "0c1766464531fe",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 334
-}
-],
-"tags": []
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 335,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
-"kind": "trap",
-"text": "Claim sim-to-real fidelity without `sim_real_diff`.",
-"id": "8bbd3c1ba87556",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 335
-}
-],
-"tags": []
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 336,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
-"kind": "trap",
-"text": "Reformat untouched files or add a second workflow.",
-"id": "890747476433fc",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 336
-}
-],
-"tags": [
-"ci/deploy"
-]
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 351,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
-"kind": "trap",
-"text": "**R1 mass follows the manufacturer (2026-11-28).** The creature is **29.000 kg**: Unitree's published \"Weight (With Battery) About 29kg\" for the 26-DoF R1 / R1 EDU (unitree.com/R1), applied by `build_creatures.py` (`mass_target_kg`, one uniform factor 0.961852 on every body's mass and inertia, so the CoM is the source's). Before that, the twin was 30.150 kg**; mjlab's training model `r1.xml` is **28.932 kg**. The whole 1.218 kg is the twin's two head links (`head_pitch_link` 0.504 + `head_yaw_link` 0.714, from Unitree's `R1.urdf`), which mjlab's model omits; every other body mass is identical. The real A5 has head motors (bus slots 29/30), so 28.93 kg is the mjlab figure, **not** the robot's",
-"id": "6b89b058cec5e4",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 351
+"line": 360
 }
 ],
 "tags": []
@@ -2486,10 +2321,10 @@
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
 "line": 361,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
-"text": "**Contacts.** Twin `condim 6` / foot friction 1.0 / floor 0.9 vs training `condim 3` / 0.6 randomised 0.3\u20131.6. The real floor is unmeasured.",
-"id": "35fcaa65ff857d",
+"text": "Bake normalisation into a graph.",
+"id": "71bbdb8e60e497",
 "repos": [
 "PoPunkouterSoftware"
 ],
@@ -2505,7 +2340,172 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 362,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
+"kind": "trap",
+"text": "\"Fix\" compatibility by reordering observations at load time.",
+"id": "1ea38268b5c3a0",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 362
+}
+],
+"tags": []
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
 "line": 363,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
+"kind": "trap",
+"text": "Upgrade a MuJoCo pin to make a test pass.",
+"id": "b72dff6936de4e",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 363
+}
+],
+"tags": [
+"mujoco",
+"testing"
+]
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 364,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
+"kind": "trap",
+"text": "Train against joint order instead of roles.",
+"id": "8b9fe348a64b1c",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 364
+}
+],
+"tags": []
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 365,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
+"kind": "trap",
+"text": "Force apps onto identical worlds to fake compatibility.",
+"id": "0c1766464531fe",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 365
+}
+],
+"tags": []
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 366,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
+"kind": "trap",
+"text": "Claim sim-to-real fidelity without `sim_real_diff`.",
+"id": "8bbd3c1ba87556",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 366
+}
+],
+"tags": []
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 367,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
+"kind": "trap",
+"text": "Reformat untouched files or add a second workflow.",
+"id": "890747476433fc",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 367
+}
+],
+"tags": [
+"ci/deploy"
+]
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 382,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
+"kind": "trap",
+"text": "**R1 mass follows the manufacturer (2026-11-28).** The creature is **29.000 kg**: Unitree's published \"Weight (With Battery) About 29kg\" for the 26-DoF R1 / R1 EDU (unitree.com/R1), applied by `build_creatures.py` (`mass_target_kg`, one uniform factor 0.961852 on every body's mass and inertia, so the CoM is the source's). Before that, the twin was 30.150 kg**; mjlab's training model `r1.xml` is **28.932 kg**. The whole 1.218 kg is the twin's two head links (`head_pitch_link` 0.504 + `head_yaw_link` 0.714, from Unitree's `R1.urdf`), which mjlab's model omits; every other body mass is identical. The real A5 has head motors (bus slots 29/30), so 28.93 kg is the mjlab figure, **not** the robot's",
+"id": "6b89b058cec5e4",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 382
+}
+],
+"tags": []
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 392,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
+"kind": "trap",
+"text": "**Contacts.** Twin `condim 6` / foot friction 1.0 / floor 0.9 vs training `condim 3` / 0.6 randomised 0.3\u20131.6. The real floor is unmeasured.",
+"id": "35fcaa65ff857d",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 392
+}
+],
+"tags": []
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 394,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**Never calibrated.** `sim_calibration.yaml` has `last_calibrated_at: null`, `parity_rms_deg: null`. Every gain is an estimate.",
@@ -2517,7 +2517,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 363
+"line": 394
 }
 ],
 "tags": []
@@ -2525,7 +2525,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 365,
+"line": 396,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**No randomisation in the twin**, while training randomises encoder bias, CoM and pushes. The twin is the easier test.",
@@ -2537,7 +2537,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 365
+"line": 396
 }
 ],
 "tags": [
@@ -2548,7 +2548,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 367,
+"line": 398,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**mjlab training model.** mjlab's `r1.xml` (28.932 kg, no head links) is vendored at `PoRobotTrain/external/unitree_rl_mjlab/src/assets/robots/unitree_r1/xmls/r1.xml`. It is a different body from this contract (no head), so its policies are a `legacy_interfaces` bridge, not this creature.",
@@ -2560,7 +2560,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 367
+"line": 398
 }
 ],
 "tags": []
@@ -2568,7 +2568,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 371,
+"line": 402,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**Three contracts carry no `kd`.** `matthew`, `grandma` and `g1` have `\"kd\": null` on every joint, because their MJCF actuators are `biasprm=\"0 -kp\"` \u2014 the source models have no velocity damping. A runtime must read that as `0`, not as \"missing\". Writing `0.0` into the contracts would change `morphology_sha256` and invalidate every policy trained against them, so it is recorded here instead. `unitree_r1_a5` and `streetball_humanoid` carry real gains.",
@@ -2580,7 +2580,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 371
+"line": 402
 }
 ],
 "tags": [
@@ -2590,7 +2590,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 377,
+"line": 408,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**PoSlapUnreal has no creature to adopt.** Its five bodies (`grandpa`, `kim`, `matt`, `mom`, `tong`) use their own rig \u2014 `waist_twist` / `waist_flex` / `waist_side` / `neck_turn`, 30 joints \u2014 and share no joint name with the six creatures, so not even its `matt` is `matthew`. R28: this is reported, not invented. Giving it a portable brain means building contracts for those bodies through `tools/build_creatures.py` (a new creature per body, each needing a `role_map.json` and a golden), which is an owner decision. `PoRaceUnreal`'s stroller is the same kind of gap: 4 joints, no contract, named in its test.",
@@ -2602,7 +2602,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 377
+"line": 408
 }
 ],
 "tags": [
@@ -2612,7 +2612,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 384,
+"line": 415,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**No portable brain exists yet.** The training standard (R35\u2013R43) is new on 2026-11-28. Every policy in the fleet, including `runs/ppo-*`, is at most *conforming*. `tools/role_ppo.py` and `tools/role_env.py` are interface references only: they do not randomise friction, mass, gains, latency or terrain, and do not write a card, so their exports carry `portable: false`. The first portable brain needs a GPU trainer that implements R36\u2013R40.",
@@ -2624,7 +2624,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 384
+"line": 415
 }
 ],
 "tags": [
@@ -2636,7 +2636,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 390,
+"line": 421,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**The R1 twin's world is outside the envelope.** It uses `condim 6`, and R37 allows only 3 (see gap 2). Until that changes, the PoRobotTrain twin can run portable brains, but its `world.json` fails `check_training.py world`.",
@@ -2648,7 +2648,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 390
+"line": 421
 }
 ],
 "tags": []
@@ -6995,6 +6995,142 @@
 "unity",
 "git"
 ]
+},
+{
+"repo": "PoBasketball",
+"file": "PoBasketball/AGENTS.md",
+"line": 254,
+"heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
+"kind": "rule",
+"text": "**Train against the creature's contract.** Use `docs/unite/creatures/<creature>/contract.json`, which fixes the 131-observation / 28-action role-ordered interface and the contract physics, and use the real-Earth envelope in `training-envelope.json`. If the body has no contract there, stop and report. Do not invent one.",
+"id": "9891e50605add7",
+"repos": [
+"PoBasketball",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketball",
+"file": "PoBasketball/AGENTS.md",
+"line": 254
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 281
+}
+],
+"tags": []
+},
+{
+"repo": "PoBasketball",
+"file": "PoBasketball/AGENTS.md",
+"line": 257,
+"heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
+"kind": "rule",
+"text": "**Export to the UNITE format.** That means a plain-MLP ONNX with no normalisation in the graph and a sidecar beside it. It must pass `tools/verify_policy.py`. It may be called portable only after it passes the 10-corner envelope eval.",
+"id": "68a644f5850fac",
+"repos": [
+"PoBasketball",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketball",
+"file": "PoBasketball/AGENTS.md",
+"line": 257
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 284
+}
+],
+"tags": [
+"onnx"
+]
+},
+{
+"repo": "PoBasketball",
+"file": "PoBasketball/AGENTS.md",
+"line": 259,
+"heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
+"kind": "rule",
+"text": "**Read UNITE by path.** Never copy UNITE files into this repo. Loaders and observation builders here are this repo's own code; repos share no code.",
+"id": "83a66776e16e07",
+"repos": [
+"PoBasketball",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketball",
+"file": "PoBasketball/AGENTS.md",
+"line": 259
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 286
+}
+],
+"tags": [
+"windows"
+]
+},
+{
+"repo": "PoBasketball",
+"file": "PoBasketball/AGENTS.md",
+"line": 261,
+"heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
+"kind": "rule",
+"text": "**Load portable brains unchanged.** A brain trained elsewhere is not retrained or re-exported here. One example is the Unitree R1 walk brain at `PoRobotTrain/logs/unite/r1_walk_*/policy.onnx`.",
+"id": "ee98756727a484",
+"repos": [
+"PoBasketball",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketball",
+"file": "PoBasketball/AGENTS.md",
+"line": 261
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 288
+}
+],
+"tags": [
+"onnx"
+]
+},
+{
+"repo": "PoBasketball",
+"file": "PoBasketball/AGENTS.md",
+"line": 263,
+"heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
+"kind": "rule",
+"text": "**Legacy brains are grandfathered.** Shipped non-UNITE brains keep running and are not migrated. New training runs, including retrains of those brains, use UNITE.",
+"id": "faf020ac6ed4a0",
+"repos": [
+"PoBasketball",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketball",
+"file": "PoBasketball/AGENTS.md",
+"line": 263
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 290
+}
+],
+"tags": []
 },
 {
 "repo": "PoBox",

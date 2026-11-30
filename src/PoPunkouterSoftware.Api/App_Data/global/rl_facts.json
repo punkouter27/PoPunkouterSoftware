@@ -3948,8 +3948,8 @@
         }
       ]
     },
-    "onnx_total_found": 21,
-    "onnx_shipped_count": 20,
+    "onnx_total_found": 26,
+    "onnx_shipped_count": 25,
     "onnx_samples": [
       {
         "rel": "PoRobotTrain/logs/head_skills/staging/hold_centre_ndfcejs_/policy.onnx",
@@ -4016,6 +4016,29 @@
             [
               1,
               24
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/logs/unite/head/hold_centre_20261129_180408/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 920.7,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              131
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              28
             ]
           ]
         ]
@@ -4159,6 +4182,98 @@
         ]
       },
       {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/hold_centre/versions/v3/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 106.5,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              131
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              28
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/hold_centre/versions/v4/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 106.5,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              131
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              28
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/hold_centre/versions/v5/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 106.5,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              131
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              28
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/hold_centre/versions/v6/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 920.7,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              131
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              28
+            ]
+          ]
+        ]
+      },
+      {
         "rel": "PoRobotTrain/RobotControl/models/head_skills/look_at/policy.onnx",
         "name": "policy.onnx",
         "kb": 39.2,
@@ -4177,121 +4292,6 @@
             [
               "batch",
               2
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/RobotControl/models/head_skills/look_at/versions/v1/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 39.2,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              9
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              2
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/RobotControl/models/head_skills/look_at/versions/v2/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 106.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              131
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              28
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/RobotControl/models/head_skills/nod_yes/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 106.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              131
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              28
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/RobotControl/models/head_skills/nod_yes/versions/v1/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 37.4,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              6
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              1
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/RobotControl/models/head_skills/nod_yes/versions/v2/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 106.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              131
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              28
             ]
           ]
         ]
