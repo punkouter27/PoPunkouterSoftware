@@ -520,3 +520,22 @@ a.global-chip { text-decoration: none; color: inherit; }
 .global-glossary dt { font-weight: 600; }
 .global-glossary dd { margin: 0; color: var(--po-text-muted); }
 @media (max-width: 520px) { .global-glossary { grid-template-columns: 1fr; } .global-glossary dd { margin-bottom: 6px; } }
+
+/* The one card on the /global pages: surface + 1px border + radius. Pages used to rewrite this by hand
+   (.rb-col, .rb-app, .rb-closest, .sr-card, .inc-panel, .inc-rec …); put class="global-card" on the
+   element and keep only layout in the page's .razor.css. */
+.global-card {
+    background: var(--po-surface);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius);
+    padding: var(--po-space-3);
+}
+.global-card > h2,
+.global-card > h3 { margin: 0 0 var(--po-space-2); font-size: var(--po-text-md); }
+
+/* Title row that ellipsizes (cards on Ship board, Showroom) */
+.global-title-row { display: flex; align-items: center; gap: var(--po-space-2); min-width: 0; }
+.global-title-row > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* Keyboard focus ring for chips and plain buttons, once instead of per page */
+.rz-button.ppk-plain:focus-visible { outline: 2px solid var(--po-accent); outline-offset: 2px; }

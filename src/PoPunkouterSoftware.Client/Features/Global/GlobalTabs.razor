@@ -4,7 +4,7 @@
 
 @* Seven tabs across the top of every /global page instead of GLOBAL's fourteen. Pages that
    answer the same question share a tab and show a second row of views: Fleet = health, what
-   changed, disk; Run = GPU queue, this PC; Brains = UNITE (bodies, rules, the brain standard), vault; Apps = ship board,
+   changed, disk; Run = training queue, this PC; Brains = UNITE (bodies, rules, the brain standard), vault, training reports; Apps = ship board,
    showroom; Reference = standards, lessons, new idea. Every old URL still works; it is now one
    view of its tab. The row wraps instead of scrolling sideways on a phone. *@
 <nav class="global-tabs" aria-label="Fleet and training sections">
@@ -25,25 +25,29 @@
     </nav>
 }
 
-@* The UNITE rule, under the tabs of every training page: all training follows it. *@
-<p class="global-unite-strip">
-    <strong>UNITE:</strong> train a robot model and its brain <em>once</em>, so both work in every app without
-    retraining. All training follows it. A brain counts only when it passes all 10 test conditions and is in the
-    shared brain store. <a href="/global/unite">What that means</a>
-</p>
+@* The UNITE rule, under the tabs of the training pages only (Run, RL, Brains): all training follows it.
+   Fleet, Apps and Reference have nothing to train, so they no longer carry it. *@
+@if (Current is { Training: true })
+{
+    <p class="global-unite-strip">
+        <strong>UNITE:</strong> train a robot model and its brain <em>once</em>, so both work in every app without
+        retraining. A brain counts only when it passes all 10 test conditions and is in the shared brain store.
+        <a href="/global/unite">What that means</a>
+    </p>
+}
 
 @code {
     private sealed record View(string Href, string Label);
 
-    private sealed record Group(string Label, View[] Views);
+    private sealed record Group(string Label, View[] Views, bool Training = false);
 
     private static readonly Group[] Groups =
     [
         new("Hub", [new("/global", "Hub")]),
         new("Fleet", [new("/global/fleet", "Health"), new("/global/briefing", "What changed"), new("/global/disk", "Disk")]),
-        new("Run", [new("/global/queue", "GPU queue"), new("/global/pc", "This PC")]),
-        new("RL", [new("/global/rl", "RL dashboard")]),
-        new("Brains", [new("/global/unite", "UNITE"), new("/global/vault", "Brain vault")]),
+        new("Run", [new("/global/queue", "Training queue"), new("/global/pc", "This PC")], Training: true),
+        new("RL", [new("/global/rl", "RL dashboard")], Training: true),
+        new("Brains", [new("/global/unite", "UNITE"), new("/global/vault", "Brain vault"), new("/global/reports", "Training reports")], Training: true),
         new("Apps", [new("/global/readiness", "Ship board"), new("/global/showroom", "Showroom")]),
         new("Reference", [new("/global/standards", "Standards"), new("/global/lessons", "Lessons"), new("/global/incubator", "New idea")]),
     ];

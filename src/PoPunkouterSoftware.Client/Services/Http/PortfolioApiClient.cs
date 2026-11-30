@@ -14,7 +14,42 @@ public sealed class PortfolioApiClient
 {
     private readonly HttpClient _http;
 
+    // Session cache for the /api/global snapshot. The snapshot only changes when the crawler commits a new
+    // one, yet six pages fetched the 640 KB fleet file and four the home file on every visit. One fetch per
+    // path is shared by every page (and by concurrent callers) for CacheTtl; a failed fetch is dropped so
+    // Retry really retries. Call InvalidateGlobal() after anything that changes the snapshot.
+    private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
+    private readonly Dictionary<string, (DateTimeOffset At, Task<object?> Value)> _cache = new(StringComparer.Ordinal);
+
     public PortfolioApiClient(HttpClient http) => _http = http;
+
+    /// <summary>Forget every cached <c>/api/global/*</c> payload, so the next read fetches fresh data.</summary>
+    public void InvalidateGlobal() => _cache.Clear();
+
+    private async Task<T?> Cached<T>(string path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type, CancellationToken ct)
+        where T : class
+    {
+        if (!_cache.TryGetValue(path, out var hit) || DateTimeOffset.UtcNow - hit.At > CacheTtl || hit.Value.IsFaulted || hit.Value.IsCanceled)
+        {
+            // The shared fetch is not tied to one caller's token: a page that navigates away must not
+            // cancel the download another page is waiting on.
+            hit = (DateTimeOffset.UtcNow, FetchAsync(path, type));
+            _cache[path] = hit;
+        }
+
+        try
+        {
+            return (T?)await hit.Value.WaitAsync(ct);
+        }
+        catch when (hit.Value.IsFaulted || hit.Value.IsCanceled)
+        {
+            _cache.Remove(path);
+            throw;
+        }
+    }
+
+    private async Task<object?> FetchAsync<T>(string path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type) =>
+        await _http.GetFromJsonAsync(path, type);
 
     public Task<ConfigResponse?> GetConfigAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/config", AppJsonContext.Default.ConfigResponse, ct);
@@ -39,31 +74,31 @@ public sealed class PortfolioApiClient
     // 401 to an anonymous caller, so the pages carry [Authorize] like /azure and /users.
 
     public Task<GlobalSummaryDto?> GetGlobalSummaryAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/summary", GlobalJsonContext.Default.GlobalSummaryDto, ct);
+        Cached("/api/global/summary", GlobalJsonContext.Default.GlobalSummaryDto, ct);
 
     public Task<GlobalHomeDto?> GetGlobalHomeAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/home", GlobalJsonContext.Default.GlobalHomeDto, ct);
+        Cached("/api/global/home", GlobalJsonContext.Default.GlobalHomeDto, ct);
 
     public Task<GlobalFleetDto?> GetGlobalFleetAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/fleet", GlobalJsonContext.Default.GlobalFleetDto, ct);
+        Cached("/api/global/fleet", GlobalJsonContext.Default.GlobalFleetDto, ct);
 
     public Task<GlobalVaultDto?> GetGlobalVaultAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/vault", GlobalJsonContext.Default.GlobalVaultDto, ct);
+        Cached("/api/global/vault", GlobalJsonContext.Default.GlobalVaultDto, ct);
 
     public Task<GlobalLessonsFileDto?> GetGlobalLessonsAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/lessons", GlobalJsonContext.Default.GlobalLessonsFileDto, ct);
+        Cached("/api/global/lessons", GlobalJsonContext.Default.GlobalLessonsFileDto, ct);
 
     public Task<GlobalReadinessDto?> GetGlobalReadinessAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/readiness", GlobalJsonContext.Default.GlobalReadinessDto, ct);
+        Cached("/api/global/readiness", GlobalJsonContext.Default.GlobalReadinessDto, ct);
 
     public Task<GlobalBriefingDto?> GetGlobalBriefingAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/briefing", GlobalJsonContext.Default.GlobalBriefingDto, ct);
+        Cached("/api/global/briefing", GlobalJsonContext.Default.GlobalBriefingDto, ct);
 
     public Task<GlobalRlDto?> GetGlobalRlAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/rl", GlobalJsonContext.Default.GlobalRlDto, ct);
+        Cached("/api/global/rl", GlobalJsonContext.Default.GlobalRlDto, ct);
 
     public Task<GlobalQueueDto?> GetGlobalQueueAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/queue", GlobalJsonContext.Default.GlobalQueueDto, ct);
+        Cached("/api/global/queue", GlobalJsonContext.Default.GlobalQueueDto, ct);
 
     public async Task<TrainActionResponse> TrainLocalAsync(LocalTrainRequest request, CancellationToken ct = default)
     {
@@ -90,13 +125,13 @@ public sealed class PortfolioApiClient
     }
 
     public Task<GlobalStandardsDto?> GetGlobalStandardsAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/standards", GlobalJsonContext.Default.GlobalStandardsDto, ct);
+        Cached("/api/global/standards", GlobalJsonContext.Default.GlobalStandardsDto, ct);
 
     public Task<GlobalUniteDto?> GetGlobalUniteAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/unite", GlobalJsonContext.Default.GlobalUniteDto, ct);
+        Cached("/api/global/unite", GlobalJsonContext.Default.GlobalUniteDto, ct);
 
     public Task<GlobalRunReportsDto?> GetGlobalRunReportsAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/run-reports", GlobalJsonContext.Default.GlobalRunReportsDto, ct);
+        Cached("/api/global/run-reports", GlobalJsonContext.Default.GlobalRunReportsDto, ct);
 
     public Task<HttpResponseMessage> StartRefreshAsync(CancellationToken ct = default) =>
         _http.PostAsync("/api/diag/refresh", content: null, ct);
