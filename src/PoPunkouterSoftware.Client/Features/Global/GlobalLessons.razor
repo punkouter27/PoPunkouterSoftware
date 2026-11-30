@@ -1,7 +1,6 @@
 @page "/global/lessons"
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
-@using System.Text.RegularExpressions
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 @inject NavigationManager Nav
@@ -17,15 +16,11 @@
     <header class="global-head">
         <div>
             <h1>Lessons</h1>
-            <p class="app-note">
-                Harvested from every repo's AGENTS.md, CLAUDE.md, README and docs: bullets under headings about traps, landmines and
-                known issues (<strong>traps</strong>), plus house rules and contracts (<strong>rules</strong>). Add your own in
-                <code>App_Data/global/config/lessons_manual.json</code>.
-            </p>
+            <p class="app-note">Traps and house rules harvested from every repo's AGENTS.md, CLAUDE.md, README and docs; add your own in <code>App_Data/global/config/lessons_manual.json</code>.</p>
         </div>
         @if (_file is not null)
         {
-            <span class="global-stamp">@GlobalFormat.Number(_file.Lessons.Count) lessons</span>
+            <span class="global-stamp">@GlobalFormat.Crawled(_generated)</span>
         }
     </header>
 
@@ -37,33 +32,33 @@
     {
         <ErrorRetryBanner Title="The lessons could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
-    else if (_file is null || _file.Lessons.Count == 0)
+    else if (_file is null || _rows.Count == 0)
     {
         <EmptyState>No lessons harvested yet. Run <code>python scripts/global/build_global_data.py --only lessons</code>.</EmptyState>
     }
     else
     {
         <section class="global-kpis" aria-label="Lesson totals">
-            <KpiTile Value="@(GlobalFormat.Number(_file.Lessons.Count))" Label="lessons" />
-            <KpiTile Value="@(GlobalFormat.Number(_file.Lessons.Count(l => l.Kind == "trap")))" Label="traps" />
-            <KpiTile Value="@(GlobalFormat.Number(_file.Lessons.Count(l => l.Kind == "rule")))" Label="rules" />
-            <KpiTile Value="@(GlobalFormat.Number(_file.Lessons.Count(l => l.Repos.Count > 1)))" Label="shared by 2+ repos" />
-            <KpiTile Value="@($"{_repos.Count}")" Label="repos" />
+            <KpiTile Value="@GlobalFormat.Number(_rows.Count)" Label="lessons" />
+            <KpiTile Value="@GlobalFormat.Number(_trapCount)" Label="traps" />
+            <KpiTile Value="@GlobalFormat.Number(_ruleCount)" Label="rules" />
+            <KpiTile Value="@GlobalFormat.Number(_sharedCount)" Label="shared by 2+ repos" />
         </section>
 
         <div class="global-toolbar">
             <RadzenTextBox type="search" class="global-search" Immediate="true"
                            Placeholder="Search e.g. onnx export, --force, CRLF, normalizer…"
-                           @bind-Value="_search" aria-label="Search lessons" />
-            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_traps ? "is-on" : null)}")" aria-pressed="@(_traps ? "true" : "false")" Click="() => _traps = !_traps">Traps</RadzenButton>
-            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_rules ? "is-on" : null)}")" aria-pressed="@(_rules ? "true" : "false")" Click="() => _rules = !_rules">Rules</RadzenButton>
-            <RadzenDropDown TValue="string" Data="@RepoChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_repo"
+                           Value="@_search" ValueChanged="@((string v) => { _search = v ?? ""; Refilter(); })" aria-label="Search lessons" />
+            <FilterChip On="@_traps" Click="() => { _traps = !_traps; Refilter(); }">Traps</FilterChip>
+            <FilterChip On="@_rules" Click="() => { _rules = !_rules; Refilter(); }">Rules</FilterChip>
+            <RadzenDropDown TValue="string" Data="@_repoChoices" TextProperty="Text" ValueProperty="Value"
+                            Value="@_repo" ValueChanged="@((string v) => { _repo = v ?? ""; Refilter(); })"
                             class="global-select lessons-repo" aria-label="Filter by repo" />
             <span class="global-field">
-                <RadzenCheckBox TValue="bool" @bind-Value="_sharedOnly" Name="lessons-shared" />
+                <RadzenCheckBox TValue="bool" Value="@_sharedOnly" ValueChanged="@((bool v) => { _sharedOnly = v; Refilter(); })" Name="lessons-shared" />
                 <RadzenLabel Text="shared by 2+ repos" Component="lessons-shared" />
             </span>
-            <span class="global-count">@Visible.Count shown</span>
+            <span class="global-count">@_visible.Count shown</span>
         </div>
 
         <div class="global-toolbar lessons-tags" role="group" aria-label="Tags (all selected tags must match)">
@@ -71,17 +66,16 @@
             @foreach (var (tag, count) in _tags)
             {
                 var t = tag;
-                var on = _selectedTags.Contains(t);
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip lessons-tag {(on ? "is-on" : null)}")" aria-pressed="@(on ? "true" : "false")"
-                        Click="() => ToggleTag(t)">@tag <span class="global-count">@count</span></RadzenButton>
+                <FilterChip On="@_selectedTags.Contains(t)" Class="lessons-tag" Click="() => ToggleTag(t)">@tag <span class="global-count">@count</span></FilterChip>
             }
         </div>
 
         <ul class="global-list">
-            @foreach (var lesson in Visible.Take(400))
+            @foreach (var row in _visible.Take(MaxShown))
             {
+                var lesson = row.Lesson;
                 <li class="global-item is-@lesson.Kind">
-                    <div class="text">@((MarkupString)Inline(lesson.Text))</div>
+                    <div class="text">@row.Html</div>
                     <div class="meta">
                         @foreach (var repo in lesson.Repos)
                         {
@@ -91,22 +85,21 @@
                         {
                             <span> · @lesson.Heading</span>
                         }
-                        @foreach (var source in Sources(lesson).Take(3))
+                        @foreach (var source in row.Sources)
                         {
-                            var label = $"{InRepo(source.File!)}:{source.Line}";
                             <span> · </span>
-                            @if (FileUrl(source) is { } url)
+                            @if (source.Url is { } url)
                             {
-                                <a class="global-mono" href="@url" target="_blank" rel="noopener noreferrer">@label</a>
+                                <a class="global-mono" href="@url" target="_blank" rel="noopener noreferrer">@source.Label</a>
                             }
                             else
                             {
-                                <span class="global-mono">@label</span>
+                                <span class="global-mono">@source.Label</span>
                             }
                         }
-                        @if (Sources(lesson).Count > 3)
+                        @if (row.More > 0)
                         {
-                            <span class="global-count"> · +@(Sources(lesson).Count - 3) more</span>
+                            <span class="global-count"> · +@row.More more</span>
                         }
                         @if (lesson.Tags.Count > 0)
                         {
@@ -121,16 +114,26 @@
                 </li>
             }
         </ul>
-        @if (Visible.Count > 400)
+        @if (_visible.Count > MaxShown)
         {
-            <p class="global-note">Showing the first 400. Narrow the search to see the rest.</p>
+            <p class="global-note">Showing the first @MaxShown. Narrow the search to see the rest.</p>
         }
     }
 </main>
 
 @code {
+    private const int MaxShown = 400;
+
+    /// <summary>A source link, built once per load.</summary>
+    private sealed record SourceLink(string Label, string? Url);
+
+    /// <summary>One lesson with everything a render needs (HTML, first three sources, search text) built once per load.</summary>
+    private sealed record Row(GlobalLessonDto Lesson, MarkupString Html, List<SourceLink> Sources, int More, string Haystack);
+
     private GlobalLessonsFileDto? _file;
-    private Dictionary<string, string> _slugs = new(StringComparer.OrdinalIgnoreCase);
+    private DateTimeOffset? _generated;
+    private List<Row> _rows = [];
+    private List<Row> _visible = [];
     private bool _loading = true;
     private string? _error;
     private string _search = "";
@@ -138,38 +141,31 @@
     private bool _traps = true;
     private bool _rules;
     private bool _sharedOnly;
+    private int _trapCount;
+    private int _ruleCount;
+    private int _sharedCount;
     private readonly HashSet<string> _selectedTags = new(StringComparer.Ordinal);
 
-    private List<(string Repo, int Count)> _repos = [];
+    private List<Choice> _repoChoices = [];
     private List<(string Tag, int Count)> _tags = [];
 
-    private List<GlobalLessonDto> Visible
+    /// <summary>The filter, run once per change of an input (not per render).</summary>
+    private void Refilter()
     {
-        get
-        {
-            if (_file is null)
-                return [];
+        IEnumerable<Row> rows = _rows
+            .Where(r => (r.Lesson.Kind == "trap" && _traps) || (r.Lesson.Kind == "rule" && _rules) || (r.Lesson.Kind is not ("trap" or "rule") && (_traps || _rules)));
+        if (_sharedOnly)
+            rows = rows.Where(r => r.Lesson.Repos.Count > 1);
+        if (_repo.Length > 0)
+            rows = rows.Where(r => r.Lesson.Repos.Contains(_repo));
+        if (_selectedTags.Count > 0)
+            rows = rows.Where(r => _selectedTags.All(t => r.Lesson.Tags.Contains(t)));
 
-            IEnumerable<GlobalLessonDto> lessons = _file.Lessons
-                .Where(l => (l.Kind == "trap" && _traps) || (l.Kind == "rule" && _rules) || (l.Kind is not ("trap" or "rule") && (_traps || _rules)));
-            if (_sharedOnly)
-                lessons = lessons.Where(l => l.Repos.Count > 1);
-            if (_repo.Length > 0)
-                lessons = lessons.Where(l => l.Repos.Contains(_repo));
-            if (_selectedTags.Count > 0)
-                lessons = lessons.Where(l => _selectedTags.All(t => l.Tags.Contains(t)));
+        var words = _search.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length > 0)
+            rows = rows.Where(r => words.All(w => r.Haystack.Contains(w, StringComparison.OrdinalIgnoreCase)));
 
-            if (!string.IsNullOrWhiteSpace(_search))
-            {
-                var words = _search.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                lessons = lessons.Where(l => words.All(w =>
-                    l.Text.Contains(w, StringComparison.OrdinalIgnoreCase)
-                    || (l.Heading ?? "").Contains(w, StringComparison.OrdinalIgnoreCase)
-                    || l.Repos.Any(r => r.Contains(w, StringComparison.OrdinalIgnoreCase))));
-            }
-
-            return lessons.ToList();
-        }
+        _visible = rows.ToList();
     }
 
     /// <summary>The lesson's sources, or its own file and line for manual entries and older snapshots.</summary>
@@ -184,33 +180,27 @@
         return slash < 0 ? file : file[(slash + 1)..];
     }
 
-    private string? FileUrl(GlobalLessonSourceDto source)
+    private static Row ToRow(GlobalLessonDto lesson, IReadOnlyDictionary<string, GlobalGitDto> git)
     {
-        var repo = source.Repo.Length > 0 ? source.Repo : GlobalFormat.RepoOf(source.File!);
-        if (!_slugs.TryGetValue(repo, out var slug))
-            return null;
-        var line = source.Line > 0 ? $"#L{source.Line}" : "";
-        return $"https://github.com/{slug}/blob/HEAD/{InRepo(source.File!)}{line}";
-    }
-
-    /// <summary>GLOBAL's inline markdown: `code` and **bold**; links keep only their text. Escaped first.</summary>
-    public static string Inline(string text)
-    {
-        var html = System.Net.WebUtility.HtmlEncode(text);
-        html = Regex.Replace(html, @"`([^`]+)`", "<code>$1</code>");
-        html = Regex.Replace(html, @"\*\*([^*]+)\*\*", "<strong>$1</strong>");
-        html = Regex.Replace(html, @"\[([^\]]+)\]\([^)]+\)", "$1");
-        return html;
+        var sources = Sources(lesson);
+        var links = sources.Take(3).Select(source =>
+        {
+            var repo = source.Repo.Length > 0 ? source.Repo : GlobalFormat.RepoOf(source.File!);
+            var url = git.TryGetValue(repo, out var g) ? GlobalFormat.GitHubPath(g.Remote, g.Slug, source.File) : null;
+            if (url is not null && source.Line > 0)
+                url += $"#L{source.Line}";
+            return new SourceLink($"{InRepo(source.File!)}:{source.Line}", url);
+        }).ToList();
+        var haystack = string.Join('\n', [lesson.Text, lesson.Heading ?? "", .. lesson.Repos]);
+        return new Row(lesson, new MarkupString(GlobalMarkdown.Inline(lesson.Text)), links, Math.Max(0, sources.Count - 3), haystack);
     }
 
     private void ToggleTag(string tag)
     {
         if (!_selectedTags.Add(tag))
             _selectedTags.Remove(tag);
+        Refilter();
     }
-
-    private IEnumerable<Choice> RepoChoices =>
-        _repos.Select(r => new Choice(r.Repo, $"{r.Repo} ({r.Count})")).Prepend(new Choice("", "All repos"));
 
     private void ReadHash()
     {
@@ -250,23 +240,21 @@
             var lessons = Api.GetGlobalLessonsAsync(cts.Token);
             var fleet = Api.GetGlobalFleetAsync(cts.Token);
             _file = await lessons;
-            foreach (var repo in (await fleet)?.Repos ?? [])
-            {
-                var slug = repo.Git.Slug is { Length: > 0 } s
-                    ? s
-                    : repo.Git.Remote?.Trim().TrimEnd('/')
-                        .Replace("https://github.com/", "", StringComparison.OrdinalIgnoreCase)
-                        .Replace(".git", "", StringComparison.OrdinalIgnoreCase);
-                if (!string.IsNullOrEmpty(slug) && !slug.Contains("://", StringComparison.Ordinal))
-                    _slugs[repo.Name] = slug;
-            }
+            var repos = await fleet;
+            _generated = repos?.Generated;
+            var git = (repos?.Repos ?? []).ToDictionary(r => r.Name, r => r.Git, StringComparer.OrdinalIgnoreCase);
 
             var lessonsList = _file?.Lessons ?? [];
-            _repos = lessonsList
+            _rows = lessonsList.Select(l => ToRow(l, git)).ToList();
+            _trapCount = lessonsList.Count(l => l.Kind == "trap");
+            _ruleCount = lessonsList.Count(l => l.Kind == "rule");
+            _sharedCount = lessonsList.Count(l => l.Repos.Count > 1);
+            _repoChoices = lessonsList
                 .SelectMany(l => l.Repos)
                 .GroupBy(r => r, StringComparer.OrdinalIgnoreCase)
-                .Select(g => (g.Key, g.Count()))
-                .OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(g => new Choice(g.Key, $"{g.Key} ({g.Count()})"))
+                .Prepend(new Choice("", "All repos"))
                 .ToList();
             _tags = lessonsList
                 .SelectMany(l => l.Tags)
@@ -274,6 +262,7 @@
                 .Select(g => (g.Key, g.Count()))
                 .OrderBy(x => x.Key, StringComparer.Ordinal)
                 .ToList();
+            Refilter();
         }
         catch (Exception ex)
         {

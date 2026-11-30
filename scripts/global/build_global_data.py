@@ -4,6 +4,7 @@ The GLOBAL station used to generate static HTML from these crawls. The pages now
 PoPunkouterSoftware (Blazor, behind Microsoft sign-in), so this script produces data only:
 
   App_Data/global/fleet.json                  crawl of every repo (collect_fleet.py)
+  App_Data/global/showroom/*.webp             small showroom pictures (showroom_thumbs.py)
   App_Data/global/history/station_timeline.jsonl
   App_Data/global/lessons.json                (harvest_lessons.py)
   App_Data/global/rl_facts.json               (collect_rl_facts.py)
@@ -325,7 +326,7 @@ def build_benchmark() -> Path | None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Refresh the GLOBAL data snapshot the app serves.")
-    steps = ["fleet", "lessons", "rl", "unite", "queue", "standards", "benchmark", "reports"]
+    steps = ["fleet", "thumbs", "lessons", "rl", "unite", "queue", "standards", "benchmark", "reports"]
     parser.add_argument("--only", choices=steps, help="run a single step")
     parser.add_argument("--no-gh", action="store_true", help="skip GitHub CI lookups (offline / rate limited)")
     args = parser.parse_args()
@@ -335,6 +336,8 @@ def main() -> int:
 
     if only in (None, "fleet"):
         _run("collect_fleet.py", *(["--no-gh"] if args.no_gh else []))
+    if only in (None, "fleet", "thumbs"):
+        _run("showroom_thumbs.py")
     if only in (None, "lessons"):
         _run("harvest_lessons.py")
     if only in (None, "rl"):

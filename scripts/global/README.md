@@ -7,7 +7,7 @@ crawlers here produce **data only**: one JSON snapshot the app reads.
 ```
 python scripts/global/build_global_data.py              # everything
 python scripts/global/build_global_data.py --no-gh      # skip the GitHub CI lookups
-python scripts/global/build_global_data.py --only fleet # one step: fleet | lessons | rl | unite
+python scripts/global/build_global_data.py --only fleet # one step: fleet | thumbs | lessons | rl | unite
 ```
 
 Then reload `/global` — the API re-reads a file when its timestamp changes, so no restart is needed.
@@ -17,6 +17,7 @@ Then reload `/global` — the API re-reads a file when its timestamp changes, so
 | Step | Script | Output (under `src/PoPunkouterSoftware.Api/App_Data/global/`) | Served by |
 | --- | --- | --- | --- |
 | `fleet` | `collect_fleet.py` | `fleet.json`, `history/station_timeline.jsonl` | `/api/global/fleet`, `/api/global/briefing`, `/api/global/vault`, `/api/global/readiness`, `/api/global/showroom`, `/api/global/disk` |
+| `thumbs` (also after `fleet`) | `showroom_thumbs.py` (needs Pillow) | `showroom/*.webp` (320x180 hero per repo, 112x72 thumbnail per capture, content-hashed names) and `pushed` / `lfs` / `thumb` / `hero` on each showcase item in `fleet.json` | `/api/global/showroom/{name}` (immutable cache) |
 | `lessons` | `harvest_lessons.py` | `lessons.json` | `/api/global/lessons` |
 | `rl` | `collect_rl_facts.py`, `record_rl_history.py` | `rl_facts.json`, `rl/rl_timeline.jsonl` | `/api/global/rl` |
 | `unite` | `build_global_data.py` (inline) | `unite.json` | `/api/global/unite` |

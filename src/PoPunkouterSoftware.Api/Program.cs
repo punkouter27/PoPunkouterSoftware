@@ -294,6 +294,7 @@ try
     app.MapPortfolioEndpoints();
     app.MapSignInEndpoints();
     app.MapGlobalEndpoints();
+    app.MapGlobalShowroomEndpoints();
     app.MapVisitEndpoints();
     app.MapHub<RefreshHub>("/hubs/refresh").RequireAuthorization();
 

@@ -8,24 +8,17 @@
 
 @* GLOBAL's showroom wall: the newest GIFs and screenshots of every repo, newest capture first,
    each card a hero picture plus a thumbnail strip, opening into a lightbox that pages through
-   that repo's reel. The pictures load straight from the (public) repos on GitHub — nothing is
-   copied into this app — so a capture that was never pushed does not appear. A picture that
-   will not load falls back from raw.githubusercontent.com to media.githubusercontent.com (Git
-   LFS), then to a quiet placeholder. *@
+   that repo's reel. The wall shows the small WebP copies the crawler made
+   (scripts/global/showroom_thumbs.py: ~135 KB for the whole wall instead of ~77 MB of originals);
+   only the lightbox loads the original from GitHub. Captures the crawl found unpushed are left out. *@
 <main id="main-content" class="app-page global-page" tabindex="-1">
     <GlobalTabs />
     <header class="global-head">
         <div>
             <h1>Showroom</h1>
-            <p class="app-note">
-                The newest GIFs and screenshots from every repo's <code>SCREENSHOTS/</code> folder, most recent capture first.
-                Click a picture to page through that app's reel. Only captures pushed to GitHub appear.
-            </p>
+            <p class="app-note">Each repo's newest <code>SCREENSHOTS/</code> captures; only captures pushed to GitHub appear.</p>
         </div>
-        @if (_fleet?.Generated is { } generated)
-        {
-            <span class="global-stamp">Crawled @GlobalFormat.Ago(generated)</span>
-        }
+        <span class="global-stamp">@GlobalFormat.Crawled(_generated)</span>
     </header>
 
     @if (_loading)
@@ -38,7 +31,7 @@
     }
     else if (_cards.Count == 0)
     {
-        <EmptyState>No crawl yet.</EmptyState>
+        <EmptyState>No crawl yet. Run <code>python scripts/global/build_global_data.py --only fleet</code>.</EmptyState>
     }
     else
     {
@@ -46,21 +39,21 @@
             @foreach (var filter in Filters)
             {
                 var key = filter.Key;
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_filter == key ? "is-on" : null)}")" aria-pressed="@(_filter == key ? "true" : "false")"
-                        Click="() => _filter = key">@filter.Label</RadzenButton>
+                <FilterChip On="@(_filter == key)" Click="() => SetFilter(key)">@filter.Label</FilterChip>
             }
-            <span class="global-count">@Visible.Count() of @_cards.Count</span>
+            <span class="global-count">@_visible.Count of @_cards.Count</span>
         </div>
 
         <div class="sr-wall">
-            @foreach (var card in Visible)
+            @foreach (var card in _visible)
             {
                 var current = card;
-                <article class="sr-card" aria-label="@card.Name">
+                <article class="global-card sr-card" aria-label="@card.Name">
                     @if (card.Media.Count > 0)
                     {
+                        var first = card.Media[0];
                         <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain sr-hero" aria-label="@($"Open {card.Name}'s reel ({card.Media.Count} captures)")" Click="() => Open(current, 0)">
-                            <ShowroomImage Url="@card.Media[0].Url" FallbackUrl="@card.Media[0].FallbackUrl" Alt="@($"{card.Name}: {card.Media[0].File}")" />
+                            <ShowroomImage Url="@(first.Hero ?? first.Url)" FallbackUrl="@(first.Hero is null ? first.FallbackUrl : null)" Alt="@($"{card.Name}: {first.File}")" />
                         </RadzenButton>
                     }
                     else
@@ -68,24 +61,21 @@
                         <div class="sr-hero is-empty"><span>no screenshots yet</span></div>
                     }
                     <div class="sr-meta">
-                        <div class="sr-title">
+                        <div class="global-title-row sr-title">
                             <strong>@card.Name</strong>
-                            <span class="global-tag">@card.KindLabel</span>
+                            <span class="global-tag">@GlobalFormat.KindLabel(card.Kind)</span>
                         </div>
                         <div class="sr-badges">
                             @if (card.Stack is { Length: > 0 })
                             {
-                                <SeverityBadge Tone="StatusTone.Info" Text="@($"{card.Stack}")" />
+                                <SeverityBadge Tone="StatusTone.Info" Text="@card.Stack" />
                             }
-                            @if (card.Stage is { Length: > 0 })
+                            <StageBadge Stage="@card.Stage" />
+                            @if (GlobalFormat.CiFailing(card.Ci))
                             {
-                                <SeverityBadge Tone="StatusTone.Muted" Text="@($"{card.Stage}")" />
+                                <CiBadge Conclusion="@card.Ci" />
                             }
-                            @if (card.CiFailing)
-                            {
-                                <SeverityBadge Tone="StatusTone.Bad" Text="CI failing" />
-                            }
-                            <span class="global-count">@card.Count capture@(card.Count == 1 ? "" : "s")@(card.Newest is { } newest ? $" · newest {GlobalFormat.Ago(newest)}" : "")</span>
+                            <span class="global-count">@card.CountLine</span>
                         </div>
                         @if (card.Live is { Length: > 0 } live)
                         {
@@ -100,7 +90,7 @@
                                 var index = i;
                                 var item = card.Media[i];
                                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain sr-thumb" aria-label="@($"Open {item.File}")" Click="() => Open(current, index)">
-                                    <ShowroomImage Url="@item.Url" FallbackUrl="@item.FallbackUrl" Alt="" />
+                                    <ShowroomImage Url="@(item.Thumb ?? item.Url)" FallbackUrl="@(item.Thumb is null ? item.FallbackUrl : null)" Alt="" />
                                 </RadzenButton>
                             }
                         </div>
@@ -119,9 +109,9 @@
                 <ShowroomImage @key="item.Url" Url="@item.Url" FallbackUrl="@item.FallbackUrl" Alt="@($"{reel.Name}: {item.File}")" Large="true" />
                 <div class="sr-caption">@reel.Name — @item.File (@(_index + 1)/@reel.Media.Count, @item.Kb.ToString("0") KB)</div>
                 <div class="sr-nav">
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="Prev">← Prev</RadzenButton>
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="Close">Close</RadzenButton>
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="Next">Next →</RadzenButton>
+                    <FilterChip Click="Prev">← Prev</FilterChip>
+                    <FilterChip Click="Close">Close</FilterChip>
+                    <FilterChip Click="Next">Next →</FilterChip>
                     <a class="global-chip" href="@item.GitHub" target="_blank" rel="noopener noreferrer">On GitHub ↗</a>
                 </div>
             </div>
@@ -132,10 +122,12 @@
 @code {
     private sealed record Filter(string Key, string Label);
 
-    private sealed record Shot(string File, string Url, string? FallbackUrl, string GitHub, double Kb, bool IsGif);
+    /// <summary>One capture: Thumb/Hero are the crawler's small copies, Url (+ FallbackUrl) the original on GitHub.</summary>
+    private sealed record Shot(string File, string? Thumb, string? Hero, string Url, string? FallbackUrl, string GitHub, double Kb, bool IsGif);
 
-    private sealed record Card(string Name, string Kind, string KindLabel, bool IsRl, string? Stack, string? Stage, bool CiFailing,
-        string? Live, int Count, DateTimeOffset? Newest, List<Shot> Media);
+    /// <summary>A wall card, built once per load (stage, CI and the count line included), so a render only reads it.</summary>
+    private sealed record Card(string Name, string Kind, bool IsRl, string? Stack, string? Stage, string? Ci,
+        string? Live, string CountLine, DateTimeOffset? Newest, bool HasGif, List<Shot> Media);
 
     private static readonly Filter[] Filters =
     [
@@ -149,8 +141,9 @@
         new("live", "Live URL"),
     ];
 
-    private GlobalFleetDto? _fleet;
+    private DateTimeOffset? _generated;
     private List<Card> _cards = [];
+    private List<Card> _visible = [];
     private bool _loading = true;
     private string? _error;
     private string _filter = "all";
@@ -159,39 +152,18 @@
     private ElementReference _lightbox;
     private bool _focusLightbox;
 
-    private IEnumerable<Card> Visible => _cards.Where(c => _filter switch
+    private void SetFilter(string key)
     {
-        "rl" => c.IsRl,
-        "apps" => !c.IsRl,
-        "unity" or "unreal" or "blazor" => c.Kind == _filter,
-        "gif" => c.Media.Any(m => m.IsGif),
-        "live" => c.Live is { Length: > 0 },
-        _ => true,
-    });
-
-    private static string KindLabel(string? kind) => kind switch
-    {
-        "unity" => "Unity",
-        "unreal" => "Unreal",
-        "blazor" => "Blazor",
-        "dotnet" => ".NET",
-        "python" => "Python",
-        "web" => "Web",
-        "folder" => "Folder",
-        _ => kind ?? "Other",
-    };
-
-    /// <summary>owner/repo from the repo's slug or its GitHub remote, or null for a repo that is not on GitHub.</summary>
-    private static string? Slug(GlobalGitDto git)
-    {
-        if (git.Slug is { Length: > 0 } slug)
-            return slug;
-        var remote = git.Remote?.Trim();
-        const string prefix = "https://github.com/";
-        if (remote is null || !remote.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            return null;
-        var path = remote[prefix.Length..].TrimEnd('/');
-        return path.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? path[..^4] : path;
+        _filter = key;
+        _visible = _cards.Where(c => key switch
+        {
+            "rl" => c.IsRl,
+            "apps" => !c.IsRl,
+            "unity" or "unreal" or "blazor" => c.Kind == key,
+            "gif" => c.HasGif,
+            "live" => c.Live is { Length: > 0 },
+            _ => true,
+        }).ToList();
     }
 
     /// <summary>The capture's path inside its repo, each segment URL-escaped (the crawler writes workspace-relative paths).</summary>
@@ -201,20 +173,31 @@
         return string.Join('/', inRepo.Split('/').Select(Uri.EscapeDataString));
     }
 
+    private static string? Picture(string? name) =>
+        name is { Length: > 0 } ? $"/api/global/showroom/{Uri.EscapeDataString(name)}" : null;
+
     private static Card ToCard(GlobalRepoDto repo, string? stage)
     {
-        var slug = Slug(repo.Git);
+        var slug = GlobalFormat.Slug(repo.Git.Remote, repo.Git.Slug);
         var branch = Uri.EscapeDataString(repo.Git.Branch is { Length: > 0 } b ? b : "HEAD");
         var shots = new List<Shot>();
         if (slug is not null)
         {
-            foreach (var item in repo.Media.Showcase.OrderByDescending(m => m.Mtime))
+            // A capture the crawl found unpushed is left out: GitHub would only answer 404 for it.
+            foreach (var item in repo.Media.Showcase.Where(m => m.Pushed != false).OrderByDescending(m => m.Mtime))
             {
                 var path = PathInRepo(repo.Name, item.Rel);
+                var raw = $"https://raw.githubusercontent.com/{slug}/{branch}/{path}";
+                var lfs = $"https://media.githubusercontent.com/media/{slug}/{branch}/{path}";
+                // When the crawl knows what is pushed it also knows raw from LFS: one address. Only an
+                // older crawl (or a repo without an upstream) tries raw, then LFS.
+                var tryBoth = item.Pushed is null && !item.Lfs;
                 shots.Add(new Shot(
                     item.Rel.Split('/').Last(),
-                    $"https://raw.githubusercontent.com/{slug}/{branch}/{path}",
-                    $"https://media.githubusercontent.com/media/{slug}/{branch}/{path}",
+                    Picture(item.Thumb),
+                    Picture(item.Hero),
+                    item.Lfs ? lfs : raw,
+                    tryBoth ? lfs : null,
                     $"https://github.com/{slug}/blob/{branch}/{path}",
                     item.Kb,
                     string.Equals(item.Ext, ".gif", StringComparison.OrdinalIgnoreCase)));
@@ -222,9 +205,11 @@
         }
 
         var newest = repo.Media.Showcase.Count > 0 ? repo.Media.Showcase.Max(m => m.Mtime) : (long?)null;
-        return new Card(repo.Name, repo.Kind, KindLabel(repo.Kind), repo.IsRl, repo.RlStack, stage,
-            string.Equals(repo.Ci.LatestRun?.Conclusion, "failure", StringComparison.OrdinalIgnoreCase),
-            repo.Docs.LiveUrl, repo.Media.Count, newest is { } t ? DateTimeOffset.FromUnixTimeSeconds(t) : null, shots);
+        var newestAt = newest is { } t ? DateTimeOffset.FromUnixTimeSeconds(t) : (DateTimeOffset?)null;
+        var count = repo.Media.Count;
+        var countLine = $"{count} capture{(count == 1 ? "" : "s")}{(newestAt is { } at ? $" · newest {GlobalFormat.Ago(at)}" : "")}";
+        return new Card(repo.Name, repo.Kind, repo.IsRl, repo.RlStack, stage, repo.Ci.LatestRun?.Conclusion,
+            repo.Docs.LiveUrl, countLine, newestAt, shots.Any(m => m.IsGif), shots);
     }
 
     private void Open(Card card, int index)
@@ -290,7 +275,8 @@
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var fleetTask = Api.GetGlobalFleetAsync(cts.Token);
             var boardTask = Api.GetGlobalReadinessAsync(cts.Token);
-            _fleet = await fleetTask;
+            var fleet = await fleetTask;
+            _generated = fleet?.Generated;
             GlobalReadinessDto? board = null;
             try
             {
@@ -302,12 +288,13 @@
             }
 
             var stages = board?.Apps.ToDictionary(a => a.Name, a => a.Effective, StringComparer.OrdinalIgnoreCase) ?? [];
-            _cards = (_fleet?.Repos ?? [])
+            _cards = (fleet?.Repos ?? [])
                 .Where(r => r.Git.IsGit)
                 .Select(r => ToCard(r, stages.GetValueOrDefault(r.Name)))
                 .OrderByDescending(c => c.Newest ?? DateTimeOffset.MinValue)
                 .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
+            SetFilter(_filter);
         }
         catch (Exception ex)
         {

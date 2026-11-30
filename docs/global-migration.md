@@ -44,7 +44,7 @@ pages shows a row of views under it; every page keeps its own URL, so old links 
 | Brains | Brain vault `/global/vault` | Every `.onnx` grouped by socket (obs → action), starred brains, every MJCF body |
 | | Bodies & rules `/global/unite` | The 6 UNITE prefabs, the document list, and the rules |
 | Apps | Ship board `/global/readiness` | Prototype → Shipped, six-point checklist, suggested stage with a reason |
-| | Showroom `/global/showroom` | Newest captures per repo (linked on GitHub, never copied) and live URLs |
+| | Showroom `/global/showroom` | Newest captures per repo as small WebP thumbnails made at crawl time (`showroom_thumbs.py`, `/api/global/showroom/{name}`); the lightbox opens the original on GitHub |
 | Reference | Standards `/global/standards` | The Blazor and RL standards, the portability contract and the saved prompts |
 | | Lessons `/global/lessons` | Traps and rules harvested from every repo's docs, with search, repo and kind filters |
 | | New idea `/global/incubator` | Five questions → which repo to start from, brains to bring, clone command |

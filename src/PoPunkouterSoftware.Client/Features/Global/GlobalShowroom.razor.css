@@ -9,9 +9,6 @@
     flex-direction: column;
     min-width: 0;
     overflow: hidden;
-    background: var(--po-surface);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
 }
 
 ::deep .rz-button.sr-hero,
@@ -55,17 +52,7 @@
 }
 
 .sr-title {
-    display: flex;
     justify-content: space-between;
-    align-items: center;
-    gap: var(--po-space-2);
-    min-width: 0;
-}
-
-.sr-title strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .sr-badges {

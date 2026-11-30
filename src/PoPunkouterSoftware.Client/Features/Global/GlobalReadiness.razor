@@ -21,10 +21,7 @@
     <header class="global-head">
         <div>
             <h1>Ship board</h1>
-            <p class="app-note">
-                Where every app stands, from Prototype to Shipped. Until you set a stage, the board suggests one from what it can see:
-                live URL, CI, checklist and captures. Click a checklist item to cycle it through unknown, yes and no.
-            </p>
+            <p class="app-note">Where every app stands; until you pick a stage, the board suggests one from the checklist, live URL, CI and captures.</p>
         </div>
     </header>
 
@@ -44,26 +41,49 @@
     {
         <LocalHelperBar OnChanged="StateHasChanged" />
 
-        <div class="global-toolbar" role="group" aria-label="Filter and save">
-            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_filter == "all" ? "is-on" : null)}")" aria-pressed="@Pressed("all")" Click='() => _filter = "all"'>All (@_board.Apps.Count)</RadzenButton>
-            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_filter == "rl" ? "is-on" : null)}")" aria-pressed="@Pressed("rl")" Click='() => _filter = "rl"'>RL games</RadzenButton>
-            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_filter == "apps" ? "is-on" : null)}")" aria-pressed="@Pressed("apps")" Click='() => _filter = "apps"'>Apps &amp; tools</RadzenButton>
-            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="CopyJson">Copy JSON</RadzenButton>
-            @if (Helper.IsConnected)
+        <h2>Closest to shipping</h2>
+        <ol class="global-card rb-closest">
+            @foreach (var (app, row) in _closest)
             {
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="Save">Save to config</RadzenButton>
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || !_savedOnPc)" Click="Push"
-                        title="@(_savedOnPc ? "Commit and push readiness.json (no crawl)" : "Save to config first")">Push to the live site</RadzenButton>
+                <li>
+                    <strong>@app.Name</strong>
+                    <StageBadge Stage="@row.Effective" />
+                    <span class="global-count">@row.Done/@app.Total checklist</span>
+                    @if (_edits[app.Name].Notes is { Length: > 0 } notes)
+                    {
+                        <span class="global-note">@notes</span>
+                    }
+                </li>
             }
-            @if (_dirty)
-            {
-                <SeverityBadge Tone="StatusTone.Warn" Text="unsaved changes" role="status" />
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="Discard">Discard my edits</RadzenButton>
-            }
-            else if (_savedOnPc)
-            {
-                <SeverityBadge Tone="StatusTone.Good" Text="saved on the PC" role="status" />
-            }
+        </ol>
+
+        <div class="rb-bar">
+            <div class="global-toolbar rb-filters" role="group" aria-label="Filter the board">
+                <FilterChip On="@(_filter == "all")" Click='() => SetFilter("all")'>All (@_board.Apps.Count)</FilterChip>
+                <FilterChip On="@(_filter == "rl")" Click='() => SetFilter("rl")'>RL games</FilterChip>
+                <FilterChip On="@(_filter == "apps")" Click='() => SetFilter("apps")'>Apps &amp; tools</FilterChip>
+            </div>
+            <div class="global-toolbar rb-actions" role="group" aria-label="Save the board">
+                @if (_dirty)
+                {
+                    <SeverityBadge Tone="StatusTone.Warn" Text="unsaved changes" role="status" />
+                }
+                else if (_savedOnPc)
+                {
+                    <SeverityBadge Tone="StatusTone.Good" Text="saved on the PC" role="status" />
+                }
+                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain rb-action" Click="CopyJson">Copy JSON</RadzenButton>
+                @if (Helper.IsConnected)
+                {
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain rb-action" Disabled="@_busy" Click="Save">Save to config</RadzenButton>
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain rb-action" Disabled="@(_busy || !_savedOnPc)" Click="Push"
+                                  title="@(_savedOnPc ? "Commit and push readiness.json (no crawl)" : "Save to config first")">Push to the live site</RadzenButton>
+                }
+                @if (_dirty)
+                {
+                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain rb-action" Click="Discard">Discard my edits</RadzenButton>
+                }
+            </div>
         </div>
 
         @if (_output is not null)
@@ -74,22 +94,21 @@
         <div class="rb-board" role="region" aria-label="Ship board" tabindex="0">
             @foreach (var stage in GlobalReadinessRules.Stages)
             {
-                var apps = AppsIn(stage).ToList();
+                var apps = _columns.GetValueOrDefault(stage) ?? [];
                 <section class="rb-col" aria-label="@GlobalReadinessRules.Label(stage)">
                     <h2>@GlobalReadinessRules.Label(stage) <span>@apps.Count</span></h2>
                     @foreach (var app in apps)
                     {
                         var name = app.Name;
                         var edit = _edits[name];
-                        var done = Done(edit);
-                        var (suggested, why) = Suggest(app, edit);
-                        <article class="rb-app">
-                            <div class="rb-hd">
+                        var row = _rows[name];
+                        <article class="global-card rb-app">
+                            <div class="global-title-row rb-hd">
                                 <strong>@name</strong>
-                                <span class="global-tag">@app.Kind</span>
+                                <span class="global-tag">@GlobalFormat.KindLabel(app.Kind)</span>
                             </div>
-                            <div class="rb-progress" role="img" aria-label="@done of @app.Total checklist items done">
-                                <span style="width:@(app.Total == 0 ? 0 : done * 100 / app.Total)%"></span>
+                            <div class="rb-progress" role="img" aria-label="@row.Done of @app.Total checklist items done">
+                                <span style="width:@(app.Total == 0 ? 0 : row.Done * 100 / app.Total)%"></span>
                             </div>
                             <ul class="rb-checks">
                                 @foreach (var item in app.Checklist)
@@ -110,15 +129,15 @@
                                 {
                                     <a href="@live" target="_blank" rel="noopener noreferrer">live ↗</a>
                                 }
-                                <SeverityBadge Tone="@(app.Ci == "success" ? StatusTone.Good : app.Ci == "failure" ? StatusTone.Bad : StatusTone.Muted)" Text="@($"CI {(string.IsNullOrEmpty(app.Ci) ? "–" : app.Ci)}")" />
+                                <CiBadge Conclusion="@app.Ci" />
                             </div>
                             <RadzenLabel class="app-sr-only" Component="@($"stage-{name}")" Text="@($"Stage for {name}")" />
                             <RadzenDropDown TValue="string" Name="@($"stage-{name}")" class="global-select rb-select"
-                                            Data="@StageChoices(suggested)" TextProperty="Text" ValueProperty="Value"
+                                            Data="@row.Choices" TextProperty="Text" ValueProperty="Value"
                                             Value="@(edit.Stage ?? "")" Change="@(v => SetStage(name, v as string))" />
                             @if (edit.Stage is null)
                             {
-                                <div class="rb-why">suggested: @why</div>
+                                <div class="rb-why">suggested: @row.Why</div>
                             }
                             <RadzenLabel class="app-sr-only" Component="@($"notes-{name}")" Text="@($"Notes for {name}")" />
                             <RadzenTextArea Name="@($"notes-{name}")" class="global-search rb-notes" Placeholder="notes / what's left"
@@ -128,19 +147,6 @@
                 </section>
             }
         </div>
-
-        <h2>Closest to shipping</h2>
-        <ol class="rb-closest">
-            @foreach (var (app, stage, done) in Closest)
-            {
-                <li>
-                    <strong>@app.Name</strong>
-                    <SeverityBadge Tone="StatusTone.Info" Text="@($"{GlobalReadinessRules.Label(stage)}")" />
-                    <span class="global-count">@done/@app.Total checklist</span>
-                    <span class="global-note">@(_edits[app.Name].Notes is { Length: > 0 } notes ? notes : Suggest(app, _edits[app.Name]).Why)</span>
-                </li>
-            }
-        </ol>
     }
 </main>
 
@@ -165,12 +171,18 @@
     private string? _output;
     private string _filter = "all";
 
-    private string Pressed(string key) => _filter == key ? "true" : "false";
+    /// <summary>What a card shows that depends on the edits; rebuilt by <see cref="Recompute"/>, never per render.</summary>
+    private sealed record Row(int Done, string Suggested, string Why, string Effective, IReadOnlyList<Choice> Choices);
+
+    private Dictionary<string, Row> _rows = new(StringComparer.Ordinal);
+    private Dictionary<string, List<GlobalReadinessAppDto>> _columns = new(StringComparer.Ordinal);
+    private List<(GlobalReadinessAppDto App, Row Row)> _closest = [];
 
     /// <summary>"Auto: (suggested)" first, then every stage.</summary>
-    private static IEnumerable<Choice> StageChoices(string suggested) =>
+    private static List<Choice> StageChoices(string suggested) =>
         GlobalReadinessRules.Stages.Select(s => new Choice(s, GlobalReadinessRules.Label(s)))
-            .Prepend(new Choice("", $"Auto: {GlobalReadinessRules.Label(suggested)}"));
+            .Prepend(new Choice("", $"Auto: {GlobalReadinessRules.Label(suggested)}"))
+            .ToList();
 
     private static string Word(bool? value) => value switch
     {
@@ -181,29 +193,56 @@
 
     private static int Done(Edit edit) => edit.Checklist.Values.Count(v => v == true);
 
-    private static (string Stage, string Why) Suggest(GlobalReadinessAppDto app, Edit edit) =>
-        GlobalReadinessRules.Suggest(Done(edit), app.Total, app.LiveUrl, app.Ci, app.MediaCount);
+    private void SetFilter(string key)
+    {
+        _filter = key;
+        Recompute();
+    }
 
-    private string Effective(GlobalReadinessAppDto app) => _edits[app.Name].Stage ?? Suggest(app, _edits[app.Name]).Stage;
-
-    private IEnumerable<GlobalReadinessAppDto> AppsIn(string stage) =>
-        (_board?.Apps ?? [])
-        .Where(a => Effective(a) == stage)
-        .Where(a => _filter switch
+    /// <summary>Suggestions, columns and the closest list, once per load, edit or filter change.</summary>
+    private void Recompute()
+    {
+        var apps = _board?.Apps ?? [];
+        _rows = apps.ToDictionary(a => a.Name, a =>
         {
-            "rl" => a.IsRl,
-            "apps" => !a.IsRl,
-            _ => true,
-        })
-        .OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase);
+            var edit = _edits[a.Name];
+            var done = Done(edit);
+            var (suggested, why) = GlobalReadinessRules.Suggest(done, a.Total, a.LiveUrl, a.Ci, a.MediaCount);
+            // Keep the dropdown's list instance while the suggestion stands, so it does not rebind.
+            var choices = _rows.TryGetValue(a.Name, out var old) && old.Suggested == suggested ? old.Choices : StageChoices(suggested);
+            return new Row(done, suggested, why, edit.Stage ?? suggested, choices);
+        }, StringComparer.Ordinal);
 
-    private IEnumerable<(GlobalReadinessAppDto App, string Stage, int Done)> Closest =>
-        (_board?.Apps ?? [])
-        .Select(a => (App: a, Stage: Effective(a), Done: Done(_edits[a.Name])))
-        .Where(x => x.Stage != "shipped")
-        .OrderByDescending(x => GlobalReadinessRules.Stages.ToList().IndexOf(x.Stage) * 2 + x.Done)
-        .ThenBy(x => x.App.Name, StringComparer.OrdinalIgnoreCase)
-        .Take(8);
+        _columns = apps
+            .Where(a => _filter switch
+            {
+                "rl" => a.IsRl,
+                "apps" => !a.IsRl,
+                _ => true,
+            })
+            .OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(a => _rows[a.Name].Effective)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+
+        _closest = apps
+            .Select(a => (App: a, Row: _rows[a.Name]))
+            .Where(x => x.Row.Effective != "shipped")
+            .OrderByDescending(x => Rank(x.Row.Effective) * 2 + x.Row.Done)
+            .ThenBy(x => x.App.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(8)
+            .ToList();
+    }
+
+    private static int Rank(string stage)
+    {
+        for (var i = 0; i < GlobalReadinessRules.Stages.Count; i++)
+        {
+            if (GlobalReadinessRules.Stages[i] == stage)
+                return i;
+        }
+
+        return -1;
+    }
 
     // ─── editing ───────────────────────────────────────────────────────────────
 
@@ -233,6 +272,7 @@
 
     private async Task Persist()
     {
+        Recompute();
         _dirty = !Same(_edits, _baseline);
         _savedOnPc = false;
         try
@@ -252,6 +292,7 @@
     {
         _edits = Clone(_baseline);
         _dirty = false;
+        Recompute();
         try
         {
             await JS.InvokeVoidAsync("localStorage.removeItem", StorageKey);
@@ -327,6 +368,8 @@
                 _baseline = Clone(_edits);
                 _dirty = false;
                 _savedOnPc = true;
+                // readiness.json changed on the PC: later /api/global reads must not reuse this session's copy.
+                Api.InvalidateGlobal();
             }
         }
         finally
@@ -356,6 +399,8 @@
                 if (status.Done != false)
                     break;
             }
+
+            Api.InvalidateGlobal();
         }
         finally
         {
@@ -387,6 +432,7 @@
             }, StringComparer.Ordinal);
             _edits = Clone(_baseline);
             await RestoreLocal();
+            Recompute();
         }
         catch (Exception ex)
         {

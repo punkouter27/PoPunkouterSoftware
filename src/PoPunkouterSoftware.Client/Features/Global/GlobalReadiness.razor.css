@@ -18,12 +18,31 @@
     .rb-board { grid-template-columns: repeat(5, 240px); }
 }
 
+/* Filters on the left, the save actions on the right with a rule between them, so a filter chip is
+   never mistaken for Save or Push. */
+.rb-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--po-space-3);
+}
+
+.rb-actions {
+    padding-left: var(--po-space-3);
+    border-left: 1px solid var(--po-border);
+}
+
+::deep .rz-button.rb-action {
+    padding: 4px 12px;
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-sm);
+    font-size: var(--po-text-sm);
+}
+
 .rb-col {
     min-height: 200px;
-    padding: var(--po-space-2);
-    background: var(--po-surface-2);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
+    padding: var(--po-space-2) 0;
 }
 
 .rb-col h2 {
@@ -39,24 +58,11 @@
 .rb-app {
     margin-bottom: var(--po-space-2);
     padding: 8px 9px;
-    background: var(--po-surface);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius-sm);
     font-size: var(--po-text-sm);
 }
 
 .rb-hd {
-    display: flex;
     justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-}
-
-.rb-hd strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .rb-progress {
@@ -153,9 +159,6 @@
 .rb-closest {
     margin: 0;
     padding: var(--po-space-2) var(--po-space-3) var(--po-space-2) 2.2em;
-    background: var(--po-surface);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
 }
 
 .rb-closest li {
