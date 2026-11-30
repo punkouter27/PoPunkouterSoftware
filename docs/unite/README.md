@@ -286,12 +286,15 @@ ML-Agents, URLab or a MuJoCo version today.
 | [`tools/check_creatures.py`](./tools/check_creatures.py) | proves portability: foreign include, split fidelity, contract invariants |
 | [`tools/validate.py`](./tools/validate.py) | schema + invariant check over every creature contract |
 | [`tools/verify_policy.py`](./tools/verify_policy.py) | **the export guard and sidecar writer (R10/R11)** — `--check` aborts on a non-conforming policy, `--write` writes the sidecar, `--verify-sidecar` does the runtime check, `--selftest` tests itself |
+| [`tools/emit_contract.py`](./tools/emit_contract.py) + [`contracts-lock.schema.json`](./contracts-lock.schema.json) | **the code & lockfile generator** (R26): emits canonical `contracts.lock.json` (`lock_version: 2`) and zero-allocation runtimes for Python, UE5 C++, Unity C#, and Browser JS (`--check`, `--selftest`) |
+| [`tools/unite_train.py`](./tools/unite_train.py) | **the reference R35–R42 PPO trainer**: 3-stage real-Earth curriculum, R38 rewards + `--task-reward`, `.pt` checkpoints + `--resume-from` fine-tuning, ONNX export + card + sidecar guard |
+| [`tools/unite_eval.py`](./tools/unite_eval.py) | **the certified 10-corner evaluator** (R40/R41): evaluates exported `.onnx` across all 10 envelope corners and stamps `<policy>.training.json` |
+| [`tools/morphology_descriptors.py`](./tools/morphology_descriptors.py) + [`docs/INTERFACE-V2.md`](./docs/INTERFACE-V2.md) | draft `interface_v2` spec (command socket + 8 continuous morphology descriptors + archetype sockets) |
 | [`tools/role_obs.py`](./tools/role_obs.py) | **the reference 131-float builder** and the per-creature `golden_role_obs.npz` every runtime must reproduce |
 | [`tools/role_env.py`](./tools/role_env.py) | one virtual env for every creature: 28 actions in, 131 observations out |
-| [`tools/role_ppo.py`](./tools/role_ppo.py) | a reference trainer on that interface; exports a conforming policy + sidecar |
+| [`tools/role_ppo.py`](./tools/role_ppo.py) | minimal interface-only PPO seed (for real-Earth training, use `unite_train.py`) |
 | [`tools/role_agent.py`](./tools/role_agent.py) | **the runtime**: load a conforming policy (refuse on mismatch, R14), run it on any creature, and build the R1's 31-slot `unitree_hg` command vector |
 | [`tools/check_cross_app.py`](./tools/check_cross_app.py) | **the verification**: interface identity, loadability on every creature, and whether each app can actually produce the 131 floats |
-| [`tools/verify_policy.py`](./tools/verify_policy.py) | the export guard + sidecar writer (R10/R11) |
 
 ```powershell
 # build every creature prefab (and creatures/INDEX.md)

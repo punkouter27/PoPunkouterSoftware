@@ -459,12 +459,16 @@ All under `PoPunkouterSoftware/docs/unite/` unless marked otherwise:
 | [`creatures/INDEX.md`](creatures/INDEX.md) | the creature library and mount snippet |
 | [`creatures/unitree_r1_a5/README.md`](creatures/unitree_r1_a5/README.md) | the hardware creature and its fidelity gaps |
 | [`tools/verify_policy.py`](tools/verify_policy.py) | the export guard + sidecar writer (R10/R11); `--check` aborts, `--write` writes, `--selftest` tests itself |
+| [`tools/emit_contract.py`](tools/emit_contract.py) + [`contracts-lock.schema.json`](contracts-lock.schema.json) | **the code & lockfile generator** (R26): emits canonical `contracts.lock.json` (`lock_version: 2`) and zero-allocation `build_obs` / `map_action` / `verify_sidecar` runtimes for Python, UE5 C++, Unity C#, and Browser JS (`--check` in CI) |
+| [`tools/unite_train.py`](tools/unite_train.py) | **the reference R35–R42 PPO trainer**: 3-stage real-Earth curriculum, all 10 R38 core rewards + pluggable `--task-reward`, `.pt` checkpoints + `--resume-from` fine-tuning (`parent_sha256`), ONNX export + card + sidecar guard |
+| [`tools/unite_eval.py`](tools/unite_eval.py) | **the certified 10-corner evaluator** (R40/R41): evaluates exported `.onnx` in ORT CPU across all 10 envelope corners and stamps `<policy>.training.json` (`--stamp-card`) |
 | [`tools/role_obs.py`](tools/role_obs.py) | **the reference 131-float builder** (R6/R8) and the per-creature goldens every other runtime must reproduce |
 | [`tools/role_env.py`](tools/role_env.py) | one virtual env for every creature: 28 actions in, 131 observations out, masked roles PD-held |
 | [`tools/role_agent.py`](tools/role_agent.py) | **the runtime**: sidecar refusal, any creature in MuJoCo, and the R1's 31-slot `unitree_hg` command vector (`--hardware`) |
 | [`tools/check_training.py`](tools/check_training.py) | **the training standard** (R35–R43): validates a training card and an app `world.json` against [`training-envelope.json`](training-envelope.json); `example` prints a card template |
 | [`tools/run_report.py`](tools/run_report.py) | **the run report** (R45): a plain-language before/after page per exported brain, published on the site |
-| [`tools/brains.py`](tools/brains.py) + [`brains.json`](brains.json) | **the shared brain store** (R44): publish, fetch, list, check; blobs in `stpobrains/brains`, the index in git |
+| [`tools/brains.py`](tools/brains.py) + [`brains.json`](brains.json) | **the shared brain store** (R44): publish (with optional `--checkpoint`, `--parent`, `--curriculum-stage`), fetch (`--with-checkpoint`), lineage, list, check; blobs in `stpobrains/brains`, the index in git |
+| [`docs/INTERFACE-V2.md`](docs/INTERFACE-V2.md) + [`tools/morphology_descriptors.py`](tools/morphology_descriptors.py) | draft `interface_v2` spec (hierarchical command socket, continuous 8-float morphology descriptors, archetype sockets, optional recurrent profile) |
 | [`docs/TRAINING-ENV.md`](docs/TRAINING-ENV.md) | the real-Earth training standard: envelope, env, reward, logs, eval, tiers, robot tier |
 | [`prompts/PROMPT-ProfileC.md`](prompts/PROMPT-ProfileC.md) | the *fleet-wide* CODECONSISTANT Profile C: scope gate (C0/C1/C2/N/A) + the fix pass (different job) |
 | [`../station/README.md`](../station/README.md) | the 10 cross-repo tools; `vault.html` lists every `.onnx` by socket |
@@ -504,10 +508,19 @@ cd PoPunkouterSoftware\docs\unite; uv run --no-project --with jsonschema python 
 
 # the shared brain store (R44): needs `az login` with blob access on stpobrains
 & $py PoPunkouterSoftware\docs\unite\tools\brains.py list
-& $py PoPunkouterSoftware\docs\unite\tools\brains.py publish <policy.onnx> --app <repo>     # sidecar-checked first
-& $py PoPunkouterSoftware\docs\unite\tools\brains.py fetch <name | sha prefix> --out <dir>   # hash + sidecar re-checked
+& $py PoPunkouterSoftware\docs\unite\tools\brains.py publish <policy.onnx> --app <repo> [--checkpoint latest.pt] [--parent <name|sha>] [--curriculum-stage full_earth]
+& $py PoPunkouterSoftware\docs\unite\tools\brains.py fetch <name | sha prefix> --out <dir> [--with-checkpoint]
+& $py PoPunkouterSoftware\docs\unite\tools\brains.py lineage <name | sha prefix>
 & $py PoPunkouterSoftware\docs\unite\tools\run_report.py <brain>.training.json --before <older>.training.json   # R45
 & $py PoPunkouterSoftware\docs\unite\tools\brains.py check --remote                         # index vs contracts and blobs
+& $py PoPunkouterSoftware\docs\unite\tools\brains.py --selftest
+
+# codegen, reference trainer, certified 10-corner eval, and v2 descriptors
+& $py PoPunkouterSoftware\docs\unite\tools\emit_contract.py --selftest
+& $py PoPunkouterSoftware\docs\unite\tools\emit_contract.py --creature <id> --emit-lock contracts.lock.json --emit-py out.py --emit-cpp out.h [--check]
+& $py PoPunkouterSoftware\docs\unite\tools\unite_train.py --creature <id> --skill stand --out runs/<run> [--resume-from parent/latest.pt] [--smoke]
+& $py PoPunkouterSoftware\docs\unite\tools\unite_eval.py <policy.onnx> --creature <id> --episodes 20 [--stamp-card]
+& $py PoPunkouterSoftware\docs\unite\tools\morphology_descriptors.py --selftest
 & $py PoPunkouterSoftware\docs\unite\tools\check_training.py world world.json              # R37
 & $py PoPunkouterSoftware\docs\unite\tools\check_training.py example --creature <id>       # card template
 & $py PoPunkouterSoftware\docs\unite\tools\check_training.py --selftest
