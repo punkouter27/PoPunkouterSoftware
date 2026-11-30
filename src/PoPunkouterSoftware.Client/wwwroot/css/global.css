@@ -468,10 +468,6 @@
 .global-tag.is-unite { background: var(--po-accent-soft); color: var(--po-accent); font-weight: 600; }
 .global-tag.is-not-unite { background: var(--po-surface-2); color: var(--po-text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
 
-/* UNITE definition on /global/unite */
-.global-unite-def ol { margin: var(--po-space-2) 0 0; padding-left: 1.4em; }
-.global-unite-def li { margin-bottom: 4px; }
-
 @media (max-width: 480px) {
     .global-tab { padding: 6px 8px; }
 }
@@ -515,7 +511,7 @@ a.global-chip { text-decoration: none; color: inherit; }
     background: var(--po-surface);
 }
 
-/* Hub: glossary */
+/* Glossary (Reference → Standards) */
 .global-glossary { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: var(--po-text-sm); }
 .global-glossary dt { font-weight: 600; }
 .global-glossary dd { margin: 0; color: var(--po-text-muted); }

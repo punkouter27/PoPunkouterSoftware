@@ -357,10 +357,19 @@ src/PoPunkouterSoftware.Api/App_Data/global/     committed, under the CONTENT ro
         │  GlobalDataStore (Infrastructure/Global) — timestamp-cached per file, degrades to empty
         ▼
 /api/global/*   (Features/Global/GlobalEndpoints.cs, RequireAuthorization)
+/api/global/showroom/{name}   (GlobalShowroomEndpoints.cs: crawl-time WebP thumbnails, immutable cache)
         ▼
-Client/Features/Global/*.razor   (/global, /fleet, /briefing, /vault, /showroom,
-                                  /readiness, /lessons, /disk, /rl, /unite, /incubator)
+PortfolioApiClient   one fetch per /api/global path per session (10 min), shared by every page;
+                     InvalidateGlobal() after a refresh, a ship-board save or push
+        ▼
+Client/Features/Global/*.razor   (/global, /fleet, /briefing, /vault, /showroom, /readiness,
+                                  /lessons, /disk, /rl, /reports, /unite, /incubator, /queue, /pc)
 ```
+
+The pages share one set of pieces instead of per-page copies: `GlobalFormat` (stamps, the
+"Crawled …" line, slugs, GitHub links, kind labels), `GlobalCi.IsFailing` (the one "CI failing"
+rule, used by the server counts and the client badges), `FilterChip`, `CiBadge`, `StageBadge`,
+and the `.global-card` style. The UNITE banner under the tabs shows on Run, RL and Brains only.
 
 Three details that are easy to get wrong:
 
