@@ -91,15 +91,25 @@ def build_unite() -> Path:
         rel = path.relative_to(sc.REPO).as_posix()
         documents.append({"path": rel, "name": path.name, "bytes": path.stat().st_size})
 
+    # The brain store index (R44, tools/brains.py publish): which brains are published, and which
+    # of them are portable. The UNITE page lists the ones that count; the vault tags each brain.
+    brains = [
+        {key: b.get(key) for key in ("name", "app", "creature", "skill", "status", "portable", "published")}
+        | {"file": next((f for f in b.get("files") or [] if f.endswith(".onnx")), None)}
+        for b in sc.load_json(UNITE / "brains.json", {}).get("brains", [])
+    ]
+
     payload = {
         "generated": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
         "rules": {"path": "docs/unite/RULES.md", "sha256": _sha16(rules_path) if rules_path.exists() else "",
                   "markdown": rules},
         "documents": documents,
         "creatures": creatures,
+        "brains": brains,
     }
     out = sc.write_json(sc.OUT / "unite.json", payload)
-    print(f"  wrote {out.relative_to(sc.REPO)} ({out.stat().st_size // 1024} KB, {len(creatures)} creatures)")
+    print(f"  wrote {out.relative_to(sc.REPO)} ({out.stat().st_size // 1024} KB, {len(creatures)} creatures, "
+          f"{len(brains)} published brains)")
     return out
 
 

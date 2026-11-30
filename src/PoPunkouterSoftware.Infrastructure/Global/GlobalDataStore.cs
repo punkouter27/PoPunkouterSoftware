@@ -119,6 +119,7 @@ public sealed partial class GlobalDataStore
         unite.Rules.Markdown ??= "";
         unite.Documents ??= [];
         unite.Creatures ??= [];
+        unite.Brains ??= [];
         foreach (var creature in unite.Creatures)
             creature.Files ??= [];
 
@@ -360,6 +361,7 @@ public sealed partial class GlobalDataStore
         var gold = Load(Path.Combine("config", "vault_gold.json"), GlobalCrawlerJsonContext.Default.GlobalVaultGoldFileDto,
             static () => new GlobalVaultGoldFileDto()).Gold ?? [];
 
+        var published = LoadUnite().Brains;
         var brains = new List<GlobalVaultBrainDto>();
         var models = new List<GlobalVaultModelDto>();
         var repos = fleet.Repos.Values.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
@@ -411,6 +413,7 @@ public sealed partial class GlobalDataStore
                         : [],
                     Io = BrainIo(b),
                     Url = GitHubFileUrl(repo, b.Rel),
+                    Unite = GlobalUniteStatus.Of(repo.Name, b.Name, b.Obs, b.Act, published),
                 });
             }
 
@@ -874,6 +877,7 @@ public sealed partial class GlobalDataStore
         var history = LoadRlTimeline();
         var fleet = LoadFleet();
         var archetypes = TypicalStacks();
+        var published = LoadUnite().Brains;
 
         var repos = facts
             .OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
@@ -881,6 +885,8 @@ public sealed partial class GlobalDataStore
             {
                 var fact = kv.Value;
                 var inFleet = fleet.Repos.Values.FirstOrDefault(r => string.Equals(r.Name, kv.Key, StringComparison.OrdinalIgnoreCase));
+                var policies = inFleet?.Onnx.Where(b => b.Shipped && BrainRole(b) == "policy").ToList() ?? [];
+                var latest = policies.MaxBy(b => b.Mtime);
                 return new GlobalRlRepoViewDto
                 {
                     Name = kv.Key,
@@ -893,6 +899,12 @@ public sealed partial class GlobalDataStore
                     Benchmark = fact.Benchmark,
                     Stack = inFleet?.RlStack is { Length: > 0 } stack ? stack : archetypes.GetValueOrDefault(kv.Key, ""),
                     InFleet = inFleet is not null,
+                    VaultBrains = policies.Count,
+                    LatestBrain = latest?.Name,
+                    LatestBrainModified = latest is null ? null : DateTimeOffset.FromUnixTimeSeconds(latest.Mtime),
+                    LatestBrainUnite = latest is null
+                        ? GlobalUniteStatus.None
+                        : GlobalUniteStatus.Of(kv.Key, latest.Name, latest.Obs, latest.Act, published),
                 };
             })
             .ToList();
@@ -910,6 +922,7 @@ public sealed partial class GlobalDataStore
             EstStepsB = last?.EstTotalStepsB ?? 0,
             Updated7d = last?.Updated7dOnnx ?? 0,
             RecordedAt = last?.Timestamp,
+            TrainNext = LoadQueue().Behaviors.OrderByDescending(b => b.Urgency).ThenByDescending(b => b.Importance).ToList(),
         };
     }
 

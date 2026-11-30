@@ -6,49 +6,26 @@
 
 <PageTitle>UNITE · PoPunkouterSoftware</PageTitle>
 
-@* UNITE: train a model and its brain once, so both work in every app without retraining. This page
-   states that definition first, then shows the portable creature prefabs, the contract schema and the
-   rules every session is meant to start from. The prefabs themselves live in docs/unite/creatures; this page
-   reads the generated catalogue so a game can check what it can mount. *@
+@* UNITE: train a model and its brain once, so both work in every app without retraining. The banner under
+   the tabs already says that, so this page opens with one line and a link to the rules, then lists the
+   brains that count (portable and in the store, from docs/unite/brains.json), the portable creature
+   prefabs and the rules. The prefabs live in docs/unite/creatures; this page reads the generated
+   catalogue (unite.json) so a game can check what it can mount. *@
 <main id="main-content" class="app-page global-page" tabindex="-1">
     <GlobalTabs />
     <header class="global-head">
         <div>
             <h1>UNITE: train once, use in every app</h1>
             <p class="app-note">
-                The shared robot models, the rules and the brain standard every Po app trains to.
-                Files live under <code>docs/unite</code>.
+                The shared robot models and the brain standard every Po app trains to: 131 inputs → 28 outputs, six checks,
+                rules R1–R45 in <a href="#unite-rules">RULES.md</a>. Files live under <code>docs/unite</code>.
             </p>
         </div>
-        @if (_unite?.Generated is { } generated)
+        @if (_unite is not null)
         {
-            <span class="global-stamp">Catalogue built @GlobalFormat.Ago(generated)</span>
+            <span class="global-stamp">@GlobalFormat.Crawled(_unite.Generated)</span>
         }
     </header>
-
-    <section class="global-unite-def" aria-labelledby="unite-def">
-        <h2 id="unite-def">What "use the UNITE framework" means</h2>
-        <p>
-            <strong>Train a robot model and its brain once, so that both can be used in every Po app without retraining.</strong>
-            All training follows it. A brain that only works in the app that trained it has not used the framework, even if it
-            was trained on a UNITE robot. A brain counts only when all six hold:
-        </p>
-        <ol>
-            <li><strong>The model comes from UNITE.</strong> The robot is one of the creatures below, pinned by hash; no app keeps its own copy.</li>
-            <li><strong>The brain speaks the shared language.</strong> 131 numbers in, 28 out, in the same order in every app, as a plain network.</li>
-            <li><strong>It carries its proof.</strong> A sidecar and a training card say exactly what it is and how it was trained.</li>
-            <li><strong>It passed all 10 test conditions.</strong> Slippery and grippy floors, ramps, bumps, shoves, extra weight, tired motors,
-                slow reactions and fuzzy senses, each at most one fall a minute. That makes it tier <code>release</code> and <code>portable</code>.</li>
-            <li><strong>It is in the shared brain store.</strong> Azure <code>stpobrains</code>, indexed by <code>docs/unite/brains.json</code>.</li>
-            <li><strong>Every other app loads it as it is.</strong> They check <code>portable</code> and refuse anything else.</li>
-        </ol>
-        <p class="global-note">
-            Each training run gets a plain-language report with this verdict: <a href="/global/rl?view=runs">Training reports</a>.
-            The rules are R1–R45 in <code>docs/unite/RULES.md</code>.
-        </p>
-    </section>
-
-    <h2>The robot models</h2>
 
     @if (_loading)
     {
@@ -66,16 +43,44 @@
     {
         <section class="global-kpis" aria-label="UNITE totals">
             <KpiTile Value="@($"{_unite.Creatures.Count}")" Label="verified creatures" />
-            <KpiTile Value="@($"{_unite.Creatures.Select(c => c.Obs).Distinct().Count()}")" Label="observation widths" />
-            <KpiTile Value="@($"{_unite.Creatures.Select(c => c.Action).Distinct().Count()}")" Label="action widths" />
-            <KpiTile Value="@($"{_unite.Documents.Count}")" Label="documents" />
+            <KpiTile Value="@($"{_unite.Brains.Count}")" Label="brains in the store" Href="/global/vault" />
+            <KpiTile Value="@($"{Counting.Count}")" Label="brains that count (portable)" />
         </section>
 
+        <section aria-labelledby="unite-count">
+            <h2 id="unite-count">Brains that count</h2>
+            @if (Counting.Count == 0)
+            {
+                <p class="global-note">
+                    None yet. The store holds @_unite.Brains.Count brain(s), all still dev or legacy: none has passed all 10 test conditions.
+                    Each run's result is in <a href="/global/reports">Training reports</a>.
+                </p>
+            }
+            else
+            {
+                <ul class="global-list" aria-label="Portable brains in the store">
+                    @foreach (var brain in Counting)
+                    {
+                        <li class="global-item">
+                            <div class="text">
+                                <strong>@brain.Name</strong> <UniteTag Status="@GlobalUniteStatus.Portable" />
+                                <span class="global-note">
+                                    · @brain.Creature@(brain.Skill is { Length: > 0 } skill ? $" · {skill}" : "") · from @brain.App
+                                    @(brain.Published is { Length: > 0 } published ? $" · published {published}" : "")
+                                </span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <h2>The robot models</h2>
         <div class="global-grid">
             @foreach (var creature in _unite.Creatures)
             {
                 <article class="global-tile">
-                    <h2>@creature.Id</h2>
+                    <h3>@creature.Id</h3>
                     <span class="v">@creature.Kind · @creature.Joints joints</span>
                     <span class="n">
                         @creature.RolesMapped of @creature.RolesTotal roles mapped ·
@@ -91,7 +96,7 @@
                     </span>
                     @if (creature.Notes is { Length: > 0 } notes)
                     {
-                        <span class="n">@Shorten(notes)</span>
+                        <span class="n">@GlobalFormat.Shorten(notes, 160)</span>
                     }
                     @if (creature.Source is { Length: > 0 } source)
                     {
@@ -101,28 +106,17 @@
             }
         </div>
 
-        <h2>Documents</h2>
-        <ul class="global-list">
-            @foreach (var document in _unite.Documents)
-            {
-                <li>
-                    @{
-                        var href = GlobalFormat.GitHubPath("https://github.com/punkouter27/PoPunkouterSoftware.git", null, document.Path);
-                    }
-                    @if (href is not null)
-                    {
-                        <a href="@href" rel="noopener noreferrer">@document.Path</a>
-                    }
-                    else
-                    {
-                        <span class="global-mono">@document.Path</span>
-                    }
-                    <span class="global-count"> · @document.Bytes bytes</span>
-                </li>
-            }
-        </ul>
-
         <details>
+            <summary>Documents (@_unite.Documents.Count)</summary>
+            <ul class="global-list">
+                @foreach (var document in _unite.Documents)
+                {
+                    <li class="global-mono">@document.Path</li>
+                }
+            </ul>
+        </details>
+
+        <details id="unite-rules">
             <summary><strong>The rules</strong> (@_unite.Rules.Path)</summary>
             <div class="global-doc">
                 @((MarkupString)GlobalMarkdown.ToHtml(_unite.Rules.Markdown))
@@ -136,8 +130,8 @@
     private bool _loading = true;
     private string? _error;
 
-    private static string Shorten(string text) =>
-        text.Length <= 160 ? text : string.Concat(text.AsSpan(0, 160), "…");
+    /// <summary>Brains that count: portable and in the store (docs/unite/brains.json).</summary>
+    private List<GlobalUniteBrainDto> Counting => _unite?.Brains.Where(b => b.Portable).ToList() ?? [];
 
     protected override async Task OnInitializedAsync()
     {

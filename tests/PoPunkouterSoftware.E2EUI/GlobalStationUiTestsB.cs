@@ -224,7 +224,10 @@ public class GlobalStationUiTestsB : IAsyncLifetime
 
         var rows = page.Locator(".vault-table tbody tr");
         await Assertions.Expect(rows.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        (await page.Locator(".app-kpi").CountAsync()).Should().Be(7);
+        (await page.Locator(".app-kpi").CountAsync()).Should().Be(4);
+        await Assertions.Expect(page.Locator(".vault-table thead", new() { HasText = "UNITE" })).ToHaveCountAsync(1);
+        var tags = await page.Locator(".vault-table tbody tr .global-tag").AllInnerTextsAsync();
+        tags.Should().NotBeEmpty().And.OnlyContain(t => t == "UNITE portable" || t == "UNITE dev" || t == "Not UNITE");
         var before = await rows.CountAsync();
 
         var card = page.Locator(".vault-sockcard").First;
@@ -238,7 +241,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await CaptureAsync(page, "global-vault-desktop.png");
 
         // Critics are hidden until "policies only" is cleared.
-        await RadzenUi.PickAsync(page, page.Locator(".vault-socket"), "All sockets");
+        await RadzenUi.PickAsync(page, page.Locator(".vault-socket"), "All interfaces");
         var policiesOnly = await rows.CountAsync();
         await page.Locator("label[for='vault-policies']").ClickAsync();
         (await rows.CountAsync()).Should().BeGreaterThanOrEqualTo(policiesOnly);
@@ -247,6 +250,18 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await Assertions.Expect(page.Locator(".vault-bodies")).ToHaveCountAsync(1);
         await page.GetByLabel("Search bodies").FillAsync("g1");
         await Assertions.Expect(page.Locator("tbody tr").First).ToBeVisibleAsync();
+        await context.CloseAsync();
+    }
+
+    [LiveAppFact]
+    public async Task Vault_OpensFilteredToTheRepoTheRlSummaryLinked()
+    {
+        var (context, page) = await NewPageAsync(connected: false);
+        await page.GotoAsync($"{BaseUrl}/global/vault?repo=PoBox", new() { WaitUntil = WaitUntilState.NetworkIdle });
+
+        var rows = page.Locator(".vault-table tbody tr");
+        await Assertions.Expect(rows.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(RadzenUi.Label(page.Locator(".vault-repo"))).ToContainTextAsync("PoBox");
         await context.CloseAsync();
     }
 

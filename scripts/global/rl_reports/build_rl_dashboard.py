@@ -1126,19 +1126,6 @@ def build_html() -> str:
     </div>
   </header>
 
-  <nav class="top-nav" aria-label="Quick section links">
-    <a href="../../index.html">← Global Hub</a>
-    <a href="rl_progress_over_time.html">📈 Progress Over Time</a>
-    <a href="../standards/README.md">🧩 Unity ↔ Unreal Standards</a>
-    <a href="#trainNextSection" style="border-color:rgba(248,113,113,0.6);color:#fca5a5;">🔥 What Should I Train Next?</a>
-    <a href="#machineBench">🖥️ Benchmark by Computer</a>
-    <a href="#plainEnglishSection">★ Plain-English &amp; Portability (10 Views)</a>
-    <a href="#pe-portability">Can I Move This Agent?</a>
-    <a href="#pe-passports">Character Passports</a>
-    <a href="#pe-recipes">Starter Recipes</a>
-    <a href="#masterMatrix">Level 1 Master Matrix</a>
-    <a href="#repoCards">Per-Repo Deep Dive (L1–L3)</a>
-  </nav>
 
   <section class="kpis">
     <div class="kpi"><div class="val">{len(PROJECTS)}</div><div class="lbl">Active RL Repositories ({count_unreal} Unreal · {count_unity_mj} Unity+MJ · {count_mlagents} ML-Agents)</div></div>
@@ -1207,8 +1194,8 @@ def build_html() -> str:
   </section>
 
   <footer>
-    Auto-generated from live repository crawl (<code>GLOBAL/rl_training/scripts/collect_rl_facts.py</code> → <code>GLOBAL/rl_training/rl_facts.json</code>).
-    Run <code>GLOBAL/rl_training/update_rl.bat</code> anytime after future training runs to refresh all dashboards and record a new time-series snapshot.
+    Generated from the repository crawl (<code>scripts/global/collect_rl_facts.py</code> → <code>App_Data/global/rl_facts.json</code>).
+    Run <code>python scripts/global/build_global_data.py --only rl</code> and then <code>--only reports</code> after training to refresh this report and record a new snapshot.
   </footer>
 </div>
 

@@ -1,0 +1,19 @@
+@page "/global/reports"
+@attribute [Authorize]
+@rendermode WasmRenderModes.Interactive
+
+<PageTitle>Training reports · PoPunkouterSoftware</PageTitle>
+
+@* Brains → Training reports: one plain-language page per training run (GlobalRunReports). It used to be
+   a view of the RL dashboard; /global/rl?view=runs now redirects here. *@
+<main id="main-content" class="app-page global-page" tabindex="-1">
+    <GlobalTabs />
+    <header class="global-head">
+        <div>
+            <h1>Training reports</h1>
+            <p class="app-note">Each training run in plain words, newest first, with the brain's UNITE status.</p>
+        </div>
+    </header>
+
+    <GlobalRunReports />
+</main>

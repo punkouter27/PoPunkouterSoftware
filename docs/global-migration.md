@@ -40,9 +40,10 @@ pages shows a row of views under it; every page keeps its own URL, so old links 
 | | Disk `/global/disk` | Space per repo and folder type, heaviest folders, how safe each is to delete |
 | Run | GPU queue `/global/queue` | Every job in `config/train_jobs.json`, whether the crawl found what it needs, and (with the helper connected) dry run / start on the PC's GPU or send to the Google Cloud GPU |
 | | This PC `/global/pc` | Refresh and push the snapshot, run benchmarks, copy a brain, drive the cloud GPU VM |
-| RL | `/global/rl` | Four views: **Comparison & triage** and **Progress over time** are GLOBAL's two RL reports; **Summary** is the page's own view of the facts; **Benchmarks** is the latest benchmark attempt, speed per repo and the data-quality flags |
-| Brains | Brain vault `/global/vault` | Every `.onnx` grouped by socket (obs → action), starred brains, every MJCF body |
-| | Bodies & rules `/global/unite` | The 6 UNITE prefabs, the document list, and the rules |
+| RL | `/global/rl` | Four views: **Summary** (default, native) is what to train next, each repo's brains in the vault with the newest one's UNITE status, and four totals; **Full report** and **History** are GLOBAL's two RL reports, framed only when chosen (`?view=full`, `?view=history`; the old `overview` / `progress` keys still work); **Benchmarks** is the one home of benchmark numbers |
+| Brains | UNITE `/global/unite` | The brains that count (portable, in the store: `docs/unite/brains.json`), the 6 UNITE prefabs and the rules |
+| | Brain vault `/global/vault` | Every `.onnx` by interface (obs → act; 131 → 28 is the UNITE standard) with its UNITE status, starred brains, every MJCF body; `?repo=` filters |
+| | Training reports `/global/reports` | One plain-language page per training run (`docs/unite/tools/run_report.py`); `/global/rl?view=runs` redirects here |
 | Apps | Ship board `/global/readiness` | Prototype → Shipped, six-point checklist, suggested stage with a reason |
 | | Showroom `/global/showroom` | Newest captures per repo as small WebP thumbnails made at crawl time (`showroom_thumbs.py`, `/api/global/showroom/{name}`); the lightbox opens the original on GitHub |
 | Reference | Standards `/global/standards` | The Blazor and RL standards, the portability contract and the saved prompts |
