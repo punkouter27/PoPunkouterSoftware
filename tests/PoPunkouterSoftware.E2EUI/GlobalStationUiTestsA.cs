@@ -112,14 +112,17 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         var page = await NewPageAsync(connected: false, width, height, isMobile);
         await page.GotoAsync($"{BaseUrl}/global/fleet", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        await Assertions.Expect(page.GetByText("git repos tracked")).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        foreach (var kpi in new[] { "repos with unpushed commits", "commits in last 7 days", "on disk (all folders)" })
-            await Assertions.Expect(page.GetByText(kpi)).ToBeVisibleAsync();
+        // Four actionable tiles; disk lives on Disk only.
+        await Assertions.Expect(page.GetByText("repos with unpushed commits")).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator(".global-kpis .app-kpi")).ToHaveCountAsync(4);
+        await Assertions.Expect(page.GetByText("on disk (all folders)")).ToHaveCountAsync(0);
         foreach (var header in new[] { "Alerts", "Branch", "Dirty", "Commits 7d/30d", "CI (latest)", "Tests" })
             await Assertions.Expect(page.GetByRole(AriaRole.Columnheader, new() { Name = header, Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Columnheader, new() { Name = "Disk", Exact = true })).ToHaveCountAsync(0);
 
-        await Assertions.Expect(page.GetByText("Latest commits across the fleet")).ToBeVisibleAsync();
-        (await page.Locator(".fleet-feed li").CountAsync()).Should().BeGreaterThan(5);
+        // The commit feed is What changed's job; Fleet links there.
+        await Assertions.Expect(page.GetByText("Latest commits across the fleet")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator("main a[href='/global/briefing']", new() { HasText = "What changed" })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Uncommitted files" })).ToBeVisibleAsync();
 
         // Without the helper each row offers a copyable "code <path>" instead of the PC buttons.
@@ -134,7 +137,7 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         await page.GetByRole(AriaRole.Button, new() { Name = "Needs attention" }).ClickAsync();
         var flagged = page.Locator(".fleet-table tbody tr");
         (await flagged.CountAsync()).Should().BeGreaterThan(0);
-        (await flagged.Locator("text=all clear").CountAsync()).Should().Be(0, "every row under Needs attention has an alert");
+        (await flagged.Locator("text=all clear").CountAsync()).Should().Be(0, "every row under Needs attention has something to look at");
 
         await AssertNoSidewaysScrollAsync(page, label);
         await CaptureAsync(page, $"global-fleet-{label}.png");
@@ -166,10 +169,15 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}/global/briefing", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "What changed?" })).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        foreach (var heading in new[] { "New brains", "RL training totals", "Other changes", "Commits", "Overnight queue runs" })
+        foreach (var heading in new[] { "New brains", "RL training totals", "Other changes", "Commits" })
             await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = heading, Exact = true })).ToBeVisibleAsync();
-        foreach (var kpi in new[] { "new commits", "new or changed .onnx brains", "overnight queue reports" })
+        foreach (var kpi in new[] { "new commits", "new or changed .onnx brains" })
             await Assertions.Expect(page.GetByText(kpi, new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("CI failing now").First).ToBeVisibleAsync();
+
+        // The queue runs are GPU Queue's grid; the briefing only counts the period's runs and links there.
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Overnight queue runs", Exact = true })).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".brief-queue a[href='/global/queue']")).ToBeVisibleAsync();
 
         await AssertNoSidewaysScrollAsync(page, label);
         await CaptureAsync(page, $"global-briefing-{label}.png");

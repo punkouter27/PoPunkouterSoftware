@@ -1,7 +1,6 @@
 @page "/global/fleet"
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
-@using System.Globalization
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 @inject LocalHelperClient Helper
@@ -10,23 +9,20 @@
 
 <PageTitle>Fleet health · PoPunkouterSoftware</PageTitle>
 
-@* GLOBAL's Fleet Health & Git Radar: every git repo's uncommitted work, unpushed commits,
-   latest GitHub Actions run, test folders, staleness and disk use, worst first, plus the
-   fleet-wide commit feed and the uncommitted file lists. The table reads the crawl; with
-   the local helper connected each row also gets buttons that act on this PC. *@
+@* GLOBAL's Fleet Health & Git Radar: every git repo's uncommitted work, sync state, latest GitHub
+   Actions run, test folders and staleness, failing and uncommitted first, plus the uncommitted file
+   lists. Disk use is on Disk and the commit feed on What changed. Rows, alerts and counts are
+   computed once per load; with the local helper connected each row gets buttons that act on this PC. *@
 <main id="main-content" class="app-page global-page" tabindex="-1">
     <GlobalTabs />
     <header class="global-head">
         <div>
             <h1>Fleet health</h1>
-            <p class="app-note">
-                Every git repo in the workspace: uncommitted work, unpushed commits, the latest GitHub Actions run, test folders,
-                staleness and disk use. Red sorts first.
-            </p>
+            <p class="app-note">Every git repo in the workspace, failing CI and uncommitted work first.</p>
         </div>
-        @if (_fleet?.Generated is { } generated)
+        @if (_fleet is not null)
         {
-            <span class="global-stamp">Crawled @generated.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) · @GlobalFormat.Ago(_fleet.Generated)</span>
+            <span class="global-stamp">@GlobalFormat.Crawled(_fleet.Generated)</span>
         }
     </header>
 
@@ -52,39 +48,36 @@
     else
     {
         <section class="global-kpis" aria-label="Fleet totals">
-            <KpiTile Value="@($"{GitRepos.Count}")" Label="git repos tracked" />
-            <KpiTile Value="@($"{CiFailing.Count}")" Label="@("CI failing" + (CiFailing.Count > 0 ? ": " + string.Join(", ", CiFailing) : ""))"
-                     Tone="@(CiFailing.Count > 0 ? StatusTone.Bad : StatusTone.Good)" />
-            <KpiTile Value="@($"{Dirty.Count}")" Label="repos with uncommitted work" Tone="@(Dirty.Count > 0 ? StatusTone.Warn : StatusTone.Good)" />
-            <KpiTile Value="@($"{Unpushed}")" Label="repos with unpushed commits" Tone="@(Unpushed > 0 ? StatusTone.Warn : StatusTone.Good)" />
-            <KpiTile Value="@($"{Stale}")" Label="@($"stale (> {StaleDays} days)")" Tone="@(Stale > 0 ? StatusTone.Warn : StatusTone.Good)" />
-            <KpiTile Value="@(GlobalFormat.Number(GitRepos.Sum(r => r.Git.Commits7d)))" Label="commits in last 7 days" />
-            <KpiTile Value="@(GlobalFormat.Bytes(_fleet.Repos.Sum(r => r.Disk.TotalBytes ?? 0)))" Label="on disk (all folders)" />
+            <KpiTile Value="@($"{_ciFailing.Count}")" Label="@("CI failing" + (_ciFailing.Count > 0 ? ": " + string.Join(", ", _ciFailing) : ""))"
+                     Tone="@(_ciFailing.Count > 0 ? StatusTone.Bad : StatusTone.Good)" />
+            <KpiTile Value="@($"{_dirty.Count}")" Label="repos with uncommitted work" Tone="@(_dirty.Count > 0 ? StatusTone.Warn : StatusTone.Good)" />
+            <KpiTile Value="@($"{_unpushed}")" Label="repos with unpushed commits" Tone="@(_unpushed > 0 ? StatusTone.Warn : StatusTone.Good)" />
+            <KpiTile Value="@($"{_stale}")" Label="@($"stale (> {StaleDays} days)")" Tone="@(_stale > 0 ? StatusTone.Warn : StatusTone.Good)" />
         </section>
 
         <div class="global-toolbar">
             <RadzenTextBox type="search" class="global-search" Placeholder="Filter repos, branches or commit messages…" Immediate="true"
-                           @bind-Value="_search" aria-label="Filter repos" />
+                           @bind-Value="_search" @bind-Value:after="Refilter" aria-label="Filter repos" />
             @foreach (var (key, label) in Filters)
             {
                 var k = key;
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_filter == k ? "is-on" : null)}")" aria-pressed="@(_filter == k ? "true" : "false")"
-                        Click="() => _filter = k">@label</RadzenButton>
+                <FilterChip On="@(_filter == k)" Click="() => SetFilter(k)">@label</FilterChip>
             }
-            <span class="global-count">@Visible.Count of @GitRepos.Count</span>
+            <span class="global-count">@_visible.Count of @_rows.Count</span>
         </div>
 
-        <RadzenDataGrid TItem="GlobalRepoDto" Data="@Visible" class="global-datagrid fleet-table" Density="Density.Compact"
-                        AriaLabel="Fleet health per repository, worst first">
+        <RadzenDataGrid TItem="Row" Data="@_visible" class="global-datagrid fleet-table" Density="Density.Compact"
+                        AriaLabel="Fleet health per repository, failing and uncommitted first">
             <Columns>
                 <RadzenDataGridColumn Title="Repo" MinWidth="11em">
-                    <Template Context="repo">
+                    <Template Context="row">
                         @{
+                            var repo = row.Repo;
                             var name = repo.Name;
                         }
                         <div class="fleet-name">@repo.Name</div>
                         <div class="global-count">
-                            @KindLabel(repo.Kind)
+                            @GlobalFormat.KindLabel(repo.Kind)
                             @if (!string.IsNullOrEmpty(repo.RlStack))
                             {
                                 <span> · @repo.RlStack</span>
@@ -97,59 +90,56 @@
                         <div class="global-actions fleet-row-actions">
                             @if (Helper.IsConnected)
                             {
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => Run("open_vscode", name)'>Code</RadzenButton>
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => Run("open_folder", name)'>Folder</RadzenButton>
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => Run("git_status", name)'>Status</RadzenButton>
+                                <FilterChip Disabled="@_busy" Click='() => Run("open_vscode", name)'>Code</FilterChip>
+                                <FilterChip Disabled="@_busy" Click='() => Run("open_folder", name)'>Folder</FilterChip>
+                                <FilterChip Disabled="@_busy" Click='() => Run("git_status", name)'>Status</FilterChip>
                                 @if (repo.Kind is "unity" or "unreal")
                                 {
-                                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => Run("open_engine", name)'>@KindLabel(repo.Kind)</RadzenButton>
+                                    <FilterChip Disabled="@_busy" Click='() => Run("open_engine", name)'>@GlobalFormat.KindLabel(repo.Kind)</FilterChip>
                                 }
                             }
                             else
                             {
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyOpen(name)"
-                                              title="Copies a command that opens this repo in VS Code">copy: code …</RadzenButton>
+                                <FilterChip Click="() => CopyOpen(name)" Title="Copies a command that opens this repo in VS Code">copy: code …</FilterChip>
                             }
                         </div>
                     </Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn Title="Alerts">
-                    <Template Context="repo">
-                        @{
-                            var alerts = Alerts(repo);
-                        }
-                        @if (alerts.Count == 0)
-                        {
-                            <SeverityBadge Tone="StatusTone.Good" Text="all clear" />
-                        }
-                        else
+                    <Template Context="row">
+                        @if (row.Alerts.Count > 0)
                         {
                             <div class="fleet-alerts">
-                                @foreach (var alert in alerts)
+                                @foreach (var alert in row.Alerts)
                                 {
                                     <SeverityBadge Tone="@alert.Tone" Text="@($"{alert.Text}")" />
                                 }
                             </div>
                         }
+                        else if (row.Weight == 0)
+                        {
+                            <SeverityBadge Tone="StatusTone.Good" Text="all clear" />
+                        }
+                        else
+                        {
+                            <span class="global-note">—</span>
+                        }
                     </Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn Title="Branch">
-                    <Template Context="repo">
-                        <div class="is-nowrap">
-                            <code>@(repo.Git.Branch ?? "—")</code>
-                            <div class="global-count">@AheadBehind(repo.Git)</div>
-                        </div>
+                    <Template Context="row">
+                        <code class="is-nowrap">@(row.Repo.Git.Branch ?? "—")</code>
                     </Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn Title="Dirty" TextAlign="TextAlign.Right">
-                    <Template Context="repo">@repo.Git.DirtyCount</Template>
+                    <Template Context="row">@row.Repo.Git.DirtyCount</Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn Title="Last commit">
-                    <Template Context="repo">
-                        @if (repo.Git.LastCommitIso is { } when)
+                    <Template Context="row">
+                        @if (row.Repo.Git.LastCommitIso is { } when)
                         {
                             <div class="global-count">@GlobalFormat.Ago(when)</div>
-                            <div class="fleet-commit" title="@repo.Git.LastCommitMsg">@Shorten(repo.Git.LastCommitMsg, 90)</div>
+                            <div class="fleet-commit" title="@row.Repo.Git.LastCommitMsg">@GlobalFormat.Shorten(row.Repo.Git.LastCommitMsg, 90)</div>
                         }
                         else
                         {
@@ -158,30 +148,29 @@
                     </Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn Title="Commits 7d/30d" TextAlign="TextAlign.Right">
-                    <Template Context="repo">@repo.Git.Commits7d <span class="global-count">/ @repo.Git.Commits30d</span></Template>
+                    <Template Context="row">@row.Repo.Git.Commits7d <span class="global-count">/ @row.Repo.Git.Commits30d</span></Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn Title="CI (latest)" MinWidth="8em">
-                    <Template Context="repo">
+                    <Template Context="row">
                         @{
-                            var run = repo.Ci.LatestRun;
+                            var run = row.Repo.Ci.LatestRun;
                         }
                         <div class="fleet-ci">
                             @if (run is null)
                             {
-                                <SeverityBadge Tone="StatusTone.Muted" Text="–" />
+                                <CiBadge Conclusion="@null" />
                             }
                             else
                             {
-                                var conclusion = run.Conclusion ?? run.Status ?? "?";
                                 if (!string.IsNullOrEmpty(run.Url))
                                 {
                                     <a href="@run.Url" target="_blank" rel="noopener noreferrer" class="fleet-ci-link">
-                                        <SeverityBadge Tone="@GlobalFormat.CiTone(conclusion)" Text="@($"{conclusion}")" />
+                                        <CiBadge Conclusion="@row.Ci" />
                                     </a>
                                 }
                                 else
                                 {
-                                    <SeverityBadge Tone="@GlobalFormat.CiTone(conclusion)" Text="@($"{conclusion}")" />
+                                    <CiBadge Conclusion="@row.Ci" />
                                 }
                                 @foreach (var earlier in run.Recent.Skip(1))
                                 {
@@ -197,10 +186,10 @@
                     </Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn Title="Tests">
-                    <Template Context="repo">
-                        @if (repo.Docs.Tests.Count > 0)
+                    <Template Context="row">
+                        @if (row.Repo.Docs.Tests.Count > 0)
                         {
-                            <SeverityBadge Tone="StatusTone.Good" Text="yes" title="@string.Join(", ", repo.Docs.Tests)" />
+                            <SeverityBadge Tone="StatusTone.Good" Text="yes" title="@string.Join(", ", row.Repo.Docs.Tests)" />
                         }
                         else
                         {
@@ -208,41 +197,26 @@
                         }
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="Disk" TextAlign="TextAlign.Right">
-                    <Template Context="repo">@GlobalFormat.Bytes(repo.Disk.TotalBytes)</Template>
-                </RadzenDataGridColumn>
             </Columns>
         </RadzenDataGrid>
+        <p class="global-note">Recent commits across the fleet are on <a href="/global/briefing">What changed</a>; disk use is on <a href="/global/disk">Disk</a>.</p>
 
-        <div class="fleet-grid">
-            <section class="global-item" aria-label="Latest commits across the fleet">
-                <div class="text"><strong>Latest commits across the fleet</strong></div>
-                <ul class="fleet-feed">
-                    @foreach (var (repo, commit) in Feed)
-                    {
-                        <li>
-                            <span class="global-count fleet-feed-age">@GlobalFormat.Ago(commit.Iso)</span>
-                            <strong class="fleet-feed-repo">@repo</strong>
-                            <span class="fleet-feed-msg">@Shorten(commit.Msg, 120)</span>
-                        </li>
-                    }
-                </ul>
-            </section>
-            <section aria-label="Uncommitted files">
-                <h2 class="fleet-h">Uncommitted files</h2>
-                @if (Dirty.Count == 0)
-                {
-                    <p class="global-note">No repo has uncommitted changes.</p>
-                }
-                @foreach (var repo in Dirty)
+        <section aria-label="Uncommitted files">
+            <h2 class="fleet-h">Uncommitted files</h2>
+            @if (_dirty.Count == 0)
+            {
+                <p class="global-note">No repo has uncommitted changes.</p>
+            }
+            <div class="fleet-dirty-list">
+                @foreach (var repo in _dirty)
                 {
                     <div class="global-item">
                         <div class="text"><strong>@repo.Name</strong> <span class="global-count">@repo.Git.DirtyCount file(s)</span></div>
                         <pre class="global-code fleet-dirty"><code>@string.Join("\n", repo.Git.DirtyFiles)</code></pre>
                     </div>
                 }
-            </section>
-        </div>
+            </div>
+        </section>
     }
 </main>
 
@@ -268,106 +242,103 @@
     private string _search = "";
     private string _filter = "all";
 
+    // Computed once per load (Index) and per filter change (Refilter), never on render.
+    private List<Row> _rows = [];
+    private List<Row> _visible = [];
+    private List<string> _ciFailing = [];
+    private List<GlobalRepoDto> _dirty = [];
+    private int _unpushed;
+    private int _stale;
+
     private sealed record Alert(StatusTone Tone, string Text, int Weight);
 
-    private List<GlobalRepoDto> GitRepos => _fleet?.Repos.Where(r => r.Git.IsGit).ToList() ?? [];
+    /// <summary>One table row: the repo, the badges that add to its columns, and how much needs a look.</summary>
+    private sealed record Row(GlobalRepoDto Repo, List<Alert> Alerts, string? Ci, bool CiFailing, int Weight);
 
-    private List<string> CiFailing =>
-        GitRepos.Where(r => string.Equals(r.Ci.LatestRun?.Conclusion, "failure", StringComparison.OrdinalIgnoreCase))
-            .Select(r => r.Name).ToList();
-
-    private List<GlobalRepoDto> Dirty => GitRepos.Where(r => r.Git.DirtyCount > 0).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
-
-    private int Unpushed => GitRepos.Count(r => r.Git.Ahead > 0);
-
-    private int Stale => GitRepos.Count(r => (r.Git.DaysSinceCommit ?? 0) > StaleDays);
-
-    /// <summary>GLOBAL's repo_alerts: red = broken now, amber = check, blue = information.</summary>
+    /// <summary>
+    /// Badges only for what no column shows (sync state, staleness, a missing workflow); dirty files, tests and
+    /// the CI result have their own columns. Amber = check, blue = information.
+    /// </summary>
     private static List<Alert> Alerts(GlobalRepoDto repo)
     {
         var git = repo.Git;
-        if (!git.IsGit)
-            return [new(StatusTone.Info, "not a git repo", 0)];
-
         var alerts = new List<Alert>();
-        if (git.DirtyCount > 0)
-            alerts.Add(new(StatusTone.Warn, $"{git.DirtyCount} uncommitted", 1));
+        if (string.IsNullOrEmpty(git.Remote))
+            alerts.Add(new(StatusTone.Warn, "no upstream", 1));
         if (git.Ahead > 0)
             alerts.Add(new(StatusTone.Warn, $"{git.Ahead} unpushed", 1));
         if (git.Behind > 0)
             alerts.Add(new(StatusTone.Info, $"{git.Behind} behind remote", 0));
-        if (git.Branch is { Length: > 0 } branch && branch is not ("master" or "main"))
-            alerts.Add(new(StatusTone.Info, $"on {branch}", 0));
-        if (repo.Ci.LatestRun?.Conclusion is "failure" or "timed_out" or "startup_failure" or "cancelled")
-            alerts.Add(new(StatusTone.Bad, $"CI {repo.Ci.LatestRun.Conclusion}", 3));
         if (repo.Ci.Workflows.Count == 0)
             alerts.Add(new(StatusTone.Warn, "no CI workflow", 1));
         if ((git.DaysSinceCommit ?? 0) > StaleDays)
             alerts.Add(new(StatusTone.Info, $"stale {(int)git.DaysSinceCommit!.Value}d", 0));
-        if (repo.Docs.Tests.Count == 0)
-            alerts.Add(new(StatusTone.Warn, "no tests folder", 1));
         return alerts;
     }
 
-    private static int Severity(GlobalRepoDto repo) => Alerts(repo).Sum(a => a.Weight);
-
-    private List<GlobalRepoDto> Visible
+    private static Row ToRow(GlobalRepoDto repo)
     {
-        get
-        {
-            IEnumerable<GlobalRepoDto> repos = GitRepos;
-            repos = _filter switch
-            {
-                "rl" => repos.Where(r => r.IsRl),
-                "apps" => repos.Where(r => !r.IsRl),
-                "alerts" => repos.Where(r => Severity(r) > 0),
-                // Same rule as the hub's "CI runs not passing" number, so the counts match.
-                "ci" => repos.Where(r => string.Equals(r.Ci.LatestRun?.Conclusion, "failure", StringComparison.OrdinalIgnoreCase)),
-                "dirty" => repos.Where(r => r.Git.DirtyCount > 0),
-                _ => repos,
-            };
-
-            if (!string.IsNullOrWhiteSpace(_search))
-            {
-                var q = _search.Trim();
-                repos = repos.Where(r =>
-                    r.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
-                    || (r.Git.Branch ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
-                    || (r.Git.LastCommitMsg ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
-                    || r.Kind.Contains(q, StringComparison.OrdinalIgnoreCase)
-                    || Alerts(r).Any(a => a.Text.Contains(q, StringComparison.OrdinalIgnoreCase)));
-            }
-
-            // Red first (GLOBAL sorted by the count of red alerts, then by name).
-            return repos
-                .OrderByDescending(r => Alerts(r).Count(a => a.Tone == StatusTone.Bad))
-                .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-        }
+        var alerts = Alerts(repo);
+        var ci = repo.Ci.LatestRun is { } run ? run.Conclusion ?? run.Status : null;
+        var failing = GlobalFormat.CiFailing(ci);
+        var weight = alerts.Sum(a => a.Weight)
+            + (failing ? 3 : 0)
+            + (string.Equals(ci, "cancelled", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+            + (repo.Git.DirtyCount > 0 ? 1 : 0)
+            + (repo.Docs.Tests.Count == 0 ? 1 : 0);
+        return new Row(repo, alerts, ci, failing, weight);
     }
 
-    private IEnumerable<(string Repo, GlobalCommitDto Commit)> Feed =>
-        GitRepos
-            .SelectMany(r => r.Git.RecentCommits.Select(c => (r.Name, c)))
-            .OrderByDescending(x => x.c.Iso)
-            .Take(30);
-
-    private static string AheadBehind(GlobalGitDto git) =>
-        string.IsNullOrEmpty(git.Remote) ? "no upstream" : $"{git.Ahead}↑ {git.Behind}↓";
-
-    private static string KindLabel(string kind) => kind switch
+    private void Index()
     {
-        "unity" => "Unity",
-        "unreal" => "Unreal",
-        "blazor" => "Blazor",
-        "dotnet" => ".NET",
-        "python" => "Python",
-        "" => "other",
-        _ => kind,
-    };
+        var git = _fleet?.Repos.Where(r => r.Git.IsGit).ToList() ?? [];
 
-    private static string Shorten(string? text, int max) =>
-        string.IsNullOrEmpty(text) ? "" : text.Length <= max ? text : string.Concat(text.AsSpan(0, max), "…");
+        // Failing CI first, then uncommitted work, then the rest by how much needs a look.
+        _rows = git.Select(ToRow)
+            .OrderByDescending(r => r.CiFailing)
+            .ThenByDescending(r => r.Repo.Git.DirtyCount > 0)
+            .ThenByDescending(r => r.Weight)
+            .ThenBy(r => r.Repo.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        _ciFailing = _rows.Where(r => r.CiFailing).Select(r => r.Repo.Name).ToList();
+        _dirty = git.Where(r => r.Git.DirtyCount > 0).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        _unpushed = git.Count(r => r.Git.Ahead > 0);
+        _stale = git.Count(r => (r.Git.DaysSinceCommit ?? 0) > StaleDays);
+        Refilter();
+    }
+
+    private void SetFilter(string key)
+    {
+        _filter = key;
+        Refilter();
+    }
+
+    private void Refilter()
+    {
+        IEnumerable<Row> rows = _filter switch
+        {
+            "rl" => _rows.Where(r => r.Repo.IsRl),
+            "apps" => _rows.Where(r => !r.Repo.IsRl),
+            "alerts" => _rows.Where(r => r.Weight > 0),
+            // GlobalCi.IsFailing, the same rule as the hub's "CI runs not passing" number.
+            "ci" => _rows.Where(r => r.CiFailing),
+            "dirty" => _rows.Where(r => r.Repo.Git.DirtyCount > 0),
+            _ => _rows,
+        };
+
+        if (!string.IsNullOrWhiteSpace(_search))
+        {
+            var q = _search.Trim();
+            rows = rows.Where(r =>
+                r.Repo.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || (r.Repo.Git.Branch ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
+                || (r.Repo.Git.LastCommitMsg ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
+                || r.Repo.Kind.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || r.Alerts.Any(a => a.Text.Contains(q, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        _visible = rows.ToList();
+    }
 
     private async Task Run(string action, string repo)
     {
@@ -413,6 +384,7 @@
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             _fleet = await Api.GetGlobalFleetAsync(cts.Token);
+            Index();
         }
         catch (Exception ex)
         {
