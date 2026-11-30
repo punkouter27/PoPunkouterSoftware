@@ -168,6 +168,58 @@ public sealed partial class GlobalDataStore
         return queue;
     }
 
+    /// <summary>
+    /// The UNITE brain store and the R1 skills backlog (<c>brains.json</c>, crawler step <c>brains</c>),
+    /// plus the Po git repos of the fleet crawl as the targets "Copy into repo" may use. JSON nulls
+    /// from a half-written file are filled back in, and nameless rows are dropped.
+    /// </summary>
+    public GlobalBrainsDto LoadBrains()
+    {
+        var brains = Load("brains.json", GlobalCrawlerJsonContext.Default.GlobalBrainsDto, static () => new GlobalBrainsDto());
+        brains.Brains = (brains.Brains ?? []).Where(b => b is not null && !string.IsNullOrEmpty(b.PolicySha256)).ToList();
+        foreach (var brain in brains.Brains)
+        {
+            brain.Name ??= "";
+            brain.App ??= "";
+            brain.Creature ??= "";
+            brain.Status ??= "";
+            brain.Files ??= [];
+            brain.FailingCorners ??= [];
+        }
+
+        brains.Runs = (brains.Runs ?? []).Where(r => r is not null && !string.IsNullOrEmpty(r.PolicySha256)).ToList();
+        foreach (var run in brains.Runs)
+        {
+            run.Path ??= "";
+            run.Repo ??= "";
+            run.Name ??= "";
+            run.Creature ??= "";
+            run.Tier ??= "";
+            run.FailingCorners ??= [];
+        }
+
+        brains.Skills = (brains.Skills ?? []).Where(s => s is not null && !string.IsNullOrEmpty(s.Id)).ToList();
+        foreach (var skill in brains.Skills)
+        {
+            skill.Creature ??= "";
+            skill.Skill ??= "";
+            skill.Title = string.IsNullOrEmpty(skill.Title) ? skill.Skill : skill.Title;
+            skill.Description ??= "";
+            skill.Status = string.IsNullOrEmpty(skill.Status) ? "none" : skill.Status;
+            skill.NextAction ??= "";
+            skill.Jobs = (skill.Jobs ?? []).Where(j => j is not null && !string.IsNullOrEmpty(j.Id)).ToList();
+            if (skill.Best is { } best)
+                best.FailingCorners ??= [];
+        }
+
+        brains.TargetRepos = LoadFleet().Repos
+            .Where(kv => kv.Value.Git.IsGit && kv.Key.StartsWith("Po", StringComparison.Ordinal))
+            .Select(kv => kv.Key)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return brains;
+    }
+
     /// <summary>The generated RL reports, by the name the API takes. Nothing else is ever served.</summary>
     public static IReadOnlyList<string> ReportNames { get; } = ["rl-overview", "rl-progress"];
 

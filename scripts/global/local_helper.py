@@ -3,7 +3,7 @@
 The site runs in Azure and cannot reach this PC. This small server (standard library only)
 runs on the PC and lets the signed-in pages do the things that have to happen here: open a
 repo in VS Code, start the engine, run the overnight GPU queue, send a job to the cloud GPU,
-refresh the snapshot, run the benchmarks, copy a brain between repos.
+refresh the snapshot, run the benchmarks, copy a brain between repos, fetch a store brain.
 
 It replaces GLOBAL/station/automation/station_server.py. It serves no files.
 
@@ -15,6 +15,8 @@ Safety:
     kept in scripts/global/.local/helper_token.txt (git-ignored) and pasted into the site once;
   * actions are a fixed list; repo names must be git folders in the workspace; job ids must be
     in the catalogs, and the command always comes from the catalog, never from the page;
+  * brain_fetch takes a brain's sha from docs/unite/brains.json and a Po repo, writes only to
+    <repo>/unite_brains/<name>/ and never over an existing folder;
   * nothing here deletes files.
 
 Run:  scripts\\global\\start_local_helper.bat   (or python local_helper.py [--port 5050])
@@ -28,6 +30,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import time
@@ -49,6 +52,10 @@ TOKEN_FILE = LOCAL / "helper_token.txt"
 TRAIN_JOBS = sc.CONFIG / "train_jobs.json"
 CLOUD_JOBS = REPO / "scripts" / "gcp" / "cloud_jobs.json"
 GCP_QUEUE = REPO / "scripts" / "gcp" / "gcp_queue.py"
+BRAIN_INDEX = REPO / "docs" / "unite" / "brains.json"
+BRAINS_TOOL = REPO / "docs" / "unite" / "tools" / "brains.py"
+BRAIN_DEST = "unite_brains"             # <target repo>/unite_brains/<brain name>/, fixed here
+FETCHES = LOCAL / "fetch"               # brains.py downloads here first; only a verified folder is moved
 
 DEFAULT_ORIGINS = (
     "https://app-popunkoutersoftware2.azurewebsites.net",
@@ -205,6 +212,64 @@ def clean_config(name: str, data) -> tuple[dict | None, str]:
     return {"gold": clean}, ""
 
 
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
+_BRAIN_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$")
+
+
+def plan_brain_fetch(sha, target) -> tuple[dict | None, Path | None, str]:
+    """Check a brain_fetch request: (index entry, destination folder, problem).
+
+    The brain is named only by its full policy_sha256, which must be in docs/unite/brains.json; the target must
+    be a Po git repo in the workspace; the destination is always <target>/unite_brains/<name>/ and must not exist.
+    """
+    sha = str(sha or "").strip().lower()
+    target = str(target or "")
+    if not _SHA256.match(sha):
+        return None, None, "give the brain's full policy_sha256 (64 hex characters)"
+    entry = next((b for b in sc.load_json(BRAIN_INDEX, {}).get("brains", [])
+                  if isinstance(b, dict) and str(b.get("policy_sha256", "")).lower() == sha), None)
+    if entry is None:
+        return None, None, f"brain {sha[:12]} is not in docs/unite/brains.json"
+    if entry.get("status") == "legacy":
+        return None, None, f"{entry.get('name')} is a legacy brain: stored as evidence, every loader refuses it"
+    if not target.startswith("Po") or target not in repo_names():
+        return None, None, f"target {target!r} is not a Po repo in the workspace"
+    name = str(entry.get("name") or "")
+    if not _BRAIN_NAME.match(name) or ".." in name:
+        return None, None, f"the index name {name!r} is not a safe folder name"
+    root = (WORKSPACE / target / BRAIN_DEST).resolve()
+    dest = (root / name).resolve()
+    if dest.parent != root or not root.is_relative_to((WORKSPACE / target).resolve()):
+        return None, None, "destination escapes the target repo"
+    if dest.exists():
+        return None, None, f"{target}/{BRAIN_DEST}/{name} already exists; nothing was copied (never overwrites)"
+    return entry, dest, ""
+
+
+def brain_fetch(body: dict) -> dict:
+    entry, dest, problem = plan_brain_fetch(body.get("brain"), body.get("target"))
+    if entry is None or dest is None:
+        return {"ok": False, "output": problem}
+    rel = f"{body.get('target')}/{BRAIN_DEST}/{entry['name']}/"
+    portable = "portable" if entry.get("portable") else "NOT portable: only the app that trained it may load it (R41)"
+    if body.get("dry"):
+        return {"ok": True, "output": f"Would fetch {entry['name']} ({entry['status']}, {portable}, "
+                                      f"sha {entry['policy_sha256'][:12]}) into {rel}"}
+    staging = FETCHES / f"{time.strftime('%Y%m%d_%H%M%S')}_{entry['policy_sha256'][:12]}"
+    staging.mkdir(parents=True, exist_ok=True)
+    ok, out = run_capture([sys.executable, str(BRAINS_TOOL), "fetch", entry["policy_sha256"], "--out", str(staging)],
+                          cwd=REPO, timeout=600)
+    fetched = staging / entry["name"]
+    if not ok or not fetched.is_dir():
+        return {"ok": False, "output": f"brains.py fetch refused or failed; nothing was copied into {rel}\n{out}"}
+    if dest.exists():
+        return {"ok": False, "output": f"{rel} appeared meanwhile; the download stays in {fetched}"}
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(fetched), str(dest))
+    return {"ok": True, "output": f"{out}\nCopied into {rel} (hash and sidecar verified; {portable}). "
+                                  "Not committed."}
+
+
 def recent_runs(limit: int = 5) -> str:
     if not RUNS.is_dir():
         return "No queue has run from this PC yet."
@@ -330,6 +395,9 @@ def do_action(body: dict) -> dict:
             cmd.append("--dry-run")
         ok, out = run_capture(cmd, cwd=HERE, timeout=120)
         return {"ok": ok, "output": out}
+
+    if act == "brain_fetch":
+        return brain_fetch(body)
 
     if act == "cloud":
         command = str(body.get("command") or "")

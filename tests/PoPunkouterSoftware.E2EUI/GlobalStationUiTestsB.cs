@@ -332,4 +332,46 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         _actions[^1].GetProperty("dry").GetBoolean().Should().BeFalse();
         await context.CloseAsync();
     }
+
+    // ─── Brain store ───────────────────────────────────────────────────────────
+
+    [LiveAppFact]
+    public async Task Brains_Phone_BacklogAndStore_FetchSendsShaAndRepoOnly()
+    {
+        var (context, page) = await NewPageAsync(connected: true, 390, 844, isMobile: true);
+        await page.GotoAsync($"{BaseUrl}/global/brains", new() { WaitUntil = WaitUntilState.NetworkIdle });
+
+        await Assertions.Expect(page.GetByText("This PC is connected")).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator(".brains-skill").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator(".brains-brain").First).ToBeVisibleAsync();
+        await Assertions.Expect(RadzenUi.Label(page.Locator(".brains-select"))).ToContainTextAsync("unitree_r1_a5");
+
+        var brain = page.Locator(".brains-brain").Filter(new() { Has = page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Copy .+ into a repo$") }) }).First;
+        var sha = await brain.Locator(".global-mono[title]").GetAttributeAsync("title");
+        sha.Should().MatchRegex("^[0-9a-f]{64}$");
+        await brain.GetByRole(AriaRole.Button, new() { NameRegex = new("^Copy .+ into a repo$") }).ClickAsync();
+        await RadzenUi.PickAsync(page, page.Locator(".brains-target"), 0);
+        var targetRepo = (await RadzenUi.Label(page.Locator(".brains-target")).InnerTextAsync()).Trim();
+        (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1, "/global/brains must not scroll sideways on a phone");
+        await CaptureAsync(page, "global-brains-mobile.png");
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Check (copies nothing)" }).ClickAsync();
+        await Assertions.Expect(page.Locator(".global-output")).ToContainTextAsync("helper reply: done");
+        var check = _actions[^1];
+        check.GetProperty("action").GetString().Should().Be("brain_fetch");
+        check.GetProperty("brain").GetString().Should().Be(sha);
+        check.GetProperty("target").GetString().Should().Be(targetRepo);
+        check.GetProperty("dry").GetBoolean().Should().BeTrue();
+        check.TryGetProperty("dest", out _).Should().BeFalse("the helper fixes the destination");
+        SendsNoCommands(check);
+
+        // A real fetch takes a second, explicit click.
+        var count = _actions.Count;
+        await page.GetByRole(AriaRole.Button, new() { Name = "Copy…" }).ClickAsync();
+        _actions.Should().HaveCount(count);
+        await page.GetByRole(AriaRole.Button, new() { Name = $"Yes, fetch it into {targetRepo}/unite_brains" }).ClickAsync();
+        await Assertions.Expect(page.Locator(".global-output")).ToContainTextAsync("helper reply: done");
+        _actions[^1].GetProperty("dry").GetBoolean().Should().BeFalse();
+        await context.CloseAsync();
+    }
 }

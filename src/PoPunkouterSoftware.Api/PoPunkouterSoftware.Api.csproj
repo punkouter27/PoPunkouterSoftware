@@ -55,6 +55,8 @@
     <Content Update="App_Data\global\**\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Crawler input only (build_global_data.py, train_next_explorer.py read it; no C# does), so it stays out of the site. -->
     <Content Update="App_Data\global\config\behaviors.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+    <!-- Crawler input only (build_brains.py folds it into brains.json), so it stays out of the site too. -->
+    <Content Update="App_Data\global\config\unite_skills.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
     <Content Include="App_Data\global\**\*.jsonl" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The RL reports (scripts/global/build_rl_reports.py), served by /api/global/reports/{name}, and the training
          run reports in reports/runs (docs/unite/tools/run_report.py), served by /api/global/run-reports/{slug}. -->

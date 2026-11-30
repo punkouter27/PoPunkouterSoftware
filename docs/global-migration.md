@@ -27,9 +27,9 @@ The `_CODEMATT/global` folder was deleted on 2026-11-28 after a file-by-file che
 in `_CODEMATT/GLOBAL-archive-20261128.zip` (301 files). PoBasketball and PoRaceUnreal now read UNITE from
 `../PoPunkouterSoftware/docs/unite`.
 
-## Seven sections, fourteen pages
+## Seven sections, fifteen pages
 
-The station's fourteen pages sit under seven tabs (`GlobalTabs.razor`). A tab that groups several
+The station's fourteen pages, plus the brain store, sit under seven tabs (`GlobalTabs.razor`). A tab that groups several
 pages shows a row of views under it; every page keeps its own URL, so old links still work.
 
 | Tab | Views (route) | What it shows |
@@ -42,6 +42,7 @@ pages shows a row of views under it; every page keeps its own URL, so old links 
 | | This PC `/global/pc` | Refresh and push the snapshot, run benchmarks, copy a brain, drive the cloud GPU VM |
 | RL | `/global/rl` | Four views: **Summary** (default, native) is what to train next, each repo's brains in the vault with the newest one's UNITE status, and four totals; **Full report** and **History** are GLOBAL's two RL reports, framed only when chosen (`?view=full`, `?view=history`; the old `overview` / `progress` keys still work); **Benchmarks** is the one home of benchmark numbers |
 | Brains | UNITE `/global/unite` | The brains that count (portable, in the store: `docs/unite/brains.json`), the 6 UNITE prefabs and the rules |
+| | Brain store `/global/brains` | The R1 skills backlog (`config/unite_skills.json`: stand, walk, head hold-centre, footwork; status none / dev / release / portable / robot-ready from the store and the run folders, trainer jobs, next action), then every brain in the UNITE store (`docs/unite/brains.json`) with tier, portable, 10-corner pass count, sha and date; creature filter (default the R1) and portable-only. Per brain: Copy into repo (helper `brain_fetch`) and Copy command |
 | | Brain vault `/global/vault` | Every `.onnx` by interface (obs → act; 131 → 28 is the UNITE standard) with its UNITE status, starred brains, every MJCF body; `?repo=` filters |
 | | Training reports `/global/reports` | One plain-language page per training run (`docs/unite/tools/run_report.py`); `/global/rl?view=runs` redirects here |
 | Apps | Ship board `/global/readiness` | Prototype → Shipped, six-point checklist, suggested stage with a reason |
@@ -114,6 +115,7 @@ vault_import.py · refresh_and_push.ps1 · scripts/gcp/gcp_queue.py
 | --- | --- |
 | `/global/fleet` | per repo: Code, Folder, Status (git), Engine (Unity / Unreal) |
 | `/global/queue` | tick jobs + hours → Dry run / Start on this PC; Recent runs; per cloud job: Dry run / Send to the cloud GPU |
+| `/global/brains` | per brain: target repo → Check (copies nothing) / Copy… → Yes, fetch it (helper `brain_fetch`: `brains.py fetch <sha>` into `<repo>/unite_brains/<name>/`); Copy command works without the helper |
 | `/global/pc` | Crawl only / Crawl, commit and push; Benchmarks; Copy a brain (check fit, then copy); cloud VM Status / Check setup / Start / Stop |
 
 Rules the helper enforces (tested in `scripts/global/test_local_helper.py`):
@@ -125,6 +127,9 @@ Rules the helper enforces (tested in `scripts/global/test_local_helper.py`):
 - the page sends names only — a repo, job ids, hours. Repos must be git folders in the
   workspace, job ids must be in `train_jobs.json` / `cloud_jobs.json`, and the command is
   always the catalog's;
+- `brain_fetch` takes only a full `policy_sha256` that is in `docs/unite/brains.json` (legacy brains refused)
+  and a Po repo; it downloads into `.local/fetch/` first (brains.py re-hashes and re-verifies the sidecar),
+  then moves the folder to `<repo>/unite_brains/<name>/`, which must not exist yet, and commits nothing;
 - it serves no files and deletes nothing.
 
 Away from the PC, or with the helper stopped, the pages still read and the buttons are not
@@ -160,6 +165,9 @@ The recorded history did come across: `history/station_timeline.jsonl` and
   socket grouping, gold stars and readiness-suggestion cases.
 - Helper: `python -m unittest scripts/global/test_local_helper.py` — who may call it, and that a page
   can never supply a command (15 tests; nothing is started on the PC).
+- Brain store: `python -m pytest -q scripts/global/test_brains.py` — the `brains` step's statuses and
+  corner counts, and `brain_fetch`'s refusals (15 tests, in a temporary workspace; nothing is downloaded).
+  `tests/PoPunkouterSoftware.Unit/GlobalBrainsTests.cs` covers the loader's null guards and the page's filter.
 - Browser: `tests/PoPunkouterSoftware.E2EUI/GlobalUiTests.cs` — the PC buttons appear only when the
   helper is connected, a start needs a confirmation, and only ids and hours are sent (the helper
   is a Playwright route, so nothing runs).

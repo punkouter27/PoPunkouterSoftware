@@ -11,6 +11,7 @@ PoPunkouterSoftware (Blazor, behind Microsoft sign-in), so this script produces 
   App_Data/global/rl/rl_timeline.jsonl          (record_rl_history.py)
   App_Data/global/unite.json                  UNITE prefab catalogue (this file)
   App_Data/global/queue.json                  training jobs + missing requirements (this file)
+  App_Data/global/brains.json                 UNITE brain store + R1 skills backlog (build_brains.py)
   App_Data/global/standards.json              docs/global-standards prose (this file)
   App_Data/global/reports/rl-*.html           GLOBAL's RL reports (build_rl_reports.py)
 
@@ -30,6 +31,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import build_brains
 import station_common as sc
 
 UNITE = sc.REPO / "docs" / "unite"
@@ -336,7 +338,7 @@ def build_benchmark() -> Path | None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Refresh the GLOBAL data snapshot the app serves.")
-    steps = ["fleet", "thumbs", "lessons", "rl", "unite", "queue", "standards", "benchmark", "reports"]
+    steps = ["fleet", "thumbs", "lessons", "rl", "unite", "queue", "brains", "standards", "benchmark", "reports"]
     parser.add_argument("--only", choices=steps, help="run a single step")
     parser.add_argument("--no-gh", action="store_true", help="skip GitHub CI lookups (offline / rate limited)")
     args = parser.parse_args()
@@ -357,6 +359,8 @@ def main() -> int:
         build_unite()
     if only in (None, "queue"):
         build_queue()
+    if only in (None, "brains"):
+        build_brains.write()
     if only in (None, "standards"):
         build_standards()
     if only in (None, "benchmark"):

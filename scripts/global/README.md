@@ -7,7 +7,7 @@ crawlers here produce **data only**: one JSON snapshot the app reads.
 ```
 python scripts/global/build_global_data.py              # everything
 python scripts/global/build_global_data.py --no-gh      # skip the GitHub CI lookups
-python scripts/global/build_global_data.py --only fleet # one step: fleet | thumbs | lessons | rl | unite
+python scripts/global/build_global_data.py --only fleet # one step: fleet | thumbs | lessons | rl | unite | queue | brains | ...
 ```
 
 Then reload `/global` — the API re-reads a file when its timestamp changes, so no restart is needed.
@@ -22,18 +22,24 @@ Then reload `/global` — the API re-reads a file when its timestamp changes, so
 | `rl` | `collect_rl_facts.py`, `record_rl_history.py` | `rl_facts.json`, `rl/rl_timeline.jsonl` | `/api/global/rl` |
 | `unite` | `build_global_data.py` (inline) | `unite.json` | `/api/global/unite` |
 | `queue` | `build_global_data.py` (inline) | `queue.json` (jobs, missing requirements, cloud jobs, the behaviours ranked by urgency from `config/behaviors.json`, past queue runs from `.local/runs`) | `/api/global/queue` |
+| `brains` | `build_brains.py` | `brains.json`: the UNITE brain store index (`docs/unite/brains.json`, blob paths dropped), the UNITE sidecars found in the run folders `config/unite_skills.json` names (tier, portable, 10-corner pass count), and the R1 skills backlog from `config/unite_skills.json` with each skill's status (none / dev / release / portable / robot-ready) and next action | `/api/global/brains` |
 | `benchmark` | `build_global_data.py` (inline) | `benchmark_last.json` (newest `run_benchmarks.ps1` attempt) | `/api/global/home` |
 | `reports` | `build_rl_reports.py` → `rl_reports/` (GLOBAL's generators, vendored) | `reports/rl-overview.html`, `reports/rl-progress.html` | `/api/global/reports/{name}` |
 | `standards` | `build_global_data.py` (inline) | `standards.json` (from `docs/global-standards`) | `/api/global/standards` |
 
 `config/` holds the hand-edited inputs the previous station kept: `train_jobs.json`,
-`readiness.json`, `vault_gold.json`, `lessons_manual.json`. Edit those directly.
+`readiness.json`, `vault_gold.json`, `lessons_manual.json`, and `unite_skills.json` (the R1 skills to
+build, their trainer job ids and the run folders to scan). Edit those directly.
 
 ## Read-only crawlers, and the one tool that writes
 
 Every crawler only reads the sibling repos. `vault_import.py` is the exception: it copies one
 `.onnx` into another repo's `vault_imports/` folder. It never overwrites, never commits, and
-`--dry-run` only reports whether the brain's socket fits. Nothing here deletes anything.
+`--dry-run` only reports whether the brain's socket fits. The helper's `brain_fetch` action is the
+other: it runs `docs/unite/tools/brains.py fetch <sha>` (hash and sidecar re-verified) into
+`scripts/global/.local/fetch/` and moves the verified folder to `<Po repo>/unite_brains/<name>/`,
+only for a sha in `docs/unite/brains.json`, never over an existing folder, never committing.
+Nothing here deletes anything.
 
 ## Things that run on the PC
 
@@ -46,6 +52,7 @@ Every crawler only reads the sibling repos. `vault_import.py` is the exception: 
 | `run_benchmarks.ps1` | Runs each RL repo's own `benchmark.ps1 -Run`, then refreshes |
 | `vault_import.py` | Copies a brain between repos (above) |
 | `test_local_helper.py` | `python -m unittest scripts/global/test_local_helper.py` |
+| `test_brains.py` | `python -m pytest -q scripts/global/test_brains.py` (the `brains` step's statuses and corner counts; `brain_fetch` refusing unknown shas, legacy brains, non-Po targets, path tricks and existing folders) |
 | `test_build_rl_reports.py` | `python -m unittest scripts/global/test_build_rl_reports.py` (link rewriting in the RL reports) |
 
 `.local/` (git-ignored) holds the helper token, saved queues, queue runs, benchmark logs and

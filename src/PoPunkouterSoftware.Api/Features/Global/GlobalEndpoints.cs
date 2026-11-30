@@ -46,6 +46,9 @@ internal static class GlobalEndpoints
         global.MapGet("/vault", (GlobalDataStore store) => Results.Ok(store.LoadVault()))
             .WithName("GetGlobalVault");
 
+        global.MapGet("/brains", (GlobalDataStore store) => Results.Ok(store.LoadBrains()))
+            .WithName("GetGlobalBrains");
+
         global.MapGet("/lessons", (GlobalDataStore store) =>
             {
                 var lessons = store.LoadLessons();

@@ -363,7 +363,7 @@ PortfolioApiClient   one fetch per /api/global path per session (10 min), shared
                      InvalidateGlobal() after a refresh, a ship-board save or push
         ▼
 Client/Features/Global/*.razor   (/global, /fleet, /briefing, /vault, /showroom, /readiness,
-                                  /lessons, /disk, /rl, /reports, /unite, /incubator, /queue, /pc)
+                                  /lessons, /disk, /rl, /reports, /unite, /brains, /incubator, /queue, /pc)
 ```
 
 The pages share one set of pieces instead of per-page copies: `GlobalFormat` (stamps, the
