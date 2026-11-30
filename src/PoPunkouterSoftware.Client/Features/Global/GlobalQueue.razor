@@ -9,67 +9,24 @@
 @inject IJSRuntime JS
 @inject ClipboardService Clipboard
 
-<PageTitle>GPU queue · PoPunkouterSoftware</PageTitle>
+<PageTitle>Training queue · PoPunkouterSoftware</PageTitle>
 
-@* Top 10 behaviors that need training most (config/behaviors.json, ranked by urgency), with
-   Train locally (when the web app runs on the PC) and Train in cloud (Google Cloud Spot VM, CPU or
-   GPU per job; GPU jobs wait for GPU quota) on each item, the trainers the crawl found in the repos,
-   the full job catalog, tonight's multi-job queue, and past runs. *@
+@* What to train next first: the top 10 behaviors by urgency (config/behaviors.json), each with
+   Train in cloud (Google Cloud Spot VM per run, via the API) and Train locally (when the web app
+   runs on the PC). Below it: where training can run, the job catalog, the cloud jobs, tonight's
+   multi-job queue and past runs; the explanations and the crawl's trainer list are folded away. *@
 <main id="main-content" class="app-page global-page" tabindex="-1">
     <GlobalTabs />
     <header class="global-head">
         <div>
-            <h1>GPU queue</h1>
-            <p class="app-note">
-                Top 10 items that need training most, ranked by urgency. Start training on a Google Cloud Spot VM from anywhere,
-                or train locally when running the web app on your PC.
-            </p>
+            <h1>Training queue</h1>
+            <p class="app-note">Train the most urgent first, or build tonight's queue.</p>
         </div>
-        @if (_queue?.Generated is not null)
+        @if (_queue is not null)
         {
-            <span class="global-stamp">checked @GlobalFormat.Ago(_queue.Generated)</span>
+            <span class="global-stamp">@GlobalFormat.Crawled(_queue.Generated)</span>
         }
     </header>
-
-    @if (_queue is not null)
-    {
-        <section class="global-local queue-env-bar" aria-label="Training targets">
-            @if (_queue.LocalTrainingAvailable)
-            {
-                <SeverityBadge Tone="StatusTone.Good" Text="Local GPU ready" />
-            }
-            else
-            {
-                <SeverityBadge Tone="StatusTone.Muted" Text="Local training: run app locally" />
-            }
-
-            @if (CloudReady)
-            {
-                <SeverityBadge Tone="StatusTone.Info" Text="@($"Cloud CPU ready ({_queue.CloudProject ?? "GCP"})")" />
-            }
-            else
-            {
-                <SeverityBadge Tone="StatusTone.Warn" Text="@($"Cloud ({_queue.CloudProject ?? "GCP"} · setup needed)")" />
-            }
-            @if (!GpuEnabled)
-            {
-                <SeverityBadge Tone="StatusTone.Muted" Text="Cloud GPU off (no quota)" />
-            }
-
-            <span class="queue-env-actions">
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => CloudVmAction("status")'>Cloud VM status</RadzenButton>
-                @if (_confirmStopAll)
-                {
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@_busy" Click='() => CloudVmAction("stop")'>Yes, delete every training VM</RadzenButton>
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => _confirmStopAll = false">Cancel</RadzenButton>
-                }
-                else
-                {
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => _confirmStopAll = true">Stop cloud VMs…</RadzenButton>
-                }
-            </span>
-        </section>
-    }
 
     @if (_output is not null)
     {
@@ -90,35 +47,16 @@
     }
     else
     {
-        <section class="global-kpis" aria-label="Job totals">
-            <KpiTile Value="@($"{_queue.Jobs.Count}")" Label="jobs in the catalog" />
-            <KpiTile Value="@($"{_queue.Jobs.Count(IsReady)}")" Label="ready to run" />
-            <KpiTile Value="@($"{_queue.Jobs.Count(IsBlocked)}")" Label="blocked" />
-            <KpiTile Value="@($"{_queue.Jobs.Count(NeedsGpu)}")" Label="need the GPU" />
-            <KpiTile Value="@($"{NewTrainers.Count}")" Label="trainers not in the catalog" />
-        </section>
-
-        <p class="global-note">
-            Training commands come from each repo's own docs (the source is shown on every job). A <SeverityBadge Tone="StatusTone.Bad" Text="Blocked" />
-            job is missing something it needs, such as a headless player that has not been built; the runner skips it. Close Unity and
-            Unreal before a night of GPU jobs.
-        </p>
-        <p class="global-note">
-            All training follows UNITE. A <UniteTag Unite="true" /> job trains a brain that can become usable in every app
-            without retraining; a <UniteTag Unite="false" /> job makes a brain only its own app can use, so move that repo
-            onto a UNITE robot and the shared interface before training it further.
-        </p>
-
         <div class="queue-grid">
             <div class="queue-plan">
-                <h2>1 · Top 10 items that need training</h2>
+                <h2>1 · Top 10 to train</h2>
                 @if (_queue.Behaviors.Count == 0)
                 {
                     <p class="global-note">No triage list yet: add behaviors to <code>App_Data/global/config/behaviors.json</code>.</p>
                 }
                 else
                 {
-                    <ol class="queue-urgent" aria-label="Top 10 behaviors ranked by urgency">
+                    <ol class="queue-urgent global-card" aria-label="Top 10 behaviors ranked by urgency">
                         @foreach (var behavior in _queue.Behaviors.Take(10))
                         {
                             var exact = _queue.Jobs.Where(j => j.BehaviorId == behavior.Id).ToList();
@@ -151,8 +89,7 @@
                                 <div class="queue-urg-jobs">
                                     @if (primaryCloud is not null && IsCloudBlocked(primaryCloud))
                                     {
-                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip queue-cloud-btn" Disabled="true"
-                                                title="@GpuOffNote">Cloud needs GPU</RadzenButton>
+                                        <FilterChip Class="queue-cloud-btn" Disabled="true" Title="@GpuOffNote">Cloud needs GPU</FilterChip>
                                     }
                                     else if (primaryCloud is not null)
                                     {
@@ -160,18 +97,15 @@
                                         var cHours = CloudHoursFor(cJob);
                                         if (_confirmItem == cloudConfirmKey)
                                         {
-                                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@_busy"
-                                                    Click="() => SendToCloud(cJob, dry: false)">Yes, cloud @DeviceLabel(cJob) (@Hours(cHours) h@(CostText(cJob, cHours)))</RadzenButton>
-                                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy"
-                                                    Click="() => SendToCloud(cJob, dry: true)">Dry run</RadzenButton>
-                                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip"
-                                                    Click="() => _confirmItem = null">Cancel</RadzenButton>
+                                            <FilterChip On="true" Disabled="@_busy" Click="() => SendToCloud(cJob, dry: false)">Yes, cloud @DeviceLabel(cJob) (@Hours(cHours) h@(CostText(cJob, cHours)))</FilterChip>
+                                            <FilterChip Disabled="@_busy" Click="() => SendToCloud(cJob, dry: true)">Dry run</FilterChip>
+                                            <FilterChip Click="() => _confirmItem = null">Cancel</FilterChip>
                                         }
                                         else
                                         {
-                                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip queue-cloud-btn" Disabled="@_busy"
-                                                    title="@($"Train {cJob.Id} on a Google Cloud Spot {DeviceLabel(cJob)} VM ({Hours(cHours)} h)")"
-                                                    Click="() => _confirmItem = cloudConfirmKey">Train in cloud</RadzenButton>
+                                            <FilterChip Class="queue-cloud-btn" Disabled="@_busy"
+                                                        Title="@($"Train {cJob.Id} on a Google Cloud Spot {DeviceLabel(cJob)} VM ({Hours(cHours)} h)")"
+                                                        Click="() => _confirmItem = cloudConfirmKey">Train in cloud</FilterChip>
                                         }
                                     }
                                     @if (_queue.LocalTrainingAvailable && primaryLocal is { Id: { Length: > 0 } localId })
@@ -180,23 +114,19 @@
                                         var lHours = lJob.DefaultHours ?? 2;
                                         if (_confirmItem == localConfirmKey)
                                         {
-                                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@_busy"
-                                                    Click="() => TrainOneLocal(lJob, dry: false)">Yes, local (@Hours(lHours) h)</RadzenButton>
-                                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip"
-                                                    Click="() => _confirmItem = null">Cancel</RadzenButton>
+                                            <FilterChip On="true" Disabled="@_busy" Click="() => TrainOneLocal(lJob, dry: false)">Yes, local (@Hours(lHours) h)</FilterChip>
+                                            <FilterChip Click="() => _confirmItem = null">Cancel</FilterChip>
                                         }
                                         else
                                         {
-                                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy"
-                                                    title="@(IsBlocked(lJob) ? $"blocked: {string.Join(", ", lJob.Missing!)}" : $"Train {localId} locally on this PC ({Hours(lHours)} h)")"
-                                                    Click="() => _confirmItem = localConfirmKey">Train locally</RadzenButton>
+                                            <FilterChip Disabled="@_busy"
+                                                        Title="@(IsBlocked(lJob) ? $"blocked: {string.Join(", ", lJob.Missing!)}" : $"Train {localId} locally on this PC ({Hours(lHours)} h)")"
+                                                        Click="() => _confirmItem = localConfirmKey">Train locally</FilterChip>
                                         }
                                     }
                                     @if (primaryLocal is { Id: { Length: > 0 } qId })
                                     {
-                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip queue-repo-job"
-                                                title="@($"Add {qId} to tonight's queue")"
-                                                Click="() => Add(qId)">+ Queue</RadzenButton>
+                                        <FilterChip Class="queue-repo-job" Title="@($"Add {qId} to tonight's queue")" Click="() => Add(qId)">+ Queue</FilterChip>
                                     }
                                     else if (primaryCloud is null)
                                     {
@@ -208,15 +138,61 @@
                     </ol>
                 }
 
-                <h2>2 · Job catalog</h2>
+                <section class="global-local queue-env-bar" aria-label="Where training can run">
+                    @if (_queue.LocalTrainingAvailable)
+                    {
+                        <SeverityBadge Tone="StatusTone.Good" Text="Local GPU ready" />
+                    }
+                    else
+                    {
+                        <SeverityBadge Tone="StatusTone.Muted" Text="Local training: run app locally" />
+                    }
+
+                    @if (CloudReady)
+                    {
+                        <SeverityBadge Tone="StatusTone.Info" Text="@($"Cloud CPU ready ({_queue.CloudProject ?? "GCP"})")" />
+                    }
+                    else
+                    {
+                        <SeverityBadge Tone="StatusTone.Warn" Text="@($"Cloud ({_queue.CloudProject ?? "GCP"} · setup needed)")" />
+                    }
+                    @if (!GpuEnabled)
+                    {
+                        <SeverityBadge Tone="StatusTone.Muted" Text="Cloud GPU off (no quota)" />
+                    }
+
+                    @* These act on the per-run training VMs "Train in cloud" creates (through the API, from anywhere).
+                       The long-lived gcp_queue.py runner VM is a different machine: it is on This PC (through the helper). *@
+                    <span class="queue-env-actions" role="group" aria-label="Per-run cloud training VMs">
+                        <FilterChip Disabled="@_busy" Title="List the per-run Google Cloud training VMs" Click='() => CloudVmAction("status")'>Training VMs: status</FilterChip>
+                        @if (_confirmStopAll)
+                        {
+                            <FilterChip On="true" Disabled="@_busy" Click='() => CloudVmAction("stop")'>Yes, delete every training VM</FilterChip>
+                            <FilterChip Click="() => _confirmStopAll = false">Cancel</FilterChip>
+                        }
+                        else
+                        {
+                            <FilterChip Disabled="@_busy" Click="() => _confirmStopAll = true">Delete all training VMs…</FilterChip>
+                        }
+                    </span>
+                </section>
+
+                <section class="global-kpis" aria-label="Job totals">
+                    <KpiTile Href="/global/queue?filter=ready#queue-catalog" Value="@($"{_queue.Jobs.Count(IsReady)}")" Label="jobs ready to run" />
+                    <KpiTile Href="/global/queue?filter=blocked#queue-catalog" Tone="@(BlockedCount > 0 ? StatusTone.Bad : (StatusTone?)null)"
+                             Value="@($"{BlockedCount}")" Label="blocked: missing on the PC" />
+                    <KpiTile Href="/global/queue?found=1#queue-found" Value="@($"{NewTrainers.Count}")" Label="trainers no job runs yet" />
+                </section>
+
+                <h2 id="queue-catalog">2 · Job catalog</h2>
                 <div class="global-actions" role="group" aria-label="Filter the job catalog">
                     @foreach (var (key, label) in Filters)
                     {
                         var k = key;
-                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_filter == k ? "is-on" : null)}")" aria-pressed="@(_filter == k ? "true" : "false")"
-                                Click="() => _filter = k">@label</RadzenButton>
+                        <FilterChip On="@(_filter == k)" Click="() => _filter = k">@label</FilterChip>
                     }
                 </div>
+                <p class="global-note">Blocked jobs are missing something on the PC; the runner skips them.</p>
                 <ul class="global-list queue-catalog">
                     @foreach (var job in CatalogJobs)
                     {
@@ -244,8 +220,8 @@
                                     {
                                         <span class="global-tag">@job.Device.ToUpperInvariant()</span>
                                     }
-                                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip queue-add" Click="() => Add(id)"
-                                            aria-label="@($"Add {job.Label ?? id} to tonight's queue")">+ Add</RadzenButton>
+                                    <FilterChip Class="queue-add" Click="() => Add(id)"
+                                                aria-label="@($"Add {job.Label ?? id} to tonight's queue")">+ Add</FilterChip>
                                 </span>
                             </div>
                             @if (job.Command is { Length: > 0 })
@@ -286,17 +262,15 @@
                         </li>
                     }
                 </ul>
-                <p class="global-note">Add or edit jobs in <code>App_Data/global/config/train_jobs.json</code>.</p>
 
                 @if (_queue.CloudJobs.Count > 0)
                 {
                     <h2>Google Cloud</h2>
                     <p class="global-note">
-                        One Spot VM per run in <span class="global-mono">@(_queue.CloudProject)</span> (jobs from <code>scripts/gcp/cloud_jobs.json</code>).
-                        The VM clones the pushed repo from GitHub, streams checkpoints to Cloud Storage every 5 minutes and deletes itself when the run ends.
+                        One self-deleting Spot VM per run in <span class="global-mono">@(_queue.CloudProject)</span>.
                         @if (!GpuEnabled)
                         {
-                            <text> GPU jobs are listed but stay on the PC: @GpuOffNote</text>
+                            <text> GPU jobs stay on the PC: @GpuOffNote</text>
                         }
                     </p>
                     <ul class="global-list">
@@ -335,57 +309,23 @@
                                         <RadzenNumeric TValue="double" class="global-num" Min="0.1m" Max="24m" Step="0.5" Format="0.##"
                                                        Value="@CloudHoursFor(job)" Change="@((double v) => _cloudHours[id] = v)" />
                                     </label>
-                                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => SendToCloud(job, dry: true)">Dry run (shows the VM script)</RadzenButton>
+                                    <FilterChip Disabled="@_busy" Click="() => SendToCloud(job, dry: true)">Dry run (shows the VM script)</FilterChip>
                                     @if (blocked)
                                     {
-                                        <span class="global-note">Train it locally; it launches here once GPU quota exists.</span>
+                                        <span class="global-note">Train it locally until GPU quota exists.</span>
                                     }
                                     else if (_confirmCloud == id)
                                     {
-                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@_busy" Click="() => SendToCloud(job, dry: false)">
+                                        <FilterChip On="true" Disabled="@_busy" Click="() => SendToCloud(job, dry: false)">
                                             Yes, run @id on a cloud @DeviceLabel(job) VM for @Hours(CloudHoursFor(job)) h@(CostText(job, CloudHoursFor(job))), uses GCP credits
-                                        </RadzenButton>
-                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => _confirmCloud = null">Cancel</RadzenButton>
+                                        </FilterChip>
+                                        <FilterChip Click="() => _confirmCloud = null">Cancel</FilterChip>
                                     }
                                     else
                                     {
-                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => _confirmCloud = id">Train in cloud…</RadzenButton>
+                                        <FilterChip Disabled="@_busy" Click="() => _confirmCloud = id">Train in cloud…</FilterChip>
                                     }
                                 </div>
-                            </li>
-                        }
-                    </ul>
-                }
-
-                <h2>Found in the repos</h2>
-                <p class="global-note">
-                    The morning crawl reads every Po repo (tracked files only, nothing is changed) for trainers: cloud launchers, queue
-                    runners and <span class="global-mono">train*.py</span> / <span class="global-mono">ppo.py</span>. These are not run by any job yet; add the
-                    ones worth running to <code>config/train_jobs.json</code> (PC) or <code>scripts/gcp/cloud_jobs.json</code> (cloud).
-                </p>
-                @if (NewTrainers.Count == 0)
-                {
-                    <p class="global-note">Every trainer the crawl found is in the catalog.</p>
-                }
-                else
-                {
-                    <ul class="global-list queue-found">
-                        @foreach (var group in NewTrainers.GroupBy(t => t.Repo))
-                        {
-                            var covered = _queue.Discovered.Count(t => t.Repo == group.Key && t.InCatalog);
-                            <li class="global-item">
-                                <div class="text"><strong>@group.Key</strong>
-                                    <span class="global-note">· @group.Count() not in the catalog@(covered > 0 ? $", {covered} already are" : ", no job yet")</span>
-                                </div>
-                                <ul class="queue-found-files">
-                                    @foreach (var t in group)
-                                    {
-                                        <li>
-                                            <a href="@($"https://github.com/{GitHubOwner}/{t.Repo}/blob/HEAD/{t.Path}")" rel="noopener noreferrer" class="global-mono">@t.Path</a>
-                                            <span class="global-tag">@t.Kind</span>
-                                        </li>
-                                    }
-                                </ul>
                             </li>
                         }
                     </ul>
@@ -394,10 +334,10 @@
 
             <aside class="queue-side" aria-label="Tonight's queue">
                 <h2>3 · Tonight's queue</h2>
-                <section class="global-item queue-panel">
+                <section class="global-card queue-panel">
                     @if (_plan.Jobs.Count == 0)
                     {
-                        <p class="global-note">Add jobs from the urgency list or the catalog.</p>
+                        <p class="global-note">Add jobs from the top 10 or the catalog.</p>
                     }
                     else
                     {
@@ -429,10 +369,8 @@
                                         h
                                     </label>
                                     <span class="queue-item-moves">
-                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(index == 0)" Click="() => MoveUp(index)"
-                                                aria-label="@($"Move {item.Id} up")">↑</RadzenButton>
-                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => Remove(index)"
-                                                aria-label="@($"Remove {item.Id}")">✕</RadzenButton>
+                                        <FilterChip Disabled="@(index == 0)" Click="() => MoveUp(index)" aria-label="@($"Move {item.Id} up")">↑</FilterChip>
+                                        <FilterChip Click="() => Remove(index)" aria-label="@($"Remove {item.Id}")">✕</FilterChip>
                                     </span>
                                 </li>
                             }
@@ -463,40 +401,40 @@
                     {
                         <p class="queue-eta">
                             Total ≈ <strong>@TotalHours.ToString("0.0", CultureInfo.InvariantCulture) h</strong> (+ cooldowns).
-                            Started now, it ends around <strong>@DateTime.Now.AddHours(TotalHours).ToString("ddd HH:mm", CultureInfo.CurrentCulture)</strong>.
+                            Started now, it ends around <strong>@DateTime.Now.AddHours(TotalHours).ToString("ddd HH:mm", CultureInfo.InvariantCulture)</strong>.
                         </p>
                     }
 
                     <div class="global-actions">
-                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_plan.Jobs.Count == 0)" Click="Download">Download queue JSON</RadzenButton>
+                        <FilterChip Disabled="@(_plan.Jobs.Count == 0)" Click="Download">Download queue JSON</FilterChip>
                         @if (_queue.LocalTrainingAvailable)
                         {
-                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || _plan.Jobs.Count == 0)" Click="Save">Save on this PC</RadzenButton>
-                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || _plan.Jobs.Count == 0)" Click="() => Launch(dry: true)">Dry run (starts nothing)</RadzenButton>
+                            <FilterChip Disabled="@(_busy || _plan.Jobs.Count == 0)" Click="Save">Save on this PC</FilterChip>
+                            <FilterChip Disabled="@(_busy || _plan.Jobs.Count == 0)" Click="() => Launch(dry: true)">Dry run (starts nothing)</FilterChip>
                             @if (_confirmLaunch)
                             {
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@(_busy || _plan.Jobs.Count == 0)" Click="() => Launch(dry: false)">
+                                <FilterChip On="true" Disabled="@(_busy || _plan.Jobs.Count == 0)" Click="() => Launch(dry: false)">
                                     Yes, start @_plan.Jobs.Count job(s) for @Hours(_plan.Jobs.Sum(j => j.Hours)) h
-                                </RadzenButton>
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => _confirmLaunch = false">Cancel</RadzenButton>
+                                </FilterChip>
+                                <FilterChip Click="() => _confirmLaunch = false">Cancel</FilterChip>
                             }
                             else
                             {
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || _plan.Jobs.Count == 0)" Click="() => _confirmLaunch = true">Start on this PC…</RadzenButton>
+                                <FilterChip Disabled="@(_busy || _plan.Jobs.Count == 0)" Click="() => _confirmLaunch = true">Start on this PC…</FilterChip>
                             }
                         }
                     </div>
 
-                    <div class="global-note">Or save the JSON to <code>scripts\global\.local\queues\</code> and run, from the PoPunkouterSoftware folder:</div>
+                    <div class="global-note">Or put the JSON in <code>scripts\global\.local\queues\</code> and run:</div>
                     <div class="queue-cmd">
                         <code>@RunCommand</code>
-                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="CopyRunCommand">Copy</RadzenButton>
+                        <FilterChip Click="CopyRunCommand">Copy</FilterChip>
                     </div>
                     @if (_plan.Jobs.Count > 0)
                     {
                         <details>
                             <summary class="global-note">Queue JSON</summary>
-                            <pre class="global-code queue-json"><code>@QueueJson()</code></pre>
+                            <pre class="global-code queue-json"><code>@QueueJsonText</code></pre>
                         </details>
                     }
                 </section>
@@ -508,11 +446,11 @@
                 }
                 else
                 {
-                    @foreach (var run in _queue.PastRuns)
+                    @foreach (var run in _allRuns ? _queue.PastRuns : _queue.PastRuns.Take(PastRunCap))
                     {
-                        <section class="global-item queue-run">
+                        <section class="global-card queue-run">
                             <div class="text">
-                                <strong>@RunStamp(run.Stamp)</strong>
+                                <strong>@RunTime(run.Stamp)</strong>
                                 @if (run.Queue is { Length: > 0 })
                                 {
                                     <span class="global-note">· @run.Queue</span>
@@ -524,20 +462,20 @@
                             </div>
                             @if (run.Jobs.Count > 0)
                             {
-                        <RadzenDataGrid TItem="GlobalQueueRunJobDto" Data="@run.Jobs" class="global-datagrid" Density="Density.Compact"
-                                        AriaLabel="@($"Jobs in the queue run {run.Stamp}")">
-                            <Columns>
-                                <RadzenDataGridColumn Property="Id" Title="Job" />
-                                <RadzenDataGridColumn Property="Repo" Title="Repo" />
-                                <RadzenDataGridColumn Property="Outcome" Title="Outcome" />
-                                <RadzenDataGridColumn Title="Ran" TextAlign="TextAlign.Right">
-                                    <Template Context="job">@job.Minutes min</Template>
-                                </RadzenDataGridColumn>
-                                <RadzenDataGridColumn Title="New brains" TextAlign="TextAlign.Right">
-                                    <Template Context="job">@job.NewOnnx.Count</Template>
-                                </RadzenDataGridColumn>
-                            </Columns>
-                        </RadzenDataGrid>
+                                <RadzenDataGrid TItem="GlobalQueueRunJobDto" Data="@run.Jobs" class="global-datagrid" Density="Density.Compact"
+                                                AriaLabel="@($"Jobs in the queue run {run.Stamp}")">
+                                    <Columns>
+                                        <RadzenDataGridColumn Property="Id" Title="Job" />
+                                        <RadzenDataGridColumn Property="Repo" Title="Repo" />
+                                        <RadzenDataGridColumn Property="Outcome" Title="Outcome" />
+                                        <RadzenDataGridColumn Title="Ran" TextAlign="TextAlign.Right">
+                                            <Template Context="job">@job.Minutes min</Template>
+                                        </RadzenDataGridColumn>
+                                        <RadzenDataGridColumn Title="New brains" TextAlign="TextAlign.Right">
+                                            <Template Context="job">@job.NewOnnx.Count</Template>
+                                        </RadzenDataGridColumn>
+                                    </Columns>
+                                </RadzenDataGrid>
                             }
                             @if (!run.HasSummary && run.Log.Count > 0)
                             {
@@ -548,22 +486,90 @@
                             }
                         </section>
                     }
+                    @if (_queue.PastRuns.Count > PastRunCap)
+                    {
+                        <FilterChip On="@_allRuns" Click="() => _allRuns = !_allRuns">
+                            @(_allRuns ? $"Show the latest {PastRunCap}" : $"Show all {_queue.PastRuns.Count} runs")
+                        </FilterChip>
+                    }
                 }
             </aside>
+        </div>
+
+        <div class="global-folds queue-folds">
+            <details class="global-item">
+                <summary><strong>How this works</strong></summary>
+                <ul class="global-doc">
+                    <li>Urgency = importance × (100 − quality) / 10, from <code>App_Data/global/config/behaviors.json</code>.</li>
+                    <li>PC jobs come from each repo's own docs (source on every job); edit them in <code>App_Data/global/config/train_jobs.json</code>.</li>
+                    <li>Cloud jobs come from <code>scripts/gcp/cloud_jobs.json</code>. Each run clones the pushed repo, saves checkpoints to Cloud Storage every 5 minutes and deletes its VM at the end.</li>
+                    <li>"Training VMs" above act on those per-run VMs. The long-lived runner VM of <code>gcp_queue.py</code> is on <a href="/global/pc">This PC</a>.</li>
+                    <li>Close Unity and Unreal before a night of GPU jobs.</li>
+                </ul>
+            </details>
+
+            <details id="queue-found" class="global-item" open="@_foundOpen">
+                <summary>
+                    <strong>Found in the repos</strong>
+                    <span class="global-note">@NewTrainers.Count trainer(s) no job runs yet</span>
+                </summary>
+                <p class="global-note">Add the ones worth running to <code>train_jobs.json</code> (PC) or <code>cloud_jobs.json</code> (cloud).</p>
+                @if (NewTrainers.Count == 0)
+                {
+                    <p class="global-note">Every trainer the crawl found is in the catalog.</p>
+                }
+                else
+                {
+                    <ul class="global-list queue-found">
+                        @foreach (var group in NewTrainers.GroupBy(t => t.Repo))
+                        {
+                            var covered = _queue.Discovered.Count(t => t.Repo == group.Key && t.InCatalog);
+                            <li class="global-item">
+                                <div class="text"><strong>@group.Key</strong>
+                                    <span class="global-note">· @group.Count() not in the catalog@(covered > 0 ? $", {covered} already are" : ", no job yet")</span>
+                                </div>
+                                <ul class="queue-found-files">
+                                    @foreach (var t in group)
+                                    {
+                                        <li>
+                                            @if (RepoFileUrl(t.Repo, t.Path) is { } fileUrl)
+                                            {
+                                                <a href="@fileUrl" rel="noopener noreferrer" class="global-mono">@t.Path</a>
+                                            }
+                                            else
+                                            {
+                                                <span class="global-mono">@t.Path</span>
+                                            }
+                                            <span class="global-tag">@t.Kind</span>
+                                        </li>
+                                    }
+                                </ul>
+                            </li>
+                        }
+                    </ul>
+                }
+            </details>
         </div>
     }
 </main>
 
 @code {
     private const string PlanKey = "po.global.queue";
-
-    // Every Po repo lives under this GitHub account (as GlobalUnite assumes); job sources are workspace-relative.
-    private const string GitHubOwner = "punkouter27";
+    private const int PastRunCap = 10;
 
     private static readonly (string Key, string Label)[] Filters =
-        [("all", "All"), ("ready", "Ready"), ("gpu", "GPU"), ("cpu", "CPU")];
+        [("all", "All"), ("ready", "Ready"), ("blocked", "Blocked"), ("gpu", "GPU"), ("cpu", "CPU")];
+
+    /// <summary>?filter=ready|blocked|gpu|cpu opens the catalog already filtered (the tiles link here).</summary>
+    [SupplyParameterFromQuery(Name = "filter")] public string? FilterQuery { get; set; }
+
+    /// <summary>?found=1 opens "Found in the repos".</summary>
+    [SupplyParameterFromQuery(Name = "found")] public string? FoundQuery { get; set; }
 
     private readonly Dictionary<string, double> _cloudHours = new(StringComparer.Ordinal);
+
+    // Repo name → (remote, slug) from the fleet snapshot, for GitHub links; empty until it loads.
+    private Dictionary<string, (string? Remote, string? Slug)> _gitHub = new(StringComparer.OrdinalIgnoreCase);
     private GlobalQueueDto? _queue;
     private GlobalQueuePlanDto _plan = new();
     private bool _loading = true;
@@ -575,14 +581,20 @@
     private string _filter = "all";
     private bool _busy;
     private bool _confirmLaunch;
+    private bool _allRuns;
+    private bool _foundOpen;
+    private string? _queueJson;
 
     private IEnumerable<GlobalTrainJobDto> CatalogJobs => _queue!.Jobs.Where(j => _filter switch
     {
-        "ready" => !IsBlocked(j),
+        "ready" => IsReady(j),
+        "blocked" => IsBlocked(j),
         "gpu" => string.Equals(j.Device, "gpu", StringComparison.OrdinalIgnoreCase),
         "cpu" => string.Equals(j.Device, "cpu", StringComparison.OrdinalIgnoreCase),
         _ => true,
     });
+
+    private int BlockedCount => _queue?.Jobs.Count(IsBlocked) ?? 0;
 
     private double TotalHours => _plan.Jobs.Sum(j => j.Hours) + _plan.Jobs.Count * _plan.GapMin / 60.0;
 
@@ -593,13 +605,9 @@
 
     private static bool IsBlocked(GlobalTrainJobDto job) => job.Missing is { Count: > 0 };
 
-    private static bool NeedsGpu(GlobalTrainJobDto job) =>
-        string.Equals(job.Device, "gpu", StringComparison.OrdinalIgnoreCase);
-
     private static StatusTone UrgencyTone(int urgency) => urgency >= 60 ? StatusTone.Bad : urgency >= 35 ? StatusTone.Warn : StatusTone.Good;
 
     private static string Hours(double hours) => hours.ToString("0.##", CultureInfo.InvariantCulture);
-
 
     private static string SafeName(string? name)
     {
@@ -607,17 +615,21 @@
         return clean.Length == 0 ? "tonight" : clean[..Math.Min(40, clean.Length)];
     }
 
-    private static string RunStamp(string stamp) =>
-        DateTime.TryParseExact(stamp, "yyyyMMdd_HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var when)
-            ? when.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+    /// <summary>A run folder's name (<c>yyyyMMdd_HHmmss</c>, PC local time) in the shared /global stamp format.</summary>
+    private static string RunTime(string stamp) =>
+        DateTime.TryParseExact(stamp, "yyyyMMdd_HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var when)
+            ? GlobalFormat.Stamp(new DateTimeOffset(when))
             : stamp;
 
-    private static string? SourceUrl(string source)
+    /// <summary>A repo file on GitHub, from the repo's slug or remote in the fleet snapshot; null when unknown.</summary>
+    private string? RepoFileUrl(string repo, string path) =>
+        _gitHub.TryGetValue(repo, out var git) ? GlobalFormat.GitHubPath(git.Remote, git.Slug, path) : null;
+
+    /// <summary>A workspace-relative job source (<c>PoBox/docs/train.md</c>) on GitHub.</summary>
+    private string? SourceUrl(string source)
     {
-        var parts = source.Replace('\\', '/').Split('/', 2);
-        return parts.Length == 2 && parts[0].StartsWith("Po", StringComparison.Ordinal)
-            ? $"https://github.com/{GitHubOwner}/{parts[0]}/blob/HEAD/{parts[1]}"
-            : null;
+        var path = source.Replace('\\', '/');
+        return RepoFileUrl(GlobalFormat.RepoOf(path), path[(path.IndexOf('/') + 1)..]);
     }
 
     private GlobalTrainJobDto? Job(string id) => _queue?.Jobs.FirstOrDefault(j => j.Id == id);
@@ -658,6 +670,14 @@
     private double CloudHoursFor(GlobalCloudJobDto job) =>
         _cloudHours.TryGetValue(job.Id, out var hours) ? hours : job.Hours ?? 1;
 
+    protected override void OnParametersSet()
+    {
+        if (FilterQuery is { } f && Filters.Any(x => x.Key == f))
+            _filter = f;
+        if (FoundQuery is { Length: > 0 })
+            _foundOpen = true;
+    }
+
     // ─── tonight's queue (kept in this browser) ───────────────────────────────
 
     private void Add(string id)
@@ -693,6 +713,7 @@
     private void Changed()
     {
         _confirmLaunch = false;
+        _queueJson = null;
         _ = SavePlanAsync();
     }
 
@@ -726,7 +747,12 @@
         {
             _plan = new GlobalQueuePlanDto();
         }
+
+        _queueJson = null;
     }
+
+    /// <summary>The queue file, serialized once per plan change (not on every render).</summary>
+    private string QueueJsonText => _queueJson ??= QueueJson();
 
     /// <summary>The queue file in the shape run_gpu_queue.ps1 reads (the same one the helper writes).</summary>
     private string QueueJson()
@@ -777,6 +803,7 @@
     {
         try
         {
+            // A fresh file: its "created" stamp is now, not when the plan last changed.
             await JS.InvokeVoidAsync("downloadTextFile", $"{SafeName(_plan.Name)}.json", QueueJson(), "application/json");
             _output = $"Downloaded {SafeName(_plan.Name)}.json. Move it into scripts\\global\\.local\\queues\\ and run:\n{RunCommand}";
         }
@@ -893,6 +920,30 @@
         finally
         {
             _loading = false;
+        }
+
+        if (_queue is not null)
+            await LoadGitHubAsync();
+    }
+
+    /// <summary>
+    /// GitHub links come from each repo's own slug/remote in the fleet snapshot (shared, cached per
+    /// session). Without it the paths are plain text; the page itself does not depend on it.
+    /// </summary>
+    private async Task LoadGitHubAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var fleet = await Api.GetGlobalFleetAsync(cts.Token);
+            _gitHub = (fleet?.Repos ?? [])
+                .Where(r => GlobalFormat.Slug(r.Git.Remote, r.Git.Slug) is not null)
+                .GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => (g.First().Git.Remote, g.First().Git.Slug), StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or NotSupportedException)
+        {
+            _gitHub = new(StringComparer.OrdinalIgnoreCase);
         }
     }
 }

@@ -239,7 +239,7 @@ public class GlobalUiTests : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}/global/pc", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
         await Assertions.Expect(page.GetByText("This PC is connected")).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        foreach (var name in new[] { "Crawl only", "Crawl, commit and push", "Check fit (copies nothing)", "Status", "Stop the VM", "Start the VM…" })
+        foreach (var name in new[] { "Update everything (crawl, commit, push)", "Crawl only", "Check fit (copies nothing)", "Runner VM status", "Stop the runner VM", "Start the runner VM…" })
             await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Run all RL repos") })).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator(".global-output")).ToHaveCountAsync(0, new() { Timeout = 15_000 });
@@ -247,7 +247,7 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "PoBox", Exact = true })).ToBeVisibleAsync();
         (await page.Locator("#pc-brains option").CountAsync()).Should().BeGreaterThan(10);
 
-        await page.GetByRole(AriaRole.Button, new() { Name = "Status", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Runner VM status", Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator(".global-output")).ToContainTextAsync("helper reply: done");
         _actions.Should().ContainSingle().Which.GetProperty("command").GetString().Should().Be("status");
         await CaptureAsync(page, "global-pc-desktop.png");

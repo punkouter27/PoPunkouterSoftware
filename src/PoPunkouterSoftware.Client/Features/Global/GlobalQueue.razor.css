@@ -1,4 +1,4 @@
-/* GPU queue planner: catalog left, tonight's queue right (sticky) on a wide screen, one column on a phone. */
+/* Training queue planner: catalog left, tonight's queue right (sticky) on a wide screen, one column on a phone. */
 .queue-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
@@ -22,14 +22,11 @@
 .queue-plan h2:first-child,
 .queue-side h2:first-child { margin-top: 0; }
 
-/* 1 · urgency list */
+/* 1 · urgency list (surface from .global-card; the rows carry their own padding) */
 .queue-urgent {
     margin: 0;
     padding: 0;
     list-style: none;
-    background: var(--po-surface);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
 }
 
 .queue-urg {
@@ -69,12 +66,8 @@
 ::deep .rz-button.queue-repo-job { border-style: dashed; opacity: .8; }
 ::deep .rz-button.queue-cloud-btn { border-color: var(--po-accent); }
 
-.queue-env-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--po-space-2);
-}
+/* Where training can run: .global-local strip under the top 10 */
+.queue-env-bar { margin-top: var(--po-space-3); }
 
 .queue-env-actions {
     margin-left: auto;
@@ -146,6 +139,8 @@
 .queue-cmd code { flex: 1 1 auto; min-width: 0; }
 .queue-json { max-height: 18em; overflow: auto; }
 .queue-run ::deep .global-datagrid { margin-top: 6px; }
+
+.queue-folds { margin-top: var(--po-space-4); }
 
 /* "Found in the repos": trainer files the crawl saw that no job runs yet. */
 .queue-found-files {

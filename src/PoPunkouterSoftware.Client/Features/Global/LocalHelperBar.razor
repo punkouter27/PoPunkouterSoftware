@@ -18,15 +18,15 @@
             <label class="global-note" for="local-helper-token">Paste the token its window shows:</label>
             <RadzenPassword id="local-helper-token" class="global-search" AutoCompleteType="AutoCompleteType.Off" Immediate="true"
                             @bind-Value="_token" />
-            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || _token.Length == 0)" Click="SaveToken">Connect</RadzenButton>
+            <FilterChip Disabled="@(_busy || _token.Length == 0)" Click="SaveToken">Connect</FilterChip>
             break;
 
         case LocalHelperState.Offline:
             <SeverityBadge Tone="StatusTone.Muted" Text="This PC is not connected" />
             <span class="global-note">
-                Actions that run on the PC are hidden. Start <code>scripts\global\start_local_helper.bat</code> on the PC, then
+                PC actions are hidden. Start <code>scripts\global\start_local_helper.bat</code> on the PC, then
             </span>
-            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="Connect">try again</RadzenButton>
+            <FilterChip Disabled="@_busy" Click="Connect">try again</FilterChip>
             break;
 
         default:
@@ -34,10 +34,21 @@
             break;
     }
 </section>
+@if (ShowHelp && Helper.State is LocalHelperState.Offline or LocalHelperState.NeedsToken)
+{
+    @* The one place the connect steps live; pages that need the detail (This PC) pass ShowHelp. *@
+    <p class="global-note">
+        Leave the helper's window open, paste the token it prints, and allow local-network access if the browser asks.
+        It listens only on 127.0.0.1 and answers only this site with that token.
+    </p>
+}
 
 @code {
     /// <summary>Raised after every state change so the page can show or hide its PC buttons.</summary>
     [Parameter] public EventCallback OnChanged { get; set; }
+
+    /// <summary>Also show the connect details (token, local-network prompt, what the helper accepts).</summary>
+    [Parameter] public bool ShowHelp { get; set; }
 
     private string _token = "";
     private bool _busy;
