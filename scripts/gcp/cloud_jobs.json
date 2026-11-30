@@ -96,6 +96,37 @@
       "notes": "CPU MuJoCo trainer (PoBoxUnreal/cloud-train.ps1 is the repo's own launcher). contract.py checks the UNITE lock against ../PoPunkouterSoftware/docs/unite, which is why PoPunkouterSoftware is cloned beside it. ~4,200 env steps/s on c2d-highcpu-8. Export runs on the PC afterwards: training/export.py --run <run>."
     },
     {
+      "id": "unite_r1_stand_release",
+      "label": "UNITE R1 stand, release tier (reference trainer, 4 seeds, CPU)",
+      "repo": "PoPunkouterSoftware",
+      "source": "PoPunkouterSoftware",
+      "extra_repos": [],
+      "device": "cpu",
+      "cwd": "docs/unite/tools",
+      "python": "3.12",
+      "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.0.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
+      "command": "mkdir -p ../cloud_runs/{run_id} && for s in 0 1 2 3; do OMP_NUM_THREADS=2 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill stand --app UNITE --iters 4900 --num-envs 16 --steps 128 --seed $s --cpu --out ../cloud_runs/{run_id}/seed$s > ../cloud_runs/{run_id}/seed$s.log 2>&1 & done; wait",
+      "hours": 11,
+      "timeout_grace_minutes": 30,
+      "self_limiting": true,
+      "artifacts": [
+        "docs/unite/cloud_runs"
+      ],
+      "excludes": [
+        "src",
+        "tests",
+        "infra",
+        "SCREENSHOTS",
+        "bin",
+        "obj",
+        "node_modules",
+        "docs/unite/runs",
+        "docs/unite/cloud_runs",
+        "scripts/gcp/runs"
+      ],
+      "notes": "The cross-app UNITE test (stand on the R1): UNITE reference trainer docs/unite/tools/unite_train.py on CPU (PoRobotTrain unite trainer is CUDA/MuJoCo Warp only). 4 seeds in parallel, one core each (~475 env steps/s): 4900 iters x 16 envs x 128 steps = 10.04M steps each (release tier), then the 10-corner eval, card and sidecar. Versions match PoRobotTrain .venv-train (mujoco 4.0.0 = the contract pin). Pull, then load the passing seed unchanged in PoBoxUnreal and PoRobotTrain."
+    },
+    {
       "id": "bball_queue",
       "label": "Streetball curriculum queue (l1 -> l4, gates, ONNX export)",
       "repo": "PoBasketball",

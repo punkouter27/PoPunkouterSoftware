@@ -160,3 +160,6 @@ __pycache__/
 
 # Local helper state: token, logs, saved queues, queue and benchmark runs (never committed)
 scripts/global/.local/
+
+# Cloud training runs pulled back by scripts/gcp/gcp_queue.py pull --into-repo (big; publish brains through tools/brains.py)
+docs/unite/cloud_runs/
