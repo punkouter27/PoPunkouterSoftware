@@ -1,132 +1,114 @@
 @page "/global/pc"
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
+@using System.Net
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 @inject LocalHelperClient Helper
 
 <PageTitle>This PC · PoPunkouterSoftware</PageTitle>
 
-@* The actions the old GLOBAL hub ran through station_server.py: refresh everything, run the
-   benchmarks, copy a brain between repos, and drive the cloud GPU VM. They all happen on the
-   owner's PC through the local helper; this page only sends the request and shows the reply. *@
+@* The actions that have to run on the owner's PC, through the local helper: refresh the snapshot
+   (the only place with those buttons), run the benchmarks, copy a brain between repos, and drive
+   the gcp_queue.py runner VM. This page only sends the request and shows the reply. *@
 <main id="main-content" class="app-page global-page" tabindex="-1">
     <GlobalTabs />
     <header class="global-head">
         <div>
             <h1>This PC</h1>
             <p class="app-note">
-                Things that have to happen on the PC: refresh the snapshot, run benchmarks, copy a brain, drive the cloud GPU.
-                Per-repo buttons are on <a href="/global/fleet">Fleet health</a>; training is on the <a href="/global/queue">Training queue</a>.
+                Actions that run on the PC. Repo buttons are on <a href="/global/fleet">Fleet health</a>, training on the <a href="/global/queue">Training queue</a>.
             </p>
         </div>
     </header>
 
-    <LocalHelperBar OnChanged="StateHasChanged" />
+    <LocalHelperBar OnChanged="StateHasChanged" ShowHelp="true" />
 
-    @if (!Helper.IsConnected)
+    @if (_error is not null)
     {
-        <section class="global-item">
-            <div class="text"><strong>How to connect</strong></div>
-            <ol class="global-doc">
-                <li>On the PC, run <code>scripts\global\start_local_helper.bat</code> from the PoPunkouterSoftware folder and leave its window open.</li>
-                <li>Copy the token that window prints and paste it in the box above. This browser remembers it.</li>
-                <li>If the browser asks whether this site may reach devices on your local network, allow it.</li>
-            </ol>
-            <p class="global-note">The helper only listens on this PC (127.0.0.1) and only answers this site with that token.</p>
-        </section>
+        <ErrorRetryBanner Title="The repo list could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
-    else
+
+    @if (Helper.IsConnected)
     {
-        <section class="global-item">
-            <div class="text"><strong>Refresh the snapshot</strong></div>
-            <p class="global-note">
-                Crawls every repo (about 2 minutes). Pushing commits the snapshot and redeploys the site (about 5 more minutes).
-                The 07:00 scheduled task does the same every morning.
-            </p>
-            <div class="global-actions">
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => Refresh(push: false)">Crawl only</RadzenButton>
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => Refresh(push: true)">Crawl, commit and push</RadzenButton>
-            </div>
-        </section>
+        <div class="pc-cards">
+            <section class="global-card">
+                <h2>Refresh the snapshot</h2>
+                <p class="global-note">Crawl takes ~2 min; pushing redeploys the site (~5 more). The 07:00 task does the same daily.</p>
+                <div class="global-actions">
+                    <FilterChip Disabled="@_busy" Click="() => Refresh(push: true)">Update everything (crawl, commit, push)</FilterChip>
+                    <FilterChip Disabled="@_busy" Click="() => Refresh(push: false)">Crawl only</FilterChip>
+                </div>
+            </section>
 
-        <section class="global-item">
-            <div class="text"><strong>Benchmarks</strong></div>
-            <p class="global-note">
-                Runs each picked repo's own <code>benchmark.ps1 -Run</code>, one at a time, in a new window, then refreshes and pushes.
-                Close Unity and Unreal first: they use the GPU and skew the numbers.
-            </p>
-            <div class="global-actions">
-                @foreach (var repo in _rlRepos)
-                {
-                    var name = repo;
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain global-chip {(_benchRepos.Contains(name) ? "is-on" : null)}")" Click="() => Toggle(_benchRepos, name)">@name</RadzenButton>
-                }
-            </div>
-            <div class="global-actions">
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="RunBenchmarks">
-                    Run @(_benchRepos.Count == 0 ? "all RL repos" : $"{_benchRepos.Count} picked")
-                </RadzenButton>
-            </div>
-        </section>
-
-        <section class="global-item">
-            <div class="text"><strong>Copy a brain into another repo</strong></div>
-            <p class="global-note">
-                Adds one <code>.onnx</code> under the target's <code>vault_imports/</code> with a note of where it came from.
-                It never overwrites and never commits. Check first: it reports whether the brain's socket fits the target.
-            </p>
-            <div class="global-actions">
-                @* A RadzenTextBox with the native datalist, not a RadzenAutoComplete: the datalist offers
-                   all 600 paths the browser's own way (substring match, keyboard, no minimum length),
-                   which is how this box behaved before. *@
-                <RadzenTextBox class="global-search global-wide" list="pc-brains" Placeholder="Brain path, e.g. PoOlympic/Assets/…/sprint.onnx"
-                               Immediate="true" @bind-Value="_brain" aria-label="Brain path" />
-                <datalist id="pc-brains">
-                    @foreach (var brain in _brains)
+            <section class="global-card">
+                <h2>Benchmarks</h2>
+                <p class="global-note">Runs each picked repo's <code>benchmark.ps1 -Run</code>, then refreshes and pushes. Close Unity and Unreal first.</p>
+                <div class="global-actions" role="group" aria-label="Repos to benchmark">
+                    @foreach (var repo in _rlRepos)
                     {
-                        <option value="@brain"></option>
+                        var name = repo;
+                        <FilterChip On="@_benchRepos.Contains(name)" Click="() => Toggle(_benchRepos, name)">@name</FilterChip>
                     }
-                </datalist>
-                <RadzenDropDown TValue="string" Data="@_repos" @bind-Value="_target" Placeholder="Target repo…"
-                                class="global-select pc-target" aria-label="Target repo" />
-            </div>
-            <div class="global-actions">
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || !CanImport)" Click="() => ImportBrain(dry: true)">Check fit (copies nothing)</RadzenButton>
-                @if (_confirmImport)
-                {
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@(_busy || !CanImport)" Click="() => ImportBrain(dry: false)">Yes, copy it into @_target</RadzenButton>
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => _confirmImport = false">Cancel</RadzenButton>
-                }
-                else
-                {
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || !CanImport)" Click="() => _confirmImport = true">Copy…</RadzenButton>
-                }
-            </div>
-        </section>
+                </div>
+                <div class="global-actions">
+                    <FilterChip Disabled="@_busy" Click="RunBenchmarks">
+                        Run @(_benchRepos.Count == 0 ? "all RL repos" : $"{_benchRepos.Count} picked")
+                    </FilterChip>
+                </div>
+            </section>
 
-        <section class="global-item">
-            <div class="text"><strong>Cloud runner VM (Google Cloud)</strong></div>
-            <p class="global-note">
-                The rented CPU runner VM that <code>scripts/gcp/gcp_queue.py</code> ships this PC's working tree to. It costs money while it is
-                running, so stop it when a job has finished. The <a href="/global/queue">Training queue</a>'s "Train in cloud" uses its own VM per run,
-                which deletes itself.
-            </p>
-            <div class="global-actions">
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => Cloud("status")'>Status</RadzenButton>
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => Cloud("doctor")'>Check setup</RadzenButton>
-                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click='() => Cloud("down")'>Stop the VM</RadzenButton>
-                @if (_confirmUp)
-                {
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@_busy" Click='() => Cloud("up")'>Yes, start the VM (costs money)</RadzenButton>
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => _confirmUp = false">Cancel</RadzenButton>
-                }
-                else
-                {
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@_busy" Click="() => _confirmUp = true">Start the VM…</RadzenButton>
-                }
-            </div>
-        </section>
+            <section class="global-card">
+                <h2>Copy a brain into another repo</h2>
+                <p class="global-note">Adds the <code>.onnx</code> under the target's <code>vault_imports/</code>; never overwrites or commits.</p>
+                <div class="global-actions">
+                    @* A RadzenTextBox with the native datalist, not a RadzenAutoComplete: the datalist offers
+                       all 600 paths the browser's own way (substring match, keyboard, no minimum length).
+                       The options are built once per load, not re-rendered on every refresh poll. *@
+                    <RadzenTextBox class="global-search global-wide" list="pc-brains" Placeholder="Brain path, e.g. PoOlympic/Assets/…/sprint.onnx"
+                                   Immediate="true" @bind-Value="_brain" aria-label="Brain path" />
+                    <datalist id="pc-brains">@_brainOptions</datalist>
+                    <RadzenDropDown TValue="string" Data="@_repos" @bind-Value="_target" Placeholder="Target repo…"
+                                    class="global-select" aria-label="Target repo" />
+                </div>
+                <div class="global-actions">
+                    <FilterChip Disabled="@(_busy || !CanImport)" Click="() => ImportBrain(dry: true)">Check fit (copies nothing)</FilterChip>
+                    @if (_confirmImport)
+                    {
+                        <FilterChip On="true" Disabled="@(_busy || !CanImport)" Click="() => ImportBrain(dry: false)">Yes, copy it into @_target</FilterChip>
+                        <FilterChip Click="() => _confirmImport = false">Cancel</FilterChip>
+                    }
+                    else
+                    {
+                        <FilterChip Disabled="@(_busy || !CanImport)" Click="() => _confirmImport = true">Copy…</FilterChip>
+                    }
+                </div>
+            </section>
+
+            @* Not the per-run training VMs: "Train in cloud" on the Training queue makes one VM per run (through the API)
+               and that page lists and deletes them. This is the one long-lived runner VM of scripts/gcp/gcp_queue.py. *@
+            <section class="global-card">
+                <h2>Cloud runner VM (gcp_queue.py)</h2>
+                <p class="global-note">
+                    The long-lived VM <code>gcp_queue.py</code> ships this PC's tree to; it costs money until stopped.
+                    Per-run training VMs are on the <a href="/global/queue">Training queue</a>.
+                </p>
+                <div class="global-actions" role="group" aria-label="Cloud runner VM">
+                    <FilterChip Disabled="@_busy" Click='() => Cloud("status")'>Runner VM status</FilterChip>
+                    <FilterChip Disabled="@_busy" Click='() => Cloud("doctor")'>Check setup</FilterChip>
+                    <FilterChip Disabled="@_busy" Click='() => Cloud("down")'>Stop the runner VM</FilterChip>
+                    @if (_confirmUp)
+                    {
+                        <FilterChip On="true" Disabled="@_busy" Click='() => Cloud("up")'>Yes, start the runner VM (costs money)</FilterChip>
+                        <FilterChip Click="() => _confirmUp = false">Cancel</FilterChip>
+                    }
+                    else
+                    {
+                        <FilterChip Disabled="@_busy" Click="() => _confirmUp = true">Start the runner VM…</FilterChip>
+                    }
+                </div>
+            </section>
+        </div>
     }
 
     @if (_output is not null)
@@ -139,18 +121,23 @@
     private readonly HashSet<string> _benchRepos = new(StringComparer.OrdinalIgnoreCase);
     private List<string> _repos = [];
     private List<string> _rlRepos = [];
-    private List<string> _brains = [];
+    private MarkupString _brainOptions;
     private string _brain = "";
     private string _target = "";
     private string? _output;
+    private string? _error;
     private bool _busy;
     private bool _confirmImport;
     private bool _confirmUp;
 
     private bool CanImport => _brain.Trim().Length > 0 && _target.Length > 0;
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    /// <summary>Loads the repo and brain pickers from the fleet snapshot; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
     {
+        _error = null;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -158,11 +145,12 @@
             var repos = fleet?.Repos.Where(r => r.Git.IsGit).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList() ?? [];
             _repos = repos.Select(r => r.Name).ToList();
             _rlRepos = repos.Where(r => r.IsRl).Select(r => r.Name).ToList();
-            _brains = repos.SelectMany(r => r.Onnx).Select(b => b.Rel).Where(rel => rel.Length > 0).Take(600).ToList();
+            var brains = repos.SelectMany(r => r.Onnx).Select(b => b.Rel).Where(rel => rel.Length > 0).Take(600);
+            _brainOptions = new MarkupString(string.Concat(brains.Select(b => $"<option value=\"{WebUtility.HtmlEncode(b)}\"></option>")));
         }
         catch (Exception ex)
         {
-            _output = FriendlyError.Describe(ex);
+            _error = FriendlyError.Describe(ex);
         }
     }
 
@@ -212,6 +200,10 @@
         finally
         {
             _busy = false;
+
+            // The snapshot changed (or is about to, once the push redeploys): drop the session cache
+            // so the next /global page reads it fresh.
+            Api.InvalidateGlobal();
         }
     }
 

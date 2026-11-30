@@ -4,7 +4,7 @@ using Microsoft.Playwright;
 namespace PoPunkouterSoftware.E2EUI;
 
 /// <summary>
-/// The GPU queue planner and the brain vault in a real browser. The local helper is a Playwright
+/// The training queue planner and the brain vault in a real browser. The local helper is a Playwright
 /// route (as in GlobalUiTests), so nothing runs on the machine: these tests prove what the pages
 /// send — job ids, hours and brain paths, never a command — and that the planner and stars work
 /// without the helper too.
@@ -104,7 +104,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         raw.Should().NotContain("\"cwd\"");
     }
 
-    // ─── GPU queue ─────────────────────────────────────────────────────────────
+    // ─── Training queue ──────────────────────────────────────────────────────────
 
     [LiveAppFact]
     public async Task Queue_Planner_WorksWithoutTheHelper_PersistsAndDownloads()
@@ -112,11 +112,15 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         var (context, page) = await NewPageAsync(connected: false);
         await page.GotoAsync($"{BaseUrl}/global/queue", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "1 · What needs training most" })).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "1 · Top 10 to train" })).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        // What to train is the first thing under the title; the explanations are folded away.
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Training queue");
+        (await page.Locator("main h2").First.InnerTextAsync()).Trim().Should().Be("1 · Top 10 to train");
+        (await page.Locator("main .global-kpis .app-kpi").CountAsync()).Should().BeLessThanOrEqualTo(3);
         (await page.Locator(".queue-urg").CountAsync()).Should().BeInRange(1, 12);
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Past queue runs" })).ToBeVisibleAsync();
 
-        await page.Locator(".queue-urg-jobs button").First.ClickAsync();
+        await page.Locator(".queue-urg-jobs button.queue-repo-job").First.ClickAsync();
         await page.Locator(".queue-catalog button.queue-add").Nth(1).ClickAsync();
         var items = page.Locator(".queue-item");
         await Assertions.Expect(items).ToHaveCountAsync(2);

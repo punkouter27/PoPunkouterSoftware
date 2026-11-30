@@ -1,0 +1,6 @@
+/* This PC: one card per action group, stacked. */
+.pc-cards {
+    display: grid;
+    gap: var(--po-space-3);
+    margin-bottom: var(--po-space-3);
+}
