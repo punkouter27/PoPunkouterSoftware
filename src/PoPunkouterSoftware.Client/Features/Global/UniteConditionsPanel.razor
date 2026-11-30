@@ -24,69 +24,69 @@
     </div>
 
     <div class="ucp-grid">
-        <label class="ucp-row">
+        <div class="ucp-row">
             <span>Floor friction</span>
-            <input type="range" min="0.1" max="2" step="0.05" disabled="@Disabled" aria-label="Floor friction"
-                   value="@F(Value.Friction ?? 1.0)" @onchange="e => Set(Value with { Friction = D(e) })" />
+            <RadzenSlider TValue="double" Min="0.1m" Max="2m" Step="0.05" Disabled="@Disabled" aria-label="Floor friction"
+                          Value="@(Value.Friction ?? 1.0)" Change="@(v => Set(Value with { Friction = v }))" />
             <span class="global-mono">@(Value.Friction is { } f ? f.ToString("0.00", CultureInfo.InvariantCulture) : "model")</span>
             <span class="ucp-hint">eval 0.3 · 1.5</span>
-        </label>
-        <label class="ucp-row">
+        </div>
+        <div class="ucp-row">
             <span>Payload</span>
-            <input type="range" min="-1" max="6" step="0.5" disabled="@Disabled" aria-label="Payload in kilograms"
-                   value="@F(Value.PayloadKg)" @onchange="e => Set(Value with { PayloadKg = D(e) })" />
+            <RadzenSlider TValue="double" Min="-1m" Max="6m" Step="0.5" Disabled="@Disabled" aria-label="Payload in kilograms"
+                          Value="@Value.PayloadKg" Change="@(v => Set(Value with { PayloadKg = v }))" />
             <span class="global-mono">@Value.PayloadKg.ToString("+0.0;-0.0;0", CultureInfo.InvariantCulture) kg</span>
             <span class="ucp-hint">eval +3 kg</span>
-        </label>
-        <label class="ucp-row">
+        </div>
+        <div class="ucp-row">
             <span>Motor strength</span>
-            <input type="range" min="0.5" max="1" step="0.05" disabled="@Disabled" aria-label="Motor strength"
-                   value="@F(Value.MotorScale)" @onchange="e => Set(Value with { MotorScale = D(e) })" />
+            <RadzenSlider TValue="double" Min="0.5m" Max="1m" Step="0.05" Disabled="@Disabled" aria-label="Motor strength"
+                          Value="@Value.MotorScale" Change="@(v => Set(Value with { MotorScale = v }))" />
             <span class="global-mono">@((Value.MotorScale * 100).ToString("0", CultureInfo.InvariantCulture)) %</span>
             <span class="ucp-hint">eval 80 %</span>
-        </label>
-        <label class="ucp-row">
+        </div>
+        <div class="ucp-row">
             <span>Action latency</span>
-            <input type="range" min="0" max="60" step="5" disabled="@Disabled" aria-label="Action latency in milliseconds"
-                   value="@F(Value.LatencyMs)" @onchange="e => Set(Value with { LatencyMs = D(e) })" />
+            <RadzenSlider TValue="double" Min="0m" Max="60m" Step="5" Disabled="@Disabled" aria-label="Action latency in milliseconds"
+                          Value="@Value.LatencyMs" Change="@(v => Set(Value with { LatencyMs = v }))" />
             <span class="global-mono">@Value.LatencyMs.ToString("0", CultureInfo.InvariantCulture) ms</span>
             <span class="ucp-hint" title="Rounded to whole 20 ms control steps, as the eval does">eval 25 ms</span>
-        </label>
-        <label class="ucp-row">
+        </div>
+        <div class="ucp-row">
             <span>Slope</span>
-            <input type="range" min="0" max="15" step="1" disabled="@Disabled" aria-label="Slope in degrees"
-                   value="@F(Value.SlopeDeg)" @onchange="e => Set(Value with { SlopeDeg = D(e) })" />
+            <RadzenSlider TValue="double" Min="0m" Max="15m" Step="1" Disabled="@Disabled" aria-label="Slope in degrees"
+                          Value="@Value.SlopeDeg" Change="@(v => Set(Value with { SlopeDeg = v }))" />
             <span class="global-mono">@Value.SlopeDeg.ToString("0", CultureInfo.InvariantCulture)°</span>
             <span class="ucp-hint" title="As in the eval, a slope is gravity tilted under the body; the floor is drawn flat">eval 8° (tilted gravity)</span>
-        </label>
-        <label class="ucp-row">
+        </div>
+        <div class="ucp-row">
             <span>Slope faces</span>
-            <input type="range" min="0" max="345" step="15" disabled="@(Disabled || Value.SlopeDeg == 0)" aria-label="Slope heading in degrees"
-                   value="@F(Value.SlopeHeadingDeg)" @onchange="e => Set(Value with { SlopeHeadingDeg = D(e) })" />
+            <RadzenSlider TValue="double" Min="0m" Max="345m" Step="15" Disabled="@(Disabled || Value.SlopeDeg == 0)" aria-label="Slope heading in degrees"
+                          Value="@Value.SlopeHeadingDeg" Change="@(v => Set(Value with { SlopeHeadingDeg = v }))" />
             <span class="global-mono">@Value.SlopeHeadingDeg.ToString("0", CultureInfo.InvariantCulture)°</span>
             <span class="ucp-hint">eval: random</span>
-        </label>
-        <label class="ucp-row">
+        </div>
+        <div class="ucp-row">
             <span>Push every 5 s</span>
-            <input type="range" min="0" max="1.5" step="0.1" disabled="@Disabled" aria-label="Push speed in metres per second"
-                   value="@F(Value.PushMps)" @onchange="e => Set(Value with { PushMps = D(e) })" />
+            <RadzenSlider TValue="double" Min="0m" Max="1.5m" Step="0.1" Disabled="@Disabled" aria-label="Push speed in metres per second"
+                          Value="@Value.PushMps" Change="@(v => Set(Value with { PushMps = v }))" />
             <span class="global-mono">@Value.PushMps.ToString("0.0", CultureInfo.InvariantCulture) m/s</span>
             <span class="ucp-hint">eval 0.8 m/s</span>
-        </label>
-        <label class="ucp-row">
+        </div>
+        <div class="ucp-row">
             <span>Rough ground</span>
-            <input type="range" min="0" max="0.06" step="0.005" disabled="@Disabled" aria-label="Rough ground drop in metres"
-                   value="@F(Value.RoughM)" @onchange="e => Set(Value with { RoughM = D(e) })" />
+            <RadzenSlider TValue="double" Min="0m" Max="0.06m" Step="0.005" Disabled="@Disabled" aria-label="Rough ground drop in metres"
+                          Value="@Value.RoughM" Change="@(v => Set(Value with { RoughM = v }))" />
             <span class="global-mono">@((Value.RoughM * 100).ToString("0.0", CultureInfo.InvariantCulture)) cm</span>
             <span class="ucp-hint" title="The eval drops the body from up to this height at the start">eval 3 cm drop</span>
-        </label>
-        <label class="ucp-row">
+        </div>
+        <div class="ucp-row">
             <span>Sensor noise</span>
-            <input type="checkbox" disabled="@Disabled" checked="@Value.Noise" aria-label="Sensor noise"
-                   @onchange="e => Set(Value with { Noise = e.Value is true })" />
+            <RadzenCheckBox TValue="bool" Disabled="@Disabled" Value="@Value.Noise" aria-label="Sensor noise"
+                            Change="@(v => Set(Value with { Noise = v }))" />
             <span class="global-mono">@(Value.Noise ? "on" : "off")</span>
             <span class="ucp-hint">eval on</span>
-        </label>
+        </div>
     </div>
 </section>
 
@@ -99,11 +99,6 @@
     [Parameter] public EventCallback<UniteConditions> ValueChanged { get; set; }
 
     [Parameter] public bool Disabled { get; set; }
-
-    private static string F(double v) => v.ToString(CultureInfo.InvariantCulture);
-
-    private static double D(ChangeEventArgs e) =>
-        double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
 
     private static string Describe(Dictionary<string, JsonElement> spec) =>
         spec.Count == 0 ? "no change: nominal Earth" : string.Join(", ", spec.Select(kv => $"{kv.Key} = {kv.Value}"));

@@ -45,8 +45,7 @@ public sealed class GlobalBrainsTests : IDisposable
         string status = "dev", string? published = "2026-11-29") =>
         new() { Name = name, Creature = creature, Portable = portable, Status = status, Published = published, PolicySha256 = new string('a', 64) };
 
-    [Fact]
-    public void CommittedSnapshot_ReadsTheStoreAndTheR1Backlog()
+    private static void CommittedSnapshot_ReadsTheStoreAndTheR1Backlog()
     {
         var brains = new GlobalDataStore(SnapshotDir()).LoadBrains();
 
@@ -60,8 +59,7 @@ public sealed class GlobalBrainsTests : IDisposable
         brains.TargetRepos.Should().Contain("PoBoxUnreal").And.OnlyContain(r => r.StartsWith("Po", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void NullFields_AreFilledBackInAndNamelessRowsDropped()
+    private void NullFields_AreFilledBackInAndNamelessRowsDropped()
     {
         var brains = StoreWith("""
             {
@@ -101,8 +99,7 @@ public sealed class GlobalBrainsTests : IDisposable
         brains.TargetRepos.Should().BeEmpty("no fleet crawl, no targets");
     }
 
-    [Fact]
-    public void NullCollections_AndACorruptFile_DegradeToEmpty()
+    private void NullCollections_AndACorruptFile_DegradeToEmpty()
     {
         var empty = StoreWith("""{ "brains": null, "runs": null, "skills": null }""").LoadBrains();
         empty.Brains.Should().BeEmpty();
@@ -113,8 +110,7 @@ public sealed class GlobalBrainsTests : IDisposable
         new GlobalDataStore(Path.Combine(Path.GetTempPath(), "po-global-none", Guid.NewGuid().ToString("N"))).LoadBrains().Skills.Should().BeEmpty();
     }
 
-    [Fact]
-    public void TargetRepos_AreThePoGitReposOfTheFleetCrawl()
+    private void TargetRepos_AreThePoGitReposOfTheFleetCrawl()
     {
         var brains = StoreWith("""{ "brains": [] }""", """
             { "repos": {
@@ -129,8 +125,7 @@ public sealed class GlobalBrainsTests : IDisposable
         brains.TargetRepos.Should().Equal("PoAlpha", "PoZed");
     }
 
-    [Fact]
-    public void Filter_DefaultsToTheR1_AndPortableOnlyHidesTheRest()
+    private static void Filter_DefaultsToTheR1_AndPortableOnlyHidesTheRest()
     {
         var all = new[]
         {
@@ -147,33 +142,18 @@ public sealed class GlobalBrainsTests : IDisposable
         GlobalBrainStore.Filter(all, "", portableOnly: false).Should().HaveCount(5);
     }
 
-    [Fact]
-    public void Creatures_PutTheR1FirstEvenWithoutBrains()
+    private static void Creatures_PutTheR1FirstEvenWithoutBrains()
     {
         GlobalBrainStore.Creatures([Brain("a", creature: "go2"), Brain("b", creature: "go2"), Brain("c", creature: "")])
             .Should().Equal(GlobalBrainStore.DefaultCreature, "go2");
     }
 
-    [Theory]
-    [InlineData(10, 10, StatusTone.Good)]
-    [InlineData(7, 10, StatusTone.Warn)]
-    [InlineData(2, 10, StatusTone.Bad)]
-    [InlineData(null, 10, StatusTone.Muted)]
-    [InlineData(3, 0, StatusTone.Muted)]
-    public void CornersTone_ByShareOfCornersPassed(int? passed, int? total, StatusTone tone) =>
+    private static void CornersTone_ByShareOfCornersPassed(int? passed, int? total, StatusTone tone) =>
         GlobalBrainStore.CornersTone(passed, total).Should().Be(tone);
 
-    [Theory]
-    [InlineData("robot-ready", StatusTone.Good)]
-    [InlineData("portable", StatusTone.Good)]
-    [InlineData("release", StatusTone.Info)]
-    [InlineData("dev", StatusTone.Warn)]
-    [InlineData("none", StatusTone.Bad)]
-    [InlineData(null, StatusTone.Bad)]
-    public void SkillTone_ByStatus(string? status, StatusTone tone) => GlobalBrainStore.SkillTone(status).Should().Be(tone);
+    private static void SkillTone_ByStatus(string? status, StatusTone tone) => GlobalBrainStore.SkillTone(status).Should().Be(tone);
 
-    [Fact]
-    public void CopyRules_AndTheFetchCommand()
+    private static void CopyRules_AndTheFetchCommand()
     {
         var sha = new string('f', 64);
         GlobalBrainStore.CanCopy(Brain("x")).Should().BeTrue();
@@ -187,4 +167,38 @@ public sealed class GlobalBrainsTests : IDisposable
         GlobalBrainStore.Corners(7, 10).Should().Be("7/10");
         GlobalBrainStore.Corners(null, null).Should().BeNull();
     }
+
+    [Fact]
+    public void GlobalBrainsTests_Group01()
+    {
+        CommittedSnapshot_ReadsTheStoreAndTheR1Backlog();
+        NullFields_AreFilledBackInAndNamelessRowsDropped();
+        NullCollections_AndACorruptFile_DegradeToEmpty();
+    }
+
+    [Fact]
+    public void GlobalBrainsTests_Group02()
+    {
+        TargetRepos_AreThePoGitReposOfTheFleetCrawl();
+        Filter_DefaultsToTheR1_AndPortableOnlyHidesTheRest();
+        Creatures_PutTheR1FirstEvenWithoutBrains();
+    }
+
+    [Fact]
+    public void GlobalBrainsTests_Group03()
+    {
+        CornersTone_ByShareOfCornersPassed(10, 10, StatusTone.Good);
+        CornersTone_ByShareOfCornersPassed(7, 10, StatusTone.Warn);
+        CornersTone_ByShareOfCornersPassed(2, 10, StatusTone.Bad);
+        CornersTone_ByShareOfCornersPassed(null, 10, StatusTone.Muted);
+        CornersTone_ByShareOfCornersPassed(3, 0, StatusTone.Muted);
+        SkillTone_ByStatus("robot-ready", StatusTone.Good);
+        SkillTone_ByStatus("portable", StatusTone.Good);
+        SkillTone_ByStatus("release", StatusTone.Info);
+        SkillTone_ByStatus("dev", StatusTone.Warn);
+        SkillTone_ByStatus("none", StatusTone.Bad);
+        SkillTone_ByStatus(null, StatusTone.Bad);
+        CopyRules_AndTheFetchCommand();
+    }
+
 }

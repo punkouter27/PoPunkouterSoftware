@@ -9,21 +9,12 @@ namespace PoPunkouterSoftware.Unit;
 /// </summary>
 public sealed class GlobalReadinessTests
 {
-    [Theory]
-    [InlineData(6, null, null, 0, "ready")]
-    [InlineData(4, null, null, 0, "polishing")]
-    [InlineData(5, "https://x", "success", 9, "polishing")]
-    [InlineData(1, "https://x", "success", 0, "playable")]
-    [InlineData(0, "https://x", "failure", 0, "playable")]
-    [InlineData(0, null, "success", 5, "playable")]
-    [InlineData(3, null, "success", 4, "prototype")]
-    public void Suggest_FollowsTheStationOrder(int done, string? live, string? ci, int media, string expected)
+    private static void Suggest_FollowsTheStationOrder(int done, string? live, string? ci, int media, string expected)
     {
         GlobalReadinessRules.Suggest(done, 6, live, ci, media).Stage.Should().Be(expected);
     }
 
-    [Fact]
-    public void Suggest_SaysWhy()
+    private static void Suggest_SaysWhy()
     {
         GlobalReadinessRules.Suggest(6, 6, null, null, 0).Why.Should().Be("all 6 checklist items ticked");
         GlobalReadinessRules.Suggest(4, 6, null, null, 0).Why.Should().Be("4/6 checklist items ticked");
@@ -31,8 +22,7 @@ public sealed class GlobalReadinessTests
         GlobalReadinessRules.Suggest(0, 6, null, null, 0).Why.Should().Be("no live URL and few captures");
     }
 
-    [Fact]
-    public void Stages_AreTheFiveBoardColumnsInOrder()
+    private static void Stages_AreTheFiveBoardColumnsInOrder()
     {
         GlobalReadinessRules.Stages.Should().Equal("prototype", "playable", "polishing", "ready", "shipped");
         GlobalReadinessRules.Label("ready").Should().Be("Ready to ship");
@@ -40,8 +30,7 @@ public sealed class GlobalReadinessTests
         GlobalReadinessRules.IsStage(null).Should().BeFalse();
     }
 
-    [Fact]
-    public void LoadReadiness_KeepsYesNoAndUnanswered_AndAStageSetInConfigWins()
+    private static void LoadReadiness_KeepsYesNoAndUnanswered_AndAStageSetInConfigWins()
     {
         var dir = Path.Combine(Path.GetTempPath(), "po-global-readiness", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(dir, "config"));
@@ -81,4 +70,25 @@ public sealed class GlobalReadinessTests
             Directory.Delete(dir, recursive: true);
         }
     }
+
+    [Fact]
+    public void GlobalReadinessTests_Group01()
+    {
+        Suggest_FollowsTheStationOrder(6, null, null, 0, "ready");
+        Suggest_FollowsTheStationOrder(4, null, null, 0, "polishing");
+        Suggest_FollowsTheStationOrder(5, "https://x", "success", 9, "polishing");
+        Suggest_FollowsTheStationOrder(1, "https://x", "success", 0, "playable");
+        Suggest_FollowsTheStationOrder(0, "https://x", "failure", 0, "playable");
+        Suggest_FollowsTheStationOrder(0, null, "success", 5, "playable");
+        Suggest_FollowsTheStationOrder(3, null, "success", 4, "prototype");
+        Suggest_SaysWhy();
+    }
+
+    [Fact]
+    public void GlobalReadinessTests_Group02()
+    {
+        Stages_AreTheFiveBoardColumnsInOrder();
+        LoadReadiness_KeepsYesNoAndUnanswered_AndAStageSetInConfigWins();
+    }
+
 }

@@ -40,8 +40,7 @@ public sealed class GlobalAdoptionTests : IDisposable
         return new GlobalDataStore(dir);
     }
 
-    [Fact]
-    public void CommittedSnapshot_ReadsEveryRepoWithItsChecks()
+    private static void CommittedSnapshot_ReadsEveryRepoWithItsChecks()
     {
         var adoption = new GlobalDataStore(SnapshotDir()).LoadAdoption();
 
@@ -60,8 +59,7 @@ public sealed class GlobalAdoptionTests : IDisposable
             "a passed check names the file it found");
     }
 
-    [Fact]
-    public void MissingFile_YieldsAnEmptyShape()
+    private void MissingFile_YieldsAnEmptyShape()
     {
         var adoption = StoreWith(null).LoadAdoption();
 
@@ -70,16 +68,14 @@ public sealed class GlobalAdoptionTests : IDisposable
         adoption.Generated.Should().BeNull();
     }
 
-    [Fact]
-    public void CorruptFile_DegradesInsteadOfThrowing()
+    private void CorruptFile_DegradesInsteadOfThrowing()
     {
         var adoption = StoreWith("{ \"repos\": [ { \"name\": ").LoadAdoption();
 
         adoption.Repos.Should().BeEmpty();
     }
 
-    [Fact]
-    public void NullFields_AreFilledBackInAndNamelessRowsDropped()
+    private void NullFields_AreFilledBackInAndNamelessRowsDropped()
     {
         var adoption = StoreWith("""
             {
@@ -108,8 +104,7 @@ public sealed class GlobalAdoptionTests : IDisposable
         check.Evidence.Should().BeNull();
     }
 
-    [Fact]
-    public void Headline_AndBreakdown_CountOnlyClassesThatHaveRepos()
+    private static void Headline_AndBreakdown_CountOnlyClassesThatHaveRepos()
     {
         var summary = new GlobalAdoptionSummaryDto { RlRepos = 11, OnUnite = 2, UniteNative = 2, Adopting = 6, ConsumerOnly = 3, NoRl = 11 };
 
@@ -118,8 +113,7 @@ public sealed class GlobalAdoptionTests : IDisposable
         GlobalAdoptionView.Headline(new GlobalAdoptionSummaryDto { RlRepos = 1 }).Should().Be("0 of 1 RL repo on UNITE");
     }
 
-    [Fact]
-    public void RlRepos_LeaveOutNoRl()
+    private static void RlRepos_LeaveOutNoRl()
     {
         var adoption = new GlobalAdoptionDto
         {
@@ -135,16 +129,10 @@ public sealed class GlobalAdoptionTests : IDisposable
         GlobalAdoptionView.NoRlNames(adoption).Should().Equal("PoWeb");
     }
 
-    [Theory]
-    [InlineData(GlobalAdoptionClass.Native, StatusTone.Good)]
-    [InlineData(GlobalAdoptionClass.Adopting, StatusTone.Info)]
-    [InlineData(GlobalAdoptionClass.NotStarted, StatusTone.Warn)]
-    [InlineData(GlobalAdoptionClass.ConsumerOnly, StatusTone.Muted)]
-    public void ClassTone_MapsEachClass(string klass, StatusTone tone) =>
+    private static void ClassTone_MapsEachClass(string klass, StatusTone tone) =>
         GlobalAdoptionView.ClassTone(klass).Should().Be(tone);
 
-    [Fact]
-    public void Tick_StateMarkAndTitle_NameTheEvidence()
+    private static void Tick_StateMarkAndTitle_NameTheEvidence()
     {
         var ok = new GlobalAdoptionCheckDto
         {
@@ -166,4 +154,31 @@ public sealed class GlobalAdoptionTests : IDisposable
         GlobalAdoptionView.Title(missing).Should().Contain("not yet. no file found.");
         GlobalAdoptionView.StateWord(na).Should().Be("does not apply");
     }
+
+    [Fact]
+    public void GlobalAdoptionTests_Group01()
+    {
+        CommittedSnapshot_ReadsEveryRepoWithItsChecks();
+        MissingFile_YieldsAnEmptyShape();
+        CorruptFile_DegradesInsteadOfThrowing();
+    }
+
+    [Fact]
+    public void GlobalAdoptionTests_Group02()
+    {
+        NullFields_AreFilledBackInAndNamelessRowsDropped();
+        Headline_AndBreakdown_CountOnlyClassesThatHaveRepos();
+        RlRepos_LeaveOutNoRl();
+    }
+
+    [Fact]
+    public void GlobalAdoptionTests_Group03()
+    {
+        ClassTone_MapsEachClass(GlobalAdoptionClass.Native, StatusTone.Good);
+        ClassTone_MapsEachClass(GlobalAdoptionClass.Adopting, StatusTone.Info);
+        ClassTone_MapsEachClass(GlobalAdoptionClass.NotStarted, StatusTone.Warn);
+        ClassTone_MapsEachClass(GlobalAdoptionClass.ConsumerOnly, StatusTone.Muted);
+        Tick_StateMarkAndTitle_NameTheEvidence();
+    }
+
 }

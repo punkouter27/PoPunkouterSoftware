@@ -26,16 +26,14 @@ public sealed class GlobalDataStoreTests
 
     private static GlobalDataStore Store() => new(SnapshotDir());
 
-    [Fact]
-    public void CommittedSnapshot_IsFound()
+    private static void CommittedSnapshot_IsFound()
     {
         Directory.Exists(SnapshotDir()).Should().BeTrue(
             "the crawl is committed with the repo; without it every /global page is empty");
         File.Exists(Path.Combine(SnapshotDir(), "fleet.json")).Should().BeTrue();
     }
 
-    [Fact]
-    public void TimelineLines_Parse()
+    private static void TimelineLines_Parse()
     {
         var path = Path.Combine(SnapshotDir(), "history", "station_timeline.jsonl");
         var lines = File.ReadAllLines(path).Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
@@ -49,8 +47,7 @@ public sealed class GlobalDataStoreTests
         }
     }
 
-    [Fact]
-    public void RlFacts_Parse()
+    private static void RlFacts_Parse()
     {
         var path = Path.Combine(SnapshotDir(), "rl_facts.json");
         using var stream = File.OpenRead(path);
@@ -61,8 +58,7 @@ public sealed class GlobalDataStoreTests
         facts!.Should().HaveCount(10);
     }
 
-    [Fact]
-    public void Fleet_ReadsEveryRepoWithItsNameAndGitState()
+    private static void Fleet_ReadsEveryRepoWithItsNameAndGitState()
     {
         var fleet = Store().LoadFleetView();
 
@@ -79,8 +75,7 @@ public sealed class GlobalDataStoreTests
         poBox.Git.Commits7d.Should().BePositive("commits_7d is a snake_case key with a digit in it");
     }
 
-    [Fact]
-    public void Fleet_NormalisesSectionsTheCrawlerWritesAsNull()
+    private static void Fleet_NormalisesSectionsTheCrawlerWritesAsNull()
     {
         // A folder that is not a repo has "ci": null, "docs": null, "media": null and
         // "recent_commits": null in fleet.json. Every page reads those sections.
@@ -93,8 +88,7 @@ public sealed class GlobalDataStoreTests
             && r.Media.Showcase != null && r.Disk.HeavyDirs != null);
     }
 
-    [Fact]
-    public void Summary_CountsTheWholeFleet()
+    private static void Summary_CountsTheWholeFleet()
     {
         var summary = Store().LoadSummary();
 
@@ -106,8 +100,7 @@ public sealed class GlobalDataStoreTests
         summary.DiskBytes.Should().BePositive();
     }
 
-    [Fact]
-    public void Vault_GroupsBrainsBySocket()
+    private static void Vault_GroupsBrainsBySocket()
     {
         var vault = Store().LoadVault();
 
@@ -118,8 +111,7 @@ public sealed class GlobalDataStoreTests
         vault.Models.Should().NotBeEmpty();
     }
 
-    [Fact]
-    public void Readiness_SuggestsAStageForEveryGitRepo()
+    private static void Readiness_SuggestsAStageForEveryGitRepo()
     {
         var readiness = Store().LoadReadiness();
 
@@ -128,8 +120,7 @@ public sealed class GlobalDataStoreTests
         readiness.Apps.Should().OnlyContain(a => a.Checklist.Count == 6);
     }
 
-    [Fact]
-    public void Briefing_ComparesTheLastTwoCrawls()
+    private static void Briefing_ComparesTheLastTwoCrawls()
     {
         var briefing = Store().LoadBriefing();
 
@@ -139,8 +130,7 @@ public sealed class GlobalDataStoreTests
         briefing.Items.Should().NotBeEmpty();
     }
 
-    [Fact]
-    public void Rl_ReadsFactsAndHistory()
+    private static void Rl_ReadsFactsAndHistory()
     {
         var rl = Store().LoadRl();
 
@@ -150,8 +140,7 @@ public sealed class GlobalDataStoreTests
         rl.ShippedBrains.Should().BePositive();
     }
 
-    [Fact]
-    public void Rl_LeadsWithWhatToTrainNext_AndEachRepoBrainsAsTheVaultCountsThem()
+    private static void Rl_LeadsWithWhatToTrainNext_AndEachRepoBrainsAsTheVaultCountsThem()
     {
         var store = Store();
         var rl = store.LoadRl();
@@ -171,8 +160,7 @@ public sealed class GlobalDataStoreTests
         }
     }
 
-    [Fact]
-    public void Unite_CarriesTheBrainStoreIndex()
+    private static void Unite_CarriesTheBrainStoreIndex()
     {
         var unite = Store().LoadUnite();
 
@@ -180,14 +168,7 @@ public sealed class GlobalDataStoreTests
         unite.Brains.Should().OnlyContain(b => b.Name.Length > 0 && b.File != null && b.File.EndsWith(".onnx"));
     }
 
-    [Theory]
-    [InlineData("PoDemo", "walk.onnx", 103, 21, GlobalUniteStatus.None)]
-    [InlineData("PoDemo", "walk.onnx", 131, 28, GlobalUniteStatus.Dev)]
-    [InlineData("PoDemo", "stand_dev.onnx", 99, 9, GlobalUniteStatus.Dev)]
-    [InlineData("PoDemo", "stand_release.onnx", 131, 28, GlobalUniteStatus.Portable)]
-    [InlineData("PoOther", "policy.onnx", 131, 28, GlobalUniteStatus.Dev)]
-    [InlineData("PoDemo", "policy.onnx", 131, 28, GlobalUniteStatus.Portable)]
-    public void UniteStatus_ComesFromTheStoreIndexThenTheInterface(string repo, string file, int obs, int act, string expected)
+    private static void UniteStatus_ComesFromTheStoreIndexThenTheInterface(string repo, string file, int obs, int act, string expected)
     {
         GlobalUniteBrainDto[] store =
         [
@@ -199,8 +180,7 @@ public sealed class GlobalDataStoreTests
         GlobalUniteStatus.Of(repo, file, obs, act, store).Should().Be(expected);
     }
 
-    [Fact]
-    public void UniteStatus_HasOneVocabulary()
+    private static void UniteStatus_HasOneVocabulary()
     {
         GlobalUniteStatus.Label(GlobalUniteStatus.Portable).Should().Be("UNITE portable");
         GlobalUniteStatus.Label(GlobalUniteStatus.Dev).Should().Be("UNITE dev");
@@ -208,8 +188,7 @@ public sealed class GlobalDataStoreTests
         GlobalUniteStatus.Label(null).Should().Be("Not UNITE");
     }
 
-    [Fact]
-    public void Unite_CataloguesEveryCreature()
+    private static void Unite_CataloguesEveryCreature()
     {
         var unite = Store().LoadUnite();
 
@@ -220,8 +199,7 @@ public sealed class GlobalDataStoreTests
         unite.Documents.Should().NotBeEmpty();
     }
 
-    [Fact]
-    public void Queue_ReadsTheCommittedJobsAndTheirMissingPaths()
+    private static void Queue_ReadsTheCommittedJobsAndTheirMissingPaths()
     {
         var queue = Store().LoadQueue();
 
@@ -231,8 +209,7 @@ public sealed class GlobalDataStoreTests
         queue.Jobs.Should().OnlyContain(j => j.Missing != null && j.Missing.All(m => j.Requires.Contains(m)));
     }
 
-    [Fact]
-    public void Queue_CarriesTheBehaviorsMostUrgentFirst()
+    private static void Queue_CarriesTheBehaviorsMostUrgentFirst()
     {
         var queue = Store().LoadQueue();
 
@@ -241,8 +218,7 @@ public sealed class GlobalDataStoreTests
         queue.Behaviors.Should().OnlyContain(b => b.Urgency == (int)Math.Round(b.Importance * (100 - b.Quality) / 10.0, MidpointRounding.ToEven));
     }
 
-    [Fact]
-    public void Home_FlagsTinyAndMissingBenchmarks()
+    private static void Home_FlagsTinyAndMissingBenchmarks()
     {
         var now = new DateTimeOffset(2026, 11, 27, 12, 0, 0, TimeSpan.Zero);
         var repos = new[]
@@ -261,8 +237,7 @@ public sealed class GlobalDataStoreTests
         flags.Single(f => f.Repo == "None").Why.Should().Contain("not zero");
     }
 
-    [Fact]
-    public void Home_ComputesTheTrendFromTheTimeline()
+    private static void Home_ComputesTheTrendFromTheTimeline()
     {
         var home = Store().LoadHome();
 
@@ -272,8 +247,7 @@ public sealed class GlobalDataStoreTests
         home.JobsTotal.Should().BeGreaterThan(0);
     }
 
-    [Fact]
-    public void Queue_CarriesTheCloudJobs()
+    private static void Queue_CarriesTheCloudJobs()
     {
         var queue = Store().LoadQueue();
 
@@ -281,8 +255,7 @@ public sealed class GlobalDataStoreTests
         queue.CloudJobs.Select(j => j.Id).Should().OnlyHaveUniqueItems();
     }
 
-    [Fact]
-    public void Standards_ReadTheCommittedDocuments()
+    private static void Standards_ReadTheCommittedDocuments()
     {
         var standards = Store().LoadStandards();
 
@@ -291,8 +264,7 @@ public sealed class GlobalDataStoreTests
         standards.Documents.Select(d => d.Group).Distinct().Should().BeEquivalentTo(["Blazor apps", "RL training"]);
     }
 
-    [Fact]
-    public void LocalHelperRequest_SerializesAsTheHelperExpects()
+    private static void LocalHelperRequest_SerializesAsTheHelperExpects()
     {
         var json = JsonSerializer.Serialize(new LocalHelperRequest
         {
@@ -306,8 +278,7 @@ public sealed class GlobalDataStoreTests
         json.Should().Be("""{"action":"launch_queue","dry":true,"coolTemp":65,"refreshAfter":false,"jobs":[{"id":"a","hours":2.5}]}""");
     }
 
-    [Fact]
-    public void LocalHelperResult_ReadsTheHelperReply()
+    private static void LocalHelperResult_ReadsTheHelperReply()
     {
         var reply = JsonSerializer.Deserialize("""{"ok": true, "output": "Started", "job": "refresh_1", "authorized": true, "ids": ["x"]}""",
             GlobalJsonContext.Default.LocalHelperResult);
@@ -318,8 +289,7 @@ public sealed class GlobalDataStoreTests
         reply.Done.Should().BeNull();
     }
 
-    [Fact]
-    public void Queue_WithoutACrawl_FallsBackToTheJobListUnchecked()
+    private static void Queue_WithoutACrawl_FallsBackToTheJobListUnchecked()
     {
         var dir = Path.Combine(Path.GetTempPath(), "po-global-queue", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(dir, "config"));
@@ -343,8 +313,7 @@ public sealed class GlobalDataStoreTests
         }
     }
 
-    [Fact]
-    public void MissingSnapshot_DegradesToEmptyInsteadOfThrowing()
+    private static void MissingSnapshot_DegradesToEmptyInsteadOfThrowing()
     {
         var store = new GlobalDataStore(Path.Combine(Path.GetTempPath(), "po-global-missing", Guid.NewGuid().ToString("N")));
 
@@ -357,8 +326,7 @@ public sealed class GlobalDataStoreTests
         store.LoadUnite().Creatures.Should().BeEmpty();
     }
 
-    [Fact]
-    public void CorruptSnapshot_DegradesToEmptyInsteadOfThrowing()
+    private static void CorruptSnapshot_DegradesToEmptyInsteadOfThrowing()
     {
         var dir = Path.Combine(Path.GetTempPath(), "po-global-corrupt", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -376,8 +344,7 @@ public sealed class GlobalDataStoreTests
         }
     }
 
-    [Fact]
-    public void Briefing_ComputesTheDeltaFromTwoCrawls()
+    private static void Briefing_ComputesTheDeltaFromTwoCrawls()
     {
         var dir = Path.Combine(Path.GetTempPath(), "po-global-briefing", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(dir, "history"));
@@ -406,8 +373,7 @@ public sealed class GlobalDataStoreTests
         }
     }
 
-    [Fact]
-    public void Vault_StarsBrainsListedInTheGoldFile()
+    private static void Vault_StarsBrainsListedInTheGoldFile()
     {
         var dir = Path.Combine(Path.GetTempPath(), "po-global-gold", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(dir, "config"));
@@ -448,8 +414,7 @@ public sealed class GlobalDataStoreTests
         }
     }
 
-    [Fact]
-    public void Readiness_PrefersASetStageOverTheSuggestion()
+    private static void Readiness_PrefersASetStageOverTheSuggestion()
     {
         var dir = Path.Combine(Path.GetTempPath(), "po-global-ready", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(dir, "config"));
@@ -487,4 +452,64 @@ public sealed class GlobalDataStoreTests
             Directory.Delete(dir, recursive: true);
         }
     }
+
+    [Fact]
+    public void GlobalDataStoreTests_Group01()
+    {
+        CommittedSnapshot_IsFound();
+        TimelineLines_Parse();
+        RlFacts_Parse();
+        Fleet_ReadsEveryRepoWithItsNameAndGitState();
+        Fleet_NormalisesSectionsTheCrawlerWritesAsNull();
+        Summary_CountsTheWholeFleet();
+    }
+
+    [Fact]
+    public void GlobalDataStoreTests_Group02()
+    {
+        Vault_GroupsBrainsBySocket();
+        Readiness_SuggestsAStageForEveryGitRepo();
+        Briefing_ComparesTheLastTwoCrawls();
+        Rl_ReadsFactsAndHistory();
+        Rl_LeadsWithWhatToTrainNext_AndEachRepoBrainsAsTheVaultCountsThem();
+        Unite_CarriesTheBrainStoreIndex();
+    }
+
+    [Fact]
+    public void GlobalDataStoreTests_Group03()
+    {
+        UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoDemo", "walk.onnx", 103, 21, GlobalUniteStatus.None);
+        UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoDemo", "walk.onnx", 131, 28, GlobalUniteStatus.Dev);
+        UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoDemo", "stand_dev.onnx", 99, 9, GlobalUniteStatus.Dev);
+        UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoDemo", "stand_release.onnx", 131, 28, GlobalUniteStatus.Portable);
+        UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoOther", "policy.onnx", 131, 28, GlobalUniteStatus.Dev);
+        UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoDemo", "policy.onnx", 131, 28, GlobalUniteStatus.Portable);
+        UniteStatus_HasOneVocabulary();
+        Unite_CataloguesEveryCreature();
+        Queue_ReadsTheCommittedJobsAndTheirMissingPaths();
+        Queue_CarriesTheBehaviorsMostUrgentFirst();
+        Home_FlagsTinyAndMissingBenchmarks();
+    }
+
+    [Fact]
+    public void GlobalDataStoreTests_Group04()
+    {
+        Home_ComputesTheTrendFromTheTimeline();
+        Queue_CarriesTheCloudJobs();
+        Standards_ReadTheCommittedDocuments();
+        LocalHelperRequest_SerializesAsTheHelperExpects();
+        LocalHelperResult_ReadsTheHelperReply();
+        Queue_WithoutACrawl_FallsBackToTheJobListUnchecked();
+    }
+
+    [Fact]
+    public void GlobalDataStoreTests_Group05()
+    {
+        MissingSnapshot_DegradesToEmptyInsteadOfThrowing();
+        CorruptSnapshot_DegradesToEmptyInsteadOfThrowing();
+        Briefing_ComputesTheDeltaFromTwoCrawls();
+        Vault_StarsBrainsListedInTheGoldFile();
+        Readiness_PrefersASetStageOverTheSuggestion();
+    }
+
 }

@@ -8,50 +8,60 @@ namespace PoPunkouterSoftware.Unit;
 
 public class RelativeTimeFormatTests
 {
-    [Fact]
-    public void MissingOrUnboundedAge_ReturnsUnknownAge()
+    private static void MissingOrUnboundedAge_ReturnsUnknownAge()
     {
         RelativeTime.Format((DateTime?)null).Should().Be("Unknown age");
         RelativeTime.Format(TimeSpan.MaxValue).Should().Be("Unknown age");
     }
 
-    [Theory]
-    [InlineData(0, "0m ago")]            // sub-minute floors to 0m
-    [InlineData(59, "59m ago")]          // last value before the hour boundary
-    [InlineData(60, "1h ago")]           // exactly one hour flips to hours
-    [InlineData(24 * 60, "1d ago")]      // exactly one day flips to days
-    [InlineData(45 * 24 * 60, "45d ago")]
-    public void TimeSpan_FormatsWithFlooredUnits(int totalMinutes, string expected)
+    private static void TimeSpan_FormatsWithFlooredUnits(int totalMinutes, string expected)
     {
         RelativeTime.Format(TimeSpan.FromMinutes(totalMinutes)).Should().Be(expected);
     }
 
-    [Fact]
-    public void TimeSpan_JustUnderBoundary_StaysInSmallerUnit()
+    private static void TimeSpan_JustUnderBoundary_StaysInSmallerUnit()
     {
         RelativeTime.Format(TimeSpan.FromMinutes(59) + TimeSpan.FromSeconds(59)).Should().Be("59m ago");
         RelativeTime.Format(TimeSpan.FromHours(23) + TimeSpan.FromMinutes(59)).Should().Be("23h ago");
     }
+
+    [Fact]
+    public void RelativeTimeFormatTests_Group01()
+    {
+        MissingOrUnboundedAge_ReturnsUnknownAge();
+        TimeSpan_FormatsWithFlooredUnits(0, "0m ago");
+        TimeSpan_FormatsWithFlooredUnits(59, "59m ago");
+        TimeSpan_FormatsWithFlooredUnits(60, "1h ago");
+        TimeSpan_FormatsWithFlooredUnits(24 * 60, "1d ago");
+        TimeSpan_FormatsWithFlooredUnits(45 * 24 * 60, "45d ago");
+        TimeSpan_JustUnderBoundary_StaysInSmallerUnit();
+    }
+
 }
 
 public class RelativeTimeFormatDetailedTests
 {
-    [Theory]
-    [InlineData(0, 0, 0, 59, "just now")]   // under a minute
-    [InlineData(0, 0, 1, 0, "1m ago")]      // exactly one minute leaves "just now"
-    [InlineData(0, 1, 0, 0, "1h 0m ago")]   // exactly one hour flips to h+m form
-    [InlineData(1, 0, 0, 0, "1d 0h ago")]   // exactly one day flips to d+h form
-    public void FormatDetailed_ProducesExactStrings(int days, int hours, int minutes, int seconds, string expected)
+    private static void FormatDetailed_ProducesExactStrings(int days, int hours, int minutes, int seconds, string expected)
     {
         var age = new TimeSpan(days, hours, minutes, seconds);
 
         RelativeTime.FormatDetailed(age).Should().Be(expected);
     }
 
-    [Fact]
-    public void FormatDetailed_HourForm_UsesRemainderMinutesNotTotal()
+    private static void FormatDetailed_HourForm_UsesRemainderMinutesNotTotal()
     {
         // 1h 5m must render the 5-minute remainder, not the 65 total minutes.
         RelativeTime.FormatDetailed(TimeSpan.FromMinutes(65)).Should().Be("1h 5m ago");
     }
+
+    [Fact]
+    public void RelativeTimeFormatDetailedTests_Group01()
+    {
+        FormatDetailed_ProducesExactStrings(0, 0, 0, 59, "just now");
+        FormatDetailed_ProducesExactStrings(0, 0, 1, 0, "1m ago");
+        FormatDetailed_ProducesExactStrings(0, 1, 0, 0, "1h 0m ago");
+        FormatDetailed_ProducesExactStrings(1, 0, 0, 0, "1d 0h ago");
+        FormatDetailed_HourForm_UsesRemainderMinutesNotTotal();
+    }
+
 }

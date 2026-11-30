@@ -62,16 +62,50 @@ public class PortfolioUiTests : IAsyncLifetime
             IsMobile = isMobile,
             HasTouch = isMobile,
             ExtraHTTPHeaders = new Uri(BaseUrl).IsLoopback
-                ? new Dictionary<string, string> { ["X-Fake-User"] = "browser-test", ["X-Management-Request"] = "1" }
+                ? new Dictionary<string, string> { ["X-Fake-User"] = "owner@example.com", ["X-Management-Request"] = "1" }
                 : null,
         });
         _guards.Add(PlaywrightErrorGuard.Watch(page));
         return page;
     }
 
-    [LiveAppTheory]
-    [MemberData(nameof(Viewports))]
-    public async Task Portfolio_Home_LoadsAndShowsBrand(string label, int width, int height, bool isMobile)
+    private async Task<IPage> NewAnonymousPageAsync(int width, int height, bool isMobile)
+    {
+        var page = await _browser.NewPageAsync(new()
+        {
+            ViewportSize = new() { Width = width, Height = height },
+            IsMobile = isMobile,
+            HasTouch = isMobile,
+            // X-Forwarded-For disables FakeAuthHandler's Development loopback auto-sign-in so the page is genuinely signed out.
+            ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Forwarded-For"] = "203.0.113.1" },
+        });
+        _guards.Add(PlaywrightErrorGuard.Watch(page));
+        return page;
+    }
+
+    private async Task Auth_SignedOutHidesNav_AndTestSignInShowsEmailInHeader()
+    {
+        foreach (var (label, width, height, isMobile) in new[] { ("desktop", 1440, 1000, false), ("mobile", 390, 844, true) })
+        {
+            var anon = await NewAnonymousPageAsync(width, height, isMobile);
+            await anon.GotoAsync(BaseUrl, new() { WaitUntil = WaitUntilState.NetworkIdle });
+            await Assertions.Expect(anon.Locator(".po-header__email")).ToHaveCountAsync(0);
+            await Assertions.Expect(anon.Locator(".po-header__link")).ToHaveCountAsync(0);
+            await Assertions.Expect(anon.Locator(".app-bottom-nav")).ToHaveCountAsync(0);
+            await Assertions.Expect(anon.Locator(".po-header a[href='/auth/login/microsoft']")).ToBeVisibleAsync();
+            await anon.CloseAsync();
+
+            var signedIn = await NewPageAsync(width, height, isMobile);
+            await signedIn.GotoAsync(BaseUrl, new() { WaitUntil = WaitUntilState.NetworkIdle });
+            await Assertions.Expect(signedIn.Locator(".po-header__email")).ToHaveTextAsync("owner@example.com");
+            await Assertions.Expect(signedIn.Locator(".po-header__link")).ToHaveCountAsync(3);
+            if (isMobile)
+                await Assertions.Expect(signedIn.Locator(".app-bottom-nav")).ToBeVisibleAsync();
+            await signedIn.CloseAsync();
+        }
+    }
+
+    private async Task Portfolio_Home_LoadsAndShowsBrand(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(width, height, isMobile);
         var response = await page.GotoAsync(BaseUrl, new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -84,6 +118,7 @@ public class PortfolioUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator(".app-topbar a")).ToHaveCountAsync(4);
         foreach (var href in new[] { "/", "/azure", "/users", "/global" })
             await Assertions.Expect(page.Locator($".app-topbar a[href='{href}']")).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator(".po-header__email")).ToHaveTextAsync("owner@example.com");
         await Assertions.Expect(page.Locator(".po-header .po-header__settings")).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Sign out", Exact = true })).ToBeVisibleAsync();
         var brand = (await page.Locator(".po-header__title").BoundingBoxAsync())!;
@@ -108,9 +143,7 @@ public class PortfolioUiTests : IAsyncLifetime
         await CaptureAsync(page, $"01-home-{label}.png");
     }
 
-    [LiveAppTheory]
-    [MemberData(nameof(Viewports))]
-    public async Task Azure_DefaultIsCompact_AndAdvancedDetailsAreOnDemand(string label, int width, int height, bool isMobile)
+    private async Task Azure_DefaultIsCompact_AndAdvancedDetailsAreOnDemand(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(width, height, isMobile);
         var response = await page.GotoAsync($"{BaseUrl}/azure", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -140,9 +173,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// <c>error</c> means a path nobody designed was taken, and because the layers are
     /// decorative, nothing else on the page would show it.</para>
     /// </summary>
-    [LiveAppTheory]
-    [MemberData(nameof(Viewports))]
-    public async Task CoreRoutes_ReflowWithoutOverflowOrConsoleErrors(string label, int width, int height, bool isMobile)
+    private async Task CoreRoutes_ReflowWithoutOverflowOrConsoleErrors(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(width, height, isMobile);
         var errors = new List<string>();
@@ -167,9 +198,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// swallowed that keypress and opened /po-dev.html instead (now Ctrl+K → "Open developer window").
     /// The decorative layers (WebGL backdrop, letter fall, comets, count-up) went the same day.
     /// </summary>
-    [LiveAppTheory]
-    [MemberData(nameof(Viewports))]
-    public async Task FirstTab_ReachesTheSkipLink_AndNoDecorativeLayerIsLoaded(string label, int width, int height, bool isMobile)
+    private async Task FirstTab_ReachesTheSkipLink_AndNoDecorativeLayerIsLoaded(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(width, height, isMobile);
         await page.GotoAsync(BaseUrl, new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -205,9 +234,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// whose fill width resolves to zero, or a panel that renders no rows at all. The
     /// invariant is unchanged — a panel that reserves space must put marks in it.</para>
     /// </summary>
-    [LiveAppTheory]
-    [MemberData(nameof(Viewports))]
-    public async Task Azure_GlancePanels_DrawTheirMetrics(string label, int width, int height, bool isMobile)
+    private async Task Azure_GlancePanels_DrawTheirMetrics(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(width, height, isMobile);
         await page.GotoAsync($"{BaseUrl}/azure", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -247,8 +274,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// The assertion is that the card's BOTTOM edge is above the fold, not merely its top —
     /// half a card is not a card.</para>
     /// </summary>
-    [LiveAppFact]
-    public async Task Home_FirstScreen_ShowsAWholeRow()
+    private async Task Home_FirstScreen_ShowsAWholeRow()
     {
         var page = await NewPageAsync(390, 844, isMobile: true);
         await page.GotoAsync(BaseUrl, new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -285,8 +311,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// <para>Element bounds, not scrollWidth, for the overflow half, for the reason
     /// <see cref="Users_RostersRender_AndNothingOverflowsTheBody"/> gives.</para>
     /// </summary>
-    [LiveAppFact]
-    public async Task Azure_MobilePortrait_UptimeOpensOnToday_AndNothingOverflows()
+    private async Task Azure_MobilePortrait_UptimeOpensOnToday_AndNothingOverflows()
     {
         var page = await NewPageAsync(390, 844, isMobile: true);
         await page.GotoAsync($"{BaseUrl}/azure", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -334,8 +359,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// <para>Asserting the tiles are stacked (equal left edge) rather than reading
     /// <c>grid-template-columns</c> keeps this about the visible result.</para>
     /// </summary>
-    [LiveAppFact]
-    public async Task Azure_GlanceCards_StackVertically_OnMobile()
+    private async Task Azure_GlanceCards_StackVertically_OnMobile()
     {
         var page = await NewPageAsync(390, 844, isMobile: true);
         await page.GotoAsync($"{BaseUrl}/azure", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -363,9 +387,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// table that folds its metric columns on a phone, so there is no branch left. This test now guards against a second tree being
     /// reintroduced rather than against both rendering at once.</para>
     /// </summary>
-    [LiveAppTheory]
-    [MemberData(nameof(Viewports))]
-    public async Task Azure_ResourceExplorer_RendersExactlyOneTree(string label, int width, int height, bool isMobile)
+    private async Task Azure_ResourceExplorer_RendersExactlyOneTree(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(width, height, isMobile);
         await page.GotoAsync($"{BaseUrl}/azure", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -387,10 +409,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// can render invisible in the other (ButtonStyle.Light was white-on-white in light
     /// mode). Both schemes must clear the WCAG AA 4.5:1 floor.
     /// </summary>
-    [LiveAppTheory]
-    [InlineData("dark")]
-    [InlineData("light")]
-    public async Task Azure_AdvancedToggle_IsLegibleInBothColorSchemes(string scheme)
+    private async Task Azure_AdvancedToggle_IsLegibleInBothColorSchemes(string scheme)
     {
         await using var ctx = await _browser.NewContextAsync(new()
         {
@@ -432,9 +451,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// page's scoped `.azure-ops-page` rule) and a filter click inside it re-renders it; the panel is opaque and
     /// fits the viewport. Escape closes it.
     /// </summary>
-    [LiveAppTheory]
-    [MemberData(nameof(Viewports))]
-    public async Task Azure_Drawer_IsARadzenSidePanelWithThePageStyles(string label, int width, int height, bool isMobile)
+    private async Task Azure_Drawer_IsARadzenSidePanelWithThePageStyles(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(width, height, isMobile);
         await page.GotoAsync($"{BaseUrl}/azure", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -470,8 +487,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// A service switched off on purpose (outage pushes with no ntfy topic) shows a neutral "Off" pill
     /// and never counts toward the overall banner.
     /// </summary>
-    [LiveAppFact]
-    public async Task Diag_OffRow_IsNeutralAndNotCountedInTheBanner()
+    private async Task Diag_OffRow_IsNeutralAndNotCountedInTheBanner()
     {
         var page = await NewPageAsync(1366, 800, false);
         await page.GotoAsync($"{BaseUrl}/diag", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -498,8 +514,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// constructor (validators were assembly-scanned). Against the trimmed Release build: an over-long filter
     /// shows the FluentValidation message inline under the field, and no browser dialog opens.
     /// </summary>
-    [LiveAppFact]
-    public async Task Users_FilterValidation_ShowsInlineOnTheTrimmedBuild()
+    private async Task Users_FilterValidation_ShowsInlineOnTheTrimmedBuild()
     {
         var page = await NewPageAsync(390, 844, true);
         var dialogs = 0;
@@ -523,8 +538,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// equal-specificity ties; it loads once (one light and one dark file, exactly one of which applies), and nothing
     /// else pulls Radzen CSS in (no @import, no &lt;RadzenTheme&gt; copy).
     /// </summary>
-    [LiveAppFact]
-    public async Task Head_LoadsRadzenCssFirst_AndOnlyOnce()
+    private async Task Head_LoadsRadzenCssFirst_AndOnlyOnce()
     {
         var page = await NewPageAsync(1366, 800, false);
         await page.GotoAsync($"{BaseUrl}/", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -548,8 +562,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// /health and /api/diag share one round of checks for 60 s (DiagSnapshotCache): two /diag loads a few
     /// seconds apart show the same CheckedAt.
     /// </summary>
-    [LiveAppFact]
-    public async Task Diag_TwoLoadsInsideAMinute_ShowTheSameCheckedAt()
+    private async Task Diag_TwoLoadsInsideAMinute_ShowTheSameCheckedAt()
     {
         var page = await NewPageAsync(1366, 800, false);
         var stamps = new List<string?>();
@@ -602,9 +615,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// <c>/azure</c> once had no <c>&lt;main&gt;</c> — its root was a bare div — so "Skip to
     /// content" was a link to nothing there while the identical link on "/" worked.</para>
     /// </summary>
-    [LiveAppTheory]
-    [MemberData(nameof(Viewports))]
-    public async Task CoreRoutes_HaveOneMainLandmark_AWorkingSkipLink_AndNoSeriousAxeViolations(
+    private async Task CoreRoutes_HaveOneMainLandmark_AWorkingSkipLink_AndNoSeriousAxeViolations(
         string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(width, height, isMobile);
@@ -679,9 +690,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// measures rendered width against font size, which is the only signal that separates the
     /// two, and it opens every disclosure first so the icons behind them are covered too.</para>
     /// </summary>
-    [LiveAppTheory]
-    [MemberData(nameof(Viewports))]
-    public async Task Azure_EveryIcon_RendersAsAGlyphNotItsName(
+    private async Task Azure_EveryIcon_RendersAsAGlyphNotItsName(
         string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(width, height, isMobile);
@@ -718,9 +727,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// likely to break. The roster and the raw feed are allowed their own horizontal
     /// scrollers; the BODY is not.
     /// </summary>
-    [LiveAppTheory]
-    [MemberData(nameof(Viewports))]
-    public async Task Users_RostersRender_AndNothingOverflowsTheBody(string label, int width, int height, bool isMobile)
+    private async Task Users_RostersRender_AndNothingOverflowsTheBody(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(width, height, isMobile);
         var response = await page.GotoAsync($"{BaseUrl}/users", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -792,5 +799,91 @@ public class PortfolioUiTests : IAsyncLifetime
         Directory.CreateDirectory(directory);
         await page.ScreenshotAsync(new() { Path = Path.Combine(directory, filename), FullPage = true });
     }
+
+    [LiveAppFact]
+    public async Task PortfolioUiTests_Group01()
+    {
+        await Auth_SignedOutHidesNav_AndTestSignInShowsEmailInHeader();
+        foreach (var row in Viewports)
+        {
+            await Portfolio_Home_LoadsAndShowsBrand((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+        }
+        foreach (var row in Viewports)
+        {
+            await Azure_DefaultIsCompact_AndAdvancedDetailsAreOnDemand((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+        }
+    }
+
+    [LiveAppFact]
+    public async Task PortfolioUiTests_Group02()
+    {
+        foreach (var row in Viewports)
+        {
+            await CoreRoutes_ReflowWithoutOverflowOrConsoleErrors((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+        }
+        foreach (var row in Viewports)
+        {
+            await FirstTab_ReachesTheSkipLink_AndNoDecorativeLayerIsLoaded((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+        }
+        foreach (var row in Viewports)
+        {
+            await Azure_GlancePanels_DrawTheirMetrics((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+        }
+    }
+
+    [LiveAppFact]
+    public async Task PortfolioUiTests_Group03()
+    {
+        await Home_FirstScreen_ShowsAWholeRow();
+        await Azure_MobilePortrait_UptimeOpensOnToday_AndNothingOverflows();
+        await Azure_GlanceCards_StackVertically_OnMobile();
+    }
+
+    [LiveAppFact]
+    public async Task PortfolioUiTests_Group04()
+    {
+        foreach (var row in Viewports)
+        {
+            await Azure_ResourceExplorer_RendersExactlyOneTree((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+        }
+        await Azure_AdvancedToggle_IsLegibleInBothColorSchemes("dark");
+        await Azure_AdvancedToggle_IsLegibleInBothColorSchemes("light");
+    }
+
+    [LiveAppFact]
+    public async Task PortfolioUiTests_Group05()
+    {
+        foreach (var row in Viewports)
+        {
+            await Azure_Drawer_IsARadzenSidePanelWithThePageStyles((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+        }
+        await Diag_OffRow_IsNeutralAndNotCountedInTheBanner();
+        await Users_FilterValidation_ShowsInlineOnTheTrimmedBuild();
+    }
+
+    [LiveAppFact]
+    public async Task PortfolioUiTests_Group06()
+    {
+        await Head_LoadsRadzenCssFirst_AndOnlyOnce();
+        await Diag_TwoLoadsInsideAMinute_ShowTheSameCheckedAt();
+        foreach (var row in Viewports)
+        {
+            await CoreRoutes_HaveOneMainLandmark_AWorkingSkipLink_AndNoSeriousAxeViolations((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+        }
+    }
+
+    [LiveAppFact]
+    public async Task PortfolioUiTests_Group07()
+    {
+        foreach (var row in Viewports)
+        {
+            await Azure_EveryIcon_RendersAsAGlyphNotItsName((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+        }
+        foreach (var row in Viewports)
+        {
+            await Users_RostersRender_AndNothingOverflowsTheBody((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+        }
+    }
+
 }
 

@@ -70,8 +70,7 @@ public class GlobalRlUiTests : IAsyncLifetime
         await page.ScreenshotAsync(new() { Path = Path.Combine(dir, name) });
     }
 
-    [LiveAppFact]
-    public async Task Summary_IsNative_AndTheFullReportLoadsInASandboxedFrameOnlyWhenChosen()
+    private async Task Summary_IsNative_AndTheFullReportLoadsInASandboxedFrameOnlyWhenChosen()
     {
         var page = await NewPageAsync();
         await page.GotoAsync($"{BaseUrl}/global/rl", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -99,8 +98,7 @@ public class GlobalRlUiTests : IAsyncLifetime
         await CaptureAsync(page, "global-rl-overview-desktop.png");
     }
 
-    [LiveAppFact]
-    public async Task History_And_Summary_ViewsSwitchFromTheChips()
+    private async Task History_And_Summary_ViewsSwitchFromTheChips()
     {
         var page = await NewPageAsync();
         await page.GotoAsync($"{BaseUrl}/global/rl?view=benchmarks", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -116,8 +114,7 @@ public class GlobalRlUiTests : IAsyncLifetime
         await Assertions.Expect(page.GetByText("shipped policies").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
     }
 
-    [LiveAppFact]
-    public async Task TrainingReports_LiveUnderBrains_AndTheOldRlViewRedirects()
+    private async Task TrainingReports_LiveUnderBrains_AndTheOldRlViewRedirects()
     {
         var page = await NewPageAsync();
         await page.GotoAsync($"{BaseUrl}/global/rl?view=runs", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -128,10 +125,7 @@ public class GlobalRlUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator("iframe.global-report")).ToBeVisibleAsync(new() { Timeout = 40_000 });
     }
 
-    [LiveAppTheory]
-    [InlineData("desktop", 1440, 1000, false)]
-    [InlineData("mobile", 390, 844, true)]
-    public async Task Hub_LeavesTheReportsToTheTabs_WithoutSidewaysScroll(string label, int width, int height, bool isMobile)
+    private async Task Hub_LeavesTheReportsToTheTabs_WithoutSidewaysScroll(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(width, height, isMobile);
         await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -152,4 +146,20 @@ public class GlobalRlUiTests : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}/global/standards?open=portability-contract", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page.Locator("details#portability-contract[open]")).ToBeVisibleAsync(new() { Timeout = 40_000 });
     }
+
+    [LiveAppFact]
+    public async Task GlobalRlUiTests_Group01()
+    {
+        await Summary_IsNative_AndTheFullReportLoadsInASandboxedFrameOnlyWhenChosen();
+        await History_And_Summary_ViewsSwitchFromTheChips();
+    }
+
+    [LiveAppFact]
+    public async Task GlobalRlUiTests_Group02()
+    {
+        await TrainingReports_LiveUnderBrains_AndTheOldRlViewRedirects();
+        await Hub_LeavesTheReportsToTheTabs_WithoutSidewaysScroll("desktop", 1440, 1000, false);
+        await Hub_LeavesTheReportsToTheTabs_WithoutSidewaysScroll("mobile", 390, 844, true);
+    }
+
 }

@@ -25,8 +25,7 @@ public sealed class GlobalUniteGalleryTests
 
     private static string GalleryDir() => Path.Combine(GlobalDir(), "unite_gallery");
 
-    [Fact]
-    public void EveryUniteCreature_HasAnEntryAndARuntime()
+    private static void EveryUniteCreature_HasAnEntryAndARuntime()
     {
         var gallery = new GlobalDataStore(GlobalDir()).LoadUniteGallery();
         var creatures = Directory.GetDirectories(Path.Combine(RepoRoot(), "docs", "unite", "creatures"))
@@ -44,8 +43,7 @@ public sealed class GlobalUniteGalleryTests
         }
     }
 
-    [Fact]
-    public void EveryNamedFile_IsCommitted_AndNothingElse()
+    private static void EveryNamedFile_IsCommitted_AndNothingElse()
     {
         var gallery = new GlobalDataStore(GlobalDir()).LoadUniteGallery();
         var named = gallery.Creatures
@@ -60,8 +58,7 @@ public sealed class GlobalUniteGalleryTests
         files.Should().BeEquivalentTo(named, "every file the index names is committed, and only those");
     }
 
-    [Fact]
-    public void NoBrainFile_IsCommitted()
+    private static void NoBrainFile_IsCommitted()
     {
         Directory.GetFiles(GalleryDir(), "*", SearchOption.AllDirectories)
             .Should().NotContain(f => f.EndsWith(".onnx", StringComparison.OrdinalIgnoreCase)
@@ -69,16 +66,14 @@ public sealed class GlobalUniteGalleryTests
                 "brains stay in the private store (UNITE R44); the live player streams them");
     }
 
-    [Fact]
-    public void Gallery_StaysInItsBudget()
+    private static void Gallery_StaysInItsBudget()
     {
         var bytes = Directory.GetFiles(GalleryDir(), "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
 
         bytes.Should().BeLessThan(GalleryBudgetBytes);
     }
 
-    [Fact]
-    public void EveryReference_BelongsToItsBrain()
+    private static void EveryReference_BelongsToItsBrain()
     {
         var gallery = new GlobalDataStore(GlobalDir()).LoadUniteGallery();
         foreach (var creature in gallery.Creatures)
@@ -96,24 +91,12 @@ public sealed class GlobalUniteGalleryTests
         }
     }
 
-    [Theory]
-    [InlineData("stpobrains/brains/go2/abc/", "policy.onnx", "go2/abc/policy.onnx")]
-    [InlineData("stpobrains/brains/go2/abc/", "policy.json", "go2/abc/policy.json")]
-    [InlineData("stpobrains/brains/go2/abc", "policy.onnx", null)]
-    [InlineData("otheraccount/brains/go2/abc/", "policy.onnx", null)]
-    [InlineData("stpobrains/brains/go2/../abc/", "policy.onnx", null)]
-    [InlineData("stpobrains/brains/go2/abc/def/", "policy.onnx", null)]
-    [InlineData("stpobrains/brains/go2/abc/", "../x.onnx", null)]
-    [InlineData("stpobrains/brains/go2/abc/", "sub/x.onnx", null)]
-    [InlineData(null, "policy.onnx", null)]
-    [InlineData("stpobrains/brains/go2/abc/", null, null)]
-    public void BlobName_OnlyResolvesPlainFilesInABrainFolder(string? folder, string? file, string? expected)
+    private static void BlobName_OnlyResolvesPlainFilesInABrainFolder(string? folder, string? file, string? expected)
     {
         UniteBrainStore.BlobName(folder, file).Should().Be(expected);
     }
 
-    [Fact]
-    public void HashMatches_ComparesSha256InAnyCase()
+    private static void HashMatches_ComparesSha256InAnyCase()
     {
         var bytes = "abc"u8.ToArray();
         const string sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
@@ -122,4 +105,36 @@ public sealed class GlobalUniteGalleryTests
         UniteBrainStore.HashMatches(bytes, sha.ToUpperInvariant()).Should().BeTrue();
         UniteBrainStore.HashMatches(bytes, new string('0', 64)).Should().BeFalse();
     }
+
+    [Fact]
+    public void GlobalUniteGalleryTests_Group01()
+    {
+        EveryUniteCreature_HasAnEntryAndARuntime();
+        EveryNamedFile_IsCommitted_AndNothingElse();
+        NoBrainFile_IsCommitted();
+    }
+
+    [Fact]
+    public void GlobalUniteGalleryTests_Group02()
+    {
+        Gallery_StaysInItsBudget();
+        EveryReference_BelongsToItsBrain();
+    }
+
+    [Fact]
+    public void GlobalUniteGalleryTests_Group03()
+    {
+        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/", "policy.onnx", "go2/abc/policy.onnx");
+        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/", "policy.json", "go2/abc/policy.json");
+        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc", "policy.onnx", null);
+        BlobName_OnlyResolvesPlainFilesInABrainFolder("otheraccount/brains/go2/abc/", "policy.onnx", null);
+        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/../abc/", "policy.onnx", null);
+        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/def/", "policy.onnx", null);
+        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/", "../x.onnx", null);
+        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/", "sub/x.onnx", null);
+        BlobName_OnlyResolvesPlainFilesInABrainFolder(null, "policy.onnx", null);
+        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/", null, null);
+        HashMatches_ComparesSha256InAnyCase();
+    }
+
 }

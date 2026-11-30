@@ -106,8 +106,7 @@ public class GlobalUiTests : IAsyncLifetime
         await page.ScreenshotAsync(new() { Path = Path.Combine(dir, name), FullPage = false });
     }
 
-    [LiveAppFact]
-    public async Task Header_ShowsTheOwnerLinks_AndTheTabsGroupEveryTool()
+    private async Task Header_ShowsTheOwnerLinks_AndTheTabsGroupEveryTool()
     {
         var page = await NewPageAsync(Helper.Connected);
         await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -139,13 +138,28 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator("nav.global-tabs a.global-tab.is-active")).ToHaveTextAsync("Fleet");
     }
 
-    [LiveAppFact]
-    public async Task Queue_Connected_LaunchSendsIdsAndHours_NeverACommand()
+    private async Task Queue_Connected_LaunchSendsIdsAndHours_NeverACommand()
     {
         var page = await NewPageAsync(Helper.Connected);
+        await page.RouteAsync("**/api/global/queue", async route =>
+        {
+            var resp = await route.FetchAsync();
+            var body = (await resp.TextAsync()).Replace("\"localTrainingAvailable\":false", "\"localTrainingAvailable\":true");
+            await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = body });
+        });
+        await page.RouteAsync("**/api/global/train/local", async route =>
+        {
+            _actions.Add(JsonDocument.Parse(route.Request.PostData ?? "{}").RootElement.Clone());
+            await route.FulfillAsync(new()
+            {
+                Status = 200,
+                ContentType = "application/json",
+                Body = """{"ok": true, "output": "helper reply: done"}""",
+            });
+        });
         await page.GotoAsync($"{BaseUrl}/global/queue", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        await Assertions.Expect(page.GetByText("This PC is connected")).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Dry run (starts nothing)" })).ToBeVisibleAsync(new() { Timeout = 40_000 });
         // The planner adds catalog jobs to tonight's queue with "+ Add" (as GLOBAL's gpu_queue.html did).
         await page.Locator(".queue-catalog button.queue-add").First.ClickAsync();
         await CaptureAsync(page, "global-queue-desktop.png");
@@ -154,13 +168,12 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator(".global-output")).ToContainTextAsync("helper reply: done");
 
         var sent = _actions.Should().ContainSingle().Subject;
-        sent.GetProperty("action").GetString().Should().Be("launch_queue");
+        sent.GetProperty("saveOnly").GetBoolean().Should().BeFalse();
         sent.GetProperty("dry").GetBoolean().Should().BeTrue();
         var job = sent.GetProperty("jobs").EnumerateArray().Should().ContainSingle().Subject;
         job.GetProperty("id").GetString().Should().NotBeNullOrEmpty();
         job.GetProperty("hours").GetDouble().Should().BeGreaterThan(0);
-        sent.GetRawText().Should().NotContain("command", "the helper takes every command from its own catalog");
-        _tokens.Should().OnlyContain(t => t == HelperToken);
+        sent.GetRawText().Should().NotContain("command", "the server takes every command from its own catalog");
 
         // A real start is two clicks: the first only arms the confirmation.
         await page.GetByRole(AriaRole.Button, new() { Name = "Start on this PC…" }).ClickAsync();
@@ -168,8 +181,7 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Yes, start 1 job") })).ToBeVisibleAsync();
     }
 
-    [LiveAppFact]
-    public async Task Queue_CloudRun_NeedsAConfirmationThatNamesTheCost()
+    private async Task Queue_CloudRun_NeedsAConfirmationThatNamesTheCost()
     {
         var page = await NewPageAsync(Helper.Connected);
         await page.GotoAsync($"{BaseUrl}/global/queue", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -191,32 +203,27 @@ public class GlobalUiTests : IAsyncLifetime
         _actions.Should().BeEmpty("cloud training never goes through the PC helper");
     }
 
-    [LiveAppTheory]
-    [InlineData("desktop", 1440, 1000, false)]
-    [InlineData("mobile", 390, 844, true)]
-    public async Task Queue_WithoutTheToken_ListsJobsButOffersNoWayToStartThem(string label, int width, int height, bool isMobile)
+    private async Task Queue_WithoutTheToken_ListsJobsButOffersNoWayToStartThem(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(Helper.NeedsToken, width, height, isMobile);
         await page.GotoAsync($"{BaseUrl}/global/queue", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        await Assertions.Expect(page.Locator(".global-list .global-item").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await Assertions.Expect(page.GetByText("Helper found")).ToBeVisibleAsync();
-        await Assertions.Expect(page.Locator("#local-helper-token")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(".queue-catalog button.queue-add").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Start on this PC…" })).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(".global-list input[type=checkbox]")).ToHaveCountAsync(0);
         var overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
         overflow.Should().BeLessThanOrEqualTo(1, $"the queue page must not scroll sideways at {label}");
         await CaptureAsync(page, $"global-queue-notoken-{label}.png");
 
-        // Pasting the token connects without a reload.
+        // Pasting the token on /global/pc connects without a reload.
+        await page.GotoAsync($"{BaseUrl}/global/pc", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page.GetByText("Helper found")).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await page.Locator("#local-helper-token").FillAsync(HelperToken);
         await page.GetByRole(AriaRole.Button, new() { Name = "Connect" }).ClickAsync();
         await Assertions.Expect(page.GetByText("This PC is connected")).ToBeVisibleAsync();
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Start on this PC…" })).ToBeVisibleAsync();
     }
 
-    [LiveAppFact]
-    public async Task Fleet_Connected_RowButtonsNameTheRepo()
+    private async Task Fleet_Connected_RowButtonsNameTheRepo()
     {
         var page = await NewPageAsync(Helper.Connected);
         await page.GotoAsync($"{BaseUrl}/global/fleet", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -232,8 +239,7 @@ public class GlobalUiTests : IAsyncLifetime
         await CaptureAsync(page, "global-fleet-desktop.png");
     }
 
-    [LiveAppFact]
-    public async Task ThisPc_Connected_OffersRefreshBenchmarksImportAndCloud()
+    private async Task ThisPc_Connected_OffersRefreshBenchmarksImportAndCloud()
     {
         var page = await NewPageAsync(Helper.Connected);
         await page.GotoAsync($"{BaseUrl}/global/pc", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -253,8 +259,7 @@ public class GlobalUiTests : IAsyncLifetime
         await CaptureAsync(page, "global-pc-desktop.png");
     }
 
-    [LiveAppFact]
-    public async Task Standards_RendersTheDocuments()
+    private async Task Standards_RendersTheDocuments()
     {
         var page = await NewPageAsync(Helper.NeedsToken);
         await page.GotoAsync($"{BaseUrl}/global/standards", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -270,4 +275,38 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator("details#prompts-and-notes")).Not.ToHaveAttributeAsync("open", "");
         await CaptureAsync(page, "global-standards-desktop.png");
     }
+
+    [LiveAppFact]
+    public async Task GlobalUiTests_Group01()
+    {
+        await Header_ShowsTheOwnerLinks_AndTheTabsGroupEveryTool();
+        _actions.Clear();
+        _tokens.Clear();
+        await Queue_Connected_LaunchSendsIdsAndHours_NeverACommand();
+        _actions.Clear();
+        _tokens.Clear();
+        await Queue_CloudRun_NeedsAConfirmationThatNamesTheCost();
+    }
+
+    [LiveAppFact]
+    public async Task GlobalUiTests_Group02()
+    {
+        await Queue_WithoutTheToken_ListsJobsButOffersNoWayToStartThem("desktop", 1440, 1000, false);
+        _actions.Clear();
+        _tokens.Clear();
+        await Queue_WithoutTheToken_ListsJobsButOffersNoWayToStartThem("mobile", 390, 844, true);
+        _actions.Clear();
+        _tokens.Clear();
+        await Fleet_Connected_RowButtonsNameTheRepo();
+    }
+
+    [LiveAppFact]
+    public async Task GlobalUiTests_Group03()
+    {
+        await ThisPc_Connected_OffersRefreshBenchmarksImportAndCloud();
+        _actions.Clear();
+        _tokens.Clear();
+        await Standards_RendersTheDocuments();
+    }
+
 }

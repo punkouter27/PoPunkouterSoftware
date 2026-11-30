@@ -2,31 +2,25 @@
 @implements IDisposable
 @inject NavigationManager Nav
 
-<nav class="app-bottom-nav" aria-label="Mobile navigation">
-    @foreach (var item in Items)
-    {
-        var active = IsActive(item.Href);
-        <AuthorizeView>
-            <Authorized Context="session">
+<AuthorizeView>
+    <Authorized Context="session">
+        <nav class="app-bottom-nav" aria-label="Mobile navigation">
+            @foreach (var item in Items)
+            {
+                var active = IsActive(item.Href);
                 @if (!session.User.IsInRole(LocalFleetAccess.Role) || item.Href is "/" or "/global")
                 {
                     <a href="@item.Href"
-           class="app-bottom-nav__item @(active ? "is-active" : null)"
-           aria-current="@(active ? "page" : null)">
-            <span class="material-symbols-outlined app-bottom-nav__icon" aria-hidden="true">@item.Icon</span>
-            <span class="app-bottom-nav__label">@item.Label</span>
+                       class="app-bottom-nav__item @(active ? "is-active" : null)"
+                       aria-current="@(active ? "page" : null)">
+                        <span class="material-symbols-outlined app-bottom-nav__icon" aria-hidden="true">@item.Icon</span>
+                        <span class="app-bottom-nav__label">@item.Label</span>
                     </a>
                 }
-            </Authorized>
-            <NotAuthorized>
-                @if (item.Href == "/")
-                {
-                    <a href="/" class="app-bottom-nav__item is-active"><span class="app-bottom-nav__label">Apps</span></a>
-                }
-            </NotAuthorized>
-        </AuthorizeView>
-    }
-</nav>
+            }
+        </nav>
+    </Authorized>
+</AuthorizeView>
 
 @code {
     private sealed record NavItem(string Href, string Icon, string Label);

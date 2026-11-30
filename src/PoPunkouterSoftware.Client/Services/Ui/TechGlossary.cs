@@ -2,8 +2,8 @@ namespace PoPunkouterSoftware.Client;
 
 /// <summary>
 /// The home page matrix's hints. A column or Tech stack line gets a sentence saying what it
-/// holds (<see cref="Sections"/>). A technology's hint says ONLY how that one app uses it — its
-/// <c>stack.details</c> note in apps.json — never what the technology is in general (owner's
+/// holds (<see cref="Sections"/>). A technology's hint says ONLY how that one app uses it â€” its
+/// <c>stack.details</c> note in apps.json â€” never what the technology is in general (owner's
 /// call, 2026-11-19: the generic "what it is" glossary of ~100 terms was deleted).
 /// </summary>
 public static class TechGlossary

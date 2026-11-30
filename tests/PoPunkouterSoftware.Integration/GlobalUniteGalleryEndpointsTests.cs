@@ -17,12 +17,7 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
         return client;
     }
 
-    [Theory]
-    [InlineData("/api/global/unite/gallery")]
-    [InlineData("/api/global/unite/gallery/grandma.gif")]
-    [InlineData("/api/global/unite/creatures/grandma/scene.xml")]
-    [InlineData("/api/global/unite/brains/0000000000000000000000000000000000000000000000000000000000000000/onnx")]
-    public async Task EveryRoute_RejectsAnonymousRequests(string url)
+    private async Task EveryRoute_RejectsAnonymousRequests(string url)
     {
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });
 
@@ -31,8 +26,7 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
-    [Fact]
-    public async Task Gallery_ListsTheCreatures()
+    private async Task Gallery_ListsTheCreatures()
     {
         using var client = SignedIn();
 
@@ -43,8 +37,7 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
         gallery.Creatures.Should().OnlyContain(c => c.Runtime != null && c.Files.Contains("scene.xml"));
     }
 
-    [Fact]
-    public async Task GalleryFiles_AreServedWithTheirType()
+    private async Task GalleryFiles_AreServedWithTheirType()
     {
         using var client = SignedIn();
 
@@ -58,8 +51,7 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
         (await runtime.Content.ReadAsStringAsync()).Should().Contain("export function buildObs");
     }
 
-    [Fact]
-    public async Task CreatureFiles_AreServedFromTheUniteFolder()
+    private async Task CreatureFiles_AreServedFromTheUniteFolder()
     {
         using var client = SignedIn();
 
@@ -71,19 +63,7 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
         contract.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
-    [Theory]
-    [InlineData("/api/global/unite/gallery/..%2Funite.json")]
-    [InlineData("/api/global/unite/gallery/gallery.json")]
-    [InlineData("/api/global/unite/gallery/grandma/notahash.gif")]
-    [InlineData("/api/global/unite/creatures/grandma/role_map.json")]
-    [InlineData("/api/global/unite/creatures/grandma/golden_role_obs.npz")]
-    [InlineData("/api/global/unite/creatures/..%2Fgrandma/scene.xml")]
-    [InlineData("/api/global/unite/creatures/Grandma/scene.xml")]
-    [InlineData("/api/global/unite/creatures/no_such_creature/scene.xml")]
-    [InlineData("/api/global/unite/brains/not-a-sha/onnx")]
-    [InlineData("/api/global/unite/brains/0000000000000000000000000000000000000000000000000000000000000000/onnx")]
-    [InlineData("/api/global/unite/brains/0000000000000000000000000000000000000000000000000000000000000000/latest.pt")]
-    public async Task UnlistedOrMalformedPaths_AreNotFound(string url)
+    private async Task UnlistedOrMalformedPaths_AreNotFound(string url)
     {
         using var client = SignedIn();
 
@@ -92,8 +72,7 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    [Fact]
-    public async Task OnlyThePhysicsWorker_GetsTheLooserScriptPolicy()
+    private async Task OnlyThePhysicsWorker_GetsTheLooserScriptPolicy()
     {
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });
 
@@ -105,4 +84,44 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
         page.Headers.GetValues("Content-Security-Policy").Single()
             .Should().NotContain("'unsafe-eval'").And.Contain("script-src 'self' 'wasm-unsafe-eval'");
     }
+
+    [Fact]
+    public async Task GlobalUniteGalleryEndpointsTests_Group01()
+    {
+        await EveryRoute_RejectsAnonymousRequests("/api/global/unite/gallery");
+        await EveryRoute_RejectsAnonymousRequests("/api/global/unite/gallery/grandma.gif");
+        await EveryRoute_RejectsAnonymousRequests("/api/global/unite/creatures/grandma/scene.xml");
+        await EveryRoute_RejectsAnonymousRequests("/api/global/unite/brains/0000000000000000000000000000000000000000000000000000000000000000/onnx");
+        await Gallery_ListsTheCreatures();
+    }
+
+    [Fact]
+    public async Task GlobalUniteGalleryEndpointsTests_Group02()
+    {
+        await GalleryFiles_AreServedWithTheirType();
+    }
+
+    [Fact]
+    public async Task GlobalUniteGalleryEndpointsTests_Group03()
+    {
+        await CreatureFiles_AreServedFromTheUniteFolder();
+        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/..%2Funite.json");
+        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/gallery.json");
+        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/grandma/notahash.gif");
+        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/grandma/role_map.json");
+        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/grandma/golden_role_obs.npz");
+        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/..%2Fgrandma/scene.xml");
+        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/Grandma/scene.xml");
+        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/no_such_creature/scene.xml");
+        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/brains/not-a-sha/onnx");
+        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/brains/0000000000000000000000000000000000000000000000000000000000000000/onnx");
+        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/brains/0000000000000000000000000000000000000000000000000000000000000000/latest.pt");
+    }
+
+    [Fact]
+    public async Task GlobalUniteGalleryEndpointsTests_Group04()
+    {
+        await OnlyThePhysicsWorker_GetsTheLooserScriptPolicy();
+    }
+
 }

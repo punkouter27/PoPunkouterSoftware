@@ -33,7 +33,7 @@
                         <tr>
                             <td>@run.Location</td><td>@run.Job</td><td>@run.Status</td>
                             <td>@FormatTime(run.StartedUtc)</td>
-                            <td><button class="po-link-btn small" @onclick="() => OpenProgress(run.Id)">View progress</button></td>
+                            <td><RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain po-link-btn small" Text="View progress" Click="@(() => OpenProgress(run.Id))" /></td>
                         </tr>
                     }
                 </tbody>

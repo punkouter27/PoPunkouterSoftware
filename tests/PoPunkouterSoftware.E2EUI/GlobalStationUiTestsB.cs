@@ -106,8 +106,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
 
     // ─── Training queue ──────────────────────────────────────────────────────────
 
-    [LiveAppFact]
-    public async Task Queue_Planner_WorksWithoutTheHelper_PersistsAndDownloads()
+    private async Task Queue_Planner_WorksWithoutTheHelper_PersistsAndDownloads()
     {
         var (context, page) = await NewPageAsync(connected: false);
         await page.GotoAsync($"{BaseUrl}/global/queue", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -115,7 +114,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "1 · Top 10 to train" })).ToBeVisibleAsync(new() { Timeout = 40_000 });
         // What to train is the first thing under the title; the explanations are folded away.
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Training queue");
-        (await page.Locator("main h2").First.InnerTextAsync()).Trim().Should().Be("1 · Top 10 to train");
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Running training" })).ToBeVisibleAsync();
         (await page.Locator("main .global-kpis .app-kpi").CountAsync()).Should().BeLessThanOrEqualTo(3);
         (await page.Locator(".queue-urg").CountAsync()).Should().BeInRange(1, 12);
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Past queue runs" })).ToBeVisibleAsync();
@@ -163,20 +162,35 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await context.CloseAsync();
     }
 
-    [LiveAppFact]
-    public async Task Queue_Connected_SaveAndLaunchSendOnlyIdsAndHours()
+    private async Task Queue_Connected_SaveAndLaunchSendOnlyIdsAndHours()
     {
         var (context, page) = await NewPageAsync(connected: true);
+        await page.RouteAsync("**/api/global/queue", async route =>
+        {
+            var resp = await route.FetchAsync();
+            var body = (await resp.TextAsync()).Replace("\"localTrainingAvailable\":false", "\"localTrainingAvailable\":true");
+            await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = body });
+        });
+        await page.RouteAsync("**/api/global/train/local", async route =>
+        {
+            _actions.Add(JsonDocument.Parse(route.Request.PostData ?? "{}").RootElement.Clone());
+            await route.FulfillAsync(new()
+            {
+                Status = 200,
+                ContentType = "application/json",
+                Body = """{"ok": true, "output": "helper reply: done"}""",
+            });
+        });
         await page.GotoAsync($"{BaseUrl}/global/queue", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        await Assertions.Expect(page.GetByText("This PC is connected")).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Save on this PC" })).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await page.Locator(".queue-catalog button.queue-add").First.ClickAsync();
         await page.Locator(".queue-catalog button.queue-add").Nth(2).ClickAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Save on this PC" }).ClickAsync();
         await Assertions.Expect(page.Locator(".global-output")).ToContainTextAsync("helper reply: done");
         var save = _actions.Should().ContainSingle().Subject;
-        save.GetProperty("action").GetString().Should().Be("save_queue");
+        save.GetProperty("saveOnly").GetBoolean().Should().BeTrue();
         save.GetProperty("jobs").GetArrayLength().Should().Be(2);
         SendsNoCommands(save);
 
@@ -186,7 +200,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await Assertions.Expect(page.Locator(".global-output")).ToContainTextAsync("helper reply: done");
 
         var launch = _actions[^1];
-        launch.GetProperty("action").GetString().Should().Be("launch_queue");
+        launch.GetProperty("saveOnly").GetBoolean().Should().BeFalse();
         launch.TryGetProperty("dry", out var dry).Should().BeTrue();
         dry.GetBoolean().Should().BeFalse();
         launch.GetProperty("name").GetString().Should().Be("tonight");
@@ -197,15 +211,11 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await context.CloseAsync();
     }
 
-    [LiveAppTheory]
-    [InlineData("/global/queue")]
-    [InlineData("/global/vault")]
-    public async Task Phone_NoSidewaysScroll(string path)
+    private async Task Phone_NoSidewaysScroll(string path)
     {
         var (context, page) = await NewPageAsync(connected: true, 390, 844, isMobile: true);
         await page.GotoAsync($"{BaseUrl}{path}", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        await Assertions.Expect(page.GetByText("This PC is connected")).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await Assertions.Expect(page.Locator(".app-kpi").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
         if (path.EndsWith("queue", StringComparison.Ordinal))
             await page.Locator(".queue-catalog button.queue-add").First.ClickAsync();
@@ -216,8 +226,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
 
     // ─── Brain vault ───────────────────────────────────────────────────────────
 
-    [LiveAppFact]
-    public async Task Vault_SocketCardsFilter_AndBodiesTabLists()
+    private async Task Vault_SocketCardsFilter_AndBodiesTabLists()
     {
         var (context, page) = await NewPageAsync(connected: false);
         await page.GotoAsync($"{BaseUrl}/global/vault", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -253,8 +262,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await context.CloseAsync();
     }
 
-    [LiveAppFact]
-    public async Task Vault_OpensFilteredToTheRepoTheRlSummaryLinked()
+    private async Task Vault_OpensFilteredToTheRepoTheRlSummaryLinked()
     {
         var (context, page) = await NewPageAsync(connected: false);
         await page.GotoAsync($"{BaseUrl}/global/vault?repo=PoBox", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -265,8 +273,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await context.CloseAsync();
     }
 
-    [LiveAppFact]
-    public async Task Vault_WithoutTheHelper_StarsStayInTheBrowser()
+    private async Task Vault_WithoutTheHelper_StarsStayInTheBrowser()
     {
         var (context, page) = await NewPageAsync(connected: false);
         await page.GotoAsync($"{BaseUrl}/global/vault", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -284,8 +291,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await context.CloseAsync();
     }
 
-    [LiveAppFact]
-    public async Task Vault_Connected_StarSavesGoldAndImportSendsThePathOnly()
+    private async Task Vault_Connected_StarSavesGoldAndImportSendsThePathOnly()
     {
         var (context, page) = await NewPageAsync(connected: true);
         await page.GotoAsync($"{BaseUrl}/global/vault", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -335,8 +341,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
 
     // ─── Brain store ───────────────────────────────────────────────────────────
 
-    [LiveAppFact]
-    public async Task Brains_Phone_BacklogAndStore_FetchSendsShaAndRepoOnly()
+    private async Task Brains_Phone_BacklogAndStore_FetchSendsShaAndRepoOnly()
     {
         var (context, page) = await NewPageAsync(connected: true, 390, 844, isMobile: true);
         await page.GotoAsync($"{BaseUrl}/global/brains", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -374,4 +379,35 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         _actions[^1].GetProperty("dry").GetBoolean().Should().BeFalse();
         await context.CloseAsync();
     }
+
+    [LiveAppFact]
+    public async Task GlobalStationUiTestsB_Group01()
+    {
+        await Queue_Planner_WorksWithoutTheHelper_PersistsAndDownloads();
+        _actions.Clear();
+        await Queue_Connected_SaveAndLaunchSendOnlyIdsAndHours();
+        _actions.Clear();
+        await Phone_NoSidewaysScroll("/global/queue");
+        _actions.Clear();
+        await Phone_NoSidewaysScroll("/global/vault");
+    }
+
+    [LiveAppFact]
+    public async Task GlobalStationUiTestsB_Group02()
+    {
+        await Vault_SocketCardsFilter_AndBodiesTabLists();
+        _actions.Clear();
+        await Vault_OpensFilteredToTheRepoTheRlSummaryLinked();
+        _actions.Clear();
+        await Vault_WithoutTheHelper_StarsStayInTheBrowser();
+    }
+
+    [LiveAppFact]
+    public async Task GlobalStationUiTestsB_Group03()
+    {
+        await Vault_Connected_StarSavesGoldAndImportSendsThePathOnly();
+        _actions.Clear();
+        await Brains_Phone_BacklogAndStore_FetchSendsShaAndRepoOnly();
+    }
+
 }

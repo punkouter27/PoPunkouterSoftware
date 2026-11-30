@@ -53,8 +53,7 @@ public class MicrosoftAuthenticationTests
         };
     }
 
-    [Fact]
-    public async Task DevelopmentLoopback_CanBrowseFleetWithoutMicrosoftSignIn()
+    private static async Task DevelopmentLoopback_CanBrowseFleetWithoutMicrosoftSignIn()
     {
         await using var app = new ManagementGateApp(environment: "Development")
             .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
@@ -80,13 +79,7 @@ public class MicrosoftAuthenticationTests
         cloud.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
-    [Theory]
-    [InlineData("Development", "http://localhost", true, false)]
-    [InlineData("Development", "http://example.invalid", false, false)]
-    [InlineData("Development", "http://localhost", false, true)]
-    [InlineData("Testing", "http://localhost", false, false)]
-    [InlineData("Production", "http://localhost", false, false)]
-    public async Task LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments(
+    private static async Task LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments(
         string environment, string baseAddress, bool remote, bool forwarded)
     {
         await using var app = new ManagementGateApp(environment: environment)
@@ -105,13 +98,7 @@ public class MicrosoftAuthenticationTests
         training.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
-    [Theory]
-    [InlineData("/api/signins")]
-    [InlineData("/api/diag/report")]
-    [InlineData("/api/diag/summary")]
-    [InlineData("/hubs/refresh/negotiate", true)]
-    [InlineData("/api/diag/cancel-refresh", true)]
-    public async Task PrivateEndpoints_RejectAnonymousRequests(string path, bool post = false)
+    private static async Task PrivateEndpoints_RejectAnonymousRequests(string path, bool post = false)
     {
         await using var app = new ManagementGateApp();
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });
@@ -120,10 +107,7 @@ public class MicrosoftAuthenticationTests
         response.Headers.Location.Should().BeNull();
     }
 
-    [Theory]
-    [InlineData("/azure")]
-    [InlineData("/users")]
-    public async Task PrivatePages_RedirectToMicrosoft_WhilePortfolioStaysPublic(string path)
+    private static async Task PrivatePages_RedirectToMicrosoft_WhilePortfolioStaysPublic(string path)
     {
         await using var app = new ManagementGateApp();
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });
@@ -138,11 +122,7 @@ public class MicrosoftAuthenticationTests
     }
 
     // The signed-in test session is test@example.invalid (SessionTestClient above).
-    [Theory]
-    [InlineData("TEST@example.invalid", true)]
-    [InlineData("someone-else@example.invalid, TEST@example.invalid", true)]
-    [InlineData("someone-else@example.invalid", false)]
-    public async Task Session_IsHonouredOnlyForTheOwner(string ownerEmail, bool allowed)
+    private static async Task Session_IsHonouredOnlyForTheOwner(string ownerEmail, bool allowed)
     {
         await using var app = new ManagementGateApp(new() { ["MicrosoftAuth:OwnerEmail"] = ownerEmail });
         using var client = app.CreateSignedInClient();
@@ -171,8 +151,7 @@ public class MicrosoftAuthenticationTests
                 .And.NotContain("href=\"/azure\"").And.NotContain("href=\"/users\"");
     }
 
-    [Fact]
-    public async Task Production_WithNoOwnerConfigured_RefusesEverySession()
+    private static async Task Production_WithNoOwnerConfigured_RefusesEverySession()
     {
         await using var app = new ManagementGateApp(new() { ["MicrosoftAuth:OwnerEmail"] = "" }, environment: "Production");
         using var client = app.CreateSignedInClient();
@@ -181,8 +160,7 @@ public class MicrosoftAuthenticationTests
         (await client.GetAsync("/azure")).StatusCode.Should().Be(HttpStatusCode.Redirect);
     }
 
-    [Fact]
-    public async Task SignedOutHome_OffersSignIn_AndHidesTheOwnerPages()
+    private static async Task SignedOutHome_OffersSignIn_AndHidesTheOwnerPages()
     {
         await using var app = new ManagementGateApp();
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });
@@ -193,8 +171,7 @@ public class MicrosoftAuthenticationTests
         home.Should().NotContain("po-header__link");
     }
 
-    [Fact]
-    public async Task SignOut_RequiresAntiforgeryToken()
+    private static async Task SignOut_RequiresAntiforgeryToken()
     {
         await using var app = new ManagementGateApp();
         using var client = app.CreateSignedInClient();
@@ -212,8 +189,7 @@ public class MicrosoftAuthenticationTests
         logout.Headers.GetValues("Set-Cookie").Should().Contain(value => value.Contains("PoPunkouterSoftware.Auth=;", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public async Task MicrosoftLogin_UsesCodeAndPkce_AndRejectsExternalReturnUrl()
+    private static async Task MicrosoftLogin_UsesCodeAndPkce_AndRejectsExternalReturnUrl()
     {
         await using var app = new ManagementGateApp(new()
         {
@@ -238,4 +214,45 @@ public class MicrosoftAuthenticationTests
             .Get(OpenIdConnectDefaults.AuthenticationScheme);
         options.StateDataFormat.Unprotect(query["state"])!.RedirectUri.Should().Be("/");
     }
+
+    [Fact]
+    public async Task MicrosoftAuthenticationTests_Group01()
+    {
+        await DevelopmentLoopback_CanBrowseFleetWithoutMicrosoftSignIn();
+        await LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments("Development", "http://localhost", true, false);
+        await LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments("Development", "http://example.invalid", false, false);
+        await LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments("Development", "http://localhost", false, true);
+        await LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments("Testing", "http://localhost", false, false);
+        await LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments("Production", "http://localhost", false, false);
+        await PrivateEndpoints_RejectAnonymousRequests("/api/signins");
+        await PrivateEndpoints_RejectAnonymousRequests("/api/diag/report");
+        await PrivateEndpoints_RejectAnonymousRequests("/api/diag/summary");
+        await PrivateEndpoints_RejectAnonymousRequests("/hubs/refresh/negotiate", true);
+        await PrivateEndpoints_RejectAnonymousRequests("/api/diag/cancel-refresh", true);
+    }
+
+    [Fact]
+    public async Task MicrosoftAuthenticationTests_Group02()
+    {
+        await PrivatePages_RedirectToMicrosoft_WhilePortfolioStaysPublic("/azure");
+        await PrivatePages_RedirectToMicrosoft_WhilePortfolioStaysPublic("/users");
+        await Session_IsHonouredOnlyForTheOwner("TEST@example.invalid", true);
+        await Session_IsHonouredOnlyForTheOwner("someone-else@example.invalid, TEST@example.invalid", true);
+        await Session_IsHonouredOnlyForTheOwner("someone-else@example.invalid", false);
+    }
+
+    [Fact]
+    public async Task MicrosoftAuthenticationTests_Group03()
+    {
+        await Production_WithNoOwnerConfigured_RefusesEverySession();
+        await SignedOutHome_OffersSignIn_AndHidesTheOwnerPages();
+    }
+
+    [Fact]
+    public async Task MicrosoftAuthenticationTests_Group04()
+    {
+        await SignOut_RequiresAntiforgeryToken();
+        await MicrosoftLogin_UsesCodeAndPkce_AndRejectsExternalReturnUrl();
+    }
+
 }

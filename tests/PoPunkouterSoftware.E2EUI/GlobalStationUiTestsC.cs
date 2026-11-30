@@ -119,10 +119,7 @@ public class GlobalStationUiTestsC : IAsyncLifetime
 
     // ─── Showroom ───────────────────────────────────────────────────────────────
 
-    [LiveAppTheory]
-    [InlineData("desktop", 1440, 1000, false)]
-    [InlineData("mobile", 390, 844, true)]
-    public async Task Showroom_ShowsSmallThumbnails_AndPagesThroughTheOriginalsOnGitHub(string label, int width, int height, bool isMobile)
+    private async Task Showroom_ShowsSmallThumbnails_AndPagesThroughTheOriginalsOnGitHub(string label, int width, int height, bool isMobile)
     {
         var (context, page) = await NewPageAsync(helperConnected: false, width: width, height: height, isMobile: isMobile);
         await page.GotoAsync($"{BaseUrl}/global/showroom", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -163,8 +160,7 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         await context.CloseAsync();
     }
 
-    [LiveAppFact]
-    public async Task Showroom_APictureThatWillNotLoad_ShowsAQuietPlaceholder()
+    private async Task Showroom_APictureThatWillNotLoad_ShowsAQuietPlaceholder()
     {
         var (context, page) = await NewPageAsync(helperConnected: false, imagesMissing: true);
         await page.GotoAsync($"{BaseUrl}/global/showroom", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -179,8 +175,7 @@ public class GlobalStationUiTestsC : IAsyncLifetime
 
     // ─── Ship Board ─────────────────────────────────────────────────────────────
 
-    [LiveAppFact]
-    public async Task ShipBoard_EditsAreKeptLocally_SavedThroughTheHelper_AndPushedWithoutACrawl()
+    private async Task ShipBoard_EditsAreKeptLocally_SavedThroughTheHelper_AndPushedWithoutACrawl()
     {
         var (context, page) = await NewPageAsync();
         await page.GotoAsync($"{BaseUrl}/global/readiness", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -228,8 +223,7 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         await context.CloseAsync();
     }
 
-    [LiveAppFact]
-    public async Task ShipBoard_StageSelect_MovesTheCard_AndClosestToShippingIsListed()
+    private async Task ShipBoard_StageSelect_MovesTheCard_AndClosestToShippingIsListed()
     {
         var (context, page) = await NewPageAsync(helperConnected: false);
         await page.GotoAsync($"{BaseUrl}/global/readiness", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -249,8 +243,7 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         await context.CloseAsync();
     }
 
-    [LiveAppFact]
-    public async Task ShipBoard_OnAPhone_TheBoardScrollsInsideItself_NotThePage()
+    private async Task ShipBoard_OnAPhone_TheBoardScrollsInsideItself_NotThePage()
     {
         var (context, page) = await NewPageAsync(helperConnected: false, width: 390, height: 844, isMobile: true);
         await page.GotoAsync($"{BaseUrl}/global/readiness", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -265,10 +258,7 @@ public class GlobalStationUiTestsC : IAsyncLifetime
 
     // ─── Idea Incubator ─────────────────────────────────────────────────────────
 
-    [LiveAppTheory]
-    [InlineData("desktop", 1440, 1000, false)]
-    [InlineData("mobile", 390, 844, true)]
-    public async Task Incubator_RanksStartingPoints_AndRemembersTheAnswers(string label, int width, int height, bool isMobile)
+    private async Task Incubator_RanksStartingPoints_AndRemembersTheAnswers(string label, int width, int height, bool isMobile)
     {
         var (context, page) = await NewPageAsync(helperConnected: false, width: width, height: height, isMobile: isMobile);
         await page.GotoAsync($"{BaseUrl}/global/incubator", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -294,4 +284,36 @@ public class GlobalStationUiTestsC : IAsyncLifetime
             .ToHaveAttributeAsync("aria-pressed", "true", new() { Timeout = 40_000 });
         await context.CloseAsync();
     }
+
+    [LiveAppFact]
+    public async Task GlobalStationUiTestsC_Group01()
+    {
+        await Showroom_ShowsSmallThumbnails_AndPagesThroughTheOriginalsOnGitHub("desktop", 1440, 1000, false);
+        _actions.Clear();
+        await Showroom_ShowsSmallThumbnails_AndPagesThroughTheOriginalsOnGitHub("mobile", 390, 844, true);
+        _actions.Clear();
+        _imageRequests.Clear();
+        await Showroom_APictureThatWillNotLoad_ShowsAQuietPlaceholder();
+    }
+
+    [LiveAppFact]
+    public async Task GlobalStationUiTestsC_Group02()
+    {
+        await ShipBoard_EditsAreKeptLocally_SavedThroughTheHelper_AndPushedWithoutACrawl();
+        _actions.Clear();
+        _imageRequests.Clear();
+        await ShipBoard_StageSelect_MovesTheCard_AndClosestToShippingIsListed();
+    }
+
+    [LiveAppFact]
+    public async Task GlobalStationUiTestsC_Group03()
+    {
+        await ShipBoard_OnAPhone_TheBoardScrollsInsideItself_NotThePage();
+        _actions.Clear();
+        _imageRequests.Clear();
+        await Incubator_RanksStartingPoints_AndRemembersTheAnswers("desktop", 1440, 1000, false);
+        _actions.Clear();
+        await Incubator_RanksStartingPoints_AndRemembersTheAnswers("mobile", 390, 844, true);
+    }
+
 }

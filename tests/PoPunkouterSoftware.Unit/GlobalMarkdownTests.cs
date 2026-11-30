@@ -8,39 +8,28 @@ namespace PoPunkouterSoftware.Unit;
 /// </summary>
 public sealed class GlobalMarkdownTests
 {
-    [Theory]
-    [InlineData("Run `uv sync` first", "Run <code>uv sync</code> first")]
-    [InlineData("**Never** push", "<strong>Never</strong> push")]
-    [InlineData("See [the docs](https://example.invalid/x)", "See <a href=\"https://example.invalid/x\" rel=\"noopener noreferrer\">the docs</a>")]
-    [InlineData("See [a file](docs/x.md)", "See [a file](docs/x.md)")]
-    [InlineData("<script>alert(1)</script> `<b>`", "&lt;script&gt;alert(1)&lt;/script&gt; <code>&lt;b&gt;</code>")]
-    [InlineData("[x](javascript:alert(1))", "[x](javascript:alert(1))")]
-    public void Inline_IsEscapedFirst_AndLinksOnlyHttp(string text, string expected) =>
+    private static void Inline_IsEscapedFirst_AndLinksOnlyHttp(string text, string expected) =>
         GlobalMarkdown.Inline(text).Should().Be(expected);
 
-    [Fact]
-    public void Headings_Paragraphs_AndCode_Render()
+    private static void Headings_Paragraphs_AndCode_Render()
     {
         var html = GlobalMarkdown.ToHtml("# Title\n\nSome **text**.\n\n```\n<b>raw</b>\n```");
 
         html.Should().Be("<h2>Title</h2><p>Some <strong>text</strong>.</p><pre class=\"global-code\"><code>&lt;b&gt;raw&lt;/b&gt;\n</code></pre>");
     }
 
-    [Fact]
-    public void BulletList_Renders()
+    private static void BulletList_Renders()
     {
         GlobalMarkdown.ToHtml("- one\n* two").Should().Be("<ul><li>one</li><li>two</li></ul>");
     }
 
-    [Fact]
-    public void NumberedList_Renders_AndKeepsItsStart()
+    private static void NumberedList_Renders_AndKeepsItsStart()
     {
         GlobalMarkdown.ToHtml("1. one\n2. two").Should().Be("<ol><li>one</li><li>two</li></ol>");
         GlobalMarkdown.ToHtml("3. three\n4. four").Should().Be("<ol start=\"3\"><li>three</li><li>four</li></ol>");
     }
 
-    [Fact]
-    public void IndentedItems_NestInsideTheirParent()
+    private static void IndentedItems_NestInsideTheirParent()
     {
         var html = GlobalMarkdown.ToHtml("1. first\n   - a\n   - b\n2. second\n  1. deep\n- after");
 
@@ -49,14 +38,12 @@ public sealed class GlobalMarkdownTests
             "<ul><li>after</li></ul>");
     }
 
-    [Fact]
-    public void IndentedText_ContinuesTheListItem()
+    private static void IndentedText_ContinuesTheListItem()
     {
         GlobalMarkdown.ToHtml("- item\n  more words\n\nNext").Should().Be("<ul><li>item more words</li></ul><p>Next</p>");
     }
 
-    [Fact]
-    public void PipeTable_WithHeader_Renders()
+    private static void PipeTable_WithHeader_Renders()
     {
         var html = GlobalMarkdown.ToHtml("| File | Purpose |\n|---|:---:|\n| `a.json` | x \\| y |\n| b | **c** |\n\nAfter");
 
@@ -67,17 +54,45 @@ public sealed class GlobalMarkdownTests
             "</table></div><p>After</p>");
     }
 
-    [Fact]
-    public void PipeTable_WithoutSeparator_HasNoHeader_AndEscapesCells()
+    private static void PipeTable_WithoutSeparator_HasNoHeader_AndEscapesCells()
     {
         var html = GlobalMarkdown.ToHtml("| <i>a</i> | b |");
 
         html.Should().Be("<div class=\"app-table-scroll\"><table class=\"app-table\"><tbody><tr><td>&lt;i&gt;a&lt;/i&gt;</td><td>b</td></tr></tbody></table></div>");
     }
 
-    [Fact]
-    public void ListThenTable_ClosesTheList()
+    private static void ListThenTable_ClosesTheList()
     {
         GlobalMarkdown.ToHtml("- a\n| x |").Should().StartWith("<ul><li>a</li></ul><div class=\"app-table-scroll\">");
     }
+
+    [Fact]
+    public void GlobalMarkdownTests_Group01()
+    {
+        Inline_IsEscapedFirst_AndLinksOnlyHttp("Run `uv sync` first", "Run <code>uv sync</code> first");
+        Inline_IsEscapedFirst_AndLinksOnlyHttp("**Never** push", "<strong>Never</strong> push");
+        Inline_IsEscapedFirst_AndLinksOnlyHttp("See [the docs](https://example.invalid/x)", "See <a href=\"https://example.invalid/x\" rel=\"noopener noreferrer\">the docs</a>");
+        Inline_IsEscapedFirst_AndLinksOnlyHttp("See [a file](docs/x.md)", "See [a file](docs/x.md)");
+        Inline_IsEscapedFirst_AndLinksOnlyHttp("<script>alert(1)</script> `<b>`", "&lt;script&gt;alert(1)&lt;/script&gt; <code>&lt;b&gt;</code>");
+        Inline_IsEscapedFirst_AndLinksOnlyHttp("[x](javascript:alert(1))", "[x](javascript:alert(1))");
+        Headings_Paragraphs_AndCode_Render();
+        BulletList_Renders();
+    }
+
+    [Fact]
+    public void GlobalMarkdownTests_Group02()
+    {
+        NumberedList_Renders_AndKeepsItsStart();
+        IndentedItems_NestInsideTheirParent();
+        IndentedText_ContinuesTheListItem();
+    }
+
+    [Fact]
+    public void GlobalMarkdownTests_Group03()
+    {
+        PipeTable_WithHeader_Renders();
+        PipeTable_WithoutSeparator_HasNoHeader_AndEscapesCells();
+        ListThenTable_ClosesTheList();
+    }
+
 }

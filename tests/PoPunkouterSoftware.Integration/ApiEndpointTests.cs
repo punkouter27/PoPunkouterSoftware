@@ -18,8 +18,7 @@ public class HealthEndpointTests
     /// eight fewer round trips through WebApplicationFactory, and a failure now names the
     /// contract rather than one property of it.
     /// </summary>
-    [Fact]
-    public async Task GetHealth_Returns200_WithTheFullDeepProbeContract()
+    private async Task GetHealth_Returns200_WithTheFullDeepProbeContract()
     {
         var response = await _client.GetAsync("/health");
 
@@ -39,12 +38,19 @@ public class HealthEndpointTests
     }
 
     /// <summary>Static liveness — deliberately separate from the deep probe above.</summary>
-    [Fact]
-    public async Task GetLiveness_Returns200()
+    private async Task GetLiveness_Returns200()
     {
         var response = await _client.GetAsync("/health/live");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
+
+    [Fact]
+    public async Task HealthEndpointTests_Group01()
+    {
+        await GetHealth_Returns200_WithTheFullDeepProbeContract();
+        await GetLiveness_Returns200();
+    }
+
 }
 
 [Collection("WebApp")]
@@ -150,8 +156,7 @@ public class PortfolioEndpointTests
 
     public PortfolioEndpointTests(TestWebApp factory) => _client = factory.CreateClient();
 
-    [Fact]
-    public async Task GetPortfolio_ReturnsStableDecoratedCatalog()
+    private async Task GetPortfolio_ReturnsStableDecoratedCatalog()
     {
         var response = await _client.GetAsync("/api/portfolio");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -200,8 +205,7 @@ public class PortfolioEndpointTests
     /// site is a real App Service in the same subscription, so it returns via the inventory
     /// path. Asserted on both the Azure resource name and the friendly name.
     /// </summary>
-    [Fact]
-    public async Task GetPortfolio_NeverIncludesThisSiteItself()
+    private async Task GetPortfolio_NeverIncludesThisSiteItself()
     {
         var response = await _client.GetAsync("/api/portfolio");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -220,8 +224,7 @@ public class PortfolioEndpointTests
     /// ONE card, not a 400: on 2026-11-21 a second PoMiniGames App Service made the whole home
     /// page render only "The app list could not be loaded". The running site wins.
     /// </summary>
-    [Fact]
-    public async Task GetPortfolio_TwoSitesWithOneFriendlyName_GiveOneCard()
+    private async Task GetPortfolio_TwoSitesWithOneFriendlyName_GiveOneCard()
     {
         var response = await _client.GetAsync("/api/portfolio");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -234,8 +237,7 @@ public class PortfolioEndpointTests
         seedHealthy[0].GetProperty("url").GetString().Should().Be("https://app-seed-healthy.example.net");
     }
 
-    [Fact]
-    public async Task GetPortfolio_EnvelopeCarriesFreshness_SoTheUiCanBeHonestAboutLive()
+    private async Task GetPortfolio_EnvelopeCarriesFreshness_SoTheUiCanBeHonestAboutLive()
     {
         var response = await _client.GetAsync("/api/portfolio");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -247,8 +249,7 @@ public class PortfolioEndpointTests
         refreshing.ValueKind.Should().BeOneOf(JsonValueKind.True, JsonValueKind.False);
     }
 
-    [Fact]
-    public async Task GetPortfolio_CardUrlsComeFromTheCuratedCatalog_NeverBlank()
+    private async Task GetPortfolio_CardUrlsComeFromTheCuratedCatalog_NeverBlank()
     {
         // The catalog URL wins over scanned inventory so a card can never point a
         // visitor at a decommissioned host from a weeks-old report.
@@ -263,6 +264,17 @@ public class PortfolioEndpointTests
                 because: $"'{app.GetProperty("name").GetString()}' must have an absolute URL");
         }
     }
+
+    [Fact]
+    public async Task PortfolioEndpointTests_Group01()
+    {
+        await GetPortfolio_ReturnsStableDecoratedCatalog();
+        await GetPortfolio_NeverIncludesThisSiteItself();
+        await GetPortfolio_TwoSitesWithOneFriendlyName_GiveOneCard();
+        await GetPortfolio_EnvelopeCarriesFreshness_SoTheUiCanBeHonestAboutLive();
+        await GetPortfolio_CardUrlsComeFromTheCuratedCatalog_NeverBlank();
+    }
+
 }
 
 
@@ -278,22 +290,14 @@ public class VisitEndpointTests
     /// POST /api/visit records only a well-formed browser id (js/visit.js shape) with optional
     /// three-letter initials; anything else is rejected with 400 and never logged.
     /// </summary>
-    [Theory]
-    [InlineData("0123456789abcdef", null, HttpStatusCode.NoContent)]
-    [InlineData("0123456789abcdef0123456789abcdef", " mjp ", HttpStatusCode.NoContent)]
-    [InlineData("0123456789ABCDEF", null, HttpStatusCode.BadRequest)]
-    [InlineData("short", null, HttpStatusCode.BadRequest)]
-    [InlineData(null, null, HttpStatusCode.BadRequest)]
-    [InlineData("0123456789abcdef", "M1", HttpStatusCode.BadRequest)]
-    public async Task PostVisit_AcceptsOnlyWellFormedInput(string? visitorId, string? initials, HttpStatusCode expected)
+    private async Task PostVisit_AcceptsOnlyWellFormedInput(string? visitorId, string? initials, HttpStatusCode expected)
     {
         var response = await _client.PostAsJsonAsync("/api/visit", new { visitorId, initials });
 
         response.StatusCode.Should().Be(expected);
     }
 
-    [Fact]
-    public async Task PostVisit_AcceptsForwardedIpAndBotUserAgentWithoutError()
+    private async Task PostVisit_AcceptsForwardedIpAndBotUserAgentWithoutError()
     {
         using var req = new HttpRequestMessage(HttpMethod.Post, "/api/visit")
         {
@@ -306,4 +310,17 @@ public class VisitEndpointTests
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
+
+    [Fact]
+    public async Task VisitEndpointTests_Group01()
+    {
+        await PostVisit_AcceptsOnlyWellFormedInput("0123456789abcdef", null, HttpStatusCode.NoContent);
+        await PostVisit_AcceptsOnlyWellFormedInput("0123456789abcdef0123456789abcdef", " mjp ", HttpStatusCode.NoContent);
+        await PostVisit_AcceptsOnlyWellFormedInput("0123456789ABCDEF", null, HttpStatusCode.BadRequest);
+        await PostVisit_AcceptsOnlyWellFormedInput("short", null, HttpStatusCode.BadRequest);
+        await PostVisit_AcceptsOnlyWellFormedInput(null, null, HttpStatusCode.BadRequest);
+        await PostVisit_AcceptsOnlyWellFormedInput("0123456789abcdef", "M1", HttpStatusCode.BadRequest);
+        await PostVisit_AcceptsForwardedIpAndBotUserAgentWithoutError();
+    }
+
 }

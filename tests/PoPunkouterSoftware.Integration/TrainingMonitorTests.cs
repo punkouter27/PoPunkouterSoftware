@@ -25,8 +25,7 @@ public class TrainingMonitorTests(TestWebApp app) : IClassFixture<TestWebApp>
         public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
     }
 
-    [Fact]
-    public void LocalRuns_UseLiveProcessAndDetectReusedProcessIds()
+    private void LocalRuns_UseLiveProcessAndDetectReusedProcessIds()
     {
         var root = Path.Combine(Path.GetTempPath(), $"po-training-test-{Guid.NewGuid():N}");
         var runsDir = Path.Combine(root, "scripts", "global", ".local", "runs");
@@ -108,10 +107,7 @@ public class TrainingMonitorTests(TestWebApp app) : IClassFixture<TestWebApp>
         public HttpClient CreateClient(string name) => client;
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task CloudRuns_IncludePagesLogsAndUnknownRunnerJobs(bool ignoreRange)
+    private async Task CloudRuns_IncludePagesLogsAndUnknownRunnerJobs(bool ignoreRange)
     {
         using var key = RSA.Create(2048);
         var keyJson = JsonSerializer.Serialize(new
@@ -140,4 +136,13 @@ public class TrainingMonitorTests(TestWebApp app) : IClassFixture<TestWebApp>
         result.Runs.Should().Contain(r => r.Id == "run-2" && r.Status == "STAGING");
         result.Runs.Should().Contain(r => r.Id == "runner" && r.Status == "job status unknown");
     }
+
+    [Fact]
+    public async Task TrainingMonitorTests_Group01()
+    {
+        LocalRuns_UseLiveProcessAndDetectReusedProcessIds();
+        await CloudRuns_IncludePagesLogsAndUnknownRunnerJobs(false);
+        await CloudRuns_IncludePagesLogsAndUnknownRunnerJobs(true);
+    }
+
 }

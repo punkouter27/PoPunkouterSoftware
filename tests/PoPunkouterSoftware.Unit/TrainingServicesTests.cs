@@ -34,8 +34,7 @@ public sealed class TrainingServicesTests
         Artifacts = ["sim/runs", "docs"],
     };
 
-    [Fact]
-    public void BuildQueuePayload_UsesCatalogCommandAndClampsHours()
+    private static void BuildQueuePayload_UsesCatalogCommandAndClampsHours()
     {
         var req = new LocalTrainRequest
         {
@@ -57,8 +56,7 @@ public sealed class TrainingServicesTests
         job.GetProperty("hours").GetDouble().Should().Be(24.0);
     }
 
-    [Fact]
-    public void BuildQueuePayload_RejectsUnknownJobId()
+    private static void BuildQueuePayload_RejectsUnknownJobId()
     {
         var req = new LocalTrainRequest
         {
@@ -105,8 +103,7 @@ public sealed class TrainingServicesTests
         BootDiskSize = "150GB",
     };
 
-    [Fact]
-    public void BuildStartupScript_GpuJob_WaitsForTheDriverAndClonesWithoutAToken()
+    private static void BuildStartupScript_GpuJob_WaitsForTheDriverAndClonesWithoutAToken()
     {
         var script = TrainingPayloadBuilder.BuildGcpStartupScript(
             SampleCloudJob,
@@ -123,8 +120,7 @@ public sealed class TrainingServicesTests
         script.Should().NotContain("\r", "the VM runs it with bash");
     }
 
-    [Fact]
-    public void BuildStartupScript_CpuJob_ClonesTheExtraRepoAndFillsPlaceholders()
+    private static void BuildStartupScript_CpuJob_ClonesTheExtraRepoAndFillsPlaceholders()
     {
         var script = TrainingPayloadBuilder.BuildGcpStartupScript(
             SampleCpuJob,
@@ -139,15 +135,13 @@ public sealed class TrainingServicesTests
         script.Should().Contain("|| finish 93 \"setup failed\"");
     }
 
-    [Fact]
-    public void ExpandCommand_ReplacesEveryPlaceholder()
+    private static void ExpandCommand_ReplacesEveryPlaceholder()
     {
         TrainingPayloadBuilder.ExpandCommand("a {hours} b {minutes} c {run_id}", "r1", 1.5)
             .Should().Be("a 1.5 b 90 c r1");
     }
 
-    [Fact]
-    public void BuildCreateInstanceJson_CpuJob_IsASpotVmThatDeletesItselfWithoutGpu()
+    private static void BuildCreateInstanceJson_CpuJob_IsASpotVmThatDeletesItselfWithoutGpu()
     {
         var json = TrainingPayloadBuilder.BuildCreateInstanceJson(
             "us-central1-a", "po-rl-box-1", "c2d-highcpu-8", CpuProfile, SampleCpuJob, "run_1", "#!/bin/bash", 25200);
@@ -167,8 +161,7 @@ public sealed class TrainingServicesTests
         root.GetProperty("metadata").GetProperty("items").GetRawText().Should().NotContain("install-nvidia-driver");
     }
 
-    [Fact]
-    public void BuildCreateInstanceJson_GpuJob_UsesTheDeepLearningImageAndDriverMetadata()
+    private static void BuildCreateInstanceJson_GpuJob_UsesTheDeepLearningImageAndDriverMetadata()
     {
         var json = TrainingPayloadBuilder.BuildCreateInstanceJson(
             "us-central1-a", "po-rl-bball-1", "g2-standard-8", GpuProfile, SampleCloudJob, "run_1", "#!/bin/bash", 3600);
@@ -181,12 +174,35 @@ public sealed class TrainingServicesTests
         root.GetProperty("labels").GetProperty("po-device").GetString().Should().Be("gpu");
     }
 
-    [Fact]
-    public void InstanceName_IsAValidComputeEngineName()
+    private static void InstanceName_IsAValidComputeEngineName()
     {
         var name = TrainingPayloadBuilder.InstanceName(SampleCpuJob, new DateTimeOffset(2026, 11, 30, 8, 5, 9, TimeSpan.Zero));
 
         name.Should().Be("po-rl-boxunreal-stand-cpu-261130-080509");
         name.Should().MatchRegex("^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$");
     }
+
+    [Fact]
+    public void TrainingServicesTests_Group01()
+    {
+        BuildQueuePayload_UsesCatalogCommandAndClampsHours();
+        BuildQueuePayload_RejectsUnknownJobId();
+        BuildStartupScript_GpuJob_WaitsForTheDriverAndClonesWithoutAToken();
+    }
+
+    [Fact]
+    public void TrainingServicesTests_Group02()
+    {
+        BuildStartupScript_CpuJob_ClonesTheExtraRepoAndFillsPlaceholders();
+        ExpandCommand_ReplacesEveryPlaceholder();
+        BuildCreateInstanceJson_CpuJob_IsASpotVmThatDeletesItselfWithoutGpu();
+    }
+
+    [Fact]
+    public void TrainingServicesTests_Group03()
+    {
+        BuildCreateInstanceJson_GpuJob_UsesTheDeepLearningImageAndDriverMetadata();
+        InstanceName_IsAValidComputeEngineName();
+    }
+
 }
