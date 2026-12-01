@@ -59,8 +59,8 @@ whether a brain can be used anywhere else, and all four are enforced, not docume
   (`clip(default + a*action_scale, soft_lo, hi)`). Roles this creature lacks are zero-filled and
   PD-held at nominal. Take the numbers from the repo's contract loader, never from a literal.
 - **The observation is shared data, the builder is not.** `PoPunkouterSoftware/docs/unite/tools/role_obs.py` writes
-  `golden_role_obs.npz` (100 states per creature). Any runtime that builds the 131 floats — C++ twin,
-  web twin, a Unity plugin — must reproduce that golden to 1e-5. Two implementations agreeing is
+  `golden_role_obs.npz` (100 states per creature). Any runtime that builds the 131 floats — C++ twin or
+  web twin — must reproduce that golden to 1e-5. Two implementations agreeing is
   evidence; one library imported from two places is not.
 - **No normalisation inside the exported graph** (R9). Normalisation belongs in the runtime and is
   declared in `contract.observation.normalizer`. Shipped policies that bake it in are legacy and cannot

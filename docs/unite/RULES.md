@@ -141,7 +141,7 @@ The R1 is compatible and not yet fidelity-verified (§9).
 
 - **R14.** The loader compares sidecar against contract and lock. On mismatch it **refuses**, logs the
   three hashes, and reports "policy incompatible". It never reorders, pads or rescales to fit.
-- **R15.** If the app rebuilds the MJCF in-engine (URLab, a Unity plugin, a browser port), it reapplies
+- **R15.** If the app rebuilds the MJCF in-engine (URLab, a browser port), it reapplies
   `physics.option`, free-joint damping/armature and site positions from the contract at bind time, then
   asserts the fingerprint. Known losses: the `<option>` block, free-joint defaults, site positions,
   single precision.
@@ -463,7 +463,7 @@ All under `PoPunkouterSoftware/docs/unite/` unless marked otherwise:
 | [`creatures/INDEX.md`](creatures/INDEX.md) | the creature library and mount snippet |
 | [`creatures/unitree_r1_a5/README.md`](creatures/unitree_r1_a5/README.md) | the hardware creature and its fidelity gaps |
 | [`tools/verify_policy.py`](tools/verify_policy.py) | the export guard + sidecar writer (R10/R11); `--check` aborts, `--write` writes, `--selftest` tests itself |
-| [`tools/emit_contract.py`](tools/emit_contract.py) + [`contracts-lock.schema.json`](contracts-lock.schema.json) | **the code & lockfile generator** (R26): emits canonical `contracts.lock.json` (`lock_version: 2`) and zero-allocation `build_obs` / `map_action` / `verify_sidecar` runtimes for Python, UE5 C++, Unity C#, and Browser JS (`--check` in CI) |
+| [`tools/emit_contract.py`](tools/emit_contract.py) + [`contracts-lock.schema.json`](contracts-lock.schema.json) | **the code & lockfile generator** (R26): emits canonical `contracts.lock.json` (`lock_version: 2`) and zero-allocation `build_obs` / `map_action` / `verify_sidecar` runtimes for Python, UE5 C++ and Browser JS (`--check` in CI); its Unity C# target is unused, since Unity apps do not use UNITE |
 | [`tools/unite_train.py`](tools/unite_train.py) | **the reference R35–R42 PPO trainer**: 3-stage real-Earth curriculum, all 10 R38 core rewards + pluggable `--task-reward`, `.pt` checkpoints + `--resume-from` fine-tuning (`parent_sha256`), ONNX export + card + sidecar guard |
 | [`tools/unite_eval.py`](tools/unite_eval.py) | **the certified 10-corner evaluator** (R40/R41): evaluates exported `.onnx` in ORT CPU across all 10 envelope corners and stamps `<policy>.training.json` (`--stamp-card`) |
 | [`tools/adopt_creature.py`](tools/adopt_creature.py) | **adopt a creature into an app repo** (R26/R27): run inside that repo; merges the creature into its `contracts.lock.json` and generates the runtime (`--lang py js cs cpp`); copies no UNITE file; `--check` is the CI drift guard |
