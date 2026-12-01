@@ -3,6 +3,7 @@
 @rendermode WasmRenderModes.Interactive
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
+@inject DialogService Dialogs
 
 @* Step 1 · Pick model (owner, 2026-12-01): every UNITE model as an equal card, the physical Unitree R1 first, each
    with its contract version, whether it has a rig + skinned mesh and whether the site can train it (every model with a
@@ -29,7 +30,10 @@
     else
     {
         <section aria-labelledby="discover-model">
-            <h2 id="discover-model">Models <span class="global-count">@Models.Count</span></h2>
+            <div class="discover-models-head">
+                <h2 id="discover-model">Models <span class="global-count">@Models.Count</span></h2>
+                <RadzenButton Text="Add a model" Icon="upload" Size="ButtonSize.Small" Click="OpenImportAsync" class="discover-add-model" />
+            </div>
             @if (Models.Count == 0)
             {
                 <EmptyState>No UNITE models yet. Run <code>python scripts/global/build_global_data.py --only unite</code>.</EmptyState>
@@ -75,6 +79,15 @@
 
         <p class="global-note">Adoption by repo and the UNITE documents are on <a href="/global/unite">UNITE reference</a>.</p>
     }
+
+    <AppDrawer @ref="_drawer" Title="Add a model">
+        @if (_importKey > 0)
+        {
+            <div class="app-page global-page app-drawer__body">
+                <ModelImportPanel @key="_importKey" OnImported="OnImportedAsync" OnClose="@(() => Dialogs.CloseSide())" />
+            </div>
+        }
+    </AppDrawer>
     </ChildContent>
 </GlobalPageShell>
 
@@ -113,6 +126,35 @@
 
     private int Count(string creature, string status) =>
         _behaviours?.Behaviours.Count(b => b.Status == status && (b.Creature.Length == 0 ? UniteR1 : b.Creature) == creature) ?? 0;
+
+    private AppDrawer? _drawer;
+    private int _importKey;
+
+    /// <summary>?add=model opens the Add a model drawer on arrival (links from other pages, the screenshot kit).</summary>
+    [SupplyParameterFromQuery(Name = "add")] public string? AddQuery { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && AddQuery == "model")
+            await OpenImportAsync();
+    }
+
+    /// <summary>Step 1 · Add a model: a fresh upload panel in the side drawer (RULES.md C1).</summary>
+    private async Task OpenImportAsync()
+    {
+        _importKey++;
+        StateHasChanged();
+        await Task.Yield(); // let the panel render before the drawer slides in
+        if (_drawer is not null)
+            await _drawer.OpenAsync();
+    }
+
+    /// <summary>A model finished importing: drop the cached catalogue and list it.</summary>
+    private async Task OnImportedAsync(string modelId)
+    {
+        Api.InvalidateGlobal();
+        await LoadAsync();
+    }
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 

@@ -1,0 +1,302 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Text.Json;
+using PoPunkouterSoftware.Shared;
+
+namespace PoPunkouterSoftware.Api;
+
+/// <summary>
+/// Step 1 · Add a model (RULES.md C1): an uploaded rigged skinned mesh goes through the UNITE pipeline on this PC —
+/// <c>docs/unite/tools/unite_import.py</c> (read the rig, work out bodies/joints/masses/roles, bind the skin), then
+/// <c>check_creatures.py</c> and <c>build_skin.py --check</c>, then the crawl's <c>--only unite</c> step so the model
+/// shows on Step 1. Only when this app runs on the PC (Development, the repo beside it): the importer needs Python,
+/// Blender for FBX and write access to <c>docs/unite/creatures</c>. One import at a time; jobs live in memory.
+/// Every process gets its arguments as a list (no shell), and the model id is validated before it reaches one.
+/// </summary>
+public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService local, TimeProvider clock, ILogger<ModelImporter> logger)
+    : IDisposable
+{
+    private static readonly JsonSerializerOptions SnakeCase = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+
+    public const int MaxMegabytes = 200;
+    private const int LogLines = 60;
+    private const string Uv = "uv";
+    private static readonly string[] ToolPackages = ["mujoco==4.1.0", "numpy==2.5.5", "pyyaml==6.0.4"];
+
+    private readonly ConcurrentDictionary<string, Job> _jobs = new();
+    private readonly SemaphoreSlim _one = new(1, 1);
+
+    private string? ToolsDir => local.RepoRoot is { } root ? Path.Combine(root, "docs", "unite", "tools") : null;
+
+    /// <summary>Null when imports can run here, else why not (plain words for the page).</summary>
+    public string? Unavailable =>
+        !env.IsDevelopment() || local.RepoRoot is null
+            ? "Adding a model runs on your PC: open this site there (http://localhost:8000). It needs Python, Blender and the repo's UNITE tools."
+            : !File.Exists(Path.Combine(ToolsDir!, "unite_import.py"))
+                ? "The UNITE importer (docs/unite/tools/unite_import.py) is not in this copy of the repo yet: pull the latest master."
+                : null;
+
+    public ModelImportStatusDto Status() => new()
+    {
+        Available = Unavailable is null,
+        Reason = Unavailable,
+        MaxMegabytes = MaxMegabytes,
+        Jobs = _jobs.Values.Select(j => j.Snapshot()).OrderByDescending(j => j.StartedAt).Take(10).ToList(),
+    };
+
+    public ModelImportJobDto? Get(string id) => _jobs.TryGetValue(id, out var job) ? job.Snapshot() : null;
+
+    /// <summary>The model id rule (lowercase, starts with a letter) plus: never the R1, never an existing model.</summary>
+    public string? ValidateId(string? id)
+    {
+        if (!BehaviourIds.IsValid(id))
+            return "Use a short lowercase id like kim or my_robot: letters, digits, _ or -, starting with a letter.";
+        if (id == UniteBehaviourCatalogR1)
+            return "The Unitree R1 keeps its measured physics; it is never imported from a mesh.";
+        if (local.RepoRoot is { } root && Directory.Exists(Path.Combine(root, "docs", "unite", "creatures", id!)))
+            return $"A model called '{id}' already exists. Pick another id.";
+        return null;
+    }
+
+    private const string UniteBehaviourCatalogR1 = "unitree_r1_a5";
+
+    /// <summary>Saves the upload and starts the pipeline in the background; the page polls <see cref="Get"/>.</summary>
+    public async Task<(ModelImportJobDto? Job, string? Problem)> StartAsync(IFormFile file, string id, double? heightM, double? massKg,
+        string convention, CancellationToken ct)
+    {
+        if (Unavailable is { } why)
+            return (null, why);
+        if (ValidateId(id) is { } bad)
+            return (null, bad);
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (!ModelImportFields.Extensions.Contains(ext))
+            return (null, "Upload a rigged mesh as .glb or .fbx.");
+        if (file.Length <= 0 || file.Length > MaxMegabytes * 1024L * 1024L)
+            return (null, $"The file must be between 1 byte and {MaxMegabytes} MB.");
+        if (!ModelImportFields.Conventions.Contains(convention))
+            return (null, "Skeleton must be auto, mixamo, ue5 or generic.");
+        if (!await _one.WaitAsync(0, ct))
+            return (null, "Another model is being imported. Wait for it to finish.");
+
+        var job = new Job(Guid.NewGuid().ToString("N")[..12], id, Path.GetFileName(file.FileName), file.Length, clock.GetUtcNow());
+        try
+        {
+            var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "unite-import", job.Id)).FullName;
+            var path = Path.Combine(dir, $"{id}{ext}");
+            job.Begin(ModelImportSteps.Upload);
+            await using (var target = File.Create(path))
+                await file.CopyToAsync(target, ct);
+            job.Finish(ModelImportSteps.Upload, ok: true);
+            _jobs[job.Id] = job;
+            // the import outlives the upload request on purpose: the page polls the job
+            _ = Task.Run(() => RunAsync(job, path, heightM, massKg, convention), CancellationToken.None);
+            return (job.Snapshot(), null);
+        }
+        catch (Exception ex)
+        {
+            _one.Release();
+            logger.LogWarning(ex, "Model upload {Id} failed", id);
+            return (null, $"The upload could not be saved: {ex.Message}");
+        }
+    }
+
+    private async Task RunAsync(Job job, string path, double? heightM, double? massKg, string convention)
+    {
+        try
+        {
+            // 1. unite_import.py: convert, physics, skin (and its own checks), reported as "STEP: <name>" lines.
+            var args = new List<string> { "run", "--no-project", "--python", "3.12" };
+            foreach (var p in ToolPackages)
+                args.AddRange(["--with", p]);
+            args.AddRange(["python", "unite_import.py", path, "--id", job.ModelId, "--convention", convention, "--json"]);
+            if (heightM is { } h)
+                args.AddRange(["--height-m", h.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+            if (massKg is { } m)
+                args.AddRange(["--mass-kg", m.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+            job.Begin(ModelImportSteps.Convert);
+            var (code, lastJson) = await RunProcessAsync(job, Uv, args, ToolsDir!, onStep: s => job.Begin(s));
+            if (lastJson is { } json)
+                job.Result = TryParse(json);
+            if (code != 0 || job.Result is not { Ok: true })
+            {
+                job.Fail(job.Result?.Error ?? $"The importer stopped (exit {code}). See the log.");
+                return;
+            }
+            foreach (var s in new[] { ModelImportSteps.Convert, ModelImportSteps.Physics, ModelImportSteps.Skin })
+                job.Finish(s, ok: true);
+
+            // 2. The UNITE checks for every model (R4, R47), so the new one is held to the same bar as the rest.
+            job.Begin(ModelImportSteps.Checks);
+            var checkArgs = new List<string> { "run", "--no-project", "--python", "3.12" };
+            foreach (var p in ToolPackages)
+                checkArgs.AddRange(["--with", p]);
+            if ((await RunProcessAsync(job, Uv, [.. checkArgs, "python", "check_creatures.py"], ToolsDir!)).Code != 0
+                || (await RunProcessAsync(job, Uv, [.. checkArgs, "python", "build_skin.py", "--check", job.ModelId], ToolsDir!)).Code != 0)
+            {
+                job.Fail("The new model did not pass the UNITE checks. See the log.");
+                return;
+            }
+            job.Finish(ModelImportSteps.Checks, ok: true);
+
+            // 3. Refresh the catalogue (unite.json) so Step 1 lists it.
+            job.Begin(ModelImportSteps.Catalogue);
+            var crawl = Path.Combine(local.RepoRoot!, "scripts", "global", "build_global_data.py");
+            if ((await RunProcessAsync(job, "python", ["-X", "utf8", crawl, "--only", "unite"], local.RepoRoot!)).Code != 0)
+            {
+                job.Fail("The model was built but the model list could not be refreshed. Run: python scripts/global/build_global_data.py --only unite");
+                return;
+            }
+            job.Finish(ModelImportSteps.Catalogue, ok: true);
+            job.Done(clock.GetUtcNow());
+            logger.LogInformation("Model {Id} imported from {File}", job.ModelId, job.FileName);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Model import {Id} failed", job.ModelId);
+            job.Fail($"The import failed: {ex.Message}");
+        }
+        finally
+        {
+            job.EndedAt ??= clock.GetUtcNow();
+            _one.Release();
+        }
+    }
+
+    private static ModelImportResultDto? TryParse(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<ModelImportResultDto>(json, SnakeCase);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Runs one process with an argument list; every output line goes to the job log; returns the exit code
+    /// and the last stdout line that is a JSON object (the importer's summary).</summary>
+    private static async Task<(int Code, string? LastJson)> RunProcessAsync(Job job, string exe, IReadOnlyList<string> args, string cwd,
+        Action<string>? onStep = null)
+    {
+        var psi = new ProcessStartInfo(exe)
+        {
+            WorkingDirectory = cwd,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var a in args)
+            psi.ArgumentList.Add(a);
+        psi.Environment["PYTHONUTF8"] = "1";
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException($"{exe} did not start.");
+        string? lastJson = null;
+        void Line(string? line, bool stdout)
+        {
+            if (string.IsNullOrWhiteSpace(line))
+                return;
+            var t = line.Trim();
+            if (stdout && t.StartsWith('{') && t.EndsWith('}'))
+                lastJson = t;
+            else if (t.StartsWith("STEP:", StringComparison.Ordinal) && onStep is not null
+                     && ModelImportSteps.All.Contains(t[5..].Trim()))
+                onStep(t[5..].Trim());
+            job.AddLog(t);
+        }
+        process.OutputDataReceived += (_, e) => Line(e.Data, stdout: true);
+        process.ErrorDataReceived += (_, e) => Line(e.Data, stdout: false);
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(20));
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            job.AddLog("Stopped: took longer than 20 minutes.");
+            return (124, lastJson);
+        }
+        return (process.ExitCode, lastJson);
+    }
+
+    public void Dispose() => _one.Dispose();
+
+    private sealed class Job(string id, string modelId, string fileName, long bytes, DateTimeOffset started)
+    {
+        private readonly Lock _lock = new();
+        private readonly Dictionary<string, string> _steps = ModelImportSteps.All.ToDictionary(s => s, _ => ModelImportStates.Pending);
+        private readonly Queue<string> _log = new();
+        private string _state = ModelImportStates.Running;
+        private string? _error;
+
+        public string Id { get; } = id;
+        public string ModelId { get; } = modelId;
+        public string FileName { get; } = fileName;
+        public ModelImportResultDto? Result { get; set; }
+        public DateTimeOffset? EndedAt { get; set; }
+
+        /// <summary>Marks <paramref name="step"/> running and every earlier pending step done.</summary>
+        public void Begin(string step)
+        {
+            lock (_lock)
+            {
+                foreach (var s in ModelImportSteps.All.TakeWhile(s => s != step))
+                    if (_steps[s] is ModelImportStates.Pending or ModelImportStates.Running)
+                        _steps[s] = ModelImportStates.Done;
+                _steps[step] = ModelImportStates.Running;
+            }
+        }
+
+        public void Finish(string step, bool ok)
+        {
+            lock (_lock)
+                _steps[step] = ok ? ModelImportStates.Done : ModelImportStates.Failed;
+        }
+
+        public void Fail(string error)
+        {
+            lock (_lock)
+            {
+                foreach (var s in ModelImportSteps.All.Where(s => _steps[s] == ModelImportStates.Running))
+                    _steps[s] = ModelImportStates.Failed;
+                _state = ModelImportStates.Failed;
+                _error = error;
+            }
+        }
+
+        public void Done(DateTimeOffset at)
+        {
+            lock (_lock)
+            {
+                _state = ModelImportStates.Done;
+                EndedAt = at;
+            }
+        }
+
+        public void AddLog(string line)
+        {
+            lock (_lock)
+            {
+                _log.Enqueue(line.Length > 400 ? line[..400] + "…" : line);
+                while (_log.Count > LogLines)
+                    _log.Dequeue();
+            }
+        }
+
+        public ModelImportJobDto Snapshot()
+        {
+            lock (_lock)
+            {
+                return new ModelImportJobDto
+                {
+                    Id = Id, ModelId = ModelId, FileName = FileName, Bytes = bytes, State = _state, StartedAt = started, EndedAt = EndedAt,
+                    Steps = ModelImportSteps.All.Select(s => new ModelImportStepDto { Name = s, State = _steps[s] }).ToList(),
+                    Log = [.. _log], Result = Result, Error = _error,
+                };
+            }
+        }
+    }
+}

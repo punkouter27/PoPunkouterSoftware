@@ -107,6 +107,7 @@ try
     builder.Services.AddSingleton<LocalTrainingService>();
     builder.Services.AddSingleton<GcpTrainingService>();
     builder.Services.AddSingleton<BehaviourLaptopTrainer>();
+    builder.Services.AddSingleton<ModelImporter>();
     builder.Services.AddSingleton<BehaviourPublisher>();
     builder.Services.AddSingleton<BrainRepoExporter>();
     builder.Services.AddSingleton<AppScreenshotStore>();
@@ -319,6 +320,7 @@ try
     app.MapGlobalShowroomEndpoints();
     app.MapGlobalUniteGalleryEndpoints();
     app.MapGlobalBehaviourEndpoints();
+    app.MapModelImportEndpoints();
     app.MapVisitEndpoints();
     app.MapHub<RefreshHub>("/hubs/refresh").RequireAuthorization();
 

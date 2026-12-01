@@ -1,0 +1,293 @@
+@namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
+@implements IAsyncDisposable
+@inject PortfolioApiClient Api
+
+@* Step 1 · Add a model (RULES.md C1): upload a rigged skinned mesh (.glb or .fbx) and watch it go through the UNITE
+   pipeline on this PC: read the rig, work out bodies/joints/masses/roles, bind the mesh as the model's skin, run the
+   UNITE checks, add it to the model list. Then "Pick this model" continues to Step 2. The server side is ModelImporter;
+   it runs only when this app runs on the PC (localhost), so elsewhere the panel says why. *@
+<div class="model-import">
+    @if (_status is null && _error is null)
+    {
+        <LoadingSkeleton Variant="summary" TileCount="1" AriaLabel="Checking whether models can be added here" />
+    }
+    else if (_status is { Available: false } off)
+    {
+        <p class="global-note" role="status">@off.Reason</p>
+    }
+    else if (_job is null)
+    {
+        <p class="app-note">
+            Give UNITE a <strong>rigged</strong> mesh: a skeleton with skin weights (Mixamo, UE5 Mannequin, or any rig for a non-humanoid).
+            It works out where the MuJoCo bodies, joints, masses and motors go, binds your mesh as the model's skin, checks it, and adds it to Step 1.
+        </p>
+        <form class="behaviour-form" @onsubmit="StartAsync" @onsubmit:preventDefault novalidate>
+            <div class="behaviour-field">
+                <label for="mi-file" class="rz-label">Rigged mesh (.glb or .fbx, up to @(_status?.MaxMegabytes ?? 200) MB)</label>
+                <InputFile id="mi-file" accept=".glb,.fbx" OnChange="OnFile" class="model-import__file" />
+                @if (_file is not null)
+                {
+                    <span class="global-note">@_file.Name · @((_file.Size / 1e6).ToString("0.0")) MB</span>
+                }
+            </div>
+            <div class="behaviour-row">
+                <div class="behaviour-field">
+                    <RadzenLabel Component="mi-id" Text="Model id" />
+                    <RadzenTextBox Name="mi-id" @bind-Value="_id" MaxLength="@BehaviourIds.MaxLength" Placeholder="kim" class="global-search" AriaLabel="Model id" />
+                    <span class="global-note">Lowercase; becomes docs/unite/creatures/@(string.IsNullOrEmpty(_id) ? "<id>" : _id)</span>
+                </div>
+                <div class="behaviour-field">
+                    <RadzenLabel Component="mi-skeleton" Text="Skeleton" />
+                    <RadzenDropDown TValue="string" Name="mi-skeleton" Data="@Skeletons" TextProperty="Text" ValueProperty="Value"
+                                    @bind-Value="_convention" class="global-select" AriaLabel="Skeleton naming" />
+                </div>
+            </div>
+            <div class="behaviour-row">
+                <div class="behaviour-field">
+                    <RadzenLabel Component="mi-height" Text="Height (m, optional)" />
+                    <RadzenNumeric TValue="double?" Name="mi-height" @bind-Value="_heightM" Min="0.1m" Max="5m" Step="0.05" Format="0.##" class="global-num" AriaLabel="Height in metres" />
+                </div>
+                <div class="behaviour-field">
+                    <RadzenLabel Component="mi-mass" Text="Weight (kg, optional)" />
+                    <RadzenNumeric TValue="double?" Name="mi-mass" @bind-Value="_massKg" Min="1m" Max="500m" Step="1" Format="0.#" class="global-num" AriaLabel="Weight in kilograms" />
+                </div>
+            </div>
+            <p class="global-note">Leave height and weight empty to keep the mesh's own size and a human-like body density.</p>
+            @if (_problem is not null)
+            {
+                <p class="behaviour-problem" role="alert">@_problem</p>
+            }
+            <div class="behaviour-actions">
+                <RadzenButton ButtonType="ButtonType.Submit" Text="Upload and build the model" Icon="upload" Disabled="@(_busy || _file is null)" IsBusy="@_busy" />
+                <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())" Disabled="@_busy" />
+            </div>
+        </form>
+    }
+    else
+    {
+        var job = _job;
+        <p class="app-note"><strong>@job.FileName</strong> → model <span class="global-mono">@job.ModelId</span></p>
+        <ol class="model-import__steps" aria-label="UNITE pipeline">
+            @foreach (var step in job.Steps)
+            {
+                <li data-state="@step.State">
+                    <span class="model-import__mark" aria-hidden="true">@Mark(step.State)</span>
+                    @ModelImportSteps.Label(step.Name)
+                    <span class="app-sr-only">: @step.State</span>
+                </li>
+            }
+        </ol>
+
+        @if (job.State == ModelImportStates.Done && job.Result is { } r)
+        {
+            <section class="model-import__done" role="status">
+                <strong>@job.ModelId is ready to train.</strong>
+                <span>
+                    @(r.Convention ?? "rig") skeleton · @r.Bodies bodies · @r.Joints joints · @r.RolesMapped of @(r.RolesTotal > 0 ? r.RolesTotal : 28) roles mapped
+                    @if (r.MassKg is { } kg)
+                    {
+                        <span> · @kg.ToString("0.#") kg</span>
+                    }
+                </span>
+                @if (r.Warnings.Count > 0)
+                {
+                    <ul class="global-note">
+                        @foreach (var w in r.Warnings)
+                        {
+                            <li>@w</li>
+                        }
+                    </ul>
+                }
+                <span class="global-note">Saved in <code>docs/unite/creatures/@job.ModelId</code>. Sync the repo to share it with your other machines and the cloud.</span>
+                <div class="behaviour-actions">
+                    <a class="po-link-btn" href="@UniteStepper.Href(UniteStepper.Steps[1].Path, job.ModelId, null)">Pick this model ›</a>
+                    <a class="po-link-btn" href="@($"/global/unite/live?creature={Uri.EscapeDataString(job.ModelId)}")">See it in 3D</a>
+                </div>
+            </section>
+        }
+        else if (job.State == ModelImportStates.Failed)
+        {
+            <p class="behaviour-problem" role="alert">@(job.Error ?? "The import failed.")</p>
+            <div class="behaviour-actions">
+                <RadzenButton Text="Try another file" ButtonStyle="ButtonStyle.Secondary" Click="Reset" />
+            </div>
+        }
+
+        @if (job.Log.Count > 0)
+        {
+            <details class="model-import__log" open="@(job.State == ModelImportStates.Failed)">
+                <summary>Log</summary>
+                <pre class="global-code" tabindex="0"><code>@string.Join('\n', job.Log)</code></pre>
+            </details>
+        }
+    }
+    @if (_error is not null)
+    {
+        <p class="global-note" role="status">@_error</p>
+    }
+</div>
+
+@code {
+    /// <summary>Raised when a model finished importing, so Step 1 reloads its list.</summary>
+    [Parameter] public EventCallback<string> OnImported { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private sealed record Choice(string Value, string Text);
+
+    private static readonly Choice[] Skeletons =
+    [
+        new("auto", "Detect automatically"),
+        new("mixamo", "Mixamo"),
+        new("ue5", "UE5 Mannequin"),
+        new("generic", "Other / non-humanoid"),
+    ];
+
+    private ModelImportStatusDto? _status;
+    private ModelImportJobDto? _job;
+    private IBrowserFile? _file;
+    private string _id = "";
+    private string _convention = "auto";
+    private double? _heightM;
+    private double? _massKg;
+    private bool _busy;
+    private string? _problem;
+    private string? _error;
+    private readonly CancellationTokenSource _stop = new();
+    private Task? _poll;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _status = await Api.GetModelImportsAsync(_stop.Token);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            _error = $"Could not check whether models can be added here: {FriendlyError.Describe(ex)}";
+        }
+    }
+
+    private void OnFile(InputFileChangeEventArgs e)
+    {
+        _file = e.File;
+        _problem = null;
+        if (string.IsNullOrEmpty(_id))
+            _id = SuggestId(_file.Name);
+    }
+
+    /// <summary>"Kim_mixamo.fbx" → "kim_mixamo": lowercase, letters/digits/_ only, starting with a letter.</summary>
+    internal static string SuggestId(string fileName)
+    {
+        var stem = Path.GetFileNameWithoutExtension(fileName).ToLowerInvariant();
+        var chars = stem.Select(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) ? c : '_').ToArray();
+        var id = new string(chars).Trim('_');
+        while (id.Contains("__", StringComparison.Ordinal))
+            id = id.Replace("__", "_", StringComparison.Ordinal);
+        id = id.TrimStart('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '_');
+        return id.Length > BehaviourIds.MaxLength ? id[..BehaviourIds.MaxLength] : id;
+    }
+
+    private async Task StartAsync()
+    {
+        _problem = null;
+        if (_file is null)
+        {
+            _problem = "Choose a .glb or .fbx file.";
+            return;
+        }
+        var ext = Path.GetExtension(_file.Name).ToLowerInvariant();
+        if (!ModelImportFields.Extensions.Contains(ext))
+        {
+            _problem = "Upload a rigged mesh as .glb or .fbx.";
+            return;
+        }
+        if (!BehaviourIds.IsValid(_id))
+        {
+            _problem = "Use a short lowercase id like kim or my_robot: letters, digits, _ or -, starting with a letter.";
+            return;
+        }
+        var max = (_status?.MaxMegabytes ?? 200) * 1024L * 1024L;
+        if (_file.Size > max)
+        {
+            _problem = $"The file is larger than {_status?.MaxMegabytes ?? 200} MB.";
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await using var stream = _file.OpenReadStream(max, _stop.Token);
+            var (job, problem) = await Api.StartModelImportAsync(stream, _file.Name, _id, _heightM, _massKg, _convention, _stop.Token);
+            if (job is null)
+            {
+                _problem = problem;
+                return;
+            }
+            _job = job;
+            _poll = PollAsync(job.Id);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or System.Text.Json.JsonException)
+        {
+            _problem = $"The upload failed: {FriendlyError.Describe(ex)}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task PollAsync(string id)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+        try
+        {
+            while (_job is { State: ModelImportStates.Running } && await timer.WaitForNextTickAsync(_stop.Token))
+            {
+                try
+                {
+                    _job = await Api.GetModelImportAsync(id, _stop.Token) ?? _job;
+                    _error = null;
+                }
+                catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+                {
+                    _error = $"Lost track of the import for a moment: {FriendlyError.Describe(ex)}";
+                }
+                await InvokeAsync(StateHasChanged);
+            }
+            if (_job is { State: ModelImportStates.Done } done)
+                await InvokeAsync(() => OnImported.InvokeAsync(done.ModelId));
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+    }
+
+    private void Reset()
+    {
+        _job = null;
+        _file = null;
+        _id = "";
+        _problem = null;
+    }
+
+    private static string Mark(string state) => state switch
+    {
+        ModelImportStates.Done => "✓",
+        ModelImportStates.Running => "…",
+        ModelImportStates.Failed => "✗",
+        _ => "○",
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        _stop.Cancel();
+        if (_poll is not null)
+        {
+            try
+            {
+                await _poll;
+            }
+            catch (OperationCanceledException) { }
+        }
+        _stop.Dispose();
+    }
+}

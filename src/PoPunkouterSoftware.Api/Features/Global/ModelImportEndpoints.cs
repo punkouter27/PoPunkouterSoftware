@@ -1,0 +1,46 @@
+using Microsoft.AspNetCore.Mvc;
+using PoPunkouterSoftware.Shared;
+
+namespace PoPunkouterSoftware.Api;
+
+/// <summary>Step 1 · Add a model: upload a rigged skinned mesh and follow it through the UNITE pipeline (<see cref="ModelImporter"/>).</summary>
+internal static class ModelImportEndpoints
+{
+    internal static WebApplication MapModelImportEndpoints(this WebApplication app)
+    {
+        var models = app.MapGroup("/api/global/models").WithTags("Global").RequireAuthorization();
+
+        models.MapGet("/import", (ModelImporter importer) => Results.Ok(importer.Status()))
+            .WithName("GetModelImports");
+
+        models.MapGet("/import/{id}", (string id, ModelImporter importer) =>
+                importer.Get(id) is { } job ? Results.Ok(job) : Results.NotFound())
+            .WithName("GetModelImport");
+
+        models.MapPost("/import", async (HttpRequest request, ModelImporter importer, CancellationToken ct) =>
+            {
+                if (!request.HasFormContentType)
+                    return Results.Problem("Send the mesh as multipart/form-data.", statusCode: StatusCodes.Status400BadRequest);
+                var form = await request.ReadFormAsync(ct);
+                if (form.Files.GetFile(ModelImportFields.File) is not { } file)
+                    return Results.Problem("Choose a .glb or .fbx file.", statusCode: StatusCodes.Status400BadRequest);
+                var id = form[ModelImportFields.Id].ToString().Trim();
+                var convention = form[ModelImportFields.Convention].ToString() is { Length: > 0 } c ? c : "auto";
+                var (job, problem) = await importer.StartAsync(file, id, Number(form[ModelImportFields.HeightM]),
+                    Number(form[ModelImportFields.MassKg]), convention, ct);
+                return job is not null
+                    ? Results.Accepted($"/api/global/models/import/{job.Id}", job)
+                    : Results.Problem(problem, statusCode: importer.Unavailable is null ? StatusCodes.Status400BadRequest : StatusCodes.Status409Conflict);
+            })
+            .WithName("StartModelImport")
+            .DisableAntiforgery()
+            .WithMetadata(new RequestSizeLimitAttribute((ModelImporter.MaxMegabytes + 1) * 1024L * 1024L))
+            .WithMetadata(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = (ModelImporter.MaxMegabytes + 1) * 1024L * 1024L })
+            .RequireSameOrigin();
+
+        return app;
+    }
+
+    private static double? Number(string? value) =>
+        double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) && v > 0 ? v : null;
+}

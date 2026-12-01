@@ -674,3 +674,17 @@ a.global-card h3 { color: var(--po-accent); }
 /* Step 4 · Training status: a run with a brain opens it in the 3D viewer on click (GlobalTrainingProgress). */
 .training-progress-grid .training-row-watchable { cursor: pointer; }
 .training-progress-grid .training-row-watchable:hover td { background: var(--po-accent-soft); }
+
+/* Step 1 · Add a model (ModelImportPanel) */
+.discover-models-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--po-space-2); }
+.model-import__file { max-width: 100%; }
+.model-import__steps { list-style: none; margin: var(--po-space-2) 0; padding: 0; display: grid; gap: 6px; }
+.model-import__steps li { display: flex; gap: 8px; align-items: baseline; color: var(--po-text-muted); }
+.model-import__steps li[data-state="running"] { color: var(--po-text); font-weight: 600; }
+.model-import__steps li[data-state="done"] { color: var(--po-text); }
+.model-import__steps li[data-state="failed"] { color: var(--po-danger); font-weight: 600; }
+.model-import__mark { width: 1.2em; text-align: center; }
+.model-import__steps li[data-state="done"] .model-import__mark { color: var(--po-success); }
+.model-import__done { display: flex; flex-direction: column; gap: 6px; padding: var(--po-space-3); border: 1px solid var(--po-border);
+    border-left: 4px solid var(--po-success); border-radius: var(--po-radius-sm); background: var(--po-surface); }
+.model-import__log pre { max-height: 18rem; overflow: auto; }

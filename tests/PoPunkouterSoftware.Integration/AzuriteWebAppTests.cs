@@ -109,6 +109,27 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
         await Step.RunAsync("DiagSummary_Returns200_WithComputedHealthPercent", () => DiagSummary_Returns200_WithComputedHealthPercent());
         await Step.RunAsync("Behaviours_SeedAddEditAndRefuse_AgainstRealTables", () => Behaviours_SeedAddEditAndRefuse_AgainstRealTables());
         await Step.RunAsync("Behaviours_TrainPreviewContinueAndOneRunAtATime_AgainstRealTables", () => Behaviours_TrainPreviewContinueAndOneRunAtATime_AgainstRealTables());
+        await Step.RunAsync("ModelImport_OffThePc_SaysWhyAndRefusesTheUpload", () => ModelImport_OffThePc_SaysWhyAndRefusesTheUpload());
+    }
+
+    // Step 1 · Add a model: the test host is not the owner's PC (Testing, not Development), so the importer is not
+    // available; the status says why and an upload is refused with that reason (409), never half-run.
+    private async Task ModelImport_OffThePc_SaysWhyAndRefusesTheUpload()
+    {
+        var client = _app.CreateSignedInClient();
+        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
+        var status = await client.GetFromJsonAsync("/api/global/models/import", GlobalJsonContext.Default.ModelImportStatusDto);
+        status!.Available.Should().BeFalse();
+        status.Reason.Should().Contain("PC");
+        status.Jobs.Should().BeEmpty();
+
+        using var form = new MultipartFormDataContent();
+        using var file = new ByteArrayContent([0x67, 0x6C, 0x54, 0x46]);
+        form.Add(file, ModelImportFields.File, "kim.glb");
+        form.Add(new StringContent("kim"), ModelImportFields.Id);
+        using var resp = await client.PostAsync("/api/global/models/import", form);
+        resp.StatusCode.Should().Be(System.Net.HttpStatusCode.Conflict);
+        (await resp.Content.ReadAsStringAsync()).Should().Contain("PC");
     }
 
     // Slice 3 against a real table. The test host has no GCP credentials and is not the laptop, so only previews run:

@@ -45,6 +45,8 @@ namespace PoPunkouterSoftware.Shared;
 [JsonSerializable(typeof(GlobalRlTimelineEntryDto))]
 [JsonSerializable(typeof(GlobalUniteDto))]
 [JsonSerializable(typeof(GlobalSpeedDto))]
+[JsonSerializable(typeof(ModelImportStatusDto))]
+[JsonSerializable(typeof(ModelImportJobDto))]
 [JsonSerializable(typeof(GlobalUniteGalleryDto))]
 [JsonSerializable(typeof(GlobalRunReportsDto))]
 [JsonSerializable(typeof(GlobalSummaryDto))]
