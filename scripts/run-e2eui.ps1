@@ -39,7 +39,33 @@ $scan = Join-Path $publish 'App_Data/azure-full-report.json'
 New-Item -ItemType Directory -Force (Split-Path $scan) | Out-Null
 $localScan = Join-Path $repoRoot 'src/PoPunkouterSoftware.Api/App_Data/azure-full-report.json'
 if (Test-Path $localScan) { Copy-Item $localScan $scan }
-else { Invoke-WebRequest 'https://app-popunkoutersoftware2.azurewebsites.net/api/diag/report' -OutFile $scan }
+else {
+    # Hermetic seed report so E2E tiers never touch the live F1 site (which also requires Entra sign-in).
+    @{
+        generatedAt = (Get-Date).ToUniversalTime().ToString('o')
+        subscription = @{ name = 'TestSubscription' }
+        webServices = @{
+            total = 2
+            byStatus = @{ active = 1; broken = 1; other = 0 }
+            services = @(
+                @{
+                    name = 'app-seed-healthy'; friendlyName = 'SeedHealthy'; resourceGroup = 'rg-seed'
+                    resourceType = 'Microsoft.Web/sites'; url = 'https://app-seed-healthy.example.net'
+                    httpStatus = 'Active'; platformState = 'Running'
+                    connectivity = @{ success = $true; responseTime = 143 }
+                },
+                @{
+                    name = 'app-seed-broken'; friendlyName = 'SeedBroken'; resourceGroup = 'rg-seed'
+                    resourceType = 'Microsoft.Web/sites'; url = 'https://app-seed-broken.example.net'
+                    httpStatus = 'Broken'; platformState = 'Running'
+                    connectivity = @{ success = $false; responseTime = 2100; error = '503' }
+                }
+            )
+        }
+        cost = @{ totalFormatted = '$12.34'; topCostDrivers = @(@{ name = 'rg-seed'; cost = 12.34 }) }
+        allResourceSummary = @{ total = 7 }
+    } | ConvertTo-Json -Depth 6 | Set-Content -Path $scan -Encoding utf8
+}
 
 $startedAzurite = $false
 if (-not (Test-NetConnection 127.0.0.1 -Port 10002 -WarningAction SilentlyContinue).TcpTestSucceeded) {
