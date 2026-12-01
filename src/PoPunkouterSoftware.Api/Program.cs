@@ -210,7 +210,7 @@ try
     {
         o.EnrichDiagnosticContext = (diag, ctx) =>
         {
-            diag.Set("UserId", "anonymous");
+            diag.Set("UserId", ctx.User.Identity?.Name ?? "anonymous");
             diag.Set("SessionId", ctx.TraceIdentifier);
             diag.Set("Environment", app.Environment.EnvironmentName);
         };

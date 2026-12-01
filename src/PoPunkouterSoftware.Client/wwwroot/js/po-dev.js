@@ -6,13 +6,23 @@
   var diagUrl = null;
   var $ = function (id) { return document.getElementById(id); };
 
-  function badge(status) {
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function badgeEl(status) {
     var s = String(status || '').toLowerCase();
     var cls = /healthy|ok|up|reachable|pass|working|ready/.test(s) ? 'ok'
             : /degraded|warn|slow|not.?configured|unknown|skipped/.test(s) ? 'warn' : 'bad';
-    return '<span class="po-badge po-badge--' + cls + '">' + escapeHtml(status || '?') + '</span>';
+    return el('span', 'po-badge po-badge--' + cls, status || '?');
   }
-  function escapeHtml(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function setEmptyMessage(container, text) {
+    container.replaceChildren(el('p', 'empty', text));
+  }
 
   // Collect {name, status, ms} entries from whatever shape the app's diag JSON has.
   function collect(node, out, nameHint) {
@@ -56,19 +66,31 @@
     } catch (e) {
       $('live').textContent = 'DOWN'; $('latency').textContent = '–';
     }
+    var deps = $('deps');
     if (diagUrl === null) diagUrl = (await findDiag()) || '';
-    if (!diagUrl) { $('deps').innerHTML = '<p class="empty">This app exposes no JSON diagnostics endpoint.</p>'; return; }
+    if (!diagUrl) { setEmptyMessage(deps, 'This app exposes no JSON diagnostics endpoint.'); return; }
     $('source').textContent = diagUrl;
     try {
       var d = await fetch(diagUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
       var json = await d.json();
       var items = []; collect(json, items);
       var seen = {}; items = items.filter(function (i) { var k = i.name + '|' + i.status; if (seen[k]) return false; seen[k] = 1; return true; });
-      $('deps').innerHTML = items.length
-        ? items.map(function (i) { return '<div class="row"><span>' + escapeHtml(i.name) + '</span><code>' + (i.ms !== '' ? escapeHtml(i.ms) + ' ms' : '') + '</code>' + badge(i.status) + '</div>'; }).join('')
-        : '<p class="empty">' + escapeHtml(diagUrl) + ' answered ' + d.status + ' with no named checks.</p>';
+      if (!items.length) {
+        setEmptyMessage(deps, diagUrl + ' answered ' + d.status + ' with no named checks.');
+        return;
+      }
+      var rows = items.map(function (i) {
+        var row = el('div', 'row');
+        row.append(
+          el('span', null, i.name),
+          el('code', null, i.ms !== '' ? i.ms + ' ms' : ''),
+          badgeEl(i.status)
+        );
+        return row;
+      });
+      deps.replaceChildren.apply(deps, rows);
     } catch (e) {
-      $('deps').innerHTML = '<p class="empty">Could not read ' + escapeHtml(diagUrl) + ': ' + escapeHtml(e.message) + '</p>';
+      setEmptyMessage(deps, 'Could not read ' + diagUrl + ': ' + e.message);
     }
   }
 
@@ -91,9 +113,18 @@
     $('longtasks').textContent = s.longTasks;
     var secs = Math.round((Date.now() - s.startedAt) / 1000);
     $('uptime').textContent = secs < 120 ? secs + 's' : Math.round(secs / 60) + 'm';
-    $('errors').innerHTML = s.errors.length
-      ? s.errors.slice(-15).reverse().map(function (e) { return '<li>' + escapeHtml(e.at.slice(11, 19) + ' ' + e.msg) + '</li>'; }).join('')
-      : '<li class="empty" style="list-style:none;margin-left:-18px">No errors since the page opened.</li>';
+    var errors = $('errors');
+    if (s.errors.length) {
+      var listItems = s.errors.slice(-15).reverse().map(function (e) {
+        return el('li', null, e.at.slice(11, 19) + ' ' + e.msg);
+      });
+      errors.replaceChildren.apply(errors, listItems);
+    } else {
+      var empty = el('li', 'empty', 'No errors since the page opened.');
+      empty.style.listStyle = 'none';
+      empty.style.marginLeft = '-18px';
+      errors.replaceChildren(empty);
+    }
   }
 
   function loop() {
