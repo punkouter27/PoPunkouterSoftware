@@ -45,6 +45,9 @@
                             <h3>@Name(m) <span class="global-mono global-note">@m.Id</span></h3>
                             <span class="v">@m.Kind · @m.Joints joints · @(m.Obs ?? 0) inputs → @(m.Action ?? 0) outputs</span>
                             <span class="n discover-badges">
+                                <a href="/global/contract" class="discover-contract" title="@ContractTitle(m)">
+                                    <SeverityBadge Tone="@(Compatible(m) ? StatusTone.Info : StatusTone.Bad)" Text="@ContractText(m)" />
+                                </a>
                                 <SeverityBadge Tone="@(m.Hardware ? StatusTone.Good : StatusTone.Muted)" Text="@(m.Hardware ? "matches the physical robot" : "sim only")" />
                                 <SeverityBadge Tone="@(m.Skinned.Count > 0 ? StatusTone.Good : StatusTone.Warn)"
                                                Text="@(m.Skinned.Count > 0 ? "rig + skinned mesh" : "no rig + skinned mesh")"
@@ -135,6 +138,21 @@
     /// <summary>Every UNITE model, the owner's R1 first, then by name.</summary>
     private List<GlobalCreatureDto> Models =>
         _unite?.Creatures.OrderBy(c => c.Id == UniteR1 ? 0 : 1).ThenBy(c => c.Id, StringComparer.Ordinal).ToList() ?? [];
+
+    /// <summary>The current contract (R46); a snapshot crawled before R46 has no label, and v1 is the only major so far.</summary>
+    private int CurrentMajor => _unite?.Contract.Label is null ? 1 : _unite.Contract.Major;
+
+    private string CurrentLabel => _unite?.Contract.Label ?? "v1.0";
+
+    /// <summary>A model is compatible with the current contract when its contract_version is the current major (R46).</summary>
+    private bool Compatible(GlobalCreatureDto m) => (m.ContractVersion ?? 1) == CurrentMajor;
+
+    private string ContractText(GlobalCreatureDto m) =>
+        Compatible(m) ? $"UNITE {CurrentLabel}" : $"UNITE v{m.ContractVersion} (not {CurrentLabel})";
+
+    private string ContractTitle(GlobalCreatureDto m) => Compatible(m)
+        ? $"Built for contract v{m.ContractVersion ?? 1}: works with UNITE {CurrentLabel} and every v{CurrentMajor}.x"
+        : $"Built for contract v{m.ContractVersion}: not compatible with UNITE {CurrentLabel} (majors differ, R46)";
 
     private static string Name(GlobalCreatureDto m) => m.Id switch
     {

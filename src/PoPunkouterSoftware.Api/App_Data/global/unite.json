@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-01T15:46:43-05:00",
+ "generated": "2026-12-01T15:50:53-05:00",
  "contract": {
   "major": 1,
   "minor": 0,
@@ -130,6 +130,7 @@
  "creatures": [
   {
    "id": "g1",
+   "contractVersion": 1,
    "kind": "humanoid",
    "morphologyId": 0,
    "joints": 29,
@@ -157,6 +158,7 @@
   },
   {
    "id": "go2",
+   "contractVersion": 1,
    "kind": "quadruped",
    "morphologyId": 1,
    "joints": 12,
@@ -184,6 +186,7 @@
   },
   {
    "id": "grandma",
+   "contractVersion": 1,
    "kind": "humanoid",
    "morphologyId": 2,
    "joints": 29,
@@ -211,6 +214,7 @@
   },
   {
    "id": "matthew",
+   "contractVersion": 1,
    "kind": "humanoid",
    "morphologyId": 3,
    "joints": 29,
@@ -238,6 +242,7 @@
   },
   {
    "id": "streetball_humanoid",
+   "contractVersion": 1,
    "kind": "humanoid",
    "morphologyId": 4,
    "joints": 29,
@@ -265,6 +270,7 @@
   },
   {
    "id": "unitree_r1_a5",
+   "contractVersion": 1,
    "kind": "humanoid",
    "morphologyId": 5,
    "joints": 26,

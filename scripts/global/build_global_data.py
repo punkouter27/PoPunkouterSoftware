@@ -66,6 +66,7 @@ def _creature(cdir: Path) -> dict:
                      if p.is_file() and p.suffix.lower() in (".fbx", ".glb", ".gltf") and "meshes" not in p.parts)
     return {
         "id": cdir.name,
+        "contractVersion": contract.get("contract_version"),  # the R46 major this model is built for
         "kind": contract.get("kind") or role_map.get("kind") or "",
         "morphologyId": roles.get("morphology_id"),
         "joints": len(morph.get("joints") or []),

@@ -68,6 +68,9 @@ public sealed class GlobalUniteDocumentDto
 public sealed class GlobalCreatureDto
 {
     public string Id { get; set; } = "";
+
+    /// <summary>The UNITE contract major this model is built for (<c>contract_version</c> in its contract.json, R46).</summary>
+    public int? ContractVersion { get; set; }
     public string Kind { get; set; } = "";
     public int? MorphologyId { get; set; }
     public int Joints { get; set; }

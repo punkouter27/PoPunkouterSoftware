@@ -627,3 +627,4 @@ a.global-card h3 { color: var(--po-accent); }
     }
     .global-views .global-chip { flex: 0 0 auto; }
 }
+.discover-contract { text-decoration: none; display: inline-flex; }
