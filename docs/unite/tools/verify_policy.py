@@ -221,6 +221,7 @@ def sidecar_for(policy, creature, info, contract, extra=None):
         "physics_sha256": contract["hashes"]["physics_sha256"],
         "policy_sha256": sha256_file(policy),
         "mujoco": contract["physics"]["mujoco"],
+        "contract_version": int(contract.get("contract_version", 1)),  # R46 major
         "contract_path": f"PoPunkouterSoftware/docs/unite/creatures/{creature}/contract.json",
         "status": "conforming",
     }
@@ -237,6 +238,14 @@ def verify_sidecar(policy, creature, contract, info, require_portable=False, req
         return [f"no sidecar beside {policy.name}; R10 requires one"]
     sc = json.loads(path.read_text(encoding="utf-8"))
     problems = []
+    # R46: compatible only within one contract major. Sidecars written before R46 carry no version; they are v1.
+    c_major = int(contract.get("contract_version", 1))
+    b_major = int(sc.get("contract_version", 1))
+    if c_major != L.CONTRACT_MAJOR:
+        problems.append(f"contract is UNITE v{c_major} but these tools are {L.CONTRACT_VERSION_LABEL}; "
+                        f"R46: majors are not compatible")
+    if b_major != c_major:
+        problems.append(f"brain is UNITE v{b_major} but the contract is v{c_major}; R46: majors are not compatible")
     for k in ("interface_sha256", "morphology_sha256", "physics_sha256", "policy_sha256"):
         if k not in sc:
             problems.append(f"sidecar is missing {k}")

@@ -98,7 +98,7 @@ The R1 is compatible and not yet fidelity-verified (§9).
 
 ---
 
-## 4. The rules — R1 to R45
+## 4. The rules — R1 to R46
 
 ### Creature
 
@@ -254,6 +254,19 @@ The R1 is compatible and not yet fidelity-verified (§9).
   `tools/run_report.py <brain>.training.json --before <previous best>.training.json`. It writes one page to the
   PoPunkouterSoftware site (Training reports, `/global/rl?view=runs`) for a non-technical reader: the UNITE verdict,
   what happened in training, before vs after on each of the 10 test conditions, and the six UNITE checks.
+- **R46.** **Contract versions are MAJOR.MINOR; the current contract is UNITE v1.0** (owner, 2026-12-01).
+  - The **major** is the integer `contract_version` in every `contract.json`, lock and generated runtime
+    (`CONTRACT_MAJOR` in `tools/pocontract_lib.py`; the v1 schema pins it with `"const": 1`). Brains, creatures,
+    locks and apps are compatible **only within one major**. A loader refuses a brain, contract or lock whose major
+    differs from its own (R14), with no conversion and no fallback.
+  - A **new major** (v2, v3, v4, …) is allowed to be incompatible with every earlier one: a new observation or action
+    layout, new roles, new physics or a new envelope meaning. It gets its own schema `const`, regenerated creatures
+    and freshly trained brains; v1 brains stay v1 and are never relabelled. Apps move to it one at a time, each
+    re-pinning its lock.
+  - A **minor** (v1.1, v1.2, …) is a compatible change: the same 131/28 interface, `interface_sha256` and contract
+    hashes, so every v1 brain still loads. It is recorded here and in `CONTRACT_MINOR`, never written into a contract.
+  - Fixes to the trainer or eval tools that change neither the contract nor the brain interface do not change the
+    version. Example: on 2026-12-01 the slope corner started reading the model's true gravity, still v1.0.
 
 ---
 

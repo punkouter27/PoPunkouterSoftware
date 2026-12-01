@@ -103,6 +103,17 @@ def _lerp_range(lo: float, hi: float, nominal: float, scale: float) -> tuple[flo
     return nominal + (lo - nominal) * scale, nominal + (hi - nominal) * scale
 
 
+# Factor gating (2026-12-01): each R37 factor is switched on per episode with this probability, at a strength drawn in
+# [FACTOR_MIN_STRENGTH, 1] of the stage's range. Sampling every factor at once from 0..max (the old way) made every
+# episode a compound worst case (slope + push + latency + weak motors + low friction) far harder than any single eval
+# corner, while the corner values themselves (8 deg, 0.8 m/s) sat in the rarely drawn tail: the 10M-step release
+# stand run (bhv_r1_stand_20261201_025821) collapsed to ~2 s episodes at full envelope and failed push and slope.
+FACTOR_ON_PROB = 0.6
+FACTOR_MIN_STRENGTH = 0.3
+
+gravity_in_body = E.gravity_in_body  # real-IMU gravity on the tilted-gravity slope (shared with the eval)
+
+
 def _load_task_reward(spec: str | None):
     if not spec:
         return None
@@ -189,26 +200,37 @@ class RealEarthEnv:
         self.m.opt.gravity[:] = self.base_gravity
 
         if self.dr_scale > 0.0:
-            flo, fhi = _lerp_range(dr["floor_friction"][0], dr["floor_friction"][1], 0.8, self.dr_scale)
-            self.m.geom_friction[:, 0] = float(self.rng.uniform(flo, fhi))
-            mlo, mhi = _lerp_range(dr["body_mass_scale"][0], dr["body_mass_scale"][1], 1.0, self.dr_scale)
-            self.m.body_mass[:] = self.base_mass * float(self.rng.uniform(mlo, mhi))
+            def strength() -> float:
+                """0 (factor off this episode) or a stage-scaled strength in [FACTOR_MIN_STRENGTH, 1]."""
+                if self.rng.random() >= FACTOR_ON_PROB:
+                    return 0.0
+                return float(self.rng.uniform(FACTOR_MIN_STRENGTH, 1.0)) * self.dr_scale
+
+            def two_sided(key: str, nominal: float) -> float:
+                """Nominal, or toward one end of the range (picked at random) by the factor's strength."""
+                s = strength()
+                if s <= 0.0:
+                    return nominal
+                edge = dr[key][0] if self.rng.random() < 0.5 else dr[key][1]
+                return float(nominal + (edge - nominal) * s)
+
+            self.m.geom_friction[:, 0] = two_sided("floor_friction", 0.8)
+            self.m.body_mass[:] = self.base_mass * two_sided("body_mass_scale", 1.0)
             if self.m.nbody > 1:
-                plo, phi = _lerp_range(dr["base_payload_kg"][0], dr["base_payload_kg"][1], 0.0, self.dr_scale)
-                self.m.body_mass[1] = max(0.5, float(self.m.body_mass[1]) + float(self.rng.uniform(plo, phi)))
-            slo, shi = _lerp_range(dr["motor_strength_scale"][0], dr["motor_strength_scale"][1], 1.0, self.dr_scale)
-            self.m.actuator_forcerange[:] = self.base_forcerange * float(self.rng.uniform(slo, shi))
-            slope_deg = float(self.rng.uniform(0.0, dr["terrain_slope_max_deg"][1] * self.dr_scale))
+                payload = two_sided("base_payload_kg", 0.0)
+                self.m.body_mass[1] = max(0.5, float(self.m.body_mass[1]) + payload)
+            self.m.actuator_forcerange[:] = self.base_forcerange * two_sided("motor_strength_scale", 1.0)
+            slope_deg = dr["terrain_slope_max_deg"][1] * strength()
             if slope_deg > 0.0:
                 rad = math.radians(slope_deg)
                 hdg = float(self.rng.uniform(-math.pi, math.pi))
                 g = abs(float(self.base_gravity[2]))
                 self.m.opt.gravity[:] = [
                     g * math.sin(rad) * math.cos(hdg), g * math.sin(rad) * math.sin(hdg), -g * math.cos(rad)]
-            lat_ms = float(self.rng.uniform(0.0, dr["action_latency_ms"][1] * self.dr_scale))
+            lat_ms = dr["action_latency_ms"][1] * strength()
             delay_steps = int(round(lat_ms / (self.control_dt * 1000.0)))
-            self.push_mps = float(self.rng.uniform(0.0, dr["push_max_mps"][1] * self.dr_scale))
-            gb = dr["imu_gyro_bias_rad_s"][1] * self.dr_scale
+            self.push_mps = dr["push_max_mps"][1] * strength()
+            gb = dr["imu_gyro_bias_rad_s"][1] * strength()
             self.gyro_bias = self.rng.uniform(-gb, gb, size=3)
         else:
             delay_steps = 0
@@ -263,6 +285,8 @@ class RealEarthEnv:
             joint_pos=jp, joint_vel=jv, pelvis_quat=quat, pelvis_angvel=angvel,
             prev_action=self.prev_act, command=self.cmd, gait_phase=self.gait_phase,
         )
+        gs = self.ro.slots["projected_gravity"][0]
+        obs[gs:gs + 3] = gravity_in_body(quat, self.m.opt.gravity).astype(np.float32)  # real IMU on a slope
         if self.dr_scale > 0.0:
             gs = self.ro.slots["projected_gravity"][0]
             obs[gs:gs + 3] += self.rng.normal(0.0, ns["projected_gravity"] * self.dr_scale, size=3).astype(np.float32)
@@ -299,7 +323,7 @@ class RealEarthEnv:
             self._sample_cmd()
 
         # R36 termination vs truncation
-        gz = float(RO.projected_gravity(self.d.qpos[3:7])[2]) if self.m.nq >= 7 else -1.0
+        gz = float(gravity_in_body(self.d.qpos[3:7], self.m.opt.gravity)[2]) if self.m.nq >= 7 else -1.0
         z = float(self.d.qpos[2]) if self.m.nq >= 3 else self.home_z
         terminated = (z < self.fall_h) or (abs(gz) < self.fall_gz) or (not np.isfinite(self.d.qpos).all())
         truncated = (not terminated) and (self.step_count >= self.max_steps)

@@ -138,6 +138,25 @@ function projectedGravityZ(w, x, y, z) {
   return -(1 - (2 / n) * (x * x + y * y));
 }
 
+/**
+ * The model's actual gravity direction in the pelvis frame (R^T g/|g|), what a real IMU reads. A slope is gravity
+ * tilted under a flat floor, so the quaternion-only projected gravity would call the floor normal "down"; the eval
+ * (unite_eval.gravity_in_body) and trainer use this since 2026-12-01. Only used while a slope is set, so the flat
+ * path stays bit-identical to the generated runtime.
+ */
+function gravityInBody(w, x, y, z, g) {
+  const n = w * w + x * x + y * y + z * z;
+  const gn = Math.hypot(g[0], g[1], g[2]);
+  if (n < 1e-12 || gn < 1e-12) return [0, 0, -1];
+  const s = 2 / n;
+  // Rotation matrix R (body -> world) from the quaternion; R^T v takes a world vector into the body frame.
+  const r00 = 1 - s * (y * y + z * z), r01 = s * (x * y - z * w), r02 = s * (x * z + y * w);
+  const r10 = s * (x * y + z * w), r11 = 1 - s * (x * x + z * z), r12 = s * (y * z - x * w);
+  const r20 = s * (x * z - y * w), r21 = s * (y * z + x * w), r22 = 1 - s * (x * x + y * y);
+  const vx = g[0] / gn, vy = g[1] / gn, vz = g[2] / gn;
+  return [r00 * vx + r10 * vy + r20 * vz, r01 * vx + r11 * vy + r21 * vz, r02 * vx + r12 * vy + r22 * vz];
+}
+
 export class UniteSim {
   /**
    * @param {object} o
@@ -237,17 +256,20 @@ export class UniteSim {
     }
     const quat = this.model.nq >= 7 ? [qpos[3], qpos[4], qpos[5], qpos[6]] : [1, 0, 0, 0];
     const angvel = this.model.nv >= 6 ? [qvel[3], qvel[4], qvel[5]] : [0, 0, 0];
-    if (!this.cond.noise) {
-      return runtime.buildObs(this.jp, this.jv, quat, angvel, this.prevAction, this.command, this.gaitPhase, this.obs);
-    }
     const ns = this.noiseStd;
-    for (let i = 0; i < maps.n; i++) {
-      if (maps.qpos[i] >= 0) this.jp[i] += gauss(ns.joint_pos_rel);
-      if (maps.qvel[i] >= 0) this.jv[i] += gauss(ns.joint_vel);
+    if (this.cond.noise) {
+      for (let i = 0; i < maps.n; i++) {
+        if (maps.qpos[i] >= 0) this.jp[i] += gauss(ns.joint_pos_rel);
+        if (maps.qvel[i] >= 0) this.jv[i] += gauss(ns.joint_vel);
+      }
+      for (let k = 0; k < 3; k++) angvel[k] += this.gyroBias[k] + gauss(ns.base_ang_vel);
     }
-    for (let k = 0; k < 3; k++) angvel[k] += this.gyroBias[k] + gauss(ns.base_ang_vel);
     const obs = runtime.buildObs(this.jp, this.jv, quat, angvel, this.prevAction, this.command, this.gaitPhase, this.obs);
-    for (let k = 0; k < 3; k++) obs[GRAVITY_SLOT + k] += gauss(ns.projected_gravity);
+    if (this.cond.slopeDeg > 0) {
+      const gb = gravityInBody(quat[0], quat[1], quat[2], quat[3], this.model.opt.gravity);
+      for (let k = 0; k < 3; k++) obs[GRAVITY_SLOT + k] = gb[k];
+    }
+    if (this.cond.noise) for (let k = 0; k < 3; k++) obs[GRAVITY_SLOT + k] += gauss(ns.projected_gravity);
     return obs;
   }
 
@@ -290,7 +312,9 @@ export class UniteSim {
   fallen() {
     const q = this.data.qpos;
     if (this.model.nq < 7) return false;
-    const gz = projectedGravityZ(q[3], q[4], q[5], q[6]);
+    const gz = this.cond.slopeDeg > 0
+      ? gravityInBody(q[3], q[4], q[5], q[6], this.model.opt.gravity)[2]
+      : projectedGravityZ(q[3], q[4], q[5], q[6]);
     return q[2] < this.term.fallHeightFrac * this.homeZ || Math.abs(gz) < this.term.fallUprightMin
       || !Number.isFinite(q[2]);
   }

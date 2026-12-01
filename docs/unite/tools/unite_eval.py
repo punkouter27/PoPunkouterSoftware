@@ -47,6 +47,20 @@ import role_obs as RO  # noqa: E402
 SETTLE_S = 1.0
 
 
+def gravity_in_body(quat, gravity_world) -> np.ndarray:
+    """The unit direction of the model's actual gravity in the body frame (what a real IMU measures).
+
+    The slope corner tilts gravity over a flat floor. RO.projected_gravity assumes world -z, so on a "slope" it would
+    tell the robot the floor normal is down (and the upright check would score that): before 2026-12-01 that sent
+    every R1 stand brain running downhill from 4 deg. On flat ground (gravity = -z) this equals
+    RO.projected_gravity exactly, so apps and the real R1, whose IMU already reads true gravity, are unaffected."""
+    g = np.asarray(gravity_world, dtype=np.float64)
+    n = float(np.linalg.norm(g))
+    if n < 1e-9:
+        return RO.projected_gravity(quat)
+    return RO.quat_to_mat(quat).T @ (g / n)
+
+
 def _build_eval_model(creature: str):
     import mujoco
 
@@ -292,8 +306,9 @@ def evaluate_policy(
                     command=cmd,
                     gait_phase=gait_phase,
                 )
+                g_start = ro.slots["projected_gravity"][0]
+                obs[g_start:g_start + 3] = gravity_in_body(quat, m.opt.gravity).astype(np.float32)
                 if cfg["noise_on"]:
-                    g_start = ro.slots["projected_gravity"][0]
                     g_noise = rng.normal(0.0, noise_std["projected_gravity"], size=3)
                     obs[g_start:g_start + 3] += g_noise.astype(np.float32)
 
@@ -339,7 +354,7 @@ def evaluate_policy(
                 prev_hit = cur_hit
 
                 # Check fall (R36)
-                gz = float(RO.projected_gravity(d.qpos[3:7])[2]) if m.nq >= 7 else -1.0
+                gz = float(gravity_in_body(d.qpos[3:7], m.opt.gravity)[2]) if m.nq >= 7 else -1.0
                 z = float(d.qpos[2]) if m.nq >= 3 else home_z
                 fallen = (z < fall_h) or (abs(gz) < fall_gz) or (not np.isfinite(d.qpos).all())
 
