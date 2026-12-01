@@ -38,12 +38,12 @@ pages shows a row of views under it; every page keeps its own URL, so old links 
 | Fleet | Health `/global/fleet` | Per repo: branch, dirty/ahead/behind, last commit, CI conclusion, brains, models, disk, live URL |
 | | What changed `/global/briefing` | Changes between the last two crawls (commits, new brains, disk movement, CI flips, working-tree churn), plus the fleet trend over time |
 | | Disk `/global/disk` | Space per repo and folder type, heaviest folders, how safe each is to delete |
-| Run | GPU queue `/global/queue` | Every job in `config/train_jobs.json`, whether the crawl found what it needs, and (with the helper connected) dry run / start on the PC's GPU or send to the Google Cloud GPU |
+| Training | Queue `/global/queue` | Only UNITE jobs that run from this repo (`GlobalDataStore.UniteOnly`): the PC jobs from `config/train_jobs.json` with what the crawl found missing, this repo's cloud jobs, tonight's multi-job queue (folded) and past runs. Running training is on Progress `/global/training`; R1 behaviours start from Behaviours |
 | | This PC `/global/pc` | Refresh and push the snapshot, run benchmarks, copy a brain, drive the cloud GPU VM |
 | RL | `/global/rl` | Four views: **Summary** (default, native) is what to train next, each repo's brains in the vault with the newest one's UNITE status, and four totals; **Full report** and **History** are GLOBAL's two RL reports, framed only when chosen (`?view=full`, `?view=history`; the old `overview` / `progress` keys still work); **Benchmarks** is the one home of benchmark numbers |
 | Brains | UNITE `/global/unite` | The brains that count (portable, in the store: `docs/unite/brains.json`), **Adoption by repo** ("N of M RL repos on UNITE", then per RL repo its class and the RULES.md section 5 checks as ticks with the file each found; `unite_adoption.json`, step `adoption`, `/api/global/unite-adoption`), the 6 UNITE prefabs and the rules |
-| | Brain store `/global/brains` | The R1 skills backlog (`config/unite_skills.json`: stand, walk, head hold-centre, footwork; status none / dev / release / portable / robot-ready from the store and the run folders, trainer jobs, next action), then every brain in the UNITE store (`docs/unite/brains.json`) with tier, portable, 10-corner pass count, sha and date; creature filter (default the R1) and portable-only. Per brain: Copy into repo (helper `brain_fetch`) and Copy command |
-| | Brain vault `/global/vault` | Every `.onnx` by interface (obs → act; 131 → 28 is the UNITE standard) with its UNITE status, starred brains, every MJCF body; `?repo=` filters |
+| | Brains `/global/brains` | One page, three views (UI audit 2026-12-01): **UNITE store** (every brain in `docs/unite/brains.json` with tier, portable, 10-corner pass count, sha and date; creature filter, default the R1; copy into a repo through the helper), **Gallery** (`/global/unite/gallery`) and **All .onnx files** (`/global/vault`). The R1 skills backlog moved to Behaviours |
+| | (view of Brains) `/global/vault` | Every `.onnx` by interface (obs → act; 131 → 28 is the UNITE standard), UNITE brains first with an "All brains" switch, starred brains, every MJCF body; `?repo=` filters (and shows all of that repo) |
 | | Training reports `/global/reports` | One plain-language page per training run (`docs/unite/tools/run_report.py`); `/global/rl?view=runs` redirects here |
 | Apps | Ship board `/global/readiness` | Prototype → Shipped, six-point checklist, suggested stage with a reason |
 | | Showroom `/global/showroom` | Newest captures per repo as small WebP thumbnails made at crawl time (`showroom_thumbs.py`, `/api/global/showroom/{name}`); the lightbox opens the original on GitHub |
@@ -91,7 +91,7 @@ the RL chart. See `.gitignore`.
 
 Only the owner. `MicrosoftAuth:OwnerEmail` names the one account that can complete Microsoft
 sign-in (`Host/OwnerAccess.cs`); any other account is refused before a session exists, so the
-header links to Azure, Users and Fleet & training never render for anyone else. With no owner
+header links to Azure, Users and Fleet never render for anyone else. With no owner
 configured, Production refuses everybody. One-time setup:
 `pwsh ./scripts/setup-microsoft-signin.ps1 -OwnerEmail <owner address>`.
 

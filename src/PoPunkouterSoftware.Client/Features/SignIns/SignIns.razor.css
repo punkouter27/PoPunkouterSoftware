@@ -363,3 +363,11 @@
 .signins-page ::deep .signin-empty {
     overflow-wrap: anywhere;
 }
+
+/* "Show more" under the roster and the feed (paged after the UI audit, 2026-12-01). */
+.signins-page ::deep .signins-more {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+}

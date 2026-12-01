@@ -79,16 +79,17 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         var (context, page) = await NewPageAsync(connected: false);
         await page.GotoAsync($"{BaseUrl}/global/queue", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "1 · Top 10 to train" })).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        // What to train is the first thing under the title; the explanations are folded away.
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Jobs on this PC" })).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        // Simplified after the UI audit (2026-12-01): no top-10 ranking, no tiles, no running-training table
+        // (that is on Progress now); tonight's queue is folded until it has jobs.
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Training queue");
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Running training" })).ToBeVisibleAsync();
-        (await page.Locator("main .global-kpis .app-kpi").CountAsync()).Should().BeLessThanOrEqualTo(3);
-        (await page.Locator(".queue-urg").CountAsync()).Should().BeInRange(1, 12);
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Running training" })).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".queue-urg")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator("main .global-kpis")).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Past queue runs" })).ToBeVisibleAsync();
 
-        await page.Locator(".queue-urg-jobs button.queue-repo-job").First.ClickAsync();
         var adds = page.Locator(".queue-catalog button.queue-add");
+        await adds.First.ClickAsync();
         await adds.Nth(await adds.CountAsync() > 1 ? 1 : 0).ClickAsync();
         var items = page.Locator(".queue-item");
         await Assertions.Expect(items).ToHaveCountAsync(2);
@@ -186,7 +187,8 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         var (context, page) = await NewPageAsync(connected: true, 390, 844, isMobile: true);
         await page.GotoAsync($"{BaseUrl}{path}", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        await Assertions.Expect(page.Locator(".app-kpi").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        var ready = path.EndsWith("queue", StringComparison.Ordinal) ? ".queue-catalog" : ".app-kpi";
+        await Assertions.Expect(page.Locator(ready).First).ToBeVisibleAsync(new() { Timeout = 40_000 });
         if (path.EndsWith("queue", StringComparison.Ordinal))
             await page.Locator(".queue-catalog button.queue-add").First.ClickAsync();
         (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1, $"{path} must not scroll sideways on a phone");
@@ -204,6 +206,10 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         var rows = page.Locator(".vault-table tbody tr");
         await Assertions.Expect(rows.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
         (await page.Locator(".app-kpi").CountAsync()).Should().Be(4);
+        // UNITE brains first (UI audit 2026-12-01); the socket cards below need every brain.
+        var uniteTags = await page.Locator(".vault-table tbody tr .global-tag").AllInnerTextsAsync();
+        uniteTags.Should().NotBeEmpty().And.OnlyContain(t => t == "UNITE portable" || t == "UNITE dev");
+        await page.GetByText("All brains", new() { Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator(".vault-table thead", new() { HasText = "UNITE" })).ToHaveCountAsync(1);
         var tags = await page.Locator(".vault-table tbody tr .global-tag").AllInnerTextsAsync();
         tags.Should().NotBeEmpty().And.OnlyContain(t => t == "UNITE portable" || t == "UNITE dev" || t == "Not UNITE");
@@ -219,9 +225,10 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         (await rows.CountAsync()).Should().BeLessThanOrEqualTo(before);
         await CaptureAsync(page, "global-vault-desktop.png");
 
-        // Critics are hidden until "policies only" is cleared.
+        // Critics are hidden until "policies only" (under "More filters") is cleared.
         await RadzenUi.PickAsync(page, page.Locator(".vault-socket"), "All interfaces");
         var policiesOnly = await rows.CountAsync();
+        await page.Locator(".vault-more summary").ClickAsync();
         await page.Locator("label[for='vault-policies']").ClickAsync();
         (await rows.CountAsync()).Should().BeGreaterThanOrEqualTo(policiesOnly);
 
@@ -253,7 +260,9 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         var label = await star.GetAttributeAsync("aria-label");
         await star.ClickAsync();
         await Assertions.Expect(page.Locator($".vault-star[aria-label='{label}']")).ToHaveAttributeAsync("aria-pressed", "true");
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Copy import" }).First).ToBeVisibleAsync();
+        // Without the helper, Import… offers the command to copy instead of a target repo.
+        await page.Locator(".vault-table tbody tr").First.GetByRole(AriaRole.Button, new() { NameRegex = new("^Import ") }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Copy the import command" })).ToBeVisibleAsync();
         _actions.Should().BeEmpty();
 
         await page.ReloadAsync(new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -285,7 +294,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         push.GetProperty("push").GetBoolean().Should().BeTrue();
         push.GetProperty("noCrawl").GetBoolean().Should().BeTrue();
 
-        await firstRow.GetByRole(AriaRole.Button, new() { Name = "Import…" }).ClickAsync();
+        await firstRow.GetByRole(AriaRole.Button, new() { NameRegex = new("^Import ") }).ClickAsync();
         var target = page.Locator(".vault-import .vault-import-target");
         await RadzenUi.PickAsync(page, target, 0);
         var targetRepo = (await RadzenUi.Label(target).InnerTextAsync()).Trim();
@@ -317,8 +326,9 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}/global/brains", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
         await Assertions.Expect(page.GetByText("This PC is connected")).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator(".brains-skill").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator(".brains-brain").First).ToBeVisibleAsync();
+        // The R1 skills list moved to Behaviours (UI audit 2026-12-01): the store comes first.
+        await Assertions.Expect(page.Locator(".brains-skill")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".brains-brain").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await Assertions.Expect(RadzenUi.Label(page.Locator(".brains-select"))).ToContainTextAsync("unitree_r1_a5");
 
         var brain = page.Locator(".brains-brain").Filter(new() { Has = page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Copy .+ into a repo$") }) }).First;

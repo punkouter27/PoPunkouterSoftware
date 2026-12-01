@@ -83,7 +83,7 @@ public class GlobalUiTests : IAsyncLifetime
         // Six sections, not fourteen pages: the tabs are the menu, so the hub has no tile grid.
         var tabs = page.Locator("nav.global-tabs a.global-tab");
         await Assertions.Expect(tabs.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        (await tabs.AllInnerTextsAsync()).Should().Equal("Hub", "Fleet", "Training", "Brains", "Apps", "Reference");
+        (await tabs.AllInnerTextsAsync()).Should().Equal("Hub", "Health", "Training", "Brains", "Apps", "Reference");
         await Assertions.Expect(page.Locator("a.global-tile")).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator("nav.global-views")).ToHaveCountAsync(0);
         await CaptureAsync(page, "global-hub-desktop.png");
@@ -94,14 +94,21 @@ public class GlobalUiTests : IAsyncLifetime
             .ToHaveAttributeAsync("aria-pressed", "true", new() { Timeout = 40_000 });
 
         // A section that groups pages shows its views; every old URL is one of them.
-        await tabs.Filter(new() { HasText = "Fleet" }).ClickAsync();
+        await tabs.Filter(new() { HasText = "Health" }).ClickAsync();
         var views = page.Locator("nav.global-views a");
-        await Assertions.Expect(views).ToHaveCountAsync(3, new() { Timeout = 40_000 });
-        foreach (var href in new[] { "/global/fleet", "/global/briefing", "/global/disk" })
+        await Assertions.Expect(views).ToHaveCountAsync(5, new() { Timeout = 40_000 });
+        foreach (var href in new[] { "/global/fleet", "/global/briefing", "/global/disk", "/global/rl", "/global/pc" })
             await Assertions.Expect(page.Locator($"nav.global-views a[href='{href}']")).ToHaveCountAsync(1);
         await page.Locator("nav.global-views a[href='/global/disk']").ClickAsync();
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global/disk']")).ToHaveAttributeAsync("aria-current", "page");
-        await Assertions.Expect(page.Locator("nav.global-tabs a.global-tab.is-active")).ToHaveTextAsync("Fleet");
+        await Assertions.Expect(page.Locator("nav.global-tabs a.global-tab.is-active")).ToHaveTextAsync("Health");
+
+        // Training is the R1 loop in order; Brains is one page whose old URLs open its views.
+        await tabs.Filter(new() { HasText = "Training" }).ClickAsync();
+        (await page.Locator("nav.global-views a").AllInnerTextsAsync()).Should().Equal("Behaviours", "Progress", "Live 3D", "Queue", "Run reports");
+        await page.GotoAsync($"{BaseUrl}/global/vault", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page.Locator("nav.global-views a[href='/global/brains']")).ToHaveAttributeAsync("aria-current", "page", new() { Timeout = 40_000 });
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Brains");
     }
 
     private async Task Queue_Connected_LaunchSendsIdsAndHours_NeverACommand()

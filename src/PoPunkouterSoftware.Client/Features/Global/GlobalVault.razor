@@ -1,7 +1,5 @@
 @namespace PoPunkouterSoftware.Client
-@page "/global/vault"
-@attribute [Authorize]
-@rendermode WasmRenderModes.Interactive
+@* Rendered inside /global/brains (GlobalBrains), which owns the routes /global/vault and /global/unite/gallery. *@
 @using System.Globalization
 @using System.Text.Json
 @using PoPunkouterSoftware.Shared
@@ -113,6 +111,16 @@
             {
                 <section class="global-item vault-import" aria-label="Import a brain">
                     <div class="text"><strong>Import</strong> <span class="global-mono">@importRel</span></div>
+                    @if (!Helper.IsConnected)
+                    {
+                        <div class="global-actions">
+                            <span class="global-note">This PC is not connected, so the copy runs from a command instead.</span>
+                            <FilterChip Click="() => CopyImport(importRel)">Copy the import command</FilterChip>
+                            <FilterChip Click="() => _importRel = null">Close</FilterChip>
+                        </div>
+                    }
+                    else
+                    {
                     <div class="global-actions">
                         <RadzenDropDown TValue="string" Data="@_repos.Where(r => r != GlobalFormat.RepoOf(importRel)).ToList()" Placeholder="Target repo…"
                                         class="global-select vault-import-target" aria-label="Target repo" Value="@_importTarget"
@@ -129,6 +137,7 @@
                         }
                         <FilterChip Click="() => _importRel = null">Close</FilterChip>
                     </div>
+                    }
                 </section>
             }
 
@@ -141,6 +150,15 @@
                                 class="global-select vault-select vault-socket" aria-label="Filter by interface" />
             </div>
             <div class="global-actions vault-checks">
+                <span role="group" aria-label="Which brains to show">
+                    <FilterChip On="@_uniteOnly" Click="@(() => _uniteOnly = true)">UNITE brains</FilterChip>
+                    <FilterChip On="@(!_uniteOnly)" Click="@(() => _uniteOnly = false)">All brains</FilterChip>
+                </span>
+                <span class="global-count">@VisibleBrains.Count shown</span>
+            </div>
+            <details class="vault-more">
+                <summary class="global-note">More filters</summary>
+                <div class="global-actions vault-checks">
                 <span class="global-field">
                     <RadzenCheckBox TValue="bool" Name="vault-policies" @bind-Value="_policies" />
                     <RadzenLabel Component="vault-policies" Text="policies only (hide critics)" />
@@ -157,8 +175,8 @@
                     <RadzenCheckBox TValue="bool" Name="vault-gold" @bind-Value="_goldOnly" />
                     <RadzenLabel Component="vault-gold" Text="★ only" />
                 </span>
-                <span class="global-count">@VisibleBrains.Count shown</span>
-            </div>
+                </div>
+            </details>
 
             @* The rows arrive already sorted by VisibleBrains (the header buttons set the key), so the
                grid's own sorting stays off; HeaderCellRender keeps aria-sort on the sorted column. *@
@@ -253,14 +271,7 @@
                             @{
                                 var rel = brain.Rel;
                             }
-                            @if (Helper.IsConnected)
-                            {
-                                <FilterChip Click="() => OpenImport(rel)">Import…</FilterChip>
-                            }
-                            else
-                            {
-                                <FilterChip Click="() => CopyImport(rel)">Copy import</FilterChip>
-                            }
+                            <FilterChip Click="() => OpenImport(rel)" aria-label="@($"Import {rel}")">Import…</FilterChip>
                         </Template>
                     </RadzenDataGridColumn>
                 </Columns>

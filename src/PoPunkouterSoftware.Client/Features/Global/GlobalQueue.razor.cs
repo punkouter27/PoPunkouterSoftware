@@ -15,15 +15,6 @@ public partial class GlobalQueue
     private const string PlanKey = "po.global.queue";
     private const int PastRunCap = 10;
 
-    private static readonly (string Key, string Label)[] Filters =
-        [("all", "All"), ("ready", "Ready"), ("blocked", "Blocked"), ("gpu", "GPU"), ("cpu", "CPU")];
-
-    /// <summary>?filter=ready|blocked|gpu|cpu opens the catalog already filtered (the tiles link here).</summary>
-    [SupplyParameterFromQuery(Name = "filter")] public string? FilterQuery { get; set; }
-
-    /// <summary>?found=1 opens "Found in the repos".</summary>
-    [SupplyParameterFromQuery(Name = "found")] public string? FoundQuery { get; set; }
-
     private readonly Dictionary<string, double> _cloudHours = new(StringComparer.Ordinal);
 
     // Repo name → (remote, slug) from the fleet snapshot, for GitHub links; empty until it loads.
@@ -35,23 +26,10 @@ public partial class GlobalQueue
     private string? _output;
     private string? _confirmCloud;
     private bool _confirmStopAll;
-    private string? _confirmItem;
-    private string _filter = "all";
     private bool _busy;
     private bool _confirmLaunch;
     private bool _allRuns;
-    private bool _foundOpen;
     private string? _queueJson;
-    private TrainingStatus? _trainingStatus;
-
-    private IEnumerable<GlobalTrainJobDto> CatalogJobs => _queue!.Jobs.Where(j => _filter switch
-    {
-        "ready" => IsReady(j),
-        "blocked" => IsBlocked(j),
-        "gpu" => string.Equals(j.Device, "gpu", StringComparison.OrdinalIgnoreCase),
-        "cpu" => string.Equals(j.Device, "cpu", StringComparison.OrdinalIgnoreCase),
-        _ => true,
-    });
 
     private int BlockedCount => _queue?.Jobs.Count(IsBlocked) ?? 0;
 
@@ -63,8 +41,6 @@ public partial class GlobalQueue
     private static bool IsReady(GlobalTrainJobDto job) => job.Missing is { Count: 0 };
 
     private static bool IsBlocked(GlobalTrainJobDto job) => job.Missing is { Count: > 0 };
-
-    private static StatusTone UrgencyTone(int urgency) => urgency >= 60 ? StatusTone.Bad : urgency >= 35 ? StatusTone.Warn : StatusTone.Good;
 
     private static string Hours(double hours) => hours.ToString("0.##", CultureInfo.InvariantCulture);
 
@@ -93,13 +69,6 @@ public partial class GlobalQueue
 
     private GlobalTrainJobDto? Job(string id) => _queue?.Jobs.FirstOrDefault(j => j.Id == id);
 
-    /// <summary>The repo's cloud job, preferring one that can launch now (CPU, or GPU once quota exists).</summary>
-    private GlobalCloudJobDto? CloudJobFor(string repo) =>
-        _queue?.CloudJobs
-            .Where(j => string.Equals(j.Repo ?? j.Source, repo, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(j => IsCloudBlocked(j) ? 1 : 0)
-            .FirstOrDefault();
-
     private bool CloudReady => _queue?.CloudTrainingMode is "gcp-api" or "gcloud-login";
 
     private bool GpuEnabled => _queue?.CloudSettings?.GpuEnabled ?? false;
@@ -123,19 +92,8 @@ public partial class GlobalQueue
     private string CostText(GlobalCloudJobDto job, double hours) =>
         ProfileFor(job)?.ApproxUsdPerHour is { } usd ? $", ~${(usd * hours).ToString("0.00", CultureInfo.InvariantCulture)}" : "";
 
-    private List<GlobalDiscoveredTrainerDto> NewTrainers =>
-        _queue?.Discovered.Where(t => !t.InCatalog).ToList() ?? [];
-
     private double CloudHoursFor(GlobalCloudJobDto job) =>
         _cloudHours.TryGetValue(job.Id, out var hours) ? hours : job.Hours ?? 1;
-
-    protected override void OnParametersSet()
-    {
-        if (FilterQuery is { } f && Filters.Any(x => x.Key == f))
-            _filter = f;
-        if (FoundQuery is { Length: > 0 })
-            _foundOpen = true;
-    }
 
     // ─── tonight's queue (kept in this browser) ───────────────────────────────
 
@@ -275,7 +233,7 @@ public partial class GlobalQueue
         Jobs = _plan.Jobs.Select(j => new LocalHelperQueueItem { Id = j.Id, Hours = Math.Clamp(j.Hours, 0.1, 24) }).ToList(),
     };
 
-    private async Task RunActionAsync(Func<CancellationToken, Task<TrainActionResponse>> call, bool showProgress = false)
+    private async Task RunActionAsync(Func<CancellationToken, Task<TrainActionResponse>> call, bool started = false)
     {
         _busy = true;
         _output = "Working…";
@@ -284,13 +242,9 @@ public partial class GlobalQueue
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             var result = await call(cts.Token);
-            _output = result.Output;
+            _output = result.Ok && started ? result.Output + "\nFollow it on Training → Progress (/global/training)." : result.Output;
             if (result.Ok)
-            {
                 Notifications.Success("Training request", result.Output);
-                if (showProgress && result.RunId is { Length: > 0 })
-                    _trainingStatus?.OpenProgress(result.RunId);
-            }
             else
                 Notifications.Error("Training request failed", result.Output);
         }
@@ -310,28 +264,12 @@ public partial class GlobalQueue
     private Task Launch(bool dry)
     {
         _confirmLaunch = false;
-        return RunActionAsync(ct => Api.TrainLocalAsync(BuildLocalRequest(saveOnly: false, dry: dry), ct), showProgress: !dry);
-    }
-
-    private Task TrainOneLocal(GlobalTrainJobDto job, bool dry)
-    {
-        _confirmItem = null;
-        var req = new LocalTrainRequest
-        {
-            Name = SafeName(job.Id),
-            CoolTemp = _plan.CoolTemp,
-            GapMin = _plan.GapMin,
-            RefreshAfter = _plan.RefreshAfter,
-            Dry = dry,
-            Jobs = [new LocalHelperQueueItem { Id = job.Id ?? "", Hours = Math.Clamp(job.DefaultHours ?? 2, 0.1, 24) }],
-        };
-        return RunActionAsync(ct => Api.TrainLocalAsync(req, ct), showProgress: !dry);
+        return RunActionAsync(ct => Api.TrainLocalAsync(BuildLocalRequest(saveOnly: false, dry: dry), ct), started: !dry);
     }
 
     private Task SendToCloud(GlobalCloudJobDto job, bool dry)
     {
         _confirmCloud = null;
-        _confirmItem = null;
         var req = new CloudTrainRequest
         {
             Action = "run",
@@ -339,7 +277,7 @@ public partial class GlobalQueue
             Hours = CloudHoursFor(job),
             Dry = dry,
         };
-        return RunActionAsync(ct => Api.TrainCloudAsync(req, ct), showProgress: !dry);
+        return RunActionAsync(ct => Api.TrainCloudAsync(req, ct), started: !dry);
     }
 
     private Task CloudVmAction(string action)

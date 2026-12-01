@@ -80,7 +80,7 @@ their dependency versions are not necessarily compatible with this one.
   report/summary/sign-in APIs, Azure mutation APIs, and `/hubs/refresh` require Microsoft sign-in.
   The GLOBAL/RL pages moved into this app on 2026-11-27 and sit behind the same boundary
   (`/global` and `/api/global/*`). See [docs/global-migration.md](docs/global-migration.md).
-- `/global/unite/gallery` shows every UNITE creature and every brain in the store as GIFs; `/global/unite/live` runs a
+- `/global/brains` is one page for every brain: the UNITE store, the gallery (`/global/unite/gallery`, every UNITE creature and stored brain as GIFs) and every `.onnx` file (`/global/vault`, UNITE brains first); `/global/unite/live` runs a
   brain on its body in the browser (MuJoCo WASM 4.0.0 + onnxruntime-web in a worker, three.js on the page) and checks
   it against the trainer's own trajectory before it plays. Brains stream from the private store through
   `/api/global/unite/brains/{sha}/onnx|sidecar` with the site identity (Storage Blob Data Reader on `stpobrains`);
@@ -89,7 +89,7 @@ their dependency versions are not necessarily compatible with this one.
   payload, motor strength, latency, slope, pushes, rough ground, sensor noise), applied as `unite_eval.py` does.
   Each brain in the gallery shows its certified 10-corner eval as a pass/fail strip.
 - Sign-in is optional and owner-only: only the account in `MicrosoftAuth:OwnerEmail` can complete it,
-  and only then does the header show Azure, Users and Fleet & training. Set it up once with
+  and only then does the header show Azure, Users and Fleet. Set it up once with
   `pwsh ./scripts/setup-microsoft-signin.ps1 -OwnerEmail <owner address>`.
 - Microsoft OIDC uses a server-owned HttpOnly session cookie; access tokens are not sent to the
   Blazor client. The header provides Microsoft sign-in and antiforgery-protected sign-out.

@@ -166,3 +166,5 @@
         display: none;
     }
 }
+
+.portfolio-page ::deep .portfolio-view { margin-bottom: 12px; }

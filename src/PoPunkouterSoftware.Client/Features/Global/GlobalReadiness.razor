@@ -109,6 +109,18 @@
                             <div class="rb-progress" role="img" aria-label="@row.Done of @app.Total checklist items done">
                                 <span style="width:@(app.Total == 0 ? 0 : row.Done * 100 / app.Total)%"></span>
                             </div>
+                            <div class="rb-line">
+                                @if (app.LiveUrl is { Length: > 0 } live)
+                                {
+                                    <a href="@live" target="_blank" rel="noopener noreferrer">live ↗</a>
+                                }
+                                <CiBadge Conclusion="@app.Ci" />
+                                <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" class="rb-open"
+                                              Text="@(_open == name ? "Close" : $"Checklist {row.Done}/{app.Total}")" aria-expanded="@(_open == name ? "true" : "false")"
+                                              Click="@(() => _open = _open == name ? null : name)" />
+                            </div>
+                            @if (_open == name)
+                            {
                             <ul class="rb-checks">
                                 @foreach (var item in app.Checklist)
                                 {
@@ -123,13 +135,6 @@
                                     </li>
                                 }
                             </ul>
-                            <div class="rb-line">
-                                @if (app.LiveUrl is { Length: > 0 } live)
-                                {
-                                    <a href="@live" target="_blank" rel="noopener noreferrer">live ↗</a>
-                                }
-                                <CiBadge Conclusion="@app.Ci" />
-                            </div>
                             <RadzenLabel class="app-sr-only" Component="@($"stage-{name}")" Text="@($"Stage for {name}")" />
                             <RadzenDropDown TValue="string" Name="@($"stage-{name}")" class="global-select rb-select"
                                             Data="@row.Choices" TextProperty="Text" ValueProperty="Value"
@@ -141,6 +146,11 @@
                             <RadzenLabel class="app-sr-only" Component="@($"notes-{name}")" Text="@($"Notes for {name}")" />
                             <RadzenTextArea Name="@($"notes-{name}")" class="global-search rb-notes" Placeholder="notes / what's left"
                                             Value="@edit.Notes" Change="@((string v) => SetNotes(name, v))" />
+                            }
+                            else if (edit.Stage is null)
+                            {
+                                <div class="rb-why">suggested @GlobalReadinessRules.Label(row.Suggested): @row.Why</div>
+                            }
                         </article>
                     }
                 </section>
@@ -152,6 +162,9 @@
 
 @code {
     private const string StorageKey = "po.global.readiness";
+
+    /// <summary>The one card whose checklist, stage and notes are open (UI audit 2026-12-01: every card used to show all of them).</summary>
+    private string? _open;
 
     private sealed class Edit
     {

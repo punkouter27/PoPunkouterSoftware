@@ -138,8 +138,16 @@
                            screen where it scrolls. *@
                         <div class="app-table-scroll" tabindex="0" role="group"
                              aria-label="Sign-in roster. Scrolls sideways when the table is wider than this window.">
-                            <SignInRoster People="@FilteredPeople" />
+                            <SignInRoster People="@FilteredPeople.Take(_peopleShown).ToList()" />
                         </div>
+                        @if (FilteredPeople.Count > _peopleShown)
+                        {
+                            <div class="signins-more">
+                                <RadzenButton Text="@($"Show {Math.Min(PeoplePage, FilteredPeople.Count - _peopleShown)} more people")" ButtonStyle="ButtonStyle.Light"
+                                              Size="ButtonSize.Small" Click="() => _peopleShown += PeoplePage" />
+                                <span class="app-note">@_peopleShown of @FilteredPeople.Count</span>
+                            </div>
+                        }
                         @if (FilteredPeople.Count == 0 && (!string.IsNullOrWhiteSpace(_personSearch) || _hideAnonymous))
                         {
                             <p class="signin-empty" role="status">
@@ -193,7 +201,15 @@
                 </section>
 
                 <SignInTrend Series="@report.Trend" WindowDays="@report.WindowDays" />
-                <SignInFeed Events="@FilteredEvents" />
+                <SignInFeed Events="@FilteredEvents.Take(_eventsShown).ToList()" />
+                @if (FilteredEvents.Count > _eventsShown)
+                {
+                    <div class="signins-more">
+                        <RadzenButton Text="@($"Show {Math.Min(EventsPage, FilteredEvents.Count - _eventsShown)} more sign-ins")" ButtonStyle="ButtonStyle.Light"
+                                      Size="ButtonSize.Small" Click="() => _eventsShown += EventsPage" />
+                        <span class="app-note">@_eventsShown of @FilteredEvents.Count</span>
+                    </div>
+                }
             }
         }
     }

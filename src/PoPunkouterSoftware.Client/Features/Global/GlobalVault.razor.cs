@@ -25,6 +25,9 @@ public partial class GlobalVault
     private bool _shipped = true;
     private bool _dedupe = true;
     private bool _goldOnly;
+
+    /// <summary>UNITE brains first (UI audit 2026-12-01): training here is UNITE-only, so the rest is one click away.</summary>
+    private bool _uniteOnly = true;
     private string _sortKey = "mtime";
     private int _sortDir = -1;
 
@@ -86,6 +89,8 @@ public partial class GlobalVault
         get
         {
             IEnumerable<GlobalVaultBrainDto> brains = _vault!.Brains;
+            if (_uniteOnly)
+                brains = brains.Where(b => b.Unite != GlobalUniteStatus.None);
             if (_policies)
                 brains = brains.Where(IsPolicy);
             if (_repo.Length > 0)
@@ -313,7 +318,10 @@ public partial class GlobalVault
         var wanted = match.Success ? Uri.UnescapeDataString(match.Groups[1].Value) : "";
         await LoadAsync();
         if (wanted.Length > 0 && _repos.Contains(wanted, StringComparer.Ordinal))
+        {
             _repo = wanted;
+            _uniteOnly = false; // a repo link means "that repo's brains", whatever their interface
+        }
     }
 
     /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>

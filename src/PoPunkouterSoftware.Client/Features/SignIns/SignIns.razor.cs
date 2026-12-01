@@ -51,6 +51,12 @@ public partial class SignIns
 
     private int AnonymousCount => _report?.People.Count(IsAnonymous) ?? 0;
 
+    // Users was 10,925 px tall (UI audit 2026-12-01): the roster and the feed now grow a page at a time.
+    private const int PeoplePage = 25;
+    private const int EventsPage = 50;
+    private int _peopleShown = PeoplePage;
+    private int _eventsShown = EventsPage;
+
     private IReadOnlyList<SignInPerson> FilteredPeople
     {
         get

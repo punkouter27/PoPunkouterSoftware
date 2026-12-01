@@ -86,9 +86,9 @@
                                 <SeverityBadge Tone="@GlobalBrainStore.SkillTone(b.Tier)" Text="@($"UNITE: {GlobalBrainStore.SkillLabel(b.Tier)}")" />
                                 <span class="global-note">importance @b.Importance/10</span>
                                 <span class="behaviours-buttons">
-                                    <RadzenButton Text="Train" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall"
+                                    <RadzenButton Text="Train" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
                                                   Click="@(() => OpenTrainingAsync(b))" Disabled="@(!_data.Saved)" aria-label="@($"Train {b.Title}")" class="behaviours-train" />
-                                    <RadzenButton Text="Edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" Click="@(() => OpenAsync(b))"
+                                    <RadzenButton Text="Edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => OpenAsync(b))"
                                                   Disabled="@(!_data.Saved)" aria-label="@($"Edit {b.Title}")" class="behaviours-edit" />
                                 </span>
                             </div>

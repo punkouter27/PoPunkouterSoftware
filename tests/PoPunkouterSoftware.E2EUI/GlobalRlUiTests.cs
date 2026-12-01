@@ -121,7 +121,7 @@ public class GlobalRlUiTests : IAsyncLifetime
 
         await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/global/reports"), new() { Timeout = 40_000 });
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Training reports", Exact = true })).ToBeVisibleAsync();
-        await Assertions.Expect(page.Locator("nav.global-views a[aria-current='page']", new() { HasText = "Training reports" })).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator("nav.global-views a[aria-current='page']", new() { HasText = "Run reports" })).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator("iframe.global-report")).ToBeVisibleAsync(new() { Timeout = 40_000 });
     }
 

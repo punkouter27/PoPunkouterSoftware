@@ -153,6 +153,10 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         await Assertions.Expect(page.GetByText("This PC is connected")).ToBeVisibleAsync();
         var repo = (await app.Locator(".rb-hd strong").InnerTextAsync()).Trim();
 
+        // Each card's checklist opens on its own button (UI audit 2026-12-01); closed cards show none.
+        await Assertions.Expect(page.Locator(".rb-ck")).ToHaveCountAsync(0);
+        await app.Locator(".rb-open").ClickAsync();
+
         // unknown → yes → no → unknown → yes, with the keyboard as well as the mouse.
         var item = app.Locator(".rb-ck").First;
         await item.ClickAsync();
@@ -169,6 +173,7 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         await page.ReloadAsync(new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page.GetByText("unsaved changes")).ToBeVisibleAsync(new() { Timeout = 40_000 });
         var cardAgain = page.Locator(".rb-app").Filter(new() { HasText = repo }).First;
+        await cardAgain.Locator(".rb-open").ClickAsync();
         await Assertions.Expect(cardAgain.Locator(".rb-ck").First).ToHaveAttributeAsync("aria-label", new System.Text.RegularExpressions.Regex(": yes\\."));
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Push to the live site" }).IsDisabledAsync();
@@ -201,6 +206,7 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         var repo = (await app.Locator(".rb-hd strong").InnerTextAsync()).Trim();
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Save to config" })).ToHaveCountAsync(0);
 
+        await app.Locator(".rb-open").ClickAsync();
         await RadzenUi.PickAsync(page, app.Locator(".rb-select"), "Shipped");
         var shipped = page.GetByRole(AriaRole.Region, new() { Name = "Shipped" });
         await Assertions.Expect(shipped.Locator(".rb-app").Filter(new() { HasText = repo })).ToHaveCountAsync(1);

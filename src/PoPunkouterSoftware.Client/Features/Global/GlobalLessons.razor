@@ -60,17 +60,19 @@
             <span class="global-count">@_visible.Count shown</span>
         </div>
 
+        <details class="lessons-tag-fold" open="@(_selectedTags.Count > 0)">
+        <summary class="global-note">Filter by tag@(_selectedTags.Count > 0 ? $" ({_selectedTags.Count} selected)" : "")</summary>
         <div class="global-toolbar lessons-tags" role="group" aria-label="Tags (all selected tags must match)">
-            <span class="global-count">Tags:</span>
             @foreach (var (tag, count) in _tags)
             {
                 var t = tag;
                 <FilterChip On="@_selectedTags.Contains(t)" Class="lessons-tag" Click="() => ToggleTag(t)">@tag <span class="global-count">@count</span></FilterChip>
             }
         </div>
+        </details>
 
         <ul class="global-list">
-            @foreach (var row in _visible.Take(MaxShown))
+            @foreach (var row in _visible.Take(_shown))
             {
                 var lesson = row.Lesson;
                 <li class="global-item is-@lesson.Kind">
@@ -113,16 +115,23 @@
                 </li>
             }
         </ul>
-        @if (_visible.Count > MaxShown)
+        @if (_visible.Count > _shown)
         {
-            <p class="global-note">Showing the first @MaxShown. Narrow the search to see the rest.</p>
+            <div class="global-actions">
+                <RadzenButton Text="@($"Show {Math.Min(PageSize, _visible.Count - _shown)} more")" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                              Click="() => _shown += PageSize" />
+                <span class="global-count">@_shown of @_visible.Count shown · search to narrow</span>
+            </div>
         }
     }
     </ChildContent>
 </GlobalPageShell>
 
 @code {
-    private const int MaxShown = 400;
+    /// <summary>Lessons shown per step (UI audit 2026-12-01: the page rendered 400 at once, 26,000 px tall).</summary>
+    private const int PageSize = 30;
+
+    private int _shown = PageSize;
 
     /// <summary>A source link, built once per load.</summary>
     private sealed record SourceLink(string Label, string? Url);
@@ -152,6 +161,7 @@
     /// <summary>The filter, run once per change of an input (not per render).</summary>
     private void Refilter()
     {
+        _shown = PageSize;
         IEnumerable<Row> rows = _rows
             .Where(r => (r.Lesson.Kind == "trap" && _traps) || (r.Lesson.Kind == "rule" && _rules) || (r.Lesson.Kind is not ("trap" or "rule") && (_traps || _rules)));
         if (_sharedOnly)

@@ -2,11 +2,11 @@
 @implements IDisposable
 @inject NavigationManager Nav
 
-@* Six tabs across the top of every /global page. Pages that answer the same question share a
-   tab and show a second row of views: Fleet = health, what changed, disk; Training = queue, RL
-   dashboard, training reports, this PC; Brains = behaviours, UNITE, brain store, gallery, live
-   player, vault; Apps = ship board, showroom; Reference = standards, lessons, new idea. Every
-   existing URL stays intact. *@
+@* Six tabs across the top of every /global page (simplified after the UI audit, 2026-12-01). Hub; Health = fleet
+   health, what changed, disk, RL dashboard, this PC; Training = the R1 loop in order: Behaviours (start, stop,
+   results), Progress, Live 3D, then the queue and the run reports; Brains = one Brains page (store, gallery, every
+   .onnx file) and the UNITE reference; Apps; Reference. Every existing URL stays intact: /global/vault and
+   /global/unite/gallery are views of Brains (Also). *@
 <nav class="global-tabs" aria-label="Fleet and training sections">
     @foreach (var group in Groups)
     {
@@ -19,28 +19,31 @@
     <nav class="global-views" aria-label="@current.Label views">
         @foreach (var view in current.Views)
         {
-            var on = IsPath(view.Href);
+            var on = view.Paths.Any(IsPath);
             <a href="@view.Href" class="global-chip @(on ? "is-on" : null)" aria-current="@(on ? "page" : null)">@view.Label</a>
         }
     </nav>
 }
 
 @code {
-    private sealed record View(string Href, string Label);
+    private sealed record View(string Href, string Label, string[]? Also = null)
+    {
+        public IEnumerable<string> Paths => Also is null ? [Href] : [Href, .. Also];
+    }
 
     private sealed record Group(string Label, View[] Views);
 
     private static readonly Group[] Groups =
     [
         new("Hub", [new("/global", "Hub")]),
-        new("Fleet", [new("/global/fleet", "Health"), new("/global/briefing", "What changed"), new("/global/disk", "Disk")]),
-        new("Training", [new("/global/queue", "Training queue"), new("/global/training", "Progress"), new("/global/rl", "RL dashboard"), new("/global/reports", "Training reports"), new("/global/pc", "This PC")]),
-        new("Brains", [new("/global/behaviours", "Behaviours"), new("/global/unite", "UNITE"), new("/global/brains", "Brain store"), new("/global/unite/gallery", "Gallery"), new("/global/unite/live", "Live"), new("/global/vault", "Brain vault")]),
+        new("Health", [new("/global/fleet", "Health"), new("/global/briefing", "What changed"), new("/global/disk", "Disk"), new("/global/rl", "RL dashboard"), new("/global/pc", "This PC")]),
+        new("Training", [new("/global/behaviours", "Behaviours"), new("/global/training", "Progress"), new("/global/unite/live", "Live 3D"), new("/global/queue", "Queue"), new("/global/reports", "Run reports")]),
+        new("Brains", [new("/global/brains", "Brains", ["/global/vault", "/global/unite/gallery"]), new("/global/unite", "UNITE")]),
         new("Apps", [new("/global/readiness", "Ship board"), new("/global/showroom", "Showroom")]),
         new("Reference", [new("/global/standards", "Standards"), new("/global/lessons", "Lessons"), new("/global/incubator", "New idea")]),
     ];
 
-    private Group? Current => Groups.FirstOrDefault(g => g.Views.Any(v => IsPath(v.Href)));
+    private Group? Current => Groups.FirstOrDefault(g => g.Views.Any(v => v.Paths.Any(IsPath)));
 
     protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
 

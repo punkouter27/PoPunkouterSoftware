@@ -37,6 +37,9 @@ else if (_detail is { } d)
                     <strong>Training now</strong> on @TrainingTargets.Label(running.Target) since @GlobalFormat.Ago(running.StartedAt) ago
                     (<span class="global-mono">@running.RunId</span>).
                 </p>
+                <p class="global-note">
+                    Follow it on <a href="/global/training">Progress</a>. Start, Preview and Export come back once this run stops or finishes.
+                </p>
                 <div class="behaviour-actions">
                     <RadzenButton Text="Stop (keeps a checkpoint)" ButtonStyle="ButtonStyle.Warning" Click="StopAsync" Disabled="@_busy" IsBusy="@_busy" />
                     <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Click="LoadAsync" Disabled="@_busy" />

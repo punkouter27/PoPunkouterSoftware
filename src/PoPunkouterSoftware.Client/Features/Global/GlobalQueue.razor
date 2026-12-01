@@ -13,15 +13,18 @@
 @inject DialogNotificationHelper Notifications
 
 
-@* What to train next first: the top 10 behaviors by urgency (config/behaviors.json), each with
-   Train in cloud (Google Cloud Spot VM per run, via the API) and Train locally (when the web app
-   runs on the PC). Below it: where training can run, the job catalog, the cloud jobs, tonight's
-   multi-job queue and past runs; the explanations and the crawl's trainer list are folded away. *@
+@* The training queue, simplified after the UI audit (2026-12-01): it lists only UNITE jobs that run from this repo
+   (GlobalDataStore.UniteOnly), so the old top-10 ranking, readiness tiles and "found in the repos" list said nothing
+   any more and are gone. R1 behaviours train from Behaviours; running training is on Progress. What is left: where
+   training can run, the PC jobs, the cloud jobs, tonight's multi-job queue (folded) and past runs. *@
 <GlobalPageShell Title="Training queue">
     <Header>
         <div>
             <h1>Training queue</h1>
-            <p class="app-note">Train the most urgent first, or build tonight's queue.</p>
+            <p class="app-note">
+                The UNITE jobs this repo can run on the PC or in Google Cloud. R1 behaviours start from
+                <a href="/global/behaviours">Behaviours</a>; everything running is on <a href="/global/training">Progress</a>.
+            </p>
         </div>
         @if (_queue is not null)
         {
@@ -29,8 +32,6 @@
         }
     </Header>
     <ChildContent>
-
-    <TrainingStatus @ref="_trainingStatus" />
 
     @if (_output is not null)
     {
@@ -53,95 +54,6 @@
     {
         <div class="queue-grid">
             <div class="queue-plan">
-                <h2>1 · Top 10 to train</h2>
-                @if (_queue.Behaviors.Count == 0)
-                {
-                    <p class="global-note">No triage list yet: add behaviors to <code>App_Data/global/config/behaviors.json</code>.</p>
-                }
-                else
-                {
-                    <ol class="queue-urgent global-card" aria-label="Top 10 behaviors ranked by urgency">
-                        @foreach (var behavior in _queue.Behaviors.Take(10))
-                        {
-                            var exact = _queue.Jobs.Where(j => j.BehaviorId == behavior.Id).ToList();
-                            var other = exact.Count > 0 ? new List<GlobalTrainJobDto>() : _queue.Jobs.Where(j => j.Repo == behavior.Repo).ToList();
-                            var primaryLocal = exact.FirstOrDefault() ?? other.FirstOrDefault();
-                            var primaryCloud = CloudJobFor(behavior.Repo);
-                            var localConfirmKey = $"local:{behavior.Id}";
-                            var cloudConfirmKey = $"cloud:{behavior.Id}";
-                            <li class="queue-urg">
-                                <span class="queue-score is-@UrgencyTone(behavior.Urgency).Slug()"
-                                      title="urgency = importance × (100 − quality) / 10">@behavior.Urgency</span>
-                                <div class="queue-urg-text">
-                                    <strong>@behavior.Behavior</strong> <span class="global-note">· @behavior.Repo</span>
-                                    @if (behavior.QuickWin)
-                                    {
-                                        <span class="global-tag">quick win</span>
-                                    }
-                                    @if (primaryLocal is { } pj)
-                                    {
-                                        <UniteTag Unite="@pj.Unite" />
-                                    }
-                                    @if (behavior.NextAction is { Length: > 0 })
-                                    {
-                                        <div class="queue-next">@behavior.NextAction</div>
-                                    }
-                                    <div class="global-note">
-                                        importance @behavior.Importance/10 · quality @behavior.Quality% @(behavior.EstTime is { Length: > 0 } est ? $"· est. {est}" : "")
-                                    </div>
-                                </div>
-                                <div class="queue-urg-jobs">
-                                    @if (primaryCloud is not null && IsCloudBlocked(primaryCloud))
-                                    {
-                                        <FilterChip Class="queue-cloud-btn" Disabled="true" Title="@GpuOffNote">Cloud needs GPU</FilterChip>
-                                    }
-                                    else if (primaryCloud is not null)
-                                    {
-                                        var cJob = primaryCloud;
-                                        var cHours = CloudHoursFor(cJob);
-                                        if (_confirmItem == cloudConfirmKey)
-                                        {
-                                            <FilterChip On="true" Disabled="@_busy" Click="() => SendToCloud(cJob, dry: false)">Yes, cloud @DeviceLabel(cJob) (@Hours(cHours) h@(CostText(cJob, cHours)))</FilterChip>
-                                            <FilterChip Disabled="@_busy" Click="() => SendToCloud(cJob, dry: true)">Dry run</FilterChip>
-                                            <FilterChip Click="() => _confirmItem = null">Cancel</FilterChip>
-                                        }
-                                        else
-                                        {
-                                            <FilterChip Class="queue-cloud-btn" Disabled="@_busy"
-                                                        Title="@($"Train {cJob.Id} on a Google Cloud Spot {DeviceLabel(cJob)} VM ({Hours(cHours)} h)")"
-                                                        Click="() => _confirmItem = cloudConfirmKey">Train in cloud</FilterChip>
-                                        }
-                                    }
-                                    @if (_queue.LocalTrainingAvailable && primaryLocal is { Id: { Length: > 0 } localId })
-                                    {
-                                        var lJob = primaryLocal;
-                                        var lHours = lJob.DefaultHours ?? 2;
-                                        if (_confirmItem == localConfirmKey)
-                                        {
-                                            <FilterChip On="true" Disabled="@_busy" Click="() => TrainOneLocal(lJob, dry: false)">Yes, local (@Hours(lHours) h)</FilterChip>
-                                            <FilterChip Click="() => _confirmItem = null">Cancel</FilterChip>
-                                        }
-                                        else
-                                        {
-                                            <FilterChip Disabled="@_busy"
-                                                        Title="@(IsBlocked(lJob) ? $"blocked: {string.Join(", ", lJob.Missing!)}" : $"Train {localId} locally on this PC ({Hours(lHours)} h)")"
-                                                        Click="() => _confirmItem = localConfirmKey">Train locally</FilterChip>
-                                        }
-                                    }
-                                    @if (primaryLocal is { Id: { Length: > 0 } qId })
-                                    {
-                                        <FilterChip Class="queue-repo-job" Title="@($"Add {qId} to tonight's queue")" Click="() => Add(qId)">+ Queue</FilterChip>
-                                    }
-                                    else if (primaryCloud is null)
-                                    {
-                                        <span class="global-note">no documented job</span>
-                                    }
-                                </div>
-                            </li>
-                        }
-                    </ol>
-                }
-
                 <section class="global-local queue-env-bar" aria-label="Where training can run">
                     @if (_queue.LocalTrainingAvailable)
                     {
@@ -181,24 +93,13 @@
                     </span>
                 </section>
 
-                <section class="global-kpis" aria-label="Job totals">
-                    <KpiTile Href="/global/queue?filter=ready#queue-catalog" Value="@($"{_queue.Jobs.Count(IsReady)}")" Label="jobs ready to run" />
-                    <KpiTile Href="/global/queue?filter=blocked#queue-catalog" Tone="@(BlockedCount > 0 ? StatusTone.Bad : (StatusTone?)null)"
-                             Value="@($"{BlockedCount}")" Label="blocked: missing on the PC" />
-                    <KpiTile Href="/global/queue?found=1#queue-found" Value="@($"{NewTrainers.Count}")" Label="trainers no job runs yet" />
-                </section>
-
-                <h2 id="queue-catalog">2 · Job catalog</h2>
-                <div class="global-actions" role="group" aria-label="Filter the job catalog">
-                    @foreach (var (key, label) in Filters)
-                    {
-                        var k = key;
-                        <FilterChip On="@(_filter == k)" Click="() => _filter = k">@label</FilterChip>
-                    }
-                </div>
-                <p class="global-note">Blocked jobs are missing something on the PC; the runner skips them.</p>
+                <h2 id="queue-catalog">Jobs on this PC</h2>
+                @if (BlockedCount > 0)
+                {
+                    <p class="global-note">Blocked jobs are missing something on the PC; the runner skips them.</p>
+                }
                 <ul class="global-list queue-catalog">
-                    @foreach (var job in CatalogJobs)
+                    @foreach (var job in _queue.Jobs)
                     {
                         var id = job.Id ?? "";
                         <li class="global-item @(IsBlocked(job) ? "is-blocked" : null)">
@@ -337,11 +238,12 @@
             </div>
 
             <aside class="queue-side" aria-label="Tonight's queue">
-                <h2>3 · Tonight's queue</h2>
+                <details class="queue-tonight" open="@(_plan.Jobs.Count > 0 || _queue.LocalTrainingAvailable)">
+                <summary><h2>Tonight's queue</h2> <span class="global-note">run several jobs back to back on this PC</span></summary>
                 <section class="global-card queue-panel">
                     @if (_plan.Jobs.Count == 0)
                     {
-                        <p class="global-note">Add jobs from the top 10 or the catalog.</p>
+                        <p class="global-note">Add jobs with <strong>+ Add</strong> in the list.</p>
                     }
                     else
                     {
@@ -442,6 +344,7 @@
                         }
                     </details>
                 </section>
+                </details>
 
                 <h2>Past queue runs</h2>
                 @if (_queue.PastRuns.Count == 0)
@@ -504,55 +407,14 @@
             <details class="global-item">
                 <summary><strong>How this works</strong></summary>
                 <ul class="global-doc">
-                    <li>Urgency = importance × (100 − quality) / 10, from <code>App_Data/global/config/behaviors.json</code>.</li>
-                    <li>PC jobs come from each repo's own docs (source on every job); edit them in <code>App_Data/global/config/train_jobs.json</code>.</li>
+                    <li>Only UNITE jobs that run from this repo's tools are listed (owner rule 2026-11-30); each app's own trainer is not.</li>
+                    <li>PC jobs are edited in <code>App_Data/global/config/train_jobs.json</code>.</li>
                     <li>Cloud jobs come from <code>scripts/gcp/cloud_jobs.json</code>. Each run clones the pushed repo, saves checkpoints to Cloud Storage every 5 minutes and deletes its VM at the end.</li>
                     <li>"Training VMs" above act on those per-run VMs. The long-lived runner VM of <code>gcp_queue.py</code> is on <a href="/global/pc">This PC</a>.</li>
                     <li>Close Unity and Unreal before a night of GPU jobs.</li>
                 </ul>
             </details>
 
-            <details id="queue-found" class="global-item" open="@_foundOpen">
-                <summary>
-                    <strong>Found in the repos</strong>
-                    <span class="global-note">@NewTrainers.Count trainer(s) no job runs yet</span>
-                </summary>
-                <p class="global-note">Add the ones worth running to <code>train_jobs.json</code> (PC) or <code>cloud_jobs.json</code> (cloud).</p>
-                @if (NewTrainers.Count == 0)
-                {
-                    <p class="global-note">Every trainer the crawl found is in the catalog.</p>
-                }
-                else
-                {
-                    <ul class="global-list queue-found">
-                        @foreach (var group in NewTrainers.GroupBy(t => t.Repo))
-                        {
-                            var covered = _queue.Discovered.Count(t => t.Repo == group.Key && t.InCatalog);
-                            <li class="global-item">
-                                <div class="text"><strong>@group.Key</strong>
-                                    <span class="global-note">· @group.Count() not in the catalog@(covered > 0 ? $", {covered} already are" : ", no job yet")</span>
-                                </div>
-                                <ul class="queue-found-files">
-                                    @foreach (var t in group)
-                                    {
-                                        <li>
-                                            @if (RepoFileUrl(t.Repo, t.Path) is { } fileUrl)
-                                            {
-                                                <a href="@fileUrl" rel="noopener noreferrer" class="global-mono">@t.Path</a>
-                                            }
-                                            else
-                                            {
-                                                <span class="global-mono">@t.Path</span>
-                                            }
-                                            <span class="global-tag">@t.Kind</span>
-                                        </li>
-                                    }
-                                </ul>
-                            </li>
-                        }
-                    </ul>
-                }
-            </details>
         </div>
     }
     </ChildContent>

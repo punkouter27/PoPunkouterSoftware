@@ -192,6 +192,7 @@ public class GlobalStationUiTestsA : IAsyncLifetime
 
         var count = page.Locator(".global-toolbar .global-count").First;
         var before = await count.InnerTextAsync();
+        await page.Locator(".lessons-tag-fold summary").ClickAsync(); // tags are folded since the UI audit (2026-12-01)
         await page.Locator(".lessons-tag").First.ClickAsync();
         await Assertions.Expect(count).Not.ToHaveTextAsync(before);
         await Assertions.Expect(page.Locator(".lessons-tag.is-on")).ToHaveCountAsync(1);

@@ -170,3 +170,6 @@
 .rb-closest li:last-child { border-bottom: 0; }
 
 .rb-closest li > * { margin-right: 8px; }
+
+/* One "Checklist n/6" button per card opens its checks, stage and notes (UI audit 2026-12-01). */
+::deep .rb-open { margin-left: auto; }

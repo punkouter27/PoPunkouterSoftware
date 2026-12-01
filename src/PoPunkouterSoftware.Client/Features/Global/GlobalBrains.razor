@@ -1,34 +1,52 @@
 @page "/global/brains"
+@page "/global/vault"
+@page "/global/unite/gallery"
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
 @using PoPunkouterSoftware.Shared
+@implements IDisposable
 @inject PortfolioApiClient Api
 @inject LocalHelperClient Helper
 @inject ClipboardService Clipboard
+@inject NavigationManager Nav
 
 
-@* The UNITE brain store (R44): docs/unite/brains.json as the last crawl saw it, with the R1 skills
-   backlog on top. The backlog lives here, not on the GPU queue, because its status is read off the
-   store and the run folders: the queue is "what can I start", this page is "what brains exist and which
-   skill still needs one". "Copy into repo" goes through the local helper's brain_fetch, which runs
-   brains.py fetch (hash + sidecar check) into <repo>/unite_brains/<name>/ and never overwrites; the
-   page sends only the brain's sha and a repo name. *@
-<GlobalPageShell Title="Brain store">
+@* Brains: one page for every brain (UI audit 2026-12-01 folded three pages into it). "Store" is the shared UNITE store
+   (docs/unite/brains.json, R44) with "Copy into repo" through the local helper's brain_fetch (hash + sidecar
+   checked, never overwrites; the page sends only the sha and a repo name). "Gallery" is GlobalUniteGallery and
+   "All .onnx files" is GlobalVault, rendered here without their own page chrome. The old URLs (/global/vault,
+   /global/unite/gallery) open their view. The R1 skills list moved to Behaviours, where it is trained. *@
+<GlobalPageShell Title="Brains">
     <Header>
         <div>
-            <h1>Brain store</h1>
+            <h1>Brains</h1>
             <p class="app-note">
-                Every brain in the shared UNITE store (<code>docs/unite/brains.json</code>, blobs in <code>stpobrains</code>), and the
-                Unitree R1 skills still to build.
+                Every trained brain: the shared UNITE store first, then the gallery of each one walking, then every <code>.onnx</code> file in the repos.
             </p>
         </div>
-        @if (_data?.Generated is { } generated)
+        @if (_view == StoreView && _data?.Generated is { } generated)
         {
             <span class="global-stamp">Crawled @GlobalFormat.Ago(generated)</span>
         }
     </Header>
     <ChildContent>
 
+    <div class="global-actions brains-views" role="group" aria-label="Which brains to show">
+        <FilterChip On="@(_view == StoreView)" Click="@(() => Nav.NavigateTo(StoreView))">UNITE store</FilterChip>
+        <FilterChip On="@(_view == GalleryView)" Click="@(() => Nav.NavigateTo(GalleryView))">Gallery</FilterChip>
+        <FilterChip On="@(_view == FilesView)" Click="@(() => Nav.NavigateTo(FilesView))">All .onnx files</FilterChip>
+    </div>
+
+    @if (_view == GalleryView)
+    {
+        <CascadingValue Name="GlobalEmbedded" Value="true"><GlobalUniteGallery /></CascadingValue>
+    }
+    else if (_view == FilesView)
+    {
+        <CascadingValue Name="GlobalEmbedded" Value="true"><GlobalVault /></CascadingValue>
+    }
+    else
+    {
     <LocalHelperBar OnChanged="StateHasChanged" />
 
     @if (_loading)
@@ -39,76 +57,12 @@
     {
         <ErrorRetryBanner Title="The brain store could not be loaded" Message="@_error" OnRetry="LoadAsync" />
     }
-    else if (_data is null || (_data.Brains.Count == 0 && _data.Skills.Count == 0))
+    else if (_data is null || _data.Brains.Count == 0)
     {
         <EmptyState>No brain store snapshot yet. Run <code>python scripts/global/build_global_data.py --only brains</code>.</EmptyState>
     }
     else
     {
-        @if (_data.Skills.Count > 0)
-        {
-            <section aria-labelledby="skills-head">
-                <h2 id="skills-head">R1 skills to build</h2>
-                <p class="global-note">
-                    From <code>config/unite_skills.json</code>. Status is the best brain the crawl found for the skill, in the store or in a run
-                    folder on the PC: no brain yet → dev → release (not portable) → portable → robot-ready. Legacy brains do not count.
-                </p>
-                <ul class="global-list brains-skills">
-                    @foreach (var skill in _data.Skills)
-                    {
-                        <li class="global-item brains-skill" data-tone="@GlobalBrainStore.SkillTone(skill.Status).Slug()">
-                            <div class="brains-row">
-                                <strong>@skill.Title</strong>
-                                <SeverityBadge Tone="@GlobalBrainStore.SkillTone(skill.Status)" Text="@GlobalBrainStore.SkillLabel(skill.Status)" />
-                                <span class="global-note">importance @skill.Importance/10 · @skill.Creature</span>
-                            </div>
-                            @if (skill.Description.Length > 0)
-                            {
-                                <div class="text">@skill.Description</div>
-                            }
-                            <div class="meta">
-                                @if (skill.Best is { } best)
-                                {
-                                    <span>Best: <span class="global-mono">@best.Name</span> (@best.Tier, @(best.Source == "store" ? "in the store" : "run folder, not published"))</span>
-                                    @if (GlobalBrainStore.Corners(best.CornersPassed, best.CornersTotal) is { } corners)
-                                    {
-                                        <span> · corners @corners</span>
-                                    }
-                                }
-                                else
-                                {
-                                    <span>No brain yet.</span>
-                                }
-                                <span> · @skill.StoreBrains in the store, @skill.LocalRuns more on the PC</span>
-                            </div>
-                            <div class="meta">
-                                Trainer:
-                                @if (skill.Jobs.Count == 0)
-                                {
-                                    <span>none in the catalogs</span>
-                                }
-                                else
-                                {
-                                    @foreach (var job in skill.Jobs)
-                                    {
-                                        @if (job.Catalog == "missing")
-                                        {
-                                            <span class="global-tag" title="Not in train_jobs.json or cloud_jobs.json">@job.Id (missing)</span>
-                                        }
-                                        else
-                                        {
-                                            <a class="global-tag" href="/global/queue" title="@(job.Catalog == "cloud" ? "Cloud job" : "PC job")">@job.Id</a>
-                                        }
-                                    }
-                                }
-                            </div>
-                            <div class="text brains-next"><strong>Next:</strong> @skill.NextAction</div>
-                        </li>
-                    }
-                </ul>
-            </section>
-        }
-
         <h2>Brains in the store</h2>
         <p class="global-note brains-r41">
             Only <strong>portable</strong> brains load in another app (R41): a non-portable brain is refused everywhere except the app that trained it.
@@ -223,6 +177,7 @@
             </ul>
         }
     }
+    }
     </ChildContent>
 </GlobalPageShell>
 
@@ -286,10 +241,33 @@
             : $"Copy failed. The command:\n{command}";
     }
 
+    private const string StoreView = "/global/brains";
+    private const string GalleryView = "/global/unite/gallery";
+    private const string FilesView = "/global/vault";
+
+    private string _view = StoreView;
+
     protected override async Task OnInitializedAsync()
     {
-        await LoadAsync();
+        Nav.LocationChanged += OnLocationChanged;
+        await ShowAsync();
     }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
+        _ = InvokeAsync(async () => { await ShowAsync(); StateHasChanged(); });
+
+    /// <summary>The view is the path; the store loads the first time it is shown.</summary>
+    private async Task ShowAsync()
+    {
+        var path = new Uri(Nav.Uri).AbsolutePath.TrimEnd('/');
+        _view = path.Equals(GalleryView, StringComparison.OrdinalIgnoreCase) ? GalleryView
+            : path.Equals(FilesView, StringComparison.OrdinalIgnoreCase) ? FilesView
+            : StoreView;
+        if (_view == StoreView && _data is null && _error is null)
+            await LoadAsync();
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
 
     /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
     private async Task LoadAsync()

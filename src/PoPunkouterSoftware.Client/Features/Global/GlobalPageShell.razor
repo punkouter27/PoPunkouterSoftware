@@ -2,6 +2,12 @@
 
 @* Shared chrome for /global pages: sets the document title, renders the tabs, optional header
    and optional error banner so each page focuses on its own data. *@
+@if (Embedded)
+{
+    @* Inside another /global page (Brains shows the gallery and the vault): that page owns the title, tabs and header. *@
+    @ChildContent
+    return;
+}
 <PageTitle>@Title · PoPunkouterSoftware</PageTitle>
 
 <main id="main-content" class="app-page global-page @CssClass" tabindex="-1">
@@ -28,4 +34,7 @@
     [Parameter] public EventCallback OnRetry { get; set; }
     [Parameter] public RenderFragment? Header { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>True when a host page renders this page inside its own (see GlobalBrains).</summary>
+    [CascadingParameter(Name = "GlobalEmbedded")] public bool Embedded { get; set; }
 }
