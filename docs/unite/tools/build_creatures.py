@@ -125,6 +125,35 @@ REGISTRY = {
     ),
 }
 
+# The hand-registered creatures above keep their morphology_id = their index in this sorted set, forever: an imported
+# creature must never shift them (that would change every existing contract and brain).
+BUILTIN = frozenset(REGISTRY)
+
+
+def import_spec(cid):
+    """A creature made by tools/unite_import.py: its source MJCF and provenance live in creatures/<id>/import/.
+    Its role_map.json is an INPUT (the importer's draft, edited by the owner), read back as explicit overrides."""
+    cdir = L.CREATURES / cid
+    meta = json.loads((cdir / "import" / "import.json").read_text(encoding="utf-8"))
+    rm = cdir / "role_map.json"
+    overrides = json.loads(rm.read_text(encoding="utf-8"))["roles"] if rm.exists() else {}
+    return dict(
+        source=cdir / "import" / "source.xml", kind=meta["kind"], root_body=meta["root_body"],
+        label=f"PoPunkouterSoftware/docs/unite/creatures/{cid}/import/source.xml",
+        notes=meta.get("notes", ""), morphology_id=int(meta["morphology_id"]), role_overrides=overrides,
+        imported=True,
+    )
+
+
+def imported_ids():
+    return sorted(p.parent.parent.name for p in L.CREATURES.glob("*/import/import.json")
+                  if p.parent.parent.name not in BUILTIN)
+
+
+for _cid in imported_ids():
+    REGISTRY[_cid] = import_spec(_cid)
+
+
 # Entities that are scene furniture, not the creature.
 FURNITURE_DROP = {"option", "statistic", "visual", "size", "keyframe"}
 
@@ -323,7 +352,7 @@ def _emit_contract(cid, spec, cdir, role_map, hardware):
         hardware=hardware,
         notes=spec.get("notes", ""),
         source_label=spec.get("label", str(spec["source"])),
-        morphology_id=sorted(REGISTRY).index(cid),
+        morphology_id=spec.get("morphology_id", sorted(BUILTIN).index(cid) if cid in BUILTIN else 0),
         legacy=spec.get("legacy"),
     )
     if hardware:
@@ -556,6 +585,15 @@ def index_text(contracts):
         )
     lines += [
         "",
+        "Rows whose source is `creatures/<id>/import/source.xml` were imported from a rigged skinned mesh by",
+        "`tools/unite_import.py` (their `import/import.json` records the input file, the convention and every assumption;",
+        "their `skin.glb` is that mesh, re-bound to one bone per body). To import one:",
+        "",
+        "```powershell",
+        "python tools/unite_import.py <file.glb|fbx> --id <id> [--mass-kg 70] [--height-m 1.7] "
+        "[--convention auto|mixamo|ue5|generic]",
+        "```",
+        "",
         "## Mounting a creature in any MuJoCo scene",
         "",
         "```xml",
@@ -755,6 +793,8 @@ def main(argv=None):
                     help=f"only write {PAGE.name} from the existing contracts (with --check: only compare it)")
     a = ap.parse_args(argv)
 
+    for cid in imported_ids():
+        REGISTRY[cid] = import_spec(cid)
     ids = a.only or sorted(REGISTRY)
     for cid in ids:
         if cid not in REGISTRY:

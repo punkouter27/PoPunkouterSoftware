@@ -1,0 +1,236 @@
+{
+  "_comment": "unite_import.py provenance for this creature; build_creatures.py registers every creatures/*/import/import.json and rebuilds it from source.xml next to it.",
+  "tool": "unite_import.py",
+  "tool_version": "1.0.0",
+  "input": {
+    "name": "test_ZOMBIE_RiggedAccurig.fbx",
+    "sha256": "fce6044c753467770c32b1acbd9d1c8dbc7203c131ff61770ca4824e3fd7a8c7",
+    "bytes": 22516208,
+    "converted_with": "Blender (fbx import, glTF export, rest pose)",
+    "label": "PoOlympic/SourceArt/test_ZOMBIE_RiggedAccurig.fbx"
+  },
+  "convention": "generic",
+  "kind": "humanoid",
+  "root_body": "CC_Base_Hip",
+  "morphology_id": 7,
+  "height_m": 1.0714,
+  "mass_kg": 25.2552,
+  "assumptions": [
+    "skeleton was in another frame than the mesh (median bone-to-skin 0.81 m); rotated onto it (residual 0.047 m)",
+    "units read as metres (glTF)",
+    "generic rig read as humanoid: 2 floor-reaching chain(s)",
+    "toe_r has no mirror on the other side: merged into its parent",
+    "frame: MuJoCo Z-up, metres, faces +X with its left on +Y, soles on z = 0 (R19, INDEX.md)",
+    "mass: geom volume x 1000 kg/m^3 scaled to the total = 22 kg/m^2 x height^2 (humanoid default)",
+    "home keyframe = the rig's bind pose (every joint 0)",
+    "servo: kp = load torque / 0.15 rad, force limit = 3 x load torque, kd = 0.6 sqrt(kp I); load = body weight share x 0.35 x joint height for leg joints, distal mass x lever otherwise"
+  ],
+  "bones": {
+    "root": "CC_Base_Hip",
+    "CC_Base_Hip": "CC_Base_Hip",
+    "CC_Base_Pelvis": "CC_Base_Hip",
+    "CC_Base_L_Thigh": "CC_Base_L_Thigh",
+    "CC_Base_L_Calf": "CC_Base_L_Calf",
+    "CC_Base_L_CalfTwist01": "CC_Base_L_Calf",
+    "CC_Base_L_CalfTwist02": "CC_Base_L_Calf",
+    "CC_Base_L_Foot": "CC_Base_L_Foot",
+    "CC_Base_L_ToeBase": "CC_Base_L_Foot",
+    "CC_Base_L_BigToe1": "CC_Base_L_Foot",
+    "CC_Base_L_IndexToe1": "CC_Base_L_Foot",
+    "CC_Base_L_MidToe1": "CC_Base_L_Foot",
+    "CC_Base_L_PinkyToe1": "CC_Base_L_Foot",
+    "CC_Base_L_RingToe1": "CC_Base_L_Foot",
+    "CC_Base_L_ToeBaseShareBone": "CC_Base_L_Foot",
+    "CC_Base_L_KneeShareBone": "CC_Base_L_Calf",
+    "CC_Base_L_ThighTwist01": "CC_Base_L_Thigh",
+    "CC_Base_L_ThighTwist02": "CC_Base_L_Thigh",
+    "CC_Base_R_Thigh": "CC_Base_R_Thigh",
+    "CC_Base_R_Calf": "CC_Base_R_Calf",
+    "CC_Base_R_CalfTwist01": "CC_Base_R_Calf",
+    "CC_Base_R_CalfTwist02": "CC_Base_R_Calf",
+    "CC_Base_R_Foot": "CC_Base_R_Foot",
+    "CC_Base_R_ToeBase": "CC_Base_R_Foot",
+    "CC_Base_R_BigToe1": "CC_Base_R_Foot",
+    "CC_Base_R_IndexToe1": "CC_Base_R_Foot",
+    "CC_Base_R_MidToe1": "CC_Base_R_Foot",
+    "CC_Base_R_PinkyToe1": "CC_Base_R_Foot",
+    "CC_Base_R_RingToe1": "CC_Base_R_Foot",
+    "CC_Base_R_ToeBaseShareBone": "CC_Base_R_Foot",
+    "CC_Base_R_KneeShareBone": "CC_Base_R_Calf",
+    "CC_Base_R_ThighTwist01": "CC_Base_R_Thigh",
+    "CC_Base_R_ThighTwist02": "CC_Base_R_Thigh",
+    "CC_Base_Waist": "CC_Base_Waist",
+    "CC_Base_Spine01": "CC_Base_Waist",
+    "CC_Base_Spine02": "CC_Base_Waist",
+    "CC_Base_L_Clavicle": "CC_Base_Waist",
+    "CC_Base_L_Upperarm": "CC_Base_L_Upperarm",
+    "CC_Base_L_Forearm": "CC_Base_L_Forearm",
+    "CC_Base_L_ElbowShareBone": "CC_Base_L_Forearm",
+    "CC_Base_L_ForearmTwist01": "CC_Base_L_Forearm",
+    "CC_Base_L_ForearmTwist02": "CC_Base_L_Forearm",
+    "CC_Base_L_Hand": "CC_Base_L_Hand",
+    "CC_Base_L_UpperarmTwist01": "CC_Base_L_Upperarm",
+    "CC_Base_L_UpperarmTwist02": "CC_Base_L_Upperarm",
+    "CC_Base_L_RibsTwist": "CC_Base_Waist",
+    "CC_Base_L_Breast": "CC_Base_Waist",
+    "CC_Base_NeckTwist01": "CC_Base_Waist",
+    "CC_Base_NeckTwist02": "CC_Base_Waist",
+    "CC_Base_Head": "CC_Base_Head",
+    "CC_Base_FacialBone": "CC_Base_Head",
+    "CC_Base_JawRoot": "CC_Base_Head",
+    "CC_Base_Teeth02": "CC_Base_Head",
+    "CC_Base_Tongue01": "CC_Base_Head",
+    "CC_Base_Tongue02": "CC_Base_Head",
+    "CC_Base_Tongue03": "CC_Base_Head",
+    "CC_Base_L_Eye": "CC_Base_Head",
+    "CC_Base_R_Eye": "CC_Base_Head",
+    "CC_Base_UpperJaw": "CC_Base_Head",
+    "CC_Base_Teeth01": "CC_Base_Head",
+    "CC_Base_R_Clavicle": "CC_Base_Waist",
+    "CC_Base_R_Upperarm": "CC_Base_R_Upperarm",
+    "CC_Base_R_Forearm": "CC_Base_R_Forearm",
+    "CC_Base_R_ElbowShareBone": "CC_Base_R_Forearm",
+    "CC_Base_R_ForearmTwist01": "CC_Base_R_Forearm",
+    "CC_Base_R_ForearmTwist02": "CC_Base_R_Forearm",
+    "CC_Base_R_Hand": "CC_Base_R_Hand",
+    "CC_Base_R_UpperarmTwist01": "CC_Base_R_Upperarm",
+    "CC_Base_R_UpperarmTwist02": "CC_Base_R_Upperarm",
+    "CC_Base_R_RibsTwist": "CC_Base_Waist",
+    "CC_Base_R_Breast": "CC_Base_Waist"
+  },
+  "bodies": {
+    "CC_Base_Hip": {
+      "part": "pelvis",
+      "verts": 1679,
+      "mass": 4.2844,
+      "joints": []
+    },
+    "CC_Base_Waist": {
+      "part": "torso",
+      "verts": 7447,
+      "mass": 7.6511,
+      "joints": [
+        "waist_yaw_joint",
+        "waist_roll_joint",
+        "waist_pitch_joint"
+      ]
+    },
+    "CC_Base_Head": {
+      "part": "head",
+      "verts": 4802,
+      "mass": 2.4145,
+      "joints": [
+        "head_yaw_joint",
+        "head_pitch_joint"
+      ]
+    },
+    "CC_Base_R_Upperarm": {
+      "part": "upperarm_r",
+      "verts": 1327,
+      "mass": 0.6169,
+      "joints": [
+        "right_shoulder_pitch_joint",
+        "right_shoulder_roll_joint",
+        "right_shoulder_yaw_joint"
+      ]
+    },
+    "CC_Base_R_Forearm": {
+      "part": "forearm_r",
+      "verts": 1106,
+      "mass": 0.2523,
+      "joints": [
+        "right_elbow_joint"
+      ]
+    },
+    "CC_Base_R_Hand": {
+      "part": "hand_r",
+      "verts": 1540,
+      "mass": 0.4441,
+      "joints": [
+        "right_wrist_joint"
+      ]
+    },
+    "CC_Base_L_Upperarm": {
+      "part": "upperarm_l",
+      "verts": 1222,
+      "mass": 0.7058,
+      "joints": [
+        "left_shoulder_pitch_joint",
+        "left_shoulder_roll_joint",
+        "left_shoulder_yaw_joint"
+      ]
+    },
+    "CC_Base_L_Forearm": {
+      "part": "forearm_l",
+      "verts": 1233,
+      "mass": 0.3127,
+      "joints": [
+        "left_elbow_joint"
+      ]
+    },
+    "CC_Base_L_Hand": {
+      "part": "hand_l",
+      "verts": 1722,
+      "mass": 0.4365,
+      "joints": [
+        "left_wrist_joint"
+      ]
+    },
+    "CC_Base_L_Thigh": {
+      "part": "thigh_l",
+      "verts": 2960,
+      "mass": 2.0198,
+      "joints": [
+        "left_hip_pitch_joint",
+        "left_hip_roll_joint",
+        "left_hip_yaw_joint"
+      ]
+    },
+    "CC_Base_L_Calf": {
+      "part": "shin_l",
+      "verts": 2282,
+      "mass": 1.0946,
+      "joints": [
+        "left_knee_joint"
+      ]
+    },
+    "CC_Base_L_Foot": {
+      "part": "foot_l",
+      "verts": 1349,
+      "mass": 0.7825,
+      "joints": [
+        "left_ankle_pitch_joint",
+        "left_ankle_roll_joint"
+      ]
+    },
+    "CC_Base_R_Thigh": {
+      "part": "thigh_r",
+      "verts": 2701,
+      "mass": 2.1475,
+      "joints": [
+        "right_hip_pitch_joint",
+        "right_hip_roll_joint",
+        "right_hip_yaw_joint"
+      ]
+    },
+    "CC_Base_R_Calf": {
+      "part": "shin_r",
+      "verts": 2301,
+      "mass": 1.1154,
+      "joints": [
+        "right_knee_joint"
+      ]
+    },
+    "CC_Base_R_Foot": {
+      "part": "foot_r",
+      "verts": 1424,
+      "mass": 0.9772,
+      "joints": [
+        "right_ankle_pitch_joint",
+        "right_ankle_roll_joint"
+      ]
+    }
+  },
+  "excluded_contacts_at_home": [],
+  "notes": "Imported by tools/unite_import.py from the rigged mesh PoOlympic/SourceArt/test_ZOMBIE_RiggedAccurig.fbx (generic convention, humanoid). Generated physics, not measured: collision capsules/boxes fitted to the skin, masses from volume scaled to 25.3 kg, joint ranges from a human range-of-motion table, servo gains from the load each joint carries. Home = the rig's bind pose. skin.glb is the input mesh re-bound to one bone per body (R47)."
+}

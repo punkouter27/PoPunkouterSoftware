@@ -227,7 +227,32 @@ def _mat_to_trs(T: np.ndarray):
     return T[:3, 3].tolist(), [float(x), float(y), float(z), float(w)]
 
 
+def _imported_skin(path: Path) -> bool:
+    try:
+        return bool(_read_glb(path)[0].get("asset", {}).get("extras", {}).get("unite", {}).get("imported"))
+    except (ValueError, OSError, json.JSONDecodeError):
+        return False
+
+
+def restamp(cid: str) -> Path:
+    """An imported creature's skin is the artist's mesh (tools/unite_import.py), never regenerated from capsules.
+    After a contract change that leaves the bodies where they were (e.g. an edited role_map.json), only the recorded
+    morphology hash and contract version are updated; --check still proves the bones and bind pose."""
+    path = L.CREATURES / cid / SKIN
+    gltf, binary = _read_glb(path)
+    contract = json.loads((L.CREATURES / cid / "contract.json").read_text(encoding="utf-8"))
+    u = gltf["asset"]["extras"]["unite"]
+    u["morphology_sha256"] = contract["hashes"]["morphology_sha256"]
+    u["contract_version"] = int(contract.get("contract_version", L.CONTRACT_MAJOR))
+    _write_glb(path, gltf, binary)
+    print(f"  kept {path.relative_to(L.UNITE)} (imported mesh; hash restamped, re-import with unite_import.py to "
+          "change it)")
+    return path
+
+
 def build(cid: str, cell: float = 0.004) -> Path:
+    if _imported_skin(L.CREATURES / cid / SKIN):
+        return restamp(cid)
     m, d = _load(cid)
     contract = json.loads((L.CREATURES / cid / "contract.json").read_text(encoding="utf-8"))
     bodies = _bodies(m)

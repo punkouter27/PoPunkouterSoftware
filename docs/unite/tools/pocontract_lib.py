@@ -18,7 +18,7 @@ TOOL_VERSION = "0.2.0"
 # may be incompatible with every earlier one and gets its own schema, creatures and brains. The MINOR records
 # compatible changes (same 131/28 interface, same hashes) and is never written into a contract.
 CONTRACT_MAJOR = 2
-CONTRACT_MINOR = 0
+CONTRACT_MINOR = 1  # v2.1 (2026-12-01): creatures imported from a rigged skinned mesh (unite_import.py)
 CONTRACT_VERSION_LABEL = f"v{CONTRACT_MAJOR}.{CONTRACT_MINOR}"
 
 UNITE = Path(__file__).resolve().parent.parent
