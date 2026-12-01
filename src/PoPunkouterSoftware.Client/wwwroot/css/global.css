@@ -435,14 +435,71 @@
 
 /* The station tabs: seven sections, wrapping rather than scrolling sideways, and a row of
    views under the tabs that group several pages. */
-.global-tabs {
+.global-stepbar {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px;
+    align-items: center;
+    gap: var(--po-space-2) var(--po-space-3);
     margin: 0 0 var(--po-space-2);
-    padding-bottom: 2px;
+    padding-bottom: 4px;
     border-bottom: 1px solid var(--po-border);
 }
+
+/* The numbered steps: one row, "›" between them; it scrolls inside itself when it does not fit (never the page). */
+.global-steps { flex: 1 1 auto; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+.global-steps ol { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.global-steps li { display: flex; align-items: center; flex: 0 0 auto; }
+.global-steps li + li::before { content: "›"; padding: 0 2px; color: var(--po-text-muted); }
+
+.global-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: var(--po-radius-sm);
+    color: var(--po-text-muted);
+    font-size: var(--po-text-sm);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.global-step__n {
+    display: inline-grid;
+    place-items: center;
+    width: 1.5em;
+    height: 1.5em;
+    border-radius: 50%;
+    border: 1px solid var(--po-border);
+    background: var(--po-surface);
+    font-size: var(--po-text-xs);
+    font-weight: 600;
+}
+
+.global-step__pick {
+    max-width: 10em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--po-surface-2);
+    color: var(--po-text);
+    font-size: var(--po-text-xs);
+}
+
+.global-step:hover { color: var(--po-text); background: var(--po-surface-2); }
+.global-step:focus-visible, .global-extra:focus-visible { outline: 2px solid var(--po-accent); outline-offset: -2px; }
+.global-step.is-picked .global-step__n { border-color: var(--po-accent); color: var(--po-accent); }
+.global-step.is-active { color: var(--po-text); background: var(--po-surface); font-weight: 600; box-shadow: inset 0 -2px 0 var(--po-accent); }
+.global-step.is-active .global-step__n { background: var(--po-accent); border-color: var(--po-accent); color: var(--po-surface); }
+
+/* UNITE Contract and More: small links beside the steps, outside the numbering. */
+.global-extras { display: flex; gap: var(--po-space-3); margin-left: auto; flex: 0 0 auto; }
+.global-extra { color: var(--po-text-muted); font-size: var(--po-text-xs); white-space: nowrap; }
+.global-extra:hover { color: var(--po-text); }
+.global-extra.is-active { color: var(--po-text); font-weight: 600; }
+
+/* A step opened without the pick it needs: a short pointer back to the step that picks it. */
+.global-step-prompt { margin: var(--po-space-3) 0; }
 
 .global-views {
     display: flex;
@@ -469,22 +526,8 @@
 .global-tag.is-not-unite { background: var(--po-surface-2); color: var(--po-text-muted); }
 
 @media (max-width: 480px) {
-    .global-tab { padding: 6px 8px; }
+    .global-step { padding: 6px 6px; }
 }
-
-.global-tab {
-    flex: 0 0 auto;
-    padding: 6px 10px;
-    border-radius: var(--po-radius-sm) var(--po-radius-sm) 0 0;
-    color: var(--po-text-muted);
-    font-size: var(--po-text-sm);
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.global-tab:hover { color: var(--po-text); background: var(--po-surface-2); }
-.global-tab:focus-visible { outline: 2px solid var(--po-accent); outline-offset: -2px; }
-.global-tab.is-active { color: var(--po-text); background: var(--po-surface); font-weight: 600; box-shadow: inset 0 -2px 0 var(--po-accent); }
 
 /* Hub */
 .global-fresh { display: grid; gap: 4px; margin: 6px 0; font-size: var(--po-text-sm); }
@@ -590,10 +633,7 @@ a.global-card h3 { color: var(--po-accent); }
 .discover-model { min-width: 0; overflow-wrap: anywhere; }
 .discover-badges { display: flex; flex-wrap: wrap; gap: 4px; }
 .discover-counts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.discover-group { margin: var(--po-space-3) 0 var(--po-space-2); font-size: var(--po-text-md); }
-.discover-item[data-tone="good"] { border-left-color: var(--po-success); }
-.discover-item[data-tone="info"] { border-left-color: var(--po-info); }
-.discover-item[data-tone="muted"] { border-left-color: var(--po-border); }
+.discover-model.is-picked { border-color: var(--po-accent); box-shadow: inset 0 0 0 1px var(--po-accent); }
 .discover-row, .results-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .discover-actions { margin-left: auto; display: inline-flex; gap: 6px; }
 .discover-others > summary { cursor: pointer; font-weight: 600; margin-bottom: var(--po-space-2); }
@@ -617,10 +657,12 @@ a.global-card h3 { color: var(--po-accent); }
 .results-checks > summary { cursor: pointer; font-size: var(--po-text-sm); }
 .results-foot { margin-top: var(--po-space-4); overflow-wrap: anywhere; }
 
-/* Phones: the tabs and the view chips are one row each that scrolls sideways inside itself, instead of
-   wrapping "Reference" or a lone chip onto a second line (UX review 2026-12-01). */
+/* Phones: the steps (always) and the view chips are one row each that scrolls sideways inside itself, instead of
+   wrapping a lone chip onto a second line (UX review 2026-12-01); the Contract / More links sit on their own line. */
 @media (max-width: 520px) {
-    .global-tabs, .global-views {
+    .global-steps { flex-basis: 100%; }
+    .global-extras { margin-left: 0; }
+    .global-views {
         flex-wrap: nowrap;
         overflow-x: auto;
         scrollbar-width: thin;

@@ -6,18 +6,18 @@
 @inject PortfolioApiClient Api
 @inject NavigationManager Nav
 
-@* Step 4 · Results (owner, 2026-12-01): every finished brain across the behaviours, newest first: Complete versions and
-   finished runs' candidates. Each shows how it trained (steps, time, last return and falls, a small mean-return curve
-   from its train_log.csv), its 10-environment check (each corner opens the 3D viewer there), Watch in 3D, Mark Complete
-   (the existing endpoint, PC only) and Export to repo (POST /api/global/brains/{name}/export-to-repo: UNITE's
-   brains.py fetch into a consumer repo, PC only, only for a brain in the shared brain store). Start, stop, continue and
-   Export now stay on Train (Step 2). *@
-<GlobalPageShell Title="Results">
+@* Step 5 · View in 3D (owner, 2026-12-01): every finished brain across the behaviours, newest first: Complete versions
+   and finished runs' candidates, narrowed to the picked model / behaviour (?model=, ?behaviour=) when given. Each shows
+   how it trained (steps, time, last return and falls, a small mean-return curve from its train_log.csv), its
+   10-environment check (each corner opens the 3D viewer there), Watch in 3D (/global/unite/live, part of this step) and
+   Mark Complete (the existing endpoint, PC only). Export to repo is Step 6 (/global/export); start, stop, continue and
+   Export now are on Step 3. *@
+<GlobalPageShell Title="View in 3D">
     <Header>
         <div>
-            <h1>Step 4 · Results</h1>
+            <h1>Step 5 · View in 3D</h1>
             <p class="app-note">
-                Finished brains, newest first: how each trained, its 10-environment check, the 3D viewer, Mark Complete and Export to repo.
+                Finished brains, newest first: how each trained, its 10-environment check, Watch in 3D and Mark Complete.
             </p>
         </div>
         @if (_data is { } d)
@@ -42,17 +42,25 @@
             <p class="global-note" role="status">@note</p>
         }
 
+        @if (!string.IsNullOrEmpty(ModelQuery))
+        {
+            <p class="global-note" role="status">
+                Showing the @UniteStepper.ModelName(ModelQuery)'s brains only. <a href="@UniteStepper.Href(UniteStepper.ViewPath, null, BehaviourQuery)">Show every model</a>.
+            </p>
+        }
+
         <div class="global-toolbar">
             <RadzenDropDown TValue="string" Data="@BehaviourChoices" TextProperty="Text" ValueProperty="Value" Value="@_behaviour"
                             Change="@(v => Filter(v as string ?? ""))" class="global-select results-select" aria-label="Filter by behaviour" />
-            <span class="global-count">@Visible.Count() of @data.Results.Count shown</span>
+            <span class="global-count">@Visible.Count() of @ForModel.Count() shown</span>
             <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="LoadAsync" Disabled="@(_loading || _busy)" />
         </div>
 
         @if (!Visible.Any())
         {
             <EmptyState>
-                No finished brains yet. Start training on <a href="/global/behaviours">Train</a> and follow it on <a href="/global/training">Progress</a>.
+                No finished brains yet. Start training on <a href="@UniteStepper.Href(UniteStepper.StartPath, ModelQuery, BehaviourQuery)">Step 3</a>
+                and follow it on <a href="@UniteStepper.Href(UniteStepper.StatusPath, ModelQuery, BehaviourQuery)">Step 4</a>.
             </EmptyState>
         }
         else
@@ -149,32 +157,13 @@
                             </div>
                         }
 
-                        <div class="results-export" aria-label="Export to repo">
-                            @if (r.BrainName is { } brain && r.InStore)
-                            {
-                                @if (data.CanExport)
-                                {
-                                    <RadzenDropDown TValue="string" Data="@data.Targets" TextProperty="Repo" ValueProperty="Repo" Value="@Target(key)"
-                                                    Change="@(v => _targets[key] = v as string ?? "")" Placeholder="Target repo…"
-                                                    class="global-select results-target" aria-label="@($"Target repo for {brain}")" />
-                                    <RadzenButton Text="Export to repo" Icon="download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
-                                                  Click="@(() => ExportAsync(r, brain))" Disabled="@(_busy || Target(key).Length == 0)" IsBusy="@(_busy && _exporting == key)"
-                                                  aria-label="@($"Export {brain} to the chosen repo")" />
-                                }
-                                else
-                                {
-                                    <span class="global-note">Export to repo runs on the PC (this app on localhost): it writes into the repos beside this one.</span>
-                                }
-                            }
-                            else if (r.Version is not null)
-                            {
-                                <span class="global-note">@r.BrainName is not in the shared brain store index yet (commit docs/unite/brains.json from the PC).</span>
-                            }
-                            else
-                            {
-                                <span class="global-note">Export to repo: Mark Complete first, so the brain is in the shared brain store.</span>
-                            }
-                        </div>
+                        @if (r.Version is not null)
+                        {
+                            <div class="behaviour-actions">
+                                <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.ExportPath, Model(r), r.BehaviourId)"
+                                   aria-label="@($"Export {r.BrainName ?? r.BehaviourTitle} to repos")">Export to repos ›</a>
+                            </div>
+                        }
 
                         @if (_outputs.TryGetValue(key, out var output))
                         {
@@ -205,15 +194,6 @@
             </ul>
         }
 
-        <p class="global-note results-foot">
-            Export to repo only copies files: UNITE's <code>brains.py fetch</code> downloads the brain, re-checks its hash and sidecar, and
-            writes it to
-            @foreach (var (t, i) in data.Targets.Select((t, i) => (t, i)))
-            {
-                <code>@t.Repo/@t.Folder/</code>@(i < data.Targets.Count - 1 ? ", " : ".")
-            }
-            Wiring it into the app (for example PoBoxUnreal's <code>agents/registry.json</code>) is done in that repo.
-        </p>
     }
     </ChildContent>
 </GlobalPageShell>
@@ -224,23 +204,28 @@
 
     [SupplyParameterFromQuery(Name = "behaviour")] public string? BehaviourQuery { get; set; }
 
+    /// <summary>The model picked on Step 1: only its brains are listed.</summary>
+    [SupplyParameterFromQuery(Name = "model")] public string? ModelQuery { get; set; }
+
     private BehaviourResultsDto? _data;
     private bool _loading = true;
     private bool _busy;
     private string? _error;
     private string _behaviour = "";
     private string? _confirm;
-    private string? _exporting;
-    private readonly Dictionary<string, string> _targets = [];
     private readonly Dictionary<string, string> _outputs = [];
 
-    private IEnumerable<BehaviourResultDto> Visible =>
-        (_data?.Results ?? []).Where(r => _behaviour.Length == 0 || r.BehaviourId == _behaviour);
+    private static string Model(BehaviourResultDto r) => r.Creature.Length > 0 ? r.Creature : GlobalBrainStore.DefaultCreature;
+
+    private IEnumerable<BehaviourResultDto> ForModel =>
+        (_data?.Results ?? []).Where(r => string.IsNullOrEmpty(ModelQuery) || Model(r) == ModelQuery);
+
+    private IEnumerable<BehaviourResultDto> Visible => ForModel.Where(r => _behaviour.Length == 0 || r.BehaviourId == _behaviour);
 
     private IEnumerable<Choice> BehaviourChoices =>
     [
         new("", "All behaviours"),
-        .. (_data?.Results ?? []).DistinctBy(r => r.BehaviourId).OrderBy(r => r.BehaviourTitle).Select(r => new Choice(r.BehaviourId, r.BehaviourTitle)),
+        .. ForModel.DistinctBy(r => r.BehaviourId).OrderBy(r => r.BehaviourTitle).Select(r => new Choice(r.BehaviourId, r.BehaviourTitle)),
     ];
 
     protected override async Task OnInitializedAsync()
@@ -276,8 +261,6 @@
 
     private static string Key(BehaviourResultDto r) => $"{r.BehaviourId}:{r.Version}:{r.Result.PolicySha256}";
 
-    private string Target(string key) => _targets.GetValueOrDefault(key) ?? "";
-
     private static string WatchUrl(BehaviourResultDto r, string? corner) =>
         $"/global/unite/live?behaviour={Uri.EscapeDataString(r.BehaviourId)}&candidate={r.Result.PolicySha256[..Math.Min(16, r.Result.PolicySha256.Length)]}"
         + (corner is null ? "" : $"&corner={Uri.EscapeDataString(corner)}");
@@ -305,29 +288,6 @@
         finally
         {
             _busy = false;
-        }
-    }
-
-    private async Task ExportAsync(BehaviourResultDto r, string brain)
-    {
-        var key = Key(r);
-        if (_busy || Target(key) is not { Length: > 0 } repo)
-            return;
-        _busy = true;
-        _exporting = key;
-        _outputs[key] = $"Fetching {brain} into {repo}…";
-        try
-        {
-            _outputs[key] = (await Api.ExportBrainToRepoAsync(brain, repo)).Output;
-        }
-        catch (Exception ex)
-        {
-            _outputs[key] = FriendlyError.Describe(ex);
-        }
-        finally
-        {
-            _busy = false;
-            _exporting = null;
         }
     }
 

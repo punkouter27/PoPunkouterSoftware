@@ -27,17 +27,26 @@ The `_CODEMATT/global` folder was deleted on 2026-11-28 after a file-by-file che
 in `_CODEMATT/GLOBAL-archive-20261128.zip` (301 files). PoBasketball and PoRaceUnreal now read UNITE from
 `../PoPunkouterSoftware/docs/unite`.
 
-## The Unite workflow: four steps, then More
+## The Unite workflow: six steps, then Contract and More
 
-Since 2026-12-01 the header calls `/global` **Unite** (it opens Step 1) and the tabs (`GlobalTabs.razor`) follow a model
-and its training from start to finish; everything else is one **More** tab whose views are the pages in the table below.
+Since 2026-12-01 the header calls `/global` **Unite** (it opens Step 1) and a numbered stepper (`GlobalTabs.razor`,
+steps in `UniteStepper.cs`) follows a model and its training from start to finish, one page per step. The picks ride in
+the URL (`?model=<creature id>&behaviour=<behaviour id>`) and every step link keeps them, so any step opens directly; a
+step whose pick is missing shows a short link back to the step that picks it. **UNITE Contract** (`/global/contract`)
+and **More** are small links beside the stepper; More's views are the pages in the table below.
 
-| Tab | Route | What it shows |
+Every UNITE model with a `contract.json` can be trained (owner, 2026-12-01): a behaviour stores its creature (picked
+when it is added, then fixed; the server checks it is in `unite.json` or the creatures folder), the trainer gets
+`--creature <id>`, and a finished run is checked against that creature's own contract (U1, U2).
+
+| Step | Route | What it shows |
 | --- | --- | --- |
-| Discover | `/global/discover` | Step 1: the Unitree R1 (`unitree_r1_a5`) and its behaviours, grouped Learned / Learning / Can learn, each with Train (`/global/behaviours?train=<id>` opens its drawer) and Results; the other UNITE models folded |
-| Train | `/global/behaviours` | Step 2: add / edit a behaviour and its requirements; start, stop, continue (laptop or Google Cloud), Export now, Improve |
-| Progress | `/global/training` | Step 3: every run with its log's numbers, refreshed every 30 s |
-| Results | `/global/results` (and the 3D viewer `/global/unite/live`) | Step 4: every finished brain (Complete versions and finished runs), newest first, with its training (steps, time, last return, falls, mean-return curve), 10 environments, Watch in 3D, Mark Complete and **Export to repo** (`POST /api/global/brains/{name}/export-to-repo`: `brains.py fetch` into PoBoxUnreal / PoRaceUnreal / PoSlapUnreal `data/models/` or PoRobotTrain `logs/unite/`; PC only, stored brains only, copies files only) |
+| 1 Pick model | `/global/discover` | Every UNITE model as a card (contract version, rig, "train here" when it has a contract, behaviour counts); Pick opens Step 2 with `?model=` |
+| 2 Pick behaviour | `/global/behaviours` | The picked model's behaviours (every model's when none is picked); Add (preset to the model) / Edit in the drawer; Pick opens Step 3. The old `?train=<id>` link redirects to Step 3 |
+| 3 Start training | `/global/start` | `BehaviourTrainingPanel` for `?behaviour=`: start, stop, continue (laptop or Google Cloud), Preview, Export now, Improve |
+| 4 Training status | `/global/training` | Every run with its log's numbers, refreshed every 30 s, narrowed to the picked model / behaviour |
+| 5 View in 3D | `/global/results` (and the 3D viewer `/global/unite/live`) | Every finished brain (Complete versions and finished runs), newest first, with its training (steps, time, last return, falls, mean-return curve), 10 environments, Watch in 3D and Mark Complete |
+| 6 Export to repos | `/global/export` | The Complete brains with **Export to repo** (`POST /api/global/brains/{name}/export-to-repo`: `brains.py fetch` into PoBoxUnreal / PoRaceUnreal / PoSlapUnreal `data/models/` or PoRobotTrain `logs/unite/`; PC only, stored brains only, copies files only) |
 
 ## More: fifteen pages
 
@@ -63,7 +72,7 @@ The station's fourteen pages, plus the brain store, are the views of More (they 
 | | Lessons `/global/lessons` | Traps and rules harvested from every repo's docs, with search, repo and kind filters |
 | | New idea `/global/incubator` | Five questions → which repo to start from, brains to bring, clone command |
 
-The tabs wrap rather than scroll sideways on a phone.
+On a phone the stepper and the view chips each scroll sideways inside themselves; the page never does.
 
 ## How the data gets there
 

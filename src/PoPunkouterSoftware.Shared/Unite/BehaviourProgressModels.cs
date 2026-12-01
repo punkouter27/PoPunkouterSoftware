@@ -15,6 +15,9 @@ public sealed class BehaviourRunProgressDto
 {
     public string BehaviourId { get; set; } = "";
     public string BehaviourTitle { get; set; } = "";
+
+    /// <summary>The UNITE creature the behaviour trains (its model), for the stepper's ?model= filter.</summary>
+    public string Creature { get; set; } = "";
     public string Skill { get; set; } = "";
     public string RunId { get; set; } = "";
 

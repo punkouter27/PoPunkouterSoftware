@@ -11,7 +11,7 @@ public static class ContractChecks
 
     public static readonly IReadOnlyList<Check> All =
     [
-        new("U1", "Trained on the R1's own contract", "R1, R24"),
+        new("U1", "Trained on its model's own contract", "R1, R24"),
         new("U2", "Speaks the shared interface (131 in, 28 out, same interface hash)", "R6, R7, R11, R13"),
         new("U3", "Plain brain file: plain MLP, pinned opset, no normalisation inside", "R9"),
         new("U4", "Has its sidecar (hashes, opset, MuJoCo version, provenance)", "R10"),

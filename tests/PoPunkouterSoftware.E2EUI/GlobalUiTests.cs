@@ -74,7 +74,7 @@ public class GlobalUiTests : IAsyncLifetime
         await page.ScreenshotAsync(new() { Path = Path.Combine(dir, name), FullPage = false });
     }
 
-    private async Task Header_ShowsTheOwnerLinks_AndTheTabsGroupEveryTool()
+    private async Task Header_ShowsTheOwnerLinks_AndTheStepperGroupsEveryTool()
     {
         var page = await NewPageAsync(Helper.Connected);
         await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -84,12 +84,15 @@ public class GlobalUiTests : IAsyncLifetime
             await Assertions.Expect(page.Locator($".po-header a.po-header__link[href='{href}']")).ToHaveTextAsync(label);
         await Assertions.Expect(page.Locator(".po-header a.po-header__link.is-active")).ToHaveTextAsync("Unite");
 
-        // The four steps of a model and its training, then More: the tabs are the menu, so the hub has no tile grid.
-        var tabs = page.Locator("nav.global-tabs a.global-tab");
-        await Assertions.Expect(tabs.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        (await tabs.AllInnerTextsAsync()).Should().Equal("Discover", "Train", "Progress", "Results", "UNITE Contract", "More");
+        // The six numbered steps of a model and its training, then UNITE Contract and More as small links beside them:
+        // the stepper is the menu, so the hub has no tile grid.
+        var steps = page.Locator("nav.global-steps a.global-step");
+        await Assertions.Expect(steps.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        (await steps.Locator(".global-step__label").AllInnerTextsAsync()).Should().Equal(
+            "Pick model", "Pick behaviour", "Start training", "Training status", "View in 3D", "Export to repos");
+        (await page.Locator("nav.global-extras a.global-extra").AllInnerTextsAsync()).Should().Equal("UNITE Contract", "More");
         await Assertions.Expect(page.Locator("a.global-tile")).ToHaveCountAsync(0);
-        await Assertions.Expect(page.Locator("nav.global-tabs a.global-tab.is-active")).ToHaveTextAsync("More");
+        await Assertions.Expect(page.Locator("nav.global-extras a.global-extra.is-active")).ToHaveTextAsync("More");
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global']")).ToHaveAttributeAsync("aria-current", "page");
         await CaptureAsync(page, "global-hub-desktop.png");
 
@@ -105,31 +108,44 @@ public class GlobalUiTests : IAsyncLifetime
             await Assertions.Expect(page.Locator($"nav.global-views a[href='{href}']")).ToHaveCountAsync(1);
         await page.Locator("nav.global-views a[href='/global/disk']").ClickAsync();
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global/disk']")).ToHaveAttributeAsync("aria-current", "page");
-        await Assertions.Expect(page.Locator("nav.global-tabs a.global-tab.is-active")).ToHaveTextAsync("More");
+        await Assertions.Expect(page.Locator("nav.global-extras a.global-extra.is-active")).ToHaveTextAsync("More");
 
-        // Each step is one page with a short "Step N" heading and no views row.
-        foreach (var (tab, heading) in new[] { ("Discover", "Step 1 · Discover"), ("Train", "Step 2 · Train"), ("Progress", "Step 3 · Progress"), ("Results", "Step 4 · Results") })
+        // Each step is one page with a short "Step N" heading and no views row; opened without its picks, Start training
+        // points back to Step 2 instead of failing.
+        foreach (var (step, heading) in new[]
+                 {
+                     ("Pick model", "Step 1 · Pick model"), ("Pick behaviour", "Step 2 · Pick behaviour"), ("Start training", "Step 3 · Start training"),
+                     ("Training status", "Step 4 · Training status"), ("View in 3D", "Step 5 · View in 3D"), ("Export to repos", "Step 6 · Export to repos"),
+                 })
         {
-            await tabs.Filter(new() { HasText = tab }).ClickAsync();
+            await steps.Filter(new() { HasText = step }).ClickAsync();
             await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync(heading, new() { Timeout = 40_000 });
-            await Assertions.Expect(tabs.Filter(new() { HasText = tab })).ToHaveAttributeAsync("aria-current", "page");
+            await Assertions.Expect(steps.Filter(new() { HasText = step })).ToHaveAttributeAsync("aria-current", "step");
             await Assertions.Expect(page.Locator("nav.global-views")).ToHaveCountAsync(0);
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await Assertions.Expect(page.Locator(".loading-skeleton")).ToHaveCountAsync(0, new() { Timeout = 40_000 });
-            await CaptureAsync(page, $"global-step-{tab.ToLowerInvariant()}.png");
+            await CaptureAsync(page, $"global-step-{step.Replace(' ', '-').ToLowerInvariant()}.png");
         }
+        await page.GotoAsync($"{BaseUrl}/global/start", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page.Locator(".global-step-prompt a[href='/global/behaviours']")).ToBeVisibleAsync(new() { Timeout = 40_000 });
 
-        // The 3D viewer belongs to Results; Brain store is one page whose old URLs open its views.
+        // The picks ride in the URL: every step link keeps ?model= and ?behaviour=.
+        await page.GotoAsync($"{BaseUrl}/global/training?model=g1&behaviour=g1_walk", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(steps.Filter(new() { HasText = "Start training" }))
+            .ToHaveAttributeAsync("href", "/global/start?model=g1&behaviour=g1_walk", new() { Timeout = 40_000 });
+
+        // The 3D viewer belongs to View in 3D; Brain store is one page whose old URLs open its views.
         await page.GotoAsync($"{BaseUrl}/global/unite/live", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page.Locator("nav.global-tabs a.global-tab.is-active")).ToHaveTextAsync("Results", new() { Timeout = 40_000 });
+        await Assertions.Expect(page.Locator("nav.global-steps a.global-step.is-active .global-step__label")).ToHaveTextAsync("View in 3D", new() { Timeout = 40_000 });
         await page.GotoAsync($"{BaseUrl}/global/vault", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global/brains']")).ToHaveAttributeAsync("aria-current", "page", new() { Timeout = 40_000 });
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Brains");
     }
 
-    // Step 4 · Results with the API stood in for: a Complete version in the brain store offers Watch in 3D, its 10
-    // environments and Export to repo (only the UNITE consumer repos); exporting sends just the repo name, and a candidate
-    // says "Mark Complete first". Nothing reaches the real export endpoint, so nothing is fetched on this machine.
+    // Step 5 · View in 3D and Step 6 · Export to repos with the API stood in for: a Complete version in the brain store
+    // offers Watch in 3D, its 10 environments and a link to Step 6; a candidate offers Mark Complete. Step 6 lists only the
+    // Complete version, with Export to repo (only the UNITE consumer repos); exporting sends just the repo name. Nothing
+    // reaches the real export endpoint, so nothing is fetched on this machine.
     private async Task Results_ShowTheTraining_AndExportSendsOnlyTheRepoName(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(Helper.Connected, width, height, isMobile);
@@ -185,7 +201,7 @@ public class GlobalUiTests : IAsyncLifetime
         });
 
         await page.GotoAsync($"{BaseUrl}/global/results", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Step 4 · Results", new() { Timeout = 40_000 });
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Step 5 · View in 3D", new() { Timeout = 40_000 });
         var items = page.Locator("li.results-item");
         await Assertions.Expect(items).ToHaveCountAsync(2);
 
@@ -195,7 +211,18 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(version.Locator(".corner-grid a")).ToHaveCountAsync(3);
         await Assertions.Expect(version.GetByRole(AriaRole.Link, new() { Name = "Watch r1_walk_v1 in 3D" }))
             .ToHaveAttributeAsync("href", $"/global/unite/live?behaviour=r1_walk&candidate={sha[..16]}");
-        await Assertions.Expect(items.Filter(new() { HasText = "Stand" })).ToContainTextAsync("Mark Complete first");
+        await Assertions.Expect(items.Filter(new() { HasText = "Stand" }).GetByRole(AriaRole.Button, new() { NameRegex = new("^Mark Stand ") })).ToBeVisibleAsync();
+        await Assertions.Expect(version.GetByRole(AriaRole.Link, new() { Name = "Export r1_walk_v1 to repos" }))
+            .ToHaveAttributeAsync("href", "/global/export?model=unitree_r1_a5&behaviour=r1_walk");
+        var resultsOverflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
+        resultsOverflow.Should().BeLessThanOrEqualTo(1, $"View in 3D must not scroll sideways at {label}");
+        await CaptureAsync(page, $"global-results-{label}.png");
+
+        await page.GotoAsync($"{BaseUrl}/global/export", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Step 6 · Export to repos", new() { Timeout = 40_000 });
+        items = page.Locator("li.results-item");
+        await Assertions.Expect(items).ToHaveCountAsync(1);
+        version = items.Filter(new() { HasText = "Walk" });
         await Assertions.Expect(page.Locator(".results-foot")).ToContainTextAsync("only copies files");
 
         var export = version.GetByRole(AriaRole.Button, new() { Name = "Export r1_walk_v1 to the chosen repo" });
@@ -211,8 +238,8 @@ public class GlobalUiTests : IAsyncLifetime
         _tokens.Single().Should().EndWith("/api/global/brains/r1_walk_v1/export-to-repo");
 
         var overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
-        overflow.Should().BeLessThanOrEqualTo(1, $"Results must not scroll sideways at {label}");
-        await CaptureAsync(page, $"global-results-{label}.png");
+        overflow.Should().BeLessThanOrEqualTo(1, $"Export to repos must not scroll sideways at {label}");
+        await CaptureAsync(page, $"global-export-{label}.png");
     }
 
     private async Task Queue_Connected_LaunchSendsIdsAndHours_NeverACommand()
@@ -386,7 +413,7 @@ public class GlobalUiTests : IAsyncLifetime
     [LiveAppFact]
     public async Task GlobalUiTests_Group01()
     {
-        await Step.RunAsync("Header_ShowsTheOwnerLinks_AndTheTabsGroupEveryTool", () => Header_ShowsTheOwnerLinks_AndTheTabsGroupEveryTool());
+        await Step.RunAsync("Header_ShowsTheOwnerLinks_AndTheStepperGroupsEveryTool", () => Header_ShowsTheOwnerLinks_AndTheStepperGroupsEveryTool());
         _actions.Clear();
         _tokens.Clear();
         await Step.RunAsync("Queue_Connected_LaunchSendsIdsAndHours_NeverACommand", () => Queue_Connected_LaunchSendsIdsAndHours_NeverACommand());

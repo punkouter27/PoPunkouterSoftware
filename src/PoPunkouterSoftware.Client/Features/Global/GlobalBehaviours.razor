@@ -4,21 +4,28 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 @inject DialogService Dialogs
+@inject NavigationManager Nav
 
 
-@* The R1 behaviour workshop (docs/prd.md, docs/architecture.md, R1 behaviour workshop). The owner's status (Not trained / In progress /
-   Complete) comes from the UniteBehaviours table; the UNITE tier badge, corner counts and brain counts
-   are the crawl's evidence for the same skill. Only the owner marks Complete (later slice); the tier
-   badge never changes the status. Train opens BehaviourTrainingPanel (start / continue / stop, sessions)
-   in the side drawer; Add / Edit open BehaviourEditForm there. All three are off
+@* Step 2 · Pick behaviour (owner, 2026-12-01; docs/architecture.md, R1 behaviour workshop): the behaviours of the model
+   picked on Step 1 (?model=), or every model's when none is picked yet. The owner's status (Not trained / In progress /
+   Complete) comes from the UniteBehaviours table; the UNITE tier badge, corner counts and brain counts are the crawl's
+   evidence for the same skill. Pick opens Step 3 (Start training) with ?model&behaviour; the old ?train=<id> link
+   lands there too. Add / Edit open BehaviourEditForm in the side drawer, Add preset to the picked model. Both are off
    while the table cannot be reached, since nothing could be saved. *@
-<GlobalPageShell Title="Train">
+<GlobalPageShell Title="Pick behaviour">
     <Header>
         <div>
-            <h1>Step 2 · Train</h1>
+            <h1>Step 2 · Pick behaviour</h1>
             <p class="app-note">
-                Pick an R1 behaviour, set what it must do, and start training. Watch it on <a href="/global/training">Progress</a>;
-                review finished brains on <a href="/global/results">Results</a>.
+                @if (ModelQuery is { Length: > 0 } model)
+                {
+                    <text>Behaviours of the <strong>@UniteStepper.ModelName(model)</strong> (<span class="global-mono">@model</span>). Pick one to train it, or add one.</text>
+                }
+                else
+                {
+                    <text>Pick the behaviour to train, or add one.</text>
+                }
             </p>
         </div>
         @if (_data?.Crawled is { } crawled)
@@ -38,10 +45,16 @@
     }
     else if (_data is null || _data.Behaviours.Count == 0)
     {
-        <EmptyState>No R1 behaviours yet. They are seeded from <code>config/unite_skills.json</code> on the first visit.</EmptyState>
+        <EmptyState>No behaviours yet. The R1's are seeded from <code>config/unite_skills.json</code> on the first visit.</EmptyState>
     }
     else
     {
+        @if (string.IsNullOrEmpty(ModelQuery))
+        {
+            <p class="global-note global-step-prompt" role="status">
+                No model picked yet, so this shows every model's behaviours. <a href="@UniteStepper.ModelPath">Pick a model on Step 1</a> to narrow it.
+            </p>
+        }
         @if (!_data.Saved)
         {
             <p class="global-note behaviours-unsaved" role="status">
@@ -52,7 +65,7 @@
         <div class="global-toolbar">
             <RadzenDropDown TValue="string" Data="@StatusChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_status"
                             class="global-select behaviours-select" aria-label="Filter by status" />
-            <span class="global-count">@Visible.Count() of @_data.Behaviours.Count shown</span>
+            <span class="global-count">@Visible.Count() of @ForModel.Count() shown</span>
             <RadzenButton Text="Add behaviour" Icon="add" Size="ButtonSize.Small" Click="@(() => OpenAsync(null))"
                           Disabled="@(!_data.Saved)" class="behaviours-add" />
         </div>
@@ -60,6 +73,11 @@
         @if (_saved is not null)
         {
             <p class="global-note" role="status" aria-live="polite">@_saved</p>
+        }
+
+        @if (!ForModel.Any())
+        {
+            <EmptyState>No behaviours for the @UniteStepper.ModelName(ModelQuery ?? "") yet. Add one with <strong>Add behaviour</strong>.</EmptyState>
         }
 
         @foreach (var status in BehaviourStatuses.All)
@@ -78,6 +96,10 @@
                         <li class="global-item behaviours-item" data-tone="@GlobalBrainStore.BehaviourTone(b.Status).Slug()">
                             <div class="brains-row">
                                 <strong>@b.Title</strong>
+                                @if (string.IsNullOrEmpty(ModelQuery))
+                                {
+                                    <span class="global-tag" title="@CreatureOf(b)">@UniteStepper.ModelName(CreatureOf(b))</span>
+                                }
                                 <SeverityBadge Tone="@GlobalBrainStore.BehaviourTone(b.Status)" Text="@BehaviourStatuses.Label(b.Status)" />
                                 @if (b.LatestVersion is { } v)
                                 {
@@ -86,8 +108,8 @@
                                 <SeverityBadge Tone="@GlobalBrainStore.SkillTone(b.Tier)" Text="@($"UNITE: {GlobalBrainStore.SkillLabel(b.Tier)}")" />
                                 <span class="global-note">importance @b.Importance/10</span>
                                 <span class="behaviours-buttons">
-                                    <RadzenButton Text="Train" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
-                                                  Click="@(() => OpenTrainingAsync(b))" Disabled="@(!_data.Saved)" aria-label="@($"Train {b.Title}")" class="behaviours-train" />
+                                    <a class="po-link-btn small behaviours-pick" href="@UniteStepper.Href(UniteStepper.StartPath, CreatureOf(b), b.Id)"
+                                       aria-label="@($"Pick {b.Title} to train")">Pick ›</a>
                                     <RadzenButton Text="Edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => OpenAsync(b))"
                                                   Disabled="@(!_data.Saved)" aria-label="@($"Edit {b.Title}")" class="behaviours-edit" />
                                 </span>
@@ -119,13 +141,7 @@
     }
 
     <AppDrawer @ref="_drawer" Title="@DrawerTitle">
-        @if (_training is not null)
-        {
-            <div class="app-page global-page app-drawer__body">
-                <BehaviourTrainingPanel @key="_formKey" BehaviourId="@_training.Id" OnChanged="LoadAsync" />
-            </div>
-        }
-        else if (_form is not null)
+        @if (_form is not null)
         {
             <div class="app-page global-page app-drawer__body">
                 <BehaviourEditForm @key="_formKey" Request="_form" IsNew="@(_editing is null)"
@@ -154,37 +170,29 @@
     private AppDrawer? _drawer;
     private UniteBehaviourDto? _editing;
     private UniteBehaviourEditRequest? _form;
-    private UniteBehaviourDto? _training;
     private int _formKey;
 
-    private string DrawerTitle => _training is not null
-        ? $"Train {_training.Title}"
-        : _editing is null ? "Add an R1 behaviour" : $"Edit {_editing.Title}";
+    /// <summary>The model picked on Step 1 (?model=); empty shows every model's behaviours.</summary>
+    [SupplyParameterFromQuery(Name = "model")] public string? ModelQuery { get; set; }
 
-    /// <summary>Opens the drawer on the behaviour's training sessions and Start / Continue / Stop.</summary>
-    private async Task OpenTrainingAsync(UniteBehaviourDto behaviour)
-    {
-        _training = behaviour;
-        _editing = null;
-        _form = null;
-        _formKey++;
-        _saved = null;
-        StateHasChanged();
-        await Task.Yield(); // let the drawer's title and panel render before it slides in
-        if (_drawer is not null)
-            await _drawer.OpenAsync();
-    }
+    private string DrawerTitle => _editing is null
+        ? $"Add a behaviour{(string.IsNullOrEmpty(ModelQuery) ? "" : $" for the {UniteStepper.ModelName(ModelQuery)}")}"
+        : $"Edit {_editing.Title}";
+
+    /// <summary>A behaviour's model; a record from before models were stored reads as the R1.</summary>
+    private static string CreatureOf(UniteBehaviourDto b) => b.Creature.Length > 0 ? b.Creature : GlobalBrainStore.DefaultCreature;
 
     /// <summary>Opens the drawer on a fresh copy: a new behaviour (<paramref name="behaviour"/> null) or an edit.</summary>
     private async Task OpenAsync(UniteBehaviourDto? behaviour)
     {
-        _training = null;
         _editing = behaviour;
+        var model = string.IsNullOrEmpty(ModelQuery) ? GlobalBrainStore.DefaultCreature : ModelQuery;
         _form = behaviour is null
-            ? new UniteBehaviourEditRequest { Id = "r1_", Importance = 5 }
+            ? new UniteBehaviourEditRequest { Id = IdPrefix(model), Creature = model, Importance = 5 }
             : new UniteBehaviourEditRequest
             {
                 Id = behaviour.Id,
+                Creature = CreatureOf(behaviour),
                 Skill = behaviour.Skill,
                 Title = behaviour.Title,
                 Description = behaviour.Description,
@@ -209,23 +217,25 @@
         _saved = isNew ? $"Added {saved.Title} as Not trained." : $"Saved {saved.Title}.";
     }
 
-    private IEnumerable<UniteBehaviourDto> Visible =>
-        (_data?.Behaviours ?? []).Where(b => _status.Length == 0 || b.Status == _status);
+    /// <summary>A new behaviour's id starts with the model's short name: r1_ for the R1, else the model id.</summary>
+    private static string IdPrefix(string model) => model == GlobalBrainStore.DefaultCreature ? "r1_" : $"{model}_";
 
-    /// <summary>Discover's Train link (<c>?train=&lt;id&gt;</c>): opens that behaviour's training drawer once the list is in.</summary>
+    private IEnumerable<UniteBehaviourDto> ForModel =>
+        (_data?.Behaviours ?? []).Where(b => string.IsNullOrEmpty(ModelQuery) || CreatureOf(b) == ModelQuery);
+
+    private IEnumerable<UniteBehaviourDto> Visible => ForModel.Where(b => _status.Length == 0 || b.Status == _status);
+
+    /// <summary>The old Train link (<c>?train=&lt;id&gt;</c>): Start training is Step 3 now, so it goes there.</summary>
     [SupplyParameterFromQuery(Name = "train")] public string? TrainQuery { get; set; }
 
-    private bool _trainOpened;
-
-    protected override async Task OnInitializedAsync() => await LoadAsync();
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override async Task OnInitializedAsync()
     {
-        if (_trainOpened || string.IsNullOrEmpty(TrainQuery) || _drawer is null || _data is not { Saved: true } data)
-            return;
-        _trainOpened = true;
-        if (data.Behaviours.FirstOrDefault(b => b.Id == TrainQuery) is { } behaviour)
-            await OpenTrainingAsync(behaviour);
+        await LoadAsync();
+        if (!string.IsNullOrEmpty(TrainQuery))
+        {
+            var creature = _data?.Behaviours.FirstOrDefault(b => b.Id == TrainQuery) is { } found ? CreatureOf(found) : ModelQuery;
+            Nav.NavigateTo(UniteStepper.Href(UniteStepper.StartPath, creature, TrainQuery), replace: true);
+        }
     }
 
     /// <summary>Loads the list; the error banner's Retry calls it again.</summary>

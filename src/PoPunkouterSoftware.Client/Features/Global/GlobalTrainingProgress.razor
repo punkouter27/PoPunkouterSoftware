@@ -7,14 +7,16 @@
 
 @* Training progress: every UNITE behaviour run (laptop and Google Cloud) in one read-only grid, newest first, read
    from each run's train_log.csv. Refreshes every 30 seconds; a cloud log syncs to the bucket every 5 minutes, so a
-   cloud row moves in steps. Start and stop are on Train (Step 2); finished brains on Results (Step 4). *@
-<GlobalPageShell Title="Progress">
+   cloud row moves in steps. Step 4 of the stepper: with ?model= / ?behaviour= it shows only that model's or behaviour's
+   runs (with a link to show them all). Start and stop are on Step 3; finished brains on Step 5. *@
+<GlobalPageShell Title="Training status">
     <Header>
         <div>
-            <h1>Step 3 · Progress</h1>
+            <h1>Step 4 · Training status</h1>
             <p class="app-note">
                 Every training run, laptop and Google Cloud, newest first (cloud numbers update every 5 minutes).
-                Start or stop on <a href="/global/behaviours">Train</a>; finished brains are on <a href="/global/results">Results</a>.
+                Start or stop on <a href="@UniteStepper.Href(UniteStepper.StartPath, ModelQuery, BehaviourQuery)">Step 3</a>;
+                finished brains are on <a href="@UniteStepper.Href(UniteStepper.ViewPath, ModelQuery, BehaviourQuery)">Step 5</a>.
             </p>
         </div>
         @if (_data is { } d)
@@ -42,18 +44,25 @@
                 <p class="global-note" role="status">@note</p>
             }
 
+            @if (Filtered)
+            {
+                <p class="global-note" role="status">
+                    Showing the runs of @FilterLabel only. <a href="@UniteStepper.StatusPath">Show every run</a>.
+                </p>
+            }
+
             <div class="global-toolbar">
-                <span class="global-count">@_data.Runs.Count(r => r.State == SessionStates.Running) running · @_data.Runs.Count run(s)</span>
+                <span class="global-count">@Runs.Count(r => r.State == SessionStates.Running) running · @Runs.Count run(s)</span>
                 <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="RefreshAsync" Disabled="@_refreshing" />
             </div>
 
-            @if (_data.Runs.Count == 0)
+            @if (Runs.Count == 0)
             {
-                <EmptyState>No training runs yet. Start one on <a href="/global/behaviours">Train</a>.</EmptyState>
+                <EmptyState>No training runs yet. Start one on <a href="@UniteStepper.Href(UniteStepper.StartPath, ModelQuery, BehaviourQuery)">Step 3 · Start training</a>.</EmptyState>
             }
             else
             {
-                <RadzenDataGrid TItem="BehaviourRunProgressDto" Data="@_data.Runs" class="global-datagrid training-progress-grid" Density="Density.Compact"
+                <RadzenDataGrid TItem="BehaviourRunProgressDto" Data="@Runs" class="global-datagrid training-progress-grid" Density="Density.Compact"
                                 AllowSorting="true" AriaLabel="Training runs and their progress">
                     <Columns>
                         <RadzenDataGridColumn Property="BehaviourTitle" Title="Behaviour">
@@ -107,6 +116,21 @@
 </GlobalPageShell>
 
 @code {
+    [SupplyParameterFromQuery(Name = "model")] public string? ModelQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "behaviour")] public string? BehaviourQuery { get; set; }
+
+    private bool Filtered => !string.IsNullOrEmpty(ModelQuery) || !string.IsNullOrEmpty(BehaviourQuery);
+
+    private string FilterLabel => string.IsNullOrEmpty(BehaviourQuery)
+        ? $"the {UniteStepper.ModelName(ModelQuery ?? "")}"
+        : $"'{Runs.FirstOrDefault()?.BehaviourTitle ?? BehaviourQuery}'";
+
+    /// <summary>The runs of the picked model / behaviour (Step 1 and 2), or every run when none is picked.</summary>
+    private List<BehaviourRunProgressDto> Runs => (_data?.Runs ?? [])
+        .Where(r => string.IsNullOrEmpty(ModelQuery) || (r.Creature.Length > 0 ? r.Creature : GlobalBrainStore.DefaultCreature) == ModelQuery)
+        .Where(r => string.IsNullOrEmpty(BehaviourQuery) || r.BehaviourId == BehaviourQuery)
+        .ToList();
+
     private readonly CancellationTokenSource _stop = new();
     private BehaviourProgressDto? _data;
     private string? _error;

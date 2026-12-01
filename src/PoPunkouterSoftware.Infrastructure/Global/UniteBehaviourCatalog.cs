@@ -8,8 +8,15 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// </summary>
 public static class UniteBehaviourCatalog
 {
-    /// <summary>The only creature in the workshop (owner's decision, 2026-11-30): the physical Unitree R1.</summary>
+    /// <summary>
+    /// The owner's physical Unitree R1: the creature the crawl's skills backlog is seeded for, and the default for a new
+    /// behaviour that names none. Every UNITE model with a contract can be trained (owner, 2026-12-01).
+    /// </summary>
     public const string R1 = "unitree_r1_a5";
+
+    /// <summary>The creature a new behaviour trains: the request's, or the R1 when it names none.</summary>
+    public static string CreatureOf(UniteBehaviourEditRequest request) =>
+        string.IsNullOrWhiteSpace(request.Creature) ? R1 : request.Creature.Trim();
 
     /// <summary>
     /// Records for the R1 skills the crawl knows (<c>config/unite_skills.json</c>). A skill that already has a brain
@@ -72,12 +79,15 @@ public static class UniteBehaviourCatalog
     /// <summary>A behaviour id must be a valid table key; the rule is shared with the form (<see cref="BehaviourIds"/>).</summary>
     public static bool IsValidId(string? id) => BehaviourIds.IsValid(id);
 
-    /// <summary>A new planned behaviour: always the R1, always <see cref="BehaviourStatuses.NotTrained"/>.</summary>
+    /// <summary>
+    /// A new planned behaviour for the request's creature (<see cref="CreatureOf"/>; the endpoint checks it is a known UNITE
+    /// model first), always <see cref="BehaviourStatuses.NotTrained"/>.
+    /// </summary>
     public static UniteBehaviourRecord Create(UniteBehaviourEditRequest request, DateTimeOffset now) => new()
     {
         Id = request.Id,
         Title = request.Title.Trim(),
-        Creature = R1,
+        Creature = CreatureOf(request),
         Skill = request.Skill,
         Description = request.Description.Trim(),
         Importance = request.Importance,
@@ -96,6 +106,8 @@ public static class UniteBehaviourCatalog
     {
         if (current.Retired)
             return (null, $"{current.Title} is retired and can no longer be edited.");
+        if (!string.IsNullOrWhiteSpace(request.Creature) && request.Creature.Trim() != current.Creature)
+            return (null, $"The model cannot change after a behaviour is created: {current.Title} trains '{current.Creature}'. Add a new behaviour for '{request.Creature.Trim()}'.");
         if (request.Skill != current.Skill && current.Status != BehaviourStatuses.NotTrained)
             return (null, $"The skill can change only before training starts: {current.Title} already has training results for '{current.Skill}'.");
 

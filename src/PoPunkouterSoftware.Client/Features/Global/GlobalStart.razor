@@ -1,0 +1,95 @@
+@page "/global/start"
+@attribute [Authorize]
+@rendermode WasmRenderModes.Interactive
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+@* Step 3 · Start training (owner, 2026-12-01): BehaviourTrainingPanel for the behaviour picked on Step 2 (?behaviour=),
+   on the page rather than in a drawer: start fresh, continue, stop, preview and Export now, on Google Cloud or the
+   laptop. Without a behaviour (or with one the table does not have) it points back to Step 2, keeping ?model=. *@
+<GlobalPageShell Title="Start training">
+    <Header>
+        <div>
+            <h1>Step 3 · Start training</h1>
+            <p class="app-note">
+                @if (_behaviour is { } b)
+                {
+                    <text>Train <strong>@b.Title</strong> on the @UniteStepper.ModelName(Model(b)) (<span class="global-mono">@Model(b)</span>): start, continue or stop it.</text>
+                }
+                else
+                {
+                    <text>Start, continue or stop the training of the behaviour picked on Step 2.</text>
+                }
+            </p>
+        </div>
+    </Header>
+    <ChildContent>
+        @if (string.IsNullOrEmpty(BehaviourQuery))
+        {
+            <p class="global-step-prompt" role="status">
+                No behaviour picked yet. <a href="@UniteStepper.Href(UniteStepper.BehaviourPath, ModelQuery, null)">Pick one on Step 2</a>.
+            </p>
+        }
+        else if (_loading)
+        {
+            <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading the behaviour" />
+        }
+        else if (_list is not null && _behaviour is null)
+        {
+            <p class="global-step-prompt" role="status">
+                There is no behaviour <span class="global-mono">@BehaviourQuery</span>.
+                <a href="@UniteStepper.Href(UniteStepper.BehaviourPath, ModelQuery, null)">Pick one on Step 2</a>.
+            </p>
+        }
+        else
+        {
+            <section class="start-training" aria-label="@($"Train {_behaviour?.Title ?? BehaviourQuery}")">
+                <BehaviourTrainingPanel BehaviourId="@BehaviourQuery" />
+            </section>
+            <p class="global-note">
+                Next: follow it on <a href="@UniteStepper.Href(UniteStepper.StatusPath, ModelOrQuery, BehaviourQuery)">Step 4 · Training status</a>,
+                then watch the finished brain on <a href="@UniteStepper.Href(UniteStepper.ViewPath, ModelOrQuery, BehaviourQuery)">Step 5 · View in 3D</a>.
+            </p>
+        }
+    </ChildContent>
+</GlobalPageShell>
+
+@code {
+    [SupplyParameterFromQuery(Name = "model")] public string? ModelQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "behaviour")] public string? BehaviourQuery { get; set; }
+
+    private UniteBehaviourListDto? _list;
+    private UniteBehaviourDto? _behaviour;
+    private bool _loading = true;
+
+    private static string Model(UniteBehaviourDto b) => b.Creature.Length > 0 ? b.Creature : GlobalBrainStore.DefaultCreature;
+
+    private string? ModelOrQuery => _behaviour is { } b ? Model(b) : ModelQuery;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _behaviour = null;
+        if (string.IsNullOrEmpty(BehaviourQuery))
+        {
+            _loading = false;
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            _list ??= await Api.GetGlobalBehavioursAsync(cts.Token);
+            _behaviour = _list?.Behaviours.FirstOrDefault(b => b.Id == BehaviourQuery);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            // The panel loads the behaviour itself and shows its own error with Retry.
+            _list = null;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

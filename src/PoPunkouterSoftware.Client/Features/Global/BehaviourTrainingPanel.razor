@@ -38,7 +38,7 @@ else if (_detail is { } d)
                     (<span class="global-mono">@running.RunId</span>).
                 </p>
                 <p class="global-note">
-                    Follow it on <a href="/global/training">Step 3 · Progress</a>. Start, Preview and Export come back once this run stops or finishes.
+                    Follow it on <a href="@UniteStepper.Href(UniteStepper.StatusPath, Model, BehaviourId)">Step 4 · Training status</a>. Start, Preview and Export come back once this run stops or finishes.
                 </p>
                 <div class="behaviour-actions">
                     <RadzenButton Text="Stop (keeps a checkpoint)" ButtonStyle="ButtonStyle.Warning" Click="StopAsync" Disabled="@_busy" IsBusy="@_busy" />
@@ -101,7 +101,7 @@ else if (_detail is { } d)
             <section class="training-export" aria-label="Export now">
                 <p>
                     <strong>Export now:</strong> turn the stopped run <span class="global-mono">@exportRun</span> into a brain as it is
-                    (ONNX, then the 10-environment check), with no more training. It shows on <a href="/global/results">Results</a>, where you can watch it.
+                    (ONNX, then the 10-environment check), with no more training. It shows on <a href="@UniteStepper.Href(UniteStepper.ViewPath, Model, BehaviourId)">Step 5 · View in 3D</a>, where you can watch it.
                 </p>
                 <div class="behaviour-actions">
                     <RadzenButton Text="Export now" Icon="download" ButtonStyle="ButtonStyle.Secondary" Click="ExportAsync" Disabled="@_busy" IsBusy="@_busy" />
@@ -165,7 +165,7 @@ else if (_detail is { } d)
             <p class="global-note">
                 Each finished run's brain, checked against the UNITE contract. You decide whether it is good; the contract decides
                 whether it may be marked Complete (every check before "at Complete" must pass). Review them all, with their training
-                curve, on <a href="@($"/global/results?behaviour={Uri.EscapeDataString(BehaviourId)}")">Step 4 · Results</a>, where a Complete
+                curve, on <a href="@UniteStepper.Href(UniteStepper.ViewPath, Model, BehaviourId)">Step 5 · View in 3D</a>, where a Complete
                 version can also be exported to a repo.
             </p>
             <ul class="global-list">
@@ -281,6 +281,9 @@ else if (_detail is { } d)
     [Parameter] public EventCallback OnChanged { get; set; }
 
     private UniteBehaviourDetailDto? _detail;
+
+    /// <summary>The behaviour's model, for the stepper links (?model=); the R1 for a record from before models were stored.</summary>
+    private string? Model => _detail?.Behaviour.Creature is { Length: > 0 } c ? c : _detail is null ? null : GlobalBrainStore.DefaultCreature;
     private BehaviourTrainRequest _request = new();
     private bool _loading = true;
     private bool _busy;

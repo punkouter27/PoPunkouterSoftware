@@ -42,11 +42,22 @@ internal static class GlobalBehaviourEndpoints
             .WithName("GetGlobalBehaviours");
 
         behaviours.MapPost("/", async (UniteBehaviourEditRequest request, IValidator<UniteBehaviourEditRequest> validator,
-                GlobalDataStore data, UniteBehaviourStore store, TimeProvider clock, CancellationToken ct) =>
+                GlobalDataStore data, UniteBehaviourStore store, TimeProvider clock, IWebHostEnvironment env, CancellationToken ct) =>
             {
                 var validation = await validator.ValidateAsync(request, ct);
                 if (!validation.IsValid)
                     return Results.ValidationProblem(validation.ToDictionary());
+
+                // Every UNITE model can be trained (owner, 2026-12-01), but only a model UNITE knows: one in the catalogue
+                // (unite.json) or with a contract in the creatures folder.
+                var creature = UniteBehaviourCatalog.CreatureOf(request);
+                if (!IsKnownCreature(creature, data, env))
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        [nameof(UniteBehaviourEditRequest.Creature)] = [$"'{creature}' is not a UNITE model. Pick one from Step 1."],
+                    });
+                }
 
                 var record = UniteBehaviourCatalog.Create(request, clock.GetUtcNow());
                 return await store.AddAsync(record, ct) switch
@@ -105,7 +116,7 @@ internal static class GlobalBehaviourEndpoints
 
                 var sessions = await RefreshAsync(await store.ListSessionsAsync(id, ct) ?? [], store, cloud, laptop, clock, ct);
                 var candidates = await store.ListCandidatesAsync(id, ct) ?? [];
-                candidates = await IngestAsync(id, sessions, candidates, store, cloud, laptop, clock, env, ct);
+                candidates = await IngestAsync(record, sessions, candidates, store, cloud, laptop, clock, env, ct);
                 var newest = sessions.MaxBy(s => s.StartedAt);
                 var resume = newest is null ? null : BehaviourTrainingPlan.ContinueSource(sessions, newest.Target);
                 return Results.Ok(new UniteBehaviourDetailDto
@@ -403,7 +414,7 @@ internal static class GlobalBehaviourEndpoints
             .WithName("GetGlobalTrainingProgress")
             .RequireAuthorization();
 
-        // Results (Step 4): every finished brain across the behaviours, newest first. Sessions are re-checked and finished
+        // Results (Step 5 · View in 3D; Step 6 · Export lists its Complete rows): every finished brain across the behaviours, newest first. Sessions are re-checked and finished
         // runs ingested as on the drawer's read, so a run that finished since shows up here without opening Train.
         app.MapGet("/api/global/results", async (UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
                 BehaviourPublisher publisher, BrainRepoExporter exporter, TimeProvider clock, IWebHostEnvironment env, CancellationToken ct) =>
@@ -427,7 +438,7 @@ internal static class GlobalBehaviourEndpoints
                 foreach (var record in records.Where(r => !r.Retired))
                 {
                     var sessions = await RefreshAsync(await store.ListSessionsAsync(record.Id, ct) ?? [], store, cloud, laptop, clock, ct);
-                    var candidates = await IngestAsync(record.Id, sessions, await store.ListCandidatesAsync(record.Id, ct) ?? [],
+                    var candidates = await IngestAsync(record, sessions, await store.ListCandidatesAsync(record.Id, ct) ?? [],
                         store, cloud, laptop, clock, env, ct);
                     var versions = await store.ListVersionsAsync(record.Id, ct) ?? [];
                     found.AddRange(BehaviourResults.Rows(record, sessions, candidates, versions, index.Select(b => b.Name)));
@@ -449,7 +460,7 @@ internal static class GlobalBehaviourEndpoints
             .WithName("GetGlobalResults")
             .RequireAuthorization();
 
-        // Export to repo (Step 4): a brain from the shared brain store into a UNITE consumer repo beside this one, with
+        // Export to repo (Step 6): a brain from the shared brain store into a UNITE consumer repo beside this one, with
         // UNITE's own brains.py fetch (hash and sidecar re-checked). The repo is a name from BrainExportTargets, never a path.
         app.MapPost("/api/global/brains/{name}/export-to-repo", async (string name, BrainExportRequest request,
                 BrainRepoExporter exporter, CancellationToken ct) =>
@@ -527,10 +538,11 @@ internal static class GlobalBehaviourEndpoints
 
     /// <summary>
     /// Turns every finished session without a candidate into one (slice 4): reads the run's sidecar, card and
-    /// 10-environment results where the run is (bucket or laptop folder) and checks them against the R1 contract.
+    /// 10-environment results where the run is (bucket or laptop folder) and checks them against the contract of the
+    /// behaviour's own creature (<c>creatures/&lt;creature&gt;/contract.json</c>).
     /// A run whose files cannot be read yet (GCP unconfigured here, the laptop seen from Azure) is tried again next read.
     /// </summary>
-    private static async Task<List<BehaviourCandidateDto>> IngestAsync(string behaviourId, List<UniteBehaviourSession> sessions,
+    private static async Task<List<BehaviourCandidateDto>> IngestAsync(UniteBehaviourRecord record, List<UniteBehaviourSession> sessions,
         List<BehaviourCandidateDto> candidates, UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
         TimeProvider clock, IWebHostEnvironment env, CancellationToken ct)
     {
@@ -539,7 +551,8 @@ internal static class GlobalBehaviourEndpoints
             return candidates;
 
         var root = GlobalUniteGalleryEndpoints.CreaturesRoot(env.ContentRootPath);
-        var contractPath = root is null ? null : Path.Combine(root, UniteBehaviourCatalog.R1, "contract.json");
+        var creature = record.Creature.Length > 0 ? record.Creature : UniteBehaviourCatalog.R1;
+        var contractPath = root is null || !BehaviourIds.IsValid(creature) ? null : Path.Combine(root, creature, "contract.json");
         if (CandidateEvaluator.ReadContract(contractPath is not null && File.Exists(contractPath) ? await File.ReadAllTextAsync(contractPath, ct) : null) is not { } contract)
             return candidates;
 
@@ -551,15 +564,25 @@ internal static class GlobalBehaviourEndpoints
                 : laptop.ReadRunFile(session.RunId, file);
 
             var candidate = CandidateEvaluator.Evaluate(session, session.EndedAt ?? clock.GetUtcNow(),
-                await Read("policy.json"), await Read("policy.training.json"), await Read("eval.json"), contract);
+                await Read("policy.json"), await Read("policy.training.json"), await Read("eval.json"), contract, creature);
             if (candidate is null)
                 continue;
 
-            await store.SaveCandidateAsync(behaviourId, candidate, ct);
+            await store.SaveCandidateAsync(record.Id, candidate, ct);
             result.Add(candidate);
         }
 
         return [.. result.OrderByDescending(c => c.ProducedAt)];
+    }
+
+    /// <summary>A creature UNITE knows: the R1, one in the catalogue (unite.json), or one with a contract.json in the creatures folder.</summary>
+    private static bool IsKnownCreature(string creature, GlobalDataStore data, IWebHostEnvironment env)
+    {
+        if (creature == UniteBehaviourCatalog.R1 || data.LoadUnite().Creatures.Any(c => c.Id == creature))
+            return true;
+        return BehaviourIds.IsValid(creature)
+            && GlobalUniteGalleryEndpoints.CreaturesRoot(env.ContentRootPath) is { } root
+            && File.Exists(Path.Combine(root, creature, "contract.json"));
     }
 
     private static UniteBehaviourDto Project(UniteBehaviourRecord record, GlobalDataStore data) =>

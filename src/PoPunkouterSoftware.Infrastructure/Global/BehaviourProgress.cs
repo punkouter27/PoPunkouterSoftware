@@ -16,6 +16,7 @@ public static class BehaviourProgress
         {
             BehaviourId = behaviour.Id,
             BehaviourTitle = behaviour.Title,
+            Creature = behaviour.Creature,
             Skill = behaviour.Skill,
             RunId = session.RunId,
             Target = session.Target,

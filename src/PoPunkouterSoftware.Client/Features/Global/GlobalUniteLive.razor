@@ -17,10 +17,10 @@
 <GlobalPageShell Title="3D viewer">
     <Header>
         <div>
-            <h1>Step 4 · Watch in 3D</h1>
+            <h1>Step 5 · Watch in 3D</h1>
             <p class="app-note">
                 A trained brain on its body in your browser: the same physics and the same 131 inputs → 28 outputs as training.
-                Back to <a href="/global/results">Results</a>; animated previews of every brain are in the <a href="/global/unite/gallery">gallery</a>.
+                Back to <a href="/global/results">Step 5 · View in 3D</a>; animated previews of every brain are in the <a href="/global/unite/gallery">gallery</a>.
             </p>
         </div>
     </Header>
@@ -164,14 +164,15 @@
 
     private GlobalUniteGalleryBrainDto? SelectedBrain =>
         _brainSha is null ? null
-        : _candidateBrain is { } c && c.PolicySha256 == _brainSha && _creatureId == UniteR1 ? c
+        : _candidateBrain is { } c && c.PolicySha256 == _brainSha && _creatureId == _candidateCreature ? c
         : Creature?.Brains.FirstOrDefault(b => b.PolicySha256 == _brainSha);
 
-    private const string UniteR1 = "unitree_r1_a5";
+    /// <summary>The model a behaviour's result was trained on (its behaviour's creature; the R1 for an older record).</summary>
+    private string _candidateCreature = GlobalBrainStore.DefaultCreature;
 
     private IEnumerable<Choice> BrainChoices =>
         new[] { new Choice("", "No brain (hold the default pose)") }
-            .Concat(_candidateBrain is { } cb && _creatureId == UniteR1 ? [new Choice(cb.PolicySha256, cb.Name)] : [])
+            .Concat(_candidateBrain is { } cb && _creatureId == _candidateCreature ? [new Choice(cb.PolicySha256, cb.Name)] : [])
             .Concat(Creature?.Brains.Where(b => b.Ref is not null)
                         .Select(b => new Choice(b.PolicySha256, $"{b.Name} · {(b.Portable ? "portable" : b.Status ?? "dev")}"))
                     ?? []);
@@ -198,9 +199,9 @@
                 await LoadCandidateAsync(behaviourId, wanted, cts.Token);
             if (CornerQuery is { Length: > 0 } cornerName && _gallery.Corners.TryGetValue(cornerName, out var cornerSpec))
                 _conditions = UniteConditions.FromCorner(cornerSpec);
-            if (_candidateBrain is { } candidateBrain && _gallery.Creatures.Any(c => c.Id == UniteR1))
+            if (_candidateBrain is { } candidateBrain && _gallery.Creatures.Any(c => c.Id == _candidateCreature))
             {
-                _creatureId = UniteR1;
+                _creatureId = _candidateCreature;
                 _brainSha = candidateBrain.PolicySha256;
                 _startPending = true;
                 return;
@@ -234,6 +235,7 @@
             return;
         }
 
+        _candidateCreature = detail.Behaviour.Creature is { Length: > 0 } creature ? creature : GlobalBrainStore.DefaultCreature;
         var files = $"/api/global/behaviours/{Uri.EscapeDataString(behaviourId)}/candidates/{c.PolicySha256}";
         _candidateBrain = new GlobalUniteGalleryBrainDto
         {

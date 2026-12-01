@@ -130,11 +130,11 @@ public class GlobalRlUiTests : IAsyncLifetime
         var page = await NewPageAsync(width, height, isMobile);
         await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        // The hub leaves navigation to the tab bar above and does not duplicate the PC/glossary links.
+        // The hub leaves navigation to the stepper above and does not duplicate the PC/glossary links.
         await Assertions.Expect(page.Locator("details summary", new() { HasText = "Glossary" })).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator("details summary", new() { HasText = "Reports & prompts" })).ToHaveCountAsync(0);
-        foreach (var tab in new[] { "Progress", "More" })
-            await Assertions.Expect(page.Locator("nav.global-tabs a.global-tab", new() { HasText = tab })).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator("nav.global-steps a.global-step", new() { HasText = "Training status" })).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator("nav.global-extras a.global-extra", new() { HasText = "More" })).ToHaveCountAsync(1);
         var overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
         overflow.Should().BeLessThanOrEqualTo(1, $"the hub must not scroll sideways at {label}");
         await CaptureAsync(page, $"global-hub-{label}.png");

@@ -5,7 +5,7 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
-/// How a behaviour trains (docs/architecture.md, R1 behaviour workshop), with no I/O: the UNITE reference trainer on the R1, the same schedule on the
+/// How a behaviour trains (docs/architecture.md, R1 behaviour workshop), with no I/O: the UNITE reference trainer on the behaviour's creature, the same schedule on the
 /// laptop and in the cloud, and the rules for when Start and Continue are allowed. Built per behaviour, never from the
 /// hand-edited job catalog.
 /// </summary>
@@ -68,7 +68,7 @@ public static class BehaviourTrainingPlan
         return new GlobalCloudJobDto
         {
             Id = $"bhv_{b.Id}",
-            Label = $"Behaviour {b.Title} (UNITE R1, {b.Skill})",
+            Label = $"Behaviour {b.Title} (UNITE {b.Creature}, {b.Skill})",
             Repo = "PoPunkouterSoftware",
             Source = "PoPunkouterSoftware",
             Device = "cpu",

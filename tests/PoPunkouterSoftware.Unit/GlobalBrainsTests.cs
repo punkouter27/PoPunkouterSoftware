@@ -229,6 +229,7 @@ public sealed class GlobalBrainsTests : IDisposable
                      (r => r.Importance = 0, nameof(UniteBehaviourEditRequest.Importance)),
                      (r => r.Importance = 11, nameof(UniteBehaviourEditRequest.Importance)),
                      (r => r.Requirements = "", nameof(UniteBehaviourEditRequest.Requirements)),
+                     (r => r.Creature = "G1 robot", nameof(UniteBehaviourEditRequest.Creature)),
                  })
         {
             var request = Valid();
@@ -243,6 +244,12 @@ public sealed class GlobalBrainsTests : IDisposable
         created.Status.Should().Be(BehaviourStatuses.NotTrained);
         created.Creature.Should().Be(UniteBehaviourCatalog.R1);
         created.Title.Should().Be("Wave", "input is trimmed");
+
+        // Every UNITE model can be trained: a new behaviour takes the request's model, and keeps it for good.
+        var forG1 = Valid();
+        forG1.Creature = "g1";
+        UniteBehaviourCatalog.Create(forG1, now).Creature.Should().Be("g1");
+        UniteBehaviourCatalog.Edit(created, forG1, now).Problem.Should().Contain("model cannot change");
 
         var renamed = Valid();
         renamed.Title = "Wave hello";

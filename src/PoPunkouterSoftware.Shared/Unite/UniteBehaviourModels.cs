@@ -82,11 +82,17 @@ public static class BehaviourIds
 
 /// <summary>
 /// The add / edit form's body (<c>POST /api/global/behaviours</c>, <c>PUT /api/global/behaviours/{id}</c>).
-/// The creature is not here: every behaviour is for the R1.
+/// The creature is taken only when the behaviour is created (empty = the Unitree R1) and never changes.
 /// </summary>
 public sealed class UniteBehaviourEditRequest
 {
     public string Id { get; set; } = "";
+
+    /// <summary>
+    /// The UNITE creature (model) it trains, set once when it is created; empty means the Unitree R1
+    /// (<c>unitree_r1_a5</c>). It cannot change afterwards.
+    /// </summary>
+    public string Creature { get; set; } = "";
 
     /// <summary>The trainer's <c>--skill</c> name; changeable only while nothing has been trained.</summary>
     public string Skill { get; set; } = "";
@@ -110,6 +116,9 @@ public sealed class UniteBehaviourEditRequestValidator : AbstractValidator<Unite
         RuleFor(x => x.Id)
             .Must(BehaviourIds.IsValid)
             .WithMessage($"Use a short lowercase id like r1_walk: letters, digits, _ or -, starting with a letter, at most {BehaviourIds.MaxLength}.");
+        RuleFor(x => x.Creature)
+            .Must(c => string.IsNullOrEmpty(c) || BehaviourIds.IsValid(c))
+            .WithMessage("Pick a UNITE model.");
         RuleFor(x => x.Skill)
             .Must(BehaviourIds.IsValid)
             .WithMessage("Use the trainer's skill name, lowercase, e.g. walk or hold_centre.");

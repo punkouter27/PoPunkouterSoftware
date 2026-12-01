@@ -16,7 +16,7 @@ public static class CandidateEvaluator
     /// <summary>R40: every environment is evaluated on at least this many episodes.</summary>
     public const int MinEpisodes = 20;
 
-    /// <summary>What the R1 contract says the interface is (from <c>creatures/unitree_r1_a5/contract.json</c>).</summary>
+    /// <summary>What a creature's contract says the interface is (from <c>creatures/&lt;creature&gt;/contract.json</c>).</summary>
     public sealed record ContractFacts(string InterfaceSha256, int NObs, int NAction, int EnvelopeVersion);
 
     /// <summary>Reads the facts the checks need from a creature's contract.json; null when it is not one.</summary>
@@ -34,7 +34,7 @@ public static class CandidateEvaluator
     /// Missing or malformed card / eval files fail their checks with a reason rather than throwing.
     /// </summary>
     public static BehaviourCandidateDto? Evaluate(UniteBehaviourSession session, DateTimeOffset producedAt,
-        string? sidecarJson, string? cardJson, string? evalJson, ContractFacts contract)
+        string? sidecarJson, string? cardJson, string? evalJson, ContractFacts contract, string creature = UniteBehaviourCatalog.R1)
     {
         var sc = Parse(sidecarJson);
         var sha = Str(sc, "policy_sha256");
@@ -58,8 +58,8 @@ public static class CandidateEvaluator
         void Add(string id, bool ok, string? why) =>
             checks.Add(Check(id, ok ? ContractChecks.Pass : ContractChecks.Fail, ok ? null : why));
 
-        Add("U1", Str(sc, "creature") == UniteBehaviourCatalog.R1,
-            $"trained for '{Str(sc, "creature")}', not the R1 ({UniteBehaviourCatalog.R1})");
+        Add("U1", Str(sc, "creature") == creature,
+            $"trained for '{Str(sc, "creature")}', not the behaviour's model ({creature})");
         Add("U2", Str(sc, "interface_sha256") == contract.InterfaceSha256
                   && Int(sc, "n_obs") == contract.NObs && Int(sc, "n_action") == contract.NAction,
             $"interface {Short(Str(sc, "interface_sha256"))} ({Int(sc, "n_obs")} in, {Int(sc, "n_action")} out) is not the contract's " +

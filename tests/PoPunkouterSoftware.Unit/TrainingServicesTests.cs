@@ -411,6 +411,9 @@ public sealed class TrainingServicesTests
         smoke.Checks.Single(c => c.Id == "U9").Reason.Should().Contain("smoke is never portable");
         State(smoke, "U10").Should().Be(ContractChecks.AtComplete);
         smoke.MeetsContract.Should().BeFalse();
+        // U1 checks the behaviour's own model: an R1 brain is not a G1 behaviour's brain.
+        CandidateEvaluator.Evaluate(session, at, Fixture("policy.json"), Fixture("policy.training.json"), Fixture("eval.json"), contract, "g1")!
+            .Checks.Single(c => c.Id == "U1").Reason.Should().Contain("(g1)");
 
         // The same run shaped like a release run: portable sidecar, 20 episodes everywhere → meets the contract.
         var sidecar = System.Text.Json.Nodes.JsonNode.Parse(Fixture("policy.json"))!;

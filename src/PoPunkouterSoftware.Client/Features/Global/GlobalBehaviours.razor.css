@@ -19,11 +19,6 @@
 ::deep .behaviours-add { margin-left: auto; }
 .behaviours-buttons { margin-left: auto; display: inline-flex; gap: 6px; }
 
-/* The training panel in the drawer (BehaviourTrainingPanel) */
-::deep .training-panel { display: flex; flex-direction: column; gap: var(--po-space-3, 12px); }
-::deep .training-now { border-left: 3px solid var(--po-info); padding-left: 10px; }
-::deep .training-head { margin: var(--po-space-3, 12px) 0 0; font-size: 1rem; }
-
 /* The add / edit form in the drawer (BehaviourEditForm) */
 ::deep .behaviour-form { display: flex; flex-direction: column; gap: var(--po-space-3, 12px); }
 ::deep .behaviour-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -35,5 +30,3 @@
 ::deep .behaviour-problem { color: var(--po-danger); border-left: 3px solid var(--po-danger); padding-left: 8px; margin: 0; }
 ::deep .behaviour-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* Candidates in the training drawer: .candidate, .corner-grid and .contract-checks are in wwwroot/css/global.css
-   (shared with Results). */
