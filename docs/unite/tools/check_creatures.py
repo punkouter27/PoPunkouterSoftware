@@ -30,6 +30,7 @@ import mujoco
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pocontract_lib as L  # noqa: E402
+import build_skin as SK  # noqa: E402
 from build_creatures import REGISTRY  # noqa: E402
 
 MOUNT = """<mujoco model="host">
@@ -170,6 +171,8 @@ def check(cid, spec):
             if j["name"] not in slots:
                 errs.append(f"hardware creature: joint {j['name']} has no motor slot")
 
+    # R47: the rig + skinned mesh (skin.glb) matches this physics
+    errs += [f"skin: {e}" for e in SK.check(cid)]
     return errs, standalone, mapped
 
 

@@ -98,7 +98,7 @@ The R1 is compatible and not yet fidelity-verified (§9).
 
 ---
 
-## 4. The rules — R1 to R46
+## 4. The rules — R1 to R47
 
 ### Creature
 
@@ -275,6 +275,22 @@ The R1 is compatible and not yet fidelity-verified (§9).
     hashes, so every v1 brain still loads. It is recorded here and in `CONTRACT_MINOR`, never written into a contract.
   - Fixes to the trainer or eval tools that change neither the contract nor the brain interface do not change the
     version. Example: on 2026-12-01 the slope corner started reading the model's true gravity, still v1.0.
+
+### Rig + skinned mesh
+
+- **R47.** **A UNITE model is its physics plus a rig + skinned mesh** (owner, 2026-12-01; part of v2.0). Every
+  `creatures/<id>/` holds `skin.glb` (glTF 2.0 binary, metres, Y-up under a `unite_root` node) beside the physics
+  (`creature.xml`, `contract.json`). Training uses the physics; every app and the browser player display the skin.
+  - The rig has **one bone per MuJoCo body**, named after the body and parented like the body tree, so an app drives
+    it by copying MuJoCo body transforms onto the bones of the same name: no retargeting.
+  - The bind pose is the home keyframe (`contract.action.default`); weights only reference rig bones and sum to 1.
+  - `asset.extras.unite` records the creature, `contract_version` and `morphology_sha256`; a skin whose hash differs
+    from the contract is stale.
+  - `tools/build_skin.py` writes a rigidly skinned starting skin from the physics' visual meshes (or its collision
+    shapes when a body has none). An artist may replace it with a smooth hand-skinned mesh as long as
+    `tools/build_skin.py --check` passes (bones, hierarchy, bind pose within 1 mm / 0.5°, weights).
+  - Unreal display meshes (R29–R34) may still retarget a Mannequin mesh for looks; `skin.glb` is the model's own
+    skin, the one that travels with it.
 
 ---
 
