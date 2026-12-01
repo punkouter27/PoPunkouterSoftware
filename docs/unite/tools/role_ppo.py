@@ -1,7 +1,7 @@
 # /// script
 # requires-python = "==3.12.*"
 # dependencies = [
-#   "mujoco==4.0.0",
+#   "mujoco==4.1.0",
 #   "numpy==2.5.5",
 #   "onnx==1.23.2",
 #   "torch==2.14.1",

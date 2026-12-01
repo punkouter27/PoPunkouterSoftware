@@ -17,7 +17,7 @@ TOOL_VERSION = "0.2.0"
 # lock and generated runtime: brains, apps and locks work together only within one major. A new major (2, 3, 4, ...)
 # may be incompatible with every earlier one and gets its own schema, creatures and brains. The MINOR records
 # compatible changes (same 131/28 interface, same hashes) and is never written into a contract.
-CONTRACT_MAJOR = 1
+CONTRACT_MAJOR = 2
 CONTRACT_MINOR = 0
 CONTRACT_VERSION_LABEL = f"v{CONTRACT_MAJOR}.{CONTRACT_MINOR}"
 

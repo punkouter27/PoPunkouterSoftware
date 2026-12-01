@@ -1,5 +1,5 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "name": "unitree_r1_a5",
   "creature": "unitree_r1_a5",
   "kind": "humanoid",
@@ -8,10 +8,11 @@
     "tool": "pocontract",
     "tool_version": "0.2.0",
     "source": "PoRobotTrain/mjcf/r1_twin.xml",
-    "written_at": "2026-11-28T19:10:26Z"
+    "written_at": "2026-12-01T21:04:51Z",
+    "source_sha256": "c49585752fdfff46c637fb5d03304561f94d1b6ff67e1f47682ec8c0c3621455"
   },
   "physics": {
-    "mujoco": "4.0.0",
+    "mujoco": "4.1.0",
     "timestep": 0.005,
     "decimation": 4,
     "control_dt": 0.02,
@@ -2522,7 +2523,7 @@
   "hashes": {
     "morphology_sha256": "b49bb36630232e25eebfd43e76bfb3f81b9d738fbd7f0bc7e48e4eb105a13ca3",
     "interface_sha256": "94377ebae772ff6ce29d36bfbd90a71c86ffaba5cbc88a2639ac0bf3332650e9",
-    "physics_sha256": "7072afd507e5c21da2ac81a72a2bf7fba5bd8f3b9130ae23f14c0c9b58df9c4a",
+    "physics_sha256": "04910ad7bdb703e54af793cc61def6275c23f15a83b4cc36fd47ef6b506b694e",
     "interface_sha256_16": "94377ebae772ff6c"
   },
   "legacy_interfaces": [

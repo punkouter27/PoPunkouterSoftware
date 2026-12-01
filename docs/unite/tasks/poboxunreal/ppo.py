@@ -1,6 +1,6 @@
 """PPO for the R1 footwork skill on the real-Earth env (R35-R39): two R1s per arena, one shared policy.
 
-    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch python ppo.py \
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with numpy --with torch python ppo.py \
         --minutes 12 --run footwork_r1
 
 Prints the contract/interface/envelope banner first (R24), then trains until --minutes or --max-steps, writing

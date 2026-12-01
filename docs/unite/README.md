@@ -1,8 +1,8 @@
 # UNITE — one contract, every creature, every engine, the real robot
 
-**Current contract: UNITE v1.0** (`contract_version: 1`). Brains, creatures and apps work together only within one
-major version; a future v2, v3 or v4 may be incompatible with v1 and will need its own retrained brains
-([RULES.md R46](RULES.md)).
+**Current contract: UNITE v2.0** (`contract_version: 2`, MuJoCo 4.1.0, MuJoCo Warp 4.1.0 for GPU training).
+Brains, creatures and apps work together only within one major version: v1 brains (MuJoCo 4.0.0) do not load in v2,
+and a future v3 or v4 may break v2 the same way ([RULES.md R46](RULES.md)).
 
 UNITE is the single source of truth for **how a policy is described** across all Po
 RL projects. It does not train anything, run anything, or ship in any build. It defines

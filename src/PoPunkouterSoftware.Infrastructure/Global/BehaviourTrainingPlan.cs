@@ -18,7 +18,7 @@ public static class BehaviourTrainingPlan
     public const int Workers = 8;
 
     /// <summary>Pins shared with <c>unite_r1_stand_release</c> in cloud_jobs.json; mujoco 4.0.0 is the contract's version.</summary>
-    public const string Packages = "mujoco==4.0.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1";
+    public const string Packages = "mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1";
 
     public const string TrainerDir = "docs/unite/tools";
 

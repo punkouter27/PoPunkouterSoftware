@@ -1,5 +1,5 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "name": "go2",
   "creature": "go2",
   "kind": "quadruped",
@@ -8,10 +8,11 @@
     "tool": "pocontract",
     "tool_version": "0.2.0",
     "source": "PoRaceUnreal/data/assets/go2/go2_porace.xml",
-    "written_at": "2026-11-28T19:10:25Z"
+    "written_at": "2026-12-01T21:04:50Z",
+    "source_sha256": "55c57847f7ad9f042b7d0f8f460e22caa2b7e8ec6f3dada1ee86d4fa522612f7"
   },
   "physics": {
-    "mujoco": "4.0.0",
+    "mujoco": "4.1.0",
     "timestep": 0.002,
     "decimation": 10,
     "control_dt": 0.02,
@@ -1303,7 +1304,7 @@
   "hashes": {
     "morphology_sha256": "a0a6c46d0be178ede7946d0469ef83f6e63b72eae8c19d0caa9e438de488e431",
     "interface_sha256": "94377ebae772ff6ce29d36bfbd90a71c86ffaba5cbc88a2639ac0bf3332650e9",
-    "physics_sha256": "a41b6a8035fc8e0b6bbac170367fc8b1f4356aeb7e6f230bd0064f90470c6d2b",
+    "physics_sha256": "a18d3fa7b7ef235dd2695de370c003874f263db5a06ed260497554a1a05f2cb3",
     "interface_sha256_16": "94377ebae772ff6c"
   }
 }

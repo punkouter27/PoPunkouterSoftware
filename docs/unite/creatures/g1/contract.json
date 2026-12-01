@@ -1,5 +1,5 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "name": "g1",
   "creature": "g1",
   "kind": "humanoid",
@@ -8,10 +8,11 @@
     "tool": "pocontract",
     "tool_version": "0.2.0",
     "source": "PoRaceUnreal/data/assets/g1/g1_porace.xml",
-    "written_at": "2026-11-28T19:10:24Z"
+    "written_at": "2026-12-01T21:04:49Z",
+    "source_sha256": "705dd821339c9dba263da865895b77348ea40293ef9cdf5be53d960ced2c0ade"
   },
   "physics": {
-    "mujoco": "4.0.0",
+    "mujoco": "4.1.0",
     "timestep": 0.002,
     "decimation": 10,
     "control_dt": 0.02,
@@ -2789,7 +2790,7 @@
   "hashes": {
     "morphology_sha256": "8d58f80916042550b6da70680d0746107e73b219bbec4762db034922e710670e",
     "interface_sha256": "94377ebae772ff6ce29d36bfbd90a71c86ffaba5cbc88a2639ac0bf3332650e9",
-    "physics_sha256": "5abe418c2a40273256ec51e9c107c45ee28706c4d606f2b5e15bcc5db0155538",
+    "physics_sha256": "602ec8548e6962d6ea609f6990f4e553513117648671a740780bfb95bbeefe35",
     "interface_sha256_16": "94377ebae772ff6c"
   }
 }

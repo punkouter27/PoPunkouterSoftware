@@ -7,7 +7,7 @@
   "required": ["contract_version", "name", "creature", "physics", "morphology", "observation", "action", "roles", "hashes"],
   "additionalProperties": false,
   "properties": {
-    "contract_version": { "const": 1 },
+    "contract_version": { "const": 2 },
     "name": { "type": "string", "pattern": "^[a-z0-9_]+$" },
     "creature": { "type": "string", "description": "e.g. unitree_r1_a5, humanoid_matt, humanoid_bball, go2, stroller" },
     "kind": { "enum": ["humanoid", "quadruped", "wheeled", "free"] },

@@ -1,6 +1,6 @@
 """R40: evaluate an exported policy on the 10 envelope corners (training-envelope.json eval.corners).
 
-    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with onnxruntime python eval.py \
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with numpy --with onnxruntime python eval.py \
         ../../../../../PoBoxUnreal/data/models/<name>/<name>.onnx [--episodes 20]
 
 The ONNX file itself is run (onnxruntime CPU), not the trainer's network, so the numbers belong to the artifact.

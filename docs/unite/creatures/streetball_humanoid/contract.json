@@ -1,5 +1,5 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "name": "streetball_humanoid",
   "creature": "streetball_humanoid",
   "kind": "humanoid",
@@ -8,10 +8,11 @@
     "tool": "pocontract",
     "tool_version": "0.2.0",
     "source": "PoBasketball/sim/assets/humanoid.xml",
-    "written_at": "2026-11-28T19:10:25Z"
+    "written_at": "2026-12-01T21:04:50Z",
+    "source_sha256": "319cd05af6f00d17ba23ac7240206e9c45fb2d3132bdbc4f9e73862e51d24893"
   },
   "physics": {
-    "mujoco": "4.0.0",
+    "mujoco": "4.1.0",
     "timestep": 0.002,
     "decimation": 10,
     "control_dt": 0.02,
@@ -2553,7 +2554,7 @@
   "hashes": {
     "morphology_sha256": "d87e871c0ec35c9dfe26bf811a70cc98d223c26ecf7dedf920bcfb0cf0ff756a",
     "interface_sha256": "94377ebae772ff6ce29d36bfbd90a71c86ffaba5cbc88a2639ac0bf3332650e9",
-    "physics_sha256": "d5324013554250626d7c77391cd4848c20ac292c20f468320bb0dd6d0c65dfca",
+    "physics_sha256": "ef7ffe2697f88c1a6d28515fec9af4a044dad3f19b30235b26837d6edd255ced",
     "interface_sha256_16": "94377ebae772ff6c"
   }
 }

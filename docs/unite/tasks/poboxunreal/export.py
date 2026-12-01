@@ -1,6 +1,6 @@
 """Export a trained run: ONNX + parity + eval + training card + train_log.csv + the UNITE export guard (R10-R12, R39).
 
-    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime \
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with numpy --with torch --with onnx --with onnxruntime \
         python export.py --run footwork_r1 [--episodes 20]
 
 Writes <PoBoxUnreal>/data/models/footwork_r1_<tier>/footwork_r1_<tier>{.onnx, .json (sidecar), .training.json (card),

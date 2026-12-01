@@ -1,5 +1,5 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "name": "matthew",
   "creature": "matthew",
   "kind": "humanoid",
@@ -8,10 +8,11 @@
     "tool": "pocontract",
     "tool_version": "0.2.0",
     "source": "PoRaceUnreal/data/assets/matt/matt_porace.xml",
-    "written_at": "2026-11-28T19:10:25Z"
+    "written_at": "2026-12-01T21:04:50Z",
+    "source_sha256": "a1f4c4dad050b5cd219b2652d9ee0c57cd11f4c329aabffe4309cbaa82109f9c"
   },
   "physics": {
-    "mujoco": "4.0.0",
+    "mujoco": "4.1.0",
     "timestep": 0.004,
     "decimation": 5,
     "control_dt": 0.02,
@@ -2789,7 +2790,7 @@
   "hashes": {
     "morphology_sha256": "28cd2d63851fb60b37d99254b7ec0fd9ed99f126ec8e0c567ffde58a6283417b",
     "interface_sha256": "94377ebae772ff6ce29d36bfbd90a71c86ffaba5cbc88a2639ac0bf3332650e9",
-    "physics_sha256": "91b9788c5632c4f7526129e398af675674e4bf197bca962e7d3bbc4cb4c09a47",
+    "physics_sha256": "f6442060231cdb2a0357c1accbc743593da7837037fdbaccf65a0c980a352e7f",
     "interface_sha256_16": "94377ebae772ff6c"
   }
 }

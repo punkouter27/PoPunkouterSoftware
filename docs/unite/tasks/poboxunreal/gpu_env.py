@@ -1,6 +1,6 @@
 """The footwork env on the GPU: MuJoCo Warp 4.0.0, thousands of two-R1 arenas in one batch (same contract as env.py).
 
-    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with mujoco-warp==4.0.0 --with numpy==2.5.5 \
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with mujoco-warp==4.1.0 --with numpy==2.5.5 \
         --with torch==2.14.1+cu130 --extra-index-url https://download.pytorch.org/whl/cu130 \
         --index-strategy unsafe-best-match python gpu_ppo.py ...
 

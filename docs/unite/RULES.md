@@ -257,9 +257,14 @@ The R1 is compatible and not yet fidelity-verified (§9).
 
 ### Contract versions
 
-- **R46.** **Contract versions are MAJOR.MINOR; the current contract is UNITE v1.0** (owner, 2026-12-01).
+- **R46.** **Contract versions are MAJOR.MINOR; the current contract is UNITE v2.0** (owner, 2026-12-01).
+  - **History.** v1.0 (2026-12-01): MuJoCo 4.0.0, CPU training. **v2.0** (2026-12-01, owner: "switch now"): MuJoCo
+    **4.1.0** and **MuJoCo Warp 4.1.0** for GPU training (an NVIDIA GPU: the owner's laptop; the Google Cloud project
+    has no GPU quota, so cloud runs stay CPU MuJoCo 4.1.0). Same 131/28 interface and morphology; every contract's
+    `physics_sha256` changed (R17), so v1 brains are refused by v2 loaders and every brain is retrained, and every
+    app (the Unreal apps' URLab plugin, PoRobotTrain, the site's browser player) re-pins to 4.1.0.
   - The **major** is the integer `contract_version` in every `contract.json`, lock and generated runtime
-    (`CONTRACT_MAJOR` in `tools/pocontract_lib.py`; the v1 schema pins it with `"const": 1`). Brains, creatures,
+    (`CONTRACT_MAJOR` in `tools/pocontract_lib.py`; the schema pins it with `"const"`, now 2). Brains, creatures,
     locks and apps are compatible **only within one major**. A loader refuses a brain, contract or lock whose major
     differs from its own (R14), with no conversion and no fallback.
   - A **new major** (v2, v3, v4, …) is allowed to be incompatible with every earlier one: a new observation or action

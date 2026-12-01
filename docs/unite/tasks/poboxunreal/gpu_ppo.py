@@ -1,6 +1,6 @@
 """PPO for the R1 footwork skill on the GPU env (gpu_env.py): thousands of two-R1 arenas, one shared policy.
 
-    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with mujoco-warp==4.0.0 --with numpy==2.5.5 \
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with mujoco-warp==4.1.0 --with numpy==2.5.5 \
         --with torch==2.14.1+cu130 --extra-index-url https://download.pytorch.org/whl/cu130 \
         --index-strategy unsafe-best-match python gpu_ppo.py --run footwork_r1_gpu --worlds 2048 --minutes 12
 

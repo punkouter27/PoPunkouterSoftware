@@ -1,7 +1,7 @@
 """The stroller's skill ladder on CPU MuJoCo with an exported brain, through racelib.stroller.StrollerRacer (the race's
 own loop), so a pass here is a pass in the race's code path.
 
-    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with onnxruntime --with numpy python stroller/sim.py ladder --brain ../../../../../PoRaceUnreal/data/models/brains/stroller_roll.onnx [--impratio 1]
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with onnxruntime --with numpy python stroller/sim.py ladder --brain ../../../../../PoRaceUnreal/data/models/brains/stroller_roll.onnx [--impratio 1]
 
 Tests (10 seeds each unless noted; a seed = random start heading and a small random push off the line):
   hold still      command 0 for 10 s: drifts < 0.3 m, never tips

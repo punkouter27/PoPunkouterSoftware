@@ -2,7 +2,7 @@
 # requires-python = "==3.12.*"
 # dependencies = [
 #   "jsonschema==4.26.0",
-#   "mujoco==4.0.0",
+#   "mujoco==4.1.0",
 #   "numpy==2.5.5",
 #   "onnx==1.23.2",
 #   "onnxruntime==1.32.0",
