@@ -456,8 +456,9 @@ render or physics behaviour changed.
 8. **No portable brain exists yet.** The training standard (R35–R43) is new on 2026-11-28. Every policy in
    the fleet, including `runs/ppo-*`, is at most *conforming*. `tools/role_ppo.py` and `tools/role_env.py`
    are interface references only: they do not randomise friction, mass, gains, latency or terrain, and do
-   not write a card, so their exports carry `portable: false`. The first portable brain needs a GPU trainer
-   that implements R36–R40.
+   not write a card, so their exports carry `portable: false`. The trainer that implements R36–R40 is
+   `tools/unite_train.py`, on the CPU or on the GPU (`--backend warp`, MuJoCo Warp 4.1.0); the first portable
+   brain still needs a release-tier run of it that passes all 10 corners.
 
 9. **The R1 twin's world is outside the envelope.** It uses `condim 6`, and R37 allows only 3 (see gap 2).
    Until that changes, the PoRobotTrain twin can run portable brains, but its `world.json` fails

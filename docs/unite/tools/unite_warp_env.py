@@ -1,0 +1,737 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "mujoco==4.1.0",
+#   "mujoco-warp==4.1.0",
+#   "warp-lang==1.19.0",
+#   "numpy==2.5.5",
+#   "onnx==1.23.2",
+#   "onnxruntime==1.32.0",
+#   "torch==2.14.1+cu130",
+# ]
+# [tool.uv]
+# extra-index-url = ["https://download.pytorch.org/whl/cu130"]
+# index-strategy = "unsafe-best-match"
+# ///
+"""UNITE GPU env: RealEarthEnv (unite_train.py) batched on MuJoCo Warp 4.1.0 (UNITE v2.0, R17, R46).
+
+Used by `unite_train.py --backend warp`; the trainer, PPO, curriculum, checkpoints, export, card and 10-corner eval are
+unite_train's own. This module only replaces the env pool (`_EnvPool`) with `WarpEnvPool`, which has the same
+`reset(dr_scale)` / `step(actions, dr_scale)` interface and returns the same numpy tuples, so the rollouts feed the same
+PPO code. Install (torch is the CUDA 13.0 build):
+
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with mujoco-warp==4.1.0 --with warp-lang==1.19.0 \\
+        --with numpy==2.5.5 --with onnx==1.23.2 --with onnxruntime==1.32.0 --with torch==2.14.1+cu130 \\
+        --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match \\
+        python unite_train.py --backend warp ...
+
+Same semantics as RealEarthEnv, per world, in torch on the GPU:
+  * Model: unite_eval._build_eval_model (scene.xml + the contract's physics options, R15), the same one the CPU trainer
+    and the eval load. One world = one creature.
+  * Observation: the contract's 131 floats by role_obs.RoleObs's rules (only joint_vel and base_ang_vel carry their slot
+    scale; masked roles are 0), with projected_gravity = unite_eval.gravity_in_body (the model's true gravity).
+    Parity with RealEarthEnv._obs and with every golden_role_obs.npz is checked by `selftest()` (<= 1e-5).
+  * Action (R7): clip(a, contract clip) -> clip(default + a * scale, soft limits); masked roles PD-held at default.
+  * R36: 15 s episodes (timeout = truncation), the fall rule on the true gravity, reset to the keyframe with N(0, 0.03)
+    joint noise, commands every U(4, 10) s.
+  * R38: the ten core terms at the envelope's reference weights plus task_torque_sat and task_joint_stop.
+  * R37: the same factor-gated draws as RealEarthEnv.reset (FACTOR_ON_PROB, FACTOR_MIN_STRENGTH, curriculum dr_scale):
+    friction (every geom), body mass scale, payload on body 1, motor strength (actuator force range), slope, action
+    latency (whole policy steps), pushes, gyro bias; obs noise scaled by the episode's dr_scale. The mass change is a
+    per-world body_mass without set_const, exactly what the CPU env does with m.body_mass.
+  * Slope: TILTED GRAVITY, per world (opt.gravity is a per-world array in MuJoCo Warp 4.1), over the flat floor -- the
+    same meaning of "slope" as RealEarthEnv and the eval's slope corner, with the IMU, upright reward and fall check
+    reading the true gravity (gravity_in_body). A tilted floor would be physically equivalent, but it changes which
+    frame vx/vy and the fall height are measured in, so the policy would train on a different "slope" from the one
+    the eval scores.
+  * Critic extras (N_PRIV = 11): RealEarthEnv.privileged, batched.
+Not supported on this backend: --task-reward plugins (they take a CPU RealEarthEnv instance).
+Known numerical differences from CPU MuJoCo (both physically valid): MuJoCo Warp raises opt.tolerance to >= 1e-6 and
+runs in float32; `selftest()` reports the one-step physics difference against CPU MuJoCo 4.1.0.
+"""
+
+from __future__ import annotations
+
+import math
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_training as T  # noqa: E402
+import pocontract_lib as L  # noqa: E402
+import unite_eval as E  # noqa: E402
+
+NCONMAX_PER_WORLD = 64   # contacts per world (MuJoCo Warp 4.1: per world, not for the batch)
+NJMAX_PER_WORLD = 512    # constraint rows per world (R1 at the full envelope peaks at 322: 256 overflowed)
+GAIT_PERIOD_S = 0.8      # RealEarthEnv: gait_phase advances control_dt / 0.8 per step
+FACTOR_ON_PROB = 0.6     # == unite_train.FACTOR_ON_PROB (asserted by the trainer when it builds this pool)
+FACTOR_MIN_STRENGTH = 0.3
+N_PRIV = 11
+EPISODE_S = 15.0
+TASK_WEIGHTS = {"task_torque_sat": -2.0, "task_joint_stop": -2.0}
+TORQUE_SOFT_FRAC = 0.75
+STOP_MARGIN_RAD = 0.04
+
+
+def quat_to_mat(q):
+    """Batched role_obs.quat_to_mat: (B, 4) w,x,y,z -> (B, 3, 3), identity for a zero quaternion."""
+    import torch
+
+    w, x, y, z = q.unbind(-1)
+    n = w * w + x * x + y * y + z * z
+    s = torch.where(n < 1e-12, torch.zeros_like(n), 2.0 / n.clamp_min(1e-30))
+    rows = [
+        torch.stack([1 - s * (y * y + z * z), s * (x * y - z * w), s * (x * z + y * w)], -1),
+        torch.stack([s * (x * y + z * w), 1 - s * (x * x + z * z), s * (y * z - x * w)], -1),
+        torch.stack([s * (x * z - y * w), s * (y * z + x * w), 1 - s * (x * x + y * y)], -1),
+    ]
+    return torch.stack(rows, -2)
+
+
+def gravity_in_body(quat, gravity):
+    """Batched unite_eval.gravity_in_body: R(q)^T (g / |g|) per row; world -z where |g| is ~0."""
+    import torch
+
+    n = gravity.norm(dim=-1, keepdim=True)
+    down = torch.tensor([0.0, 0.0, -1.0], dtype=gravity.dtype, device=gravity.device).expand_as(gravity)
+    g = torch.where(n < 1e-9, down, gravity / n.clamp_min(1e-30))
+    return (quat_to_mat(quat).transpose(-1, -2) @ g.unsqueeze(-1)).squeeze(-1)
+
+
+def backend_versions() -> dict:
+    import importlib.metadata as md
+
+    out = {}
+    for pkg in ("mujoco", "mujoco-warp", "warp-lang", "torch"):
+        try:
+            out[pkg] = md.version(pkg)
+        except md.PackageNotFoundError:
+            out[pkg] = None
+    return out
+
+
+class WarpEnvPool:
+    """num_envs RealEarthEnv worlds on one GPU. Drop-in for unite_train._EnvPool (same reset/step/close contract)."""
+
+    def __init__(self, creature: str, skill: str, seed: int, num_envs: int, task_reward=None, device: str = "cuda:0",
+                 nconmax: int = NCONMAX_PER_WORLD, njmax: int = NJMAX_PER_WORLD):
+        import mujoco
+        import mujoco_warp as mjw
+        import torch
+        import warp as wp
+
+        if task_reward:
+            raise SystemExit("--task-reward plugins take a CPU RealEarthEnv and are not supported with --backend warp")
+        if not torch.cuda.is_available():
+            raise SystemExit("--backend warp needs a CUDA GPU and the CUDA build of torch (see unite_warp_env.py)")
+        wp.config.log_level = wp.LOG_WARNING  # no per-kernel module load lines in the training log
+        wp.init()
+        self.wp, self.mjw, self.torch = wp, mjw, torch
+        self.workers = 1
+        self.creature, self.skill = creature, skill
+        self.N = N = int(num_envs)
+        self.dev = dev = torch.device(device)
+        # One CUDA stream for Warp and torch: every torch op (env maths and the trainer's policy/update) is ordered
+        # with the captured physics graph, so no torch write to qpos/ctrl can race a Warp kernel.
+        wdev = wp.get_device(str(dev))
+        torch.cuda.set_device(dev)
+        torch.cuda.synchronize(dev)  # whatever the trainer queued on the old stream (the policy's init) is done
+        torch.cuda.set_stream(wp.stream_to_torch(wdev.stream))
+        self.gen = torch.Generator(device=dev).manual_seed(int(seed))
+
+        self.env_def = T.load_envelope()
+        self.m, self.c = E._build_eval_model(creature)
+        m, c = self.m, self.c
+        if m.nq < 7 or m.nv < 6 or int(m.jnt_type[0]) != int(mujoco.mjtJoint.mjJNT_FREE):
+            raise SystemExit(f"{creature}: the GPU env needs a floating base (free joint first)")
+        if m.na:
+            raise SystemExit(f"{creature}: actuator activations (na={m.na}) are not handled by the GPU env")
+        self.control_dt = float(c["physics"]["control_dt"])
+        self.decimation = int(c["physics"]["decimation"])
+        self.max_steps = int(round(EPISODE_S / self.control_dt))
+        jm = E._joint_maps(m, c)
+        self.jm = jm
+        self.n_roles = len(jm["roles"])
+        self.n_obs = int(c["observation"]["n_obs"])
+        self.slots = {s["name"]: (int(s["start"]), int(s["size"]), float(s["scale"]))
+                      for s in c["observation"]["slots"]}
+
+        d0 = mujoco.MjData(m)
+        mujoco.mj_resetData(m, d0)
+        if m.nkey > 0:
+            mujoco.mj_resetDataKeyframe(m, d0, 0)
+        mujoco.mj_forward(m, d0)
+        self.home_z = float(d0.qpos[2])
+        term = self.env_def["env"]["termination"]
+        self.fall_h = float(term["fall_height_frac"]) * self.home_z
+        self.fall_gz = float(term["fall_upright_min"])
+
+        f64 = lambda x: torch.as_tensor(np.asarray(x, dtype=np.float64), device=dev)  # noqa: E731
+        i64 = lambda x: torch.as_tensor(np.asarray(x, dtype=np.int64), device=dev)  # noqa: E731
+        self.key_qpos = f64(d0.qpos)
+        self.key_qvel = f64(d0.qvel)
+        self.key_ctrl = f64(d0.ctrl)
+
+        # role tables (RealEarthEnv / unite_eval index maps)
+        self.act_ri = i64(sorted(jm["act"]))
+        self.act_ai = i64([jm["act"][ri] for ri in sorted(jm["act"])])
+        self.act_on = torch.as_tensor(jm["mask"][sorted(jm["act"])] != 0, device=dev)
+        self.q_ri = i64(sorted(jm["qpos"]))
+        self.q_adr = i64([jm["qpos"][ri] for ri in sorted(jm["qpos"])])
+        # observation: role -> qpos/qvel address for roles with a joint (role_obs's joint_of_role); 0 elsewhere
+        ro_q = np.zeros(self.n_roles, dtype=np.int64)
+        ro_v = np.zeros(self.n_roles, dtype=np.int64)
+        has = np.zeros(self.n_roles, dtype=np.float64)
+        role_joint = {}
+        for j in c["morphology"]["joints"]:
+            r = j.get("role")
+            if r and r in jm["roles"]:
+                role_joint[jm["roles"].index(r)] = j["name"]
+        for ri, jn in jm["jnt"].items():
+            if role_joint.get(ri) == jn:
+                ro_q[ri], ro_v[ri], has[ri] = jm["qpos"][ri], jm["qvel"][ri], 1.0
+        self.obs_qadr, self.obs_vadr = i64(ro_q), i64(ro_v)
+        self.obs_on = f64(has * (jm["mask"] != 0))  # role_obs: masked roles and roles without a joint stay 0
+        default_of_role = np.zeros(self.n_roles)
+        for ri, jn in role_joint.items():
+            default_of_role[ri] = float(next(j for j in c["morphology"]["joints"] if j["name"] == jn).get("default")
+                                        or 0.0)
+        self.obs_default = f64(default_of_role)
+        self.role_mask_f32 = torch.as_tensor(np.asarray(c["roles"]["mask"], dtype=np.float32), device=dev)
+        onehot = np.zeros(int(c["roles"].get("morphology_onehot_size", 8)), dtype=np.float32)
+        mid = int(c["roles"].get("morphology_id", 0))
+        if 0 <= mid < onehot.size:
+            onehot[mid] = 1.0
+        self.onehot = torch.as_tensor(onehot, device=dev)
+        self.default = f64(jm["default"])
+        self.scale = f64(jm["scale"])
+        self.soft_lo, self.soft_hi = f64(jm["soft_lo"]), f64(jm["soft_hi"])
+        self.hard_lo, self.hard_hi = f64(jm["hard_lo"]), f64(jm["hard_hi"])
+        self.clip_lo, self.clip_hi = float(jm["clip_lo"]), float(jm["clip_hi"])
+        self.reset_qadr = i64([jm["qpos"][ri] for ri in jm["qpos"]])
+        self.reset_default = f64([jm["default"][ri] for ri in jm["qpos"]])
+
+        # ---- MuJoCo Warp model (per-world R37 fields) and data
+        batched = ("geom_friction", "body_mass", "actuator_forcerange")
+        self.mw = mjw.put_model(m, batch_sizes={k: N for k in batched})
+        self.mw.opt.gravity = wp.array(np.tile(np.asarray(m.opt.gravity, dtype=np.float32), (N, 1)), dtype=wp.vec3,
+                                       device=wdev)  # per-world gravity: the slope (MuJoCo Warp indexes it per world)
+        # The contract's solver and line-search iteration caps (R1: 10 / 20) are reached on hard contacts, as on CPU
+        # MuJoCo, which stops there silently: no warning for those. Buffer overflows still warn, and check() stops the
+        # run on them.
+        quiet = int(mjw.OverflowType.ITERATIONS) | int(mjw.OverflowType.LS_ITERATIONS)
+        self.mw.opt.warn_overflow = int(self.mw.opt.warn_overflow) & ~quiet
+        self.dw = mjw.put_data(m, d0, nworld=N, nconmax=int(nconmax), njmax=int(njmax))
+        tt = wp.to_torch
+        self.qpos, self.qvel, self.ctrl = tt(self.dw.qpos), tt(self.dw.qvel), tt(self.dw.ctrl)
+        self.qacc_ws = tt(self.dw.qacc_warmstart)
+        self.act_force = tt(self.dw.actuator_force)
+        self.f_fric, self.f_mass = tt(self.mw.geom_friction), tt(self.mw.body_mass)
+        self.f_frange, self.f_grav = tt(self.mw.actuator_forcerange), tt(self.mw.opt.gravity)
+        self.base_fric = self.f_fric[0].clone()
+        self.base_mass = self.f_mass[0].clone()
+        self.base_frange = self.f_frange[0].clone()
+        self.base_grav = self.f_grav[0].clone()
+        self.nconmax, self.njmax = int(nconmax), int(njmax)
+
+        with wp.ScopedCapture(device=wdev) as cap:
+            mjw.step(self.mw, self.dw)
+        self._graph = cap.graph
+
+        # ---- per-world episode state (RealEarthEnv attributes, batched)
+        z = lambda *s, dt=torch.float64: torch.zeros(*s, dtype=dt, device=dev)  # noqa: E731
+        self.max_delay = int(round(float(self.env_def["randomisation_min"]["action_latency_ms"][1])
+                                   / (self.control_dt * 1000.0)))
+        self.hist = z(self.max_delay + 1, N, self.n_roles, dt=torch.float32)  # hist[k] = raw action k steps ago
+        self.delay = z(N, dt=torch.long)
+        self.dr = z(N)  # each episode's dr_scale (obs noise uses it, as RealEarthEnv does)
+        self.step_count = z(N, dt=torch.long)
+        self.gait_phase = z(N)
+        self.prev_act = z(N, self.n_roles, dt=torch.float32)
+        self.cmd = z(N, 3)
+        self.cmd_timer = z(N, dt=torch.long)
+        self.push_timer = z(N, dt=torch.long)
+        self.push_mps = z(N)
+        self.gyro_bias = z(N, 3)
+        self.ep_ret = z(N)
+        self.ep_len = z(N, dt=torch.long)
+        rw = self.env_def["reward"]["reference_weights"]
+        self.core_terms = list(self.env_def["reward"]["core_terms"].keys())
+        self.w = {k: float(rw[k]) for k in self.core_terms}
+        self.ns = self.env_def["obs_noise_min_std"]
+        self.wall_physics = 0.0
+        self.env_steps = 0
+
+    # ------------------------------------------------------------------------------------------------ helpers
+    def _u(self, lo, hi, *shape):
+        return lo + (hi - lo) * torch_rand(self, *shape)
+
+    def info(self) -> dict:
+        """The backend block of the training card."""
+        torch = self.torch
+        v = backend_versions()
+        return {"name": "warp", "mujoco": v["mujoco"], "mujoco_warp": v["mujoco-warp"], "warp": v["warp-lang"],
+                "torch": v["torch"], "gpu": torch.cuda.get_device_name(self.dev), "worlds": self.N,
+                "nconmax_per_world": self.nconmax, "njmax_per_world": self.njmax,
+                "slope": "tilted gravity per world (as RealEarthEnv and the eval), true-gravity IMU"}
+
+    def overflow(self) -> dict:
+        """Contact/constraint use vs the buffers (MuJoCo Warp drops what does not fit)."""
+        nacon = int(self.dw.nacon.numpy()[0])
+        nefc = self.wp.to_torch(self.dw.nefc)
+        return {"contacts_total": nacon, "contacts_cap": int(self.dw.naconmax),
+                "max_constraints_per_world": int(nefc.max()), "njmax": self.njmax}
+
+    def check(self) -> dict:
+        """Raise if the contact or constraint buffers overflowed (MuJoCo Warp would silently drop rows, i.e. wrong
+        physics); the trainer calls this once per iteration. Returns the use."""
+        use = self.overflow()
+        if use["contacts_total"] > use["contacts_cap"] or use["max_constraints_per_world"] > self.njmax:
+            raise SystemExit(f"MuJoCo Warp buffers overflowed: {use}; raise --warp-nconmax / --warp-njmax")
+        return use
+
+    # ------------------------------------------------------------------------------------------------ R37 + R36 reset
+    def _reset(self, ids, dr_scale: float) -> None:
+        torch = self.torch
+        k = int(ids.numel())
+        if k == 0:
+            return
+        dr_scale = float(min(1.0, max(0.0, dr_scale)))
+        dr = self.env_def["randomisation_min"]
+        dev = self.dev
+        self.dr[ids] = dr_scale
+
+        def strength():
+            """Per world: 0 (factor off this episode) or a stage-scaled strength in [FACTOR_MIN_STRENGTH, 1]."""
+            on = torch_rand(self, k) < FACTOR_ON_PROB
+            s = self._u(FACTOR_MIN_STRENGTH, 1.0, k) * dr_scale
+            return torch.where(on, s, torch.zeros_like(s))
+
+        def two_sided(key, nominal):
+            s = strength()
+            edge = torch.where(torch_rand(self, k) < 0.5, float(dr[key][0]), float(dr[key][1])).double()
+            return nominal + (edge - nominal) * s
+
+        fric = self.base_fric.expand(k, -1, -1).clone()
+        mass = self.base_mass.expand(k, -1).clone()
+        frange = self.base_frange.expand(k, -1, -1).clone()
+        grav = self.base_grav.expand(k, -1).clone()
+        if dr_scale > 0.0:
+            fric[:, :, 0] = two_sided("floor_friction", 0.8)[:, None].to(fric.dtype)
+            mass = mass * two_sided("body_mass_scale", 1.0)[:, None].to(mass.dtype)
+            payload = two_sided("base_payload_kg", 0.0)
+            mass[:, 1] = torch.clamp(mass[:, 1].double() + payload, min=0.5).to(mass.dtype)
+            frange = frange * two_sided("motor_strength_scale", 1.0)[:, None, None].to(frange.dtype)
+            slope = torch.deg2rad(float(dr["terrain_slope_max_deg"][1]) * strength())
+            hdg = self._u(-math.pi, math.pi, k)
+            g = abs(float(self.base_grav[2]))
+            tilted = torch.stack([g * torch.sin(slope) * torch.cos(hdg), g * torch.sin(slope) * torch.sin(hdg),
+                                  -g * torch.cos(slope)], -1).to(grav.dtype)
+            grav = torch.where((slope > 0.0)[:, None], tilted, grav)
+            lat_ms = float(dr["action_latency_ms"][1]) * strength()
+            delay = torch.round(lat_ms / (self.control_dt * 1000.0)).long().clamp(0, self.max_delay)
+            push = float(dr["push_max_mps"][1]) * strength()
+            gb = float(dr["imu_gyro_bias_rad_s"][1]) * strength()
+            gyro = (2.0 * torch_rand(self, k, 3) - 1.0) * gb[:, None]
+        else:
+            delay = torch.zeros(k, dtype=torch.long, device=dev)
+            push = torch.zeros(k, dtype=torch.float64, device=dev)
+            gyro = torch.zeros(k, 3, dtype=torch.float64, device=dev)
+        self.f_fric[ids] = fric
+        self.f_mass[ids] = mass
+        self.f_frange[ids] = frange
+        self.f_grav[ids] = grav
+        self.delay[ids] = delay
+        self.push_mps[ids] = push
+        self.gyro_bias[ids] = gyro
+
+        # mj_resetData + keyframe 0, joints at default + N(0, 0.03), at rest
+        qp = self.key_qpos.expand(k, -1).clone()
+        qp[:, self.reset_qadr] = self.reset_default + 0.03 * torch_randn(self, k, self.reset_qadr.numel())
+        self.qpos[ids] = qp.to(self.qpos.dtype)
+        self.qvel[ids] = self.key_qvel.to(self.qvel.dtype)
+        self.qacc_ws[ids] = 0.0
+        self.ctrl[ids] = self.key_ctrl.to(self.ctrl.dtype)
+
+        self.step_count[ids] = 0
+        self.gait_phase[ids] = 0.0
+        self.prev_act[ids] = 0.0
+        self.hist[:, ids] = 0.0
+        self._sample_cmd(ids)
+        self.push_timer[ids] = torch.round(self._u(4.0, 10.0, k) / self.control_dt).long()
+        self.ep_ret[ids] = 0.0
+        self.ep_len[ids] = 0
+
+    def _sample_cmd(self, ids) -> None:
+        torch = self.torch
+        k = int(ids.numel())
+        if k == 0:
+            return
+        if self.skill == "stand":
+            self.cmd[ids] = 0.0
+        else:
+            self.cmd[ids] = torch.stack([self._u(-0.4, 0.8, k), self._u(-0.3, 0.3, k), self._u(-0.5, 0.5, k)], -1)
+        lo, hi = self.env_def["env"]["command_resample_s"]
+        self.cmd_timer[ids] = torch.round(self._u(float(lo), float(hi), k) / self.control_dt).long()
+
+    # ------------------------------------------------------------------------------------------------ observation
+    def build_obs(self, qpos, qvel, gravity, prev_act, cmd, gait_phase, gyro_bias=None, noise_std=None):
+        """The 131 floats per world (role_obs.RoleObs.build + true-gravity projected_gravity), float32. noise_std: per
+        world dr_scale for the observation noise (None = clean)."""
+        torch = self.torch
+        B = qpos.shape[0]
+        qpos = qpos.double()
+        qvel = qvel.double()
+        jp = qpos[:, self.obs_qadr]
+        jv = qvel[:, self.obs_vadr]
+        quat = qpos[:, 3:7]
+        angvel = qvel[:, 3:6]
+        if gyro_bias is not None:
+            angvel = angvel + gyro_bias
+        ns = self.ns
+        if noise_std is not None:
+            s = noise_std.double()[:, None]
+            jp = jp + torch_randn(self, *jp.shape) * (ns["joint_pos_rel"] * s)
+            jv = jv + torch_randn(self, *jv.shape) * (ns["joint_vel"] * s)
+            angvel = angvel + torch_randn(self, B, 3) * (ns["base_ang_vel"] * s)
+        on = self.obs_on
+        cmd = cmd.double()
+        moved = (cmd.norm(dim=-1) >= 0.1).double()[:, None]
+        ph = 2 * math.pi * gait_phase.double()
+        g = gravity_in_body(quat, gravity.double())
+        if noise_std is not None:
+            g = g + torch_randn(self, B, 3) * (ns["projected_gravity"] * s)
+        blocks = {
+            "joint_pos_rel": (jp - self.obs_default) * on,
+            "joint_vel": jv * on * self.slots["joint_vel"][2],
+            "prev_action": prev_act.double() * on,
+            "base_ang_vel": angvel * self.slots["base_ang_vel"][2],
+            "projected_gravity": g,
+            "velocity_commands": cmd,
+            "gait_phase": torch.stack([torch.sin(ph), torch.cos(ph)], -1) * moved,
+            "role_mask": self.role_mask_f32.expand(B, -1),
+            "morphology_onehot": self.onehot.expand(B, -1),
+        }
+        out = torch.zeros(B, self.n_obs, dtype=torch.float32, device=self.dev)
+        for name, v in blocks.items():
+            st, sz, _ = self.slots[name]
+            out[:, st:st + sz] = v.to(torch.float32)
+        return out
+
+    def privileged(self, qpos=None, qvel=None):
+        """RealEarthEnv.privileged, batched: true gravity and base velocity in the body frame, height above home,
+        friction, latency (policy steps), motor strength - 1, 0.25 x payload."""
+        torch = self.torch
+        qpos = (self.qpos if qpos is None else qpos).double()
+        qvel = (self.qvel if qvel is None else qvel).double()
+        quat = qpos[:, 3:7]
+        g_body = gravity_in_body(quat, self.f_grav.double())
+        v_body = (quat_to_mat(quat).transpose(-1, -2) @ qvel[:, 0:3].unsqueeze(-1)).squeeze(-1)
+        strength = self.f_frange[:, 0, 1].double() / float(self.base_frange[0, 1])
+        payload = self.f_mass[:, 1].double() - float(self.base_mass[1])
+        extra = torch.cat([g_body, v_body, (qpos[:, 2] - self.home_z)[:, None], self.f_fric[:, 0, 0:1].double(),
+                           self.delay.double()[:, None], (strength - 1.0)[:, None], 0.25 * payload[:, None]], -1)
+        return extra.float()
+
+    def _full_obs(self):
+        # The noise std is each episode's dr_scale times the envelope's: exactly 0 (and the gyro bias 0) at dr_scale 0,
+        # as in RealEarthEnv._obs.
+        obs = self.build_obs(self.qpos, self.qvel, self.f_grav, self.prev_act, self.cmd, self.gait_phase,
+                             gyro_bias=self.gyro_bias, noise_std=self.dr)
+        return self.torch.cat([obs, self.privileged()], -1)
+
+    # ------------------------------------------------------------------------------------------------ pool API
+    def reset(self, dr_scale: float) -> np.ndarray:
+        torch = self.torch
+        self._reset(torch.arange(self.N, device=self.dev), dr_scale)
+        return self._full_obs().cpu().numpy()
+
+    def physics(self) -> None:
+        """One control step of physics: `decimation` captured MuJoCo Warp steps with the ctrl already set."""
+        for _ in range(self.decimation):
+            self.wp.capture_launch(self._graph)
+
+    def apply_action(self, acts):
+        """Latency line, R7 action map, ctrl. Returns (raw action float32, previous raw action)."""
+        torch = self.torch
+        act = torch.as_tensor(acts, dtype=torch.float32, device=self.dev).reshape(self.N, self.n_roles)
+        prev = self.prev_act
+        self.hist = torch.roll(self.hist, 1, 0)
+        self.hist[0] = act
+        applied = self.hist[self.delay, torch.arange(self.N, device=self.dev)]
+        self.prev_act = act
+        ri = self.act_ri
+        a = applied[:, ri].double().clamp(self.clip_lo, self.clip_hi)
+        q_star = torch.clamp(self.default[ri] + a * self.scale[ri], self.soft_lo[ri], self.soft_hi[ri])
+        self.ctrl[:, self.act_ai] = torch.where(self.act_on, q_star, self.default[ri]).to(self.ctrl.dtype)
+        return act, prev
+
+    def _push(self) -> None:
+        torch = self.torch
+        self.push_timer -= 1
+        hit = (self.push_mps > 0.0) & (self.push_timer <= 0)
+        ids = hit.nonzero().squeeze(-1)
+        k = int(ids.numel())
+        if k == 0:
+            return
+        ang = self._u(-math.pi, math.pi, k)
+        p = self.push_mps[ids]
+        self.qvel[ids, 0] += (p * torch.cos(ang)).to(self.qvel.dtype)
+        self.qvel[ids, 1] += (p * torch.sin(ang)).to(self.qvel.dtype)
+        self.push_timer[ids] = torch.round(self._u(4.0, 10.0, k) / self.control_dt).long()
+
+    def outcome(self, act, prev):
+        """R36 terminated/truncated and the R38 terms (dict of (N,) float64), from the state after the physics."""
+        torch = self.torch
+        qpos, qvel = self.qpos.double(), self.qvel.double()
+        gz = gravity_in_body(qpos[:, 3:7], self.f_grav.double())[:, 2]
+        finite = torch.isfinite(qpos).all(-1)
+        terminated = (qpos[:, 2] < self.fall_h) | (gz.abs() < self.fall_gz) | ~finite
+        truncated = ~terminated & (self.step_count >= self.max_steps)
+        w = self.w
+        vx, vy, wx, wy, wz = qvel[:, 0], qvel[:, 1], qvel[:, 3], qvel[:, 4], qvel[:, 5]
+        lin_err2 = (self.cmd[:, 0] - vx) ** 2 + (self.cmd[:, 1] - vy) ** 2
+        ang_err2 = (self.cmd[:, 2] - wz) ** 2
+        force = self.act_force.double()
+        q = qpos[:, self.q_adr]
+        over = ((q < self.soft_lo[self.q_ri]) | (q > self.soft_hi[self.q_ri])).double().sum(-1)
+        term_f = terminated.double()
+        actd, prevd = act.double(), prev.double()
+        terms = {
+            "alive": w["alive"] * (1.0 - term_f),
+            "track_lin_vel_xy": w["track_lin_vel_xy"] * torch.exp(-lin_err2 / 0.25),
+            "track_ang_vel_z": w["track_ang_vel_z"] * torch.exp(-ang_err2 / 0.25),
+            "upright": w["upright"] * (-gz).clamp(0.0, 1.0),
+            "ang_vel_xy": w["ang_vel_xy"] * (wx * wx + wy * wy),
+            "action_l2": w["action_l2"] * (actd * actd).sum(-1),
+            "action_rate": w["action_rate"] * ((actd - prevd) ** 2).sum(-1),
+            "torque_l2": w["torque_l2"] * (force * force).sum(-1),
+            "joint_limit": w["joint_limit"] * over,
+            "fall": w["fall"] * term_f,
+        }
+        frac = force.abs() / self.f_frange[:, :, 1].double().abs().clamp_min(1e-6)
+        sat = ((frac - TORQUE_SOFT_FRAC) / (1.0 - TORQUE_SOFT_FRAC)).clamp_min(0.0)
+        to_stop = torch.minimum(self.hard_hi[self.q_ri] - q, q - self.hard_lo[self.q_ri])
+        stop = ((STOP_MARGIN_RAD - to_stop) / STOP_MARGIN_RAD).clamp_min(0.0)
+        terms["task_torque_sat"] = TASK_WEIGHTS["task_torque_sat"] * (sat * sat).sum(-1)
+        terms["task_joint_stop"] = TASK_WEIGHTS["task_joint_stop"] * (stop * stop).sum(-1)
+        # A world whose state went non-finite ends as a fall; its other terms count 0 (the CPU env would return NaN
+        # and poison the batch; on the GPU one world must not).
+        for name in terms:
+            if name != "fall":
+                terms[name] = torch.where(finite, terms[name], torch.zeros_like(terms[name]))
+        return terminated, truncated, terms
+
+    def step(self, acts, dr_scale: float):
+        """unite_train._step_envs for the whole batch: (next_obs, rewards, falls_flags, n_falls, term_sums,
+        finished_returns, finished_lengths_s, timeout_flags); next_obs rows = 131 obs + N_PRIV extras."""
+        torch = self.torch
+        t0 = time.perf_counter()
+        act, prev = self.apply_action(acts)
+        self._push()
+        self.physics()
+        self.step_count += 1
+        self.gait_phase = (self.gait_phase + self.control_dt / GAIT_PERIOD_S) % 1.0
+        self.cmd_timer -= 1
+        self._sample_cmd((self.cmd_timer <= 0).nonzero().squeeze(-1))
+
+        terminated, truncated, terms = self.outcome(act, prev)
+        names = list(terms)
+        stacked = torch.stack([terms[k] for k in names], -1)
+        rew = stacked.sum(-1)
+        self.ep_ret += rew
+        self.ep_len += 1
+        done = terminated | truncated
+        ids = done.nonzero().squeeze(-1)
+        done_rets = self.ep_ret[ids].cpu().tolist()
+        done_lens = (self.ep_len[ids].double() * self.control_dt).cpu().tolist()
+        self._reset(ids, dr_scale)
+        obs = self._full_obs()
+        sums = stacked.sum(0).cpu().tolist()
+        out = (obs.cpu().numpy(), rew.float().cpu().numpy(), terminated.float().cpu().numpy(),
+               int(terminated.sum()), dict(zip(names, sums, strict=True)), done_rets, done_lens,
+               truncated.float().cpu().numpy())
+        self.wall_physics += time.perf_counter() - t0
+        self.env_steps += self.N
+        return out
+
+    def close(self) -> None:
+        pass
+
+
+def torch_rand(pool, *shape):
+    return pool.torch.rand(*shape, generator=pool.gen, device=pool.dev, dtype=pool.torch.float64)
+
+
+def torch_randn(pool, *shape):
+    return pool.torch.randn(*shape, generator=pool.gen, device=pool.dev, dtype=pool.torch.float64)
+
+
+# ---------------------------------------------------------------------------------------------------- checks
+def obs_parity(creature: str = "unitree_r1_a5", n: int = 64, seed: int = 0) -> dict:
+    """GPU obs + critic extras vs RealEarthEnv._obs/privileged on identical random states (tilted gravity, latency,
+    payload, strength and friction included), and the GPU builder vs the creature's golden_role_obs.npz."""
+    import json
+    from collections import deque
+
+    import mujoco
+    import role_obs as RO
+    import torch
+    import unite_train as UT
+
+    pool = WarpEnvPool(creature, "walk", seed, n)
+    env = UT.RealEarthEnv(creature, "walk", seed=seed)
+    rng = np.random.default_rng(seed)
+    m = env.m
+    want, want_p, rows = [], [], []
+    for _ in range(n):
+        env.reset(0.0)  # dr_scale 0: RealEarthEnv adds no observation noise
+        d = env.d
+        d.qpos[0:3] += rng.normal(0, 0.1, 3)
+        q = rng.normal(size=4)
+        d.qpos[3:7] = q / np.linalg.norm(q)
+        for j in range(1, m.njnt):
+            lo, hi = m.jnt_range[j]
+            d.qpos[m.jnt_qposadr[j]] = rng.uniform(lo, hi) if hi > lo else rng.normal(0, 0.5)
+        d.qvel[:] = rng.normal(0, 1.0, m.nv)
+        rad, hdg = math.radians(rng.uniform(0, 8)), rng.uniform(-math.pi, math.pi)
+        m.opt.gravity[:] = [9.81 * math.sin(rad) * math.cos(hdg), 9.81 * math.sin(rad) * math.sin(hdg),
+                            -9.81 * math.cos(rad)]
+        m.geom_friction[:, 0] = rng.uniform(0.3, 1.5)
+        m.body_mass[1] = env.base_mass[1] + rng.uniform(-1, 3)
+        m.actuator_forcerange[:] = env.base_forcerange * rng.uniform(0.8, 1.0)
+        delay = int(rng.integers(0, 2))
+        env.act_queue = deque([env.prev_act] * (delay + 1), maxlen=delay + 1)
+        env.prev_act = rng.uniform(-1, 1, len(env.jm["roles"])).astype(np.float32)
+        env.cmd = rng.uniform(-1, 1, 3) * (rng.random() < 0.8)
+        env.gait_phase = float(rng.random())
+        mujoco.mj_forward(m, d)
+        want.append(env._obs())
+        want_p.append(env.privileged())
+        rows.append(dict(qpos=d.qpos.copy(), qvel=d.qvel.copy(), grav=m.opt.gravity.copy(),
+                         fric=m.geom_friction.copy(), mass=m.body_mass.copy(), frange=m.actuator_forcerange.copy(),
+                         delay=delay, prev=env.prev_act.copy(), cmd=np.asarray(env.cmd, dtype=np.float64),
+                         phase=env.gait_phase))
+    T_ = lambda k, dt=torch.float64: torch.as_tensor(np.stack([r[k] for r in rows]), dtype=dt, device=pool.dev)  # noqa
+    qpos, qvel, grav = T_("qpos"), T_("qvel"), T_("grav")
+    pool.f_fric[:] = T_("fric", pool.f_fric.dtype)
+    pool.f_mass[:] = T_("mass", pool.f_mass.dtype)
+    pool.f_frange[:] = T_("frange", pool.f_frange.dtype)
+    pool.f_grav[:] = grav.to(pool.f_grav.dtype)
+    pool.delay[:] = torch.as_tensor([r["delay"] for r in rows], device=pool.dev)
+    got = pool.build_obs(qpos, qvel, grav, T_("prev", torch.float32), T_("cmd"),
+                         torch.as_tensor([r["phase"] for r in rows], dtype=torch.float64, device=pool.dev))
+    got_p = pool.privileged(qpos, qvel)
+    obs_diff = float(np.abs(got.cpu().numpy() - np.stack(want)).max())
+    # the critic extras: float32 model fields on the GPU, so compare at float32 resolution
+    priv_diff = float(np.abs(got_p.cpu().numpy() - np.stack(want_p)).max())
+
+    # the shared goldens: the GPU builder on the stored inputs (world -z gravity, as role_obs.py writes them)
+    c = json.loads((L.CREATURES / creature / "contract.json").read_text(encoding="utf-8"))
+    z = np.load(L.CREATURES / creature / RO.GOLDEN_NAME)
+    jm = pool.jm
+    G = len(z["obs"])
+    gq = np.zeros((G, m.nq))
+    gv = np.zeros((G, m.nv))
+    for i in range(G):
+        jp, jv = json.loads(z["joint_pos_json"][i]), json.loads(z["joint_vel_json"][i])
+        for ri, jn in jm["jnt"].items():
+            gq[i, jm["qpos"][ri]] = jp.get(jn, 0.0)
+            gv[i, jm["qvel"][ri]] = jv.get(jn, 0.0)
+        gq[i, 3:7] = z["pelvis_quat"][i]
+        gv[i, 3:6] = z["pelvis_angvel"][i]
+    f = lambda a, dt=torch.float64: torch.as_tensor(np.asarray(a), dtype=dt, device=pool.dev)  # noqa: E731
+    gold = pool.build_obs(f(gq), f(gv), f(np.tile([0.0, 0.0, -9.81], (G, 1))), f(z["prev_action"], torch.float32),
+                          f(z["command"]), f(z["gait_phase"]))
+    golden_diff = float(np.abs(gold.cpu().numpy() - z["obs"]).max())
+    _ = c
+    return {"creature": creature, "states": n, "obs_max_abs_diff": obs_diff, "priv_max_abs_diff": priv_diff,
+            "golden_states": G, "golden_max_abs_diff": golden_diff}
+
+
+def physics_parity(creature: str = "unitree_r1_a5", n: int = 8, steps: int = 25, seed: int = 1) -> dict:
+    """The same reset states, the same per-world R37 draws and the same actions on CPU MuJoCo (RealEarthEnv.step) and
+    on the GPU pool: per control step, the largest |qpos| difference and the reward difference. World 0 is nominal
+    Earth; the others get a tilted gravity (slope up to 8 deg), friction, body mass scale, payload and motor strength
+    drawn from the envelope, written into both, so the check covers MuJoCo Warp's per-world model fields."""
+    import torch
+    import unite_train as UT
+
+    pool = WarpEnvPool(creature, "stand", seed, n)
+    pool.reset(0.0)
+    envs = [UT.RealEarthEnv(creature, "stand", seed=seed + i) for i in range(n)]
+    rng = np.random.default_rng(seed)
+    dr = pool.env_def["randomisation_min"]
+    for i, e in enumerate(envs):
+        e.reset(0.0)
+        if i > 0:
+            rad, hdg = math.radians(rng.uniform(2.0, dr["terrain_slope_max_deg"][1])), rng.uniform(-math.pi, math.pi)
+            e.m.opt.gravity[:] = [9.81 * math.sin(rad) * math.cos(hdg), 9.81 * math.sin(rad) * math.sin(hdg),
+                                  -9.81 * math.cos(rad)]
+            e.m.geom_friction[:, 0] = rng.uniform(*dr["floor_friction"])
+            e.m.body_mass[:] = e.base_mass * rng.uniform(*dr["body_mass_scale"])
+            e.m.body_mass[1] = max(0.5, e.m.body_mass[1] + rng.uniform(*dr["base_payload_kg"]))
+            e.m.actuator_forcerange[:] = e.base_forcerange * rng.uniform(*dr["motor_strength_scale"])
+        f = lambda x, like: torch.as_tensor(np.asarray(x), dtype=like.dtype, device=pool.dev)  # noqa: E731
+        pool.f_grav[i] = f(e.m.opt.gravity, pool.f_grav)
+        pool.f_fric[i] = f(e.m.geom_friction, pool.f_fric)
+        pool.f_mass[i] = f(e.m.body_mass, pool.f_mass)
+        pool.f_frange[i] = f(e.m.actuator_forcerange, pool.f_frange)
+        e.d.qpos[:] = pool.qpos[i].double().cpu().numpy()
+        e.d.qvel[:] = 0.0
+        e.push_timer = 10 ** 9
+    pool.push_timer[:] = 10 ** 9
+    worst_q, worst_r = [], []
+    for _ in range(steps):
+        a = rng.normal(0, 0.3, (n, pool.n_roles)).astype(np.float32)
+        _o, r_gpu, *_ = pool.step(a, 0.0)
+        r_cpu = np.array([e.step(a[i])[1] for i, e in enumerate(envs)])
+        q_cpu = np.stack([e.d.qpos for e in envs])
+        q_gpu = pool.qpos.double().cpu().numpy()
+        worst_q.append(float(np.abs(q_cpu - q_gpu).max()))
+        worst_r.append(float(np.abs(r_cpu - r_gpu).max()))
+    _ = torch
+    return {"creature": creature, "worlds": n, "control_steps": steps,
+            "qpos_max_abs_diff_step1": worst_q[0], "qpos_max_abs_diff_last": worst_q[-1],
+            "reward_max_abs_diff_step1": worst_r[0], "reward_max_abs_diff_last": worst_r[-1]}
+
+
+def benchmark(creature: str = "unitree_r1_a5", skill: str = "stand", worlds: int = 4096, steps: int = 200,
+              dr_scale: float = 1.0, nconmax: int = NCONMAX_PER_WORLD, njmax: int = NJMAX_PER_WORLD) -> dict:
+    """Env steps/s of the pool alone (random small actions, resets included), plus the buffer use."""
+    pool = WarpEnvPool(creature, skill, 0, worlds, nconmax=nconmax, njmax=njmax)
+    pool.reset(dr_scale)
+    rng = np.random.default_rng(0)
+    a = rng.normal(0, 0.2, (worlds, pool.n_roles)).astype(np.float32)
+    for _ in range(10):
+        pool.step(a, dr_scale)
+    pool.torch.cuda.synchronize()
+    t0 = time.perf_counter()
+    for _ in range(steps):
+        pool.step(a, dr_scale)
+    pool.torch.cuda.synchronize()
+    dt = time.perf_counter() - t0
+    return {"creature": creature, "worlds": worlds, "env_steps_per_s": round(worlds * steps / dt, 1),
+            "physics_steps_per_s": round(worlds * steps * pool.decimation / dt, 1), **pool.overflow(), **pool.info()}
+
+
+if __name__ == "__main__":
+    import argparse
+    import json as _json
+
+    ap = argparse.ArgumentParser(description="UNITE Warp env checks")
+    ap.add_argument("--creature", default="unitree_r1_a5")
+    ap.add_argument("--parity", action="store_true", help="obs/critic/golden parity and one-step physics parity")
+    ap.add_argument("--bench", action="store_true", help="env steps/s of the pool alone")
+    ap.add_argument("--worlds", type=int, default=4096)
+    ap.add_argument("--nconmax", type=int, default=NCONMAX_PER_WORLD)
+    ap.add_argument("--njmax", type=int, default=NJMAX_PER_WORLD)
+    a = ap.parse_args()
+    if a.parity:
+        print(_json.dumps(obs_parity(a.creature), indent=2))
+        print(_json.dumps(physics_parity(a.creature), indent=2))
+    if a.bench:
+        print(_json.dumps(benchmark(a.creature, worlds=a.worlds, nconmax=a.nconmax, njmax=a.njmax), indent=2))

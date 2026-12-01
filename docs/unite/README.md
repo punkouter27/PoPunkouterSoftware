@@ -300,6 +300,7 @@ URLab or a MuJoCo version today.
 | [`tools/verify_policy.py`](./tools/verify_policy.py) | **the export guard and sidecar writer (R10/R11)** — `--check` aborts on a non-conforming policy, `--write` writes the sidecar, `--verify-sidecar` does the runtime check, `--selftest` tests itself |
 | [`tools/emit_contract.py`](./tools/emit_contract.py) + [`contracts-lock.schema.json`](./contracts-lock.schema.json) | **the code & lockfile generator** (R26): emits canonical `contracts.lock.json` (`lock_version: 2`) and zero-allocation runtimes for Python, UE5 C++ and Browser JS (`--check`, `--selftest`); its Unity C# target is unused, since Unity apps do not use UNITE |
 | [`tools/unite_train.py`](./tools/unite_train.py) | **the reference R35–R42 PPO trainer**: 3-stage real-Earth curriculum, R38 rewards + `--task-reward`, `.pt` checkpoints + `--resume-from` fine-tuning, ONNX export + card + sidecar guard |
+| [`tools/unite_warp_env.py`](./tools/unite_warp_env.py) | **the GPU env** behind `unite_train.py --backend warp`: `RealEarthEnv` batched on MuJoCo Warp 4.1.0 (same obs, actions, rewards, randomisation, curriculum; `--parity`, `--bench`) |
 | [`tools/unite_eval.py`](./tools/unite_eval.py) | **the certified 10-corner evaluator** (R40/R41): evaluates exported `.onnx` across all 10 envelope corners and stamps `<policy>.training.json` |
 | [`tools/adopt_creature.py`](./tools/adopt_creature.py) | **adopt a creature into an app repo** (R26/R27): run inside that repo; merges the creature into its `contracts.lock.json` and generates the runtime (`--lang py js cs cpp`); copies no UNITE file; `--check` is the CI drift guard |
 | [`tools/render_brain.py`](./tools/render_brain.py) | **film a creature or a brain**: turntable GIF of the body, or 6 s of a brain on nominal Earth (deterministic reset) plus `--ref`, the qpos trajectory a live player must reproduce |
@@ -322,6 +323,38 @@ uv run docs\unite\tools\unite.py validate               # every contract against
 ```
 
 The old per-tool commands (`uv run docs\unite\tools\build_creatures.py --check`, ...) still work.
+
+### Training on the GPU (MuJoCo Warp)
+
+`unite_train.py --backend warp` trains any creature and skill on an NVIDIA GPU with MuJoCo Warp 4.1.0, the GPU build
+of the contract's MuJoCo 4.1.0 (UNITE v2.0, R46). Only the env pool changes: `tools/unite_warp_env.py` runs
+`RealEarthEnv` for 4096 worlds at once (the default `--num-envs` on warp, with `--steps 24`). The PPO, curriculum,
+factor gating, checkpoints, STOP/continue/export, ONNX, card, sidecar and the CPU 10-corner eval are the same code.
+The card records the backend (`trainer.backend`: MuJoCo Warp version, GPU, worlds, steps/s).
+
+```powershell
+cd docs\unite\tools
+uv run --no-project --python 3.12 --with mujoco==4.1.0 --with mujoco-warp==4.1.0 --with warp-lang==1.19.0 `
+    --with numpy==2.5.5 --with onnx==1.23.2 --with onnxruntime==1.32.0 --with torch==2.14.1+cu130 `
+    --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match `
+    python unite_train.py --backend warp --creature unitree_r1_a5 --skill stand --iters 400 --out runs\r1_stand_gpu
+# same flags with: --backend warp --selftest   (obs parity, GPU smoke run, stop/continue/export)
+```
+
+- **Slope means the same as on the CPU and in the eval:** gravity tilted per world over the flat floor, with the IMU
+  (projected gravity), the upright reward and the fall check reading the true gravity.
+- **Parity** (`--selftest`): the GPU observation equals `RealEarthEnv`'s exactly on random states with tilted gravity,
+  and matches every golden to 2e-7 (all six creatures). One control step of physics, with per-world tilted gravity,
+  friction, mass, payload and motor strength, matches CPU MuJoCo to under 1e-4 m in `qpos` for R1, go2 and the
+  streetball humanoid. For g1, grandma and matthew, the contract caps the solver at 1–3 iterations, and the
+  unconverged result differs by 1–10 mm. MuJoCo Warp runs in float32 with a solver tolerance of at least 1e-6, so
+  longer rollouts drift apart chaotically.
+- **Speed on the owner's laptop (RTX 5070 Ti Laptop, R1 stand):** with the GPU cool, the env alone runs about 50k env
+  steps/s at 4096 worlds (about 70k at 8192), and training runs about 40k. The CPU path (`--cpu --workers 8`) trains at
+  about 2.5k. The laptop GPU throttles on heat (88 °C, SW thermal slowdown), and then training falls to about 10k
+  steps/s.
+- `--task-reward` plugins are CPU only. The contact and constraint buffers (`--warp-nconmax 64`, `--warp-njmax 512`
+  per world) are checked every iteration, and the run stops if they overflow.
 
 ---
 

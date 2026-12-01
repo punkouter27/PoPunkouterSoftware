@@ -18,6 +18,8 @@ One contract-driven trainer for ANY UNITE creature, implementing:
     `--out` stops after the current iteration (checkpoint saved, `stopped.json` written, no export), and
     `--continue-from <run>/checkpoint.pt` resumes the same schedule with the env-step count carried over
   - Plain MLP ONNX export (opset 17, no normalisation in graph, R9) with ORT vs Torch parity check (R12)
+  - Two env backends with the same env semantics: `--backend cpu` (default; MuJoCo 4.1.0, `--workers` processes) and
+    `--backend warp` (MuJoCo Warp 4.1.0 on one NVIDIA GPU, unite_warp_env.py); the card records which (trainer.backend)
   - Certified 10-corner evaluation (`unite_eval.py`, R40), R39 training card, and R10/R11 sidecar guard
 
     # Fast smoke test (verifies full pipeline: train -> checkpoint -> ONNX -> eval -> card -> sidecar)
@@ -28,6 +30,15 @@ One contract-driven trainer for ANY UNITE creature, implementing:
     # the policy are the same as with --workers 1, only faster.
     python unite_train.py --creature unitree_r1_a5 --skill stand --iters 3910 --num-envs 40 --steps 64 --cpu \\
         --workers 8 --out runs/r1_stand_v1
+
+    # The same run on an NVIDIA GPU: --backend warp steps 4096 worlds of the same env (unite_warp_env.py) on MuJoCo
+    # Warp 4.1.0 (UNITE v2.0); the PPO, curriculum, checkpoints, export, card and CPU 10-corner eval are unchanged.
+    # Defaults on warp: --num-envs 4096 --steps 24 (98,304 env steps per iteration). Needs mujoco-warp and CUDA torch:
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with mujoco-warp==4.1.0 --with warp-lang==1.19.0 \\
+        --with numpy==2.5.5 --with onnx==1.23.2 --with onnxruntime==1.32.0 --with torch==2.14.1+cu130 \\
+        --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match \\
+        python unite_train.py --backend warp --creature unitree_r1_a5 --skill stand --iters 400 --out runs/r1_stand_gpu
+    # (--backend warp --selftest: obs parity vs RealEarthEnv and the goldens, a GPU smoke run, stop/continue/export)
 
     # Stop a run (Ctrl+C, or create runs/r1_walk_a/STOP), then continue it in a new folder
     python unite_train.py --creature unitree_r1_a5 --skill walk --continue-from runs/r1_walk_a/checkpoint.pt \\
@@ -581,7 +592,13 @@ def train(args) -> int:
         flush=True,
     )
 
-    device = torch.device("cuda" if (torch.cuda.is_available() and not args.cpu) else "cpu")
+    backend = getattr(args, "backend", "cpu") or "cpu"
+    if backend == "warp":
+        if not torch.cuda.is_available():
+            raise SystemExit("--backend warp needs the CUDA build of torch and an NVIDIA GPU (see unite_warp_env.py)")
+        device = torch.device("cuda")  # the env lives on the GPU: the policy and the update go there too
+    else:
+        device = torch.device("cuda" if (torch.cuda.is_available() and not args.cpu) else "cpu")
     torch.manual_seed(args.seed)
     # The nets are small: a few threads are fastest, and more only fight the env workers for the cores. The count
     # does not depend on --workers, so the policy stays the same for any worker count.
@@ -643,14 +660,29 @@ def train(args) -> int:
 
     if export_only:
         last_stage = ckpt.get("curriculum_stage") or "nominal"
+        args.backend_info = ckpt.get("backend") or {"name": "cpu"}
         return _finish(args, c, env_def, model, opt, opt_v, n_obs, out, device, parent_sha, last_stage,
                        carried_steps, start_iter, int(args.steps), time.time())
 
-    workers = (os.cpu_count() or 1) if args.workers <= 0 else args.workers
-    pool = _EnvPool(args.creature, args.skill, args.seed, args.num_envs, args.task_reward, workers)
+    if backend == "warp":
+        import unite_warp_env as W
+
+        # the GPU env is RealEarthEnv batched: it must use this trainer's constants, not a copy that drifted
+        assert (W.N_PRIV, W.FACTOR_ON_PROB, W.FACTOR_MIN_STRENGTH, W.EPISODE_S, W.TASK_WEIGHTS) == (
+            N_PRIV, FACTOR_ON_PROB, FACTOR_MIN_STRENGTH, RealEarthEnv.episode_s, TASK_WEIGHTS)
+        assert (W.TORQUE_SOFT_FRAC, W.STOP_MARGIN_RAD) == (TORQUE_SOFT_FRAC, STOP_MARGIN_RAD)
+        pool = W.WarpEnvPool(args.creature, args.skill, args.seed, args.num_envs, task_reward=args.task_reward,
+                             nconmax=args.warp_nconmax, njmax=args.warp_njmax)
+        args.backend_info = pool.info()
+        print(f"[UNITE] backend warp: {args.num_envs} worlds on {args.backend_info['gpu']} "
+              f"(MuJoCo Warp {args.backend_info['mujoco_warp']})", flush=True)
+    else:
+        workers = (os.cpu_count() or 1) if args.workers <= 0 else args.workers
+        pool = _EnvPool(args.creature, args.skill, args.seed, args.num_envs, args.task_reward, workers)
+        args.backend_info = {"name": "cpu", "mujoco": c["physics"]["mujoco"], "workers": pool.workers}
+        if pool.workers > 1:
+            print(f"[UNITE] {args.num_envs} envs on {pool.workers} worker processes", flush=True)
     control_dt = float(c["physics"]["control_dt"])
-    if pool.workers > 1:
-        print(f"[UNITE] {args.num_envs} envs on {pool.workers} worker processes", flush=True)
 
     iters = schedule_iters or (3 if args.smoke else args.iters)
     if start_iter >= iters:
@@ -687,6 +719,8 @@ def train(args) -> int:
             "iter": it_done, "iters": iters, "env_steps": total_env_steps, "lr": lr_box["lr"],
             "parent_sha256": parent_sha, "curriculum_stage": last_stage,
             "num_envs": args.num_envs, "steps_per_env": steps_per_env,
+            "backend": {**args.backend_info, "steps_per_s": round((total_env_steps - carried_steps)
+                                                                  / max(1e-6, time.time() - t0), 1)},
         }, str(tmp_path))
         os.replace(tmp_path, path)
         return path
@@ -732,6 +766,9 @@ def train(args) -> int:
                 b_mu.append(mu.cpu().numpy())
                 obs_buf = next_obs
                 total_env_steps += args.num_envs
+
+            if backend == "warp":
+                pool.check()  # MuJoCo Warp drops contacts/constraints that do not fit: stop rather than train on it
 
             # GAE + PPO update
             with torch.no_grad():
@@ -853,6 +890,7 @@ def train(args) -> int:
                 _save_checkpoint(it)
 
     pool.close()
+    args.backend_info["steps_per_s"] = round((total_env_steps - carried_steps) / max(1e-6, time.time() - t0), 1)
 
     if stopped_at is not None:
         stopped = {
@@ -972,6 +1010,9 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
             },
             "network": {"kind": "mlp", "hidden": [256, 256, 128], "export": "deterministic_mean"},
             "hardware": f"{device} ({platform.machine()})",
+            # env backend: cpu (MuJoCo, --workers processes) or warp (MuJoCo Warp on one GPU); steps_per_s here is
+            # this session's training throughput (rollouts + updates, no eval)
+            "backend": getattr(args, "backend_info", None) or {"name": getattr(args, "backend", "cpu")},
             "wall_s": round(wall_total, 2),
             "mujoco": c["physics"]["mujoco"],
             "ort_vs_torch_max_abs_diff": max_diff,
@@ -1062,6 +1103,74 @@ def selftest() -> int:
     return 0
 
 
+def selftest_warp() -> int:
+    """--backend warp --selftest: obs/critic/golden parity of the GPU env against RealEarthEnv and role_obs (<= 1e-5),
+    one-step physics against CPU MuJoCo, then a tiny GPU run through the same pipeline as selftest(): train ->
+    checkpoint -> stop -> continue -> export a stopped run -> ONNX -> smoke 10-corner eval (CPU, unchanged) -> card
+    (backend recorded) -> sidecar."""
+    import unite_warp_env as W
+
+    par = W.obs_parity("unitree_r1_a5", n=64)
+    print(f"[warp selftest] obs parity: {json.dumps(par)}", flush=True)
+    assert par["obs_max_abs_diff"] <= 1e-5, par
+    assert par["priv_max_abs_diff"] <= 1e-5, par
+    assert par["golden_max_abs_diff"] <= 1e-5, par
+    phys = W.physics_parity("unitree_r1_a5", n=4, steps=1)
+    print(f"[warp selftest] one control step vs CPU MuJoCo: {json.dumps(phys)}", flush=True)
+    assert phys["qpos_max_abs_diff_step1"] < 1e-3 and phys["reward_max_abs_diff_step1"] < 1e-3, phys
+
+    with tempfile.TemporaryDirectory() as tmp:
+        ns = argparse.Namespace(
+            creature="unitree_r1_a5", skill="stand", app="UNITE", out=tmp,
+            iters=2, num_envs=256, steps=16, lr=1e-3, seed=0, workers=1, epochs=5, minibatches=4,
+            desired_kl=0.01, init_std=0.8, entropy_coef=0.005, critic_lr=1e-3, torch_threads=4,
+            resume_from=None, parent_sha=None, reset_optimizer=False,
+            task_reward=None, eval_episodes=1, smoke=True, cpu=False,
+            backend="warp", warp_nconmax=64, warp_njmax=512,
+        )
+        rc = train(ns)
+        if rc != 0:
+            return rc
+        out = Path(tmp)
+        for f in ("policy.onnx", "policy.json", "policy.training.json", "latest.pt", "checkpoint.pt", "train_log.csv",
+                  "eval.json"):
+            assert (out / f).is_file(), f
+        card = json.loads((out / "policy.training.json").read_text(encoding="utf-8"))
+        be = card["trainer"]["backend"]
+        assert be["name"] == "warp" and be["mujoco_warp"] and be["gpu"] and be["worlds"] == 256, be
+        assert be["steps_per_s"] > 0 and card["trainer"]["env_steps"] == 3 * 256 * 32, card["trainer"]
+        assert len(card["eval"]["corners"]) == 10
+        cols = (out / "train_log.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
+        want = ["iter", "env_steps", "wall_s", "mean_return", "mean_ep_len_s", "fall_rate",
+                *[f"r_{k}" for k in T.load_envelope()["reward"]["core_terms"]], "r_task_torque_sat",
+                "r_task_joint_stop", "lr", "kl", "loss_v", "action_std"]
+        assert cols == want, cols
+
+        part = out / "part1"
+        part.mkdir()
+        (part / "STOP").write_text("", encoding="utf-8")
+        rc = train(argparse.Namespace(**{**vars(ns), "out": str(part)}))
+        if rc != 0:
+            return rc
+        stopped = json.loads((part / "stopped.json").read_text(encoding="utf-8"))
+        assert stopped["iter"] == 1 and stopped["iters"] == 3, stopped
+        assert (part / "checkpoint.pt").is_file() and not (part / "policy.onnx").exists()
+        rc = train(argparse.Namespace(**{**vars(ns), "out": str(out / "part2"),
+                                         "continue_from": str(part / "checkpoint.pt")}))
+        if rc != 0:
+            return rc
+        card2 = json.loads((out / "part2" / "policy.training.json").read_text(encoding="utf-8"))
+        assert card2["trainer"]["env_steps"] == 3 * 256 * 32, card2["trainer"]["env_steps"]
+        rc = train(argparse.Namespace(**{**vars(ns), "out": str(part), "export_from": str(part / "checkpoint.pt")}))
+        if rc != 0:
+            return rc
+        card3 = json.loads((part / "policy.training.json").read_text(encoding="utf-8"))
+        assert card3["trainer"]["env_steps"] == 1 * 256 * 32 and card3["trainer"]["backend"]["name"] == "warp"
+    print("UNITE_TRAIN WARP SELFTEST OK (obs parity -> physics step -> GPU train -> ckpt -> stop -> continue -> "
+          "export stopped -> onnx -> 10-corner eval -> card -> sidecar)")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--selftest", action="store_true")
@@ -1070,8 +1179,8 @@ def main() -> int:
     ap.add_argument("--app", default="UNITE")
     ap.add_argument("--out", default="runs/unite_run")
     ap.add_argument("--iters", type=int, default=100)
-    ap.add_argument("--num-envs", type=int, default=40)
-    ap.add_argument("--steps", type=int, default=64)
+    ap.add_argument("--num-envs", type=int, default=None, help="envs (cpu, default 40) or GPU worlds (warp, 4096)")
+    ap.add_argument("--steps", type=int, default=None, help="rollout steps per env per iteration (cpu 64, warp 24)")
     ap.add_argument("--lr", type=float, default=1e-3, help="initial learning rate (then adapted to --desired-kl)")
     ap.add_argument("--critic-lr", type=float, default=1e-3)
     ap.add_argument("--torch-threads", type=int, default=4, help="torch CPU threads for the policy and the update")
@@ -1095,10 +1204,18 @@ def main() -> int:
     ap.add_argument("--cpu", action="store_true")
     ap.add_argument("--workers", type=int, default=1,
                     help="env worker processes (0 = one per CPU); the rollouts are identical for any count")
+    ap.add_argument("--backend", choices=["cpu", "warp"], default="cpu",
+                    help="cpu: MuJoCo 4.1.0 envs in --workers processes; warp: MuJoCo Warp 4.1.0 on one NVIDIA GPU "
+                         "(unite_warp_env.py, same env semantics; needs mujoco-warp and the CUDA build of torch)")
+    ap.add_argument("--warp-nconmax", type=int, default=64, help="warp: contacts per world")
+    ap.add_argument("--warp-njmax", type=int, default=512, help="warp: constraint rows per world")
     a = ap.parse_args()
+    gpu = a.backend == "warp"
+    a.num_envs = a.num_envs if a.num_envs is not None else (4096 if gpu else 40)
+    a.steps = a.steps if a.steps is not None else (24 if gpu else 64)
 
     if a.selftest:
-        return selftest()
+        return selftest_warp() if gpu else selftest()
     return train(a)
 
 
