@@ -137,7 +137,7 @@
     "sensor_noise",
     "slope"
    ],
-   "run_path": "PoBoxUnreal/training/models/footwork_r1_gpu10_dev/footwork_r1_gpu10_dev.json"
+   "run_path": "PoBoxUnreal/data/models/footwork_r1_gpu10_dev/footwork_r1_gpu10_dev.json"
   },
   {
    "name": "footwork_r1_gpu_dev",
@@ -173,7 +173,7 @@
     "sensor_noise",
     "slope"
    ],
-   "run_path": "PoBoxUnreal/training/models/footwork_r1_gpu_dev/footwork_r1_gpu_dev.json"
+   "run_path": "PoBoxUnreal/data/models/footwork_r1_gpu_dev/footwork_r1_gpu_dev.json"
   },
   {
    "name": "footwork_r1_smoke",
@@ -209,7 +209,7 @@
     "sensor_noise",
     "slope"
    ],
-   "run_path": "PoBoxUnreal/training/models/footwork_r1_smoke/footwork_r1_smoke.json"
+   "run_path": "PoBoxUnreal/data/models/footwork_r1_smoke/footwork_r1_smoke.json"
   },
   {
    "name": "stand_r1_gpu10_dev",
@@ -245,7 +245,7 @@
     "sensor_noise",
     "slope"
    ],
-   "run_path": "PoBoxUnreal/training/models/stand_r1_gpu10_dev/stand_r1_gpu10_dev.json"
+   "run_path": "PoBoxUnreal/data/models/stand_r1_gpu10_dev/stand_r1_gpu10_dev.json"
   },
   {
    "name": "stand_r1_gpu10b_dev",
@@ -281,7 +281,7 @@
     "sensor_noise",
     "slope"
    ],
-   "run_path": "PoBoxUnreal/training/models/stand_r1_gpu10b_dev/stand_r1_gpu10b_dev.json"
+   "run_path": "PoBoxUnreal/data/models/stand_r1_gpu10b_dev/stand_r1_gpu10b_dev.json"
   },
   {
    "name": "ppo-r1-edu-stand",
@@ -442,7 +442,7 @@
    "modified": "2026-11-30"
   },
   {
-   "path": "PoBoxUnreal/training/models/stand_r1_gpu10c_dev/stand_r1_gpu10c_dev.json",
+   "path": "PoBoxUnreal/data/models/stand_r1_gpu10c_dev/stand_r1_gpu10c_dev.json",
    "repo": "PoBoxUnreal",
    "name": "stand_r1_gpu10c_dev",
    "creature": "unitree_r1_a5",
@@ -469,7 +469,7 @@
    "modified": "2026-11-29"
   },
   {
-   "path": "PoBoxUnreal/training/models/stand_r1_gpu10b_dev/stand_r1_gpu10b_dev.json",
+   "path": "PoBoxUnreal/data/models/stand_r1_gpu10b_dev/stand_r1_gpu10b_dev.json",
    "repo": "PoBoxUnreal",
    "name": "stand_r1_gpu10b_dev",
    "creature": "unitree_r1_a5",
@@ -496,7 +496,7 @@
    "modified": "2026-11-28"
   },
   {
-   "path": "PoBoxUnreal/training/models/stand_r1_gpu10_dev/stand_r1_gpu10_dev.json",
+   "path": "PoBoxUnreal/data/models/stand_r1_gpu10_dev/stand_r1_gpu10_dev.json",
    "repo": "PoBoxUnreal",
    "name": "stand_r1_gpu10_dev",
    "creature": "unitree_r1_a5",
@@ -523,7 +523,7 @@
    "modified": "2026-11-28"
   },
   {
-   "path": "PoBoxUnreal/training/models/footwork_r1_gpu10_dev/footwork_r1_gpu10_dev.json",
+   "path": "PoBoxUnreal/data/models/footwork_r1_gpu10_dev/footwork_r1_gpu10_dev.json",
    "repo": "PoBoxUnreal",
    "name": "footwork_r1_gpu10_dev",
    "creature": "unitree_r1_a5",
@@ -550,7 +550,7 @@
    "modified": "2026-11-28"
   },
   {
-   "path": "PoBoxUnreal/training/models/footwork_r1_gpu_dev/footwork_r1_gpu_dev.json",
+   "path": "PoBoxUnreal/data/models/footwork_r1_gpu_dev/footwork_r1_gpu_dev.json",
    "repo": "PoBoxUnreal",
    "name": "footwork_r1_gpu_dev",
    "creature": "unitree_r1_a5",
@@ -577,7 +577,7 @@
    "modified": "2026-11-28"
   },
   {
-   "path": "PoBoxUnreal/training/models/footwork_r1_smoke/footwork_r1_smoke.json",
+   "path": "PoBoxUnreal/data/models/footwork_r1_smoke/footwork_r1_smoke.json",
    "repo": "PoBoxUnreal",
    "name": "footwork_r1_smoke",
    "creature": "unitree_r1_a5",
@@ -700,7 +700,7 @@
      "sensor_noise",
      "slope"
     ],
-    "path": "PoBoxUnreal/training/models/footwork_r1_gpu10_dev/footwork_r1_gpu10_dev.json",
+    "path": "PoBoxUnreal/data/models/footwork_r1_gpu10_dev/footwork_r1_gpu10_dev.json",
     "date": "2026-11-29"
    },
    "next_action": "Retrain at release tier (at least 10,000,000 steps); dev brains are never portable.",

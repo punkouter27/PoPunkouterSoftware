@@ -1,0 +1,15 @@
+# The slap trainer moved here from PoSlapUnreal/training on 2026-12-01 with the lint rules it was written under.
+extend = "../../../../ruff.toml"
+target-version = "py310"
+line-length = 120
+
+[lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+ignore = [
+  "E731",  # short one-line math helpers (f = lambda x: ...) are kept as lambdas next to the code that uses them
+  "E741",  # l / I / O names: the physics code uses the papers' symbols (I = inertia, l = segment length)
+  "E402",  # slap_app goes first: it puts PoSlapUnreal/tools on sys.path before the app's modules are imported
+  "B905",  # zip(strict=) on fixed-size physics arrays adds noise; lengths are asserted where they matter
+  "UP031", # %-format strings in the report generators are kept as written
+]
+

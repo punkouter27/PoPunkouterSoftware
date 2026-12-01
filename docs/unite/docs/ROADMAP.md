@@ -17,8 +17,8 @@ Goal: one file that describes a creature, an interface and a timing, and nothing
    proves each one loads in isolation and through `<include>` from a foreign directory.
 2. Run the existing generators and capture what each emits today, so nothing is lost:
    - `PoBasketball/sim/streetball/obs.py::write_spec_and_golden` → `obs_spec.json`
-   - `PoRaceUnreal/training/contract.py --check` → `go2_fingerprint.json`
-   - `PoSlapUnreal/training/gen_constants.py --check` → `SlapShared.gen.h`
+   - `PoRaceUnreal/tools/racesim/contract.py --check` → `go2_fingerprint.json`
+   - `PoSlapUnreal/tools/gen_constants.py --check` → `SlapShared.gen.h`
    - `PoRobotTrain/RobotControl/configs/joint_map.py` → `r1_joint_map.yaml`
 3. Record each in the contract's `legacy_interfaces` block. **Nothing is deleted.**
 4. Decide the one open question: is the canonical role list 28 wide (this proposal) or
@@ -51,10 +51,10 @@ Goal: `pocontract`, a dependency-free-ish Python tool that writes every downstre
 
 **[P] Rules**
 - `pocontract emit` writes; `pocontract --check` exits 1 when a file on disk differs.
-  `PoRaceUnreal/training/contract.py` and `PoSlapUnreal/training/gen_constants.py`
+  `PoRaceUnreal/tools/racesim/contract.py` and `PoSlapUnreal/tools/gen_constants.py`
   already implement this contract-test pattern — keep it verbatim.
 - Float comparison with 1e-12 relative tolerance across Windows/Linux libm
-  (`PoRaceUnreal/training/contract.py::_json_equal` already does this).
+  (`PoRaceUnreal/tools/racesim/contract.py::_json_equal` already does this).
 - Hashes: `interface_sha256` covers slot names, sizes, scales, frames and `rule` prose
   (a text-only edit must change the hash — `PoBasketball` learned this on 2026-11-20).
 

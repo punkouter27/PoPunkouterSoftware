@@ -112,7 +112,7 @@
     },
 
     "go2": {
-      "source": "PoRaceUnreal/training/assets/go2/scene_porace.xml",
+      "source": "PoRaceUnreal/data/assets/go2/scene_porace.xml",
       "kind": "quadruped",
       "hardware": false,
       "control_dt": 0.02,

@@ -49,7 +49,7 @@ Today the same idea is implemented four times, in four dialects, in four repos:
 |---|---|---|---|
 | `PoBasketball` | `shared/obs_spec.json`, `shared/humanoid_spec.json`, `shared/golden/obs_golden.npz`, `shared/policies/*.json` | `sim/streetball/obs.py::write_spec_and_golden` | obs slots, joint order, bone map, golden vectors, `obs_spec_sha256` + `physics_sha` in every policy sidecar |
 | `PoRaceUnreal` | `training/models/<creature>_fingerprint.json`, `Source/PoRaceUnreal/RaceContract.gen.h` | `training/contract.py` (`--check` in CI) | full mjModel numbers, solver options, joint/actuator names, default pose |
-| `PoSlapUnreal` | `training/constants.py`, `training/rules.json` → `Source/PoSlapUnreal/SlapShared.gen.h`, `Web/shared.gen.js` | `training/gen_constants.py` (`--check`) | brain I/O sizes, timing, filters |
+| `PoSlapUnreal` | `tools/constants.py`, `data/rules.json` → `Source/PoSlapUnreal/SlapShared.gen.h`, `Web/shared.gen.js` | `tools/gen_constants.py` (`--check`) | brain I/O sizes, timing, filters |
 | `PoRobotTrain` | `RobotControl/configs/r1_joint_map.yaml`, `RobotControl/models/*/deploy.yaml` + `deploy.json` | `RobotControl/configs/joint_map.py` | joint order, motor slots, gains, limits, action scale, validation gate + `policy_sha256` |
 
 Each one is good. Together they are four incompatible answers to one question. A policy
@@ -203,7 +203,7 @@ source model.
 
 Two consumer notes: **Unity cannot read `<include>`** — give it `creature.xml` directly, it is
 already flat. **URLab drops the included `<option>`** — reapply `contract.json` → `physics.option`
-at bind time, exactly as `PoRaceUnreal/training/contract.py` already documents.
+at bind time, exactly as `PoRaceUnreal/tools/racesim/contract.py` already documents.
 
 The R1 is the special case: its contract carries a `hardware` block (bus, 31-slot map, 50 Hz,
 deploy gate) and `motor_slot` on every joint, so a sim action vector and a `LowCmd_` command vector

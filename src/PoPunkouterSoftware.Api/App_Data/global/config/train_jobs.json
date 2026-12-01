@@ -26,17 +26,17 @@
       "repo": "PoSlapUnreal",
       "label": "Resume v5 retrain queue (Mom/Tong L1-L4 + G1 get-up)",
       "behavior_id": "slap_mom_tong_g1",
-      "cwd": "PoSlapUnreal/training",
+      "cwd": "PoPunkouterSoftware/docs/unite/tasks/poslapunreal",
       "command": ".venv/Scripts/python.exe overnight.py --resume --hours {hours} --queue retrain_v5_queue.json",
       "self_limiting": true,
       "device": "gpu",
       "default_hours": 6,
       "requires": [
-        "PoSlapUnreal/training/.venv/Scripts/python.exe",
-        "PoSlapUnreal/training/runs/retrain_v5_queue.json"
+        "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/.venv/Scripts/python.exe",
+        "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/runs/retrain_v5_queue.json"
       ],
       "close_editor": true,
-      "source": "PoSlapUnreal/training/overnight.py",
+      "source": "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/overnight.py",
       "source_line": 23,
       "after": ".venv/Scripts/python.exe eval_candidates.py <queue run>  (see eval_candidates.py docstring)",
       "unite": false
@@ -150,18 +150,18 @@
       "repo": "PoRaceUnreal",
       "label": "Brax joystick resume (Docker porace-trainer) — edit logdir per run",
       "behavior_id": "race_grandma_g1",
-      "cwd": "PoRaceUnreal",
-      "command": "powershell -File training\\run.ps1 -Gpu train.py --env joystick --num_envs 4096 --logdir runs/r1 --restore runs/r1/checkpoints",
+      "cwd": "PoPunkouterSoftware/docs/unite/tasks/poraceunreal",
+      "command": "powershell -File run.ps1 -Gpu train.py --env joystick --num_envs 4096 --logdir runs/r1 --restore runs/r1/checkpoints",
       "self_limiting": false,
       "device": "gpu",
       "default_hours": 2,
       "requires": [
-        "PoRaceUnreal/training/run.ps1"
+        "PoPunkouterSoftware/docs/unite/tasks/poraceunreal/run.ps1"
       ],
       "close_editor": true,
-      "source": "PoRaceUnreal/training/run.ps1",
+      "source": "PoPunkouterSoftware/docs/unite/tasks/poraceunreal/run.ps1",
       "source_line": 2,
-      "after": "powershell -File training\\run.ps1 eval.py --rung r1 --params runs/r1/params.pkl",
+      "after": "powershell -File run.ps1 eval.py --rung r1 --params runs/r1/params.pkl",
       "unite": false
     },
     {
@@ -229,40 +229,42 @@
       "label": "R1 stand (balance), UNITE release run: 2 h on the GPU, easy-to-hard curriculum, resumes",
       "repo": "PoBoxUnreal",
       "behavior_id": "boxunreal_r1_stand",
-      "cwd": "PoBoxUnreal",
+      "cwd": "PoPunkouterSoftware/docs/unite/tasks/poboxunreal",
       "self_limiting": true,
       "device": "gpu",
       "requires": [
-        "PoBoxUnreal/training/gpu_ppo.py",
-        "PoBoxUnreal/training/requirements-gpu.txt",
+        "PoPunkouterSoftware/docs/unite/tasks/poboxunreal/gpu_ppo.py",
+        "PoPunkouterSoftware/docs/unite/tasks/poboxunreal/requirements-gpu.txt",
+        "PoBoxUnreal/contracts.lock.json",
         "PoPunkouterSoftware/docs/unite/creatures/unitree_r1_a5/contract.json"
       ],
       "close_editor": true,
       "source": "PoBoxUnreal/docs/ROADMAP.md",
       "unite": true,
-      "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements training/requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python training/gpu_ppo.py --run stand_r1_release --worlds 1024 --lr 5e-4 --minutes 120 --curriculum-minutes 40 --allow-long --resume",
+      "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python gpu_ppo.py --run stand_r1_release --worlds 1024 --lr 5e-4 --minutes 120 --curriculum-minutes 40 --allow-long --resume",
       "default_hours": 2.2,
-      "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python training/export.py --run stand_r1_release"
+      "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python export.py --run stand_r1_release"
     },
     {
       "id": "boxunreal_stand_check",
       "label": "R1 stand (balance), 10-minute UNITE check run + export + report",
       "repo": "PoBoxUnreal",
       "behavior_id": "boxunreal_r1_stand",
-      "cwd": "PoBoxUnreal",
+      "cwd": "PoPunkouterSoftware/docs/unite/tasks/poboxunreal",
       "self_limiting": true,
       "device": "gpu",
       "requires": [
-        "PoBoxUnreal/training/gpu_ppo.py",
-        "PoBoxUnreal/training/requirements-gpu.txt",
+        "PoPunkouterSoftware/docs/unite/tasks/poboxunreal/gpu_ppo.py",
+        "PoPunkouterSoftware/docs/unite/tasks/poboxunreal/requirements-gpu.txt",
+        "PoBoxUnreal/contracts.lock.json",
         "PoPunkouterSoftware/docs/unite/creatures/unitree_r1_a5/contract.json"
       ],
       "close_editor": true,
       "source": "PoBoxUnreal/docs/ROADMAP.md",
       "unite": true,
-      "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements training/requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python training/gpu_ppo.py --run stand_r1_check --worlds 1024 --lr 5e-4 --minutes 10",
+      "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python gpu_ppo.py --run stand_r1_check --worlds 1024 --lr 5e-4 --minutes 10",
       "default_hours": 0.4,
-      "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python training/export.py --run stand_r1_check"
+      "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python export.py --run stand_r1_check"
     }
   ]
 }

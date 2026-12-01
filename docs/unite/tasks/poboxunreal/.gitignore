@@ -1,0 +1,7 @@
+# training output stays local; finished brains go to the app (PoBoxUnreal/data/models) and the shared brain store
+runs/
+__pycache__/
+.pytest_cache/
+MUJOCO_LOG.TXT
+.venv/
+.ruff_cache/

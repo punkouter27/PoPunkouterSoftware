@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://poshared.invalid/schemas/pocontract-1.json",
   "title": "PoContract v1 - one creature + interface + timing contract for every runtime",
-  "description": "Merges PoBasketball shared/obs_spec.json + shared/humanoid_spec.json, PoRaceUnreal <creature>_fingerprint.json, PoSlapUnreal training/constants.py, and PoRobotTrain r1_joint_map.yaml + deploy.yaml into one dialect. Every runtime (MuJoCo trainer, URLab/Unreal, Unity, browser WASM, physical robot) is a CONSUMER of this file and never a definer.",
+  "description": "Merges PoBasketball shared/obs_spec.json + shared/humanoid_spec.json, PoRaceUnreal <creature>_fingerprint.json, PoSlapUnreal tools/constants.py, and PoRobotTrain r1_joint_map.yaml + deploy.yaml into one dialect. Every runtime (MuJoCo trainer, URLab/Unreal, Unity, browser WASM, physical robot) is a CONSUMER of this file and never a definer.",
   "type": "object",
   "required": ["contract_version", "name", "creature", "physics", "morphology", "observation", "action", "roles", "hashes"],
   "additionalProperties": false,

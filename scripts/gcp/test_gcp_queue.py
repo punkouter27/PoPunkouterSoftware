@@ -171,7 +171,7 @@ class EnvFileTest(unittest.TestCase):
         self.assertNotIn("--metadata=install-nvidia-driver=True", gcp_queue.create_args(settings, "z", "f"))
         env = gcp_queue.job_env(settings, job, 2, "run_x", self_stop=True)
         self.assertIn("--run cloud_run_x --minutes 120", env["COMMAND"])
-        self.assertEqual(env["SOURCE"], "PoBoxUnreal")
+        self.assertEqual(env["SOURCE"], "PoPunkouterSoftware/docs/unite")  # the PoBoxUnreal task trains from UNITE
         self.assertEqual(settings.project, "demo-project")
 
     def test_gpu_jobs_wait_for_gpu_quota(self):

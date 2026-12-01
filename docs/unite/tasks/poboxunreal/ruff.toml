@@ -1,0 +1,15 @@
+# the lint settings this code had in PoBoxUnreal (pyproject.toml), kept for the task folder
+line-length = 120
+target-version = "py312"
+extend-exclude = ["runs", ".venv"]
+
+[lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["B905"]
+
+[lint.per-file-ignores]
+# benchmark/core.py and page.html are the fleet's identical copies of PoHillKing's reference kit: never edited here
+"benchmark/core.py" = ["E501"]
+
+[lint.isort]
+known-first-party = ["contract", "role_obs", "env", "eval", "ppo", "export", "golden", "gpu_env", "core"]

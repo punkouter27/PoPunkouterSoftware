@@ -3,7 +3,7 @@
  "run_globs": [
   "PoRobotTrain/logs/unite/*/policy.json",
   "PoRobotTrain/logs/unite/*/*/policy.json",
-  "PoBoxUnreal/training/models/*/*.json"
+  "PoBoxUnreal/data/models/*/*.json"
  ],
  "skills": [
   {

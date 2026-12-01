@@ -47,7 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pocontract_lib as L  # noqa: E402
 
 ROOT = L.UNITE.parents[2]  # _CODEMATT (UNITE = PoPunkouterSoftware/docs/unite)
-TRAIN = ROOT / "PoRaceUnreal" / "training"
+RACE = ROOT / "PoRaceUnreal" / "data" / "assets"  # PoRaceUnreal's runtime models (its trainer: tasks/poraceunreal)
 MJCF = ROOT / "PoRobotTrain" / "mjcf"
 BB = ROOT / "PoBasketball" / "sim" / "assets"
 PAGE = ROOT / "creatures.html"  # the cross-app comparison page, generated from every contract.json
@@ -85,31 +85,31 @@ REGISTRY = {
               "randomisation. Do not treat this contract alone as proof of sim-to-real fidelity.",
     ),
     "go2": dict(
-        source=TRAIN / "assets" / "go2" / "go2_porace.xml",
-        scene_source=TRAIN / "assets" / "go2" / "scene_porace.xml",
+        source=RACE / "go2" / "go2_porace.xml",
+        scene_source=RACE / "go2" / "scene_porace.xml",
         kind="quadruped", root_body="base",
-        label="PoRaceUnreal/training/assets/go2/go2_porace.xml",
+        label="PoRaceUnreal/data/assets/go2/go2_porace.xml",
         notes="Unitree Go2 quadruped. Legs map positionally into the humanoid limb block "
               "(hip->hip_pitch, thigh->hip_roll, calf->hip_yaw) because a quadruped has no humanoid roles; "
               "the mask and morphology one-hot tell a shared brain what it is driving.",
     ),
     "matthew": dict(
-        source=TRAIN / "matt" / "assets" / "matt_porace.xml", kind="humanoid", root_body="pelvis",
-        label="PoRaceUnreal/training/matt/assets/matt_porace.xml",
+        source=RACE / "matt" / "matt_porace.xml", kind="humanoid", root_body="pelvis",
+        label="PoRaceUnreal/data/assets/matt/matt_porace.xml",
         notes="The Matt human racer (G1 joint layout). Source is a full scene; the floor, light, option and "
               "keyframe are split out into scene.xml.",
     ),
     "grandma": dict(
         source=BB / "grandma_unite.xml", kind="humanoid", root_body="pelvis",
         label="PoBasketball/sim/assets/grandma_unite.xml",
-        notes="Derived from PoRaceUnreal/training/grandma/assets/grandma_porace.xml by PoBasketball's "
+        notes="Derived from PoRaceUnreal/data/assets/grandma/grandma_porace.xml by PoBasketball's "
               "sim/tools/build_grandma_unite.py (2026-11-30): level soles, a balanced home pose (CoM 5.3 cm "
               "ahead of the ankles, was 13.5) and ankle kp 50 -> 100, so ankle authority is 3.8x the static "
               "need (was 0.8x: no brain could stand her). PoRaceUnreal's own file and legacy brains are untouched.",
     ),
     "g1": dict(
-        source=TRAIN / "g1" / "assets" / "g1_porace.xml", kind="humanoid", root_body="pelvis",
-        label="PoRaceUnreal/training/g1/assets/g1_porace.xml",
+        source=RACE / "g1" / "g1_porace.xml", kind="humanoid", root_body="pelvis",
+        label="PoRaceUnreal/data/assets/g1/g1_porace.xml",
         notes="KNOWN DEFECT: only 2 of 13 geoms collide (left_foot, right_foot, both thin meshes), so "
               "the creature sinks through the floor within ~6 s of falling (pelvis z +0.43 -> -0.74). "
               "It is usable for kinematic/render work but not for physics training until collision "

@@ -50,11 +50,11 @@ QUICK = [
         "source": "PoRaceUnreal/training/run.ps1 + eval.py:3 (r0 = stand 10 s, 10 seeds); brain: training/final/go2_loco_params.pkl",
     },
     {
-        "repo": "PoSlapUnreal", "kind": "slice", "time": "2 h slice", "dir": r"PoSlapUnreal\training",
+        "repo": "PoSlapUnreal", "kind": "slice", "time": "2 h slice", "dir": r"PoPunkouterSoftware\docs\unite\tasks\poslapunreal",
         "what": "Next 2 h of the v5 retrain queue (Mom / Tong L1 onward)",
         "why": "#3 urgent item. The queue file is the state, so a 2 h slice is real progress and the next run resumes where it stopped.",
         "cmd": r".venv\Scripts\python.exe overnight.py --resume --hours 2 --queue retrain_v5_queue.json",
-        "source": "PoSlapUnreal/training/overnight.py docstring (--resume, --hours); queue in training/runs/",
+        "source": "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/overnight.py docstring (--resume, --hours); queue in its runs/",
     },
     {
         "repo": "PoBasketball", "kind": "slice", "time": "2 h slice", "dir": r"PoBasketball\sim",

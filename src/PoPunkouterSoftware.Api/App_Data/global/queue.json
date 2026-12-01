@@ -242,20 +242,21 @@
    "label": "R1 stand (balance), UNITE release run: 2 h on the GPU, easy-to-hard curriculum, resumes",
    "repo": "PoBoxUnreal",
    "behavior_id": "boxunreal_r1_stand",
-   "cwd": "PoBoxUnreal",
+   "cwd": "PoPunkouterSoftware/docs/unite/tasks/poboxunreal",
    "self_limiting": true,
    "device": "gpu",
    "requires": [
-    "PoBoxUnreal/training/gpu_ppo.py",
-    "PoBoxUnreal/training/requirements-gpu.txt",
+    "PoPunkouterSoftware/docs/unite/tasks/poboxunreal/gpu_ppo.py",
+    "PoPunkouterSoftware/docs/unite/tasks/poboxunreal/requirements-gpu.txt",
+    "PoBoxUnreal/contracts.lock.json",
     "PoPunkouterSoftware/docs/unite/creatures/unitree_r1_a5/contract.json"
    ],
    "close_editor": true,
    "source": "PoBoxUnreal/docs/ROADMAP.md",
    "unite": true,
-   "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements training/requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python training/gpu_ppo.py --run stand_r1_release --worlds 1024 --lr 5e-4 --minutes 120 --curriculum-minutes 40 --allow-long --resume",
+   "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python gpu_ppo.py --run stand_r1_release --worlds 1024 --lr 5e-4 --minutes 120 --curriculum-minutes 40 --allow-long --resume",
    "default_hours": 2.2,
-   "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python training/export.py --run stand_r1_release",
+   "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python export.py --run stand_r1_release",
    "missing": []
   },
   {
@@ -263,20 +264,21 @@
    "label": "R1 stand (balance), 10-minute UNITE check run + export + report",
    "repo": "PoBoxUnreal",
    "behavior_id": "boxunreal_r1_stand",
-   "cwd": "PoBoxUnreal",
+   "cwd": "PoPunkouterSoftware/docs/unite/tasks/poboxunreal",
    "self_limiting": true,
    "device": "gpu",
    "requires": [
-    "PoBoxUnreal/training/gpu_ppo.py",
-    "PoBoxUnreal/training/requirements-gpu.txt",
+    "PoPunkouterSoftware/docs/unite/tasks/poboxunreal/gpu_ppo.py",
+    "PoPunkouterSoftware/docs/unite/tasks/poboxunreal/requirements-gpu.txt",
+    "PoBoxUnreal/contracts.lock.json",
     "PoPunkouterSoftware/docs/unite/creatures/unitree_r1_a5/contract.json"
    ],
    "close_editor": true,
    "source": "PoBoxUnreal/docs/ROADMAP.md",
    "unite": true,
-   "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements training/requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python training/gpu_ppo.py --run stand_r1_check --worlds 1024 --lr 5e-4 --minutes 10",
+   "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python gpu_ppo.py --run stand_r1_check --worlds 1024 --lr 5e-4 --minutes 10",
    "default_hours": 0.4,
-   "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python training/export.py --run stand_r1_check",
+   "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python export.py --run stand_r1_check",
    "missing": []
   }
  ],
@@ -285,19 +287,19 @@
    "id": "boxunreal_stand_cpu",
    "label": "PoBoxUnreal stand skill on CPU MuJoCo (ppo.py, UNITE R1)",
    "repo": "PoBoxUnreal",
-   "source": "PoBoxUnreal",
+   "source": "PoPunkouterSoftware/docs/unite",
    "extra_repos": [
-    "PoPunkouterSoftware/docs/unite"
+    "PoBoxUnreal"
    ],
    "device": "cpu",
-   "cwd": ".",
-   "setup": "uv run --no-project --python 3.12 --with-requirements training/requirements.txt python training/contract.py --check",
-   "command": "POBOX_SKILL=stand uv run --no-project --python 3.12 --with-requirements training/requirements.txt python training/ppo.py --run cloud_{run_id} --minutes {minutes} --allow-long --resume",
+   "cwd": "tasks/poboxunreal",
+   "setup": "uv run --no-project --python 3.12 --with-requirements requirements.txt python contract.py --check",
+   "command": "POBOX_SKILL=stand uv run --no-project --python 3.12 --with-requirements requirements.txt python ppo.py --run cloud_{run_id} --minutes {minutes} --allow-long --resume",
    "hours": 6,
    "timeout_grace_minutes": 15,
    "self_limiting": true,
    "artifacts": [
-    "training/runs"
+    "tasks/poboxunreal/runs"
    ]
   },
   {

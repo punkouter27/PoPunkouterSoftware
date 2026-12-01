@@ -16,7 +16,7 @@ shipped brains KO a round earlier on the same seeds; `build_body.py`'s A12 finge
 A solver version is not a world property, and it moved every result.
 
 **2. Same world, same MJCF, engine rebuilds the body slightly wrong.**
-`PoRaceUnreal/training/contract.py`: URLab rebuilds the model from its components. Measured
+`PoRaceUnreal/tools/racesim/contract.py`: URLab rebuilds the model from its components. Measured
 2026-11-10 on the Go2: *"the free joint picks up the default class's damping 0.5 and armature 0.01
 (MuJoCo never applies defaults to a free joint), the foot sites lose their positions, and every
 number passes through single precision."* Gravity and floor friction were identical. The robot
@@ -92,7 +92,7 @@ Do not argue from properties. Measure:
 3. Compare joint trajectories and policy outputs.
 4. Pass if the max deviation is inside the contract's `references.tolerance`.
 
-`PoRaceUnreal/training/parity_check.py` and `PoSlapUnreal/training/parity_check.py` already do this
+`PoRaceUnreal/tools/racesim/parity_check.py` and `PoSlapUnreal/tools/parity_check.py` already do this
 shape of test within a repo; `check_creatures.py` does it for the body alone. Extending it to
 "two hosts, one brain" is Phase 3 of the roadmap (`pogym`), and it is the only evidence that counts.
 

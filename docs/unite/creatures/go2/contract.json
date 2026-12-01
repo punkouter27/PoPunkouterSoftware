@@ -7,7 +7,7 @@
   "generated": {
     "tool": "pocontract",
     "tool_version": "0.2.0",
-    "source": "PoRaceUnreal/training/assets/go2/go2_porace.xml",
+    "source": "PoRaceUnreal/data/assets/go2/go2_porace.xml",
     "written_at": "2026-11-28T19:10:25Z"
   },
   "physics": {

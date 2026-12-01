@@ -1,0 +1,12 @@
+# The PoRaceUnreal trainer keeps the lint rules it was written under (it moved here from PoRaceUnreal/training on
+# 2026-12-01). This file overrides PoPunkouterSoftware's root ruff.toml for this folder only.
+target-version = "py311"
+line-length = 120
+
+[lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+ignore = [
+    "E741",  # l / I / O are used as math names (lengths, inertia, origin) in the physics scripts; not a defect
+    "E731",  # small named lambdas are the trainers' idiom for reward terms and filters; not a defect
+]
+

@@ -270,7 +270,7 @@ The R1 is compatible and not yet fidelity-verified (§9).
    `timestep` and the solver `option`.
 5. Remove or neutralise hand-copied duplicates. Where a compile-time constant is required, generate it
    from the contract and add a `--check` mode that exits 1 when stale — follow
-   `PoRaceUnreal/training/contract.py` and `PoSlapUnreal/training/gen_constants.py`.
+   `PoRaceUnreal/tools/racesim/contract.py` and `PoSlapUnreal/tools/gen_constants.py`.
 6. Test: contract loads, hashes equal the lock, generated file is current. **No render or physics
    change is acceptable here** — if existing tests move, you changed behaviour.
 

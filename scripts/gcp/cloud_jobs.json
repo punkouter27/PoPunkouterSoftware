@@ -67,20 +67,20 @@
       "id": "boxunreal_stand_cpu",
       "label": "PoBoxUnreal stand skill on CPU MuJoCo (ppo.py, UNITE R1)",
       "repo": "PoBoxUnreal",
-      "source": "PoBoxUnreal",
+      "source": "PoPunkouterSoftware/docs/unite",
       "extra_repos": [
-        "PoPunkouterSoftware/docs/unite"
+        "PoBoxUnreal"
       ],
       "device": "cpu",
-      "cwd": ".",
+      "cwd": "tasks/poboxunreal",
       "python": "3.12",
-      "setup": "uv run --no-project --python 3.12 --with-requirements training/requirements.txt python training/contract.py --check",
-      "command": "POBOX_SKILL=stand uv run --no-project --python 3.12 --with-requirements training/requirements.txt python training/ppo.py --run cloud_{run_id} --minutes {minutes} --allow-long --resume",
+      "setup": "uv run --no-project --python 3.12 --with-requirements requirements.txt python contract.py --check",
+      "command": "POBOX_SKILL=stand uv run --no-project --python 3.12 --with-requirements requirements.txt python ppo.py --run cloud_{run_id} --minutes {minutes} --allow-long --resume",
       "hours": 6,
       "timeout_grace_minutes": 15,
       "self_limiting": true,
       "artifacts": [
-        "training/runs"
+        "tasks/poboxunreal/runs"
       ],
       "excludes": [
         "Content",
@@ -91,9 +91,9 @@
         "Build",
         "Plugins",
         "SCREENSHOTS",
-        "training/runs"
+        "runs"
       ],
-      "notes": "CPU MuJoCo trainer (PoBoxUnreal/cloud-train.ps1 is the repo's own launcher). contract.py checks the UNITE lock against ../PoPunkouterSoftware/docs/unite, which is why PoPunkouterSoftware is cloned beside it. ~4,200 env steps/s on c2d-highcpu-8. Export runs on the PC afterwards: training/export.py --run <run>."
+      "notes": "CPU MuJoCo trainer from the UNITE task folder docs/unite/tasks/poboxunreal (its cloud-train.ps1 is the task's own launcher; training moved out of PoBoxUnreal 2026-12-01). contract.py checks PoBoxUnreal's lock (read by path from the PoBoxUnreal sibling, shipped as an extra repo) against docs/unite. ~4,200 env steps/s on c2d-highcpu-8. Export runs on the PC afterwards: docs/unite/tasks/poboxunreal/export.py --run <run>."
     },
     {
       "id": "unite_r1_stand_release",
@@ -208,8 +208,8 @@
       "id": "slap_queue",
       "label": "Slap Unreal v5 retrain queue (Mom/Tong L1-L4 + G1 get-up)",
       "repo": "PoSlapUnreal",
-      "source": "PoSlapUnreal",
-      "cwd": "training",
+      "source": "PoPunkouterSoftware/docs/unite",
+      "cwd": "tasks/poslapunreal",
       "python": "3.10",
       "setup": "uv venv --python 3.10 .venv && uv pip install --python .venv/bin/python -r requirements.txt && uv pip install --python .venv/bin/python --torch-backend=auto torch",
       "command": ".venv/bin/python -u overnight.py --resume --hours {hours} --queue retrain_v5_queue.json",
@@ -217,12 +217,13 @@
       "timeout_grace_minutes": 30,
       "self_limiting": true,
       "artifacts": [
-        "training/runs",
-        "training/models",
-        "training/configs"
+        "tasks/poslapunreal/runs",
+        "../../../PoSlapUnreal/data/models"
       ],
       "excludes": [
-        "training/.venv",
+        "PoPunkouterSoftware/docs/unite/runs*",
+        "PoPunkouterSoftware/docs/unite/behaviour_runs*",
+        "PoSlapUnreal/training*",
         "Library",
         "Temp",
         "Saved",
@@ -235,9 +236,11 @@
         "Web",
         "SCREENSHOTS"
       ],
-      "notes": "overnight.py resolves --queue against training/runs, so runs/retrain_v5_queue.json travels with the tree. --torch-backend=auto picks the CUDA wheel that matches the VM driver.",
+      "notes": "The slap trainer moved out of PoSlapUnreal/training into docs/unite/tasks/poslapunreal on 2026-12-01; it reads PoSlapUnreal/data and imports PoSlapUnreal/tools by path (slap_app.py), so PoSlapUnreal ships as an extra repo (its old untracked training/ leftovers are excluded). overnight.py resolves --queue against tasks/poslapunreal/runs, so put runs/retrain_v5_queue.json (and any run folder it resumes from) there before launching. Graduated brains land in PoSlapUnreal/data/models/brains. --torch-backend=auto picks the CUDA wheel that matches the VM driver.",
       "device": "gpu",
-      "extra_repos": []
+      "extra_repos": [
+        "PoSlapUnreal"
+      ]
     },
     {
       "id": "hill_train",
