@@ -117,6 +117,7 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
     private async Task Behaviours_TrainPreviewContinueAndOneRunAtATime_AgainstRealTables()
     {
         var client = _app.CreateSignedInClient();
+        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
         (await client.GetAsync("/api/global/behaviours")).EnsureSuccessStatusCode(); // seeds the table
 
         var detail = await client.GetFromJsonAsync("/api/global/behaviours/r1_walk", GlobalJsonContext.Default.UniteBehaviourDetailDto);
@@ -153,6 +154,23 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
         laptop.Ok.Should().BeFalse();
         laptop.Output.Should().Contain("only when this app runs on the laptop");
 
+        // Watch (slice 5): only a recorded candidate's .onnx / sidecar is served, and nothing else from the run.
+        var unknown = new string('a', 64);
+        (await client.GetAsync($"/api/global/behaviours/r1_walk/candidates/{unknown}/onnx")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await client.GetAsync($"/api/global/behaviours/r1_walk/candidates/{unknown}/latest.pt")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await client.GetAsync("/api/global/behaviours/r1_walk/candidates/..%2F..%2Fsecrets/onnx")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        // Mark Complete and Improve (slice 6): no result meets the contract here, nothing is Complete, and the test host is
+        // not the PC, so both are refused with the reason; the behaviour is left as it was.
+        var complete = await client.PostAsJsonAsync("/api/global/behaviours/r1_walk/complete",
+            new BehaviourCompleteRequest { PolicySha256 = unknown }, GlobalJsonContext.Default.BehaviourCompleteRequest);
+        complete.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await complete.Content.ReadAsStringAsync()).Should().Contain("no training result yet");
+        var improve = await client.PostAsJsonAsync("/api/global/behaviours/r1_walk/improve",
+            new BehaviourImproveRequest { Requirements = "Faster." }, GlobalJsonContext.Default.BehaviourImproveRequest);
+        improve.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await improve.Content.ReadAsStringAsync()).Should().Contain("Only a Complete behaviour");
+
         var noRun = await client.PostAsync("/api/global/behaviours/r1_walk/stop", JsonContent.Create(new { }));
         noRun.StatusCode.Should().Be(HttpStatusCode.Conflict);
 
@@ -184,6 +202,7 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
     private async Task Behaviours_SeedAddEditAndRefuse_AgainstRealTables()
     {
         var client = _app.CreateSignedInClient();
+        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
 
         var first = await client.GetFromJsonAsync("/api/global/behaviours", GlobalJsonContext.Default.UniteBehaviourListDto);
         first!.Saved.Should().BeTrue();

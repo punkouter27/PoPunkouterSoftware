@@ -1067,6 +1067,14 @@ public sealed class GlobalUniteGalleryBrainDto
     public string? OnnxFile { get; set; }
     public string? SidecarFile { get; set; }
 
+    /// <summary>
+    /// Where the live player fetches the .onnx and sidecar when the brain is not in the shared store yet (a
+    /// behaviour's candidate, served from its run by <c>/api/global/behaviours/{id}/candidates/{sha}/{kind}</c>).
+    /// Null for store brains, which are fetched by hash.
+    /// </summary>
+    public string? OnnxUrl { get; set; }
+    public string? SidecarUrl { get; set; }
+
     /// <summary>The certified 10-corner eval (R40), corner name to result; null when it could not be run.</summary>
     public Dictionary<string, GlobalUniteCornerResultDto>? Corners { get; set; }
 

@@ -5,16 +5,13 @@
     <div class="po-header__actions">
         <AuthorizeView>
             <Authorized Context="session">
-                @if (!session.User.IsInRole(LocalFleetAccess.Role))
-                {
-                    <a href="/azure" class="po-header__link">Azure</a>
-                    <a href="/users" class="po-header__link">Users</a>
-                }
+                <a href="/azure" class="po-header__link">Azure</a>
+                <a href="/users" class="po-header__link">Users</a>
                 <a href="/global" class="po-header__link">Fleet &amp; training</a>
                 <span class="po-header__email">@session.User.Identity?.Name</span>
                 @if (session.User.IsInRole(LocalFleetAccess.Role))
                 {
-                    <a href="/auth/login/microsoft" data-enhance-nav="false" class="po-link-btn filled small">Sign in with Microsoft</a>
+                    @* Localhost needs no sign-in (owner's decision 2026-12-01): nothing to sign in or out of. *@
                 }
                 else
                 {

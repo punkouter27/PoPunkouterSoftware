@@ -1,0 +1,42 @@
+{
+  "policy_name": "policy",
+  "creature": "unitree_r1_a5",
+  "n_obs": 131,
+  "n_action": 28,
+  "opset": 17,
+  "input": "obs[1, 131]",
+  "output": "actions[1, 28]",
+  "interface_sha256": "94377ebae772ff6ce29d36bfbd90a71c86ffaba5cbc88a2639ac0bf3332650e9",
+  "interface_sha256_16": "94377ebae772ff6c",
+  "morphology_sha256": "b49bb36630232e25eebfd43e76bfb3f81b9d738fbd7f0bc7e48e4eb105a13ca3",
+  "physics_sha256": "7072afd507e5c21da2ac81a72a2bf7fba5bd8f3b9130ae23f14c0c9b58df9c4a",
+  "policy_sha256": "b0b0e4172975fe5f56c40ef63a2f20d29eecf815e6f2263e995394c01c316b7c",
+  "mujoco": "4.0.0",
+  "contract_path": "PoPunkouterSoftware/docs/unite/creatures/unitree_r1_a5/contract.json",
+  "status": "conforming",
+  "training_card": "policy.training.json",
+  "training_card_sha256": "e1d545c33cf3517548d9be67d4800978ceea772319f80f66c8e282bf445cef2e",
+  "envelope_version": 2,
+  "envelope_sha256_16": "613d2fecdf1ddd59",
+  "tier": "smoke",
+  "skill": "walk",
+  "portable": false,
+  "not_portable_reasons": [
+    "tier smoke is never portable; retrain at release (>= 10,000,000 steps)",
+    "eval nominal: 1 episodes < 20",
+    "eval friction_lo: 1 episodes < 20",
+    "eval friction_hi: 1 episodes < 20",
+    "eval payload_hi: 1 episodes < 20",
+    "eval motor_weak: 1 episodes < 20",
+    "eval latency_max: 1 episodes < 20",
+    "eval push: 1 episodes < 20",
+    "eval slope: 1 episodes < 20",
+    "eval rough: 1 episodes < 20",
+    "eval sensor_noise: 1 episodes < 20"
+  ],
+  "robot_ready": false,
+  "not_robot_ready_reasons": [
+    "tier 'smoke' is not 'robot'; a physical robot needs tier robot (R43)",
+    "not portable, so not robot-ready"
+  ]
+}

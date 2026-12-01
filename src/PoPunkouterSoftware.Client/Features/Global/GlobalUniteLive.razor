@@ -121,6 +121,14 @@
     [SupplyParameterFromQuery(Name = "creature")] public string? CreatureQuery { get; set; }
     [SupplyParameterFromQuery(Name = "brain")] public string? BrainQuery { get; set; }
 
+    // Watch a behaviour's result (slice 5): /global/unite/live?behaviour=r1_walk&candidate=<sha>&corner=push
+    [SupplyParameterFromQuery(Name = "behaviour")] public string? BehaviourQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "candidate")] public string? CandidateQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "corner")] public string? CornerQuery { get; set; }
+
+    /// <summary>The behaviour result being watched, served from its run; null when watching a store brain.</summary>
+    private GlobalUniteGalleryBrainDto? _candidateBrain;
+
     private GlobalUniteGalleryDto? _gallery;
     private string _creatureId = "";
     private string? _brainSha;
@@ -155,10 +163,15 @@
     private GlobalUniteGalleryCreatureDto? Creature => _gallery?.Creatures.FirstOrDefault(c => c.Id == _creatureId);
 
     private GlobalUniteGalleryBrainDto? SelectedBrain =>
-        _brainSha is null ? null : Creature?.Brains.FirstOrDefault(b => b.PolicySha256 == _brainSha);
+        _brainSha is null ? null
+        : _candidateBrain is { } c && c.PolicySha256 == _brainSha && _creatureId == UniteR1 ? c
+        : Creature?.Brains.FirstOrDefault(b => b.PolicySha256 == _brainSha);
+
+    private const string UniteR1 = "unitree_r1_a5";
 
     private IEnumerable<Choice> BrainChoices =>
         new[] { new Choice("", "No brain (hold the default pose)") }
+            .Concat(_candidateBrain is { } cb && _creatureId == UniteR1 ? [new Choice(cb.PolicySha256, cb.Name)] : [])
             .Concat(Creature?.Brains.Where(b => b.Ref is not null)
                         .Select(b => new Choice(b.PolicySha256, $"{b.Name} · {(b.Portable ? "portable" : b.Status ?? "dev")}"))
                     ?? []);
@@ -181,6 +194,18 @@
                 return;
             }
 
+            if (BehaviourQuery is { Length: > 0 } behaviourId && CandidateQuery is { Length: >= 12 } wanted)
+                await LoadCandidateAsync(behaviourId, wanted, cts.Token);
+            if (CornerQuery is { Length: > 0 } cornerName && _gallery.Corners.TryGetValue(cornerName, out var cornerSpec))
+                _conditions = UniteConditions.FromCorner(cornerSpec);
+            if (_candidateBrain is { } candidateBrain && _gallery.Creatures.Any(c => c.Id == UniteR1))
+            {
+                _creatureId = UniteR1;
+                _brainSha = candidateBrain.PolicySha256;
+                _startPending = true;
+                return;
+            }
+
             var creature = _gallery.Creatures.FirstOrDefault(c => c.Id == CreatureQuery)
                 ?? _gallery.Creatures.FirstOrDefault(c => c.Brains.Any(b => b.Ref is not null))
                 ?? _gallery.Creatures[0];
@@ -194,6 +219,33 @@
         {
             _error = FriendlyError.Describe(ex);
         }
+    }
+
+    /// <summary>
+    /// Finds the behaviour's result by (a prefix of) its hash and makes it a playable brain whose files come from its
+    /// run. It has no trainer trajectory, so the player shows no parity line for it: the physics check is per store brain.
+    /// </summary>
+    private async Task LoadCandidateAsync(string behaviourId, string shaPrefix, CancellationToken ct)
+    {
+        var detail = await Api.GetBehaviourAsync(behaviourId, ct);
+        if (detail?.Candidates.FirstOrDefault(c => c.PolicySha256.StartsWith(shaPrefix, StringComparison.OrdinalIgnoreCase)) is not { } c)
+        {
+            _error = $"No result {shaPrefix} for behaviour {behaviourId}.";
+            return;
+        }
+
+        var files = $"/api/global/behaviours/{Uri.EscapeDataString(behaviourId)}/candidates/{c.PolicySha256}";
+        _candidateBrain = new GlobalUniteGalleryBrainDto
+        {
+            Name = $"{detail.Behaviour.Title} · result {c.PolicySha256[..12]} ({c.Tier})",
+            App = "UNITE",
+            Skill = detail.Behaviour.Skill,
+            Status = c.Tier,
+            Portable = c.Portable,
+            PolicySha256 = c.PolicySha256,
+            OnnxUrl = $"{files}/onnx",
+            SidecarUrl = $"{files}/sidecar",
+        };
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

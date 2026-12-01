@@ -36,6 +36,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     {
         var client = app.CreateClient(new() { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Add("X-Fake-User", "global-tests");
+        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
         return client;
     }
 
@@ -257,7 +258,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     private async Task TrainCloud_CpuDryRun_ShowsACpuSpotVmThatClonesTheUniteRepo()
     {
         using var client = SignedIn(app);
-        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
 
         var resp = await client.PostAsJsonAsync(
             "/api/global/train/cloud",
@@ -276,7 +276,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     private async Task TrainCloud_GpuJob_IsRefusedWhileThereIsNoGpuQuota()
     {
         using var client = SignedIn(app);
-        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
 
         var resp = await client.PostAsJsonAsync(
             "/api/global/train/cloud",
@@ -292,7 +291,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     private async Task TrainCloud_DryRunWorksWithoutGcpCredentials()
     {
         using var client = SignedIn(app);
-        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
 
         var resp = await client.PostAsJsonAsync(
             "/api/global/train/cloud",
@@ -311,7 +309,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     private async Task TrainLocal_IsRejectedOutsideDevelopment()
     {
         using var client = SignedIn(app);
-        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
 
         var resp = await client.PostAsJsonAsync(
             "/api/global/train/local",

@@ -365,6 +365,31 @@ public sealed class GcpTrainingService
         }
     }
 
+    /// <summary>A small text file of a behaviour run (sidecar, card, eval) from the bucket; null when absent or unreadable.</summary>
+    public async Task<string?> ReadRunFileAsync(string runId, string fileName, CancellationToken ct) =>
+        await ReadRunBytesAsync(runId, fileName, ct) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
+
+    /// <summary>A file of a behaviour run from the bucket (the .onnx for the live player); null when absent or unreadable.</summary>
+    public async Task<byte[]?> ReadRunBytesAsync(string runId, string fileName, CancellationToken ct)
+    {
+        if (Mode == "unconfigured")
+            return null;
+
+        try
+        {
+            var token = await GetAccessTokenAsync(ct);
+            var name = $"jobs/{runId}/{BehaviourTrainingPlan.CloudRunsDir}/{runId}/{fileName}";
+            var url = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o/{Uri.EscapeDataString(name)}?alt=media";
+            using var resp = await SendGcpAsync(HttpMethod.Get, url, token, body: null, ct);
+            return resp.IsSuccessStatusCode ? await resp.Content.ReadAsByteArrayAsync(ct) : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not read {File} of cloud run {RunId}", fileName, runId);
+            return null;
+        }
+    }
+
     private async Task<bool> ObjectExistsAsync(string token, string name, CancellationToken ct)
     {
         var url = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o/{Uri.EscapeDataString(name)}?fields=name";

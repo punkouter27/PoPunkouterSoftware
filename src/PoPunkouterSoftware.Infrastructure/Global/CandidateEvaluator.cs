@@ -1,0 +1,137 @@
+using System.Text.Json.Nodes;
+using PoPunkouterSoftware.Shared;
+
+namespace PoPunkouterSoftware.Infrastructure;
+
+/// <summary>
+/// Turns a finished run's three files into a candidate with the UNITE contract checks (SPEC.md §7), with no I/O.
+/// The sidecar (<c>policy.json</c>) is written by <c>verify_policy.py --check --write --require-card</c> only when its
+/// guard passes, so its presence with <c>status: conforming</c> is the evidence for U3/U4, and its own <c>portable</c>
+/// verdict (with reasons) is U9. U10 and U11 are done by Mark Complete.
+/// </summary>
+public static class CandidateEvaluator
+{
+    public const double MaxParityDiff = 1e-5;
+
+    /// <summary>R40: every environment is evaluated on at least this many episodes.</summary>
+    public const int MinEpisodes = 20;
+
+    /// <summary>What the R1 contract says the interface is (from <c>creatures/unitree_r1_a5/contract.json</c>).</summary>
+    public sealed record ContractFacts(string InterfaceSha256, int NObs, int NAction, int EnvelopeVersion);
+
+    /// <summary>Reads the facts the checks need from a creature's contract.json; null when it is not one.</summary>
+    public static ContractFacts? ReadContract(string? contractJson, int envelopeVersion = 2)
+    {
+        var c = Parse(contractJson);
+        var sha = c?["hashes"]?["interface_sha256"]?.GetValue<string>();
+        var nObs = c?["observation"]?["n_obs"]?.GetValue<int>();
+        var nAct = c?["action"]?["n_action"]?.GetValue<int>();
+        return sha is null || nObs is null || nAct is null ? null : new ContractFacts(sha, nObs.Value, nAct.Value, envelopeVersion);
+    }
+
+    /// <summary>
+    /// The candidate for <paramref name="session"/>, or null when there is no sidecar to name it by (no policy hash).
+    /// Missing or malformed card / eval files fail their checks with a reason rather than throwing.
+    /// </summary>
+    public static BehaviourCandidateDto? Evaluate(UniteBehaviourSession session, DateTimeOffset producedAt,
+        string? sidecarJson, string? cardJson, string? evalJson, ContractFacts contract)
+    {
+        var sc = Parse(sidecarJson);
+        var sha = Str(sc, "policy_sha256");
+        if (sc is null || sha is null)
+            return null;
+
+        var card = Parse(cardJson);
+        var evalNode = Parse(evalJson) ?? card?["eval"]?["corners"];
+        var corners = ReadCorners(evalNode);
+        var minEpisodes = evalNode is JsonObject eo && eo.Count > 0
+            ? eo.Select(kv => kv.Value?["episodes"] is JsonValue v && v.TryGetValue<int>(out var n) ? n : 0).Min()
+            : 0;
+        var tier = Str(sc, "tier") ?? Str(card, "tier") ?? "";
+        var steps = card?["trainer"]?["env_steps"]?.GetValue<long>() ?? 0;
+        var parity = card?["trainer"]?["ort_vs_torch_max_abs_diff"]?.GetValue<double>();
+        var portable = Bool(sc, "portable");
+        var notPortable = Strings(sc?["not_portable_reasons"]);
+        var conforming = Str(sc, "status") == "conforming";
+
+        var checks = new List<ContractCheckDto>();
+        void Add(string id, bool ok, string? why) =>
+            checks.Add(Check(id, ok ? ContractChecks.Pass : ContractChecks.Fail, ok ? null : why));
+
+        Add("U1", Str(sc, "creature") == UniteBehaviourCatalog.R1,
+            $"trained for '{Str(sc, "creature")}', not the R1 ({UniteBehaviourCatalog.R1})");
+        Add("U2", Str(sc, "interface_sha256") == contract.InterfaceSha256
+                  && Int(sc, "n_obs") == contract.NObs && Int(sc, "n_action") == contract.NAction,
+            $"interface {Short(Str(sc, "interface_sha256"))} ({Int(sc, "n_obs")} in, {Int(sc, "n_action")} out) is not the contract's " +
+            $"{Short(contract.InterfaceSha256)} ({contract.NObs} in, {contract.NAction} out)");
+        Add("U3", conforming && Int(sc, "opset") > 0, "the export guard did not pass (verify_policy.py)");
+        Add("U4", conforming && sha.Length == 64 && Str(sc, "mujoco") is not null, "the sidecar is incomplete");
+        Add("U5", parity is { } d && d <= MaxParityDiff,
+            parity is { } p ? $"ONNX vs trainer differ by {p:0.0e} (> {MaxParityDiff:0e0})" : "the card has no parity number");
+        Add("U6", Int(sc, "envelope_version") == contract.EnvelopeVersion
+                  && !notPortable.Any(r => r.Contains("training standard", StringComparison.OrdinalIgnoreCase)),
+            $"envelope v{Int(sc, "envelope_version")}, not v{contract.EnvelopeVersion}" +
+            (notPortable.FirstOrDefault(r => r.Contains("training standard", StringComparison.OrdinalIgnoreCase)) is { } std ? $": {std}" : ""));
+        Add("U7", card is not null && Str(sc, "training_card") is not null, "no training card (policy.training.json)");
+        var failed = corners.Where(c => !c.Value).Select(c => c.Key).ToList();
+        Add("U8", corners.Count >= 10 && failed.Count == 0 && minEpisodes >= MinEpisodes,
+            corners.Count < 10 ? $"only {corners.Count} of 10 environments were checked"
+            : failed.Count > 0 ? $"fell in {string.Join(", ", failed)}"
+            : $"only {minEpisodes} episode(s) per environment; R40 needs at least {MinEpisodes}");
+        Add("U9", portable, notPortable.Count > 0 ? string.Join("; ", notPortable.Take(3)) : "the sidecar does not say portable");
+        checks.Add(Check("U10", ContractChecks.AtComplete, "Mark Complete publishes it (brains.py publish)."));
+        checks.Add(Check("U11", ContractChecks.AtComplete, "Mark Complete writes it (run_report.py)."));
+
+        return new BehaviourCandidateDto
+        {
+            PolicySha256 = sha,
+            RunId = session.RunId,
+            Target = session.Target,
+            ProducedAt = producedAt,
+            Tier = tier,
+            Portable = portable,
+            RobotReady = Bool(sc, "robot_ready"),
+            EnvSteps = steps,
+            Corners = corners,
+            Checks = checks,
+            MeetsContract = checks.All(c => c.State != ContractChecks.Fail),
+        };
+    }
+
+    /// <summary>eval.json / card.eval.corners: <c>{corner: {pass: bool, ...}}</c> → <c>{corner: held up}</c>.</summary>
+    private static Dictionary<string, bool> ReadCorners(JsonNode? node) =>
+        node is JsonObject o
+            ? o.Where(kv => kv.Value is JsonObject).ToDictionary(kv => kv.Key, kv => kv.Value!["pass"]?.GetValue<bool>() ?? false)
+            : [];
+
+    private static ContractCheckDto Check(string id, string state, string? reason)
+    {
+        var def = ContractChecks.All.Single(c => c.Id == id);
+        return new ContractCheckDto { Id = id, Label = def.Label, Rule = def.Rule, State = state, Reason = reason };
+    }
+
+    private static JsonNode? Parse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return null;
+        try
+        {
+            return JsonNode.Parse(json);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string? Str(JsonNode? n, string key) => n?[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+
+    private static int? Int(JsonNode? n, string key) => n?[key] is JsonValue v && v.TryGetValue<int>(out var i) ? i : null;
+
+    private static bool Bool(JsonNode? n, string key) => n?[key] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+
+    private static List<string> Strings(JsonNode? n) =>
+        n is JsonArray a ? a.Select(x => x is JsonValue v && v.TryGetValue<string>(out var s) ? s : null).OfType<string>().ToList() : [];
+
+    private static string Short(string? sha) => sha is { Length: >= 12 } ? sha[..12] : sha ?? "none";
+}

@@ -35,9 +35,15 @@ public static class BehaviourTrainingPlan
         $"{behaviourId}_{now.UtcDateTime.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture)}";
 
     /// <summary>The trainer's arguments after <c>unite_train.py</c>, the same on both targets.</summary>
-    public static string TrainerArgs(UniteBehaviourRecord b, string outDir, string? continueFrom) =>
+    public static string TrainerArgs(UniteBehaviourRecord b, string outDir, string? continueFrom, string? improveFrom = null) =>
         $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters {Iterations} --num-envs {NumEnvs} --steps {StepsPerEnv} " +
-        $"--cpu --workers {Workers} --out {outDir}" + (continueFrom is null ? "" : $" --continue-from {continueFrom}");
+        $"--cpu --workers {Workers} --out {outDir}"
+        + (continueFrom is not null ? $" --continue-from {continueFrom}" : improveFrom is not null ? $" --resume-from {improveFrom}" : "");
+
+    /// <summary>Where a version's final checkpoint (<c>latest.pt</c>) is: in the bucket for a cloud run, the run folder on the laptop.</summary>
+    public static string VersionCheckpoint(BehaviourVersionDto v, string bucketRoot) => v.Target == TrainingTargets.Cloud
+        ? CloudCheckpoint(bucketRoot, v.RunId).Replace("/checkpoint.pt", "/latest.pt", StringComparison.Ordinal)
+        : $"../behaviour_runs/{v.RunId}/latest.pt";
 
     /// <summary>A cloud run's checkpoint under the bucket root (<c>gs://bucket</c>): the VM syncs <see cref="CloudRunsDir"/> under jobs/&lt;run&gt;/.</summary>
     public static string CloudCheckpoint(string bucketRoot, string runId) =>
@@ -50,12 +56,14 @@ public static class BehaviourTrainingPlan
     /// The one-off cloud job for this behaviour: clone this repo, set up the pinned packages, (for a Continue) fetch
     /// the stopped run's checkpoint from the bucket, then train. <c>{run_id}</c> is filled in at launch.
     /// </summary>
-    public static GlobalCloudJobDto CloudJob(UniteBehaviourRecord b, string? continueCheckpointUri, double hours)
+    public static GlobalCloudJobDto CloudJob(UniteBehaviourRecord b, string? continueCheckpointUri, double hours, string? improveCheckpointUri = null)
     {
-        var fetch = continueCheckpointUri is null
+        var source = continueCheckpointUri ?? improveCheckpointUri;
+        var fetch = source is null
             ? ""
-            : $"gcloud storage cp --quiet {continueCheckpointUri} ../cloud_runs/{{run_id}}.continue.pt && ";
-        var resume = continueCheckpointUri is null ? null : "../cloud_runs/{run_id}.continue.pt";
+            : $"gcloud storage cp --quiet {source} ../cloud_runs/{{run_id}}.from.pt && ";
+        var resume = continueCheckpointUri is null ? null : "../cloud_runs/{run_id}.from.pt";
+        var improve = continueCheckpointUri is null && improveCheckpointUri is not null ? "../cloud_runs/{run_id}.from.pt" : null;
         return new GlobalCloudJobDto
         {
             Id = $"bhv_{b.Id}",
@@ -65,7 +73,7 @@ public static class BehaviourTrainingPlan
             Device = "cpu",
             Cwd = TrainerDir,
             Setup = $"uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python {Packages} --torch-backend=cpu",
-            Command = $"mkdir -p ../cloud_runs && {fetch}.venv/bin/python -u unite_train.py {TrainerArgs(b, "../cloud_runs/{run_id}", resume)}",
+            Command = $"mkdir -p ../cloud_runs && {fetch}.venv/bin/python -u unite_train.py {TrainerArgs(b, "../cloud_runs/{run_id}", resume, improve)}",
             Hours = ClampHours(hours),
             TimeoutGraceMinutes = 10,
             SelfLimiting = true,
@@ -74,12 +82,13 @@ public static class BehaviourTrainingPlan
     }
 
     /// <summary>The PowerShell line the laptop window runs from <see cref="TrainerDir"/> (uv brings the pinned packages).</summary>
-    public static string LaptopCommand(UniteBehaviourRecord b, string runId, string? continueCheckpointPath)
+    public static string LaptopCommand(UniteBehaviourRecord b, string runId, string? continueCheckpointPath, string? improveCheckpointPath = null)
     {
         var with = string.Join(' ', Packages.Split(' ').Select(p => $"--with {p}"));
         var resume = continueCheckpointPath is null ? null : Quote(continueCheckpointPath);
+        var improve = improveCheckpointPath is null ? null : Quote(improveCheckpointPath);
         return $"uv run --no-project --python 3.12 {with} python -u unite_train.py " +
-               TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume);
+               TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve);
     }
 
     public static double ClampHours(double hours) =>

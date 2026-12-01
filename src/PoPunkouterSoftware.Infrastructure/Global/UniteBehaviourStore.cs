@@ -21,6 +21,8 @@ public sealed class UniteBehaviourStore : IDisposable
     public const string DefaultTableName = "UniteBehaviours";
     public const string MetaRow = "meta";
     public const string SessionPrefix = "session-";
+    public const string CandidatePrefix = "cand-";
+    public const string VersionPrefix = "v-";
 
     private readonly ILogger<UniteBehaviourStore> _logger;
     private readonly TableClientProvider _tables;
@@ -186,6 +188,96 @@ public sealed class UniteBehaviourStore : IDisposable
     public Task<UniteBehaviourWrite> SaveSessionAsync(UniteBehaviourSession session, CancellationToken ct = default) =>
         WriteAsync(table => table.UpsertEntityAsync(SessionToEntity(session), TableUpdateMode.Replace, ct), session.BehaviourId, ct);
 
+    /// <summary>A behaviour's candidates (finished runs' brains), or null when the table cannot be reached.</summary>
+    public async Task<List<BehaviourCandidateDto>?> ListCandidatesAsync(string behaviourId, CancellationToken ct = default)
+    {
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return null;
+
+        try
+        {
+            var filter = TableClient.CreateQueryFilter(
+                $"PartitionKey eq {behaviourId} and RowKey ge {CandidatePrefix} and RowKey lt {"cand."}");
+            var candidates = new List<BehaviourCandidateDto>();
+            await foreach (var entity in table.QueryAsync<TableEntity>(filter: filter, cancellationToken: ct))
+            {
+                if (CandidateFromEntity(entity) is { } candidate)
+                    candidates.Add(candidate);
+            }
+
+            return [.. candidates.OrderByDescending(c => c.ProducedAt)];
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not read the candidates of behaviour {Id}", behaviourId);
+            return null;
+        }
+    }
+
+    /// <summary>Records a candidate (one row per brain hash, so ingesting the same run twice is harmless).</summary>
+    public Task<UniteBehaviourWrite> SaveCandidateAsync(string behaviourId, BehaviourCandidateDto candidate, CancellationToken ct = default) =>
+        WriteAsync(table => table.UpsertEntityAsync(CandidateToEntity(behaviourId, candidate), TableUpdateMode.Replace, ct), behaviourId, ct);
+
+    public static TableEntity CandidateToEntity(string behaviourId, BehaviourCandidateDto c) => new(behaviourId, CandidatePrefix + c.PolicySha256)
+    {
+        ["RunId"] = c.RunId,
+        ["Json"] = System.Text.Json.JsonSerializer.Serialize(c, GlobalJsonContext.Default.BehaviourCandidateDto),
+    };
+
+    public static BehaviourCandidateDto? CandidateFromEntity(TableEntity e)
+    {
+        try
+        {
+            return e.GetString("Json") is { Length: > 0 } json
+                ? System.Text.Json.JsonSerializer.Deserialize(json, GlobalJsonContext.Default.BehaviourCandidateDto)
+                : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>A behaviour's Complete versions, newest first, or null when the table cannot be reached.</summary>
+    public async Task<List<BehaviourVersionDto>?> ListVersionsAsync(string behaviourId, CancellationToken ct = default)
+    {
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return null;
+
+        try
+        {
+            var filter = TableClient.CreateQueryFilter($"PartitionKey eq {behaviourId} and RowKey ge {VersionPrefix} and RowKey lt {"v."}");
+            var versions = new List<BehaviourVersionDto>();
+            await foreach (var entity in table.QueryAsync<TableEntity>(filter: filter, cancellationToken: ct))
+            {
+                if (entity.GetString("Json") is { Length: > 0 } json
+                    && System.Text.Json.JsonSerializer.Deserialize(json, GlobalJsonContext.Default.BehaviourVersionDto) is { } v)
+                    versions.Add(v);
+            }
+
+            return [.. versions.OrderByDescending(v => v.Version)];
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not System.Text.Json.JsonException)
+        {
+            _logger.LogWarning(ex, "Could not read the versions of behaviour {Id}", behaviourId);
+            return null;
+        }
+    }
+
+    /// <summary>Writes a version once (Add, never Upsert): Conflict when that number exists, so a version is never rewritten.</summary>
+    public Task<UniteBehaviourWrite> AddVersionAsync(string behaviourId, BehaviourVersionDto version, CancellationToken ct = default) =>
+        WriteAsync(table => table.AddEntityAsync(VersionToEntity(behaviourId, version), ct), behaviourId, ct);
+
+    /// <summary><c>v-00001</c>: zero-padded so versions sort by number.</summary>
+    public static TableEntity VersionToEntity(string behaviourId, BehaviourVersionDto v) =>
+        new(behaviourId, $"{VersionPrefix}{v.Version:D5}")
+        {
+            ["PolicySha256"] = v.PolicySha256,
+            ["Json"] = System.Text.Json.JsonSerializer.Serialize(v, GlobalJsonContext.Default.BehaviourVersionDto),
+        };
+
     public static string SessionRowKey(DateTimeOffset startedAt) => SessionPrefix + new ReverseChronoRowKey(startedAt);
 
     public static TableEntity SessionToEntity(UniteBehaviourSession s) => new(s.BehaviourId, SessionRowKey(s.StartedAt))
@@ -236,6 +328,7 @@ public sealed class UniteBehaviourStore : IDisposable
         ["Status"] = r.Status,
         ["Requirements"] = r.Requirements,
         ["LatestVersion"] = r.LatestVersion,
+        ["BasedOnVersion"] = r.BasedOnVersion,
         ["Retired"] = r.Retired,
         ["UpdatedAt"] = r.UpdatedAt,
     };
@@ -260,6 +353,7 @@ public sealed class UniteBehaviourStore : IDisposable
             Status = UniteBehaviourCatalog.Normalise(e.GetString("Status")),
             Requirements = e.GetString("Requirements") ?? "",
             LatestVersion = e.GetInt32("LatestVersion"),
+            BasedOnVersion = e.GetInt32("BasedOnVersion"),
             Retired = e.GetBoolean("Retired") ?? false,
             UpdatedAt = e.GetDateTimeOffset("UpdatedAt") ?? DateTimeOffset.MinValue,
         };

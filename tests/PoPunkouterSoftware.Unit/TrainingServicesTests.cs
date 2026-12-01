@@ -190,9 +190,70 @@ public sealed class TrainingServicesTests
         BuildStartupScript_GpuJob_WaitsForTheDriverAndClonesWithoutAToken();
     }
 
+    // Slice 6: Mark Complete only for a result that meets the contract; versions count up and freeze the requirements;
+    // Improve reopens with new requirements and the next run fine-tunes the Complete version, never starts from scratch.
+    private static void Versioning_CompleteFreezesTheNextVersion_AndImproveFineTunesIt()
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 3, 0, 0, TimeSpan.Zero);
+        var walk = new UniteBehaviourRecord
+        {
+            Id = "r1_walk",
+            Title = "Walk",
+            Creature = UniteBehaviourCatalog.R1,
+            Skill = "walk",
+            Status = BehaviourStatuses.InProgress,
+            Requirements = "Walk forward at 0.5 m/s.",
+        };
+        var good = new BehaviourCandidateDto { PolicySha256 = new string('b', 64), RunId = "r1_walk_a", Target = TrainingTargets.Cloud, MeetsContract = true };
+        var bad = new BehaviourCandidateDto
+        {
+            PolicySha256 = new string('c', 64),
+            MeetsContract = false,
+            Checks = [new ContractCheckDto { Id = "U8", Label = "Held up in all 10 environments", State = ContractChecks.Fail, Reason = "fell in push" }],
+        };
+
+        BehaviourVersioning.CompleteProblem(walk, good).Should().BeNull();
+        BehaviourVersioning.CompleteProblem(walk, bad).Should().Contain("U8").And.Contain("fell in push");
+        BehaviourVersioning.CompleteProblem(walk, null).Should().Contain("not one of this behaviour's");
+        BehaviourVersioning.CompleteProblem(walk with { Status = BehaviourStatuses.NotTrained }, good).Should().Contain("no training result");
+        BehaviourVersioning.CompleteProblem(walk with { Status = BehaviourStatuses.Complete, LatestVersion = 1 }, good).Should().Contain("Improve");
+
+        var v1 = BehaviourVersioning.Freeze(walk, good, now, "r1_walk.html");
+        v1.Version.Should().Be(1);
+        v1.BrainName.Should().Be("r1_walk_v1");
+        v1.Requirements.Should().Be("Walk forward at 0.5 m/s.");
+        var done = BehaviourVersioning.Completed(walk, v1, now);
+        done.Status.Should().Be(BehaviourStatuses.Complete);
+        done.LatestVersion.Should().Be(1);
+
+        BehaviourVersioning.Improve(walk, "x", now).Problem.Should().Contain("Only a Complete behaviour");
+        BehaviourVersioning.Improve(done, "  ", now).Problem.Should().Contain("Say what");
+        var (improved, _) = BehaviourVersioning.Improve(done, "Walk at 1 m/s on 8° slopes.", now);
+        improved!.Status.Should().Be(BehaviourStatuses.InProgress);
+        improved.BasedOnVersion.Should().Be(1);
+        improved.LatestVersion.Should().Be(1, "v1 stays the exportable version until v2 is Complete");
+        var v2 = BehaviourVersioning.Freeze(improved, new BehaviourCandidateDto { PolicySha256 = new string('d', 64), RunId = "r1_walk_b", MeetsContract = true }, now, null);
+        (v2.Version, v2.ImprovedFrom, v2.Requirements).Should().Be((2, 1, "Walk at 1 m/s on 8° slopes."));
+        BehaviourVersioning.Completed(improved, v2, now).BasedOnVersion.Should().BeNull();
+
+        // The improved run fetches v1's final checkpoint and fine-tunes it (--resume-from), it does not continue v1's schedule.
+        var from = BehaviourTrainingPlan.VersionCheckpoint(v1, "gs://demo-jobs");
+        from.Should().Be("gs://demo-jobs/jobs/r1_walk_a/docs/unite/cloud_runs/r1_walk_a/latest.pt");
+        var job = BehaviourTrainingPlan.CloudJob(improved, null, 2, from);
+        TrainingPayloadBuilder.ExpandCommand(job.Command, "r1_walk_b", 2).Should()
+            .Contain($"gcloud storage cp --quiet {from} ../cloud_runs/r1_walk_b.from.pt")
+            .And.Contain("--resume-from ../cloud_runs/r1_walk_b.from.pt").And.NotContain("--continue-from");
+        BehaviourTrainingPlan.VersionCheckpoint(new BehaviourVersionDto { RunId = "r1_walk_a", Target = TrainingTargets.Laptop }, "gs://x").Should().Be("../behaviour_runs/r1_walk_a/latest.pt");
+
+        var row = UniteBehaviourStore.VersionToEntity("r1_walk", v1);
+        row.RowKey.Should().Be("v-00001");
+        UniteBehaviourStore.FromEntity(UniteBehaviourStore.ToEntity(improved))!.BasedOnVersion.Should().Be(1);
+    }
+
     [Fact]
     public void TrainingServicesTests_Group02()
     {
+        Versioning_CompleteFreezesTheNextVersion_AndImproveFineTunesIt();
         BuildStartupScript_CpuJob_ClonesTheExtraRepoAndFillsPlaceholders();
         ExpandCommand_ReplacesEveryPlaceholder();
         BuildCreateInstanceJson_CpuJob_IsASpotVmThatDeletesItselfWithoutGpu();
@@ -220,8 +281,8 @@ public sealed class TrainingServicesTests
 
         var resumed = BehaviourTrainingPlan.CloudJob(walk, uri, 3);
         var command = TrainingPayloadBuilder.ExpandCommand(resumed.Command, "r1_walk_b", 3);
-        command.Should().Contain($"gcloud storage cp --quiet {uri} ../cloud_runs/r1_walk_b.continue.pt && ")
-            .And.Contain("--continue-from ../cloud_runs/r1_walk_b.continue.pt")
+        command.Should().Contain($"gcloud storage cp --quiet {uri} ../cloud_runs/r1_walk_b.from.pt && ")
+            .And.Contain("--continue-from ../cloud_runs/r1_walk_b.from.pt")
             .And.Contain("--out ../cloud_runs/r1_walk_b");
 
         var script = TrainingPayloadBuilder.BuildGcpStartupScript(resumed, "r1_walk_b", 3, "gs://demo-jobs/jobs/r1_walk_b");
@@ -294,6 +355,72 @@ public sealed class TrainingServicesTests
         UniteBehaviourStore.SessionFromEntity(row)!.State.Should().Be(SessionStates.Failed);
     }
 
+    private static string RepoFile(params string[] parts)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
+            dir = dir.Parent;
+        return Path.Combine([dir?.FullName ?? throw new InvalidOperationException("Repo root not found"), .. parts]);
+    }
+
+    // Slice 4: a finished run's files → a candidate with the UNITE checks, on a real R1 smoke run (Fixtures/r1_smoke_run,
+    // made by unite_train.py --smoke) and the real R1 contract. A smoke run is conforming but can never be Complete.
+    private static void Candidate_RealSmokeRun_ConformsButIsNotPortable_AndReleaseShapedRunsMeetTheContract()
+    {
+        string Fixture(string f) => File.ReadAllText(RepoFile("tests", "PoPunkouterSoftware.Unit", "Fixtures", "r1_smoke_run", f));
+        var contract = CandidateEvaluator.ReadContract(File.ReadAllText(RepoFile("docs", "unite", "creatures", "unitree_r1_a5", "contract.json")))!;
+        contract.NObs.Should().Be(131);
+        contract.NAction.Should().Be(28);
+
+        var session = new UniteBehaviourSession
+        {
+            BehaviourId = "r1_walk",
+            RunId = "r1_walk_smoke",
+            Target = TrainingTargets.Laptop,
+            State = SessionStates.Finished,
+            StartedAt = DateTimeOffset.UnixEpoch,
+            Checkpoint = "x",
+        };
+        var at = new DateTimeOffset(2026, 12, 1, 1, 0, 0, TimeSpan.Zero);
+        string State(BehaviourCandidateDto c, string id) => c.Checks.Single(x => x.Id == id).State;
+
+        var smoke = CandidateEvaluator.Evaluate(session, at, Fixture("policy.json"), Fixture("policy.training.json"), Fixture("eval.json"), contract)!;
+        smoke.PolicySha256.Should().HaveLength(64);
+        smoke.Tier.Should().Be("smoke");
+        smoke.Corners.Should().HaveCount(10);
+        smoke.Checks.Select(c => c.Id).Should().Equal(ContractChecks.All.Select(c => c.Id));
+        foreach (var id in new[] { "U1", "U2", "U3", "U4", "U5", "U6", "U7" })
+            State(smoke, id).Should().Be(ContractChecks.Pass, id);
+        smoke.Checks.Single(c => c.Id == "U8").Reason.Should().Contain("1 episode(s)").And.Contain("20", "R40 needs 20 episodes per environment");
+        smoke.Checks.Single(c => c.Id == "U9").Reason.Should().Contain("smoke is never portable");
+        State(smoke, "U10").Should().Be(ContractChecks.AtComplete);
+        smoke.MeetsContract.Should().BeFalse();
+
+        // The same run shaped like a release run: portable sidecar, 20 episodes everywhere → meets the contract.
+        var sidecar = System.Text.Json.Nodes.JsonNode.Parse(Fixture("policy.json"))!;
+        sidecar["portable"] = true;
+        sidecar["tier"] = "release";
+        sidecar["not_portable_reasons"] = new System.Text.Json.Nodes.JsonArray();
+        var eval = System.Text.Json.Nodes.JsonNode.Parse(Fixture("eval.json"))!.AsObject();
+        foreach (var (_, corner) in eval)
+            corner!["episodes"] = 20;
+        var release = CandidateEvaluator.Evaluate(session, at, sidecar.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), contract)!;
+        release.MeetsContract.Should().BeTrue(string.Join("; ", release.Checks.Where(c => c.State == ContractChecks.Fail).Select(c => $"{c.Id}: {c.Reason}")));
+
+        eval["push"]!["pass"] = false;
+        CandidateEvaluator.Evaluate(session, at, sidecar.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), contract)!
+            .Checks.Single(c => c.Id == "U8").Reason.Should().Be("fell in push");
+        sidecar["interface_sha256"] = new string('0', 64);
+        State(CandidateEvaluator.Evaluate(session, at, sidecar.ToJsonString(), Fixture("policy.training.json"), Fixture("eval.json"), contract)!, "U2")
+            .Should().Be(ContractChecks.Fail);
+        CandidateEvaluator.Evaluate(session, at, null, Fixture("policy.training.json"), Fixture("eval.json"), contract)
+            .Should().BeNull("no sidecar means the export guard never passed: there is no brain to name");
+
+        var row = UniteBehaviourStore.CandidateToEntity("r1_walk", smoke);
+        row.RowKey.Should().Be(UniteBehaviourStore.CandidatePrefix + smoke.PolicySha256);
+        UniteBehaviourStore.CandidateFromEntity(row)!.Checks.Should().BeEquivalentTo(smoke.Checks);
+    }
+
     [Fact]
     public void TrainingServicesTests_Group03()
     {
@@ -301,6 +428,7 @@ public sealed class TrainingServicesTests
         InstanceName_IsAValidComputeEngineName();
         BehaviourPlan_BuildsTheSameScheduleOnBothTargets_AndContinueFetchesTheCheckpoint();
         BehaviourPlan_StartAndContinueRules();
+        Candidate_RealSmokeRun_ConformsButIsNotPortable_AndReleaseShapedRunsMeetTheContract();
     }
 
 }

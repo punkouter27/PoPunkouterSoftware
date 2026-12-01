@@ -104,12 +104,13 @@ async function init({ creature, gallery, brain, noiseStd }) {
   let policy = null;
   let ref = null;
   if (brain) {
-    progress(`Loading brain ${brain.name} from the brain store…`);
-    const sidecar = await fetchOk(`${API}/brains/${brain.policySha256}/sidecar`);
+    // A behaviour's candidate carries its own URLs (served from its run); a store brain is fetched by hash.
+    progress(`Loading brain ${brain.name}${brain.onnxUrl ? "" : " from the brain store"}…`);
+    const sidecar = await fetchOk(brain.sidecarUrl ?? `${API}/brains/${brain.policySha256}/sidecar`);
     if (!runtime.verifySidecarHashes(sidecar)) {
       throw new Error("The brain's sidecar hashes do not match this creature's contract (R14): refusing to load it.");
     }
-    const onnx = await fetchOk(`${API}/brains/${brain.policySha256}/onnx`, "bytes");
+    const onnx = await fetchOk(brain.onnxUrl ?? `${API}/brains/${brain.policySha256}/onnx`, "bytes");
     ort.env.wasm.numThreads = 1;
     ort.env.logLevel = "error"; // its "Unknown CPU vendor" notice is noise in a browser
     ort.env.wasm.wasmPaths = new URL("../../lib/unite/ort/", import.meta.url).href;

@@ -92,6 +92,18 @@ public sealed class UniteBehaviourDetailDto
     /// <summary>Newest first.</summary>
     public List<BehaviourSessionDto> Sessions { get; set; } = [];
 
+    /// <summary>Each finished run's brain with its contract checks, newest first.</summary>
+    public List<BehaviourCandidateDto> Candidates { get; set; } = [];
+
+    /// <summary>The Complete versions, newest first.</summary>
+    public List<BehaviourVersionDto> Versions { get; set; } = [];
+
+    /// <summary>
+    /// True when this app runs on the PC: Mark Complete publishes to the shared brain store and writes the run report
+    /// there (brains.json is committed from the PC).
+    /// </summary>
+    public bool CanComplete { get; set; }
+
     /// <summary>True when this app runs on the laptop and can start the trainer there.</summary>
     public bool LaptopAvailable { get; set; }
 

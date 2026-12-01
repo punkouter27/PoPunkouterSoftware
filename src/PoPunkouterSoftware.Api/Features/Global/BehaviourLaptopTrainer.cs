@@ -29,13 +29,14 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
     public string RunFolder(string runId) => Path.Combine(local.RepoRoot!, BehaviourTrainingPlan.LaptopRunFolder(runId));
 
     /// <summary>Starts the trainer window (or, dry, says what it would run). <paramref name="continueFrom"/> is the stopped run.</summary>
-    public TrainActionResponse Start(UniteBehaviourRecord behaviour, string runId, UniteBehaviourSession? continueFrom, bool dry)
+    public TrainActionResponse Start(UniteBehaviourRecord behaviour, string runId, UniteBehaviourSession? continueFrom, bool dry,
+        string? improveFrom = null)
     {
         if (!IsAvailable)
             return new TrainActionResponse { Ok = false, Mode = "laptop", Output = "Laptop training works only when this app runs on the laptop (http://localhost:8000)." };
 
         var checkpoint = continueFrom is null ? null : $"../behaviour_runs/{continueFrom.RunId}/checkpoint.pt";
-        var command = BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint);
+        var command = BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint, improveFrom);
         if (dry)
         {
             return new TrainActionResponse
@@ -95,6 +96,19 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             RunId = runId,
             Output = "Asked the trainer to stop. It finishes the current iteration (seconds), saves a checkpoint and says STOPPED in its window.",
         };
+    }
+
+    /// <summary>A small text file of a laptop run (sidecar, card, eval); null when absent or this app is not on the laptop.</summary>
+    public string? ReadRunFile(string runId, string fileName) =>
+        ReadRunBytes(runId, fileName) is { } bytes ? System.Text.Encoding.UTF8.GetString(bytes) : null;
+
+    /// <summary>A file of a laptop run (the .onnx for the live player); null when absent or this app is not on the laptop.</summary>
+    public byte[]? ReadRunBytes(string runId, string fileName)
+    {
+        if (!IsAvailable)
+            return null;
+        var path = Path.Combine(RunFolder(runId), fileName);
+        return File.Exists(path) ? File.ReadAllBytes(path) : null;
     }
 
     /// <summary>Where a laptop run stands, read from its folder; null when this app is not on the laptop.</summary>

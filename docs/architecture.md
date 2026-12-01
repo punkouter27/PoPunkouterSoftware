@@ -457,6 +457,16 @@ Product: [docs/prd.md](prd.md). Spec and slices: [SPEC.md](../SPEC.md), [tasks/p
   (bucket objects `stopped.json` / `policy.training.json` / `SUMMARY.txt` plus the VM list, or the laptop run folder)
   and saves the ones that moved. A probe that cannot answer (GCP unconfigured, a laptop run seen from Azure) leaves the
   session as it was.
+- **Candidates** (slice 4): a Finished session becomes a row `cand-<policy_sha256>` holding a `BehaviourCandidateDto`.
+  `CandidateEvaluator` reads the run's `policy.json` (exists only if `verify_policy.py --check --write --require-card`
+  passed), `policy.training.json` and `eval.json` and sets U1–U9 (SPEC §7); U10/U11 are done by Mark Complete.
+- **Watch** (slice 5): `/global/unite/live?behaviour=&candidate=&corner=` plays a candidate. Its `.onnx` and sidecar come
+  from `/api/global/behaviours/{id}/candidates/{sha}/{onnx|sidecar}`, read from the run (bucket or laptop folder) and
+  hash-checked like a store brain; the worker uses a brain's `onnxUrl`/`sidecarUrl` when set. No trainer trajectory,
+  so no parity line for candidates. A laptop result can be watched only from the app on the laptop.
+- **Localhost needs no Microsoft sign-in** (owner, 2026-12-01): `FakeAuthHandler.CanUseLocalFleet` admits every page and
+  API on a Development loopback request without proxy headers. Behaviour writes carry `RequireSameOrigin()` (the
+  `X-Management-Request` header), so another site in the same browser cannot drive the local app.
 
 ## Scripts (wwwroot/js)
 

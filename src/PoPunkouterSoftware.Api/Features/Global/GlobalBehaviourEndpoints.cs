@@ -57,6 +57,7 @@ internal static class GlobalBehaviourEndpoints
                 };
             })
             .WithName("CreateGlobalBehaviour")
+            .RequireSameOrigin()
             .ProducesValidationProblem();
 
         behaviours.MapPut("/{id}", async (string id, UniteBehaviourEditRequest request, IValidator<UniteBehaviourEditRequest> validator,
@@ -87,12 +88,14 @@ internal static class GlobalBehaviourEndpoints
                 };
             })
             .WithName("UpdateGlobalBehaviour")
+            .RequireSameOrigin()
             .ProducesValidationProblem();
 
         // ── Training (slice 3): one session per run of the trainer; running sessions are re-checked on every read ──
 
         behaviours.MapGet("/{id}", async (string id, GlobalDataStore data, UniteBehaviourStore store,
-                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, TimeProvider clock, CancellationToken ct) =>
+                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, BehaviourPublisher publisher, TimeProvider clock,
+                IWebHostEnvironment env, CancellationToken ct) =>
             {
                 var (found, record, _) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -101,12 +104,17 @@ internal static class GlobalBehaviourEndpoints
                     return Unavailable();
 
                 var sessions = await RefreshAsync(await store.ListSessionsAsync(id, ct) ?? [], store, cloud, laptop, clock, ct);
+                var candidates = await store.ListCandidatesAsync(id, ct) ?? [];
+                candidates = await IngestAsync(id, sessions, candidates, store, cloud, laptop, clock, env, ct);
                 var newest = sessions.MaxBy(s => s.StartedAt);
                 var resume = newest is null ? null : BehaviourTrainingPlan.ContinueSource(sessions, newest.Target);
                 return Results.Ok(new UniteBehaviourDetailDto
                 {
                     Behaviour = Project(record, data),
                     Sessions = [.. sessions.OrderByDescending(s => s.StartedAt).Select(s => s.ToDto())],
+                    Candidates = candidates,
+                    Versions = await store.ListVersionsAsync(id, ct) ?? [],
+                    CanComplete = publisher.IsAvailable,
                     LaptopAvailable = laptop.IsAvailable,
                     CloudMode = cloud.Mode,
                     StartProblem = BehaviourTrainingPlan.StartProblem(record, sessions, new BehaviourTrainRequest()),
@@ -133,18 +141,32 @@ internal static class GlobalBehaviourEndpoints
 
                 var from = request.Continue ? BehaviourTrainingPlan.ContinueSource(sessions, request.Target) : null;
                 var now = clock.GetUtcNow();
+
+                // After Improve, a fresh start fine-tunes the Complete version it improves (its latest.pt), never from scratch.
+                BehaviourVersionDto? basis = null;
+                if (from is null && record.BasedOnVersion is { } basedOn)
+                {
+                    basis = (await store.ListVersionsAsync(id, ct) ?? []).FirstOrDefault(v => v.Version == basedOn);
+                    if (basis is not null && basis.Target != request.Target)
+                    {
+                        return Results.Problem($"v{basedOn} was trained on {TrainingTargets.Label(basis.Target)}; improve it there, where its checkpoint is.",
+                            statusCode: StatusCodes.Status409Conflict);
+                    }
+                }
                 TrainActionResponse launched;
                 string? checkpoint = null;
                 if (request.Target == TrainingTargets.Cloud)
                 {
-                    var job = BehaviourTrainingPlan.CloudJob(record, from?.Checkpoint, request.Hours);
+                    var job = BehaviourTrainingPlan.CloudJob(record, from?.Checkpoint, request.Hours,
+                        basis is null ? null : BehaviourTrainingPlan.VersionCheckpoint(basis, cloud.BucketRoot));
                     launched = await cloud.LaunchBehaviourAsync(job, request.Dry, ct);
                     if (launched is { Ok: true, RunId: { } run })
                         checkpoint = BehaviourTrainingPlan.CloudCheckpoint(cloud.BucketRoot, run);
                 }
                 else
                 {
-                    launched = laptop.Start(record, BehaviourTrainingPlan.RunId(record.Id, now), from, request.Dry);
+                    launched = laptop.Start(record, BehaviourTrainingPlan.RunId(record.Id, now), from, request.Dry,
+                        basis is null ? null : BehaviourTrainingPlan.VersionCheckpoint(basis, cloud.BucketRoot));
                     if (launched is { Ok: true, RunId: { } run })
                         checkpoint = $"{BehaviourTrainingPlan.LaptopRunFolder(run)}/checkpoint.pt";
                 }
@@ -170,7 +192,8 @@ internal static class GlobalBehaviourEndpoints
 
                 return Results.Ok(launched);
             })
-            .WithName("TrainGlobalBehaviour");
+            .WithName("TrainGlobalBehaviour")
+            .RequireSameOrigin();
 
         behaviours.MapPost("/{id}/stop", async (string id, UniteBehaviourStore store, GcpTrainingService cloud,
                 BehaviourLaptopTrainer laptop, TimeProvider clock, CancellationToken ct) =>
@@ -187,7 +210,111 @@ internal static class GlobalBehaviourEndpoints
                     ? await cloud.RequestStopAsync(running.RunId, ct)
                     : laptop.RequestStop(running.RunId));
             })
-            .WithName("StopGlobalBehaviour");
+            .WithName("StopGlobalBehaviour")
+            .RequireSameOrigin();
+
+        // ── Mark Complete and Improve (slice 6) ──
+
+        behaviours.MapPost("/{id}/complete", async (string id, BehaviourCompleteRequest request, UniteBehaviourStore store,
+                BehaviourPublisher publisher, TimeProvider clock, CancellationToken ct) =>
+            {
+                var (found, record, etag) = await store.GetAsync(id, ct);
+                if (found == UniteBehaviourWrite.Missing)
+                    return Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound);
+                if (record is null)
+                    return Unavailable();
+
+                var candidate = (await store.ListCandidatesAsync(id, ct))?.FirstOrDefault(c => c.PolicySha256 == request.PolicySha256);
+                if (BehaviourVersioning.CompleteProblem(record, candidate) is { } problem)
+                    return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+                if (!publisher.IsAvailable)
+                    return Results.Problem("Mark Complete runs on the PC (this app on localhost): it publishes to the shared brain store, and brains.json is committed from there.",
+                        statusCode: StatusCodes.Status409Conflict);
+
+                var versions = await store.ListVersionsAsync(id, ct) ?? [];
+                var next = BehaviourVersioning.NextVersion(record);
+                var published = await publisher.PublishAsync(record, candidate!, next, versions.FirstOrDefault(), ct);
+                if (!published.Ok)
+                    return Results.Ok(new TrainActionResponse { Ok = false, Mode = "complete", Output = published.Output });
+
+                var now = clock.GetUtcNow();
+                var version = BehaviourVersioning.Freeze(record, candidate!, now, published.ReportPath);
+                if (await store.AddVersionAsync(id, version, ct) != UniteBehaviourWrite.Ok)
+                {
+                    return Results.Problem($"The brain is in the shared store, but v{next} could not be recorded (it may exist already). Reload and check the versions.",
+                        statusCode: StatusCodes.Status409Conflict);
+                }
+
+                var saved = await store.ReplaceAsync(BehaviourVersioning.Completed(record, version, now), etag, ct);
+                return Results.Ok(new TrainActionResponse
+                {
+                    Ok = true,
+                    Mode = "complete",
+                    RunId = candidate!.RunId,
+                    Output = $"{record.Title} v{next} is Complete: {version.BrainName} ({candidate.PolicySha256[..12]}) is in the shared brain store." +
+                             (saved == UniteBehaviourWrite.Ok ? "" : "\nWARNING: the version is recorded but the behaviour's status could not be updated; reload.") +
+                             "\n\n" + published.Output,
+                });
+            })
+            .WithName("CompleteGlobalBehaviour")
+            .RequireSameOrigin();
+
+        behaviours.MapPost("/{id}/improve", async (string id, BehaviourImproveRequest request, UniteBehaviourStore store,
+                TimeProvider clock, CancellationToken ct) =>
+            {
+                var (found, record, etag) = await store.GetAsync(id, ct);
+                if (found == UniteBehaviourWrite.Missing)
+                    return Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound);
+                if (record is null)
+                    return Unavailable();
+
+                var (improved, problem) = BehaviourVersioning.Improve(record, request.Requirements, clock.GetUtcNow());
+                if (improved is null)
+                    return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+
+                return await store.ReplaceAsync(improved, etag, ct) switch
+                {
+                    UniteBehaviourWrite.Ok => Results.Ok(new TrainActionResponse
+                    {
+                        Ok = true,
+                        Mode = "improve",
+                        Output = $"{record.Title} is In progress again for v{BehaviourVersioning.NextVersion(improved)}. Training starts from v{record.LatestVersion}, which stays exportable until the new version is Complete.",
+                    }),
+                    UniteBehaviourWrite.Conflict => Results.Problem($"{record.Title} changed meanwhile. Reload and try again.", statusCode: StatusCodes.Status409Conflict),
+                    _ => Unavailable(),
+                };
+            })
+            .WithName("ImproveGlobalBehaviour")
+            .RequireSameOrigin();
+
+        // ── Watch (slice 5): a candidate's brain for the live player, straight from its run (not in the store yet) ──
+        behaviours.MapGet("/{id}/candidates/{sha}/{kind}", async (string id, string sha, string kind, UniteBehaviourStore store,
+                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, CancellationToken ct) =>
+            {
+                if (kind is not ("onnx" or "sidecar") || sha.Length != 64 || !sha.All(char.IsAsciiHexDigitLower))
+                    return Results.NotFound();
+                if ((await store.ListCandidatesAsync(id, ct))?.FirstOrDefault(c => c.PolicySha256 == sha) is not { } candidate)
+                    return Results.NotFound();
+
+                var file = kind == "onnx" ? "policy.onnx" : "policy.json";
+                var bytes = candidate.Target == TrainingTargets.Cloud
+                    ? await cloud.ReadRunBytesAsync(candidate.RunId, file, ct)
+                    : laptop.ReadRunBytes(candidate.RunId, file);
+                if (bytes is null)
+                {
+                    return Results.Problem(candidate.Target == TrainingTargets.Laptop
+                        ? "This result is on the laptop: watch it from the app running there."
+                        : "The result's files could not be read from the bucket.", statusCode: StatusCodes.Status404NotFound);
+                }
+
+                // The same guarantee as the store: the bytes the player runs are the brain that was checked.
+                if (kind == "onnx" && !UniteBrainStore.HashMatches(bytes, sha))
+                    return Results.Problem("The brain file does not match its hash.", statusCode: StatusCodes.Status409Conflict);
+                return kind == "onnx"
+                    ? Results.File(bytes, "application/octet-stream")
+                    : Results.Bytes(bytes, "application/json");
+            })
+            .WithName("GetGlobalBehaviourCandidateFile");
 
         return app;
     }
@@ -229,6 +356,43 @@ internal static class GlobalBehaviourEndpoints
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Turns every finished session without a candidate into one (slice 4): reads the run's sidecar, card and
+    /// 10-environment results where the run is (bucket or laptop folder) and checks them against the R1 contract.
+    /// A run whose files cannot be read yet (GCP unconfigured here, the laptop seen from Azure) is tried again next read.
+    /// </summary>
+    private static async Task<List<BehaviourCandidateDto>> IngestAsync(string behaviourId, List<UniteBehaviourSession> sessions,
+        List<BehaviourCandidateDto> candidates, UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
+        TimeProvider clock, IWebHostEnvironment env, CancellationToken ct)
+    {
+        var pending = sessions.Where(s => s.State == SessionStates.Finished && candidates.All(c => c.RunId != s.RunId)).ToList();
+        if (pending.Count == 0)
+            return candidates;
+
+        var root = GlobalUniteGalleryEndpoints.CreaturesRoot(env.ContentRootPath);
+        var contractPath = root is null ? null : Path.Combine(root, UniteBehaviourCatalog.R1, "contract.json");
+        if (CandidateEvaluator.ReadContract(contractPath is not null && File.Exists(contractPath) ? await File.ReadAllTextAsync(contractPath, ct) : null) is not { } contract)
+            return candidates;
+
+        var result = new List<BehaviourCandidateDto>(candidates);
+        foreach (var session in pending)
+        {
+            async Task<string?> Read(string file) => session.Target == TrainingTargets.Cloud
+                ? await cloud.ReadRunFileAsync(session.RunId, file, ct)
+                : laptop.ReadRunFile(session.RunId, file);
+
+            var candidate = CandidateEvaluator.Evaluate(session, session.EndedAt ?? clock.GetUtcNow(),
+                await Read("policy.json"), await Read("policy.training.json"), await Read("eval.json"), contract);
+            if (candidate is null)
+                continue;
+
+            await store.SaveCandidateAsync(behaviourId, candidate, ct);
+            result.Add(candidate);
+        }
+
+        return [.. result.OrderByDescending(c => c.ProducedAt)];
     }
 
     private static UniteBehaviourDto Project(UniteBehaviourRecord record, GlobalDataStore data) =>
