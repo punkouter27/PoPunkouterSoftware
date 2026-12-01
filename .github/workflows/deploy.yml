@@ -68,6 +68,10 @@ jobs:
         working-directory: scripts/global
         run: python3 -m unittest discover -p "test_*.py"
 
+      - name: Audit JS dependencies (unite-live)
+        working-directory: scripts/unite-live
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Build
         run: dotnet build *.slnx -c Release --no-restore
 

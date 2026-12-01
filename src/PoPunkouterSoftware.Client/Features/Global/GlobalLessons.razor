@@ -5,15 +5,13 @@
 @inject PortfolioApiClient Api
 @inject NavigationManager Nav
 
-<PageTitle>Lessons · PoPunkouterSoftware</PageTitle>
 
 @* GLOBAL's Lessons & Gotchas: every bullet under a heading about traps, landmines, known
    issues or "things that bite" in any repo's AGENTS.md, CLAUDE.md, README or docs (traps),
    plus house rules and contracts (rules). A bullet found in several repos is stored once,
    with every place it was found. #repo=PoBox&q=onnx in the URL pre-fills the filters. *@
-<main id="main-content" class="app-page global-page" tabindex="-1">
-    <GlobalTabs />
-    <header class="global-head">
+<GlobalPageShell Title="Lessons">
+    <Header>
         <div>
             <h1>Lessons</h1>
             <p class="app-note">Traps and house rules harvested from every repo's AGENTS.md, CLAUDE.md, README and docs; add your own in <code>App_Data/global/config/lessons_manual.json</code>.</p>
@@ -22,7 +20,8 @@
         {
             <span class="global-stamp">@GlobalFormat.Crawled(_generated)</span>
         }
-    </header>
+    </Header>
+    <ChildContent>
 
     @if (_loading)
     {
@@ -119,7 +118,8 @@
             <p class="global-note">Showing the first @MaxShown. Narrow the search to see the rest.</p>
         }
     }
-</main>
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     private const int MaxShown = 400;

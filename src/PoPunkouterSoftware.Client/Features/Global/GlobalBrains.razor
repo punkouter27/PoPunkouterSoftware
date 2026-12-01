@@ -6,7 +6,6 @@
 @inject LocalHelperClient Helper
 @inject ClipboardService Clipboard
 
-<PageTitle>Brain store · PoPunkouterSoftware</PageTitle>
 
 @* The UNITE brain store (R44): docs/unite/brains.json as the last crawl saw it, with the R1 skills
    backlog on top. The backlog lives here, not on the GPU queue, because its status is read off the
@@ -14,9 +13,8 @@
    skill still needs one". "Copy into repo" goes through the local helper's brain_fetch, which runs
    brains.py fetch (hash + sidecar check) into <repo>/unite_brains/<name>/ and never overwrites; the
    page sends only the brain's sha and a repo name. *@
-<main id="main-content" class="app-page global-page" tabindex="-1">
-    <GlobalTabs />
-    <header class="global-head">
+<GlobalPageShell Title="Brain store">
+    <Header>
         <div>
             <h1>Brain store</h1>
             <p class="app-note">
@@ -28,7 +26,8 @@
         {
             <span class="global-stamp">Crawled @GlobalFormat.Ago(generated)</span>
         }
-    </header>
+    </Header>
+    <ChildContent>
 
     <LocalHelperBar OnChanged="StateHasChanged" />
 
@@ -224,7 +223,8 @@
             </ul>
         }
     }
-</main>
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     private GlobalBrainsDto? _data;

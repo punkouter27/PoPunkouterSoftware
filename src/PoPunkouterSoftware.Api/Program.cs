@@ -246,6 +246,22 @@ try
         }
     });
 
+    if (app.Environment.IsProduction())
+    {
+        app.Use(async (ctx, next) =>
+        {
+            if (ctx.Request.Path.Equals("/po-dev.html", StringComparison.OrdinalIgnoreCase)
+                || ctx.Request.Path.Equals("/js/po-dev.js", StringComparison.OrdinalIgnoreCase)
+                || ctx.Request.Path.Equals("/js/po-devwindow.js", StringComparison.OrdinalIgnoreCase))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+
+            await next();
+        });
+    }
+
     app.UseStaticFiles();
     // Run UseResponseCompression AFTER UseStaticFiles so the fingerprinted asset
     // pipeline (MapStaticAssets, .br / .gz) is not double-compressed. JSON-only policy

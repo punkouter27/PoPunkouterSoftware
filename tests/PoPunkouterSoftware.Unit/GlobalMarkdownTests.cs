@@ -75,6 +75,7 @@ public sealed class GlobalMarkdownTests
         Inline_IsEscapedFirst_AndLinksOnlyHttp("See [a file](docs/x.md)", "See [a file](docs/x.md)");
         Inline_IsEscapedFirst_AndLinksOnlyHttp("<script>alert(1)</script> `<b>`", "&lt;script&gt;alert(1)&lt;/script&gt; <code>&lt;b&gt;</code>");
         Inline_IsEscapedFirst_AndLinksOnlyHttp("[x](javascript:alert(1))", "[x](javascript:alert(1))");
+        Inline_IsEscapedFirst_AndLinksOnlyHttp("[**bold** link](https://example.invalid/**a**/`b`)", "<a href=\"https://example.invalid/**a**/`b`\" rel=\"noopener noreferrer\"><strong>bold</strong> link</a>");
         Headings_Paragraphs_AndCode_Render();
         BulletList_Renders();
     }

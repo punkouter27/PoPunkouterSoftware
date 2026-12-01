@@ -110,7 +110,8 @@ public partial class AzureDashboard
         var timestamp = (report.GeneratedAt ?? DateTime.UtcNow).ToString("yyyy-MM-dd_HHmm", System.Globalization.CultureInfo.InvariantCulture);
         var filename = $"azure-report-{timestamp}.json";
 
-        await JS.InvokeVoidAsync("downloadTextFile", filename, json, "application/json");
+        if (!await SafeJsInterop.TryInvokeVoidAsync(JS, "downloadTextFile", filename, json, "application/json"))
+            Notify.Error("Download failed", "The browser blocked the report download.");
     }
 
     private Task CopyText(string text) =>
@@ -148,7 +149,7 @@ public partial class AzureDashboard
             return;
 
         _focusRevealed = true;
-        await JS.InvokeVoidAsync("appRevealFocus", ".azure-uptime__label.is-focused");
+        await SafeJsInterop.TryInvokeVoidAsync(JS, "appRevealFocus", ".azure-uptime__label.is-focused");
     }
 
     // ── SignalR hub connection ─────────────────────────────────────────────────

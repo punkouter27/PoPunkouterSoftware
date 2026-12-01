@@ -1,0 +1,79 @@
+using System.Globalization;
+using PoPunkouterSoftware.Shared;
+
+namespace PoPunkouterSoftware.Infrastructure;
+
+/// <summary>
+/// A run's progress from its <c>train_log.csv</c> (unite_train.py writes one row per iteration: iter, env_steps,
+/// wall_s, mean_return, mean_ep_len_s, fall_rate, ...), with no I/O. A continued run's log starts at the iteration
+/// after its checkpoint, so the pace (and the time left) is this session's own.
+/// </summary>
+public static class BehaviourProgress
+{
+    public static BehaviourRunProgressDto Build(UniteBehaviourRecord behaviour, UniteBehaviourSession session, string? log)
+    {
+        var row = new BehaviourRunProgressDto
+        {
+            BehaviourId = behaviour.Id,
+            BehaviourTitle = behaviour.Title,
+            Skill = behaviour.Skill,
+            RunId = session.RunId,
+            Target = session.Target,
+            State = session.State,
+            StartedAt = session.StartedAt,
+            EndedAt = session.EndedAt,
+            Iterations = TrainingSchedule.Iterations,
+            Note = session.Note,
+        };
+
+        if (ReadLog(log) is not { } read)
+            return row;
+
+        var (first, last) = read;
+        row.Iteration = (int)last["iter"];
+        row.EnvSteps = (long)last["env_steps"];
+        row.Percent = Math.Round(Math.Clamp(100.0 * row.Iteration.Value / row.Iterations, 0, 100), 1);
+        row.MeanReturn = last.GetValueOrDefault("mean_return");
+        row.EpisodeSeconds = last.GetValueOrDefault("mean_ep_len_s");
+        row.FallsPerMinute = last.GetValueOrDefault("fall_rate");
+
+        var done = row.Iteration.Value - (int)first["iter"] + 1;
+        if (session.State == SessionStates.Running && done > 0 && last.TryGetValue("wall_s", out var wall) && wall > 0)
+            row.EtaMinutes = Math.Round(Math.Max(0, row.Iterations - row.Iteration.Value) * wall / done / 60.0, 1);
+
+        return row;
+    }
+
+    /// <summary>The first and last data rows of the log, or null when it has none yet.</summary>
+    public static (Dictionary<string, double> First, Dictionary<string, double> Last)? ReadLog(string? log)
+    {
+        if (string.IsNullOrWhiteSpace(log))
+            return null;
+
+        var lines = log.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (lines.Length < 2)
+            return null;
+
+        var header = lines[0].Split(',');
+        var first = Parse(header, lines[1]);
+        // The trainer flushes every row, but a copy taken mid-write can end in a partial line: use the last whole one.
+        var last = lines.Skip(1).Reverse().Select(l => Parse(header, l)).FirstOrDefault(r => r is not null);
+        return first is null || last is null ? null : (first, last);
+    }
+
+    private static Dictionary<string, double>? Parse(string[] header, string line)
+    {
+        var cells = line.Split(',');
+        if (cells.Length != header.Length)
+            return null;
+
+        var row = new Dictionary<string, double>(StringComparer.Ordinal);
+        for (var i = 0; i < header.Length; i++)
+        {
+            if (double.TryParse(cells[i], NumberStyles.Float, CultureInfo.InvariantCulture, out var v))
+                row[header[i]] = v;
+        }
+
+        return row.ContainsKey("iter") && row.ContainsKey("env_steps") ? row : null;
+    }
+}

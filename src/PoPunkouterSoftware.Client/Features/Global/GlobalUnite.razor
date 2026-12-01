@@ -4,7 +4,6 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-<PageTitle>UNITE · PoPunkouterSoftware</PageTitle>
 
 @* UNITE: train a model and its brain once, so both work in every app without retraining. The banner under
    the tabs already says that, so this page opens with one line and a link to the rules, then lists the
@@ -12,9 +11,8 @@
    prefabs and the rules. The prefabs live in docs/unite/creatures; this page reads the generated
    catalogue (unite.json) so a game can check what it can mount. "Adoption by repo" (unite_adoption.json, crawler
    step adoption) shows how far each RL repo has moved onto UNITE: owner direction 2026-11-30, every one ends up fully on it. *@
-<main id="main-content" class="app-page global-page" tabindex="-1">
-    <GlobalTabs />
-    <header class="global-head">
+<GlobalPageShell Title="UNITE">
+    <Header>
         <div>
             <h1>UNITE: train once, use in every app</h1>
             <p class="app-note">
@@ -26,7 +24,8 @@
         {
             <span class="global-stamp">@GlobalFormat.Crawled(_unite.Generated)</span>
         }
-    </header>
+    </Header>
+    <ChildContent>
 
     @if (_loading)
     {
@@ -212,7 +211,8 @@
             </div>
         </details>
     }
-</main>
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     private GlobalUniteDto? _unite;

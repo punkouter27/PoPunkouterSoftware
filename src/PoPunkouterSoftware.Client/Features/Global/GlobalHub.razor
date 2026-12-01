@@ -4,24 +4,20 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-<PageTitle>Fleet &amp; training · PoPunkouterSoftware</PageTitle>
-
-@* The hub: how fresh the data is, three numbers that change (each opens the page behind it), then
-   what needs attention. The tabs above are the menu. Refreshing the snapshot lives on Run → This PC
-   and the glossary on Reference → Standards; this page only links to them.
-   Everything is computed by /api/global/home from the committed snapshot. *@
-<main id="main-content" class="app-page global-page" tabindex="-1">
-    <GlobalTabs />
-    <header class="global-head global-head-compact">
-        <h1>Fleet &amp; training</h1>
-        @if (_home is not null && _summary is not null)
-        {
-            <p class="global-fresh-line" aria-label="Data freshness">
-                <SeverityBadge Tone="@AgeTone(_home.FleetGenerated)" Text="@GlobalFormat.Crawled(_home.FleetGenerated)" />
-                <span class="global-stamp">RL snapshot @GlobalFormat.Ago(_home.RlRecorded) ago · @_summary.RlCount RL games · @(_summary.RepoCount - _summary.RlCount) apps &amp; tools</span>
-            </p>
-        }
-    </header>
+<GlobalPageShell Title="Fleet &amp; training">
+    <Header>
+        <div>
+            <h1>Fleet &amp; training</h1>
+            @if (_home is not null && _summary is not null)
+            {
+                <p class="global-fresh-line" aria-label="Data freshness">
+                    <SeverityBadge Tone="@AgeTone(_home.FleetGenerated)" Text="@GlobalFormat.Crawled(_home.FleetGenerated)" />
+                    <span class="global-stamp">RL snapshot @GlobalFormat.Ago(_home.RlRecorded) ago · @_summary.RlCount RL games · @(_summary.RepoCount - _summary.RlCount) apps &amp; tools</span>
+                </p>
+            }
+        </div>
+    </Header>
+    <ChildContent>
 
     @if (_loading)
     {
@@ -78,12 +74,9 @@
                 }
             }
         </section>
-
-        <p class="global-note">
-            <a href="/global/pc">Refresh from this PC →</a> · Terms like brain, socket or sps: <a href="/global/standards#glossary">glossary</a>.
-        </p>
     }
-</main>
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     private GlobalSummaryDto? _summary;

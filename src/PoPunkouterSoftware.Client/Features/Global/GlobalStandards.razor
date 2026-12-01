@@ -5,16 +5,14 @@
 @inject PortfolioApiClient Api
 @inject NavigationManager Nav
 
-<PageTitle>Standards · PoPunkouterSoftware</PageTitle>
 
 @* The glossary of the words every /global page uses (moved here from the hub, which links
    /global/standards#glossary), then the prose that lived in GLOBAL/blazor_apps and
    GLOBAL/rl_training: the Blazor standards and the RL portability contract, with the saved audit
    prompts and the tracking-folder note in a closed "Prompts & notes" group. The files are
    docs/global-standards/*.md in this repo; the crawl copies their text into the snapshot. *@
-<main id="main-content" class="app-page global-page" tabindex="-1">
-    <GlobalTabs />
-    <header class="global-head">
+<GlobalPageShell Title="Standards">
+    <Header>
         <div>
             <h1>Standards</h1>
             <p class="app-note">The glossary, the Blazor and RL standards and the saved prompts; edit them in <code>docs/global-standards/</code>.</p>
@@ -23,7 +21,8 @@
         {
             <span class="global-stamp">@GlobalFormat.Crawled(standards.Generated)</span>
         }
-    </header>
+    </Header>
+    <ChildContent>
 
     @* Static, so it is on the page at once and /global/standards#glossary can scroll to it. *@
     <section id="glossary" aria-labelledby="glossary-title">
@@ -71,7 +70,8 @@
             </details>
         }
     }
-</main>
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     private GlobalStandardsDto? _standards;

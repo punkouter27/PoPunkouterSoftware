@@ -122,10 +122,25 @@ public static partial class GlobalMarkdown
     public static string Inline(string text)
     {
         var encoded = Encode(text);
+        // Extract links first into sentinel tokens so `code` or **bold** cannot inject HTML tags inside href="...".
+        var links = new List<string>();
+        encoded = Link().Replace(encoded, m =>
+        {
+            var label = FormatInlineStyle(m.Groups[1].Value);
+            var idx = links.Count;
+            links.Add($"<a href=\"{m.Groups[2].Value}\" rel=\"noopener noreferrer\">{label}</a>");
+            return $"\u0002L{idx}\u0003";
+        });
+        encoded = FormatInlineStyle(encoded);
+        for (var i = 0; i < links.Count; i++)
+            encoded = encoded.Replace($"\u0002L{i}\u0003", links[i], StringComparison.Ordinal);
+        return encoded;
+    }
+
+    private static string FormatInlineStyle(string encoded)
+    {
         encoded = CodeSpan().Replace(encoded, "<code>$1</code>");
         encoded = Bold().Replace(encoded, "<strong>$1</strong>");
-        encoded = Link().Replace(encoded,
-            m => $"<a href=\"{m.Groups[2].Value}\" rel=\"noopener noreferrer\">{m.Groups[1].Value}</a>");
         return encoded;
     }
 
@@ -203,18 +218,18 @@ public static partial class GlobalMarkdown
 
     private static string Encode(string value) => WebUtility.HtmlEncode(value);
 
-    [GeneratedRegex(@"^(?:[-*+]|(?<num>\d{1,9})[.)])\s+(?<text>.*)$")]
+    [GeneratedRegex(@"^(?:[-*+]|(?<num>\d{1,9})[.)])\s+(?<text>.*)$", RegexOptions.None, 1000)]
     private static partial Regex ListItem();
 
-    [GeneratedRegex(@"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$")]
+    [GeneratedRegex(@"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$", RegexOptions.None, 1000)]
     private static partial Regex Separator();
 
-    [GeneratedRegex("`([^`]+)`")]
+    [GeneratedRegex("`([^`]+)`", RegexOptions.None, 1000)]
     private static partial Regex CodeSpan();
 
-    [GeneratedRegex(@"\*\*([^*]+)\*\*")]
+    [GeneratedRegex(@"\*\*([^*]+)\*\*", RegexOptions.None, 1000)]
     private static partial Regex Bold();
 
-    [GeneratedRegex(@"\[([^\]]+)\]\((https?://[^)\s]+)\)")]
+    [GeneratedRegex(@"\[([^\]]+)\]\((https?://[^)\s]+)\)", RegexOptions.None, 1000)]
     private static partial Regex Link();
 }

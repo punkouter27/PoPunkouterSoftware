@@ -251,7 +251,7 @@
    "quick_win": false,
    "game_role": "The first brain to meet the UNITE framework: one R1 balance brain every app can load without retraining, and the base for footwork and boxing.",
    "current_state": "Best brain falls 12.7 times a minute on flat ground and passes 0 of the 10 test conditions (goal: at most 1 fall a minute on each). A 2-hour curriculum run started 2026-11-29.",
-   "next_action": "Export the 2-hour run, read its training report; if it still fails on slopes and bumps, tune the stance reward before another long run."
+   "next_action": "Run the UNITE R1 stand pipeline here (docs/unite/tools/unite_train.py) to the full 10M steps; if it still fails on slopes, pushes and latency, tune the stance reward before another long run."
   }
  ]
 }

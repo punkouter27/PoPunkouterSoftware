@@ -254,9 +254,10 @@ public sealed class GlobalDataStoreTests
         queue.CloudJobs.Should().NotBeEmpty();
         queue.CloudJobs.Select(j => j.Id).Should().OnlyHaveUniqueItems();
 
-        // Only UNITE training is offered: no PoBox or PoOlympic job, cloud job or top-10 behaviour.
-        queue.Jobs.Should().OnlyContain(j => j.Unite);
-        queue.CloudJobs.Select(j => j.Id).Should().BeEquivalentTo(["boxunreal_stand_cpu", "unite_r1_stand_release"]);
+        // Only UNITE training, all run from this repo's tools: no PoBox or PoOlympic item, and no app's own trainer.
+        queue.Jobs.Should().OnlyContain(j => j.Unite && j.Cwd == "PoPunkouterSoftware");
+        queue.CloudJobs.Should().OnlyContain(j => j.Repo == "PoPunkouterSoftware");
+        queue.CloudJobs.Select(j => j.Id).Should().Contain("unite_r1_stand_release");
         queue.Behaviors.Should().NotContain(b => b.Repo == "PoBox" || b.Repo == "PoOlympic");
         queue.Behaviors.Should().OnlyContain(b => queue.Jobs.Any(j => j.BehaviorId == b.Id));
     }
@@ -302,12 +303,13 @@ public sealed class GlobalDataStoreTests
         try
         {
             File.WriteAllText(Path.Combine(dir, "config", "train_jobs.json"),
-                """{"jobs":[{"id":"a","repo":"PoBoxUnreal","command":"train --hours {hours}","default_hours":6,"self_limiting":true,"unite":true},""" +
-                """{"id":"b","repo":"PoBox","command":"queue_runner","unite":false}]}""");
+                """{"jobs":[{"id":"a","repo":"PoBoxUnreal","cwd":"PoPunkouterSoftware","command":"train --hours {hours}","default_hours":6,"self_limiting":true,"unite":true},""" +
+                """{"id":"b","repo":"PoBox","cwd":"PoBox","command":"queue_runner","unite":false},""" +
+                """{"id":"c","repo":"PoBoxUnreal","cwd":"PoBoxUnreal","command":"gpu_ppo","unite":true}]}""");
 
             var queue = new GlobalDataStore(dir).LoadQueue();
 
-            // Owner rule: the queue trains only the UNITE way, so PoBox's own trainer is not offered.
+            // Owner rules: UNITE only (PoBox's own trainer is out), and run from this repo's tools (PoBoxUnreal's own is out).
             var job = queue.Jobs.Should().ContainSingle().Subject;
             job.Id.Should().Be("a");
             job.Command.Should().Be("train --hours {hours}");

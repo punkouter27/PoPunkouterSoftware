@@ -252,7 +252,9 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         queue.CloudProject.Should().Be("po-rl-training-7106");
         queue.CloudJobs.Should().Contain(j => j.Device == "cpu", "the project has CPU quota, so at least one job can launch");
         queue.CloudSettings!.Profiles.Keys.Should().Contain(["cpu", "gpu"]);
-        queue.Discovered.Should().NotBeEmpty("the crawl scans the repos for trainers");
+        queue.CloudJobs.Should().OnlyContain(j => j.Repo == "PoPunkouterSoftware", "cloud jobs come only from this repo's UNITE tools");
+        queue.Discovered.Should().OnlyContain(d => d.JobIds.Any(id => queue.Jobs.Any(j => j.Id == id) || queue.CloudJobs.Any(c => c.Id == id)),
+            "only trainers behind a queue job are listed; apps' own trainers are not offered");
     }
 
     private async Task TrainCloud_CpuDryRun_ShowsACpuSpotVmThatClonesTheUniteRepo()
@@ -261,19 +263,19 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
 
         var resp = await client.PostAsJsonAsync(
             "/api/global/train/cloud",
-            new CloudTrainRequest { Action = "run", JobId = "boxunreal_stand_cpu", Hours = 1, Dry = true },
+            new CloudTrainRequest { Action = "run", JobId = "unite_r1_stand_release", Hours = 1, Dry = true },
             GlobalJsonContext.Default.CloudTrainRequest);
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
         var result = await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainActionResponse);
         result!.Ok.Should().BeTrue();
         result.Output.Should().Contain("Spot CPU").And.Contain("c2d-highcpu-8").And.Contain("ubuntu-2204-lts");
-        result.Output.Should().Contain("PoPunkouterSoftware.git", "contract.py checks the UNITE lock beside the repo");
-        result.Output.Should().Contain("--minutes 60");
+        result.Output.Should().Contain("PoPunkouterSoftware.git", "every cloud job trains with this repo's UNITE tools");
+        result.Output.Should().Contain("unite_train.py");
         result.Output.Should().NotContain("nvidia-smi");
     }
 
-    private async Task TrainCloud_GpuJob_IsRefusedWhileThereIsNoGpuQuota()
+    private async Task TrainCloud_AnAppsOwnJob_IsRefused()
     {
         using var client = SignedIn(app);
 
@@ -285,7 +287,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var result = await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainActionResponse);
         result!.Ok.Should().BeFalse();
-        result.Output.Should().Contain("GPU").And.Contain("locally");
+        result.Output.Should().Contain("not in the catalog", "cloud jobs come only from PoPunkouterSoftware's UNITE tools");
     }
 
     private async Task TrainCloud_DryRunWorksWithoutGcpCredentials()
@@ -294,16 +296,16 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
 
         var resp = await client.PostAsJsonAsync(
             "/api/global/train/cloud",
-            new CloudTrainRequest { Action = "run", JobId = "bball_queue", Hours = 2, Dry = true },
+            new CloudTrainRequest { Action = "run", JobId = "unite_r1_stand_release", Hours = 2, Dry = true },
             GlobalJsonContext.Default.CloudTrainRequest);
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
         var result = await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainActionResponse);
         result.Should().NotBeNull();
         result!.Ok.Should().BeTrue();
-        result.RunId.Should().StartWith("bball_queue_");
+        result.RunId.Should().StartWith("unite_r1_stand_release_");
         result.Output.Should().Contain("DRY RUN");
-        result.Output.Should().Contain("streetball.queue --hours 2");
+        result.Output.Should().Contain("unite_train.py --creature unitree_r1_a5 --skill stand");
     }
 
     private async Task TrainLocal_IsRejectedOutsideDevelopment()
@@ -415,7 +417,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     public async Task GlobalEndpointsTests_Group04()
     {
         await TrainCloud_CpuDryRun_ShowsACpuSpotVmThatClonesTheUniteRepo();
-        await TrainCloud_GpuJob_IsRefusedWhileThereIsNoGpuQuota();
+        await TrainCloud_AnAppsOwnJob_IsRefused();
         await TrainCloud_DryRunWorksWithoutGcpCredentials();
         await TrainLocal_IsRejectedOutsideDevelopment();
     }

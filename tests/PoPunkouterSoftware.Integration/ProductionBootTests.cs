@@ -123,8 +123,8 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
     /// </summary>
     private async Task ProductionResponses_AreHardened()
     {
-        // 1. No schema publication.
-        foreach (var path in new[] { "/openapi/v1.json", "/scalar/v1" })
+        // 1. No schema publication or dev-window assets in Production.
+        foreach (var path in new[] { "/openapi/v1.json", "/scalar/v1", "/po-dev.html", "/js/po-dev.js" })
         {
             var schema = await _client.GetAsync(path);
             ((int)schema.StatusCode).Should().BeGreaterThanOrEqualTo(400,

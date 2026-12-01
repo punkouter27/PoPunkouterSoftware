@@ -59,11 +59,9 @@ public sealed class FakeAuthHandler : AuthenticationHandler<AuthenticationScheme
         IHostEnvironment environment)
         : base(options, logger, encoder)
     {
-        // Guardrail: throw on accidental Production use. The handler is
-        // wired only in Development/Testing, but a misconfigured environment
-        // name (typo, missing ASPNETCORE_ENVIRONMENT) is the kind of bug
-        // we want to catch at startup, not after a successful bypass.
-        if (environment.IsProduction())
+        // Guardrail: explicit allow-list (Development / Testing only) so a misconfigured
+        // environment name (e.g. Staging or a typo) can never silently accept fake auth headers.
+        if (!environment.IsDevelopment() && !environment.IsEnvironment("Testing"))
         {
             throw new InvalidOperationException(
                 $"{nameof(FakeAuthHandler)} is for development and testing only. " +

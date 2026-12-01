@@ -59,14 +59,16 @@ public sealed partial class GlobalDataStore
     }
 
     /// <summary>
-    /// Owner rule (2026-11-30): the training queue trains only the UNITE way. Non-UNITE apps (PoBox, PoOlympic, ...)
-    /// train on their own and never from here, so their jobs, cloud jobs, top-10 behaviours and discovered trainers
-    /// are dropped. Past runs stay as history. Starting a job looks it up in this list, so a dropped job cannot start.
+    /// Owner rules (2026-11-30): the training queue holds only UNITE training for the Unreal apps, and every UNITE job
+    /// runs from this repo's tools, never inside an app's repo. So a local job must be UNITE and run in
+    /// PoPunkouterSoftware, and a cloud job must be this repo's. Everything else (PoBox, PoOlympic, an app's own
+    /// trainer) is dropped with its top-10 behaviours and discovered trainers. Past runs stay as history. Starting a
+    /// job looks it up in this list, so a dropped job cannot start.
     /// </summary>
     public static GlobalQueueDto UniteOnly(GlobalQueueDto queue)
     {
-        queue.Jobs = queue.Jobs.Where(j => j.Unite).ToList();
-        queue.CloudJobs = queue.CloudJobs.Where(IsUniteCloudJob).ToList();
+        queue.Jobs = queue.Jobs.Where(j => j.Unite && IsThisRepo(j.Cwd)).ToList();
+        queue.CloudJobs = queue.CloudJobs.Where(j => string.Equals(j.Repo, ThisRepo, StringComparison.Ordinal)).ToList();
         var behaviourIds = queue.Jobs.Select(j => j.BehaviorId).OfType<string>().ToHashSet(StringComparer.Ordinal);
         queue.Behaviors = queue.Behaviors.Where(b => b.Id is { } id && behaviourIds.Contains(id)).ToList();
         var jobIds = queue.Jobs.Select(j => j.Id).Concat(queue.CloudJobs.Select(j => j.Id)).OfType<string>().ToHashSet(StringComparer.Ordinal);
@@ -74,11 +76,11 @@ public sealed partial class GlobalDataStore
         return queue;
     }
 
-    /// <summary>A cloud job trains the UNITE way when it runs in docs/unite here or clones it beside its app.</summary>
-    private static bool IsUniteCloudJob(GlobalCloudJobDto job) =>
-        (string.Equals(job.Repo, "PoPunkouterSoftware", StringComparison.Ordinal)
-         && (job.Cwd ?? "").Replace('\\', '/').StartsWith("docs/unite", StringComparison.Ordinal))
-        || job.ExtraRepos.Any(r => r.Replace('\\', '/').StartsWith("PoPunkouterSoftware/docs/unite", StringComparison.Ordinal));
+    private const string ThisRepo = "PoPunkouterSoftware";
+
+    /// <summary>A local job's working folder (<c>PoPunkouterSoftware</c> or below) is this repo.</summary>
+    private static bool IsThisRepo(string? cwd) =>
+        (cwd ?? "").Replace('\\', '/').Split('/')[0] is ThisRepo;
 
     /// <summary>
     /// The UNITE brain store and the R1 skills backlog (<c>brains.json</c>, crawler step <c>brains</c>),

@@ -25,26 +25,17 @@
     </nav>
 }
 
-@* Compact one-line UNITE reminder on training/brain tabs only. *@
-@if (Current is { Training: true })
-{
-    <p class="global-unite-strip">
-        <strong>UNITE:</strong> train once, run in every app — pass all 10 test conditions and publish to the shared brain store.
-        <a href="/global/unite">Rules</a>
-    </p>
-}
-
 @code {
     private sealed record View(string Href, string Label);
 
-    private sealed record Group(string Label, View[] Views, bool Training = false);
+    private sealed record Group(string Label, View[] Views);
 
     private static readonly Group[] Groups =
     [
         new("Hub", [new("/global", "Hub")]),
         new("Fleet", [new("/global/fleet", "Health"), new("/global/briefing", "What changed"), new("/global/disk", "Disk")]),
-        new("Training", [new("/global/queue", "Training queue"), new("/global/rl", "RL dashboard"), new("/global/reports", "Training reports"), new("/global/pc", "This PC")], Training: true),
-        new("Brains", [new("/global/behaviours", "Behaviours"), new("/global/unite", "UNITE"), new("/global/brains", "Brain store"), new("/global/unite/gallery", "Gallery"), new("/global/unite/live", "Live"), new("/global/vault", "Brain vault")], Training: true),
+        new("Training", [new("/global/queue", "Training queue"), new("/global/rl", "RL dashboard"), new("/global/reports", "Training reports"), new("/global/pc", "This PC")]),
+        new("Brains", [new("/global/behaviours", "Behaviours"), new("/global/unite", "UNITE"), new("/global/brains", "Brain store"), new("/global/unite/gallery", "Gallery"), new("/global/unite/live", "Live"), new("/global/vault", "Brain vault")]),
         new("Apps", [new("/global/readiness", "Ship board"), new("/global/showroom", "Showroom")]),
         new("Reference", [new("/global/standards", "Standards"), new("/global/lessons", "Lessons"), new("/global/incubator", "New idea")]),
     ];

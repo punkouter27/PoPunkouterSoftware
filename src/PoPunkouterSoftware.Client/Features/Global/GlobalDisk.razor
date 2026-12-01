@@ -7,7 +7,6 @@
 @inject LocalHelperClient Helper
 @inject ClipboardService Clipboard
 
-<PageTitle>Disk · PoPunkouterSoftware</PageTitle>
 
 @* GLOBAL's Disk Heatmap, the one home for disk facts: where the space goes, by repo and by kind of
    folder, the total over time, and the heavy folders with a cleanup command to copy. This page never
@@ -18,9 +17,8 @@
    so they are drawn as seven groups plus a grey "everything else" (palette validated with
    the dataviz skill's checker, light and dark). The exact category is in each segment's
    tooltip and in the table view. *@
-<main id="main-content" class="app-page global-page disk-root" tabindex="-1">
-    <GlobalTabs />
-    <header class="global-head">
+<GlobalPageShell Title="Disk" CssClass="disk-root">
+    <Header>
         <div>
             <h1>Disk</h1>
             <p class="app-note">Where the space goes; every cleanup is a command you copy and run yourself, nothing is deleted here.</p>
@@ -29,7 +27,8 @@
         {
             <span class="global-stamp">@GlobalFormat.Crawled(_fleet.Generated)</span>
         }
-    </header>
+    </Header>
+    <ChildContent>
 
     @if (_loading)
     {
@@ -169,7 +168,8 @@
             </Columns>
         </RadzenDataGrid>
     }
-</main>
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     private GlobalFleetDto? _fleet;

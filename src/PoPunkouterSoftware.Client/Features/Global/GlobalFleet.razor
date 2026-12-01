@@ -7,15 +7,13 @@
 @inject ClipboardService Clipboard
 @inject NavigationManager Nav
 
-<PageTitle>Fleet health · PoPunkouterSoftware</PageTitle>
 
 @* GLOBAL's Fleet Health & Git Radar: every git repo's uncommitted work, sync state, latest GitHub
    Actions run, test folders and staleness, failing and uncommitted first, plus the uncommitted file
    lists. Disk use is on Disk and the commit feed on What changed. Rows, alerts and counts are
    computed once per load; with the local helper connected each row gets buttons that act on this PC. *@
-<main id="main-content" class="app-page global-page" tabindex="-1">
-    <GlobalTabs />
-    <header class="global-head">
+<GlobalPageShell Title="Fleet health">
+    <Header>
         <div>
             <h1>Fleet health</h1>
             <p class="app-note">Every git repo in the workspace, failing CI and uncommitted work first.</p>
@@ -24,7 +22,8 @@
         {
             <span class="global-stamp">@GlobalFormat.Crawled(_fleet.Generated)</span>
         }
-    </header>
+    </Header>
+    <ChildContent>
 
     <LocalHelperBar OnChanged="StateHasChanged" />
 
@@ -218,7 +217,8 @@
             </div>
         </section>
     }
-</main>
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     /// <summary>GLOBAL's threshold for "stale": no commit for this many days.</summary>

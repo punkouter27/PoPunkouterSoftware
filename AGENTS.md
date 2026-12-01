@@ -1,6 +1,6 @@
 # AGENTS.md — PoPunkouterSoftware
 
-This repo hosts all RL training and MuJoCo work. **Unreal apps use UNITE; non-Unreal apps do not** (they keep their own training). UNITE training runs from this repo's `docs/unite/tools`, never inside the app's own repo (including `PoRobotTrain`); apps only load the finished brain. For UNITE work, follow `docs/unite/docs/AGENTS-SECTION.md`.
+This repo hosts all RL training and MuJoCo work. **Unreal apps use UNITE; non-Unreal apps do not** (they keep their own training). UNITE training runs from this repo's `docs/unite/tools`, never inside the app's own repo (including `PoRobotTrain`); apps only load the finished brain. The training queue (`/global/queue`) lists only UNITE training, and every job, local or cloud, runs from this repo; no app's own trainer is offered (`GlobalDataStore.UniteOnly`). For UNITE work, follow `docs/unite/docs/AGENTS-SECTION.md`.
 
 Independent Po Blazor Web App (.NET 10). Owns all code; only `PoShared` Azure resources are shared.
 

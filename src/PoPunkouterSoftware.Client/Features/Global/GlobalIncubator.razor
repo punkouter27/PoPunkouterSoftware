@@ -7,7 +7,6 @@
 @inject BrowserStorageService Storage
 @inject ClipboardService Clipboard
 
-<PageTitle>New idea · PoPunkouterSoftware</PageTitle>
 
 @* GLOBAL's Idea-to-Repo Incubator: five questions about a new idea rank the existing repos as
    starting points, with a transparent score (the weights are stated once, on the page, under the
@@ -16,14 +15,14 @@
    command for a fresh copy with no shared history. What the crawl knows comes from the snapshot
    (RL or not, stack, measured env steps/s, brains, CI, stage); only the play traits and the one-line
    pitch per RL repo are hand-written (GLOBAL's pages_c.py RL_TRAITS). *@
-<main id="main-content" class="app-page global-page" tabindex="-1">
-    <GlobalTabs />
-    <header class="global-head">
+<GlobalPageShell Title="New idea">
+    <Header>
         <div>
             <h1>New idea</h1>
             <p class="app-note">Answer five questions and see which repos to start from, with what carries over on day one.</p>
         </div>
-    </header>
+    </Header>
+    <ChildContent>
 
     @if (_loading)
     {
@@ -128,7 +127,8 @@
             </section>
         </div>
     }
-</main>
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     private const string StorageKey = "po.global.incubator";

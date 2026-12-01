@@ -8,7 +8,7 @@
     <GlobalTabs />
     @if (Header is not null)
     {
-        <header class="global-head">
+        <header class="global-head @HeaderClass">
             @Header
         </header>
     }
@@ -22,6 +22,7 @@
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public string? CssClass { get; set; }
+    [Parameter] public string? HeaderClass { get; set; }
     [Parameter] public string? Error { get; set; }
     [Parameter] public string ErrorTitle { get; set; } = "Could not load data";
     [Parameter] public EventCallback OnRetry { get; set; }

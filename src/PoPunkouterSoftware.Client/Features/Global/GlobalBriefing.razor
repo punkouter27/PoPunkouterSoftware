@@ -5,16 +5,14 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-<PageTitle>What changed · PoPunkouterSoftware</PageTitle>
 
 @* GLOBAL's Morning Briefing ("What changed?"): CI failing now, commits, new or changed brains, RL
    totals, CI flips and working-tree movement since the previous crawl, and how many queue runs fell in
    the period (the runs themselves are on GPU Queue). The deltas come from the last two entries of
    history/station_timeline.jsonl (/api/global/briefing); RL totals from the RL timeline. Every list is
    built once in LoadAsync, never during render. *@
-<main id="main-content" class="app-page global-page" tabindex="-1">
-    <GlobalTabs />
-    <header class="global-head">
+<GlobalPageShell Title="What changed">
+    <Header>
         <div>
             <h1>What changed?</h1>
             @if (_briefing is not null)
@@ -30,7 +28,8 @@
         {
             <span class="global-stamp">@GlobalFormat.Crawled(_briefing.Generated)</span>
         }
-    </header>
+    </Header>
+    <ChildContent>
 
     @if (_loading)
     {
@@ -190,7 +189,8 @@
     }
 
     <GlobalFleetTrend />
-</main>
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     private GlobalBriefingDto? _briefing;

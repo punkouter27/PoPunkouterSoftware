@@ -4,16 +4,14 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-<PageTitle>UNITE gallery · PoPunkouterSoftware</PageTitle>
 
 @* Every UNITE creature and every brain in the store, as GIFs: the body turning on its home pose, then each brain
    for 6 s on nominal Earth (docs/unite/tools/render_brain.py, baked by scripts/global/unite_gallery.py). Each brain
    links to the live player, which runs the same brain in browser MuJoCo. "Use in another repo" shows how an app
    adopts the creature (docs/unite/tools/adopt_creature.py): a lock entry and a generated runtime, never a copy
    of the UNITE files (R27). *@
-<main id="main-content" class="app-page global-page" tabindex="-1">
-    <GlobalTabs />
-    <header class="global-head">
+<GlobalPageShell Title="UNITE gallery">
+    <Header>
         <div>
             <h1>UNITE gallery</h1>
             <p class="app-note">
@@ -25,7 +23,8 @@
         {
             <span class="global-stamp">@GlobalFormat.Crawled(generated)</span>
         }
-    </header>
+    </Header>
+    <ChildContent>
 
     @if (_loading)
     {
@@ -115,7 +114,8 @@
             </section>
         }
     }
-</main>
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     private GlobalUniteGalleryDto? _gallery;

@@ -7,7 +7,6 @@
 @inject NavigationManager Nav
 @implements IDisposable
 
-<PageTitle>RL dashboard · PoPunkouterSoftware</PageTitle>
 
 @* The RL track, four views:
    - Summary (default) is native: what to train next (config/behaviors.json via /api/global/rl), each
@@ -18,9 +17,8 @@
      The "brains learned over time" chart and the snapshot log live in History only.
    - Benchmarks is the one home of benchmark numbers (GlobalBenchmarks).
    Training reports moved to Brains (/global/reports); ?view=runs redirects there. *@
-<main id="main-content" class="app-page global-page" tabindex="-1">
-    <GlobalTabs />
-    <header class="global-head">
+<GlobalPageShell Title="RL dashboard">
+    <Header>
         <div>
             <h1>RL dashboard</h1>
             <p class="app-note">The ten training repos: what to train next, where each repo's brains stand, and how training has progressed.</p>
@@ -29,7 +27,8 @@
         {
             <span class="global-stamp">@GlobalFormat.Crawled(Recorded)</span>
         }
-    </header>
+    </Header>
+    <ChildContent>
 
     <nav class="global-actions" aria-label="RL views">
         @foreach (var view in Views)
@@ -168,7 +167,8 @@
             <KpiTile Value="@(GlobalFormat.Number(_rl.EstHours))" Label="estimated training hours" Href="@Href("history")" />
         </section>
     }
-</main>
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     private const string ShippedRule =

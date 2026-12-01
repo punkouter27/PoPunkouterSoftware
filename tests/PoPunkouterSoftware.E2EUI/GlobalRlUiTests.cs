@@ -130,10 +130,7 @@ public class GlobalRlUiTests : IAsyncLifetime
         var page = await NewPageAsync(width, height, isMobile);
         await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        // The hub's own link list repeated the tabs, so it went: RL and Reference are the way in. The glossary
-        // lives on Standards and the refresh buttons on This PC; the hub links to both.
-        await Assertions.Expect(page.Locator("main a[href='/global/standards#glossary']")).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator("main a[href='/global/pc']", new() { HasText = "Refresh from this PC" })).ToBeVisibleAsync();
+        // The hub leaves navigation to the tab bar above and does not duplicate the PC/glossary links.
         await Assertions.Expect(page.Locator("details summary", new() { HasText = "Glossary" })).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator("details summary", new() { HasText = "Reports & prompts" })).ToHaveCountAsync(0);
         foreach (var tab in new[] { "Training", "Reference" })

@@ -11,14 +11,32 @@
     var selectedIndex = 0;
     var isOpen = false;
 
-    var COMMANDS = [
-        { id: 'nav-apps', title: 'Go to Apps Portfolio', icon: 'home', category: 'Navigation', action: function () { navigate('/'); } },
-        { id: 'nav-azure', title: 'Go to Azure Ops Dashboard', icon: 'monitor_heart', category: 'Navigation', action: function () { navigate('/azure'); } },
-        { id: 'nav-users', title: 'Go to User Sign-Ins', icon: 'group', category: 'Navigation', action: function () { navigate('/users'); } },
-        { id: 'nav-diag', title: 'Go to Diagnostics (is everything working?)', icon: 'monitor_heart', category: 'Navigation', action: function () { navigate('/diag'); } },
-        { id: 'act-devwindow', title: 'Open developer window (live stats)', icon: 'data_object', category: 'System', action: function () { if (window.poOpenDevWindow) window.poOpenDevWindow(); } },
-        { id: 'act-reload', title: 'Hard Reload Application', icon: 'refresh', category: 'System', action: function () { window.location.reload(); } }
-    ];
+    function isSignedIn() {
+        return Boolean(document.querySelector('.po-header a.po-header__link'));
+    }
+
+    function buildStaticCommands() {
+        var cmds = [
+            { id: 'nav-apps', title: 'Go to Apps Portfolio', icon: 'home', category: 'Navigation', action: function () { navigate('/'); } }
+        ];
+        if (isSignedIn()) {
+            cmds.push(
+                { id: 'nav-azure', title: 'Go to Azure Ops Dashboard', icon: 'monitor_heart', category: 'Navigation', action: function () { navigate('/azure'); } },
+                { id: 'nav-users', title: 'Go to User Sign-Ins', icon: 'group', category: 'Navigation', action: function () { navigate('/users'); } },
+                { id: 'nav-global', title: 'Go to Fleet & Training', icon: 'speed', category: 'Navigation', action: function () { navigate('/global'); } }
+            );
+        }
+        cmds.push(
+            { id: 'nav-diag', title: 'Go to Diagnostics (is everything working?)', icon: 'monitor_heart', category: 'Navigation', action: function () { navigate('/diag'); } }
+        );
+        if (typeof window.poOpenDevWindow === 'function') {
+            cmds.push({ id: 'act-devwindow', title: 'Open developer window (live stats)', icon: 'data_object', category: 'System', action: function () { window.poOpenDevWindow(); } });
+        }
+        cmds.push({ id: 'act-reload', title: 'Hard Reload Application', icon: 'refresh', category: 'System', action: function () { window.location.reload(); } });
+        return cmds;
+    }
+
+    var COMMANDS = buildStaticCommands();
 
     // Per-app launcher rows, built from /api/portfolio the first time the palette opens.
     // Fetched lazily and once per page: the palette is a convenience, and a portfolio request

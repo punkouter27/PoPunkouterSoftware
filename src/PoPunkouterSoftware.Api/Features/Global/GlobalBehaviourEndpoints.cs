@@ -355,8 +355,52 @@ internal static class GlobalBehaviourEndpoints
             })
             .WithName("GetGlobalBehaviourCandidateFile");
 
+        // Training progress (one grid for every behaviour run): the newest runs, refreshed like the drawer does, each with
+        // its train_log.csv read where it is (laptop folder or bucket). Logs are read in parallel; an unreadable one
+        // leaves that row without numbers.
+        app.MapGet("/api/global/training/progress", async (UniteBehaviourStore store, GcpTrainingService cloud,
+                BehaviourLaptopTrainer laptop, TimeProvider clock, CancellationToken ct) =>
+            {
+                var records = await store.ListAsync(ct);
+                if (records is null)
+                    return Unavailable();
+
+                var runs = new List<(UniteBehaviourRecord Behaviour, UniteBehaviourSession Session)>();
+                foreach (var record in records.Where(r => !r.Retired))
+                {
+                    var stored = await store.ListSessionsAsync(record.Id, ct) ?? [];
+                    runs.AddRange((await RefreshAsync(stored, store, cloud, laptop, clock, ct)).Select(s => (record, s)));
+                }
+
+                var newest = runs.OrderByDescending(r => r.Session.StartedAt).Take(MaxProgressRows).ToList();
+                var logs = await Task.WhenAll(newest.Select(r => r.Session.Target == TrainingTargets.Cloud
+                    ? cloud.ReadRunFileAsync(r.Session.RunId, "train_log.csv", ct)
+                    : Task.FromResult(laptop.ReadRunFile(r.Session.RunId, "train_log.csv"))));
+
+                var rows = newest.Select((r, i) => BehaviourProgress.Build(r.Behaviour, r.Session, logs[i])).ToList();
+                return Results.Ok(new BehaviourProgressDto
+                {
+                    Generated = clock.GetUtcNow(),
+                    Runs = rows,
+                    Note = (laptop.IsAvailable, cloud.Mode) switch
+                    {
+                        (false, _) when rows.Any(r => r.Target == TrainingTargets.Laptop) =>
+                            "Laptop runs show numbers only when this app runs on the laptop (localhost).",
+                        (_, "unconfigured") when rows.Any(r => r.Target == TrainingTargets.Cloud) =>
+                            "Google Cloud is not configured on this host, so cloud runs show no numbers.",
+                        _ => null,
+                    },
+                });
+            })
+            .WithTags("Global")
+            .WithName("GetGlobalTrainingProgress")
+            .RequireAuthorization();
+
         return app;
     }
+
+    /// <summary>The progress grid shows this many of the newest runs (each one is a log read).</summary>
+    private const int MaxProgressRows = 30;
 
     /// <summary>
     /// Re-checks every running session (bucket and VM list, or the laptop run folder) and saves the ones that moved.

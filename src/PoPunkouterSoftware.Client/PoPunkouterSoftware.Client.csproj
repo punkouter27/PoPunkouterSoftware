@@ -7,6 +7,10 @@
     <PublishTrimmed>true</PublishTrimmed>
     <!-- Surface trim-unsafe patterns at build time without forcing a trimmed publish. -->
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <!-- Strip non-English satellite localization assemblies (e.g. FluentValidation.resources.dll)
+         from the WASM bundle. Full WASM AOT (RunAOTCompilation) is intentionally omitted: heavy
+         physics already runs in mujoco.wasm + ort-wasm, and AOT bloats dashboard WASM size 2-3x. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- All client JSON now flows through the source-generated AppJsonContext, so the
          reflection-based IL2026 suppression is no longer needed: the analyzer runs clean
          under the global TreatWarningsAsErrors build. -->
@@ -28,6 +32,11 @@
 
   <!-- The build stamp ([AssemblyMetadata("BuildVersion", "YYMMDD")], read by
        Services/Ui/BuildStamp.cs) comes from PoBuildStamp in Directory.Build.props. -->
+
+  <ItemGroup>
+    <!-- Exclude non-runtime documentation from static web assets published in wwwroot. -->
+    <Content Remove="wwwroot\lib\unite\README.md;wwwroot\lib\unite\three\LICENSE" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Shared domain models (AzureReport, UserInfo, etc.) -->

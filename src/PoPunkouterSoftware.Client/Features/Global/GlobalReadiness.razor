@@ -9,21 +9,20 @@
 @inject BrowserStorageService Storage
 @inject ClipboardService Clipboard
 
-<PageTitle>Ship board · PoPunkouterSoftware</PageTitle>
 
 @* GLOBAL's ship board: where every app stands, Prototype to Shipped. A stage set in
    config/readiness.json wins; until then the board suggests one from what it can see (the
    checklist, a live URL with green CI, captures) and says why. Edits are kept in this browser
    first (like the old page); "Save to config" writes readiness.json on the PC through the local
    helper, and "Push to the live site" commits and pushes it without a crawl. *@
-<main id="main-content" class="app-page global-page" tabindex="-1">
-    <GlobalTabs />
-    <header class="global-head">
+<GlobalPageShell Title="Ship board">
+    <Header>
         <div>
             <h1>Ship board</h1>
             <p class="app-note">Where every app stands; until you pick a stage, the board suggests one from the checklist, live URL, CI and captures.</p>
         </div>
-    </header>
+    </Header>
+    <ChildContent>
 
     @if (_loading)
     {
@@ -148,7 +147,8 @@
             }
         </div>
     }
-</main>
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     private const string StorageKey = "po.global.readiness";

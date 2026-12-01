@@ -5,7 +5,7 @@
       "id": "r1_stand_pipeline",
       "repo": "PoRobotTrain",
       "label": "R1 stand until portable (UNITE pipeline: train in chunks, 10 corners, publish, PoBoxUnreal accepts)",
-      "behavior_id": null,
+      "behavior_id": "boxunreal_r1_stand",
       "cwd": "PoPunkouterSoftware",
       "command": "python scripts/global/unite_pipeline.py run r1_stand --max-iters 4000",
       "self_limiting": true,

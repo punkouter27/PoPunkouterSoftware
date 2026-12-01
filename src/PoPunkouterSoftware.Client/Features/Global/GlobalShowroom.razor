@@ -4,22 +4,21 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-<PageTitle>Showroom · PoPunkouterSoftware</PageTitle>
 
 @* GLOBAL's showroom wall: the newest GIFs and screenshots of every repo, newest capture first,
    each card a hero picture plus a thumbnail strip, opening into a lightbox that pages through
    that repo's reel. The wall shows the small WebP copies the crawler made
    (scripts/global/showroom_thumbs.py: ~135 KB for the whole wall instead of ~77 MB of originals);
    only the lightbox loads the original from GitHub. Captures the crawl found unpushed are left out. *@
-<main id="main-content" class="app-page global-page" tabindex="-1">
-    <GlobalTabs />
-    <header class="global-head">
+<GlobalPageShell Title="Showroom">
+    <Header>
         <div>
             <h1>Showroom</h1>
             <p class="app-note">Each repo's newest <code>SCREENSHOTS/</code> captures; only captures pushed to GitHub appear.</p>
         </div>
         <span class="global-stamp">@GlobalFormat.Crawled(_generated)</span>
-    </header>
+    </Header>
+    <ChildContent>
 
     @if (_loading)
     {
@@ -117,7 +116,8 @@
             </div>
         </div>
     }
-</main>
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     private sealed record Filter(string Key, string Label);

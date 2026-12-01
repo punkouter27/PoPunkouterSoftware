@@ -5,7 +5,6 @@
 @inject PortfolioApiClient Api
 @inject DialogService Dialogs
 
-<PageTitle>Behaviours · PoPunkouterSoftware</PageTitle>
 
 @* The R1 behaviour workshop (docs/prd.md, SPEC.md). The owner's status (Not trained / In progress /
    Complete) comes from the UniteBehaviours table; the UNITE tier badge, corner counts and brain counts
@@ -13,9 +12,8 @@
    badge never changes the status. Train opens BehaviourTrainingPanel (start / continue / stop, sessions)
    in the side drawer; Add / Edit open BehaviourEditForm there. All three are off
    while the table cannot be reached, since nothing could be saved. *@
-<main id="main-content" class="app-page global-page" tabindex="-1">
-    <GlobalTabs />
-    <header class="global-head">
+<GlobalPageShell Title="Behaviours">
+    <Header>
         <div>
             <h1>Behaviours</h1>
             <p class="app-note">
@@ -27,7 +25,8 @@
         {
             <span class="global-stamp">Evidence crawled @GlobalFormat.Ago(crawled) ago</span>
         }
-    </header>
+    </Header>
+    <ChildContent>
 
     @if (_loading)
     {
@@ -136,7 +135,8 @@
             </div>
         }
     </AppDrawer>
-</main>
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     private static readonly Choice[] StatusChoices =
