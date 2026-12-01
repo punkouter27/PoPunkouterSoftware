@@ -429,7 +429,8 @@ counts), and readiness suggests a stage from the crawl unless `config/readiness.
 
 ### R1 behaviour workshop (`/global/behaviours`, 2026-11-30)
 
-Product: [docs/prd.md](prd.md). Spec and slices: [SPEC.md](../SPEC.md), [tasks/plan.md](../tasks/plan.md).
+Product: [docs/prd.md](prd.md). The contract checks, owner decisions and risks are at the end of this section
+(they moved here from the retired `SPEC.md`, 2026-11-30).
 
 - **Owner state is in Table Storage, not in `App_Data/global`.** `UniteBehaviourStore` keeps one partition per
   behaviour in its own table `UniteBehaviours` (config `UniteBehaviours:TableName`, same account and credential
@@ -459,7 +460,7 @@ Product: [docs/prd.md](prd.md). Spec and slices: [SPEC.md](../SPEC.md), [tasks/p
   session as it was.
 - **Candidates** (slice 4): a Finished session becomes a row `cand-<policy_sha256>` holding a `BehaviourCandidateDto`.
   `CandidateEvaluator` reads the run's `policy.json` (exists only if `verify_policy.py --check --write --require-card`
-  passed), `policy.training.json` and `eval.json` and sets U1–U9 (SPEC §7); U10/U11 are done by Mark Complete.
+  passed), `policy.training.json` and `eval.json` and sets U1–U9 (see the U1–U11 table below); U10/U11 are done by Mark Complete.
 - **Watch** (slice 5): `/global/unite/live?behaviour=&candidate=&corner=` plays a candidate. Its `.onnx` and sidecar come
   from `/api/global/behaviours/{id}/candidates/{sha}/{onnx|sidecar}`, read from the run (bucket or laptop folder) and
   hash-checked like a store brain; the worker uses a brain's `onnxUrl`/`sidecarUrl` when set. No trainer trajectory,
@@ -467,6 +468,59 @@ Product: [docs/prd.md](prd.md). Spec and slices: [SPEC.md](../SPEC.md), [tasks/p
 - **Localhost needs no Microsoft sign-in** (owner, 2026-12-01): `FakeAuthHandler.CanUseLocalFleet` admits every page and
   API on a Development loopback request without proxy headers. Behaviour writes carry `RequireSameOrigin()` (the
   `X-Management-Request` header), so another site in the same browser cannot drive the local app.
+
+#### The UNITE contract: what "Complete" requires (U1–U11)
+
+The owner decides whether a behaviour is *good*. The contract decides whether it is *allowed*. Every check below must
+pass before **Mark Complete** is enabled, and the drawer shows each one as a tick or a cross with its reason, so it is
+never a mystery why the button is off. Rule numbers are [docs/unite/RULES.md](unite/RULES.md).
+
+| # | Requirement (plain words) | Rule | Checked by |
+| --- | --- | --- | --- |
+| U1 | Trained on the **R1's own contract**, from `docs/unite/creatures/unitree_r1_a5` | R1, R24 | card `creature` + contract hash |
+| U2 | **Speaks the shared interface**: 131 observations in, 28 actions out, `interface_sha256` equal to the contract's | R6, R7, R11, R13 | `verify_policy.py` |
+| U3 | **Plain brain file**: plain MLP, pinned opset, no normalisation inside | R9 | `verify_policy.py` |
+| U4 | **Has its sidecar** (`policy.json`: hashes, opset, MuJoCo version, provenance) | R10 | `verify_policy.py --verify-sidecar` |
+| U5 | **Brain matches the trainer**: ONNX vs trainer actions ≤ 1e-5 | R12 | sidecar `ort_vs_torch_max_abs_diff` |
+| U6 | **Trained in the real-Earth envelope v2**: friction 0.3–1.5, payload −1/+3 kg, pushes 0.8 m/s, 8° slopes, 3 cm roughness, 0–25 ms latency, sensor noise | R35–R38 | card + `check_training.py` |
+| U7 | **Has its training card and log** (`policy.training.json`, `train_log.csv`) | R39 | `verify_policy.py --require-card` |
+| U8 | **Passes all 10 environment corners** (≥ 20 episodes each: ≤ 1 fall/min, ≤ 0.25 m/s velocity error, torque ≤ 90 % of limit, 0 joint-limit hits) | R40 | `unite_eval.py` |
+| U9 | **Portable / cross-app**: tier `release` or `robot`, ≥ 10⁷ training steps, U8 passed, benchmark recorded | R41, R42 | `verify_policy.py --require-portable`, `check_cross_app.py --policy` |
+| U10 | **Stored in the shared brain store** (hash-addressed, sidecar re-checked on publish) | R44 | `brains.py publish`, run by Mark Complete |
+| U11 | **Has a plain-language run report** against the previous version | R45 | `run_report.py --before`, run by Mark Complete |
+
+U1–U9 are read off the finished run's own files (slice 4, `CandidateEvaluator`): the sidecar `policy.json` exists only
+when `verify_policy.py --check --write --require-card` passed, and carries the tier and the `portable` verdict with its
+reasons; the card carries the parity number; `eval.json` the 10 environments. **U10 and U11 are done by Mark Complete,
+not required before it** (decided 2026-12-01): only approved versions go to the shared store, and publishing updates the
+git-tracked `brains.json`, which only the PC can commit. So Mark Complete needs the PC (helper or localhost).
+
+**Not required for Complete, shown as the `robot-ready` badge:** R43 (tier `robot`, calibrated twin, sim-vs-real
+< 5°, staged bring-up). Putting a version on the **physical R1** always goes through the robot app's own deploy path,
+never by copying a file (R43). The export package is built so that path can take it.
+
+A practical consequence: a short smoke run can never be marked Complete (it fails U8/U9). Training must reach the
+release tier (≥ 10⁷ steps, about 3–4 h on the 8-vCPU cloud VM).
+
+#### Owner decisions (2026-11-30)
+
+- **D1 (both):** training runs on the **laptop** (app on localhost) *or* **Google Cloud**. A local run is published
+  from the laptop (`brains.py publish` with the owner's `az login`). A cloud run is published by the web app when it
+  ingests the finished run from Cloud Storage, so the site's identity gets *Storage Blob Data Contributor* on
+  `stpobrains`. That grant is made by `scripts/ensure-azure-access.ps1` and needs the owner's go-ahead when slice 4 runs it.
+- **D2 (yes):** `unite_skills.json` is retired once its four skills are seeded into the table. The table is the source of truth.
+- **D3 (consolidate):** new tests are paid for by merging existing ones into data-driven tests, in each slice, until
+  each tier is back under its AGENTS.md cap.
+
+#### Risks
+
+- Test caps (AGENTS.md) count test methods, and tests are already grouped: Unit 87/100, Integration 49/50 after
+  slice 1. (docs/testing.md's 234/154 count cases, not methods.) Integration is full, so per D3 new checks go into
+  existing grouped Facts.
+- Write access to `stpobrains` from the public site (D1). It is limited to the owner-only ingest endpoint, and the
+  hash-addressed store never overwrites.
+- Cloud stop with a final sync depends on Spot preemption notice (~30 s). A hard preemption still loses ≤5 min.
+- The physical R1 needs the `robot` tier. The badge shows it; Complete does not require it (owner's call per version).
 
 ## Scripts (wwwroot/js)
 

@@ -197,7 +197,7 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
         return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainActionResponse))!;
     }
 
-    // The behaviour workshop against a real table (SPEC.md §2): the first read seeds the R1 backlog, an add is
+    // The behaviour workshop against a real table (docs/architecture.md, R1 behaviour workshop): the first read seeds the R1 backlog, an add is
     // Not trained, a taken id is 409, a trained behaviour's skill is locked, and the route id wins over the body.
     private async Task Behaviours_SeedAddEditAndRefuse_AgainstRealTables()
     {

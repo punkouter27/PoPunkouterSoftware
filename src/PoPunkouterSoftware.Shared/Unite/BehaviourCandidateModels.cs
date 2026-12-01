@@ -1,7 +1,7 @@
 namespace PoPunkouterSoftware.Shared;
 
 /// <summary>
-/// The UNITE contract requirements a result must meet before it can be marked Complete (SPEC.md §7), in plain words.
+/// The UNITE contract requirements a result must meet before it can be marked Complete (U1–U11 in docs/architecture.md), in plain words.
 /// U1–U9 are read off the finished run's sidecar, card and 10-environment results; U10 (shared brain store) and U11
 /// (run report) are done by Mark Complete itself, so they read "at Complete" until then.
 /// </summary>

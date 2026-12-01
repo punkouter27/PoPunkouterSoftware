@@ -5,7 +5,7 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Api;
 
 /// <summary>
-/// The R1 behaviour workshop (docs/prd.md Epics B–F, SPEC.md §4): <c>/api/global/behaviours</c>, owner-only like
+/// The R1 behaviour workshop (docs/prd.md Epics B–F, docs/architecture.md, R1 behaviour workshop): <c>/api/global/behaviours</c>, owner-only like
 /// the rest of <c>/api/global</c>.
 /// </summary>
 /// <remarks>

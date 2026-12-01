@@ -9,7 +9,7 @@ namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
 /// The owner's behaviour records in their own table (<c>UniteBehaviours</c>, same storage account as the report;
-/// SPEC.md §2). Partition = behaviour id; this slice uses only the <c>meta</c> row of each partition.
+/// docs/architecture.md, R1 behaviour workshop). Partition = behaviour id; this slice uses only the <c>meta</c> row of each partition.
 /// </summary>
 /// <remarks>
 /// Owner state lives in Table Storage, not in the committed <c>App_Data/global</c> JSON, because both the site

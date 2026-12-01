@@ -36,7 +36,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             return new TrainActionResponse { Ok = false, Mode = "laptop", Output = "Laptop training works only when this app runs on the laptop (http://localhost:8000)." };
 
         var checkpoint = continueFrom is null ? null : $"../behaviour_runs/{continueFrom.RunId}/checkpoint.pt";
-        var command = BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint, improveFrom);
+        var command = BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint, improveFrom, BehaviourTrainingPlan.LaptopPython());
         if (dry)
         {
             return new TrainActionResponse
@@ -94,7 +94,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         if (!File.Exists(Path.Combine(folder, "checkpoint.pt")))
             return new TrainActionResponse { Ok = false, Mode = "export", Output = $"{BehaviourTrainingPlan.LaptopRunFolder(stopped.RunId)} has no checkpoint.pt to export." };
 
-        var command = BehaviourTrainingPlan.LaptopExportCommand(behaviour, stopped.RunId);
+        var command = BehaviourTrainingPlan.LaptopExportCommand(behaviour, stopped.RunId, BehaviourTrainingPlan.LaptopPython());
         if (dry)
         {
             return new TrainActionResponse
@@ -191,6 +191,10 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
 
         if (File.Exists(Path.Combine(folder, "stopped.json")))
             return new CloudRunProbe(SessionStates.Stopped, checkpoint, "Stopped with a checkpoint.");
+
+        // A session that already ended (stopped, failed, cancelled) never comes back to Running from its start grace.
+        if (session.State != SessionStates.Running)
+            return null;
 
         var activity = ActivityFiles
             .Select(f => Path.Combine(folder, f))

@@ -3,7 +3,7 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
-/// Mark Complete and Improve (SPEC.md §2, PRD D3/D4), with no I/O. The owner decides a result is good; these rules
+/// Mark Complete and Improve (docs/architecture.md, R1 behaviour workshop, PRD D3/D4), with no I/O. The owner decides a result is good; these rules
 /// decide whether it is allowed (the UNITE contract) and what changes.
 /// </summary>
 public static class BehaviourVersioning

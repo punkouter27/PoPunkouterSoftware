@@ -3,7 +3,7 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
-/// The owner's record of one behaviour as stored in the <c>UniteBehaviours</c> table (SPEC.md §2, row <c>meta</c>).
+/// The owner's record of one behaviour as stored in the <c>UniteBehaviours</c> table (docs/architecture.md, R1 behaviour workshop, row <c>meta</c>).
 /// Evidence (tiers, corners, brain counts) is not stored here: it is joined from the crawl on every read.
 /// </summary>
 public sealed record UniteBehaviourRecord

@@ -168,7 +168,7 @@ public sealed class GlobalBrainsTests : IDisposable
         GlobalBrainStore.Corners(null, null).Should().BeNull();
     }
 
-    // The behaviour workshop (SPEC.md §2): the seed from the committed R1 backlog, the status order, and the
+    // The behaviour workshop (docs/architecture.md, R1 behaviour workshop): the seed from the committed R1 backlog, the status order, and the
     // table row round-trip. Nothing is ever seeded or read back as Complete: only the owner says that.
     private static void Behaviours_SeedFromTheR1Backlog_ProjectInStatusOrder_AndRoundTripTheRow()
     {

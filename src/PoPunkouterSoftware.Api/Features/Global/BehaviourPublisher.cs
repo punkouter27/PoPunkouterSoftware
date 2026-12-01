@@ -6,7 +6,7 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Api;
 
 /// <summary>
-/// The PC half of Mark Complete (SPEC.md §7, U10/U11): puts the approved brain in the shared brain store with
+/// The PC half of Mark Complete (U10/U11 in docs/architecture.md, UNITE contract): puts the approved brain in the shared brain store with
 /// <c>brains.py publish</c> and writes its plain-language run report with <c>run_report.py</c>. Both are the UNITE tools,
 /// run on the PC because publishing updates the git-tracked <c>docs/unite/brains.json</c> (committed from here) and
 /// needs the owner's <c>az</c> sign-in on <c>stpobrains</c>.

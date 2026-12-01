@@ -1,10 +1,11 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
-/// How a behaviour trains (SPEC.md §3), with no I/O: the UNITE reference trainer on the R1, the same schedule on the
+/// How a behaviour trains (docs/architecture.md, R1 behaviour workshop), with no I/O: the UNITE reference trainer on the R1, the same schedule on the
 /// laptop and in the cloud, and the rules for when Start and Continue are allowed. Built per behaviour, never from the
 /// hand-edited job catalog.
 /// </summary>
@@ -81,13 +82,27 @@ public static class BehaviourTrainingPlan
         };
     }
 
+    /// <summary>uv's Python for laptop runs.</summary>
+    public const string DefaultPython = "3.12";
+
+    /// <summary>
+    /// torch has no win_arm64 wheels, so a Windows ARM laptop runs the x64 build of Python 3.12 under Windows' x64
+    /// emulation, where the pinned win_amd64 wheels install.
+    /// </summary>
+    public const string WindowsArm64Python = "cpython-3.12-windows-x86_64-none";
+
+    /// <summary>The Python request for this machine's laptop runs.</summary>
+    public static string LaptopPython() =>
+        OperatingSystem.IsWindows() && RuntimeInformation.OSArchitecture == Architecture.Arm64 ? WindowsArm64Python : DefaultPython;
+
     /// <summary>The PowerShell line the laptop window runs from <see cref="TrainerDir"/> (uv brings the pinned packages).</summary>
-    public static string LaptopCommand(UniteBehaviourRecord b, string runId, string? continueCheckpointPath, string? improveCheckpointPath = null)
+    public static string LaptopCommand(UniteBehaviourRecord b, string runId, string? continueCheckpointPath, string? improveCheckpointPath = null,
+        string python = DefaultPython)
     {
         var with = string.Join(' ', Packages.Split(' ').Select(p => $"--with {p}"));
         var resume = continueCheckpointPath is null ? null : Quote(continueCheckpointPath);
         var improve = improveCheckpointPath is null ? null : Quote(improveCheckpointPath);
-        return $"uv run --no-project --python 3.12 {with} python -u unite_train.py " +
+        return $"uv run --no-project --python {python} {with} python -u unite_train.py " +
                TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve);
     }
 
@@ -98,11 +113,11 @@ public static class BehaviourTrainingPlan
     /// The PowerShell line that turns a stopped laptop run's checkpoint into a brain in the same folder: the trainer's
     /// <c>--export-from</c> (ONNX, 10-environment results, card and sidecar), with no more training.
     /// </summary>
-    public static string LaptopExportCommand(UniteBehaviourRecord b, string runId)
+    public static string LaptopExportCommand(UniteBehaviourRecord b, string runId, string python = DefaultPython)
     {
         var with = string.Join(' ', Packages.Split(' ').Select(p => $"--with {p}"));
         var folder = $"../behaviour_runs/{runId}";
-        return $"uv run --no-project --python 3.12 {with} python -u unite_train.py " +
+        return $"uv run --no-project --python {python} {with} python -u unite_train.py " +
                $"--creature {b.Creature} --skill {b.Skill} --app UNITE --cpu " +
                $"--export-from {Quote($"{folder}/checkpoint.pt")} --out {Quote(folder)}";
     }

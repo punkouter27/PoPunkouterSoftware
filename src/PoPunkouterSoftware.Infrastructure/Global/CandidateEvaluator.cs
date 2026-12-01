@@ -4,7 +4,7 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
-/// Turns a finished run's three files into a candidate with the UNITE contract checks (SPEC.md §7), with no I/O.
+/// Turns a finished run's three files into a candidate with the UNITE contract checks (U1–U11 in docs/architecture.md), with no I/O.
 /// The sidecar (<c>policy.json</c>) is written by <c>verify_policy.py --check --write --require-card</c> only when its
 /// guard passes, so its presence with <c>status: conforming</c> is the evidence for U3/U4, and its own <c>portable</c>
 /// verdict (with reasons) is U9. U10 and U11 are done by Mark Complete.

@@ -1,7 +1,7 @@
 # PoPunkouterSoftware — Product Requirements
 
 Status: **approved by the owner 2026-11-30** · implementation-agnostic (no stack or architecture here; see
-[SPEC.md](../SPEC.md) and [architecture.md](architecture.md) for that).
+[architecture.md](architecture.md) for that).
 
 **Owner decisions (2026-11-30):**
 - The behaviour workshop covers **only the Unitree R1** (the one physical robot the owner owns and will load brains onto).

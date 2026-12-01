@@ -301,6 +301,10 @@ public sealed class TrainingServicesTests
             .And.Contain("--creature unitree_r1_a5 --skill walk")
             .And.Contain("--export-from '../behaviour_runs/r1_walk_b/checkpoint.pt' --out '../behaviour_runs/r1_walk_b'")
             .And.NotContain("--iters").And.NotContain("--continue-from");
+
+        // A Windows ARM laptop: torch has no win_arm64 wheels, so the x64 Python runs under emulation.
+        BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_c", null, python: BehaviourTrainingPlan.WindowsArm64Python)
+            .Should().StartWith("uv run --no-project --python cpython-3.12-windows-x86_64-none --with mujoco==4.0.0");
     }
 
     // When Start and Continue are allowed, and which session Continue resumes.
