@@ -294,6 +294,72 @@ public sealed class TrainingServicesTests
         UniteBehaviourStore.SessionFromEntity(row)!.State.Should().Be(SessionStates.Failed);
     }
 
+    private static string RepoFile(params string[] parts)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
+            dir = dir.Parent;
+        return Path.Combine([dir?.FullName ?? throw new InvalidOperationException("Repo root not found"), .. parts]);
+    }
+
+    // Slice 4: a finished run's files → a candidate with the UNITE checks, on a real R1 smoke run (Fixtures/r1_smoke_run,
+    // made by unite_train.py --smoke) and the real R1 contract. A smoke run is conforming but can never be Complete.
+    private static void Candidate_RealSmokeRun_ConformsButIsNotPortable_AndReleaseShapedRunsMeetTheContract()
+    {
+        string Fixture(string f) => File.ReadAllText(RepoFile("tests", "PoPunkouterSoftware.Unit", "Fixtures", "r1_smoke_run", f));
+        var contract = CandidateEvaluator.ReadContract(File.ReadAllText(RepoFile("docs", "unite", "creatures", "unitree_r1_a5", "contract.json")))!;
+        contract.NObs.Should().Be(131);
+        contract.NAction.Should().Be(28);
+
+        var session = new UniteBehaviourSession
+        {
+            BehaviourId = "r1_walk",
+            RunId = "r1_walk_smoke",
+            Target = TrainingTargets.Laptop,
+            State = SessionStates.Finished,
+            StartedAt = DateTimeOffset.UnixEpoch,
+            Checkpoint = "x",
+        };
+        var at = new DateTimeOffset(2026, 12, 1, 1, 0, 0, TimeSpan.Zero);
+        string State(BehaviourCandidateDto c, string id) => c.Checks.Single(x => x.Id == id).State;
+
+        var smoke = CandidateEvaluator.Evaluate(session, at, Fixture("policy.json"), Fixture("policy.training.json"), Fixture("eval.json"), contract)!;
+        smoke.PolicySha256.Should().HaveLength(64);
+        smoke.Tier.Should().Be("smoke");
+        smoke.Corners.Should().HaveCount(10);
+        smoke.Checks.Select(c => c.Id).Should().Equal(ContractChecks.All.Select(c => c.Id));
+        foreach (var id in new[] { "U1", "U2", "U3", "U4", "U5", "U6", "U7" })
+            State(smoke, id).Should().Be(ContractChecks.Pass, id);
+        smoke.Checks.Single(c => c.Id == "U8").Reason.Should().Contain("1 episode(s)").And.Contain("20", "R40 needs 20 episodes per environment");
+        smoke.Checks.Single(c => c.Id == "U9").Reason.Should().Contain("smoke is never portable");
+        State(smoke, "U10").Should().Be(ContractChecks.AtComplete);
+        smoke.MeetsContract.Should().BeFalse();
+
+        // The same run shaped like a release run: portable sidecar, 20 episodes everywhere → meets the contract.
+        var sidecar = System.Text.Json.Nodes.JsonNode.Parse(Fixture("policy.json"))!;
+        sidecar["portable"] = true;
+        sidecar["tier"] = "release";
+        sidecar["not_portable_reasons"] = new System.Text.Json.Nodes.JsonArray();
+        var eval = System.Text.Json.Nodes.JsonNode.Parse(Fixture("eval.json"))!.AsObject();
+        foreach (var (_, corner) in eval)
+            corner!["episodes"] = 20;
+        var release = CandidateEvaluator.Evaluate(session, at, sidecar.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), contract)!;
+        release.MeetsContract.Should().BeTrue(string.Join("; ", release.Checks.Where(c => c.State == ContractChecks.Fail).Select(c => $"{c.Id}: {c.Reason}")));
+
+        eval["push"]!["pass"] = false;
+        CandidateEvaluator.Evaluate(session, at, sidecar.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), contract)!
+            .Checks.Single(c => c.Id == "U8").Reason.Should().Be("fell in push");
+        sidecar["interface_sha256"] = new string('0', 64);
+        State(CandidateEvaluator.Evaluate(session, at, sidecar.ToJsonString(), Fixture("policy.training.json"), Fixture("eval.json"), contract)!, "U2")
+            .Should().Be(ContractChecks.Fail);
+        CandidateEvaluator.Evaluate(session, at, null, Fixture("policy.training.json"), Fixture("eval.json"), contract)
+            .Should().BeNull("no sidecar means the export guard never passed: there is no brain to name");
+
+        var row = UniteBehaviourStore.CandidateToEntity("r1_walk", smoke);
+        row.RowKey.Should().Be(UniteBehaviourStore.CandidatePrefix + smoke.PolicySha256);
+        UniteBehaviourStore.CandidateFromEntity(row)!.Checks.Should().BeEquivalentTo(smoke.Checks);
+    }
+
     [Fact]
     public void TrainingServicesTests_Group03()
     {
@@ -301,6 +367,7 @@ public sealed class TrainingServicesTests
         InstanceName_IsAValidComputeEngineName();
         BehaviourPlan_BuildsTheSameScheduleOnBothTargets_AndContinueFetchesTheCheckpoint();
         BehaviourPlan_StartAndContinueRules();
+        Candidate_RealSmokeRun_ConformsButIsNotPortable_AndReleaseShapedRunsMeetTheContract();
     }
 
 }

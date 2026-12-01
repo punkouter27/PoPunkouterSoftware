@@ -98,6 +98,55 @@ else if (_detail is { } d)
             <pre class="global-code global-output" role="status" aria-live="polite"><code>@_output</code></pre>
         }
 
+        @if (d.Candidates.Count > 0)
+        {
+            <h3 class="training-head">Results</h3>
+            <p class="global-note">
+                Each finished run's brain, checked against the UNITE contract. You decide whether it is good; the contract decides
+                whether it may be marked Complete (every check before "at Complete" must pass).
+            </p>
+            <ul class="global-list">
+                @foreach (var c in d.Candidates)
+                {
+                    <li class="global-item candidate" data-tone="@(c.MeetsContract ? "good" : "warn")">
+                        <div class="brains-row">
+                            <span class="global-mono">@c.PolicySha256[..12]</span>
+                            <SeverityBadge Tone="@(c.MeetsContract ? StatusTone.Good : StatusTone.Warn)"
+                                           Text="@(c.MeetsContract ? "meets the contract" : "does not meet the contract yet")" />
+                            <SeverityBadge Tone="@GlobalBrainStore.TierTone(c.Tier)" Text="@c.Tier" />
+                            @if (c.RobotReady)
+                            {
+                                <SeverityBadge Tone="StatusTone.Good" Text="robot-ready" />
+                            }
+                            <span class="global-note">@($"{c.EnvSteps:N0}") steps · @TrainingTargets.Label(c.Target) · <span class="global-mono">@c.RunId</span></span>
+                        </div>
+                        @if (c.Corners.Count > 0)
+                        {
+                            <div class="corner-grid" role="list" aria-label="10 environments">
+                                @foreach (var (corner, held) in c.Corners)
+                                {
+                                    <span role="listitem" class="corner @(held ? "held" : "fell")" title="@(held ? "held up" : "fell")">@corner @(held ? "✓" : "✗")</span>
+                                }
+                            </div>
+                        }
+                        <ul class="contract-checks">
+                            @foreach (var check in c.Checks)
+                            {
+                                <li class="@check.State">
+                                    <span aria-hidden="true">@(check.State == ContractChecks.Pass ? "✓" : check.State == ContractChecks.Fail ? "✗" : "•")</span>
+                                    <strong>@check.Id</strong> @check.Label <span class="global-note">(@check.Rule)</span>
+                                    @if (check.Reason is { } why)
+                                    {
+                                        <span class="contract-why">: @why</span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </li>
+                }
+            </ul>
+        }
+
         <h3 class="training-head">Sessions</h3>
         @if (d.Sessions.Count == 0)
         {

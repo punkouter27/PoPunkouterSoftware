@@ -97,6 +97,15 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         };
     }
 
+    /// <summary>A small text file of a laptop run (sidecar, card, eval); null when absent or this app is not on the laptop.</summary>
+    public string? ReadRunFile(string runId, string fileName)
+    {
+        if (!IsAvailable)
+            return null;
+        var path = Path.Combine(RunFolder(runId), fileName);
+        return File.Exists(path) ? File.ReadAllText(path) : null;
+    }
+
     /// <summary>Where a laptop run stands, read from its folder; null when this app is not on the laptop.</summary>
     public CloudRunProbe? Probe(UniteBehaviourSession session)
     {

@@ -92,7 +92,7 @@ internal static class GlobalBehaviourEndpoints
         // ── Training (slice 3): one session per run of the trainer; running sessions are re-checked on every read ──
 
         behaviours.MapGet("/{id}", async (string id, GlobalDataStore data, UniteBehaviourStore store,
-                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, TimeProvider clock, CancellationToken ct) =>
+                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, TimeProvider clock, IWebHostEnvironment env, CancellationToken ct) =>
             {
                 var (found, record, _) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -101,12 +101,15 @@ internal static class GlobalBehaviourEndpoints
                     return Unavailable();
 
                 var sessions = await RefreshAsync(await store.ListSessionsAsync(id, ct) ?? [], store, cloud, laptop, clock, ct);
+                var candidates = await store.ListCandidatesAsync(id, ct) ?? [];
+                candidates = await IngestAsync(id, sessions, candidates, store, cloud, laptop, clock, env, ct);
                 var newest = sessions.MaxBy(s => s.StartedAt);
                 var resume = newest is null ? null : BehaviourTrainingPlan.ContinueSource(sessions, newest.Target);
                 return Results.Ok(new UniteBehaviourDetailDto
                 {
                     Behaviour = Project(record, data),
                     Sessions = [.. sessions.OrderByDescending(s => s.StartedAt).Select(s => s.ToDto())],
+                    Candidates = candidates,
                     LaptopAvailable = laptop.IsAvailable,
                     CloudMode = cloud.Mode,
                     StartProblem = BehaviourTrainingPlan.StartProblem(record, sessions, new BehaviourTrainRequest()),
@@ -229,6 +232,43 @@ internal static class GlobalBehaviourEndpoints
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Turns every finished session without a candidate into one (slice 4): reads the run's sidecar, card and
+    /// 10-environment results where the run is (bucket or laptop folder) and checks them against the R1 contract.
+    /// A run whose files cannot be read yet (GCP unconfigured here, the laptop seen from Azure) is tried again next read.
+    /// </summary>
+    private static async Task<List<BehaviourCandidateDto>> IngestAsync(string behaviourId, List<UniteBehaviourSession> sessions,
+        List<BehaviourCandidateDto> candidates, UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
+        TimeProvider clock, IWebHostEnvironment env, CancellationToken ct)
+    {
+        var pending = sessions.Where(s => s.State == SessionStates.Finished && candidates.All(c => c.RunId != s.RunId)).ToList();
+        if (pending.Count == 0)
+            return candidates;
+
+        var root = GlobalUniteGalleryEndpoints.CreaturesRoot(env.ContentRootPath);
+        var contractPath = root is null ? null : Path.Combine(root, UniteBehaviourCatalog.R1, "contract.json");
+        if (CandidateEvaluator.ReadContract(contractPath is not null && File.Exists(contractPath) ? await File.ReadAllTextAsync(contractPath, ct) : null) is not { } contract)
+            return candidates;
+
+        var result = new List<BehaviourCandidateDto>(candidates);
+        foreach (var session in pending)
+        {
+            async Task<string?> Read(string file) => session.Target == TrainingTargets.Cloud
+                ? await cloud.ReadRunFileAsync(session.RunId, file, ct)
+                : laptop.ReadRunFile(session.RunId, file);
+
+            var candidate = CandidateEvaluator.Evaluate(session, session.EndedAt ?? clock.GetUtcNow(),
+                await Read("policy.json"), await Read("policy.training.json"), await Read("eval.json"), contract);
+            if (candidate is null)
+                continue;
+
+            await store.SaveCandidateAsync(behaviourId, candidate, ct);
+            result.Add(candidate);
+        }
+
+        return [.. result.OrderByDescending(c => c.ProducedAt)];
     }
 
     private static UniteBehaviourDto Project(UniteBehaviourRecord record, GlobalDataStore data) =>

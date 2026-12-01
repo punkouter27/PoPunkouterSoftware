@@ -21,6 +21,7 @@ public sealed class UniteBehaviourStore : IDisposable
     public const string DefaultTableName = "UniteBehaviours";
     public const string MetaRow = "meta";
     public const string SessionPrefix = "session-";
+    public const string CandidatePrefix = "cand-";
 
     private readonly ILogger<UniteBehaviourStore> _logger;
     private readonly TableClientProvider _tables;
@@ -185,6 +186,57 @@ public sealed class UniteBehaviourStore : IDisposable
     /// <summary>Records a session, or replaces it (same start time = same row) when its state changes.</summary>
     public Task<UniteBehaviourWrite> SaveSessionAsync(UniteBehaviourSession session, CancellationToken ct = default) =>
         WriteAsync(table => table.UpsertEntityAsync(SessionToEntity(session), TableUpdateMode.Replace, ct), session.BehaviourId, ct);
+
+    /// <summary>A behaviour's candidates (finished runs' brains), or null when the table cannot be reached.</summary>
+    public async Task<List<BehaviourCandidateDto>?> ListCandidatesAsync(string behaviourId, CancellationToken ct = default)
+    {
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return null;
+
+        try
+        {
+            var filter = TableClient.CreateQueryFilter(
+                $"PartitionKey eq {behaviourId} and RowKey ge {CandidatePrefix} and RowKey lt {"cand."}");
+            var candidates = new List<BehaviourCandidateDto>();
+            await foreach (var entity in table.QueryAsync<TableEntity>(filter: filter, cancellationToken: ct))
+            {
+                if (CandidateFromEntity(entity) is { } candidate)
+                    candidates.Add(candidate);
+            }
+
+            return [.. candidates.OrderByDescending(c => c.ProducedAt)];
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not read the candidates of behaviour {Id}", behaviourId);
+            return null;
+        }
+    }
+
+    /// <summary>Records a candidate (one row per brain hash, so ingesting the same run twice is harmless).</summary>
+    public Task<UniteBehaviourWrite> SaveCandidateAsync(string behaviourId, BehaviourCandidateDto candidate, CancellationToken ct = default) =>
+        WriteAsync(table => table.UpsertEntityAsync(CandidateToEntity(behaviourId, candidate), TableUpdateMode.Replace, ct), behaviourId, ct);
+
+    public static TableEntity CandidateToEntity(string behaviourId, BehaviourCandidateDto c) => new(behaviourId, CandidatePrefix + c.PolicySha256)
+    {
+        ["RunId"] = c.RunId,
+        ["Json"] = System.Text.Json.JsonSerializer.Serialize(c, GlobalJsonContext.Default.BehaviourCandidateDto),
+    };
+
+    public static BehaviourCandidateDto? CandidateFromEntity(TableEntity e)
+    {
+        try
+        {
+            return e.GetString("Json") is { Length: > 0 } json
+                ? System.Text.Json.JsonSerializer.Deserialize(json, GlobalJsonContext.Default.BehaviourCandidateDto)
+                : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
 
     public static string SessionRowKey(DateTimeOffset startedAt) => SessionPrefix + new ReverseChronoRowKey(startedAt);
 

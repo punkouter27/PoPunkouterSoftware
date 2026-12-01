@@ -108,8 +108,14 @@ never a mystery why the button is off. Rule numbers are [docs/unite/RULES.md](do
 | U7 | **Has its training card and log** (`policy.training.json`, `train_log.csv`) | R39 | `verify_policy.py --require-card` |
 | U8 | **Passes all 10 environment corners** (≥ 20 episodes each: ≤ 1 fall/min, ≤ 0.25 m/s velocity error, torque ≤ 90 % of limit, 0 joint-limit hits) | R40 | `unite_eval.py` |
 | U9 | **Portable / cross-app**: tier `release` or `robot`, ≥ 10⁷ training steps, U8 passed, benchmark recorded | R41, R42 | `verify_policy.py --require-portable`, `check_cross_app.py --policy` |
-| U10 | **Stored in the shared brain store** (hash-addressed, sidecar re-checked on publish) | R44 | `brains.py publish` |
-| U11 | **Has a plain-language run report** against the previous version | R45 | `run_report.py --before` |
+| U10 | **Stored in the shared brain store** (hash-addressed, sidecar re-checked on publish) | R44 | `brains.py publish`, run by Mark Complete |
+| U11 | **Has a plain-language run report** against the previous version | R45 | `run_report.py --before`, run by Mark Complete |
+
+U1–U9 are read off the finished run's own files (slice 4, `CandidateEvaluator`): the sidecar `policy.json` exists only
+when `verify_policy.py --check --write --require-card` passed, and carries the tier and the `portable` verdict with its
+reasons; the card carries the parity number; `eval.json` the 10 environments. **U10 and U11 are done by Mark Complete,
+not required before it** (decided 2026-12-01): only approved versions go to the shared store, and publishing updates the
+git-tracked `brains.json`, which only the PC can commit. So Mark Complete needs the PC (helper or localhost).
 
 **Not required for Complete, shown as the `robot-ready` badge:** R43 (tier `robot`, calibrated twin, sim-vs-real
 < 5°, staged bring-up). Putting a version on the **physical R1** always goes through the robot app's own deploy path,
