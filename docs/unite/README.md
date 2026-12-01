@@ -256,6 +256,11 @@ UNITE respects that:
 A repo upgrades on purpose, by bumping a vendored version, exactly like it pins
 ML-Agents, URLab or a MuJoCo version today.
 
+**Taking a creature into a repo** ("copying" it) means adopting it: run
+`tools/adopt_creature.py <id> --lang <py|js|cs|cpp>` inside that repo. It adds the creature to the repo's
+`contracts.lock.json` and writes the generated runtime; the MJCF and meshes stay here and are read by path
+(R26, R27). The PoPunkouterSoftware site shows the command per creature on `/global/unite/gallery`.
+
 ---
 
 ## 7. Index
@@ -289,6 +294,8 @@ ML-Agents, URLab or a MuJoCo version today.
 | [`tools/emit_contract.py`](./tools/emit_contract.py) + [`contracts-lock.schema.json`](./contracts-lock.schema.json) | **the code & lockfile generator** (R26): emits canonical `contracts.lock.json` (`lock_version: 2`) and zero-allocation runtimes for Python, UE5 C++, Unity C#, and Browser JS (`--check`, `--selftest`) |
 | [`tools/unite_train.py`](./tools/unite_train.py) | **the reference R35–R42 PPO trainer**: 3-stage real-Earth curriculum, R38 rewards + `--task-reward`, `.pt` checkpoints + `--resume-from` fine-tuning, ONNX export + card + sidecar guard |
 | [`tools/unite_eval.py`](./tools/unite_eval.py) | **the certified 10-corner evaluator** (R40/R41): evaluates exported `.onnx` across all 10 envelope corners and stamps `<policy>.training.json` |
+| [`tools/adopt_creature.py`](./tools/adopt_creature.py) | **adopt a creature into an app repo** (R26/R27): run inside that repo; merges the creature into its `contracts.lock.json` and generates the runtime (`--lang py js cs cpp`); copies no UNITE file; `--check` is the CI drift guard |
+| [`tools/render_brain.py`](./tools/render_brain.py) | **film a creature or a brain**: turntable GIF of the body, or 6 s of a brain on nominal Earth (deterministic reset) plus `--ref`, the qpos trajectory a live player must reproduce |
 | [`tools/morphology_descriptors.py`](./tools/morphology_descriptors.py) + [`docs/INTERFACE-V2.md`](./docs/INTERFACE-V2.md) | draft `interface_v2` spec (command socket + 8 continuous morphology descriptors + archetype sockets) |
 | [`tools/role_obs.py`](./tools/role_obs.py) | **the reference 131-float builder** and the per-creature `golden_role_obs.npz` every runtime must reproduce |
 | [`tools/role_env.py`](./tools/role_env.py) | one virtual env for every creature: 28 actions in, 131 observations out |

@@ -1,0 +1,197 @@
+"""Bake the UNITE gallery for /global/unite/gallery: GIFs per creature and per brain, plus what the live player needs.
+
+For every creature in docs/unite/creatures it writes:
+
+  App_Data/global/unite_gallery/<creature>.gif               turntable of the body (render_brain.py, no brain)
+  App_Data/global/unite_gallery/runtime/<creature>.gen.js    the browser runtime emit_contract.py generates
+                                                              (buildObs + the contract constants), for the live player
+
+and for every brain in docs/unite/brains.json:
+
+  App_Data/global/unite_gallery/<creature>/<sha16>.gif       6 s of the brain on nominal Earth
+  App_Data/global/unite_gallery/<creature>/<sha16>.ref.json  the trainer-side trajectory the live player must track
+
+then gallery.json, the index the page reads. Brains are fetched from the private store with
+`brains.py fetch` into a cache outside the repo (needs `az login`); the .onnx files are never
+written into this public repo (UNITE R44). The live player streams them through the owner-only
+/api/global/unite/brains/{sha} endpoint instead.
+
+Work is keyed by hash: a brain's folder in the store never changes, so an existing GIF for a sha is
+kept; a creature's turntable is redone when its morphology hash changes.
+
+Usage:  python scripts/global/unite_gallery.py [--creature grandma] [--force]
+        (build_global_data.py runs it as the `gallery` step)
+Needs:  a Python with mujoco, onnxruntime, numpy and Pillow. Set UNITE_PYTHON to one if this
+        interpreter has none (e.g. a training repo's venv); without one the step says so and stops.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import station_common as sc
+
+UNITE = sc.REPO / "docs" / "unite"
+TOOLS = UNITE / "tools"
+OUT = sc.OUT / "unite_gallery"
+CACHE = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") / "PoPunkouterSoftware" / "brains"
+GALLERY_VERSION = 1
+
+
+def _python() -> str | None:
+    """The interpreter that renders: UNITE_PYTHON, else this one, if it can import mujoco and onnxruntime."""
+    for cand in (os.environ.get("UNITE_PYTHON"), sys.executable):
+        if not cand:
+            continue
+        try:
+            r = subprocess.run([cand, "-c", "import mujoco, onnxruntime, PIL, numpy"], capture_output=True,
+                               timeout=120)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if r.returncode == 0:
+            return cand
+    return None
+
+
+def _run(py: str, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([py, *args], cwd=TOOLS, capture_output=True, text=True, encoding="utf-8",
+                          errors="replace")
+
+
+def _fetch(py: str, brain: dict) -> Path | None:
+    """The brain's .onnx in the local cache, fetched from the store on first use (brains.py nests it a level down)."""
+    sha = brain["policy_sha256"]
+    dest = CACHE / brain["creature"] / sha
+
+    def cached() -> Path | None:
+        found = sorted(dest.rglob("*.onnx")) if dest.is_dir() else []
+        return found[0] if found else None
+
+    if cached() is None:
+        r = _run(py, str(TOOLS / "brains.py"), "fetch", sha[:16], "--out", str(dest))
+        if cached() is None:
+            print(f"  {brain['name']}: fetch failed ({(r.stderr or r.stdout).strip().splitlines()[-1:]})")
+    return cached()
+
+
+def _contract(creature: str) -> dict:
+    return json.loads((UNITE / "creatures" / creature / "contract.json").read_text(encoding="utf-8"))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--creature", help="only this creature")
+    ap.add_argument("--force", action="store_true", help="re-render even when the output exists")
+    a = ap.parse_args()
+
+    py = _python()
+    if py is None:
+        print("unite_gallery: no Python with mujoco + onnxruntime + Pillow; set UNITE_PYTHON. Skipped.")
+        return 0
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    old = sc.load_json(OUT / "gallery.json", {})
+    old_creatures = {c["id"]: c for c in old.get("creatures", [])}
+    index = json.loads((UNITE / "brains.json").read_text(encoding="utf-8"))
+    envelope = json.loads((UNITE / "training-envelope.json").read_text(encoding="utf-8"))
+    term = envelope["env"]["termination"]
+    brains = index.get("brains", [])
+
+    creatures = []
+    for cdir in sorted(p for p in (UNITE / "creatures").iterdir() if (p / "contract.json").is_file()):
+        cid = cdir.name
+        if a.creature and cid != a.creature:
+            if cid in old_creatures:
+                creatures.append(old_creatures[cid])
+            continue
+        c = _contract(cid)
+        morph16 = c["hashes"]["morphology_sha256"][:16]
+        print(f"{cid}:")
+
+        gif = OUT / f"{cid}.gif"
+        if a.force or not gif.is_file() or old_creatures.get(cid, {}).get("morphology16") != morph16:
+            r = _run(py, "render_brain.py", "--creature", cid, "--gif", str(gif), "--seconds", "4", "--fps", "12",
+                     "--width", "240", "--height", "180")
+            print("  turntable:", (r.stdout or r.stderr).strip().splitlines()[-1:])
+
+        runtime = OUT / "runtime" / f"{cid}.gen.js"
+        runtime.parent.mkdir(parents=True, exist_ok=True)
+        r = _run(py, "emit_contract.py", "--creature", cid, "--emit-js", str(runtime))
+        if r.returncode != 0:
+            print("  runtime: emit failed:", (r.stderr or r.stdout).strip()[-300:])
+
+        entries = []
+        for b in brains:
+            if b.get("creature") != cid:
+                continue
+            sha = b["policy_sha256"]
+            sha16 = sha[:16]
+            bgif = OUT / cid / f"{sha16}.gif"
+            bref = OUT / cid / f"{sha16}.ref.json"
+            entry = {
+                "name": b["name"], "app": b.get("app"), "skill": b.get("skill"), "status": b.get("status"),
+                "portable": bool(b.get("portable")), "published": b.get("published"),
+                "policySha256": sha, "gif": None, "ref": None, "fellAtSeconds": None, "problem": None,
+                # where the owner-only /api/global/unite/brains/{sha} endpoint streams the brain from
+                "blob": b.get("blob"),
+                "onnxFile": next((f for f in b.get("files", []) if f.endswith(".onnx")), None),
+                "sidecarFile": next((f for f in b.get("files", []) if f.endswith(".json")), None),
+            }
+            if b.get("interface_sha256_16") != c["hashes"]["interface_sha256"][:16]:
+                entry["problem"] = "interface hash does not match the contract; not rendered"
+            elif a.force or not (bgif.is_file() and bref.is_file()):
+                onnx = _fetch(py, b)
+                if onnx is None:
+                    entry["problem"] = "could not fetch from the brain store (az login?)"
+                else:
+                    cmd = ["0", "0", "0"] if (b.get("skill") in (None, "stand")) else ["0.5", "0", "0"]
+                    r = _run(py, "render_brain.py", "--creature", cid, "--onnx", str(onnx), "--gif", str(bgif),
+                             "--ref", str(bref), "--seconds", "6", "--fps", "15", "--width", "240",
+                             "--height", "180", "--cmd", *cmd)
+                    if r.returncode != 0:
+                        entry["problem"] = "render failed: " + (r.stderr or r.stdout).strip()[-200:]
+                    print(f"  {b['name']}:", (r.stdout or r.stderr).strip().splitlines()[-1:])
+            if bgif.is_file() and bref.is_file():
+                ref = json.loads(bref.read_text(encoding="utf-8"))
+                entry["gif"] = f"{cid}/{sha16}.gif"
+                entry["ref"] = f"{cid}/{sha16}.ref.json"
+                if ref.get("fell_at_step") is not None:
+                    entry["fellAtSeconds"] = round(ref["fell_at_step"] * ref["control_dt"], 2)
+            entries.append(entry)
+
+        meshes = sorted(str(p.relative_to(cdir / "meshes")).replace("\\", "/") for p in (cdir / "meshes").rglob("*")
+                        if p.is_file()) if (cdir / "meshes").is_dir() else []
+        creatures.append({
+            "id": cid,
+            "kind": c.get("kind"),
+            "morphology16": morph16,
+            "interface16": c["hashes"]["interface_sha256"][:16],
+            "mujocoVersion": c["physics"].get("mujoco"),
+            "gif": f"{cid}.gif" if gif.is_file() else None,
+            "runtime": f"runtime/{cid}.gen.js" if runtime.is_file() else None,
+            "controlDt": c["physics"]["control_dt"],
+            "termination": {"fallHeightFrac": term["fall_height_frac"], "fallUprightMin": term["fall_upright_min"]},
+            "files": ["scene.xml", "creature.xml", "contract.json", *[f"meshes/{m}" for m in meshes]],
+            "brains": entries,
+        })
+
+    generated = datetime.now().astimezone().isoformat(timespec="seconds")
+    corners = envelope["eval"]["corners"]
+    noise = {k: v for k, v in envelope["obs_noise_min_std"].items() if not k.startswith("_")}
+    noise["gyro_bias"] = corners.get("sensor_noise", {}).get("imu_gyro_bias_rad_s", 0.02)
+    payload = {"galleryVersion": GALLERY_VERSION, "generated": generated, "creatures": creatures,
+               # the live player's condition presets: the 10 eval corners and the sensor-noise levels (envelope v2)
+               "corners": corners, "noiseStd": noise}
+    sc.write_json(OUT / "gallery.json", payload)
+    print(f"unite_gallery: {len(creatures)} creature(s) -> {OUT / 'gallery.json'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,13 @@
+{
+  "name": "unite-live-parity",
+  "private": true,
+  "type": "module",
+  "description": "Replays UNITE brains in MuJoCo WASM with the live player's own sim core and compares them with the trainer.",
+  "scripts": {
+    "parity": "node parity.mjs"
+  },
+  "dependencies": {
+    "@mujoco/mujoco": "4.0.0",
+    "onnxruntime-web": "1.23.2"
+  }
+}

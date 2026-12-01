@@ -25,8 +25,7 @@ public class TrainingMonitorTests(TestWebApp app) : IClassFixture<TestWebApp>
         public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
     }
 
-    [Fact]
-    public void LocalRuns_UseLiveProcessAndDetectReusedProcessIds()
+    private void LocalRuns_UseLiveProcessAndDetectReusedProcessIds()
     {
         var root = Path.Combine(Path.GetTempPath(), $"po-training-test-{Guid.NewGuid():N}");
         var runsDir = Path.Combine(root, "scripts", "global", ".local", "runs");
@@ -40,8 +39,12 @@ public class TrainingMonitorTests(TestWebApp app) : IClassFixture<TestWebApp>
             using var process = Process.GetCurrentProcess();
             var state = new LocalTrainingStateDto
             {
-                RunId = "000-old", Status = "running", Job = "basketball", Log = "job.log",
-                ProcessId = process.Id, ProcessStartedUtc = process.StartTime.ToUniversalTime(),
+                RunId = "000-old",
+                Status = "running",
+                Job = "basketball",
+                Log = "job.log",
+                ProcessId = process.Id,
+                ProcessStartedUtc = process.StartTime.ToUniversalTime(),
             };
             var statePath = Path.Combine(run, "status.json");
             void Save() => File.WriteAllText(statePath, JsonSerializer.Serialize(state, GlobalJsonContext.Default.LocalTrainingStateDto));
@@ -104,15 +107,13 @@ public class TrainingMonitorTests(TestWebApp app) : IClassFixture<TestWebApp>
         public HttpClient CreateClient(string name) => client;
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task CloudRuns_IncludePagesLogsAndUnknownRunnerJobs(bool ignoreRange)
+    private async Task CloudRuns_IncludePagesLogsAndUnknownRunnerJobs(bool ignoreRange)
     {
         using var key = RSA.Create(2048);
         var keyJson = JsonSerializer.Serialize(new
         {
-            client_email = "test@example.invalid", private_key = key.ExportPkcs8PrivateKeyPem(),
+            client_email = "test@example.invalid",
+            private_key = key.ExportPkcs8PrivateKeyPem(),
             token_uri = "https://oauth2.googleapis.com/token",
         });
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
@@ -135,4 +136,13 @@ public class TrainingMonitorTests(TestWebApp app) : IClassFixture<TestWebApp>
         result.Runs.Should().Contain(r => r.Id == "run-2" && r.Status == "STAGING");
         result.Runs.Should().Contain(r => r.Id == "runner" && r.Status == "job status unknown");
     }
+
+    [Fact]
+    public async Task TrainingMonitorTests_Group01()
+    {
+        LocalRuns_UseLiveProcessAndDetectReusedProcessIds();
+        await CloudRuns_IncludePagesLogsAndUnknownRunnerJobs(false);
+        await CloudRuns_IncludePagesLogsAndUnknownRunnerJobs(true);
+    }
+
 }

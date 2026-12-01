@@ -17,6 +17,21 @@
       "before": null
     },
     {
+      "slug": "pobasketball-policy",
+      "title": "PoBasketball: stand on grandma",
+      "brain": "policy",
+      "app": "PoBasketball",
+      "creature": "grandma",
+      "skill": "stand",
+      "date": "2026-11-30",
+      "unite": false,
+      "portable": false,
+      "passed": 0,
+      "conditions": 10,
+      "verdict": "Not UNITE-ready yet: only this app can use it.",
+      "before": null
+    },
+    {
       "slug": "poboxunreal-stand-r1-gpu10c-dev",
       "title": "PoBoxUnreal: stand on unitree_r1_a5",
       "brain": "stand_r1_gpu10c_dev",

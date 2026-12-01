@@ -40,12 +40,29 @@ internal static class SecurityHeaders
         // loopback only, so for every other visitor it is a closed port on their own machine.
         "connect-src 'self' http://127.0.0.1:5050";
 
+    /// <summary>The UNITE live player's physics worker (wwwroot/js/unite/unite-worker.js).</summary>
+    internal const string UniteWorkerPath = "/js/unite/unite-worker.js";
+
+    /// <summary>
+    /// The one looser policy: MuJoCo's WASM bindings (Embind) build their call thunks with <c>new Function</c>,
+    /// so the physics worker needs <c>'unsafe-eval'</c>. A dedicated worker takes its CSP from its own script's
+    /// response, not the page's, so this applies inside the worker only: no DOM, no page, no other script.
+    /// Every page keeps the strict policy above.
+    /// </summary>
+    internal const string UniteWorkerContentSecurityPolicy =
+        "default-src 'none'; " +
+        "script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; " +
+        "connect-src 'self'";
+
     internal static WebApplication UseSecurityHeaders(this WebApplication app)
     {
         app.Use(async (ctx, next) =>
         {
             var headers = ctx.Response.Headers;
-            headers["Content-Security-Policy"] = ContentSecurityPolicy;
+            headers["Content-Security-Policy"] =
+                string.Equals(ctx.Request.Path.Value, UniteWorkerPath, StringComparison.OrdinalIgnoreCase)
+                    ? UniteWorkerContentSecurityPolicy
+                    : ContentSecurityPolicy;
             headers["X-Content-Type-Options"] = "nosniff";
             headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
             // frame-ancestors above is the modern control; this is the fallback for

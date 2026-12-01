@@ -25,8 +25,7 @@ public class GlobalShowroomEndpointsTests(TestWebApp app) : IClassFixture<TestWe
         return Directory.Exists(folder) ? Directory.GetFiles(folder, "*.webp").Select(Path.GetFileName).FirstOrDefault() : null;
     }
 
-    [Fact]
-    public async Task Picture_RejectsAnonymousRequests()
+    private async Task Picture_RejectsAnonymousRequests()
     {
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });
 
@@ -35,8 +34,7 @@ public class GlobalShowroomEndpointsTests(TestWebApp app) : IClassFixture<TestWe
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
-    [Fact]
-    public async Task Picture_IsServedAsImmutableWebp()
+    private async Task Picture_IsServedAsImmutableWebp()
     {
         var name = AnyPicture();
         if (name is null)
@@ -50,12 +48,7 @@ public class GlobalShowroomEndpointsTests(TestWebApp app) : IClassFixture<TestWe
         response.Headers.CacheControl!.ToString().Should().Contain("immutable").And.Contain("max-age=31536000");
     }
 
-    [Theory]
-    [InlineData("..%2Ffleet.json")]
-    [InlineData("fleet.json")]
-    [InlineData("0123456789abcdef-x.webp")]
-    [InlineData("ffffffffffffffff-t.webp")]
-    public async Task Picture_UnknownOrMalformedNames_AreNotFound(string name)
+    private async Task Picture_UnknownOrMalformedNames_AreNotFound(string name)
     {
         using var client = SignedIn();
 
@@ -63,4 +56,21 @@ public class GlobalShowroomEndpointsTests(TestWebApp app) : IClassFixture<TestWe
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    [Fact]
+    public async Task GlobalShowroomEndpointsTests_Group01()
+    {
+        await Picture_RejectsAnonymousRequests();
+        await Picture_IsServedAsImmutableWebp();
+    }
+
+    [Fact]
+    public async Task GlobalShowroomEndpointsTests_Group02()
+    {
+        await Picture_UnknownOrMalformedNames_AreNotFound("..%2Ffleet.json");
+        await Picture_UnknownOrMalformedNames_AreNotFound("fleet.json");
+        await Picture_UnknownOrMalformedNames_AreNotFound("0123456789abcdef-x.webp");
+        await Picture_UnknownOrMalformedNames_AreNotFound("ffffffffffffffff-t.webp");
+    }
+
 }

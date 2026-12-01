@@ -38,23 +38,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         return client;
     }
 
-    [Theory]
-    [InlineData("/api/global/summary")]
-    [InlineData("/api/global/home")]
-    [InlineData("/api/global/fleet")]
-    [InlineData("/api/global/vault")]
-    [InlineData("/api/global/brains")]
-    [InlineData("/api/global/unite-adoption")]
-    [InlineData("/api/global/lessons")]
-    [InlineData("/api/global/readiness")]
-    [InlineData("/api/global/briefing")]
-    [InlineData("/api/global/rl")]
-    [InlineData("/api/global/queue")]
-    [InlineData("/api/global/training/status")]
-    [InlineData("/api/global/standards")]
-    [InlineData("/api/global/unite")]
-    [InlineData("/api/global/run-reports")]
-    public async Task GlobalEndpoints_RejectAnonymousRequests(string path)
+    private async Task GlobalEndpoints_RejectAnonymousRequests(string path)
     {
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });
 
@@ -64,8 +48,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         response.Headers.Location.Should().BeNull();
     }
 
-    [Fact]
-    public async Task Snapshot_IsCopiedNextToTheApp()
+    private async Task Snapshot_IsCopiedNextToTheApp()
     {
         var env = app.Services.GetRequiredService<IHostEnvironment>();
         var dir = Path.Combine(env.ContentRootPath, "App_Data", "global");
@@ -75,8 +58,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         File.Exists(Path.Combine(dir, "fleet.json")).Should().BeTrue();
     }
 
-    [Fact]
-    public async Task EveryGlobalRoute_AnswersSignedIn()
+    private async Task EveryGlobalRoute_AnswersSignedIn()
     {
         using var client = SignedIn(app);
 
@@ -87,8 +69,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         }
     }
 
-    [Fact]
-    public async Task Summary_ReportsTheCommittedFleet()
+    private async Task Summary_ReportsTheCommittedFleet()
     {
         using var client = SignedIn(app);
 
@@ -100,8 +81,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         summary.Generated.Should().NotBeNull();
     }
 
-    [Fact]
-    public async Task Fleet_ReturnsTheRepoList()
+    private async Task Fleet_ReturnsTheRepoList()
     {
         using var client = SignedIn(app);
 
@@ -112,8 +92,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         fleet.Repos.Should().OnlyContain(r => r.Name.Length > 0);
     }
 
-    [Fact]
-    public async Task Vault_GroupsBrainsBySocket()
+    private async Task Vault_GroupsBrainsBySocket()
     {
         using var client = SignedIn(app);
 
@@ -125,8 +104,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         vault.Brains.Should().OnlyContain(b => b.Unite == GlobalUniteStatus.Portable || b.Unite == GlobalUniteStatus.Dev || b.Unite == GlobalUniteStatus.None);
     }
 
-    [Fact]
-    public async Task Rl_CarriesWhatToTrainNextAndEachRepoLatestBrain()
+    private async Task Rl_CarriesWhatToTrainNextAndEachRepoLatestBrain()
     {
         using var client = SignedIn(app);
 
@@ -137,8 +115,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         rl.Repos.Should().Contain(r => r.VaultBrains > 0 && r.LatestBrain != null);
     }
 
-    [Fact]
-    public async Task Brains_ListsTheStoreTheR1BacklogAndPoTargets()
+    private async Task Brains_ListsTheStoreTheR1BacklogAndPoTargets()
     {
         using var client = SignedIn(app);
 
@@ -153,8 +130,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         brains.TargetRepos.Should().NotBeEmpty().And.OnlyContain(r => r.StartsWith("Po", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public async Task Brains_SendsCamelCaseOnTheWire()
+    private async Task Brains_SendsCamelCaseOnTheWire()
     {
         using var client = SignedIn(app);
 
@@ -164,8 +140,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         text.Should().NotContain("\"blob\"", "the store's blob paths are not part of the page");
     }
 
-    [Fact]
-    public async Task UniteAdoption_ListsEveryRepoWithCheckEvidenceInCamelCase()
+    private async Task UniteAdoption_ListsEveryRepoWithCheckEvidenceInCamelCase()
     {
         using var client = SignedIn(app);
 
@@ -182,8 +157,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         text.Should().Contain("\"onUnite\"").And.Contain("\"rlRepos\"").And.NotContain("\"on_unite\"");
     }
 
-    [Fact]
-    public async Task Unite_ListsTheSixCreatures()
+    private async Task Unite_ListsTheSixCreatures()
     {
         using var client = SignedIn(app);
 
@@ -194,8 +168,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         unite.Brains.Should().NotBeEmpty("the brain store index comes along for the 'brains that count' list");
     }
 
-    [Fact]
-    public async Task Queue_ListsTheTrainingJobsWithTheirCrawlCheck()
+    private async Task Queue_ListsTheTrainingJobsWithTheirCrawlCheck()
     {
         using var client = SignedIn(app);
 
@@ -208,8 +181,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         queue.Jobs.Should().OnlyContain(j => j.Missing != null, "the crawl checks every job's requirements");
     }
 
-    [Fact]
-    public async Task Home_CarriesFreshnessAttentionTrendAndBenchmarks()
+    private async Task Home_CarriesFreshnessAttentionTrendAndBenchmarks()
     {
         using var client = SignedIn(app);
 
@@ -223,8 +195,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         home.Attention.Select(a => a.Severity).Should().OnlyContain(s => s == "fix" || s == "check" || s == "info");
     }
 
-    [Fact]
-    public async Task Queue_ListsTheCloudJobs()
+    private async Task Queue_ListsTheCloudJobs()
     {
         using var client = SignedIn(app);
 
@@ -239,8 +210,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         queue.Discovered.Should().NotBeEmpty("the crawl scans the repos for trainers");
     }
 
-    [Fact]
-    public async Task TrainCloud_CpuDryRun_ShowsACpuSpotVmThatClonesTheUniteRepo()
+    private async Task TrainCloud_CpuDryRun_ShowsACpuSpotVmThatClonesTheUniteRepo()
     {
         using var client = SignedIn(app);
         client.DefaultRequestHeaders.Add("X-Management-Request", "1");
@@ -259,8 +229,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         result.Output.Should().NotContain("nvidia-smi");
     }
 
-    [Fact]
-    public async Task TrainCloud_GpuJob_IsRefusedWhileThereIsNoGpuQuota()
+    private async Task TrainCloud_GpuJob_IsRefusedWhileThereIsNoGpuQuota()
     {
         using var client = SignedIn(app);
         client.DefaultRequestHeaders.Add("X-Management-Request", "1");
@@ -276,8 +245,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         result.Output.Should().Contain("GPU").And.Contain("locally");
     }
 
-    [Fact]
-    public async Task TrainCloud_DryRunWorksWithoutGcpCredentials()
+    private async Task TrainCloud_DryRunWorksWithoutGcpCredentials()
     {
         using var client = SignedIn(app);
         client.DefaultRequestHeaders.Add("X-Management-Request", "1");
@@ -296,8 +264,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         result.Output.Should().Contain("streetball.queue --hours 2");
     }
 
-    [Fact]
-    public async Task TrainLocal_IsRejectedOutsideDevelopment()
+    private async Task TrainLocal_IsRejectedOutsideDevelopment()
     {
         using var client = SignedIn(app);
         client.DefaultRequestHeaders.Add("X-Management-Request", "1");
@@ -310,8 +277,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         resp.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
-    [Fact]
-    public async Task Standards_ReturnTheCommittedDocuments()
+    private async Task Standards_ReturnTheCommittedDocuments()
     {
         using var client = SignedIn(app);
 
@@ -321,12 +287,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         standards.Documents.Should().OnlyContain(d => d.Title.Length > 0 && d.Markdown.Length > 0 && d.Group.Length > 0);
     }
 
-    [Theory]
-    [InlineData("/global/pc")]
-    [InlineData("/global/queue")]
-    [InlineData("/global/standards")]
-    [InlineData("/global/fleet")]
-    public async Task OwnerPages_RedirectAnonymousVisitorsToSignIn(string path)
+    private async Task OwnerPages_RedirectAnonymousVisitorsToSignIn(string path)
     {
         using var anonymous = app.CreateClient(new() { AllowAutoRedirect = false });
 
@@ -338,8 +299,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
 
     // The signed-in /global pages call the owner's local helper from the browser; the CSP has to
     // allow exactly that loopback address and nothing wider.
-    [Fact]
-    public async Task ContentSecurityPolicy_AllowsOnlyTheLoopbackHelperBeyondSelf()
+    private async Task ContentSecurityPolicy_AllowsOnlyTheLoopbackHelperBeyondSelf()
     {
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });
 
@@ -351,8 +311,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         csp.Should().NotContain("connect-src *").And.NotContain("http://localhost");
     }
 
-    [Fact]
-    public async Task Pages_RequireSignInAndRenderTheirHeading()
+    private async Task Pages_RequireSignInAndRenderTheirHeading()
     {
         using var anonymous = app.CreateClient(new() { AllowAutoRedirect = false });
         var redirect = await anonymous.GetAsync("/global");
@@ -364,4 +323,69 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         page.StatusCode.Should().Be(HttpStatusCode.OK);
         (await page.Content.ReadAsStringAsync()).Should().Contain("Global");
     }
+
+    [Fact]
+    public async Task GlobalEndpointsTests_Group01()
+    {
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/summary");
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/home");
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/fleet");
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/vault");
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/brains");
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/unite-adoption");
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/lessons");
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/readiness");
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/briefing");
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/rl");
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/queue");
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/training/status");
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/standards");
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/unite");
+        await GlobalEndpoints_RejectAnonymousRequests("/api/global/run-reports");
+        await Snapshot_IsCopiedNextToTheApp();
+        await EveryGlobalRoute_AnswersSignedIn();
+        await Summary_ReportsTheCommittedFleet();
+        await Fleet_ReturnsTheRepoList();
+    }
+
+    [Fact]
+    public async Task GlobalEndpointsTests_Group02()
+    {
+        await Vault_GroupsBrainsBySocket();
+        await Rl_CarriesWhatToTrainNextAndEachRepoLatestBrain();
+        await Brains_ListsTheStoreTheR1BacklogAndPoTargets();
+        await Brains_SendsCamelCaseOnTheWire();
+    }
+
+    [Fact]
+    public async Task GlobalEndpointsTests_Group03()
+    {
+        await UniteAdoption_ListsEveryRepoWithCheckEvidenceInCamelCase();
+        await Unite_ListsTheSixCreatures();
+        await Queue_ListsTheTrainingJobsWithTheirCrawlCheck();
+        await Home_CarriesFreshnessAttentionTrendAndBenchmarks();
+        await Queue_ListsTheCloudJobs();
+    }
+
+    [Fact]
+    public async Task GlobalEndpointsTests_Group04()
+    {
+        await TrainCloud_CpuDryRun_ShowsACpuSpotVmThatClonesTheUniteRepo();
+        await TrainCloud_GpuJob_IsRefusedWhileThereIsNoGpuQuota();
+        await TrainCloud_DryRunWorksWithoutGcpCredentials();
+        await TrainLocal_IsRejectedOutsideDevelopment();
+    }
+
+    [Fact]
+    public async Task GlobalEndpointsTests_Group05()
+    {
+        await Standards_ReturnTheCommittedDocuments();
+        await OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/pc");
+        await OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/queue");
+        await OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/standards");
+        await OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/fleet");
+        await ContentSecurityPolicy_AllowsOnlyTheLoopbackHelperBeyondSelf();
+        await Pages_RequireSignInAndRenderTheirHeading();
+    }
+
 }

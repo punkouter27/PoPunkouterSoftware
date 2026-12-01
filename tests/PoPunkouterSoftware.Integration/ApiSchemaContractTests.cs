@@ -26,16 +26,14 @@ public class ApiSchemaContractTests
     private static readonly string[] SignInProperties = ["generatedAt", "windowDays", "available", "totalPeople", "totalSignIns", "people", "apps", "trend", "recent"];
     private static readonly string[] ReportProperties = ["generatedAt", "webServices", "subscription"];
 
-    [Fact]
-    public async Task Health_ExposesItsContractInCamelCase()
+    private async Task Health_ExposesItsContractInCamelCase()
     {
         using var doc = JsonDocument.Parse(await _client.GetStringAsync("/health"));
 
         doc.RootElement.EnumerateObject().Select(p => p.Name).Should().Contain(HealthProperties);
     }
 
-    [Fact]
-    public async Task Config_ExposesItsContractInCamelCase()
+    private async Task Config_ExposesItsContractInCamelCase()
     {
         using var doc = JsonDocument.Parse(await _client.GetStringAsync("/api/config"));
 
@@ -43,8 +41,7 @@ public class ApiSchemaContractTests
             .Should().BeTrue(because: "/api/config must expose camelCase 'apiBase'");
     }
 
-    [Fact]
-    public async Task OpsSummary_ExposesItsContractInCamelCase()
+    private async Task OpsSummary_ExposesItsContractInCamelCase()
     {
         using var doc = JsonDocument.Parse(await _client.GetStringAsync("/api/diag/summary"));
 
@@ -60,8 +57,7 @@ public class ApiSchemaContractTests
     /// page renders "why there is nothing" — and an exception-mapped status would give it
     /// nothing to say.</para>
     /// </summary>
-    [Fact]
-    public async Task SignIns_ExposesItsContractInCamelCase_AndDegradesRatherThanFailing()
+    private async Task SignIns_ExposesItsContractInCamelCase_AndDegradesRatherThanFailing()
     {
         var response = await _client.GetAsync("/api/signins?days=7");
 
@@ -87,8 +83,7 @@ public class ApiSchemaContractTests
     /// The report is the only nested contract, so it checks one level down as well — a
     /// naming policy can be applied at the root and missed on a nested record.
     /// </summary>
-    [Fact]
-    public async Task DiagReport_WhenOk_ExposesItsContractInCamelCase_IncludingNestedRecords()
+    private async Task DiagReport_WhenOk_ExposesItsContractInCamelCase_IncludingNestedRecords()
     {
         var response = await _client.GetAsync("/api/diag/report");
         if (response.StatusCode != System.Net.HttpStatusCode.OK)
@@ -102,4 +97,20 @@ public class ApiSchemaContractTests
             ws.TryGetProperty("total", out _)
                 .Should().BeTrue(because: "webServices.total must be camelCase");
     }
+
+    [Fact]
+    public async Task ApiSchemaContractTests_Group01()
+    {
+        await Health_ExposesItsContractInCamelCase();
+        await Config_ExposesItsContractInCamelCase();
+        await OpsSummary_ExposesItsContractInCamelCase();
+    }
+
+    [Fact]
+    public async Task ApiSchemaContractTests_Group02()
+    {
+        await SignIns_ExposesItsContractInCamelCase_AndDegradesRatherThanFailing();
+        await DiagReport_WhenOk_ExposesItsContractInCamelCase_IncludingNestedRecords();
+    }
+
 }

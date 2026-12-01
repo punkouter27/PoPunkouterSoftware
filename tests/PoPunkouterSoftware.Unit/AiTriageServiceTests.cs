@@ -9,15 +9,13 @@ public class AiTriageServiceTests
 {
     // ── BuildTemplateFallback — pure, no I/O ────────────────────────────────────
 
-    [Fact]
-    public void BuildTemplateFallback_NoItems_ReturnsAllClearMessage()
+    private static void BuildTemplateFallback_NoItems_ReturnsAllClearMessage()
     {
         AiTriageService.BuildTemplateFallback(new List<string>())
             .Should().Be("No issues detected. No AI summary available.");
     }
 
-    [Fact]
-    public void BuildTemplateFallback_MixedItems_SummarizesEachCategoryAndSaysNoAi()
+    private static void BuildTemplateFallback_MixedItems_SummarizesEachCategoryAndSaysNoAi()
     {
         var items = new List<string>
         {
@@ -35,8 +33,7 @@ public class AiTriageServiceTests
         text.Should().EndWith("No AI summary available.");
     }
 
-    [Fact]
-    public void BuildTemplateFallback_StaleFlag_AddsStaleNote()
+    private static void BuildTemplateFallback_StaleFlag_AddsStaleNote()
     {
         var items = new List<string> { "Azure data is stale and should be refreshed" };
 
@@ -47,8 +44,7 @@ public class AiTriageServiceTests
 
     // One contract, one test (was three Facts, 2026-11-07): stable for equal input, different
     // for different input, and the lowercase SHA-256 hex the stored report carries.
-    [Fact]
-    public void ComputeAttentionHash_IsAStableLowercaseSha256OfTheItems()
+    private static void ComputeAttentionHash_IsAStableLowercaseSha256OfTheItems()
     {
         var same1 = new List<string> { "x is unavailable", "3 security configuration finding(s)" };
         var same2 = new List<string> { "x is unavailable", "3 security configuration finding(s)" };
@@ -107,8 +103,7 @@ public class AiTriageServiceTests
         return new AiTriageService(factory, config, NullLogger<AiTriageService>.Instance);
     }
 
-    [Fact]
-    public async Task GenerateSummaryAsync_FirstScan_CallsTheModel_SourceIsAi()
+    private static async Task GenerateSummaryAsync_FirstScan_CallsTheModel_SourceIsAi()
     {
         var handler = new FakeHandler();
         var service = CreateService(handler, enabled: true);
@@ -121,8 +116,7 @@ public class AiTriageServiceTests
         handler.CallCount.Should().Be(1);
     }
 
-    [Fact]
-    public async Task GenerateSummaryAsync_UnchangedAttentionItems_ReusesPreviousSummary_SkipsModelCall()
+    private static async Task GenerateSummaryAsync_UnchangedAttentionItems_ReusesPreviousSummary_SkipsModelCall()
     {
         var handler = new FakeHandler();
         var service = CreateService(handler, enabled: true);
@@ -137,8 +131,7 @@ public class AiTriageServiceTests
             because: "nothing material changed, so the second scan must not re-call the Azure AI model");
     }
 
-    [Fact]
-    public async Task GenerateSummaryAsync_ChangedAttentionItems_CallsTheModelAgain()
+    private static async Task GenerateSummaryAsync_ChangedAttentionItems_CallsTheModelAgain()
     {
         var handler = new FakeHandler();
         var service = CreateService(handler, enabled: true);
@@ -152,8 +145,7 @@ public class AiTriageServiceTests
         handler.CallCount.Should().Be(2);
     }
 
-    [Fact]
-    public async Task GenerateSummaryAsync_PreviousWasItselfAFallback_StillCallsTheModel()
+    private static async Task GenerateSummaryAsync_PreviousWasItselfAFallback_StillCallsTheModel()
     {
         // A "template-fallback"/"disabled" previous summary must not be treated as a valid
         // cache entry even if the hash matches — only a real "ai" generation may be reused.
@@ -175,8 +167,7 @@ public class AiTriageServiceTests
         handler.CallCount.Should().Be(1);
     }
 
-    [Fact]
-    public async Task GenerateSummaryAsync_Disabled_ReturnsNarrativeFallback_NeverCallsTheModel()
+    private static async Task GenerateSummaryAsync_Disabled_ReturnsNarrativeFallback_NeverCallsTheModel()
     {
         // The disabled path fills the same lead-paragraph slot the model output would, so it
         // returns a readable status narrative (BuildNarrativeFallback) rather than the
@@ -203,8 +194,7 @@ public class AiTriageServiceTests
         handler.CallCount.Should().Be(0);
     }
 
-    [Fact]
-    public void NarrativeFallback_SaysAllClear_OrToRunARefreshWhenThereIsNoScan()
+    private static void NarrativeFallback_SaysAllClear_OrToRunARefreshWhenThereIsNoScan()
     {
         var healthy = new StatusFacts { TotalServices = 8, ActiveServices = 8, HealthPercent = 100 };
         AiTriageService.BuildNarrativeFallback(healthy).Should().Contain("All 8 apps are responding normally.");
@@ -213,8 +203,7 @@ public class AiTriageServiceTests
     }
 
     // Both sides of the cache key's one rule: it moves on a fact that matters, and only then.
-    [Fact]
-    public void FactHash_IgnoresSubDollarCostDrift_ButChangesWhenAServiceGoesDown()
+    private static void FactHash_IgnoresSubDollarCostDrift_ButChangesWhenAServiceGoesDown()
     {
         // Hashing raw cents would make every scan look "changed" and the model would be
         // re-called on every single refresh — the cache would never hit.
@@ -236,4 +225,31 @@ public class AiTriageServiceTests
         AiTriageService.ComputeAttentionHash(before.ToHashInputs())
             .Should().NotBe(AiTriageService.ComputeAttentionHash(after.ToHashInputs()));
     }
+
+    [Fact]
+    public void AiTriageServiceTests_Group01()
+    {
+        BuildTemplateFallback_NoItems_ReturnsAllClearMessage();
+        BuildTemplateFallback_MixedItems_SummarizesEachCategoryAndSaysNoAi();
+        BuildTemplateFallback_StaleFlag_AddsStaleNote();
+        ComputeAttentionHash_IsAStableLowercaseSha256OfTheItems();
+    }
+
+    [Fact]
+    public async Task AiTriageServiceTests_Group02()
+    {
+        await GenerateSummaryAsync_FirstScan_CallsTheModel_SourceIsAi();
+        await GenerateSummaryAsync_UnchangedAttentionItems_ReusesPreviousSummary_SkipsModelCall();
+        await GenerateSummaryAsync_ChangedAttentionItems_CallsTheModelAgain();
+        await GenerateSummaryAsync_PreviousWasItselfAFallback_StillCallsTheModel();
+    }
+
+    [Fact]
+    public async Task AiTriageServiceTests_Group03()
+    {
+        await GenerateSummaryAsync_Disabled_ReturnsNarrativeFallback_NeverCallsTheModel();
+        NarrativeFallback_SaysAllClear_OrToRunARefreshWhenThereIsNoScan();
+        FactHash_IgnoresSubDollarCostDrift_ButChangesWhenAServiceGoesDown();
+    }
+
 }

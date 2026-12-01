@@ -1,0 +1,185 @@
+// UNITE live player, worker side: MuJoCo WASM + the brain (onnxruntime-web) + unite-sim.js.
+//
+// Why a worker: the MuJoCo bindings (Embind) build their call thunks with `new Function`, which the site's
+// CSP (`script-src 'self' 'wasm-unsafe-eval'`) blocks on every page. SecurityHeaders gives this one
+// script a CSP of its own that also allows 'unsafe-eval'; a worker has no DOM, no cookies API and no
+// access to the page, so the looser rule is confined to the physics. It also keeps the physics off the
+// thread that draws.
+//
+// Messages in:  {type:"init", creature, gallery: <creature entry from gallery.json>, brain: <brain entry>|null}
+//               {type:"play"} {type:"pause"} {type:"reset"} {type:"push", vx, vy} {type:"dispose"}
+//               {type:"conditions", conditions}   (unite-sim.js setConditions fields; restarts the episode)
+// Messages out: {type:"progress", text}
+//               {type:"ready", geoms, parity, controlDt, homeZ}
+//               {type:"frame", time, fellAtStep, xpos: Float32Array, xmat: Float32Array}   (transferred)
+//               {type:"error", text}
+
+import loadMujoco from "../../lib/unite/mujoco/mujoco.js";
+import * as ort from "../../lib/unite/ort/ort.wasm.min.mjs";
+import { loadModel, UniteSim, parity } from "./unite-sim.js";
+
+const API = "/api/global/unite";
+let mujoco = null;
+let sim = null;
+let playing = false;
+let timer = 0;
+let lastWall = 0;
+let budget = 0;
+
+const post = (msg, transfer) => self.postMessage(msg, transfer ?? []);
+const progress = (text) => post({ type: "progress", text });
+
+async function fetchOk(url, as = "json") {
+  const r = await fetch(url, { credentials: "same-origin" });
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  return as === "json" ? r.json() : as === "text" ? r.text() : new Uint8Array(await r.arrayBuffer());
+}
+
+/** Static description of every visible geom, for the page to build meshes once. */
+function describeGeoms(model) {
+  const geoms = [];
+  const type = model.geom_type, size = model.geom_size, rgba = model.geom_rgba, group = model.geom_group;
+  const matid = model.geom_matid, matRgba = model.mat_rgba, dataid = model.geom_dataid, body = model.geom_bodyid;
+  const vert = model.mesh_vert, face = model.mesh_face;
+  const vadr = model.mesh_vertadr, vnum = model.mesh_vertnum, fadr = model.mesh_faceadr, fnum = model.mesh_facenum;
+  // MuJoCo shows groups 0-2 by default; 3+ are collision-only. A body with nothing visible (G1's limbs are
+  // group-3 capsules only) shows its collision shapes instead, as docs/unite/tools/render_brain.py does.
+  const visibleBodies = new Set();
+  for (let g = 0; g < model.ngeom; g++) if (group[g] <= 2 && rgba[g * 4 + 3] > 0) visibleBodies.add(body[g]);
+  for (let g = 0; g < model.ngeom; g++) {
+    const bare = group[g] === 3 && body[g] > 0 && !visibleBodies.has(body[g]);
+    if (group[g] > 2 && !bare) continue;
+    const m = matid[g];
+    const color = bare ? [0.62, 0.66, 0.72, 1]
+      : m >= 0 ? Array.from(matRgba.slice(m * 4, m * 4 + 4)) : Array.from(rgba.slice(g * 4, g * 4 + 4));
+    if (color[3] === 0) continue;
+    const d = { id: g, type: type[g], size: Array.from(size.slice(g * 3, g * 3 + 3)), rgba: color, body: body[g] };
+    if (type[g] === 7 && dataid[g] >= 0) { // mjGEOM_MESH
+      const k = dataid[g];
+      d.vertices = Float32Array.from(vert.subarray(vadr[k] * 3, (vadr[k] + vnum[k]) * 3));
+      d.faces = Uint32Array.from(face.subarray(fadr[k] * 3, (fadr[k] + fnum[k]) * 3));
+    }
+    geoms.push(d);
+  }
+  return geoms;
+}
+
+function frame() {
+  const d = sim.data;
+  const xpos = Float32Array.from(d.geom_xpos);
+  const xmat = Float32Array.from(d.geom_xmat);
+  post({ type: "frame", time: sim.time, fellAtStep: sim.fellAtStep, xpos, xmat }, [xpos.buffer, xmat.buffer]);
+}
+
+/** Real-time loop: run however many control steps the wall clock owes, then post one frame. */
+async function tick() {
+  if (!playing || !sim) return;
+  const now = performance.now();
+  budget += Math.min(0.25, (now - lastWall) / 1000); // never try to catch up more than 1/4 s
+  lastWall = now;
+  let n = 0;
+  while (budget >= sim.controlDt && n < 25) {
+    await sim.step();
+    budget -= sim.controlDt;
+    n += 1;
+  }
+  frame();
+  timer = setTimeout(tick, 1000 / 60);
+}
+
+async function init({ creature, gallery, brain, noiseStd }) {
+  progress("Loading MuJoCo 4.0.0 (WASM)…");
+  mujoco ??= await loadMujoco();
+
+  progress(`Loading ${creature}: contract, scene and runtime…`);
+  const base = `${API}/creatures/${encodeURIComponent(creature)}`;
+  const contract = await fetchOk(`${base}/contract.json`);
+  const files = {};
+  for (const rel of gallery.files) {
+    if (rel === "contract.json") continue;
+    files[rel] = await fetchOk(`${base}/${rel}`, "bytes");
+  }
+  const runtime = await import(`${API}/gallery/${gallery.runtime}`);
+
+  let policy = null;
+  let ref = null;
+  if (brain) {
+    progress(`Loading brain ${brain.name} from the brain store…`);
+    const sidecar = await fetchOk(`${API}/brains/${brain.policySha256}/sidecar`);
+    if (!runtime.verifySidecarHashes(sidecar)) {
+      throw new Error("The brain's sidecar hashes do not match this creature's contract (R14): refusing to load it.");
+    }
+    const onnx = await fetchOk(`${API}/brains/${brain.policySha256}/onnx`, "bytes");
+    ort.env.wasm.numThreads = 1;
+    ort.env.logLevel = "error"; // its "Unknown CPU vendor" notice is noise in a browser
+    ort.env.wasm.wasmPaths = new URL("../../lib/unite/ort/", import.meta.url).href;
+    const session = await ort.InferenceSession.create(onnx);
+    const inName = session.inputNames[0], outName = session.outputNames[0];
+    policy = async (obs) =>
+      (await session.run({ [inName]: new ort.Tensor("float32", obs, [1, obs.length]) }))[outName].data;
+    if (brain.ref) ref = await fetchOk(`${API}/gallery/${brain.ref}`);
+  }
+
+  sim?.dispose();
+  const model = loadModel(mujoco, creature, files);
+  sim = new UniteSim({
+    mujoco, model, contract, runtime, policy,
+    command: ref?.command ?? [0, 0, 0],
+    termination: gallery.termination,
+    ...(noiseStd ? { noiseStd } : {}),
+  });
+
+  let par = null;
+  if (ref) {
+    progress("Checking the browser physics against the trainer's trajectory…");
+    par = await parity(sim, ref, ref.steps);
+  }
+  post({ type: "ready", geoms: describeGeoms(model), parity: par, controlDt: sim.controlDt, homeZ: sim.homeZ });
+  frame();
+}
+
+self.onmessage = async (e) => {
+  const msg = e.data;
+  try {
+    switch (msg.type) {
+      case "init":
+        playing = false;
+        clearTimeout(timer);
+        await init(msg);
+        break;
+      case "play":
+        if (!sim || playing) break;
+        playing = true;
+        lastWall = performance.now();
+        budget = 0;
+        tick();
+        break;
+      case "pause":
+        playing = false;
+        clearTimeout(timer);
+        break;
+      case "reset":
+        sim?.reset();
+        if (sim) frame();
+        break;
+      case "push":
+        sim?.push(Number(msg.vx) || 0, Number(msg.vy) || 0);
+        break;
+      case "conditions": // an envelope condition from the page's sliders; restarts the episode
+        if (!sim) break;
+        sim.setConditions(msg.conditions ?? {});
+        sim.reset();
+        frame();
+        break;
+      case "dispose":
+        playing = false;
+        clearTimeout(timer);
+        sim?.dispose();
+        sim = null;
+        self.close();
+        break;
+    }
+  } catch (err) {
+    post({ type: "error", text: String(err?.message ?? err) });
+  }
+};

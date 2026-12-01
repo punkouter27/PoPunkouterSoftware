@@ -4,7 +4,7 @@
 
 @* Seven tabs across the top of every /global page instead of GLOBAL's fourteen. Pages that
    answer the same question share a tab and show a second row of views: Fleet = health, what
-   changed, disk; Run = training queue, this PC; Brains = UNITE (bodies, rules, the brain standard), brain store, vault, training reports; Apps = ship board,
+   changed, disk; Run = training queue, this PC; Brains = UNITE (bodies, rules, the brain standard), brain store, gallery (GIFs), live player, vault, training reports; Apps = ship board,
    showroom; Reference = standards, lessons, new idea. Every old URL still works; it is now one
    view of its tab. The row wraps instead of scrolling sideways on a phone. *@
 <nav class="global-tabs" aria-label="Fleet and training sections">
@@ -47,7 +47,7 @@
         new("Fleet", [new("/global/fleet", "Health"), new("/global/briefing", "What changed"), new("/global/disk", "Disk")]),
         new("Run", [new("/global/queue", "Training queue"), new("/global/pc", "This PC")], Training: true),
         new("RL", [new("/global/rl", "RL dashboard")], Training: true),
-        new("Brains", [new("/global/unite", "UNITE"), new("/global/brains", "Brain store"), new("/global/vault", "Brain vault"), new("/global/reports", "Training reports")], Training: true),
+        new("Brains", [new("/global/unite", "UNITE"), new("/global/brains", "Brain store"), new("/global/unite/gallery", "Gallery"), new("/global/unite/live", "Live"), new("/global/vault", "Brain vault"), new("/global/reports", "Training reports")], Training: true),
         new("Apps", [new("/global/readiness", "Ship board"), new("/global/showroom", "Showroom")]),
         new("Reference", [new("/global/standards", "Standards"), new("/global/lessons", "Lessons"), new("/global/incubator", "New idea")]),
     ];

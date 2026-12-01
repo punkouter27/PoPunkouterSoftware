@@ -63,6 +63,13 @@
     <Content Include="App_Data\global\reports\**\*.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Showroom thumbnails (scripts/global/showroom_thumbs.py), served by /api/global/showroom/{name}. -->
     <Content Include="App_Data\global\showroom\*.webp" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- UNITE gallery (scripts/global/unite_gallery.py): GIFs, reference trajectories and generated runtimes,
+         served by /api/global/unite/gallery/{path}. The .json files are already covered above. -->
+    <Content Include="App_Data\global\unite_gallery\**\*.gif;App_Data\global\unite_gallery\**\*.js" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The creature prefabs the live player loads (/api/global/unite/creatures/{id}/{path}). They stay in
+         docs/unite/creatures (UNITE R27: one copy, in git); the publish carries them as App_Data/unite/creatures.
+         A local run from the source tree reads docs/unite directly. -->
+    <Content Include="..\..\docs\unite\creatures\**\*" Exclude="..\..\docs\unite\creatures\**\*.npz;..\..\docs\unite\creatures\**\*.md;..\..\docs\unite\creatures\**\role_map.json;..\..\docs\unite\creatures\**\hardware.json" Link="App_Data\unite\creatures\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

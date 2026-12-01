@@ -126,6 +126,30 @@ public sealed partial class GlobalDataStore
         return unite;
     }
 
+    /// <summary>The UNITE gallery index (<c>unite_gallery/gallery.json</c>, written by scripts/global/unite_gallery.py).</summary>
+    public GlobalUniteGalleryDto LoadUniteGallery()
+    {
+        var gallery = Load(Path.Combine("unite_gallery", "gallery.json"), GlobalJsonContext.Default.GlobalUniteGalleryDto,
+            static () => new GlobalUniteGalleryDto());
+        gallery.Creatures ??= [];
+        gallery.Corners ??= [];
+        gallery.NoiseStd ??= [];
+        foreach (var creature in gallery.Creatures)
+        {
+            creature.Files ??= [];
+            creature.Brains ??= [];
+            creature.Termination ??= new GlobalUniteTerminationDto();
+        }
+
+        return gallery;
+    }
+
+    /// <summary>The gallery entry of the brain whose policy hash is <paramref name="sha256"/>, or null.</summary>
+    public GlobalUniteGalleryBrainDto? FindGalleryBrain(string sha256) =>
+        LoadUniteGallery().Creatures
+            .SelectMany(c => c.Brains)
+            .FirstOrDefault(b => string.Equals(b.PolicySha256, sha256, StringComparison.OrdinalIgnoreCase));
+
     public GlobalTrainJobsFileDto LoadTrainJobs()
     {
         var jobs = Load(Path.Combine("config", "train_jobs.json"), GlobalCrawlerJsonContext.Default.GlobalTrainJobsFileDto,

@@ -17,10 +17,7 @@ public class GlobalReportsTests(TestWebApp app) : IClassFixture<TestWebApp>
         return client;
     }
 
-    [Theory]
-    [InlineData("rl-overview")]
-    [InlineData("rl-progress")]
-    public async Task Reports_RejectAnonymousRequests(string name)
+    private async Task Reports_RejectAnonymousRequests(string name)
     {
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });
 
@@ -29,10 +26,7 @@ public class GlobalReportsTests(TestWebApp app) : IClassFixture<TestWebApp>
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
-    [Theory]
-    [InlineData("rl-overview", "What Should I Train Next?")]
-    [InlineData("rl-progress", "RL Agent Progress Over Time")]
-    public async Task Reports_AreServedSandboxedAndFramableOnlyByThisSite(string name, string heading)
+    private async Task Reports_AreServedSandboxedAndFramableOnlyByThisSite(string name, string heading)
     {
         using var client = SignedIn();
 
@@ -57,12 +51,7 @@ public class GlobalReportsTests(TestWebApp app) : IClassFixture<TestWebApp>
         html.Should().NotContain("href=\"../", "local file paths are rewritten to GitHub or the site");
     }
 
-    [Theory]
-    [InlineData("fleet")]
-    [InlineData("..%2Ffleet")]
-    [InlineData("rl-overview.html")]
-    [InlineData("RL-OVERVIEW")]
-    public async Task OnlyTheNamedReportsAreServed(string name)
+    private async Task OnlyTheNamedReportsAreServed(string name)
     {
         using var client = SignedIn();
 
@@ -71,8 +60,7 @@ public class GlobalReportsTests(TestWebApp app) : IClassFixture<TestWebApp>
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    [Fact]
-    public async Task RunReports_ListTheCommittedReportsWithTheirUniteVerdict()
+    private async Task RunReports_ListTheCommittedReportsWithTheirUniteVerdict()
     {
         using var client = SignedIn();
 
@@ -83,8 +71,7 @@ public class GlobalReportsTests(TestWebApp app) : IClassFixture<TestWebApp>
         index.Reports.Should().OnlyContain(r => r.Slug != null && r.Verdict != null && r.Conditions == 10);
     }
 
-    [Fact]
-    public async Task RunReports_AreServedSandboxedLikeTheRlReports()
+    private async Task RunReports_AreServedSandboxedLikeTheRlReports()
     {
         using var client = SignedIn();
         var index = await client.GetFromJsonAsync("/api/global/run-reports", GlobalJsonContext.Default.GlobalRunReportsDto);
@@ -101,12 +88,7 @@ public class GlobalReportsTests(TestWebApp app) : IClassFixture<TestWebApp>
         (await response.Content.ReadAsStringAsync()).Should().Contain("What UNITE means").And.Contain("The six UNITE checks");
     }
 
-    [Theory]
-    [InlineData("not-in-the-index")]
-    [InlineData("..%2Findex")]
-    [InlineData("index.json")]
-    [InlineData("POBOXUNREAL-STAND-R1-GPU10B-DEV")]
-    public async Task OnlyRunReportsListedInTheIndexAreServed(string slug)
+    private async Task OnlyRunReportsListedInTheIndexAreServed(string slug)
     {
         using var client = SignedIn();
 
@@ -115,8 +97,7 @@ public class GlobalReportsTests(TestWebApp app) : IClassFixture<TestWebApp>
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    [Fact]
-    public async Task RunReports_RejectAnonymousRequests()
+    private async Task RunReports_RejectAnonymousRequests()
     {
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });
 
@@ -125,8 +106,7 @@ public class GlobalReportsTests(TestWebApp app) : IClassFixture<TestWebApp>
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
-    [Fact]
-    public async Task OtherResponsesKeepTheSiteWideFramingBan()
+    private async Task OtherResponsesKeepTheSiteWideFramingBan()
     {
         using var client = SignedIn();
 
@@ -135,4 +115,36 @@ public class GlobalReportsTests(TestWebApp app) : IClassFixture<TestWebApp>
         response.Headers.GetValues("X-Frame-Options").Should().ContainSingle().Which.Should().Be("DENY");
         string.Join(" ", response.Headers.GetValues("Content-Security-Policy")).Should().Contain("frame-ancestors 'none'");
     }
+
+    [Fact]
+    public async Task GlobalReportsTests_Group01()
+    {
+        await Reports_RejectAnonymousRequests("rl-overview");
+        await Reports_RejectAnonymousRequests("rl-progress");
+        await Reports_AreServedSandboxedAndFramableOnlyByThisSite("rl-overview", "What Should I Train Next?");
+        await Reports_AreServedSandboxedAndFramableOnlyByThisSite("rl-progress", "RL Agent Progress Over Time");
+        await OnlyTheNamedReportsAreServed("fleet");
+        await OnlyTheNamedReportsAreServed("..%2Ffleet");
+        await OnlyTheNamedReportsAreServed("rl-overview.html");
+        await OnlyTheNamedReportsAreServed("RL-OVERVIEW");
+    }
+
+    [Fact]
+    public async Task GlobalReportsTests_Group02()
+    {
+        await RunReports_ListTheCommittedReportsWithTheirUniteVerdict();
+        await RunReports_AreServedSandboxedLikeTheRlReports();
+        await OnlyRunReportsListedInTheIndexAreServed("not-in-the-index");
+        await OnlyRunReportsListedInTheIndexAreServed("..%2Findex");
+        await OnlyRunReportsListedInTheIndexAreServed("index.json");
+        await OnlyRunReportsListedInTheIndexAreServed("POBOXUNREAL-STAND-R1-GPU10B-DEV");
+    }
+
+    [Fact]
+    public async Task GlobalReportsTests_Group03()
+    {
+        await RunReports_RejectAnonymousRequests();
+        await OtherResponsesKeepTheSiteWideFramingBan();
+    }
+
 }

@@ -35,8 +35,7 @@ public class DashboardDerivationsTests
             Metrics7Days = new MetricsInfo { Requests = requests, Http5xx = http5xx },
         };
 
-    [Fact]
-    public void ToActionability_TiersOnStatusThenErrorsThenTraffic()
+    private static void ToActionability_TiersOnStatusThenErrorsThenTraffic()
     {
         // Down is urgent whether or not anyone is watching…
         DashboardDerivations.ToActionability("broken", 0, 100).Should().Be("Fix Now");
@@ -56,8 +55,7 @@ public class DashboardDerivationsTests
             .Should().Equal("Fix Now", "Fix Soon", "Remove Candidate", "Watch", null);
     }
 
-    [Fact]
-    public void BuildPriorityQueue_OrdersByTierThenImpact_AndDeduplicatesOnSourceAndItem()
+    private static void BuildPriorityQueue_OrdersByTierThenImpact_AndDeduplicatesOnSourceAndItem()
     {
         // A high-impact "Fix Soon" (TLS 1.0 storage, impact 72) against a lower-impact
         // "Fix Now" (a broken app), plus one certificate that appears twice. Ordering by
@@ -113,8 +111,7 @@ public class DashboardDerivationsTests
         queue.Should().NotContain(i => i.Item == "Nice to have");
     }
 
-    [Fact]
-    public void BuildSafeToRemove_RequiresBothAFaultAndZeroTraffic()
+    private static void BuildSafeToRemove_RequiresBothAFaultAndZeroTraffic()
     {
         var report = new AzureReport
         {
@@ -141,8 +138,7 @@ public class DashboardDerivationsTests
         DashboardDerivations.BuildSafeToRemove(null).Should().BeEmpty();
     }
 
-    [Fact]
-    public void BuildSafeToRemove_DedupesByResourceAndKeepsTheHighestConfidenceVerdict()
+    private static void BuildSafeToRemove_DedupesByResourceAndKeepsTheHighestConfidenceVerdict()
     {
         // Same Microsoft.Web/sites flagged by two scans: connectivity + metrics (high,
         // because HttpStatus == "broken") AND the orphan scan (medium). The queue must keep
@@ -174,8 +170,7 @@ public class DashboardDerivationsTests
         safe[0].Source.Should().Be("Connectivity + Metrics");
     }
 
-    [Fact]
-    public void BuildSafeToRemove_SurfacesCatalogDriftAsACleanupCandidateWithARemovalSnippet()
+    private static void BuildSafeToRemove_SurfacesCatalogDriftAsACleanupCandidateWithARemovalSnippet()
     {
         // Two catalog entries drift in different ways: the URL probe failed (medium
         // confidence — the host could be transiently down) and the entry exists in apps.json
@@ -224,8 +219,7 @@ public class DashboardDerivationsTests
         ghost.Source.Should().Be("apps.json drift");
     }
 
-    [Fact]
-    public void BuildConsolidatedServices_RollsUpOneAppsResourcesIntoOneRow_AndInfersItsOwnership()
+    private static void BuildConsolidatedServices_RollsUpOneAppsResourcesIntoOneRow_AndInfersItsOwnership()
     {
         var report = new AzureReport
         {
@@ -258,8 +252,7 @@ public class DashboardDerivationsTests
         DashboardDerivations.InferOwner(null, null).Should().Be("unassigned");
     }
 
-    [Fact]
-    public void BuildResourceExplorerItems_FlagsEveryConcernAndSortsRiskyRowsFirst()
+    private static void BuildResourceExplorerItems_FlagsEveryConcernAndSortsRiskyRowsFirst()
     {
         var report = new AzureReport
         {
@@ -329,8 +322,7 @@ public class DashboardDerivationsTests
         twinRows.Select(r => r.Key).Should().OnlyHaveUniqueItems().And.NotContainNulls();
     }
 
-    [Fact]
-    public void UptimeRow_IsOneSentence_NamingBadDaysAndMatchingAppsAcrossSpellings()
+    private static void UptimeRow_IsOneSentence_NamingBadDaysAndMatchingAppsAcrossSpellings()
     {
         // The sentence is the uptime grid's whole accessible rendering AND the app drawer's
         // visible prose, so it must name the bad days, cap them at four, and say "1 check"
@@ -355,4 +347,23 @@ public class DashboardDerivationsTests
         // ?focus=, the uptime row and the /users roster spell the same app three ways.
         DashboardDerivations.AppMatchKey("po-see review").Should().Be(DashboardDerivations.AppMatchKey("PoSeeReview"));
     }
+
+    [Fact]
+    public void DashboardDerivationsTests_Group01()
+    {
+        ToActionability_TiersOnStatusThenErrorsThenTraffic();
+        BuildPriorityQueue_OrdersByTierThenImpact_AndDeduplicatesOnSourceAndItem();
+        BuildSafeToRemove_RequiresBothAFaultAndZeroTraffic();
+        BuildSafeToRemove_DedupesByResourceAndKeepsTheHighestConfidenceVerdict();
+    }
+
+    [Fact]
+    public void DashboardDerivationsTests_Group02()
+    {
+        BuildSafeToRemove_SurfacesCatalogDriftAsACleanupCandidateWithARemovalSnippet();
+        BuildConsolidatedServices_RollsUpOneAppsResourcesIntoOneRow_AndInfersItsOwnership();
+        BuildResourceExplorerItems_FlagsEveryConcernAndSortsRiskyRowsFirst();
+        UptimeRow_IsOneSentence_NamingBadDaysAndMatchingAppsAcrossSpellings();
+    }
+
 }

@@ -217,6 +217,16 @@ window.appRepairRadzenA11y = (function () {
     const start = () => {
         window.initNavbarScroll();
         window.appRepairRadzenA11y.start();
+        document.addEventListener('click', (e) => {
+            const skip = e.target && e.target.closest && e.target.closest('.app-skip-link');
+            if (!skip) return;
+            const main = document.getElementById('main-content');
+            if (!main) return;
+            e.preventDefault();
+            main.setAttribute('tabindex', '-1');
+            main.focus({ preventScroll: false });
+            main.scrollIntoView({ block: 'start' });
+        });
     };
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', start, { once: true });

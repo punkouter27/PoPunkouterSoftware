@@ -28,6 +28,8 @@
    re-executed here too and keeps its 403, because the status is never changed by this page.
    That is why the copy branches on the status instead of assuming "404". *@
 
+<PageTitle>Not found · PoPunkouterSoftware</PageTitle>
+
 <main id="main-content" class="app-page" tabindex="-1">
     <section class="app-card not-found-card">
         <div class="app-kicker">@(StatusCode?.ToString() ?? "404")</div>
@@ -38,6 +40,7 @@
             <ul class="not-found-links">
                 <li><a href="/">Apps</a> — the catalogue</li>
                 <li><a href="/azure">Azure</a> — service health, cost and uptime</li>
+                <li><a href="/global">Fleet &amp; training</a> — repo fleet, RL training and UNITE</li>
                 <li><a href="/users">Users</a> — who has signed in</li>
                 <li><a href="/diag">Diagnostics</a> — is the app and what it relies on working</li>
             </ul>

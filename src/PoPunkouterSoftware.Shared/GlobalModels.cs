@@ -997,3 +997,73 @@ public sealed class GlobalBenchmarkResultDto
     public string? Detail { get; set; }
 }
 
+
+// ─── UNITE gallery (scripts/global/unite_gallery.py → App_Data/global/unite_gallery/gallery.json) ─────────
+
+/// <summary>What the /global/unite/gallery and /global/unite/live pages show: every creature, its GIFs and brains.</summary>
+public sealed class GlobalUniteGalleryDto
+{
+    public int GalleryVersion { get; set; }
+    public DateTimeOffset? Generated { get; set; }
+    public List<GlobalUniteGalleryCreatureDto> Creatures { get; set; } = [];
+
+    /// <summary>The 10 eval corners of <c>training-envelope.json</c> (<c>eval.corners</c>), name to spec.</summary>
+    public Dictionary<string, Dictionary<string, System.Text.Json.JsonElement>> Corners { get; set; } = [];
+
+    /// <summary>Sensor-noise levels the sensor_noise corner uses (<c>obs_noise_min_std</c> plus <c>gyro_bias</c>).</summary>
+    public Dictionary<string, double> NoiseStd { get; set; } = [];
+}
+
+public sealed class GlobalUniteGalleryCreatureDto
+{
+    public string Id { get; set; } = "";
+    public string? Kind { get; set; }
+    public string? Morphology16 { get; set; }
+    public string? Interface16 { get; set; }
+    public string? MujocoVersion { get; set; }
+
+    /// <summary>Turntable GIF of the body, relative to the gallery folder.</summary>
+    public string? Gif { get; set; }
+
+    /// <summary>The generated browser runtime (<c>emit_contract.py --emit-js</c>), relative to the gallery folder.</summary>
+    public string? Runtime { get; set; }
+    public double ControlDt { get; set; }
+    public GlobalUniteTerminationDto Termination { get; set; } = new();
+
+    /// <summary>The creature's files the live player loads: scene.xml, creature.xml, contract.json, meshes/*.</summary>
+    public List<string> Files { get; set; } = [];
+    public List<GlobalUniteGalleryBrainDto> Brains { get; set; } = [];
+}
+
+/// <summary>R36 termination thresholds from <c>training-envelope.json</c>.</summary>
+public sealed class GlobalUniteTerminationDto
+{
+    public double FallHeightFrac { get; set; } = 0.55;
+    public double FallUprightMin { get; set; } = 0.3;
+}
+
+public sealed class GlobalUniteGalleryBrainDto
+{
+    public string Name { get; set; } = "";
+    public string? App { get; set; }
+    public string? Skill { get; set; }
+    public string? Status { get; set; }
+    public bool Portable { get; set; }
+    public string? Published { get; set; }
+    public string PolicySha256 { get; set; } = "";
+
+    /// <summary>6 s of the brain on nominal Earth, relative to the gallery folder; null when it could not be rendered.</summary>
+    public string? Gif { get; set; }
+
+    /// <summary>The trainer-side trajectory the live player checks itself against.</summary>
+    public string? Ref { get; set; }
+
+    /// <summary>When the brain fell in that 6 s rollout (R36), or null when it stayed up.</summary>
+    public double? FellAtSeconds { get; set; }
+    public string? Problem { get; set; }
+
+    /// <summary>The brain's folder in the private store, <c>stpobrains/brains/&lt;creature&gt;/&lt;sha&gt;/</c>.</summary>
+    public string? Blob { get; set; }
+    public string? OnnxFile { get; set; }
+    public string? SidecarFile { get; set; }
+}

@@ -59,8 +59,7 @@ public sealed class GlobalVaultTests
         }
         """;
 
-    [Fact]
-    public void Roles_FollowTheOldVaultRule()
+    private static void Roles_FollowTheOldVaultRule()
     {
         var vault = VaultFrom(TwoRepos);
 
@@ -69,8 +68,7 @@ public sealed class GlobalVaultTests
         vault.Brains.Single(b => b.Name == "value_head.onnx").Role.Should().Be("critic", "the name says value");
     }
 
-    [Fact]
-    public void Copies_CountTheSameContentAcrossTheFleet()
+    private static void Copies_CountTheSameContentAcrossTheFleet()
     {
         var vault = VaultFrom(TwoRepos);
 
@@ -78,8 +76,7 @@ public sealed class GlobalVaultTests
         vault.Brains.Single(b => b.Name == "odd.onnx").Copies.Should().Be(1);
     }
 
-    [Fact]
-    public void Sockets_ListTheReposThatRunAPolicyOnThem()
+    private static void Sockets_ListTheReposThatRunAPolicyOnThem()
     {
         var vault = VaultFrom(TwoRepos);
 
@@ -93,8 +90,7 @@ public sealed class GlobalVaultTests
         vault.Brains.Single(b => b.Name == "odd.onnx").Fits.Should().BeEmpty();
     }
 
-    [Fact]
-    public void Brains_CarryStackOpsetIoAndAGitHubLink()
+    private static void Brains_CarryStackOpsetIoAndAGitHubLink()
     {
         var vault = VaultFrom(TwoRepos);
 
@@ -111,8 +107,7 @@ public sealed class GlobalVaultTests
         vault.Models.Single().FreeJoints.Should().Be(1);
     }
 
-    [Fact]
-    public void Gold_AcceptsTheOldTrueAndThePagesNotes_AndIgnoresFalse()
+    private static void Gold_AcceptsTheOldTrueAndThePagesNotes_AndIgnoresFalse()
     {
         var vault = VaultFrom(TwoRepos, """
             {"gold":{"PoA/models/walk.onnx":"starred 2026-11-27","PoB/brains/odd.onnx":true,"PoC/x.onnx":false,"PoA/models/value_head.onnx":null}}
@@ -125,8 +120,7 @@ public sealed class GlobalVaultTests
         vault.Brains.Single(b => b.Name == "value_head.onnx").Gold.Should().BeFalse();
     }
 
-    [Fact]
-    public void QueuePlan_RoundTripsThroughTheTrimmedContext()
+    private static void QueuePlan_RoundTripsThroughTheTrimmedContext()
     {
         var plan = new GlobalQueuePlanDto
         {
@@ -146,8 +140,7 @@ public sealed class GlobalVaultTests
         json.Should().NotContain("command");
     }
 
-    [Fact]
-    public void LocalGold_KeepsUnstarsAsNull()
+    private static void LocalGold_KeepsUnstarsAsNull()
     {
         var local = new GlobalVaultGoldLocalDto { Gold = { ["PoA/a.onnx"] = "starred", ["PoB/b.onnx"] = null } };
 
@@ -159,8 +152,7 @@ public sealed class GlobalVaultTests
         back.Gold["PoA/a.onnx"].Should().Be("starred");
     }
 
-    [Fact]
-    public void CommittedSnapshot_VaultHasPoliciesCriticsAndLinks()
+    private static void CommittedSnapshot_VaultHasPoliciesCriticsAndLinks()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
@@ -171,4 +163,23 @@ public sealed class GlobalVaultTests
         vault.Brains.Where(b => b.Url is not null).Should().OnlyContain(b => b.Url!.StartsWith("https://github.com/", StringComparison.Ordinal));
         vault.Brains.Should().OnlyContain(b => b.Copies >= 1);
     }
+
+    [Fact]
+    public void GlobalVaultTests_Group01()
+    {
+        Roles_FollowTheOldVaultRule();
+        Copies_CountTheSameContentAcrossTheFleet();
+        Sockets_ListTheReposThatRunAPolicyOnThem();
+        Brains_CarryStackOpsetIoAndAGitHubLink();
+    }
+
+    [Fact]
+    public void GlobalVaultTests_Group02()
+    {
+        Gold_AcceptsTheOldTrueAndThePagesNotes_AndIgnoresFalse();
+        QueuePlan_RoundTripsThroughTheTrimmedContext();
+        LocalGold_KeepsUnstarsAsNull();
+        CommittedSnapshot_VaultHasPoliciesCriticsAndLinks();
+    }
+
 }

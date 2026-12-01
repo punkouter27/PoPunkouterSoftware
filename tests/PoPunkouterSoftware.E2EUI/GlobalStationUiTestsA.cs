@@ -104,10 +104,7 @@ public class GlobalStationUiTestsA : IAsyncLifetime
 
     // ─── Fleet Health ────────────────────────────────────────────────────────
 
-    [LiveAppTheory]
-    [InlineData("desktop", 1440, 1000, false)]
-    [InlineData("mobile", 390, 844, true)]
-    public async Task Fleet_ShowsAlertsKpisFeedAndUncommittedFiles(string label, int width, int height, bool isMobile)
+    private async Task Fleet_ShowsAlertsKpisFeedAndUncommittedFiles(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(connected: false, width, height, isMobile);
         await page.GotoAsync($"{BaseUrl}/global/fleet", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -122,7 +119,7 @@ public class GlobalStationUiTestsA : IAsyncLifetime
 
         // The commit feed is What changed's job; Fleet links there.
         await Assertions.Expect(page.GetByText("Latest commits across the fleet")).ToHaveCountAsync(0);
-        await Assertions.Expect(page.Locator("main a[href='/global/briefing']", new() { HasText = "What changed" })).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("main a[href='/global/briefing']", new() { HasText = "What changed" }).First).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Uncommitted files" })).ToBeVisibleAsync();
 
         // Without the helper each row offers a copyable "code <path>" instead of the PC buttons.
@@ -143,8 +140,7 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         await CaptureAsync(page, $"global-fleet-{label}.png");
     }
 
-    [LiveAppFact]
-    public async Task Fleet_CopyFallback_UsesTheWorkspacePathWhenTheHelperIsConnected()
+    private async Task Fleet_CopyFallback_UsesTheWorkspacePathWhenTheHelperIsConnected()
     {
         var page = await NewPageAsync(connected: true);
         await page.GotoAsync($"{BaseUrl}/global/fleet", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -160,10 +156,7 @@ public class GlobalStationUiTestsA : IAsyncLifetime
 
     // ─── Briefing ────────────────────────────────────────────────────────────
 
-    [LiveAppTheory]
-    [InlineData("desktop", 1440, 1000, false)]
-    [InlineData("mobile", 390, 844, true)]
-    public async Task Briefing_ShowsEverySectionOfTheOldMorningBriefing(string label, int width, int height, bool isMobile)
+    private async Task Briefing_ShowsEverySectionOfTheOldMorningBriefing(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(connected: false, width, height, isMobile);
         await page.GotoAsync($"{BaseUrl}/global/briefing", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -185,10 +178,7 @@ public class GlobalStationUiTestsA : IAsyncLifetime
 
     // ─── Disk ────────────────────────────────────────────────────────────────
 
-    [LiveAppTheory]
-    [InlineData("desktop", 1440, 1000, false)]
-    [InlineData("mobile", 390, 844, true)]
-    public async Task Disk_DrawsStackedBarsTrendAndFiltersHeavyFolders(string label, int width, int height, bool isMobile)
+    private async Task Disk_DrawsStackedBarsTrendAndFiltersHeavyFolders(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(connected: false, width, height, isMobile);
         await page.GotoAsync($"{BaseUrl}/global/disk", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -210,8 +200,7 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         await CaptureAsync(page, $"global-disk-{label}.png");
     }
 
-    [LiveAppFact]
-    public async Task Disk_CopyCommand_PutsAFullPathCommandOnTheClipboardAndDeletesNothing()
+    private async Task Disk_CopyCommand_PutsAFullPathCommandOnTheClipboardAndDeletesNothing()
     {
         var page = await NewPageAsync(connected: true);
         await page.GotoAsync($"{BaseUrl}/global/disk", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -228,8 +217,7 @@ public class GlobalStationUiTestsA : IAsyncLifetime
 
     // ─── Lessons ─────────────────────────────────────────────────────────────
 
-    [LiveAppFact]
-    public async Task Lessons_TagsFilterTogether_AndSourcesLinkToGitHub()
+    private async Task Lessons_TagsFilterTogether_AndSourcesLinkToGitHub()
     {
         var page = await NewPageAsync(connected: false);
         await page.GotoAsync($"{BaseUrl}/global/lessons", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -246,8 +234,7 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         await CaptureAsync(page, "global-lessons-desktop.png");
     }
 
-    [LiveAppFact]
-    public async Task Lessons_HashPrefillsRepoAndSearch()
+    private async Task Lessons_HashPrefillsRepoAndSearch()
     {
         var page = await NewPageAsync(connected: false);
         await page.GotoAsync($"{BaseUrl}/global/lessons#repo=PoBox&q=onnx", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -257,4 +244,37 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         var metas = await page.Locator(".global-list > li .meta").AllInnerTextsAsync();
         metas.Should().NotBeEmpty().And.OnlyContain(m => m.Contains("PoBox"));
     }
+
+    [LiveAppFact]
+    public async Task GlobalStationUiTestsA_Group01()
+    {
+        await Fleet_ShowsAlertsKpisFeedAndUncommittedFiles("desktop", 1440, 1000, false);
+        _actions.Clear();
+        await Fleet_ShowsAlertsKpisFeedAndUncommittedFiles("mobile", 390, 844, true);
+        _actions.Clear();
+        await Fleet_CopyFallback_UsesTheWorkspacePathWhenTheHelperIsConnected();
+        _actions.Clear();
+        await Briefing_ShowsEverySectionOfTheOldMorningBriefing("desktop", 1440, 1000, false);
+        _actions.Clear();
+        await Briefing_ShowsEverySectionOfTheOldMorningBriefing("mobile", 390, 844, true);
+    }
+
+    [LiveAppFact]
+    public async Task GlobalStationUiTestsA_Group02()
+    {
+        await Disk_DrawsStackedBarsTrendAndFiltersHeavyFolders("desktop", 1440, 1000, false);
+        _actions.Clear();
+        await Disk_DrawsStackedBarsTrendAndFiltersHeavyFolders("mobile", 390, 844, true);
+        _actions.Clear();
+        await Disk_CopyCommand_PutsAFullPathCommandOnTheClipboardAndDeletesNothing();
+    }
+
+    [LiveAppFact]
+    public async Task GlobalStationUiTestsA_Group03()
+    {
+        await Lessons_TagsFilterTogether_AndSourcesLinkToGitHub();
+        _actions.Clear();
+        await Lessons_HashPrefillsRepoAndSearch();
+    }
+
 }

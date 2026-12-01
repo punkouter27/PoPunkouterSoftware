@@ -38,8 +38,7 @@ public class ScanDeltaTests
             Services = services.Select(s => new ServiceHistoryPoint { Name = s.Name, HttpStatus = s.Status }).ToList(),
         };
 
-    [Fact]
-    public void NoPriorScan_ReportsBaselineRatherThanNoChanges()
+    private static void NoPriorScan_ReportsBaselineRatherThanNoChanges()
     {
         var delta = DashboardInsightsBuilder.BuildDelta(
             ReportWith(Now, ("app-a", ServiceHealth.Active, 100)), [], NothingExcluded);
@@ -49,8 +48,7 @@ public class ScanDeltaTests
         delta.Changes.Should().BeEmpty();
     }
 
-    [Fact]
-    public void CurrentScansOwnHistoryRow_IsNotDiffedAgainstItself()
+    private static void CurrentScansOwnHistoryRow_IsNotDiffedAgainstItself()
     {
         // The scan's own HistorySummary row is written at save time, so by the time the read
         // path runs it is already in the window. Diffing against it would report "nothing
@@ -69,8 +67,7 @@ public class ScanDeltaTests
             .Which.Kind.Should().Be(ScanChangeKinds.ServiceDown);
     }
 
-    [Fact]
-    public void ServiceGoingDown_IsWorse_AndRecoveryIsBetter()
+    private static void ServiceGoingDown_IsWorse_AndRecoveryIsBetter()
     {
         var history = new List<HistorySummary>
         {
@@ -111,8 +108,7 @@ public class ScanDeltaTests
             .Which.Text.Should().Be("app-a was deployed");
     }
 
-    [Fact]
-    public void MeaningfulCostRise_IsReportedAsWorse()
+    private static void MeaningfulCostRise_IsReportedAsWorse()
     {
         var history = new List<HistorySummary> { new() { GeneratedAt = Now.AddHours(-1), TotalCost30Days = 12.00 } };
         var current = ReportWith(Now) with { Cost = new CostInfo { TotalCost30Days = 18.50 } };
@@ -124,8 +120,7 @@ public class ScanDeltaTests
         change.Text.Should().Contain("$6.50");
     }
 
-    [Fact]
-    public void ExcludedServices_NeverAppearInTheChangeList()
+    private static void ExcludedServices_NeverAppearInTheChangeList()
     {
         var history = new List<HistorySummary>
         {
@@ -138,14 +133,24 @@ public class ScanDeltaTests
             .Changes.Should().BeEmpty(
                 because: "the dashboard must never report on the site rendering it");
     }
+
+    [Fact]
+    public void ScanDeltaTests_Group01()
+    {
+        NoPriorScan_ReportsBaselineRatherThanNoChanges();
+        CurrentScansOwnHistoryRow_IsNotDiffedAgainstItself();
+        ServiceGoingDown_IsWorse_AndRecoveryIsBetter();
+        MeaningfulCostRise_IsReportedAsWorse();
+        ExcludedServices_NeverAppearInTheChangeList();
+    }
+
 }
 
 public class CostForecastTests
 {
     private static readonly DateTime Now = new(2026, 8, 26, 12, 0, 0, DateTimeKind.Utc);
 
-    [Fact]
-    public void NoBudgetConfigured_StillCarriesTheProjectionButNoVerdict()
+    private static void NoBudgetConfigured_StillCarriesTheProjectionButNoVerdict()
     {
         var report = new AzureReport
         {
@@ -168,15 +173,10 @@ public class CostForecastTests
         forecast.Verdict.Should().Be(CostVerdict.Unknown);
     }
 
-    [Theory]
-    [InlineData(20, 40, CostVerdict.Under)]
-    [InlineData(32, 40, CostVerdict.Near)]   // exactly 80%
-    [InlineData(41, 40, CostVerdict.Over)]
-    public void VerdictBands(double projected, double budget, string expected) =>
+    private static void VerdictBands(double projected, double budget, string expected) =>
         CostVerdict.For(projected, budget).Should().Be(expected);
 
-    [Fact]
-    public void ProjectionDelta_ComparesAgainstThePreviousScan()
+    private static void ProjectionDelta_ComparesAgainstThePreviousScan()
     {
         var report = new AzureReport
         {
@@ -191,6 +191,17 @@ public class CostForecastTests
         DashboardInsightsBuilder.BuildForecast(report, history, budgetUsd: 40)
             .ProjectionDelta.Should().Be(8.00);
     }
+
+    [Fact]
+    public void CostForecastTests_Group01()
+    {
+        NoBudgetConfigured_StillCarriesTheProjectionButNoVerdict();
+        VerdictBands(20, 40, CostVerdict.Under);
+        VerdictBands(32, 40, CostVerdict.Near);
+        VerdictBands(41, 40, CostVerdict.Over);
+        ProjectionDelta_ComparesAgainstThePreviousScan();
+    }
+
 }
 
 public class CostAnomalyTests
@@ -235,8 +246,7 @@ public class UptimeHeatmapTests
         Services = services.Select(s => new ServiceHistoryPoint { Name = s.Name, HttpStatus = s.Status }).ToList(),
     };
 
-    [Fact]
-    public void WindowIsOneCellPerDayIncludingDaysWithNoScan_WithDeployDaysMarked()
+    private static void WindowIsOneCellPerDayIncludingDaysWithNoScan_WithDeployDaysMarked()
     {
         // Today's scan saw a deploy two days ago: the marker lands on THAT day's column even
         // though no scan ran on it, and a deploy older than the window is dropped.
@@ -285,8 +295,7 @@ public class UptimeHeatmapTests
         map.Rows[0].TierOptions.Select(t => t.Sku).Should().Equal("B1", "P0v3");
     }
 
-    [Fact]
-    public void SeveralScansInOneDay_TakeTheWorstState()
+    private static void SeveralScansInOneDay_TakeTheWorstState()
     {
         // One bad scan in a day marks the day bad. Taking the last scan instead would let a
         // recovery at 23:00 erase an outage that lasted all afternoon.
@@ -303,8 +312,7 @@ public class UptimeHeatmapTests
         map.Rows[0].CleanDays.Should().Be(0, "a bad day today ends the streak");
     }
 
-    [Fact]
-    public void DaysWithNoScan_AreExcludedFromThePercentageRatherThanCountedHealthy()
+    private static void DaysWithNoScan_AreExcludedFromThePercentageRatherThanCountedHealthy()
     {
         var history = new List<HistorySummary>
         {
@@ -320,8 +328,7 @@ public class UptimeHeatmapTests
             because: "28 unscanned days must not be counted as uptime");
     }
 
-    [Fact]
-    public void PercentageCountsScansNotDays_SoOneBadScanIsNotAWholeDayOfDowntime()
+    private static void PercentageCountsScansNotDays_SoOneBadScanIsNotAWholeDayOfDowntime()
     {
         // The cell is worst-wins (correct for the grid), but deriving the percentage from the
         // cells would render 2-of-3 healthy scans in a single day as "0% uptime" — directly
@@ -340,8 +347,7 @@ public class UptimeHeatmapTests
         row.UptimePercent.Should().Be(67, because: "2 of the 3 observations were healthy");
     }
 
-    [Fact]
-    public void RowsSortWorstUptimeFirst()
+    private static void RowsSortWorstUptimeFirst()
     {
         var history = new List<HistorySummary>
         {
@@ -354,8 +360,7 @@ public class UptimeHeatmapTests
             because: "the grid exists to surface problems, not to be alphabetical");
     }
 
-    [Fact]
-    public void ExcludedServices_AreNotGraphed()
+    private static void ExcludedServices_AreNotGraphed()
     {
         var history = new List<HistorySummary>
         {
@@ -376,8 +381,7 @@ public class UptimeHeatmapTests
     private static UptimeDaySample Ping(DateTime day, string name, int healthy, int total) =>
         new() { Day = day.Date, ServiceName = name, HealthyCount = healthy, TotalCount = total };
 
-    [Fact]
-    public void PingSamples_FillDaysNoScanCovered()
+    private static void PingSamples_FillDaysNoScanCovered()
     {
         var scanDay = Today.Date;
         var pingOnlyDay = Today.Date.AddDays(-1);
@@ -392,8 +396,7 @@ public class UptimeHeatmapTests
         row.DaysWithData.Should().Be(2);
     }
 
-    [Fact]
-    public void AScanFindingItDown_IsNotErasedByLaterHealthyPings()
+    private static void AScanFindingItDown_IsNotErasedByLaterHealthyPings()
     {
         var history = new List<HistorySummary> { Scan(Today.Date, ("app-a", ServiceHealth.Broken)) };
         var pings = new List<UptimeDaySample> { Ping(Today.Date, "app-a", healthy: 100, total: 100) };
@@ -405,6 +408,20 @@ public class UptimeHeatmapTests
         row.ScansObserved.Should().Be(101, because: "both sources count toward the denominator");
         row.UptimePercent.Should().Be(99, because: "100 of the 101 observations were healthy");
     }
+
+    [Fact]
+    public void UptimeHeatmapTests_Group01()
+    {
+        WindowIsOneCellPerDayIncludingDaysWithNoScan_WithDeployDaysMarked();
+        SeveralScansInOneDay_TakeTheWorstState();
+        DaysWithNoScan_AreExcludedFromThePercentageRatherThanCountedHealthy();
+        PercentageCountsScansNotDays_SoOneBadScanIsNotAWholeDayOfDowntime();
+        RowsSortWorstUptimeFirst();
+        ExcludedServices_AreNotGraphed();
+        PingSamples_FillDaysNoScanCovered();
+        AScanFindingItDown_IsNotErasedByLaterHealthyPings();
+    }
+
 }
 
 public class ServiceIdentityTests
@@ -423,8 +440,7 @@ public class ServiceIdentityTests
 
 public class UptimeSampleRowKeyTests
 {
-    [Fact]
-    public void RowKeyIsDatePrefixed_SoLexicalRangeQueriesAreDateRanges()
+    private static void RowKeyIsDatePrefixed_SoLexicalRangeQueriesAreDateRanges()
     {
         var jan = UptimeSampleStore.RowKeyFor(new DateTime(2026, 1, 5), "app-a");
         var feb = UptimeSampleStore.RowKeyFor(new DateTime(2026, 2, 5), "app-a");
@@ -434,8 +450,7 @@ public class UptimeSampleRowKeyTests
             because: "LoadRecentAsync and PruneAsync both filter on RowKey ranges");
     }
 
-    [Fact]
-    public void RowKeyAvoidsCharactersTableStorageForbids()
+    private static void RowKeyAvoidsCharactersTableStorageForbids()
     {
         // Table Storage rejects '/', '\', '#' and '?' in a RowKey, and a service name is not
         // guaranteed to avoid them — hence the hash.
@@ -443,4 +458,12 @@ public class UptimeSampleRowKeyTests
 
         key.Should().MatchRegex("^[0-9]{8}-[0-9a-f]{16}$");
     }
+
+    [Fact]
+    public void UptimeSampleRowKeyTests_Group01()
+    {
+        RowKeyIsDatePrefixed_SoLexicalRangeQueriesAreDateRanges();
+        RowKeyAvoidsCharactersTableStorageForbids();
+    }
+
 }

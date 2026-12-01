@@ -71,11 +71,7 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
         _client = app.CreateClient();
     }
 
-    [Theory]
-    [InlineData("/health")]
-    [InlineData("/api/config")]
-    [InlineData("/api/portfolio")]
-    public async Task PublicEndpoints_DoNotFailWithServerError(string path)
+    private async Task PublicEndpoints_DoNotFailWithServerError(string path)
     {
         var response = await _client.GetAsync(path);
         var body = await response.Content.ReadAsStringAsync();
@@ -91,8 +87,7 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
     /// The anonymous live-query endpoint has a ceiling in Production, and hitting it is a clean
     /// 429 with a Retry-After — not a 500, and not an unlimited Log Analytics bill.
     /// </summary>
-    [Fact]
-    public async Task SignedInLiveQueryEndpoint_IsRateLimited_WithRetryAfter()
+    private async Task SignedInLiveQueryEndpoint_IsRateLimited_WithRetryAfter()
     {
         using var client = _factory.CreateSignedInClient();
         (await client.GetAsync("/api/signins")).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -107,8 +102,7 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
     /// With no FakeAuth scheme registered, management actions must still fail closed —
     /// and fail *cleanly*, with a 4xx rather than an unhandled exception.
     /// </summary>
-    [Fact]
-    public async Task ManagementEndpoints_FailClosed_WithoutServerError()
+    private async Task ManagementEndpoints_FailClosed_WithoutServerError()
     {
         const string path = "/api/diag/refresh";
         var response = await _client.PostAsync(path, content: null);
@@ -127,8 +121,7 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
     /// is the expensive part, and a failure in any of them means the same thing — this
     /// environment is not hardened.</para>
     /// </summary>
-    [Fact]
-    public async Task ProductionResponses_AreHardened()
+    private async Task ProductionResponses_AreHardened()
     {
         // 1. No schema publication.
         foreach (var path in new[] { "/openapi/v1.json", "/scalar/v1" })
@@ -159,8 +152,7 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
     /// Validators are registered one by one (Program.cs), not by an assembly scan, so a trimmed or
     /// reordered assembly cannot silently drop one. Both endpoints that validate resolve theirs here.
     /// </summary>
-    [Fact]
-    public void Validators_AreRegisteredByType()
+    private void Validators_AreRegisteredByType()
     {
         using var scope = _factory.Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<FluentValidation.IValidator<SignInSearchFilter>>()
@@ -176,8 +168,7 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
     /// standard forbids (URIs, keys, ids, emails, exception messages, stack traces). Asserted
     /// over the whole serialized body so a field added later cannot slip past.
     /// </summary>
-    [Fact]
-    public async Task DiagStatus_IsFriendlyAndLeaksNothing_InProduction()
+    private async Task DiagStatus_IsFriendlyAndLeaksNothing_InProduction()
     {
         var response = await _client.GetAsync("/api/diag");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -232,8 +223,7 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
     /// The X-Fake-* headers must buy nothing in Production. The scheme is absent, so they
     /// are inert request headers — but the response must still be a clean 4xx.
     /// </summary>
-    [Fact]
-    public async Task FakeAuthHeaders_GrantNothing_InProduction()
+    private async Task FakeAuthHeaders_GrantNothing_InProduction()
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/diag/refresh");
         request.Headers.Add(FakeAuthHandler.UserHeader, "admin");
@@ -243,4 +233,24 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
+
+    [Fact]
+    public async Task ProductionBootTests_Group01()
+    {
+        await PublicEndpoints_DoNotFailWithServerError("/health");
+        await PublicEndpoints_DoNotFailWithServerError("/api/config");
+        await PublicEndpoints_DoNotFailWithServerError("/api/portfolio");
+        await SignedInLiveQueryEndpoint_IsRateLimited_WithRetryAfter();
+        await ManagementEndpoints_FailClosed_WithoutServerError();
+        await ProductionResponses_AreHardened();
+    }
+
+    [Fact]
+    public async Task ProductionBootTests_Group02()
+    {
+        Validators_AreRegisteredByType();
+        await DiagStatus_IsFriendlyAndLeaksNothing_InProduction();
+        await FakeAuthHeaders_GrantNothing_InProduction();
+    }
+
 }

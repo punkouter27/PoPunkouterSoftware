@@ -4,32 +4,23 @@ namespace PoPunkouterSoftware.Unit;
 
 public class SecretMaskingTests
 {
-    [Theory]
-    [InlineData(null)]
-    [InlineData("\t\r\n")]
-    public void NullEmptyOrWhitespace_RendersNotSet(string? value)
+    private static void NullEmptyOrWhitespace_RendersNotSet(string? value)
     {
         SecretMasking.MaskValue(value).Should().Be("(not set)");
     }
 
-    [Theory]
-    [InlineData("12345678")] // exactly 8 chars — boundary of the fully-masked bucket
-    public void EightCharsOrFewer_FullyMasked(string value)
+    private static void EightCharsOrFewer_FullyMasked(string value)
     {
         SecretMasking.MaskValue(value).Should().Be("****");
     }
 
-    [Theory]
-    [InlineData("ABCDEFGHI", "ABCD*FGHI")]        // 9 chars → single star
-    [InlineData("ABCDEFGHIJKL", "ABCD****IJKL")]  // 12 chars → four stars
-    public void LongerValues_KeepFirstFourAndLastFour(string value, string expected)
+    private static void LongerValues_KeepFirstFourAndLastFour(string value, string expected)
     {
         SecretMasking.MaskValue(value).Should().Be(expected);
     }
 
     /// <summary>Both sides of the star cap — the last length under it and one far past it.</summary>
-    [Fact]
-    public void StarCount_TracksLength_AndIsCappedAtTwenty()
+    private static void StarCount_TracksLength_AndIsCappedAtTwenty()
     {
         // 28 chars is the last length where stars (len - 8 = 20) still fit under the cap.
         SecretMasking.MaskValue(new string('x', 28))
@@ -47,8 +38,7 @@ public class SecretMaskingTests
     /// in the estate. The subscription GUID goes; the rest of the id stays, because the panel
     /// renders resource group and name and those are already public.
     /// </summary>
-    [Fact]
-    public void MaskSubscriptionIds_RemovesEveryGuid_AndKeepsTheRestOfTheId()
+    private static void MaskSubscriptionIds_RemovesEveryGuid_AndKeepsTheRestOfTheId()
     {
         const string json = """
             {"a":"/subscriptions/14d963a2-badc-4a1f-9900-553bf01f8de2/resourceGroups/PoMode/providers/Microsoft.Web/sites/app-pomode2",
@@ -74,8 +64,7 @@ public class SecretMaskingTests
     /// loses the local part and keeps the domain. The email half backs /api/signins, which is
     /// anonymous on a site with no login and carries the addresses of real people.
     /// </summary>
-    [Fact]
-    public void MaskedValues_NeverExposeTheIdentifyingPart()
+    private static void MaskedValues_NeverExposeTheIdentifyingPart()
     {
         var masked = SecretMasking.MaskValue("AccountKey=SuperSecretValue123");
 
@@ -105,5 +94,24 @@ public class SecretMaskingTests
         SecretMasking.MaskEmail(null).Should().Be("(unknown)");
         SecretMasking.MaskEmail("   ").Should().Be("(unknown)");
     }
+
+    [Fact]
+    public void SecretMaskingTests_Group01()
+    {
+        NullEmptyOrWhitespace_RendersNotSet(null);
+        NullEmptyOrWhitespace_RendersNotSet("\t\r\n");
+        EightCharsOrFewer_FullyMasked("12345678");
+        LongerValues_KeepFirstFourAndLastFour("ABCDEFGHI", "ABCD*FGHI");
+        LongerValues_KeepFirstFourAndLastFour("ABCDEFGHIJKL", "ABCD****IJKL");
+    }
+
+    [Fact]
+    public void SecretMaskingTests_Group02()
+    {
+        StarCount_TracksLength_AndIsCappedAtTwenty();
+        MaskSubscriptionIds_RemovesEveryGuid_AndKeepsTheRestOfTheId();
+        MaskedValues_NeverExposeTheIdentifyingPart();
+    }
+
 }
 

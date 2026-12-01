@@ -1,0 +1,107 @@
+@namespace PoPunkouterSoftware.Client
+@using System.Globalization
+@using System.Text.Json
+
+@* The live player's test conditions: one chip per envelope eval corner (training-envelope.json eval.corners) and a
+   slider per knob, so you can watch why a brain is or is not portable. Each change restarts the episode, as each
+   eval episode starts fresh. The "eval" hint on a slider is the value its corner uses. *@
+<section class="ucp" aria-labelledby="ucp-title">
+    <div class="ucp-head">
+        <h2 id="ucp-title">Test conditions</h2>
+        <span class="global-note">
+            @(Value.CornerName(Corners) is { } corner ? $"= eval corner \"{corner}\"" : "custom mix")
+            · each change restarts the run
+        </span>
+    </div>
+
+    <div class="global-actions ucp-corners" role="group" aria-label="Eval corners">
+        @foreach (var (name, spec) in Corners)
+        {
+            var conditions = UniteConditions.FromCorner(spec);
+            <FilterChip Disabled="@Disabled" On="@(conditions == Value)" Click="() => Set(conditions)"
+                        Title="@Describe(spec)">@name</FilterChip>
+        }
+    </div>
+
+    <div class="ucp-grid">
+        <div class="ucp-row">
+            <span>Floor friction</span>
+            <RadzenSlider TValue="double" Min="0.1m" Max="2m" Step="0.05" Disabled="@Disabled" aria-label="Floor friction"
+                          Value="@(Value.Friction ?? 1.0)" Change="@(v => Set(Value with { Friction = v }))" />
+            <span class="global-mono">@(Value.Friction is { } f ? f.ToString("0.00", CultureInfo.InvariantCulture) : "model")</span>
+            <span class="ucp-hint">eval 0.3 · 1.5</span>
+        </div>
+        <div class="ucp-row">
+            <span>Payload</span>
+            <RadzenSlider TValue="double" Min="-1m" Max="6m" Step="0.5" Disabled="@Disabled" aria-label="Payload in kilograms"
+                          Value="@Value.PayloadKg" Change="@(v => Set(Value with { PayloadKg = v }))" />
+            <span class="global-mono">@Value.PayloadKg.ToString("+0.0;-0.0;0", CultureInfo.InvariantCulture) kg</span>
+            <span class="ucp-hint">eval +3 kg</span>
+        </div>
+        <div class="ucp-row">
+            <span>Motor strength</span>
+            <RadzenSlider TValue="double" Min="0.5m" Max="1m" Step="0.05" Disabled="@Disabled" aria-label="Motor strength"
+                          Value="@Value.MotorScale" Change="@(v => Set(Value with { MotorScale = v }))" />
+            <span class="global-mono">@((Value.MotorScale * 100).ToString("0", CultureInfo.InvariantCulture)) %</span>
+            <span class="ucp-hint">eval 80 %</span>
+        </div>
+        <div class="ucp-row">
+            <span>Action latency</span>
+            <RadzenSlider TValue="double" Min="0m" Max="60m" Step="5" Disabled="@Disabled" aria-label="Action latency in milliseconds"
+                          Value="@Value.LatencyMs" Change="@(v => Set(Value with { LatencyMs = v }))" />
+            <span class="global-mono">@Value.LatencyMs.ToString("0", CultureInfo.InvariantCulture) ms</span>
+            <span class="ucp-hint" title="Rounded to whole 20 ms control steps, as the eval does">eval 25 ms</span>
+        </div>
+        <div class="ucp-row">
+            <span>Slope</span>
+            <RadzenSlider TValue="double" Min="0m" Max="15m" Step="1" Disabled="@Disabled" aria-label="Slope in degrees"
+                          Value="@Value.SlopeDeg" Change="@(v => Set(Value with { SlopeDeg = v }))" />
+            <span class="global-mono">@Value.SlopeDeg.ToString("0", CultureInfo.InvariantCulture)°</span>
+            <span class="ucp-hint" title="As in the eval, a slope is gravity tilted under the body; the floor is drawn flat">eval 8° (tilted gravity)</span>
+        </div>
+        <div class="ucp-row">
+            <span>Slope faces</span>
+            <RadzenSlider TValue="double" Min="0m" Max="345m" Step="15" Disabled="@(Disabled || Value.SlopeDeg == 0)" aria-label="Slope heading in degrees"
+                          Value="@Value.SlopeHeadingDeg" Change="@(v => Set(Value with { SlopeHeadingDeg = v }))" />
+            <span class="global-mono">@Value.SlopeHeadingDeg.ToString("0", CultureInfo.InvariantCulture)°</span>
+            <span class="ucp-hint">eval: random</span>
+        </div>
+        <div class="ucp-row">
+            <span>Push every 5 s</span>
+            <RadzenSlider TValue="double" Min="0m" Max="1.5m" Step="0.1" Disabled="@Disabled" aria-label="Push speed in metres per second"
+                          Value="@Value.PushMps" Change="@(v => Set(Value with { PushMps = v }))" />
+            <span class="global-mono">@Value.PushMps.ToString("0.0", CultureInfo.InvariantCulture) m/s</span>
+            <span class="ucp-hint">eval 0.8 m/s</span>
+        </div>
+        <div class="ucp-row">
+            <span>Rough ground</span>
+            <RadzenSlider TValue="double" Min="0m" Max="0.06m" Step="0.005" Disabled="@Disabled" aria-label="Rough ground drop in metres"
+                          Value="@Value.RoughM" Change="@(v => Set(Value with { RoughM = v }))" />
+            <span class="global-mono">@((Value.RoughM * 100).ToString("0.0", CultureInfo.InvariantCulture)) cm</span>
+            <span class="ucp-hint" title="The eval drops the body from up to this height at the start">eval 3 cm drop</span>
+        </div>
+        <div class="ucp-row">
+            <span>Sensor noise</span>
+            <RadzenCheckBox TValue="bool" Disabled="@Disabled" Value="@Value.Noise" aria-label="Sensor noise"
+                            Change="@(v => Set(Value with { Noise = v }))" />
+            <span class="global-mono">@(Value.Noise ? "on" : "off")</span>
+            <span class="ucp-hint">eval on</span>
+        </div>
+    </div>
+</section>
+
+@code {
+    /// <summary>The 10 eval corners, name to spec, from the gallery index.</summary>
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, Dictionary<string, JsonElement>> Corners { get; set; } = new Dictionary<string, Dictionary<string, JsonElement>>();
+
+    [Parameter, EditorRequired] public UniteConditions Value { get; set; } = UniteConditions.Nominal;
+
+    [Parameter] public EventCallback<UniteConditions> ValueChanged { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    private static string Describe(Dictionary<string, JsonElement> spec) =>
+        spec.Count == 0 ? "no change: nominal Earth" : string.Join(", ", spec.Select(kv => $"{kv.Key} = {kv.Value}"));
+
+    private Task Set(UniteConditions next) => next == Value ? Task.CompletedTask : ValueChanged.InvokeAsync(next);
+}

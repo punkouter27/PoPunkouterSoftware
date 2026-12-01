@@ -1,4 +1,30 @@
-# AGENTS.md section — paste into any RL repo
+# Shared UNITE guidance for all Po repositories
+
+Read this when creating, training, exporting, loading, evaluating, or documenting UNITE models and brains.
+For authoritative requirements, see [RULES.md](../RULES.md); for the full overview, see the
+[UNITE README](../README.md). Repos without RL or UNITE integration need not add either merely because this
+guidance exists.
+
+- A **model** is the shared creature body and contract in `creatures/<id>/`; a **brain** is an ONNX policy
+  with its sidecar and training evidence. Use the shared creature by path and pin its contract in the app's
+  lock. If the required creature has no UNITE contract, stop and report it rather than inventing a local one.
+- The current v1 interface is role-ordered: 131 observations and 28 actions. Get ordering, scales, timing,
+  mappings and physics from the contract and the app's contract loader, not hand-written constants.
+  Export a plain MLP without in-graph normalisation and verify the policy and sidecar.
+- A common interface alone does not prove a behavior works across bodies or apps. Sidecar and lock hashes
+  must match the intended creature, interface and physics; the receiving runtime must reject mismatches.
+  Cross-body behavior needs separate evidence, and each target app must actually accept the unchanged brain.
+- A portable brain needs a valid release- or robot-tier training card, training across the real-Earth envelope, and
+  all 10 evaluation corners passed. Publish it to the shared brain store and verify consumption unchanged;
+  a dev or legacy brain is not portable just because it loads. Portable is not robot-ready: hardware requires
+  the separate R43 calibration, validation and deployment gates.
+- Existing legacy brains remain runnable and fenced as legacy; do not relabel or silently alter them.
+  New UNITE work follows the shared rules. Unity ML-Agents projects are UNITE consumers, not UNITE
+  trainers: their ML-Agents exports remain legacy, while portable brains come from a conforming MuJoCo
+  trainer. Do not claim a consumer is implemented until its loader and refusal checks exist.
+- The richer command socket in [INTERFACE-V2.md](INTERFACE-V2.md) is a draft, not the current v1 contract.
+
+## Optional repo-specific AGENTS.md section
 
 The cross-app agent contract, in the form it takes inside a repo. `PoRobotTrain/AGENTS.md` carries this
 already; the other MuJoCo repos (`PoBasketball`, `PoRaceUnreal`, `PoSlapUnreal`, and the C1 repos once
@@ -12,7 +38,7 @@ verbatim. Keep it short — it is a pointer plus the four rules that are expensi
 ### Cross-app agent format (applies to every policy trained from now on)
 
 **"Use the UNITE framework" means: train a model and its brain once, so that both can be used in every Po app
-without retraining.** A brain is done only when it is tier `release`, `portable: true`, published to the shared
+without retraining.** A brain is done only when it is tier `release` or `robot`, `portable: true`, published to the shared
 brain store (R44), and loads unchanged in every other app (`--verify-sidecar --require-portable`). The six checks
 are in `PoPunkouterSoftware/docs/unite/RULES.md` §0.
 
@@ -38,7 +64,7 @@ whether a brain can be used anywhere else, and all four are enforced, not docume
   - Use the standard termination and core reward terms.
   - Write `<policy>.training.json` and `train_log.csv` beside every `.onnx`, and export with
     `--require-card`.
-  - Only `release` brains that pass every eval corner get `portable: true`.
+  - Only `release` or `robot` brains that pass every eval corner can get `portable: true`.
   - A brain from another app loads only with `--require-portable`.
   - This app's `world.json` must pass `check_training.py world`.
   - Nothing reaches a physical robot unless its card is tier `robot` and `--require-robot-ready` passes
@@ -70,8 +96,8 @@ creature contract — stop and report instead.
 
 ## CLAUDE.md
 
-Every repo's `CLAUDE.md` currently reads "Read AGENTS.md.", which stays correct. If you want a pointer that
-survives a skimming session, use:
+Ensure the repo's `CLAUDE.md` points to its `AGENTS.md`. If you want a pointer that survives a skimming
+session, use:
 
 ```markdown
 Read AGENTS.md.

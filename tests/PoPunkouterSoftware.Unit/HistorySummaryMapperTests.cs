@@ -5,8 +5,7 @@ namespace PoPunkouterSoftware.Unit;
 
 public class HistorySummaryMapperTests
 {
-    [Fact]
-    public void EmptyReport_ProducesNullSafeDefaults()
+    private static void EmptyReport_ProducesNullSafeDefaults()
     {
         var summary = HistorySummaryMapper.FromReport(new AzureReport());
 
@@ -24,8 +23,7 @@ public class HistorySummaryMapperTests
         summary.Services.Should().BeEmpty();
     }
 
-    [Fact]
-    public void HeaderFields_PassThroughFromReport()
+    private static void HeaderFields_PassThroughFromReport()
     {
         var generatedAt = new DateTime(2026, 6, 1, 8, 30, 0, DateTimeKind.Utc);
         var report = new AzureReport
@@ -58,8 +56,7 @@ public class HistorySummaryMapperTests
         summary.ScanDurationMs.Should().Be(1_250, because: "scan duration is the sum of all step timings");
     }
 
-    [Fact]
-    public void AvgResponseTime_AveragesOnlySuccessfulConnectivityProbes()
+    private static void AvgResponseTime_AveragesOnlySuccessfulConnectivityProbes()
     {
         var report = new AzureReport
         {
@@ -79,8 +76,7 @@ public class HistorySummaryMapperTests
         HistorySummaryMapper.FromReport(report).AvgResponseTimeMs.Should().Be(200);
     }
 
-    [Fact]
-    public void AvgResponseTime_NoSuccessfulProbes_IsZeroNotNaN()
+    private static void AvgResponseTime_NoSuccessfulProbes_IsZeroNotNaN()
     {
         var report = new AzureReport
         {
@@ -96,8 +92,7 @@ public class HistorySummaryMapperTests
         HistorySummaryMapper.FromReport(report).AvgResponseTimeMs.Should().Be(0);
     }
 
-    [Fact]
-    public void Total5xx_SumsAcrossServices_MissingMetricsCountAsZero()
+    private static void Total5xx_SumsAcrossServices_MissingMetricsCountAsZero()
     {
         var report = new AzureReport
         {
@@ -115,8 +110,7 @@ public class HistorySummaryMapperTests
         HistorySummaryMapper.FromReport(report).Total5xxErrors.Should().Be(5);
     }
 
-    [Fact]
-    public void Services_ProjectToHistoryPoints_PreferringFriendlyName()
+    private static void Services_ProjectToHistoryPoints_PreferringFriendlyName()
     {
         var report = new AzureReport
         {
@@ -143,21 +137,37 @@ public class HistorySummaryMapperTests
         point.Requests7d.Should().Be(1_500);
     }
 
-    [Theory]
-    [InlineData(3)]
-    public void BrokenDelta_PassesThroughVerbatim(int delta)
+    private static void BrokenDelta_PassesThroughVerbatim(int delta)
     {
         var report = new AzureReport { Delta = new ReportDelta { BrokenServicesDelta = delta } };
 
         HistorySummaryMapper.FromReport(report).BrokenDelta.Should().Be(delta);
     }
 
-    [Fact]
-    public void BrokenDelta_NullOnDelta_StaysNull()
+    private static void BrokenDelta_NullOnDelta_StaysNull()
     {
         var report = new AzureReport { Delta = new ReportDelta { BrokenServicesDelta = null } };
 
         HistorySummaryMapper.FromReport(report).BrokenDelta.Should().BeNull();
     }
+
+    [Fact]
+    public void HistorySummaryMapperTests_Group01()
+    {
+        EmptyReport_ProducesNullSafeDefaults();
+        HeaderFields_PassThroughFromReport();
+        AvgResponseTime_AveragesOnlySuccessfulConnectivityProbes();
+        AvgResponseTime_NoSuccessfulProbes_IsZeroNotNaN();
+    }
+
+    [Fact]
+    public void HistorySummaryMapperTests_Group02()
+    {
+        Total5xx_SumsAcrossServices_MissingMetricsCountAsZero();
+        Services_ProjectToHistoryPoints_PreferringFriendlyName();
+        BrokenDelta_PassesThroughVerbatim(3);
+        BrokenDelta_NullOnDelta_StaysNull();
+    }
+
 }
 
