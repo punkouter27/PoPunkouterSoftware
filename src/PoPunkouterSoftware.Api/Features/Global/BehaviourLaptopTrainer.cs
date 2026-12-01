@@ -29,13 +29,14 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
     public string RunFolder(string runId) => Path.Combine(local.RepoRoot!, BehaviourTrainingPlan.LaptopRunFolder(runId));
 
     /// <summary>Starts the trainer window (or, dry, says what it would run). <paramref name="continueFrom"/> is the stopped run.</summary>
-    public TrainActionResponse Start(UniteBehaviourRecord behaviour, string runId, UniteBehaviourSession? continueFrom, bool dry)
+    public TrainActionResponse Start(UniteBehaviourRecord behaviour, string runId, UniteBehaviourSession? continueFrom, bool dry,
+        string? improveFrom = null)
     {
         if (!IsAvailable)
             return new TrainActionResponse { Ok = false, Mode = "laptop", Output = "Laptop training works only when this app runs on the laptop (http://localhost:8000)." };
 
         var checkpoint = continueFrom is null ? null : $"../behaviour_runs/{continueFrom.RunId}/checkpoint.pt";
-        var command = BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint);
+        var command = BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint, improveFrom);
         if (dry)
         {
             return new TrainActionResponse

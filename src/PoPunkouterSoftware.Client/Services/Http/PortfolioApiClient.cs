@@ -103,6 +103,23 @@ public sealed class PortfolioApiClient
         return await ReadTrainingResponseAsync(resp, "Behaviour", ct);
     }
 
+    /// <summary>Mark Complete: publish the result as the next version (refusals come back as Ok = false with the reason).</summary>
+    public async Task<TrainActionResponse> CompleteBehaviourAsync(string id, string policySha256, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(new BehaviourCompleteRequest { PolicySha256 = policySha256 }, GlobalJsonContext.Default.BehaviourCompleteRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}/complete", content, ct);
+        return await ReadTrainingResponseAsync(resp, "Complete", ct);
+    }
+
+    public async Task<TrainActionResponse> ImproveBehaviourAsync(string id, string requirements, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(new BehaviourImproveRequest { Requirements = requirements }, GlobalJsonContext.Default.BehaviourImproveRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}/improve", content, ct);
+        return await ReadTrainingResponseAsync(resp, "Improve", ct);
+    }
+
     public async Task<TrainActionResponse> StopBehaviourAsync(string id, CancellationToken ct = default)
     {
         using var content = new StringContent("{}", Encoding.UTF8, "application/json");

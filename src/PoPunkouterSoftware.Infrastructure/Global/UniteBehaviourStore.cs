@@ -22,6 +22,7 @@ public sealed class UniteBehaviourStore : IDisposable
     public const string MetaRow = "meta";
     public const string SessionPrefix = "session-";
     public const string CandidatePrefix = "cand-";
+    public const string VersionPrefix = "v-";
 
     private readonly ILogger<UniteBehaviourStore> _logger;
     private readonly TableClientProvider _tables;
@@ -238,6 +239,45 @@ public sealed class UniteBehaviourStore : IDisposable
         }
     }
 
+    /// <summary>A behaviour's Complete versions, newest first, or null when the table cannot be reached.</summary>
+    public async Task<List<BehaviourVersionDto>?> ListVersionsAsync(string behaviourId, CancellationToken ct = default)
+    {
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return null;
+
+        try
+        {
+            var filter = TableClient.CreateQueryFilter($"PartitionKey eq {behaviourId} and RowKey ge {VersionPrefix} and RowKey lt {"v."}");
+            var versions = new List<BehaviourVersionDto>();
+            await foreach (var entity in table.QueryAsync<TableEntity>(filter: filter, cancellationToken: ct))
+            {
+                if (entity.GetString("Json") is { Length: > 0 } json
+                    && System.Text.Json.JsonSerializer.Deserialize(json, GlobalJsonContext.Default.BehaviourVersionDto) is { } v)
+                    versions.Add(v);
+            }
+
+            return [.. versions.OrderByDescending(v => v.Version)];
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not System.Text.Json.JsonException)
+        {
+            _logger.LogWarning(ex, "Could not read the versions of behaviour {Id}", behaviourId);
+            return null;
+        }
+    }
+
+    /// <summary>Writes a version once (Add, never Upsert): Conflict when that number exists, so a version is never rewritten.</summary>
+    public Task<UniteBehaviourWrite> AddVersionAsync(string behaviourId, BehaviourVersionDto version, CancellationToken ct = default) =>
+        WriteAsync(table => table.AddEntityAsync(VersionToEntity(behaviourId, version), ct), behaviourId, ct);
+
+    /// <summary><c>v-00001</c>: zero-padded so versions sort by number.</summary>
+    public static TableEntity VersionToEntity(string behaviourId, BehaviourVersionDto v) =>
+        new(behaviourId, $"{VersionPrefix}{v.Version:D5}")
+        {
+            ["PolicySha256"] = v.PolicySha256,
+            ["Json"] = System.Text.Json.JsonSerializer.Serialize(v, GlobalJsonContext.Default.BehaviourVersionDto),
+        };
+
     public static string SessionRowKey(DateTimeOffset startedAt) => SessionPrefix + new ReverseChronoRowKey(startedAt);
 
     public static TableEntity SessionToEntity(UniteBehaviourSession s) => new(s.BehaviourId, SessionRowKey(s.StartedAt))
@@ -288,6 +328,7 @@ public sealed class UniteBehaviourStore : IDisposable
         ["Status"] = r.Status,
         ["Requirements"] = r.Requirements,
         ["LatestVersion"] = r.LatestVersion,
+        ["BasedOnVersion"] = r.BasedOnVersion,
         ["Retired"] = r.Retired,
         ["UpdatedAt"] = r.UpdatedAt,
     };
@@ -312,6 +353,7 @@ public sealed class UniteBehaviourStore : IDisposable
             Status = UniteBehaviourCatalog.Normalise(e.GetString("Status")),
             Requirements = e.GetString("Requirements") ?? "",
             LatestVersion = e.GetInt32("LatestVersion"),
+            BasedOnVersion = e.GetInt32("BasedOnVersion"),
             Retired = e.GetBoolean("Retired") ?? false,
             UpdatedAt = e.GetDateTimeOffset("UpdatedAt") ?? DateTimeOffset.MinValue,
         };

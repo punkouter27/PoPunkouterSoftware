@@ -16,7 +16,7 @@ name: Build & Deploy
 on:
   push:
     branches: [master]
-    paths-ignore: ['*.md', 'SCREENSHOTS/**']
+    paths-ignore: ['*.md', 'docs/**/*.md', 'tasks/**', 'SCREENSHOTS/**']
   workflow_dispatch:
 
 concurrency:
@@ -66,7 +66,7 @@ jobs:
       # Standard library only. scripts/gcp/test_gcp_queue.py stays local: it reads the sibling Po repos on disk.
       - name: Python tests
         working-directory: scripts/global
-        run: python3 -m unittest test_local_helper test_build_rl_reports
+        run: python3 -m unittest discover -p "test_*.py"
 
       - name: Build
         run: dotnet build *.slnx -c Release --no-restore

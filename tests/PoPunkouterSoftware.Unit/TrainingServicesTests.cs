@@ -190,9 +190,70 @@ public sealed class TrainingServicesTests
         BuildStartupScript_GpuJob_WaitsForTheDriverAndClonesWithoutAToken();
     }
 
+    // Slice 6: Mark Complete only for a result that meets the contract; versions count up and freeze the requirements;
+    // Improve reopens with new requirements and the next run fine-tunes the Complete version, never starts from scratch.
+    private static void Versioning_CompleteFreezesTheNextVersion_AndImproveFineTunesIt()
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 3, 0, 0, TimeSpan.Zero);
+        var walk = new UniteBehaviourRecord
+        {
+            Id = "r1_walk",
+            Title = "Walk",
+            Creature = UniteBehaviourCatalog.R1,
+            Skill = "walk",
+            Status = BehaviourStatuses.InProgress,
+            Requirements = "Walk forward at 0.5 m/s.",
+        };
+        var good = new BehaviourCandidateDto { PolicySha256 = new string('b', 64), RunId = "r1_walk_a", Target = TrainingTargets.Cloud, MeetsContract = true };
+        var bad = new BehaviourCandidateDto
+        {
+            PolicySha256 = new string('c', 64),
+            MeetsContract = false,
+            Checks = [new ContractCheckDto { Id = "U8", Label = "Held up in all 10 environments", State = ContractChecks.Fail, Reason = "fell in push" }],
+        };
+
+        BehaviourVersioning.CompleteProblem(walk, good).Should().BeNull();
+        BehaviourVersioning.CompleteProblem(walk, bad).Should().Contain("U8").And.Contain("fell in push");
+        BehaviourVersioning.CompleteProblem(walk, null).Should().Contain("not one of this behaviour's");
+        BehaviourVersioning.CompleteProblem(walk with { Status = BehaviourStatuses.NotTrained }, good).Should().Contain("no training result");
+        BehaviourVersioning.CompleteProblem(walk with { Status = BehaviourStatuses.Complete, LatestVersion = 1 }, good).Should().Contain("Improve");
+
+        var v1 = BehaviourVersioning.Freeze(walk, good, now, "r1_walk.html");
+        v1.Version.Should().Be(1);
+        v1.BrainName.Should().Be("r1_walk_v1");
+        v1.Requirements.Should().Be("Walk forward at 0.5 m/s.");
+        var done = BehaviourVersioning.Completed(walk, v1, now);
+        done.Status.Should().Be(BehaviourStatuses.Complete);
+        done.LatestVersion.Should().Be(1);
+
+        BehaviourVersioning.Improve(walk, "x", now).Problem.Should().Contain("Only a Complete behaviour");
+        BehaviourVersioning.Improve(done, "  ", now).Problem.Should().Contain("Say what");
+        var (improved, _) = BehaviourVersioning.Improve(done, "Walk at 1 m/s on 8° slopes.", now);
+        improved!.Status.Should().Be(BehaviourStatuses.InProgress);
+        improved.BasedOnVersion.Should().Be(1);
+        improved.LatestVersion.Should().Be(1, "v1 stays the exportable version until v2 is Complete");
+        var v2 = BehaviourVersioning.Freeze(improved, new BehaviourCandidateDto { PolicySha256 = new string('d', 64), RunId = "r1_walk_b", MeetsContract = true }, now, null);
+        (v2.Version, v2.ImprovedFrom, v2.Requirements).Should().Be((2, 1, "Walk at 1 m/s on 8° slopes."));
+        BehaviourVersioning.Completed(improved, v2, now).BasedOnVersion.Should().BeNull();
+
+        // The improved run fetches v1's final checkpoint and fine-tunes it (--resume-from), it does not continue v1's schedule.
+        var from = BehaviourTrainingPlan.VersionCheckpoint(v1, "gs://demo-jobs");
+        from.Should().Be("gs://demo-jobs/jobs/r1_walk_a/docs/unite/cloud_runs/r1_walk_a/latest.pt");
+        var job = BehaviourTrainingPlan.CloudJob(improved, null, 2, from);
+        TrainingPayloadBuilder.ExpandCommand(job.Command, "r1_walk_b", 2).Should()
+            .Contain($"gcloud storage cp --quiet {from} ../cloud_runs/r1_walk_b.from.pt")
+            .And.Contain("--resume-from ../cloud_runs/r1_walk_b.from.pt").And.NotContain("--continue-from");
+        BehaviourTrainingPlan.VersionCheckpoint(new BehaviourVersionDto { RunId = "r1_walk_a", Target = TrainingTargets.Laptop }, "gs://x").Should().Be("../behaviour_runs/r1_walk_a/latest.pt");
+
+        var row = UniteBehaviourStore.VersionToEntity("r1_walk", v1);
+        row.RowKey.Should().Be("v-00001");
+        UniteBehaviourStore.FromEntity(UniteBehaviourStore.ToEntity(improved))!.BasedOnVersion.Should().Be(1);
+    }
+
     [Fact]
     public void TrainingServicesTests_Group02()
     {
+        Versioning_CompleteFreezesTheNextVersion_AndImproveFineTunesIt();
         BuildStartupScript_CpuJob_ClonesTheExtraRepoAndFillsPlaceholders();
         ExpandCommand_ReplacesEveryPlaceholder();
         BuildCreateInstanceJson_CpuJob_IsASpotVmThatDeletesItselfWithoutGpu();
@@ -220,8 +281,8 @@ public sealed class TrainingServicesTests
 
         var resumed = BehaviourTrainingPlan.CloudJob(walk, uri, 3);
         var command = TrainingPayloadBuilder.ExpandCommand(resumed.Command, "r1_walk_b", 3);
-        command.Should().Contain($"gcloud storage cp --quiet {uri} ../cloud_runs/r1_walk_b.continue.pt && ")
-            .And.Contain("--continue-from ../cloud_runs/r1_walk_b.continue.pt")
+        command.Should().Contain($"gcloud storage cp --quiet {uri} ../cloud_runs/r1_walk_b.from.pt && ")
+            .And.Contain("--continue-from ../cloud_runs/r1_walk_b.from.pt")
             .And.Contain("--out ../cloud_runs/r1_walk_b");
 
         var script = TrainingPayloadBuilder.BuildGcpStartupScript(resumed, "r1_walk_b", 3, "gs://demo-jobs/jobs/r1_walk_b");

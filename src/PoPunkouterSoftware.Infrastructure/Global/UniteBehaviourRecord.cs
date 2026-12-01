@@ -17,6 +17,9 @@ public sealed record UniteBehaviourRecord
     public string Status { get; init; } = BehaviourStatuses.NotTrained;
     public string Requirements { get; init; } = "";
     public int? LatestVersion { get; init; }
+
+    /// <summary>Set by Improve: the Complete version the next one starts from (its checkpoint); cleared at Complete.</summary>
+    public int? BasedOnVersion { get; init; }
     public bool Retired { get; init; }
     public DateTimeOffset UpdatedAt { get; init; }
 }

@@ -160,6 +160,17 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
         (await client.GetAsync($"/api/global/behaviours/r1_walk/candidates/{unknown}/latest.pt")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await client.GetAsync("/api/global/behaviours/r1_walk/candidates/..%2F..%2Fsecrets/onnx")).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
+        // Mark Complete and Improve (slice 6): no result meets the contract here, nothing is Complete, and the test host is
+        // not the PC, so both are refused with the reason; the behaviour is left as it was.
+        var complete = await client.PostAsJsonAsync("/api/global/behaviours/r1_walk/complete",
+            new BehaviourCompleteRequest { PolicySha256 = unknown }, GlobalJsonContext.Default.BehaviourCompleteRequest);
+        complete.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await complete.Content.ReadAsStringAsync()).Should().Contain("no training result yet");
+        var improve = await client.PostAsJsonAsync("/api/global/behaviours/r1_walk/improve",
+            new BehaviourImproveRequest { Requirements = "Faster." }, GlobalJsonContext.Default.BehaviourImproveRequest);
+        improve.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await improve.Content.ReadAsStringAsync()).Should().Contain("Only a Complete behaviour");
+
         var noRun = await client.PostAsync("/api/global/behaviours/r1_walk/stop", JsonContent.Create(new { }));
         noRun.StatusCode.Should().Be(HttpStatusCode.Conflict);
 

@@ -75,8 +75,6 @@ try
         .AddAuthenticationStateSerialization();
 
     builder.Services.AddRadzenComponents();
-    builder.Services.AddScoped<DialogService>();
-    builder.Services.AddScoped<NotificationService>();
 
     // NOTE: No CORS. This is a single-origin Blazor Web App — the WASM client is
     // served from this same host (see MapStaticAssets + MapRazorComponents below),
@@ -109,6 +107,7 @@ try
     builder.Services.AddSingleton<LocalTrainingService>();
     builder.Services.AddSingleton<GcpTrainingService>();
     builder.Services.AddSingleton<BehaviourLaptopTrainer>();
+    builder.Services.AddSingleton<BehaviourPublisher>();
     builder.Services.AddSingleton<AppScreenshotStore>();
     builder.Services.AddTransient<AzureReportService>();
     builder.Services.AddTransient<DowntimeDiagnosisService>();

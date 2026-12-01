@@ -93,9 +93,54 @@ else if (_detail is { } d)
             </section>
         }
 
+        @if (d.Behaviour.Status == BehaviourStatuses.Complete)
+        {
+            <section class="training-improve" aria-label="Improve">
+                <p>
+                    <strong>v@(d.Behaviour.LatestVersion) is Complete.</strong> To make it better, give the next version new requirements:
+                    training then starts from v@(d.Behaviour.LatestVersion), which stays exportable until the new one is Complete.
+                </p>
+                <div class="behaviour-field">
+                    <RadzenLabel Component="tp-improve" Text="What the next version must do" />
+                    <RadzenTextArea Name="tp-improve" @bind-Value="_improve" Rows="3" MaxLength="@UniteBehaviourEditRequestValidator.MaxRequirements" class="global-search" />
+                </div>
+                <div class="behaviour-actions">
+                    <RadzenButton Text="Improve" Click="ImproveAsync" Disabled="@(_busy || string.IsNullOrWhiteSpace(_improve))" IsBusy="@_busy" />
+                </div>
+            </section>
+        }
+
         @if (_output is not null)
         {
             <pre class="global-code global-output" role="status" aria-live="polite"><code>@_output</code></pre>
+        }
+
+        @if (d.Versions.Count > 0)
+        {
+            <h3 class="training-head">Versions</h3>
+            <ul class="global-list">
+                @foreach (var v in d.Versions)
+                {
+                    <li class="global-item candidate" data-tone="good">
+                        <div class="brains-row">
+                            <strong>v@(v.Version)</strong>
+                            <span class="global-mono">@v.BrainName</span>
+                            <SeverityBadge Tone="@GlobalBrainStore.TierTone(v.Result.Tier)" Text="@v.Result.Tier" />
+                            @if (v.Result.Portable)
+                            {
+                                <SeverityBadge Tone="StatusTone.Good" Text="portable" />
+                            }
+                            @if (v.Result.RobotReady)
+                            {
+                                <SeverityBadge Tone="StatusTone.Good" Text="robot-ready" />
+                            }
+                            <span class="global-note">approved @GlobalFormat.Ago(v.ApprovedAt) ago@(v.ImprovedFrom is { } f ? $" · improved v{f}" : "")</span>
+                            <a class="po-link-btn small" href="@WatchUrlFor(v.PolicySha256, null)">Watch in 3D</a>
+                        </div>
+                        <div class="text"><strong>Approved against:</strong> @v.Requirements</div>
+                    </li>
+                }
+            </ul>
         }
 
         @if (d.Candidates.Count > 0)
@@ -121,6 +166,26 @@ else if (_detail is { } d)
                             <span class="global-note">@($"{c.EnvSteps:N0}") steps · @TrainingTargets.Label(c.Target) · <span class="global-mono">@c.RunId</span></span>
                             <a class="po-link-btn small" href="@WatchUrl(c, null)">Watch in 3D</a>
                         </div>
+                        @if (c.MeetsContract && d.Behaviour.Status == BehaviourStatuses.InProgress && d.Versions.All(v => v.PolicySha256 != c.PolicySha256))
+                        {
+                            <div class="behaviour-actions">
+                                @if (!d.CanComplete)
+                                {
+                                    <span class="global-note">Mark Complete runs on the PC (this app on localhost): it publishes to the shared brain store.</span>
+                                }
+                                else if (_confirmSha == c.PolicySha256)
+                                {
+                                    <span>Publish it as v@(d.Behaviour.LatestVersion.GetValueOrDefault() + 1) to the shared brain store and write its run report?</span>
+                                    <RadzenButton Text="Yes, mark Complete" ButtonStyle="ButtonStyle.Success" Click="@(() => CompleteAsync(c.PolicySha256))" Disabled="@_busy" IsBusy="@_busy" />
+                                    <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => _confirmSha = null)" Disabled="@_busy" />
+                                }
+                                else
+                                {
+                                    <RadzenButton Text="Mark Complete" ButtonStyle="ButtonStyle.Success" Click="@(() => _confirmSha = c.PolicySha256)" Disabled="@_busy" />
+                                    <span class="global-note">You watched it and it does what it must: this freezes it as the next version.</span>
+                                }
+                            </div>
+                        }
                         @if (c.Corners.Count > 0)
                         {
                             <div class="corner-grid" role="list" aria-label="10 environments">
@@ -282,9 +347,62 @@ else if (_detail is { } d)
     }
 
     /// <summary>The live player on this result, optionally in one of the 10 environments.</summary>
-    private string WatchUrl(BehaviourCandidateDto c, string? corner) =>
-        $"/global/unite/live?behaviour={Uri.EscapeDataString(BehaviourId)}&candidate={c.PolicySha256[..16]}"
+    private string WatchUrl(BehaviourCandidateDto c, string? corner) => WatchUrlFor(c.PolicySha256, corner);
+
+    private string WatchUrlFor(string sha, string? corner) =>
+        $"/global/unite/live?behaviour={Uri.EscapeDataString(BehaviourId)}&candidate={sha[..16]}"
         + (corner is null ? "" : $"&corner={Uri.EscapeDataString(corner)}");
+
+    private string? _confirmSha;
+    private string? _improve;
+
+    private async Task CompleteAsync(string sha)
+    {
+        if (_busy)
+            return;
+        _busy = true;
+        _output = "Publishing to the shared brain store and writing the run report…";
+        try
+        {
+            var result = await Api.CompleteBehaviourAsync(BehaviourId, sha);
+            _output = result.Output;
+            _confirmSha = null;
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            _output = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ImproveAsync()
+    {
+        if (_busy || string.IsNullOrWhiteSpace(_improve))
+            return;
+        _busy = true;
+        try
+        {
+            var result = await Api.ImproveBehaviourAsync(BehaviourId, _improve);
+            _output = result.Output;
+            if (result.Ok)
+                _improve = null;
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            _output = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
 
     private static StatusTone SessionTone(string state) => state switch
     {
