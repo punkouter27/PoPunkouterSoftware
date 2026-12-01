@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30T22:42:06+00:00",
+ "generated": "2026-12-01T12:01:57+00:00",
  "jobs": [
   {
    "id": "r1_stand_pipeline",
@@ -20,7 +20,9 @@
    "source_line": 1,
    "after": "python scripts/global/unite_pipeline.py status   (then /global/brains)",
    "unite": true,
-   "missing": []
+   "missing": [
+    "PoPunkouterSoftware/scripts/global/.local/envs/robottrain/Scripts/python.exe"
+   ]
   },
   {
    "id": "slap_v5_resume",
@@ -41,9 +43,7 @@
    "source_line": 23,
    "after": ".venv/Scripts/python.exe eval_candidates.py <queue run>  (see eval_candidates.py docstring)",
    "unite": false,
-   "missing": [
-    "PoSlapUnreal/training/runs/retrain_v5_queue.json"
-   ]
+   "missing": []
   },
   {
    "id": "bball_queue",
@@ -87,9 +87,7 @@
    "source_line": 254,
    "after": "uv run python tools/exam_v2.py --only <boxer>",
    "unite": false,
-   "missing": [
-    "PoBox/training/logs/queue.json"
-   ]
+   "missing": []
   },
   {
    "id": "hill_queue",
@@ -133,9 +131,7 @@
    "source_line": 275,
    "after": "uv run python tools/watch_gate.py <run_dir> <prefix> --gates S,2 --its 200,400,600",
    "unite": false,
-   "missing": [
-    "PoOlympic/Training/runs/queue.txt"
-   ]
+   "missing": []
   },
   {
    "id": "robot_level0",
@@ -197,9 +193,7 @@
    "source_line": 4,
    "after": ".venv\\Scripts\\python.exe Tools\\checkpoint_realism.py --run football_base31 --last 4",
    "unite": false,
-   "missing": [
-    "PoFootball/Builds/FootballEnv"
-   ]
+   "missing": []
   },
   {
    "id": "soccer_loop",
@@ -220,9 +214,7 @@
    "source_line": 3,
    "after": ".\\scripts\\evaluate.ps1 -RunId <run> -Episodes 350",
    "unite": false,
-   "missing": [
-    "PoSoccer/Builds/PoSoccer/PoSoccer.exe"
-   ]
+   "missing": []
   },
   {
    "id": "sumo_extended",
@@ -243,9 +235,7 @@
    "source_line": 77,
    "after": "Check the ELO curve in TensorBoard (AGENTS.md 4.x)",
    "unite": false,
-   "missing": [
-    "PoSumo/Builds/MattEnv"
-   ]
+   "missing": []
   },
   {
    "id": "boxunreal_stand_release",
@@ -1002,45 +992,73 @@
  ],
  "past_runs": [
   {
-   "stamp": "20261130_174006_7696f7c7",
-   "queue": "boxunreal_stand_release_20261130_174006_7696f7c7.json",
-   "has_summary": true,
+   "stamp": "20261127_062210",
+   "queue": null,
+   "has_summary": false,
    "jobs": [
     {
-     "id": "boxunreal_stand_release",
-     "repo": "PoBoxUnreal",
-     "outcome": "exited with code 2",
+     "id": "slap_v5_resume",
+     "repo": "PoSlapUnreal",
+     "outcome": "no summary",
      "minutes": 0,
-     "hours": 2.2,
+     "hours": 3.0,
      "new_onnx": []
-    }
-   ],
-   "log": [
-    "[17:40:09] Queue 20261130_174006_7696f7c7 - 1 job(s), cool to 70C, gap 5 min",
-    "[17:40:09] START boxunreal_stand_release (2.2 h) in PoBoxUnreal: $env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements training/requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python training/gpu_ppo.py --run stand_r1_release --worlds 1024 --lr 5e-4 --minutes 120 --curriculum-minutes 40 --allow-long --resume",
-    "[17:40:13] END boxunreal_stand_release: exited with code 2 after 0 min, 0 new .onnx",
-    "[17:40:13] Refreshing the site snapshot (refresh_and_push.ps1)"
-   ]
-  },
-  {
-   "stamp": "20261130_154308_bb8957e3",
-   "queue": "box_queue_20261130_154308_bb8957e3.json",
-   "has_summary": true,
-   "jobs": [
+    },
+    {
+     "id": "bball_queue",
+     "repo": "PoBasketball",
+     "outcome": "no summary",
+     "minutes": 0,
+     "hours": 3.0,
+     "new_onnx": []
+    },
     {
      "id": "box_queue",
      "repo": "PoBox",
-     "outcome": "blocked: missing PoBox/training/logs/queue.json",
+     "outcome": "no summary",
      "minutes": 0,
-     "hours": 6.0,
+     "hours": 3.0,
      "new_onnx": []
     }
    ],
    "log": [
-    "[15:43:14] Queue 20261130_154308_bb8957e3 - 1 job(s), cool to 70C, gap 5 min",
-    "[15:43:14] SKIP box_queue: blocked: missing PoBox/training/logs/queue.json",
-    "[15:43:14] Refreshing the site snapshot (refresh_and_push.ps1)",
-    "[15:44:40] Site snapshot refresh failed with exit code 1"
+    "[06:22:10] Queue 20261127_062210 - 3 job(s), cool to 70C, gap 5 min",
+    "[06:22:11] START slap_v5_resume (3 h) in PoSlapUnreal/training: .venv/Scripts/python.exe overnight.py --resume --hours 3 --queue retrain_v5_queue.json"
+   ]
+  },
+  {
+   "stamp": "20261125_214651",
+   "queue": null,
+   "has_summary": false,
+   "jobs": [
+    {
+     "id": "slap_v5_resume",
+     "repo": "PoSlapUnreal",
+     "outcome": "no summary",
+     "minutes": 0,
+     "hours": 3.0,
+     "new_onnx": []
+    },
+    {
+     "id": "bball_queue",
+     "repo": "PoBasketball",
+     "outcome": "no summary",
+     "minutes": 0,
+     "hours": 3.0,
+     "new_onnx": []
+    },
+    {
+     "id": "box_queue",
+     "repo": "PoBox",
+     "outcome": "no summary",
+     "minutes": 0,
+     "hours": 3.0,
+     "new_onnx": []
+    }
+   ],
+   "log": [
+    "[21:46:51] Queue 20261125_214651 - 3 job(s), cool to 70C, gap 5 min",
+    "[21:46:51] START slap_v5_resume (3 h) in PoSlapUnreal/training: .venv/Scripts/python.exe overnight.py --resume --hours 3 --queue retrain_v5_queue.json"
    ]
   }
  ]
