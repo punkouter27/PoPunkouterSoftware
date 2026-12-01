@@ -42,7 +42,7 @@
                 <li><a href="/azure">Azure</a> — service health, cost and uptime</li>
                 <li><a href="/global">Fleet &amp; training</a> — repo fleet, RL training and UNITE</li>
                 <li><a href="/users">Users</a> — who has signed in</li>
-                <li><a href="/diag">Diagnostics</a> — is the app and what it relies on working</li>
+                <li><a href="/diag">System status</a> — is the app and what it relies on working</li>
             </ul>
         }
         @if (ShowPath)
@@ -83,7 +83,7 @@
     };
 
     private string Message => IsMissingPage
-        ? "The dashboard has exactly five pages, and none of them is this address."
+        ? "Try one of these pages:"
         : $"This deployment refused the request. The status was {StatusCode}.";
 
     private bool ShowPath => !Path.Contains("not-found", StringComparison.OrdinalIgnoreCase);

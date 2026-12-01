@@ -371,3 +371,10 @@
     gap: 10px;
     margin-top: 10px;
 }
+
+.signins-reach__cost {
+    display: block;
+    font-size: var(--po-text-xs);
+    font-weight: 400;
+    color: var(--app-text-muted);
+}

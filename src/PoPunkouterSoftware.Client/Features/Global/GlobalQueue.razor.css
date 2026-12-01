@@ -160,3 +160,23 @@
 }
 
 .queue-found-files a { overflow-wrap: anywhere; }
+
+/* The fold's heading sits on the marker's line: a block <h2> inside <summary> left the ▶ alone on a row
+   above it (UX review 2026-12-01). */
+.queue-tonight > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--po-space-2);
+    cursor: pointer;
+}
+
+.queue-tonight > summary::before {
+    content: "▸";
+    color: var(--po-text-muted);
+}
+
+.queue-tonight[open] > summary::before { content: "▾"; }
+.queue-tonight > summary::-webkit-details-marker { display: none; }
+.queue-tonight > summary { list-style: none; }
+.queue-tonight > summary h2 { margin: 0; }

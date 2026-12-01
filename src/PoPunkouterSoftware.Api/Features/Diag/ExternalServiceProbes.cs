@@ -21,7 +21,7 @@ namespace PoPunkouterSoftware.Api;
 /// server into a traffic source against GitHub, nuget.org or the AI endpoint.</para>
 ///
 /// <para>Off in the Testing environment and wherever <c>Diag:ProbeServices</c> is false (the Production
-/// boot test sets it), so no test calls the internet; the rows then say "Not probed in this environment."</para>
+/// boot test sets it), so no test calls the internet; the rows then show as Off, "Not checked in this environment."</para>
 /// </summary>
 internal sealed class ExternalServiceProbes(
     IHttpClientFactory httpFactory,
@@ -57,8 +57,9 @@ internal sealed class ExternalServiceProbes(
                 ? Task.FromResult(new DiagCheckDto(s.Name, s.Group, s.Label, OffStatus, s.Purpose, off, 0, null))
                 : probe
                     ? RunOneAsync(s, ct)
-                    : Task.FromResult(new DiagCheckDto(s.Name, s.Group, s.Label, nameof(HealthStatus.Healthy), s.Purpose,
-                        "Not probed in this environment.", 0, null))));
+                    // Not checked here is not "Healthy": it shows as the neutral Off row and stays out of the banner.
+                    : Task.FromResult(new DiagCheckDto(s.Name, s.Group, s.Label, OffStatus, s.Purpose,
+                        "Not checked in this environment.", 0, null))));
     }
 
     private async Task<DiagCheckDto> RunOneAsync(Spec spec, CancellationToken ct)

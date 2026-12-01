@@ -65,3 +65,20 @@
     font-size: var(--po-text-xs);
     color: var(--po-text-muted);
 }
+
+/* RadzenSlider renders a div, not an <input>, so `.ucp-row input` never placed it: it fell into the first
+   free cell and pushed the value column off a phone screen (UX review 2026-12-01). */
+.ucp-row ::deep .rz-slider {
+    grid-area: input;
+    width: 100%;
+    min-width: 0;
+}
+
+/* Phones: name and value on one line, the slider full width under them. */
+@media (max-width: 520px) {
+    .ucp-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "label value" "input input" "hint hint";
+        row-gap: var(--po-space-1);
+    }
+}

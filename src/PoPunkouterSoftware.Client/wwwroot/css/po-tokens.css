@@ -122,6 +122,9 @@ body {
 }
 h1, h2, h3, .po-display { font-family: var(--po-font-display); letter-spacing: -0.01em; }
 :focus-visible { outline: 2px solid var(--po-focus); outline-offset: 2px; }
+/* Headings and <main> are focused by code after navigation (FocusOnNavigate, the skip link) so screen
+   readers announce the page; they are not controls, and a ring on the page title read as a rendering bug. */
+h1:focus, main[tabindex="-1"]:focus { outline: none; }
 
 /* ── Shell: header (title upper-left; email + settings upper-right). Shown signed in AND out. ── */
 .po-header {

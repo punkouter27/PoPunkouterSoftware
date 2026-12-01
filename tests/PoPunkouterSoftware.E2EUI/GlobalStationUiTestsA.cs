@@ -87,7 +87,7 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Uncommitted files" })).ToBeVisibleAsync();
 
         // Without the helper each row offers a copyable "code <path>" instead of the PC buttons.
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "copy: code …" }).First).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Copy VS Code command" }).First).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Code", Exact = true })).ToHaveCountAsync(0);
 
         var all = await page.Locator(".fleet-table tbody tr").CountAsync();
@@ -110,7 +110,7 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}/global/fleet", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Code", Exact = true }).First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "copy: code …" })).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Copy VS Code command" })).ToHaveCountAsync(0);
         await page.GetByRole(AriaRole.Button, new() { Name = "Code", Exact = true }).First.ClickAsync();
         await Assertions.Expect(page.Locator(".global-output")).ToContainTextAsync("helper reply: done");
         var sent = _actions.Should().ContainSingle().Subject;

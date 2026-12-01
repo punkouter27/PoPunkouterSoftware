@@ -97,8 +97,8 @@ public class GlobalUiTests : IAsyncLifetime
         // A section that groups pages shows its views; every old URL is one of them.
         await tabs.Filter(new() { HasText = "Health" }).ClickAsync();
         var views = page.Locator("nav.global-views a");
-        await Assertions.Expect(views).ToHaveCountAsync(5, new() { Timeout = 40_000 });
-        foreach (var href in new[] { "/global/fleet", "/global/briefing", "/global/disk", "/global/rl", "/global/pc" })
+        await Assertions.Expect(views).ToHaveCountAsync(4, new() { Timeout = 40_000 });
+        foreach (var href in new[] { "/global/fleet", "/global/briefing", "/global/disk", "/global/pc" })
             await Assertions.Expect(page.Locator($"nav.global-views a[href='{href}']")).ToHaveCountAsync(1);
         await page.Locator("nav.global-views a[href='/global/disk']").ClickAsync();
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global/disk']")).ToHaveAttributeAsync("aria-current", "page");
@@ -106,7 +106,7 @@ public class GlobalUiTests : IAsyncLifetime
 
         // Training is the R1 loop in order; Brains is one page whose old URLs open its views.
         await tabs.Filter(new() { HasText = "Training" }).ClickAsync();
-        (await page.Locator("nav.global-views a").AllInnerTextsAsync()).Should().Equal("Behaviours", "Progress", "Live 3D", "Queue", "Run reports");
+        (await page.Locator("nav.global-views a").AllInnerTextsAsync()).Should().Equal("Behaviours", "Progress", "Live 3D", "Queue", "Run reports", "RL dashboard");
         await page.GotoAsync($"{BaseUrl}/global/vault", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global/brains']")).ToHaveAttributeAsync("aria-current", "page", new() { Timeout = 40_000 });
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Brains");

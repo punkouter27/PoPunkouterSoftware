@@ -172,10 +172,6 @@
                                         <th scope="col">App</th>
                                         <th scope="col" class="is-numeric">People</th>
                                         <th scope="col" class="is-numeric">Sign-ins</th>
-                                        @if (ShowCost)
-                                        {
-                                            <th scope="col" class="is-numeric">$ / person</th>
-                                        }
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -184,14 +180,15 @@
                                         <tr @key="app.App">
                                             <th scope="row">
                                                 <a href="@($"/azure?focus={Uri.EscapeDataString(app.App)}")">@app.App</a>
+                                                @* Cost per person rides under the name: as a fourth column it ran off this narrow card. *@
+                                                @if (ShowCost && app.CostPerPerson is double cost)
+                                                {
+                                                    <span class="signins-reach__cost">@($"${cost:F2} per person")</span>
+                                                }
                                                 <span class="signins-reach__bar" style="@($"width: {ReachPercent(app)}%")" aria-hidden="true"></span>
                                             </th>
                                             <td class="is-numeric">@app.People</td>
                                             <td class="is-numeric">@app.SignIns</td>
-                                            @if (ShowCost)
-                                            {
-                                                <td class="is-numeric">@(app.CostPerPerson is double c ? $"${c:F2}" : "—")</td>
-                                            }
                                         </tr>
                                     }
                                 </tbody>

@@ -19,7 +19,7 @@
         </div>
         @if (_data is { } d)
         {
-            <span class="global-stamp">Updated @d.Generated.ToLocalTime().ToString("T") · refreshes every 30 s</span>
+            <span class="global-stamp">Updated @GlobalFormat.Stamp(d.Generated) · refreshes every 30 s</span>
         }
     </Header>
     <ChildContent>
@@ -88,7 +88,7 @@
                             <Template Context="r">@(r.FallsPerMinute is { } f ? f.ToString("0.0") : "—")</Template>
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn Property="StartedAt" Title="Started">
-                            <Template Context="r">@r.StartedAt.ToLocalTime().ToString("g")</Template>
+                            <Template Context="r">@GlobalFormat.Stamp(r.StartedAt)</Template>
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn Property="EtaMinutes" Title="Time left" TextAlign="TextAlign.Right">
                             <Template Context="r">@Eta(r)</Template>

@@ -36,9 +36,11 @@
     private static readonly Group[] Groups =
     [
         new("Hub", [new("/global", "Hub")]),
-        new("Health", [new("/global/fleet", "Health"), new("/global/briefing", "What changed"), new("/global/disk", "Disk"), new("/global/rl", "RL dashboard"), new("/global/pc", "This PC")]),
-        new("Training", [new("/global/behaviours", "Behaviours"), new("/global/training", "Progress"), new("/global/unite/live", "Live 3D"), new("/global/queue", "Queue"), new("/global/reports", "Run reports")]),
-        new("Brains", [new("/global/brains", "Brains", ["/global/vault", "/global/unite/gallery"]), new("/global/unite", "UNITE")]),
+        // Chip names differ from their tab (no "Health › Health"); RL dashboard is training, not machine health
+        // (UX review 2026-12-01).
+        new("Health", [new("/global/fleet", "Fleet health"), new("/global/briefing", "What changed"), new("/global/disk", "Disk"), new("/global/pc", "This PC")]),
+        new("Training", [new("/global/behaviours", "Behaviours"), new("/global/training", "Progress"), new("/global/unite/live", "Live 3D"), new("/global/queue", "Queue"), new("/global/reports", "Run reports"), new("/global/rl", "RL dashboard")]),
+        new("Brains", [new("/global/brains", "Brain store", ["/global/vault", "/global/unite/gallery"]), new("/global/unite", "UNITE")]),
         new("Apps", [new("/global/readiness", "Ship board"), new("/global/showroom", "Showroom")]),
         new("Reference", [new("/global/standards", "Standards"), new("/global/lessons", "Lessons"), new("/global/incubator", "New idea")]),
     ];

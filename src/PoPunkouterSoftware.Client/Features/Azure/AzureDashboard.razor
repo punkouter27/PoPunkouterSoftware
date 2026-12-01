@@ -50,13 +50,15 @@ else if (_summary is not null)
     // The queue replaces the plain attention list in place once the full report is in —
     // loaded the first time Advanced diagnostics is opened, and kept after its drawer closes.
     var showQueue = report is not null;
+    // The headline counts the list shown under it, so the number and the list always agree (they said 2 and 4).
+    var shownAttention = showQueue ? PriorityQueue.Count : summary.AttentionItems.Count;
 
     @* One pane for "what is going on": headline, the plain-English lead paragraph under it,
        and the numbers. The paragraph used to be a separate glass card in a pane of its own
        ABOVE the hero, so the page opened by saying the same thing in two boxes — prose about
        the outage, then an h1 counting it — before a single number. *@
     <section class="app-pane azure-pane-status">
-    <header class="azure-command-header @(summary.AttentionCount > 0 ? "has-attention" : "is-healthy")">
+    <header class="azure-command-header @(shownAttention > 0 ? "has-attention" : "is-healthy")">
         <div class="azure-command-copy">
             <div class="app-kicker">Azure · @summary.SubscriptionName</div>
             @* No badge beside the h1 any more. It said "N actionable", which differed from the
@@ -64,7 +66,7 @@ else if (_summary is not null)
                the meta row below. Never put a badge, chip or count INSIDE a heading element:
                it joins the accessible name that <FocusOnNavigate Selector="h1"> announces. *@
             <h1 class="azure-hero-title">
-                @(summary.AttentionCount switch { 0 => "Everything looks good", 1 => "1 item needs attention", var n => $"{n} items need attention" })
+                @(shownAttention switch { 0 => "Everything looks good", 1 => "1 item needs attention", var n => $"{n} items need attention" })
             </h1>
             <AzureStatusNarrative Summary="@CurrentAiSummary" AttentionItems="@summary.AttentionItems" Tone="@narrativeTone" />
             <AzureWhatChanged Delta="@summary.Changes" />

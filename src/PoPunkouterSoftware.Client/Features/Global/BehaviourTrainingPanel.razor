@@ -34,7 +34,7 @@ else if (_detail is { } d)
         {
             <section class="training-now" aria-label="Training now">
                 <p>
-                    <strong>Training now</strong> on @TrainingTargets.Label(running.Target) since @GlobalFormat.Ago(running.StartedAt) ago
+                    <strong>Training now</strong> on @TrainingTargets.Label(running.Target) · started @GlobalFormat.Ago(running.StartedAt)
                     (<span class="global-mono">@running.RunId</span>).
                 </p>
                 <p class="global-note">
@@ -150,7 +150,7 @@ else if (_detail is { } d)
                             {
                                 <SeverityBadge Tone="StatusTone.Good" Text="robot-ready" />
                             }
-                            <span class="global-note">approved @GlobalFormat.Ago(v.ApprovedAt) ago@(v.ImprovedFrom is { } f ? $" · improved v{f}" : "")</span>
+                            <span class="global-note">approved @GlobalFormat.Ago(v.ApprovedAt)@(v.ImprovedFrom is { } f ? $" · improved v{f}" : "")</span>
                             <a class="po-link-btn small" href="@WatchUrlFor(v.PolicySha256, null)">Watch in 3D</a>
                         </div>
                         <div class="text"><strong>Approved against:</strong> @v.Requirements</div>
@@ -247,10 +247,10 @@ else if (_detail is { } d)
                             <span class="global-mono">@s.RunId</span>
                         </div>
                         <div class="meta">
-                            started @GlobalFormat.Ago(s.StartedAt) ago
+                            started @GlobalFormat.Ago(s.StartedAt)
                             @if (s.EndedAt is { } ended)
                             {
-                                <span> · ended @GlobalFormat.Ago(ended) ago</span>
+                                <span> · ended @GlobalFormat.Ago(ended)</span>
                             }
                             @if (s.ContinuedFrom is { } from)
                             {

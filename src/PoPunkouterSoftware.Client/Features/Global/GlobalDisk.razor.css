@@ -1,31 +1,3 @@
-/* Categorical slots 1-7 of the dataviz reference palette, in its validated order, with a
-   neutral grey for "everything else". Light steps are sub-3:1 for four slots, so the bars
-   carry relief: tooltips per segment, a legend, and the table view. Dark steps are the
-   palette's own dark column (validated against --po-surface #171a23). */
-.disk-root {
-    --disk-1: #257de0;
-    --disk-2: #f47230;
-    --disk-3: #00b894;
-    --disk-4: #f2a600;
-    --disk-5: #ee7fac;
-    --disk-6: #008a17;
-    --disk-7: #6a4ce2;
-    --disk-0: #9aa1b2;
-}
-
-@media (prefers-color-scheme: dark) {
-    .disk-root {
-        --disk-1: #338ced;
-        --disk-2: #e76624;
-        --disk-3: #00a888;
-        --disk-4: #d28e05;
-        --disk-5: #e24d8b;
-        --disk-6: #0aac23;
-        --disk-7: #9887ef;
-        --disk-0: #5c6274;
-    }
-}
-
 .disk-legend {
     display: flex;
     flex-wrap: wrap;

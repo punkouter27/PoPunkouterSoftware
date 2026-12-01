@@ -16,7 +16,9 @@
     overflow-wrap: anywhere;
 }
 
-.brief-list li { margin: 2px 0; }
+/* Flex with a gap: Blazor drops the whitespace between a hash link and its message, or a repo name and
+   its change, so they ran together ("f6fe321Merge…", "PoBasketballdisk") (UX review 2026-12-01). */
+.brief-list li { margin: 2px 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.4em; }
 
 .brief-file {
     display: inline-block;

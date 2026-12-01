@@ -29,7 +29,7 @@ public class RelativeTimeFormatTests
     public void RelativeTimeFormatTests_Group01()
     {
         Step.Run("MissingOrUnboundedAge_ReturnsUnknownAge", () => MissingOrUnboundedAge_ReturnsUnknownAge());
-        Step.Run("TimeSpan_FormatsWithFlooredUnits", () => TimeSpan_FormatsWithFlooredUnits(0, "0m ago"));
+        Step.Run("TimeSpan_FormatsWithFlooredUnits", () => TimeSpan_FormatsWithFlooredUnits(0, "just now"));
         Step.Run("TimeSpan_FormatsWithFlooredUnits", () => TimeSpan_FormatsWithFlooredUnits(59, "59m ago"));
         Step.Run("TimeSpan_FormatsWithFlooredUnits", () => TimeSpan_FormatsWithFlooredUnits(60, "1h ago"));
         Step.Run("TimeSpan_FormatsWithFlooredUnits", () => TimeSpan_FormatsWithFlooredUnits(24 * 60, "1d ago"));

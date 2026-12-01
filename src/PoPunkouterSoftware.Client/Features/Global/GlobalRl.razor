@@ -74,11 +74,11 @@
             <h2 id="rl-next">What to train next</h2>
             @if (_rl.TrainNext.Count == 0)
             {
-                <p class="global-note">No triage list yet: add behaviors to <code>App_Data/global/config/behaviors.json</code>.</p>
+                <p class="global-note">No triage list yet: add behaviours to <code>App_Data/global/config/behaviors.json</code>.</p>
             }
             else
             {
-                <ol class="rl-next global-card" aria-label="Most urgent behaviors first">
+                <ol class="rl-next global-card" aria-label="Most urgent behaviours first">
                     @foreach (var item in _rl.TrainNext.Take(5))
                     {
                         <li class="rl-next-item">
@@ -161,7 +161,7 @@
 
         <section class="global-kpis" aria-label="RL totals">
             <KpiTile Value="@(GlobalFormat.Number(_rl.Repos.Sum(r => r.VaultBrains)))" Label="shipped policies" Href="/global/vault" title="@ShippedRule" />
-            <KpiTile Value="@(GlobalFormat.Number(TrainNow))" Label="behaviors to train now" Href="/global/queue"
+            <KpiTile Value="@(GlobalFormat.Number(TrainNow))" Label="behaviours to train now" Href="/global/queue"
                      title="Importance 7/10 or more and quality under 55%" />
             <KpiTile Value="@(GlobalFormat.Number(_rl.Updated7d))" Label="brain files updated in 7 days" Href="@Href("history")" />
             <KpiTile Value="@(GlobalFormat.Number(_rl.EstHours))" Label="estimated training hours" Href="@Href("history")" />

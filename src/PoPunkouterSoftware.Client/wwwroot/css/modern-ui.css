@@ -419,6 +419,10 @@ a {
 }
 
 .po-header__link:hover { background: var(--po-surface-2); }
+/* Where you are: the current section is accented and underlined (it was indistinguishable, UX review 2026-12-01). */
+.po-header__link.is-active { color: var(--app-accent); box-shadow: inset 0 -2px 0 var(--app-accent); border-radius: 0; }
+/* The signed-in name is not a fourth link: a rule sets it apart. */
+.app-topbar .po-header__email { padding-left: var(--po-space-3); border-left: 1px solid var(--app-border); }
 .po-header__link:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 2px; }
 
 /* Phones reach the same pages from the bottom nav. */

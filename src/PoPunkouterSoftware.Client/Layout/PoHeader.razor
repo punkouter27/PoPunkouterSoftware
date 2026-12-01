@@ -1,14 +1,17 @@
 @namespace PoPunkouterSoftware.Client
 @inject NavigationManager Nav
+@implements IDisposable
 
 <nav class="app-topbar" aria-label="Primary navigation">
     <a href="/" class="app-topbar-brand po-header__title">PoPunkouterSoftware</a>
     <div class="po-header__actions">
         <AuthorizeView>
             <Authorized Context="session">
-                <a href="/azure" class="po-header__link">Azure</a>
-                <a href="/users" class="po-header__link">Users</a>
-                <a href="/global" class="po-header__link">Fleet</a>
+                @foreach (var (href, label) in Links)
+                {
+                    var active = IsActive(href);
+                    <a href="@href" class="po-header__link @(active ? "is-active" : null)" aria-current="@(active ? "page" : null)">@label</a>
+                }
                 <span class="po-header__email">@session.User.Identity?.Name</span>
                 @if (session.User.IsInRole(LocalFleetAccess.Role))
                 {
@@ -33,3 +36,22 @@
         </AuthorizeView>
     </div>
 </nav>
+
+@code {
+    private static readonly (string Href, string Label)[] Links = [("/azure", "Azure"), ("/users", "Users"), ("/global", "Fleet")];
+
+    protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
+        InvokeAsync(StateHasChanged);
+
+    // Same rule as BottomNav: a section stays lit on its sub-pages (/global/queue lights Fleet).
+    private bool IsActive(string href)
+    {
+        var current = new Uri(Nav.Uri).AbsolutePath.TrimEnd('/');
+        return string.Equals(current, href, StringComparison.OrdinalIgnoreCase)
+            || current.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+}

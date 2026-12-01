@@ -38,9 +38,9 @@ public static class GlobalFormat
     public static string Stamp(DateTimeOffset? when) =>
         when is { } value ? value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "never";
 
-    /// <summary>The freshness line under every page title: "Crawled 2026-11-30 07:00 · 3h ago".</summary>
+    /// <summary>The freshness line under every page title: "Crawled 2026-11-30 07:00 · 3h 5m ago".</summary>
     public static string Crawled(DateTimeOffset? when) =>
-        when is null ? "Not crawled yet" : $"Crawled {Stamp(when)} · {Ago(when)} ago";
+        when is null ? "Not crawled yet" : $"Crawled {Stamp(when)} · {Ago(when)}";
 
     public static string Shorten(string? text, int max) =>
         string.IsNullOrEmpty(text) ? "" : text.Length <= max ? text : string.Concat(text.AsSpan(0, max), "…");
