@@ -1,0 +1,91 @@
+.contract-version {
+    display: grid;
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+    gap: var(--po-space-4);
+    align-items: start;
+    margin-bottom: var(--po-space-4);
+    padding: var(--po-space-4);
+    background: var(--po-surface);
+    border: 1px solid var(--po-border);
+    border-left: 4px solid var(--po-accent);
+    border-radius: var(--po-radius);
+}
+
+.contract-version-tag {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.contract-version-label {
+    font-size: var(--po-text-xl);
+    line-height: 1.15;
+    color: var(--po-accent);
+}
+
+.contract-version-points {
+    margin: 0;
+    padding-left: 1.1rem;
+    display: grid;
+    gap: var(--po-space-1);
+    font-size: var(--po-text-sm);
+}
+
+.contract-jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--po-space-2);
+    margin-bottom: var(--po-space-4);
+}
+
+.contract-jump a { text-decoration: none; }
+
+.contract-group { margin-bottom: var(--po-space-5); }
+
+.contract-group h2 { scroll-margin-top: 4rem; }
+
+.contract-rules {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--po-space-2);
+}
+
+.contract-rule {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    gap: var(--po-space-3);
+    padding: var(--po-space-3);
+    background: var(--po-surface);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-sm);
+    scroll-margin-top: 4rem;
+}
+
+.contract-rule:target { border-color: var(--po-accent); box-shadow: 0 0 0 2px var(--po-accent-soft); }
+
+.contract-rule-id {
+    align-self: start;
+    padding: 2px 0;
+    text-align: center;
+    font-weight: 700;
+    font-size: var(--po-text-sm);
+    color: var(--po-accent);
+    background: var(--po-accent-soft);
+    border-radius: var(--po-radius-sm);
+    text-decoration: none;
+}
+
+.contract-rule-text { min-width: 0; overflow-wrap: anywhere; }
+
+.contract-rule-text ::deep p:first-child { margin-top: 0; }
+
+.contract-rule-text ::deep p:last-child,
+.contract-rule-text ::deep ul:last-child { margin-bottom: 0; }
+
+@media (max-width: 640px) {
+    .contract-version { grid-template-columns: minmax(0, 1fr); }
+    .contract-rule { grid-template-columns: minmax(0, 1fr); gap: var(--po-space-1); }
+    .contract-rule-id { justify-self: start; padding: 2px 8px; }
+}

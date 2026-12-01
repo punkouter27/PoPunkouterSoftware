@@ -586,7 +586,9 @@ a.global-card h3 { color: var(--po-accent); }
 .contract-checks li.at-complete { color: var(--po-text-muted, inherit); }
 
 /* Step 1 · Discover (/global/discover) */
-.discover-model { margin-bottom: var(--po-space-3); }
+.discover-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--po-space-3); margin-bottom: var(--po-space-2); }
+.discover-model { min-width: 0; overflow-wrap: anywhere; }
+.discover-badges { display: flex; flex-wrap: wrap; gap: 4px; }
 .discover-counts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .discover-group { margin: var(--po-space-3) 0 var(--po-space-2); font-size: var(--po-text-md); }
 .discover-item[data-tone="good"] { border-left-color: var(--po-success); }
@@ -594,7 +596,6 @@ a.global-card h3 { color: var(--po-accent); }
 .discover-item[data-tone="muted"] { border-left-color: var(--po-border); }
 .discover-row, .results-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .discover-actions { margin-left: auto; display: inline-flex; gap: 6px; }
-.discover-others { margin-top: var(--po-space-4); }
 .discover-others > summary { cursor: pointer; font-weight: 600; margin-bottom: var(--po-space-2); }
 
 /* Step 4 · Results (/global/results) */

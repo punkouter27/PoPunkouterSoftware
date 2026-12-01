@@ -5,8 +5,9 @@
 @inject PortfolioApiClient Api
 
 @* Step 1 · Discover (owner, 2026-12-01): the robot models and the behaviours they can learn or already have, so the
-   rest of the flow (Train, Progress, Results) starts from a model and a behaviour. The owner owns a physical Unitree R1,
-   so it leads; the other UNITE models are folded below. The models come from the UNITE catalogue (unite.json, as on
+   rest of the flow (Train, Progress, Results) starts from a model and a behaviour. Every UNITE model is listed as an equal
+   card (owner, 2026-12-01), the physical Unitree R1 first, each with whether it has a rig + skinned mesh and whether the
+   site can train it yet (Train / Results only handle the R1 so far). The models come from the UNITE catalogue (unite.json, as on
    /global/unite), the behaviours from the behaviour table (as on Train). Rules, adoption and documents stay on
    /global/unite (More › UNITE reference). *@
 <GlobalPageShell Title="Discover">
@@ -29,26 +30,39 @@
     else
     {
         <section aria-labelledby="discover-model">
-            <h2 id="discover-model">Model</h2>
-            @if (Main is { } r1)
+            <h2 id="discover-model">Models <span class="global-count">@Models.Count</span></h2>
+            @if (Models.Count == 0)
             {
-                <article class="global-tile discover-model" aria-label="@($"Robot model {r1.Id}")">
-                    <h3>Unitree R1 <span class="global-mono global-note">@r1.Id</span></h3>
-                    <span class="v">@r1.Kind · @r1.Joints joints · @(r1.Obs ?? 0) inputs → @(r1.Action ?? 0) outputs</span>
-                    <span class="n">
-                        <SeverityBadge Tone="@(r1.Hardware ? StatusTone.Good : StatusTone.Muted)" Text="@(r1.Hardware ? "matches the physical robot" : "sim only")" />
-                        <span class="global-note">@r1.RolesMapped of @r1.RolesTotal roles mapped · @r1.Meshes mesh files</span>
-                    </span>
-                    <span class="n discover-counts">
-                        <span><strong>@Count(BehaviourStatuses.Complete)</strong> learned</span>
-                        <span><strong>@Count(BehaviourStatuses.InProgress)</strong> learning</span>
-                        <span><strong>@Count(BehaviourStatuses.NotTrained)</strong> to learn</span>
-                    </span>
-                </article>
+                <EmptyState>No UNITE models yet. Run <code>python scripts/global/build_global_data.py --only unite</code>.</EmptyState>
             }
             else
             {
-                <p class="global-note">The Unitree R1 (<code>@UniteR1</code>) is not in the UNITE catalogue yet.</p>
+                <div class="discover-models">
+                    @foreach (var m in Models)
+                    {
+                        var trainable = m.Id == UniteR1;
+                        <article class="global-tile discover-model" aria-label="@($"Robot model {m.Id}")">
+                            <h3>@Name(m) <span class="global-mono global-note">@m.Id</span></h3>
+                            <span class="v">@m.Kind · @m.Joints joints · @(m.Obs ?? 0) inputs → @(m.Action ?? 0) outputs</span>
+                            <span class="n discover-badges">
+                                <SeverityBadge Tone="@(m.Hardware ? StatusTone.Good : StatusTone.Muted)" Text="@(m.Hardware ? "matches the physical robot" : "sim only")" />
+                                <SeverityBadge Tone="@(m.Skinned.Count > 0 ? StatusTone.Good : StatusTone.Warn)"
+                                               Text="@(m.Skinned.Count > 0 ? "rig + skinned mesh" : "no rig + skinned mesh")"
+                                               title="@(m.Skinned.Count > 0 ? string.Join(", ", m.Skinned) : "No .fbx / .glb in the model's UNITE folder yet")" />
+                                <SeverityBadge Tone="@(trainable ? StatusTone.Good : StatusTone.Muted)"
+                                               Text="@(trainable ? "train here" : "not trainable here yet")"
+                                               title="@(trainable ? "Train, Progress and Results run for this model" : "Train, Progress and Results only handle the Unitree R1 so far")" />
+                            </span>
+                            <span class="global-note">@m.RolesMapped of @m.RolesTotal roles mapped · @(m.Meshes > 0 ? $"{m.Meshes} part meshes" : "no part meshes") · from <span class="global-mono">@m.Source</span></span>
+                            <span class="n discover-counts">
+                                <span><strong>@Count(m.Id, BehaviourStatuses.Complete)</strong> learned</span>
+                                <span><strong>@Count(m.Id, BehaviourStatuses.InProgress)</strong> learning</span>
+                                <span><strong>@Count(m.Id, BehaviourStatuses.NotTrained)</strong> to learn</span>
+                            </span>
+                        </article>
+                    }
+                </div>
+                <p class="global-note">Every model follows <a href="/global/contract">the UNITE contract</a>. The behaviours below are for the Unitree R1.</p>
             }
         </section>
 
@@ -105,23 +119,7 @@
             }
         </section>
 
-        @if (Others.Count > 0)
-        {
-            <details class="discover-others">
-                <summary>Other UNITE models (@Others.Count)</summary>
-                <div class="global-grid">
-                    @foreach (var creature in Others)
-                    {
-                        <article class="global-tile">
-                            <h3>@creature.Id</h3>
-                            <span class="v">@creature.Kind · @creature.Joints joints</span>
-                            <span class="n">@creature.RolesMapped of @creature.RolesTotal roles mapped · @(creature.Hardware ? "hardware twin" : "sim only")</span>
-                        </article>
-                    }
-                </div>
-                <p class="global-note">The rules, adoption by repo and documents are on <a href="/global/unite">UNITE reference</a>.</p>
-            </details>
-        }
+        <p class="global-note">Adoption by repo and the UNITE documents are on <a href="/global/unite">UNITE reference</a>.</p>
     }
     </ChildContent>
 </GlobalPageShell>
@@ -134,11 +132,21 @@
     private bool _loading = true;
     private string? _error;
 
-    private GlobalCreatureDto? Main => _unite?.Creatures.FirstOrDefault(c => c.Id == UniteR1);
+    /// <summary>Every UNITE model, the owner's R1 first, then by name.</summary>
+    private List<GlobalCreatureDto> Models =>
+        _unite?.Creatures.OrderBy(c => c.Id == UniteR1 ? 0 : 1).ThenBy(c => c.Id, StringComparer.Ordinal).ToList() ?? [];
 
-    private List<GlobalCreatureDto> Others => _unite?.Creatures.Where(c => c.Id != UniteR1).ToList() ?? [];
+    private static string Name(GlobalCreatureDto m) => m.Id switch
+    {
+        UniteR1 => "Unitree R1",
+        "g1" => "Unitree G1",
+        "go2" => "Unitree Go2",
+        "streetball_humanoid" => "Streetball humanoid",
+        _ => m.Id.Length > 0 ? char.ToUpperInvariant(m.Id[0]) + m.Id[1..].Replace('_', ' ') : m.Id,
+    };
 
-    private int Count(string status) => _behaviours?.Behaviours.Count(b => b.Status == status) ?? 0;
+    private int Count(string creature, string status) =>
+        _behaviours?.Behaviours.Count(b => b.Status == status && (b.Creature.Length == 0 ? UniteR1 : b.Creature) == creature) ?? 0;
 
     private static string GroupLabel(string status) => status switch
     {

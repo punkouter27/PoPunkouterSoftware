@@ -60,6 +60,10 @@ def _creature(cdir: Path) -> dict:
     generation = contract.get("generated", {})
     meshes = sorted((cdir / "meshes").glob("*")) if (cdir / "meshes").is_dir() else []
     files = {p.name: p.stat().st_size for p in cdir.iterdir() if p.is_file()}
+    # A rig + skinned mesh in the creature package (owner, 2026-12-01: a UNITE model should be the rig + skinned
+    # mesh). Listed, not judged: Discover shows which models have one. Rigid per-body meshes/ do not count.
+    skinned = sorted(p.relative_to(cdir).as_posix() for p in cdir.rglob("*")
+                     if p.is_file() and p.suffix.lower() in (".fbx", ".glb", ".gltf") and "meshes" not in p.parts)
     return {
         "id": cdir.name,
         "kind": contract.get("kind") or role_map.get("kind") or "",
@@ -78,8 +82,24 @@ def _creature(cdir: Path) -> dict:
         "notes": contract.get("notes") or "",
         "interfaceSha": (contract.get("hashes") or {}).get("interface_sha256_16") or "",
         "meshes": len(meshes),
+        "skinned": skinned,
         "files": files,
     }
+
+
+def _contract_version() -> dict:
+    """The UNITE contract version (RULES.md R46) from CONTRACT_MAJOR / CONTRACT_MINOR in tools/pocontract_lib.py.
+    Read as text, not imported: the lib pulls in MuJoCo, which the crawl does not need."""
+    import re
+
+    src_path = UNITE / "tools" / "pocontract_lib.py"
+    text = src_path.read_text(encoding="utf-8") if src_path.exists() else ""
+    major = re.search(r"^CONTRACT_MAJOR\s*=\s*(\d+)", text, re.M)
+    minor = re.search(r"^CONTRACT_MINOR\s*=\s*(\d+)", text, re.M)
+    if not major:
+        return {}
+    ma, mi = int(major.group(1)), int(minor.group(1)) if minor else 0
+    return {"major": ma, "minor": mi, "label": f"v{ma}.{mi}"}
 
 
 def build_unite() -> Path:
@@ -106,6 +126,7 @@ def build_unite() -> Path:
 
     payload = {
         "generated": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "contract": _contract_version(),
         "rules": {"path": "docs/unite/RULES.md", "sha256": _sha16(rules_path) if rules_path.exists() else "",
                   "markdown": rules},
         "documents": documents,

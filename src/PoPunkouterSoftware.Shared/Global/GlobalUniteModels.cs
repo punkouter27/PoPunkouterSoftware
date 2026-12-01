@@ -8,6 +8,9 @@ namespace PoPunkouterSoftware.Shared;
 public sealed class GlobalUniteDto
 {
     public DateTimeOffset? Generated { get; set; }
+
+    /// <summary>The UNITE contract version (RULES.md R46); empty in a snapshot crawled before R46.</summary>
+    public GlobalUniteContractDto Contract { get; set; } = new();
     public GlobalUniteRulesDto Rules { get; set; } = new();
     public List<GlobalUniteDocumentDto> Documents { get; set; } = [];
     public List<GlobalCreatureDto> Creatures { get; set; } = [];
@@ -33,6 +36,19 @@ public sealed class GlobalUniteBrainDto
 
     /// <summary>The <c>.onnx</c> file name in the store.</summary>
     public string? File { get; set; }
+}
+
+/// <summary>
+/// The UNITE contract version, MAJOR.MINOR (RULES.md R46). The major is the integer <c>contract_version</c> in every
+/// contract.json: brains and apps work together only within one major. The minor marks compatible changes.
+/// </summary>
+public sealed class GlobalUniteContractDto
+{
+    public int Major { get; set; }
+    public int Minor { get; set; }
+
+    /// <summary><c>v1.0</c>; null in a snapshot crawled before R46.</summary>
+    public string? Label { get; set; }
 }
 
 public sealed class GlobalUniteRulesDto
@@ -68,6 +84,9 @@ public sealed class GlobalCreatureDto
     public string? Notes { get; set; }
     public string? InterfaceSha { get; set; }
     public int Meshes { get; set; }
+
+    /// <summary>Rig + skinned mesh files (.fbx / .glb / .gltf) in the creature package, outside the rigid <c>meshes/</c>.</summary>
+    public List<string> Skinned { get; set; } = [];
     public Dictionary<string, long> Files { get; set; } = [];
 }
 

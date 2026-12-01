@@ -254,6 +254,9 @@ The R1 is compatible and not yet fidelity-verified (§9).
   `tools/run_report.py <brain>.training.json --before <previous best>.training.json`. It writes one page to the
   PoPunkouterSoftware site (Training reports, `/global/rl?view=runs`) for a non-technical reader: the UNITE verdict,
   what happened in training, before vs after on each of the 10 test conditions, and the six UNITE checks.
+
+### Contract versions
+
 - **R46.** **Contract versions are MAJOR.MINOR; the current contract is UNITE v1.0** (owner, 2026-12-01).
   - The **major** is the integer `contract_version` in every `contract.json`, lock and generated runtime
     (`CONTRACT_MAJOR` in `tools/pocontract_lib.py`; the v1 schema pins it with `"const": 1`). Brains, creatures,

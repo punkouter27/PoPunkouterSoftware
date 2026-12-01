@@ -87,7 +87,7 @@ public class GlobalUiTests : IAsyncLifetime
         // The four steps of a model and its training, then More: the tabs are the menu, so the hub has no tile grid.
         var tabs = page.Locator("nav.global-tabs a.global-tab");
         await Assertions.Expect(tabs.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        (await tabs.AllInnerTextsAsync()).Should().Equal("Discover", "Train", "Progress", "Results", "More");
+        (await tabs.AllInnerTextsAsync()).Should().Equal("Discover", "Train", "Progress", "Results", "UNITE Contract", "More");
         await Assertions.Expect(page.Locator("a.global-tile")).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator("nav.global-tabs a.global-tab.is-active")).ToHaveTextAsync("More");
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global']")).ToHaveAttributeAsync("aria-current", "page");

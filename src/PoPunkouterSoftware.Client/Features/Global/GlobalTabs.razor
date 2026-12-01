@@ -2,8 +2,8 @@
 @implements IDisposable
 @inject NavigationManager Nav
 
-@* Five tabs across the top of every /global page: the four steps of a model and its training, in order (owner,
-   2026-12-01), then More. Discover (the robot models and the behaviours they can learn or already have), Train (pick a
+@* Six tabs across the top of every /global page: the four steps of a model and its training, in order (owner,
+   2026-12-01), UNITE Contract (the contract version and the rules, /global/contract), then More. Discover (the robot models and the behaviours they can learn or already have), Train (pick a
    behaviour, start / stop / continue it), Progress (runs in progress), Results (finished brains: training, 10 corners,
    3D viewer, Mark Complete, Export to repo; the 3D viewer is part of it), and More (everything else: the fleet hub and
    health, queue, reports, brain store, apps and reference). Every existing URL stays intact: /global/vault and
@@ -40,6 +40,7 @@
         new("Train", [new("/global/behaviours", "Train")]),
         new("Progress", [new("/global/training", "Progress")]),
         new("Results", [new("/global/results", "Results", ["/global/unite/live"])]),
+        new("UNITE Contract", [new("/global/contract", "UNITE Contract")]),
         new("More", [
             new("/global", "Hub"), new("/global/fleet", "Fleet health"), new("/global/briefing", "What changed"),
             new("/global/disk", "Disk"), new("/global/pc", "This PC"), new("/global/queue", "Queue"),

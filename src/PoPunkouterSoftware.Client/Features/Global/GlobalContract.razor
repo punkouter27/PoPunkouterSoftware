@@ -1,0 +1,120 @@
+@page "/global/contract"
+@attribute [Authorize]
+@rendermode WasmRenderModes.Interactive
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+
+@* UNITE Contract (owner, 2026-12-01): the contract version (RULES.md R46: MAJOR.MINOR, majors are not compatible)
+   and every rule a model (creature) and its training must follow to be UNITE compatible, i.e. RULES.md section 4
+   split into its subsections by UniteRules.Parse. The data is the crawled unite.json (version from
+   CONTRACT_MAJOR / CONTRACT_MINOR in docs/unite/tools/pocontract_lib.py, rules from docs/unite/RULES.md), so the page
+   always shows the rules the crawl last saw. Each rule has an anchor (#R46) so other pages can link to it. *@
+<GlobalPageShell Title="UNITE Contract">
+    <Header>
+        <div>
+            <h1>UNITE Contract</h1>
+            <p class="app-note">
+                The rules a robot model and its training must follow so one brain works in every UNITE app and on the real R1.
+                They come from <code>docs/unite/RULES.md</code>.
+            </p>
+        </div>
+        @if (_unite is not null)
+        {
+            <span class="global-stamp">@GlobalFormat.Crawled(_unite.Generated)</span>
+        }
+    </Header>
+    <ChildContent>
+
+    @if (_loading)
+    {
+        <LoadingSkeleton Variant="cards" TileCount="4" AriaLabel="Loading the UNITE contract" />
+    }
+    else if (_error is not null)
+    {
+        <ErrorRetryBanner Title="The UNITE contract could not be loaded" Message="@_error" OnRetry="LoadAsync" />
+    }
+    else if (_unite is null || _groups.Count == 0)
+    {
+        <EmptyState>No rules yet. Run <code>python scripts/global/build_global_data.py --only unite</code>.</EmptyState>
+    }
+    else
+    {
+        <section class="contract-version" aria-labelledby="contract-version-title">
+            <div class="contract-version-tag">
+                <span class="global-note">Current version</span>
+                <strong id="contract-version-title" class="contract-version-label">UNITE @(_unite.Contract.Label ?? "v1.0")</strong>
+                <span class="global-note">contract_version @(_unite.Contract.Label is null ? 1 : _unite.Contract.Major) · @RuleCount rules</span>
+            </div>
+            <ul class="contract-version-points">
+                <li><strong>Major</strong> (v1, v2, v3, …): the <code>contract_version</code> in every robot model. Brains, models and
+                    apps work together only within one major. A new major may be incompatible with every earlier one, and its brains are retrained.</li>
+                <li><strong>Minor</strong> (v1.1, v1.2, …): a compatible change. Same 131 inputs → 28 outputs and the same hashes, so
+                    every brain of that major still loads.</li>
+                <li>Trainer and test fixes that change neither leave the version as it is (<a href="#R46">R46</a>).</li>
+            </ul>
+        </section>
+
+        <nav class="contract-jump" aria-label="Rule groups">
+            @foreach (var group in _groups)
+            {
+                <a href="#@GroupId(group)" class="global-chip">@group.Title <span class="global-count">@RangeText(group)</span></a>
+            }
+        </nav>
+
+        @foreach (var group in _groups)
+        {
+            <section class="contract-group" aria-labelledby="@GroupId(group)">
+                <h2 id="@GroupId(group)">@group.Title <span class="global-count">@RangeText(group)</span></h2>
+                <ol class="contract-rules" aria-label="@($"{group.Title} rules")">
+                    @foreach (var rule in group.Rules)
+                    {
+                        <li id="@rule.Id" class="contract-rule">
+                            <a class="contract-rule-id" href="#@rule.Id" aria-label="@($"Rule {rule.Id}")">@rule.Id</a>
+                            <div class="global-doc contract-rule-text">@((MarkupString)GlobalMarkdown.ToHtml(rule.Markdown))</div>
+                        </li>
+                    }
+                </ol>
+            </section>
+        }
+    }
+    </ChildContent>
+</GlobalPageShell>
+
+@code {
+    private GlobalUniteDto? _unite;
+    private IReadOnlyList<UniteRules.Group> _groups = [];
+    private bool _loading = true;
+    private string? _error;
+
+    private int RuleCount => _groups.Sum(g => g.Rules.Count);
+
+    private static string GroupId(UniteRules.Group group) =>
+        "group-" + new string(group.Title.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
+
+    private static string RangeText(UniteRules.Group group) =>
+        group.Rules.Count == 1 ? group.Rules[0].Id : $"{group.Rules[0].Id}–{group.Rules[^1].Id}";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            _unite = await Api.GetGlobalUniteAsync(cts.Token);
+            _groups = UniteRules.Parse(_unite?.Rules.Markdown);
+        }
+        catch (Exception ex)
+        {
+            _error = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

@@ -10,6 +10,7 @@
     { "path": "/not-found", "group": "public", "ready": "main h1" },
     { "path": "/global", "group": "global", "ready": "main h1" },
     { "path": "/global/behaviours", "group": "global", "ready": "main h1" },
+    { "path": "/global/contract", "group": "global", "ready": "main h1" },
     { "path": "/global/brains", "group": "global", "ready": "main h1" },
     { "path": "/global/briefing", "group": "global", "ready": "main h1" },
     { "path": "/global/discover", "group": "global", "ready": "main h1" },
