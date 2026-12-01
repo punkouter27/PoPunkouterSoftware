@@ -119,13 +119,15 @@ else if (_detail is { } d)
                                 <SeverityBadge Tone="StatusTone.Good" Text="robot-ready" />
                             }
                             <span class="global-note">@($"{c.EnvSteps:N0}") steps · @TrainingTargets.Label(c.Target) · <span class="global-mono">@c.RunId</span></span>
+                            <a class="po-link-btn small" href="@WatchUrl(c, null)">Watch in 3D</a>
                         </div>
                         @if (c.Corners.Count > 0)
                         {
                             <div class="corner-grid" role="list" aria-label="10 environments">
                                 @foreach (var (corner, held) in c.Corners)
                                 {
-                                    <span role="listitem" class="corner @(held ? "held" : "fell")" title="@(held ? "held up" : "fell")">@corner @(held ? "✓" : "✗")</span>
+                                    <a role="listitem" href="@WatchUrl(c, corner)" class="corner @(held ? "held" : "fell")"
+                                       title="@($"{(held ? "Held up" : "Fell")} in {corner}: watch it there")">@corner @(held ? "✓" : "✗")</a>
                                 }
                             </div>
                         }
@@ -278,6 +280,11 @@ else if (_detail is { } d)
             _busy = false;
         }
     }
+
+    /// <summary>The live player on this result, optionally in one of the 10 environments.</summary>
+    private string WatchUrl(BehaviourCandidateDto c, string? corner) =>
+        $"/global/unite/live?behaviour={Uri.EscapeDataString(BehaviourId)}&candidate={c.PolicySha256[..16]}"
+        + (corner is null ? "" : $"&corner={Uri.EscapeDataString(corner)}");
 
     private static StatusTone SessionTone(string state) => state switch
     {

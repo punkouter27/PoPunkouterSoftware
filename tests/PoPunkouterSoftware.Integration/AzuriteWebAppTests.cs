@@ -154,6 +154,12 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
         laptop.Ok.Should().BeFalse();
         laptop.Output.Should().Contain("only when this app runs on the laptop");
 
+        // Watch (slice 5): only a recorded candidate's .onnx / sidecar is served, and nothing else from the run.
+        var unknown = new string('a', 64);
+        (await client.GetAsync($"/api/global/behaviours/r1_walk/candidates/{unknown}/onnx")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await client.GetAsync($"/api/global/behaviours/r1_walk/candidates/{unknown}/latest.pt")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await client.GetAsync("/api/global/behaviours/r1_walk/candidates/..%2F..%2Fsecrets/onnx")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
         var noRun = await client.PostAsync("/api/global/behaviours/r1_walk/stop", JsonContent.Create(new { }));
         noRun.StatusCode.Should().Be(HttpStatusCode.Conflict);
 

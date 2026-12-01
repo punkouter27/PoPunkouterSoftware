@@ -196,6 +196,35 @@ internal static class GlobalBehaviourEndpoints
             .WithName("StopGlobalBehaviour")
             .RequireSameOrigin();
 
+        // ── Watch (slice 5): a candidate's brain for the live player, straight from its run (not in the store yet) ──
+        behaviours.MapGet("/{id}/candidates/{sha}/{kind}", async (string id, string sha, string kind, UniteBehaviourStore store,
+                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, CancellationToken ct) =>
+            {
+                if (kind is not ("onnx" or "sidecar") || sha.Length != 64 || !sha.All(char.IsAsciiHexDigitLower))
+                    return Results.NotFound();
+                if ((await store.ListCandidatesAsync(id, ct))?.FirstOrDefault(c => c.PolicySha256 == sha) is not { } candidate)
+                    return Results.NotFound();
+
+                var file = kind == "onnx" ? "policy.onnx" : "policy.json";
+                var bytes = candidate.Target == TrainingTargets.Cloud
+                    ? await cloud.ReadRunBytesAsync(candidate.RunId, file, ct)
+                    : laptop.ReadRunBytes(candidate.RunId, file);
+                if (bytes is null)
+                {
+                    return Results.Problem(candidate.Target == TrainingTargets.Laptop
+                        ? "This result is on the laptop: watch it from the app running there."
+                        : "The result's files could not be read from the bucket.", statusCode: StatusCodes.Status404NotFound);
+                }
+
+                // The same guarantee as the store: the bytes the player runs are the brain that was checked.
+                if (kind == "onnx" && !UniteBrainStore.HashMatches(bytes, sha))
+                    return Results.Problem("The brain file does not match its hash.", statusCode: StatusCodes.Status409Conflict);
+                return kind == "onnx"
+                    ? Results.File(bytes, "application/octet-stream")
+                    : Results.Bytes(bytes, "application/json");
+            })
+            .WithName("GetGlobalBehaviourCandidateFile");
+
         return app;
     }
 

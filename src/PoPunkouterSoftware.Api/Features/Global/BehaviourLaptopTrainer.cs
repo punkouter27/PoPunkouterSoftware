@@ -98,12 +98,16 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
     }
 
     /// <summary>A small text file of a laptop run (sidecar, card, eval); null when absent or this app is not on the laptop.</summary>
-    public string? ReadRunFile(string runId, string fileName)
+    public string? ReadRunFile(string runId, string fileName) =>
+        ReadRunBytes(runId, fileName) is { } bytes ? System.Text.Encoding.UTF8.GetString(bytes) : null;
+
+    /// <summary>A file of a laptop run (the .onnx for the live player); null when absent or this app is not on the laptop.</summary>
+    public byte[]? ReadRunBytes(string runId, string fileName)
     {
         if (!IsAvailable)
             return null;
         var path = Path.Combine(RunFolder(runId), fileName);
-        return File.Exists(path) ? File.ReadAllText(path) : null;
+        return File.Exists(path) ? File.ReadAllBytes(path) : null;
     }
 
     /// <summary>Where a laptop run stands, read from its folder; null when this app is not on the laptop.</summary>
