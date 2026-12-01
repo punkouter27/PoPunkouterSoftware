@@ -3,20 +3,17 @@
 @inject NavigationManager Nav
 
 <AuthorizeView>
-    <Authorized Context="session">
+    <Authorized>
         <nav class="app-bottom-nav" aria-label="Mobile navigation">
             @foreach (var item in Items)
             {
                 var active = IsActive(item.Href);
-                @if (!session.User.IsInRole(LocalFleetAccess.Role) || item.Href is "/" or "/global")
-                {
-                    <a href="@item.Href"
-                       class="app-bottom-nav__item @(active ? "is-active" : null)"
-                       aria-current="@(active ? "page" : null)">
-                        <span class="material-symbols-outlined app-bottom-nav__icon" aria-hidden="true">@item.Icon</span>
-                        <span class="app-bottom-nav__label">@item.Label</span>
-                    </a>
-                }
+                <a href="@item.Href"
+                   class="app-bottom-nav__item @(active ? "is-active" : null)"
+                   aria-current="@(active ? "page" : null)">
+                    <span class="material-symbols-outlined app-bottom-nav__icon" aria-hidden="true">@item.Icon</span>
+                    <span class="app-bottom-nav__label">@item.Label</span>
+                </a>
             }
         </nav>
     </Authorized>

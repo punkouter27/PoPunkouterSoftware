@@ -117,6 +117,7 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
     private async Task Behaviours_TrainPreviewContinueAndOneRunAtATime_AgainstRealTables()
     {
         var client = _app.CreateSignedInClient();
+        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
         (await client.GetAsync("/api/global/behaviours")).EnsureSuccessStatusCode(); // seeds the table
 
         var detail = await client.GetFromJsonAsync("/api/global/behaviours/r1_walk", GlobalJsonContext.Default.UniteBehaviourDetailDto);
@@ -184,6 +185,7 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
     private async Task Behaviours_SeedAddEditAndRefuse_AgainstRealTables()
     {
         var client = _app.CreateSignedInClient();
+        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
 
         var first = await client.GetFromJsonAsync("/api/global/behaviours", GlobalJsonContext.Default.UniteBehaviourListDto);
         first!.Saved.Should().BeTrue();

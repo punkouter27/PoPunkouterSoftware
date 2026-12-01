@@ -60,13 +60,17 @@ public class MicrosoftAuthenticationTests
                 services.AddSingleton<IStartupFilter, TestRemoteAddressFilter>()));
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });
 
+        // Owner's decision 2026-12-01: on localhost nothing needs Microsoft sign-in.
         var home = await client.GetStringAsync("/");
         home.Should().Contain("Fleet &amp; training").And.Contain("Local fleet")
-            .And.NotContain("href=\"/azure\"").And.NotContain("Sign out");
+            .And.Contain("href=\"/azure\"").And.NotContain("Sign out").And.NotContain("Sign in with Microsoft");
         (await client.GetAsync("/global")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.GetAsync("/global/fleet")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.GetAsync("/azure")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.GetAsync("/api/global/summary")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await client.GetAsync("/api/signins")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await client.GetAsync("/api/signins")).StatusCode.Should().NotBe(HttpStatusCode.Unauthorized);
+        var behaviourWithoutHeader = await client.PostAsJsonAsync("/api/global/behaviours/r1_walk/stop", new { });
+        behaviourWithoutHeader.StatusCode.Should().Be(HttpStatusCode.Forbidden, "writes still need the same-origin header");
         var trainingWithoutHeader = await client.PostAsJsonAsync("/api/global/train/local",
             new LocalTrainRequest { Jobs = [] }, GlobalJsonContext.Default.LocalTrainRequest);
         trainingWithoutHeader.StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -75,8 +79,8 @@ public class MicrosoftAuthenticationTests
             new LocalTrainRequest { Jobs = [] }, GlobalJsonContext.Default.LocalTrainRequest);
         training.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var cloud = await client.PostAsJsonAsync("/api/global/train/cloud",
-            new CloudTrainRequest(), GlobalJsonContext.Default.CloudTrainRequest);
-        cloud.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            new CloudTrainRequest { Action = "status" }, GlobalJsonContext.Default.CloudTrainRequest);
+        cloud.StatusCode.Should().NotBe(HttpStatusCode.Unauthorized);
     }
 
     private static async Task LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments(

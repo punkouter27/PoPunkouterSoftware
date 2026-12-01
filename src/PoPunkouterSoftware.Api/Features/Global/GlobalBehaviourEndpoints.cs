@@ -57,6 +57,7 @@ internal static class GlobalBehaviourEndpoints
                 };
             })
             .WithName("CreateGlobalBehaviour")
+            .RequireSameOrigin()
             .ProducesValidationProblem();
 
         behaviours.MapPut("/{id}", async (string id, UniteBehaviourEditRequest request, IValidator<UniteBehaviourEditRequest> validator,
@@ -87,6 +88,7 @@ internal static class GlobalBehaviourEndpoints
                 };
             })
             .WithName("UpdateGlobalBehaviour")
+            .RequireSameOrigin()
             .ProducesValidationProblem();
 
         // ── Training (slice 3): one session per run of the trainer; running sessions are re-checked on every read ──
@@ -173,7 +175,8 @@ internal static class GlobalBehaviourEndpoints
 
                 return Results.Ok(launched);
             })
-            .WithName("TrainGlobalBehaviour");
+            .WithName("TrainGlobalBehaviour")
+            .RequireSameOrigin();
 
         behaviours.MapPost("/{id}/stop", async (string id, UniteBehaviourStore store, GcpTrainingService cloud,
                 BehaviourLaptopTrainer laptop, TimeProvider clock, CancellationToken ct) =>
@@ -190,7 +193,8 @@ internal static class GlobalBehaviourEndpoints
                     ? await cloud.RequestStopAsync(running.RunId, ct)
                     : laptop.RequestStop(running.RunId));
             })
-            .WithName("StopGlobalBehaviour");
+            .WithName("StopGlobalBehaviour")
+            .RequireSameOrigin();
 
         return app;
     }

@@ -46,9 +46,10 @@ public sealed class FakeAuthHandler : AuthenticationHandler<AuthenticationScheme
             && !context.Request.Headers.ContainsKey("Forwarded")
             && !context.Request.Headers.ContainsKey("X-Forwarded-For")
             && !context.Request.Headers.ContainsKey("X-Forwarded-Host")
-            && ((HttpMethods.IsGet(context.Request.Method)
-                    && (path == "/" || path.StartsWithSegments("/global") || path.StartsWithSegments("/api/global")))
-                || (HttpMethods.IsPost(context.Request.Method) && path == "/api/global/train/local"));
+            // Owner's decision 2026-12-01: on localhost nothing needs Microsoft sign-in, pages and actions alike.
+            // Writes still need the same-origin X-Management-Request header (RequireSameOrigin), so another site open
+            // in the same browser cannot drive the local app. The sign-in routes stay reachable.
+            && !path.StartsWithSegments("/auth");
     }
 
     public FakeAuthHandler(
