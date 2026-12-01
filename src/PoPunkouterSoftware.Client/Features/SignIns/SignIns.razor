@@ -181,7 +181,7 @@
                                             <th scope="row">
                                                 <a href="@($"/azure?focus={Uri.EscapeDataString(app.App)}")">@app.App</a>
                                                 @* Cost per person rides under the name: as a fourth column it ran off this narrow card. *@
-                                                @if (ShowCost && app.CostPerPerson is double cost)
+                                                @if (ShowCost && app.CostPerPerson is double cost && cost >= 0.005)
                                                 {
                                                     <span class="signins-reach__cost">@($"${cost:F2} per person")</span>
                                                 }
