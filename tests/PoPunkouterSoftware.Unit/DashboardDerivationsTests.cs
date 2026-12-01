@@ -351,19 +351,19 @@ public class DashboardDerivationsTests
     [Fact]
     public void DashboardDerivationsTests_Group01()
     {
-        ToActionability_TiersOnStatusThenErrorsThenTraffic();
-        BuildPriorityQueue_OrdersByTierThenImpact_AndDeduplicatesOnSourceAndItem();
-        BuildSafeToRemove_RequiresBothAFaultAndZeroTraffic();
-        BuildSafeToRemove_DedupesByResourceAndKeepsTheHighestConfidenceVerdict();
+        Step.Run("ToActionability_TiersOnStatusThenErrorsThenTraffic", () => ToActionability_TiersOnStatusThenErrorsThenTraffic());
+        Step.Run("BuildPriorityQueue_OrdersByTierThenImpact_AndDeduplicatesOnSourceAndItem", () => BuildPriorityQueue_OrdersByTierThenImpact_AndDeduplicatesOnSourceAndItem());
+        Step.Run("BuildSafeToRemove_RequiresBothAFaultAndZeroTraffic", () => BuildSafeToRemove_RequiresBothAFaultAndZeroTraffic());
+        Step.Run("BuildSafeToRemove_DedupesByResourceAndKeepsTheHighestConfidenceVerdict", () => BuildSafeToRemove_DedupesByResourceAndKeepsTheHighestConfidenceVerdict());
     }
 
     [Fact]
     public void DashboardDerivationsTests_Group02()
     {
-        BuildSafeToRemove_SurfacesCatalogDriftAsACleanupCandidateWithARemovalSnippet();
-        BuildConsolidatedServices_RollsUpOneAppsResourcesIntoOneRow_AndInfersItsOwnership();
-        BuildResourceExplorerItems_FlagsEveryConcernAndSortsRiskyRowsFirst();
-        UptimeRow_IsOneSentence_NamingBadDaysAndMatchingAppsAcrossSpellings();
+        Step.Run("BuildSafeToRemove_SurfacesCatalogDriftAsACleanupCandidateWithARemovalSnippet", () => BuildSafeToRemove_SurfacesCatalogDriftAsACleanupCandidateWithARemovalSnippet());
+        Step.Run("BuildConsolidatedServices_RollsUpOneAppsResourcesIntoOneRow_AndInfersItsOwnership", () => BuildConsolidatedServices_RollsUpOneAppsResourcesIntoOneRow_AndInfersItsOwnership());
+        Step.Run("BuildResourceExplorerItems_FlagsEveryConcernAndSortsRiskyRowsFirst", () => BuildResourceExplorerItems_FlagsEveryConcernAndSortsRiskyRowsFirst());
+        Step.Run("UptimeRow_IsOneSentence_NamingBadDaysAndMatchingAppsAcrossSpellings", () => UptimeRow_IsOneSentence_NamingBadDaysAndMatchingAppsAcrossSpellings());
     }
 
 }

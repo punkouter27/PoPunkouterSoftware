@@ -97,7 +97,9 @@ public class PortfolioUiTests : IAsyncLifetime
 
             var signedIn = await NewPageAsync(width, height, isMobile);
             await signedIn.GotoAsync(BaseUrl, new() { WaitUntil = WaitUntilState.NetworkIdle });
-            await Assertions.Expect(signedIn.Locator(".po-header__email")).ToHaveTextAsync("owner@example.com");
+            await Assertions.Expect(signedIn.Locator(ShellSpec.EmailSelector)).ToHaveTextAsync("owner@example.com");
+            var email = (await signedIn.Locator(ShellSpec.EmailSelector).BoundingBoxAsync())!;
+            (email.X + email.Width).Should().BeGreaterThan(width * ShellSpec.EmailMinRight, $"the signed-in email sits top-right at {label}");
             await Assertions.Expect(signedIn.Locator(".po-header__link")).ToHaveCountAsync(3);
             if (isMobile)
                 await Assertions.Expect(signedIn.Locator(".app-bottom-nav")).ToBeVisibleAsync();
@@ -121,8 +123,8 @@ public class PortfolioUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator(".po-header__email")).ToHaveTextAsync("owner@example.com");
         await Assertions.Expect(page.Locator(".po-header .po-header__settings")).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Sign out", Exact = true })).ToBeVisibleAsync();
-        var brand = (await page.Locator(".po-header__title").BoundingBoxAsync())!;
-        brand.X.Should().BeLessThan(width * 0.2f, $"the app name sits upper-left at {label}");
+        var brand = (await page.Locator(ShellSpec.TitleSelector).BoundingBoxAsync())!;
+        brand.X.Should().BeLessThan(width * ShellSpec.TitleMaxLeft, $"the app name sits upper-left at {label}");
         // 40s, not the 5s default: a cold /api/portfolio (first call after start) took ~10s.
         // The home page lists one line per app (UI audit 2026-12-01); the matrix is the "How each one is built" view.
         await Assertions.Expect(page.Locator(".portfolio-list__row").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
@@ -605,7 +607,7 @@ public class PortfolioUiTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// axe-core's WCAG 2.1 A/AA rules over all five pages (/diag since 2026-11-17), failing on serious or critical
+    /// axe-core's WCAG 2.1 A/AA rules over the "core" routes in tests/routes.json, failing on serious or critical
     /// violations only.
     ///
     /// <para>Every accessibility defect this repo has fixed was found by hand — Radzen icon
@@ -626,7 +628,7 @@ public class PortfolioUiTests : IAsyncLifetime
         var page = await NewPageAsync(width, height, isMobile);
         var found = new List<string>();
 
-        foreach (var (route, ready) in new[] { ("/", ".portfolio-list__row"), ("/?view=built", ".portfolio-stack__row"), ("/azure", ".azure-uptime"), ("/users", "main h1"), ("/diag", ".po-diag__card") })
+        foreach (var (route, _, ready) in RouteTable.InGroup("core"))
         {
             await page.GotoAsync($"{BaseUrl}{route}", new() { WaitUntil = WaitUntilState.NetworkIdle });
             await page.WaitForSelectorAsync(ready, new() { Timeout = 40_000 });
@@ -651,14 +653,14 @@ public class PortfolioUiTests : IAsyncLifetime
             // on content: wider than a phone it is fixed in the VIEWPORT's lower-right corner beside the
             // content column; on a phone (2026-11-21) it is the last thing in the page flow, lower-right,
             // below everything in <main> — a fixed stamp there sat on /diag cards as they scrolled past.
-            var stamp = page.Locator(".po-version");
+            var stamp = page.Locator(ShellSpec.StampSelector);
             (await stamp.CountAsync()).Should().Be(1, $"one build stamp on {route} at {label}");
-            (await stamp.InnerTextAsync()).Should().MatchRegex(@"^v\d{6}$", $"the build stamp on {route} at {label}");
+            (await stamp.InnerTextAsync()).Should().MatchRegex(ShellSpec.StampPattern, $"the build stamp on {route} at {label}");
             var box = (await stamp.BoundingBoxAsync())!;
-            (box.X + box.Width).Should().BeGreaterThan(width * 0.85f, $"the build stamp sits at the right on {route} at {label}");
-            if (width > 768)
+            (box.X + box.Width).Should().BeGreaterThan(width * ShellSpec.StampMinRight, $"the build stamp sits at the right on {route} at {label}");
+            if (width > ShellSpec.PhoneMaxWidth)
             {
-                (box.Y + box.Height).Should().BeInRange(height * 0.8f, height, $"the build stamp sits at the bottom on {route} at {label}");
+                (box.Y + box.Height).Should().BeInRange(height * ShellSpec.StampDesktopMinBottom, height, $"the build stamp sits at the bottom on {route} at {label}");
                 var mainRight = await page.EvaluateAsync<double>("() => document.querySelector('.app-shell-body').getBoundingClientRect().right");
                 box.X.Should().BeGreaterThanOrEqualTo((float)mainRight, $"the build stamp sits beside the content column on {route} at {label}");
             }
@@ -808,14 +810,14 @@ public class PortfolioUiTests : IAsyncLifetime
     [LiveAppFact]
     public async Task PortfolioUiTests_Group01()
     {
-        await Auth_SignedOutHidesNav_AndTestSignInShowsEmailInHeader();
+        await Step.RunAsync("Auth_SignedOutHidesNav_AndTestSignInShowsEmailInHeader", () => Auth_SignedOutHidesNav_AndTestSignInShowsEmailInHeader());
         foreach (var row in Viewports)
         {
-            await Portfolio_Home_LoadsAndShowsBrand((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+            await Step.RunAsync("Portfolio_Home_LoadsAndShowsBrand", () => Portfolio_Home_LoadsAndShowsBrand((string)row[0], (int)row[1], (int)row[2], (bool)row[3]));
         }
         foreach (var row in Viewports)
         {
-            await Azure_DefaultIsCompact_AndAdvancedDetailsAreOnDemand((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+            await Step.RunAsync("Azure_DefaultIsCompact_AndAdvancedDetailsAreOnDemand", () => Azure_DefaultIsCompact_AndAdvancedDetailsAreOnDemand((string)row[0], (int)row[1], (int)row[2], (bool)row[3]));
         }
     }
 
@@ -824,24 +826,24 @@ public class PortfolioUiTests : IAsyncLifetime
     {
         foreach (var row in Viewports)
         {
-            await CoreRoutes_ReflowWithoutOverflowOrConsoleErrors((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+            await Step.RunAsync("CoreRoutes_ReflowWithoutOverflowOrConsoleErrors", () => CoreRoutes_ReflowWithoutOverflowOrConsoleErrors((string)row[0], (int)row[1], (int)row[2], (bool)row[3]));
         }
         foreach (var row in Viewports)
         {
-            await FirstTab_ReachesTheSkipLink_AndNoDecorativeLayerIsLoaded((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+            await Step.RunAsync("FirstTab_ReachesTheSkipLink_AndNoDecorativeLayerIsLoaded", () => FirstTab_ReachesTheSkipLink_AndNoDecorativeLayerIsLoaded((string)row[0], (int)row[1], (int)row[2], (bool)row[3]));
         }
         foreach (var row in Viewports)
         {
-            await Azure_GlancePanels_DrawTheirMetrics((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+            await Step.RunAsync("Azure_GlancePanels_DrawTheirMetrics", () => Azure_GlancePanels_DrawTheirMetrics((string)row[0], (int)row[1], (int)row[2], (bool)row[3]));
         }
     }
 
     [LiveAppFact]
     public async Task PortfolioUiTests_Group03()
     {
-        await Home_FirstScreen_ShowsAWholeRow();
-        await Azure_MobilePortrait_UptimeOpensOnToday_AndNothingOverflows();
-        await Azure_GlanceCards_StackVertically_OnMobile();
+        await Step.RunAsync("Home_FirstScreen_ShowsAWholeRow", () => Home_FirstScreen_ShowsAWholeRow());
+        await Step.RunAsync("Azure_MobilePortrait_UptimeOpensOnToday_AndNothingOverflows", () => Azure_MobilePortrait_UptimeOpensOnToday_AndNothingOverflows());
+        await Step.RunAsync("Azure_GlanceCards_StackVertically_OnMobile", () => Azure_GlanceCards_StackVertically_OnMobile());
     }
 
     [LiveAppFact]
@@ -849,10 +851,10 @@ public class PortfolioUiTests : IAsyncLifetime
     {
         foreach (var row in Viewports)
         {
-            await Azure_ResourceExplorer_RendersExactlyOneTree((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+            await Step.RunAsync("Azure_ResourceExplorer_RendersExactlyOneTree", () => Azure_ResourceExplorer_RendersExactlyOneTree((string)row[0], (int)row[1], (int)row[2], (bool)row[3]));
         }
-        await Azure_AdvancedToggle_IsLegibleInBothColorSchemes("dark");
-        await Azure_AdvancedToggle_IsLegibleInBothColorSchemes("light");
+        await Step.RunAsync("Azure_AdvancedToggle_IsLegibleInBothColorSchemes", () => Azure_AdvancedToggle_IsLegibleInBothColorSchemes("dark"));
+        await Step.RunAsync("Azure_AdvancedToggle_IsLegibleInBothColorSchemes", () => Azure_AdvancedToggle_IsLegibleInBothColorSchemes("light"));
     }
 
     [LiveAppFact]
@@ -860,20 +862,20 @@ public class PortfolioUiTests : IAsyncLifetime
     {
         foreach (var row in Viewports)
         {
-            await Azure_Drawer_IsARadzenSidePanelWithThePageStyles((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+            await Step.RunAsync("Azure_Drawer_IsARadzenSidePanelWithThePageStyles", () => Azure_Drawer_IsARadzenSidePanelWithThePageStyles((string)row[0], (int)row[1], (int)row[2], (bool)row[3]));
         }
-        await Diag_OffRow_IsNeutralAndNotCountedInTheBanner();
-        await Users_FilterValidation_ShowsInlineOnTheTrimmedBuild();
+        await Step.RunAsync("Diag_OffRow_IsNeutralAndNotCountedInTheBanner", () => Diag_OffRow_IsNeutralAndNotCountedInTheBanner());
+        await Step.RunAsync("Users_FilterValidation_ShowsInlineOnTheTrimmedBuild", () => Users_FilterValidation_ShowsInlineOnTheTrimmedBuild());
     }
 
     [LiveAppFact]
     public async Task PortfolioUiTests_Group06()
     {
-        await Head_LoadsRadzenCssFirst_AndOnlyOnce();
-        await Diag_TwoLoadsInsideAMinute_ShowTheSameCheckedAt();
+        await Step.RunAsync("Head_LoadsRadzenCssFirst_AndOnlyOnce", () => Head_LoadsRadzenCssFirst_AndOnlyOnce());
+        await Step.RunAsync("Diag_TwoLoadsInsideAMinute_ShowTheSameCheckedAt", () => Diag_TwoLoadsInsideAMinute_ShowTheSameCheckedAt());
         foreach (var row in Viewports)
         {
-            await CoreRoutes_HaveOneMainLandmark_AWorkingSkipLink_AndNoSeriousAxeViolations((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+            await Step.RunAsync("CoreRoutes_HaveOneMainLandmark_AWorkingSkipLink_AndNoSeriousAxeViolations", () => CoreRoutes_HaveOneMainLandmark_AWorkingSkipLink_AndNoSeriousAxeViolations((string)row[0], (int)row[1], (int)row[2], (bool)row[3]));
         }
     }
 
@@ -882,11 +884,11 @@ public class PortfolioUiTests : IAsyncLifetime
     {
         foreach (var row in Viewports)
         {
-            await Azure_EveryIcon_RendersAsAGlyphNotItsName((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+            await Step.RunAsync("Azure_EveryIcon_RendersAsAGlyphNotItsName", () => Azure_EveryIcon_RendersAsAGlyphNotItsName((string)row[0], (int)row[1], (int)row[2], (bool)row[3]));
         }
         foreach (var row in Viewports)
         {
-            await Users_RostersRender_AndNothingOverflowsTheBody((string)row[0], (int)row[1], (int)row[2], (bool)row[3]);
+            await Step.RunAsync("Users_RostersRender_AndNothingOverflowsTheBody", () => Users_RostersRender_AndNothingOverflowsTheBody((string)row[0], (int)row[1], (int)row[2], (bool)row[3]));
         }
     }
 

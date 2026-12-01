@@ -41,6 +41,22 @@ public sealed class LiveAppFactAttribute : FactAttribute
     }
 }
 
+/// <summary>
+/// A <see cref="FactAttribute"/> for a test that reaches the OTHER Po apps' live sites (F1 quotas). Skipped unless
+/// PROBE_LIVE_SITES=1 is set, so the E2E tiers never touch live sites by default (audit 2026-12-01: the card-URL check
+/// fetched ~20 live sites on every run).
+/// </summary>
+public sealed class LiveSitesFactAttribute : FactAttribute
+{
+    public LiveSitesFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("PROBE_LIVE_SITES") != "1")
+            Skip = "Reaches every Po app's live site; set PROBE_LIVE_SITES=1 to run it on purpose (F1 quotas).";
+        else if (!LiveApp.IsUp)
+            Skip = LiveApp.SkipReason;
+    }
+}
+
 /// <summary>A <see cref="TheoryAttribute"/> that skips when no app is running at BASE_URL.</summary>
 public sealed class LiveAppTheoryAttribute : TheoryAttribute
 {

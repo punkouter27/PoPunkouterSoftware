@@ -140,9 +140,9 @@ public class TrainingMonitorTests(TestWebApp app) : IClassFixture<TestWebApp>
     [Fact]
     public async Task TrainingMonitorTests_Group01()
     {
-        LocalRuns_UseLiveProcessAndDetectReusedProcessIds();
-        await CloudRuns_IncludePagesLogsAndUnknownRunnerJobs(false);
-        await CloudRuns_IncludePagesLogsAndUnknownRunnerJobs(true);
+        Step.Run("LocalRuns_UseLiveProcessAndDetectReusedProcessIds", () => LocalRuns_UseLiveProcessAndDetectReusedProcessIds());
+        await Step.RunAsync("CloudRuns_IncludePagesLogsAndUnknownRunnerJobs", () => CloudRuns_IncludePagesLogsAndUnknownRunnerJobs(false));
+        await Step.RunAsync("CloudRuns_IncludePagesLogsAndUnknownRunnerJobs", () => CloudRuns_IncludePagesLogsAndUnknownRunnerJobs(true));
     }
 
 }

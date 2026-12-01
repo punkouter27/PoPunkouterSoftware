@@ -98,19 +98,19 @@ public class SecretMaskingTests
     [Fact]
     public void SecretMaskingTests_Group01()
     {
-        NullEmptyOrWhitespace_RendersNotSet(null);
-        NullEmptyOrWhitespace_RendersNotSet("\t\r\n");
-        EightCharsOrFewer_FullyMasked("12345678");
-        LongerValues_KeepFirstFourAndLastFour("ABCDEFGHI", "ABCD*FGHI");
-        LongerValues_KeepFirstFourAndLastFour("ABCDEFGHIJKL", "ABCD****IJKL");
+        Step.Run("NullEmptyOrWhitespace_RendersNotSet", () => NullEmptyOrWhitespace_RendersNotSet(null));
+        Step.Run("NullEmptyOrWhitespace_RendersNotSet", () => NullEmptyOrWhitespace_RendersNotSet("\t\r\n"));
+        Step.Run("EightCharsOrFewer_FullyMasked", () => EightCharsOrFewer_FullyMasked("12345678"));
+        Step.Run("LongerValues_KeepFirstFourAndLastFour", () => LongerValues_KeepFirstFourAndLastFour("ABCDEFGHI", "ABCD*FGHI"));
+        Step.Run("LongerValues_KeepFirstFourAndLastFour", () => LongerValues_KeepFirstFourAndLastFour("ABCDEFGHIJKL", "ABCD****IJKL"));
     }
 
     [Fact]
     public void SecretMaskingTests_Group02()
     {
-        StarCount_TracksLength_AndIsCappedAtTwenty();
-        MaskSubscriptionIds_RemovesEveryGuid_AndKeepsTheRestOfTheId();
-        MaskedValues_NeverExposeTheIdentifyingPart();
+        Step.Run("StarCount_TracksLength_AndIsCappedAtTwenty", () => StarCount_TracksLength_AndIsCappedAtTwenty());
+        Step.Run("MaskSubscriptionIds_RemovesEveryGuid_AndKeepsTheRestOfTheId", () => MaskSubscriptionIds_RemovesEveryGuid_AndKeepsTheRestOfTheId());
+        Step.Run("MaskedValues_NeverExposeTheIdentifyingPart", () => MaskedValues_NeverExposeTheIdentifyingPart());
     }
 
 }

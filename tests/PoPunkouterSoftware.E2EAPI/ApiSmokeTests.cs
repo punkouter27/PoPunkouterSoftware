@@ -237,9 +237,10 @@ public class ApiSmokeTests : IClassFixture<ApiSmokeFixture>
     /// <summary>
     /// The original "ghost fleet" bug: cards pointing at decommissioned hosts. Every
     /// rendered card URL must actually resolve and answer. Network-bound by design —
-    /// this is the E2E tier, which already requires a running app and real DNS.
+    /// this is the E2E tier, which already requires a running app and real DNS. It loads every Po app's live
+    /// site, so it only runs with PROBE_LIVE_SITES=1 (see <see cref="LiveSitesFactAttribute"/>).
     /// </summary>
-    [LiveAppFact]
+    [LiveSitesFact]
     public async Task Portfolio_EveryCardUrl_ActuallyResolvesAndResponds()
     {
         var resp = await _client.GetAsync("/api/portfolio");

@@ -1,3 +1,10 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "mujoco==4.0.0",
+#   "numpy==2.5.5",
+# ]
+# ///
 """The universal agent observation: one 131-float vector for every creature.
 
     python role_obs.py --selftest

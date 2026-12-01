@@ -82,7 +82,7 @@
         </div>
         <div class="ucp-row">
             <span>Sensor noise</span>
-            <RadzenCheckBox TValue="bool" Disabled="@Disabled" Value="@Value.Noise" aria-label="Sensor noise"
+            <RadzenCheckBox TValue="bool" Disabled="@Disabled" Value="@Value.Noise" AriaLabel="Sensor noise"
                             Change="@(v => Set(Value with { Noise = v }))" />
             <span class="global-mono">@(Value.Noise ? "on" : "off")</span>
             <span class="ucp-hint">eval on</span>

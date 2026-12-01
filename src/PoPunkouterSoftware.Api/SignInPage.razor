@@ -1,0 +1,24 @@
+@page "/signin"
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+
+@* The app's own sign-in page (Po rule: the title and one button). The session cookie's LoginPath points here,
+   so an anonymous visit to an owner-only page (/azure, /users, /global) lands on this page instead of
+   jumping straight to Microsoft. The button hands the sanitised return path to /auth/login/microsoft, which
+   starts the unchanged OIDC challenge. Static server rendering, like NotFoundPage: nothing to download first. *@
+
+<PageTitle>Sign in · PoPunkouterSoftware</PageTitle>
+
+<main id="main-content" class="app-page signin-page" tabindex="-1">
+    <section class="app-card signin-card">
+        <h1>PoPunkouterSoftware</h1>
+        <a class="po-link-btn filled signin-button" href="@LoginHref" data-enhance-nav="false">Sign in with Microsoft</a>
+    </section>
+</main>
+
+@code {
+    /// <summary>Where the cookie middleware wanted to go (its default query name). Only local paths survive.</summary>
+    [SupplyParameterFromQuery(Name = "ReturnUrl")]
+    public string? ReturnUrl { get; set; }
+
+    private string LoginHref => "/auth/login/microsoft?returnUrl=" + Uri.EscapeDataString(AuthEndpoints.SafeLocalUrl(ReturnUrl));
+}

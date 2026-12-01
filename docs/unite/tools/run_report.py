@@ -1,3 +1,7 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = []
+# ///
 """A plain-language before/after report for one training run (R45), for any app that writes a UNITE training card.
 
     python tools/run_report.py <new>.training.json [--before <old>.training.json] [--out report.html]

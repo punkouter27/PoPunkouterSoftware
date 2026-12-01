@@ -60,8 +60,8 @@ public static class LiveApp
 
     private static string NoScan =>
         $"The app at {BaseUrl} has no stored Azure scan (/api/diag/summary is 404), so no page has data to draw. "
-        + "Copy production's: curl -s https://app-popunkoutersoftware2.azurewebsites.net/api/diag/report -o "
-        + "src/PoPunkouterSoftware.Api/App_Data/azure-full-report.json (git-ignored), then rerun.";
+        + "Run the tiers through ./scripts/run-e2eui.ps1, which supplies the local scan or the anonymised "
+        + "tests/fixtures/azure-full-report.json, then rerun.";
 
     /// <summary>Null when the tier can run; otherwise why it cannot.</summary>
     public static string? SkipReason => Probe.Value;

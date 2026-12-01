@@ -117,7 +117,14 @@ public class MicrosoftAuthenticationTests
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });
         var response = await client.GetAsync(path);
         response.StatusCode.Should().Be(HttpStatusCode.Redirect, await response.Content.ReadAsStringAsync());
-        response.Headers.Location!.OriginalString.Should().Contain("/auth/login/microsoft");
+        response.Headers.Location!.OriginalString.Should().Contain("/signin");
+        // The app's sign-in page: the title and exactly one button, which carries the return path to Microsoft.
+        var signIn = await client.GetAsync(response.Headers.Location);
+        signIn.StatusCode.Should().Be(HttpStatusCode.OK);
+        var signInHtml = await signIn.Content.ReadAsStringAsync();
+        signInHtml.Should().Contain("<h1>PoPunkouterSoftware</h1>");
+        System.Text.RegularExpressions.Regex.Count(signInHtml, "Sign in with Microsoft</a>").Should().Be(1);
+        signInHtml.Should().Contain("/auth/login/microsoft?returnUrl=" + Uri.EscapeDataString(path));
         (await client.GetAsync("/")).StatusCode.Should().Be(HttpStatusCode.OK);
         using var signedIn = app.CreateSignedInClient();
         var page = await signedIn.GetAsync(path);
@@ -222,41 +229,41 @@ public class MicrosoftAuthenticationTests
     [Fact]
     public async Task MicrosoftAuthenticationTests_Group01()
     {
-        await DevelopmentLoopback_CanBrowseFleetWithoutMicrosoftSignIn();
-        await LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments("Development", "http://localhost", true, false);
-        await LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments("Development", "http://example.invalid", false, false);
-        await LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments("Development", "http://localhost", false, true);
-        await LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments("Testing", "http://localhost", false, false);
-        await LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments("Production", "http://localhost", false, false);
-        await PrivateEndpoints_RejectAnonymousRequests("/api/signins");
-        await PrivateEndpoints_RejectAnonymousRequests("/api/diag/report");
-        await PrivateEndpoints_RejectAnonymousRequests("/api/diag/summary");
-        await PrivateEndpoints_RejectAnonymousRequests("/hubs/refresh/negotiate", true);
-        await PrivateEndpoints_RejectAnonymousRequests("/api/diag/cancel-refresh", true);
+        await Step.RunAsync("DevelopmentLoopback_CanBrowseFleetWithoutMicrosoftSignIn", () => DevelopmentLoopback_CanBrowseFleetWithoutMicrosoftSignIn());
+        await Step.RunAsync("LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments", () => LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments("Development", "http://localhost", true, false));
+        await Step.RunAsync("LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments", () => LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments("Development", "http://example.invalid", false, false));
+        await Step.RunAsync("LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments", () => LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments("Development", "http://localhost", false, true));
+        await Step.RunAsync("LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments", () => LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments("Testing", "http://localhost", false, false));
+        await Step.RunAsync("LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments", () => LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments("Production", "http://localhost", false, false));
+        await Step.RunAsync("PrivateEndpoints_RejectAnonymousRequests", () => PrivateEndpoints_RejectAnonymousRequests("/api/signins"));
+        await Step.RunAsync("PrivateEndpoints_RejectAnonymousRequests", () => PrivateEndpoints_RejectAnonymousRequests("/api/diag/report"));
+        await Step.RunAsync("PrivateEndpoints_RejectAnonymousRequests", () => PrivateEndpoints_RejectAnonymousRequests("/api/diag/summary"));
+        await Step.RunAsync("PrivateEndpoints_RejectAnonymousRequests", () => PrivateEndpoints_RejectAnonymousRequests("/hubs/refresh/negotiate", true));
+        await Step.RunAsync("PrivateEndpoints_RejectAnonymousRequests", () => PrivateEndpoints_RejectAnonymousRequests("/api/diag/cancel-refresh", true));
     }
 
     [Fact]
     public async Task MicrosoftAuthenticationTests_Group02()
     {
-        await PrivatePages_RedirectToMicrosoft_WhilePortfolioStaysPublic("/azure");
-        await PrivatePages_RedirectToMicrosoft_WhilePortfolioStaysPublic("/users");
-        await Session_IsHonouredOnlyForTheOwner("TEST@example.invalid", true);
-        await Session_IsHonouredOnlyForTheOwner("someone-else@example.invalid, TEST@example.invalid", true);
-        await Session_IsHonouredOnlyForTheOwner("someone-else@example.invalid", false);
+        await Step.RunAsync("PrivatePages_RedirectToMicrosoft_WhilePortfolioStaysPublic", () => PrivatePages_RedirectToMicrosoft_WhilePortfolioStaysPublic("/azure"));
+        await Step.RunAsync("PrivatePages_RedirectToMicrosoft_WhilePortfolioStaysPublic", () => PrivatePages_RedirectToMicrosoft_WhilePortfolioStaysPublic("/users"));
+        await Step.RunAsync("Session_IsHonouredOnlyForTheOwner", () => Session_IsHonouredOnlyForTheOwner("TEST@example.invalid", true));
+        await Step.RunAsync("Session_IsHonouredOnlyForTheOwner", () => Session_IsHonouredOnlyForTheOwner("someone-else@example.invalid, TEST@example.invalid", true));
+        await Step.RunAsync("Session_IsHonouredOnlyForTheOwner", () => Session_IsHonouredOnlyForTheOwner("someone-else@example.invalid", false));
     }
 
     [Fact]
     public async Task MicrosoftAuthenticationTests_Group03()
     {
-        await Production_WithNoOwnerConfigured_RefusesEverySession();
-        await SignedOutHome_OffersSignIn_AndHidesTheOwnerPages();
+        await Step.RunAsync("Production_WithNoOwnerConfigured_RefusesEverySession", () => Production_WithNoOwnerConfigured_RefusesEverySession());
+        await Step.RunAsync("SignedOutHome_OffersSignIn_AndHidesTheOwnerPages", () => SignedOutHome_OffersSignIn_AndHidesTheOwnerPages());
     }
 
     [Fact]
     public async Task MicrosoftAuthenticationTests_Group04()
     {
-        await SignOut_RequiresAntiforgeryToken();
-        await MicrosoftLogin_UsesCodeAndPkce_AndRejectsExternalReturnUrl();
+        await Step.RunAsync("SignOut_RequiresAntiforgeryToken", () => SignOut_RequiresAntiforgeryToken());
+        await Step.RunAsync("MicrosoftLogin_UsesCodeAndPkce_AndRejectsExternalReturnUrl", () => MicrosoftLogin_UsesCodeAndPkce_AndRejectsExternalReturnUrl());
     }
 
 }

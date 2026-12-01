@@ -1,0 +1,55 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace PoPunkouterSoftware.Unit;
+
+/// <summary>Repo rules that a source scan can prove, checked on every build in the Unit tier.</summary>
+public partial class SourceConventionsTests
+{
+    private static readonly string Root = FindRoot();
+
+    private static string FindRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
+            dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("repo root not found");
+    }
+
+    private static IEnumerable<string> RazorFiles() =>
+        Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.razor", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                        && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+
+    [Fact]
+    public void EveryPageIsInTheRouteTable_AndRadzenAriaUsesTheParameter()
+    {
+        Step.Run(nameof(EveryPageIsInTheRouteTable), EveryPageIsInTheRouteTable);
+        Step.Run(nameof(RadzenControlsThatDropAriaLabel_UseAriaLabelParameter), RadzenControlsThatDropAriaLabel_UseAriaLabelParameter);
+    }
+
+    // tests/routes.json drives the axe gates, the screenshot script and the UI audit: a page left out is never checked.
+    private static void EveryPageIsInTheRouteTable()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root, "tests", "routes.json")));
+        var listed = doc.RootElement.GetProperty("routes").EnumerateArray()
+            .Select(r => r.GetProperty("path").GetString()!.Split('?')[0]).ToHashSet(StringComparer.Ordinal);
+        var pages = RazorFiles().SelectMany(f => PageDirective().Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value));
+        pages.Where(p => !listed.Contains(p)).Should().BeEmpty("every @page needs a line in tests/routes.json");
+    }
+
+    // Radzen 12 drops a lowercase aria-label on these components without a warning (audit 2026-12-01: the training
+    // progress bars and the sensor-noise checkbox had no accessible name). They take the AriaLabel parameter.
+    private static void RadzenControlsThatDropAriaLabel_UseAriaLabelParameter()
+    {
+        var offenders = RazorFiles()
+            .SelectMany(f => DroppedAria().Matches(File.ReadAllText(f)).Select(m => $"{Path.GetFileName(f)}: {m.Value[..Math.Min(80, m.Value.Length)]}"));
+        offenders.Should().BeEmpty("RadzenCheckBox/RadzenProgressBar need AriaLabel=, not aria-label=");
+    }
+
+    [GeneratedRegex(@"^@page\s+""([^""]+)""", RegexOptions.Multiline)]
+    private static partial Regex PageDirective();
+
+    [GeneratedRegex(@"<Radzen(CheckBox|ProgressBar)\b[^>]*\saria-label=", RegexOptions.Singleline)]
+    private static partial Regex DroppedAria();
+}

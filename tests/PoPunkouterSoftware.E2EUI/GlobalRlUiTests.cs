@@ -147,16 +147,16 @@ public class GlobalRlUiTests : IAsyncLifetime
     [LiveAppFact]
     public async Task GlobalRlUiTests_Group01()
     {
-        await Summary_IsNative_AndTheFullReportLoadsInASandboxedFrameOnlyWhenChosen();
-        await History_And_Summary_ViewsSwitchFromTheChips();
+        await Step.RunAsync("Summary_IsNative_AndTheFullReportLoadsInASandboxedFrameOnlyWhenChosen", () => Summary_IsNative_AndTheFullReportLoadsInASandboxedFrameOnlyWhenChosen());
+        await Step.RunAsync("History_And_Summary_ViewsSwitchFromTheChips", () => History_And_Summary_ViewsSwitchFromTheChips());
     }
 
     [LiveAppFact]
     public async Task GlobalRlUiTests_Group02()
     {
-        await TrainingReports_LiveUnderBrains_AndTheOldRlViewRedirects();
-        await Hub_LeavesTheReportsToTheTabs_WithoutSidewaysScroll("desktop", 1440, 1000, false);
-        await Hub_LeavesTheReportsToTheTabs_WithoutSidewaysScroll("mobile", 390, 844, true);
+        await Step.RunAsync("TrainingReports_LiveUnderBrains_AndTheOldRlViewRedirects", () => TrainingReports_LiveUnderBrains_AndTheOldRlViewRedirects());
+        await Step.RunAsync("Hub_LeavesTheReportsToTheTabs_WithoutSidewaysScroll", () => Hub_LeavesTheReportsToTheTabs_WithoutSidewaysScroll("desktop", 1440, 1000, false));
+        await Step.RunAsync("Hub_LeavesTheReportsToTheTabs_WithoutSidewaysScroll", () => Hub_LeavesTheReportsToTheTabs_WithoutSidewaysScroll("mobile", 390, 844, true));
     }
 
 }

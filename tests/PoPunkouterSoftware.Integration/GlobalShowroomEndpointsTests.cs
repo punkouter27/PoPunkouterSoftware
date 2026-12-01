@@ -60,17 +60,17 @@ public class GlobalShowroomEndpointsTests(TestWebApp app) : IClassFixture<TestWe
     [Fact]
     public async Task GlobalShowroomEndpointsTests_Group01()
     {
-        await Picture_RejectsAnonymousRequests();
-        await Picture_IsServedAsImmutableWebp();
+        await Step.RunAsync("Picture_RejectsAnonymousRequests", () => Picture_RejectsAnonymousRequests());
+        await Step.RunAsync("Picture_IsServedAsImmutableWebp", () => Picture_IsServedAsImmutableWebp());
     }
 
     [Fact]
     public async Task GlobalShowroomEndpointsTests_Group02()
     {
-        await Picture_UnknownOrMalformedNames_AreNotFound("..%2Ffleet.json");
-        await Picture_UnknownOrMalformedNames_AreNotFound("fleet.json");
-        await Picture_UnknownOrMalformedNames_AreNotFound("0123456789abcdef-x.webp");
-        await Picture_UnknownOrMalformedNames_AreNotFound("ffffffffffffffff-t.webp");
+        await Step.RunAsync("Picture_UnknownOrMalformedNames_AreNotFound", () => Picture_UnknownOrMalformedNames_AreNotFound("..%2Ffleet.json"));
+        await Step.RunAsync("Picture_UnknownOrMalformedNames_AreNotFound", () => Picture_UnknownOrMalformedNames_AreNotFound("fleet.json"));
+        await Step.RunAsync("Picture_UnknownOrMalformedNames_AreNotFound", () => Picture_UnknownOrMalformedNames_AreNotFound("0123456789abcdef-x.webp"));
+        await Step.RunAsync("Picture_UnknownOrMalformedNames_AreNotFound", () => Picture_UnknownOrMalformedNames_AreNotFound("ffffffffffffffff-t.webp"));
     }
 
 }

@@ -1,8 +1,17 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "mujoco==4.0.0",
+#   "numpy==2.5.5",
+#   "pyyaml==6.0.4",
+# ]
+# ///
 """Build PoPunkouterSoftware/docs/unite/creatures from the repos' existing MJCFs.
 
     python tools/build_creatures.py            # build every creature + INDEX.md
     python tools/build_creatures.py go2 r1     # build a subset
-    python tools/build_creatures.py --check    # exit 1 if anything on disk is stale
+    python tools/build_creatures.py --check    # read-only: 0 OK, 1 STALE/FAIL, 2 source drift only
+    python tools/build_creatures.py --page-only          # just _CODEMATT/creatures.html from the contracts
 
 Each creature is written as a PORTABLE PREFAB:
 
@@ -16,12 +25,19 @@ Each creature is written as a PORTABLE PREFAB:
     creatures/<id>/meshes/        vendored mesh files, basenames only
 
 The split is verified by tools/check_creatures.py against the original source model.
+
+--check builds into a temp dir and diffs it against creatures/ (generated.written_at ignored), so it never
+writes. A source that is missing, or whose sha256 differs from contract.json -> generated.source_sha256, is
+reported as DRIFT: the vendored creature.xml + role_map.json are re-verified against the contract instead.
 """
 
 import argparse
+import hashlib
+import html
 import json
 import shutil
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -32,15 +48,16 @@ import pocontract_lib as L  # noqa: E402
 
 ROOT = L.UNITE.parents[2]  # _CODEMATT (UNITE = PoPunkouterSoftware/docs/unite)
 TRAIN = ROOT / "PoRaceUnreal" / "training"
-MJCF = ROOT / "PoRobotTrain" / "UnrealProject" / "MJCF"
+MJCF = ROOT / "PoRobotTrain" / "mjcf"
 BB = ROOT / "PoBasketball" / "sim" / "assets"
+PAGE = ROOT / "creatures.html"  # the cross-app comparison page, generated from every contract.json
 
 # id -> source, kind, meshdir override, root body, hardware flag
 REGISTRY = {
     "unitree_r1_a5": dict(
         source=MJCF / "r1_twin.xml", kind="humanoid", root_body="pelvis", hardware=True,
         hardware_yaml=ROOT / "PoRobotTrain" / "RobotControl" / "configs" / "r1_joint_map.yaml",
-        label="PoRobotTrain/UnrealProject/MJCF/r1_twin.xml",
+        label="PoRobotTrain/mjcf/r1_twin.xml",
         legacy=[
             {"name": "r1_level0_upperbody", "n_obs": 23, "n_action": 7,
              "source": "PoRobotTrain/RobotControl/models/r1_level0_upperbody/deploy.yaml", "status": "live"},
@@ -246,13 +263,13 @@ def build_one(cid, spec, out_root):
     cdir.mkdir(parents=True, exist_ok=True)
     ET.indent(tree, space="  ")
     creature_xml = cdir / "creature.xml"
-    tree.write(creature_xml, encoding="utf-8", xml_declaration=True)
+    tree.write(creature_xml, encoding="utf-8", xml_declaration=True)  # binary mode: LF as indented
     _prepend_note(creature_xml, cid, "portable prefab")
 
     # ---- scene.xml (keeps the training option + keyframe from the source)
     _m_probe = mujoco.MjModel.from_xml_path(str(creature_xml))
     scene = _scene_xml(spec.get("scene_source", src), cid, scene_extra, _m_probe.nq, _m_probe.nu, creature_xml)
-    (cdir / "scene.xml").write_text(scene, encoding="utf-8")
+    (cdir / "scene.xml").write_text(scene, encoding="utf-8", newline="\n")
 
     # ---- role map: explicit overrides plus the auto map, so the file shows every decision
     m = mujoco.MjModel.from_xml_path(str(creature_xml))
@@ -282,6 +299,16 @@ def build_one(cid, spec, out_root):
             L.write_json(hw_path, _r1_hardware(spec["hardware_yaml"]))
         hardware = json.loads(hw_path.read_text(encoding="utf-8"))
 
+    contract = _emit_contract(cid, spec, cdir, role_map, hardware)
+    # the vendored source, pinned by hash. Outside every hash in contract.hashes (generated is not hashed).
+    contract["generated"]["source_sha256"] = _file_sha(src)
+    L.write_json(cdir / "contract.json", contract)
+    return contract
+
+
+def _emit_contract(cid, spec, cdir, role_map, hardware):
+    import mujoco
+
     contract = L.build_contract(
         cid=cid,
         # Compile the SCENE, not the stripped creature: <option> lives in the scene (it is scene
@@ -292,17 +319,56 @@ def build_one(cid, spec, out_root):
         role_map=role_map,
         kind=spec["kind"],
         mujoco_version=mujoco.__version__,
-        root_body=root_body,
+        root_body=spec.get("root_body"),
         hardware=hardware,
         notes=spec.get("notes", ""),
-        source_label=spec.get("label", str(src)),
+        source_label=spec.get("label", str(spec["source"])),
         morphology_id=sorted(REGISTRY).index(cid),
         legacy=spec.get("legacy"),
     )
     if hardware:
         _apply_motor_slots(contract, hardware)
-    L.write_json(cdir / "contract.json", contract)
     return contract
+
+
+def _file_sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _source_drift(spec, contract):
+    """None, or (missing|changed, path) for the files a creature is built from."""
+    for key in ("source", "scene_source", "hardware_yaml"):
+        p = spec.get(key)
+        if p and not Path(p).exists():
+            return "missing", spec["label"] if key == "source" else Path(p).relative_to(ROOT).as_posix()
+    pinned = contract.get("generated", {}).get("source_sha256")
+    if pinned and pinned != _file_sha(spec["source"]):
+        return "changed", spec["label"]
+    return None
+
+
+def _vendored_errors(cid, spec, cdir, contract):
+    """With the source gone or moved, prove the vendored files still ARE the contract: re-emit it from
+    creature.xml (via scene.xml) + role_map.json and compare everything but the generated block."""
+    errs = []
+    try:
+        rm = json.loads((cdir / "role_map.json").read_text(encoding="utf-8"))
+        hw = None
+        if spec.get("hardware"):
+            hw = json.loads((cdir / "hardware.json").read_text(encoding="utf-8"))
+        fresh = _emit_contract(cid, spec, cdir, rm["roles"], hw)
+    except Exception as e:  # noqa: BLE001 - any compile/read failure is the finding
+        return [f"vendored files do not compile into a contract: {e}"]
+    if rm.get("kind") != contract.get("kind"):
+        errs.append(f"role_map kind {rm.get('kind')!r} != contract kind {contract.get('kind')!r}")
+    roles = {j["name"]: j["role"] for j in contract["morphology"]["joints"]}
+    if {k: v for k, v in rm["roles"].items()} != roles:
+        errs.append("role_map.json roles disagree with contract.json morphology.joints[].role")
+    if L.strip_generated(fresh) != L.strip_generated(contract):
+        diff = sorted(k for k in set(fresh) | set(contract)
+                      if k != "generated" and fresh.get(k) != contract.get(k))
+        errs.append(f"contract.json disagrees with the vendored creature.xml/scene.xml/role_map.json in {diff}")
+    return errs
 
 
 def _r1_hardware(yaml_path):
@@ -383,7 +449,7 @@ def _prepend_note(path, cid, what):
         text = head + "\n" + note + rest
     else:
         text = note + text
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def _home_keyframe(scene_src, creature_xml):
@@ -470,7 +536,7 @@ def _scene_xml(src, cid, scene_extra=(), nq=None, nu=None, creature_xml=None):
 """
 
 
-def write_index(contracts):
+def index_text(contracts):
     lines = [
         "# Creature index",
         "",
@@ -528,56 +594,222 @@ def write_index(contracts):
         "python tools/role_env.py --smoke      # step all six through one interface",
         "```",
     ]
-    (L.CREATURES / "INDEX.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return "\n".join(lines) + "\n"
 
 
-def main():
+def page_text(contracts):
+    """The _CODEMATT root comparison page: one row per creature, straight from its contract.json.
+
+    Sensors are not in the contract; they are counted by compiling the vendored creature.xml, which is
+    always present, so the page can be produced while a source repo is missing (--page-only).
+    """
+    import mujoco
+
+    rows = []
+    for cid in sorted(contracts):
+        c = contracts[cid]
+        src = c["generated"]["source"]
+        m = mujoco.MjModel.from_xml_path(str(L.CREATURES / cid / "creature.xml"))
+        hw = "yes" if "hardware" in c else "no"
+        h = c["hashes"]["interface_sha256"]
+        cells = [
+            f"{html.escape(src.split('/')[0])}<br><code>{html.escape(src)}</code>",
+            f"<b>{html.escape(cid)}</b> <span class=k>{html.escape(c['kind'])}</span>",
+            str(len(c["morphology"]["joints"])),
+            str(len(c["morphology"]["actuators"])),
+            str(int(m.nsensor)),
+            f"{sum(c['roles']['mask'])}/{L.N_ROLES}",
+            f"{c['observation']['n_obs']}/{c['action']['n_action']}",
+            f"<span class={'hw' if hw == 'yes' else 'k'}>{hw}</span>",
+            f"<code>{h}</code>",
+        ]
+        rows.append("    <tr>" + "".join(f"<td>{x}</td>" for x in cells) + "</tr>")
+    n_iface = len({c["hashes"]["interface_sha256"] for c in contracts.values()})
+    verdict = "one interface" if n_iface == 1 else f"{n_iface} DIFFERENT interfaces"
+    body = "\n".join(rows)
+    return f"""<!doctype html>
+<!-- GENERATED by PoPunkouterSoftware/docs/unite/tools/build_creatures.py from creatures/*/contract.json.
+     Do not edit: rerun the builder (or `unite.py build --page-only`). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>UNITE creatures</title>
+<style>
+  :root {{ --bg:#fff; --fg:#1b1f24; --mut:#57606a; --line:#d0d7de; --head:#f6f8fa; --ok:#1a7f37; }}
+  @media (prefers-color-scheme: dark) {{
+    :root {{ --bg:#0d1117; --fg:#e6edf3; --mut:#8d96a0; --line:#30363d; --head:#161b22; --ok:#3fb950; }}
+  }}
+  body {{ margin:0; padding:16px; background:var(--bg); color:var(--fg);
+         font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }}
+  h1 {{ font-size:20px; margin:0 0 4px; }}
+  p {{ color:var(--mut); margin:4px 0 12px; }}
+  .wrap {{ overflow-x:auto; }}
+  table {{ border-collapse:collapse; min-width:100%; }}
+  th, td {{ border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }}
+  th {{ background:var(--head); }}
+  td:nth-child(n+3):nth-child(-n+7) {{ text-align:right; font-variant-numeric:tabular-nums; }}
+  code {{ font:12px ui-monospace,Consolas,monospace; word-break:break-all; }}
+  .k {{ color:var(--mut); }}
+  .hw {{ color:var(--ok); font-weight:600; }}
+</style>
+</head>
+<body>
+<h1>UNITE creatures</h1>
+<p>Generated, do not edit. From <code>PoPunkouterSoftware/docs/unite/creatures/*/contract.json</code>
+  ({len(contracts)} creatures, {verdict}). Sensors are counted from each vendored <code>creature.xml</code>.</p>
+<div class=wrap>
+<table>
+  <thead><tr><th>game / source</th><th>creature</th><th>joints</th><th>actuators</th><th>sensors</th>
+    <th>roles mapped</th><th>n_obs/n_action</th><th>hardware</th><th>interface_sha256</th></tr></thead>
+  <tbody>
+{body}
+  </tbody>
+</table>
+</div>
+</body>
+</html>
+"""
+
+
+def _disk_contracts():
+    return {p.parent.name: json.loads(p.read_text(encoding="utf-8"))
+            for p in sorted(L.CREATURES.glob("*/contract.json"))}
+
+
+def _same_text(path, text):
+    return path.exists() and path.read_text(encoding="utf-8") == text
+
+
+def _generated_files(spec):
+    files = ["creature.xml", "scene.xml", "role_map.json", "contract.json"]
+    return files + (["hardware.json"] if spec.get("hardware_yaml") else [])
+
+
+def _summary(c):
+    return (f"joints={len(c['morphology']['joints']):2d} roles={sum(c['roles']['mask']):2d}/{L.N_ROLES} "
+            f"n_obs={c['observation']['n_obs']} n_action={c['action']['n_action']}")
+
+
+def check(ids):
+    """Read-only: build into a temp dir and diff. 0 OK, 1 STALE/FAIL, 2 source drift only."""
+    stale = failed = drift = False
+    unpinned = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for cid in ids:
+            spec, cdir = REGISTRY[cid], L.CREATURES / cid
+            disk = json.loads((cdir / "contract.json").read_text(encoding="utf-8"))
+            d = _source_drift(spec, disk)
+            if d:
+                drift = True
+                print(f"DRIFT {cid}: source {d[0]} ({d[1]})")
+                errs = _vendored_errors(cid, spec, cdir, disk)
+                for e in errs:
+                    print(f"       {e}")
+                verdict = "DISAGREE with" if errs else "match"
+                print(f"{'FAIL ' if errs else 'OK   '} {cid:20s} vendored creature.xml/role_map.json {verdict} "
+                      f"contract.json")
+                failed |= bool(errs)
+                continue
+            c = build_one(cid, spec, Path(tmp))
+            bad = [f for f in _generated_files(spec)
+                   if not (cdir / f).exists()
+                   or not _same(f, (cdir / f).read_text(encoding="utf-8"),
+                                (Path(tmp) / cid / f).read_text(encoding="utf-8"))]
+            if "source_sha256" not in disk.get("generated", {}):
+                unpinned.append(cid)
+            if bad:
+                stale = True
+                print(f"STALE {cid}: {', '.join(bad)}")
+            else:
+                print(f"OK    {cid:20s} {_summary(c)}")
+
+    allc = _disk_contracts()
+    if not _same_text(L.CREATURES / "INDEX.md", index_text(allc)):
+        stale = True
+        print("STALE creatures/INDEX.md")
+    if not _same_text(PAGE, page_text(allc)):
+        stale = True
+        print(f"STALE {PAGE} (refresh it with --page-only)")
+    if unpinned:
+        print(f"note: {', '.join(unpinned)} predate generated.source_sha256; the next normal build records it")
+    if stale or failed:
+        print("STALE" if stale else "FAILED")
+        return 1
+    print("DRIFT" if drift else "OK")
+    return 2 if drift else 0
+
+
+def write_page(contracts):
+    PAGE.write_text(page_text(contracts), encoding="utf-8", newline="\n")
+    print(f"wrote {PAGE} ({len(contracts)} creatures)")
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("only", nargs="*", help="creature ids (default: all)")
-    ap.add_argument("--check", action="store_true")
-    a = ap.parse_args()
+    ap.add_argument("--check", action="store_true",
+                    help="read-only: build into a temp dir and diff; 0 OK, 1 STALE/FAIL, 2 source drift only")
+    ap.add_argument("--page-only", action="store_true",
+                    help=f"only write {PAGE.name} from the existing contracts (with --check: only compare it)")
+    a = ap.parse_args(argv)
 
     ids = a.only or sorted(REGISTRY)
-    contracts = {}
-    stale = False
     for cid in ids:
         if cid not in REGISTRY:
             raise SystemExit(f"unknown creature {cid}; known: {sorted(REGISTRY)}")
-        before = {}
-        for f in ("creature.xml", "scene.xml", "role_map.json", "contract.json"):
-            p = L.CREATURES / cid / f
-            before[f] = p.read_text(encoding="utf-8") if p.exists() else None
-        c = build_one(cid, REGISTRY[cid], L.CREATURES)
-        contracts[cid] = c
-        for f in before:
-            p = L.CREATURES / cid / f
-            after = p.read_text(encoding="utf-8")
-            if before[f] is not None and _same(f, before[f], after):
-                continue
-            stale = True
-            if not a.check:
-                print(f"  wrote  {cid}/{f}")
-        if not stale or not a.check:
-            print(f"{cid:20s} joints={len(c['morphology']['joints']):2d} "
-                  f"roles={sum(c['roles']['mask']):2d}/{L.N_ROLES} "
-                  f"n_obs={c['observation']['n_obs']} n_action={c['action']['n_action']}")
 
-    if a.check and stale:
-        print("STALE")
-        return 1
-    if not a.check:
-        # index covers every creature on disk, not just the ones rebuilt
-        allc = {p.parent.name: json.loads(p.read_text(encoding="utf-8"))
-                for p in sorted(L.CREATURES.glob("*/contract.json"))}
-        write_index(allc)
-        print(f"wrote creatures/INDEX.md ({len(allc)} creatures)")
-    print("OK")
-    return 0
+    if a.page_only:
+        if a.check:
+            ok = _same_text(PAGE, page_text(_disk_contracts()))
+            print("OK" if ok else f"STALE {PAGE}")
+            return 0 if ok else 1
+        write_page(_disk_contracts())
+        return 0
+    if a.check:
+        return check(ids)
+
+    drift = False
+    for cid in ids:
+        spec, cdir = REGISTRY[cid], L.CREATURES / cid
+        before = {f: (cdir / f).read_text(encoding="utf-8") if (cdir / f).exists() else None
+                  for f in _generated_files(spec)}
+        d = _source_drift(spec, json.loads(before["contract.json"]) if before["contract.json"] else {})
+        if d and d[0] == "missing":
+            drift = True
+            print(f"DRIFT {cid}: source missing ({d[1]}); kept the vendored files")
+            continue
+        c = build_one(cid, spec, L.CREATURES)
+        for f, old in before.items():
+            if old is None or not _same(f, old, (cdir / f).read_text(encoding="utf-8")):
+                print(f"  wrote  {cid}/{f}")
+        print(f"{cid:20s} {_summary(c)}")
+
+    # index and page cover every creature on disk, not just the ones rebuilt
+    allc = _disk_contracts()
+    (L.CREATURES / "INDEX.md").write_text(index_text(allc), encoding="utf-8", newline="\n")
+    print(f"wrote creatures/INDEX.md ({len(allc)} creatures)")
+    write_page(allc)
+    print("DRIFT" if drift else "OK")
+    return 2 if drift else 0
+
+
+def _comparable(contract, keep_source_sha):
+    """generated.written_at never counts; generated.source_sha256 only once the disk copy records it."""
+    c = json.loads(json.dumps(contract))
+    g = c.get("generated", {})
+    g.pop("written_at", None)
+    if not keep_source_sha:
+        g.pop("source_sha256", None)
+    return c
 
 
 def _same(fname, old, new):
     if fname == "contract.json":
-        return L.strip_generated(json.loads(old)) == L.strip_generated(json.loads(new))
+        old, new = json.loads(old), json.loads(new)
+        pinned = "source_sha256" in old.get("generated", {})
+        return _comparable(old, pinned) == _comparable(new, pinned)
     return old == new
 
 

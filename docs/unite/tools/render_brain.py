@@ -1,3 +1,12 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "mujoco==4.0.0",
+#   "numpy==2.5.5",
+#   "onnxruntime==1.32.0",
+#   "pillow==13.0.0",
+# ]
+# ///
 """Render a UNITE creature, or one of its brains, to an animated GIF plus a reference trajectory.
 
 Two modes:

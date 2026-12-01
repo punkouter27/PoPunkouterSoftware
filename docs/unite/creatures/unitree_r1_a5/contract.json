@@ -7,7 +7,7 @@
   "generated": {
     "tool": "pocontract",
     "tool_version": "0.2.0",
-    "source": "PoRobotTrain/UnrealProject/MJCF/r1_twin.xml",
+    "source": "PoRobotTrain/mjcf/r1_twin.xml",
     "written_at": "2026-11-28T19:10:26Z"
   },
   "physics": {

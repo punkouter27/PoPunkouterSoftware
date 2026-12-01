@@ -268,36 +268,36 @@ public sealed class GlobalBrainsTests : IDisposable
     [Fact]
     public void GlobalBrainsTests_Group01()
     {
-        CommittedSnapshot_ReadsTheStoreAndTheR1Backlog();
-        Behaviours_SeedFromTheR1Backlog_ProjectInStatusOrder_AndRoundTripTheRow();
-        Behaviours_AddAndEdit_ValidateAndProtectTrainedAndCompleteFields();
-        NullFields_AreFilledBackInAndNamelessRowsDropped();
-        NullCollections_AndACorruptFile_DegradeToEmpty();
+        Step.Run("CommittedSnapshot_ReadsTheStoreAndTheR1Backlog", () => CommittedSnapshot_ReadsTheStoreAndTheR1Backlog());
+        Step.Run("Behaviours_SeedFromTheR1Backlog_ProjectInStatusOrder_AndRoundTripTheRow", () => Behaviours_SeedFromTheR1Backlog_ProjectInStatusOrder_AndRoundTripTheRow());
+        Step.Run("Behaviours_AddAndEdit_ValidateAndProtectTrainedAndCompleteFields", () => Behaviours_AddAndEdit_ValidateAndProtectTrainedAndCompleteFields());
+        Step.Run("NullFields_AreFilledBackInAndNamelessRowsDropped", () => NullFields_AreFilledBackInAndNamelessRowsDropped());
+        Step.Run("NullCollections_AndACorruptFile_DegradeToEmpty", () => NullCollections_AndACorruptFile_DegradeToEmpty());
     }
 
     [Fact]
     public void GlobalBrainsTests_Group02()
     {
-        TargetRepos_AreThePoGitReposOfTheFleetCrawl();
-        Filter_DefaultsToTheR1_AndPortableOnlyHidesTheRest();
-        Creatures_PutTheR1FirstEvenWithoutBrains();
+        Step.Run("TargetRepos_AreThePoGitReposOfTheFleetCrawl", () => TargetRepos_AreThePoGitReposOfTheFleetCrawl());
+        Step.Run("Filter_DefaultsToTheR1_AndPortableOnlyHidesTheRest", () => Filter_DefaultsToTheR1_AndPortableOnlyHidesTheRest());
+        Step.Run("Creatures_PutTheR1FirstEvenWithoutBrains", () => Creatures_PutTheR1FirstEvenWithoutBrains());
     }
 
     [Fact]
     public void GlobalBrainsTests_Group03()
     {
-        CornersTone_ByShareOfCornersPassed(10, 10, StatusTone.Good);
-        CornersTone_ByShareOfCornersPassed(7, 10, StatusTone.Warn);
-        CornersTone_ByShareOfCornersPassed(2, 10, StatusTone.Bad);
-        CornersTone_ByShareOfCornersPassed(null, 10, StatusTone.Muted);
-        CornersTone_ByShareOfCornersPassed(3, 0, StatusTone.Muted);
-        SkillTone_ByStatus("robot-ready", StatusTone.Good);
-        SkillTone_ByStatus("portable", StatusTone.Good);
-        SkillTone_ByStatus("release", StatusTone.Info);
-        SkillTone_ByStatus("dev", StatusTone.Warn);
-        SkillTone_ByStatus("none", StatusTone.Bad);
-        SkillTone_ByStatus(null, StatusTone.Bad);
-        CopyRules_AndTheFetchCommand();
+        Step.Run("CornersTone_ByShareOfCornersPassed", () => CornersTone_ByShareOfCornersPassed(10, 10, StatusTone.Good));
+        Step.Run("CornersTone_ByShareOfCornersPassed", () => CornersTone_ByShareOfCornersPassed(7, 10, StatusTone.Warn));
+        Step.Run("CornersTone_ByShareOfCornersPassed", () => CornersTone_ByShareOfCornersPassed(2, 10, StatusTone.Bad));
+        Step.Run("CornersTone_ByShareOfCornersPassed", () => CornersTone_ByShareOfCornersPassed(null, 10, StatusTone.Muted));
+        Step.Run("CornersTone_ByShareOfCornersPassed", () => CornersTone_ByShareOfCornersPassed(3, 0, StatusTone.Muted));
+        Step.Run("SkillTone_ByStatus", () => SkillTone_ByStatus("robot-ready", StatusTone.Good));
+        Step.Run("SkillTone_ByStatus", () => SkillTone_ByStatus("portable", StatusTone.Good));
+        Step.Run("SkillTone_ByStatus", () => SkillTone_ByStatus("release", StatusTone.Info));
+        Step.Run("SkillTone_ByStatus", () => SkillTone_ByStatus("dev", StatusTone.Warn));
+        Step.Run("SkillTone_ByStatus", () => SkillTone_ByStatus("none", StatusTone.Bad));
+        Step.Run("SkillTone_ByStatus", () => SkillTone_ByStatus(null, StatusTone.Bad));
+        Step.Run("CopyRules_AndTheFetchCommand", () => CopyRules_AndTheFetchCommand());
     }
 
 }

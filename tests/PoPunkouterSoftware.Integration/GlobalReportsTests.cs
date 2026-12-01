@@ -119,32 +119,32 @@ public class GlobalReportsTests(TestWebApp app) : IClassFixture<TestWebApp>
     [Fact]
     public async Task GlobalReportsTests_Group01()
     {
-        await Reports_RejectAnonymousRequests("rl-overview");
-        await Reports_RejectAnonymousRequests("rl-progress");
-        await Reports_AreServedSandboxedAndFramableOnlyByThisSite("rl-overview", "What Should I Train Next?");
-        await Reports_AreServedSandboxedAndFramableOnlyByThisSite("rl-progress", "RL Agent Progress Over Time");
-        await OnlyTheNamedReportsAreServed("fleet");
-        await OnlyTheNamedReportsAreServed("..%2Ffleet");
-        await OnlyTheNamedReportsAreServed("rl-overview.html");
-        await OnlyTheNamedReportsAreServed("RL-OVERVIEW");
+        await Step.RunAsync("Reports_RejectAnonymousRequests", () => Reports_RejectAnonymousRequests("rl-overview"));
+        await Step.RunAsync("Reports_RejectAnonymousRequests", () => Reports_RejectAnonymousRequests("rl-progress"));
+        await Step.RunAsync("Reports_AreServedSandboxedAndFramableOnlyByThisSite", () => Reports_AreServedSandboxedAndFramableOnlyByThisSite("rl-overview", "What Should I Train Next?"));
+        await Step.RunAsync("Reports_AreServedSandboxedAndFramableOnlyByThisSite", () => Reports_AreServedSandboxedAndFramableOnlyByThisSite("rl-progress", "RL Agent Progress Over Time"));
+        await Step.RunAsync("OnlyTheNamedReportsAreServed", () => OnlyTheNamedReportsAreServed("fleet"));
+        await Step.RunAsync("OnlyTheNamedReportsAreServed", () => OnlyTheNamedReportsAreServed("..%2Ffleet"));
+        await Step.RunAsync("OnlyTheNamedReportsAreServed", () => OnlyTheNamedReportsAreServed("rl-overview.html"));
+        await Step.RunAsync("OnlyTheNamedReportsAreServed", () => OnlyTheNamedReportsAreServed("RL-OVERVIEW"));
     }
 
     [Fact]
     public async Task GlobalReportsTests_Group02()
     {
-        await RunReports_ListTheCommittedReportsWithTheirUniteVerdict();
-        await RunReports_AreServedSandboxedLikeTheRlReports();
-        await OnlyRunReportsListedInTheIndexAreServed("not-in-the-index");
-        await OnlyRunReportsListedInTheIndexAreServed("..%2Findex");
-        await OnlyRunReportsListedInTheIndexAreServed("index.json");
-        await OnlyRunReportsListedInTheIndexAreServed("POBOXUNREAL-STAND-R1-GPU10B-DEV");
+        await Step.RunAsync("RunReports_ListTheCommittedReportsWithTheirUniteVerdict", () => RunReports_ListTheCommittedReportsWithTheirUniteVerdict());
+        await Step.RunAsync("RunReports_AreServedSandboxedLikeTheRlReports", () => RunReports_AreServedSandboxedLikeTheRlReports());
+        await Step.RunAsync("OnlyRunReportsListedInTheIndexAreServed", () => OnlyRunReportsListedInTheIndexAreServed("not-in-the-index"));
+        await Step.RunAsync("OnlyRunReportsListedInTheIndexAreServed", () => OnlyRunReportsListedInTheIndexAreServed("..%2Findex"));
+        await Step.RunAsync("OnlyRunReportsListedInTheIndexAreServed", () => OnlyRunReportsListedInTheIndexAreServed("index.json"));
+        await Step.RunAsync("OnlyRunReportsListedInTheIndexAreServed", () => OnlyRunReportsListedInTheIndexAreServed("POBOXUNREAL-STAND-R1-GPU10B-DEV"));
     }
 
     [Fact]
     public async Task GlobalReportsTests_Group03()
     {
-        await RunReports_RejectAnonymousRequests();
-        await OtherResponsesKeepTheSiteWideFramingBan();
+        await Step.RunAsync("RunReports_RejectAnonymousRequests", () => RunReports_RejectAnonymousRequests());
+        await Step.RunAsync("OtherResponsesKeepTheSiteWideFramingBan", () => OtherResponsesKeepTheSiteWideFramingBan());
     }
 
 }

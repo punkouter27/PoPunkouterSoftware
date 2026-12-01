@@ -1,3 +1,9 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "numpy==2.5.5",
+# ]
+# ///
 """UNITE contract code & lockfile generator (ROADMAP Phase 1, RULES.md R26/R27).
 
 Emits self-contained, zero-cross-repo-import runtime code and canonical lockfiles from

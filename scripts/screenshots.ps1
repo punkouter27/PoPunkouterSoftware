@@ -31,6 +31,7 @@
 
 .EXAMPLE
     pwsh ./scripts/screenshots.ps1 -Feature global-hub -Screens 'hub=/global' -FakeUser
+    pwsh ./scripts/screenshots.ps1 -Feature full-tour -AllRoutes
     pwsh ./scripts/screenshots.ps1 -Feature stamp-link -Notes 'The vYYMMDD stamp links to /diag.'
     pwsh ./scripts/screenshots.ps1 -Feature v4-audit -Before 3f17d2a -After 0684748
     pwsh ./scripts/screenshots.ps1 -Feature diag-rows -BeforeDir C:\temp\old-shots -Screens 'diag=/diag'
@@ -47,11 +48,21 @@ param(
     [string]$Date = (Get-Date).ToUniversalTime().ToString('yyMMdd'),
     [int]$Port = 8010,
     [switch]$FakeUser,
-    [switch]$KeepWork
+    [switch]$KeepWork,
+    # Every route in tests/routes.json instead of -Screens (implies -FakeUser so the owner pages render).
+    [switch]$AllRoutes
 )
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
+if ($AllRoutes) {
+    $table = Get-Content -Raw (Join-Path $repoRoot 'tests/routes.json') | ConvertFrom-Json
+    $Screens = $table.routes | ForEach-Object {
+        $slug = ($_.path.Trim('/') -replace '[^a-z0-9]+', '-').Trim('-')
+        "$(if ($slug) { $slug } else { 'home' })=$($_.path)"
+    }
+    $FakeUser = $true
+}
 $outDir = Join-Path $repoRoot 'SCREENSHOTS'
 $work = Join-Path ([IO.Path]::GetTempPath()) "popunkoutersoftware-shots-$PID"
 $viewports = @(@{ W = 1366; H = 768; Mobile = $false }, @{ W = 390; H = 844; Mobile = $true })

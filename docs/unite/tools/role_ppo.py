@@ -1,3 +1,12 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "mujoco==4.0.0",
+#   "numpy==2.5.5",
+#   "onnx==1.23.2",
+#   "torch==2.14.1",
+# ]
+# ///
 """PPO on the universal interface -- the first trainer that does not care which creature it drives.
 
     python role_ppo.py --creature go2 --iters 60 --out runs/ppo-go2

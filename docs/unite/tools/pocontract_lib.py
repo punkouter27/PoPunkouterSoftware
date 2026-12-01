@@ -393,7 +393,7 @@ def build_contract(*, cid, xml_path, role_map, kind, mujoco_version, root_body=N
 
 def write_json(path, obj):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(obj, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def strip_generated(contract):

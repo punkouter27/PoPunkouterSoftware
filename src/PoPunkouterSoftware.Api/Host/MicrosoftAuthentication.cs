@@ -35,7 +35,8 @@ internal static class MicrosoftAuthentication
             options.Cookie.SecurePolicy = local ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = true;
-            options.LoginPath = "/auth/login/microsoft";
+            // The app's own sign-in page (title + one button); its button starts the Microsoft challenge.
+            options.LoginPath = "/signin";
             // A session is only ever the owner's: re-checked on every request so removing an
             // account from MicrosoftAuth:OwnerEmail ends its session at once.
             options.Events.OnValidatePrincipal = async context =>

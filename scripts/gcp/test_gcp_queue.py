@@ -19,6 +19,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import gcp_queue  # noqa: E402  (path set above so the module is importable from the scripts folder)
 
+# On the owner's PC the sibling Po repos sit next to this one; in CI the checkout stands alone. The checks that
+# look for those folders only mean something with them present, so they run on the PC and are skipped in CI.
+WORKSPACE = any(p.is_dir() and (p / ".git").exists() and p.name != gcp_queue.HERE.parents[1].name
+                for p in gcp_queue.ROOT.iterdir())
+
 
 class CatalogTest(unittest.TestCase):
     def setUp(self):
@@ -27,8 +32,9 @@ class CatalogTest(unittest.TestCase):
     def test_every_job_names_a_real_sibling_repo(self):
         for job in self.cfg["jobs"]:
             with self.subTest(job=job["id"]):
-                self.assertTrue((gcp_queue.ROOT / job["source"]).is_dir(), job["source"])
-                self.assertTrue((gcp_queue.ROOT / job["source"] / job["cwd"]).is_dir(), job["cwd"])
+                if WORKSPACE:
+                    self.assertTrue((gcp_queue.ROOT / job["source"]).is_dir(), job["source"])
+                    self.assertTrue((gcp_queue.ROOT / job["source"] / job["cwd"]).is_dir(), job["cwd"])
                 self.assertNotIn("\\", job["cwd"], "cwd is used on Linux")
                 self.assertGreater(job["hours"], 0)
                 for rel in job["artifacts"]:
@@ -63,6 +69,7 @@ class CatalogTest(unittest.TestCase):
                 for rel in job["artifacts"]:
                     exact(rel, files)
 
+    @unittest.skipUnless(WORKSPACE, "needs the sibling Po repos on disk (owner's PC)")
     def test_on_disk_maps_to_the_disk_casing(self):
         for job in self.cfg["jobs"]:
             with self.subTest(job=job["id"]):

@@ -1,3 +1,7 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = []
+# ///
 """Adopt a UNITE creature into an app repo: the way a creature "moves" to another repo (RULES.md section 5, R26, R27).
 
 Run it FROM the app repo (it writes only under --repo, the current directory by default):

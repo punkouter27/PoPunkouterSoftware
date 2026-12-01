@@ -213,33 +213,33 @@ public class GlobalStationUiTestsA : IAsyncLifetime
     [LiveAppFact]
     public async Task GlobalStationUiTestsA_Group01()
     {
-        await Fleet_ShowsAlertsKpisFeedAndUncommittedFiles("desktop", 1440, 1000, false);
+        await Step.RunAsync("Fleet_ShowsAlertsKpisFeedAndUncommittedFiles", () => Fleet_ShowsAlertsKpisFeedAndUncommittedFiles("desktop", 1440, 1000, false));
         _actions.Clear();
-        await Fleet_ShowsAlertsKpisFeedAndUncommittedFiles("mobile", 390, 844, true);
+        await Step.RunAsync("Fleet_ShowsAlertsKpisFeedAndUncommittedFiles", () => Fleet_ShowsAlertsKpisFeedAndUncommittedFiles("mobile", 390, 844, true));
         _actions.Clear();
-        await Fleet_CopyFallback_UsesTheWorkspacePathWhenTheHelperIsConnected();
+        await Step.RunAsync("Fleet_CopyFallback_UsesTheWorkspacePathWhenTheHelperIsConnected", () => Fleet_CopyFallback_UsesTheWorkspacePathWhenTheHelperIsConnected());
         _actions.Clear();
-        await Briefing_ShowsEverySectionOfTheOldMorningBriefing("desktop", 1440, 1000, false);
+        await Step.RunAsync("Briefing_ShowsEverySectionOfTheOldMorningBriefing", () => Briefing_ShowsEverySectionOfTheOldMorningBriefing("desktop", 1440, 1000, false));
         _actions.Clear();
-        await Briefing_ShowsEverySectionOfTheOldMorningBriefing("mobile", 390, 844, true);
+        await Step.RunAsync("Briefing_ShowsEverySectionOfTheOldMorningBriefing", () => Briefing_ShowsEverySectionOfTheOldMorningBriefing("mobile", 390, 844, true));
     }
 
     [LiveAppFact]
     public async Task GlobalStationUiTestsA_Group02()
     {
-        await Disk_DrawsStackedBarsTrendAndFiltersHeavyFolders("desktop", 1440, 1000, false);
+        await Step.RunAsync("Disk_DrawsStackedBarsTrendAndFiltersHeavyFolders", () => Disk_DrawsStackedBarsTrendAndFiltersHeavyFolders("desktop", 1440, 1000, false));
         _actions.Clear();
-        await Disk_DrawsStackedBarsTrendAndFiltersHeavyFolders("mobile", 390, 844, true);
+        await Step.RunAsync("Disk_DrawsStackedBarsTrendAndFiltersHeavyFolders", () => Disk_DrawsStackedBarsTrendAndFiltersHeavyFolders("mobile", 390, 844, true));
         _actions.Clear();
-        await Disk_CopyCommand_PutsAFullPathCommandOnTheClipboardAndDeletesNothing();
+        await Step.RunAsync("Disk_CopyCommand_PutsAFullPathCommandOnTheClipboardAndDeletesNothing", () => Disk_CopyCommand_PutsAFullPathCommandOnTheClipboardAndDeletesNothing());
     }
 
     [LiveAppFact]
     public async Task GlobalStationUiTestsA_Group03()
     {
-        await Lessons_TagsFilterTogether_AndSourcesLinkToGitHub();
+        await Step.RunAsync("Lessons_TagsFilterTogether_AndSourcesLinkToGitHub", () => Lessons_TagsFilterTogether_AndSourcesLinkToGitHub());
         _actions.Clear();
-        await Lessons_HashPrefillsRepoAndSearch();
+        await Step.RunAsync("Lessons_HashPrefillsRepoAndSearch", () => Lessons_HashPrefillsRepoAndSearch());
     }
 
 }

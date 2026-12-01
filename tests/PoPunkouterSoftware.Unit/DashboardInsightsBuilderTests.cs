@@ -137,11 +137,11 @@ public class ScanDeltaTests
     [Fact]
     public void ScanDeltaTests_Group01()
     {
-        NoPriorScan_ReportsBaselineRatherThanNoChanges();
-        CurrentScansOwnHistoryRow_IsNotDiffedAgainstItself();
-        ServiceGoingDown_IsWorse_AndRecoveryIsBetter();
-        MeaningfulCostRise_IsReportedAsWorse();
-        ExcludedServices_NeverAppearInTheChangeList();
+        Step.Run("NoPriorScan_ReportsBaselineRatherThanNoChanges", () => NoPriorScan_ReportsBaselineRatherThanNoChanges());
+        Step.Run("CurrentScansOwnHistoryRow_IsNotDiffedAgainstItself", () => CurrentScansOwnHistoryRow_IsNotDiffedAgainstItself());
+        Step.Run("ServiceGoingDown_IsWorse_AndRecoveryIsBetter", () => ServiceGoingDown_IsWorse_AndRecoveryIsBetter());
+        Step.Run("MeaningfulCostRise_IsReportedAsWorse", () => MeaningfulCostRise_IsReportedAsWorse());
+        Step.Run("ExcludedServices_NeverAppearInTheChangeList", () => ExcludedServices_NeverAppearInTheChangeList());
     }
 
 }
@@ -195,11 +195,11 @@ public class CostForecastTests
     [Fact]
     public void CostForecastTests_Group01()
     {
-        NoBudgetConfigured_StillCarriesTheProjectionButNoVerdict();
-        VerdictBands(20, 40, CostVerdict.Under);
-        VerdictBands(32, 40, CostVerdict.Near);
-        VerdictBands(41, 40, CostVerdict.Over);
-        ProjectionDelta_ComparesAgainstThePreviousScan();
+        Step.Run("NoBudgetConfigured_StillCarriesTheProjectionButNoVerdict", () => NoBudgetConfigured_StillCarriesTheProjectionButNoVerdict());
+        Step.Run("VerdictBands", () => VerdictBands(20, 40, CostVerdict.Under));
+        Step.Run("VerdictBands", () => VerdictBands(32, 40, CostVerdict.Near));
+        Step.Run("VerdictBands", () => VerdictBands(41, 40, CostVerdict.Over));
+        Step.Run("ProjectionDelta_ComparesAgainstThePreviousScan", () => ProjectionDelta_ComparesAgainstThePreviousScan());
     }
 
 }
@@ -412,14 +412,14 @@ public class UptimeHeatmapTests
     [Fact]
     public void UptimeHeatmapTests_Group01()
     {
-        WindowIsOneCellPerDayIncludingDaysWithNoScan_WithDeployDaysMarked();
-        SeveralScansInOneDay_TakeTheWorstState();
-        DaysWithNoScan_AreExcludedFromThePercentageRatherThanCountedHealthy();
-        PercentageCountsScansNotDays_SoOneBadScanIsNotAWholeDayOfDowntime();
-        RowsSortWorstUptimeFirst();
-        ExcludedServices_AreNotGraphed();
-        PingSamples_FillDaysNoScanCovered();
-        AScanFindingItDown_IsNotErasedByLaterHealthyPings();
+        Step.Run("WindowIsOneCellPerDayIncludingDaysWithNoScan_WithDeployDaysMarked", () => WindowIsOneCellPerDayIncludingDaysWithNoScan_WithDeployDaysMarked());
+        Step.Run("SeveralScansInOneDay_TakeTheWorstState", () => SeveralScansInOneDay_TakeTheWorstState());
+        Step.Run("DaysWithNoScan_AreExcludedFromThePercentageRatherThanCountedHealthy", () => DaysWithNoScan_AreExcludedFromThePercentageRatherThanCountedHealthy());
+        Step.Run("PercentageCountsScansNotDays_SoOneBadScanIsNotAWholeDayOfDowntime", () => PercentageCountsScansNotDays_SoOneBadScanIsNotAWholeDayOfDowntime());
+        Step.Run("RowsSortWorstUptimeFirst", () => RowsSortWorstUptimeFirst());
+        Step.Run("ExcludedServices_AreNotGraphed", () => ExcludedServices_AreNotGraphed());
+        Step.Run("PingSamples_FillDaysNoScanCovered", () => PingSamples_FillDaysNoScanCovered());
+        Step.Run("AScanFindingItDown_IsNotErasedByLaterHealthyPings", () => AScanFindingItDown_IsNotErasedByLaterHealthyPings());
     }
 
 }
@@ -462,8 +462,8 @@ public class UptimeSampleRowKeyTests
     [Fact]
     public void UptimeSampleRowKeyTests_Group01()
     {
-        RowKeyIsDatePrefixed_SoLexicalRangeQueriesAreDateRanges();
-        RowKeyAvoidsCharactersTableStorageForbids();
+        Step.Run("RowKeyIsDatePrefixed_SoLexicalRangeQueriesAreDateRanges", () => RowKeyIsDatePrefixed_SoLexicalRangeQueriesAreDateRanges());
+        Step.Run("RowKeyAvoidsCharactersTableStorageForbids", () => RowKeyAvoidsCharactersTableStorageForbids());
     }
 
 }

@@ -35,7 +35,7 @@
 
     @if (_output is not null)
     {
-        <pre class="global-code global-output" role="status" aria-live="polite"><code>@_output</code></pre>
+        <pre class="global-code global-output" tabindex="0" role="status" aria-live="polite"><code>@_output</code></pre>
     }
 
     @if (_loading)
@@ -131,7 +131,7 @@
                             </div>
                             @if (job.Command is { Length: > 0 })
                             {
-                                <pre class="global-code"><code>@(job.Cwd)&gt; @job.Command</code></pre>
+                                <pre class="global-code" tabindex="0" aria-label="Job command"><code>@(job.Cwd)&gt; @job.Command</code></pre>
                             }
                             <div class="meta">
                                 @(job.SelfLimiting ? "Stops itself when its hours run out" : "Stopped by the runner at the time limit")
@@ -207,7 +207,7 @@
                                 </div>
                                 @if (job.Command is { Length: > 0 })
                                 {
-                                    <pre class="global-code"><code>@(job.Cwd)$ @job.Command</code></pre>
+                                    <pre class="global-code" tabindex="0" aria-label="Job command"><code>@(job.Cwd)$ @job.Command</code></pre>
                                 }
                                 <div class="global-actions">
                                     <label class="global-field">Hours
@@ -340,7 +340,7 @@
                         </div>
                         @if (_plan.Jobs.Count > 0)
                         {
-                            <pre class="global-code queue-json"><code>@QueueJsonText</code></pre>
+                            <pre class="global-code queue-json" tabindex="0" aria-label="Queue file"><code>@QueueJsonText</code></pre>
                         }
                     </details>
                 </section>
@@ -388,7 +388,7 @@
                             {
                                 <details>
                                     <summary class="global-note">Last lines of queue.log (still running, or stopped early)</summary>
-                                    <pre class="global-code"><code>@string.Join("\n", run.Log)</code></pre>
+                                    <pre class="global-code" tabindex="0" aria-label="Run log"><code>@string.Join("\n", run.Log)</code></pre>
                                 </details>
                             }
                         </section>

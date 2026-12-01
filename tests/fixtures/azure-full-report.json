@@ -1,0 +1,4304 @@
+{
+  "generatedAt": "2026-11-23T19:03:47.3036566Z",
+  "subscription": {
+    "name": "name-001"
+  },
+  "webServices": {
+    "total": 20,
+    "byStatus": {
+      "active": 19,
+      "broken": 1,
+      "other": 0
+    },
+    "services": [
+      {
+        "name": "name-002",
+        "friendlyName": "name-003",
+        "resourceGroup": "name-003",
+        "resourceType": "Microsoft.Web/sites",
+        "kind": "app",
+        "url": "https://name-002.azurewebsites.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/name-003/providers/Microsoft.Web/sites/name-002",
+        "appServicePlan": "name-004",
+        "appServicePlanSku": "F1",
+        "connectivity": {
+          "success": true,
+          "responseTime": 4794,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": {
+          "requests": 14087,
+          "http5xx": 3,
+          "averageResponseTime": 3.3
+        },
+        "freeTierCheck": {
+          "isOnFreeTier": false,
+          "isOnPaidTier": false,
+          "canGoFree": true
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-23T18:36:15Z",
+          "conclusion": "success",
+          "sha": "97d791a7308499603f7936ca5d837a4894c8977e",
+          "url": "https://github.com/name-005/name-003/actions/runs/45239492828"
+        },
+        "openSecurityAlerts": null,
+        "region": "westus2",
+        "contentCheck": null,
+        "packages": {
+          "checked": 33,
+          "outdated": [
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture."
+          ],
+          "vulnerable": []
+        }
+      },
+      {
+        "name": "app-5ln5hfdrvof5u-f1win2",
+        "friendlyName": "PoMiniGames",
+        "resourceGroup": "PoMiniGames",
+        "resourceType": "Microsoft.Web/sites",
+        "kind": "app",
+        "url": "https://app-5ln5hfdrvof5u-f1win2.azurewebsites.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoMiniGames/providers/Microsoft.Web/sites/app-5ln5hfdrvof5u-f1win2",
+        "appServicePlan": "name-006",
+        "appServicePlanSku": "F1",
+        "connectivity": {
+          "success": true,
+          "responseTime": 1113,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": {
+          "requests": 40893,
+          "http5xx": 14,
+          "averageResponseTime": 0.9
+        },
+        "freeTierCheck": {
+          "isOnFreeTier": false,
+          "isOnPaidTier": false,
+          "canGoFree": true
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-23T18:59:25Z",
+          "conclusion": "success",
+          "sha": "4a647a661bcca345e32e66b82b0f1fd0b70247d4",
+          "url": "https://github.com/name-005/PoMiniGames/actions/runs/45243028244"
+        },
+        "openSecurityAlerts": null,
+        "region": "westus2",
+        "contentCheck": {
+          "expect": "<title>PoMiniGames</title>",
+          "found": true,
+          "error": null
+        },
+        "packages": {
+          "checked": 47,
+          "outdated": [
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture."
+          ],
+          "vulnerable": []
+        }
+      },
+      {
+        "name": "app-polocalcompare-win2",
+        "friendlyName": "PoLocalCompare",
+        "resourceGroup": "PoLocalCompare",
+        "resourceType": "Microsoft.Web/sites",
+        "kind": "app",
+        "url": "https://app-polocalcompare-win2.azurewebsites.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoLocalCompare/providers/Microsoft.Web/sites/app-polocalcompare-win2",
+        "appServicePlan": "name-007",
+        "appServicePlanSku": "F1",
+        "connectivity": {
+          "success": true,
+          "responseTime": 5743,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": {
+          "requests": 21050,
+          "http5xx": 0,
+          "averageResponseTime": 0.9
+        },
+        "freeTierCheck": {
+          "isOnFreeTier": false,
+          "isOnPaidTier": false,
+          "canGoFree": true
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-21T22:42:17Z",
+          "conclusion": "success",
+          "sha": "c8d95dca7bcd0c29c758ba8c6c2708e77d7296db",
+          "url": "https://github.com/name-005/PoLocalCompare/actions/runs/44957717032"
+        },
+        "openSecurityAlerts": null,
+        "region": "westus2",
+        "contentCheck": {
+          "expect": "<title>PoLocalCompare</title>",
+          "found": true,
+          "error": null
+        },
+        "packages": {
+          "checked": 22,
+          "outdated": [
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture."
+          ],
+          "vulnerable": []
+        }
+      },
+      {
+        "name": "potraffic-api-win2",
+        "friendlyName": "PoTraffic",
+        "resourceGroup": "PoTraffic",
+        "resourceType": "Microsoft.Web/sites",
+        "kind": "app",
+        "url": "https://potraffic-api-win2.azurewebsites.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoTraffic/providers/Microsoft.Web/sites/potraffic-api-win2",
+        "appServicePlan": "name-008",
+        "appServicePlanSku": "F1",
+        "connectivity": {
+          "success": true,
+          "responseTime": 6267,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": {
+          "requests": 12252,
+          "http5xx": 1,
+          "averageResponseTime": 0.4
+        },
+        "freeTierCheck": {
+          "isOnFreeTier": false,
+          "isOnPaidTier": false,
+          "canGoFree": true
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-22T03:42:32Z",
+          "conclusion": "success",
+          "sha": "e47fd9b8d900d39be9e3585e942baafbcccde960",
+          "url": "https://github.com/name-005/PoTraffic/actions/runs/44981618014"
+        },
+        "openSecurityAlerts": null,
+        "region": "westus2",
+        "contentCheck": {
+          "expect": "<title>PoTraffic</title>",
+          "found": true,
+          "error": null
+        },
+        "packages": {
+          "checked": 40,
+          "outdated": [
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture."
+          ],
+          "vulnerable": []
+        }
+      },
+      {
+        "name": "app-powatch-win2",
+        "friendlyName": "PoWatch",
+        "resourceGroup": "PoWatch",
+        "resourceType": "Microsoft.Web/sites",
+        "kind": "app",
+        "url": "https://app-powatch-win2.azurewebsites.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoWatch/providers/Microsoft.Web/sites/app-powatch-win2",
+        "appServicePlan": "name-009",
+        "appServicePlanSku": "F1",
+        "connectivity": {
+          "success": true,
+          "responseTime": 4293,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": {
+          "requests": 18991,
+          "http5xx": 0,
+          "averageResponseTime": 0.5
+        },
+        "freeTierCheck": {
+          "isOnFreeTier": false,
+          "isOnPaidTier": false,
+          "canGoFree": true
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-22T04:52:50Z",
+          "conclusion": "success",
+          "sha": "6e9c07dcf45af51fc68902d54bd5c6bf930f3ee1",
+          "url": "https://github.com/name-005/PoWatch/actions/runs/44986669519"
+        },
+        "openSecurityAlerts": null,
+        "region": "westus2",
+        "contentCheck": {
+          "expect": "<title>PoWatch</title>",
+          "found": true,
+          "error": null
+        },
+        "packages": {
+          "checked": 52,
+          "outdated": [
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture."
+          ],
+          "vulnerable": []
+        }
+      },
+      {
+        "name": "app-pofightjudge2",
+        "friendlyName": "PoFightJudge",
+        "resourceGroup": "PoFightJudge",
+        "resourceType": "Microsoft.Web/sites",
+        "kind": "app,linux",
+        "url": "https://app-pofightjudge2.azurewebsites.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoFightJudge/providers/Microsoft.Web/sites/app-pofightjudge2",
+        "appServicePlan": "name-010",
+        "appServicePlanSku": "F1",
+        "connectivity": {
+          "success": true,
+          "responseTime": 1133,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": {
+          "requests": 13585,
+          "http5xx": 3,
+          "averageResponseTime": 6.1
+        },
+        "freeTierCheck": {
+          "isOnFreeTier": false,
+          "isOnPaidTier": false,
+          "canGoFree": true
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-21T22:01:30Z",
+          "conclusion": "success",
+          "sha": "04ebcb5da621c1ccce92ae50f4cf1a7d45b869e0",
+          "url": "https://github.com/name-005/PoFightJudge/actions/runs/44954145517"
+        },
+        "openSecurityAlerts": null,
+        "region": "westus2",
+        "contentCheck": null,
+        "packages": {
+          "checked": 53,
+          "outdated": [
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture."
+          ],
+          "vulnerable": []
+        }
+      },
+      {
+        "name": "app-porepolinetracker2",
+        "friendlyName": "PoRepoLineTracker",
+        "resourceGroup": "PoRepoLineTracker",
+        "resourceType": "Microsoft.Web/sites",
+        "kind": "app,linux",
+        "url": "https://app-porepolinetracker2.azurewebsites.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoRepoLineTracker/providers/Microsoft.Web/sites/app-porepolinetracker2",
+        "appServicePlan": "name-011",
+        "appServicePlanSku": "F1",
+        "connectivity": {
+          "success": true,
+          "responseTime": 1188,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": {
+          "requests": 18566,
+          "http5xx": 21,
+          "averageResponseTime": 5.2
+        },
+        "freeTierCheck": {
+          "isOnFreeTier": false,
+          "isOnPaidTier": false,
+          "canGoFree": true
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-22T01:43:56Z",
+          "conclusion": "success",
+          "sha": "206ba71a6581a6a11dfc4e34653b9af4a6a07722",
+          "url": "https://github.com/name-005/PoRepoLineTracker/actions/runs/44972309715"
+        },
+        "openSecurityAlerts": null,
+        "region": "westus2",
+        "contentCheck": {
+          "expect": "<title>PoRepoLineTracker</title>",
+          "found": true,
+          "error": null
+        },
+        "packages": {
+          "checked": 43,
+          "outdated": [
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture."
+          ],
+          "vulnerable": []
+        }
+      },
+      {
+        "name": "app-pomode2",
+        "friendlyName": "PoMode",
+        "resourceGroup": "PoMode",
+        "resourceType": "Microsoft.Web/sites",
+        "kind": "app,linux",
+        "url": "https://app-pomode2.azurewebsites.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoMode/providers/Microsoft.Web/sites/app-pomode2",
+        "appServicePlan": "name-012",
+        "appServicePlanSku": "F1",
+        "connectivity": {
+          "success": true,
+          "responseTime": 1349,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": {
+          "requests": 16404,
+          "http5xx": 0,
+          "averageResponseTime": 2.4
+        },
+        "freeTierCheck": {
+          "isOnFreeTier": false,
+          "isOnPaidTier": false,
+          "canGoFree": true
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-21T23:13:35Z",
+          "conclusion": "success",
+          "sha": "b0556d2f537fe1311151ba2fd1ba424fcd3907c9",
+          "url": "https://github.com/name-005/PoMode/actions/runs/44960336795"
+        },
+        "openSecurityAlerts": null,
+        "region": "westus3",
+        "contentCheck": {
+          "expect": "<title>PoMode</title>",
+          "found": true,
+          "error": null
+        },
+        "packages": {
+          "checked": 34,
+          "outdated": [
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture."
+          ],
+          "vulnerable": []
+        }
+      },
+      {
+        "name": "app-poredomedia2",
+        "friendlyName": "PoRedoMedia",
+        "resourceGroup": "PoRedoMedia",
+        "resourceType": "Microsoft.Web/sites",
+        "kind": "app,linux",
+        "url": "https://app-poredomedia2.azurewebsites.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoRedoMedia/providers/Microsoft.Web/sites/app-poredomedia2",
+        "appServicePlan": "name-013",
+        "appServicePlanSku": "F1",
+        "connectivity": {
+          "success": true,
+          "responseTime": 1368,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": {
+          "requests": 15162,
+          "http5xx": 1,
+          "averageResponseTime": 2.8
+        },
+        "freeTierCheck": {
+          "isOnFreeTier": false,
+          "isOnPaidTier": false,
+          "canGoFree": true
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-22T00:54:41Z",
+          "conclusion": "success",
+          "sha": "4d03056432026266a655b6c3e486f9c09dffd695",
+          "url": "https://github.com/name-005/PoRedoMedia/actions/runs/44968336176"
+        },
+        "openSecurityAlerts": null,
+        "region": "westus3",
+        "contentCheck": null,
+        "packages": {
+          "checked": 33,
+          "outdated": [
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture."
+          ],
+          "vulnerable": []
+        }
+      },
+      {
+        "name": "app-poseereview2",
+        "friendlyName": "PoSeeReview",
+        "resourceGroup": "PoSeeReview",
+        "resourceType": "Microsoft.Web/sites",
+        "kind": "app,linux",
+        "url": "https://app-poseereview2.azurewebsites.net",
+        "httpStatus": "broken",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoSeeReview/providers/Microsoft.Web/sites/app-poseereview2",
+        "appServicePlan": "name-014",
+        "appServicePlanSku": "F1",
+        "connectivity": {
+          "success": false,
+          "responseTime": 871,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": {
+          "requests": 12131,
+          "http5xx": 14,
+          "averageResponseTime": 3
+        },
+        "freeTierCheck": {
+          "isOnFreeTier": false,
+          "isOnPaidTier": false,
+          "canGoFree": true
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-22T02:42:07Z",
+          "conclusion": "success",
+          "sha": "ee4a64d8f2a4acb788e923cdd19a33a79e8e0455",
+          "url": "https://github.com/name-005/PoSeeReview/actions/runs/44976970732"
+        },
+        "openSecurityAlerts": null,
+        "region": "westus3",
+        "contentCheck": null,
+        "packages": {
+          "checked": 40,
+          "outdated": [
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture."
+          ],
+          "vulnerable": []
+        }
+      },
+      {
+        "name": "posoccer",
+        "friendlyName": "PoSoccer",
+        "resourceGroup": "PoSoccer",
+        "resourceType": "Microsoft.Web/staticSites",
+        "kind": null,
+        "url": "https://ambitious-plant-09c70a10f.4.azurestaticapps.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoSoccer/providers/Microsoft.Web/staticSites/posoccer",
+        "appServicePlan": null,
+        "appServicePlanSku": null,
+        "connectivity": {
+          "success": true,
+          "responseTime": 1036,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": null,
+        "freeTierCheck": {
+          "isOnFreeTier": true,
+          "isOnPaidTier": false,
+          "canGoFree": false
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-23T02:48:24Z",
+          "conclusion": "success",
+          "sha": "5561ebea98d7ada2c34023a1fc6aa5c887d20f3e",
+          "url": "https://github.com/name-005/PoSoccer/actions/runs/45102250223"
+        },
+        "openSecurityAlerts": null,
+        "region": "eastus2",
+        "contentCheck": {
+          "expect": "<title>PoSoccer</title>",
+          "found": true,
+          "error": null
+        },
+        "packages": null
+      },
+      {
+        "name": "name-015",
+        "friendlyName": "PoSlapUnreal",
+        "resourceGroup": "PoSlapUnreal",
+        "resourceType": "Microsoft.Web/staticSites",
+        "kind": null,
+        "url": "https://ashy-plant-0f75ec30f.3.azurestaticapps.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoSlapUnreal/providers/Microsoft.Web/staticSites/name-015",
+        "appServicePlan": null,
+        "appServicePlanSku": null,
+        "connectivity": {
+          "success": true,
+          "responseTime": 1223,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": null,
+        "freeTierCheck": {
+          "isOnFreeTier": true,
+          "isOnPaidTier": false,
+          "canGoFree": false
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-23T02:50:54Z",
+          "conclusion": "success",
+          "sha": "43e44679079a982066a42fc625cd636dc473610a",
+          "url": "https://github.com/name-005/PoSlapUnreal/actions/runs/45102272885"
+        },
+        "openSecurityAlerts": null,
+        "region": "eastus2",
+        "contentCheck": {
+          "expect": "<title>PoSlap Arena</title>",
+          "found": true,
+          "error": null
+        },
+        "packages": null
+      },
+      {
+        "name": "name-016",
+        "friendlyName": "PoRobottrain",
+        "resourceGroup": "name-017",
+        "resourceType": "Microsoft.Web/staticSites",
+        "kind": null,
+        "url": "https://blue-sand-08c93620f.5.azurestaticapps.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/name-017/providers/Microsoft.Web/staticSites/name-016",
+        "appServicePlan": null,
+        "appServicePlanSku": null,
+        "connectivity": {
+          "success": true,
+          "responseTime": 596,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": null,
+        "freeTierCheck": {
+          "isOnFreeTier": true,
+          "isOnPaidTier": false,
+          "canGoFree": false
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-23T04:45:05Z",
+          "conclusion": "failure",
+          "sha": "4b8a403262bc347936a3d98290bc3829d7a297de",
+          "url": "https://github.com/name-005/PoRobotTrain/actions/runs/45113514139"
+        },
+        "openSecurityAlerts": null,
+        "region": "eastus2",
+        "contentCheck": {
+          "expect": "<title>PoRobotTrain</title>",
+          "found": true,
+          "error": null
+        },
+        "packages": {
+          "checked": 14,
+          "outdated": [
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture.",
+            "Sample text for the E2E fixture."
+          ],
+          "vulnerable": []
+        }
+      },
+      {
+        "name": "pobox",
+        "friendlyName": "PoBox",
+        "resourceGroup": "PoBox",
+        "resourceType": "Microsoft.Web/staticSites",
+        "kind": null,
+        "url": "https://gentle-mushroom-0d162090f.6.azurestaticapps.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoBox/providers/Microsoft.Web/staticSites/pobox",
+        "appServicePlan": null,
+        "appServicePlanSku": null,
+        "connectivity": {
+          "success": true,
+          "responseTime": 798,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": null,
+        "freeTierCheck": {
+          "isOnFreeTier": true,
+          "isOnPaidTier": false,
+          "canGoFree": false
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-23T18:57:19Z",
+          "conclusion": "success",
+          "sha": "9e9898a2f73b01ab6a58fe7daa4bce2952ef4041",
+          "url": "https://github.com/name-005/PoBox/actions/runs/45243696890"
+        },
+        "openSecurityAlerts": null,
+        "region": "eastus2",
+        "contentCheck": {
+          "expect": "<title>PoBox</title>",
+          "found": true,
+          "error": null
+        },
+        "packages": null
+      },
+      {
+        "name": "poolympic",
+        "friendlyName": "PoOlympic",
+        "resourceGroup": "PoOlympic",
+        "resourceType": "Microsoft.Web/staticSites",
+        "kind": null,
+        "url": "https://icy-field-055e0430f.6.azurestaticapps.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoOlympic/providers/Microsoft.Web/staticSites/poolympic",
+        "appServicePlan": null,
+        "appServicePlanSku": null,
+        "connectivity": {
+          "success": true,
+          "responseTime": 1130,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": null,
+        "freeTierCheck": {
+          "isOnFreeTier": true,
+          "isOnPaidTier": false,
+          "canGoFree": false
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-23T02:49:01Z",
+          "conclusion": "success",
+          "sha": "7b5738c1530b5a0a0c512d309538e75dd356fd86",
+          "url": "https://github.com/name-005/PoOlympic/actions/runs/45102244495"
+        },
+        "openSecurityAlerts": null,
+        "region": "eastus2",
+        "contentCheck": {
+          "expect": "<title>PoOlympics</title>",
+          "found": true,
+          "error": null
+        },
+        "packages": null
+      },
+      {
+        "name": "pobasketball",
+        "friendlyName": "PoBasketball",
+        "resourceGroup": "PoBasketball",
+        "resourceType": "Microsoft.Web/staticSites",
+        "kind": null,
+        "url": "https://lively-flower-0ec39e30f.8.azurestaticapps.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoBasketball/providers/Microsoft.Web/staticSites/pobasketball",
+        "appServicePlan": null,
+        "appServicePlanSku": null,
+        "connectivity": {
+          "success": true,
+          "responseTime": 1050,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": null,
+        "freeTierCheck": {
+          "isOnFreeTier": true,
+          "isOnPaidTier": false,
+          "canGoFree": false
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-23T02:49:37Z",
+          "conclusion": "success",
+          "sha": "7b1ff739d37505ce0f39ed279b166cea91504b53",
+          "url": "https://github.com/name-005/PoBasketball/actions/runs/45102257386"
+        },
+        "openSecurityAlerts": null,
+        "region": "eastus2",
+        "contentCheck": {
+          "expect": "<title>PoBasketball Replays</title>",
+          "found": false,
+          "error": null
+        },
+        "packages": null
+      },
+      {
+        "name": "name-018",
+        "friendlyName": "PoRaceunreal",
+        "resourceGroup": "name-017",
+        "resourceType": "Microsoft.Web/staticSites",
+        "kind": null,
+        "url": "https://nice-ground-0c8496e0f.4.azurestaticapps.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/name-017/providers/Microsoft.Web/staticSites/name-018",
+        "appServicePlan": null,
+        "appServicePlanSku": null,
+        "connectivity": {
+          "success": true,
+          "responseTime": 1137,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": null,
+        "freeTierCheck": {
+          "isOnFreeTier": true,
+          "isOnPaidTier": false,
+          "canGoFree": false
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-23T04:46:50Z",
+          "conclusion": "success",
+          "sha": "baecf0ac4ee072d868a6cd2ad0c7f1cd4478bd65",
+          "url": "https://github.com/name-005/PoRaceUnreal/actions/runs/45113560275"
+        },
+        "openSecurityAlerts": null,
+        "region": "eastus2",
+        "contentCheck": {
+          "expect": "<title>PoRace</title>",
+          "found": true,
+          "error": null
+        },
+        "packages": null
+      },
+      {
+        "name": "pofootball",
+        "friendlyName": "PoFootball",
+        "resourceGroup": "PoFootball",
+        "resourceType": "Microsoft.Web/staticSites",
+        "kind": null,
+        "url": "https://polite-coast-0ba40400f.4.azurestaticapps.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoFootball/providers/Microsoft.Web/staticSites/pofootball",
+        "appServicePlan": null,
+        "appServicePlanSku": null,
+        "connectivity": {
+          "success": true,
+          "responseTime": 894,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": null,
+        "freeTierCheck": {
+          "isOnFreeTier": true,
+          "isOnPaidTier": false,
+          "canGoFree": false
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-23T04:44:11Z",
+          "conclusion": "success",
+          "sha": "25f4e9d8d84c7b0354bf6c07ca75be93664f5c59",
+          "url": "https://github.com/name-005/PoFootball/actions/runs/45113584850"
+        },
+        "openSecurityAlerts": null,
+        "region": "eastus2",
+        "contentCheck": {
+          "expect": "<title>PoFootball</title>",
+          "found": true,
+          "error": null
+        },
+        "packages": null
+      },
+      {
+        "name": "posumo",
+        "friendlyName": "PoSumo",
+        "resourceGroup": "PoSumo",
+        "resourceType": "Microsoft.Web/staticSites",
+        "kind": null,
+        "url": "https://thankful-beach-0a07eb70f.2.azurestaticapps.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoSumo/providers/Microsoft.Web/staticSites/posumo",
+        "appServicePlan": null,
+        "appServicePlanSku": null,
+        "connectivity": {
+          "success": true,
+          "responseTime": 936,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": null,
+        "freeTierCheck": {
+          "isOnFreeTier": true,
+          "isOnPaidTier": false,
+          "canGoFree": false
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-23T02:50:39Z",
+          "conclusion": "success",
+          "sha": "e1b1f30e61bc003344babdc885e9710a5b90bc05",
+          "url": "https://github.com/name-005/PoSumo/actions/runs/45102253987"
+        },
+        "openSecurityAlerts": null,
+        "region": "eastus2",
+        "contentCheck": {
+          "expect": "<title>PoSumo</title>",
+          "found": true,
+          "error": null
+        },
+        "packages": null
+      },
+      {
+        "name": "pohillking",
+        "friendlyName": "PoHillKing",
+        "resourceGroup": "PoHillKing",
+        "resourceType": "Microsoft.Web/staticSites",
+        "kind": null,
+        "url": "https://white-bush-08dbace0f.4.azurestaticapps.net",
+        "httpStatus": "active",
+        "platformState": "Running",
+        "description": null,
+        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoHillKing/providers/Microsoft.Web/staticSites/pohillking",
+        "appServicePlan": null,
+        "appServicePlanSku": null,
+        "connectivity": {
+          "success": true,
+          "responseTime": 616,
+          "error": null,
+          "isAzureErrorPage": false
+        },
+        "metrics7Days": null,
+        "freeTierCheck": {
+          "isOnFreeTier": true,
+          "isOnPaidTier": false,
+          "canGoFree": false
+        },
+        "lastDeploy": {
+          "completedAt": "2026-11-23T17:33:23Z",
+          "conclusion": "success",
+          "sha": "cf6767ed256c931ad235e045b565142cc485394d",
+          "url": "https://github.com/name-005/PoHillKing/actions/runs/45228768486"
+        },
+        "openSecurityAlerts": null,
+        "region": "eastus2",
+        "contentCheck": {
+          "expect": "<title>PoHillKing</title>",
+          "found": true,
+          "error": null
+        },
+        "packages": null
+      }
+    ]
+  },
+  "cost": {
+    "totalCost30Days": 11.3588,
+    "totalFormatted": "$11.36",
+    "note": null,
+    "topCostDrivers": [
+      {
+        "name": "name-019",
+        "cost": 10.5596
+      },
+      {
+        "name": "name-020",
+        "cost": 0.2835
+      },
+      {
+        "name": "name-021",
+        "cost": 0.2759
+      },
+      {
+        "name": "name-022",
+        "cost": 0.168
+      },
+      {
+        "name": "name-023",
+        "cost": 0.0164
+      },
+      {
+        "name": "name-024",
+        "cost": 0.0161
+      },
+      {
+        "name": "name-025",
+        "cost": 0.0122
+      },
+      {
+        "name": "name-026",
+        "cost": 0.0071
+      },
+      {
+        "name": "name-027",
+        "cost": 0.0062
+      },
+      {
+        "name": "name-028",
+        "cost": 0.0061
+      },
+      {
+        "name": "name-029",
+        "cost": 0.002
+      },
+      {
+        "name": "name-030",
+        "cost": 0.0018
+      },
+      {
+        "name": "name-031",
+        "cost": 0.0014
+      },
+      {
+        "name": "name-032",
+        "cost": 0.0006
+      },
+      {
+        "name": "name-033",
+        "cost": 0.0004
+      },
+      {
+        "name": "name-034",
+        "cost": 0.0003
+      },
+      {
+        "name": "name-035",
+        "cost": 0.0003
+      },
+      {
+        "name": "name-036",
+        "cost": 0.0003
+      },
+      {
+        "name": "name-037",
+        "cost": 0.0002
+      },
+      {
+        "name": "name-038",
+        "cost": 0.0002
+      }
+    ],
+    "resourceGroups": [
+      {
+        "name": "name-017",
+        "total": 11.2992,
+        "daily": [
+          {
+            "date": "2026-10-26",
+            "cost": 0.1649
+          },
+          {
+            "date": "2026-10-27",
+            "cost": 1.252
+          },
+          {
+            "date": "2026-10-28",
+            "cost": 0.2652
+          },
+          {
+            "date": "2026-10-29",
+            "cost": 0.3425
+          },
+          {
+            "date": "2026-10-30",
+            "cost": 0.3489
+          },
+          {
+            "date": "2026-10-31",
+            "cost": 0.1573
+          },
+          {
+            "date": "2026-11-01",
+            "cost": 0.0072
+          },
+          {
+            "date": "2026-11-02",
+            "cost": 0.1594
+          },
+          {
+            "date": "2026-11-03",
+            "cost": 0.0199
+          },
+          {
+            "date": "2026-11-04",
+            "cost": 0.9905
+          },
+          {
+            "date": "2026-11-05",
+            "cost": 0.2881
+          },
+          {
+            "date": "2026-11-06",
+            "cost": 0.0776
+          },
+          {
+            "date": "2026-11-07",
+            "cost": 0.4822
+          },
+          {
+            "date": "2026-11-08",
+            "cost": 0.6795
+          },
+          {
+            "date": "2026-11-09",
+            "cost": 0.1095
+          },
+          {
+            "date": "2026-11-10",
+            "cost": 0.3325
+          },
+          {
+            "date": "2026-11-11",
+            "cost": 0.0118
+          },
+          {
+            "date": "2026-11-12",
+            "cost": 0.4815
+          },
+          {
+            "date": "2026-11-13",
+            "cost": 0.0091
+          },
+          {
+            "date": "2026-11-14",
+            "cost": 0.6772
+          },
+          {
+            "date": "2026-11-15",
+            "cost": 0.0045
+          },
+          {
+            "date": "2026-11-16",
+            "cost": 1.2546
+          },
+          {
+            "date": "2026-11-17",
+            "cost": 0.3834
+          },
+          {
+            "date": "2026-11-18",
+            "cost": 0.0536
+          },
+          {
+            "date": "2026-11-19",
+            "cost": 1.3518
+          },
+          {
+            "date": "2026-11-20",
+            "cost": 0.7419
+          },
+          {
+            "date": "2026-11-21",
+            "cost": 0.6469
+          },
+          {
+            "date": "2026-11-22",
+            "cost": 0.003
+          },
+          {
+            "date": "2026-11-23",
+            "cost": 0.0027
+          }
+        ]
+      },
+      {
+        "name": "poseereview",
+        "total": 0.0169,
+        "daily": [
+          {
+            "date": "2026-10-26",
+            "cost": 0.0163
+          },
+          {
+            "date": "2026-10-28",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-29",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-30",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-31",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-01",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-02",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-03",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-04",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-05",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-06",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-07",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-08",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-09",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-10",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-11",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-12",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-13",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-14",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-15",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-16",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-17",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-18",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-19",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-20",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-21",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-22",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-23",
+            "cost": 0
+          }
+        ]
+      },
+      {
+        "name": "powatch",
+        "total": 0.0164,
+        "daily": [
+          {
+            "date": "2026-10-26",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-10-27",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-10-28",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-10-29",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-10-30",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-10-31",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-01",
+            "cost": 0.0029
+          },
+          {
+            "date": "2026-11-02",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-03",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-04",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-05",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-06",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-07",
+            "cost": 0.006
+          },
+          {
+            "date": "2026-11-08",
+            "cost": 0.0038
+          },
+          {
+            "date": "2026-11-09",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-10",
+            "cost": 0.0005
+          },
+          {
+            "date": "2026-11-11",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-12",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-13",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-14",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-15",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-16",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-17",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-18",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-19",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-20",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-21",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-22",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-23",
+            "cost": 0.0001
+          }
+        ]
+      },
+      {
+        "name": "potraffic",
+        "total": 0.0075,
+        "daily": [
+          {
+            "date": "2026-10-26",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-10-27",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-10-28",
+            "cost": 0.0012
+          },
+          {
+            "date": "2026-10-29",
+            "cost": 0.0005
+          },
+          {
+            "date": "2026-10-30",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-31",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-01",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-02",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-03",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-04",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-05",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-06",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-07",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-08",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-09",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-10",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-11",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-12",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-13",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-14",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-15",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-16",
+            "cost": 0.0006
+          },
+          {
+            "date": "2026-11-17",
+            "cost": 0.0004
+          },
+          {
+            "date": "2026-11-18",
+            "cost": 0.0009
+          },
+          {
+            "date": "2026-11-19",
+            "cost": 0.0005
+          },
+          {
+            "date": "2026-11-20",
+            "cost": 0.0005
+          },
+          {
+            "date": "2026-11-21",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-22",
+            "cost": 0.0004
+          },
+          {
+            "date": "2026-11-23",
+            "cost": 0.0001
+          }
+        ]
+      },
+      {
+        "name": "name-003",
+        "total": 0.0071,
+        "daily": [
+          {
+            "date": "2026-10-26",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-10-27",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-10-28",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-10-29",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-10-30",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-10-31",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-01",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-02",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-03",
+            "cost": 0.0004
+          },
+          {
+            "date": "2026-11-04",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-05",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-06",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-07",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-08",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-09",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-10",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-11",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-12",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-13",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-14",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-15",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-16",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-17",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-18",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-19",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-20",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-21",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-22",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-23",
+            "cost": 0
+          }
+        ]
+      },
+      {
+        "name": "poredomedia",
+        "total": 0.0061,
+        "daily": [
+          {
+            "date": "2026-10-26",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-27",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-28",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-29",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-30",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-31",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-01",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-02",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-03",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-04",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-05",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-06",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-07",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-08",
+            "cost": 0.0005
+          },
+          {
+            "date": "2026-11-09",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-10",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-11",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-12",
+            "cost": 0.0004
+          },
+          {
+            "date": "2026-11-13",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-14",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-15",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-16",
+            "cost": 0.0008
+          },
+          {
+            "date": "2026-11-17",
+            "cost": 0.0006
+          },
+          {
+            "date": "2026-11-18",
+            "cost": 0.001
+          },
+          {
+            "date": "2026-11-19",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-20",
+            "cost": 0.0004
+          },
+          {
+            "date": "2026-11-21",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-22",
+            "cost": 0.0003
+          },
+          {
+            "date": "2026-11-23",
+            "cost": 0.0004
+          }
+        ]
+      },
+      {
+        "name": "porepolinetracker",
+        "total": 0.0038,
+        "daily": [
+          {
+            "date": "2026-10-26",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-10-27",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-10-28",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-10-29",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-10-30",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-10-31",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-01",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-02",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-03",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-04",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-05",
+            "cost": 0.0006
+          },
+          {
+            "date": "2026-11-06",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-07",
+            "cost": 0.0004
+          },
+          {
+            "date": "2026-11-08",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-09",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-10",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-11",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-12",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-13",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-14",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-15",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-16",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-17",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-18",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-19",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-20",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-11-21",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-22",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-23",
+            "cost": 0
+          }
+        ]
+      },
+      {
+        "name": "pofightjudge",
+        "total": 0.0006,
+        "daily": [
+          {
+            "date": "2026-10-26",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-10-27",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-28",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-29",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-01",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-02",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-05",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-07",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-08",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-10",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-11",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-12",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-13",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-16",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-17",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-18",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-19",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-20",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-21",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-23",
+            "cost": 0
+          }
+        ]
+      },
+      {
+        "name": "polocalcompare",
+        "total": 0.0006,
+        "daily": [
+          {
+            "date": "2026-10-26",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-27",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-28",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-29",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-30",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-31",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-01",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-02",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-03",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-04",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-05",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-06",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-07",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-08",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-09",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-10",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-11",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-12",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-13",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-14",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-15",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-16",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-17",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-18",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-19",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-20",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-21",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-11-22",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-23",
+            "cost": 0
+          }
+        ]
+      },
+      {
+        "name": "pominigames",
+        "total": 0.0003,
+        "daily": [
+          {
+            "date": "2026-10-26",
+            "cost": 0.0001
+          },
+          {
+            "date": "2026-10-27",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-28",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-29",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-30",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-31",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-01",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-02",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-03",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-04",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-05",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-06",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-07",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-08",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-09",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-10",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-11",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-12",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-13",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-14",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-15",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-16",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-17",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-18",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-19",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-20",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-21",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-22",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-23",
+            "cost": 0
+          }
+        ]
+      },
+      {
+        "name": "name-039",
+        "total": 0.0002,
+        "daily": [
+          {
+            "date": "2026-10-26",
+            "cost": 0.0002
+          },
+          {
+            "date": "2026-10-27",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-28",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-29",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-30",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-31",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-01",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-02",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-03",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-04",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-05",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-06",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-07",
+            "cost": 0
+          }
+        ]
+      },
+      {
+        "name": "pomode",
+        "total": 0.0001,
+        "daily": [
+          {
+            "date": "2026-10-26",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-27",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-28",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-29",
+            "cost": 0
+          },
+          {
+            "date": "2026-10-30",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-07",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-10",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-16",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-17",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-18",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-19",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-20",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-21",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-22",
+            "cost": 0
+          }
+        ]
+      },
+      {
+        "name": "pobox",
+        "total": 0,
+        "daily": [
+          {
+            "date": "2026-10-30",
+            "cost": 0
+          },
+          {
+            "date": "2026-11-20",
+            "cost": 0
+          }
+        ]
+      }
+    ]
+  },
+  "allResourceSummary": {
+    "total": 51,
+    "byType": {
+      "staticSites": 10,
+      "storageAccounts": 10,
+      "serverFarms": 10,
+      "sites": 10,
+      "workspaces": 1,
+      "components": 1,
+      "userAssignedIdentities": 1,
+      "vaults": 1,
+      "accounts": 1,
+      "actiongroups": 2,
+      "smartDetectorAlertRules": 1,
+      "workbooks": 1,
+      "metricalerts": 2
+    },
+    "resourcesByType": {
+      "staticSites": [
+        {
+          "name": "pobasketball",
+          "resourceGroup": "PoBasketball",
+          "location": "eastus2",
+          "sku": "Free",
+          "type": "Microsoft.Web/staticSites"
+        },
+        {
+          "name": "pobox",
+          "resourceGroup": "PoBox",
+          "location": "eastus2",
+          "sku": "Free",
+          "type": "Microsoft.Web/staticSites"
+        },
+        {
+          "name": "pofootball",
+          "resourceGroup": "PoFootball",
+          "location": "eastus2",
+          "sku": "Free",
+          "type": "Microsoft.Web/staticSites"
+        },
+        {
+          "name": "pohillking",
+          "resourceGroup": "PoHillKing",
+          "location": "eastus2",
+          "sku": "Free",
+          "type": "Microsoft.Web/staticSites"
+        },
+        {
+          "name": "poolympic",
+          "resourceGroup": "PoOlympic",
+          "location": "eastus2",
+          "sku": "Free",
+          "type": "Microsoft.Web/staticSites"
+        },
+        {
+          "name": "name-015",
+          "resourceGroup": "PoSlapUnreal",
+          "location": "eastus2",
+          "sku": "Free",
+          "type": "Microsoft.Web/staticSites"
+        },
+        {
+          "name": "posoccer",
+          "resourceGroup": "PoSoccer",
+          "location": "eastus2",
+          "sku": "Free",
+          "type": "Microsoft.Web/staticSites"
+        },
+        {
+          "name": "posumo",
+          "resourceGroup": "PoSumo",
+          "location": "eastus2",
+          "sku": "Free",
+          "type": "Microsoft.Web/staticSites"
+        },
+        {
+          "name": "name-018",
+          "resourceGroup": "name-017",
+          "location": "eastus2",
+          "sku": "Free",
+          "type": "Microsoft.Web/staticSites"
+        },
+        {
+          "name": "name-016",
+          "resourceGroup": "name-017",
+          "location": "eastus2",
+          "sku": "Free",
+          "type": "Microsoft.Web/staticSites"
+        }
+      ],
+      "storageAccounts": [
+        {
+          "name": "name-040",
+          "resourceGroup": "PoLocalCompare",
+          "location": "westus2",
+          "sku": "Standard_LRS",
+          "type": "Microsoft.Storage/storageAccounts"
+        },
+        {
+          "name": "name-041",
+          "resourceGroup": "PoTraffic",
+          "location": "eastus",
+          "sku": "Standard_LRS",
+          "type": "Microsoft.Storage/storageAccounts"
+        },
+        {
+          "name": "name-042",
+          "resourceGroup": "PoWatch",
+          "location": "westus2",
+          "sku": "Standard_LRS",
+          "type": "Microsoft.Storage/storageAccounts"
+        },
+        {
+          "name": "name-043",
+          "resourceGroup": "PoMiniGames",
+          "location": "westus2",
+          "sku": "Standard_LRS",
+          "type": "Microsoft.Storage/storageAccounts"
+        },
+        {
+          "name": "name-044",
+          "resourceGroup": "PoFightJudge",
+          "location": "eastus2",
+          "sku": "Standard_LRS",
+          "type": "Microsoft.Storage/storageAccounts"
+        },
+        {
+          "name": "name-045",
+          "resourceGroup": "PoMode",
+          "location": "eastus2",
+          "sku": "Standard_LRS",
+          "type": "Microsoft.Storage/storageAccounts"
+        },
+        {
+          "name": "name-046",
+          "resourceGroup": "name-003",
+          "location": "westus2",
+          "sku": "Standard_LRS",
+          "type": "Microsoft.Storage/storageAccounts"
+        },
+        {
+          "name": "name-047",
+          "resourceGroup": "PoRedoMedia",
+          "location": "westus3",
+          "sku": "Standard_LRS",
+          "type": "Microsoft.Storage/storageAccounts"
+        },
+        {
+          "name": "name-048",
+          "resourceGroup": "PoRepoLineTracker",
+          "location": "eastus2",
+          "sku": "Standard_LRS",
+          "type": "Microsoft.Storage/storageAccounts"
+        },
+        {
+          "name": "name-049",
+          "resourceGroup": "PoSeeReview",
+          "location": "eastus2",
+          "sku": "Standard_LRS",
+          "type": "Microsoft.Storage/storageAccounts"
+        }
+      ],
+      "serverFarms": [
+        {
+          "name": "name-010",
+          "resourceGroup": "PoFightJudge",
+          "location": "westus2",
+          "sku": "F1",
+          "type": "Microsoft.Web/serverFarms"
+        },
+        {
+          "name": "name-007",
+          "resourceGroup": "PoLocalCompare",
+          "location": "westus2",
+          "sku": "F1",
+          "type": "Microsoft.Web/serverFarms"
+        },
+        {
+          "name": "name-006",
+          "resourceGroup": "PoMiniGames",
+          "location": "westus2",
+          "sku": "F1",
+          "type": "Microsoft.Web/serverFarms"
+        },
+        {
+          "name": "name-012",
+          "resourceGroup": "PoMode",
+          "location": "westus3",
+          "sku": "F1",
+          "type": "Microsoft.Web/serverFarms"
+        },
+        {
+          "name": "name-004",
+          "resourceGroup": "name-003",
+          "location": "westus2",
+          "sku": "F1",
+          "type": "Microsoft.Web/serverFarms"
+        },
+        {
+          "name": "name-013",
+          "resourceGroup": "PoRedoMedia",
+          "location": "westus3",
+          "sku": "F1",
+          "type": "Microsoft.Web/serverFarms"
+        },
+        {
+          "name": "name-011",
+          "resourceGroup": "PoRepoLineTracker",
+          "location": "westus2",
+          "sku": "F1",
+          "type": "Microsoft.Web/serverFarms"
+        },
+        {
+          "name": "name-014",
+          "resourceGroup": "PoSeeReview",
+          "location": "westus3",
+          "sku": "F1",
+          "type": "Microsoft.Web/serverFarms"
+        },
+        {
+          "name": "name-008",
+          "resourceGroup": "PoTraffic",
+          "location": "westus2",
+          "sku": "F1",
+          "type": "Microsoft.Web/serverFarms"
+        },
+        {
+          "name": "name-009",
+          "resourceGroup": "PoWatch",
+          "location": "westus2",
+          "sku": "F1",
+          "type": "Microsoft.Web/serverFarms"
+        }
+      ],
+      "sites": [
+        {
+          "name": "app-5ln5hfdrvof5u-f1win2",
+          "resourceGroup": "PoMiniGames",
+          "location": "westus2",
+          "sku": null,
+          "type": "Microsoft.Web/sites"
+        },
+        {
+          "name": "app-pofightjudge2",
+          "resourceGroup": "PoFightJudge",
+          "location": "westus2",
+          "sku": null,
+          "type": "Microsoft.Web/sites"
+        },
+        {
+          "name": "app-polocalcompare-win2",
+          "resourceGroup": "PoLocalCompare",
+          "location": "westus2",
+          "sku": null,
+          "type": "Microsoft.Web/sites"
+        },
+        {
+          "name": "app-pomode2",
+          "resourceGroup": "PoMode",
+          "location": "westus3",
+          "sku": null,
+          "type": "Microsoft.Web/sites"
+        },
+        {
+          "name": "name-002",
+          "resourceGroup": "name-003",
+          "location": "westus2",
+          "sku": null,
+          "type": "Microsoft.Web/sites"
+        },
+        {
+          "name": "app-poredomedia2",
+          "resourceGroup": "PoRedoMedia",
+          "location": "westus3",
+          "sku": null,
+          "type": "Microsoft.Web/sites"
+        },
+        {
+          "name": "app-porepolinetracker2",
+          "resourceGroup": "PoRepoLineTracker",
+          "location": "westus2",
+          "sku": null,
+          "type": "Microsoft.Web/sites"
+        },
+        {
+          "name": "app-poseereview2",
+          "resourceGroup": "PoSeeReview",
+          "location": "westus3",
+          "sku": null,
+          "type": "Microsoft.Web/sites"
+        },
+        {
+          "name": "app-powatch-win2",
+          "resourceGroup": "PoWatch",
+          "location": "westus2",
+          "sku": null,
+          "type": "Microsoft.Web/sites"
+        },
+        {
+          "name": "potraffic-api-win2",
+          "resourceGroup": "PoTraffic",
+          "location": "westus2",
+          "sku": null,
+          "type": "Microsoft.Web/sites"
+        }
+      ],
+      "workspaces": [
+        {
+          "name": "name-050",
+          "resourceGroup": "name-017",
+          "location": "eastus2",
+          "sku": null,
+          "type": "Microsoft.OperationalInsights/workspaces"
+        }
+      ],
+      "components": [
+        {
+          "name": "name-051",
+          "resourceGroup": "name-017",
+          "location": "eastus2",
+          "sku": null,
+          "type": "Microsoft.Insights/components"
+        }
+      ],
+      "userAssignedIdentities": [
+        {
+          "name": "name-052",
+          "resourceGroup": "name-017",
+          "location": "eastus",
+          "sku": null,
+          "type": "Microsoft.ManagedIdentity/userAssignedIdentities"
+        }
+      ],
+      "vaults": [
+        {
+          "name": "name-053",
+          "resourceGroup": "name-017",
+          "location": "eastus",
+          "sku": null,
+          "type": "Microsoft.KeyVault/vaults"
+        }
+      ],
+      "accounts": [
+        {
+          "name": "name-054",
+          "resourceGroup": "name-017",
+          "location": "eastus2",
+          "sku": "S0",
+          "type": "Microsoft.CognitiveServices/accounts"
+        }
+      ],
+      "actiongroups": [
+        {
+          "name": "name-055",
+          "resourceGroup": "PoWatch",
+          "location": "global",
+          "sku": null,
+          "type": "microsoft.insights/actiongroups"
+        },
+        {
+          "name": "name-056",
+          "resourceGroup": "name-017",
+          "location": "global",
+          "sku": null,
+          "type": "microsoft.insights/actiongroups"
+        }
+      ],
+      "smartDetectorAlertRules": [
+        {
+          "name": "name-057",
+          "resourceGroup": "name-017",
+          "location": "global",
+          "sku": null,
+          "type": "microsoft.alertsmanagement/smartDetectorAlertRules"
+        }
+      ],
+      "workbooks": [
+        {
+          "name": "8802cd3a-b071-bd27-d125-eeb29e968509",
+          "resourceGroup": "name-017",
+          "location": "eastus2",
+          "sku": null,
+          "type": "microsoft.insights/workbooks"
+        }
+      ],
+      "metricalerts": [
+        {
+          "name": "name-058",
+          "resourceGroup": "PoWatch",
+          "location": "global",
+          "sku": null,
+          "type": "Microsoft.Insights/metricalerts"
+        },
+        {
+          "name": "name-059",
+          "resourceGroup": "PoWatch",
+          "location": "global",
+          "sku": null,
+          "type": "Microsoft.Insights/metricalerts"
+        }
+      ]
+    }
+  },
+  "sslExpiry": [
+    {
+      "name": "name-002",
+      "url": "https://name-002.azurewebsites.net",
+      "expiry": "2027-02-25",
+      "daysLeft": 93,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "app-5ln5hfdrvof5u-f1win2",
+      "url": "https://app-5ln5hfdrvof5u-f1win2.azurewebsites.net",
+      "expiry": "2027-02-24",
+      "daysLeft": 92,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "app-polocalcompare-win2",
+      "url": "https://app-polocalcompare-win2.azurewebsites.net",
+      "expiry": "2027-02-18",
+      "daysLeft": 86,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "potraffic-api-win2",
+      "url": "https://potraffic-api-win2.azurewebsites.net",
+      "expiry": "2027-02-18",
+      "daysLeft": 86,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "app-powatch-win2",
+      "url": "https://app-powatch-win2.azurewebsites.net",
+      "expiry": "2027-02-18",
+      "daysLeft": 86,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "app-pofightjudge2",
+      "url": "https://app-pofightjudge2.azurewebsites.net",
+      "expiry": "2027-05-10",
+      "daysLeft": 168,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "app-porepolinetracker2",
+      "url": "https://app-porepolinetracker2.azurewebsites.net",
+      "expiry": "2027-05-10",
+      "daysLeft": 168,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "app-pomode2",
+      "url": "https://app-pomode2.azurewebsites.net",
+      "expiry": "2027-01-21",
+      "daysLeft": 58,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "app-poredomedia2",
+      "url": "https://app-poredomedia2.azurewebsites.net",
+      "expiry": "2027-01-21",
+      "daysLeft": 58,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "app-poseereview2",
+      "url": "https://app-poseereview2.azurewebsites.net",
+      "expiry": "2027-01-21",
+      "daysLeft": 58,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "posoccer",
+      "url": "https://ambitious-plant-09c70a10f.4.azurestaticapps.net",
+      "expiry": "2027-01-20",
+      "daysLeft": 57,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "name-015",
+      "url": "https://ashy-plant-0f75ec30f.3.azurestaticapps.net",
+      "expiry": "2027-02-23",
+      "daysLeft": 91,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "name-016",
+      "url": "https://blue-sand-08c93620f.5.azurestaticapps.net",
+      "expiry": "2027-01-21",
+      "daysLeft": 58,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "pobox",
+      "url": "https://gentle-mushroom-0d162090f.6.azurestaticapps.net",
+      "expiry": "2027-01-20",
+      "daysLeft": 57,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "poolympic",
+      "url": "https://icy-field-055e0430f.6.azurestaticapps.net",
+      "expiry": "2027-01-20",
+      "daysLeft": 57,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "pobasketball",
+      "url": "https://lively-flower-0ec39e30f.8.azurestaticapps.net",
+      "expiry": "2027-06-02",
+      "daysLeft": 190,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "name-018",
+      "url": "https://nice-ground-0c8496e0f.4.azurestaticapps.net",
+      "expiry": "2027-01-20",
+      "daysLeft": 57,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "pofootball",
+      "url": "https://polite-coast-0ba40400f.4.azurestaticapps.net",
+      "expiry": "2027-01-20",
+      "daysLeft": 57,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "posumo",
+      "url": "https://thankful-beach-0a07eb70f.2.azurestaticapps.net",
+      "expiry": "2027-02-24",
+      "daysLeft": 92,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    },
+    {
+      "name": "pohillking",
+      "url": "https://white-bush-08dbace0f.4.azurestaticapps.net",
+      "expiry": "2027-01-20",
+      "daysLeft": 57,
+      "subject": "Sample text for the E2E fixture.",
+      "error": null
+    }
+  ],
+  "configDrift": [
+    {
+      "name": "app-5ln5hfdrvof5u-f1win2",
+      "friendlyName": "PoMiniGames",
+      "resourceGroup": "PoMiniGames",
+      "issueCount": 0,
+      "issues": []
+    },
+    {
+      "name": "app-pofightjudge2",
+      "friendlyName": "PoFightJudge",
+      "resourceGroup": "PoFightJudge",
+      "issueCount": 0,
+      "issues": []
+    },
+    {
+      "name": "app-polocalcompare-win2",
+      "friendlyName": "PoLocalCompare",
+      "resourceGroup": "PoLocalCompare",
+      "issueCount": 0,
+      "issues": []
+    },
+    {
+      "name": "app-pomode2",
+      "friendlyName": "PoMode",
+      "resourceGroup": "PoMode",
+      "issueCount": 1,
+      "issues": [
+        {
+          "severity": "low",
+          "issue": "Sample text for the E2E fixture."
+        }
+      ]
+    },
+    {
+      "name": "name-002",
+      "friendlyName": "name-003",
+      "resourceGroup": "name-003",
+      "issueCount": 0,
+      "issues": []
+    },
+    {
+      "name": "app-poredomedia2",
+      "friendlyName": "PoRedoMedia",
+      "resourceGroup": "PoRedoMedia",
+      "issueCount": 1,
+      "issues": [
+        {
+          "severity": "low",
+          "issue": "Sample text for the E2E fixture."
+        }
+      ]
+    },
+    {
+      "name": "app-porepolinetracker2",
+      "friendlyName": "PoRepoLineTracker",
+      "resourceGroup": "PoRepoLineTracker",
+      "issueCount": 1,
+      "issues": [
+        {
+          "severity": "low",
+          "issue": "Sample text for the E2E fixture."
+        }
+      ]
+    },
+    {
+      "name": "app-poseereview2",
+      "friendlyName": "PoSeeReview",
+      "resourceGroup": "PoSeeReview",
+      "issueCount": 1,
+      "issues": [
+        {
+          "severity": "low",
+          "issue": "Sample text for the E2E fixture."
+        }
+      ]
+    },
+    {
+      "name": "app-powatch-win2",
+      "friendlyName": "PoWatch",
+      "resourceGroup": "PoWatch",
+      "issueCount": 0,
+      "issues": []
+    },
+    {
+      "name": "potraffic-api-win2",
+      "friendlyName": "PoTraffic",
+      "resourceGroup": "PoTraffic",
+      "issueCount": 0,
+      "issues": []
+    }
+  ],
+  "storageInventory": [
+    {
+      "name": "name-044",
+      "resourceGroup": "PoFightJudge",
+      "sku": "Standard_LRS",
+      "publicBlobAccess": false,
+      "httpsOnly": true,
+      "minTls": "TLS1_2",
+      "issueCount": 0,
+      "issues": []
+    },
+    {
+      "name": "name-045",
+      "resourceGroup": "PoMode",
+      "sku": "Standard_LRS",
+      "publicBlobAccess": false,
+      "httpsOnly": true,
+      "minTls": "TLS1_2",
+      "issueCount": 0,
+      "issues": []
+    },
+    {
+      "name": "name-048",
+      "resourceGroup": "PoRepoLineTracker",
+      "sku": "Standard_LRS",
+      "publicBlobAccess": false,
+      "httpsOnly": true,
+      "minTls": "TLS1_2",
+      "issueCount": 0,
+      "issues": []
+    },
+    {
+      "name": "name-046",
+      "resourceGroup": "name-003",
+      "sku": "Standard_LRS",
+      "publicBlobAccess": false,
+      "httpsOnly": true,
+      "minTls": "TLS1_2",
+      "issueCount": 0,
+      "issues": []
+    },
+    {
+      "name": "name-049",
+      "resourceGroup": "PoSeeReview",
+      "sku": "Standard_LRS",
+      "publicBlobAccess": false,
+      "httpsOnly": true,
+      "minTls": "TLS1_2",
+      "issueCount": 0,
+      "issues": []
+    },
+    {
+      "name": "name-047",
+      "resourceGroup": "PoRedoMedia",
+      "sku": "Standard_LRS",
+      "publicBlobAccess": false,
+      "httpsOnly": true,
+      "minTls": "TLS1_2",
+      "issueCount": 0,
+      "issues": []
+    },
+    {
+      "name": "name-041",
+      "resourceGroup": "PoTraffic",
+      "sku": "Standard_LRS",
+      "publicBlobAccess": false,
+      "httpsOnly": true,
+      "minTls": "TLS1_2",
+      "issueCount": 0,
+      "issues": []
+    },
+    {
+      "name": "name-043",
+      "resourceGroup": "PoMiniGames",
+      "sku": "Standard_LRS",
+      "publicBlobAccess": false,
+      "httpsOnly": true,
+      "minTls": "TLS1_2",
+      "issueCount": 0,
+      "issues": []
+    },
+    {
+      "name": "name-042",
+      "resourceGroup": "PoWatch",
+      "sku": "Standard_LRS",
+      "publicBlobAccess": false,
+      "httpsOnly": true,
+      "minTls": "TLS1_2",
+      "issueCount": 0,
+      "issues": []
+    },
+    {
+      "name": "name-040",
+      "resourceGroup": "PoLocalCompare",
+      "sku": "Standard_LRS",
+      "publicBlobAccess": false,
+      "httpsOnly": true,
+      "minTls": "TLS1_2",
+      "issueCount": 0,
+      "issues": []
+    }
+  ],
+  "aiServicesInventory": [
+    {
+      "name": "name-054",
+      "resourceGroup": "name-017",
+      "location": "eastus2",
+      "kind": "AIServices",
+      "sku": "S0",
+      "endpoint": "https://name-060.azure.com/",
+      "deploymentCount": 21,
+      "deployments": [
+        "name-061",
+        "name-062",
+        "name-063",
+        "name-064",
+        "name-065",
+        "name-066",
+        "name-067",
+        "name-068",
+        "name-069",
+        "name-070",
+        "name-071",
+        "name-072",
+        "name-073",
+        "name-074",
+        "name-075",
+        "name-076",
+        "name-077",
+        "name-078",
+        "name-079",
+        "name-080",
+        "name-081"
+      ],
+      "recommendation": "Sample text for the E2E fixture.",
+      "riskLevel": "cost"
+    }
+  ],
+  "logAnalyticsInventory": [
+    {
+      "name": "name-050",
+      "resourceGroup": "name-017",
+      "location": "eastus2",
+      "sku": null,
+      "retentionInDays": 30,
+      "dailyQuotaGb": 0.5,
+      "recommendation": "Sample text for the E2E fixture.",
+      "riskLevel": "ok"
+    }
+  ],
+  "appInsightsMetrics": [
+    {
+      "name": "name-051",
+      "resourceGroup": "name-017",
+      "requests7Days": 55943,
+      "failedRequests7Days": 1259,
+      "exceptions7Days": 400
+    }
+  ],
+  "zombieApps": [],
+  "orphanedResources": [],
+  "catalogDrift": [],
+  "burnRate": {
+    "dailyCosts": [
+      {
+        "date": "2026-11-01",
+        "cost": 0.0105
+      },
+      {
+        "date": "2026-11-02",
+        "cost": 0.1601
+      },
+      {
+        "date": "2026-11-03",
+        "cost": 0.0207
+      },
+      {
+        "date": "2026-11-04",
+        "cost": 0.9911
+      },
+      {
+        "date": "2026-11-05",
+        "cost": 0.2892
+      },
+      {
+        "date": "2026-11-06",
+        "cost": 0.0783
+      },
+      {
+        "date": "2026-11-07",
+        "cost": 0.4891
+      },
+      {
+        "date": "2026-11-08",
+        "cost": 0.6844
+      },
+      {
+        "date": "2026-11-09",
+        "cost": 0.1102
+      },
+      {
+        "date": "2026-11-10",
+        "cost": 0.3337
+      },
+      {
+        "date": "2026-11-11",
+        "cost": 0.0128
+      },
+      {
+        "date": "2026-11-12",
+        "cost": 0.4824
+      },
+      {
+        "date": "2026-11-13",
+        "cost": 0.0099
+      },
+      {
+        "date": "2026-11-14",
+        "cost": 0.6782
+      },
+      {
+        "date": "2026-11-15",
+        "cost": 0.005
+      },
+      {
+        "date": "2026-11-16",
+        "cost": 1.2566
+      },
+      {
+        "date": "2026-11-17",
+        "cost": 0.3849
+      },
+      {
+        "date": "2026-11-18",
+        "cost": 0.0561
+      },
+      {
+        "date": "2026-11-19",
+        "cost": 1.3533
+      },
+      {
+        "date": "2026-11-20",
+        "cost": 0.7435
+      },
+      {
+        "date": "2026-11-21",
+        "cost": 0.6482
+      },
+      {
+        "date": "2026-11-22",
+        "cost": 0.0043
+      },
+      {
+        "date": "2026-11-23",
+        "cost": 0.0034
+      }
+    ],
+    "projectedMonthTotal": 11.49,
+    "projectedFormatted": "$11.49"
+  },
+  "stepTimings": [
+    {
+      "step": "Diagnosing downtime",
+      "elapsedMs": 6291
+    },
+    {
+      "step": "Testing connectivity",
+      "elapsedMs": 6270
+    },
+    {
+      "step": "Counting app exceptions (24h)",
+      "elapsedMs": 4387
+    },
+    {
+      "step": "Checking source and Google Play links",
+      "elapsedMs": 4007
+    },
+    {
+      "step": "Checking package versions",
+      "elapsedMs": 3499
+    },
+    {
+      "step": "Fetching cost data",
+      "elapsedMs": 3436
+    },
+    {
+      "step": "Fetching daily cost by resource group",
+      "elapsedMs": 3149
+    },
+    {
+      "step": "Resolving App Service Plans",
+      "elapsedMs": 2767
+    },
+    {
+      "step": "Fetching metrics (7 days)",
+      "elapsedMs": 2747
+    },
+    {
+      "step": "Discovering web services",
+      "elapsedMs": 2399
+    },
+    {
+      "step": "Calculating burn rate",
+      "elapsedMs": 2175
+    },
+    {
+      "step": "Fetching App Insights metrics",
+      "elapsedMs": 2085
+    },
+    {
+      "step": "Correlating GitHub deploys",
+      "elapsedMs": 1945
+    },
+    {
+      "step": "Checking configuration drift",
+      "elapsedMs": 1201
+    },
+    {
+      "step": "Checking SSL certificates",
+      "elapsedMs": 1093
+    },
+    {
+      "step": "Scanning orphaned resources",
+      "elapsedMs": 1053
+    },
+    {
+      "step": "Checking page content",
+      "elapsedMs": 836
+    },
+    {
+      "step": "Scanning storage accounts",
+      "elapsedMs": 809
+    },
+    {
+      "step": "Scanning AI services",
+      "elapsedMs": 689
+    },
+    {
+      "step": "Fetching tier prices",
+      "elapsedMs": 482
+    },
+    {
+      "step": "Reading Azure Advisor",
+      "elapsedMs": 466
+    },
+    {
+      "step": "Scanning Log Analytics",
+      "elapsedMs": 426
+    },
+    {
+      "step": "Counting Dependabot alerts",
+      "elapsedMs": 350
+    },
+    {
+      "step": "Loading all resources",
+      "elapsedMs": 295
+    },
+    {
+      "step": "Detecting catalog drift",
+      "elapsedMs": 2
+    },
+    {
+      "step": "Checking domain expiry",
+      "elapsedMs": 1
+    }
+  ],
+  "appServicePlanInventory": [],
+  "delta": null,
+  "downtimeDiagnoses": [
+    {
+      "name": "app-poseereview2",
+      "friendlyName": "PoSeeReview",
+      "resourceGroup": "PoSeeReview",
+      "httpStatus": "broken",
+      "availabilityState": "Normal",
+      "usageState": "Normal",
+      "isSuspended": false,
+      "suspendedTill": null,
+      "planName": "name-014",
+      "planStatus": "Ready",
+      "planSku": "F1",
+      "planStopped": false,
+      "recentDeployments": [
+        {
+          "deploymentId": "name-082",
+          "active": true,
+          "statusCode": 4,
+          "statusText": "Success",
+          "message": "Sample text for the E2E fixture.",
+          "deployedAt": "2026-11-21T21:41:16.7478838-05:00",
+          "author": "name-083"
+        },
+        {
+          "deploymentId": "name-084",
+          "active": false,
+          "statusCode": 4,
+          "statusText": "Success",
+          "message": "Sample text for the E2E fixture.",
+          "deployedAt": "2026-11-21T21:33:40.5459102-05:00",
+          "author": "name-083"
+        },
+        {
+          "deploymentId": "name-085",
+          "active": false,
+          "statusCode": 4,
+          "statusText": "Success",
+          "message": "Sample text for the E2E fixture.",
+          "deployedAt": "2026-11-21T01:28:47.0016169-05:00",
+          "author": "name-083"
+        },
+        {
+          "deploymentId": "name-086",
+          "active": false,
+          "statusCode": 4,
+          "statusText": "Success",
+          "message": "Sample text for the E2E fixture.",
+          "deployedAt": "2026-11-20T23:38:37.5737272-05:00",
+          "author": "name-083"
+        },
+        {
+          "deploymentId": "name-087",
+          "active": false,
+          "statusCode": 4,
+          "statusText": "Success",
+          "message": "Sample text for the E2E fixture.",
+          "deployedAt": "2026-11-20T15:08:58.7618451-05:00",
+          "author": "name-083"
+        }
+      ],
+      "recentActivity": [
+        {
+          "operationName": "Get Web App Publishing Profile",
+          "status": "Succeeded",
+          "eventTimestamp": "2026-11-21T21:40:42.2765658-05:00",
+          "caller": "8d8e0879-6fdd-ed0a-1c02-5edf005bd6fe",
+          "level": "Informational"
+        },
+        {
+          "operationName": "Get Web App Publishing Profile",
+          "status": "Started",
+          "eventTimestamp": "2026-11-21T21:40:42.073442-05:00",
+          "caller": "8d8e0879-6fdd-ed0a-1c02-5edf005bd6fe",
+          "level": "Informational"
+        },
+        {
+          "operationName": "Get Web App Publishing Profile",
+          "status": "Succeeded",
+          "eventTimestamp": "2026-11-21T21:32:53.528042-05:00",
+          "caller": "8d8e0879-6fdd-ed0a-1c02-5edf005bd6fe",
+          "level": "Informational"
+        },
+        {
+          "operationName": "Get Web App Publishing Profile",
+          "status": "Started",
+          "eventTimestamp": "2026-11-21T21:32:53.262421-05:00",
+          "caller": "8d8e0879-6fdd-ed0a-1c02-5edf005bd6fe",
+          "level": "Informational"
+        }
+      ],
+      "likelyCause": "Sample text for the E2E fixture.",
+      "suggestedFix": "Sample text for the E2E fixture.",
+      "appInsightsExceptions7Days": null,
+      "appInsightsFailedRequests7Days": null,
+      "gitHubWorkflowRunUrl": "https://github.com/name-005/PoSeeReview/actions/runs/44976970732",
+      "gitHubWorkflowStatus": "completed",
+      "gitHubWorkflowConclusion": "success",
+      "gitHubWorkflowCompletedAt": "2026-11-21T21:42:07-05:00",
+      "kuduProcesses": null,
+      "kuduReachable": false,
+      "platformHealth": null,
+      "platformHealthSummary": null,
+      "platformCaused": null
+    }
+  ],
+  "aiSummary": {
+    "text": "Sample text for the E2E fixture.",
+    "source": "ai",
+    "model": "gpt-5.4-nano",
+    "generatedAtUtc": "2026-11-23T19:03:47.3404004+00:00",
+    "attentionHash": "cf6afcd579863f8aaa1ff5e82c7ccd2d59b6d1a0df1a901fee80a4a5e9a7713d"
+  },
+  "advisorRecommendations": [
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-041",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-009",
+      "impactedType": "Microsoft.Web/serverFarms",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-010",
+      "impactedType": "Microsoft.Web/serverFarms",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-012",
+      "impactedType": "Microsoft.Web/serverFarms",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-007",
+      "impactedType": "Microsoft.Web/serverFarms",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-013",
+      "impactedType": "Microsoft.Web/serverFarms",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-008",
+      "impactedType": "Microsoft.Web/serverFarms",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-011",
+      "impactedType": "Microsoft.Web/serverFarms",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-004",
+      "impactedType": "Microsoft.Web/serverFarms",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-006",
+      "impactedType": "Microsoft.Web/serverFarms",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-044",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-040",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-047",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-042",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-048",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-041",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-045",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-043",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-046",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-088",
+      "impactedType": "Microsoft.Insights/webTests",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-089",
+      "impactedType": "Microsoft.Insights/webTests",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "Medium",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-042",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "Medium",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-090",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "Medium",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-046",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "Medium",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-040",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "Medium",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-043",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "Medium",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-049",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "Medium",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-044",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "Medium",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-045",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "Medium",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-048",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "Medium",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-041",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "Medium",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-047",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-049",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-014",
+      "impactedType": "Microsoft.Web/serverFarms",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "Medium",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-054",
+      "impactedType": "MICROSOFT.COGNITIVESERVICES/ACCOUNTS",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "High",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-091",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    },
+    {
+      "category": "HighAvailability",
+      "impact": "Medium",
+      "problem": "Sample text for the E2E fixture.",
+      "solution": "Sample text for the E2E fixture.",
+      "impactedName": "name-091",
+      "impactedType": "Microsoft.Storage/storageAccounts",
+      "monthlySavings": null
+    }
+  ],
+  "appErrors": [
+    {
+      "app": "app-5ln5hfdrvof5u-f1win2",
+      "count24h": 10,
+      "topType": "System.IO.FileNotFoundException",
+      "types": [
+        {
+          "type": "System.IO.FileNotFoundException",
+          "count": 10,
+          "firstSeen": "2026-11-23T01:51:28.2385999Z",
+          "lastSeen": "2026-11-23T18:59:19.6817927Z"
+        }
+      ]
+    },
+    {
+      "app": "name-002",
+      "count24h": 8,
+      "topType": "System.Threading.Tasks.TaskCanceledException",
+      "types": [
+        {
+          "type": "System.Threading.Tasks.TaskCanceledException",
+          "count": 3,
+          "firstSeen": "2026-11-22T21:29:20.9271064Z",
+          "lastSeen": "2026-11-23T17:27:44.7186296Z"
+        },
+        {
+          "type": "System.Net.Sockets.SocketException",
+          "count": 3,
+          "firstSeen": "2026-11-22T21:29:20.9325315Z",
+          "lastSeen": "2026-11-23T17:27:44.7238896Z"
+        },
+        {
+          "type": "System.OperationCanceledException",
+          "count": 2,
+          "firstSeen": "2026-11-22T21:30:20.3548375Z",
+          "lastSeen": "2026-11-23T17:27:44.8252976Z"
+        }
+      ]
+    },
+    {
+      "app": "name-092",
+      "count24h": 7,
+      "topType": "Azure.RequestFailedException",
+      "types": [
+        {
+          "type": "Azure.RequestFailedException",
+          "count": 3,
+          "firstSeen": "2026-11-23T18:31:11.3127007Z",
+          "lastSeen": "2026-11-23T18:59:13.7111014Z"
+        },
+        {
+          "type": "System.Threading.Tasks.TaskCanceledException",
+          "count": 2,
+          "firstSeen": "2026-11-23T18:32:43.4507514Z",
+          "lastSeen": "2026-11-23T18:36:44.7531409Z"
+        },
+        {
+          "type": "System.Net.Http.HttpRequestException",
+          "count": 2,
+          "firstSeen": "2026-11-23T18:37:10.5299915Z",
+          "lastSeen": "2026-11-23T18:37:10.5326746Z"
+        }
+      ]
+    },
+    {
+      "app": "potraffic-api-win2",
+      "count24h": 1,
+      "topType": "System.Threading.Tasks.TaskCanceledException",
+      "types": [
+        {
+          "type": "System.Threading.Tasks.TaskCanceledException",
+          "count": 1,
+          "firstSeen": "2026-11-23T16:12:50.2208971Z",
+          "lastSeen": "2026-11-23T16:12:50.2208971Z"
+        }
+      ]
+    }
+  ],
+  "tierPrices": [
+    {
+      "region": "westus2",
+      "linux": true,
+      "sku": "B1",
+      "monthlyUsd": 12.41
+    },
+    {
+      "region": "westus2",
+      "linux": false,
+      "sku": "B1",
+      "monthlyUsd": 54.75
+    },
+    {
+      "region": "westus2",
+      "linux": true,
+      "sku": "P0v3",
+      "monthlyUsd": 56.58
+    },
+    {
+      "region": "westus2",
+      "linux": true,
+      "sku": "S1",
+      "monthlyUsd": 58.4
+    },
+    {
+      "region": "westus2",
+      "linux": false,
+      "sku": "S1",
+      "monthlyUsd": 73
+    },
+    {
+      "region": "westus2",
+      "linux": false,
+      "sku": "P0v3",
+      "monthlyUsd": 114.98
+    },
+    {
+      "region": "westus3",
+      "linux": true,
+      "sku": "B1",
+      "monthlyUsd": 12.41
+    },
+    {
+      "region": "westus3",
+      "linux": false,
+      "sku": "B1",
+      "monthlyUsd": 54.75
+    },
+    {
+      "region": "westus3",
+      "linux": true,
+      "sku": "P0v3",
+      "monthlyUsd": 56.58
+    },
+    {
+      "region": "westus3",
+      "linux": true,
+      "sku": "S1",
+      "monthlyUsd": 58.4
+    },
+    {
+      "region": "westus3",
+      "linux": false,
+      "sku": "S1",
+      "monthlyUsd": 73
+    },
+    {
+      "region": "westus3",
+      "linux": false,
+      "sku": "P0v3",
+      "monthlyUsd": 114.98
+    }
+  ],
+  "domainExpiries": [],
+  "publicLinks": [
+    {
+      "app": "PoBasketball",
+      "repo": "punkouter27/PoBasketball",
+      "repoPublic": true,
+      "androidPackage": null,
+      "playStoreLive": null
+    },
+    {
+      "app": "PoBox",
+      "repo": "punkouter27/PoBox",
+      "repoPublic": true,
+      "androidPackage": "com.punkoutersoftware.pobox",
+      "playStoreLive": false
+    },
+    {
+      "app": "PoFightJudge",
+      "repo": "punkouter27/PoFightJudge",
+      "repoPublic": true,
+      "androidPackage": null,
+      "playStoreLive": null
+    },
+    {
+      "app": "PoFootball",
+      "repo": "punkouter27/PoFootball",
+      "repoPublic": true,
+      "androidPackage": "com.punkoutersoftware.pofootball",
+      "playStoreLive": false
+    },
+    {
+      "app": "PoHillKing",
+      "repo": "punkouter27/PoHillKing",
+      "repoPublic": true,
+      "androidPackage": "com.punkoutersoftware.pohillking",
+      "playStoreLive": false
+    },
+    {
+      "app": "PoLocalCompare",
+      "repo": "punkouter27/PoLocalCompare",
+      "repoPublic": true,
+      "androidPackage": null,
+      "playStoreLive": null
+    },
+    {
+      "app": "PoMiniGames",
+      "repo": "punkouter27/PoMiniGames",
+      "repoPublic": true,
+      "androidPackage": null,
+      "playStoreLive": null
+    },
+    {
+      "app": "PoMode",
+      "repo": "punkouter27/PoMode",
+      "repoPublic": true,
+      "androidPackage": null,
+      "playStoreLive": null
+    },
+    {
+      "app": "PoOlympic",
+      "repo": "punkouter27/PoOlympic",
+      "repoPublic": true,
+      "androidPackage": "com.punkoutersoftware.poolympic",
+      "playStoreLive": false
+    },
+    {
+      "app": "PoRaceUnreal",
+      "repo": "punkouter27/PoRaceUnreal",
+      "repoPublic": true,
+      "androidPackage": null,
+      "playStoreLive": null
+    },
+    {
+      "app": "PoRedoMedia",
+      "repo": "punkouter27/PoRedoMedia",
+      "repoPublic": true,
+      "androidPackage": null,
+      "playStoreLive": null
+    },
+    {
+      "app": "PoRepoLineTracker",
+      "repo": "punkouter27/PoRepoLineTracker",
+      "repoPublic": true,
+      "androidPackage": null,
+      "playStoreLive": null
+    },
+    {
+      "app": "PoRobotTrain",
+      "repo": "punkouter27/PoRobotTrain",
+      "repoPublic": true,
+      "androidPackage": null,
+      "playStoreLive": null
+    },
+    {
+      "app": "PoSeeReview",
+      "repo": "punkouter27/PoSeeReview",
+      "repoPublic": true,
+      "androidPackage": null,
+      "playStoreLive": null
+    },
+    {
+      "app": "PoSlapUnreal",
+      "repo": "punkouter27/PoSlapUnreal",
+      "repoPublic": true,
+      "androidPackage": "com.poslap.unreal",
+      "playStoreLive": false
+    },
+    {
+      "app": "PoSoccer",
+      "repo": "punkouter27/PoSoccer",
+      "repoPublic": true,
+      "androidPackage": "com.punkoutersoftware.posoccer",
+      "playStoreLive": false
+    },
+    {
+      "app": "PoSumo",
+      "repo": "punkouter27/PoSumo",
+      "repoPublic": true,
+      "androidPackage": "com.punkoutersoftware.posumo",
+      "playStoreLive": false
+    },
+    {
+      "app": "PoTraffic",
+      "repo": "punkouter27/PoTraffic",
+      "repoPublic": true,
+      "androidPackage": null,
+      "playStoreLive": null
+    },
+    {
+      "app": "PoWatch",
+      "repo": "punkouter27/PoWatch",
+      "repoPublic": true,
+      "androidPackage": null,
+      "playStoreLive": null
+    }
+  ]
+}

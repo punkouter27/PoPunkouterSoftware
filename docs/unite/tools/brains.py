@@ -1,3 +1,7 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = []
+# ///
 """The shared brain store (R44): every app's brains in one place, found by hash, refused when they don't fit.
 
 The robot models stay here in git (creatures/). The brains (.onnx + sidecar + training card) live in Azure blob

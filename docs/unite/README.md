@@ -288,7 +288,8 @@ ML-Agents, URLab or a MuJoCo version today.
 | *(the per-repo prompt is [`RULES.md`](RULES.md) above — rules in §4, work plan in §5)* | |
 | **tools/** | generators and verifiers |
 | [`tools/pocontract_lib.py`](./tools/pocontract_lib.py) | canonical roles, auto-mapper, contract builder (shared) |
-| [`tools/build_creatures.py`](./tools/build_creatures.py) | builds `creatures/*` from the repos' MJCFs, `--check` for staleness |
+| [`tools/unite.py`](./tools/unite.py) | **one CLI** over the checks: `creatures`, `build`, `cross-app`, `training`, `validate`, `verify-policy`; exit 0 OK, 1 STALE/FAIL, 2 drift or contract gap only |
+| [`tools/build_creatures.py`](./tools/build_creatures.py) | builds `creatures/*` from the repos' MJCFs (pinning each source as `generated.source_sha256`) plus `_CODEMATT/creatures.html`; `--check` is read-only (STALE, or DRIFT when a source is missing/changed), `--page-only` writes just the page |
 | [`tools/check_creatures.py`](./tools/check_creatures.py) | proves portability: foreign include, split fidelity, contract invariants |
 | [`tools/validate.py`](./tools/validate.py) | schema + invariant check over every creature contract |
 | [`tools/verify_policy.py`](./tools/verify_policy.py) | **the export guard and sidecar writer (R10/R11)** — `--check` aborts on a non-conforming policy, `--write` writes the sidecar, `--verify-sidecar` does the runtime check, `--selftest` tests itself |
@@ -304,19 +305,18 @@ ML-Agents, URLab or a MuJoCo version today.
 | [`tools/role_agent.py`](./tools/role_agent.py) | **the runtime**: load a conforming policy (refuse on mismatch, R14), run it on any creature, and build the R1's 31-slot `unitree_hg` command vector |
 | [`tools/check_cross_app.py`](./tools/check_cross_app.py) | **the verification**: interface identity, loadability on every creature, and whether each app can actually produce the 131 floats |
 
+Every runnable tool carries a PEP 723 header pinning its Python and packages (MuJoCo 4.0.0, numpy 2.5.5, ...),
+so `uv run <tool>.py` needs no `--with` flags. Run from `PoPunkouterSoftware`:
+
 ```powershell
-# build every creature prefab (and creatures/INDEX.md)
-& PoRobotTrain\.venv\Scripts\python.exe PoPunkouterSoftware\docs\unite\tools\build_creatures.py
-
-# fail if a prefab on disk is stale
-& PoRobotTrain\.venv\Scripts\python.exe PoPunkouterSoftware\docs\unite\tools\build_creatures.py --check
-
-# prove every creature loads in isolation AND when included from another directory
-& PoRobotTrain\.venv\Scripts\python.exe PoPunkouterSoftware\docs\unite\tools\check_creatures.py
-
-# validate every contract against the schema
-cd PoPunkouterSoftware\docs\unite; uv run --no-project --with jsonschema python tools\validate.py
+uv run docs\unite\tools\unite.py build                  # rebuild creatures/*, INDEX.md and ..\creatures.html
+uv run docs\unite\tools\unite.py build --check          # read-only: 0 OK, 1 STALE, 2 DRIFT (a source is missing/changed)
+uv run docs\unite\tools\unite.py build --page-only      # just ..\creatures.html, from the contracts on disk
+uv run docs\unite\tools\unite.py creatures              # every creature loads alone AND included from another directory
+uv run docs\unite\tools\unite.py validate               # every contract against the schema
 ```
+
+The old per-tool commands (`uv run docs\unite\tools\build_creatures.py --check`, ...) still work.
 
 ---
 

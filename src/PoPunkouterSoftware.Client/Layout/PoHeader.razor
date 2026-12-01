@@ -1,4 +1,5 @@
 @namespace PoPunkouterSoftware.Client
+@inject NavigationManager Nav
 
 <nav class="app-topbar" aria-label="Primary navigation">
     <a href="/" class="app-topbar-brand po-header__title">PoPunkouterSoftware</a>
@@ -23,7 +24,11 @@
                 }
             </Authorized>
             <NotAuthorized>
-                <a href="/auth/login/microsoft" data-enhance-nav="false" class="po-link-btn filled small">Sign in with Microsoft</a>
+                @* /signin is itself the title and one button: no second button in the header there. *@
+                @if (!Nav.ToBaseRelativePath(Nav.Uri).StartsWith("signin", StringComparison.OrdinalIgnoreCase))
+                {
+                    <a href="/auth/login/microsoft" data-enhance-nav="false" class="po-link-btn filled small">Sign in with Microsoft</a>
+                }
             </NotAuthorized>
         </AuthorizeView>
     </div>

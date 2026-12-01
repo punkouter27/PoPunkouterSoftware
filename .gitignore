@@ -164,3 +164,6 @@ docs/unite/behaviour_runs/
 
 # Claude Code agent worktrees (local scratch, never committed)
 .claude/worktrees/
+
+# scripts/run-dev.ps1 records the dev server it started here
+.run-dev.pid

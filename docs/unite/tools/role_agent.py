@@ -1,3 +1,12 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "mujoco==4.0.0",
+#   "numpy==2.5.5",
+#   "onnx==1.23.2",
+#   "onnxruntime==1.32.0",
+# ]
+# ///
 """Run one conforming policy anywhere: every creature in MuJoCo, and the R1's motor bus.
 
     python role_agent.py runs/ppo-r1-edu                        # evaluate on the creature it was trained for

@@ -340,7 +340,7 @@ Status is PASS / FAIL / N/A / NOT VERIFIED. Flaky is FAIL.
 
 | Claim | Command |
 |---|---|
-| Contracts current | `build_creatures.py --check` → `OK` |
+| Contracts current | `unite.py build --check` → `OK` (exit 0); `DRIFT` (exit 2) is a contract gap: a source moved |
 | Creatures portable | `check_creatures.py` → `OK` |
 | Contracts valid | `validate.py` → `OK` |
 | Interface unchanged | `interface_sha256_16` is `94377ebae772ff6c` for every creature |
@@ -488,52 +488,54 @@ All under `PoPunkouterSoftware/docs/unite/` unless marked otherwise:
 From the `_CODEMATT` root:
 
 ```powershell
-$py = 'PoRobotTrain\.venv\Scripts\python.exe'
+# Each tool pins its own Python deps (PEP 723 header): `uv run` needs no venv and no --with flags.
+# One entry point, exit 0 OK / 1 stale or fail / 2 drift or contract gap:
+#   uv run PoPunkouterSoftware\docs\unite\tools\unite.py <creatures|build|cross-app|training|validate|verify-policy>
 
-& $py PoPunkouterSoftware\docs\unite\tools\build_creatures.py            # rebuild creatures + contracts + INDEX
-& $py PoPunkouterSoftware\docs\unite\tools\build_creatures.py --check    # fail if anything on disk is stale
-& $py PoPunkouterSoftware\docs\unite\tools\check_creatures.py            # portability + split fidelity + Earth asserts
-& $py PoPunkouterSoftware\docs\unite\tools\verify_policy.py --selftest   # test the export guard itself
-& $py PoPunkouterSoftware\docs\unite\tools\role_obs.py --selftest        # test the universal 131-float builder
-& $py PoPunkouterSoftware\docs\unite\tools\role_obs.py --verify          # every creature reproduces its golden
-& $py PoPunkouterSoftware\docs\unite\tools\role_env.py --smoke           # step every creature through one 28/131 interface
-& $py PoPunkouterSoftware\docs\unite\tools\role_ppo.py --smoke           # 2 tiny iterations, then export + guard (~5 s)
-& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py --selftest      # test the runtime: bus map, sim/bus agreement, refusal
-& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-edu-stand --hardware   # twin + motor bus
-& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-edu-stand --all-creatures
-& $py PoPunkouterSoftware\docs\unite\tools\check_cross_app.py            # is a new agent actually usable in every app?
-cd PoPunkouterSoftware\docs\unite; uv run --no-project --with jsonschema python tools\validate.py
+uv run PoPunkouterSoftware\docs\unite\tools\build_creatures.py            # rebuild creatures + contracts + INDEX + _CODEMATT\creatures.html
+uv run PoPunkouterSoftware\docs\unite\tools\build_creatures.py --check    # read-only: 1 if stale, 2 if a source moved (DRIFT)
+uv run PoPunkouterSoftware\docs\unite\tools\check_creatures.py            # portability + split fidelity + Earth asserts
+uv run PoPunkouterSoftware\docs\unite\tools\verify_policy.py --selftest   # test the export guard itself
+uv run PoPunkouterSoftware\docs\unite\tools\role_obs.py --selftest        # test the universal 131-float builder
+uv run PoPunkouterSoftware\docs\unite\tools\role_obs.py --verify          # every creature reproduces its golden
+uv run PoPunkouterSoftware\docs\unite\tools\role_env.py --smoke           # step every creature through one 28/131 interface
+uv run PoPunkouterSoftware\docs\unite\tools\role_ppo.py --smoke           # 2 tiny iterations, then export + guard (~5 s)
+uv run PoPunkouterSoftware\docs\unite\tools\role_agent.py --selftest      # test the runtime: bus map, sim/bus agreement, refusal
+uv run PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-edu-stand --hardware   # twin + motor bus
+uv run PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-edu-stand --all-creatures
+uv run PoPunkouterSoftware\docs\unite\tools\check_cross_app.py            # is a new agent actually usable in every app?
+uv run PoPunkouterSoftware\docs\unite\tools\validate.py
 
 # the export guard for one policy (R10 + R11). Put this in the repo's export entrypoint.
-& $py PoPunkouterSoftware\docs\unite\tools\verify_policy.py <policy.onnx> --creature <id> --check     # exit 1 = abort
-& $py PoPunkouterSoftware\docs\unite\tools\verify_policy.py <policy.onnx> --creature <id> --write     # write sidecar
-& $py PoPunkouterSoftware\docs\unite\tools\verify_policy.py <policy.onnx> --creature <id> --verify-sidecar   # runtime check
-& $py PoPunkouterSoftware\docs\unite\tools\verify_policy.py <policy.onnx> --creature <id> --check --write --require-card   # new apps
-& $py PoPunkouterSoftware\docs\unite\tools\verify_policy.py <policy.onnx> --creature <id> --verify-sidecar --require-portable  # load from another app
-& $py PoPunkouterSoftware\docs\unite\tools\verify_policy.py <policy.onnx> --creature unitree_r1_a5 --verify-sidecar --require-robot-ready  # before the robot (R43)
-& $py PoPunkouterSoftware\docs\unite\tools\check_training.py card <policy>.training.json    # R39
+uv run PoPunkouterSoftware\docs\unite\tools\verify_policy.py <policy.onnx> --creature <id> --check     # exit 1 = abort
+uv run PoPunkouterSoftware\docs\unite\tools\verify_policy.py <policy.onnx> --creature <id> --write     # write sidecar
+uv run PoPunkouterSoftware\docs\unite\tools\verify_policy.py <policy.onnx> --creature <id> --verify-sidecar   # runtime check
+uv run PoPunkouterSoftware\docs\unite\tools\verify_policy.py <policy.onnx> --creature <id> --check --write --require-card   # new apps
+uv run PoPunkouterSoftware\docs\unite\tools\verify_policy.py <policy.onnx> --creature <id> --verify-sidecar --require-portable  # load from another app
+uv run PoPunkouterSoftware\docs\unite\tools\verify_policy.py <policy.onnx> --creature unitree_r1_a5 --verify-sidecar --require-robot-ready  # before the robot (R43)
+uv run PoPunkouterSoftware\docs\unite\tools\check_training.py card <policy>.training.json    # R39
 
 # the shared brain store (R44): needs `az login` with blob access on stpobrains
-& $py PoPunkouterSoftware\docs\unite\tools\brains.py list
-& $py PoPunkouterSoftware\docs\unite\tools\brains.py publish <policy.onnx> --app <repo> [--checkpoint latest.pt] [--parent <name|sha>] [--curriculum-stage full_earth]
-& $py PoPunkouterSoftware\docs\unite\tools\brains.py fetch <name | sha prefix> --out <dir> [--with-checkpoint]
-& $py PoPunkouterSoftware\docs\unite\tools\brains.py lineage <name | sha prefix>
-& $py PoPunkouterSoftware\docs\unite\tools\run_report.py <brain>.training.json --before <older>.training.json   # R45
-& $py PoPunkouterSoftware\docs\unite\tools\brains.py check --remote                         # index vs contracts and blobs
-& $py PoPunkouterSoftware\docs\unite\tools\brains.py --selftest
+uv run PoPunkouterSoftware\docs\unite\tools\brains.py list
+uv run PoPunkouterSoftware\docs\unite\tools\brains.py publish <policy.onnx> --app <repo> [--checkpoint latest.pt] [--parent <name|sha>] [--curriculum-stage full_earth]
+uv run PoPunkouterSoftware\docs\unite\tools\brains.py fetch <name | sha prefix> --out <dir> [--with-checkpoint]
+uv run PoPunkouterSoftware\docs\unite\tools\brains.py lineage <name | sha prefix>
+uv run PoPunkouterSoftware\docs\unite\tools\run_report.py <brain>.training.json --before <older>.training.json   # R45
+uv run PoPunkouterSoftware\docs\unite\tools\brains.py check --remote                         # index vs contracts and blobs
+uv run PoPunkouterSoftware\docs\unite\tools\brains.py --selftest
 
 # codegen, reference trainer, certified 10-corner eval, and v2 descriptors
-& $py PoPunkouterSoftware\docs\unite\tools\emit_contract.py --selftest
-& $py ..\PoPunkouterSoftware\docs\unite\tools\adopt_creature.py <id> --lang py [js cs cpp]   # run INSIDE the app repo
-& $py ..\PoPunkouterSoftware\docs\unite\tools\adopt_creature.py --check                      # CI: lock + runtimes current
-& $py PoPunkouterSoftware\docs\unite\tools\render_brain.py --creature <id> [--onnx p.onnx --ref p.ref.json] --gif out.gif
-& $py PoPunkouterSoftware\docs\unite\tools\emit_contract.py --creature <id> --emit-lock contracts.lock.json --emit-py out.py --emit-cpp out.h [--check]
-& $py PoPunkouterSoftware\docs\unite\tools\unite_train.py --creature <id> --skill stand --out runs/<run> [--resume-from parent/latest.pt] [--smoke]
-& $py PoPunkouterSoftware\docs\unite\tools\unite_eval.py <policy.onnx> --creature <id> --episodes 20 [--stamp-card]
-& $py PoPunkouterSoftware\docs\unite\tools\morphology_descriptors.py --selftest
-& $py PoPunkouterSoftware\docs\unite\tools\check_training.py world world.json              # R37
-& $py PoPunkouterSoftware\docs\unite\tools\check_training.py example --creature <id>       # card template
-& $py PoPunkouterSoftware\docs\unite\tools\check_training.py --selftest
+uv run PoPunkouterSoftware\docs\unite\tools\emit_contract.py --selftest
+uv run ..\PoPunkouterSoftware\docs\unite\tools\adopt_creature.py <id> --lang py [js cs cpp]   # run INSIDE the app repo
+uv run ..\PoPunkouterSoftware\docs\unite\tools\adopt_creature.py --check                      # CI: lock + runtimes current
+uv run PoPunkouterSoftware\docs\unite\tools\render_brain.py --creature <id> [--onnx p.onnx --ref p.ref.json] --gif out.gif
+uv run PoPunkouterSoftware\docs\unite\tools\emit_contract.py --creature <id> --emit-lock contracts.lock.json --emit-py out.py --emit-cpp out.h [--check]
+uv run PoPunkouterSoftware\docs\unite\tools\unite_train.py --creature <id> --skill stand --out runs/<run> [--resume-from parent/latest.pt] [--smoke]
+uv run PoPunkouterSoftware\docs\unite\tools\unite_eval.py <policy.onnx> --creature <id> --episodes 20 [--stamp-card]
+uv run PoPunkouterSoftware\docs\unite\tools\morphology_descriptors.py --selftest
+uv run PoPunkouterSoftware\docs\unite\tools\check_training.py world world.json              # R37
+uv run PoPunkouterSoftware\docs\unite\tools\check_training.py example --creature <id>       # card template
+uv run PoPunkouterSoftware\docs\unite\tools\check_training.py --selftest
 ```
 
 This file is the per-repo prompt. For the whole-fleet audit, use `prompts/PROMPT-ProfileC.md`.

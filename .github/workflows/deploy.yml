@@ -63,10 +63,11 @@ jobs:
       - name: Lint Python (ruff)
         run: pipx run ruff==0.17.6 check .
 
-      # Standard library only. scripts/gcp/test_gcp_queue.py stays local: it reads the sibling Po repos on disk.
+      # Standard library only. The gcp checks that need the sibling Po repos on disk skip themselves here.
       - name: Python tests
-        working-directory: scripts/global
-        run: python3 -m unittest discover -p "test_*.py"
+        run: |
+          python3 -m unittest discover -s scripts/global -p "test_*.py"
+          python3 -m unittest discover -s scripts/gcp -p "test_*.py"
 
       - name: Audit JS dependencies (unite-live)
         working-directory: scripts/unite-live
@@ -74,6 +75,11 @@ jobs:
 
       - name: Build
         run: dotnet build *.slnx -c Release --no-restore
+
+      # AGENTS.md/CLAUDE.md under 300 words; tests within Unit 100 / Integration 50 / E2E API 25 / E2E UI 25.
+      - name: Conventions
+        shell: pwsh
+        run: ./scripts/check-conventions.ps1
 
       - name: Unit tests
         run: dotnet test tests/*.Unit/*.csproj -c Release --no-build

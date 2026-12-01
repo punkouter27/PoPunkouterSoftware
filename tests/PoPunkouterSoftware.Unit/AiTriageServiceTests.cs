@@ -229,27 +229,27 @@ public class AiTriageServiceTests
     [Fact]
     public void AiTriageServiceTests_Group01()
     {
-        BuildTemplateFallback_NoItems_ReturnsAllClearMessage();
-        BuildTemplateFallback_MixedItems_SummarizesEachCategoryAndSaysNoAi();
-        BuildTemplateFallback_StaleFlag_AddsStaleNote();
-        ComputeAttentionHash_IsAStableLowercaseSha256OfTheItems();
+        Step.Run("BuildTemplateFallback_NoItems_ReturnsAllClearMessage", () => BuildTemplateFallback_NoItems_ReturnsAllClearMessage());
+        Step.Run("BuildTemplateFallback_MixedItems_SummarizesEachCategoryAndSaysNoAi", () => BuildTemplateFallback_MixedItems_SummarizesEachCategoryAndSaysNoAi());
+        Step.Run("BuildTemplateFallback_StaleFlag_AddsStaleNote", () => BuildTemplateFallback_StaleFlag_AddsStaleNote());
+        Step.Run("ComputeAttentionHash_IsAStableLowercaseSha256OfTheItems", () => ComputeAttentionHash_IsAStableLowercaseSha256OfTheItems());
     }
 
     [Fact]
     public async Task AiTriageServiceTests_Group02()
     {
-        await GenerateSummaryAsync_FirstScan_CallsTheModel_SourceIsAi();
-        await GenerateSummaryAsync_UnchangedAttentionItems_ReusesPreviousSummary_SkipsModelCall();
-        await GenerateSummaryAsync_ChangedAttentionItems_CallsTheModelAgain();
-        await GenerateSummaryAsync_PreviousWasItselfAFallback_StillCallsTheModel();
+        await Step.RunAsync("GenerateSummaryAsync_FirstScan_CallsTheModel_SourceIsAi", () => GenerateSummaryAsync_FirstScan_CallsTheModel_SourceIsAi());
+        await Step.RunAsync("GenerateSummaryAsync_UnchangedAttentionItems_ReusesPreviousSummary_SkipsModelCall", () => GenerateSummaryAsync_UnchangedAttentionItems_ReusesPreviousSummary_SkipsModelCall());
+        await Step.RunAsync("GenerateSummaryAsync_ChangedAttentionItems_CallsTheModelAgain", () => GenerateSummaryAsync_ChangedAttentionItems_CallsTheModelAgain());
+        await Step.RunAsync("GenerateSummaryAsync_PreviousWasItselfAFallback_StillCallsTheModel", () => GenerateSummaryAsync_PreviousWasItselfAFallback_StillCallsTheModel());
     }
 
     [Fact]
     public async Task AiTriageServiceTests_Group03()
     {
-        await GenerateSummaryAsync_Disabled_ReturnsNarrativeFallback_NeverCallsTheModel();
-        NarrativeFallback_SaysAllClear_OrToRunARefreshWhenThereIsNoScan();
-        FactHash_IgnoresSubDollarCostDrift_ButChangesWhenAServiceGoesDown();
+        await Step.RunAsync("GenerateSummaryAsync_Disabled_ReturnsNarrativeFallback_NeverCallsTheModel", () => GenerateSummaryAsync_Disabled_ReturnsNarrativeFallback_NeverCallsTheModel());
+        Step.Run("NarrativeFallback_SaysAllClear_OrToRunARefreshWhenThereIsNoScan", () => NarrativeFallback_SaysAllClear_OrToRunARefreshWhenThereIsNoScan());
+        Step.Run("FactHash_IgnoresSubDollarCostDrift_ButChangesWhenAServiceGoesDown", () => FactHash_IgnoresSubDollarCostDrift_ButChangesWhenAServiceGoesDown());
     }
 
 }

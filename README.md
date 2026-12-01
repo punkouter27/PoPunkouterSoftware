@@ -149,7 +149,7 @@ Local tests may explicitly send `X-Fake-User`; those headers never authenticate 
 - Integration tests (`PoPunkouterSoftware.Integration`) cover host configuration, diagnostics endpoints, and Azure Table Storage behavior via `WebApplicationFactory` + Testcontainers Azurite.
 - E2E tests (`PoPunkouterSoftware.E2EAPI`, `PoPunkouterSoftware.E2EUI`) cover the HTTP contract and browser flows against a live instance; on demand, not in CI, and they skip with a clear message when no app answers at `BASE_URL`. E2EUI runs axe-core's WCAG 2.1 A/AA rules over every page (`Deque.AxeCore.Playwright`) and fails on serious or critical violations.
 - Integration runs in CI; locally its 6 Azurite tests skip with a clear message when Docker is not running.
-- Current counts: Unit 87, Integration 49 (6 need Docker), E2E API 22, E2E UI 69 (see [docs/testing.md](docs/testing.md)).
+- Current counts: Unit 88, Integration 48, E2E API 22, E2E UI 21, checked in CI by `scripts/check-conventions.ps1` (see [docs/testing.md](docs/testing.md)).
 
 ## Developer Guidance
 

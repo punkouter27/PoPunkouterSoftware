@@ -69,7 +69,7 @@
                             <Template Context="r">
                                 @if (r.Percent is { } pct)
                                 {
-                                    <RadzenProgressBar Value="@pct" ShowValue="true" Unit="%" aria-label="@($"{r.RunId} {pct:0.#}% done")" />
+                                    <RadzenProgressBar Value="@pct" ShowValue="true" Unit="%" AriaLabel="@($"{r.RunId} {pct:0.#}% done")" />
                                     <span class="global-note">iter @r.Iteration / @r.Iterations</span>
                                 }
                                 else

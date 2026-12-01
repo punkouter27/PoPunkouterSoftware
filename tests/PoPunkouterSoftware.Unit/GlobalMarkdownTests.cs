@@ -69,31 +69,31 @@ public sealed class GlobalMarkdownTests
     [Fact]
     public void GlobalMarkdownTests_Group01()
     {
-        Inline_IsEscapedFirst_AndLinksOnlyHttp("Run `uv sync` first", "Run <code>uv sync</code> first");
-        Inline_IsEscapedFirst_AndLinksOnlyHttp("**Never** push", "<strong>Never</strong> push");
-        Inline_IsEscapedFirst_AndLinksOnlyHttp("See [the docs](https://example.invalid/x)", "See <a href=\"https://example.invalid/x\" rel=\"noopener noreferrer\">the docs</a>");
-        Inline_IsEscapedFirst_AndLinksOnlyHttp("See [a file](docs/x.md)", "See [a file](docs/x.md)");
-        Inline_IsEscapedFirst_AndLinksOnlyHttp("<script>alert(1)</script> `<b>`", "&lt;script&gt;alert(1)&lt;/script&gt; <code>&lt;b&gt;</code>");
-        Inline_IsEscapedFirst_AndLinksOnlyHttp("[x](javascript:alert(1))", "[x](javascript:alert(1))");
-        Inline_IsEscapedFirst_AndLinksOnlyHttp("[**bold** link](https://example.invalid/**a**/`b`)", "<a href=\"https://example.invalid/**a**/`b`\" rel=\"noopener noreferrer\"><strong>bold</strong> link</a>");
-        Headings_Paragraphs_AndCode_Render();
-        BulletList_Renders();
+        Step.Run("Inline_IsEscapedFirst_AndLinksOnlyHttp", () => Inline_IsEscapedFirst_AndLinksOnlyHttp("Run `uv sync` first", "Run <code>uv sync</code> first"));
+        Step.Run("Inline_IsEscapedFirst_AndLinksOnlyHttp", () => Inline_IsEscapedFirst_AndLinksOnlyHttp("**Never** push", "<strong>Never</strong> push"));
+        Step.Run("Inline_IsEscapedFirst_AndLinksOnlyHttp", () => Inline_IsEscapedFirst_AndLinksOnlyHttp("See [the docs](https://example.invalid/x)", "See <a href=\"https://example.invalid/x\" rel=\"noopener noreferrer\">the docs</a>"));
+        Step.Run("Inline_IsEscapedFirst_AndLinksOnlyHttp", () => Inline_IsEscapedFirst_AndLinksOnlyHttp("See [a file](docs/x.md)", "See [a file](docs/x.md)"));
+        Step.Run("Inline_IsEscapedFirst_AndLinksOnlyHttp", () => Inline_IsEscapedFirst_AndLinksOnlyHttp("<script>alert(1)</script> `<b>`", "&lt;script&gt;alert(1)&lt;/script&gt; <code>&lt;b&gt;</code>"));
+        Step.Run("Inline_IsEscapedFirst_AndLinksOnlyHttp", () => Inline_IsEscapedFirst_AndLinksOnlyHttp("[x](javascript:alert(1))", "[x](javascript:alert(1))"));
+        Step.Run("Inline_IsEscapedFirst_AndLinksOnlyHttp", () => Inline_IsEscapedFirst_AndLinksOnlyHttp("[**bold** link](https://example.invalid/**a**/`b`)", "<a href=\"https://example.invalid/**a**/`b`\" rel=\"noopener noreferrer\"><strong>bold</strong> link</a>"));
+        Step.Run("Headings_Paragraphs_AndCode_Render", () => Headings_Paragraphs_AndCode_Render());
+        Step.Run("BulletList_Renders", () => BulletList_Renders());
     }
 
     [Fact]
     public void GlobalMarkdownTests_Group02()
     {
-        NumberedList_Renders_AndKeepsItsStart();
-        IndentedItems_NestInsideTheirParent();
-        IndentedText_ContinuesTheListItem();
+        Step.Run("NumberedList_Renders_AndKeepsItsStart", () => NumberedList_Renders_AndKeepsItsStart());
+        Step.Run("IndentedItems_NestInsideTheirParent", () => IndentedItems_NestInsideTheirParent());
+        Step.Run("IndentedText_ContinuesTheListItem", () => IndentedText_ContinuesTheListItem());
     }
 
     [Fact]
     public void GlobalMarkdownTests_Group03()
     {
-        PipeTable_WithHeader_Renders();
-        PipeTable_WithoutSeparator_HasNoHeader_AndEscapesCells();
-        ListThenTable_ClosesTheList();
+        Step.Run("PipeTable_WithHeader_Renders", () => PipeTable_WithHeader_Renders());
+        Step.Run("PipeTable_WithoutSeparator_HasNoHeader_AndEscapesCells", () => PipeTable_WithoutSeparator_HasNoHeader_AndEscapesCells());
+        Step.Run("ListThenTable_ClosesTheList", () => ListThenTable_ClosesTheList());
     }
 
 }

@@ -154,19 +154,19 @@ public class HistorySummaryMapperTests
     [Fact]
     public void HistorySummaryMapperTests_Group01()
     {
-        EmptyReport_ProducesNullSafeDefaults();
-        HeaderFields_PassThroughFromReport();
-        AvgResponseTime_AveragesOnlySuccessfulConnectivityProbes();
-        AvgResponseTime_NoSuccessfulProbes_IsZeroNotNaN();
+        Step.Run("EmptyReport_ProducesNullSafeDefaults", () => EmptyReport_ProducesNullSafeDefaults());
+        Step.Run("HeaderFields_PassThroughFromReport", () => HeaderFields_PassThroughFromReport());
+        Step.Run("AvgResponseTime_AveragesOnlySuccessfulConnectivityProbes", () => AvgResponseTime_AveragesOnlySuccessfulConnectivityProbes());
+        Step.Run("AvgResponseTime_NoSuccessfulProbes_IsZeroNotNaN", () => AvgResponseTime_NoSuccessfulProbes_IsZeroNotNaN());
     }
 
     [Fact]
     public void HistorySummaryMapperTests_Group02()
     {
-        Total5xx_SumsAcrossServices_MissingMetricsCountAsZero();
-        Services_ProjectToHistoryPoints_PreferringFriendlyName();
-        BrokenDelta_PassesThroughVerbatim(3);
-        BrokenDelta_NullOnDelta_StaysNull();
+        Step.Run("Total5xx_SumsAcrossServices_MissingMetricsCountAsZero", () => Total5xx_SumsAcrossServices_MissingMetricsCountAsZero());
+        Step.Run("Services_ProjectToHistoryPoints_PreferringFriendlyName", () => Services_ProjectToHistoryPoints_PreferringFriendlyName());
+        Step.Run("BrokenDelta_PassesThroughVerbatim", () => BrokenDelta_PassesThroughVerbatim(3));
+        Step.Run("BrokenDelta_NullOnDelta_StaysNull", () => BrokenDelta_NullOnDelta_StaysNull());
     }
 
 }

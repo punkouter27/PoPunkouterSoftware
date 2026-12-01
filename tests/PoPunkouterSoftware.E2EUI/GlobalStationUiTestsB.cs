@@ -363,31 +363,31 @@ public class GlobalStationUiTestsB : IAsyncLifetime
     [LiveAppFact]
     public async Task GlobalStationUiTestsB_Group01()
     {
-        await Queue_Planner_WorksWithoutTheHelper_PersistsAndDownloads();
+        await Step.RunAsync("Queue_Planner_WorksWithoutTheHelper_PersistsAndDownloads", () => Queue_Planner_WorksWithoutTheHelper_PersistsAndDownloads());
         _actions.Clear();
-        await Queue_Connected_SaveAndLaunchSendOnlyIdsAndHours();
+        await Step.RunAsync("Queue_Connected_SaveAndLaunchSendOnlyIdsAndHours", () => Queue_Connected_SaveAndLaunchSendOnlyIdsAndHours());
         _actions.Clear();
-        await Phone_NoSidewaysScroll("/global/queue");
+        await Step.RunAsync("Phone_NoSidewaysScroll", () => Phone_NoSidewaysScroll("/global/queue"));
         _actions.Clear();
-        await Phone_NoSidewaysScroll("/global/vault");
+        await Step.RunAsync("Phone_NoSidewaysScroll", () => Phone_NoSidewaysScroll("/global/vault"));
     }
 
     [LiveAppFact]
     public async Task GlobalStationUiTestsB_Group02()
     {
-        await Vault_SocketCardsFilter_AndBodiesTabLists();
+        await Step.RunAsync("Vault_SocketCardsFilter_AndBodiesTabLists", () => Vault_SocketCardsFilter_AndBodiesTabLists());
         _actions.Clear();
-        await Vault_OpensFilteredToTheRepoTheRlSummaryLinked();
+        await Step.RunAsync("Vault_OpensFilteredToTheRepoTheRlSummaryLinked", () => Vault_OpensFilteredToTheRepoTheRlSummaryLinked());
         _actions.Clear();
-        await Vault_WithoutTheHelper_StarsStayInTheBrowser();
+        await Step.RunAsync("Vault_WithoutTheHelper_StarsStayInTheBrowser", () => Vault_WithoutTheHelper_StarsStayInTheBrowser());
     }
 
     [LiveAppFact]
     public async Task GlobalStationUiTestsB_Group03()
     {
-        await Vault_Connected_StarSavesGoldAndImportSendsThePathOnly();
+        await Step.RunAsync("Vault_Connected_StarSavesGoldAndImportSendsThePathOnly", () => Vault_Connected_StarSavesGoldAndImportSendsThePathOnly());
         _actions.Clear();
-        await Brains_Phone_BacklogAndStore_FetchSendsShaAndRepoOnly();
+        await Step.RunAsync("Brains_Phone_BacklogAndStore_FetchSendsShaAndRepoOnly", () => Brains_Phone_BacklogAndStore_FetchSendsShaAndRepoOnly());
     }
 
 }

@@ -24,4 +24,8 @@
     <Using Include="FluentAssertions" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\Step.cs" Link="Shared\Step.cs" />
+    <Using Include="PoPunkouterSoftware.Tests" />
+  </ItemGroup>
 </Project>

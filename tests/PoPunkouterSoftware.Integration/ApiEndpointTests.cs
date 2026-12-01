@@ -47,8 +47,8 @@ public class HealthEndpointTests
     [Fact]
     public async Task HealthEndpointTests_Group01()
     {
-        await GetHealth_Returns200_WithTheFullDeepProbeContract();
-        await GetLiveness_Returns200();
+        await Step.RunAsync("GetHealth_Returns200_WithTheFullDeepProbeContract", () => GetHealth_Returns200_WithTheFullDeepProbeContract());
+        await Step.RunAsync("GetLiveness_Returns200", () => GetLiveness_Returns200());
     }
 
 }
@@ -268,11 +268,11 @@ public class PortfolioEndpointTests
     [Fact]
     public async Task PortfolioEndpointTests_Group01()
     {
-        await GetPortfolio_ReturnsStableDecoratedCatalog();
-        await GetPortfolio_NeverIncludesThisSiteItself();
-        await GetPortfolio_TwoSitesWithOneFriendlyName_GiveOneCard();
-        await GetPortfolio_EnvelopeCarriesFreshness_SoTheUiCanBeHonestAboutLive();
-        await GetPortfolio_CardUrlsComeFromTheCuratedCatalog_NeverBlank();
+        await Step.RunAsync("GetPortfolio_ReturnsStableDecoratedCatalog", () => GetPortfolio_ReturnsStableDecoratedCatalog());
+        await Step.RunAsync("GetPortfolio_NeverIncludesThisSiteItself", () => GetPortfolio_NeverIncludesThisSiteItself());
+        await Step.RunAsync("GetPortfolio_TwoSitesWithOneFriendlyName_GiveOneCard", () => GetPortfolio_TwoSitesWithOneFriendlyName_GiveOneCard());
+        await Step.RunAsync("GetPortfolio_EnvelopeCarriesFreshness_SoTheUiCanBeHonestAboutLive", () => GetPortfolio_EnvelopeCarriesFreshness_SoTheUiCanBeHonestAboutLive());
+        await Step.RunAsync("GetPortfolio_CardUrlsComeFromTheCuratedCatalog_NeverBlank", () => GetPortfolio_CardUrlsComeFromTheCuratedCatalog_NeverBlank());
     }
 
 }
@@ -314,13 +314,13 @@ public class VisitEndpointTests
     [Fact]
     public async Task VisitEndpointTests_Group01()
     {
-        await PostVisit_AcceptsOnlyWellFormedInput("0123456789abcdef", null, HttpStatusCode.NoContent);
-        await PostVisit_AcceptsOnlyWellFormedInput("0123456789abcdef0123456789abcdef", " mjp ", HttpStatusCode.NoContent);
-        await PostVisit_AcceptsOnlyWellFormedInput("0123456789ABCDEF", null, HttpStatusCode.BadRequest);
-        await PostVisit_AcceptsOnlyWellFormedInput("short", null, HttpStatusCode.BadRequest);
-        await PostVisit_AcceptsOnlyWellFormedInput(null, null, HttpStatusCode.BadRequest);
-        await PostVisit_AcceptsOnlyWellFormedInput("0123456789abcdef", "M1", HttpStatusCode.BadRequest);
-        await PostVisit_AcceptsForwardedIpAndBotUserAgentWithoutError();
+        await Step.RunAsync("PostVisit_AcceptsOnlyWellFormedInput", () => PostVisit_AcceptsOnlyWellFormedInput("0123456789abcdef", null, HttpStatusCode.NoContent));
+        await Step.RunAsync("PostVisit_AcceptsOnlyWellFormedInput", () => PostVisit_AcceptsOnlyWellFormedInput("0123456789abcdef0123456789abcdef", " mjp ", HttpStatusCode.NoContent));
+        await Step.RunAsync("PostVisit_AcceptsOnlyWellFormedInput", () => PostVisit_AcceptsOnlyWellFormedInput("0123456789ABCDEF", null, HttpStatusCode.BadRequest));
+        await Step.RunAsync("PostVisit_AcceptsOnlyWellFormedInput", () => PostVisit_AcceptsOnlyWellFormedInput("short", null, HttpStatusCode.BadRequest));
+        await Step.RunAsync("PostVisit_AcceptsOnlyWellFormedInput", () => PostVisit_AcceptsOnlyWellFormedInput(null, null, HttpStatusCode.BadRequest));
+        await Step.RunAsync("PostVisit_AcceptsOnlyWellFormedInput", () => PostVisit_AcceptsOnlyWellFormedInput("0123456789abcdef", "M1", HttpStatusCode.BadRequest));
+        await Step.RunAsync("PostVisit_AcceptsForwardedIpAndBotUserAgentWithoutError", () => PostVisit_AcceptsForwardedIpAndBotUserAgentWithoutError());
     }
 
 }

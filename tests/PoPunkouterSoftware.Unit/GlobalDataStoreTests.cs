@@ -467,60 +467,60 @@ public sealed class GlobalDataStoreTests
     [Fact]
     public void GlobalDataStoreTests_Group01()
     {
-        CommittedSnapshot_IsFound();
-        TimelineLines_Parse();
-        RlFacts_Parse();
-        Fleet_ReadsEveryRepoWithItsNameAndGitState();
-        Fleet_NormalisesSectionsTheCrawlerWritesAsNull();
-        Summary_CountsTheWholeFleet();
+        Step.Run("CommittedSnapshot_IsFound", () => CommittedSnapshot_IsFound());
+        Step.Run("TimelineLines_Parse", () => TimelineLines_Parse());
+        Step.Run("RlFacts_Parse", () => RlFacts_Parse());
+        Step.Run("Fleet_ReadsEveryRepoWithItsNameAndGitState", () => Fleet_ReadsEveryRepoWithItsNameAndGitState());
+        Step.Run("Fleet_NormalisesSectionsTheCrawlerWritesAsNull", () => Fleet_NormalisesSectionsTheCrawlerWritesAsNull());
+        Step.Run("Summary_CountsTheWholeFleet", () => Summary_CountsTheWholeFleet());
     }
 
     [Fact]
     public void GlobalDataStoreTests_Group02()
     {
-        Vault_GroupsBrainsBySocket();
-        Readiness_SuggestsAStageForEveryGitRepo();
-        Briefing_ComparesTheLastTwoCrawls();
-        Rl_ReadsFactsAndHistory();
-        Rl_LeadsWithWhatToTrainNext_AndEachRepoBrainsAsTheVaultCountsThem();
-        Unite_CarriesTheBrainStoreIndex();
+        Step.Run("Vault_GroupsBrainsBySocket", () => Vault_GroupsBrainsBySocket());
+        Step.Run("Readiness_SuggestsAStageForEveryGitRepo", () => Readiness_SuggestsAStageForEveryGitRepo());
+        Step.Run("Briefing_ComparesTheLastTwoCrawls", () => Briefing_ComparesTheLastTwoCrawls());
+        Step.Run("Rl_ReadsFactsAndHistory", () => Rl_ReadsFactsAndHistory());
+        Step.Run("Rl_LeadsWithWhatToTrainNext_AndEachRepoBrainsAsTheVaultCountsThem", () => Rl_LeadsWithWhatToTrainNext_AndEachRepoBrainsAsTheVaultCountsThem());
+        Step.Run("Unite_CarriesTheBrainStoreIndex", () => Unite_CarriesTheBrainStoreIndex());
     }
 
     [Fact]
     public void GlobalDataStoreTests_Group03()
     {
-        UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoDemo", "walk.onnx", 103, 21, GlobalUniteStatus.None);
-        UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoDemo", "walk.onnx", 131, 28, GlobalUniteStatus.Dev);
-        UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoDemo", "stand_dev.onnx", 99, 9, GlobalUniteStatus.Dev);
-        UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoDemo", "stand_release.onnx", 131, 28, GlobalUniteStatus.Portable);
-        UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoOther", "policy.onnx", 131, 28, GlobalUniteStatus.Dev);
-        UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoDemo", "policy.onnx", 131, 28, GlobalUniteStatus.Portable);
-        UniteStatus_HasOneVocabulary();
-        Unite_CataloguesEveryCreature();
-        Queue_ReadsTheCommittedJobsAndTheirMissingPaths();
-        Queue_CarriesTheBehaviorsMostUrgentFirst();
-        Home_FlagsTinyAndMissingBenchmarks();
+        Step.Run("UniteStatus_ComesFromTheStoreIndexThenTheInterface", () => UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoDemo", "walk.onnx", 103, 21, GlobalUniteStatus.None));
+        Step.Run("UniteStatus_ComesFromTheStoreIndexThenTheInterface", () => UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoDemo", "walk.onnx", 131, 28, GlobalUniteStatus.Dev));
+        Step.Run("UniteStatus_ComesFromTheStoreIndexThenTheInterface", () => UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoDemo", "stand_dev.onnx", 99, 9, GlobalUniteStatus.Dev));
+        Step.Run("UniteStatus_ComesFromTheStoreIndexThenTheInterface", () => UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoDemo", "stand_release.onnx", 131, 28, GlobalUniteStatus.Portable));
+        Step.Run("UniteStatus_ComesFromTheStoreIndexThenTheInterface", () => UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoOther", "policy.onnx", 131, 28, GlobalUniteStatus.Dev));
+        Step.Run("UniteStatus_ComesFromTheStoreIndexThenTheInterface", () => UniteStatus_ComesFromTheStoreIndexThenTheInterface("PoDemo", "policy.onnx", 131, 28, GlobalUniteStatus.Portable));
+        Step.Run("UniteStatus_HasOneVocabulary", () => UniteStatus_HasOneVocabulary());
+        Step.Run("Unite_CataloguesEveryCreature", () => Unite_CataloguesEveryCreature());
+        Step.Run("Queue_ReadsTheCommittedJobsAndTheirMissingPaths", () => Queue_ReadsTheCommittedJobsAndTheirMissingPaths());
+        Step.Run("Queue_CarriesTheBehaviorsMostUrgentFirst", () => Queue_CarriesTheBehaviorsMostUrgentFirst());
+        Step.Run("Home_FlagsTinyAndMissingBenchmarks", () => Home_FlagsTinyAndMissingBenchmarks());
     }
 
     [Fact]
     public void GlobalDataStoreTests_Group04()
     {
-        Home_ComputesTheTrendFromTheTimeline();
-        Queue_CarriesTheCloudJobs();
-        Standards_ReadTheCommittedDocuments();
-        LocalHelperRequest_SerializesAsTheHelperExpects();
-        LocalHelperResult_ReadsTheHelperReply();
-        Queue_WithoutACrawl_FallsBackToTheJobListUnchecked();
+        Step.Run("Home_ComputesTheTrendFromTheTimeline", () => Home_ComputesTheTrendFromTheTimeline());
+        Step.Run("Queue_CarriesTheCloudJobs", () => Queue_CarriesTheCloudJobs());
+        Step.Run("Standards_ReadTheCommittedDocuments", () => Standards_ReadTheCommittedDocuments());
+        Step.Run("LocalHelperRequest_SerializesAsTheHelperExpects", () => LocalHelperRequest_SerializesAsTheHelperExpects());
+        Step.Run("LocalHelperResult_ReadsTheHelperReply", () => LocalHelperResult_ReadsTheHelperReply());
+        Step.Run("Queue_WithoutACrawl_FallsBackToTheJobListUnchecked", () => Queue_WithoutACrawl_FallsBackToTheJobListUnchecked());
     }
 
     [Fact]
     public void GlobalDataStoreTests_Group05()
     {
-        MissingSnapshot_DegradesToEmptyInsteadOfThrowing();
-        CorruptSnapshot_DegradesToEmptyInsteadOfThrowing();
-        Briefing_ComputesTheDeltaFromTwoCrawls();
-        Vault_StarsBrainsListedInTheGoldFile();
-        Readiness_PrefersASetStageOverTheSuggestion();
+        Step.Run("MissingSnapshot_DegradesToEmptyInsteadOfThrowing", () => MissingSnapshot_DegradesToEmptyInsteadOfThrowing());
+        Step.Run("CorruptSnapshot_DegradesToEmptyInsteadOfThrowing", () => CorruptSnapshot_DegradesToEmptyInsteadOfThrowing());
+        Step.Run("Briefing_ComputesTheDeltaFromTwoCrawls", () => Briefing_ComputesTheDeltaFromTwoCrawls());
+        Step.Run("Vault_StarsBrainsListedInTheGoldFile", () => Vault_StarsBrainsListedInTheGoldFile());
+        Step.Run("Readiness_PrefersASetStageOverTheSuggestion", () => Readiness_PrefersASetStageOverTheSuggestion());
     }
 
 }

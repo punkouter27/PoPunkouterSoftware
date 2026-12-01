@@ -1,0 +1,16 @@
+{
+  "$comment": "The Po shell, as numbers a browser test can check. Each Blazor repo copies this file next to its E2E tests and asserts against it (no shared code). Fractions are of the viewport width/height.",
+  "version": 1,
+  "phoneMaxWidth": 768,
+  "checkWidths": [1440, 390],
+  "title": { "selector": ".po-header__title", "maxLeftFraction": 0.2 },
+  "email": { "selector": ".po-header__email", "minRightFraction": 0.75, "oauthOnly": true },
+  "stamp": {
+    "selector": ".po-version",
+    "pattern": "^v\\d{6}$",
+    "minRightFraction": 0.85,
+    "desktopMinBottomFraction": 0.8,
+    "phoneAfterContentOf": "main"
+  },
+  "noSidewaysScrollAt": 390
+}

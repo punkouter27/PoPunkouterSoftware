@@ -1,3 +1,9 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "jsonschema==4.26.0",
+# ]
+# ///
 """Validate every emitted contract and the adapter example against the UNITE schema.
 
     uv run --no-project --with jsonschema python tools/validate.py

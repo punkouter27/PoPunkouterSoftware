@@ -131,34 +131,34 @@ public sealed class GlobalUniteGalleryTests
     [Fact]
     public void GlobalUniteGalleryTests_Group01()
     {
-        EveryUniteCreature_HasAnEntryAndARuntime();
-        EveryNamedFile_IsCommitted_AndNothingElse();
-        NoBrainFile_IsCommitted();
+        Step.Run("EveryUniteCreature_HasAnEntryAndARuntime", () => EveryUniteCreature_HasAnEntryAndARuntime());
+        Step.Run("EveryNamedFile_IsCommitted_AndNothingElse", () => EveryNamedFile_IsCommitted_AndNothingElse());
+        Step.Run("NoBrainFile_IsCommitted", () => NoBrainFile_IsCommitted());
     }
 
     [Fact]
     public void GlobalUniteGalleryTests_Group02()
     {
-        Gallery_StaysInItsBudget();
-        EveryReference_BelongsToItsBrain();
-        EveryCornerStrip_CoversTheTenEvalCorners();
-        ABrainForAnEarlierBody_IsNotFilmedOnThisOne();
+        Step.Run("Gallery_StaysInItsBudget", () => Gallery_StaysInItsBudget());
+        Step.Run("EveryReference_BelongsToItsBrain", () => EveryReference_BelongsToItsBrain());
+        Step.Run("EveryCornerStrip_CoversTheTenEvalCorners", () => EveryCornerStrip_CoversTheTenEvalCorners());
+        Step.Run("ABrainForAnEarlierBody_IsNotFilmedOnThisOne", () => ABrainForAnEarlierBody_IsNotFilmedOnThisOne());
     }
 
     [Fact]
     public void GlobalUniteGalleryTests_Group03()
     {
-        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/", "policy.onnx", "go2/abc/policy.onnx");
-        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/", "policy.json", "go2/abc/policy.json");
-        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc", "policy.onnx", null);
-        BlobName_OnlyResolvesPlainFilesInABrainFolder("otheraccount/brains/go2/abc/", "policy.onnx", null);
-        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/../abc/", "policy.onnx", null);
-        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/def/", "policy.onnx", null);
-        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/", "../x.onnx", null);
-        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/", "sub/x.onnx", null);
-        BlobName_OnlyResolvesPlainFilesInABrainFolder(null, "policy.onnx", null);
-        BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/", null, null);
-        HashMatches_ComparesSha256InAnyCase();
+        Step.Run("BlobName_OnlyResolvesPlainFilesInABrainFolder", () => BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/", "policy.onnx", "go2/abc/policy.onnx"));
+        Step.Run("BlobName_OnlyResolvesPlainFilesInABrainFolder", () => BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/", "policy.json", "go2/abc/policy.json"));
+        Step.Run("BlobName_OnlyResolvesPlainFilesInABrainFolder", () => BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc", "policy.onnx", null));
+        Step.Run("BlobName_OnlyResolvesPlainFilesInABrainFolder", () => BlobName_OnlyResolvesPlainFilesInABrainFolder("otheraccount/brains/go2/abc/", "policy.onnx", null));
+        Step.Run("BlobName_OnlyResolvesPlainFilesInABrainFolder", () => BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/../abc/", "policy.onnx", null));
+        Step.Run("BlobName_OnlyResolvesPlainFilesInABrainFolder", () => BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/def/", "policy.onnx", null));
+        Step.Run("BlobName_OnlyResolvesPlainFilesInABrainFolder", () => BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/", "../x.onnx", null));
+        Step.Run("BlobName_OnlyResolvesPlainFilesInABrainFolder", () => BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/", "sub/x.onnx", null));
+        Step.Run("BlobName_OnlyResolvesPlainFilesInABrainFolder", () => BlobName_OnlyResolvesPlainFilesInABrainFolder(null, "policy.onnx", null));
+        Step.Run("BlobName_OnlyResolvesPlainFilesInABrainFolder", () => BlobName_OnlyResolvesPlainFilesInABrainFolder("stpobrains/brains/go2/abc/", null, null));
+        Step.Run("HashMatches_ComparesSha256InAnyCase", () => HashMatches_ComparesSha256InAnyCase());
     }
 
 }

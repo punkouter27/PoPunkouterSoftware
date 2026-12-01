@@ -1,3 +1,7 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = []
+# ///
 """Check a training card and an app world against the UNITE training envelope (RULES.md R35-R42).
 
     python check_training.py card path/to/policy.training.json     # a policy's training card

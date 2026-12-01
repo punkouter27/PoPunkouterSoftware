@@ -1,3 +1,10 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "numpy==2.5.5",
+#   "onnxruntime==1.32.0",
+# ]
+# ///
 """Answer one question with evidence: is a newly trained agent usable in every other app?
 
     python check_cross_app.py                 # every policy in runs/, every creature

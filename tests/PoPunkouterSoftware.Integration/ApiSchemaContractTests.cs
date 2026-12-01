@@ -101,16 +101,16 @@ public class ApiSchemaContractTests
     [Fact]
     public async Task ApiSchemaContractTests_Group01()
     {
-        await Health_ExposesItsContractInCamelCase();
-        await Config_ExposesItsContractInCamelCase();
-        await OpsSummary_ExposesItsContractInCamelCase();
+        await Step.RunAsync("Health_ExposesItsContractInCamelCase", () => Health_ExposesItsContractInCamelCase());
+        await Step.RunAsync("Config_ExposesItsContractInCamelCase", () => Config_ExposesItsContractInCamelCase());
+        await Step.RunAsync("OpsSummary_ExposesItsContractInCamelCase", () => OpsSummary_ExposesItsContractInCamelCase());
     }
 
     [Fact]
     public async Task ApiSchemaContractTests_Group02()
     {
-        await SignIns_ExposesItsContractInCamelCase_AndDegradesRatherThanFailing();
-        await DiagReport_WhenOk_ExposesItsContractInCamelCase_IncludingNestedRecords();
+        await Step.RunAsync("SignIns_ExposesItsContractInCamelCase_AndDegradesRatherThanFailing", () => SignIns_ExposesItsContractInCamelCase_AndDegradesRatherThanFailing());
+        await Step.RunAsync("DiagReport_WhenOk_ExposesItsContractInCamelCase_IncludingNestedRecords", () => DiagReport_WhenOk_ExposesItsContractInCamelCase_IncludingNestedRecords());
     }
 
 }

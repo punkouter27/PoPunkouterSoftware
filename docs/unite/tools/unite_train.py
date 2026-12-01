@@ -1,3 +1,13 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "mujoco==4.0.0",
+#   "numpy==2.5.5",
+#   "onnx==1.23.2",
+#   "onnxruntime==1.32.0",
+#   "torch==2.14.1",
+# ]
+# ///
 """UNITE Reference Contract-Driven PPO Trainer (RULES.md R6-R14, R24, R35-R42).
 
 One contract-driven trainer for ANY UNITE creature, implementing:

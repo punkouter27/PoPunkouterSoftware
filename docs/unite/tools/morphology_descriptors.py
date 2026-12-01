@@ -1,3 +1,10 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "mujoco==4.0.0",
+#   "numpy==2.5.5",
+# ]
+# ///
 """Compute continuous 8-float morphology descriptors for UNITE interface_v2.
 
 Replaces the fixed 8-slot `morphology_onehot` with deterministic physical descriptors

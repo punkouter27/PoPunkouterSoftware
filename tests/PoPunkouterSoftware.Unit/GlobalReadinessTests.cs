@@ -74,21 +74,21 @@ public sealed class GlobalReadinessTests
     [Fact]
     public void GlobalReadinessTests_Group01()
     {
-        Suggest_FollowsTheStationOrder(6, null, null, 0, "ready");
-        Suggest_FollowsTheStationOrder(4, null, null, 0, "polishing");
-        Suggest_FollowsTheStationOrder(5, "https://x", "success", 9, "polishing");
-        Suggest_FollowsTheStationOrder(1, "https://x", "success", 0, "playable");
-        Suggest_FollowsTheStationOrder(0, "https://x", "failure", 0, "playable");
-        Suggest_FollowsTheStationOrder(0, null, "success", 5, "playable");
-        Suggest_FollowsTheStationOrder(3, null, "success", 4, "prototype");
-        Suggest_SaysWhy();
+        Step.Run("Suggest_FollowsTheStationOrder", () => Suggest_FollowsTheStationOrder(6, null, null, 0, "ready"));
+        Step.Run("Suggest_FollowsTheStationOrder", () => Suggest_FollowsTheStationOrder(4, null, null, 0, "polishing"));
+        Step.Run("Suggest_FollowsTheStationOrder", () => Suggest_FollowsTheStationOrder(5, "https://x", "success", 9, "polishing"));
+        Step.Run("Suggest_FollowsTheStationOrder", () => Suggest_FollowsTheStationOrder(1, "https://x", "success", 0, "playable"));
+        Step.Run("Suggest_FollowsTheStationOrder", () => Suggest_FollowsTheStationOrder(0, "https://x", "failure", 0, "playable"));
+        Step.Run("Suggest_FollowsTheStationOrder", () => Suggest_FollowsTheStationOrder(0, null, "success", 5, "playable"));
+        Step.Run("Suggest_FollowsTheStationOrder", () => Suggest_FollowsTheStationOrder(3, null, "success", 4, "prototype"));
+        Step.Run("Suggest_SaysWhy", () => Suggest_SaysWhy());
     }
 
     [Fact]
     public void GlobalReadinessTests_Group02()
     {
-        Stages_AreTheFiveBoardColumnsInOrder();
-        LoadReadiness_KeepsYesNoAndUnanswered_AndAStageSetInConfigWins();
+        Step.Run("Stages_AreTheFiveBoardColumnsInOrder", () => Stages_AreTheFiveBoardColumnsInOrder());
+        Step.Run("LoadReadiness_KeepsYesNoAndUnanswered_AndAStageSetInConfigWins", () => LoadReadiness_KeepsYesNoAndUnanswered_AndAStageSetInConfigWins());
     }
 
 }

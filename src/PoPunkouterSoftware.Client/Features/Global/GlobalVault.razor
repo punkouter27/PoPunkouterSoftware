@@ -68,7 +68,7 @@
                 {
                     var s = socket.Socket;
                     <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain vault-sockcard {(_socket == s ? "is-on" : null)}")" Click="() => PickSocket(s)"
-                            aria-label="@($"Show brains with interface {s}")">
+                            title="@($"Show brains with interface {s}")">
                         <span class="vault-sock">@s</span>
                         @if (s == UniteSocket)
                         {
@@ -90,7 +90,7 @@
 
         @if (_output is not null)
         {
-            <pre class="global-code global-output" role="status" aria-live="polite"><code>@_output</code></pre>
+            <pre class="global-code global-output" tabindex="0" role="status" aria-live="polite"><code>@_output</code></pre>
         }
 
         @if (_tab == "brains")

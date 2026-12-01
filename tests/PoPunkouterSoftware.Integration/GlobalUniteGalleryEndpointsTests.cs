@@ -88,40 +88,40 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
     [Fact]
     public async Task GlobalUniteGalleryEndpointsTests_Group01()
     {
-        await EveryRoute_RejectsAnonymousRequests("/api/global/unite/gallery");
-        await EveryRoute_RejectsAnonymousRequests("/api/global/unite/gallery/grandma.gif");
-        await EveryRoute_RejectsAnonymousRequests("/api/global/unite/creatures/grandma/scene.xml");
-        await EveryRoute_RejectsAnonymousRequests("/api/global/unite/brains/0000000000000000000000000000000000000000000000000000000000000000/onnx");
-        await Gallery_ListsTheCreatures();
+        await Step.RunAsync("EveryRoute_RejectsAnonymousRequests", () => EveryRoute_RejectsAnonymousRequests("/api/global/unite/gallery"));
+        await Step.RunAsync("EveryRoute_RejectsAnonymousRequests", () => EveryRoute_RejectsAnonymousRequests("/api/global/unite/gallery/grandma.gif"));
+        await Step.RunAsync("EveryRoute_RejectsAnonymousRequests", () => EveryRoute_RejectsAnonymousRequests("/api/global/unite/creatures/grandma/scene.xml"));
+        await Step.RunAsync("EveryRoute_RejectsAnonymousRequests", () => EveryRoute_RejectsAnonymousRequests("/api/global/unite/brains/0000000000000000000000000000000000000000000000000000000000000000/onnx"));
+        await Step.RunAsync("Gallery_ListsTheCreatures", () => Gallery_ListsTheCreatures());
     }
 
     [Fact]
     public async Task GlobalUniteGalleryEndpointsTests_Group02()
     {
-        await GalleryFiles_AreServedWithTheirType();
+        await Step.RunAsync("GalleryFiles_AreServedWithTheirType", () => GalleryFiles_AreServedWithTheirType());
     }
 
     [Fact]
     public async Task GlobalUniteGalleryEndpointsTests_Group03()
     {
-        await CreatureFiles_AreServedFromTheUniteFolder();
-        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/..%2Funite.json");
-        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/gallery.json");
-        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/grandma/notahash.gif");
-        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/grandma/role_map.json");
-        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/grandma/golden_role_obs.npz");
-        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/..%2Fgrandma/scene.xml");
-        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/Grandma/scene.xml");
-        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/no_such_creature/scene.xml");
-        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/brains/not-a-sha/onnx");
-        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/brains/0000000000000000000000000000000000000000000000000000000000000000/onnx");
-        await UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/brains/0000000000000000000000000000000000000000000000000000000000000000/latest.pt");
+        await Step.RunAsync("CreatureFiles_AreServedFromTheUniteFolder", () => CreatureFiles_AreServedFromTheUniteFolder());
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/..%2Funite.json"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/gallery.json"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/grandma/notahash.gif"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/grandma/role_map.json"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/grandma/golden_role_obs.npz"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/..%2Fgrandma/scene.xml"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/Grandma/scene.xml"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/no_such_creature/scene.xml"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/brains/not-a-sha/onnx"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/brains/0000000000000000000000000000000000000000000000000000000000000000/onnx"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/brains/0000000000000000000000000000000000000000000000000000000000000000/latest.pt"));
     }
 
     [Fact]
     public async Task GlobalUniteGalleryEndpointsTests_Group04()
     {
-        await OnlyThePhysicsWorker_GetsTheLooserScriptPolicy();
+        await Step.RunAsync("OnlyThePhysicsWorker_GetsTheLooserScriptPolicy", () => OnlyThePhysicsWorker_GetsTheLooserScriptPolicy());
     }
 
 }

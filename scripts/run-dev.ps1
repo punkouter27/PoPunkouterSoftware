@@ -19,22 +19,44 @@
 .EXAMPLE
     ./scripts/run-dev.ps1            # kill stale instance, watch-run on :8000
     ./scripts/run-dev.ps1 -NoWatch   # plain dotnet run instead of watch
+    ./scripts/run-dev.ps1 -Stop      # stop the server this script started (PID in .run-dev.pid)
 #>
 [CmdletBinding()]
 param(
     [switch]$NoWatch,
-    [int]$Port = 8000
+    [int]$Port = 8000,
+    # Stop the dev server this script started (and any instance built from this repo), then exit.
+    [switch]$Stop
 )
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $repoRoot 'src/PoPunkouterSoftware.Api/PoPunkouterSoftware.Api.csproj'
+$pidFile = Join-Path $repoRoot '.run-dev.pid'
+$srcRoot = Join-Path $repoRoot 'src'
 
-# ── 1. Kill any stale app instance holding the port or the build outputs ─────
-Get-Process -Name 'PoPunkouterSoftware.Api' -ErrorAction SilentlyContinue | ForEach-Object {
-    Write-Host "Stopping stale PoPunkouterSoftware.Api instance (PID $($_.Id))..." -ForegroundColor Yellow
-    Stop-Process -Id $_.Id -Force
+# Only this repo's own build outputs count as stale: an E2E or audit run from a temp publish is left alone.
+function Stop-RepoInstances {
+    if (Test-Path $pidFile) {
+        $old = Get-Content $pidFile -ErrorAction SilentlyContinue
+        if ($old -and (Get-Process -Id $old -ErrorAction SilentlyContinue)) {
+            Write-Host "Stopping the dev server started by run-dev.ps1 (PID $old) and its children..." -ForegroundColor Yellow
+            taskkill /PID $old /T /F | Out-Null
+        }
+        Remove-Item $pidFile -Force -ErrorAction SilentlyContinue
+    }
+    Get-Process -Name 'PoPunkouterSoftware.Api' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith($srcRoot, [StringComparison]::OrdinalIgnoreCase) } |
+        ForEach-Object {
+            Write-Host "Stopping stale PoPunkouterSoftware.Api instance (PID $($_.Id))..." -ForegroundColor Yellow
+            Stop-Process -Id $_.Id -Force
+        }
 }
+
+if ($Stop) { Stop-RepoInstances; return }
+
+# ── 1. Kill any stale instance of this repo holding the port or the build outputs ─────
+Stop-RepoInstances
 # Anything else squatting on the port is a hard error — don't silently fight it.
 $owner = (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess
 if ($owner) {
@@ -53,9 +75,15 @@ if (-not $azurite.TcpTestSucceeded) {
     docker compose -f (Join-Path $repoRoot 'docker-compose.yml') up -d azurite
 }
 
-Write-Host "Starting PoPunkouterSoftware (Development) on http://localhost:$Port" -ForegroundColor Green
-if ($NoWatch) {
-    dotnet run --project $project
-} else {
-    dotnet watch --project $project run
+Write-Host "Starting PoPunkouterSoftware (Development) on http://localhost:$Port  (stop: ./scripts/run-dev.ps1 -Stop)" -ForegroundColor Green
+$PID | Set-Content $pidFile
+try {
+    if ($NoWatch) {
+        dotnet run --project $project
+    } else {
+        dotnet watch --project $project run
+    }
+}
+finally {
+    Remove-Item $pidFile -Force -ErrorAction SilentlyContinue
 }

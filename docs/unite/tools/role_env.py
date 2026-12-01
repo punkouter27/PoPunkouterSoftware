@@ -1,3 +1,10 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "mujoco==4.0.0",
+#   "numpy==2.5.5",
+# ]
+# ///
 """One virtual environment for every creature: 28 actions in, 131 observations out.
 
     python role_env.py --smoke                 # step all six creatures, report stability

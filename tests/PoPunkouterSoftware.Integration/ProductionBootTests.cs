@@ -237,20 +237,20 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
     [Fact]
     public async Task ProductionBootTests_Group01()
     {
-        await PublicEndpoints_DoNotFailWithServerError("/health");
-        await PublicEndpoints_DoNotFailWithServerError("/api/config");
-        await PublicEndpoints_DoNotFailWithServerError("/api/portfolio");
-        await SignedInLiveQueryEndpoint_IsRateLimited_WithRetryAfter();
-        await ManagementEndpoints_FailClosed_WithoutServerError();
-        await ProductionResponses_AreHardened();
+        await Step.RunAsync("PublicEndpoints_DoNotFailWithServerError", () => PublicEndpoints_DoNotFailWithServerError("/health"));
+        await Step.RunAsync("PublicEndpoints_DoNotFailWithServerError", () => PublicEndpoints_DoNotFailWithServerError("/api/config"));
+        await Step.RunAsync("PublicEndpoints_DoNotFailWithServerError", () => PublicEndpoints_DoNotFailWithServerError("/api/portfolio"));
+        await Step.RunAsync("SignedInLiveQueryEndpoint_IsRateLimited_WithRetryAfter", () => SignedInLiveQueryEndpoint_IsRateLimited_WithRetryAfter());
+        await Step.RunAsync("ManagementEndpoints_FailClosed_WithoutServerError", () => ManagementEndpoints_FailClosed_WithoutServerError());
+        await Step.RunAsync("ProductionResponses_AreHardened", () => ProductionResponses_AreHardened());
     }
 
     [Fact]
     public async Task ProductionBootTests_Group02()
     {
-        Validators_AreRegisteredByType();
-        await DiagStatus_IsFriendlyAndLeaksNothing_InProduction();
-        await FakeAuthHeaders_GrantNothing_InProduction();
+        Step.Run("Validators_AreRegisteredByType", () => Validators_AreRegisteredByType());
+        await Step.RunAsync("DiagStatus_IsFriendlyAndLeaksNothing_InProduction", () => DiagStatus_IsFriendlyAndLeaksNothing_InProduction());
+        await Step.RunAsync("FakeAuthHeaders_GrantNothing_InProduction", () => FakeAuthHeaders_GrantNothing_InProduction());
     }
 
 }

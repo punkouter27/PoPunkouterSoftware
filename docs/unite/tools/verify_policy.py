@@ -1,3 +1,10 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "numpy==2.5.5",
+#   "onnx==1.23.2",
+# ]
+# ///
 """Write and verify a policy sidecar against a UNITE creature contract.
 
 This is the implementation of RULES.md R10 (sidecar) and R11 (the export guard). Every repo calls

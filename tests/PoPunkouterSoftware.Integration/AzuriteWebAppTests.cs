@@ -105,10 +105,10 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
     [DockerFact]
     public async Task AzuriteWebAppTests_Group01()
     {
-        await SeededReport_IsServedBy_DiagReportEndpoint();
-        await DiagSummary_Returns200_WithComputedHealthPercent();
-        await Behaviours_SeedAddEditAndRefuse_AgainstRealTables();
-        await Behaviours_TrainPreviewContinueAndOneRunAtATime_AgainstRealTables();
+        await Step.RunAsync("SeededReport_IsServedBy_DiagReportEndpoint", () => SeededReport_IsServedBy_DiagReportEndpoint());
+        await Step.RunAsync("DiagSummary_Returns200_WithComputedHealthPercent", () => DiagSummary_Returns200_WithComputedHealthPercent());
+        await Step.RunAsync("Behaviours_SeedAddEditAndRefuse_AgainstRealTables", () => Behaviours_SeedAddEditAndRefuse_AgainstRealTables());
+        await Step.RunAsync("Behaviours_TrainPreviewContinueAndOneRunAtATime_AgainstRealTables", () => Behaviours_TrainPreviewContinueAndOneRunAtATime_AgainstRealTables());
     }
 
     // Slice 3 against a real table. The test host has no GCP credentials and is not the laptop, so only previews run:

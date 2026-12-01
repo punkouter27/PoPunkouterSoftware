@@ -43,7 +43,9 @@ internal static class GlobalPlaywrightHelper
             var script = preserveExistingToken
                 ? $"if (!localStorage.getItem('po.localHelper.token')) localStorage.setItem('po.localHelper.token', '{helperToken}')"
                 : $"localStorage.setItem('po.localHelper.token', '{helperToken}')";
-            await page.AddInitScriptAsync(script);
+            // Top frame only: init scripts also run in the sandboxed report iframes (no allow-same-origin),
+            // where touching localStorage throws a SecurityError the error guard would report.
+            await page.AddInitScriptAsync($"if (window === window.top) {{ {script} }}");
         }
 
         await page.RouteAsync("http://127.0.0.1:5050/**", route =>
@@ -60,7 +62,7 @@ internal static class GlobalPlaywrightHelper
         string workspace = DefaultWorkspace)
     {
         if (connected)
-            await context.AddInitScriptAsync($"localStorage.setItem('po.localHelper.token', '{helperToken}')");
+            await context.AddInitScriptAsync($"if (window === window.top) {{ localStorage.setItem('po.localHelper.token', '{helperToken}') }}");
 
         await context.RouteAsync("http://127.0.0.1:5050/**", route =>
             HandleHelperRouteAsync(route, helperToken, connected, offlineWhenDisconnected, workspace, recordedActions, recordedTokens));

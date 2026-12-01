@@ -28,13 +28,13 @@ public class RelativeTimeFormatTests
     [Fact]
     public void RelativeTimeFormatTests_Group01()
     {
-        MissingOrUnboundedAge_ReturnsUnknownAge();
-        TimeSpan_FormatsWithFlooredUnits(0, "0m ago");
-        TimeSpan_FormatsWithFlooredUnits(59, "59m ago");
-        TimeSpan_FormatsWithFlooredUnits(60, "1h ago");
-        TimeSpan_FormatsWithFlooredUnits(24 * 60, "1d ago");
-        TimeSpan_FormatsWithFlooredUnits(45 * 24 * 60, "45d ago");
-        TimeSpan_JustUnderBoundary_StaysInSmallerUnit();
+        Step.Run("MissingOrUnboundedAge_ReturnsUnknownAge", () => MissingOrUnboundedAge_ReturnsUnknownAge());
+        Step.Run("TimeSpan_FormatsWithFlooredUnits", () => TimeSpan_FormatsWithFlooredUnits(0, "0m ago"));
+        Step.Run("TimeSpan_FormatsWithFlooredUnits", () => TimeSpan_FormatsWithFlooredUnits(59, "59m ago"));
+        Step.Run("TimeSpan_FormatsWithFlooredUnits", () => TimeSpan_FormatsWithFlooredUnits(60, "1h ago"));
+        Step.Run("TimeSpan_FormatsWithFlooredUnits", () => TimeSpan_FormatsWithFlooredUnits(24 * 60, "1d ago"));
+        Step.Run("TimeSpan_FormatsWithFlooredUnits", () => TimeSpan_FormatsWithFlooredUnits(45 * 24 * 60, "45d ago"));
+        Step.Run("TimeSpan_JustUnderBoundary_StaysInSmallerUnit", () => TimeSpan_JustUnderBoundary_StaysInSmallerUnit());
     }
 
 }
@@ -57,11 +57,11 @@ public class RelativeTimeFormatDetailedTests
     [Fact]
     public void RelativeTimeFormatDetailedTests_Group01()
     {
-        FormatDetailed_ProducesExactStrings(0, 0, 0, 59, "just now");
-        FormatDetailed_ProducesExactStrings(0, 0, 1, 0, "1m ago");
-        FormatDetailed_ProducesExactStrings(0, 1, 0, 0, "1h 0m ago");
-        FormatDetailed_ProducesExactStrings(1, 0, 0, 0, "1d 0h ago");
-        FormatDetailed_HourForm_UsesRemainderMinutesNotTotal();
+        Step.Run("FormatDetailed_ProducesExactStrings", () => FormatDetailed_ProducesExactStrings(0, 0, 0, 59, "just now"));
+        Step.Run("FormatDetailed_ProducesExactStrings", () => FormatDetailed_ProducesExactStrings(0, 0, 1, 0, "1m ago"));
+        Step.Run("FormatDetailed_ProducesExactStrings", () => FormatDetailed_ProducesExactStrings(0, 1, 0, 0, "1h 0m ago"));
+        Step.Run("FormatDetailed_ProducesExactStrings", () => FormatDetailed_ProducesExactStrings(1, 0, 0, 0, "1d 0h ago"));
+        Step.Run("FormatDetailed_HourForm_UsesRemainderMinutesNotTotal", () => FormatDetailed_HourForm_UsesRemainderMinutesNotTotal());
     }
 
 }

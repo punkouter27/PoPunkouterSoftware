@@ -538,6 +538,22 @@ html .rz-tooltip .rz-tooltip-content { max-width: min(24rem, calc(100vw - 2rem))
     margin: var(--app-space-2xs) 0 var(--app-space-sm);
 }
 
+/* /signin (SignInPage.razor, API project for the same reason): the title and one button, centred. */
+.signin-card {
+    max-width: 26rem;
+    margin: var(--app-space-lg) auto;
+    padding: var(--app-space-lg);
+    display: grid;
+    gap: var(--app-space-md);
+    justify-items: center;
+    text-align: center;
+}
+
+.signin-card h1 {
+    font-size: var(--app-step-3);
+    margin: 0;
+}
+
 .not-found-card p {
     color: var(--app-text-muted);
     margin: 0 0 var(--app-space-sm);
@@ -693,6 +709,12 @@ html .rz-tooltip .rz-tooltip-content { max-width: min(24rem, calc(100vw - 2rem))
 .app-page .rz-progressbar {
     border-radius: var(--app-radius-pill);
     overflow: hidden;
+}
+
+/* Radzen paints a second, clipped copy of the label for the unfilled part. At 100% it is clipped to
+   nothing yet still sits on the fill colour, which axe scores 2.2:1; hide it when nothing is left. */
+.app-page .rz-progressbar[aria-valuenow="100"] .rz-progressbar-label-value {
+    visibility: hidden;
 }
 
 /* ── KPI tiles, disclosures, tables ──────────────────────────────────────────
@@ -960,8 +982,11 @@ a.app-kpi.is-link:focus-visible {
 }
 
 
+/* Inline code takes the main text colour: inherited from a muted note it read 4.26:1 on the wash
+   (axe color-contrast, audit 2026-12-01, eight /global pages). */
 .app-page code {
     font-family: Consolas, "Cascadia Code", monospace;
+    color: var(--app-text);
     background: var(--app-hover-wash);
     padding: 0.12rem var(--app-space-2xs);
     border-radius: var(--app-radius-sm);

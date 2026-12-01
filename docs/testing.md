@@ -6,22 +6,23 @@ cut back were full of one-assertion Facts that each re-fetched the same document
 
 | Tier | Project | Tests | Runs in CI | Needs | Without it |
 | --- | --- | --- | --- | --- | --- |
-| Unit | `tests/PoPunkouterSoftware.Unit` | 87 | yes | nothing | — |
-| Integration | `tests/PoPunkouterSoftware.Integration` | 49 (6 use Docker) | yes | Docker for the Testcontainers Azurite tests | those 6 skip with "Docker is not running…"; the other 43 run |
+| Unit | `tests/PoPunkouterSoftware.Unit` | 88 | yes | nothing | — |
+| Integration | `tests/PoPunkouterSoftware.Integration` | 48 | yes | Docker for the Testcontainers Azurite tests | those skip with "Docker is not running…"; the rest run |
 | E2E API | `tests/PoPunkouterSoftware.E2EAPI` | 22 | no | an app at `BASE_URL` (default http://localhost:8000) | every test skips with "No app is answering at …" |
-| E2E UI | `tests/PoPunkouterSoftware.E2EUI` | 69 | no | an app at `BASE_URL` with a stored Azure scan + Playwright Chromium | every test skips with the reason |
+| E2E UI | `tests/PoPunkouterSoftware.E2EUI` | 21 | no | an app at `BASE_URL` with a stored Azure scan + Playwright Chromium | every test skips with the reason |
 
 ```powershell
-dotnet build PoPunkouterSoftware.slnx -c Release
-dotnet test tests/PoPunkouterSoftware.Unit -c Release --no-build
-dotnet test tests/PoPunkouterSoftware.Integration -c Release --no-build
-pwsh ./scripts/run-dev.ps1 -NoWatch                       # the app on :8000, for the E2E tiers
-curl -s https://app-popunkoutersoftware2.azurewebsites.net/api/diag/report -o src/PoPunkouterSoftware.Api/App_Data/azure-full-report.json   # E2E UI needs a scan; git-ignored
-$env:BASE_URL='http://localhost:8000'; dotnet test tests/PoPunkouterSoftware.E2EAPI -c Release --no-build
+pwsh ./scripts/verify.ps1            # the whole gate: format, ruff, Python, build, conventions, Unit, Integration, E2E
+pwsh ./scripts/verify.ps1 -SkipE2E   # what CI runs
+pwsh ./scripts/run-e2eui.ps1 -Tiers E2EAPI,E2EUI   # E2E only: Release publish on a free port, local scan or the anonymised fixture
+pwsh ./scripts/run-e2eui.ps1 -UseFixture           # prove a fresh clone works (tests/fixtures/azure-full-report.json)
 pwsh tests/PoPunkouterSoftware.E2EUI/bin/Release/net10.0/playwright.ps1 install chromium   # once
-$env:BASE_URL='http://localhost:8000'; dotnet test tests/PoPunkouterSoftware.E2EUI -c Release --no-build
-$env:HEADED=1; $env:BROWSER_CHANNEL='chrome'; dotnet test tests/PoPunkouterSoftware.E2EUI -c Release --no-build
+$env:HEADED=1; pwsh ./scripts/run-e2eui.ps1        # watch it
+pwsh ./scripts/audit-ui.ps1                        # every route in tests/routes.json, 1280 + 390 px, axe, GPU, screenshots
 ```
+
+Grouped tests (`_Group01`…) run their checks as named steps: a failure reads `[step <name>] <message>` (`tests/Shared/Step.cs`).
+The fixture scan is regenerated with `python scripts/make-scan-fixture.py`; it refuses to write if any identifying value survives.
 
 A tier that "passes" in a second skipped: read the skip reason.
 

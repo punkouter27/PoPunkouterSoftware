@@ -4,8 +4,8 @@
 
 .DESCRIPTION
     1. dotnet publish the Api (and with it the trimmed WASM client) to a temp folder.
-    2. Puts a stored Azure scan in the publish's App_Data (the repo's local copy, or the live one).
-    3. Starts Azurite (docker compose) if :10002 is closed, then the published app on :8000 (Development, pinger
+    2. Puts a stored Azure scan in the publish's App_Data (the local copy, else tests/fixtures/azure-full-report.json; -UseFixture forces the fixture, -AllowLiveScan fetches live).
+    3. Starts Azurite (docker compose) if :10002 is closed, then the published app on -Port (default 8000, or a free port if that is busy; Development, pinger
        and outside-service probes off, so no test traffic reaches the live Po apps).
     4. Runs the E2E tiers (-Tiers, default E2EUI) with BASE_URL, then stops the app and removes any Azurite it started.
 
@@ -18,18 +18,24 @@
 param(
     [int]$Port = 8000,
     [string]$Filter = '',
-    [string[]]$Tiers = @('E2EUI')
+    [string[]]$Tiers = @('E2EUI'),
+    [switch]$AllowLiveScan,
+    [switch]$UseFixture
 )
 
 $ErrorActionPreference = 'Stop'
 $Tiers = $Tiers | ForEach-Object { $_ -split ',' } | Where-Object { $_ }
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $publish = Join-Path ([IO.Path]::GetTempPath()) 'popunkoutersoftware-e2eui'
-$baseUrl = "http://localhost:$Port"
 
+# A busy port (often a dev server left running) is not an error: take a free one and leave the other process alone.
 if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) {
-    throw "Port $Port is already in use. Stop that process first."
+    $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+    $listener.Start(); $free = $listener.LocalEndpoint.Port; $listener.Stop()
+    Write-Host "Port $Port is in use; running on $free instead." -ForegroundColor Yellow
+    $Port = $free
 }
+$baseUrl = "http://localhost:$Port"
 
 Remove-Item -Recurse -Force $publish -ErrorAction SilentlyContinue
 dotnet publish (Join-Path $repoRoot 'src/PoPunkouterSoftware.Api/PoPunkouterSoftware.Api.csproj') -c Release -o $publish
@@ -38,34 +44,12 @@ if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
 $scan = Join-Path $publish 'App_Data/azure-full-report.json'
 New-Item -ItemType Directory -Force (Split-Path $scan) | Out-Null
 $localScan = Join-Path $repoRoot 'src/PoPunkouterSoftware.Api/App_Data/azure-full-report.json'
-if (Test-Path $localScan) { Copy-Item $localScan $scan }
-else {
-    # Hermetic seed report so E2E tiers never touch the live F1 site (which also requires Entra sign-in).
-    @{
-        generatedAt = (Get-Date).ToUniversalTime().ToString('o')
-        subscription = @{ name = 'TestSubscription' }
-        webServices = @{
-            total = 2
-            byStatus = @{ active = 1; broken = 1; other = 0 }
-            services = @(
-                @{
-                    name = 'app-seed-healthy'; friendlyName = 'SeedHealthy'; resourceGroup = 'rg-seed'
-                    resourceType = 'Microsoft.Web/sites'; url = 'https://app-seed-healthy.example.net'
-                    httpStatus = 'Active'; platformState = 'Running'
-                    connectivity = @{ success = $true; responseTime = 143 }
-                },
-                @{
-                    name = 'app-seed-broken'; friendlyName = 'SeedBroken'; resourceGroup = 'rg-seed'
-                    resourceType = 'Microsoft.Web/sites'; url = 'https://app-seed-broken.example.net'
-                    httpStatus = 'Broken'; platformState = 'Running'
-                    connectivity = @{ success = $false; responseTime = 2100; error = '503' }
-                }
-            )
-        }
-        cost = @{ totalFormatted = '$12.34'; topCostDrivers = @(@{ name = 'rg-seed'; cost = 12.34 }) }
-        allResourceSummary = @{ total = 7 }
-    } | ConvertTo-Json -Depth 6 | Set-Content -Path $scan -Encoding utf8
-}
+# The committed fixture is the local scan with every identifying value replaced (scripts/make-scan-fixture.py),
+# so a fresh clone runs E2E with no Azure access. Tests never touch the live F1 site unless -AllowLiveScan says so.
+$fixture = Join-Path $repoRoot 'tests/fixtures/azure-full-report.json'
+if ($AllowLiveScan) { Invoke-WebRequest 'https://app-popunkoutersoftware2.azurewebsites.net/api/diag/report' -OutFile $scan }
+elseif (-not $UseFixture -and (Test-Path $localScan)) { Copy-Item $localScan $scan }
+else { Copy-Item $fixture $scan; Write-Host 'Using the anonymised scan fixture.' -ForegroundColor Yellow }
 
 $startedAzurite = $false
 if (-not (Test-NetConnection 127.0.0.1 -Port 10002 -WarningAction SilentlyContinue).TcpTestSucceeded) {
@@ -82,7 +66,7 @@ $env:Diag__ProbeServices = 'false'
 $app = Start-Process -FilePath (Join-Path $publish 'PoPunkouterSoftware.Api.exe') -WorkingDirectory $publish `
     -RedirectStandardOutput (Join-Path $publish 'app.out.log') -RedirectStandardError (Join-Path $publish 'app.err.log') -PassThru
 try {
-    $deadline = (Get-Date).AddSeconds(90)
+    $deadline = (Get-Date).AddSeconds(180)  # a cold trimmed publish has taken over 90 s to answer
     do {
         Start-Sleep -Seconds 2
         try { $ok = (Invoke-WebRequest "$baseUrl/health/live" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { $ok = $false }

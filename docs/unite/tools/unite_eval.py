@@ -1,3 +1,11 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "mujoco==4.0.0",
+#   "numpy==2.5.5",
+#   "onnxruntime==1.32.0",
+# ]
+# ///
 """UNITE Certified 10-Corner Evaluator (RULES.md R40, R41).
 
 Evaluates an exported ONNX policy on its own UNITE creature across all 10 real-Earth

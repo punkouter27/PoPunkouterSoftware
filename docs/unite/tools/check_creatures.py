@@ -1,3 +1,10 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "mujoco==4.0.0",
+#   "numpy==2.5.5",
+# ]
+# ///
 """Prove that every creature in PoPunkouterSoftware/docs/unite/creatures is actually portable.
 
     python tools/check_creatures.py

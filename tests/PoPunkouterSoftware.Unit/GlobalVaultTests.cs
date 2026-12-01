@@ -167,19 +167,19 @@ public sealed class GlobalVaultTests
     [Fact]
     public void GlobalVaultTests_Group01()
     {
-        Roles_FollowTheOldVaultRule();
-        Copies_CountTheSameContentAcrossTheFleet();
-        Sockets_ListTheReposThatRunAPolicyOnThem();
-        Brains_CarryStackOpsetIoAndAGitHubLink();
+        Step.Run("Roles_FollowTheOldVaultRule", () => Roles_FollowTheOldVaultRule());
+        Step.Run("Copies_CountTheSameContentAcrossTheFleet", () => Copies_CountTheSameContentAcrossTheFleet());
+        Step.Run("Sockets_ListTheReposThatRunAPolicyOnThem", () => Sockets_ListTheReposThatRunAPolicyOnThem());
+        Step.Run("Brains_CarryStackOpsetIoAndAGitHubLink", () => Brains_CarryStackOpsetIoAndAGitHubLink());
     }
 
     [Fact]
     public void GlobalVaultTests_Group02()
     {
-        Gold_AcceptsTheOldTrueAndThePagesNotes_AndIgnoresFalse();
-        QueuePlan_RoundTripsThroughTheTrimmedContext();
-        LocalGold_KeepsUnstarsAsNull();
-        CommittedSnapshot_VaultHasPoliciesCriticsAndLinks();
+        Step.Run("Gold_AcceptsTheOldTrueAndThePagesNotes_AndIgnoresFalse", () => Gold_AcceptsTheOldTrueAndThePagesNotes_AndIgnoresFalse());
+        Step.Run("QueuePlan_RoundTripsThroughTheTrimmedContext", () => QueuePlan_RoundTripsThroughTheTrimmedContext());
+        Step.Run("LocalGold_KeepsUnstarsAsNull", () => LocalGold_KeepsUnstarsAsNull());
+        Step.Run("CommittedSnapshot_VaultHasPoliciesCriticsAndLinks", () => CommittedSnapshot_VaultHasPoliciesCriticsAndLinks());
     }
 
 }

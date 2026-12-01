@@ -262,32 +262,32 @@ public class GlobalStationUiTestsC : IAsyncLifetime
     [LiveAppFact]
     public async Task GlobalStationUiTestsC_Group01()
     {
-        await Showroom_ShowsSmallThumbnails_AndPagesThroughTheOriginalsOnGitHub("desktop", 1440, 1000, false);
+        await Step.RunAsync("Showroom_ShowsSmallThumbnails_AndPagesThroughTheOriginalsOnGitHub", () => Showroom_ShowsSmallThumbnails_AndPagesThroughTheOriginalsOnGitHub("desktop", 1440, 1000, false));
         _actions.Clear();
-        await Showroom_ShowsSmallThumbnails_AndPagesThroughTheOriginalsOnGitHub("mobile", 390, 844, true);
+        await Step.RunAsync("Showroom_ShowsSmallThumbnails_AndPagesThroughTheOriginalsOnGitHub", () => Showroom_ShowsSmallThumbnails_AndPagesThroughTheOriginalsOnGitHub("mobile", 390, 844, true));
         _actions.Clear();
         _imageRequests.Clear();
-        await Showroom_APictureThatWillNotLoad_ShowsAQuietPlaceholder();
+        await Step.RunAsync("Showroom_APictureThatWillNotLoad_ShowsAQuietPlaceholder", () => Showroom_APictureThatWillNotLoad_ShowsAQuietPlaceholder());
     }
 
     [LiveAppFact]
     public async Task GlobalStationUiTestsC_Group02()
     {
-        await ShipBoard_EditsAreKeptLocally_SavedThroughTheHelper_AndPushedWithoutACrawl();
+        await Step.RunAsync("ShipBoard_EditsAreKeptLocally_SavedThroughTheHelper_AndPushedWithoutACrawl", () => ShipBoard_EditsAreKeptLocally_SavedThroughTheHelper_AndPushedWithoutACrawl());
         _actions.Clear();
         _imageRequests.Clear();
-        await ShipBoard_StageSelect_MovesTheCard_AndClosestToShippingIsListed();
+        await Step.RunAsync("ShipBoard_StageSelect_MovesTheCard_AndClosestToShippingIsListed", () => ShipBoard_StageSelect_MovesTheCard_AndClosestToShippingIsListed());
     }
 
     [LiveAppFact]
     public async Task GlobalStationUiTestsC_Group03()
     {
-        await ShipBoard_OnAPhone_TheBoardScrollsInsideItself_NotThePage();
+        await Step.RunAsync("ShipBoard_OnAPhone_TheBoardScrollsInsideItself_NotThePage", () => ShipBoard_OnAPhone_TheBoardScrollsInsideItself_NotThePage());
         _actions.Clear();
         _imageRequests.Clear();
-        await Incubator_RanksStartingPoints_AndRemembersTheAnswers("desktop", 1440, 1000, false);
+        await Step.RunAsync("Incubator_RanksStartingPoints_AndRemembersTheAnswers", () => Incubator_RanksStartingPoints_AndRemembersTheAnswers("desktop", 1440, 1000, false));
         _actions.Clear();
-        await Incubator_RanksStartingPoints_AndRemembersTheAnswers("mobile", 390, 844, true);
+        await Step.RunAsync("Incubator_RanksStartingPoints_AndRemembersTheAnswers", () => Incubator_RanksStartingPoints_AndRemembersTheAnswers("mobile", 390, 844, true));
     }
 
 }

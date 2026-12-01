@@ -337,7 +337,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         var response = await anonymous.GetAsync(path);
 
         response.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        response.Headers.Location!.OriginalString.Should().Contain("/auth/login/microsoft");
+        response.Headers.Location!.OriginalString.Should().Contain("/signin");
     }
 
     // The signed-in /global pages call the owner's local helper from the browser; the CSP has to
@@ -359,7 +359,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         using var anonymous = app.CreateClient(new() { AllowAutoRedirect = false });
         var redirect = await anonymous.GetAsync("/global");
         redirect.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        redirect.Headers.Location!.OriginalString.Should().Contain("/auth/login/microsoft");
+        redirect.Headers.Location!.OriginalString.Should().Contain("/signin");
 
         using var signedIn = SignedIn(app);
         var page = await signedIn.GetAsync("/global");
@@ -370,68 +370,68 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     [Fact]
     public async Task GlobalEndpointsTests_Group01()
     {
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/summary");
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/home");
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/fleet");
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/vault");
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/brains");
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/unite-adoption");
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/lessons");
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/readiness");
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/briefing");
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/rl");
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/queue");
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/training/status");
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/standards");
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/unite");
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/run-reports");
-        await GlobalEndpoints_RejectAnonymousRequests("/api/global/behaviours");
-        await Snapshot_IsCopiedNextToTheApp();
-        await EveryGlobalRoute_AnswersSignedIn();
-        await Summary_ReportsTheCommittedFleet();
-        await Fleet_ReturnsTheRepoList();
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/summary"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/home"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/fleet"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/vault"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/brains"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/unite-adoption"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/lessons"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/readiness"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/briefing"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/rl"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/queue"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/training/status"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/standards"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/unite"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/run-reports"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/behaviours"));
+        await Step.RunAsync("Snapshot_IsCopiedNextToTheApp", () => Snapshot_IsCopiedNextToTheApp());
+        await Step.RunAsync("EveryGlobalRoute_AnswersSignedIn", () => EveryGlobalRoute_AnswersSignedIn());
+        await Step.RunAsync("Summary_ReportsTheCommittedFleet", () => Summary_ReportsTheCommittedFleet());
+        await Step.RunAsync("Fleet_ReturnsTheRepoList", () => Fleet_ReturnsTheRepoList());
     }
 
     [Fact]
     public async Task GlobalEndpointsTests_Group02()
     {
-        await Vault_GroupsBrainsBySocket();
-        await Rl_CarriesWhatToTrainNextAndEachRepoLatestBrain();
-        await Brains_ListsTheStoreTheR1BacklogAndPoTargets();
-        await Brains_SendsCamelCaseOnTheWire();
-        await Behaviours_FallBackToTheR1SeedWhenTheTableIsUnreachable();
-        await Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved();
+        await Step.RunAsync("Vault_GroupsBrainsBySocket", () => Vault_GroupsBrainsBySocket());
+        await Step.RunAsync("Rl_CarriesWhatToTrainNextAndEachRepoLatestBrain", () => Rl_CarriesWhatToTrainNextAndEachRepoLatestBrain());
+        await Step.RunAsync("Brains_ListsTheStoreTheR1BacklogAndPoTargets", () => Brains_ListsTheStoreTheR1BacklogAndPoTargets());
+        await Step.RunAsync("Brains_SendsCamelCaseOnTheWire", () => Brains_SendsCamelCaseOnTheWire());
+        await Step.RunAsync("Behaviours_FallBackToTheR1SeedWhenTheTableIsUnreachable", () => Behaviours_FallBackToTheR1SeedWhenTheTableIsUnreachable());
+        await Step.RunAsync("Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved", () => Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved());
     }
 
     [Fact]
     public async Task GlobalEndpointsTests_Group03()
     {
-        await UniteAdoption_ListsEveryRepoWithCheckEvidenceInCamelCase();
-        await Unite_ListsTheSixCreatures();
-        await Queue_ListsTheTrainingJobsWithTheirCrawlCheck();
-        await Home_CarriesFreshnessAttentionTrendAndBenchmarks();
-        await Queue_ListsTheCloudJobs();
+        await Step.RunAsync("UniteAdoption_ListsEveryRepoWithCheckEvidenceInCamelCase", () => UniteAdoption_ListsEveryRepoWithCheckEvidenceInCamelCase());
+        await Step.RunAsync("Unite_ListsTheSixCreatures", () => Unite_ListsTheSixCreatures());
+        await Step.RunAsync("Queue_ListsTheTrainingJobsWithTheirCrawlCheck", () => Queue_ListsTheTrainingJobsWithTheirCrawlCheck());
+        await Step.RunAsync("Home_CarriesFreshnessAttentionTrendAndBenchmarks", () => Home_CarriesFreshnessAttentionTrendAndBenchmarks());
+        await Step.RunAsync("Queue_ListsTheCloudJobs", () => Queue_ListsTheCloudJobs());
     }
 
     [Fact]
     public async Task GlobalEndpointsTests_Group04()
     {
-        await TrainCloud_CpuDryRun_ShowsACpuSpotVmThatClonesTheUniteRepo();
-        await TrainCloud_AnAppsOwnJob_IsRefused();
-        await TrainCloud_DryRunWorksWithoutGcpCredentials();
-        await TrainLocal_IsRejectedOutsideDevelopment();
+        await Step.RunAsync("TrainCloud_CpuDryRun_ShowsACpuSpotVmThatClonesTheUniteRepo", () => TrainCloud_CpuDryRun_ShowsACpuSpotVmThatClonesTheUniteRepo());
+        await Step.RunAsync("TrainCloud_AnAppsOwnJob_IsRefused", () => TrainCloud_AnAppsOwnJob_IsRefused());
+        await Step.RunAsync("TrainCloud_DryRunWorksWithoutGcpCredentials", () => TrainCloud_DryRunWorksWithoutGcpCredentials());
+        await Step.RunAsync("TrainLocal_IsRejectedOutsideDevelopment", () => TrainLocal_IsRejectedOutsideDevelopment());
     }
 
     [Fact]
     public async Task GlobalEndpointsTests_Group05()
     {
-        await Standards_ReturnTheCommittedDocuments();
-        await OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/pc");
-        await OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/queue");
-        await OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/standards");
-        await OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/fleet");
-        await ContentSecurityPolicy_AllowsOnlyTheLoopbackHelperBeyondSelf();
-        await Pages_RequireSignInAndRenderTheirHeading();
+        await Step.RunAsync("Standards_ReturnTheCommittedDocuments", () => Standards_ReturnTheCommittedDocuments());
+        await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/pc"));
+        await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/queue"));
+        await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/standards"));
+        await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/fleet"));
+        await Step.RunAsync("ContentSecurityPolicy_AllowsOnlyTheLoopbackHelperBeyondSelf", () => ContentSecurityPolicy_AllowsOnlyTheLoopbackHelperBeyondSelf());
+        await Step.RunAsync("Pages_RequireSignInAndRenderTheirHeading", () => Pages_RequireSignInAndRenderTheirHeading());
     }
 
 }

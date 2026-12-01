@@ -185,9 +185,9 @@ public sealed class TrainingServicesTests
     [Fact]
     public void TrainingServicesTests_Group01()
     {
-        BuildQueuePayload_UsesCatalogCommandAndClampsHours();
-        BuildQueuePayload_RejectsUnknownJobId();
-        BuildStartupScript_GpuJob_WaitsForTheDriverAndClonesWithoutAToken();
+        Step.Run("BuildQueuePayload_UsesCatalogCommandAndClampsHours", () => BuildQueuePayload_UsesCatalogCommandAndClampsHours());
+        Step.Run("BuildQueuePayload_RejectsUnknownJobId", () => BuildQueuePayload_RejectsUnknownJobId());
+        Step.Run("BuildStartupScript_GpuJob_WaitsForTheDriverAndClonesWithoutAToken", () => BuildStartupScript_GpuJob_WaitsForTheDriverAndClonesWithoutAToken());
     }
 
     // Slice 6: Mark Complete only for a result that meets the contract; versions count up and freeze the requirements;
@@ -253,10 +253,10 @@ public sealed class TrainingServicesTests
     [Fact]
     public void TrainingServicesTests_Group02()
     {
-        Versioning_CompleteFreezesTheNextVersion_AndImproveFineTunesIt();
-        BuildStartupScript_CpuJob_ClonesTheExtraRepoAndFillsPlaceholders();
-        ExpandCommand_ReplacesEveryPlaceholder();
-        BuildCreateInstanceJson_CpuJob_IsASpotVmThatDeletesItselfWithoutGpu();
+        Step.Run("Versioning_CompleteFreezesTheNextVersion_AndImproveFineTunesIt", () => Versioning_CompleteFreezesTheNextVersion_AndImproveFineTunesIt());
+        Step.Run("BuildStartupScript_CpuJob_ClonesTheExtraRepoAndFillsPlaceholders", () => BuildStartupScript_CpuJob_ClonesTheExtraRepoAndFillsPlaceholders());
+        Step.Run("ExpandCommand_ReplacesEveryPlaceholder", () => ExpandCommand_ReplacesEveryPlaceholder());
+        Step.Run("BuildCreateInstanceJson_CpuJob_IsASpotVmThatDeletesItselfWithoutGpu", () => BuildCreateInstanceJson_CpuJob_IsASpotVmThatDeletesItselfWithoutGpu());
     }
 
     // Slice 3: a behaviour's run is built per behaviour (not from the catalog), the same schedule on both targets, and a
@@ -440,12 +440,12 @@ public sealed class TrainingServicesTests
     [Fact]
     public void TrainingServicesTests_Group03()
     {
-        BuildCreateInstanceJson_GpuJob_UsesTheDeepLearningImageAndDriverMetadata();
-        InstanceName_IsAValidComputeEngineName();
-        BehaviourPlan_BuildsTheSameScheduleOnBothTargets_AndContinueFetchesTheCheckpoint();
-        BehaviourPlan_StartAndContinueRules();
-        Candidate_RealSmokeRun_ConformsButIsNotPortable_AndReleaseShapedRunsMeetTheContract();
-        Progress_ReadsTheTrainLog_AndTimesTheRestAtThisSessionsPace();
+        Step.Run("BuildCreateInstanceJson_GpuJob_UsesTheDeepLearningImageAndDriverMetadata", () => BuildCreateInstanceJson_GpuJob_UsesTheDeepLearningImageAndDriverMetadata());
+        Step.Run("InstanceName_IsAValidComputeEngineName", () => InstanceName_IsAValidComputeEngineName());
+        Step.Run("BehaviourPlan_BuildsTheSameScheduleOnBothTargets_AndContinueFetchesTheCheckpoint", () => BehaviourPlan_BuildsTheSameScheduleOnBothTargets_AndContinueFetchesTheCheckpoint());
+        Step.Run("BehaviourPlan_StartAndContinueRules", () => BehaviourPlan_StartAndContinueRules());
+        Step.Run("Candidate_RealSmokeRun_ConformsButIsNotPortable_AndReleaseShapedRunsMeetTheContract", () => Candidate_RealSmokeRun_ConformsButIsNotPortable_AndReleaseShapedRunsMeetTheContract());
+        Step.Run("Progress_ReadsTheTrainLog_AndTimesTheRestAtThisSessionsPace", () => Progress_ReadsTheTrainLog_AndTimesTheRestAtThisSessionsPace());
     }
 
     // The progress grid: a continued run's log starts at iteration 501; the pace and the time left are this session's.

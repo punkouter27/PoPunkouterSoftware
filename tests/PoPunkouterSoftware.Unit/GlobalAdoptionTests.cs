@@ -158,27 +158,27 @@ public sealed class GlobalAdoptionTests : IDisposable
     [Fact]
     public void GlobalAdoptionTests_Group01()
     {
-        CommittedSnapshot_ReadsEveryRepoWithItsChecks();
-        MissingFile_YieldsAnEmptyShape();
-        CorruptFile_DegradesInsteadOfThrowing();
+        Step.Run("CommittedSnapshot_ReadsEveryRepoWithItsChecks", () => CommittedSnapshot_ReadsEveryRepoWithItsChecks());
+        Step.Run("MissingFile_YieldsAnEmptyShape", () => MissingFile_YieldsAnEmptyShape());
+        Step.Run("CorruptFile_DegradesInsteadOfThrowing", () => CorruptFile_DegradesInsteadOfThrowing());
     }
 
     [Fact]
     public void GlobalAdoptionTests_Group02()
     {
-        NullFields_AreFilledBackInAndNamelessRowsDropped();
-        Headline_AndBreakdown_CountOnlyClassesThatHaveRepos();
-        RlRepos_LeaveOutNoRl();
+        Step.Run("NullFields_AreFilledBackInAndNamelessRowsDropped", () => NullFields_AreFilledBackInAndNamelessRowsDropped());
+        Step.Run("Headline_AndBreakdown_CountOnlyClassesThatHaveRepos", () => Headline_AndBreakdown_CountOnlyClassesThatHaveRepos());
+        Step.Run("RlRepos_LeaveOutNoRl", () => RlRepos_LeaveOutNoRl());
     }
 
     [Fact]
     public void GlobalAdoptionTests_Group03()
     {
-        ClassTone_MapsEachClass(GlobalAdoptionClass.Native, StatusTone.Good);
-        ClassTone_MapsEachClass(GlobalAdoptionClass.Adopting, StatusTone.Info);
-        ClassTone_MapsEachClass(GlobalAdoptionClass.NotStarted, StatusTone.Warn);
-        ClassTone_MapsEachClass(GlobalAdoptionClass.ConsumerOnly, StatusTone.Muted);
-        Tick_StateMarkAndTitle_NameTheEvidence();
+        Step.Run("ClassTone_MapsEachClass", () => ClassTone_MapsEachClass(GlobalAdoptionClass.Native, StatusTone.Good));
+        Step.Run("ClassTone_MapsEachClass", () => ClassTone_MapsEachClass(GlobalAdoptionClass.Adopting, StatusTone.Info));
+        Step.Run("ClassTone_MapsEachClass", () => ClassTone_MapsEachClass(GlobalAdoptionClass.NotStarted, StatusTone.Warn));
+        Step.Run("ClassTone_MapsEachClass", () => ClassTone_MapsEachClass(GlobalAdoptionClass.ConsumerOnly, StatusTone.Muted));
+        Step.Run("Tick_StateMarkAndTitle_NameTheEvidence", () => Tick_StateMarkAndTitle_NameTheEvidence());
     }
 
 }

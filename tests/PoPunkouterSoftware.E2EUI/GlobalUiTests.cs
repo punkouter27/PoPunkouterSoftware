@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Deque.AxeCore.Playwright;
 using Microsoft.Playwright;
 
 namespace PoPunkouterSoftware.E2EUI;
@@ -249,37 +250,70 @@ public class GlobalUiTests : IAsyncLifetime
         await CaptureAsync(page, "global-standards-desktop.png");
     }
 
+    /// <summary>
+    /// axe's WCAG 2.1 A/AA rules over every /global page (serious and critical only), the same gate the five core
+    /// routes have. The 2026-12-01 audit found eight pages failing it unseen: inline code at 4.26:1, unlabelled
+    /// Radzen progress bars and checkbox (Radzen drops a lowercase aria-label; it needs AriaLabel), and scroll
+    /// boxes a keyboard could not reach.
+    /// </summary>
+    private async Task GlobalRoutes_HaveNoSeriousAxeViolations()
+    {
+        var page = await NewPageAsync(Helper.Connected);
+        var found = new List<string>();
+        foreach (var (route, _, ready) in RouteTable.InGroup("global"))
+        {
+            await page.GotoAsync($"{BaseUrl}{route}", new() { WaitUntil = WaitUntilState.NetworkIdle });
+            await page.WaitForSelectorAsync(ready, new() { Timeout = 40_000 });
+            await page.WaitForFunctionAsync("() => !document.querySelector('.rzi:not([aria-hidden])')");
+            await page.EvaluateAsync(@"() => Promise.all(document.getAnimations()
+                .filter(a => a.timeline === document.timeline && a.effect?.getTiming().iterations !== Infinity)
+                .map(a => a.finished.catch(() => {})))");
+            var result = await page.RunAxe(new Deque.AxeCore.Commons.AxeRunOptions
+            {
+                RunOnly = new Deque.AxeCore.Commons.RunOnlyOptions { Type = "tag", Values = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+            });
+            found.AddRange(result.Violations
+                .Where(v => v.Impact is "serious" or "critical")
+                .Select(v => $"{route} [{v.Impact}] {v.Id}: {v.Nodes.Length} node(s), e.g. {v.Nodes[0].Html[..Math.Min(200, v.Nodes[0].Html.Length)]}"));
+        }
+
+        found.Should().BeEmpty("axe found serious/critical WCAG violations on /global pages");
+    }
+
     [LiveAppFact]
     public async Task GlobalUiTests_Group01()
     {
-        await Header_ShowsTheOwnerLinks_AndTheTabsGroupEveryTool();
+        await Step.RunAsync("Header_ShowsTheOwnerLinks_AndTheTabsGroupEveryTool", () => Header_ShowsTheOwnerLinks_AndTheTabsGroupEveryTool());
         _actions.Clear();
         _tokens.Clear();
-        await Queue_Connected_LaunchSendsIdsAndHours_NeverACommand();
+        await Step.RunAsync("Queue_Connected_LaunchSendsIdsAndHours_NeverACommand", () => Queue_Connected_LaunchSendsIdsAndHours_NeverACommand());
         _actions.Clear();
         _tokens.Clear();
-        await Queue_CloudRun_NeedsAConfirmationThatNamesTheCost();
+        await Step.RunAsync("Queue_CloudRun_NeedsAConfirmationThatNamesTheCost", () => Queue_CloudRun_NeedsAConfirmationThatNamesTheCost());
     }
 
     [LiveAppFact]
     public async Task GlobalUiTests_Group02()
     {
-        await Queue_WithoutTheToken_ListsJobsButOffersNoWayToStartThem("desktop", 1440, 1000, false);
+        await Step.RunAsync("Queue_WithoutTheToken_ListsJobsButOffersNoWayToStartThem", () => Queue_WithoutTheToken_ListsJobsButOffersNoWayToStartThem("desktop", 1440, 1000, false));
         _actions.Clear();
         _tokens.Clear();
-        await Queue_WithoutTheToken_ListsJobsButOffersNoWayToStartThem("mobile", 390, 844, true);
+        await Step.RunAsync("Queue_WithoutTheToken_ListsJobsButOffersNoWayToStartThem", () => Queue_WithoutTheToken_ListsJobsButOffersNoWayToStartThem("mobile", 390, 844, true));
         _actions.Clear();
         _tokens.Clear();
-        await Fleet_Connected_RowButtonsNameTheRepo();
+        await Step.RunAsync("Fleet_Connected_RowButtonsNameTheRepo", () => Fleet_Connected_RowButtonsNameTheRepo());
     }
 
     [LiveAppFact]
     public async Task GlobalUiTests_Group03()
     {
-        await ThisPc_Connected_OffersRefreshBenchmarksImportAndCloud();
+        await Step.RunAsync("ThisPc_Connected_OffersRefreshBenchmarksImportAndCloud", () => ThisPc_Connected_OffersRefreshBenchmarksImportAndCloud());
         _actions.Clear();
         _tokens.Clear();
-        await Standards_RendersTheDocuments();
+        await Step.RunAsync("Standards_RendersTheDocuments", () => Standards_RendersTheDocuments());
+        _actions.Clear();
+        _tokens.Clear();
+        await Step.RunAsync("GlobalRoutes_HaveNoSeriousAxeViolations", () => GlobalRoutes_HaveNoSeriousAxeViolations());
     }
 
 }
