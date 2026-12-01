@@ -442,6 +442,21 @@ Product: [docs/prd.md](prd.md). Spec and slices: [SPEC.md](../SPEC.md), [tasks/p
   never `Upsert`, so a seed cannot overwrite the owner's status. Table unreachable → the same seed with
   `saved: false`, shown read-only. Only `unitree_r1_a5` is in the workshop.
 - **Brains are not copied here** (public repo): versions point at `stpobrains` by `policy_sha256`.
+- **Training sessions** (slice 3) are rows `session-<reverse ticks>` in the behaviour's partition. A run is built per
+  behaviour by `BehaviourTrainingPlan` (never from the hand-edited catalog): the UNITE reference trainer on the R1,
+  one schedule (`TrainingSchedule`, 10.0M steps = release tier) on both targets. Cloud: `GcpTrainingService.LaunchBehaviourAsync`
+  (same VM/bucket/budget rules as a catalog job). Laptop: `BehaviourLaptopTrainer` opens a PowerShell window running
+  `uv run` with the pinned packages, writing to the git-ignored `docs/unite/behaviour_runs/`.
+- **Stop never kills.** The trainer (`unite_train.py`) writes `checkpoint.pt` every 25 iterations and stops after the
+  current iteration on SIGINT/SIGTERM or a `STOP` file in its run folder, writing `stopped.json` instead of exporting.
+  Laptop Stop writes that file; cloud Stop writes `jobs/<run>/STOP`, which the VM's startup script polls every 20 s and
+  turns into SIGINT (the time limit does the same through `timeout -s INT`). `--continue-from` resumes the same schedule
+  (env count, rollout length, seed and cumulative env steps come from the checkpoint), so stop/continue sessions add up
+  to the release tier. A checkpoint lives where it was trained: a cloud run continues in the cloud, a laptop run on the laptop.
+- **Session state is re-read, not pushed.** Every read of `/api/global/behaviours/{id}` probes the running sessions
+  (bucket objects `stopped.json` / `policy.training.json` / `SUMMARY.txt` plus the VM list, or the laptop run folder)
+  and saves the ones that moved. A probe that cannot answer (GCP unconfigured, a laptop run seen from Azure) leaves the
+  session as it was.
 
 ## Scripts (wwwroot/js)
 

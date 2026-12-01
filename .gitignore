@@ -164,5 +164,8 @@ scripts/global/.local/
 # Cloud training runs pulled back by scripts/gcp/gcp_queue.py pull --into-repo (big; publish brains through tools/brains.py)
 docs/unite/cloud_runs/
 
+# Behaviour training runs on the laptop, started from /global/behaviours (brains never enter this public repo)
+docs/unite/behaviour_runs/
+
 # Claude Code agent worktrees (local scratch, never committed)
 .claude/worktrees/

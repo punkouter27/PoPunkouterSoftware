@@ -3,13 +3,16 @@
 @rendermode WasmRenderModes.Interactive
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
+@inject DialogService Dialogs
 
 <PageTitle>Behaviours · PoPunkouterSoftware</PageTitle>
 
-@* The R1 behaviour workshop (docs/prd.md, SPEC.md). Slice 1: the list, read-only. The owner's status
-   (Not trained / In progress / Complete) comes from the UniteBehaviours table; the UNITE tier badge,
-   corner counts and brain counts are the crawl's evidence for the same skill. Only the owner marks
-   Complete (later slice); the tier badge never changes the status. *@
+@* The R1 behaviour workshop (docs/prd.md, SPEC.md). The owner's status (Not trained / In progress /
+   Complete) comes from the UniteBehaviours table; the UNITE tier badge, corner counts and brain counts
+   are the crawl's evidence for the same skill. Only the owner marks Complete (later slice); the tier
+   badge never changes the status. Train opens BehaviourTrainingPanel (start / continue / stop, sessions)
+   in the side drawer; Add / Edit open BehaviourEditForm there. All three are off
+   while the table cannot be reached, since nothing could be saved. *@
 <main id="main-content" class="app-page global-page" tabindex="-1">
     <GlobalTabs />
     <header class="global-head">
@@ -51,7 +54,14 @@
             <RadzenDropDown TValue="string" Data="@StatusChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_status"
                             class="global-select behaviours-select" aria-label="Filter by status" />
             <span class="global-count">@Visible.Count() of @_data.Behaviours.Count shown</span>
+            <RadzenButton Text="Add behaviour" Icon="add" Size="ButtonSize.Small" Click="@(() => OpenAsync(null))"
+                          Disabled="@(!_data.Saved)" class="behaviours-add" />
         </div>
+
+        @if (_saved is not null)
+        {
+            <p class="global-note" role="status" aria-live="polite">@_saved</p>
+        }
 
         @foreach (var status in BehaviourStatuses.All)
         {
@@ -76,6 +86,12 @@
                                 }
                                 <SeverityBadge Tone="@GlobalBrainStore.SkillTone(b.Tier)" Text="@($"UNITE: {GlobalBrainStore.SkillLabel(b.Tier)}")" />
                                 <span class="global-note">importance @b.Importance/10</span>
+                                <span class="behaviours-buttons">
+                                    <RadzenButton Text="Train" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall"
+                                                  Click="@(() => OpenTrainingAsync(b))" Disabled="@(!_data.Saved)" aria-label="@($"Train {b.Title}")" class="behaviours-train" />
+                                    <RadzenButton Text="Edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" Click="@(() => OpenAsync(b))"
+                                                  Disabled="@(!_data.Saved)" aria-label="@($"Edit {b.Title}")" class="behaviours-edit" />
+                                </span>
                             </div>
                             @if (b.Requirements.Length > 0)
                             {
@@ -102,6 +118,24 @@
             </section>
         }
     }
+
+    <AppDrawer @ref="_drawer" Title="@DrawerTitle">
+        @if (_training is not null)
+        {
+            <div class="app-page global-page app-drawer__body">
+                <BehaviourTrainingPanel @key="_formKey" BehaviourId="@_training.Id" OnChanged="LoadAsync" />
+            </div>
+        }
+        else if (_form is not null)
+        {
+            <div class="app-page global-page app-drawer__body">
+                <BehaviourEditForm @key="_formKey" Request="_form" IsNew="@(_editing is null)"
+                                   SkillLocked="@(_editing is { Status: not BehaviourStatuses.NotTrained })"
+                                   RequirementsLocked="@(_editing is { Status: BehaviourStatuses.Complete })"
+                                   OnSaved="OnSavedAsync" OnCancel="Close" />
+            </div>
+        }
+    </AppDrawer>
 </main>
 
 @code {
@@ -115,6 +149,65 @@
     private bool _loading = true;
     private string? _error;
     private string _status = "";
+    private string? _saved;
+
+    private AppDrawer? _drawer;
+    private UniteBehaviourDto? _editing;
+    private UniteBehaviourEditRequest? _form;
+    private UniteBehaviourDto? _training;
+    private int _formKey;
+
+    private string DrawerTitle => _training is not null
+        ? $"Train {_training.Title}"
+        : _editing is null ? "Add an R1 behaviour" : $"Edit {_editing.Title}";
+
+    /// <summary>Opens the drawer on the behaviour's training sessions and Start / Continue / Stop.</summary>
+    private async Task OpenTrainingAsync(UniteBehaviourDto behaviour)
+    {
+        _training = behaviour;
+        _editing = null;
+        _form = null;
+        _formKey++;
+        _saved = null;
+        StateHasChanged();
+        await Task.Yield(); // let the drawer's title and panel render before it slides in
+        if (_drawer is not null)
+            await _drawer.OpenAsync();
+    }
+
+    /// <summary>Opens the drawer on a fresh copy: a new behaviour (<paramref name="behaviour"/> null) or an edit.</summary>
+    private async Task OpenAsync(UniteBehaviourDto? behaviour)
+    {
+        _training = null;
+        _editing = behaviour;
+        _form = behaviour is null
+            ? new UniteBehaviourEditRequest { Id = "r1_", Importance = 5 }
+            : new UniteBehaviourEditRequest
+            {
+                Id = behaviour.Id,
+                Skill = behaviour.Skill,
+                Title = behaviour.Title,
+                Description = behaviour.Description,
+                Importance = behaviour.Importance,
+                Requirements = behaviour.Requirements,
+            };
+        _formKey++;
+        _saved = null;
+        StateHasChanged();
+        await Task.Yield(); // let the drawer's title and form render before it slides in
+        if (_drawer is not null)
+            await _drawer.OpenAsync();
+    }
+
+    private void Close() => Dialogs.CloseSide();
+
+    private async Task OnSavedAsync(UniteBehaviourDto saved)
+    {
+        var isNew = _editing is null;
+        Close();
+        await LoadAsync();
+        _saved = isNew ? $"Added {saved.Title} as Not trained." : $"Saved {saved.Title}.";
+    }
 
     private IEnumerable<UniteBehaviourDto> Visible =>
         (_data?.Behaviours ?? []).Where(b => _status.Length == 0 || b.Status == _status);

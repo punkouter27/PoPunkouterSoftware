@@ -1,3 +1,5 @@
+using FluentValidation;
+
 namespace PoPunkouterSoftware.Shared;
 
 /// <summary>
@@ -63,4 +65,63 @@ public sealed class UniteBehaviourDto
     public GlobalUniteSkillEvidenceDto? Best { get; set; }
     public int StoreBrains { get; set; }
     public int LocalRuns { get; set; }
+}
+
+/// <summary>
+/// A behaviour id (and a skill name) is a lowercase slug such as <c>r1_walk</c>. The id is the table's partition key,
+/// so this also keeps it out of the characters Table Storage forbids in a key (<c>/ \ # ?</c>).
+/// </summary>
+public static class BehaviourIds
+{
+    public const int MaxLength = 64;
+
+    public static bool IsValid(string? id) =>
+        !string.IsNullOrEmpty(id) && id.Length <= MaxLength && char.IsAsciiLetterLower(id[0])
+        && id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c is '_' or '-');
+}
+
+/// <summary>
+/// The add / edit form's body (<c>POST /api/global/behaviours</c>, <c>PUT /api/global/behaviours/{id}</c>).
+/// The creature is not here: every behaviour is for the R1.
+/// </summary>
+public sealed class UniteBehaviourEditRequest
+{
+    public string Id { get; set; } = "";
+
+    /// <summary>The trainer's <c>--skill</c> name; changeable only while nothing has been trained.</summary>
+    public string Skill { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
+    public int Importance { get; set; } = 5;
+
+    /// <summary>What this version must do. Frozen into the version when it is marked Complete.</summary>
+    public string Requirements { get; set; } = "";
+}
+
+/// <summary>The same rules in the form (inline messages) and the endpoint (400), so the two cannot drift.</summary>
+public sealed class UniteBehaviourEditRequestValidator : AbstractValidator<UniteBehaviourEditRequest>
+{
+    public const int MaxTitle = 80;
+    public const int MaxDescription = 1000;
+    public const int MaxRequirements = 2000;
+
+    public UniteBehaviourEditRequestValidator()
+    {
+        RuleFor(x => x.Id)
+            .Must(BehaviourIds.IsValid)
+            .WithMessage($"Use a short lowercase id like r1_walk: letters, digits, _ or -, starting with a letter, at most {BehaviourIds.MaxLength}.");
+        RuleFor(x => x.Skill)
+            .Must(BehaviourIds.IsValid)
+            .WithMessage("Use the trainer's skill name, lowercase, e.g. walk or hold_centre.");
+        RuleFor(x => x.Title)
+            .Must(t => !string.IsNullOrWhiteSpace(t)).WithMessage("Give it a title.")
+            .MaximumLength(MaxTitle).WithMessage($"Keep the title to {MaxTitle} characters.");
+        RuleFor(x => x.Importance)
+            .InclusiveBetween(1, 10).WithMessage("Importance is 1 to 10.");
+        RuleFor(x => x.Description)
+            .MaximumLength(MaxDescription).WithMessage($"Keep the description to {MaxDescription} characters.");
+        RuleFor(x => x.Requirements)
+            .Must(r => !string.IsNullOrWhiteSpace(r)).WithMessage("Say what this behaviour must do: it is what you judge it against.")
+            .MaximumLength(MaxRequirements).WithMessage($"Keep the requirements to {MaxRequirements} characters.");
+    }
 }

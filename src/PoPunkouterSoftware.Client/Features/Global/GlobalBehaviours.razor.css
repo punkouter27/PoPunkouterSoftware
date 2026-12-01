@@ -15,3 +15,22 @@
 }
 
 ::deep .behaviours-select { flex: 0 1 220px; min-width: 0; }
+
+::deep .behaviours-add { margin-left: auto; }
+.behaviours-buttons { margin-left: auto; display: inline-flex; gap: 6px; }
+
+/* The training panel in the drawer (BehaviourTrainingPanel) */
+::deep .training-panel { display: flex; flex-direction: column; gap: var(--po-space-3, 12px); }
+::deep .training-now { border-left: 3px solid var(--po-info); padding-left: 10px; }
+::deep .training-head { margin: var(--po-space-3, 12px) 0 0; font-size: 1rem; }
+
+/* The add / edit form in the drawer (BehaviourEditForm) */
+::deep .behaviour-form { display: flex; flex-direction: column; gap: var(--po-space-3, 12px); }
+::deep .behaviour-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+::deep .behaviour-row > .behaviour-field { flex: 1 1 200px; }
+::deep .behaviour-row { display: flex; flex-wrap: wrap; gap: var(--po-space-3, 12px); }
+::deep .behaviour-field .global-search,
+::deep .behaviour-field textarea { width: 100%; flex: 0 0 auto; min-width: 0; }
+::deep .field-error { color: var(--po-danger); font-size: 0.85em; }
+::deep .behaviour-problem { color: var(--po-danger); border-left: 3px solid var(--po-danger); padding-left: 8px; margin: 0; }
+::deep .behaviour-actions { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -66,6 +66,9 @@ public sealed class GcpTrainingService
 
     private string Bucket => FirstNonEmpty(_config["Gcp:Bucket"], Settings.Bucket) ?? $"{ProjectId}-jobs";
 
+    /// <summary><c>gs://&lt;bucket&gt;</c>: runs live under <c>jobs/&lt;run-id&gt;/</c>.</summary>
+    public string BucketRoot => $"gs://{Bucket}";
+
     /// <summary>How cloud training will execute on this host: <c>gcp-api</c>, <c>gcloud-login</c>, or <c>unconfigured</c>.</summary>
     public string Mode =>
         !string.IsNullOrWhiteSpace(ServiceAccountJson)
@@ -88,17 +91,28 @@ public sealed class GcpTrainingService
 
     private async Task<TrainActionResponse> RunJobAsync(CloudTrainRequest request, CancellationToken ct)
     {
-        var queue = _store.LoadQueue();
-        var settings = queue.CloudSettings ?? new GlobalCloudSettingsDto();
-        var job = queue.CloudJobs.FirstOrDefault(j => string.Equals(j.Id, request.JobId, StringComparison.Ordinal));
+        var job = _store.LoadQueue().CloudJobs.FirstOrDefault(j => string.Equals(j.Id, request.JobId, StringComparison.Ordinal));
         if (job is null)
             return Fail($"Cloud job '{request.JobId}' is not in the catalog.");
 
+        return await LaunchAsync(job, request.Hours, request.Dry, ct);
+    }
+
+    /// <summary>
+    /// Starts (or, with <paramref name="dry"/>, previews) a job built outside the catalog: a behaviour's training run
+    /// (<see cref="BehaviourTrainingPlan.CloudJob"/>). Same VM, bucket, budget and safety rules as a catalog job.
+    /// </summary>
+    public Task<TrainActionResponse> LaunchBehaviourAsync(GlobalCloudJobDto job, bool dry, CancellationToken ct) =>
+        LaunchAsync(job, job.Hours, dry, ct);
+
+    private async Task<TrainActionResponse> LaunchAsync(GlobalCloudJobDto job, double? requestedHours, bool dry, CancellationToken ct)
+    {
+        var settings = _store.LoadQueue().CloudSettings ?? new GlobalCloudSettingsDto();
         var gpu = TrainingPayloadBuilder.IsGpu(job);
         var device = gpu ? "gpu" : "cpu";
         var profile = settings.Profiles.TryGetValue(device, out var p) ? p : DefaultProfile(gpu);
         var maxHours = settings.MaxRunDurationHours ?? 24;
-        var hours = Math.Min(TrainingPayloadBuilder.ClampHours(request.Hours ?? job.Hours ?? 6), maxHours);
+        var hours = Math.Min(TrainingPayloadBuilder.ClampHours(requestedHours ?? job.Hours ?? 6), maxHours);
         var now = DateTimeOffset.UtcNow;
         var runId = $"{job.Id}_{now:yyyyMMdd_HHmmss}";
         var bucketUri = $"gs://{Bucket}/jobs/{runId}";
@@ -107,7 +121,7 @@ public sealed class GcpTrainingService
         var maxSeconds = (int)Math.Ceiling((hours + 0.75) * 3600);
         var gpuBlocked = gpu && !settings.GpuEnabled;
 
-        if (request.Dry)
+        if (dry)
         {
             var preview = new StringBuilder();
             preview.AppendLine(CultureInfo.InvariantCulture, $"DRY RUN — nothing started, $0 spent (mode: {Mode})");
@@ -263,6 +277,87 @@ public sealed class GcpTrainingService
             _logger.LogWarning(ex, "GCP VM stop failed");
             return Fail($"GCP stop failed: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// Asks a run to stop cleanly: writes <c>jobs/&lt;run&gt;/STOP</c>, which the VM checks every 20 s and turns into
+    /// SIGINT; a UNITE trainer then saves its checkpoint, the VM syncs it and deletes itself. Nothing is deleted here.
+    /// </summary>
+    public async Task<TrainActionResponse> RequestStopAsync(string runId, CancellationToken ct)
+    {
+        if (Mode == "unconfigured")
+            return Unconfigured();
+
+        try
+        {
+            var token = await GetAccessTokenAsync(ct);
+            var url = $"https://storage.googleapis.com/upload/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o?uploadType=media&name={Uri.EscapeDataString($"jobs/{runId}/STOP")}";
+            using var resp = await SendGcpAsync(HttpMethod.Post, url, token, "{\"stop\":true}", ct);
+            if (!resp.IsSuccessStatusCode)
+                return Fail($"Could not write the STOP marker: {(int)resp.StatusCode} {GcpErrorMessage(await resp.Content.ReadAsStringAsync(ct))}");
+
+            _logger.LogInformation("STOP marker written for {RunId}", runId);
+            return new TrainActionResponse
+            {
+                Ok = true,
+                Mode = Mode,
+                RunId = runId,
+                Output = $"Asked {runId} to stop. Within about a minute the trainer finishes its iteration, saves a checkpoint, " +
+                         "syncs it to the bucket and the VM deletes itself. Continue picks it up from there.",
+            };
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "GCP stop marker failed for {RunId}", runId);
+            return Fail($"GCP stop failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Where a behaviour's cloud run stands, read from the bucket and the VM list; null when GCP cannot be asked
+    /// (unconfigured or an error), so the caller keeps the session as it was.
+    /// </summary>
+    public async Task<CloudRunProbe?> ProbeRunAsync(string runId, CancellationToken ct)
+    {
+        if (Mode == "unconfigured")
+            return null;
+
+        try
+        {
+            var token = await GetAccessTokenAsync(ct);
+            var runDir = $"jobs/{runId}/{BehaviourTrainingPlan.CloudRunsDir}/{runId}";
+            var checkpoint = await ObjectExistsAsync(token, $"{runDir}/checkpoint.pt", ct);
+            if (await ObjectExistsAsync(token, $"{runDir}/policy.training.json", ct))
+                return new CloudRunProbe(SessionStates.Finished, checkpoint, "Finished the whole schedule: the brain, card and 10-environment results are in the bucket.");
+            if (await ObjectExistsAsync(token, $"{runDir}/stopped.json", ct))
+                return new CloudRunProbe(SessionStates.Stopped, checkpoint, "Stopped with a checkpoint (by you or at the time limit).");
+            if (await ObjectExistsAsync(token, $"jobs/{runId}/SUMMARY.txt", ct))
+                return new CloudRunProbe(SessionStates.Failed, checkpoint, $"Ended without a result: see gs://{Bucket}/jobs/{runId}/SUMMARY.txt.");
+
+            var label = TrainingPayloadBuilder.LabelValue(runId);
+            if ((await ListTrainingVmsAsync(token, ct)).Any(v => v.IsActive && v.RunId == label))
+                return new CloudRunProbe(SessionStates.Running, checkpoint, null);
+
+            return new CloudRunProbe(SessionStates.Failed, checkpoint,
+                "The VM is gone without a summary (a Spot reclaim, or deleted by hand)." +
+                (checkpoint ? " Its last checkpoint (synced every 5 minutes) can be continued." : ""));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not probe cloud run {RunId}", runId);
+            return null;
+        }
+    }
+
+    private async Task<bool> ObjectExistsAsync(string token, string name, CancellationToken ct)
+    {
+        var url = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o/{Uri.EscapeDataString(name)}?fields=name";
+        using var resp = await SendGcpAsync(HttpMethod.Get, url, token, body: null, ct);
+        if (resp.StatusCode == HttpStatusCode.NotFound)
+            return false;
+        if (!resp.IsSuccessStatusCode)
+            throw new InvalidOperationException($"reading {name} failed ({(int)resp.StatusCode})");
+        return true;
     }
 
     /// <summary>Read active training VM state and the latest available cloud progress log.</summary>

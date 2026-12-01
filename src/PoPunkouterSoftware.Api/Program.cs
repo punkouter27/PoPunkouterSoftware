@@ -57,6 +57,7 @@ try
     // Validators by type, not an assembly scan: the same explicit list as the Client (trim-safe, greppable).
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.SignInSearchFilter>, PoPunkouterSoftware.Shared.SignInSearchFilterValidator>();
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.AiTriageAdHocRequest>, PoPunkouterSoftware.Shared.AiTriageAdHocRequestValidator>();
+    builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.UniteBehaviourEditRequest>, PoPunkouterSoftware.Shared.UniteBehaviourEditRequestValidator>();
     builder.AddAppLogging();
 
     // ─── .NET 10 TimeProvider abstraction — enables testable time ────────────
@@ -107,6 +108,7 @@ try
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteBehaviourStore>();
     builder.Services.AddSingleton<LocalTrainingService>();
     builder.Services.AddSingleton<GcpTrainingService>();
+    builder.Services.AddSingleton<BehaviourLaptopTrainer>();
     builder.Services.AddSingleton<AppScreenshotStore>();
     builder.Services.AddTransient<AzureReportService>();
     builder.Services.AddTransient<DowntimeDiagnosisService>();

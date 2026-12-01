@@ -211,6 +211,58 @@ public sealed class GlobalBrainsTests : IDisposable
         GlobalBrainStore.BehaviourTone(BehaviourStatuses.NotTrained).Should().Be(StatusTone.Muted);
     }
 
+    // Slice 2: the add / edit rules. The form and the endpoint share the validator; the catalog decides what an
+    // edit may change once training has started or a version is Complete.
+    private static void Behaviours_AddAndEdit_ValidateAndProtectTrainedAndCompleteFields()
+    {
+        var validator = new UniteBehaviourEditRequestValidator();
+        UniteBehaviourEditRequest Valid() => new() { Id = "r1_wave", Skill = "wave", Title = "Wave", Importance = 4, Requirements = "Wave the right arm." };
+
+        validator.Validate(Valid()).IsValid.Should().BeTrue();
+        foreach (var (bad, field) in new (Action<UniteBehaviourEditRequest>, string)[]
+                 {
+                     (r => r.Id = "R1 Wave", nameof(UniteBehaviourEditRequest.Id)),
+                     (r => r.Id = "r1/wave", nameof(UniteBehaviourEditRequest.Id)),
+                     (r => r.Skill = "", nameof(UniteBehaviourEditRequest.Skill)),
+                     (r => r.Title = "   ", nameof(UniteBehaviourEditRequest.Title)),
+                     (r => r.Title = new string('x', UniteBehaviourEditRequestValidator.MaxTitle + 1), nameof(UniteBehaviourEditRequest.Title)),
+                     (r => r.Importance = 0, nameof(UniteBehaviourEditRequest.Importance)),
+                     (r => r.Importance = 11, nameof(UniteBehaviourEditRequest.Importance)),
+                     (r => r.Requirements = "", nameof(UniteBehaviourEditRequest.Requirements)),
+                 })
+        {
+            var request = Valid();
+            bad(request);
+            validator.Validate(request).Errors.Should().ContainSingle(e => e.PropertyName == field);
+        }
+
+        var now = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        var padded = Valid();
+        padded.Title = "  Wave  ";
+        var created = UniteBehaviourCatalog.Create(padded, now);
+        created.Status.Should().Be(BehaviourStatuses.NotTrained);
+        created.Creature.Should().Be(UniteBehaviourCatalog.R1);
+        created.Title.Should().Be("Wave", "input is trimmed");
+
+        var renamed = Valid();
+        renamed.Title = "Wave hello";
+        renamed.Skill = "wave_hello";
+        UniteBehaviourCatalog.Edit(created, renamed, now).Record!.Skill.Should().Be("wave_hello", "nothing is trained yet");
+
+        var training = created with { Status = BehaviourStatuses.InProgress };
+        UniteBehaviourCatalog.Edit(training, renamed, now).Problem.Should().Contain("skill can change only before training");
+        renamed.Skill = "wave";
+        renamed.Requirements = "Wave both arms.";
+        UniteBehaviourCatalog.Edit(training, renamed, now).Record!.Requirements.Should().Be("Wave both arms.");
+
+        var complete = created with { Status = BehaviourStatuses.Complete, LatestVersion = 1 };
+        UniteBehaviourCatalog.Edit(complete, renamed, now).Problem.Should().Contain("Use Improve").And.Contain("v1");
+        var sameRequirements = Valid();
+        sameRequirements.Importance = 9;
+        UniteBehaviourCatalog.Edit(complete, sameRequirements, now).Record!.Importance.Should().Be(9, "importance can change any time");
+        UniteBehaviourCatalog.Edit(complete with { Retired = true }, sameRequirements, now).Problem.Should().Contain("retired");
+    }
+
     private static int BehaviourStatusesOrder(string status) => BehaviourStatuses.All.ToList().IndexOf(status);
 
     [Fact]
@@ -218,6 +270,7 @@ public sealed class GlobalBrainsTests : IDisposable
     {
         CommittedSnapshot_ReadsTheStoreAndTheR1Backlog();
         Behaviours_SeedFromTheR1Backlog_ProjectInStatusOrder_AndRoundTripTheRow();
+        Behaviours_AddAndEdit_ValidateAndProtectTrainedAndCompleteFields();
         NullFields_AreFilledBackInAndNamelessRowsDropped();
         NullCollections_AndACorruptFile_DegradeToEmpty();
     }

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Testcontainers.Azurite;
 
@@ -102,7 +103,121 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
     }
 
     [DockerFact]
-    public async Task SeededReport_IsServedBy_DiagReportEndpoint()
+    public async Task AzuriteWebAppTests_Group01()
+    {
+        await SeededReport_IsServedBy_DiagReportEndpoint();
+        await DiagSummary_Returns200_WithComputedHealthPercent();
+        await Behaviours_SeedAddEditAndRefuse_AgainstRealTables();
+        await Behaviours_TrainPreviewContinueAndOneRunAtATime_AgainstRealTables();
+    }
+
+    // Slice 3 against a real table. The test host has no GCP credentials and is not the laptop, so only previews run:
+    // a dry run records nothing, Continue resumes a recorded stopped session's checkpoint, laptop training is refused
+    // off the laptop, and a running session blocks a second start (its probe cannot answer, so it stays running).
+    private async Task Behaviours_TrainPreviewContinueAndOneRunAtATime_AgainstRealTables()
+    {
+        var client = _app.CreateSignedInClient();
+        (await client.GetAsync("/api/global/behaviours")).EnsureSuccessStatusCode(); // seeds the table
+
+        var detail = await client.GetFromJsonAsync("/api/global/behaviours/r1_walk", GlobalJsonContext.Default.UniteBehaviourDetailDto);
+        detail!.Sessions.Should().BeEmpty();
+        detail.LaptopAvailable.Should().BeFalse();
+        detail.CloudMode.Should().Be("unconfigured");
+        detail.StartProblem.Should().BeNull();
+
+        var dry = await PostTrainAsync(client, "r1_walk", new BehaviourTrainRequest { Target = TrainingTargets.Cloud, Hours = 2, Dry = true });
+        dry.Ok.Should().BeTrue();
+        dry.Output.Should().Contain("DRY RUN").And.Contain("unite_train.py").And.Contain("--skill walk").And.NotContain("--continue-from");
+
+        var store = _app.Services.GetRequiredService<UniteBehaviourStore>();
+        var t0 = DateTimeOffset.UtcNow.AddHours(-2);
+        const string checkpoint = "gs://po-rl-training-7106-jobs/jobs/r1_walk_old/docs/unite/cloud_runs/r1_walk_old/checkpoint.pt";
+        (await store.SaveSessionAsync(new UniteBehaviourSession
+        {
+            BehaviourId = "r1_walk",
+            RunId = "r1_walk_old",
+            Target = TrainingTargets.Cloud,
+            State = SessionStates.Stopped,
+            StartedAt = t0,
+            EndedAt = t0.AddHours(1),
+            Checkpoint = checkpoint,
+            HasCheckpoint = true,
+        })).Should().Be(UniteBehaviourWrite.Ok);
+
+        detail = await client.GetFromJsonAsync("/api/global/behaviours/r1_walk", GlobalJsonContext.Default.UniteBehaviourDetailDto);
+        detail!.ContinueRunId.Should().Be("r1_walk_old");
+        var resumed = await PostTrainAsync(client, "r1_walk", new BehaviourTrainRequest { Target = TrainingTargets.Cloud, Continue = true, Dry = true });
+        resumed.Output.Should().Contain($"gcloud storage cp --quiet {checkpoint}").And.Contain("--continue-from");
+
+        var laptop = await PostTrainAsync(client, "r1_walk", new BehaviourTrainRequest { Target = TrainingTargets.Laptop });
+        laptop.Ok.Should().BeFalse();
+        laptop.Output.Should().Contain("only when this app runs on the laptop");
+
+        var noRun = await client.PostAsync("/api/global/behaviours/r1_walk/stop", JsonContent.Create(new { }));
+        noRun.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        await store.SaveSessionAsync(new UniteBehaviourSession
+        {
+            BehaviourId = "r1_walk",
+            RunId = "r1_walk_now",
+            Target = TrainingTargets.Cloud,
+            StartedAt = t0.AddHours(1.5),
+            Checkpoint = checkpoint.Replace("r1_walk_old", "r1_walk_now", StringComparison.Ordinal),
+        });
+        detail = await client.GetFromJsonAsync("/api/global/behaviours/r1_walk", GlobalJsonContext.Default.UniteBehaviourDetailDto);
+        detail!.Sessions.Select(s => s.RunId).Should().Equal("r1_walk_now", "r1_walk_old");
+        detail.StartProblem.Should().Contain("already training");
+        var second = await client.PostAsJsonAsync("/api/global/behaviours/r1_walk/train",
+            new BehaviourTrainRequest { Target = TrainingTargets.Cloud }, GlobalJsonContext.Default.BehaviourTrainRequest);
+        second.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    private static async Task<TrainActionResponse> PostTrainAsync(HttpClient client, string id, BehaviourTrainRequest request)
+    {
+        var resp = await client.PostAsJsonAsync($"/api/global/behaviours/{id}/train", request, GlobalJsonContext.Default.BehaviourTrainRequest);
+        resp.StatusCode.Should().Be(HttpStatusCode.OK, await resp.Content.ReadAsStringAsync());
+        return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainActionResponse))!;
+    }
+
+    // The behaviour workshop against a real table (SPEC.md §2): the first read seeds the R1 backlog, an add is
+    // Not trained, a taken id is 409, a trained behaviour's skill is locked, and the route id wins over the body.
+    private async Task Behaviours_SeedAddEditAndRefuse_AgainstRealTables()
+    {
+        var client = _app.CreateSignedInClient();
+
+        var first = await client.GetFromJsonAsync("/api/global/behaviours", GlobalJsonContext.Default.UniteBehaviourListDto);
+        first!.Saved.Should().BeTrue();
+        first.Behaviours.Should().Contain(b => b.Id == "r1_stand" && b.Status == BehaviourStatuses.InProgress);
+
+        var wave = new UniteBehaviourEditRequest { Id = "r1_wave", Skill = "wave", Title = "Wave", Importance = 4, Requirements = "Wave the right arm." };
+        var created = await client.PostAsJsonAsync("/api/global/behaviours", wave, GlobalJsonContext.Default.UniteBehaviourEditRequest);
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await created.Content.ReadFromJsonAsync(GlobalJsonContext.Default.UniteBehaviourDto))!.Status.Should().Be(BehaviourStatuses.NotTrained);
+
+        (await client.PostAsJsonAsync("/api/global/behaviours", wave, GlobalJsonContext.Default.UniteBehaviourEditRequest))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        wave.Id = "r1_stand"; // ignored: the route names the behaviour
+        wave.Requirements = "Wave both arms.";
+        var edited = await client.PutAsJsonAsync("/api/global/behaviours/r1_wave", wave, GlobalJsonContext.Default.UniteBehaviourEditRequest);
+        edited.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await edited.Content.ReadFromJsonAsync(GlobalJsonContext.Default.UniteBehaviourDto))!.Requirements.Should().Be("Wave both arms.");
+
+        var stand = first.Behaviours.Single(b => b.Id == "r1_stand");
+        var reskill = new UniteBehaviourEditRequest { Skill = "balance", Title = stand.Title, Importance = stand.Importance, Requirements = stand.Requirements };
+        var locked = await client.PutAsJsonAsync("/api/global/behaviours/r1_stand", reskill, GlobalJsonContext.Default.UniteBehaviourEditRequest);
+        locked.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await locked.Content.ReadAsStringAsync()).Should().Contain("skill can change only before training");
+
+        (await client.PutAsJsonAsync("/api/global/behaviours/r1_nope", reskill, GlobalJsonContext.Default.UniteBehaviourEditRequest))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var after = await client.GetFromJsonAsync("/api/global/behaviours", GlobalJsonContext.Default.UniteBehaviourListDto);
+        after!.Behaviours.Should().Contain(b => b.Id == "r1_wave" && b.Requirements == "Wave both arms.");
+        after.Behaviours.Single(b => b.Id == "r1_stand").Skill.Should().Be("stand");
+    }
+
+    private async Task SeededReport_IsServedBy_DiagReportEndpoint()
     {
         await SeedReportAsync();
         var client = _app.CreateSignedInClient();
@@ -116,8 +231,7 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
         doc.RootElement.GetProperty("webServices").GetProperty("total").GetInt32().Should().Be(2);
     }
 
-    [DockerFact]
-    public async Task DiagSummary_Returns200_WithComputedHealthPercent()
+    private async Task DiagSummary_Returns200_WithComputedHealthPercent()
     {
         await SeedReportAsync();
         var client = _app.CreateSignedInClient();

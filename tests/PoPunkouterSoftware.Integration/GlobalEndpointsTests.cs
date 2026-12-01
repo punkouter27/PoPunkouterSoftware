@@ -145,6 +145,35 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         list.Behaviours.Should().OnlyContain(b => b.Creature == "unitree_r1_a5" && b.Status != BehaviourStatuses.Complete);
     }
 
+    // Without table storage: a bad form is still a 400 with field errors (validation runs first), a good one is a
+    // 503 that says nothing was saved, and anonymous writes are refused.
+    private async Task Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved()
+    {
+        using var anonymous = app.CreateClient(new() { AllowAutoRedirect = false });
+        var good = new UniteBehaviourEditRequest { Id = "r1_wave", Skill = "wave", Title = "Wave", Importance = 4, Requirements = "Wave." };
+        (await anonymous.PostAsJsonAsync("/api/global/behaviours", good, GlobalJsonContext.Default.UniteBehaviourEditRequest))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        using var client = SignedIn(app);
+        var bad = new UniteBehaviourEditRequest { Id = "R1 Wave", Skill = "wave", Title = "", Importance = 0, Requirements = "x" };
+        var invalid = await client.PostAsJsonAsync("/api/global/behaviours", bad, GlobalJsonContext.Default.UniteBehaviourEditRequest);
+        invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await invalid.Content.ReadAsStringAsync()).Should().Contain("Id").And.Contain("Title").And.Contain("Importance");
+
+        var unsaved = await client.PostAsJsonAsync("/api/global/behaviours", good, GlobalJsonContext.Default.UniteBehaviourEditRequest);
+        unsaved.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        (await unsaved.Content.ReadAsStringAsync()).Should().Contain("nothing was saved");
+
+        // Training (slice 3): owner-only, and nothing can start or be read without the table.
+        var train = new BehaviourTrainRequest { Target = TrainingTargets.Cloud, Dry = true };
+        (await anonymous.PostAsJsonAsync("/api/global/behaviours/r1_walk/train", train, GlobalJsonContext.Default.BehaviourTrainRequest))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await anonymous.PostAsync("/api/global/behaviours/r1_walk/stop", null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await client.GetAsync("/api/global/behaviours/r1_walk")).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        (await client.PostAsJsonAsync("/api/global/behaviours/r1_walk/train", train, GlobalJsonContext.Default.BehaviourTrainRequest))
+            .StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+    }
+
     private async Task Brains_SendsCamelCaseOnTheWire()
     {
         using var client = SignedIn(app);
@@ -372,6 +401,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Brains_ListsTheStoreTheR1BacklogAndPoTargets();
         await Brains_SendsCamelCaseOnTheWire();
         await Behaviours_FallBackToTheR1SeedWhenTheTableIsUnreachable();
+        await Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved();
     }
 
     [Fact]

@@ -91,6 +91,39 @@ public sealed class PortfolioApiClient
     public Task<UniteBehaviourListDto?> GetGlobalBehavioursAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/behaviours", GlobalJsonContext.Default.UniteBehaviourListDto, ct);
 
+    public Task<UniteBehaviourDetailDto?> GetBehaviourAsync(string id, CancellationToken ct = default) =>
+        _http.GetFromJsonAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}", GlobalJsonContext.Default.UniteBehaviourDetailDto, ct);
+
+    /// <summary>Starts, continues or previews (dry) a behaviour's training; refusals come back as Ok = false with the reason.</summary>
+    public async Task<TrainActionResponse> TrainBehaviourAsync(string id, BehaviourTrainRequest request, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(request, GlobalJsonContext.Default.BehaviourTrainRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}/train", content, ct);
+        return await ReadTrainingResponseAsync(resp, "Behaviour", ct);
+    }
+
+    public async Task<TrainActionResponse> StopBehaviourAsync(string id, CancellationToken ct = default)
+    {
+        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}/stop", content, ct);
+        return await ReadTrainingResponseAsync(resp, "Stop", ct);
+    }
+
+    /// <summary>Adds (<paramref name="isNew"/>) or edits a behaviour: the saved behaviour, or the server's reason it was refused.</summary>
+    public async Task<(UniteBehaviourDto? Saved, string? Problem)> SaveBehaviourAsync(
+        UniteBehaviourEditRequest request, bool isNew, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(request, GlobalJsonContext.Default.UniteBehaviourEditRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = isNew
+            ? await _http.PostAsync("/api/global/behaviours", content, ct)
+            : await _http.PutAsync($"/api/global/behaviours/{Uri.EscapeDataString(request.Id)}", content, ct);
+        if (!resp.IsSuccessStatusCode)
+            return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Saving failed ({(int)resp.StatusCode}).");
+        return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.UniteBehaviourDto, ct), null);
+    }
+
     public Task<GlobalLessonsFileDto?> GetGlobalLessonsAsync(CancellationToken ct = default) =>
         Cached("/api/global/lessons", GlobalJsonContext.Default.GlobalLessonsFileDto, ct);
 

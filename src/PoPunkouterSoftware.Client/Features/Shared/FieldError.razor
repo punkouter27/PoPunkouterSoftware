@@ -1,0 +1,12 @@
+@namespace PoPunkouterSoftware.Client
+
+@* One field's validation message under it (FluentValidation property name → message), or nothing. *@
+@if (Errors.TryGetValue(Field, out var message))
+{
+    <span class="field-error" role="alert">@message</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, string> Errors { get; set; } = new Dictionary<string, string>();
+    [Parameter, EditorRequired] public string Field { get; set; } = "";
+}

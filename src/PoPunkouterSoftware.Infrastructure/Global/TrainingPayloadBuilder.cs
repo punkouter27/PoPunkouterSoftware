@@ -214,8 +214,23 @@ public static class TrainingPayloadBuilder
             fi
 
             log "Starting trainer ({{job.Id}}, budget {{hoursStr}}h)"
-            timeout -s INT -k 180 {{timeoutSeconds}} bash -lc {{ShellQuote(command)}} >>"$LOG" 2>&1
+            # timeout runs the trainer in its own process group and relays a signal it receives to that group, so
+            # SIGINT to it reaches the trainer (UNITE trainers stop after the iteration and save a checkpoint).
+            timeout -s INT -k 180 {{timeoutSeconds}} bash -lc {{ShellQuote(command)}} >>"$LOG" 2>&1 &
+            TRAINER=$!
+            OWNER_STOP=0
+            while kill -0 "$TRAINER" 2>/dev/null; do
+              if [ "$OWNER_STOP" -eq 0 ] && gcloud storage ls "$BUCKET_URI/STOP" >/dev/null 2>&1; then
+                log "STOP marker from the owner: stopping after the current iteration"
+                OWNER_STOP=1
+                kill -INT "$TRAINER" 2>/dev/null
+                gcloud storage rm --quiet "$BUCKET_URI/STOP" >/dev/null 2>&1 || true
+              fi
+              sleep 20
+            done
+            wait "$TRAINER"
             RC=$?
+            if [ "$OWNER_STOP" -eq 1 ] && [ "$RC" -eq 0 ]; then finish 0 "stopped by the owner"; fi
             if [ "$RC" -eq 0 ]; then finish 0 "finished"; fi
             if [ "$RC" -eq 124 ]; then finish 0 "stopped at the time limit"; fi
             finish "$RC" "trainer failed"

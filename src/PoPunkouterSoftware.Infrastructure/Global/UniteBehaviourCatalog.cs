@@ -69,13 +69,50 @@ public static class UniteBehaviourCatalog
             .ToList();
     }
 
+    /// <summary>A behaviour id must be a valid table key; the rule is shared with the form (<see cref="BehaviourIds"/>).</summary>
+    public static bool IsValidId(string? id) => BehaviourIds.IsValid(id);
+
+    /// <summary>A new planned behaviour: always the R1, always <see cref="BehaviourStatuses.NotTrained"/>.</summary>
+    public static UniteBehaviourRecord Create(UniteBehaviourEditRequest request, DateTimeOffset now) => new()
+    {
+        Id = request.Id,
+        Title = request.Title.Trim(),
+        Creature = R1,
+        Skill = request.Skill,
+        Description = request.Description.Trim(),
+        Importance = request.Importance,
+        Status = BehaviourStatuses.NotTrained,
+        Requirements = request.Requirements.Trim(),
+        UpdatedAt = now,
+    };
+
     /// <summary>
-    /// A behaviour id is the table's partition key: a lowercase slug (<c>r1_walk</c>), which also keeps it out of
-    /// the characters Table Storage forbids in a key (<c>/ \ # ?</c>).
+    /// The edited record, or the reason the edit is refused. Title, description and importance can change any time.
+    /// The skill can change only while nothing has been trained (it names the trainer's task). The requirements of a
+    /// Complete behaviour are frozen in its version: changing them is "Improve", which opens the next version.
     /// </summary>
-    public static bool IsValidId(string? id) =>
-        !string.IsNullOrEmpty(id) && id.Length <= 64 && char.IsAsciiLetterLower(id[0])
-        && id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c is '_' or '-');
+    public static (UniteBehaviourRecord? Record, string? Problem) Edit(
+        UniteBehaviourRecord current, UniteBehaviourEditRequest request, DateTimeOffset now)
+    {
+        if (current.Retired)
+            return (null, $"{current.Title} is retired and can no longer be edited.");
+        if (request.Skill != current.Skill && current.Status != BehaviourStatuses.NotTrained)
+            return (null, $"The skill can change only before training starts: {current.Title} already has training results for '{current.Skill}'.");
+
+        var requirements = request.Requirements.Trim();
+        if (requirements != current.Requirements && current.Status == BehaviourStatuses.Complete)
+            return (null, $"{current.Title} is Complete, so its requirements are frozen in v{current.LatestVersion}. Use Improve to set new requirements for the next version.");
+
+        return (current with
+        {
+            Title = request.Title.Trim(),
+            Skill = request.Skill,
+            Description = request.Description.Trim(),
+            Importance = request.Importance,
+            Requirements = requirements,
+            UpdatedAt = now,
+        }, null);
+    }
 
     /// <summary>An unknown stored status reads as Not trained, never as Complete.</summary>
     public static string Normalise(string? status) =>

@@ -33,6 +33,7 @@ builder.Services.AddScoped<LocalHelperClient>();
 // tells the trimmer to keep the constructor.
 builder.Services.AddScoped<IValidator<SignInSearchFilter>, SignInSearchFilterValidator>();
 builder.Services.AddScoped<IValidator<AiTriageAdHocRequest>, AiTriageAdHocRequestValidator>();
+builder.Services.AddScoped<IValidator<UniteBehaviourEditRequest>, UniteBehaviourEditRequestValidator>();
 
 // ─── Radzen UI services ───────────────────────────────────────────────────────
 builder.Services.AddRadzenComponents();   // registers DialogService and NotificationService

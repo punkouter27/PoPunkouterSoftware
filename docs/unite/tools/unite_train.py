@@ -4,6 +4,9 @@ One contract-driven trainer for ANY UNITE creature, implementing:
   - 3-stage real-Earth curriculum (nominal -> mild_dr -> full_earth R37 ranges)
   - All 10 R38 core reward terms logged separately (`r_<term>`) + pluggable `--task-reward module:fn`
   - Warm-start fine-tuning from any saved `.pt` checkpoint (`--resume-from`, recording `parent_sha256`)
+  - Stop and continue: a `checkpoint.pt` every `--ckpt-every` iters; Ctrl+C / SIGINT / SIGTERM or a `STOP` file in
+    `--out` stops after the current iteration (checkpoint saved, `stopped.json` written, no export), and
+    `--continue-from <run>/checkpoint.pt` resumes the same schedule with the env-step count carried over
   - Plain MLP ONNX export (opset 17, no normalisation in graph, R9) with ORT vs Torch parity check (R12)
   - Certified 10-corner evaluation (`unite_eval.py`, R40), R39 training card, and R10/R11 sidecar guard
 
@@ -15,6 +18,10 @@ One contract-driven trainer for ANY UNITE creature, implementing:
     # the policy are the same as with --workers 1, only faster.
     python unite_train.py --creature unitree_r1_a5 --skill stand --iters 3910 --num-envs 40 --steps 64 --cpu \\
         --workers 8 --out runs/r1_stand_v1
+
+    # Stop a run (Ctrl+C, or create runs/r1_walk_a/STOP), then continue it in a new folder
+    python unite_train.py --creature unitree_r1_a5 --skill walk --continue-from runs/r1_walk_a/checkpoint.pt \\
+        --cpu --workers 8 --out runs/r1_walk_b
 
     # Fine-tune a downstream skill from a foundation checkpoint (e.g. PoBoxUnreal footwork)
     python unite_train.py --creature unitree_r1_a5 --skill footwork --resume-from runs/r1_stand_v1/latest.pt \\
@@ -34,6 +41,7 @@ import json
 import math
 import os
 import platform
+import signal
 import subprocess
 import sys
 import tempfile
@@ -357,6 +365,9 @@ def _step_envs(envs, ep_ret, ep_len, acts, dr_scale):
 
 def _env_worker(conn, creature: str, skill: str, seeds: list[int], task_reward: str | None) -> None:
     """One worker process: owns the envs for `seeds` and steps them on request (see _EnvPool)."""
+    # Ctrl+C reaches every process of the console; only the trainer decides when to stop (after an iteration,
+    # with a checkpoint), so a worker must not die under it mid-step.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
     task_fn = _load_task_reward(task_reward)
     envs = [RealEarthEnv(creature, skill, seed=s, task_reward_fn=task_fn) for s in seeds]
     ep_ret = np.zeros(len(envs), dtype=np.float64)
@@ -561,27 +572,83 @@ def train(args) -> int:
         parent_sha = ckpt.get("policy_sha256") or args.parent_sha
         print(f"[UNITE] warm-started from {args.resume_from} (parent_sha={parent_sha})", flush=True)
 
+    # Continue a stopped run: same schedule, same lineage, env steps carried over so the tier counts every session.
+    start_iter, carried_steps, schedule_iters = 0, 0, None
+    if getattr(args, "continue_from", None):
+        if args.resume_from:
+            raise SystemExit("--continue-from and --resume-from are exclusive: continue resumes, resume fine-tunes")
+        ckpt = torch.load(str(args.continue_from), map_location=device, weights_only=False)
+        if ckpt.get("creature") != args.creature or ckpt.get("skill") != args.skill:
+            raise SystemExit(f"--continue-from is a {ckpt.get('creature')}/{ckpt.get('skill')} checkpoint, "
+                             f"not {args.creature}/{args.skill}")
+        model.load_state_dict(ckpt["model"])
+        opt.load_state_dict(ckpt["optimizer"])
+        opt_v.load_state_dict(ckpt["optimizer_v"])
+        lr = float(ckpt.get("lr", opt.param_groups[0]["lr"]))
+        start_iter = int(ckpt["iter"])
+        carried_steps = int(ckpt["env_steps"])
+        schedule_iters = int(ckpt["iters"])
+        # The rollout shape and seed are part of the schedule: the run's own values win over this command line.
+        args.num_envs = int(ckpt.get("num_envs", args.num_envs))
+        args.steps = int(ckpt.get("steps_per_env", args.steps))
+        args.seed = int(ckpt.get("seed", args.seed))
+        parent_sha = ckpt.get("parent_sha256")
+        print(f"[UNITE] continuing {args.continue_from}: iter {start_iter}/{schedule_iters}, "
+              f"{carried_steps} env steps so far", flush=True)
+
     workers = (os.cpu_count() or 1) if args.workers <= 0 else args.workers
     pool = _EnvPool(args.creature, args.skill, args.seed, args.num_envs, args.task_reward, workers)
     control_dt = float(c["physics"]["control_dt"])
     if pool.workers > 1:
         print(f"[UNITE] {args.num_envs} envs on {pool.workers} worker processes", flush=True)
 
-    iters = 3 if args.smoke else args.iters
+    iters = schedule_iters or (3 if args.smoke else args.iters)
+    if start_iter >= iters:
+        raise SystemExit(f"--continue-from is already at iter {start_iter} of {iters}: nothing left to train")
     steps_per_env = 32 if args.smoke else args.steps
     core_terms = list(env_def["reward"]["core_terms"].keys())
 
     log_path = out / "train_log.csv"
     t0 = time.time()
-    total_env_steps = 0
+    total_env_steps = carried_steps
     last_stage = "nominal"
+
+    # Stop requests: a signal (Ctrl+C, SIGTERM, `timeout -s INT`) or a STOP file in the run folder (what the web app
+    # writes on the laptop). Both are honoured after the current iteration, never mid-update.
+    stop = {"why": None}
+    stop_file = out / "STOP"
+
+    def _request_stop(signum, _frame):
+        stop["why"] = f"signal {signal.Signals(signum).name}"
+
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, _request_stop)
+
+    ckpt_every = max(1, int(getattr(args, "ckpt_every", 25) or 25))
+    lr_box = {"lr": lr}
+
+    def _save_checkpoint(it_done: int) -> Path:
+        """checkpoint.pt, written to a temp file and swapped in, so a kill mid-write keeps the previous one."""
+        path = out / "checkpoint.pt"
+        tmp_path = out / "checkpoint.pt.tmp"
+        torch.save({
+            "model": model.state_dict(), "optimizer": opt.state_dict(), "optimizer_v": opt_v.state_dict(),
+            "creature": args.creature, "skill": args.skill, "app": args.app, "seed": args.seed,
+            "iter": it_done, "iters": iters, "env_steps": total_env_steps, "lr": lr_box["lr"],
+            "parent_sha256": parent_sha, "curriculum_stage": last_stage,
+            "num_envs": args.num_envs, "steps_per_env": steps_per_env,
+        }, str(tmp_path))
+        os.replace(tmp_path, path)
+        return path
+
+    stopped_at = None
 
     # Worker processes are daemons, so they end with this process even if training raises.
     obs_buf = pool.reset(0.0)
 
     with open(log_path, "w", newline="", encoding="utf-8") as fh:
         writer = None
-        for it in range(1, iters + 1):
+        for it in range(start_iter + 1, iters + 1):
             stage, dr_scale = _stage_for_progress(it / max(1, iters))
             last_stage = stage
 
@@ -725,7 +792,28 @@ def train(args) -> int:
                     flush=True,
                 )
 
+            lr_box["lr"] = lr
+            if stop["why"] is None and stop_file.exists():
+                stop["why"] = "STOP file"
+            if stop["why"] is not None and it < iters:
+                _save_checkpoint(it)
+                stopped_at = it
+                break
+            if it % ckpt_every == 0 or it == iters:
+                _save_checkpoint(it)
+
     pool.close()
+
+    if stopped_at is not None:
+        stopped = {
+            "stopped": True, "why": stop["why"], "iter": stopped_at, "iters": iters, "env_steps": total_env_steps,
+            "creature": args.creature, "skill": args.skill, "checkpoint": "checkpoint.pt",
+            "continue": f"--continue-from {out / 'checkpoint.pt'}",
+        }
+        (out / "stopped.json").write_text(json.dumps(stopped, indent=2) + "\n", encoding="utf-8")
+        print(f"STOPPED ({stop['why']}) at iter {stopped_at}/{iters}, {total_env_steps} env steps: "
+              f"{out / 'checkpoint.pt'} (continue with --continue-from)", flush=True)
+        return 0
 
     # Export ONNX (R9, R12)
     onnx_path = out / "policy.onnx"
@@ -745,6 +833,8 @@ def train(args) -> int:
             "parent_sha256": parent_sha,
             "curriculum_stage": last_stage,
             "env_steps": total_env_steps,
+            "iter": iters,
+            "iters": iters,
         },
         str(ckpt_path),
     )
@@ -874,7 +964,28 @@ def selftest() -> int:
             return rc2
         ft_card = json.loads((out / "ft" / "policy.training.json").read_text(encoding="utf-8"))
         assert ft_card["lineage"]["parent_sha256"] is not None, "lineage parent_sha256 missing after fine-tune"
-    print("UNITE_TRAIN SELFTEST OK (train -> ckpt -> fine-tune -> onnx -> 10-corner eval -> card -> sidecar)")
+
+        # Stop and continue: a STOP file stops after iter 1 of 3 with a checkpoint and no export; continuing
+        # finishes iters 2..3 in a new folder with the env steps of both sessions.
+        part = out / "part1"
+        part.mkdir()
+        (part / "STOP").write_text("", encoding="utf-8")
+        rc3 = train(argparse.Namespace(**{**vars(ns), "out": str(part)}))
+        if rc3 != 0:
+            return rc3
+        stopped = json.loads((part / "stopped.json").read_text(encoding="utf-8"))
+        assert stopped["iter"] == 1 and stopped["iters"] == 3, stopped
+        assert (part / "checkpoint.pt").is_file() and not (part / "policy.onnx").exists()
+        # A different --num-envs on the continue command must not change the run's schedule.
+        rc4 = train(argparse.Namespace(**{**vars(ns), "out": str(out / "part2"), "num_envs": 3,
+                                          "continue_from": str(part / "checkpoint.pt")}))
+        if rc4 != 0:
+            return rc4
+        card2 = json.loads((out / "part2" / "policy.training.json").read_text(encoding="utf-8"))
+        assert card2["trainer"]["env_steps"] == 3 * 2 * 32, card2["trainer"]["env_steps"]
+        assert not (out / "part2" / "stopped.json").exists()
+    print("UNITE_TRAIN SELFTEST OK (train -> ckpt -> fine-tune -> stop -> continue -> onnx -> 10-corner eval "
+          "-> card -> sidecar)")
     return 0
 
 
@@ -900,6 +1011,9 @@ def main() -> int:
     ap.add_argument("--resume-from", type=Path, help="warm-start from a saved .pt checkpoint")
     ap.add_argument("--parent-sha", help="override parent policy_sha256 if checkpoint has none")
     ap.add_argument("--reset-optimizer", action="store_true")
+    ap.add_argument("--continue-from", type=Path,
+                    help="resume a stopped run's checkpoint.pt: same schedule and lineage, env steps carried over")
+    ap.add_argument("--ckpt-every", type=int, default=25, help="write checkpoint.pt every N iterations")
     ap.add_argument("--task-reward", help="optional plugin module:fn returning dict of task_* rewards")
     ap.add_argument("--eval-episodes", type=int, default=20)
     ap.add_argument("--smoke", action="store_true")

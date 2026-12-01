@@ -198,11 +198,98 @@ public sealed class TrainingServicesTests
         BuildCreateInstanceJson_CpuJob_IsASpotVmThatDeletesItselfWithoutGpu();
     }
 
+    // Slice 3: a behaviour's run is built per behaviour (not from the catalog), the same schedule on both targets, and a
+    // Continue fetches the stopped run's checkpoint. The VM turns the owner's STOP marker into SIGINT.
+    private static void BehaviourPlan_BuildsTheSameScheduleOnBothTargets_AndContinueFetchesTheCheckpoint()
+    {
+        var walk = new UniteBehaviourRecord { Id = "r1_walk", Title = "Walk", Creature = UniteBehaviourCatalog.R1, Skill = "walk" };
+        var uri = BehaviourTrainingPlan.CloudCheckpoint("gs://demo-jobs/", "r1_walk_a");
+        uri.Should().Be("gs://demo-jobs/jobs/r1_walk_a/docs/unite/cloud_runs/r1_walk_a/checkpoint.pt");
+
+        var fresh = BehaviourTrainingPlan.CloudJob(walk, null, 99);
+        fresh.Id.Should().Be("bhv_r1_walk");
+        fresh.Device.Should().Be("cpu");
+        fresh.Hours.Should().Be(BehaviourTrainingPlan.MaxHours, "the budget is clamped");
+        fresh.Artifacts.Should().Equal("docs/unite/cloud_runs");
+        fresh.Command.Should().Contain("--creature unitree_r1_a5 --skill walk")
+            .And.Contain($"--iters {TrainingSchedule.Iterations} --num-envs {TrainingSchedule.NumEnvs} --steps {TrainingSchedule.StepsPerEnv}")
+            .And.NotContain("--continue-from").And.NotContain("gcloud storage cp");
+        fresh.Setup.Should().Contain("mujoco==4.0.0", "the contract's MuJoCo version");
+        ((long)TrainingSchedule.Iterations * TrainingSchedule.NumEnvs * TrainingSchedule.StepsPerEnv).Should().BeGreaterThanOrEqualTo(10_000_000,
+            "a full schedule must reach the release tier (R41)");
+
+        var resumed = BehaviourTrainingPlan.CloudJob(walk, uri, 3);
+        var command = TrainingPayloadBuilder.ExpandCommand(resumed.Command, "r1_walk_b", 3);
+        command.Should().Contain($"gcloud storage cp --quiet {uri} ../cloud_runs/r1_walk_b.continue.pt && ")
+            .And.Contain("--continue-from ../cloud_runs/r1_walk_b.continue.pt")
+            .And.Contain("--out ../cloud_runs/r1_walk_b");
+
+        var script = TrainingPayloadBuilder.BuildGcpStartupScript(resumed, "r1_walk_b", 3, "gs://demo-jobs/jobs/r1_walk_b");
+        script.Should().Contain("gcloud storage ls \"$BUCKET_URI/STOP\"").And.Contain("kill -INT \"$TRAINER\"")
+            .And.Contain("finish 0 \"stopped by the owner\"").And.Contain("stopped at the time limit");
+
+        var laptop = BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_c", "../behaviour_runs/r1_walk_b/checkpoint.pt");
+        laptop.Should().StartWith("uv run --no-project --python 3.12 --with mujoco==4.0.0")
+            .And.Contain("--out '../behaviour_runs/r1_walk_c'")
+            .And.Contain("--continue-from '../behaviour_runs/r1_walk_b/checkpoint.pt'");
+        BehaviourTrainingPlan.RunId("r1_walk", new DateTimeOffset(2026, 11, 30, 9, 5, 7, TimeSpan.Zero)).Should().Be("r1_walk_20261130_090507");
+    }
+
+    // When Start and Continue are allowed, and which session Continue resumes.
+    private static void BehaviourPlan_StartAndContinueRules()
+    {
+        var t0 = new DateTimeOffset(2026, 11, 30, 8, 0, 0, TimeSpan.Zero);
+        var walk = new UniteBehaviourRecord { Id = "r1_walk", Title = "Walk", Creature = UniteBehaviourCatalog.R1, Skill = "walk", Status = BehaviourStatuses.InProgress };
+        UniteBehaviourSession S(string run, string target, string state, int minutes, bool ckpt = true) => new()
+        {
+            BehaviourId = "r1_walk",
+            RunId = run,
+            Target = target,
+            State = state,
+            StartedAt = t0.AddMinutes(minutes),
+            Checkpoint = $"{run}/checkpoint.pt",
+            HasCheckpoint = ckpt,
+        };
+        var cloud = new BehaviourTrainRequest { Target = TrainingTargets.Cloud };
+        var cont = new BehaviourTrainRequest { Target = TrainingTargets.Cloud, Continue = true };
+
+        BehaviourTrainingPlan.StartProblem(walk, [], cloud).Should().BeNull();
+        BehaviourTrainingPlan.StartProblem(walk, [], cont).Should().Contain("no stopped Google Cloud session");
+        BehaviourTrainingPlan.StartProblem(walk, [], new BehaviourTrainRequest { Target = "mars" }).Should().Contain("Unknown");
+        BehaviourTrainingPlan.StartProblem(walk with { Retired = true }, [], cloud).Should().Contain("retired");
+        BehaviourTrainingPlan.StartProblem(walk with { Status = BehaviourStatuses.Complete, LatestVersion = 2 }, [], cloud)
+            .Should().Contain("Improve").And.Contain("v2");
+        BehaviourTrainingPlan.StartProblem(walk, [S("a", TrainingTargets.Laptop, SessionStates.Running, 0)], cloud)
+            .Should().Contain("already training", "one run per behaviour, whatever the target");
+
+        var stopped = S("b", TrainingTargets.Cloud, SessionStates.Stopped, 10);
+        BehaviourTrainingPlan.ContinueSource([S("a", TrainingTargets.Cloud, SessionStates.Stopped, 0), stopped], TrainingTargets.Cloud)
+            .Should().Be(stopped, "the newest session of the target");
+        BehaviourTrainingPlan.ContinueSource([stopped, S("c", TrainingTargets.Cloud, SessionStates.Finished, 20)], TrainingTargets.Cloud)
+            .Should().BeNull("a finished run is a result, not something to continue");
+        BehaviourTrainingPlan.ContinueSource([S("d", TrainingTargets.Cloud, SessionStates.Failed, 0)], TrainingTargets.Cloud)!.RunId
+            .Should().Be("d", "a reclaimed VM's last synced checkpoint can be continued");
+        BehaviourTrainingPlan.ContinueSource([S("e", TrainingTargets.Cloud, SessionStates.Failed, 0, ckpt: false)], TrainingTargets.Cloud)
+            .Should().BeNull();
+        BehaviourTrainingPlan.ContinueSource([stopped], TrainingTargets.Laptop).Should().BeNull("a checkpoint lives where it was trained");
+        BehaviourTrainingPlan.StartProblem(walk, [stopped], cont).Should().BeNull();
+
+        var row = UniteBehaviourStore.SessionToEntity(stopped with { Note = "Stopped with a checkpoint.", EndedAt = t0.AddHours(1), ContinuedFrom = "a" });
+        row.RowKey.Should().StartWith(UniteBehaviourStore.SessionPrefix);
+        UniteBehaviourStore.SessionFromEntity(row).Should().Be(stopped with { Note = "Stopped with a checkpoint.", EndedAt = t0.AddHours(1), ContinuedFrom = "a" });
+        string.CompareOrdinal(UniteBehaviourStore.SessionRowKey(t0.AddMinutes(1)), UniteBehaviourStore.SessionRowKey(t0))
+            .Should().BeNegative("newer sessions sort first");
+        row["State"] = "exploded";
+        UniteBehaviourStore.SessionFromEntity(row)!.State.Should().Be(SessionStates.Failed);
+    }
+
     [Fact]
     public void TrainingServicesTests_Group03()
     {
         BuildCreateInstanceJson_GpuJob_UsesTheDeepLearningImageAndDriverMetadata();
         InstanceName_IsAValidComputeEngineName();
+        BehaviourPlan_BuildsTheSameScheduleOnBothTargets_AndContinueFetchesTheCheckpoint();
+        BehaviourPlan_StartAndContinueRules();
     }
 
 }
