@@ -376,7 +376,7 @@
         // local helper knows. Asking it is quiet: away from the PC it simply is not there.
         if (Helper.State == LocalHelperState.Unknown)
         {
-            await Helper.ConnectAsync();
+            await Helper.AutoConnectAsync(DateTimeOffset.UtcNow);
             StateHasChanged();
         }
     }

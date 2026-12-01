@@ -441,6 +441,40 @@ public sealed class TrainingServicesTests
         BehaviourPlan_BuildsTheSameScheduleOnBothTargets_AndContinueFetchesTheCheckpoint();
         BehaviourPlan_StartAndContinueRules();
         Candidate_RealSmokeRun_ConformsButIsNotPortable_AndReleaseShapedRunsMeetTheContract();
+        Progress_ReadsTheTrainLog_AndTimesTheRestAtThisSessionsPace();
+    }
+
+    // The progress grid: a continued run's log starts at iteration 501; the pace and the time left are this session's.
+    private static void Progress_ReadsTheTrainLog_AndTimesTheRestAtThisSessionsPace()
+    {
+        var stand = new UniteBehaviourRecord { Id = "r1_stand", Title = "Stand (balance)", Creature = UniteBehaviourCatalog.R1, Skill = "stand" };
+        var session = new UniteBehaviourSession
+        {
+            BehaviourId = "r1_stand",
+            RunId = "r1_stand_b",
+            Target = TrainingTargets.Cloud,
+            Checkpoint = "gs://x/checkpoint.pt",
+            StartedAt = new DateTimeOffset(2026, 12, 1, 3, 0, 0, TimeSpan.Zero),
+        };
+        const string log = "iter,env_steps,wall_s,mean_return,mean_ep_len_s,fall_rate,r_alive\n" +
+                           "501,1282560,0.5,100.0,5.0,10.0,0.5\n" +
+                           "1000,2560000,250.0,700.5,14.2,2.3,0.6\n" +
+                           "1001,2562";
+
+        var row = BehaviourProgress.Build(stand, session, log);
+
+        row.Iteration.Should().Be(1000, "a half-written last line is skipped");
+        row.EnvSteps.Should().Be(2_560_000);
+        row.Percent.Should().Be(25.6);
+        row.EpisodeSeconds.Should().Be(14.2);
+        row.FallsPerMinute.Should().Be(2.3);
+        row.EtaMinutes.Should().Be(Math.Round((3910 - 1000) * 250.0 / 500 / 60, 1), "500 iterations took 250 s in this session");
+
+        BehaviourProgress.Build(stand, session with { State = SessionStates.Finished }, log).EtaMinutes.Should().BeNull();
+        var empty = BehaviourProgress.Build(stand, session, null);
+        empty.Iteration.Should().BeNull();
+        empty.Percent.Should().BeNull();
+        BehaviourProgress.ReadLog("iter,env_steps\n").Should().BeNull("a header alone is no progress yet");
     }
 
 }

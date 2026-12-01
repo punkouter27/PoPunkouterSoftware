@@ -39,6 +39,10 @@ public sealed partial class PortfolioApiClient
         return await ReadTrainingResponseAsync(resp, "Improve", ct);
     }
 
+    /// <summary>Every behaviour run with where its log says it is, newest first (the training progress grid).</summary>
+    public Task<BehaviourProgressDto?> GetTrainingProgressAsync(CancellationToken ct = default) =>
+        _http.GetFromJsonAsync("/api/global/training/progress", GlobalJsonContext.Default.BehaviourProgressDto, ct);
+
     /// <summary>Export now: the stopped laptop run's checkpoint becomes a brain; refusals come back as Ok = false.</summary>
     public async Task<TrainActionResponse> ExportBehaviourAsync(string id, CancellationToken ct = default)
     {

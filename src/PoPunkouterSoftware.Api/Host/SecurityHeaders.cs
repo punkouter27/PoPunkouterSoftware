@@ -40,6 +40,14 @@ internal static class SecurityHeaders
         // loopback only, so for every other visitor it is a closed port on their own machine.
         "connect-src 'self' http://127.0.0.1:5050";
 
+    /// <summary>
+    /// Development only: <c>dotnet watch</c> (scripts/run-dev.ps1) injects a browser-refresh script that opens a
+    /// websocket to localhost on a random port. Without this every page logged a CSP console error while developing,
+    /// which hid real errors (UI audit 2026-12-01). Production and Testing keep <see cref="ContentSecurityPolicy"/>.
+    /// </summary>
+    private const string DevelopmentContentSecurityPolicy =
+        ContentSecurityPolicy + " ws://localhost:* wss://localhost:*";
+
     /// <summary>The UNITE live player's physics worker (wwwroot/js/unite/unite-worker.js).</summary>
     internal const string UniteWorkerPath = "/js/unite/unite-worker.js";
 
@@ -56,13 +64,14 @@ internal static class SecurityHeaders
 
     internal static WebApplication UseSecurityHeaders(this WebApplication app)
     {
+        var pagePolicy = app.Environment.IsDevelopment() ? DevelopmentContentSecurityPolicy : ContentSecurityPolicy;
         app.Use(async (ctx, next) =>
         {
             var headers = ctx.Response.Headers;
             headers["Content-Security-Policy"] =
                 string.Equals(ctx.Request.Path.Value, UniteWorkerPath, StringComparison.OrdinalIgnoreCase)
                     ? UniteWorkerContentSecurityPolicy
-                    : ContentSecurityPolicy;
+                    : pagePolicy;
             headers["X-Content-Type-Options"] = "nosniff";
             headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
             // frame-ancestors above is the modern control; this is the fallback for

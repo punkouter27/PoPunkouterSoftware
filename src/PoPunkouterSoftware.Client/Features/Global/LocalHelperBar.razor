@@ -57,7 +57,10 @@
     protected override async Task OnInitializedAsync()
     {
         if (Helper.State == LocalHelperState.Unknown)
-            await Connect();
+        {
+            await Helper.AutoConnectAsync(DateTimeOffset.UtcNow);
+            await OnChanged.InvokeAsync();
+        }
     }
 
     private async Task Connect()

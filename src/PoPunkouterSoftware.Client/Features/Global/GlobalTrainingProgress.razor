@@ -1,0 +1,180 @@
+@page "/global/training"
+@attribute [Authorize]
+@rendermode WasmRenderModes.Interactive
+@using PoPunkouterSoftware.Shared
+@implements IAsyncDisposable
+@inject PortfolioApiClient Api
+
+@* Training progress: every UNITE behaviour run (laptop and Google Cloud) in one read-only grid, newest first, read
+   from each run's train_log.csv. Refreshes every 30 seconds; a cloud log syncs to the bucket every 5 minutes, so a
+   cloud row moves in steps. Start, stop and results stay in the Behaviours drawer. *@
+<GlobalPageShell Title="Training progress">
+    <Header>
+        <div>
+            <h1>Training progress</h1>
+            <p class="app-note">
+                Every UNITE training run on the laptop and in Google Cloud, newest first. Cloud numbers update every 5 minutes.
+                Start, stop and results are on <a href="/global/behaviours">Behaviours</a>.
+            </p>
+        </div>
+        @if (_data is { } d)
+        {
+            <span class="global-stamp">Updated @d.Generated.ToLocalTime().ToString("T") · refreshes every 30 s</span>
+        }
+    </Header>
+    <ChildContent>
+        @if (_data is null && _error is null)
+        {
+            <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading training progress" />
+        }
+        else if (_data is null)
+        {
+            <ErrorRetryBanner Title="Training progress could not be loaded" Message="@_error" OnRetry="RefreshAsync" />
+        }
+        else
+        {
+            @if (_error is not null)
+            {
+                <p class="global-note" role="status">@_error Showing the last numbers.</p>
+            }
+            @if (_data.Note is { } note)
+            {
+                <p class="global-note" role="status">@note</p>
+            }
+
+            <div class="global-toolbar">
+                <span class="global-count">@_data.Runs.Count(r => r.State == SessionStates.Running) running · @_data.Runs.Count run(s)</span>
+                <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="RefreshAsync" Disabled="@_refreshing" />
+            </div>
+
+            @if (_data.Runs.Count == 0)
+            {
+                <EmptyState>No training runs yet. Start one from <a href="/global/behaviours">Behaviours</a>.</EmptyState>
+            }
+            else
+            {
+                <RadzenDataGrid TItem="BehaviourRunProgressDto" Data="@_data.Runs" class="global-datagrid training-progress-grid" Density="Density.Compact"
+                                AllowSorting="true" AriaLabel="Training runs and their progress">
+                    <Columns>
+                        <RadzenDataGridColumn Property="BehaviourTitle" Title="Behaviour">
+                            <Template Context="r"><strong>@r.BehaviourTitle</strong></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Target" Title="Where">
+                            <Template Context="r">@TrainingTargets.Label(r.Target)</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="State" Title="Status">
+                            <Template Context="r"><SeverityBadge Tone="@Tone(r.State)" Text="@SessionStates.Label(r.State)" title="@r.Note" /></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Percent" Title="Progress" Width="14rem">
+                            <Template Context="r">
+                                @if (r.Percent is { } pct)
+                                {
+                                    <RadzenProgressBar Value="@pct" ShowValue="true" Unit="%" aria-label="@($"{r.RunId} {pct:0.#}% done")" />
+                                    <span class="global-note">iter @r.Iteration / @r.Iterations</span>
+                                }
+                                else
+                                {
+                                    <span class="global-note">@(r.State == SessionStates.Running ? "Starting: no log yet" : "No log")</span>
+                                }
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="EnvSteps" Title="Steps" TextAlign="TextAlign.Right">
+                            <Template Context="r">@(r.EnvSteps is { } s ? $"{s / 1e6:0.00}M" : "—")</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="EpisodeSeconds" Title="Stays up" TextAlign="TextAlign.Right">
+                            <Template Context="r"><span title="Mean episode length out of 15 s">@(r.EpisodeSeconds is { } e ? $"{e:0.0} s" : "—")</span></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="FallsPerMinute" Title="Falls/min" TextAlign="TextAlign.Right">
+                            <Template Context="r">@(r.FallsPerMinute is { } f ? f.ToString("0.0") : "—")</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="StartedAt" Title="Started">
+                            <Template Context="r">@r.StartedAt.ToLocalTime().ToString("g")</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="EtaMinutes" Title="Time left" TextAlign="TextAlign.Right">
+                            <Template Context="r">@Eta(r)</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="RunId" Title="Run">
+                            <Template Context="r"><span class="global-mono">@r.RunId</span></Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            }
+        }
+    </ChildContent>
+</GlobalPageShell>
+
+@code {
+    private readonly CancellationTokenSource _stop = new();
+    private BehaviourProgressDto? _data;
+    private string? _error;
+    private bool _refreshing;
+    private Task? _poll;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        await RefreshAsync();
+        _poll = PollAsync();
+    }
+
+    private async Task PollAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_stop.Token))
+                await InvokeAsync(RefreshAsync);
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (_refreshing)
+            return;
+        _refreshing = true;
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(60));
+            _data = await Api.GetTrainingProgressAsync(timeout.Token)
+                ?? throw new InvalidOperationException("The training progress response was empty.");
+            _error = null;
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            _error = $"Training progress could not be refreshed: {FriendlyError.Describe(ex)}";
+        }
+        finally
+        {
+            _refreshing = false;
+        }
+        StateHasChanged();
+    }
+
+    private static string Eta(BehaviourRunProgressDto r) => r.EtaMinutes switch
+    {
+        null => "—",
+        < 1 => "< 1 min",
+        < 90 and var m => $"{m:0} min",
+        var m => $"{m / 60:0.0} h",
+    };
+
+    private static StatusTone Tone(string state) => state switch
+    {
+        SessionStates.Running => StatusTone.Info,
+        SessionStates.Finished => StatusTone.Good,
+        SessionStates.Stopped => StatusTone.Warn,
+        _ => StatusTone.Bad,
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        _stop.Cancel();
+        if (_poll is not null)
+            await _poll;
+        _stop.Dispose();
+    }
+}

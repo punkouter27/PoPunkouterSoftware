@@ -49,7 +49,38 @@ public sealed class LocalHelperClient(BrowserStorageService storage) : IDisposab
 
     public bool IsConnected => State == LocalHelperState.Connected;
 
+    /// <summary>How long an unanswered ping is remembered across page loads (localStorage).</summary>
+    public static readonly TimeSpan OfflineMemory = TimeSpan.FromMinutes(10);
+
+    public const string OfflineUntilKey = "po.localHelper.offlineUntil";
+
+    /// <summary>
+    /// The quiet check a page makes on load: skipped while a recent ping found nothing, so reloading the PC-action
+    /// pages with the helper stopped does not log a refused connection every time (UI audit 2026-12-01). The
+    /// "try again" button calls <see cref="ConnectAsync"/>, which always pings.
+    /// </summary>
+    public async Task<LocalHelperState> AutoConnectAsync(DateTimeOffset now, CancellationToken ct = default)
+    {
+        if (State != LocalHelperState.Unknown)
+            return State;
+
+        if (long.TryParse(await storage.GetStringAsync(OfflineUntilKey, ct), out var until) && now.ToUnixTimeMilliseconds() < until)
+            return State = LocalHelperState.Offline;
+
+        return await ConnectAsync(ct);
+    }
+
     public async Task<LocalHelperState> ConnectAsync(CancellationToken ct = default)
+    {
+        var state = await PingAsync(ct);
+        if (state == LocalHelperState.Offline)
+            await storage.SetStringAsync(OfflineUntilKey, DateTimeOffset.UtcNow.Add(OfflineMemory).ToUnixTimeMilliseconds().ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
+        else
+            await storage.RemoveAsync(OfflineUntilKey, ct);
+        return state;
+    }
+
+    private async Task<LocalHelperState> PingAsync(CancellationToken ct)
     {
         await LoadTokenAsync();
         try
