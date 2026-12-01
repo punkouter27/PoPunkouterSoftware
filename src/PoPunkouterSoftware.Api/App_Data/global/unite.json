@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30T18:18:18-05:00",
+ "generated": "2026-11-30T20:18:03-05:00",
  "rules": {
   "path": "docs/unite/RULES.md",
   "sha256": "b67375448efac8ea",
@@ -9,7 +9,7 @@
   {
    "path": "docs/unite/creatures/INDEX.md",
    "name": "INDEX.md",
-   "bytes": 3007
+   "bytes": 2957
   },
   {
    "path": "docs/unite/creatures/unitree_r1_a5/README.md",
@@ -19,12 +19,12 @@
   {
    "path": "docs/unite/docs/AGENTS-SECTION.md",
    "name": "AGENTS-SECTION.md",
-   "bytes": 6573
+   "bytes": 8788
   },
   {
    "path": "docs/unite/docs/GOVERNANCE.md",
    "name": "GOVERNANCE.md",
-   "bytes": 5369
+   "bytes": 5244
   },
   {
    "path": "docs/unite/docs/INTERFACE-V2.md",
@@ -34,7 +34,7 @@
   {
    "path": "docs/unite/docs/PORTABILITY.md",
    "name": "PORTABILITY.md",
-   "bytes": 5869
+   "bytes": 5761
   },
   {
    "path": "docs/unite/docs/ROADMAP.md",
@@ -97,16 +97,16 @@
    "controlDt": 0.02,
    "hardware": false,
    "source": "PoRaceUnreal/training/g1/assets/g1_porace.xml",
-   "generatedAt": "2026-11-30T22:37:12Z",
+   "generatedAt": "2026-11-28T19:10:24Z",
    "notes": "KNOWN DEFECT: only 2 of 13 geoms collide (left_foot, right_foot, both thin meshes), so the creature sinks through the floor within ~6 s of falling (pelvis z +0.43 -> -0.74). It is usable for kinematic/render work but not for physics training until collision geoms are added to the body links.",
    "interfaceSha": "94377ebae772ff6c",
    "meshes": 0,
    "files": {
-    "contract.json": 55918,
-    "creature.xml": 21493,
+    "contract.json": 53123,
+    "creature.xml": 21223,
     "golden_role_obs.npz": 145388,
-    "role_map.json": 1438,
-    "scene.xml": 3299
+    "role_map.json": 1403,
+    "scene.xml": 3246
    }
   },
   {
@@ -123,16 +123,16 @@
    "controlDt": 0.02,
    "hardware": false,
    "source": "PoRaceUnreal/training/assets/go2/go2_porace.xml",
-   "generatedAt": "2026-11-30T22:37:13Z",
+   "generatedAt": "2026-11-28T19:10:25Z",
    "notes": "Unitree Go2 quadruped. Legs map positionally into the humanoid limb block (hip->hip_pitch, thigh->hip_roll, calf->hip_yaw) because a quadruped has no humanoid roles; the mask and morphology one-hot tell a shared brain what it is driving.",
    "interfaceSha": "94377ebae772ff6c",
    "meshes": 16,
    "files": {
-    "contract.json": 25299,
-    "creature.xml": 12269,
+    "contract.json": 23990,
+    "creature.xml": 12073,
     "golden_role_obs.npz": 72590,
-    "role_map.json": 634,
-    "scene.xml": 2264
+    "role_map.json": 616,
+    "scene.xml": 2226
    }
   },
   {
@@ -149,16 +149,16 @@
    "controlDt": 0.02,
    "hardware": false,
    "source": "PoBasketball/sim/assets/grandma_unite.xml",
-   "generatedAt": "2026-11-30T22:37:13Z",
+   "generatedAt": "2026-11-30T23:19:46Z",
    "notes": "Derived from PoRaceUnreal/training/grandma/assets/grandma_porace.xml by PoBasketball's sim/tools/build_grandma_unite.py (2026-11-30): level soles, a balanced home pose (CoM 5.3 cm ahead of the ankles, was 13.5) and ankle kp 50 -> 100, so ankle authority is 3.8x the static need (was 0.8x: no brain could stand her). PoRaceUnreal's own file and legacy brains are untouched.",
    "interfaceSha": "94377ebae772ff6c",
    "meshes": 0,
    "files": {
-    "contract.json": 55453,
-    "creature.xml": 17535,
+    "contract.json": 52658,
+    "creature.xml": 17338,
     "golden_role_obs.npz": 144982,
-    "role_map.json": 1438,
-    "scene.xml": 3338
+    "role_map.json": 1403,
+    "scene.xml": 3287
    }
   },
   {
@@ -175,16 +175,16 @@
    "controlDt": 0.02,
    "hardware": false,
    "source": "PoRaceUnreal/training/matt/assets/matt_porace.xml",
-   "generatedAt": "2026-11-30T22:37:13Z",
+   "generatedAt": "2026-11-28T19:10:25Z",
    "notes": "The Matt human racer (G1 joint layout). Source is a full scene; the floor, light, option and keyframe are split out into scene.xml.",
    "interfaceSha": "94377ebae772ff6c",
    "meshes": 0,
    "files": {
-    "contract.json": 55155,
-    "creature.xml": 17456,
+    "contract.json": 52360,
+    "creature.xml": 17259,
     "golden_role_obs.npz": 145052,
-    "role_map.json": 1438,
-    "scene.xml": 3318
+    "role_map.json": 1403,
+    "scene.xml": 3267
    }
   },
   {
@@ -201,16 +201,16 @@
    "controlDt": 0.02,
    "hardware": false,
    "source": "PoBasketball/sim/assets/humanoid.xml",
-   "generatedAt": "2026-11-30T22:37:13Z",
+   "generatedAt": "2026-11-28T19:10:25Z",
    "notes": "The basketball mannequin. Source uses compiler angle=degree; every angle is converted to radians here so one unit system holds across the family (a host's <compiler> wins over an included file's, so mixed units would silently corrupt the model).",
    "interfaceSha": "94377ebae772ff6c",
    "meshes": 0,
    "files": {
-    "contract.json": 50000,
-    "creature.xml": 12957,
+    "contract.json": 47441,
+    "creature.xml": 12805,
     "golden_role_obs.npz": 144194,
-    "role_map.json": 1160,
-    "scene.xml": 1530
+    "role_map.json": 1125,
+    "scene.xml": 1503
    }
   },
   {
@@ -227,18 +227,18 @@
    "controlDt": 0.02,
    "hardware": true,
    "source": "PoRobotTrain/UnrealProject/MJCF/r1_twin.xml",
-   "generatedAt": "2026-11-30T22:37:14Z",
+   "generatedAt": "2026-11-28T19:10:26Z",
    "notes": "Hardware-backed: this contract is the one the physical Unitree R1 A5 is driven with. Blueprints and the deploy gate live in PoRobotTrain; this folder is the portable twin. Any brain exported here must pass pocontract verify + the PoRobotTrain gate before it is copied on. Earth and timing verified: gravity [0,0,-9.81], SI metres/radians, 5 ms implicitfast, 50 Hz policy. KNOWN GAPS vs the physical A5 (from PoRobotTrain/docs/level2_walk.md and configs/sim_calibration.yaml, tracked in this folder's README): twin mass set to Unitree's published 'about 29 kg with battery' (source MJCF 30.15 kg incl. head links, scaled uniformly; the robot itself is still unweighed); contacts condim 6 / friction 1.0 vs training condim 3 / 0.6 randomised 0.3-1.6; sim_calibration last_calibrated_at is null and parity_rms_deg is null, so the actuator chain has never been identified against the robot; the twin applies no domain randomisation. Do not treat this contract alone as proof of sim-to-real fidelity.",
    "interfaceSha": "94377ebae772ff6c",
    "meshes": 42,
    "files": {
-    "contract.json": 61591,
-    "creature.xml": 32227,
+    "contract.json": 58633,
+    "creature.xml": 31862,
     "golden_role_obs.npz": 137048,
-    "hardware.json": 8680,
+    "hardware.json": 8280,
     "README.md": 9046,
-    "role_map.json": 1334,
-    "scene.xml": 1392
+    "role_map.json": 1302,
+    "scene.xml": 1365
    }
   }
  ],

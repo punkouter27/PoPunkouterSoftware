@@ -48,6 +48,17 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(up.score(ev), (1, 2.5))
 
 
+class ConfigurationTest(unittest.TestCase):
+    def test_queue_and_r1_pipelines_use_the_same_python(self):
+        config = up.REPO / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "config" / "train_jobs.json"
+        jobs = json.loads(config.read_text(encoding="utf-8"))["jobs"]
+        queue_job = next(job for job in jobs if job["id"] == "r1_stand_pipeline")
+        required = {(up.WORKSPACE / path).resolve() for path in queue_job["requires"]}
+        for job_id in ("r1_stand", "r1_stand_hard"):
+            job = up.load_jobs()[job_id]
+            self.assertIn((up.WORKSPACE / job["repo"] / job["python"]).resolve(), required)
+
+
 class PipelineTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())

@@ -8,7 +8,7 @@
       "skill": "stand",
       "repo": "PoRobotTrain",
       "cwd": ".",
-      "python": ".venv-train/Scripts/python.exe",
+      "python": "../PoPunkouterSoftware/scripts/global/.local/envs/robottrain/Scripts/python.exe",
       "train": [
         "-u",
         "-m",
@@ -43,7 +43,7 @@
       "skill": "stand",
       "repo": "PoRobotTrain",
       "cwd": ".",
-      "python": ".venv-train/Scripts/python.exe",
+      "python": "../PoPunkouterSoftware/scripts/global/.local/envs/robottrain/Scripts/python.exe",
       "train": [
         "-u",
         "-m",

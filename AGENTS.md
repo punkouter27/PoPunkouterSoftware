@@ -1,5 +1,7 @@
 # AGENTS.md — PoPunkouterSoftware
 
+For UNITE model and brain work, follow the shared guidance in `docs/unite/docs/AGENTS-SECTION.md`.
+
 Independent Po Blazor Web App (.NET 10). Owns all code; only `PoShared` Azure resources are shared.
 
 ## Architecture & Docs
