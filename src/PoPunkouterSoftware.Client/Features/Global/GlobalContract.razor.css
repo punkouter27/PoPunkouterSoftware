@@ -89,3 +89,13 @@
     .contract-rule { grid-template-columns: minmax(0, 1fr); gap: var(--po-space-1); }
     .contract-rule-id { justify-self: start; padding: 2px 8px; }
 }
+
+.contract-core .contract-rule { border-left: 4px solid var(--po-accent); }
+
+.contract-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: var(--po-space-2); }
+
+.contract-checks .global-chip { text-decoration: none; }
+
+.contract-more { margin-top: var(--po-space-4); }
+
+.contract-more > summary { cursor: pointer; padding: var(--po-space-2) 0; }

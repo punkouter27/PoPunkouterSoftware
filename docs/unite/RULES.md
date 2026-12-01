@@ -98,6 +98,33 @@ The R1 is compatible and not yet fidelity-verified (§9).
 
 ---
 
+## 3a. Core rules — UNITE v2.1
+
+The eight rules you follow (owner, 2026-12-01: "simplify"). Everything in §4 (R1–R47) is how the tools check them:
+each core rule names the checks that enforce it, and those run automatically (the creature checks, the export guard,
+the loader, the eval, the brain store). The Unreal render rules (R29–R34) and the legacy rules (R22–R23) are an
+appendix for the apps that need them.
+
+- **C1.** **A model is one rigged skinned mesh.** Give UNITE a mesh with a skeleton and skin weights (Mixamo,
+  UE5 Mannequin or a non-humanoid rig); `tools/unite_import.py` works out the MuJoCo bodies, joints, masses, motors
+  and roles, and writes `creatures/<id>/` with the mesh as its `skin.glb`. The one exception is the physical Unitree R1,
+  whose physics are measured and never guessed from a mesh. *Checked by R1–R5, R21, R28, R47.*
+- **C2.** **Every brain speaks one interface:** 131 inputs → 28 outputs, role-ordered by the contract, a plain MLP
+  ONNX with a sidecar of hashes. *Checked by R6–R13.*
+- **C3.** **One physics per major version:** UNITE v2 is MuJoCo 4.1.0 on real Earth (gravity, SI units, fixed control
+  rate); MuJoCo steps the model, the app only renders it. *Checked by R15–R19, R46.*
+- **C4.** **Train only with the UNITE trainer** (`tools/unite_train.py`, CPU or `--backend warp` GPU) in
+  PoPunkouterSoftware, on the real-Earth envelope; every brain gets a training card, a log and a speed record.
+  *Checked by R24, R25, R35–R39, R42.*
+- **C5.** **A brain is done at release tier** (≥ 10M env steps) **when it passes all 10 test conditions.**
+  *Checked by R40, R41.*
+- **C6.** **Finished brains go to the shared brain store** with a plain-language run report. *Checked by R44, R45.*
+- **C7.** **Apps load only brains that match:** same contract major, same hashes, portable; never patched to fit; no
+  shared code between repos. *Checked by R13, R14, R16, R20, R26, R27.*
+- **C8.** **The real robot only through its deploy gate** (calibrated twin, staged bring-up). *Checked by R21, R43.*
+
+---
+
 ## 4. The rules — R1 to R47
 
 ### Creature
@@ -257,12 +284,14 @@ The R1 is compatible and not yet fidelity-verified (§9).
 
 ### Contract versions
 
-- **R46.** **Contract versions are MAJOR.MINOR; the current contract is UNITE v2.0** (owner, 2026-12-01).
+- **R46.** **Contract versions are MAJOR.MINOR; the current contract is UNITE v2.1** (owner, 2026-12-01).
   - **History.** v1.0 (2026-12-01): MuJoCo 4.0.0, CPU training. **v2.0** (2026-12-01, owner: "switch now"): MuJoCo
     **4.1.0** and **MuJoCo Warp 4.1.0** for GPU training (an NVIDIA GPU: the owner's laptop; the Google Cloud project
     has no GPU quota, so cloud runs stay CPU MuJoCo 4.1.0). Same 131/28 interface and morphology; every contract's
     `physics_sha256` changed (R17), so v1 brains are refused by v2 loaders and every brain is retrained, and every
-    app (the Unreal apps' URLab plugin, PoRobotTrain, the site's browser player) re-pins to 4.1.0.
+    app (the Unreal apps' URLab plugin, PoRobotTrain, the site's browser player) re-pins to 4.1.0. **v2.1**
+    (2026-12-01, compatible): the eight core rules (§3a) and models imported from a rigged skinned mesh
+    (`tools/unite_import.py`); same interface, hashes and MuJoCo, so every v2 brain still loads.
   - The **major** is the integer `contract_version` in every `contract.json`, lock and generated runtime
     (`CONTRACT_MAJOR` in `tools/pocontract_lib.py`; the schema pins it with `"const"`, now 2). Brains, creatures,
     locks and apps are compatible **only within one major**. A loader refuses a brain, contract or lock whose major

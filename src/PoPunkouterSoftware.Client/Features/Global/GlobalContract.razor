@@ -44,7 +44,7 @@
             <div class="contract-version-tag">
                 <span class="global-note">Current version</span>
                 <strong id="contract-version-title" class="contract-version-label">UNITE @(_unite.Contract.Label ?? "v1.0")</strong>
-                <span class="global-note">contract_version @(_unite.Contract.Label is null ? 1 : _unite.Contract.Major) · @RuleCount rules</span>
+                <span class="global-note">contract_version @(_unite.Contract.Label is null ? 1 : _unite.Contract.Major) · @_core.Count core rules · @RuleCount checks</span>
             </div>
             <ul class="contract-version-points">
                 <li><strong>Major</strong> (v1, v2, v3, …): the <code>contract_version</code> in every robot model. Brains, models and
@@ -55,27 +55,49 @@
             </ul>
         </section>
 
-        <nav class="contract-jump" aria-label="Rule groups">
-            @foreach (var group in _groups)
-            {
-                <a href="#@GroupId(group)" class="global-chip">@group.Title <span class="global-count">@RangeText(group)</span></a>
-            }
-        </nav>
+        <section aria-labelledby="contract-core-title">
+            <h2 id="contract-core-title">The @_core.Count core rules</h2>
+            <p class="global-note">What a model, its training and its apps must do. Every one is enforced automatically by the checks listed under it.</p>
+            <ol class="contract-rules contract-core" aria-label="Core rules">
+                @foreach (var rule in _core)
+                {
+                    <li id="@rule.Id" class="contract-rule">
+                        <a class="contract-rule-id" href="#@rule.Id" aria-label="@($"Rule {rule.Id}")">@rule.Id</a>
+                        <div class="contract-rule-text">
+                            <div class="global-doc">@((MarkupString)GlobalMarkdown.ToHtml(rule.Markdown))</div>
+                            @if (rule.Checks.Count > 0)
+                            {
+                                <span class="contract-checks">
+                                    <span class="global-note">Checked by</span>
+                                    @foreach (var n in rule.Checks)
+                                    {
+                                        <a class="global-chip" href="#R@(n)">R@(n)</a>
+                                    }
+                                </span>
+                            }
+                        </div>
+                    </li>
+                }
+            </ol>
+        </section>
 
-        @foreach (var group in _groups)
+        <details class="contract-more" open="@(_core.Count == 0)">
+            <summary><strong>How they are checked</strong> · @Checks.Sum(g => g.Rules.Count) automatic checks (R1–R47)</summary>
+            @foreach (var group in Checks)
+            {
+                @Group(group)
+            }
+        </details>
+
+        @if (Appendix.Count > 0)
         {
-            <section class="contract-group" aria-labelledby="@GroupId(group)">
-                <h2 id="@GroupId(group)">@group.Title <span class="global-count">@RangeText(group)</span></h2>
-                <ol class="contract-rules" aria-label="@($"{group.Title} rules")">
-                    @foreach (var rule in group.Rules)
-                    {
-                        <li id="@rule.Id" class="contract-rule">
-                            <a class="contract-rule-id" href="#@rule.Id" aria-label="@($"Rule {rule.Id}")">@rule.Id</a>
-                            <div class="global-doc contract-rule-text">@((MarkupString)GlobalMarkdown.ToHtml(rule.Markdown))</div>
-                        </li>
-                    }
-                </ol>
-            </section>
+            <details class="contract-more">
+                <summary><strong>Appendix</strong> · Unreal render and legacy rules (@Appendix.Sum(g => g.Rules.Count))</summary>
+                @foreach (var group in Appendix)
+                {
+                    @Group(group)
+                }
+            </details>
         }
     }
     </ChildContent>
@@ -84,6 +106,27 @@
 @code {
     private GlobalUniteDto? _unite;
     private IReadOnlyList<UniteRules.Group> _groups = [];
+    private IReadOnlyList<UniteRules.CoreRule> _core = [];
+
+    private List<UniteRules.Group> Checks => _groups.Where(g => !g.IsAppendix).ToList();
+
+    private List<UniteRules.Group> Appendix => _groups.Where(g => g.IsAppendix).ToList();
+
+    private RenderFragment Group(UniteRules.Group group) => __builder =>
+    {
+        <section class="contract-group" aria-labelledby="@GroupId(group)">
+            <h3 id="@GroupId(group)">@group.Title <span class="global-count">@RangeText(group)</span></h3>
+            <ol class="contract-rules" aria-label="@($"{group.Title} rules")">
+                @foreach (var rule in group.Rules)
+                {
+                    <li id="@rule.Id" class="contract-rule">
+                        <a class="contract-rule-id" href="#@rule.Id" aria-label="@($"Rule {rule.Id}")">@rule.Id</a>
+                        <div class="global-doc contract-rule-text">@((MarkupString)GlobalMarkdown.ToHtml(rule.Markdown))</div>
+                    </li>
+                }
+            </ol>
+        </section>
+    };
     private bool _loading = true;
     private string? _error;
 
@@ -107,6 +150,7 @@
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             _unite = await Api.GetGlobalUniteAsync(cts.Token);
             _groups = UniteRules.Parse(_unite?.Rules.Markdown);
+            _core = UniteRules.ParseCore(_unite?.Rules.Markdown);
         }
         catch (Exception ex)
         {

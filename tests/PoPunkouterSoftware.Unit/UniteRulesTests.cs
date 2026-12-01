@@ -32,6 +32,19 @@ public sealed class UniteRulesTests
     }
 
     [Fact]
+    public void RealCoreRules_AreC1ToC8_AndEveryCheckIsARealRule()
+    {
+        var md = RulesMarkdown();
+        var core = UniteRules.ParseCore(md);
+        var numbers = UniteRules.Parse(md).SelectMany(g => g.Rules).Select(r => r.Number).ToHashSet();
+
+        core.Select(c => c.Id).Should().Equal("C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8");
+        core.Should().OnlyContain(c => c.Checks.Count > 0 && !c.Markdown.Contains("Checked by"));
+        core.SelectMany(c => c.Checks).Should().OnlyContain(n => numbers.Contains(n), "a core rule may only cite rules that exist");
+        core[1].Checks.Should().Equal([6, 7, 8, 9, 10, 11, 12, 13], "R6–R13 expands to every rule in the range");
+    }
+
+    [Fact]
     public void Parse_KeepsSubBulletsWithTheirRule_AndIgnoresOtherSections()
     {
         const string md = """

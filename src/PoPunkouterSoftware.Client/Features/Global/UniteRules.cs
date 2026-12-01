@@ -12,7 +12,87 @@ public static partial class UniteRules
 {
     public sealed record Rule(string Id, int Number, string Markdown);
 
-    public sealed record Group(string Title, IReadOnlyList<Rule> Rules);
+    public sealed record Group(string Title, IReadOnlyList<Rule> Rules)
+    {
+        /// <summary>The Unreal render rules and the legacy rules: an appendix, not core reading (RULES.md §3a).</summary>
+        public bool IsAppendix => Title.StartsWith("Unreal", StringComparison.Ordinal) || Title.StartsWith("Legacy", StringComparison.Ordinal);
+    }
+
+    /// <summary>One of the core rules (RULES.md §3a, C1–C8) with the R-numbers of the checks that enforce it.</summary>
+    public sealed record CoreRule(string Id, int Number, string Markdown, IReadOnlyList<int> Checks);
+
+    /// <summary>RULES.md §3a ("## 3a. Core rules"): each <c>- **Cn.**</c> bullet, wrapped lines joined, and the
+    /// "Checked by R1–R5, R21" list expanded to rule numbers.</summary>
+    public static IReadOnlyList<CoreRule> ParseCore(string? markdown)
+    {
+        var rules = new List<CoreRule>();
+        if (string.IsNullOrWhiteSpace(markdown))
+            return rules;
+        var inSection = false;
+        (int Number, StringBuilder Text)? current = null;
+
+        void End()
+        {
+            if (current is not { } c)
+                return;
+            var text = c.Text.ToString().Trim();
+            var checks = new List<int>();
+            if (CheckedBy().Match(text) is { Success: true } m)
+            {
+                foreach (Match r in RuleRef().Matches(m.Groups[1].Value))
+                {
+                    var lo = int.Parse(r.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+                    var hi = r.Groups[2].Success ? int.Parse(r.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture) : lo;
+                    for (var n = lo; n <= hi; n++)
+                        checks.Add(n);
+                }
+                text = text[..m.Index].TrimEnd();
+            }
+            rules.Add(new CoreRule($"C{c.Number}", c.Number, text, checks));
+            current = null;
+        }
+
+        foreach (var raw in markdown.Replace("\r\n", "\n").Split('\n'))
+        {
+            if (raw.StartsWith("## ", StringComparison.Ordinal))
+            {
+                if (inSection)
+                    break;
+                inSection = CoreSection().IsMatch(raw);
+                continue;
+            }
+            if (!inSection)
+                continue;
+            var m = CoreStart().Match(raw);
+            if (m.Success)
+            {
+                End();
+                current = (int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), new StringBuilder(raw[m.Length..].TrimStart()));
+            }
+            else if (current is { } c && raw.Trim().Length > 0 && !raw.StartsWith("---", StringComparison.Ordinal))
+            {
+                c.Text.Append(' ').Append(raw.Trim());
+            }
+            else if (raw.Trim().Length == 0 || raw.StartsWith("---", StringComparison.Ordinal))
+            {
+                End();
+            }
+        }
+        End();
+        return rules;
+    }
+
+    [GeneratedRegex(@"^## 3a\.")]
+    private static partial Regex CoreSection();
+
+    [GeneratedRegex(@"^- \*\*C(\d+)\.\*\*\s*")]
+    private static partial Regex CoreStart();
+
+    [GeneratedRegex(@"\*Checked by ([^*]+)\.\*\s*$")]
+    private static partial Regex CheckedBy();
+
+    [GeneratedRegex(@"R(\d+)(?:[–-]R(\d+))?")]
+    private static partial Regex RuleRef();
 
     public static IReadOnlyList<Group> Parse(string? markdown)
     {

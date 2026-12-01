@@ -1,6 +1,6 @@
 # UNITE — one contract, every creature, every engine, the real robot
 
-**Current contract: UNITE v2.0** (`contract_version: 2`, MuJoCo 4.1.0, MuJoCo Warp 4.1.0 for GPU training).
+**Current contract: UNITE v2.1** (`contract_version: 2`, MuJoCo 4.1.0, MuJoCo Warp 4.1.0 for GPU training).
 Brains, creatures and apps work together only within one major version: v1 brains (MuJoCo 4.0.0) do not load in v2,
 and a future v3 or v4 may break v2 the same way ([RULES.md R46](RULES.md)).
 
