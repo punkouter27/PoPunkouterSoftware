@@ -12,6 +12,12 @@ namespace PoPunkouterSoftware.Unit;
 /// </summary>
 public sealed class GlobalDataStoreTests
 {
+    /// <summary>UNITE models in the repo (docs/unite/creatures/*/contract.json): built-in ones plus imports from
+    /// rigged meshes, so the count grows whenever the owner adds a model.</summary>
+    private static int CreatureFolders() =>
+        Directory.GetDirectories(Path.Combine(RepoRoot(), "docs", "unite", "creatures"))
+            .Count(d => File.Exists(Path.Combine(d, "contract.json")));
+
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -96,7 +102,7 @@ public sealed class GlobalDataStoreTests
         summary.RlCount.Should().Be(10);
         summary.BrainCount.Should().BeGreaterThan(summary.ShippedBrainCount);
         summary.LessonsCount.Should().BeGreaterThan(0);
-        summary.CreaturesCount.Should().Be(6);
+        summary.CreaturesCount.Should().Be(CreatureFolders(), "every UNITE model folder (built-in and imported) is counted");
         summary.DiskBytes.Should().BePositive();
     }
 
@@ -192,7 +198,7 @@ public sealed class GlobalDataStoreTests
     {
         var unite = Store().LoadUnite();
 
-        unite.Creatures.Should().HaveCount(6);
+        unite.Creatures.Should().HaveCount(CreatureFolders(), "every docs/unite/creatures/<id> with a contract is catalogued");
         unite.Creatures.Should().OnlyContain(c => c.Obs == 131 && c.Action == 28);
         unite.Creatures.Should().ContainSingle(c => c.Id == "unitree_r1_a5" && c.Hardware);
         unite.Rules.Markdown.Should().NotBeEmpty();
