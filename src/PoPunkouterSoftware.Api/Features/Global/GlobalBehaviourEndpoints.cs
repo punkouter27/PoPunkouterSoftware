@@ -361,9 +361,16 @@ internal static class GlobalBehaviourEndpoints
         app.MapGet("/api/global/training/progress", async (UniteBehaviourStore store, GcpTrainingService cloud,
                 BehaviourLaptopTrainer laptop, TimeProvider clock, CancellationToken ct) =>
             {
+                // Without the table the page still answers (no runs, and why), like Results: Progress is a read-only view.
                 var records = await store.ListAsync(ct);
                 if (records is null)
-                    return Unavailable();
+                {
+                    return Results.Ok(new BehaviourProgressDto
+                    {
+                        Generated = clock.GetUtcNow(),
+                        Note = "The behaviour table cannot be reached right now, so no runs can be listed. Try again in a minute.",
+                    });
+                }
 
                 var runs = new List<(UniteBehaviourRecord Behaviour, UniteBehaviourSession Session)>();
                 foreach (var record in records.Where(r => !r.Retired))

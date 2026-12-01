@@ -114,6 +114,9 @@ public class GlobalUiTests : IAsyncLifetime
             await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync(heading, new() { Timeout = 40_000 });
             await Assertions.Expect(tabs.Filter(new() { HasText = tab })).ToHaveAttributeAsync("aria-current", "page");
             await Assertions.Expect(page.Locator("nav.global-views")).ToHaveCountAsync(0);
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            await Assertions.Expect(page.Locator(".loading-skeleton")).ToHaveCountAsync(0, new() { Timeout = 40_000 });
+            await CaptureAsync(page, $"global-step-{tab.ToLowerInvariant()}.png");
         }
 
         // The 3D viewer belongs to Results; Brain store is one page whose old URLs open its views.
@@ -390,6 +393,12 @@ public class GlobalUiTests : IAsyncLifetime
         _actions.Clear();
         _tokens.Clear();
         await Step.RunAsync("Queue_CloudRun_NeedsAConfirmationThatNamesTheCost", () => Queue_CloudRun_NeedsAConfirmationThatNamesTheCost());
+        _actions.Clear();
+        _tokens.Clear();
+        await Step.RunAsync("Results_ShowTheTraining_AndExportSendsOnlyTheRepoName", () => Results_ShowTheTraining_AndExportSendsOnlyTheRepoName("desktop", 1440, 1000, false));
+        _actions.Clear();
+        _tokens.Clear();
+        await Step.RunAsync("Results_ShowTheTraining_AndExportSendsOnlyTheRepoName", () => Results_ShowTheTraining_AndExportSendsOnlyTheRepoName("mobile", 390, 844, true));
     }
 
     [LiveAppFact]
@@ -402,12 +411,6 @@ public class GlobalUiTests : IAsyncLifetime
         _actions.Clear();
         _tokens.Clear();
         await Step.RunAsync("Fleet_Connected_RowButtonsNameTheRepo", () => Fleet_Connected_RowButtonsNameTheRepo());
-        _actions.Clear();
-        _tokens.Clear();
-        await Step.RunAsync("Results_ShowTheTraining_AndExportSendsOnlyTheRepoName", () => Results_ShowTheTraining_AndExportSendsOnlyTheRepoName("desktop", 1440, 1000, false));
-        _actions.Clear();
-        _tokens.Clear();
-        await Step.RunAsync("Results_ShowTheTraining_AndExportSendsOnlyTheRepoName", () => Results_ShowTheTraining_AndExportSendsOnlyTheRepoName("mobile", 390, 844, true));
     }
 
     [LiveAppFact]

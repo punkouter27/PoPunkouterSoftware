@@ -67,7 +67,7 @@
                             <strong>@r.BehaviourTitle</strong>
                             @if (r.Version is { } v)
                             {
-                                <span class="global-tag">v@v</span>
+                                <span class="global-tag">v@(v)</span>
                                 <SeverityBadge Tone="StatusTone.Good" Text="Complete" />
                             }
                             else
@@ -157,7 +157,7 @@
                                     <RadzenDropDown TValue="string" Data="@data.Targets" TextProperty="Repo" ValueProperty="Repo" Value="@Target(key)"
                                                     Change="@(v => _targets[key] = v as string ?? "")" Placeholder="Target repo…"
                                                     class="global-select results-target" aria-label="@($"Target repo for {brain}")" />
-                                    <RadzenButton Text="Export to repo" Icon="file_download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                                    <RadzenButton Text="Export to repo" Icon="download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
                                                   Click="@(() => ExportAsync(r, brain))" Disabled="@(_busy || Target(key).Length == 0)" IsBusy="@(_busy && _exporting == key)"
                                                   aria-label="@($"Export {brain} to the chosen repo")" />
                                 }

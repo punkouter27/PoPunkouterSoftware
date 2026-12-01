@@ -81,7 +81,7 @@
                                 <SeverityBadge Tone="@GlobalBrainStore.BehaviourTone(b.Status)" Text="@BehaviourStatuses.Label(b.Status)" />
                                 @if (b.LatestVersion is { } v)
                                 {
-                                    <span class="global-tag">v@v</span>
+                                    <span class="global-tag">v@(v)</span>
                                 }
                                 <SeverityBadge Tone="@GlobalBrainStore.SkillTone(b.Tier)" Text="@($"UNITE: {GlobalBrainStore.SkillLabel(b.Tier)}")" />
                                 <span class="global-note">importance @b.Importance/10</span>

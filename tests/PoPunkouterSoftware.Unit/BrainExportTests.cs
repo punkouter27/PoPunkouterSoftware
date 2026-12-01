@@ -61,8 +61,13 @@ public sealed class BrainExportTests
     {
         var walk = new UniteBehaviourRecord
         {
-            Id = "r1_walk", Title = "Walk", Creature = "unitree_r1_a5", Skill = "walk",
-            Status = BehaviourStatuses.InProgress, Requirements = "Walk 1 m/s.", LatestVersion = 1,
+            Id = "r1_walk",
+            Title = "Walk",
+            Creature = "unitree_r1_a5",
+            Skill = "walk",
+            Status = BehaviourStatuses.InProgress,
+            Requirements = "Walk 1 m/s.",
+            LatestVersion = 1,
         };
         var t0 = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
         var approved = new BehaviourCandidateDto { PolicySha256 = new string('a', 64), RunId = "run_a", MeetsContract = true, ProducedAt = t0 };
@@ -71,8 +76,13 @@ public sealed class BrainExportTests
         var v1 = new BehaviourVersionDto { Version = 1, BrainName = "r1_walk_v1", PolicySha256 = approved.PolicySha256, RunId = "run_a", Requirements = "Stand.", Result = approved };
         var session = new UniteBehaviourSession
         {
-            BehaviourId = "r1_walk", RunId = "run_b", Target = TrainingTargets.Cloud, Checkpoint = "gs://x",
-            State = SessionStates.Finished, StartedAt = t0, EndedAt = t0.AddMinutes(150),
+            BehaviourId = "r1_walk",
+            RunId = "run_b",
+            Target = TrainingTargets.Cloud,
+            Checkpoint = "gs://x",
+            State = SessionStates.Finished,
+            StartedAt = t0,
+            EndedAt = t0.AddMinutes(150),
         };
 
         var rows = BehaviourResults.Rows(walk, [session], [weak, better, approved], [v1], ["r1_walk_v1"]);

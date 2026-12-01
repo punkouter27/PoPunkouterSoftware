@@ -255,7 +255,9 @@ public sealed class GlobalDataStoreTests
         queue.CloudJobs.Select(j => j.Id).Should().OnlyHaveUniqueItems();
 
         // Only UNITE training, all run from this repo's tools: no PoBox or PoOlympic item, and no app's own trainer.
-        queue.Jobs.Should().OnlyContain(j => j.Unite && j.Cwd == "PoPunkouterSoftware");
+        // Task trainers live in this repo too (docs/unite/tasks/<app>, owner 2026-12-01).
+        queue.Jobs.Should().OnlyContain(j => j.Unite
+            && (j.Cwd == "PoPunkouterSoftware" || (j.Cwd != null && j.Cwd.StartsWith("PoPunkouterSoftware/docs/unite/tasks/", StringComparison.Ordinal))));
         queue.CloudJobs.Should().OnlyContain(j => j.Repo == "PoPunkouterSoftware");
         queue.CloudJobs.Select(j => j.Id).Should().Contain("unite_r1_stand_release");
         queue.Behaviors.Should().NotContain(b => b.Repo == "PoBox" || b.Repo == "PoOlympic");

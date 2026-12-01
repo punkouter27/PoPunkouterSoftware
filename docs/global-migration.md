@@ -27,10 +27,22 @@ The `_CODEMATT/global` folder was deleted on 2026-11-28 after a file-by-file che
 in `_CODEMATT/GLOBAL-archive-20261128.zip` (301 files). PoBasketball and PoRaceUnreal now read UNITE from
 `../PoPunkouterSoftware/docs/unite`.
 
-## Seven sections, fifteen pages
+## The Unite workflow: four steps, then More
 
-The station's fourteen pages, plus the brain store, sit under seven tabs (`GlobalTabs.razor`). A tab that groups several
-pages shows a row of views under it; every page keeps its own URL, so old links still work.
+Since 2026-12-01 the header calls `/global` **Unite** (it opens Step 1) and the tabs (`GlobalTabs.razor`) follow a model
+and its training from start to finish; everything else is one **More** tab whose views are the pages in the table below.
+
+| Tab | Route | What it shows |
+| --- | --- | --- |
+| Discover | `/global/discover` | Step 1: the Unitree R1 (`unitree_r1_a5`) and its behaviours, grouped Learned / Learning / Can learn, each with Train (`/global/behaviours?train=<id>` opens its drawer) and Results; the other UNITE models folded |
+| Train | `/global/behaviours` | Step 2: add / edit a behaviour and its requirements; start, stop, continue (laptop or Google Cloud), Export now, Improve |
+| Progress | `/global/training` | Step 3: every run with its log's numbers, refreshed every 30 s |
+| Results | `/global/results` (and the 3D viewer `/global/unite/live`) | Step 4: every finished brain (Complete versions and finished runs), newest first, with its training (steps, time, last return, falls, mean-return curve), 10 environments, Watch in 3D, Mark Complete and **Export to repo** (`POST /api/global/brains/{name}/export-to-repo`: `brains.py fetch` into PoBoxUnreal / PoRaceUnreal / PoSlapUnreal `data/models/` or PoRobotTrain `logs/unite/`; PC only, stored brains only, copies files only) |
+
+## More: fifteen pages
+
+The station's fourteen pages, plus the brain store, are the views of More (they were seven tabs until 2026-12-01; the
+"Tab" column below is that old grouping). Every page keeps its own URL, so old links still work.
 
 | Tab | Views (route) | What it shows |
 | --- | --- | --- |
