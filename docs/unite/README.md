@@ -1,6 +1,8 @@
 # UNITE — one contract, every creature, every engine, the real robot
 
-**Current contract: UNITE v2.1** (`contract_version: 2`, MuJoCo 4.1.0, MuJoCo Warp 4.1.0 for GPU training).
+**Current contract: UNITE v2.1** (`contract_version: 2`, MuJoCo 4.1.0, MuJoCo Warp 4.1.0 for GPU training). v2.1 is a
+compatible minor over v2.0: the same 131/28 interface and hashes, so every v2 brain still loads; it adds creatures
+imported from a rigged skinned mesh ([Import a model from a rigged mesh](#import-a-model-from-a-rigged-mesh)).
 Brains, creatures and apps work together only within one major version: v1 brains (MuJoCo 4.0.0) do not load in v2,
 and a future v3 or v4 may break v2 the same way ([RULES.md R46](RULES.md)).
 
@@ -113,6 +115,8 @@ That yields one interface, 131 observations and 28 actions wide, for every creat
 | `streetball_humanoid` (29 DoF) | 26 | `head_pitch`, `head_yaw` | yes |
 | `matthew` / `grandma` / `g1` (29 DoF) | 24 | `toe_l`, `toe_r`, `head_pitch`, `head_yaw` | yes |
 | `go2` (12 DoF, quadruped) | 12 | 16 | yes |
+| `kim` (29 DoF, imported Mixamo rig) | 28 | none | yes |
+| `zombie` (27 DoF, imported AccuRig/CC rig) | 26 | `toe_l`, `toe_r` | yes |
 
 All of them live in [`creatures/`](./creatures/INDEX.md) as drop-in prefabs.
 
@@ -165,8 +169,8 @@ would cost an order of magnitude in throughput and buy nothing.
 
 ## 5. The creature library
 
-[`creatures/`](./creatures/INDEX.md) holds six actual prefabs, built from the MJCFs already in
-your repos — not sketches. Each is `creature.xml` + `scene.xml` + `role_map.json` +
+[`creatures/`](./creatures/INDEX.md) holds eight actual prefabs: six built from the MJCFs already in
+your repos and two imported from rigged meshes — not sketches. Each is `creature.xml` + `scene.xml` + `role_map.json` +
 `contract.json` (+ `meshes/`, and `hardware.json` for the R1).
 
 | id | kind | joints | roles | hardware | source |
@@ -177,6 +181,8 @@ your repos — not sketches. Each is `creature.xml` + `scene.xml` + `role_map.js
 | `grandma` | humanoid | 29 | 24/28 | no | PoRaceUnreal |
 | `g1` | humanoid | 29 | 24/28 | no | PoRaceUnreal |
 | `go2` | quadruped | 12 | 12/28 | no | PoRaceUnreal |
+| `kim` | humanoid | 29 | 28/28 | no | imported: PoSlapUnreal `Kim_mixamo.fbx` (Mixamo) |
+| `zombie` | humanoid | 27 | 26/28 | no | imported: PoOlympic `test_ZOMBIE_RiggedAccurig.fbx` (generic) |
 
 Mounting one in any scene:
 
@@ -246,6 +252,56 @@ consumers, each with its own implementation of the builder and its own golden-pa
 the stroller has no creature). `check_cross_app.py` reports all three as `131 builder (9/9)`;
 `PoSlapUnreal` still speaks its own 142-float slap layout.
 
+### Import a model from a rigged mesh
+
+Give `tools/unite_import.py` a **rigged** skinned mesh (skeleton + skin weights) and it builds the whole creature:
+bodies, collision, masses, joints, servos, roles, contract and `skin.glb`. `unite_train.py` trains it unchanged.
+
+```powershell
+cd docs\unite\tools
+uv run --no-project --python 3.12 --with mujoco==4.1.0 --with numpy==2.5.5 --with pyyaml==6.0.4 `
+    python unite_import.py C:\path\Kim_mixamo.fbx --id kim          # Mixamo, UE5 Mannequin or anything rigged
+#   ... model.glb --id hero --height-m 1.75 --mass-kg 70 --convention auto|mixamo|ue5|generic
+#   ... model.glb --id hero --force --json                        # re-import; one JSON result line (site upload UI)
+#   ... --selftest                                                # synthetic Mixamo, UE5 and quadruped rigs end to end
+```
+
+- **Input**: `.glb` (glTF 2.0) natively; `.fbx` is converted with headless Blender (`--blender`, `BLENDER`, or Blender
+  5.3's default path), with object rotation/scale baked first. A mesh without a skeleton is refused (exit 2): rig it
+  first (Mixamo, AccuRig, Blender). A skeleton exported in another frame than its mesh (seen on CC/AccuRig FBX) is
+  rotated onto the mesh and the fix is recorded.
+- **Conventions**: `mixamo` (`mixamorig:*` or the bare Mixamo names) and `ue5` (UE5/UE4 Mannequin: `pelvis`,
+  `spine_01`, `thigh_l`, `calf_l`, `ball_l`, `upperarm_l`, `lowerarm_l`, `hand_l`, `neck_01`, `head`) map by name;
+  `generic` (any other naming: CC/AccuRig, Unity humanoid, unnamed bones) infers anatomy from geometry: chains whose
+  skin reaches the floor are legs (feet point forward, which fixes the facing), the two biggest off-spine chains are
+  arms, the top of the spine is the head. Four legs make a `quadruped` (go2 positional leg roles, neck = head roles);
+  any other leg count makes `free`, with joints but no roles (R5: nothing is invented; edit the draft role map).
+- **Bodies**: one per kept bone; fingers, toes beyond the first, twist/share/IK/end/face bones and nearly unweighted
+  bones merge into their parent, and a limb part found on one side only is merged on both. Collision is a PCA capsule
+  per merged source bone (a box for feet) fitted to the vertices whose dominant weight is that body; mass is geom
+  volume scaled to `--mass-kg` (humanoid default: 22 x height^2). Joints are hinges from a range-of-motion table
+  (hip 3, knee 1, ankle 2, toe 1, waist 3, shoulder 3, elbow 1, wrist 1, head 2), limb axes from the bind-pose bone
+  direction; servos (kp, kd, force limit) are sized from the load each joint carries. Self-contacts present at the
+  bind pose are excluded. Home keyframe = the bind pose. Frame: Z-up, metres, facing +X, left +Y, soles on z = 0.
+- **Outputs**: `creatures/<id>/import/source.xml` + `import.json` (the source and every assumption), then
+  `build_creatures.py` builds `creature.xml`, `scene.xml`, `role_map.json`, `contract.json` from that source like
+  any other creature (it registers every `creatures/*/import/import.json`; built-in creatures keep their
+  `morphology_id`). `skin.glb` is the input mesh itself, re-bound to one bone per body (R47): bind pose = home, the
+  merged bones' weights folded onto the body they merged into, 4 weights per vertex; `--keep-textures` embeds the
+  base-colour textures.
+- **Edit roles**: change `creatures/<id>/role_map.json` (for an imported creature it is an input), rerun
+  `build_creatures.py <id>`, then `build_skin.py <id>` (which only restamps an imported skin, never replaces it).
+- **Morphology one-hot**: an import takes the first free of the 8 slots (`kim` 6, `zombie` 7). With all 8 taken a
+  new import shares the slot of an earlier imported creature of the same kind and says so (`--morphology-id N` to
+  choose); a unique slot for a ninth body needs a wider one-hot, i.e. a new major.
+- **`--json`**: progress lines `STEP: convert|read|physics|emit|skin|checks`, then one JSON line
+  `{"ok", "id", "convention", "bodies", "joints", "roles_mapped", "roles_total", "mass_kg", "out_dir", "warnings",
+  "error"}`. Exit 0 OK, 1 import or check failed, 2 bad input (not rigged, unreadable, an `--id` of a built-in
+  creature such as `unitree_r1_a5`, or an existing import without `--force`).
+- **What it is**: generated physics, not measured: compatible (the 131/28 socket), not a fidelity claim (R20).
+  With zero action an imported humanoid holds its bind pose for one to three seconds and then tips over, like the
+  hand-built ones; a brain has to learn to stand.
+
 ---
 
 ## 6. What lives here vs. in a repo
@@ -276,7 +332,7 @@ URLab or a MuJoCo version today.
 | [`RULES.md`](RULES.md) | **the universal RL training prompt — paste this at the start of a session inside one RL repo** |
 | [`pocontract.schema.json`](./pocontract.schema.json) | JSON Schema for `contract.json` v1 |
 | [`contract-adapter-example.json`](./contract-adapter-example.json) | one canonical role order, five creatures mapped onto it |
-| [`creatures/INDEX.md`](./creatures/INDEX.md) | the six drop-in creatures: mount snippet, roles, sources |
+| [`creatures/INDEX.md`](./creatures/INDEX.md) | the eight drop-in creatures (two imported from rigged meshes): mount snippet, roles, sources |
 | **docs/** | why and how, no code |
 | [`docs/VISION.md`](./docs/VISION.md) | the goal, the two kinds of compatibility, and what this folder is not |
 | [`docs/PORTABILITY.md`](./docs/PORTABILITY.md) | why matching gravity/friction is not enough: the six layers, and what may differ |
@@ -294,6 +350,7 @@ URLab or a MuJoCo version today.
 | **tools/** | generators and verifiers |
 | [`tools/pocontract_lib.py`](./tools/pocontract_lib.py) | canonical roles, auto-mapper, contract builder (shared) |
 | [`tools/unite.py`](./tools/unite.py) | **one CLI** over the checks: `creatures`, `build`, `cross-app`, `training`, `validate`, `verify-policy`; exit 0 OK, 1 STALE/FAIL, 2 drift or contract gap only |
+| [`tools/unite_import.py`](./tools/unite_import.py) + [`tools/unite_rig_io.py`](./tools/unite_rig_io.py) | **import a rigged skinned mesh** (GLB, or FBX via Blender) as a complete creature: Mixamo, UE5 Mannequin or generic geometry; `--json` for the site, `--selftest` |
 | [`tools/build_creatures.py`](./tools/build_creatures.py) | builds `creatures/*` from the repos' MJCFs (pinning each source as `generated.source_sha256`) plus `_CODEMATT/creatures.html`; `--check` is read-only (STALE, or DRIFT when a source is missing/changed), `--page-only` writes just the page |
 | [`tools/check_creatures.py`](./tools/check_creatures.py) | proves portability: foreign include, split fidelity, contract invariants |
 | [`tools/validate.py`](./tools/validate.py) | schema + invariant check over every creature contract |
