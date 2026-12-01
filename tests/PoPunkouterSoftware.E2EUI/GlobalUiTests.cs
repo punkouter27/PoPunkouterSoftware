@@ -78,7 +78,7 @@ public class GlobalUiTests : IAsyncLifetime
         var page = await NewPageAsync(Helper.Connected);
         await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Fleet", "/global") })
+        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Unite", "/global") })
             await Assertions.Expect(page.Locator($".po-header a.po-header__link[href='{href}']")).ToHaveTextAsync(label);
 
         // Six sections, not fourteen pages: the tabs are the menu, so the hub has no tile grid.

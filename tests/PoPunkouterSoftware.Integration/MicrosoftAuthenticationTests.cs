@@ -62,7 +62,7 @@ public class MicrosoftAuthenticationTests
 
         // Owner's decision 2026-12-01: on localhost nothing needs Microsoft sign-in.
         var home = await client.GetStringAsync("/");
-        home.Should().Contain(">Fleet<").And.Contain("Local fleet")
+        home.Should().Contain(">Unite<").And.Contain("Local fleet")
             .And.Contain("href=\"/azure\"").And.NotContain("Sign out").And.NotContain("Sign in with Microsoft");
         (await client.GetAsync("/global")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.GetAsync("/global/fleet")).StatusCode.Should().Be(HttpStatusCode.OK);
