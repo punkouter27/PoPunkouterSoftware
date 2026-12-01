@@ -169,6 +169,22 @@ public sealed class GcpTrainingService
                     using var resp = await SendGcpAsync(HttpMethod.Post, url, token, body, ct);
                     if (resp.IsSuccessStatusCode)
                     {
+                        // 200 only means "accepted": quota and capacity errors arrive on the insert operation a few
+                        // seconds later, and the VM never exists. Wait for the operation before calling it started.
+                        var (failure, quota) = await WaitForInsertAsync(token, await resp.Content.ReadAsStringAsync(ct), ct);
+                        if (failure is not null)
+                        {
+                            errors.Add($"{machine} in {zone}: {failure}");
+                            if (quota)
+                            {
+                                return Fail($"Google Cloud has no CPU quota left for another {device.ToUpperInvariant()} VM (the project allows 12 vCPUs). " +
+                                            "A VM that just stopped can hold its quota for a minute or two while it is deleted: try again shortly.\n" +
+                                            string.Join("\n", errors));
+                            }
+
+                            continue;
+                        }
+
                         _logger.LogInformation("Created Spot {Device} VM {Instance} ({Machine}, {Zone}) for {JobId} ({RunId})",
                             device, instance, machine, zone, job.Id, runId);
                         return new TrainActionResponse
@@ -681,6 +697,27 @@ public sealed class GcpTrainingService
     }
 
     /// <summary>The <c>error.message</c> of a Google API error body, or the trimmed body.</summary>
+    /// <summary>
+    /// Polls a Compute Engine insert operation until it is DONE (at most ~90 s): the error, if any, and whether it is a
+    /// quota error. An operation still running at the deadline counts as started (the VM is on its way).
+    /// </summary>
+    private async Task<(string? Failure, bool Quota)> WaitForInsertAsync(string token, string operationJson, CancellationToken ct)
+    {
+        var (done, error, code, selfLink) = TrainingPayloadBuilder.ReadOperation(operationJson);
+        for (var attempt = 0; !done && selfLink is not null && attempt < 45; attempt++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2), ct);
+            using var poll = await SendGcpAsync(HttpMethod.Get, selfLink, token, body: null, ct);
+            if (!poll.IsSuccessStatusCode)
+                break;
+            (done, error, code, selfLink) = TrainingPayloadBuilder.ReadOperation(await poll.Content.ReadAsStringAsync(ct));
+        }
+
+        if (!done)
+            _logger.LogWarning("VM insert operation still running after the wait; treating it as started");
+        return error is null ? (null, false) : ($"{code}: {TrimError(error)}", TrainingPayloadBuilder.IsQuotaError(code));
+    }
+
     internal static string GcpErrorMessage(string body)
     {
         try

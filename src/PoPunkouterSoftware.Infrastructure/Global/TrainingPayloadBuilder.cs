@@ -327,6 +327,30 @@ public static class TrainingPayloadBuilder
         return payload.ToJsonString();
     }
 
+    /// <summary>
+    /// A Compute Engine operation's state: done, its first error (message and code) when it failed, and the URL to poll.
+    /// Malformed JSON reads as "not done, nothing to poll", so the caller stops waiting.
+    /// </summary>
+    public static (bool Done, string? Error, string? Code, string? SelfLink) ReadOperation(string json)
+    {
+        try
+        {
+            var op = System.Text.Json.Nodes.JsonNode.Parse(json);
+            var done = op?["status"]?.GetValue<string>() == "DONE";
+            var first = op?["error"]?["errors"]?[0];
+            var error = first?["message"]?.GetValue<string>() ?? (first is null ? null : "operation failed");
+            return (done, error, first?["code"]?.GetValue<string>(), op?["selfLink"]?.GetValue<string>());
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return (false, null, null, null);
+        }
+    }
+
+    /// <summary>A project-wide limit, the same in every zone: trying the next zone would only fail again.</summary>
+    public static bool IsQuotaError(string? code) =>
+        code is "QUOTA_EXCEEDED" or "QUOTA_LIMIT" || (code?.StartsWith("QUOTA", StringComparison.Ordinal) ?? false);
+
     /// <summary>A VM name for one run: lowercase, starts with a letter, at most 63 characters.</summary>
     public static string InstanceName(GlobalCloudJobDto job, DateTimeOffset now)
     {

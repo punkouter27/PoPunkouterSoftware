@@ -86,12 +86,15 @@ public static class BehaviourTrainingPlan
         double.IsFinite(hours) ? Math.Clamp(hours, MinHours, MaxHours) : 3;
 
     /// <summary>
-    /// The session Continue resumes: the newest one of <paramref name="target"/>, when it stopped or failed with a
-    /// checkpoint. A checkpoint lives where it was trained, so a laptop run continues on the laptop and a cloud run in the cloud.
+    /// The session Continue resumes: the newest one of <paramref name="target"/> that got anywhere, when it stopped or
+    /// failed with a checkpoint. A session that failed without a checkpoint (the VM never started, setup failed) is
+    /// skipped, so it cannot hide the stopped run before it. A checkpoint lives where it was trained, so a laptop run
+    /// continues on the laptop and a cloud run in the cloud.
     /// </summary>
     public static UniteBehaviourSession? ContinueSource(IEnumerable<UniteBehaviourSession> sessions, string target) =>
-        sessions.Where(s => s.Target == target).MaxBy(s => s.StartedAt) is { HasCheckpoint: true } newest
-        && newest.State is SessionStates.Stopped or SessionStates.Failed
+        sessions
+            .Where(s => s.Target == target && !(s.State == SessionStates.Failed && !s.HasCheckpoint))
+            .MaxBy(s => s.StartedAt) is { HasCheckpoint: true, State: SessionStates.Stopped or SessionStates.Failed } newest
             ? newest
             : null;
 

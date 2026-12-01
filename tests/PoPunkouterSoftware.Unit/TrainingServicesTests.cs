@@ -271,6 +271,17 @@ public sealed class TrainingServicesTests
             .Should().Be("d", "a reclaimed VM's last synced checkpoint can be continued");
         BehaviourTrainingPlan.ContinueSource([S("e", TrainingTargets.Cloud, SessionStates.Failed, 0, ckpt: false)], TrainingTargets.Cloud)
             .Should().BeNull();
+        BehaviourTrainingPlan.ContinueSource([stopped, S("f", TrainingTargets.Cloud, SessionStates.Failed, 30, ckpt: false)], TrainingTargets.Cloud)
+            .Should().Be(stopped, "a continue whose VM never started must not hide the stopped run it was continuing (seen live 2026-12-01)");
+
+        // The VM insert answers 200 at once; quota errors arrive on the operation (seen live: QUOTA_EXCEEDED).
+        var failed = TrainingPayloadBuilder.ReadOperation(
+            """{"status":"DONE","selfLink":"https://x/op1","error":{"errors":[{"code":"QUOTA_EXCEEDED","message":"Quota 'CPUS_ALL_REGIONS' exceeded. Limit: 12.0 globally."}]}}""");
+        failed.Should().Be((true, "Quota 'CPUS_ALL_REGIONS' exceeded. Limit: 12.0 globally.", "QUOTA_EXCEEDED", "https://x/op1"));
+        TrainingPayloadBuilder.IsQuotaError(failed.Code).Should().BeTrue();
+        TrainingPayloadBuilder.IsQuotaError("ZONE_RESOURCE_POOL_EXHAUSTED").Should().BeFalse("no capacity in one zone: try the next");
+        TrainingPayloadBuilder.ReadOperation("""{"status":"RUNNING","selfLink":"https://x/op2"}""").Should().Be((false, null, null, "https://x/op2"));
+        TrainingPayloadBuilder.ReadOperation("not json").Should().Be((false, null, null, null));
         BehaviourTrainingPlan.ContinueSource([stopped], TrainingTargets.Laptop).Should().BeNull("a checkpoint lives where it was trained");
         BehaviourTrainingPlan.StartProblem(walk, [stopped], cont).Should().BeNull();
 
