@@ -1,6 +1,8 @@
 # RULES.md — the universal RL training prompt
 
-> **Owner rule:** Unreal apps use UNITE; non-Unreal apps do not. UNITE brains are **trained with the tools in
+> **Owner rule:** UNITE comes from PoPunkouterSoftware. Only the Unreal apps and PoRobotTrain (the virtual and real R1)
+> use UNITE; Unity apps do not, and neither do other
+> Po apps. UNITE brains are **trained with the tools in
 > `PoPunkouterSoftware/docs/unite/tools`** (`unite_train.py`, `unite_eval.py`, `verify_policy.py`), never inside the
 > app's own repo. This includes `PoRobotTrain`. Apps only load the finished brain.
 
@@ -9,7 +11,7 @@ it aligns the session with the universal training concept, and it tells the sess
 change so that every agent trained from now on is cross-compatible with every other Po app.
 
 **Use in:** `PoRobotTrain`, `PoBasketball`, `PoRaceUnreal`, `PoSlapUnreal`, or any new MuJoCo RL app.
-**Do not use in:** `PoFootball`, `PoSoccer`, `PoSumo` — Unity ML-Agents, consumer-only (§5).
+**Do not use in:** Unity apps (`PoFootball`, `PoSoccer`, `PoSumo`) — they do not use UNITE at all, not even as consumers (§5).
 
 Existing checkpoints are **grandfathered**. They may stay incompatible. Everything trained from now on
 must conform, and the repo must make non-conformance impossible rather than merely discouraged.
@@ -323,13 +325,10 @@ A table: rule → before → after → evidence. Then:
 - **Not done:** anything you could not do, and why.
 - **Contract gaps:** creatures this repo needs that `PoPunkouterSoftware/docs/unite` does not have.
 
-### If this repo trains with Unity ML-Agents
+### If this repo is a Unity app
 
-Do not pretend. It is a **consumer only**: it may load contract-conforming ONNX through Sentis via the
-contract-driven loader, and it must mark everything its own trainer produces as `legacy`, because an
-ML-Agents graph bakes observation normalisation and its own vector layout into the network. Portable
-brains for that game must come from a MuJoCo trainer. Say so in the report instead of attempting
-Part 2.
+Stop. Unity apps do not use UNITE (owner rule): they keep their own ML-Agents training and do not load UNITE
+contracts or brains. Report that UNITE does not apply and change nothing.
 
 ---
 
@@ -353,8 +352,8 @@ Status is PASS / FAIL / N/A / NOT VERIFIED. Flaky is FAIL.
 | App world inside envelope | `check_training.py world world.json` → `WORLD INSIDE ENVELOPE` (R37) |
 | Robot-ready | card tier `robot` → `ROBOT-READY`; `verify_policy.py … --require-robot-ready` → OK; PoRobotTrain deploy gate passed (R43) |
 
-Applicability: MuJoCo-trained work is in scope. Unity ML-Agents repos are **N/A** on the interface,
-parity and portability rows until re-exported — record N/A, not FAIL.
+Applicability: MuJoCo-trained work is in scope. Unity apps are out of scope (they do not use UNITE) — record N/A,
+not FAIL.
 
 ---
 

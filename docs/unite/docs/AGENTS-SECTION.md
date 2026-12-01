@@ -1,7 +1,8 @@
 # Shared UNITE guidance for all Po repositories
 
-> **Scope (owner rule, 2026-12-01):** UNITE is used only by the Unreal apps and by PoRobotTrain (which runs the
-> brains on the virtual and real Unitree R1). All other Po apps do not use it. A repo with a `.uproject` uses
+> **Scope (owner rule, 2026-12-01):** UNITE comes from PoPunkouterSoftware, and all UNITE training is done there. UNITE
+> is used only by the Unreal apps and by PoRobotTrain (which runs the brains on the virtual and real Unitree R1). Unity
+> apps do not use it, and neither do the other Po apps. A repo with a `.uproject` uses
 > UNITE for its RL training; every other repo except PoRobotTrain keeps its own training and ignores this guidance. UNITE training runs
 > from the tools in `PoPunkouterSoftware/docs/unite/tools`, never inside the app's own repo (including
 > `PoRobotTrain`). Apps only load the finished brain. This overrides any older text that says every Po app must use UNITE.
@@ -25,9 +26,9 @@ guidance exists.
   a dev or legacy brain is not portable just because it loads. Portable is not robot-ready: hardware requires
   the separate R43 calibration, validation and deployment gates.
 - Existing legacy brains remain runnable and fenced as legacy; do not relabel or silently alter them.
-  New UNITE work follows the shared rules. Unity ML-Agents projects are UNITE consumers, not UNITE
-  trainers: their ML-Agents exports remain legacy, while portable brains come from a conforming MuJoCo
-  trainer. Do not claim a consumer is implemented until its loader and refusal checks exist.
+  New UNITE work follows the shared rules. Unity apps do not use UNITE at all (owner rule): they are neither
+  UNITE trainers nor UNITE consumers and keep their own ML-Agents training. Do not add UNITE loaders to them.
+  Do not claim an Unreal consumer is implemented until its loader and refusal checks exist.
 - The richer command socket in [INTERFACE-V2.md](INTERFACE-V2.md) is a draft, not the current v1 contract.
 
 ## Optional repo-specific AGENTS.md section
