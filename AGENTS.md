@@ -2,7 +2,7 @@
 
 Independent Po Blazor Web App (.NET 10). Owns all its code; only `PoShared` Azure resources are shared.
 
-Hosts all RL/MuJoCo work. **Unreal apps use UNITE; non-Unreal apps keep their own training.** UNITE training runs only from `docs/unite/tools` (never in an app repo, `PoRobotTrain` included); apps just load the finished brain. `/global/queue` offers UNITE jobs only (`GlobalDataStore.UniteOnly`). UNITE work follows `docs/unite/docs/AGENTS-SECTION.md`.
+Hosts all RL/MuJoCo work. **UNITE comes from this repo, and all UNITE training is done here.** **Only the Unreal apps and PoRobotTrain (the virtual and real Unitree R1) use UNITE; Unity apps do not** (nor do the other Po apps, which keep their own training). UNITE training runs only from `docs/unite/tools` (never in an app repo, `PoRobotTrain` included); apps just load the finished brain. `/global/queue` offers UNITE jobs only (`GlobalDataStore.UniteOnly`). UNITE work follows `docs/unite/docs/AGENTS-SECTION.md`.
 
 ## Docs
 - [README.md](README.md): overview, live URL, local run, config.

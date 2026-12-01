@@ -1,6 +1,8 @@
 # RULES.md — the universal RL training prompt
 
-> **Owner rule:** Unreal apps use UNITE; non-Unreal apps do not. UNITE brains are **trained with the tools in
+> **Owner rule:** UNITE comes from PoPunkouterSoftware. Only the Unreal apps and PoRobotTrain (the virtual and real R1)
+> use UNITE; Unity apps do not, and neither do other
+> Po apps. UNITE brains are **trained with the tools in
 > `PoPunkouterSoftware/docs/unite/tools`** (`unite_train.py`, `unite_eval.py`, `verify_policy.py`), never inside the
 > app's own repo. This includes `PoRobotTrain`. Apps only load the finished brain.
 
@@ -9,7 +11,7 @@ it aligns the session with the universal training concept, and it tells the sess
 change so that every agent trained from now on is cross-compatible with every other Po app.
 
 **Use in:** `PoRobotTrain`, `PoBasketball`, `PoRaceUnreal`, `PoSlapUnreal`, or any new MuJoCo RL app.
-**Do not use in:** `PoFootball`, `PoSoccer`, `PoSumo` — Unity ML-Agents, consumer-only (§5).
+**Do not use in:** Unity apps (`PoFootball`, `PoSoccer`, `PoSumo`) — they do not use UNITE at all, not even as consumers (§5).
 
 Existing checkpoints are **grandfathered**. They may stay incompatible. Everything trained from now on
 must conform, and the repo must make non-conformance impossible rather than merely discouraged.
@@ -139,7 +141,7 @@ The R1 is compatible and not yet fidelity-verified (§9).
 
 - **R14.** The loader compares sidecar against contract and lock. On mismatch it **refuses**, logs the
   three hashes, and reports "policy incompatible". It never reorders, pads or rescales to fit.
-- **R15.** If the app rebuilds the MJCF in-engine (URLab, a Unity plugin, a browser port), it reapplies
+- **R15.** If the app rebuilds the MJCF in-engine (URLab, a browser port), it reapplies
   `physics.option`, free-joint damping/armature and site positions from the contract at bind time, then
   asserts the fingerprint. Known losses: the `<option>` block, free-joint defaults, site positions,
   single precision.
@@ -323,13 +325,10 @@ A table: rule → before → after → evidence. Then:
 - **Not done:** anything you could not do, and why.
 - **Contract gaps:** creatures this repo needs that `PoPunkouterSoftware/docs/unite` does not have.
 
-### If this repo trains with Unity ML-Agents
+### If this repo is a Unity app
 
-Do not pretend. It is a **consumer only**: it may load contract-conforming ONNX through Sentis via the
-contract-driven loader, and it must mark everything its own trainer produces as `legacy`, because an
-ML-Agents graph bakes observation normalisation and its own vector layout into the network. Portable
-brains for that game must come from a MuJoCo trainer. Say so in the report instead of attempting
-Part 2.
+Stop. Unity apps do not use UNITE (owner rule): they keep their own ML-Agents training and do not load UNITE
+contracts or brains. Report that UNITE does not apply and change nothing.
 
 ---
 
@@ -353,8 +352,8 @@ Status is PASS / FAIL / N/A / NOT VERIFIED. Flaky is FAIL.
 | App world inside envelope | `check_training.py world world.json` → `WORLD INSIDE ENVELOPE` (R37) |
 | Robot-ready | card tier `robot` → `ROBOT-READY`; `verify_policy.py … --require-robot-ready` → OK; PoRobotTrain deploy gate passed (R43) |
 
-Applicability: MuJoCo-trained work is in scope. Unity ML-Agents repos are **N/A** on the interface,
-parity and portability rows until re-exported — record N/A, not FAIL.
+Applicability: MuJoCo-trained work is in scope. Unity apps are out of scope (they do not use UNITE) — record N/A,
+not FAIL.
 
 ---
 
@@ -464,7 +463,7 @@ All under `PoPunkouterSoftware/docs/unite/` unless marked otherwise:
 | [`creatures/INDEX.md`](creatures/INDEX.md) | the creature library and mount snippet |
 | [`creatures/unitree_r1_a5/README.md`](creatures/unitree_r1_a5/README.md) | the hardware creature and its fidelity gaps |
 | [`tools/verify_policy.py`](tools/verify_policy.py) | the export guard + sidecar writer (R10/R11); `--check` aborts, `--write` writes, `--selftest` tests itself |
-| [`tools/emit_contract.py`](tools/emit_contract.py) + [`contracts-lock.schema.json`](contracts-lock.schema.json) | **the code & lockfile generator** (R26): emits canonical `contracts.lock.json` (`lock_version: 2`) and zero-allocation `build_obs` / `map_action` / `verify_sidecar` runtimes for Python, UE5 C++, Unity C#, and Browser JS (`--check` in CI) |
+| [`tools/emit_contract.py`](tools/emit_contract.py) + [`contracts-lock.schema.json`](contracts-lock.schema.json) | **the code & lockfile generator** (R26): emits canonical `contracts.lock.json` (`lock_version: 2`) and zero-allocation `build_obs` / `map_action` / `verify_sidecar` runtimes for Python, UE5 C++ and Browser JS (`--check` in CI); its Unity C# target is unused, since Unity apps do not use UNITE |
 | [`tools/unite_train.py`](tools/unite_train.py) | **the reference R35–R42 PPO trainer**: 3-stage real-Earth curriculum, all 10 R38 core rewards + pluggable `--task-reward`, `.pt` checkpoints + `--resume-from` fine-tuning (`parent_sha256`), ONNX export + card + sidecar guard |
 | [`tools/unite_eval.py`](tools/unite_eval.py) | **the certified 10-corner evaluator** (R40/R41): evaluates exported `.onnx` in ORT CPU across all 10 envelope corners and stamps `<policy>.training.json` (`--stamp-card`) |
 | [`tools/adopt_creature.py`](tools/adopt_creature.py) | **adopt a creature into an app repo** (R26/R27): run inside that repo; merges the creature into its `contracts.lock.json` and generates the runtime (`--lang py js cs cpp`); copies no UNITE file; `--check` is the CI drift guard |

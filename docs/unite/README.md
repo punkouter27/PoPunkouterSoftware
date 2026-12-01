@@ -3,12 +3,13 @@
 UNITE is the single source of truth for **how a policy is described** across all Po
 RL projects. It does not train anything, run anything, or ship in any build. It defines
 the interchange format so that a brain trained once can be loaded by MuJoCo, URLab in
-Unreal, Unity, the browser twin, and a physical robot without anyone re-deriving what
+Unreal, the browser twin, and a physical robot without anyone re-deriving what
 the 23rd float of an observation vector means.
 
-Scope (owner rule): **Unreal apps use UNITE. Non-Unreal apps do not.** A repo with a
-`.uproject` uses UNITE for its RL training, including future ones. Every other repo keeps
-its own training. UNITE training runs from the tools in this repo (`docs/unite/tools`), never
+Scope (owner rule): **UNITE comes from this repo, and all UNITE training is done here.
+Only the Unreal apps and PoRobotTrain (the virtual and real Unitree R1) use UNITE. Unity apps
+do not**, and neither do the other Po apps. A repo with a `.uproject` uses UNITE for its RL
+training, including future ones. Every other repo except PoRobotTrain keeps its own training. UNITE training runs from the tools in this repo (`docs/unite/tools`), never
 inside the app's own repo (including `PoRobotTrain`). Apps only load the finished brain.
 
 ---
@@ -54,7 +55,8 @@ Today the same idea is implemented four times, in four dialects, in four repos:
 
 Each one is good. Together they are four incompatible answers to one question. A policy
 trained for the Go2 cannot run on Matt, a basketball brain cannot run on the R1, and
-nothing in `PoFootball` can leave Unity at all.
+the Unity apps (`PoFootball`, `PoSoccer`, `PoSumo`) stay outside UNITE entirely: they keep
+their own ML-Agents training.
 
 UNITE replaces that with **one schema, one generator, many outputs**, while keeping
 every repo's own files authoritative for its own creature.
@@ -137,9 +139,9 @@ So the target is:
                                      |
         +----------------------------+----------------------------+
         |                            |                            |
-   mujoco:// (fast, 512 envs)   urlab:// (UE host)          unity:// (legacy)
-   MuJoCo / MJX / Warp          MuJoCo inside URLab          ML-Agents envs
-   the training workhorse       rendering, scenarios,        bridged or retired
+   mujoco:// (fast, 512 envs)   urlab:// (UE host)          (no Unity backend:
+   MuJoCo / MJX / Warp          MuJoCo inside URLab          Unity apps do not
+   the training workhorse       rendering, scenarios,        use UNITE)
                                 evaluation, demo, capture
                                      |
                             +--------+--------+
@@ -201,8 +203,7 @@ again from a temp directory through the mount snippet above, asserts the two joi
 identical, and asserts the split preserved every joint axis, range and body mass from the original
 source model.
 
-Two consumer notes: **Unity cannot read `<include>`** — give it `creature.xml` directly, it is
-already flat. **URLab drops the included `<option>`** — reapply `contract.json` → `physics.option`
+One consumer note: **URLab drops the included `<option>`** — reapply `contract.json` → `physics.option`
 at bind time, exactly as `PoRaceUnreal/tools/racesim/contract.py` already documents.
 
 The R1 is the special case: its contract carries a `hardware` block (bus, 31-slot map, 50 Hz,
@@ -255,7 +256,7 @@ UNITE respects that:
   is copied *into* a repo by another repo.
 
 A repo upgrades on purpose, by bumping a vendored version, exactly like it pins
-ML-Agents, URLab or a MuJoCo version today.
+URLab or a MuJoCo version today.
 
 **Taking a creature into a repo** ("copying" it) means adopting it: run
 `tools/adopt_creature.py <id> --lang <py|js|cs|cpp>` inside that repo. It adds the creature to the repo's
@@ -293,7 +294,7 @@ ML-Agents, URLab or a MuJoCo version today.
 | [`tools/check_creatures.py`](./tools/check_creatures.py) | proves portability: foreign include, split fidelity, contract invariants |
 | [`tools/validate.py`](./tools/validate.py) | schema + invariant check over every creature contract |
 | [`tools/verify_policy.py`](./tools/verify_policy.py) | **the export guard and sidecar writer (R10/R11)** — `--check` aborts on a non-conforming policy, `--write` writes the sidecar, `--verify-sidecar` does the runtime check, `--selftest` tests itself |
-| [`tools/emit_contract.py`](./tools/emit_contract.py) + [`contracts-lock.schema.json`](./contracts-lock.schema.json) | **the code & lockfile generator** (R26): emits canonical `contracts.lock.json` (`lock_version: 2`) and zero-allocation runtimes for Python, UE5 C++, Unity C#, and Browser JS (`--check`, `--selftest`) |
+| [`tools/emit_contract.py`](./tools/emit_contract.py) + [`contracts-lock.schema.json`](./contracts-lock.schema.json) | **the code & lockfile generator** (R26): emits canonical `contracts.lock.json` (`lock_version: 2`) and zero-allocation runtimes for Python, UE5 C++ and Browser JS (`--check`, `--selftest`); its Unity C# target is unused, since Unity apps do not use UNITE |
 | [`tools/unite_train.py`](./tools/unite_train.py) | **the reference R35–R42 PPO trainer**: 3-stage real-Earth curriculum, R38 rewards + `--task-reward`, `.pt` checkpoints + `--resume-from` fine-tuning, ONNX export + card + sidecar guard |
 | [`tools/unite_eval.py`](./tools/unite_eval.py) | **the certified 10-corner evaluator** (R40/R41): evaluates exported `.onnx` across all 10 envelope corners and stamps `<policy>.training.json` |
 | [`tools/adopt_creature.py`](./tools/adopt_creature.py) | **adopt a creature into an app repo** (R26/R27): run inside that repo; merges the creature into its `contracts.lock.json` and generates the runtime (`--lang py js cs cpp`); copies no UNITE file; `--check` is the CI drift guard |
@@ -325,12 +326,10 @@ The old per-tool commands (`uv run docs\unite\tools\build_creatures.py --check`,
 - **Do not train in Chaos.** MuJoCo stays the physics engine everywhere.
 - **Do not unify the creatures' geometry.** Only the *interface* is shared; bodies stay
   creature-specific.
-- **Do not re-export ML-Agents ONNX as-is.** ML-Agents bakes observation normalisation
+- **Do not bring ML-Agents (Unity) policies into UNITE.** Unity apps (`PoFootball`,
+  `PoSoccer`, `PoSumo`) do not use UNITE. ML-Agents also bakes observation normalisation
   and its own vector-observation layout into the graph, with its own input names and
-  shapes. Those graphs load in Unity and mean nothing anywhere else. `PoFootball`,
-  `PoSoccer` and `PoSumo` policies must be re-exported as plain MLPs with normalisation
-  moved outside the graph before they can be shared — otherwise they will silently
-  produce garbage on the R1 instead of failing.
+  shapes, so those graphs would silently produce garbage on the R1 instead of failing.
 - **Do not let one contract cover two physics versions.** A contract records exactly one
   MuJoCo version and one solver block. `PoRobotTrain` currently has two (4.0.0 for the
   twin/URLab, 3.5.0 for the mjlab walk sandbox); those are two contracts, not one.
