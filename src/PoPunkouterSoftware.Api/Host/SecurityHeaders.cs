@@ -70,6 +70,7 @@ internal static class SecurityHeaders
             // nothing in this app frames anything.
             headers["X-Frame-Options"] = "DENY";
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
+            headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
             // X-Powered-By is NOT removed here on purpose: on App Service (Windows) IIS
             // appends it downstream of this pipeline, so a middleware Remove() is a no-op
             // that reads like a fix. web.config strips it at the server level instead.

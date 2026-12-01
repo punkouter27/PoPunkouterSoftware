@@ -147,9 +147,10 @@ src/PoPunkouterSoftware.Client/wwwroot/data/azure-full-report.json
 # Google Cloud training: local tarball staging (scripts/gcp/gcp_queue.py)
 scripts/gcp/runs/
 
-# Python bytecode (scripts/)
+# Python bytecode & lint cache (scripts/)
 __pycache__/
 *.py[cod]
+.ruff_cache/
 
 
 # Local helper state: token, logs, saved queues, queue and benchmark runs (never committed)
