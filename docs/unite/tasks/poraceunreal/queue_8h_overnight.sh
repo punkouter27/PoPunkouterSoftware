@@ -11,9 +11,9 @@ export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")"
 mkdir -p runs
 LOG="$(pwd)/runs/queue_8h_overnight.log"
-# final/ = PoRaceUnreal/data/final: on the host for file tests, at /app/data/final inside the container
+# final/ = this task folder's final/: on the host for file tests, at /work/final inside the container
 APPH="${PORACE_ROOT:-../../../../../PoRaceUnreal}"   # the app on the host
-FINAL_HOST="$APPH/data/final"
+FINAL_HOST="$(cd "$(dirname "$0")" && pwd)/final"
 
 log() {
   echo "[$(date -u +'%Y-%m-%d %H:%M:%S UTC')] $*" | tee -a "$LOG"
@@ -34,7 +34,7 @@ best_grandma_params() {
   # Pick the highest-graded Grandma params in final/
   for f in "$FINAL_HOST"/grandma_g16_*.pkl "$FINAL_HOST"/grandma_g15_*.pkl "$FINAL_HOST"/grandma_g14_*.pkl "$FINAL_HOST"/grandma_g13_*.pkl "$FINAL_HOST"/grandma_g12_grad71_params.pkl; do
     if [ -f "$f" ]; then
-      echo "/app/data/final/$(basename "$f")"
+      echo "/work/final/$(basename "$f")"
       return
     fi
   done
@@ -139,7 +139,7 @@ run_human_stage g17 grandma \
 # 5. Matt m26 (~55 min, 150M steps): Adult 10% uphill grade & banked slope mastery from shipped matt_m20
 run_human_stage m26 matt \
   --env matt --num_envs 1024 --timesteps 150000000 --lr 5e-5 --tilt_max 8 \
-  --restore_params /app/data/final/matt_m20_params.pkl \
+  --restore_params /work/final/matt_m20_params.pkl \
   --set realism.gait_symmetry=-1.5 --set realism.torso_ang_acc=-0.2 --set realism.arm_swing=-0.1 \
   --set realism.heat=-0.05 --set realism.action_delay_prob=0.3 --set realism.cmd_accel=6.0 \
   --set reward_config.scales.tracking_lin_vel=3.0 --set reward_config.scales.tracking_ang_vel=2.0 \
@@ -147,7 +147,7 @@ run_human_stage m26 matt \
   --set reward_config.scales.stand_still=-2.0
 
 # 6. Matt m27 (~55 min, 150M steps): Adult 15 deg Banked Oval mastery
-M26_PARAMS="/app/data/final/matt_m20_params.pkl"
+M26_PARAMS="/work/final/matt_m20_params.pkl"
 [ -f "runs/m26/params.pkl" ] && M26_PARAMS="runs/m26/params.pkl"
 run_human_stage m27 matt \
   --env matt --num_envs 1024 --timesteps 150000000 --lr 5e-5 --tilt_max 15 \
@@ -161,7 +161,7 @@ run_human_stage m27 matt \
 # 7. Matt m28 (~55 min, 150M steps): Adult Jog with high swing clearance (0.16 m) & gait clock v2
 run_human_stage m28 matt \
   --env matt --num_envs 1024 --timesteps 150000000 --lr 5e-5 --swing 0.16 \
-  --restore_params /app/data/final/matt_m20_params.pkl \
+  --restore_params /work/final/matt_m20_params.pkl \
   --set lin_vel_x="[-0.3, 2.5]" --set realism.gait_hz_slope=0.25 --set realism.gait_hz_v0=1.2 \
   --set realism.gait_symmetry=-1.5 --set realism.torso_ang_acc=-0.2 --set realism.arm_swing=-0.1 \
   --set realism.heat=-0.05 --set realism.action_delay_prob=0.3 --set realism.cmd_accel=6.0 \
@@ -174,7 +174,7 @@ wait_for_gpu_idle
 if [ ! -f "runs/s11_steeple/params.pkl" ]; then
   log "=== STARTING GPU RUN: s11_steeple (Go2 Steeplechase polish) ==="
   bash launch.sh s11_steeple --env joystick --steeple --pert --dr --timesteps 150000000 --lr 3e-5 --entropy 0.005 \
-    --restore_params /app/data/final/go2_steeple_params.pkl --vx_max 2.0 --kick_max 7
+    --restore_params /work/final/go2_steeple_params.pkl --vx_max 2.0 --kick_max 7
   [ -f "runs/s11_steeple/params.pkl" ] && cp -f "runs/s11_steeple/params.pkl" "$FINAL_HOST/go2_s11_steeple_params.pkl"
   refresh_reports
 fi
@@ -184,7 +184,7 @@ wait_for_gpu_idle
 if [ ! -f "runs/r10_imp1/params.pkl" ]; then
   log "=== STARTING GPU RUN: r10_imp1 (Go2 Locomotion & Banked margin polish) ==="
   bash launch.sh r10_imp1 --env joystick --pert --cubes --dr --timesteps 150000000 --lr 3e-5 --entropy 0.005 \
-    --restore_params /app/data/final/go2_loco_params.pkl --vx_max 2.0 --tilt_max 17 --kick_max 7
+    --restore_params /work/final/go2_loco_params.pkl --vx_max 2.0 --tilt_max 17 --kick_max 7
   [ -f "runs/r10_imp1/params.pkl" ] && cp -f "runs/r10_imp1/params.pkl" "$FINAL_HOST/go2_r10_loco_params.pkl"
   refresh_reports
 fi

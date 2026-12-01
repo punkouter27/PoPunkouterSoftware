@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Matt's training recipe (m20, the shipped policy), reconstructed from rl_optimization_log.md 2026-10-28 so later runs
 # start from the same settings. Run inside the trainer container (cwd /work):
-#   bash matt/launch.sh <run name> [extra train.py args, e.g. --restore_params /app/data/final/matt_m20_params.pkl --set k=v]
+#   bash matt/launch.sh <run name> [extra train.py args, e.g. --restore_params /work/final/matt_m20_params.pkl --set k=v]
 # m14: tracking_lin_vel 2.5 + realism (gait -0.5 torso -0.2 arm -0.1 heat -0.05 delay 0.3 ramp 6); m16: lin 3.0, ang 2.0,
 # ang_wide 1.0; m18: pose -0.015; m19: stand_still -2; m20: gait_symmetry -1.5. 1024 envs on the 6 GB RTX 2060.
 set -euo pipefail

@@ -1,0 +1,137 @@
+using System.Globalization;
+using FluentAssertions;
+using PoPunkouterSoftware.Infrastructure;
+using PoPunkouterSoftware.Shared;
+using Xunit;
+
+namespace PoPunkouterSoftware.Unit;
+
+/// <summary>
+/// Step 4 · Results: which repos Export to repo may write to (and where), which brains it may export, and how the
+/// Results rows and their training curve are built.
+/// </summary>
+public sealed class BrainExportTests
+{
+    private static readonly string Workspace = Path.Combine(Path.GetTempPath(), "po-workspace");
+
+    private static void Targets_AreOnlyTheUniteConsumerRepos_MatchedExactly()
+    {
+        BrainExportTargets.All.Select(t => t.Repo).Should().Equal("PoBoxUnreal", "PoRaceUnreal", "PoSlapUnreal", "PoRobotTrain");
+        BrainExportTargets.All.Where(t => t.Repo.EndsWith("Unreal", StringComparison.Ordinal)).Should().OnlyContain(t => t.Folder == "data/models");
+        BrainExportTargets.Find("PoRobotTrain")!.Folder.Should().Be("logs/unite");
+
+        foreach (var bad in new[] { null, "", "poboxunreal", "PoBox", "PoPunkouterSoftware", "../PoBoxUnreal", "PoBoxUnreal/data", @"C:\PoBoxUnreal" })
+            BrainExportTargets.Find(bad).Should().BeNull($"'{bad}' is not a target name");
+    }
+
+    private static void Targets_ResolveInsideTheirRepo_AndNothingElseResolves()
+    {
+        BrainExportTargets.ResolveFolder(Workspace, "PoBoxUnreal")
+            .Should().Be(Path.GetFullPath(Path.Combine(Workspace, "PoBoxUnreal", "data", "models")));
+        BrainExportTargets.ResolveFolder(Workspace, "PoRobotTrain")
+            .Should().Be(Path.GetFullPath(Path.Combine(Workspace, "PoRobotTrain", "logs", "unite")));
+
+        BrainExportTargets.ResolveFolder(Workspace, "../Windows").Should().BeNull();
+        BrainExportTargets.ResolveFolder(Workspace, "PoHillKing").Should().BeNull("only UNITE consumer repos are targets");
+        BrainExportTargets.ResolveFolder("", "PoBoxUnreal").Should().BeNull("off the PC there is no workspace");
+    }
+
+    private static void StoreIndex_ParsesEntries_AndOnlyAStoredNonLegacyBrainExports()
+    {
+        const string json = """
+            {"version": 1, "brains": [
+              {"name": "r1_walk_v1", "status": "release", "policy_sha256": "ab12"},
+              {"name": "ppo-r1-edu-stand", "status": "legacy", "policy_sha256": "cd34"},
+              {"status": "dev"}
+            ]}
+            """;
+
+        var index = BrainStoreIndex.Parse(json);
+
+        index.Select(e => e.Name).Should().Equal("r1_walk_v1", "ppo-r1-edu-stand");
+        BrainStoreIndex.ExportProblem(index, "r1_walk_v1").Should().BeNull();
+        BrainStoreIndex.ExportProblem(index, "r1_walk_v2").Should().Contain("Mark Complete first");
+        BrainStoreIndex.ExportProblem(index, "R1_WALK_V1").Should().Contain("Mark Complete first", "names match exactly");
+        BrainStoreIndex.ExportProblem(index, "ppo-r1-edu-stand").Should().Contain("legacy");
+        BrainStoreIndex.Parse("""{"brains": {}}""").Should().BeEmpty();
+        BrainStoreIndex.Parse("[]").Should().BeEmpty();
+    }
+
+    private static void Results_ListVersionsAndUnversionedCandidates_AndAddTheTraining()
+    {
+        var walk = new UniteBehaviourRecord
+        {
+            Id = "r1_walk", Title = "Walk", Creature = "unitree_r1_a5", Skill = "walk",
+            Status = BehaviourStatuses.InProgress, Requirements = "Walk 1 m/s.", LatestVersion = 1,
+        };
+        var t0 = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        var approved = new BehaviourCandidateDto { PolicySha256 = new string('a', 64), RunId = "run_a", MeetsContract = true, ProducedAt = t0 };
+        var better = new BehaviourCandidateDto { PolicySha256 = new string('b', 64), RunId = "run_b", MeetsContract = true, ProducedAt = t0.AddDays(1) };
+        var weak = new BehaviourCandidateDto { PolicySha256 = new string('c', 64), RunId = "run_c", MeetsContract = false, ProducedAt = t0.AddDays(2) };
+        var v1 = new BehaviourVersionDto { Version = 1, BrainName = "r1_walk_v1", PolicySha256 = approved.PolicySha256, RunId = "run_a", Requirements = "Stand.", Result = approved };
+        var session = new UniteBehaviourSession
+        {
+            BehaviourId = "r1_walk", RunId = "run_b", Target = TrainingTargets.Cloud, Checkpoint = "gs://x",
+            State = SessionStates.Finished, StartedAt = t0, EndedAt = t0.AddMinutes(150),
+        };
+
+        var rows = BehaviourResults.Rows(walk, [session], [weak, better, approved], [v1], ["r1_walk_v1"]);
+
+        rows.Select(r => r.Row.Result.RunId).Should().Equal("run_a", "run_c", "run_b");
+        var (version, _) = rows[0];
+        version.Version.Should().Be(1);
+        version.InStore.Should().BeTrue();
+        version.Requirements.Should().Be("Stand.", "a version keeps the requirements it was approved against");
+        version.CanMarkComplete.Should().BeFalse();
+        rows.Single(r => r.Row.Result.RunId == "run_c").Row.CanMarkComplete.Should().BeFalse("it does not meet the contract");
+        var (candidate, candidateSession) = rows.Single(r => r.Row.Result.RunId == "run_b");
+        candidate.CanMarkComplete.Should().BeTrue();
+        candidate.BrainName.Should().BeNull();
+        candidateSession.Should().Be(session);
+
+        BehaviourResults.Rows(walk, [], [], [v1], []).Single().Row.InStore.Should().BeFalse("not in the brain store index");
+        BehaviourResults.Rows(walk with { Status = BehaviourStatuses.Complete }, [], [better], [], []).Single().Row.CanMarkComplete.Should().BeFalse();
+
+        const string log = "iter,env_steps,wall_s,mean_return,mean_ep_len_s,fall_rate\n" +
+                           "1,2560,1.0,10.0,2.0,30.0\n" +
+                           "2,5120,2.0,20.0,4.0,20.0\n" +
+                           "3,7680,3.0,35.5,9.5,4.25\n";
+        BehaviourResults.AddTraining(candidate, session, log);
+        candidate.DurationMinutes.Should().Be(150);
+        candidate.FinalReturn.Should().Be(35.5);
+        candidate.FallsPerMinute.Should().Be(4.25);
+        candidate.EpisodeSeconds.Should().Be(9.5);
+        candidate.Curve.Should().Equal(10.0, 20.0, 35.5);
+
+        var unknown = new BehaviourResultDto();
+        BehaviourResults.AddTraining(unknown, null, null);
+        unknown.DurationMinutes.Should().BeNull();
+        unknown.FinalReturn.Should().BeNull();
+        unknown.Curve.Should().BeEmpty();
+    }
+
+    private static void Curve_KeepsAtMostThePointsAsked_FirstAndLastIncluded()
+    {
+        var rows = string.Join('\n', Enumerable.Range(0, 1000).Select(i => string.Create(CultureInfo.InvariantCulture, $"{i},{i * 2560},{i},{i * 0.5},1,1")));
+        var log = "iter,env_steps,wall_s,mean_return,mean_ep_len_s,fall_rate\n" + rows;
+
+        var curve = BehaviourProgress.Curve(log, 48);
+
+        curve.Should().HaveCount(48);
+        curve[0].Should().Be(0);
+        curve[^1].Should().Be(499.5);
+        curve.Should().BeInAscendingOrder();
+        BehaviourProgress.Curve("iter,env_steps\n1,2\n").Should().BeEmpty("no mean_return column");
+        BehaviourProgress.Curve(null).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void BrainExportTests_Group01()
+    {
+        Step.Run(nameof(Targets_AreOnlyTheUniteConsumerRepos_MatchedExactly), Targets_AreOnlyTheUniteConsumerRepos_MatchedExactly);
+        Step.Run(nameof(Targets_ResolveInsideTheirRepo_AndNothingElseResolves), Targets_ResolveInsideTheirRepo_AndNothingElseResolves);
+        Step.Run(nameof(StoreIndex_ParsesEntries_AndOnlyAStoredNonLegacyBrainExports), StoreIndex_ParsesEntries_AndOnlyAStoredNonLegacyBrainExports);
+        Step.Run(nameof(Results_ListVersionsAndUnversionedCandidates_AndAddTheTraining), Results_ListVersionsAndUnversionedCandidates_AndAddTheTraining);
+        Step.Run(nameof(Curve_KeepsAtMostThePointsAsked_FirstAndLastIncluded), Curve_KeepsAtMostThePointsAsked_FirstAndLastIncluded);
+    }
+}

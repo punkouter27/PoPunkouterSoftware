@@ -2,16 +2,17 @@
 @implements IDisposable
 @inject NavigationManager Nav
 
-@* Six tabs across the top of every /global page (simplified after the UI audit, 2026-12-01). Hub; Health = fleet
-   health, what changed, disk, RL dashboard, this PC; Training = the R1 loop in order: Behaviours (start, stop,
-   results), Progress, Live 3D, then the queue and the run reports; Brains = one Brains page (store, gallery, every
-   .onnx file) and the UNITE reference; Apps; Reference. Every existing URL stays intact: /global/vault and
-   /global/unite/gallery are views of Brains (Also). *@
-<nav class="global-tabs" aria-label="Fleet and training sections">
+@* Five tabs across the top of every /global page: the four steps of a model and its training, in order (owner,
+   2026-12-01), then More. Discover (the robot models and the behaviours they can learn or already have), Train (pick a
+   behaviour, start / stop / continue it), Progress (runs in progress), Results (finished brains: training, 10 corners,
+   3D viewer, Mark Complete, Export to repo; the 3D viewer is part of it), and More (everything else: the fleet hub and
+   health, queue, reports, brain store, apps and reference). Every existing URL stays intact: /global/vault and
+   /global/unite/gallery are views of Brain store (Also). *@
+<nav class="global-tabs" aria-label="Unite sections">
     @foreach (var group in Groups)
     {
         var active = group == Current;
-        <a href="@group.Views[0].Href" class="global-tab @(active ? "is-active" : null)" aria-current="@(active && group.Views.Length == 1 ? "page" : null)">@group.Label</a>
+        <a href="@group.Views[0].Href" class="global-tab @(active ? "is-active" : null)" aria-current="@(active && group.Views.Length == 1 && group.Views[0].Paths.Any(IsPath) ? "page" : null)">@group.Label</a>
     }
 </nav>
 @if (Current is { Views.Length: > 1 } current)
@@ -35,14 +36,18 @@
 
     private static readonly Group[] Groups =
     [
-        new("Hub", [new("/global", "Hub")]),
-        // Chip names differ from their tab (no "Health › Health"); RL dashboard is training, not machine health
-        // (UX review 2026-12-01).
-        new("Health", [new("/global/fleet", "Fleet health"), new("/global/briefing", "What changed"), new("/global/disk", "Disk"), new("/global/pc", "This PC")]),
-        new("Training", [new("/global/behaviours", "Behaviours"), new("/global/training", "Progress"), new("/global/unite/live", "Live 3D"), new("/global/queue", "Queue"), new("/global/reports", "Run reports"), new("/global/rl", "RL dashboard")]),
-        new("Brains", [new("/global/brains", "Brain store", ["/global/vault", "/global/unite/gallery"]), new("/global/unite", "UNITE")]),
-        new("Apps", [new("/global/readiness", "Ship board"), new("/global/showroom", "Showroom")]),
-        new("Reference", [new("/global/standards", "Standards"), new("/global/lessons", "Lessons"), new("/global/incubator", "New idea")]),
+        new("Discover", [new("/global/discover", "Discover")]),
+        new("Train", [new("/global/behaviours", "Train")]),
+        new("Progress", [new("/global/training", "Progress")]),
+        new("Results", [new("/global/results", "Results", ["/global/unite/live"])]),
+        new("More", [
+            new("/global", "Hub"), new("/global/fleet", "Fleet health"), new("/global/briefing", "What changed"),
+            new("/global/disk", "Disk"), new("/global/pc", "This PC"), new("/global/queue", "Queue"),
+            new("/global/reports", "Run reports"), new("/global/rl", "RL dashboard"),
+            new("/global/brains", "Brain store", ["/global/vault", "/global/unite/gallery"]), new("/global/unite", "UNITE reference"),
+            new("/global/readiness", "Ship board"), new("/global/showroom", "Showroom"), new("/global/standards", "Standards"),
+            new("/global/lessons", "Lessons"), new("/global/incubator", "New idea"),
+        ]),
     ];
 
     private Group? Current => Groups.FirstOrDefault(g => g.Views.Any(v => v.Paths.Any(IsPath)));

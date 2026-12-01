@@ -3,7 +3,7 @@
   python train.py --env joystick --timesteps 200000000 --logdir runs/r1
   python train.py --env joystick --pert --cubes --dr --restore runs/r1/checkpoints --logdir runs/r2
   python train.py --env getup --logdir runs/r3
-  python train.py --env joystick --pert --cubes --dr --vx_max 2.5 --tilt_max 17 --restore_params /app/data/final/go2_loco_params.pkl --logdir runs/r5
+  python train.py --env joystick --pert --cubes --dr --vx_max 2.5 --tilt_max 17 --restore_params /work/final/go2_loco_params.pkl --logdir runs/r5
 Outputs: <logdir>/tb (TensorBoard), <logdir>/checkpoints/<step>, <logdir>/params.pkl (brax.io.model).
 """
 
@@ -116,7 +116,7 @@ def main():
     ap.add_argument(
         "--restore_params",
         default=None,
-        help="params.pkl (normalizer, policy, value) to start from, e.g. /app/data/final/go2_loco_params.pkl (PoRaceUnreal/data/final)",
+        help="params.pkl (normalizer, policy, value) to start from, e.g. /work/final/go2_loco_params.pkl (this folder's final/)",
     )
     ap.add_argument("--vx_max", type=float, default=None, help="max forward command in m/s (default 1.5)")
     ap.add_argument(

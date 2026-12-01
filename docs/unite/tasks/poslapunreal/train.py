@@ -225,7 +225,7 @@ def write_config_snapshot(run, args):
         "gpu": gpu_status(),
     }
     (run / "config_snapshot.json").write_text(json.dumps(snap, indent=1, default=str))
-    day = slap_app.APP / "docs" / time.strftime("%Y%m%d") / "config_snapshots"
+    day = slap_app.TASK / "docs" / time.strftime("%Y%m%d") / "config_snapshots"
     day.mkdir(parents=True, exist_ok=True)
     (day / f"{run.name}.json").write_text(json.dumps(snap, indent=1, default=str))
     print(f"config snapshot: {run.name}/config_snapshot.json (git {sha[:8]}{' dirty' if dirty else ''})")

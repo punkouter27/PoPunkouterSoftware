@@ -12,13 +12,13 @@
    badge never changes the status. Train opens BehaviourTrainingPanel (start / continue / stop, sessions)
    in the side drawer; Add / Edit open BehaviourEditForm there. All three are off
    while the table cannot be reached, since nothing could be saved. *@
-<GlobalPageShell Title="Behaviours">
+<GlobalPageShell Title="Train">
     <Header>
         <div>
-            <h1>Behaviours</h1>
+            <h1>Step 2 · Train</h1>
             <p class="app-note">
-                Every Unitree R1 behaviour: trained here in the UNITE sandbox until you mark it Complete, then versioned and
-                ready to copy into your UNITE apps.
+                Pick an R1 behaviour, set what it must do, and start training. Watch it on <a href="/global/training">Progress</a>;
+                review finished brains on <a href="/global/results">Results</a>.
             </p>
         </div>
         @if (_data?.Crawled is { } crawled)
@@ -212,7 +212,21 @@
     private IEnumerable<UniteBehaviourDto> Visible =>
         (_data?.Behaviours ?? []).Where(b => _status.Length == 0 || b.Status == _status);
 
+    /// <summary>Discover's Train link (<c>?train=&lt;id&gt;</c>): opens that behaviour's training drawer once the list is in.</summary>
+    [SupplyParameterFromQuery(Name = "train")] public string? TrainQuery { get; set; }
+
+    private bool _trainOpened;
+
     protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_trainOpened || string.IsNullOrEmpty(TrainQuery) || _drawer is null || _data is not { Saved: true } data)
+            return;
+        _trainOpened = true;
+        if (data.Behaviours.FirstOrDefault(b => b.Id == TrainQuery) is { } behaviour)
+            await OpenTrainingAsync(behaviour);
+    }
 
     /// <summary>Loads the list; the error banner's Retry calls it again.</summary>
     private async Task LoadAsync()

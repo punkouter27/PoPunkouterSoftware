@@ -7,9 +7,9 @@
     <div class="po-header__actions">
         <AuthorizeView>
             <Authorized Context="session">
-                @foreach (var (href, label) in Links)
+                @foreach (var (href, section, label) in Links)
                 {
-                    var active = IsActive(href);
+                    var active = IsActive(section);
                     <a href="@href" class="po-header__link @(active ? "is-active" : null)" aria-current="@(active ? "page" : null)">@label</a>
                 }
                 <span class="po-header__email">@session.User.Identity?.Name</span>
@@ -38,7 +38,9 @@
 </nav>
 
 @code {
-    private static readonly (string Href, string Label)[] Links = [("/azure", "Azure"), ("/users", "Users"), ("/global", "Unite")];
+    // Unite opens on Step 1 (Discover: the robot models and their behaviours) but stays lit on every /global page.
+    private static readonly (string Href, string Section, string Label)[] Links =
+        [("/azure", "/azure", "Azure"), ("/users", "/users", "Users"), ("/global/discover", "/global", "Unite")];
 
     protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
 

@@ -396,8 +396,83 @@ internal static class GlobalBehaviourEndpoints
             .WithName("GetGlobalTrainingProgress")
             .RequireAuthorization();
 
+        // Results (Step 4): every finished brain across the behaviours, newest first. Sessions are re-checked and finished
+        // runs ingested as on the drawer's read, so a run that finished since shows up here without opening Train.
+        app.MapGet("/api/global/results", async (UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
+                BehaviourPublisher publisher, BrainRepoExporter exporter, TimeProvider clock, IWebHostEnvironment env, CancellationToken ct) =>
+            {
+                var dto = new BehaviourResultsDto
+                {
+                    Generated = clock.GetUtcNow(),
+                    CanComplete = publisher.IsAvailable,
+                    CanExport = exporter.IsAvailable,
+                    Targets = [.. BrainExportTargets.All.Select(t => new BrainExportTargetDto { Repo = t.Repo, Folder = t.Folder })],
+                };
+                var records = await store.ListAsync(ct);
+                if (records is null)
+                {
+                    dto.Note = "The behaviour table cannot be reached right now, so no results can be listed. Try again in a minute.";
+                    return Results.Ok(dto);
+                }
+
+                var index = exporter.ReadIndex();
+                var found = new List<(BehaviourResultDto Row, UniteBehaviourSession? Session)>();
+                foreach (var record in records.Where(r => !r.Retired))
+                {
+                    var sessions = await RefreshAsync(await store.ListSessionsAsync(record.Id, ct) ?? [], store, cloud, laptop, clock, ct);
+                    var candidates = await IngestAsync(record.Id, sessions, await store.ListCandidatesAsync(record.Id, ct) ?? [],
+                        store, cloud, laptop, clock, env, ct);
+                    var versions = await store.ListVersionsAsync(record.Id, ct) ?? [];
+                    found.AddRange(BehaviourResults.Rows(record, sessions, candidates, versions, index.Select(b => b.Name)));
+                }
+
+                var newest = found.OrderByDescending(r => r.Row.FinishedAt).Take(MaxResultRows).ToList();
+                var logs = await Task.WhenAll(newest.Select(r => r.Row.Result.Target == TrainingTargets.Cloud
+                    ? cloud.ReadRunFileAsync(r.Row.Result.RunId, "train_log.csv", ct)
+                    : Task.FromResult(laptop.ReadRunFile(r.Row.Result.RunId, "train_log.csv"))));
+                for (var i = 0; i < newest.Count; i++)
+                    BehaviourResults.AddTraining(newest[i].Row, newest[i].Session, logs[i]);
+
+                dto.Results = [.. newest.Select(r => r.Row)];
+                if (logs.Any(l => l is null) && dto.Results.Count > 0)
+                    dto.Note = "Some runs show no curve: their log is on the laptop (seen from Azure) or in a bucket this host cannot read.";
+                return Results.Ok(dto);
+            })
+            .WithTags("Global")
+            .WithName("GetGlobalResults")
+            .RequireAuthorization();
+
+        // Export to repo (Step 4): a brain from the shared brain store into a UNITE consumer repo beside this one, with
+        // UNITE's own brains.py fetch (hash and sidecar re-checked). The repo is a name from BrainExportTargets, never a path.
+        app.MapPost("/api/global/brains/{name}/export-to-repo", async (string name, BrainExportRequest request,
+                BrainRepoExporter exporter, CancellationToken ct) =>
+            {
+                if (BrainExportTargets.Find(request.Repo) is not { } target)
+                {
+                    return Results.Problem(
+                        $"'{request.Repo}' is not a repo Export to repo can write to. Choose one of: {string.Join(", ", BrainExportTargets.All.Select(t => t.Repo))}.",
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+
+                var index = exporter.ReadIndex();
+                if (BrainStoreIndex.ExportProblem(index, name) is { } problem)
+                    return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+                if (!exporter.IsAvailable)
+                    return Results.Problem(BrainRepoExporter.NotOnPc, statusCode: StatusCodes.Status409Conflict);
+
+                var brain = BrainStoreIndex.Find(index, name)!;
+                return Results.Ok(await exporter.ExportAsync(brain, target, ct));
+            })
+            .WithTags("Global")
+            .WithName("ExportGlobalBrainToRepo")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
         return app;
     }
+
+    /// <summary>The Results page shows this many of the newest finished brains (each one is a log read).</summary>
+    private const int MaxResultRows = 40;
 
     /// <summary>The progress grid shows this many of the newest runs (each one is a log read).</summary>
     private const int MaxProgressRows = 30;

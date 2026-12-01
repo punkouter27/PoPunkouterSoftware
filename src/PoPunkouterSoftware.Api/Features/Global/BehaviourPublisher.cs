@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
@@ -18,7 +17,7 @@ namespace PoPunkouterSoftware.Api;
 public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrainingService local, GcpTrainingService cloud,
     ILogger<BehaviourPublisher> logger)
 {
-    private static readonly string[] UvPython = ["run", "--no-project", "--python", "3.12", "python"];
+    private static readonly List<string> UvPython = UniteToolRunner.UvArgs();
     private static readonly string[] RunFiles = ["policy.onnx", "policy.json", "policy.training.json", "train_log.csv", "eval.json", "latest.pt"];
 
     /// <summary>True only on the PC (the app on localhost with the repo beside it).</summary>
@@ -109,32 +108,6 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
     }
 
     /// <summary>Runs a stdlib-only UNITE tool with uv's Python 3.12; (exit code 0, stdout + stderr).</summary>
-    private async Task<(bool Ok, string Output)> RunPythonAsync(string workingDirectory, IEnumerable<string> args, CancellationToken ct)
-    {
-        var psi = new ProcessStartInfo("uv")
-        {
-            WorkingDirectory = workingDirectory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        foreach (var a in UvPython.Concat(args))
-            psi.ArgumentList.Add(a);
-
-        try
-        {
-            using var process = Process.Start(psi) ?? throw new InvalidOperationException("uv did not start");
-            var stdout = process.StandardOutput.ReadToEndAsync(ct);
-            var stderr = process.StandardError.ReadToEndAsync(ct);
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromMinutes(10));
-            await process.WaitForExitAsync(timeout.Token);
-            return (process.ExitCode == 0, await stdout + await stderr);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
-        {
-            logger.LogWarning(ex, "UNITE tool failed to run in {Dir}", workingDirectory);
-            return (false, $"Could not run the UNITE tool: {ex.Message}");
-        }
-    }
+    private Task<(bool Ok, string Output)> RunPythonAsync(string workingDirectory, IEnumerable<string> args, CancellationToken ct) =>
+        UniteToolRunner.RunAsync(workingDirectory, UvPython, args, logger, ct);
 }

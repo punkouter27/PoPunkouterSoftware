@@ -30,6 +30,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         "/api/global/unite",
         "/api/global/run-reports",
         "/api/global/behaviours",
+        "/api/global/results",
     ];
 
     private static HttpClient SignedIn(TestWebApp app)
@@ -173,6 +174,47 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         (await client.GetAsync("/api/global/behaviours/r1_walk")).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
         (await client.PostAsJsonAsync("/api/global/behaviours/r1_walk/train", train, GlobalJsonContext.Default.BehaviourTrainRequest))
             .StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+    }
+
+    // Step 4 · Results without table storage: the list answers (empty, with the reason) and offers only the UNITE
+    // consumer repos; Export to repo refuses an unknown repo (400), a brain not in the shared store or legacy (409, "Mark
+    // Complete first"), and, for a stored brain, any host that is not the PC (409). Nothing runs here.
+    private async Task Results_ListWithoutTheTable_AndExportToRepoRefusesBeforeRunningAnything()
+    {
+        using var anonymous = app.CreateClient(new() { AllowAutoRedirect = false });
+        var request = new BrainExportRequest { Repo = "PoBoxUnreal" };
+        (await anonymous.PostAsJsonAsync("/api/global/brains/r1_walk_v1/export-to-repo", request, GlobalJsonContext.Default.BrainExportRequest))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        using var client = SignedIn(app);
+        var results = await client.GetFromJsonAsync("/api/global/results", GlobalJsonContext.Default.BehaviourResultsDto);
+        results!.Results.Should().BeEmpty();
+        results.Note.Should().Contain("cannot be reached");
+        results.CanExport.Should().BeFalse();
+        results.CanComplete.Should().BeFalse();
+        results.Targets.Select(t => t.Repo).Should().Equal("PoBoxUnreal", "PoRaceUnreal", "PoSlapUnreal", "PoRobotTrain");
+
+        async Task<(HttpStatusCode Status, string Body)> Export(string brain, string repo)
+        {
+            var resp = await client.PostAsJsonAsync($"/api/global/brains/{Uri.EscapeDataString(brain)}/export-to-repo",
+                new BrainExportRequest { Repo = repo }, GlobalJsonContext.Default.BrainExportRequest);
+            return (resp.StatusCode, await resp.Content.ReadAsStringAsync());
+        }
+
+        foreach (var repo in new[] { "", "PoHillKing", "../PoBoxUnreal", @"C:\Windows", "poboxunreal" })
+            (await Export("r1_walk_v1", repo)).Status.Should().Be(HttpStatusCode.BadRequest, $"'{repo}' is not a target repo");
+
+        var missing = await Export("r1_walk_v999", "PoBoxUnreal");
+        missing.Status.Should().Be(HttpStatusCode.Conflict);
+        missing.Body.Should().Contain("Mark Complete first");
+
+        var store = (await client.GetFromJsonAsync("/api/global/brains", GlobalJsonContext.Default.GlobalBrainsDto))!.Brains;
+        if (store.FirstOrDefault(b => b.Status == "legacy") is { } legacy)
+            (await Export(legacy.Name, "PoBoxUnreal")).Body.Should().Contain("legacy");
+        var stored = store.First(b => b.Status != "legacy");
+        var offPc = await Export(stored.Name, "PoRobotTrain");
+        offPc.Status.Should().Be(HttpStatusCode.Conflict);
+        offPc.Body.Should().Contain("runs on the PC");
     }
 
     private async Task Brains_SendsCamelCaseOnTheWire()
@@ -386,6 +428,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/unite"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/run-reports"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/behaviours"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/results"));
         await Step.RunAsync("Snapshot_IsCopiedNextToTheApp", () => Snapshot_IsCopiedNextToTheApp());
         await Step.RunAsync("EveryGlobalRoute_AnswersSignedIn", () => EveryGlobalRoute_AnswersSignedIn());
         await Step.RunAsync("Summary_ReportsTheCommittedFleet", () => Summary_ReportsTheCommittedFleet());
@@ -401,6 +444,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Step.RunAsync("Brains_SendsCamelCaseOnTheWire", () => Brains_SendsCamelCaseOnTheWire());
         await Step.RunAsync("Behaviours_FallBackToTheR1SeedWhenTheTableIsUnreachable", () => Behaviours_FallBackToTheR1SeedWhenTheTableIsUnreachable());
         await Step.RunAsync("Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved", () => Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved());
+        await Step.RunAsync("Results_ListWithoutTheTable_AndExportToRepoRefusesBeforeRunningAnything", () => Results_ListWithoutTheTable_AndExportToRepoRefusesBeforeRunningAnything());
     }
 
     [Fact]

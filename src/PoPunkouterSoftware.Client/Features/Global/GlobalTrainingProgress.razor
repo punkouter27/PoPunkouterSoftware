@@ -7,14 +7,14 @@
 
 @* Training progress: every UNITE behaviour run (laptop and Google Cloud) in one read-only grid, newest first, read
    from each run's train_log.csv. Refreshes every 30 seconds; a cloud log syncs to the bucket every 5 minutes, so a
-   cloud row moves in steps. Start, stop and results stay in the Behaviours drawer. *@
-<GlobalPageShell Title="Training progress">
+   cloud row moves in steps. Start and stop are on Train (Step 2); finished brains on Results (Step 4). *@
+<GlobalPageShell Title="Progress">
     <Header>
         <div>
-            <h1>Training progress</h1>
+            <h1>Step 3 · Progress</h1>
             <p class="app-note">
-                Every UNITE training run on the laptop and in Google Cloud, newest first. Cloud numbers update every 5 minutes.
-                Start, stop and results are on <a href="/global/behaviours">Behaviours</a>.
+                Every training run, laptop and Google Cloud, newest first (cloud numbers update every 5 minutes).
+                Start or stop on <a href="/global/behaviours">Train</a>; finished brains are on <a href="/global/results">Results</a>.
             </p>
         </div>
         @if (_data is { } d)
@@ -49,7 +49,7 @@
 
             @if (_data.Runs.Count == 0)
             {
-                <EmptyState>No training runs yet. Start one from <a href="/global/behaviours">Behaviours</a>.</EmptyState>
+                <EmptyState>No training runs yet. Start one on <a href="/global/behaviours">Train</a>.</EmptyState>
             }
             else
             {

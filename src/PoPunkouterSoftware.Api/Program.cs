@@ -108,6 +108,7 @@ try
     builder.Services.AddSingleton<GcpTrainingService>();
     builder.Services.AddSingleton<BehaviourLaptopTrainer>();
     builder.Services.AddSingleton<BehaviourPublisher>();
+    builder.Services.AddSingleton<BrainRepoExporter>();
     builder.Services.AddSingleton<AppScreenshotStore>();
     builder.Services.AddTransient<AzureReportService>();
     builder.Services.AddTransient<DowntimeDiagnosisService>();

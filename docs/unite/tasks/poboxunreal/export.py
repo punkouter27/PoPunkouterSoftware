@@ -121,7 +121,7 @@ def write_card(path: Path, run: dict, envl: dict, iface, tier: str, corners: dic
             "arena": "two R1s (red_, blue_) per arena via MjSpec attach, 1.5-3 m apart facing each other; a fallen "
             "robot re-spawns alone >= 1.2 m from the other; a timeout rebuilds the arena",
             "latency": "delay line of physics substeps (5 ms resolution)",
-            "scene": "PoBoxUnreal/data/assets/train_terrain.xml",
+            "scene": "PoPunkouterSoftware/docs/unite/tasks/poboxunreal/assets/train_terrain.xml",
         },
         "randomisation": E.ranges(envl),
         "obs_noise_std": E.obs_noise_std(envl),

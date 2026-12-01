@@ -156,9 +156,9 @@ public class MicrosoftAuthenticationTests
         // A refused account sees the public site exactly as a signed-out visitor does.
         var home = await client.GetStringAsync("/");
         if (allowed)
-            home.Should().Contain("Sign out").And.Contain("href=\"/global\"");
+            home.Should().Contain("Sign out").And.Contain("href=\"/global/discover\"");
         else
-            home.Should().Contain("Sign in with Microsoft").And.NotContain("href=\"/global\"")
+            home.Should().Contain("Sign in with Microsoft").And.NotContain("href=\"/global/discover\"")
                 .And.NotContain("href=\"/azure\"").And.NotContain("href=\"/users\"");
     }
 

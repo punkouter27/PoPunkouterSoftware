@@ -76,7 +76,7 @@ def main():
     out = (
         Path(sys.argv[2])
         if len(sys.argv) > 2
-        else slap_app.APP / "docs" / time.strftime("%Y%m%d") / "night_training_report.html"
+        else slap_app.TASK / "docs" / time.strftime("%Y%m%d") / "night_training_report.html"
     )
     queue = json.loads((RUNS / f"{name}.json").read_text())
     events = read_jsonl(RUNS / f"{name}.jsonl")

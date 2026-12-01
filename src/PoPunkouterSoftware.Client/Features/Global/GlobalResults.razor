@@ -1,0 +1,354 @@
+@page "/global/results"
+@attribute [Authorize]
+@rendermode WasmRenderModes.Interactive
+@using System.Globalization
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+@inject NavigationManager Nav
+
+@* Step 4 · Results (owner, 2026-12-01): every finished brain across the behaviours, newest first: Complete versions and
+   finished runs' candidates. Each shows how it trained (steps, time, last return and falls, a small mean-return curve
+   from its train_log.csv), its 10-environment check (each corner opens the 3D viewer there), Watch in 3D, Mark Complete
+   (the existing endpoint, PC only) and Export to repo (POST /api/global/brains/{name}/export-to-repo: UNITE's
+   brains.py fetch into a consumer repo, PC only, only for a brain in the shared brain store). Start, stop, continue and
+   Export now stay on Train (Step 2). *@
+<GlobalPageShell Title="Results">
+    <Header>
+        <div>
+            <h1>Step 4 · Results</h1>
+            <p class="app-note">
+                Finished brains, newest first: how each trained, its 10-environment check, the 3D viewer, Mark Complete and Export to repo.
+            </p>
+        </div>
+        @if (_data is { } d)
+        {
+            <span class="global-stamp">Updated @GlobalFormat.Stamp(d.Generated)</span>
+        }
+    </Header>
+    <ChildContent>
+
+    @if (_loading && _data is null)
+    {
+        <LoadingSkeleton Variant="summary" TileCount="3" AriaLabel="Loading the results" />
+    }
+    else if (_error is not null && _data is null)
+    {
+        <ErrorRetryBanner Title="The results could not be loaded" Message="@_error" OnRetry="LoadAsync" />
+    }
+    else if (_data is { } data)
+    {
+        @if (data.Note is { } note)
+        {
+            <p class="global-note" role="status">@note</p>
+        }
+
+        <div class="global-toolbar">
+            <RadzenDropDown TValue="string" Data="@BehaviourChoices" TextProperty="Text" ValueProperty="Value" Value="@_behaviour"
+                            Change="@(v => Filter(v as string ?? ""))" class="global-select results-select" aria-label="Filter by behaviour" />
+            <span class="global-count">@Visible.Count() of @data.Results.Count shown</span>
+            <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="LoadAsync" Disabled="@(_loading || _busy)" />
+        </div>
+
+        @if (!Visible.Any())
+        {
+            <EmptyState>
+                No finished brains yet. Start training on <a href="/global/behaviours">Train</a> and follow it on <a href="/global/training">Progress</a>.
+            </EmptyState>
+        }
+        else
+        {
+            <ul class="global-list results-list" aria-label="Finished brains">
+                @foreach (var r in Visible)
+                {
+                    var key = Key(r);
+                    var c = r.Result;
+                    <li class="global-item results-item" data-tone="@(r.Version is not null ? "good" : c.MeetsContract ? "info" : "warn")">
+                        <div class="results-row">
+                            <strong>@r.BehaviourTitle</strong>
+                            @if (r.Version is { } v)
+                            {
+                                <span class="global-tag">v@v</span>
+                                <SeverityBadge Tone="StatusTone.Good" Text="Complete" />
+                            }
+                            else
+                            {
+                                <SeverityBadge Tone="@(c.MeetsContract ? StatusTone.Info : StatusTone.Warn)"
+                                               Text="@(c.MeetsContract ? "meets the contract" : "does not meet the contract yet")" />
+                            }
+                            <SeverityBadge Tone="@GlobalBrainStore.TierTone(c.Tier)" Text="@c.Tier" />
+                            @if (c.Portable)
+                            {
+                                <SeverityBadge Tone="StatusTone.Good" Text="portable" />
+                            }
+                            @if (c.RobotReady)
+                            {
+                                <SeverityBadge Tone="StatusTone.Good" Text="robot-ready" />
+                            }
+                            <span class="global-note">@r.Creature · finished @GlobalFormat.Ago(r.FinishedAt)</span>
+                        </div>
+                        <div class="meta">
+                            @(r.BrainName ?? c.PolicySha256[..Math.Min(12, c.PolicySha256.Length)]) · @TrainingTargets.Label(c.Target) ·
+                            <span class="global-mono">@c.RunId</span>
+                        </div>
+
+                        <div class="results-training">
+                            <dl class="results-facts" aria-label="Training summary">
+                                <div><dt>Steps</dt><dd>@c.EnvSteps.ToString("N0", CultureInfo.InvariantCulture)</dd></div>
+                                <div><dt>Time</dt><dd>@Duration(r.DurationMinutes)</dd></div>
+                                <div><dt>Last return</dt><dd>@Number(r.FinalReturn, "0.0")</dd></div>
+                                <div><dt>Falls/min</dt><dd>@Number(r.FallsPerMinute, "0.00")</dd></div>
+                                <div><dt>Stays up</dt><dd>@(r.EpisodeSeconds is { } s ? $"{s.ToString("0.0", CultureInfo.InvariantCulture)} s" : "—")</dd></div>
+                            </dl>
+                            @if (r.Curve.Count >= 2)
+                            {
+                                <svg class="results-curve" viewBox="0 0 @CurveWidth @CurveHeight" preserveAspectRatio="none" role="img"
+                                     aria-label="@CurveLabel(r.Curve)">
+                                    <polyline points="@CurvePoints(r.Curve)" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" />
+                                </svg>
+                            }
+                        </div>
+
+                        @if (c.Corners.Count > 0)
+                        {
+                            <div class="corner-grid" role="list" aria-label="@($"10 environments: {c.Corners.Count(x => x.Value)} of {c.Corners.Count} held up")">
+                                @foreach (var (corner, held) in c.Corners)
+                                {
+                                    <a role="listitem" href="@WatchUrl(r, corner)" class="corner @(held ? "held" : "fell")"
+                                       title="@($"{(held ? "Held up" : "Fell")} in {corner}: watch it there")">@corner @(held ? "✓" : "✗")</a>
+                                }
+                            </div>
+                        }
+
+                        <div class="behaviour-actions results-actions">
+                            <a class="po-link-btn small" href="@WatchUrl(r, null)" aria-label="@($"Watch {r.BrainName ?? r.BehaviourTitle} in 3D")">Watch in 3D</a>
+                            @if (r.ReportPath is { } report)
+                            {
+                                <a class="po-link-btn small" href="@($"/global/reports?report={Uri.EscapeDataString(Path.GetFileNameWithoutExtension(report))}")">Run report</a>
+                            }
+                        </div>
+
+                        @if (r.CanMarkComplete)
+                        {
+                            <div class="behaviour-actions" aria-label="Mark Complete">
+                                @if (!data.CanComplete)
+                                {
+                                    <span class="global-note">Mark Complete runs on the PC (this app on localhost): it publishes to the shared brain store.</span>
+                                }
+                                else if (_confirm == key)
+                                {
+                                    <span>Publish it as the next version to the shared brain store and write its run report?</span>
+                                    <RadzenButton Text="Yes, mark Complete" ButtonStyle="ButtonStyle.Success" Click="@(() => CompleteAsync(r))" Disabled="@_busy" IsBusy="@_busy" />
+                                    <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => _confirm = null)" Disabled="@_busy" />
+                                }
+                                else
+                                {
+                                    <RadzenButton Text="Mark Complete" ButtonStyle="ButtonStyle.Success" Click="@(() => _confirm = key)" Disabled="@_busy"
+                                                  aria-label="@($"Mark {r.BehaviourTitle} {c.PolicySha256[..Math.Min(12, c.PolicySha256.Length)]} Complete")" />
+                                    <span class="global-note">You watched it and it does what it must: this freezes it as the next version.</span>
+                                }
+                            </div>
+                        }
+
+                        <div class="results-export" aria-label="Export to repo">
+                            @if (r.BrainName is { } brain && r.InStore)
+                            {
+                                @if (data.CanExport)
+                                {
+                                    <RadzenDropDown TValue="string" Data="@data.Targets" TextProperty="Repo" ValueProperty="Repo" Value="@Target(key)"
+                                                    Change="@(v => _targets[key] = v as string ?? "")" Placeholder="Target repo…"
+                                                    class="global-select results-target" aria-label="@($"Target repo for {brain}")" />
+                                    <RadzenButton Text="Export to repo" Icon="file_download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                                                  Click="@(() => ExportAsync(r, brain))" Disabled="@(_busy || Target(key).Length == 0)" IsBusy="@(_busy && _exporting == key)"
+                                                  aria-label="@($"Export {brain} to the chosen repo")" />
+                                }
+                                else
+                                {
+                                    <span class="global-note">Export to repo runs on the PC (this app on localhost): it writes into the repos beside this one.</span>
+                                }
+                            }
+                            else if (r.Version is not null)
+                            {
+                                <span class="global-note">@r.BrainName is not in the shared brain store index yet (commit docs/unite/brains.json from the PC).</span>
+                            }
+                            else
+                            {
+                                <span class="global-note">Export to repo: Mark Complete first, so the brain is in the shared brain store.</span>
+                            }
+                        </div>
+
+                        @if (_outputs.TryGetValue(key, out var output))
+                        {
+                            <pre class="global-code global-output" tabindex="0" role="status" aria-live="polite"><code>@output</code></pre>
+                        }
+
+                        @if (c.Checks.Count > 0)
+                        {
+                            <details class="results-checks">
+                                <summary>Contract checks (@c.Checks.Count(x => x.State == ContractChecks.Pass) of @c.Checks.Count pass)</summary>
+                                <ul class="contract-checks">
+                                    @foreach (var check in c.Checks)
+                                    {
+                                        <li class="@check.State">
+                                            <span aria-hidden="true">@(check.State == ContractChecks.Pass ? "✓" : check.State == ContractChecks.Fail ? "✗" : "•")</span>
+                                            <strong>@check.Id</strong> @check.Label <span class="global-note">(@check.Rule)</span>
+                                            @if (check.Reason is { } why)
+                                            {
+                                                <span class="contract-why">: @why</span>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            </details>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+
+        <p class="global-note results-foot">
+            Export to repo only copies files: UNITE's <code>brains.py fetch</code> downloads the brain, re-checks its hash and sidecar, and
+            writes it to
+            @foreach (var (t, i) in data.Targets.Select((t, i) => (t, i)))
+            {
+                <code>@t.Repo/@t.Folder/</code>@(i < data.Targets.Count - 1 ? ", " : ".")
+            }
+            Wiring it into the app (for example PoBoxUnreal's <code>agents/registry.json</code>) is done in that repo.
+        </p>
+    }
+    </ChildContent>
+</GlobalPageShell>
+
+@code {
+    private const int CurveWidth = 160;
+    private const int CurveHeight = 40;
+
+    [SupplyParameterFromQuery(Name = "behaviour")] public string? BehaviourQuery { get; set; }
+
+    private BehaviourResultsDto? _data;
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private string _behaviour = "";
+    private string? _confirm;
+    private string? _exporting;
+    private readonly Dictionary<string, string> _targets = [];
+    private readonly Dictionary<string, string> _outputs = [];
+
+    private IEnumerable<BehaviourResultDto> Visible =>
+        (_data?.Results ?? []).Where(r => _behaviour.Length == 0 || r.BehaviourId == _behaviour);
+
+    private IEnumerable<Choice> BehaviourChoices =>
+    [
+        new("", "All behaviours"),
+        .. (_data?.Results ?? []).DistinctBy(r => r.BehaviourId).OrderBy(r => r.BehaviourTitle).Select(r => new Choice(r.BehaviourId, r.BehaviourTitle)),
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _behaviour = BehaviourQuery ?? "";
+        await LoadAsync();
+    }
+
+    private void Filter(string behaviour)
+    {
+        _behaviour = behaviour;
+        Nav.NavigateTo(Nav.GetUriWithQueryParameter("behaviour", behaviour.Length == 0 ? null : behaviour), replace: true);
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+            _data = await Api.GetResultsAsync(cts.Token);
+        }
+        catch (Exception ex)
+        {
+            _error = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string Key(BehaviourResultDto r) => $"{r.BehaviourId}:{r.Version}:{r.Result.PolicySha256}";
+
+    private string Target(string key) => _targets.GetValueOrDefault(key) ?? "";
+
+    private static string WatchUrl(BehaviourResultDto r, string? corner) =>
+        $"/global/unite/live?behaviour={Uri.EscapeDataString(r.BehaviourId)}&candidate={r.Result.PolicySha256[..Math.Min(16, r.Result.PolicySha256.Length)]}"
+        + (corner is null ? "" : $"&corner={Uri.EscapeDataString(corner)}");
+
+    private async Task CompleteAsync(BehaviourResultDto r)
+    {
+        if (_busy)
+            return;
+        var key = Key(r);
+        _busy = true;
+        _outputs[key] = "Publishing to the shared brain store and writing the run report…";
+        try
+        {
+            var result = await Api.CompleteBehaviourAsync(r.BehaviourId, r.Result.PolicySha256);
+            _confirm = null;
+            await LoadAsync();
+            // The row is now a version (a new key): show the output on it, or on the old row when Complete was refused.
+            var row = _data?.Results.FirstOrDefault(x => x.Result.PolicySha256 == r.Result.PolicySha256 && (x.Version is not null || !result.Ok));
+            _outputs[row is null ? key : Key(row)] = result.Output;
+        }
+        catch (Exception ex)
+        {
+            _outputs[key] = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ExportAsync(BehaviourResultDto r, string brain)
+    {
+        var key = Key(r);
+        if (_busy || Target(key) is not { Length: > 0 } repo)
+            return;
+        _busy = true;
+        _exporting = key;
+        _outputs[key] = $"Fetching {brain} into {repo}…";
+        try
+        {
+            _outputs[key] = (await Api.ExportBrainToRepoAsync(brain, repo)).Output;
+        }
+        catch (Exception ex)
+        {
+            _outputs[key] = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _busy = false;
+            _exporting = null;
+        }
+    }
+
+    private static string Number(double? v, string format) => v?.ToString(format, CultureInfo.InvariantCulture) ?? "—";
+
+    private static string Duration(double? minutes) => minutes switch
+    {
+        null => "—",
+        < 60 => $"{minutes.Value.ToString("0", CultureInfo.InvariantCulture)} min",
+        _ => $"{(minutes.Value / 60).ToString("0.0", CultureInfo.InvariantCulture)} h",
+    };
+
+    /// <summary>The curve as SVG polyline points, scaled to the box (the y axis flipped so a higher return is higher).</summary>
+    internal static string CurvePoints(IReadOnlyList<double> values)
+    {
+        var (min, max) = (values.Min(), values.Max());
+        var span = max - min is var s && s > 1e-9 ? s : 1;
+        return string.Join(' ', values.Select((v, i) =>
+            FormattableString.Invariant($"{i * (CurveWidth - 2.0) / (values.Count - 1) + 1:0.#},{CurveHeight - 2 - (v - min) / span * (CurveHeight - 4):0.#}")));
+    }
+
+    private static string CurveLabel(IReadOnlyList<double> values) =>
+        FormattableString.Invariant($"Mean return over training: from {values[0]:0.0} to {values[^1]:0.0} (low {values.Min():0.0}, high {values.Max():0.0})");
+}

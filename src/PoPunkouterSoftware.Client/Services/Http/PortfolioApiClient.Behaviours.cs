@@ -43,6 +43,19 @@ public sealed partial class PortfolioApiClient
     public Task<BehaviourProgressDto?> GetTrainingProgressAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/training/progress", GlobalJsonContext.Default.BehaviourProgressDto, ct);
 
+    /// <summary>Every finished brain across the behaviours, newest first (the Results page).</summary>
+    public Task<BehaviourResultsDto?> GetResultsAsync(CancellationToken ct = default) =>
+        _http.GetFromJsonAsync("/api/global/results", GlobalJsonContext.Default.BehaviourResultsDto, ct);
+
+    /// <summary>Export to repo: <c>brains.py fetch</c> the stored brain into a UNITE consumer repo; refusals come back as Ok = false.</summary>
+    public async Task<TrainActionResponse> ExportBrainToRepoAsync(string brainName, string repo, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(new BrainExportRequest { Repo = repo }, GlobalJsonContext.Default.BrainExportRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync($"/api/global/brains/{Uri.EscapeDataString(brainName)}/export-to-repo", content, ct);
+        return await ReadTrainingResponseAsync(resp, "Export to repo", ct);
+    }
+
     /// <summary>Export now: the stopped laptop run's checkpoint becomes a brain; refusals come back as Ok = false.</summary>
     public async Task<TrainActionResponse> ExportBehaviourAsync(string id, CancellationToken ct = default)
     {

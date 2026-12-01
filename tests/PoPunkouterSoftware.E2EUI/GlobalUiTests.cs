@@ -18,6 +18,7 @@ public class GlobalUiTests : IAsyncLifetime
 {
     private const string HelperToken = "browser-test-token-0123456789abcdef";
     private static readonly string BaseUrl = LiveApp.BaseUrl;
+    private static readonly double[] StubCurve = [10.0, 300.0, 700.0, 812.4];
 
     private IPlaywright _pw = null!;
     private IBrowser _browser = null!;
@@ -78,15 +79,18 @@ public class GlobalUiTests : IAsyncLifetime
         var page = await NewPageAsync(Helper.Connected);
         await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Unite", "/global") })
+        // Unite opens on Step 1 (Discover) and stays lit on every /global page, the hub included.
+        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Unite", "/global/discover") })
             await Assertions.Expect(page.Locator($".po-header a.po-header__link[href='{href}']")).ToHaveTextAsync(label);
+        await Assertions.Expect(page.Locator(".po-header a.po-header__link.is-active")).ToHaveTextAsync("Unite");
 
-        // Six sections, not fourteen pages: the tabs are the menu, so the hub has no tile grid.
+        // The four steps of a model and its training, then More: the tabs are the menu, so the hub has no tile grid.
         var tabs = page.Locator("nav.global-tabs a.global-tab");
         await Assertions.Expect(tabs.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        (await tabs.AllInnerTextsAsync()).Should().Equal("Hub", "Health", "Training", "Brains", "Apps", "Reference");
+        (await tabs.AllInnerTextsAsync()).Should().Equal("Discover", "Train", "Progress", "Results", "More");
         await Assertions.Expect(page.Locator("a.global-tile")).ToHaveCountAsync(0);
-        await Assertions.Expect(page.Locator("nav.global-views")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator("nav.global-tabs a.global-tab.is-active")).ToHaveTextAsync("More");
+        await Assertions.Expect(page.Locator("nav.global-views a[href='/global']")).ToHaveAttributeAsync("aria-current", "page");
         await CaptureAsync(page, "global-hub-desktop.png");
 
         // The hub's CI number opens Fleet already filtered to the failing repos.
@@ -94,22 +98,118 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "CI failing", Exact = true }))
             .ToHaveAttributeAsync("aria-pressed", "true", new() { Timeout = 40_000 });
 
-        // A section that groups pages shows its views; every old URL is one of them.
-        await tabs.Filter(new() { HasText = "Health" }).ClickAsync();
+        // More groups everything else as views; every old URL is one of them.
         var views = page.Locator("nav.global-views a");
-        await Assertions.Expect(views).ToHaveCountAsync(4, new() { Timeout = 40_000 });
-        foreach (var href in new[] { "/global/fleet", "/global/briefing", "/global/disk", "/global/pc" })
+        await Assertions.Expect(views).ToHaveCountAsync(15, new() { Timeout = 40_000 });
+        foreach (var href in new[] { "/global", "/global/fleet", "/global/briefing", "/global/disk", "/global/pc", "/global/queue", "/global/reports", "/global/rl", "/global/brains", "/global/unite" })
             await Assertions.Expect(page.Locator($"nav.global-views a[href='{href}']")).ToHaveCountAsync(1);
         await page.Locator("nav.global-views a[href='/global/disk']").ClickAsync();
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global/disk']")).ToHaveAttributeAsync("aria-current", "page");
-        await Assertions.Expect(page.Locator("nav.global-tabs a.global-tab.is-active")).ToHaveTextAsync("Health");
+        await Assertions.Expect(page.Locator("nav.global-tabs a.global-tab.is-active")).ToHaveTextAsync("More");
 
-        // Training is the R1 loop in order; Brains is one page whose old URLs open its views.
-        await tabs.Filter(new() { HasText = "Training" }).ClickAsync();
-        (await page.Locator("nav.global-views a").AllInnerTextsAsync()).Should().Equal("Behaviours", "Progress", "Live 3D", "Queue", "Run reports", "RL dashboard");
+        // Each step is one page with a short "Step N" heading and no views row.
+        foreach (var (tab, heading) in new[] { ("Discover", "Step 1 · Discover"), ("Train", "Step 2 · Train"), ("Progress", "Step 3 · Progress"), ("Results", "Step 4 · Results") })
+        {
+            await tabs.Filter(new() { HasText = tab }).ClickAsync();
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync(heading, new() { Timeout = 40_000 });
+            await Assertions.Expect(tabs.Filter(new() { HasText = tab })).ToHaveAttributeAsync("aria-current", "page");
+            await Assertions.Expect(page.Locator("nav.global-views")).ToHaveCountAsync(0);
+        }
+
+        // The 3D viewer belongs to Results; Brain store is one page whose old URLs open its views.
+        await page.GotoAsync($"{BaseUrl}/global/unite/live", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page.Locator("nav.global-tabs a.global-tab.is-active")).ToHaveTextAsync("Results", new() { Timeout = 40_000 });
         await page.GotoAsync($"{BaseUrl}/global/vault", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global/brains']")).ToHaveAttributeAsync("aria-current", "page", new() { Timeout = 40_000 });
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Brains");
+    }
+
+    // Step 4 · Results with the API stood in for: a Complete version in the brain store offers Watch in 3D, its 10
+    // environments and Export to repo (only the UNITE consumer repos); exporting sends just the repo name, and a candidate
+    // says "Mark Complete first". Nothing reaches the real export endpoint, so nothing is fetched on this machine.
+    private async Task Results_ShowTheTraining_AndExportSendsOnlyTheRepoName(string label, int width, int height, bool isMobile)
+    {
+        var page = await NewPageAsync(Helper.Connected, width, height, isMobile);
+        var sha = new string('a', 64);
+        var other = new string('b', 64);
+        var body = JsonSerializer.Serialize(new
+        {
+            generated = DateTimeOffset.UtcNow,
+            canComplete = true,
+            canExport = true,
+            targets = new[]
+            {
+                new { repo = "PoBoxUnreal", folder = "data/models" }, new { repo = "PoRaceUnreal", folder = "data/models" },
+                new { repo = "PoSlapUnreal", folder = "data/models" }, new { repo = "PoRobotTrain", folder = "logs/unite" },
+            },
+            results = new object[]
+            {
+                new
+                {
+                    behaviourId = "r1_walk", behaviourTitle = "Walk", creature = "unitree_r1_a5", skill = "walk", behaviourStatus = "complete",
+                    version = 1, brainName = "r1_walk_v1", inStore = true, requirements = "Walk.", finishedAt = DateTimeOffset.UtcNow.AddHours(-3),
+                    durationMinutes = 150.0, finalReturn = 812.4, fallsPerMinute = 0.4, episodeSeconds = 14.6, curve = StubCurve,
+                    result = new
+                    {
+                        policySha256 = sha, runId = "r1_walk_a", target = "cloud", tier = "release", portable = true, envSteps = 10_000_000,
+                        meetsContract = true, corners = new Dictionary<string, bool> { ["nominal"] = true, ["push"] = true, ["slope"] = false },
+                        checks = Array.Empty<object>(),
+                    },
+                },
+                new
+                {
+                    behaviourId = "r1_stand", behaviourTitle = "Stand", creature = "unitree_r1_a5", skill = "stand", behaviourStatus = "in-progress",
+                    inStore = false, requirements = "Stand.", finishedAt = DateTimeOffset.UtcNow.AddHours(-1), canMarkComplete = true, curve = Array.Empty<double>(),
+                    result = new
+                    {
+                        policySha256 = other, runId = "r1_stand_b", target = "laptop", tier = "release", envSteps = 10_000_000, meetsContract = true,
+                        corners = new Dictionary<string, bool>(), checks = Array.Empty<object>(),
+                    },
+                },
+            },
+        });
+        await page.RouteAsync("**/api/global/results", route => route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = body }));
+        await page.RouteAsync("**/api/global/brains/*/export-to-repo", async route =>
+        {
+            _actions.Add(JsonDocument.Parse(route.Request.PostData ?? "{}").RootElement.Clone());
+            _tokens.Add(route.Request.Url);
+            await route.FulfillAsync(new()
+            {
+                Status = 200,
+                ContentType = "application/json",
+                Body = "{\"ok\":true,\"mode\":\"export-to-repo\",\"output\":\"FETCHED r1_walk_v1 (release)\"}",
+            });
+        });
+
+        await page.GotoAsync($"{BaseUrl}/global/results", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Step 4 · Results", new() { Timeout = 40_000 });
+        var items = page.Locator("li.results-item");
+        await Assertions.Expect(items).ToHaveCountAsync(2);
+
+        var version = items.Filter(new() { HasText = "Walk" });
+        await Assertions.Expect(version.Locator("svg.results-curve")).ToHaveAttributeAsync("aria-label", new System.Text.RegularExpressions.Regex("from 10.0 to 812.4"));
+        await Assertions.Expect(version.Locator(".results-facts")).ToContainTextAsync("2.5 h");
+        await Assertions.Expect(version.Locator(".corner-grid a")).ToHaveCountAsync(3);
+        await Assertions.Expect(version.GetByRole(AriaRole.Link, new() { Name = "Watch r1_walk_v1 in 3D" }))
+            .ToHaveAttributeAsync("href", $"/global/unite/live?behaviour=r1_walk&candidate={sha[..16]}");
+        await Assertions.Expect(items.Filter(new() { HasText = "Stand" })).ToContainTextAsync("Mark Complete first");
+        await Assertions.Expect(page.Locator(".results-foot")).ToContainTextAsync("only copies files");
+
+        var export = version.GetByRole(AriaRole.Button, new() { Name = "Export r1_walk_v1 to the chosen repo" });
+        await Assertions.Expect(export).ToBeDisabledAsync();
+        await RadzenUi.PickAsync(page, version.Locator(".results-target"), "PoRobotTrain");
+        await Assertions.Expect(export).ToBeEnabledAsync();
+        await export.ClickAsync();
+        await Assertions.Expect(version.Locator("pre.global-output")).ToContainTextAsync("FETCHED r1_walk_v1", new() { Timeout = 20_000 });
+
+        _actions.Should().ContainSingle();
+        _actions[0].EnumerateObject().Select(p => p.Name).Should().Equal("repo");
+        _actions[0].GetProperty("repo").GetString().Should().Be("PoRobotTrain");
+        _tokens.Single().Should().EndWith("/api/global/brains/r1_walk_v1/export-to-repo");
+
+        var overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
+        overflow.Should().BeLessThanOrEqualTo(1, $"Results must not scroll sideways at {label}");
+        await CaptureAsync(page, $"global-results-{label}.png");
     }
 
     private async Task Queue_Connected_LaunchSendsIdsAndHours_NeverACommand()
@@ -302,6 +402,12 @@ public class GlobalUiTests : IAsyncLifetime
         _actions.Clear();
         _tokens.Clear();
         await Step.RunAsync("Fleet_Connected_RowButtonsNameTheRepo", () => Fleet_Connected_RowButtonsNameTheRepo());
+        _actions.Clear();
+        _tokens.Clear();
+        await Step.RunAsync("Results_ShowTheTraining_AndExportSendsOnlyTheRepoName", () => Results_ShowTheTraining_AndExportSendsOnlyTheRepoName("desktop", 1440, 1000, false));
+        _actions.Clear();
+        _tokens.Clear();
+        await Step.RunAsync("Results_ShowTheTraining_AndExportSendsOnlyTheRepoName", () => Results_ShowTheTraining_AndExportSendsOnlyTheRepoName("mobile", 390, 844, true));
     }
 
     [LiveAppFact]

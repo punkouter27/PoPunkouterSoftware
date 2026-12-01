@@ -572,6 +572,50 @@ a.global-card { color: inherit; text-decoration: none; transition: border-color 
 a.global-card:hover { border-color: var(--po-accent); box-shadow: 0 2px 10px rgb(0 0 0 / 8%); }
 a.global-card h3 { color: var(--po-accent); }
 
+/* A finished brain (Train drawer and Results): its tone, its 10 environments (each a link into the 3D viewer) and its
+   contract checks. */
+.candidate[data-tone="good"] { border-left-color: var(--po-success); }
+.candidate[data-tone="warn"] { border-left-color: var(--po-warning); }
+.corner-grid { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.corner { font-size: 0.8em; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--po-border); }
+.corner.held { border-color: var(--po-success); }
+.corner.fell { border-color: var(--po-danger); color: var(--po-danger); }
+.contract-checks { list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.85em; }
+.contract-checks li { overflow-wrap: anywhere; }
+.contract-checks li.fail { color: var(--po-danger); }
+.contract-checks li.at-complete { color: var(--po-text-muted, inherit); }
+
+/* Step 1 · Discover (/global/discover) */
+.discover-model { margin-bottom: var(--po-space-3); }
+.discover-counts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.discover-group { margin: var(--po-space-3) 0 var(--po-space-2); font-size: var(--po-text-md); }
+.discover-item[data-tone="good"] { border-left-color: var(--po-success); }
+.discover-item[data-tone="info"] { border-left-color: var(--po-info); }
+.discover-item[data-tone="muted"] { border-left-color: var(--po-border); }
+.discover-row, .results-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.discover-actions { margin-left: auto; display: inline-flex; gap: 6px; }
+.discover-others { margin-top: var(--po-space-4); }
+.discover-others > summary { cursor: pointer; font-weight: 600; margin-bottom: var(--po-space-2); }
+
+/* Step 4 · Results (/global/results) */
+.results-select { flex: 0 1 240px; min-width: 0; }
+.results-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.results-item[data-tone="good"] { border-left-color: var(--po-success); }
+.results-item[data-tone="info"] { border-left-color: var(--po-info); }
+.results-item[data-tone="warn"] { border-left-color: var(--po-warning); }
+.results-item .meta { overflow-wrap: anywhere; }
+.results-training { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.results-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
+.results-facts > div { display: flex; flex-direction: column; min-width: 0; }
+.results-facts dt { font-size: var(--po-text-xs); color: var(--po-text-muted); }
+.results-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.results-curve { width: 160px; max-width: 100%; height: 40px; color: var(--po-accent); flex: 0 1 auto; }
+.results-item .behaviour-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.results-export { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.results-target { flex: 0 1 200px; min-width: 0; }
+.results-checks > summary { cursor: pointer; font-size: var(--po-text-sm); }
+.results-foot { margin-top: var(--po-space-4); overflow-wrap: anywhere; }
+
 /* Phones: the tabs and the view chips are one row each that scrolls sideways inside itself, instead of
    wrapping "Reference" or a lone chip onto a second line (UX review 2026-12-01). */
 @media (max-width: 520px) {

@@ -1,0 +1,22 @@
+<mujoco model="pobox_train_terrain">
+  <!-- Training scene: the Unitree R1 A5 (UNITE creature, R3 mount snippet) on a heightfield host floor.
+       PoPunkouterSoftware/docs/unite/tasks/poboxunreal/env.py rewrites the heightfield every episode (roughness up to 3 cm, planar slope up to 8 deg,
+       read from training-envelope.json). 20 m x 20 m at 0.1 m spacing; elevation range 4.2 m covers an 8 deg
+       plane across the diagonal (2 x 14.1 m x tan 8 deg = 3.97 m). The host floor has priority 2 / condim 3 (beats the creature's 1 / 6).
+       The option block is the contract's physics.option (PoBoxUnreal tests/test_world.py checked it before the move). -->
+  <compiler angle="radian" autolimits="true"/>
+  <include file="../../../creatures/unitree_r1_a5/creature.xml"/>
+  <option timestep="0.005" integrator="implicitfast" cone="pyramidal" solver="Newton" jacobian="auto"
+          iterations="10" ls_iterations="20" impratio="1" tolerance="1e-8" gravity="0 0 -9.81"/>
+  <asset>
+    <hfield name="terrain" nrow="201" ncol="201" size="10 10 4.2 0.1"/>
+  </asset>
+  <keyframe>
+    <!-- UNITE's own stand keyframe (creatures/unitree_r1_a5/scene.xml); env.py lifts it onto the terrain -->
+    <key name="home" qpos="0 0 0.7332 1 0 0 0 -0.1 0 0 0.3 -0.2 0 -0.1 0 0 0.3 -0.2 0 0 0 0.35 0.18 0 0.87 0 0.35 -0.18 0 0.87 0 0 0"/>
+  </keyframe>
+  <worldbody>
+    <geom name="floor" type="hfield" hfield="terrain" priority="2" condim="3" friction="0.8 0.005 0.0001"
+          solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2" contype="1" conaffinity="1"/>
+  </worldbody>
+</mujoco>

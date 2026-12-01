@@ -61,6 +61,36 @@ public static class BehaviourProgress
         return first is null || last is null ? null : (first, last);
     }
 
+    /// <summary>The Results page's small curve has at most this many points.</summary>
+    public const int CurvePoints = 48;
+
+    /// <summary>
+    /// Mean return over training, down-sampled to at most <paramref name="points"/> evenly spaced rows (the last row always
+    /// kept), rounded to 2 decimals; empty when the log has no <c>mean_return</c> column yet.
+    /// </summary>
+    public static List<double> Curve(string? log, int points = CurvePoints)
+    {
+        if (string.IsNullOrWhiteSpace(log) || points < 2)
+            return [];
+
+        var lines = log.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (lines.Length < 2)
+            return [];
+
+        var header = lines[0].Split(',');
+        var values = lines.Skip(1)
+            .Select(l => Parse(header, l))
+            .Where(r => r is not null && r.ContainsKey("mean_return"))
+            .Select(r => r!["mean_return"])
+            .Where(double.IsFinite)
+            .ToList();
+        if (values.Count <= points)
+            return [.. values.Select(v => Math.Round(v, 2))];
+
+        var step = (values.Count - 1) / (double)(points - 1);
+        return [.. Enumerable.Range(0, points).Select(i => Math.Round(values[(int)Math.Round(i * step)], 2))];
+    }
+
     private static Dictionary<string, double>? Parse(string[] header, string line)
     {
         var cells = line.Split(',');

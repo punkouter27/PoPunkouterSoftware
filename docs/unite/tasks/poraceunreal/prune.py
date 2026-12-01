@@ -8,7 +8,7 @@ Candidates, each with its reason and size:
                         24 h, or is named in queue*.txt (a queue will resume it).
   Build/<player>        (in the app) all but the newest --keep-builds player folders (Build/PoRace is always kept).
   Logs/*                (in the app) files older than --log-days.
-Never touches the app's data/final, Assets/Policies or anything tracked by git. Prints the MB it reclaims (or would).
+Never touches final/ (the graduated checkpoints), Assets/Policies or anything tracked by git. Prints the MB it reclaims (or would).
 """
 
 import argparse

@@ -38,12 +38,12 @@ root is the workspace sibling `../../../../../PoRaceUnreal`; set `PORACE_ROOT=<p
 
 - `data/assets/` holds the creature and scene MJCF: `go2/`, `matt/`, `grandma/`, `g1/`, `stroller/` and `tracks/`.
 - `data/reward_config.json`, `data/characters/` and `data/models/brains/` (the shipped brains).
-- `data/final/` holds the graduated `params.pkl` checkpoints (LFS) that fine-tuning restores from.
+- `final/` (this folder) holds the graduated `params.pkl` checkpoints that fine-tuning restores from.
 - `docs/parity/` holds the reference recordings. `Assets/` is the old Unity export target.
 
 The Docker launchers (`launch.sh`, `run.ps1`, `cpu.sh`, the gate scripts) mount this folder at `/work` and the app at
 `/app` with `PORACE_ROOT=/app` (see `app_mount.sh`). Inside the container, restore from
-`--restore_params /app/data/final/<name>_params.pkl`.
+`--restore_params /work/final/<name>_params.pkl`.
 
 ## How to run
 
@@ -72,7 +72,7 @@ The trainer runs on MuJoCo 3.15.0 (`pyproject.toml`). The app's runtime checks r
   (plain MLP, no normalisation in the graph), `../../tools/verify_policy.py --check --write --require-card`, the
   10-corner eval, and then publishing to the shared brain store with `../../tools/brains.py`. After that, the brain is
   placed in `PoRaceUnreal/data/models/brains/` and its card in `data/characters/` points to it. A graduated checkpoint
-  that later runs should restore from goes to `PoRaceUnreal/data/final/` (LFS).
+  that later runs should restore from goes to `final/` here.
 
 ## What stayed in the app
 

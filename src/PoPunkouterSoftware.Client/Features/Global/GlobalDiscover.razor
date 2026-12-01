@@ -1,0 +1,172 @@
+@page "/global/discover"
+@attribute [Authorize]
+@rendermode WasmRenderModes.Interactive
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+@* Step 1 · Discover (owner, 2026-12-01): the robot models and the behaviours they can learn or already have, so the
+   rest of the flow (Train, Progress, Results) starts from a model and a behaviour. The owner owns a physical Unitree R1,
+   so it leads; the other UNITE models are folded below. The models come from the UNITE catalogue (unite.json, as on
+   /global/unite), the behaviours from the behaviour table (as on Train). Rules, adoption and documents stay on
+   /global/unite (More › UNITE reference). *@
+<GlobalPageShell Title="Discover">
+    <Header>
+        <div>
+            <h1>Step 1 · Discover</h1>
+            <p class="app-note">The robot models and the behaviours they can learn. Pick one to train.</p>
+        </div>
+    </Header>
+    <ChildContent>
+
+    @if (_loading)
+    {
+        <LoadingSkeleton Variant="cards" TileCount="3" AriaLabel="Loading the robot models and behaviours" />
+    }
+    else if (_error is not null)
+    {
+        <ErrorRetryBanner Title="The robot models could not be loaded" Message="@_error" OnRetry="LoadAsync" />
+    }
+    else
+    {
+        <section aria-labelledby="discover-model">
+            <h2 id="discover-model">Model</h2>
+            @if (Main is { } r1)
+            {
+                <article class="global-tile discover-model" aria-label="@($"Robot model {r1.Id}")">
+                    <h3>Unitree R1 <span class="global-mono global-note">@r1.Id</span></h3>
+                    <span class="v">@r1.Kind · @r1.Joints joints · @(r1.Obs ?? 0) inputs → @(r1.Action ?? 0) outputs</span>
+                    <span class="n">
+                        <SeverityBadge Tone="@(r1.Hardware ? StatusTone.Good : StatusTone.Muted)" Text="@(r1.Hardware ? "matches the physical robot" : "sim only")" />
+                        <span class="global-note">@r1.RolesMapped of @r1.RolesTotal roles mapped · @r1.Meshes mesh files</span>
+                    </span>
+                    <span class="n discover-counts">
+                        <span><strong>@Count(BehaviourStatuses.Complete)</strong> learned</span>
+                        <span><strong>@Count(BehaviourStatuses.InProgress)</strong> learning</span>
+                        <span><strong>@Count(BehaviourStatuses.NotTrained)</strong> to learn</span>
+                    </span>
+                </article>
+            }
+            else
+            {
+                <p class="global-note">The Unitree R1 (<code>@UniteR1</code>) is not in the UNITE catalogue yet.</p>
+            }
+        </section>
+
+        <section aria-labelledby="discover-behaviours">
+            <h2 id="discover-behaviours">Behaviours</h2>
+            @if (_behaviours is null || _behaviours.Behaviours.Count == 0)
+            {
+                <EmptyState>No behaviours yet. Add one on <a href="/global/behaviours">Train</a>.</EmptyState>
+            }
+            else
+            {
+                @foreach (var status in BehaviourStatuses.All)
+                {
+                    var group = _behaviours.Behaviours.Where(b => b.Status == status).OrderByDescending(b => b.Importance).ToList();
+                    if (group.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    <h3 class="discover-group" id="@($"discover-{status}")">@GroupLabel(status) <span class="global-count">@group.Count</span></h3>
+                    <ul class="global-list discover-list" aria-labelledby="@($"discover-{status}")">
+                        @foreach (var b in group)
+                        {
+                            <li class="global-item discover-item" data-tone="@GlobalBrainStore.BehaviourTone(b.Status).Slug()">
+                                <div class="discover-row">
+                                    <strong>@b.Title</strong>
+                                    @if (b.LatestVersion is { } v)
+                                    {
+                                        <span class="global-tag">v@v</span>
+                                    }
+                                    <span class="global-note">importance @b.Importance/10</span>
+                                    <span class="discover-actions">
+                                        @if (b.Status != BehaviourStatuses.NotTrained)
+                                        {
+                                            <a class="po-link-btn small" href="@($"/global/results?behaviour={Uri.EscapeDataString(b.Id)}")"
+                                               aria-label="@($"Results for {b.Title}")">Results</a>
+                                        }
+                                        <a class="po-link-btn small" href="@($"/global/behaviours?train={Uri.EscapeDataString(b.Id)}")"
+                                           aria-label="@($"Train {b.Title}")">Train</a>
+                                    </span>
+                                </div>
+                                @if (b.Requirements.Length > 0)
+                                {
+                                    <div class="text"><strong>Must:</strong> @b.Requirements</div>
+                                }
+                                else if (b.Description.Length > 0)
+                                {
+                                    <div class="text">@GlobalFormat.Shorten(b.Description, 200)</div>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+        </section>
+
+        @if (Others.Count > 0)
+        {
+            <details class="discover-others">
+                <summary>Other UNITE models (@Others.Count)</summary>
+                <div class="global-grid">
+                    @foreach (var creature in Others)
+                    {
+                        <article class="global-tile">
+                            <h3>@creature.Id</h3>
+                            <span class="v">@creature.Kind · @creature.Joints joints</span>
+                            <span class="n">@creature.RolesMapped of @creature.RolesTotal roles mapped · @(creature.Hardware ? "hardware twin" : "sim only")</span>
+                        </article>
+                    }
+                </div>
+                <p class="global-note">The rules, adoption by repo and documents are on <a href="/global/unite">UNITE reference</a>.</p>
+            </details>
+        }
+    }
+    </ChildContent>
+</GlobalPageShell>
+
+@code {
+    private const string UniteR1 = "unitree_r1_a5";
+
+    private GlobalUniteDto? _unite;
+    private UniteBehaviourListDto? _behaviours;
+    private bool _loading = true;
+    private string? _error;
+
+    private GlobalCreatureDto? Main => _unite?.Creatures.FirstOrDefault(c => c.Id == UniteR1);
+
+    private List<GlobalCreatureDto> Others => _unite?.Creatures.Where(c => c.Id != UniteR1).ToList() ?? [];
+
+    private int Count(string status) => _behaviours?.Behaviours.Count(b => b.Status == status) ?? 0;
+
+    private static string GroupLabel(string status) => status switch
+    {
+        BehaviourStatuses.Complete => "Learned",
+        BehaviourStatuses.InProgress => "Learning",
+        _ => "Can learn",
+    };
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var behaviours = Api.GetGlobalBehavioursAsync(cts.Token);
+            _unite = await Api.GetGlobalUniteAsync(cts.Token);
+            _behaviours = await behaviours;
+        }
+        catch (Exception ex)
+        {
+            _error = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}
