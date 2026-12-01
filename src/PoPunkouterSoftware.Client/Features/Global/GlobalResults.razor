@@ -128,7 +128,7 @@
                         }
 
                         <div class="behaviour-actions results-actions">
-                            <a class="po-link-btn small" href="@WatchUrl(r, null)" aria-label="@($"Watch {r.BrainName ?? r.BehaviourTitle} in 3D")">Watch in 3D</a>
+                            <a class="po-link-btn small" href="@WatchUrl(r, null)" aria-label="@($"Watch in 3D: {r.BrainName ?? r.BehaviourTitle}")">Watch in 3D</a>
                             @if (r.ReportPath is { } report)
                             {
                                 <a class="po-link-btn small" href="@($"/global/reports?report={Uri.EscapeDataString(Path.GetFileNameWithoutExtension(report))}")">Run report</a>

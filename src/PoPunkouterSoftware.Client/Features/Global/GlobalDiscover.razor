@@ -64,7 +64,7 @@
                             </span>
                             <span class="discover-actions">
                                 <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.BehaviourPath, m.Id, null)"
-                                   aria-label="@($"Pick {UniteStepper.ModelName(m.Id)}")">@(picked ? "Picked: its behaviours ›" : "Pick this model ›")</a>
+                                   aria-label="@($"{(picked ? "Picked: its behaviours" : "Pick this model")}: {UniteStepper.ModelName(m.Id)}")">@(picked ? "Picked: its behaviours ›" : "Pick this model ›")</a>
                             </span>
                         </article>
                     }

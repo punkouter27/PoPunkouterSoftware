@@ -209,7 +209,7 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(version.Locator("svg.results-curve")).ToHaveAttributeAsync("aria-label", new System.Text.RegularExpressions.Regex("from 10.0 to 812.4"));
         await Assertions.Expect(version.Locator(".results-facts")).ToContainTextAsync("2.5 h");
         await Assertions.Expect(version.Locator(".corner-grid a")).ToHaveCountAsync(3);
-        await Assertions.Expect(version.GetByRole(AriaRole.Link, new() { Name = "Watch r1_walk_v1 in 3D" }))
+        await Assertions.Expect(version.GetByRole(AriaRole.Link, new() { Name = "Watch in 3D: r1_walk_v1" }))
             .ToHaveAttributeAsync("href", $"/global/unite/live?behaviour=r1_walk&candidate={sha[..16]}");
         await Assertions.Expect(items.Filter(new() { HasText = "Stand" }).GetByRole(AriaRole.Button, new() { NameRegex = new("^Mark Stand ") })).ToBeVisibleAsync();
         await Assertions.Expect(version.GetByRole(AriaRole.Link, new() { Name = "Export r1_walk_v1 to repos" }))

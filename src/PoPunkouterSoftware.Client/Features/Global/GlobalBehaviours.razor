@@ -109,7 +109,7 @@
                                 <span class="global-note">importance @b.Importance/10</span>
                                 <span class="behaviours-buttons">
                                     <a class="po-link-btn small behaviours-pick" href="@UniteStepper.Href(UniteStepper.StartPath, CreatureOf(b), b.Id)"
-                                       aria-label="@($"Pick {b.Title} to train")">Pick ›</a>
+                                       aria-label="@($"Pick: {b.Title}")">Pick ›</a>
                                     <RadzenButton Text="Edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => OpenAsync(b))"
                                                   Disabled="@(!_data.Saved)" aria-label="@($"Edit {b.Title}")" class="behaviours-edit" />
                                 </span>
