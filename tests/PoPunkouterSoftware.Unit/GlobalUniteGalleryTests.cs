@@ -91,6 +91,28 @@ public sealed class GlobalUniteGalleryTests
         }
     }
 
+    private static void EveryCornerStrip_CoversTheTenEvalCorners()
+    {
+        var gallery = new GlobalDataStore(GlobalDir()).LoadUniteGallery();
+        var corners = gallery.Corners.Keys.ToList();
+        corners.Should().HaveCount(10);
+        foreach (var brain in gallery.Creatures.SelectMany(c => c.Brains).Where(b => b.Corners is not null))
+        {
+            brain.Corners!.Keys.Should().BeEquivalentTo(corners, $"{brain.Name} is scored on every corner");
+            brain.CornersSource.Should().BeOneOf("card", "unite_eval");
+        }
+    }
+
+    private static void ABrainForAnEarlierBody_IsNotFilmedOnThisOne()
+    {
+        var gallery = new GlobalDataStore(GlobalDir()).LoadUniteGallery();
+        foreach (var brain in gallery.Creatures.SelectMany(c => c.Brains).Where(b => b.Problem is not null))
+        {
+            brain.Gif.Should().BeNull($"{brain.Name}: {brain.Problem}");
+            brain.Ref.Should().BeNull($"{brain.Name}: {brain.Problem}");
+        }
+    }
+
     private static void BlobName_OnlyResolvesPlainFilesInABrainFolder(string? folder, string? file, string? expected)
     {
         UniteBrainStore.BlobName(folder, file).Should().Be(expected);
@@ -119,6 +141,8 @@ public sealed class GlobalUniteGalleryTests
     {
         Gallery_StaysInItsBudget();
         EveryReference_BelongsToItsBrain();
+        EveryCornerStrip_CoversTheTenEvalCorners();
+        ABrainForAnEarlierBody_IsNotFilmedOnThisOne();
     }
 
     [Fact]

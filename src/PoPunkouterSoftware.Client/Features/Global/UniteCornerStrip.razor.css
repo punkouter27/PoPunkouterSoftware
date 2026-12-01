@@ -1,0 +1,42 @@
+.ucs {
+    display: flex;
+    flex-direction: column;
+    gap: var(--po-space-1);
+}
+
+.ucs-sum {
+    font-size: var(--po-text-sm);
+}
+
+.ucs-src {
+    color: var(--po-text-muted);
+    font-size: var(--po-text-xs);
+}
+
+.ucs-cells {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 3px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ucs-cell {
+    padding: 2px 0;
+    border-radius: var(--po-radius-sm);
+    text-align: center;
+    font-size: var(--po-text-xs);
+    color: var(--po-text);
+    cursor: default;
+}
+
+.ucs-cell.is-pass {
+    background: var(--po-success-soft);
+    box-shadow: inset 0 0 0 1px var(--po-success);
+}
+
+.ucs-cell.is-fail {
+    background: var(--po-danger-soft);
+    box-shadow: inset 0 0 0 1px var(--po-danger);
+}

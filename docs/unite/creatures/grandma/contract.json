@@ -3,12 +3,12 @@
   "name": "grandma",
   "creature": "grandma",
   "kind": "humanoid",
-  "notes": "",
+  "notes": "Derived from PoRaceUnreal/training/grandma/assets/grandma_porace.xml by PoBasketball's sim/tools/build_grandma_unite.py (2026-11-30): level soles, a balanced home pose (CoM 5.3 cm ahead of the ankles, was 13.5) and ankle kp 50 -> 100, so ankle authority is 3.8x the static need (was 0.8x: no brain could stand her). PoRaceUnreal's own file and legacy brains are untouched.",
   "generated": {
     "tool": "pocontract",
     "tool_version": "0.2.0",
-    "source": "PoRaceUnreal/training/grandma/assets/grandma_porace.xml",
-    "written_at": "2026-11-28T19:10:25Z"
+    "source": "PoBasketball/sim/assets/grandma_unite.xml",
+    "written_at": "2026-11-30T23:19:46Z"
   },
   "physics": {
     "mujoco": "4.0.0",
@@ -105,7 +105,7 @@
           -1.6,
           0.35
         ],
-        "default": 0.0,
+        "default": -0.3,
         "kp": 189.0,
         "kd": null,
         "effort": 125.0,
@@ -174,7 +174,7 @@
           0.0,
           2.2
         ],
-        "default": 0.0,
+        "default": 0.25,
         "kp": 189.0,
         "kd": null,
         "effort": 125.0,
@@ -197,11 +197,11 @@
           -0.6,
           0.8
         ],
-        "default": 0.0,
-        "kp": 50.0,
+        "default": 0.05,
+        "kp": 100.0,
         "kd": null,
         "effort": 90.0,
-        "action_scale": 0.45,
+        "action_scale": 0.225,
         "actuator": "left_ankle_pitch_joint",
         "gear": 1.0,
         "motor_slot": null,
@@ -221,10 +221,10 @@
           0.35
         ],
         "default": 0.0,
-        "kp": 50.0,
+        "kp": 100.0,
         "kd": null,
         "effort": 30.0,
-        "action_scale": 0.15,
+        "action_scale": 0.075,
         "actuator": "left_ankle_roll_joint",
         "gear": 1.0,
         "motor_slot": null,
@@ -243,7 +243,7 @@
           -1.6,
           0.35
         ],
-        "default": 0.0,
+        "default": -0.3,
         "kp": 189.0,
         "kd": null,
         "effort": 125.0,
@@ -312,7 +312,7 @@
           0.0,
           2.2
         ],
-        "default": 0.0,
+        "default": 0.25,
         "kp": 189.0,
         "kd": null,
         "effort": 125.0,
@@ -335,11 +335,11 @@
           -0.6,
           0.8
         ],
-        "default": 0.0,
-        "kp": 50.0,
+        "default": 0.05,
+        "kp": 100.0,
         "kd": null,
         "effort": 90.0,
-        "action_scale": 0.45,
+        "action_scale": 0.225,
         "actuator": "right_ankle_pitch_joint",
         "gear": 1.0,
         "motor_slot": null,
@@ -359,10 +359,10 @@
           0.35
         ],
         "default": 0.0,
-        "kp": 50.0,
+        "kp": 100.0,
         "kd": null,
         "effort": 30.0,
-        "action_scale": 0.15,
+        "action_scale": 0.075,
         "actuator": "right_ankle_roll_joint",
         "gear": 1.0,
         "motor_slot": null,
@@ -1538,7 +1538,7 @@
       "left_ankle_pitch_joint": {
         "joint": "left_ankle_pitch_joint",
         "gainprm": [
-          50.0,
+          100.0,
           0.0,
           0.0,
           0.0,
@@ -1551,7 +1551,7 @@
         ],
         "biasprm": [
           0.0,
-          -50.0,
+          -100.0,
           0.0,
           0.0,
           0.0,
@@ -1581,7 +1581,7 @@
       "left_ankle_roll_joint": {
         "joint": "left_ankle_roll_joint",
         "gainprm": [
-          50.0,
+          100.0,
           0.0,
           0.0,
           0.0,
@@ -1594,7 +1594,7 @@
         ],
         "biasprm": [
           0.0,
-          -50.0,
+          -100.0,
           0.0,
           0.0,
           0.0,
@@ -1796,7 +1796,7 @@
       "right_ankle_pitch_joint": {
         "joint": "right_ankle_pitch_joint",
         "gainprm": [
-          50.0,
+          100.0,
           0.0,
           0.0,
           0.0,
@@ -1809,7 +1809,7 @@
         ],
         "biasprm": [
           0.0,
-          -50.0,
+          -100.0,
           0.0,
           0.0,
           0.0,
@@ -1839,7 +1839,7 @@
       "right_ankle_roll_joint": {
         "joint": "right_ankle_roll_joint",
         "gainprm": [
-          50.0,
+          100.0,
           0.0,
           0.0,
           0.0,
@@ -1852,7 +1852,7 @@
         ],
         "biasprm": [
           0.0,
-          -50.0,
+          -100.0,
           0.0,
           0.0,
           0.0,
@@ -2787,7 +2787,7 @@
     "soft_limit_factor": 0.9
   },
   "hashes": {
-    "morphology_sha256": "f521052103079f683dac63e9c099d4e46f52cafdb115e6a7bab7af7721a30ae9",
+    "morphology_sha256": "852422c1a012661cf63d6443df99f2613e0268b26754fa50bc331c147e4a339e",
     "interface_sha256": "94377ebae772ff6ce29d36bfbd90a71c86ffaba5cbc88a2639ac0bf3332650e9",
     "physics_sha256": "91b9788c5632c4f7526129e398af675674e4bf197bca962e7d3bbc4cb4c09a47",
     "interface_sha256_16": "94377ebae772ff6c"

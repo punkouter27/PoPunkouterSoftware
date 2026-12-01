@@ -80,6 +80,40 @@ def _fetch(py: str, brain: dict) -> Path | None:
     return cached()
 
 
+def _corner_summary(corners: dict) -> dict:
+    """The certified per-corner result, trimmed to what the gallery strip shows."""
+    return {
+        name: {
+            "pass": bool(r.get("pass")),
+            "fallsPerMin": r.get("falls_per_min"),
+            "linVelErr": r.get("lin_vel_err_mps"),
+            "peakTorqueFrac": r.get("peak_torque_frac"),
+            "limitHitsPerMin": r.get("joint_limit_hits_per_min"),
+        }
+        for name, r in corners.items()
+    }
+
+
+def _corner_results(py: str, brain: dict, creature: str, onnx: Path) -> tuple[dict | None, str | None]:
+    """The brain's 10-corner eval (R40): its own training card when it has one, else unite_eval run here once."""
+    for card in sorted(onnx.parent.glob("*.training.json")):
+        corners = json.loads(card.read_text(encoding="utf-8")).get("eval", {}).get("corners")
+        if corners:
+            return _corner_summary(corners), "card"
+    mode = "stand" if brain.get("skill") in (None, "stand") else "walk"
+    code = ("import json, sys; from pathlib import Path; import unite_eval as E; "
+            f"r = E.evaluate_policy(Path(sys.argv[1]), sys.argv[2], episodes=20, command_mode='{mode}'); "
+            "print('EVAL ' + json.dumps(r))")
+    r = _run(py, "-c", code, str(onnx), creature)
+    line = next((ln for ln in (r.stdout or "").splitlines() if ln.startswith("EVAL ")), None)
+    if r.returncode != 0 or line is None:
+        print(f"  {brain['name']}: eval failed ({(r.stderr or r.stdout).strip()[-200:]})")
+        return None, None
+    result = json.loads(line[5:])
+    corners = result.get("corners", result)  # evaluate_policy returns the corner map itself; a card nests it
+    return _corner_summary(corners), "unite_eval"
+
+
 def _contract(creature: str) -> dict:
     return json.loads((UNITE / "creatures" / creature / "contract.json").read_text(encoding="utf-8"))
 
@@ -138,6 +172,7 @@ def main() -> int:
                 "name": b["name"], "app": b.get("app"), "skill": b.get("skill"), "status": b.get("status"),
                 "portable": bool(b.get("portable")), "published": b.get("published"),
                 "policySha256": sha, "gif": None, "ref": None, "fellAtSeconds": None, "problem": None,
+                "corners": None, "cornersSource": None,
                 # where the owner-only /api/global/unite/brains/{sha} endpoint streams the brain from
                 "blob": b.get("blob"),
                 "onnxFile": next((f for f in b.get("files", []) if f.endswith(".onnx")), None),
@@ -145,6 +180,9 @@ def main() -> int:
             }
             if b.get("interface_sha256_16") != c["hashes"]["interface_sha256"][:16]:
                 entry["problem"] = "interface hash does not match the contract; not rendered"
+            elif b.get("morphology_sha256_16") not in (None, c["hashes"]["morphology_sha256"][:16]):
+                # trained on an earlier version of this body: loaders refuse it (R14), so it is not filmed on this one
+                entry["problem"] = "trained on an earlier version of this body; kept as evidence, not rendered"
             elif a.force or not (bgif.is_file() and bref.is_file()):
                 onnx = _fetch(py, b)
                 if onnx is None:
@@ -157,6 +195,16 @@ def main() -> int:
                     if r.returncode != 0:
                         entry["problem"] = "render failed: " + (r.stderr or r.stdout).strip()[-200:]
                     print(f"  {b['name']}:", (r.stdout or r.stderr).strip().splitlines()[-1:])
+            # the certified 10-corner eval, kept by hash: a stored brain never changes
+            old_entry = next((e for e in old_creatures.get(cid, {}).get("brains", [])
+                              if e.get("policySha256") == sha and e.get("corners")), None)
+            if old_entry and not a.force:
+                entry["corners"], entry["cornersSource"] = old_entry["corners"], old_entry.get("cornersSource")
+            elif entry["problem"] is None and (onnx := _fetch(py, b)) is not None:
+                entry["corners"], entry["cornersSource"] = _corner_results(py, b, cid, onnx)
+            if entry["problem"] is not None:
+                for stale in (bgif, bref):  # a brain that no longer fits its body keeps no GIF or reference
+                    stale.unlink(missing_ok=True)
             if bgif.is_file() and bref.is_file():
                 ref = json.loads(bref.read_text(encoding="utf-8"))
                 entry["gif"] = f"{cid}/{sha16}.gif"

@@ -416,10 +416,47 @@ counts), and readiness suggests a stage from the crawl unless `config/readiness.
 - **Test conditions.** The live page's panel (`UniteConditionsPanel`, `UniteConditions`) offers the 10 eval
   corners from `training-envelope.json` (shipped in `gallery.json`) and a slider per knob; the worker applies them
   in `UniteSim.setConditions` exactly as `unite_eval._apply_corner` does (slope = tilted gravity, rough = reset
-  drop, push every 5 s, min-std sensor noise + gyro bias). The parity check always runs at nominal.
+  drop, push every 5 s, min-std sensor noise + gyro bias). The parity check always runs at nominal. A slope is
+  drawn by turning the page's `world` group until that tilted gravity points down, so the floor looks sloped.
+- **Corner strip.** Each brain in the gallery carries its certified 10-corner eval (R40): from its own training
+  card, or `unite_eval.evaluate_policy` (20 episodes) run once by the bake when it has none; kept by hash in
+  `gallery.json` and drawn by `UniteCornerStrip` (green pass, red fail, the limits in the tooltip). A brain trained
+  on an earlier version of its body (its morphology hash no longer matches) keeps its strip as evidence but gets no
+  GIF, reference or live replay, as a loader would refuse it (R14).
   `parity.mjs --corners` plays every corner headless.
 - **Adopting a creature elsewhere** is not a copy (R27): `docs/unite/tools/adopt_creature.py`, run inside the
   app repo, writes its `contracts.lock.json` entry and generated runtime; the gallery shows the command.
+
+### R1 behaviour workshop (`/global/behaviours`, 2026-11-30)
+
+Product: [docs/prd.md](prd.md). Spec and slices: [SPEC.md](../SPEC.md), [tasks/plan.md](../tasks/plan.md).
+
+- **Owner state is in Table Storage, not in `App_Data/global`.** `UniteBehaviourStore` keeps one partition per
+  behaviour in its own table `UniteBehaviours` (config `UniteBehaviours:TableName`, same account and credential
+  as the report; `TableClientProvider` takes the table name). The crawl's JSON is regenerated and committed, so
+  it cannot hold decisions the site or the laptop make.
+- **Status vs tier.** The owner's status (Not trained / In progress / Complete) is the one that counts; UNITE's
+  automatic tier (dev / release / portable / robot-ready) is joined from the crawl's skill evidence on every read
+  and shown only as a badge (`UniteBehaviourCatalog.Project`).
+- **Seed.** The first read of an empty table adds the crawl's R1 skills (`config/unite_skills.json`) with `Add`,
+  never `Upsert`, so a seed cannot overwrite the owner's status. Table unreachable → the same seed with
+  `saved: false`, shown read-only. Only `unitree_r1_a5` is in the workshop.
+- **Brains are not copied here** (public repo): versions point at `stpobrains` by `policy_sha256`.
+- **Training sessions** (slice 3) are rows `session-<reverse ticks>` in the behaviour's partition. A run is built per
+  behaviour by `BehaviourTrainingPlan` (never from the hand-edited catalog): the UNITE reference trainer on the R1,
+  one schedule (`TrainingSchedule`, 10.0M steps = release tier) on both targets. Cloud: `GcpTrainingService.LaunchBehaviourAsync`
+  (same VM/bucket/budget rules as a catalog job). Laptop: `BehaviourLaptopTrainer` opens a PowerShell window running
+  `uv run` with the pinned packages, writing to the git-ignored `docs/unite/behaviour_runs/`.
+- **Stop never kills.** The trainer (`unite_train.py`) writes `checkpoint.pt` every 25 iterations and stops after the
+  current iteration on SIGINT/SIGTERM or a `STOP` file in its run folder, writing `stopped.json` instead of exporting.
+  Laptop Stop writes that file; cloud Stop writes `jobs/<run>/STOP`, which the VM's startup script polls every 20 s and
+  turns into SIGINT (the time limit does the same through `timeout -s INT`). `--continue-from` resumes the same schedule
+  (env count, rollout length, seed and cumulative env steps come from the checkpoint), so stop/continue sessions add up
+  to the release tier. A checkpoint lives where it was trained: a cloud run continues in the cloud, a laptop run on the laptop.
+- **Session state is re-read, not pushed.** Every read of `/api/global/behaviours/{id}` probes the running sessions
+  (bucket objects `stopped.json` / `policy.training.json` / `SUMMARY.txt` plus the VM list, or the laptop run folder)
+  and saves the ones that moved. A probe that cannot answer (GCP unconfigured, a laptop run seen from Azure) leaves the
+  session as it was.
 
 ## Scripts (wwwroot/js)
 

@@ -1066,4 +1066,20 @@ public sealed class GlobalUniteGalleryBrainDto
     public string? Blob { get; set; }
     public string? OnnxFile { get; set; }
     public string? SidecarFile { get; set; }
+
+    /// <summary>The certified 10-corner eval (R40), corner name to result; null when it could not be run.</summary>
+    public Dictionary<string, GlobalUniteCornerResultDto>? Corners { get; set; }
+
+    /// <summary><c>card</c> (the brain's own training card) or <c>unite_eval</c> (run by the gallery, the brain has no card).</summary>
+    public string? CornersSource { get; set; }
+}
+
+/// <summary>One corner of the 10-corner eval, as <c>unite_eval.py</c> scores it.</summary>
+public sealed class GlobalUniteCornerResultDto
+{
+    public bool Pass { get; set; }
+    public double? FallsPerMin { get; set; }
+    public double? LinVelErr { get; set; }
+    public double? PeakTorqueFrac { get; set; }
+    public double? LimitHitsPerMin { get; set; }
 }

@@ -214,8 +214,23 @@ public static class TrainingPayloadBuilder
             fi
 
             log "Starting trainer ({{job.Id}}, budget {{hoursStr}}h)"
-            timeout -s INT -k 180 {{timeoutSeconds}} bash -lc {{ShellQuote(command)}} >>"$LOG" 2>&1
+            # timeout runs the trainer in its own process group and relays a signal it receives to that group, so
+            # SIGINT to it reaches the trainer (UNITE trainers stop after the iteration and save a checkpoint).
+            timeout -s INT -k 180 {{timeoutSeconds}} bash -lc {{ShellQuote(command)}} >>"$LOG" 2>&1 &
+            TRAINER=$!
+            OWNER_STOP=0
+            while kill -0 "$TRAINER" 2>/dev/null; do
+              if [ "$OWNER_STOP" -eq 0 ] && gcloud storage ls "$BUCKET_URI/STOP" >/dev/null 2>&1; then
+                log "STOP marker from the owner: stopping after the current iteration"
+                OWNER_STOP=1
+                kill -INT "$TRAINER" 2>/dev/null
+                gcloud storage rm --quiet "$BUCKET_URI/STOP" >/dev/null 2>&1 || true
+              fi
+              sleep 20
+            done
+            wait "$TRAINER"
             RC=$?
+            if [ "$OWNER_STOP" -eq 1 ] && [ "$RC" -eq 0 ]; then finish 0 "stopped by the owner"; fi
             if [ "$RC" -eq 0 ]; then finish 0 "finished"; fi
             if [ "$RC" -eq 124 ]; then finish 0 "stopped at the time limit"; fi
             finish "$RC" "trainer failed"
@@ -311,6 +326,30 @@ public static class TrainingPayloadBuilder
 
         return payload.ToJsonString();
     }
+
+    /// <summary>
+    /// A Compute Engine operation's state: done, its first error (message and code) when it failed, and the URL to poll.
+    /// Malformed JSON reads as "not done, nothing to poll", so the caller stops waiting.
+    /// </summary>
+    public static (bool Done, string? Error, string? Code, string? SelfLink) ReadOperation(string json)
+    {
+        try
+        {
+            var op = System.Text.Json.Nodes.JsonNode.Parse(json);
+            var done = op?["status"]?.GetValue<string>() == "DONE";
+            var first = op?["error"]?["errors"]?[0];
+            var error = first?["message"]?.GetValue<string>() ?? (first is null ? null : "operation failed");
+            return (done, error, first?["code"]?.GetValue<string>(), op?["selfLink"]?.GetValue<string>());
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return (false, null, null, null);
+        }
+    }
+
+    /// <summary>A project-wide limit, the same in every zone: trying the next zone would only fail again.</summary>
+    public static bool IsQuotaError(string? code) =>
+        code is "QUOTA_EXCEEDED" or "QUOTA_LIMIT" || (code?.StartsWith("QUOTA", StringComparison.Ordinal) ?? false);
 
     /// <summary>A VM name for one run: lowercase, starts with a letter, at most 63 characters.</summary>
     public static string InstanceName(GlobalCloudJobDto job, DateTimeOffset now)

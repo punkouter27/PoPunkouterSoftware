@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30T20:15:44-05:00",
+ "generated": "2026-11-30T20:18:03-05:00",
  "rules": {
   "path": "docs/unite/RULES.md",
   "sha256": "b67375448efac8ea",
@@ -9,7 +9,7 @@
   {
    "path": "docs/unite/creatures/INDEX.md",
    "name": "INDEX.md",
-   "bytes": 2971
+   "bytes": 2957
   },
   {
    "path": "docs/unite/creatures/unitree_r1_a5/README.md",
@@ -148,17 +148,17 @@
    "timestep": 0.004,
    "controlDt": 0.02,
    "hardware": false,
-   "source": "PoRaceUnreal/training/grandma/assets/grandma_porace.xml",
-   "generatedAt": "2026-11-28T19:10:25Z",
-   "notes": "",
+   "source": "PoBasketball/sim/assets/grandma_unite.xml",
+   "generatedAt": "2026-11-30T23:19:46Z",
+   "notes": "Derived from PoRaceUnreal/training/grandma/assets/grandma_porace.xml by PoBasketball's sim/tools/build_grandma_unite.py (2026-11-30): level soles, a balanced home pose (CoM 5.3 cm ahead of the ankles, was 13.5) and ankle kp 50 -> 100, so ankle authority is 3.8x the static need (was 0.8x: no brain could stand her). PoRaceUnreal's own file and legacy brains are untouched.",
    "interfaceSha": "94377ebae772ff6c",
    "meshes": 0,
    "files": {
-    "contract.json": 52278,
-    "creature.xml": 17330,
-    "golden_role_obs.npz": 144989,
+    "contract.json": 52658,
+    "creature.xml": 17338,
+    "golden_role_obs.npz": 144982,
     "role_map.json": 1403,
-    "scene.xml": 3267
+    "scene.xml": 3287
    }
   },
   {
@@ -255,6 +255,16 @@
   },
   {
    "name": "grandma_stand_v1_dev",
+   "app": "PoBasketball",
+   "creature": "grandma",
+   "skill": "stand",
+   "status": "legacy",
+   "portable": false,
+   "published": "2026-11-30",
+   "file": "policy.onnx"
+  },
+  {
+   "name": "grandma_stand_v3_dev",
    "app": "PoBasketball",
    "creature": "grandma",
    "skill": "stand",

@@ -26,7 +26,7 @@
       "app": "PoBasketball",
       "creature": "grandma",
       "skill": "stand",
-      "status": "release",
+      "status": "legacy",
       "portable": false,
       "robot_ready": false,
       "policy_sha256": "c6707401c8730c98a7237bca74e2ce9af18be60c97439d54c3954f72b5877f7a",
@@ -39,14 +39,37 @@
         "policy.onnx",
         "policy.json",
         "policy.training.json",
+        "train_log.csv"
+      ],
+      "published": "2026-11-30",
+      "note": "trained on the pre-2026-11-30 grandma body (ankle authority 0.8x); kept as evidence"
+    },
+    {
+      "name": "grandma_stand_v3_dev",
+      "app": "PoBasketball",
+      "creature": "grandma",
+      "skill": "stand",
+      "status": "release",
+      "portable": false,
+      "robot_ready": false,
+      "policy_sha256": "8bada04a08455db05f6e8863fb21c69e4e5402f24f69f7b791c0e4328a845abd",
+      "interface_sha256_16": "94377ebae772ff6c",
+      "morphology_sha256_16": "852422c1a012661c",
+      "physics_sha256_16": "91b9788c5632c4f7",
+      "envelope_version": 2,
+      "blob": "stpobrains/brains/grandma/8bada04a08455db05f6e8863fb21c69e4e5402f24f69f7b791c0e4328a845abd/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
         "train_log.csv",
         "latest.pt"
       ],
       "published": "2026-11-30",
       "checkpoint": "latest.pt",
-      "checkpoint_sha256": "41e8838cab82c65eda3331dc48a55bc178a1d69c1a7554202ff175ae87664418",
+      "checkpoint_sha256": "95f619eb170e6d15e007101a900badda82e2f9df19dfddd986f965d1750f6552",
       "curriculum_stage": "full_earth",
-      "note": "first grandma stand run, 10.4M steps; not portable: falls ~1.2 s (contract kd=null)"
+      "note": "fixed body (ankle authority 3.8x); 8/10 corners, fails push and slope"
     },
     {
       "name": "ppo-streetball-stand",

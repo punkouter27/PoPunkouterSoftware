@@ -24,6 +24,7 @@ public sealed class TableClientProvider : IDisposable
     private readonly ILogger _logger;
     private readonly string _owner;
     private readonly TokenCredential? _credential;
+    private readonly string? _tableName;
     private readonly CachedStorageClient<TableClient> _client;
 
     /// <summary>
@@ -36,12 +37,14 @@ public sealed class TableClientProvider : IDisposable
 
     /// <param name="owner">Names the caller in log messages ("uptime samples").</param>
     /// <param name="credential">The app's shared credential; a fresh DefaultAzureCredential when omitted.</param>
-    public TableClientProvider(IConfiguration config, ILogger logger, string owner, TokenCredential? credential = null)
+    /// <param name="tableName">A table of its own (same account); null uses <c>AzureTableStorage:TableName</c>.</param>
+    public TableClientProvider(IConfiguration config, ILogger logger, string owner, TokenCredential? credential = null, string? tableName = null)
     {
         _config = config;
         _logger = logger;
         _owner = owner;
         _credential = credential;
+        _tableName = tableName;
         _client = new CachedStorageClient<TableClient>(CreateAsync, logger, owner);
     }
 
@@ -57,13 +60,13 @@ public sealed class TableClientProvider : IDisposable
     public Task RecoverMissingTableAsync(CancellationToken ct)
     {
         _logger.LogInformation(
-            "Azure report table was missing. Recreating it so {Owner} reads/writes can continue.", _owner);
+            "Table was missing. Recreating it so {Owner} reads/writes can continue.", _owner);
         return _client.RecreateAsync(ct);
     }
 
     private async Task<TableClient?> CreateAsync(CancellationToken ct)
     {
-        var tableName = _config["AzureTableStorage:TableName"] ?? DefaultTableName;
+        var tableName = _tableName ?? _config["AzureTableStorage:TableName"] ?? DefaultTableName;
         var connectionString = _config["AzureTableStorage:ConnectionString"];
 
         TableServiceClient serviceClient;

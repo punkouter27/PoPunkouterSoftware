@@ -57,6 +57,7 @@ try
     // Validators by type, not an assembly scan: the same explicit list as the Client (trim-safe, greppable).
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.SignInSearchFilter>, PoPunkouterSoftware.Shared.SignInSearchFilterValidator>();
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.AiTriageAdHocRequest>, PoPunkouterSoftware.Shared.AiTriageAdHocRequestValidator>();
+    builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.UniteBehaviourEditRequest>, PoPunkouterSoftware.Shared.UniteBehaviourEditRequestValidator>();
     builder.AddAppLogging();
 
     // ─── .NET 10 TimeProvider abstraction — enables testable time ────────────
@@ -103,8 +104,11 @@ try
         Path.Combine(sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath, "App_Data", "global")));
     // The UNITE live player reads brains from the private brain store (stpobrains) with the site identity.
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteBrainStore>();
+    // The owner's behaviour records (UniteBehaviours table): writable from Azure and from the laptop alike.
+    builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteBehaviourStore>();
     builder.Services.AddSingleton<LocalTrainingService>();
     builder.Services.AddSingleton<GcpTrainingService>();
+    builder.Services.AddSingleton<BehaviourLaptopTrainer>();
     builder.Services.AddSingleton<AppScreenshotStore>();
     builder.Services.AddTransient<AzureReportService>();
     builder.Services.AddTransient<DowntimeDiagnosisService>();
@@ -298,6 +302,7 @@ try
     app.MapGlobalEndpoints();
     app.MapGlobalShowroomEndpoints();
     app.MapGlobalUniteGalleryEndpoints();
+    app.MapGlobalBehaviourEndpoints();
     app.MapVisitEndpoints();
     app.MapHub<RefreshHub>("/hubs/refresh").RequireAuthorization();
 

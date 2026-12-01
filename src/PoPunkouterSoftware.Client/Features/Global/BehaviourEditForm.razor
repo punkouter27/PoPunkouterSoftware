@@ -1,0 +1,123 @@
+@namespace PoPunkouterSoftware.Client
+@using FluentValidation
+@using PoPunkouterSoftware.Shared
+@inject IValidator<UniteBehaviourEditRequest> Validator
+@inject PortfolioApiClient Api
+
+@* Add / edit one R1 behaviour (slice 2). The same FluentValidation rules as the endpoint run here first, so
+   a mistake is a message under its field, not a round trip. The server's own refusals (id taken, skill
+   locked after training, requirements frozen in a Complete version) come back as one message above the
+   buttons. The id is fixed once created; the skill only while nothing has been trained. *@
+<form class="behaviour-form" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
+    @if (IsNew)
+    {
+        <div class="behaviour-field">
+            <RadzenLabel Component="bf-id" Text="Id" />
+            <RadzenTextBox Name="bf-id" @bind-Value="Request.Id" MaxLength="@BehaviourIds.MaxLength" Placeholder="r1_walk" class="global-search" />
+            <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Id)" />
+        </div>
+    }
+
+    <div class="behaviour-field">
+        <RadzenLabel Component="bf-title" Text="Title" />
+        <RadzenTextBox Name="bf-title" @bind-Value="Request.Title" MaxLength="@UniteBehaviourEditRequestValidator.MaxTitle" class="global-search" />
+        <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Title)" />
+    </div>
+
+    <div class="behaviour-row">
+        <div class="behaviour-field">
+            <RadzenLabel Component="bf-skill" Text="Trainer skill" />
+            <RadzenTextBox Name="bf-skill" @bind-Value="Request.Skill" MaxLength="@BehaviourIds.MaxLength" Placeholder="walk"
+                           Disabled="@SkillLocked" class="global-search" />
+            @if (SkillLocked)
+            {
+                <span class="global-note">Locked: this behaviour already has training results for it.</span>
+            }
+            <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Skill)" />
+        </div>
+        <div class="behaviour-field">
+            <RadzenLabel Component="bf-importance" Text="Importance (1–10)" />
+            <RadzenNumeric TValue="int" Name="bf-importance" @bind-Value="Request.Importance" Min="1" Max="10" class="global-num" />
+            <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Importance)" />
+        </div>
+    </div>
+
+    <div class="behaviour-field">
+        <RadzenLabel Component="bf-requirements" Text="Requirements: what it must do" />
+        <RadzenTextArea Name="bf-requirements" @bind-Value="Request.Requirements" Rows="4"
+                        MaxLength="@UniteBehaviourEditRequestValidator.MaxRequirements" Disabled="@RequirementsLocked" class="global-search" />
+        @if (RequirementsLocked)
+        {
+            <span class="global-note">Frozen in the Complete version. Improve (coming in a later slice) opens the next version with new requirements.</span>
+        }
+        <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Requirements)" />
+    </div>
+
+    <div class="behaviour-field">
+        <RadzenLabel Component="bf-description" Text="Description (optional)" />
+        <RadzenTextArea Name="bf-description" @bind-Value="Request.Description" Rows="2"
+                        MaxLength="@UniteBehaviourEditRequestValidator.MaxDescription" class="global-search" />
+        <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Description)" />
+    </div>
+
+    <p class="global-note">Creature: Unitree R1 (<code>@GlobalBrainStore.DefaultCreature</code>). Every behaviour made here follows UNITE.</p>
+
+    @if (_problem is not null)
+    {
+        <p class="behaviour-problem" role="alert">@_problem</p>
+    }
+
+    <div class="behaviour-actions">
+        <RadzenButton ButtonType="ButtonType.Submit" Text="@(IsNew ? "Add behaviour" : "Save changes")" Disabled="@_saving" IsBusy="@_saving" />
+        <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Light" Text="Cancel" Click="@(() => OnCancel.InvokeAsync())" Disabled="@_saving" />
+    </div>
+</form>
+
+@code {
+    /// <summary>A copy the form may change; the caller's list is untouched until the save succeeds.</summary>
+    [Parameter, EditorRequired] public UniteBehaviourEditRequest Request { get; set; } = new();
+    [Parameter] public bool IsNew { get; set; }
+    [Parameter] public bool SkillLocked { get; set; }
+    [Parameter] public bool RequirementsLocked { get; set; }
+    [Parameter] public EventCallback<UniteBehaviourDto> OnSaved { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private Dictionary<string, string> _errors = [];
+    private string? _problem;
+    private bool _saving;
+
+    private async Task SaveAsync()
+    {
+        if (_saving)
+            return;
+
+        var validation = Validator.Validate(Request);
+        _errors = validation.Errors
+            .GroupBy(e => e.PropertyName)
+            .ToDictionary(g => g.Key, g => g.First().ErrorMessage);
+        _problem = null;
+        if (!validation.IsValid)
+            return;
+
+        _saving = true;
+        try
+        {
+            var (saved, problem) = await Api.SaveBehaviourAsync(Request, IsNew);
+            if (saved is null)
+            {
+                _problem = problem;
+                return;
+            }
+
+            await OnSaved.InvokeAsync(saved);
+        }
+        catch (Exception ex)
+        {
+            _problem = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

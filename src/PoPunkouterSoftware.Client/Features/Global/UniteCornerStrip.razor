@@ -1,0 +1,51 @@
+@namespace PoPunkouterSoftware.Client
+@using System.Globalization
+@using PoPunkouterSoftware.Shared
+
+@* One brain's certified 10-corner eval (UNITE R40) as a strip: a cell per corner, green when it passes, red when it
+   fails, the falls per minute and the other limits in its tooltip. A brain is portable only when all 10 are green.
+   Source: the brain's own training card, or unite_eval.py run by scripts/global/unite_gallery.py when it has none. *@
+<div class="ucs">
+    <span class="ucs-sum">
+        <strong>@Passed / @Corners.Count</strong> eval corners pass
+        <span class="ucs-src">· @(Source == "card" ? "from its training card" : "unite_eval, no card")</span>
+    </span>
+    <ul class="ucs-cells" aria-label="@($"10-corner eval: {Passed} of {Corners.Count} pass")">
+        @foreach (var (name, r) in Corners)
+        {
+            <li class="ucs-cell @(r.Pass ? "is-pass" : "is-fail")" title="@Describe(name, r)" aria-label="@Describe(name, r)">
+                @Short(name)
+            </li>
+        }
+    </ul>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Dictionary<string, GlobalUniteCornerResultDto> Corners { get; set; } = [];
+
+    [Parameter] public string? Source { get; set; }
+
+    private int Passed => Corners.Values.Count(r => r.Pass);
+
+    internal static string Short(string corner) => corner switch
+    {
+        "nominal" => "nom",
+        "friction_lo" => "slip",
+        "friction_hi" => "grip",
+        "payload_hi" => "load",
+        "motor_weak" => "weak",
+        "latency_max" => "lag",
+        "push" => "push",
+        "slope" => "slope",
+        "rough" => "rough",
+        "sensor_noise" => "noise",
+        _ => corner.Length <= 5 ? corner : corner[..5],
+    };
+
+    internal static string Describe(string corner, GlobalUniteCornerResultDto r)
+    {
+        static string N(double? v, string format) => v?.ToString(format, CultureInfo.InvariantCulture) ?? "—";
+        return $"{corner}: {(r.Pass ? "pass" : "fail")} · {N(r.FallsPerMin, "0.0")} falls/min · speed error {N(r.LinVelErr, "0.00")} m/s · " +
+               $"peak torque {N(r.PeakTorqueFrac * 100, "0")} % · joint-limit hits {N(r.LimitHitsPerMin, "0.0")}/min";
+    }
+}

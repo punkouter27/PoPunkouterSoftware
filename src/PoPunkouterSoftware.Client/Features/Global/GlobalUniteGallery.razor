@@ -99,6 +99,10 @@
                                         }
                                     </span>
                                     <span class="global-note">@(brain.Skill ?? "no skill") · @brain.App@(brain.Published is { } p ? $" · {p}" : "")</span>
+                                    @if (brain.Corners is { Count: > 0 } corners)
+                                    {
+                                        <UniteCornerStrip Corners="@corners" Source="@brain.CornersSource" />
+                                    }
                                     @if (brain.Gif is not null)
                                     {
                                         <a href="@LiveUrl(creature.Id, brain.PolicySha256)">Play live</a>

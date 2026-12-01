@@ -1,0 +1,106 @@
+namespace PoPunkouterSoftware.Shared;
+
+/// <summary>Where a behaviour trains (owner's decision D1: both).</summary>
+public static class TrainingTargets
+{
+    /// <summary>A Google Cloud Spot CPU VM, started from Azure or localhost.</summary>
+    public const string Cloud = "cloud";
+
+    /// <summary>The owner's laptop, only when the app itself runs on it (localhost, Development).</summary>
+    public const string Laptop = "laptop";
+
+    public static bool IsKnown(string? target) => target is Cloud or Laptop;
+
+    public static string Label(string? target) => target == Laptop ? "Laptop" : "Google Cloud";
+}
+
+/// <summary>The one training schedule for every behaviour (the release tier needs ≥ 10⁷ env steps, UNITE R41).</summary>
+public static class TrainingSchedule
+{
+    public const int Iterations = 3910;
+    public const int NumEnvs = 40;
+    public const int StepsPerEnv = 64;
+
+    public const string Summary = "3910 iterations × 40 envs × 64 steps = 10.0M steps (release tier)";
+}
+
+/// <summary>The lifecycle of one training session: one run of the trainer, from start until it stops or ends.</summary>
+public static class SessionStates
+{
+    public const string Running = "running";
+
+    /// <summary>Stopped by the owner or the time limit, with a checkpoint: Continue picks it up.</summary>
+    public const string Stopped = "stopped";
+
+    /// <summary>The whole schedule ran: the brain, card and 10-environment results exist.</summary>
+    public const string Finished = "finished";
+
+    /// <summary>Ended without finishing (setup failed, the VM was reclaimed, the window was closed).</summary>
+    public const string Failed = "failed";
+
+    public static string Label(string? state) => state switch
+    {
+        Running => "Running",
+        Stopped => "Stopped",
+        Finished => "Finished",
+        _ => "Failed",
+    };
+}
+
+/// <summary>Body of <c>POST /api/global/behaviours/{id}/train</c>.</summary>
+public sealed class BehaviourTrainRequest
+{
+    /// <summary>One of <see cref="TrainingTargets"/>.</summary>
+    public string Target { get; set; } = TrainingTargets.Cloud;
+
+    /// <summary>Cloud time budget; at the limit the trainer stops with a checkpoint, so Continue can pick it up.</summary>
+    public double Hours { get; set; } = 3;
+
+    /// <summary>Resume the newest stopped session of the same target instead of starting a fresh run.</summary>
+    public bool Continue { get; set; }
+
+    /// <summary>Show what would run (command, VM, cost) without starting anything or recording a session.</summary>
+    public bool Dry { get; set; }
+}
+
+/// <summary>One training session as the drawer shows it.</summary>
+public sealed class BehaviourSessionDto
+{
+    public string RunId { get; set; } = "";
+    public string Target { get; set; } = TrainingTargets.Cloud;
+
+    /// <summary>One of <see cref="SessionStates"/>.</summary>
+    public string State { get; set; } = SessionStates.Running;
+    public DateTimeOffset StartedAt { get; set; }
+    public DateTimeOffset? EndedAt { get; set; }
+
+    /// <summary>The session this one continued, when it was a Continue.</summary>
+    public string? ContinuedFrom { get; set; }
+
+    /// <summary>True when a checkpoint exists, so a stopped or failed session can be continued.</summary>
+    public bool HasCheckpoint { get; set; }
+
+    /// <summary>A plain-language line: why it stopped, what failed, how far it got.</summary>
+    public string? Note { get; set; }
+}
+
+/// <summary>What <c>GET /api/global/behaviours/{id}</c> returns: the behaviour, its sessions and what can train it here.</summary>
+public sealed class UniteBehaviourDetailDto
+{
+    public UniteBehaviourDto Behaviour { get; set; } = new();
+
+    /// <summary>Newest first.</summary>
+    public List<BehaviourSessionDto> Sessions { get; set; } = [];
+
+    /// <summary>True when this app runs on the laptop and can start the trainer there.</summary>
+    public bool LaptopAvailable { get; set; }
+
+    /// <summary>How cloud training would run from this host: gcp-api, gcloud-login or unconfigured.</summary>
+    public string CloudMode { get; set; } = "unconfigured";
+
+    /// <summary>Why Start or Continue is off right now, or null when it is allowed.</summary>
+    public string? StartProblem { get; set; }
+
+    /// <summary>The session Continue would resume, or null when there is none.</summary>
+    public string? ContinueRunId { get; set; }
+}

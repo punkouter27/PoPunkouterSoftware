@@ -57,7 +57,7 @@
             <RadzenSlider TValue="double" Min="0m" Max="15m" Step="1" Disabled="@Disabled" aria-label="Slope in degrees"
                           Value="@Value.SlopeDeg" Change="@(v => Set(Value with { SlopeDeg = v }))" />
             <span class="global-mono">@Value.SlopeDeg.ToString("0", CultureInfo.InvariantCulture)°</span>
-            <span class="ucp-hint" title="As in the eval, a slope is gravity tilted under the body; the floor is drawn flat">eval 8° (tilted gravity)</span>
+            <span class="ucp-hint" title="As in the eval, a slope is gravity tilted under a flat floor; the view turns so gravity points down">eval 8°</span>
         </div>
         <div class="ucp-row">
             <span>Slope faces</span>
