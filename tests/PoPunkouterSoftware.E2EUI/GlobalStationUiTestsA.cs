@@ -46,44 +46,8 @@ public class GlobalStationUiTestsA : IAsyncLifetime
             HasTouch = isMobile,
             Permissions = ["clipboard-read", "clipboard-write"],
         });
-        await page.RouteAsync($"{BaseUrl}/**", route => route.ContinueAsync(new()
-        {
-            Headers = new Dictionary<string, string>(route.Request.Headers) { ["X-Fake-User"] = "browser-test" },
-        }));
-        if (connected)
-            await page.AddInitScriptAsync($"localStorage.setItem('po.localHelper.token', '{HelperToken}')");
-
-        await page.RouteAsync("http://127.0.0.1:5050/**", async route =>
-        {
-            var cors = new Dictionary<string, string> { ["Access-Control-Allow-Origin"] = "*" };
-            if (!connected)
-            {
-                // A reply the client reads as "no helper here" without a refused request in the console.
-                await route.FulfillAsync(new() { Status = 200, Headers = cors, ContentType = "application/json", Body = """{"ok": false}""" });
-                return;
-            }
-
-            if (route.Request.Method == "GET")
-            {
-                await route.FulfillAsync(new()
-                {
-                    Status = 200,
-                    Headers = cors,
-                    ContentType = "application/json",
-                    Body = JsonSerializer.Serialize(new { ok = true, authorized = true, output = Workspace }),
-                });
-                return;
-            }
-
-            _actions.Add(JsonDocument.Parse(route.Request.PostData ?? "{}").RootElement.Clone());
-            await route.FulfillAsync(new()
-            {
-                Status = 200,
-                Headers = cors,
-                ContentType = "application/json",
-                Body = """{"ok": true, "authorized": true, "output": "helper reply: done"}""",
-            });
-        });
+        await GlobalPlaywrightHelper.RouteFakeUserAsync(page, BaseUrl);
+        await GlobalPlaywrightHelper.StubLocalHelperAsync(page, HelperToken, connected, _actions, offlineWhenDisconnected: true, workspace: Workspace);
 
         _guards.Add(PlaywrightErrorGuard.Watch(page));
         return page;

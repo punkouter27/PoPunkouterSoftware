@@ -136,7 +136,7 @@ public class GlobalRlUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator("main a[href='/global/pc']", new() { HasText = "Refresh from this PC" })).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("details summary", new() { HasText = "Glossary" })).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator("details summary", new() { HasText = "Reports & prompts" })).ToHaveCountAsync(0);
-        foreach (var tab in new[] { "RL", "Reference" })
+        foreach (var tab in new[] { "Training", "Reference" })
             await Assertions.Expect(page.Locator("nav.global-tabs a.global-tab", new() { HasText = tab })).ToHaveCountAsync(1);
         var overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
         overflow.Should().BeLessThanOrEqualTo(1, $"the hub must not scroll sideways at {label}");

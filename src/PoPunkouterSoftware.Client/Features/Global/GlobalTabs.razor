@@ -2,11 +2,11 @@
 @implements IDisposable
 @inject NavigationManager Nav
 
-@* Seven tabs across the top of every /global page instead of GLOBAL's fourteen. Pages that
-   answer the same question share a tab and show a second row of views: Fleet = health, what
-   changed, disk; Run = training queue, this PC; Brains = the R1 behaviour workshop (default), UNITE (bodies, rules, the brain standard), brain store, gallery (GIFs), live player, vault, training reports; Apps = ship board,
-   showroom; Reference = standards, lessons, new idea. Every old URL still works; it is now one
-   view of its tab. The row wraps instead of scrolling sideways on a phone. *@
+@* Six tabs across the top of every /global page. Pages that answer the same question share a
+   tab and show a second row of views: Fleet = health, what changed, disk; Training = queue, RL
+   dashboard, training reports, this PC; Brains = behaviours, UNITE, brain store, gallery, live
+   player, vault; Apps = ship board, showroom; Reference = standards, lessons, new idea. Every
+   existing URL stays intact. *@
 <nav class="global-tabs" aria-label="Fleet and training sections">
     @foreach (var group in Groups)
     {
@@ -25,14 +25,12 @@
     </nav>
 }
 
-@* The UNITE rule, under the tabs of the training pages only (Run, RL, Brains): all training follows it.
-   Fleet, Apps and Reference have nothing to train, so they no longer carry it. *@
+@* Compact one-line UNITE reminder on training/brain tabs only. *@
 @if (Current is { Training: true })
 {
     <p class="global-unite-strip">
-        <strong>UNITE:</strong> train a robot model and its brain <em>once</em>, so both work in every app without
-        retraining. A brain counts only when it passes all 10 test conditions and is in the shared brain store.
-        <a href="/global/unite">What that means</a>
+        <strong>UNITE:</strong> train once, run in every app — pass all 10 test conditions and publish to the shared brain store.
+        <a href="/global/unite">Rules</a>
     </p>
 }
 
@@ -45,9 +43,8 @@
     [
         new("Hub", [new("/global", "Hub")]),
         new("Fleet", [new("/global/fleet", "Health"), new("/global/briefing", "What changed"), new("/global/disk", "Disk")]),
-        new("Run", [new("/global/queue", "Training queue"), new("/global/pc", "This PC")], Training: true),
-        new("RL", [new("/global/rl", "RL dashboard")], Training: true),
-        new("Brains", [new("/global/behaviours", "Behaviours"), new("/global/unite", "UNITE"), new("/global/brains", "Brain store"), new("/global/unite/gallery", "Gallery"), new("/global/unite/live", "Live"), new("/global/vault", "Brain vault"), new("/global/reports", "Training reports")], Training: true),
+        new("Training", [new("/global/queue", "Training queue"), new("/global/rl", "RL dashboard"), new("/global/reports", "Training reports"), new("/global/pc", "This PC")], Training: true),
+        new("Brains", [new("/global/behaviours", "Behaviours"), new("/global/unite", "UNITE"), new("/global/brains", "Brain store"), new("/global/unite/gallery", "Gallery"), new("/global/unite/live", "Live"), new("/global/vault", "Brain vault")], Training: true),
         new("Apps", [new("/global/readiness", "Ship board"), new("/global/showroom", "Showroom")]),
         new("Reference", [new("/global/standards", "Standards"), new("/global/lessons", "Lessons"), new("/global/incubator", "New idea")]),
     ];

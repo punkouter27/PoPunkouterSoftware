@@ -91,6 +91,29 @@ public static class BehaviourTrainingPlan
                TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve);
     }
 
+    /// <summary>Written to a laptop run folder when Export now starts; its presence marks the folder as exporting.</summary>
+    public const string ExportMarker = "export.txt";
+
+    /// <summary>
+    /// The PowerShell line that turns a stopped laptop run's checkpoint into a brain in the same folder: the trainer's
+    /// <c>--export-from</c> (ONNX, 10-environment results, card and sidecar), with no more training.
+    /// </summary>
+    public static string LaptopExportCommand(UniteBehaviourRecord b, string runId)
+    {
+        var with = string.Join(' ', Packages.Split(' ').Select(p => $"--with {p}"));
+        var folder = $"../behaviour_runs/{runId}";
+        return $"uv run --no-project --python 3.12 {with} python -u unite_train.py " +
+               $"--creature {b.Creature} --skill {b.Skill} --app UNITE --cpu " +
+               $"--export-from {Quote($"{folder}/checkpoint.pt")} --out {Quote(folder)}";
+    }
+
+    /// <summary>
+    /// The session Export now turns into a brain: the one Continue would resume on the laptop, while nothing trains.
+    /// Cloud runs are not exported early; continue them to the end of the schedule instead.
+    /// </summary>
+    public static UniteBehaviourSession? ExportSource(IReadOnlyCollection<UniteBehaviourSession> sessions) =>
+        sessions.Any(s => s.State == SessionStates.Running) ? null : ContinueSource(sessions, TrainingTargets.Laptop);
+
     public static double ClampHours(double hours) =>
         double.IsFinite(hours) ? Math.Clamp(hours, MinHours, MaxHours) : 3;
 

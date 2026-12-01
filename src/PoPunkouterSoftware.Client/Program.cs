@@ -24,6 +24,7 @@ builder.Services.AddScoped(_ =>
     };
 });
 builder.Services.AddScoped<PortfolioApiClient>();
+builder.Services.AddScoped<BrowserStorageService>();
 // The helper on the owner's PC (scripts/global/local_helper.py) that the /global pages call for
 // the things Azure cannot do: open an editor, launch training, refresh the snapshot.
 builder.Services.AddScoped<LocalHelperClient>();

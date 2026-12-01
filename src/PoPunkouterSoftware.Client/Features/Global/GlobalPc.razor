@@ -1,33 +1,21 @@
 @page "/global/pc"
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
-@using System.Net
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 @inject LocalHelperClient Helper
 
-<PageTitle>This PC · PoPunkouterSoftware</PageTitle>
-
-@* The actions that have to run on the owner's PC, through the local helper: refresh the snapshot
-   (the only place with those buttons), run the benchmarks, copy a brain between repos, and drive
-   the gcp_queue.py runner VM. This page only sends the request and shows the reply. *@
-<main id="main-content" class="app-page global-page" tabindex="-1">
-    <GlobalTabs />
-    <header class="global-head">
+<GlobalPageShell Title="This PC" Error="@_error" ErrorTitle="The repo list could not be loaded" OnRetry="LoadAsync">
+    <Header>
         <div>
             <h1>This PC</h1>
             <p class="app-note">
                 Actions that run on the PC. Repo buttons are on <a href="/global/fleet">Fleet health</a>, training on the <a href="/global/queue">Training queue</a>.
             </p>
         </div>
-    </header>
-
-    <LocalHelperBar OnChanged="StateHasChanged" ShowHelp="true" />
-
-    @if (_error is not null)
-    {
-        <ErrorRetryBanner Title="The repo list could not be loaded" Message="@_error" OnRetry="LoadAsync" />
-    }
+    </Header>
+    <ChildContent>
+        <LocalHelperBar OnChanged="StateHasChanged" ShowHelp="true" />
 
     @if (Helper.IsConnected)
     {
@@ -67,7 +55,12 @@
                        The options are built once per load, not re-rendered on every refresh poll. *@
                     <RadzenTextBox class="global-search global-wide" list="pc-brains" Placeholder="Brain path, e.g. PoOlympic/Assets/…/sprint.onnx"
                                    Immediate="true" @bind-Value="_brain" aria-label="Brain path" />
-                    <datalist id="pc-brains">@_brainOptions</datalist>
+                    <datalist id="pc-brains">
+                        @foreach (var brain in _brains)
+                        {
+                            <option value="@brain"></option>
+                        }
+                    </datalist>
                     <RadzenDropDown TValue="string" Data="@_repos" @bind-Value="_target" Placeholder="Target repo…"
                                     class="global-select" aria-label="Target repo" />
                 </div>
@@ -115,13 +108,14 @@
     {
         <pre class="global-code global-output" role="status" aria-live="polite"><code>@_output</code></pre>
     }
-</main>
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     private readonly HashSet<string> _benchRepos = new(StringComparer.OrdinalIgnoreCase);
     private List<string> _repos = [];
     private List<string> _rlRepos = [];
-    private MarkupString _brainOptions;
+    private List<string> _brains = [];
     private string _brain = "";
     private string _target = "";
     private string? _output;
@@ -145,8 +139,7 @@
             var repos = fleet?.Repos.Where(r => r.Git.IsGit).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList() ?? [];
             _repos = repos.Select(r => r.Name).ToList();
             _rlRepos = repos.Where(r => r.IsRl).Select(r => r.Name).ToList();
-            var brains = repos.SelectMany(r => r.Onnx).Select(b => b.Rel).Where(rel => rel.Length > 0).Take(600);
-            _brainOptions = new MarkupString(string.Concat(brains.Select(b => $"<option value=\"{WebUtility.HtmlEncode(b)}\"></option>")));
+            _brains = repos.SelectMany(r => r.Onnx).Select(b => b.Rel).Where(rel => rel.Length > 0).Take(600).ToList();
         }
         catch (Exception ex)
         {

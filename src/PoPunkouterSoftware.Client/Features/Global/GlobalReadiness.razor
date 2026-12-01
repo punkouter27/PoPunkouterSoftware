@@ -6,7 +6,7 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 @inject LocalHelperClient Helper
-@inject IJSRuntime JS
+@inject BrowserStorageService Storage
 @inject ClipboardService Clipboard
 
 <PageTitle>Ship board · PoPunkouterSoftware</PageTitle>
@@ -275,17 +275,9 @@
         Recompute();
         _dirty = !Same(_edits, _baseline);
         _savedOnPc = false;
-        try
-        {
-            var local = _edits.Where(kv => !Same(kv.Value, _baseline[kv.Key]))
-                .ToDictionary(kv => kv.Key, kv => ToEntry(kv.Value));
-            var json = JsonSerializer.Serialize(new GlobalReadinessFileDto { Apps = local }, GlobalJsonContext.Default.GlobalReadinessFileDto);
-            await JS.InvokeVoidAsync("localStorage.setItem", StorageKey, json);
-        }
-        catch (JSException)
-        {
-            // localStorage blocked: the edits still live until the tab closes.
-        }
+        var local = _edits.Where(kv => !Same(kv.Value, _baseline[kv.Key]))
+            .ToDictionary(kv => kv.Key, kv => ToEntry(kv.Value));
+        await Storage.SetJsonAsync(StorageKey, new GlobalReadinessFileDto { Apps = local }, GlobalJsonContext.Default.GlobalReadinessFileDto);
     }
 
     private async Task Discard()
@@ -293,14 +285,7 @@
         _edits = Clone(_baseline);
         _dirty = false;
         Recompute();
-        try
-        {
-            await JS.InvokeVoidAsync("localStorage.removeItem", StorageKey);
-        }
-        catch (JSException)
-        {
-            // Nothing stored.
-        }
+        await Storage.RemoveAsync(StorageKey);
     }
 
     private static bool Same(Edit a, Edit b) =>
@@ -446,28 +431,20 @@
 
     private async Task RestoreLocal()
     {
-        try
-        {
-            var json = await JS.InvokeAsync<string?>("localStorage.getItem", StorageKey);
-            if (string.IsNullOrWhiteSpace(json))
-                return;
+        var local = await Storage.GetJsonAsync(StorageKey, GlobalJsonContext.Default.GlobalReadinessFileDto);
+        if (local is null)
+            return;
 
-            var local = JsonSerializer.Deserialize(json, GlobalJsonContext.Default.GlobalReadinessFileDto);
-            foreach (var (name, entry) in local?.Apps ?? [])
-            {
-                if (!_edits.TryGetValue(name, out var edit))
-                    continue;
-                edit.Stage = GlobalReadinessRules.IsStage(entry.Stage) ? entry.Stage : null;
-                edit.Notes = string.IsNullOrWhiteSpace(entry.Notes) ? null : entry.Notes;
-                foreach (var key in edit.Checklist.Keys.ToList())
-                    edit.Checklist[key] = entry.Checklist?.TryGetValue(key, out var value) == true ? value : null;
-            }
-
-            _dirty = !Same(_edits, _baseline);
-        }
-        catch (Exception ex) when (ex is JSException or JsonException)
+        foreach (var (name, entry) in local.Apps ?? [])
         {
-            // Unreadable local edits are dropped; the snapshot stands.
+            if (!_edits.TryGetValue(name, out var edit))
+                continue;
+            edit.Stage = GlobalReadinessRules.IsStage(entry.Stage) ? entry.Stage : null;
+            edit.Notes = string.IsNullOrWhiteSpace(entry.Notes) ? null : entry.Notes;
+            foreach (var key in edit.Checklist.Keys.ToList())
+                edit.Checklist[key] = entry.Checklist?.TryGetValue(key, out var value) == true ? value : null;
         }
+
+        _dirty = !Same(_edits, _baseline);
     }
 }

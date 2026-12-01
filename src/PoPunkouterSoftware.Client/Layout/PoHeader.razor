@@ -7,7 +7,7 @@
             <Authorized Context="session">
                 <a href="/azure" class="po-header__link">Azure</a>
                 <a href="/users" class="po-header__link">Users</a>
-                <a href="/global" class="po-header__link">Fleet &amp; training</a>
+                <a href="/global" class="po-header__link">Fleet</a>
                 <span class="po-header__email">@session.User.Identity?.Name</span>
                 @if (session.User.IsInRole(LocalFleetAccess.Role))
                 {

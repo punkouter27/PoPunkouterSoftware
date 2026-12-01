@@ -58,42 +58,8 @@ public class GlobalUiTests : IAsyncLifetime
             HasTouch = isMobile,
         });
         // Same-origin requests only: the fake-user header must not be sent to the helper address.
-        await page.RouteAsync($"{BaseUrl}/**", route => route.ContinueAsync(new()
-        {
-            Headers = new Dictionary<string, string>(route.Request.Headers) { ["X-Fake-User"] = "browser-test" },
-        }));
-        if (helper == Helper.Connected)
-            await page.AddInitScriptAsync($"localStorage.setItem('po.localHelper.token', '{HelperToken}')");
-
-        await page.RouteAsync("http://127.0.0.1:5050/**", async route =>
-        {
-            var cors = new Dictionary<string, string> { ["Access-Control-Allow-Origin"] = "*" };
-            var token = await route.Request.HeaderValueAsync("x-po-helper-token");
-            var authorized = token == HelperToken;
-            if (route.Request.Method == "GET")
-            {
-                await route.FulfillAsync(new()
-                {
-                    Status = 200,
-                    Headers = cors,
-                    ContentType = "application/json",
-                    Body = authorized
-                        ? """{"ok": true, "authorized": true, "output": "C:\\work\\_CODEMATT"}"""
-                        : """{"ok": true, "authorized": false}""",
-                });
-                return;
-            }
-
-            _tokens.Add(token);
-            _actions.Add(JsonDocument.Parse(route.Request.PostData ?? "{}").RootElement.Clone());
-            await route.FulfillAsync(new()
-            {
-                Status = authorized ? 200 : 401,
-                Headers = cors,
-                ContentType = "application/json",
-                Body = """{"ok": true, "authorized": true, "output": "helper reply: done"}""",
-            });
-        });
+        await GlobalPlaywrightHelper.RouteFakeUserAsync(page, BaseUrl);
+        await GlobalPlaywrightHelper.StubLocalHelperAsync(page, HelperToken, helper == Helper.Connected, _actions, _tokens);
 
         _guards.Add(PlaywrightErrorGuard.Watch(page));
         return page;
@@ -111,13 +77,13 @@ public class GlobalUiTests : IAsyncLifetime
         var page = await NewPageAsync(Helper.Connected);
         await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Fleet & training", "/global") })
+        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Fleet", "/global") })
             await Assertions.Expect(page.Locator($".po-header a.po-header__link[href='{href}']")).ToHaveTextAsync(label);
 
-        // Seven sections, not fourteen pages: the tabs are the menu, so the hub has no tile grid.
+        // Six sections, not fourteen pages: the tabs are the menu, so the hub has no tile grid.
         var tabs = page.Locator("nav.global-tabs a.global-tab");
         await Assertions.Expect(tabs.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        (await tabs.AllInnerTextsAsync()).Should().Equal("Hub", "Fleet", "Run", "RL", "Brains", "Apps", "Reference");
+        (await tabs.AllInnerTextsAsync()).Should().Equal("Hub", "Fleet", "Training", "Brains", "Apps", "Reference");
         await Assertions.Expect(page.Locator("a.global-tile")).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator("nav.global-views")).ToHaveCountAsync(0);
         await CaptureAsync(page, "global-hub-desktop.png");

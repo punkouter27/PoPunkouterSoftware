@@ -6,7 +6,7 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 @inject LocalHelperClient Helper
-@inject IJSRuntime JS
+@inject BrowserStorageService Storage
 @inject ClipboardService Clipboard
 @inject NavigationManager Nav
 
@@ -576,31 +576,15 @@
         return doc.RootElement.Clone();
     }
 
-    private async Task SaveLocalGoldAsync()
-    {
-        try
-        {
-            await JS.InvokeVoidAsync("localStorage.setItem", LocalGoldKey,
-                JsonSerializer.Serialize(new GlobalVaultGoldLocalDto { Gold = _localGold }, GlobalJsonContext.Default.GlobalVaultGoldLocalDto));
-        }
-        catch (JSException)
-        {
-            // Storage blocked: the stars hold until the tab closes.
-        }
-    }
+    private Task SaveLocalGoldAsync() =>
+        Storage.SetJsonAsync(LocalGoldKey, new GlobalVaultGoldLocalDto { Gold = _localGold }, GlobalJsonContext.Default.GlobalVaultGoldLocalDto);
 
     private async Task LoadLocalGoldAsync()
     {
-        try
-        {
-            var saved = await JS.InvokeAsync<string?>("localStorage.getItem", LocalGoldKey);
-            if (saved is { Length: > 0 } && JsonSerializer.Deserialize(saved, GlobalJsonContext.Default.GlobalVaultGoldLocalDto) is { Gold: { } gold })
-                _localGold = new Dictionary<string, string?>(gold, StringComparer.Ordinal);
-        }
-        catch (Exception ex) when (ex is JSException or JsonException)
-        {
-            _localGold = new(StringComparer.Ordinal);
-        }
+        var saved = await Storage.GetJsonAsync(LocalGoldKey, GlobalJsonContext.Default.GlobalVaultGoldLocalDto);
+        _localGold = saved?.Gold is { } gold
+            ? new Dictionary<string, string?>(gold, StringComparer.Ordinal)
+            : new(StringComparer.Ordinal);
     }
 
     // ─── import ────────────────────────────────────────────────────────────────

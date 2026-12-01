@@ -119,6 +119,7 @@ internal static class GlobalBehaviourEndpoints
                     CloudMode = cloud.Mode,
                     StartProblem = BehaviourTrainingPlan.StartProblem(record, sessions, new BehaviourTrainRequest()),
                     ContinueRunId = resume?.RunId,
+                    ExportRunId = laptop.IsAvailable ? BehaviourTrainingPlan.ExportSource(sessions)?.RunId : null,
                 });
             })
             .WithName("GetGlobalBehaviour");
@@ -211,6 +212,44 @@ internal static class GlobalBehaviourEndpoints
                     : laptop.RequestStop(running.RunId));
             })
             .WithName("StopGlobalBehaviour")
+            .RequireSameOrigin();
+
+        // Export now: a stopped laptop run's checkpoint becomes a brain (ONNX + 10-environment check) without more
+        // training. The session runs again until the card appears, then finishes and is ingested like any other.
+        behaviours.MapPost("/{id}/export", async (string id, BehaviourExportRequest request, UniteBehaviourStore store,
+                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, TimeProvider clock, CancellationToken ct) =>
+            {
+                var (found, record, _) = await store.GetAsync(id, ct);
+                if (found == UniteBehaviourWrite.Missing)
+                    return Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound);
+                if (record is null)
+                    return Unavailable();
+                var stored = await store.ListSessionsAsync(id, ct);
+                if (stored is null)
+                    return Unavailable();
+
+                var sessions = await RefreshAsync(stored, store, cloud, laptop, clock, ct);
+                if (BehaviourTrainingPlan.ExportSource(sessions) is not { } source)
+                {
+                    return Results.Problem("There is no stopped laptop run with a checkpoint to export (and nothing may be training).",
+                        statusCode: StatusCodes.Status409Conflict);
+                }
+
+                var launched = laptop.Export(record, source, request.Dry);
+                if (request.Dry || !launched.Ok)
+                    return Results.Ok(launched);
+
+                var saved = await store.SaveSessionAsync(source with
+                {
+                    State = SessionStates.Running,
+                    EndedAt = null,
+                    Note = "Exporting the stopped checkpoint.",
+                }, ct);
+                if (saved != UniteBehaviourWrite.Ok)
+                    launched.Output += "\nWARNING: the export started but its session could not be updated; Refresh may not show the brain.";
+                return Results.Ok(launched);
+            })
+            .WithName("ExportGlobalBehaviour")
             .RequireSameOrigin();
 
         // ── Mark Complete and Improve (slice 6) ──
@@ -329,7 +368,9 @@ internal static class GlobalBehaviourEndpoints
         var result = new List<UniteBehaviourSession>(sessions.Count);
         foreach (var session in sessions)
         {
-            if (session.State != SessionStates.Running)
+            // A stopped laptop run is re-read too (only files): exported by hand (unite_train.py --export-from), it finishes.
+            var stoppedOnLaptop = session.Target == TrainingTargets.Laptop && session.State is SessionStates.Stopped or SessionStates.Failed;
+            if (session.State != SessionStates.Running && !stoppedOnLaptop)
             {
                 result.Add(session);
                 continue;

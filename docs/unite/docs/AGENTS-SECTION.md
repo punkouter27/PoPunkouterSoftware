@@ -1,5 +1,10 @@
 # Shared UNITE guidance for all Po repositories
 
+> **Scope (owner rule):** Unreal apps use UNITE. Non-Unreal apps do not. A repo with a `.uproject` uses
+> UNITE for its RL training; every other repo keeps its own training and ignores this guidance. UNITE training runs
+> from the tools in `PoPunkouterSoftware/docs/unite/tools`, never inside the app's own repo (including
+> `PoRobotTrain`). Apps only load the finished brain. This overrides any older text that says every Po app must use UNITE.
+
 Read this when creating, training, exporting, loading, evaluating, or documenting UNITE models and brains.
 For authoritative requirements, see [RULES.md](../RULES.md); for the full overview, see the
 [UNITE README](../README.md). Repos without RL or UNITE integration need not add either merely because this

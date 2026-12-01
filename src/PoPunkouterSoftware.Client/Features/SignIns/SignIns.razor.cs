@@ -108,13 +108,9 @@ public partial class SignIns
         }
         else
         {
-            try
-            {
-                if (int.TryParse(await JS.InvokeAsync<string?>("localStorage.getItem", WindowKey), out var saved)
-                    && WindowChoices.Contains(saved))
-                    _windowDays = saved;
-            }
-            catch { } // prerender, blocked storage: the default window is fine
+            if (int.TryParse(await Storage.GetStringAsync(WindowKey), out var saved)
+                && WindowChoices.Contains(saved))
+                _windowDays = saved;
         }
 
         await LoadAsync();
@@ -126,12 +122,8 @@ public partial class SignIns
             return;
 
         _windowDays = days;
-        try
-        {
-            NavManager.NavigateTo($"/users?days={days}", replace: true);
-            await JS.InvokeVoidAsync("localStorage.setItem", WindowKey, days.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        }
-        catch { }
+        NavManager.NavigateTo($"/users?days={days}", replace: true);
+        await Storage.SetStringAsync(WindowKey, days.ToString(System.Globalization.CultureInfo.InvariantCulture));
         await LoadAsync();
     }
 

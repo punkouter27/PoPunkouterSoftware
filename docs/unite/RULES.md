@@ -1,5 +1,9 @@
 # RULES.md — the universal RL training prompt
 
+> **Owner rule:** Unreal apps use UNITE; non-Unreal apps do not. UNITE brains are **trained with the tools in
+> `PoPunkouterSoftware/docs/unite/tools`** (`unite_train.py`, `unite_eval.py`, `verify_policy.py`), never inside the
+> app's own repo. This includes `PoRobotTrain`. Apps only load the finished brain.
+
 Paste this whole file at the start of a session **inside one RL training repo**. It does two jobs:
 it aligns the session with the universal training concept, and it tells the session exactly what to
 change so that every agent trained from now on is cross-compatible with every other Po app.

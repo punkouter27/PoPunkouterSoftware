@@ -6,9 +6,10 @@ the interchange format so that a brain trained once can be loaded by MuJoCo, URL
 Unreal, Unity, the browser twin, and a physical robot without anyone re-deriving what
 the 23rd float of an observation vector means.
 
-Scope: RL agents and creatures from `PoBasketball`, `PoRaceUnreal`, `PoSlapUnreal`,
-`PoRobotTrain`, `PoOlympic`, `PoFootball`, `PoSoccer`, `PoSumo`, `PoBox`, `PoHillKing`,
-and anything built after them.
+Scope (owner rule): **Unreal apps use UNITE. Non-Unreal apps do not.** A repo with a
+`.uproject` uses UNITE for its RL training, including future ones. Every other repo keeps
+its own training. UNITE training runs from the tools in this repo (`docs/unite/tools`), never
+inside the app's own repo (including `PoRobotTrain`). Apps only load the finished brain.
 
 ---
 

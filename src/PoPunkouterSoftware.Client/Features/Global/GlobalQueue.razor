@@ -7,6 +7,7 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 @inject IJSRuntime JS
+@inject BrowserStorageService Storage
 @inject ClipboardService Clipboard
 @inject DialogNotificationHelper Notifications
 
@@ -721,35 +722,18 @@
         _ = SavePlanAsync();
     }
 
-    private async Task SavePlanAsync()
-    {
-        try
-        {
-            await JS.InvokeVoidAsync("localStorage.setItem", PlanKey,
-                JsonSerializer.Serialize(_plan, GlobalJsonContext.Default.GlobalQueuePlanDto));
-        }
-        catch (JSException)
-        {
-            // Storage blocked: the plan still works until the tab closes.
-        }
-    }
+    private Task SavePlanAsync() =>
+        Storage.SetJsonAsync(PlanKey, _plan, GlobalJsonContext.Default.GlobalQueuePlanDto);
 
     private async Task LoadPlanAsync()
     {
-        try
+        var plan = await Storage.GetJsonAsync(PlanKey, GlobalJsonContext.Default.GlobalQueuePlanDto);
+        if (plan is not null)
         {
-            var saved = await JS.InvokeAsync<string?>("localStorage.getItem", PlanKey);
-            if (saved is { Length: > 0 } && JsonSerializer.Deserialize(saved, GlobalJsonContext.Default.GlobalQueuePlanDto) is { } plan)
-            {
-                plan.Jobs ??= [];
-                plan.Jobs.RemoveAll(j => string.IsNullOrEmpty(j.Id));
-                plan.Name = SafeName(plan.Name);
-                _plan = plan;
-            }
-        }
-        catch (Exception ex) when (ex is JSException or JsonException)
-        {
-            _plan = new GlobalQueuePlanDto();
+            plan.Jobs ??= [];
+            plan.Jobs.RemoveAll(j => string.IsNullOrEmpty(j.Id));
+            plan.Name = SafeName(plan.Name);
+            _plan = plan;
         }
 
         _queueJson = null;

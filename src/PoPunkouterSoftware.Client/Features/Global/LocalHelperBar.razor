@@ -11,6 +11,7 @@
         case LocalHelperState.Connected:
             <SeverityBadge Tone="StatusTone.Good" Text="This PC is connected" />
             <span class="global-note global-mono">@Helper.Workspace</span>
+            <FilterChip Disabled="@_busy" Click="Disconnect">Disconnect</FilterChip>
             break;
 
         case LocalHelperState.NeedsToken:
@@ -81,6 +82,21 @@
         {
             await Helper.SaveTokenAsync(_token);
             _token = "";
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task Disconnect()
+    {
+        _busy = true;
+        try
+        {
+            await Helper.ClearTokenAsync();
         }
         finally
         {

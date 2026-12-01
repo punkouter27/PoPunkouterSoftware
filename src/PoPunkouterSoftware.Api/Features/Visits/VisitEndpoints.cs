@@ -98,17 +98,22 @@ internal static partial class VisitEndpoints
         !string.IsNullOrWhiteSpace(userAgent) && AutomatedAgentPattern().IsMatch(userAgent);
 
     /// <summary>
-    /// Extracts the client IP from Azure App Service's <c>X-Forwarded-For</c> header (stripping
-    /// the ephemeral <c>:port</c> suffix App Service appends) or falls back to the connection IP.
+    /// Extracts the client IP from Azure App Service's <c>X-Forwarded-For</c> header (taking the
+    /// rightmost proxy-appended hop so a caller cannot spoof it by prepending fake entries, and
+    /// stripping the ephemeral <c>:port</c> suffix App Service appends) or falls back to the
+    /// connection IP.
     /// </summary>
     internal static IPAddress? ResolveClientIp(HttpContext http)
     {
         var forwarded = http.Request.Headers["X-Forwarded-For"].ToString();
         if (!string.IsNullOrWhiteSpace(forwarded))
         {
-            var first = forwarded.Split(',')[0].Trim();
-            if (TryParseIpWithOptionalPort(first, out var parsed))
-                return NormalizeIp(parsed);
+            var hops = forwarded.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            for (var i = hops.Length - 1; i >= 0; i--)
+            {
+                if (TryParseIpWithOptionalPort(hops[i], out var parsed))
+                    return NormalizeIp(parsed);
+            }
         }
 
         return http.Connection.RemoteIpAddress is { } remote ? NormalizeIp(remote) : null;

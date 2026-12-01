@@ -78,6 +78,63 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         };
     }
 
+    /// <summary>An export that has not produced its card this long after starting is presumed dead (uv's first install included).</summary>
+    public static readonly TimeSpan ExportLimit = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// Export now: turns a stopped run's checkpoint into a brain in the same folder, in its own PowerShell window (or,
+    /// dry, says what it would run). The run then finishes like a full one and its brain becomes a candidate.
+    /// </summary>
+    public TrainActionResponse Export(UniteBehaviourRecord behaviour, UniteBehaviourSession stopped, bool dry)
+    {
+        if (!IsAvailable)
+            return new TrainActionResponse { Ok = false, Mode = "export", Output = "Export now works only when this app runs on the laptop (http://localhost:8000)." };
+
+        var folder = RunFolder(stopped.RunId);
+        if (!File.Exists(Path.Combine(folder, "checkpoint.pt")))
+            return new TrainActionResponse { Ok = false, Mode = "export", Output = $"{BehaviourTrainingPlan.LaptopRunFolder(stopped.RunId)} has no checkpoint.pt to export." };
+
+        var command = BehaviourTrainingPlan.LaptopExportCommand(behaviour, stopped.RunId);
+        if (dry)
+        {
+            return new TrainActionResponse
+            {
+                Ok = true,
+                Mode = "export",
+                RunId = stopped.RunId,
+                Output = $"DRY RUN: nothing started.\nIn {TrainerDir} a new PowerShell window would run:\n{command}",
+            };
+        }
+
+        File.WriteAllText(Path.Combine(folder, BehaviourTrainingPlan.ExportMarker), command + Environment.NewLine);
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell",
+                Arguments = $"-NoExit -ExecutionPolicy Bypass -Command \"{command}\"",
+                WorkingDirectory = TrainerDir!,
+                UseShellExecute = true,
+            }) ?? throw new InvalidOperationException("PowerShell did not start.");
+        }
+        catch (Exception ex)
+        {
+            File.Delete(Path.Combine(folder, BehaviourTrainingPlan.ExportMarker));
+            logger.LogWarning(ex, "Could not start the export of {RunId}", stopped.RunId);
+            return new TrainActionResponse { Ok = false, Mode = "export", Output = $"Could not start PowerShell: {ex.Message}" };
+        }
+
+        logger.LogInformation("Laptop export of {RunId} started for {Behaviour}", stopped.RunId, behaviour.Id);
+        return new TrainActionResponse
+        {
+            Ok = true,
+            Mode = "export",
+            RunId = stopped.RunId,
+            Output = $"Exporting {stopped.RunId} in a new PowerShell window: ONNX, then the 10-environment check (a few minutes).\n" +
+                     "Refresh to see the brain appear under Results.",
+        };
+    }
+
     /// <summary>Writes the STOP file; the trainer stops after its current iteration and saves a checkpoint.</summary>
     public TrainActionResponse RequestStop(string runId)
     {
@@ -121,10 +178,20 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         var checkpoint = File.Exists(Path.Combine(folder, "checkpoint.pt"));
         if (File.Exists(Path.Combine(folder, "policy.training.json")))
             return new CloudRunProbe(SessionStates.Finished, checkpoint, "Finished the whole schedule: brain, card and 10-environment results are in the run folder.");
+        var now = clock.GetUtcNow();
+        var marker = Path.Combine(folder, BehaviourTrainingPlan.ExportMarker);
+        if (File.Exists(marker))
+        {
+            // Export now runs on a stopped folder (stopped.json stays), and its eval writes nothing for minutes.
+            return now - new DateTimeOffset(File.GetLastWriteTimeUtc(marker), TimeSpan.Zero) > ExportLimit
+                ? new CloudRunProbe(SessionStates.Failed, checkpoint,
+                    "The export did not finish: the window may have been closed or shows an error. Its checkpoint can still be continued or exported again.")
+                : new CloudRunProbe(SessionStates.Running, checkpoint, "Exporting the stopped checkpoint.");
+        }
+
         if (File.Exists(Path.Combine(folder, "stopped.json")))
             return new CloudRunProbe(SessionStates.Stopped, checkpoint, "Stopped with a checkpoint.");
 
-        var now = clock.GetUtcNow();
         var activity = ActivityFiles
             .Select(f => Path.Combine(folder, f))
             .Where(File.Exists)

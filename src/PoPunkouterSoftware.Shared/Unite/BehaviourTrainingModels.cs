@@ -115,4 +115,14 @@ public sealed class UniteBehaviourDetailDto
 
     /// <summary>The session Continue would resume, or null when there is none.</summary>
     public string? ContinueRunId { get; set; }
+
+    /// <summary>The stopped laptop session Export now would turn into a brain, or null when there is none.</summary>
+    public string? ExportRunId { get; set; }
+}
+
+/// <summary>Export now: turn the stopped laptop run's checkpoint into a brain without more training.</summary>
+public sealed class BehaviourExportRequest
+{
+    /// <summary>Show the command without starting anything.</summary>
+    public bool Dry { get; set; }
 }

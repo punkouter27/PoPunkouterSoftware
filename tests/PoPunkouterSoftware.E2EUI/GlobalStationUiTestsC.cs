@@ -52,10 +52,7 @@ public class GlobalStationUiTestsC : IAsyncLifetime
             HasTouch = isMobile,
         });
         var page = await context.NewPageAsync();
-        await page.RouteAsync($"{BaseUrl}/**", route => route.ContinueAsync(new()
-        {
-            Headers = new Dictionary<string, string>(route.Request.Headers) { ["X-Fake-User"] = "browser-test" },
-        }));
+        await GlobalPlaywrightHelper.RouteFakeUserAsync(page, BaseUrl);
         if (imagesMissing)
         {
             // The wall's own thumbnails gone too (a deploy without App_Data/global/showroom).
@@ -70,36 +67,7 @@ public class GlobalStationUiTestsC : IAsyncLifetime
             else
                 await route.FulfillAsync(new() { Status = 200, ContentType = "image/png", BodyBytes = TinyPng });
         });
-        if (helperConnected)
-            await page.AddInitScriptAsync($"if (!localStorage.getItem('po.localHelper.token')) localStorage.setItem('po.localHelper.token', '{HelperToken}')");
-
-        await page.RouteAsync("http://127.0.0.1:5050/**", async route =>
-        {
-            var cors = new Dictionary<string, string> { ["Access-Control-Allow-Origin"] = "*" };
-            var authorized = await route.Request.HeaderValueAsync("x-po-helper-token") == HelperToken;
-            if (route.Request.Method == "GET")
-            {
-                await route.FulfillAsync(new()
-                {
-                    Status = 200,
-                    Headers = cors,
-                    ContentType = "application/json",
-                    Body = authorized
-                        ? """{"ok": true, "authorized": true, "output": "C:\\work\\_CODEMATT"}"""
-                        : """{"ok": true, "authorized": false}""",
-                });
-                return;
-            }
-
-            _actions.Add(JsonDocument.Parse(route.Request.PostData ?? "{}").RootElement.Clone());
-            await route.FulfillAsync(new()
-            {
-                Status = authorized ? 200 : 401,
-                Headers = cors,
-                ContentType = "application/json",
-                Body = """{"ok": true, "authorized": true, "output": "helper reply: done"}""",
-            });
-        });
+        await GlobalPlaywrightHelper.StubLocalHelperAsync(page, HelperToken, helperConnected, _actions, preserveExistingToken: true);
 
         // The missing-picture test serves 404s on purpose; every other page must stay error-free.
         if (!imagesMissing)

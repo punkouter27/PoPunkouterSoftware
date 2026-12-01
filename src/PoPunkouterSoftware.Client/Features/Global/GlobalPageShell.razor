@@ -1,0 +1,30 @@
+@namespace PoPunkouterSoftware.Client
+
+@* Shared chrome for /global pages: sets the document title, renders the tabs, optional header
+   and optional error banner so each page focuses on its own data. *@
+<PageTitle>@Title · PoPunkouterSoftware</PageTitle>
+
+<main id="main-content" class="app-page global-page @CssClass" tabindex="-1">
+    <GlobalTabs />
+    @if (Header is not null)
+    {
+        <header class="global-head">
+            @Header
+        </header>
+    }
+    @if (!string.IsNullOrWhiteSpace(Error))
+    {
+        <ErrorRetryBanner Title="@ErrorTitle" Message="@Error" OnRetry="OnRetry" />
+    }
+    @ChildContent
+</main>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? CssClass { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string ErrorTitle { get; set; } = "Could not load data";
+    [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public RenderFragment? Header { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

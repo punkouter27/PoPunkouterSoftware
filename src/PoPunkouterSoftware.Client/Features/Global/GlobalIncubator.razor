@@ -4,7 +4,7 @@
 @using System.Globalization
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
-@inject IJSRuntime JS
+@inject BrowserStorageService Storage
 @inject ClipboardService Clipboard
 
 <PageTitle>New idea · PoPunkouterSoftware</PageTitle>
@@ -284,16 +284,9 @@
         _answers[key] = value;
         _copied = null;
         Rank();
-        try
-        {
-            // "type=physics;cast=humanoid;…" — no serializer needed for five short answers.
-            var saved = string.Join(';', _answers.Select(kv => $"{kv.Key}={kv.Value}"));
-            await JS.InvokeVoidAsync("localStorage.setItem", StorageKey, saved);
-        }
-        catch (JSException)
-        {
-            // localStorage blocked: the answers still hold for this visit.
-        }
+        // "type=physics;cast=humanoid;…" — no serializer needed for five short answers.
+        var saved = string.Join(';', _answers.Select(kv => $"{kv.Key}={kv.Value}"));
+        await Storage.SetStringAsync(StorageKey, saved);
     }
 
     private async Task Copy(string text)
@@ -305,24 +298,17 @@
 
     private async Task RestoreAnswers()
     {
-        try
+        var stored = await Storage.GetStringAsync(StorageKey);
+        if (string.IsNullOrWhiteSpace(stored))
+            return;
+        var saved = stored.Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(pair => pair.Split('=', 2))
+            .Where(pair => pair.Length == 2)
+            .ToDictionary(pair => pair[0], pair => pair[1], StringComparer.Ordinal);
+        foreach (var question in Questions)
         {
-            var stored = await JS.InvokeAsync<string?>("localStorage.getItem", StorageKey);
-            if (string.IsNullOrWhiteSpace(stored))
-                return;
-            var saved = stored.Split(';', StringSplitOptions.RemoveEmptyEntries)
-                .Select(pair => pair.Split('=', 2))
-                .Where(pair => pair.Length == 2)
-                .ToDictionary(pair => pair[0], pair => pair[1], StringComparer.Ordinal);
-            foreach (var question in Questions)
-            {
-                if (saved.TryGetValue(question.Key, out var value) && question.Options.Any(o => o.Value == value))
-                    _answers[question.Key] = value;
-            }
-        }
-        catch (JSException)
-        {
-            // Unreadable saved answers: the defaults stand.
+            if (saved.TryGetValue(question.Key, out var value) && question.Options.Any(o => o.Value == value))
+                _answers[question.Key] = value;
         }
     }
 

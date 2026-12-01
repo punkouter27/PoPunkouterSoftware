@@ -93,6 +93,19 @@ else if (_detail is { } d)
             </section>
         }
 
+        @if (running is null && d.ExportRunId is { } exportRun)
+        {
+            <section class="training-export" aria-label="Export now">
+                <p>
+                    <strong>Export now:</strong> turn the stopped run <span class="global-mono">@exportRun</span> into a brain as it is
+                    (ONNX, then the 10-environment check), with no more training. It shows under Results, where you can watch and download it.
+                </p>
+                <div class="behaviour-actions">
+                    <RadzenButton Text="Export now" Icon="download" ButtonStyle="ButtonStyle.Secondary" Click="ExportAsync" Disabled="@_busy" IsBusy="@_busy" />
+                </div>
+            </section>
+        }
+
         @if (d.Behaviour.Status == BehaviourStatuses.Complete)
         {
             <section class="training-improve" aria-label="Improve">
@@ -332,6 +345,28 @@ else if (_detail is { } d)
         try
         {
             var result = await Api.StopBehaviourAsync(BehaviourId);
+            _output = result.Output;
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            _output = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ExportAsync()
+    {
+        if (_busy)
+            return;
+        _busy = true;
+        try
+        {
+            var result = await Api.ExportBehaviourAsync(BehaviourId);
             _output = result.Output;
             await LoadAsync();
             await OnChanged.InvokeAsync();

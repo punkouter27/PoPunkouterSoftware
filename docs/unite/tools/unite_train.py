@@ -23,6 +23,10 @@ One contract-driven trainer for ANY UNITE creature, implementing:
     python unite_train.py --creature unitree_r1_a5 --skill walk --continue-from runs/r1_walk_a/checkpoint.pt \\
         --cpu --workers 8 --out runs/r1_walk_b
 
+    # Export a stopped run as it is (no more training): ONNX, 10-corner eval, card and sidecar in its own folder
+    python unite_train.py --creature unitree_r1_a5 --skill stand --export-from runs/r1_stand_a/checkpoint.pt \\
+        --cpu --out runs/r1_stand_a
+
     # Fine-tune a downstream skill from a foundation checkpoint (e.g. PoBoxUnreal footwork)
     python unite_train.py --creature unitree_r1_a5 --skill footwork --resume-from runs/r1_stand_v1/latest.pt \\
         --out runs/r1_footwork
@@ -573,6 +577,12 @@ def train(args) -> int:
         print(f"[UNITE] warm-started from {args.resume_from} (parent_sha={parent_sha})", flush=True)
 
     # Continue a stopped run: same schedule, same lineage, env steps carried over so the tier counts every session.
+    # Export a stopped run (--export-from): the same load, then no training at all, straight to export, eval and card.
+    export_only = getattr(args, "export_from", None) is not None
+    if export_only:
+        if args.resume_from or getattr(args, "continue_from", None):
+            raise SystemExit("--export-from cannot be combined with --resume-from or --continue-from")
+        args.continue_from = args.export_from
     start_iter, carried_steps, schedule_iters = 0, 0, None
     if getattr(args, "continue_from", None):
         if args.resume_from:
@@ -593,8 +603,14 @@ def train(args) -> int:
         args.steps = int(ckpt.get("steps_per_env", args.steps))
         args.seed = int(ckpt.get("seed", args.seed))
         parent_sha = ckpt.get("parent_sha256")
-        print(f"[UNITE] continuing {args.continue_from}: iter {start_iter}/{schedule_iters}, "
+        verb = "exporting" if export_only else "continuing"
+        print(f"[UNITE] {verb} {args.continue_from}: iter {start_iter}/{schedule_iters}, "
               f"{carried_steps} env steps so far", flush=True)
+
+    if export_only:
+        last_stage = ckpt.get("curriculum_stage") or "nominal"
+        return _finish(args, c, env_def, model, opt, opt_v, n_obs, out, device, parent_sha, last_stage,
+                       carried_steps, start_iter, int(args.steps), time.time())
 
     workers = (os.cpu_count() or 1) if args.workers <= 0 else args.workers
     pool = _EnvPool(args.creature, args.skill, args.seed, args.num_envs, args.task_reward, workers)
@@ -815,6 +831,18 @@ def train(args) -> int:
               f"{out / 'checkpoint.pt'} (continue with --continue-from)", flush=True)
         return 0
 
+    return _finish(args, c, env_def, model, opt, opt_v, n_obs, out, device, parent_sha, last_stage,
+                   total_env_steps, iters, steps_per_env, t0)
+
+
+def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, parent_sha, last_stage: str,
+            total_env_steps: int, iters: int, steps_per_env: int, t0: float) -> int:
+    """Export ONNX, latest.pt, the 10-corner eval, the training card and the sidecar: the end of every run, and all
+    that --export-from does with a stopped run's checkpoint."""
+    import torch
+
+    core_terms = list(env_def["reward"]["core_terms"].keys())
+
     # Export ONNX (R9, R12)
     onnx_path = out / "policy.onnx"
     max_diff = _export_onnx(model, n_obs, onnx_path)
@@ -984,8 +1012,19 @@ def selftest() -> int:
         card2 = json.loads((out / "part2" / "policy.training.json").read_text(encoding="utf-8"))
         assert card2["trainer"]["env_steps"] == 3 * 2 * 32, card2["trainer"]["env_steps"]
         assert not (out / "part2" / "stopped.json").exists()
-    print("UNITE_TRAIN SELFTEST OK (train -> ckpt -> fine-tune -> stop -> continue -> onnx -> 10-corner eval "
-          "-> card -> sidecar)")
+
+        # Export now: the stopped part1 becomes a brain in its own folder with no more training; its log is untouched.
+        log_before = (part / "train_log.csv").read_bytes()
+        rc5 = train(argparse.Namespace(**{**vars(ns), "out": str(part), "export_from": str(part / "checkpoint.pt")}))
+        if rc5 != 0:
+            return rc5
+        card3 = json.loads((part / "policy.training.json").read_text(encoding="utf-8"))
+        assert card3["trainer"]["env_steps"] == 1 * 2 * 32, card3["trainer"]["env_steps"]
+        assert card3["trainer"]["hyperparameters"]["iters"] == 1, card3["trainer"]["hyperparameters"]
+        assert (part / "policy.onnx").is_file() and (part / "policy.json").is_file() and (part / "eval.json").is_file()
+        assert (part / "train_log.csv").read_bytes() == log_before
+    print("UNITE_TRAIN SELFTEST OK (train -> ckpt -> fine-tune -> stop -> continue -> export stopped -> onnx "
+          "-> 10-corner eval -> card -> sidecar)")
     return 0
 
 
@@ -1013,6 +1052,8 @@ def main() -> int:
     ap.add_argument("--reset-optimizer", action="store_true")
     ap.add_argument("--continue-from", type=Path,
                     help="resume a stopped run's checkpoint.pt: same schedule and lineage, env steps carried over")
+    ap.add_argument("--export-from", type=Path,
+                    help="export a stopped run's checkpoint.pt as it is (ONNX, eval, card, sidecar) to --out")
     ap.add_argument("--ckpt-every", type=int, default=25, help="write checkpoint.pt every N iterations")
     ap.add_argument("--task-reward", help="optional plugin module:fn returning dict of task_* rewards")
     ap.add_argument("--eval-episodes", type=int, default=20)

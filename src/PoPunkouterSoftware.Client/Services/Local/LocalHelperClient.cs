@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.JSInterop;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Client;
@@ -33,7 +32,7 @@ public enum LocalHelperState
 /// browser's localStorage (kept across tabs, owner's call 2026-11-28) and is never sent to the site. Away from the PC the helper is simply
 /// <see cref="LocalHelperState.Offline"/> and the buttons are not shown.
 /// </remarks>
-public sealed class LocalHelperClient(IJSRuntime js) : IDisposable
+public sealed class LocalHelperClient(BrowserStorageService storage) : IDisposable
 {
     public const string BaseUrl = "http://127.0.0.1:5050";
     public const string TokenStorageKey = "po.localHelper.token";
@@ -83,16 +82,17 @@ public sealed class LocalHelperClient(IJSRuntime js) : IDisposable
     {
         _token = token.Trim();
         _tokenLoaded = true;
-        try
-        {
-            await js.InvokeVoidAsync("localStorage.setItem", ct, TokenStorageKey, _token);
-        }
-        catch (JSException)
-        {
-            // localStorage blocked: the token still works until this page reloads.
-        }
-
+        await storage.SetStringAsync(TokenStorageKey, _token, ct);
         return await ConnectAsync(ct);
+    }
+
+    public async Task ClearTokenAsync(CancellationToken ct = default)
+    {
+        _token = null;
+        _tokenLoaded = true;
+        Workspace = null;
+        State = LocalHelperState.NeedsToken;
+        await storage.RemoveAsync(TokenStorageKey, ct);
     }
 
     public async Task<LocalHelperResult> SendAsync(LocalHelperRequest request, CancellationToken ct = default)
@@ -131,14 +131,7 @@ public sealed class LocalHelperClient(IJSRuntime js) : IDisposable
             return;
 
         _tokenLoaded = true;
-        try
-        {
-            _token = await js.InvokeAsync<string?>("localStorage.getItem", TokenStorageKey);
-        }
-        catch (JSException)
-        {
-            _token = null;
-        }
+        _token = await storage.GetStringAsync(TokenStorageKey);
     }
 
     private void AddToken(HttpRequestMessage request)

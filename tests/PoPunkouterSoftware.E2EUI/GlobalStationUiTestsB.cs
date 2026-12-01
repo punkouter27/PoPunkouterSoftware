@@ -47,40 +47,8 @@ public class GlobalStationUiTestsB : IAsyncLifetime
             HasTouch = isMobile,
             AcceptDownloads = true,
         });
-        await context.RouteAsync($"{BaseUrl}/**", route => route.ContinueAsync(new()
-        {
-            Headers = new Dictionary<string, string>(route.Request.Headers) { ["X-Fake-User"] = "browser-test" },
-        }));
-        if (connected)
-            await context.AddInitScriptAsync($"localStorage.setItem('po.localHelper.token', '{HelperToken}')");
-
-        await context.RouteAsync("http://127.0.0.1:5050/**", async route =>
-        {
-            var cors = new Dictionary<string, string> { ["Access-Control-Allow-Origin"] = "*" };
-            var authorized = await route.Request.HeaderValueAsync("x-po-helper-token") == HelperToken;
-            if (route.Request.Method == "GET")
-            {
-                await route.FulfillAsync(new()
-                {
-                    Status = 200,
-                    Headers = cors,
-                    ContentType = "application/json",
-                    Body = authorized
-                        ? """{"ok": true, "authorized": true, "output": "C:\\work\\_CODEMATT"}"""
-                        : """{"ok": true, "authorized": false}""",
-                });
-                return;
-            }
-
-            _actions.Add(JsonDocument.Parse(route.Request.PostData ?? "{}").RootElement.Clone());
-            await route.FulfillAsync(new()
-            {
-                Status = authorized ? 200 : 401,
-                Headers = cors,
-                ContentType = "application/json",
-                Body = """{"ok": true, "authorized": true, "output": "helper reply: done"}""",
-            });
-        });
+        await GlobalPlaywrightHelper.RouteFakeUserAsync(context, BaseUrl);
+        await GlobalPlaywrightHelper.StubLocalHelperAsync(context, HelperToken, connected, _actions);
 
         var page = await context.NewPageAsync();
         _guards.Add(PlaywrightErrorGuard.Watch(page));

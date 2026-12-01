@@ -120,6 +120,15 @@ public sealed class PortfolioApiClient
         return await ReadTrainingResponseAsync(resp, "Improve", ct);
     }
 
+    /// <summary>Export now: the stopped laptop run's checkpoint becomes a brain; refusals come back as Ok = false.</summary>
+    public async Task<TrainActionResponse> ExportBehaviourAsync(string id, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(new BehaviourExportRequest(), GlobalJsonContext.Default.BehaviourExportRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}/export", content, ct);
+        return await ReadTrainingResponseAsync(resp, "Export", ct);
+    }
+
     public async Task<TrainActionResponse> StopBehaviourAsync(string id, CancellationToken ct = default)
     {
         using var content = new StringContent("{}", Encoding.UTF8, "application/json");

@@ -294,6 +294,13 @@ public sealed class TrainingServicesTests
             .And.Contain("--out '../behaviour_runs/r1_walk_c'")
             .And.Contain("--continue-from '../behaviour_runs/r1_walk_b/checkpoint.pt'");
         BehaviourTrainingPlan.RunId("r1_walk", new DateTimeOffset(2026, 11, 30, 9, 5, 7, TimeSpan.Zero)).Should().Be("r1_walk_20261130_090507");
+
+        // Export now: the stopped run's own checkpoint, exported into its own folder, with no training schedule.
+        var export = BehaviourTrainingPlan.LaptopExportCommand(walk, "r1_walk_b");
+        export.Should().StartWith("uv run --no-project --python 3.12 --with mujoco==4.0.0")
+            .And.Contain("--creature unitree_r1_a5 --skill walk")
+            .And.Contain("--export-from '../behaviour_runs/r1_walk_b/checkpoint.pt' --out '../behaviour_runs/r1_walk_b'")
+            .And.NotContain("--iters").And.NotContain("--continue-from");
     }
 
     // When Start and Continue are allowed, and which session Continue resumes.
@@ -344,6 +351,11 @@ public sealed class TrainingServicesTests
         TrainingPayloadBuilder.ReadOperation("""{"status":"RUNNING","selfLink":"https://x/op2"}""").Should().Be((false, null, null, "https://x/op2"));
         TrainingPayloadBuilder.ReadOperation("not json").Should().Be((false, null, null, null));
         BehaviourTrainingPlan.ContinueSource([stopped], TrainingTargets.Laptop).Should().BeNull("a checkpoint lives where it was trained");
+        var laptopStopped = S("g", TrainingTargets.Laptop, SessionStates.Stopped, 40);
+        BehaviourTrainingPlan.ExportSource([stopped, laptopStopped]).Should().Be(laptopStopped);
+        BehaviourTrainingPlan.ExportSource([stopped]).Should().BeNull("cloud runs are not exported early");
+        BehaviourTrainingPlan.ExportSource([laptopStopped, S("h", TrainingTargets.Cloud, SessionStates.Running, 50)])
+            .Should().BeNull("nothing exports while a run trains");
         BehaviourTrainingPlan.StartProblem(walk, [stopped], cont).Should().BeNull();
 
         var row = UniteBehaviourStore.SessionToEntity(stopped with { Note = "Stopped with a checkpoint.", EndedAt = t0.AddHours(1), ContinuedFrom = "a" });
