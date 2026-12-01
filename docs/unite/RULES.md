@@ -138,7 +138,10 @@ appendix for the apps that need them.
   `<include file="…/creature.xml"/>` + a `floor` geom.
 - **R4.** New creatures go through `PoPunkouterSoftware/docs/unite/tools/build_creatures.py` and must pass
   `check_creatures.py` — identical joint tables standalone and through a foreign `<include>`, and no
-  joint axis, range or mass changed by the split.
+  joint axis, range or mass changed by the split. Imported creatures (C1) go through `tools/unite_import.py`, which
+  writes `creatures/<id>/import/` (`source.xml`, `import.json`: the input file's hash, its convention and every
+  assumption); `build_creatures.py` builds them from there like any other, and built-in creatures keep their
+  `morphology_id`.
 - **R5.** Never invent a role or reorder `canonical_order`. A new role is a `roles_version` bump and a
   retrain for every policy.
 
@@ -318,6 +321,8 @@ appendix for the apps that need them.
   - `tools/build_skin.py` writes a rigidly skinned starting skin from the physics' visual meshes (or its collision
     shapes when a body has none). An artist may replace it with a smooth hand-skinned mesh as long as
     `tools/build_skin.py --check` passes (bones, hierarchy, bind pose within 1 mm / 0.5°, weights).
+  - An imported creature's `skin.glb` is the uploaded mesh itself, re-bound to one bone per body (merged bones'
+    weights folded onto their body); `build_skin.py` only restamps its hash, it never replaces it with capsules.
   - Unreal display meshes (R29–R34) may still retarget a Mannequin mesh for looks; `skin.glb` is the model's own
     skin, the one that travels with it.
 

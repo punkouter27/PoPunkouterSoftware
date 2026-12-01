@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-01T17:59:02-05:00",
+ "generated": "2026-12-01T18:28:13-05:00",
  "creatures": [
   {
    "id": "g1",
@@ -346,6 +346,26 @@
      "sidecarFile": "policy.json"
     }
    ]
+  },
+  {
+   "id": "kim",
+   "kind": "humanoid",
+   "morphology16": "f64252cdd100b354",
+   "interface16": "94377ebae772ff6c",
+   "mujocoVersion": "4.1.0",
+   "gif": "kim.gif",
+   "runtime": "runtime/kim.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "brains": []
   },
   {
    "id": "matthew",
@@ -1073,6 +1093,26 @@
      "sidecarFile": "policy.json"
     }
    ]
+  },
+  {
+   "id": "zombie",
+   "kind": "humanoid",
+   "morphology16": "9da9e17100a51125",
+   "interface16": "94377ebae772ff6c",
+   "mujocoVersion": "4.1.0",
+   "gif": "zombie.gif",
+   "runtime": "runtime/zombie.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "brains": []
   }
  ],
  "corners": {
