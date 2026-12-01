@@ -572,6 +572,33 @@ def _export_onnx(model, n_obs: int, path: Path) -> float:
     return float(np.abs(got - want).max())
 
 
+def _write_speed(out: Path, args, env_steps: int, wall_s: float, stopped: bool) -> None:
+    """speed.json: how fast this session trained, and on what machine (docs/unite/speed, Training speed page).
+    Training throughput only (rollouts + PPO updates); export and the 10-corner eval are not counted."""
+    import datetime as _dt
+
+    import machine_info
+
+    now = _dt.datetime.now(_dt.timezone.utc)
+    rec = {
+        "speed_version": 1,
+        "run_id": out.name,
+        "started": (now - _dt.timedelta(seconds=wall_s)).isoformat(timespec="seconds"),
+        "finished": now.isoformat(timespec="seconds"),
+        "stopped": stopped,
+        "trainer": "unite_train.py",
+        "creature": args.creature,
+        "skill": args.skill,
+        "backend": dict(getattr(args, "backend_info", None) or {"name": getattr(args, "backend", "cpu")}),
+        "num_envs": args.num_envs,
+        "env_steps": int(env_steps),
+        "wall_s": round(wall_s, 1),
+        "steps_per_s": round(env_steps / max(1e-6, wall_s), 1),
+        "machine": machine_info.describe(),
+    }
+    (out / "speed.json").write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
+
+
 def train(args) -> int:
     import torch
 
@@ -891,6 +918,7 @@ def train(args) -> int:
 
     pool.close()
     args.backend_info["steps_per_s"] = round((total_env_steps - carried_steps) / max(1e-6, time.time() - t0), 1)
+    _write_speed(out, args, total_env_steps - carried_steps, time.time() - t0, stopped_at is not None)
 
     if stopped_at is not None:
         stopped = {

@@ -26,6 +26,7 @@
     { "path": "/global/results", "group": "global", "ready": "main h1" },
     { "path": "/global/rl", "group": "global", "ready": "main h1" },
     { "path": "/global/showroom", "group": "global", "ready": "main h1" },
+    { "path": "/global/speed", "group": "global", "ready": "main h1" },
     { "path": "/global/standards", "group": "global", "ready": "main h1" },
     { "path": "/global/start", "group": "global", "ready": "main h1" },
     { "path": "/global/training", "group": "global", "ready": "main h1" },

@@ -10,3 +10,17 @@
 ::deep .behaviour-row { display: flex; flex-wrap: wrap; gap: var(--po-space-3, 12px); }
 ::deep .behaviour-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 ::deep .meta { overflow-wrap: anywhere; }
+
+/* Measured speed per training place under "Where" (BehaviourTrainingPanel, data: Training speed). */
+::deep .training-speed {
+    margin: var(--po-space-2) 0;
+    padding: var(--po-space-2) var(--po-space-3);
+    background: var(--po-surface);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-sm);
+    font-size: var(--po-text-sm);
+}
+
+::deep .training-speed ul { margin: 4px 0; padding-left: 1.1rem; }
+
+::deep .training-speed li.is-chosen { font-weight: 600; }

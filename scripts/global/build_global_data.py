@@ -22,6 +22,7 @@ Usage (from the repo root):
   python scripts/global/build_global_data.py --no-gh      # skip the GitHub CI calls
   python scripts/global/build_global_data.py --only unite # just refresh the UNITE catalogue
   python scripts/global/build_global_data.py --only rl    # facts + history only
+  python scripts/global/build_global_data.py --only speed # training speed per machine (docs/unite/speed)
 """
 
 from __future__ import annotations
@@ -361,10 +362,63 @@ def build_benchmark() -> Path | None:
     return out
 
 
+def build_speed() -> Path:
+    """Training speed (/global/speed): refresh docs/unite/speed/runs.jsonl from this machine's run folders and the
+    Google Cloud bucket (speed_ledger.py collect; the bucket is skipped without gcloud), then summarise it per place
+    (a machine + backend: one laptop's GPU and CPU are two places) into speed.json."""
+    import json
+    import statistics
+
+    _run(str(UNITE / "tools" / "speed_ledger.py"), "collect")
+    ledger = UNITE / "speed" / "runs.jsonl"
+    runs = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines() if line.strip()] \
+        if ledger.exists() else []
+    jobs = sc.load_json(sc.REPO / "scripts" / "gcp" / "cloud_jobs.json", {})
+    usd_per_hour = ((jobs.get("defaults") or {}).get("profiles") or {}).get("cpu", {}).get("approx_usd_per_hour")
+
+    places: dict[tuple[str, str], list[dict]] = {}
+    for r in runs:
+        backend = (r.get("backend") or {}).get("name") or "cpu"
+        places.setdefault((r["machine"]["name"], backend), []).append(r)
+    summary = []
+    for (name, backend), rs in places.items():
+        sps = [r["steps_per_s"] for r in rs if r.get("steps_per_s")]
+        med = statistics.median(sps) if sps else 0.0
+        m = max(rs, key=lambda r: len(json.dumps(r["machine"])))["machine"]  # the most complete description
+        cloud = m.get("kind") == "cloud"
+        hours_10m = 1e7 / med / 3600 if med else None
+        summary.append({
+            "name": name, "backend": backend, "kind": m.get("kind"), "cpu": m.get("cpu"),
+            "logicalCores": m.get("logical_cores"), "ramGb": m.get("ram_gb"), "gpu": m.get("gpu"),
+            "cloudMachineType": (m.get("cloud") or {}).get("machine_type"), "zone": (m.get("cloud") or {}).get("zone"),
+            "runs": len(rs), "envSteps": sum(r["env_steps"] for r in rs),
+            "hours": round(sum(r["wall_s"] for r in rs) / 3600, 2),
+            "medianStepsPerS": round(med, 1), "bestStepsPerS": round(max(sps), 1) if sps else 0.0,
+            "hoursPer10M": round(hours_10m, 2) if hours_10m else None,
+            "usdPer10M": round(hours_10m * usd_per_hour, 3) if cloud and hours_10m and usd_per_hour else (0.0 if not cloud else None),
+            "lastUsed": max((r.get("finished") or r.get("started") or "") for r in rs) or None,
+            "derivedRuns": sum(1 for r in rs if r.get("derived")),
+        })
+    summary.sort(key=lambda p: -p["medianStepsPerS"])
+    rows = [{
+        "runId": r["run_id"], "place": r["machine"]["name"], "backend": (r.get("backend") or {}).get("name") or "cpu",
+        "creature": r.get("creature"), "skill": r.get("skill"), "numEnvs": r.get("num_envs"),
+        "envSteps": r["env_steps"], "wallS": r["wall_s"], "stepsPerS": r["steps_per_s"],
+        "started": r.get("started") or r.get("finished"), "derived": bool(r.get("derived")), "source": r.get("source"),
+    } for r in sorted(runs, key=lambda r: -r["steps_per_s"])]
+    out = sc.write_json(sc.OUT / "speed.json", {
+        "generated": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "ledger": "docs/unite/speed/runs.jsonl", "cloudUsdPerHour": usd_per_hour,
+        "places": summary, "runs": rows,
+    })
+    print(f"  wrote {out.relative_to(sc.REPO)} ({len(summary)} places, {len(rows)} runs)")
+    return out
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Refresh the GLOBAL data snapshot the app serves.")
     steps = ["fleet", "thumbs", "lessons", "rl", "unite", "gallery", "queue", "brains", "standards", "benchmark",
-             "reports", "adoption"]
+             "reports", "adoption", "speed"]
     parser.add_argument("--only", choices=steps, help="run a single step")
     parser.add_argument("--no-gh", action="store_true", help="skip GitHub CI lookups (offline / rate limited)")
     args = parser.parse_args()
@@ -397,6 +451,8 @@ def main() -> int:
         _run("build_rl_reports.py")
     if only in (None, "adoption"):
         build_unite_adoption.write()
+    if only in (None, "speed"):
+        build_speed()
 
     print("\nDone. Restart the app (or reload /global) to see the new snapshot.")
     return 0

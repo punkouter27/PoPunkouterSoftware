@@ -80,6 +80,39 @@ else if (_detail is { } d)
                         </div>
                     }
                 </div>
+                @if (SpeedRows.Count > 0)
+                {
+                    <div class="training-speed" aria-label="Measured training speed">
+                        <span class="global-note">Measured speed so far (<a href="/global/speed">Training speed</a>), for this schedule's @SpeedFormat.Steps(ScheduleSteps) steps:</span>
+                        <ul>
+                            @foreach (var (label, place, target) in SpeedRows)
+                            {
+                                var hours = ScheduleSteps / place.MedianStepsPerS / 3600;
+                                <li class="@(target == _request.Target ? "is-chosen" : null)">
+                                    <strong>@label</strong>
+                                    <span class="global-note">@place.Name</span>
+                                    · @SpeedFormat.Rate(place.MedianStepsPerS)
+                                    · takes ≈ @SpeedFormat.Duration(hours)
+                                    · @(place.UsdPer10M is { } usd && usd > 0 ? $"≈ ${usd * ScheduleSteps / 1e7:0.00}" : "free")
+                                </li>
+                            }
+                        </ul>
+                        @if (_request.Target == TrainingTargets.Cloud && CloudPlace is { MedianStepsPerS: > 0 } cloud)
+                        {
+                            var need = ScheduleSteps / cloud.MedianStepsPerS / 3600;
+                            <span class="global-note">
+                                @if (_request.Hours >= need)
+                                {
+                                    <span>Your @(_request.Hours.ToString("0.##")) h budget covers the whole schedule (≈ @SpeedFormat.Duration(need)); the VM stops when training ends.</span>
+                                }
+                                else
+                                {
+                                    <span>Your @(_request.Hours.ToString("0.##")) h budget covers ≈ @SpeedFormat.Steps((long)(_request.Hours * 3600 * cloud.MedianStepsPerS)) of the @SpeedFormat.Steps(ScheduleSteps) steps; Continue picks up the rest.</span>
+                                }
+                            </span>
+                        }
+                    </div>
+                }
                 <p class="global-note">
                     The UNITE reference trainer on the R1: @TrainingSchedule.Summary, real-Earth envelope v2, then the 10-environment check.
                 </p>
@@ -285,6 +318,28 @@ else if (_detail is { } d)
     /// <summary>The behaviour's model, for the stepper links (?model=); the R1 for a record from before models were stored.</summary>
     private string? Model => _detail?.Behaviour.Creature is { Length: > 0 } c ? c : _detail is null ? null : GlobalBrainStore.DefaultCreature;
     private BehaviourTrainRequest _request = new();
+    private GlobalSpeedDto? _speed;
+
+    private static long ScheduleSteps => (long)TrainingSchedule.Iterations * TrainingSchedule.NumEnvs * TrainingSchedule.StepsPerEnv;
+
+    /// <summary>The fastest measured place of each kind (Training speed): the cloud CPU VM, a laptop/PC on CPU (what
+    /// "This laptop" runs here) and the GPU (MuJoCo Warp, command line only so far).</summary>
+    private GlobalSpeedPlaceDto? CloudPlace => Best(p => p.Kind == "cloud" && p.Backend == "cpu");
+
+    private List<(string Label, GlobalSpeedPlaceDto Place, string? Target)> SpeedRows
+    {
+        get
+        {
+            var rows = new List<(string, GlobalSpeedPlaceDto, string?)>();
+            if (CloudPlace is { } cloud) rows.Add(("Google Cloud", cloud, TrainingTargets.Cloud));
+            if (Best(p => p.Kind is "laptop" or "pc" && p.Backend == "cpu") is { } laptop) rows.Add(("Laptop CPU", laptop, TrainingTargets.Laptop));
+            if (Best(p => p.Backend == "warp") is { } gpu) rows.Add(("Laptop GPU (command line only)", gpu, null));
+            return rows;
+        }
+    }
+
+    private GlobalSpeedPlaceDto? Best(Func<GlobalSpeedPlaceDto, bool> match) =>
+        _speed?.Places.Where(p => p.MedianStepsPerS > 0 && match(p)).MaxBy(p => p.MedianStepsPerS);
     private bool _loading = true;
     private bool _busy;
     private string? _error;
@@ -302,6 +357,14 @@ else if (_detail is { } d)
             _detail = await Api.GetBehaviourAsync(BehaviourId, cts.Token);
             if (_detail is { LaptopAvailable: true } d && d.Sessions.FirstOrDefault() is { Target: TrainingTargets.Laptop })
                 _request.Target = TrainingTargets.Laptop;
+            try
+            {
+                _speed = await Api.GetGlobalSpeedAsync(cts.Token);  // optional: the hint just hides without it
+            }
+            catch (Exception) when (!cts.IsCancellationRequested)
+            {
+                _speed = null;
+            }
         }
         catch (Exception ex)
         {

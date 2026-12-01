@@ -165,6 +165,9 @@ internal static class GlobalEndpoints
         global.MapGet("/unite", (GlobalDataStore store) => Results.Ok(store.LoadUnite()))
             .WithName("GetGlobalUnite");
 
+        global.MapGet("/speed", (GlobalDataStore store) => Results.Ok(store.LoadSpeed()))
+            .WithName("GetGlobalSpeed");
+
         return app;
     }
 }

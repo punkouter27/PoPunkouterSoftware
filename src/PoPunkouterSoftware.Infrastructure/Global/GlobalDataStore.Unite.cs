@@ -30,6 +30,15 @@ public sealed partial class GlobalDataStore
         return unite;
     }
 
+    /// <summary>Training speed per machine and run (<c>speed.json</c>, written by build_global_data.py --only speed).</summary>
+    public GlobalSpeedDto LoadSpeed()
+    {
+        var speed = Load("speed.json", GlobalJsonContext.Default.GlobalSpeedDto, static () => new GlobalSpeedDto());
+        speed.Places ??= [];
+        speed.Runs ??= [];
+        return speed;
+    }
+
     /// <summary>The UNITE gallery index (<c>unite_gallery/gallery.json</c>, written by scripts/global/unite_gallery.py).</summary>
     public GlobalUniteGalleryDto LoadUniteGallery()
     {
