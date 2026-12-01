@@ -4,11 +4,14 @@
 @using PoPunkouterSoftware.Shared
 @implements IAsyncDisposable
 @inject PortfolioApiClient Api
+@inject NavigationManager Nav
 
 @* Training progress: every UNITE behaviour run (laptop and Google Cloud) in one read-only grid, newest first, read
    from each run's train_log.csv. Refreshes every 30 seconds; a cloud log syncs to the bucket every 5 minutes, so a
    cloud row moves in steps. Step 4 of the stepper: with ?model= / ?behaviour= it shows only that model's or behaviour's
-   runs (with a link to show them all). Start and stop are on Step 3; finished brains on Step 5. *@
+   runs (with a link to show them all). Start and stop are on Step 3; finished brains on Step 5. A run that produced a
+   brain links to it in the 3D viewer (click the row or "Watch in 3D"; the brain comes from /api/global/results by run
+   id); a stopped run without one links to Step 3's Export now. *@
 <GlobalPageShell Title="Training status">
     <Header>
         <div>
@@ -63,8 +66,21 @@
             else
             {
                 <RadzenDataGrid TItem="BehaviourRunProgressDto" Data="@Runs" class="global-datagrid training-progress-grid" Density="Density.Compact"
-                                AllowSorting="true" AriaLabel="Training runs and their progress">
+                                AllowSorting="true" AriaLabel="Training runs and their progress" RowClick="@OnRowClick" RowRender="@OnRowRender">
                     <Columns>
+                        <RadzenDataGridColumn Title="3D" Sortable="false" Width="9rem">
+                            <Template Context="r">
+                                @if (WatchUrl(r) is { } watch)
+                                {
+                                    <a class="po-link-btn small" href="@watch" aria-label="@($"Watch in 3D: {r.RunId}")">Watch in 3D</a>
+                                }
+                                else if (r.State is SessionStates.Stopped or SessionStates.Finished)
+                                {
+                                    <a class="global-note" href="@UniteStepper.Href(UniteStepper.StartPath, r.Creature.Length > 0 ? r.Creature : GlobalBrainStore.DefaultCreature, r.BehaviourId)"
+                                       title="Turn this run into a brain first: Export now on Step 3">@(_results is null ? "…" : "Export first ›")</a>
+                                }
+                            </Template>
+                        </RadzenDataGridColumn>
                         <RadzenDataGridColumn Property="BehaviourTitle" Title="Behaviour">
                             <Template Context="r"><strong>@r.BehaviourTitle</strong></Template>
                         </RadzenDataGridColumn>
@@ -133,6 +149,30 @@
 
     private readonly CancellationTokenSource _stop = new();
     private BehaviourProgressDto? _data;
+
+    /// <summary>Run id -> its brain (behaviour + policy hash), from the Results data; null until loaded.</summary>
+    private Dictionary<string, (string Behaviour, string Sha)>? _results;
+
+    /// <summary>The 3D viewer for the brain this run produced, or null when it has none (yet).</summary>
+    private string? WatchUrl(BehaviourRunProgressDto r) =>
+        _results is not null && _results.TryGetValue(r.RunId, out var b)
+            ? $"/global/unite/live?behaviour={Uri.EscapeDataString(b.Behaviour)}&candidate={b.Sha[..Math.Min(16, b.Sha.Length)]}"
+            : null;
+
+    private void OnRowClick(DataGridRowMouseEventArgs<BehaviourRunProgressDto> args)
+    {
+        if (args.Data is { } run && WatchUrl(run) is { } url)
+            Nav.NavigateTo(url);
+    }
+
+    private void OnRowRender(RowRenderEventArgs<BehaviourRunProgressDto> args)
+    {
+        if (args.Data is { } run && WatchUrl(run) is not null)
+        {
+            args.Attributes["class"] = "training-row-watchable";
+            args.Attributes["title"] = "Open this run's brain in the 3D viewer";
+        }
+    }
     private string? _error;
     private bool _refreshing;
     private Task? _poll;
@@ -168,6 +208,7 @@
             _data = await Api.GetTrainingProgressAsync(timeout.Token)
                 ?? throw new InvalidOperationException("The training progress response was empty.");
             _error = null;
+            await RefreshResultsAsync(timeout.Token);
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or InvalidOperationException)
@@ -179,6 +220,23 @@
             _refreshing = false;
         }
         StateHasChanged();
+    }
+
+    /// <summary>The finished brains by run (optional: without them the rows just are not clickable).</summary>
+    private async Task RefreshResultsAsync(CancellationToken ct)
+    {
+        try
+        {
+            var results = await Api.GetResultsAsync(ct);
+            _results = (results?.Results ?? [])
+                .Where(x => x.Result.RunId.Length > 0 && x.Result.PolicySha256.Length > 0)
+                .GroupBy(x => x.Result.RunId)
+                .ToDictionary(g => g.Key, g => (g.First().BehaviourId, g.First().Result.PolicySha256));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            _results ??= [];
+        }
     }
 
     private static string Eta(BehaviourRunProgressDto r) => r.EtaMinutes switch
