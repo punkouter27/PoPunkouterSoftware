@@ -83,7 +83,7 @@ to load it rather than run it approximately.
   "morphology_sha256": "...",
   "physics_sha256": "...",
   "policy_sha256": "...",
-  "mujoco": "4.0.0",
+  "mujoco": "4.1.0",
   "ort_vs_torch_max_abs_diff": 9.8e-07,
   "training": { "steps": 25067520, "seed": 0, "git": "..." }
 }

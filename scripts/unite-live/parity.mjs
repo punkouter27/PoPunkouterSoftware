@@ -1,7 +1,7 @@
 // Browser-vs-trainer parity for the UNITE live player, run headless in Node.
 //
 // It loads the SAME sim core the /global/unite/live page runs (src/.../wwwroot/js/unite/unite-sim.js) with the
-// same MuJoCo WASM build (@mujoco/mujoco 4.0.0, the version every contract pins), replays each brain in
+// same MuJoCo WASM build (@mujoco/mujoco 4.1.0, the version every UNITE v2 contract pins), replays each brain in
 // App_Data/global/unite_gallery/gallery.json from the deterministic reset, and compares every qpos with the
 // trainer-side reference docs/unite/tools/render_brain.py wrote. Exit 1 when any brain drifts more than
 // --tol degrees or falls at a different step.
@@ -13,7 +13,7 @@
 //
 // Brains come from the local cache unite_gallery.py fills (%LOCALAPPDATA%/PoPunkouterSoftware/brains); a brain
 // not cached there is skipped with a note. Measured 2026-11-30: 8 brains on 4 bodies, worst gap 2.2e-4 degrees,
-// every fall on the same step.
+// every fall on the same step (MuJoCo 4.0.0, UNITE v1 brains; not yet re-measured on 4.1.0, which has no v2 brains).
 
 import fs from "node:fs";
 import path from "node:path";

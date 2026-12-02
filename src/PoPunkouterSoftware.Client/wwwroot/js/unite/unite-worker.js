@@ -88,7 +88,7 @@ async function tick() {
 }
 
 async function init({ creature, gallery, brain, noiseStd }) {
-  progress("Loading MuJoCo 4.0.0 (WASM)…");
+  progress("Loading MuJoCo 4.1.0 (WASM)…");
   mujoco ??= await loadMujoco();
 
   progress(`Loading ${creature}: contract, scene and runtime…`);

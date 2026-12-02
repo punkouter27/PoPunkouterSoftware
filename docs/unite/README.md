@@ -368,7 +368,7 @@ URLab or a MuJoCo version today.
 | [`tools/role_agent.py`](./tools/role_agent.py) | **the runtime**: load a conforming policy (refuse on mismatch, R14), run it on any creature, and build the R1's 31-slot `unitree_hg` command vector |
 | [`tools/check_cross_app.py`](./tools/check_cross_app.py) | **the verification**: interface identity, loadability on every creature, and whether each app can actually produce the 131 floats |
 
-Every runnable tool carries a PEP 723 header pinning its Python and packages (MuJoCo 4.0.0, numpy 2.5.5, ...),
+Every runnable tool carries a PEP 723 header pinning its Python and packages (MuJoCo 4.1.0, numpy 2.5.5, ...),
 so `uv run <tool>.py` needs no `--with` flags. Run from `PoPunkouterSoftware`:
 
 ```powershell
