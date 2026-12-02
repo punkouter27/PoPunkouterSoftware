@@ -111,13 +111,14 @@
         }
 
         <p class="global-note results-foot">
-            Export to repo only copies files: UNITE's <code>brains.py fetch</code> downloads the brain, re-checks its hash and sidecar, and
+            Export to repo copies the brain: UNITE's <code>brains.py fetch</code> downloads it, re-checks its hash and sidecar, and
             writes it to
             @foreach (var (t, i) in data.Targets.Select((t, i) => (t, i)))
             {
                 <code>@t.Repo/@t.Folder/</code>@(i < data.Targets.Count - 1 ? ", " : ".")
             }
-            Wiring it into the app (for example PoBoxUnreal's <code>agents/registry.json</code>) is done in that repo.
+            Where the repo keeps a brain index (PoBoxUnreal's <code>agents/registry.json</code>) the brain's entry is added or updated
+            there too; the other repos are copy only, and the result says which.
         </p>
     }
     </ChildContent>

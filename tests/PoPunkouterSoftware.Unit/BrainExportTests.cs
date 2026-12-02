@@ -120,6 +120,54 @@ public sealed class BrainExportTests
         unknown.Curve.Should().BeEmpty();
     }
 
+    // Export to repo lists the brain in the target's own index (PoBoxUnreal's agents/registry.json): added once, keyed by hash,
+    // written as the repo's own tool writes it (json.dumps indent=2, no ASCII escaping, final newline), hand-written keys kept.
+    private static void Registry_AddsOnce_UpdatesInPlace_AndKeepsTheFileFormat()
+    {
+        BrainExportTargets.Find("PoBoxUnreal")!.Index.Should().Be("agents/registry.json");
+        BrainExportTargets.All.Where(t => t.Index is null).Should().OnlyContain(t => t.NoIndex != null, "a copy-only target says why");
+        BrainExportTargets.ResolveIndex(Workspace, "PoBoxUnreal")
+            .Should().Be(Path.GetFullPath(Path.Combine(Workspace, "PoBoxUnreal", "agents", "registry.json")));
+        BrainExportTargets.ResolveIndex(Workspace, "PoRaceUnreal").Should().BeNull();
+
+        var registry = string.Join('\n',
+            "{",
+            "  \"_comment\": \"Every .onnx in this repo (R22). Unitree's R1.\",",
+            "  \"app\": \"PoBoxUnreal\",",
+            "  \"policies\": [",
+            "    {",
+            "      \"name\": \"old\",",
+            "      \"policy_sha256\": \"aa\",",
+            "      \"tags\": []",
+            "    }",
+            "  ]",
+            "}",
+            "");
+        var sidecar = System.Text.Json.Nodes.JsonNode.Parse("""
+            {"creature": "unitree_r1_a5", "skill": "stand", "tier": "release", "n_obs": 131, "n_action": 28, "portable": true,
+             "interface_sha256": "94377ebae772ff6ce29d", "morphology_sha256": "b49bb36630232e25eebf"}
+            """)!.AsObject();
+        var brain = new BrainRegistry.Brain("r1_stand_v1", "UNITE", "release", "bb", "data/models/r1_stand_v1/r1_stand_v1.onnx", sidecar);
+
+        var added = BrainRegistry.Upsert(registry, brain);
+        added.Outcome.Should().Be(BrainRegistry.Added);
+        added.Json.Should().StartWith(registry[..^7], "the existing lines are written back unchanged").And.EndWith("}\n");
+        added.Json.Should().Contain("Unitree's").And.Contain("\"app\": \"UNITE\"", "a store brain stays foreign to the app (R41)")
+            .And.Contain("\"interface_sha256_16\": \"94377ebae772ff6c\"").And.Contain("\"portable\": true");
+        BrainRegistry.Upsert(added.Json!, brain).Should().Be(new BrainRegistry.Result(null, BrainRegistry.Unchanged), "a second export changes nothing");
+
+        var withNote = added.Json!.Replace("\"name\": \"r1_stand_v1\",", "\"name\": \"r1_stand_v1\",\n      \"training_note\": \"kept\",", StringComparison.Ordinal);
+        var updated = BrainRegistry.Upsert(withNote, brain with { Status = "robot" });
+        updated.Outcome.Should().Be(BrainRegistry.Updated);
+        updated.Json.Should().Contain("\"training_note\": \"kept\"").And.Contain("\"status\": \"robot\"");
+        System.Text.RegularExpressions.Regex.Matches(updated.Json!, "\"policy_sha256\": \"bb\"").Should().HaveCount(1);
+        var crlf = BrainRegistry.Upsert(registry.Replace("\n", "\r\n", StringComparison.Ordinal), brain).Json!;
+        crlf.Replace("\r\n", "", StringComparison.Ordinal).Should().NotContain("\n", "a CRLF file stays CRLF");
+        crlf.Should().EndWith("}\r\n");
+        BrainRegistry.Upsert("""{"agents": []}""", brain).Problem.Should().Contain("policies");
+        BrainRegistry.Upsert("not json", brain).Json.Should().BeNull();
+    }
+
     private static void Curve_KeepsAtMostThePointsAsked_FirstAndLastIncluded()
     {
         var rows = string.Join('\n', Enumerable.Range(0, 1000).Select(i => string.Create(CultureInfo.InvariantCulture, $"{i},{i * 2560},{i},{i * 0.5},1,1")));
@@ -142,6 +190,7 @@ public sealed class BrainExportTests
         Step.Run(nameof(Targets_ResolveInsideTheirRepo_AndNothingElseResolves), Targets_ResolveInsideTheirRepo_AndNothingElseResolves);
         Step.Run(nameof(StoreIndex_ParsesEntries_AndOnlyAStoredNonLegacyBrainExports), StoreIndex_ParsesEntries_AndOnlyAStoredNonLegacyBrainExports);
         Step.Run(nameof(Results_ListVersionsAndUnversionedCandidates_AndAddTheTraining), Results_ListVersionsAndUnversionedCandidates_AndAddTheTraining);
+        Step.Run(nameof(Registry_AddsOnce_UpdatesInPlace_AndKeepsTheFileFormat), Registry_AddsOnce_UpdatesInPlace_AndKeepsTheFileFormat);
         Step.Run(nameof(Curve_KeepsAtMostThePointsAsked_FirstAndLastIncluded), Curve_KeepsAtMostThePointsAsked_FirstAndLastIncluded);
     }
 }

@@ -226,7 +226,7 @@ public class GlobalUiTests : IAsyncLifetime
         items = page.Locator("li.results-item");
         await Assertions.Expect(items).ToHaveCountAsync(1);
         version = items.Filter(new() { HasText = "Walk" });
-        await Assertions.Expect(page.Locator(".results-foot")).ToContainTextAsync("only copies files");
+        await Assertions.Expect(page.Locator(".results-foot")).ToContainTextAsync("the other repos are copy only");
 
         var export = version.GetByRole(AriaRole.Button, new() { Name = "Export r1_walk_v1 to the chosen repo" });
         await Assertions.Expect(export).ToBeDisabledAsync();
