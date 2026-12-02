@@ -50,9 +50,8 @@ public sealed class GlobalBrainsTests : IDisposable
         var brains = new GlobalDataStore(SnapshotDir()).LoadBrains();
 
         brains.Generated.Should().NotBeNull();
-        brains.Brains.Should().NotBeEmpty();
+        // the store may be empty (UNITE v3, 2026-12-02: every v1/v2 brain was removed); when it has brains, they parse
         brains.Brains.Should().OnlyContain(b => b.PolicySha256.Length == 64, "policy_sha256 is a snake_case key ending in digits");
-        brains.Brains.Should().Contain(b => b.Creature == GlobalBrainStore.DefaultCreature);
         brains.Skills.Select(s => s.Skill).Should().Contain(["stand", "walk", "hold_centre", "footwork"]);
         brains.Skills.Should().OnlyContain(s => s.NextAction.Length > 0);
         brains.Skills.Should().OnlyContain(s => new[] { "none", "dev", "release", "portable", "robot-ready" }.Contains(s.Status));
