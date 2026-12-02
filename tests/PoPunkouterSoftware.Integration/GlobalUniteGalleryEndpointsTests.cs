@@ -63,6 +63,17 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
         contract.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    private async Task CreatureSkin_IsServedAsGltfBinary()
+    {
+        using var client = SignedIn();
+
+        var skin = await client.GetAsync("/api/global/unite/creatures/grandma/skin.glb");
+
+        skin.StatusCode.Should().Be(HttpStatusCode.OK);
+        skin.Content.Headers.ContentType!.MediaType.Should().Be("model/gltf-binary");
+        (await skin.Content.ReadAsByteArrayAsync())[..4].Should().Equal("glTF"u8.ToArray());
+    }
+
     private async Task UnlistedOrMalformedPaths_AreNotFound(string url)
     {
         using var client = SignedIn();
@@ -105,6 +116,9 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
     public async Task GlobalUniteGalleryEndpointsTests_Group03()
     {
         await Step.RunAsync("CreatureFiles_AreServedFromTheUniteFolder", () => CreatureFiles_AreServedFromTheUniteFolder());
+        await Step.RunAsync("CreatureSkin_IsServedAsGltfBinary", () => CreatureSkin_IsServedAsGltfBinary());
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/grandma/other.glb"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/kim/import/source.xml"));
         await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/..%2Funite.json"));
         await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/gallery.json"));
         await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/grandma/notahash.gif"));

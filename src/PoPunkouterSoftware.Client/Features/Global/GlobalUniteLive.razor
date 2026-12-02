@@ -13,7 +13,9 @@
    from the private store through onnxruntime-web, stepped exactly as the UNITE trainer steps it at nominal Earth.
    Physics and the brain run in a worker (js/unite/unite-worker.js); this page draws (js/unite/unite-live.js).
    Before it plays, the worker replays the brain's 6 s reference (docs/unite/tools/render_brain.py) and reports
-   the worst joint-angle gap, so a browser that drifts from the trainer says so. *@
+   the worst joint-angle gap, so a browser that drifts from the trainer says so. The body is drawn as its rigged
+   skinned mesh (creatures/<id>/skin.glb, UNITE R47) driven by the simulated bodies; Skin / Physics toggle it and the
+   MuJoCo geoms, which also stand in when a body has no usable skin. *@
 <GlobalPageShell Title="3D viewer">
     <Header>
         <div>
@@ -57,6 +59,10 @@
             <FilterChip Disabled="@(!_ready)" Click="Restart">Restart</FilterChip>
             <FilterChip Disabled="@(!_ready || !_playing)" Click="() => Push(0.5)" Title="0.5 m/s sideways, like the trainer's push">Push</FilterChip>
             <FilterChip Disabled="@(!_ready || !_playing)" Click="() => Push(1.5)" Title="1.5 m/s, the strongest push in the envelope">Shove</FilterChip>
+            <FilterChip Disabled="@(_skinLoaded != true)" On="@(_skinLoaded == true && _showSkin)" Click="ToggleSkin"
+                        Title="The model's rigged skinned mesh (skin.glb), moved by the simulated bodies">Skin</FilterChip>
+            <FilterChip Disabled="@(_skinLoaded != true)" On="@(_skinLoaded != true || _showPhysics)" Click="TogglePhysics"
+                        Title="The MuJoCo geoms the physics collides with; wireframes over the skin">Physics</FilterChip>
             <span class="ul-clock global-mono" role="status" aria-live="off">
                 t = @_time.ToString("0.0") s
                 @if (_fellAtStep is { } fell && _controlDt > 0)
@@ -65,6 +71,15 @@
                 }
             </span>
         </div>
+
+        @if (_skinLoaded == false)
+        {
+            <p class="global-note ul-skin-note" role="status">Showing the physics geoms: @_skinNote.</p>
+        }
+        else if (_skinLoaded == true && !string.IsNullOrEmpty(_skinNote))
+        {
+            <p class="global-note ul-skin-note" role="status">Skin: @_skinNote.</p>
+        }
 
         @if (_ready && _error is not null)
         {
@@ -146,6 +161,12 @@
     private double _controlDt;
     private ParityResult? _parity;
     private UniteConditions _conditions = UniteConditions.Nominal;
+
+    // The rigged skinned mesh (skin.glb, UNITE R47): null while it loads, false when the geoms stand in for it.
+    private bool? _skinLoaded;
+    private string? _skinNote;
+    private bool _showSkin = true;
+    private bool _showPhysics;
 
     private sealed record Choice(string Value, string Text);
 
@@ -270,6 +291,8 @@
         _error = null;
         _time = 0;
         _fellAtStep = null;
+        _skinLoaded = null;
+        _skinNote = null;
         _progress = "Starting the physics worker…";
         StateHasChanged();
         try
@@ -277,7 +300,11 @@
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/unite/unite-live.js");
             _self ??= DotNetObjectReference.Create(this);
             _player = await _module.InvokeAsync<int>("start", _canvas,
-                new { creature = creature.Id, gallery = creature, brain = SelectedBrain, noiseStd = _gallery?.NoiseStd }, _self);
+                new
+                {
+                    creature = creature.Id, gallery = creature, brain = SelectedBrain, noiseStd = _gallery?.NoiseStd,
+                    view = new { skin = _showSkin, physics = _showPhysics },
+                }, _self);
         }
         catch (JSException ex)
         {
@@ -341,6 +368,29 @@
             await SafeJsInterop.TryInvokeVoidAsync(_module, "setConditions", id, next.ToJs());
     }
 
+    /// <summary>Skin and physics geoms toggle independently, but one of them always shows.</summary>
+    private async Task ToggleSkin()
+    {
+        _showSkin = !_showSkin;
+        if (!_showSkin)
+            _showPhysics = true;
+        await ApplyViewAsync();
+    }
+
+    private async Task TogglePhysics()
+    {
+        _showPhysics = !_showPhysics;
+        if (!_showPhysics)
+            _showSkin = true;
+        await ApplyViewAsync();
+    }
+
+    private async Task ApplyViewAsync()
+    {
+        if (_module is not null && _player is { } id)
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "setView", id, new { skin = _showSkin, physics = _showPhysics });
+    }
+
     private async Task Push(double speed)
     {
         if (_module is not null && _player is { } id)
@@ -384,6 +434,15 @@
     {
         _time = time;
         _fellAtStep = fellAtStep >= 0 ? fellAtStep : null;
+        StateHasChanged();
+    }
+
+    /// <summary>Whether skin.glb is drawn; otherwise the note says why the geoms show instead.</summary>
+    [JSInvokable]
+    public void OnSkin(bool loaded, string? note)
+    {
+        _skinLoaded = loaded;
+        _skinNote = note;
         StateHasChanged();
     }
 

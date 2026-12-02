@@ -408,7 +408,12 @@ counts), and readiness suggests a stage from the crawl unless `config/readiness.
 - **Why a worker.** MuJoCo's Embind bindings use `new Function`. The page CSP stays strict; only
   `/js/unite/unite-worker.js` is served with `'unsafe-eval'` (`SecurityHeaders`), and a dedicated worker obeys
   its own script's CSP. The page side (`unite-live.js`) is three.js only and draws the geom poses the worker posts.
-- **Where files come from.** Creature XML, contract and meshes: `docs/unite/creatures` (published as
+- **Skin over the physics.** Each model is drawn as its rigged skinned mesh `creatures/<id>/skin.glb` (UNITE R47,
+  listed as `skin` in `gallery.json`, served as `model/gltf-binary`, loaded with the vendored `GLTFLoader`). The
+  worker also posts every body's world transform; each bone named after a body gets that transform as its world
+  matrix, so the GLB's inverse bind matrices put every vertex where its body is. The Skin / Physics chips show the
+  skin, the geoms, or the geoms as wireframes over the skin; a missing or unusable skin leaves the geoms with a note.
+- **Where files come from.** Creature XML, contract, meshes and `skin.glb`: `docs/unite/creatures` (published as
   `App_Data/unite/creatures`, local runs walk up to `docs/unite`), allow-listed by
   `GlobalUniteGalleryEndpoints`. Brains: `UniteBrainStore` reads `stpobrains` with the site identity, re-hashes
   the `.onnx` against its policy hash, caches it in memory. The worker refuses a brain whose sidecar hashes do
