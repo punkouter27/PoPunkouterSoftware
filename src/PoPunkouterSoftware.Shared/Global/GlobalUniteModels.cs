@@ -36,6 +36,9 @@ public sealed class GlobalUniteBrainDto
 
     /// <summary>The <c>.onnx</c> file name in the store.</summary>
     public string? File { get; set; }
+
+    /// <summary>The UNITE contract major (R46) the brain was built for; null in a snapshot crawled before it was recorded.</summary>
+    public int? ContractMajor { get; set; }
 }
 
 /// <summary>
@@ -118,6 +121,9 @@ public sealed class GlobalUniteGalleryCreatureDto
     public string? Interface16 { get; set; }
     public string? MujocoVersion { get; set; }
 
+    /// <summary>The UNITE contract major (R46) of the body's contract; brains of another major do not play on it.</summary>
+    public int? ContractMajor { get; set; }
+
     /// <summary>Turntable GIF of the body, relative to the gallery folder.</summary>
     public string? Gif { get; set; }
 
@@ -176,6 +182,9 @@ public sealed class GlobalUniteGalleryBrainDto
 
     /// <summary><c>card</c> (the brain's own training card) or <c>unite_eval</c> (run by the gallery, the brain has no card).</summary>
     public string? CornersSource { get; set; }
+
+    /// <summary>The UNITE contract major (R46) the brain was built for; null in a snapshot crawled before it was recorded.</summary>
+    public int? ContractMajor { get; set; }
 }
 
 /// <summary>One corner of the 10-corner eval, as <c>unite_eval.py</c> scores it.</summary>

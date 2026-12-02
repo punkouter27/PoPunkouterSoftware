@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-01T18:28:13-05:00",
+ "generated": "2026-12-02T00:21:52-05:00",
  "creatures": [
   {
    "id": "g1",
@@ -20,7 +20,8 @@
     "creature.xml",
     "contract.json"
    ],
-   "brains": []
+   "brains": [],
+   "contractMajor": 2
   },
   {
    "id": "go2",
@@ -144,9 +145,11 @@
      "cornersSource": "unite_eval",
      "blob": "stpobrains/brains/go2/6ed0348dfdedcf7044b1bfa164d1dac262efb661949958f6bbaee649205d8b93/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json"
+     "sidecarFile": "policy.json",
+     "contractMajor": 1
     }
-   ]
+   ],
+   "contractMajor": 2
   },
   {
    "id": "grandma",
@@ -254,7 +257,8 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/grandma/c6707401c8730c98a7237bca74e2ce9af18be60c97439d54c3954f72b5877f7a/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json"
+     "sidecarFile": "policy.json",
+     "contractMajor": 1
     },
     {
      "name": "grandma_stand_v3_dev",
@@ -343,9 +347,11 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/grandma/8bada04a08455db05f6e8863fb21c69e4e5402f24f69f7b791c0e4328a845abd/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json"
+     "sidecarFile": "policy.json",
+     "contractMajor": 1
     }
-   ]
+   ],
+   "contractMajor": 2
   },
   {
    "id": "kim",
@@ -365,7 +371,8 @@
     "creature.xml",
     "contract.json"
    ],
-   "brains": []
+   "brains": [],
+   "contractMajor": 2
   },
   {
    "id": "matthew",
@@ -385,7 +392,8 @@
     "creature.xml",
     "contract.json"
    ],
-   "brains": []
+   "brains": [],
+   "contractMajor": 2
   },
   {
    "id": "streetball_humanoid",
@@ -493,9 +501,11 @@
      "cornersSource": "unite_eval",
      "blob": "stpobrains/brains/streetball_humanoid/c5f30f340afb162062231fac15cd4b81a09b610f613437ecfbeda79c71a74315/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json"
+     "sidecarFile": "policy.json",
+     "contractMajor": 1
     }
-   ]
+   ],
+   "contractMajor": 2
   },
   {
    "id": "unitree_r1_a5",
@@ -645,7 +655,8 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/019d53ba4dfddcc512a53aaed0432a5f1fe1b7d710b9ca138bba64bb4f0632df/",
      "onnxFile": "footwork_r1_gpu10_dev.onnx",
-     "sidecarFile": "footwork_r1_gpu10_dev.json"
+     "sidecarFile": "footwork_r1_gpu10_dev.json",
+     "contractMajor": 1
     },
     {
      "name": "footwork_r1_gpu_dev",
@@ -734,7 +745,8 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/fd096c0dd47ad033f43885bdc0b57682cbe74147fcfef44172bb982968d11065/",
      "onnxFile": "footwork_r1_gpu_dev.onnx",
-     "sidecarFile": "footwork_r1_gpu_dev.json"
+     "sidecarFile": "footwork_r1_gpu_dev.json",
+     "contractMajor": 1
     },
     {
      "name": "footwork_r1_smoke",
@@ -823,7 +835,8 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/c76f63a83fc97fb8ab9b2389390c03e216c76f15000c027f8f42ae0be3f8ddc2/",
      "onnxFile": "footwork_r1_smoke.onnx",
-     "sidecarFile": "footwork_r1_smoke.json"
+     "sidecarFile": "footwork_r1_smoke.json",
+     "contractMajor": 1
     },
     {
      "name": "stand_r1_gpu10_dev",
@@ -912,7 +925,8 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/1a566fbe96c96774ef9e5f488a863bf28ff02acdffec9f241bdd9829c0898fa2/",
      "onnxFile": "stand_r1_gpu10_dev.onnx",
-     "sidecarFile": "stand_r1_gpu10_dev.json"
+     "sidecarFile": "stand_r1_gpu10_dev.json",
+     "contractMajor": 1
     },
     {
      "name": "stand_r1_gpu10b_dev",
@@ -1001,7 +1015,8 @@
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/cce5bfe5ca348334f82f5c52a4ba71ed7a92aa8aa8dfd49c85a1e55e57d3d9ab/",
      "onnxFile": "stand_r1_gpu10b_dev.onnx",
-     "sidecarFile": "stand_r1_gpu10b_dev.json"
+     "sidecarFile": "stand_r1_gpu10b_dev.json",
+     "contractMajor": 1
     },
     {
      "name": "ppo-r1-edu-stand",
@@ -1090,9 +1105,11 @@
      "cornersSource": "unite_eval",
      "blob": "stpobrains/brains/unitree_r1_a5/69bc0b4f1dcd8f1f4ab6dd815a6d8c303b41b72d74be942968c2c718b4d42dfa/",
      "onnxFile": "policy.onnx",
-     "sidecarFile": "policy.json"
+     "sidecarFile": "policy.json",
+     "contractMajor": 1
     }
-   ]
+   ],
+   "contractMajor": 2
   },
   {
    "id": "zombie",
@@ -1112,7 +1129,8 @@
     "creature.xml",
     "contract.json"
    ],
-   "brains": []
+   "brains": [],
+   "contractMajor": 2
   }
  ],
  "corners": {

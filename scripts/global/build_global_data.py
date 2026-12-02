@@ -13,6 +13,8 @@ PoPunkouterSoftware (Blazor, behind Microsoft sign-in), so this script produces 
   App_Data/global/unite.json                  UNITE prefab catalogue (this file)
   App_Data/global/queue.json                  training jobs + missing requirements (this file)
   App_Data/global/brains.json                 UNITE brain store + R1 skills backlog (build_brains.py)
+                                              (gallery.json, brains.json and unite.json also get each brain's
+                                              contract major, R46: the `contracts` step, this file)
   App_Data/global/standards.json              docs/global-standards prose (this file)
   App_Data/global/reports/rl-*.html           GLOBAL's RL reports (build_rl_reports.py)
   App_Data/global/unite_adoption.json         UNITE adoption per repo (build_unite_adoption.py)
@@ -23,6 +25,7 @@ Usage (from the repo root):
   python scripts/global/build_global_data.py --only unite # just refresh the UNITE catalogue
   python scripts/global/build_global_data.py --only rl    # facts + history only
   python scripts/global/build_global_data.py --only speed # training speed per machine (docs/unite/speed)
+  python scripts/global/build_global_data.py --only contracts # just mark each brain's contract major (no render)
 """
 
 from __future__ import annotations
@@ -30,6 +33,8 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
+import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -122,7 +127,8 @@ def build_unite() -> Path:
     # of them are portable. The UNITE page lists the ones that count; the vault tags each brain.
     brains = [
         {key: b.get(key) for key in ("name", "app", "creature", "skill", "status", "portable", "published")}
-        | {"file": next((f for f in b.get("files") or [] if f.endswith(".onnx")), None)}
+        | {"file": next((f for f in b.get("files") or [] if f.endswith(".onnx")), None),
+           "contractMajor": _store_brain_major(b)}
         for b in sc.load_json(UNITE / "brains.json", {}).get("brains", [])
     ]
 
@@ -139,6 +145,87 @@ def build_unite() -> Path:
     print(f"  wrote {out.relative_to(sc.REPO)} ({out.stat().st_size // 1024} KB, {len(creatures)} creatures, "
           f"{len(brains)} published brains)")
     return out
+
+
+# --------------------------------------------------------------------------- contract majors (R46)
+
+# A brain loads only under the contract major it was built for (RULES.md R46): v1 = MuJoCo 4.0.0, v2 = MuJoCo 4.1.0.
+# Sidecars written before v2 carry no contract_version, so their MuJoCo pin says which major they are.
+MAJOR_BY_MUJOCO = {"4.0.0": 1, "4.1.0": 2}
+BRAIN_CACHE = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") / "PoPunkouterSoftware" / "brains"
+
+
+def brain_contract_major(sidecar: dict | None, entry: dict | None = None, contract: dict | None = None) -> int:
+    """The contract major a brain was built for: the sidecar's contract_version, else its MuJoCo pin (4.0.0 = 1);
+    without a sidecar, the store entry's contract_version, else its physics hash (the current contract's hash means
+    the current major); anything else is 1, the only older major."""
+    if isinstance(sidecar, dict):
+        if isinstance(sidecar.get("contract_version"), int):
+            return sidecar["contract_version"]
+        return MAJOR_BY_MUJOCO.get(str(sidecar.get("mujoco") or ""), 1)
+    entry = entry or {}
+    if isinstance(entry.get("contract_version"), int):
+        return entry["contract_version"]
+    physics = ((contract or {}).get("hashes") or {}).get("physics_sha256") or ""
+    if physics and entry.get("physics_sha256_16") == physics[:16]:
+        return int((contract or {}).get("contract_version") or 1)
+    return 1
+
+
+def _creature_contract(creature: str | None) -> dict:
+    return sc.load_json(CREATURES / str(creature) / "contract.json", {}) if creature else {}
+
+
+def _local_sidecar(entry: dict) -> dict | None:
+    """The brain's sidecar on this PC: its run folder (brains.json run_path) or the gallery's fetch cache."""
+    run_path = entry.get("run_path")
+    if run_path:
+        found = sc.load_json(sc.WORKSPACE / str(run_path), None)
+        if isinstance(found, dict):
+            return found
+    folder = BRAIN_CACHE / str(entry.get("creature")) / str(entry.get("policy_sha256"))
+    for path in sorted(folder.rglob("*.json")) if folder.is_dir() else []:
+        if path.name.endswith((".training.json", ".ref.json")) or path.name == "eval.json":
+            continue
+        found = sc.load_json(path, None)
+        if isinstance(found, dict) and found.get("policy_sha256") == entry.get("policy_sha256"):
+            return found
+    return None
+
+
+def _store_brain_major(entry: dict) -> int:
+    return brain_contract_major(_local_sidecar(entry), entry, _creature_contract(entry.get("creature")))
+
+
+def annotate_contract_majors() -> None:
+    """Write each brain's contract major (and each creature's current one) into gallery.json and brains.json, so the
+    pages can mark a brain built for an older major as "retrain to play" instead of offering it to the 3D viewer."""
+    index = {b.get("policy_sha256"): b for b in sc.load_json(UNITE / "brains.json", {}).get("brains", [])
+             if isinstance(b, dict)}
+    gallery_path = sc.OUT / "unite_gallery" / "gallery.json"
+    gallery = sc.load_json(gallery_path, None)
+    if isinstance(gallery, dict):
+        for creature in gallery.get("creatures") or []:
+            contract = _creature_contract(creature.get("id"))
+            creature["contractMajor"] = int(contract.get("contract_version") or 1)
+            for brain in creature.get("brains") or []:
+                entry = dict(index.get(brain.get("policySha256")) or {})
+                entry.setdefault("creature", creature.get("id"))
+                entry.setdefault("policy_sha256", brain.get("policySha256"))
+                brain["contractMajor"] = brain_contract_major(_local_sidecar(entry), entry, contract)
+        sc.write_json(gallery_path, gallery)
+    brains_path = sc.OUT / "brains.json"
+    payload = sc.load_json(brains_path, None)
+    if isinstance(payload, dict):
+        for brain in payload.get("brains") or []:
+            entry = {**(index.get(brain.get("policy_sha256")) or {}), **brain}
+            contract = _creature_contract(brain.get("creature"))
+            brain["contract_major"] = brain_contract_major(_local_sidecar(entry), entry, contract)
+            brain["current_contract_major"] = int(contract.get("contract_version") or 1)
+        brains_path.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8", newline="\n")
+    old = [b for b in (payload or {}).get("brains") or []
+           if b.get("contract_major") != b.get("current_contract_major")]
+    print(f"  contract majors: {len(old)} brain(s) built for an older UNITE major (retrain to play)")
 
 
 def _read_json_bom(path: Path, default):
@@ -418,7 +505,7 @@ def build_speed() -> Path:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Refresh the GLOBAL data snapshot the app serves.")
     steps = ["fleet", "thumbs", "lessons", "rl", "unite", "gallery", "queue", "brains", "standards", "benchmark",
-             "reports", "adoption", "speed"]
+             "reports", "adoption", "speed", "contracts"]
     parser.add_argument("--only", choices=steps, help="run a single step")
     parser.add_argument("--no-gh", action="store_true", help="skip GitHub CI lookups (offline / rate limited)")
     args = parser.parse_args()
@@ -453,6 +540,8 @@ def main() -> int:
         build_unite_adoption.write()
     if only in (None, "speed"):
         build_speed()
+    if only in (None, "unite", "gallery", "brains", "contracts"):
+        annotate_contract_majors()
 
     print("\nDone. Restart the app (or reload /global) to see the new snapshot.")
     return 0

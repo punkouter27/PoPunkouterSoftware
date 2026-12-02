@@ -411,6 +411,14 @@ public sealed class TrainingServicesTests
         smoke.Checks.Single(c => c.Id == "U9").Reason.Should().Contain("smoke is never portable");
         State(smoke, "U10").Should().Be(ContractChecks.AtComplete);
         smoke.MeetsContract.Should().BeFalse();
+        // R46: the fixture was trained under UNITE v1 (MuJoCo 4.0.0, no contract_version); the R1 contract is v2 now, so the
+        // pages mark it "retrain to play" and offer no Watch in 3D. A v2 sidecar (or one naming its major) plays.
+        (smoke.ContractMajor, smoke.CurrentContractMajor).Should().Be((1, 2));
+        UniteContractMajors.Problem(smoke.ContractMajor, smoke.CurrentContractMajor).Should().Be("Built for UNITE v1 — retrain to play");
+        UniteContractMajors.FromSidecar(null, "4.1.0").Should().Be(2);
+        UniteContractMajors.FromSidecar(2, "4.0.0").Should().Be(2);
+        UniteContractMajors.FromSidecar(null, null).Should().Be(1);
+        UniteContractMajors.Plays(null, 2).Should().BeTrue("a snapshot crawled before majors were recorded stays playable");
         // U1 checks the behaviour's own model: an R1 brain is not a G1 behaviour's brain.
         CandidateEvaluator.Evaluate(session, at, Fixture("policy.json"), Fixture("policy.training.json"), Fixture("eval.json"), contract, "g1")!
             .Checks.Single(c => c.Id == "U1").Reason.Should().Contain("(g1)");

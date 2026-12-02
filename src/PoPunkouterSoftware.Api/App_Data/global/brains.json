@@ -22,7 +22,9 @@
    "corners_passed": null,
    "corners_total": null,
    "failing_corners": [],
-   "run_path": null
+   "run_path": null,
+   "contract_major": 1,
+   "current_contract_major": 2
   },
   {
    "name": "grandma_stand_v1_dev",
@@ -48,7 +50,9 @@
    "corners_passed": null,
    "corners_total": null,
    "failing_corners": [],
-   "run_path": null
+   "run_path": null,
+   "contract_major": 1,
+   "current_contract_major": 2
   },
   {
    "name": "grandma_stand_v3_dev",
@@ -78,7 +82,9 @@
    "corners_passed": null,
    "corners_total": null,
    "failing_corners": [],
-   "run_path": null
+   "run_path": null,
+   "contract_major": 1,
+   "current_contract_major": 2
   },
   {
    "name": "ppo-streetball-stand",
@@ -101,7 +107,9 @@
    "corners_passed": null,
    "corners_total": null,
    "failing_corners": [],
-   "run_path": null
+   "run_path": null,
+   "contract_major": 1,
+   "current_contract_major": 2
   },
   {
    "name": "footwork_r1_gpu10_dev",
@@ -137,7 +145,9 @@
     "sensor_noise",
     "slope"
    ],
-   "run_path": "PoBoxUnreal/data/models/footwork_r1_gpu10_dev/footwork_r1_gpu10_dev.json"
+   "run_path": "PoBoxUnreal/data/models/footwork_r1_gpu10_dev/footwork_r1_gpu10_dev.json",
+   "contract_major": 1,
+   "current_contract_major": 2
   },
   {
    "name": "footwork_r1_gpu_dev",
@@ -173,7 +183,9 @@
     "sensor_noise",
     "slope"
    ],
-   "run_path": "PoBoxUnreal/data/models/footwork_r1_gpu_dev/footwork_r1_gpu_dev.json"
+   "run_path": "PoBoxUnreal/data/models/footwork_r1_gpu_dev/footwork_r1_gpu_dev.json",
+   "contract_major": 1,
+   "current_contract_major": 2
   },
   {
    "name": "footwork_r1_smoke",
@@ -209,7 +221,9 @@
     "sensor_noise",
     "slope"
    ],
-   "run_path": "PoBoxUnreal/data/models/footwork_r1_smoke/footwork_r1_smoke.json"
+   "run_path": "PoBoxUnreal/data/models/footwork_r1_smoke/footwork_r1_smoke.json",
+   "contract_major": 1,
+   "current_contract_major": 2
   },
   {
    "name": "stand_r1_gpu10_dev",
@@ -245,7 +259,9 @@
     "sensor_noise",
     "slope"
    ],
-   "run_path": "PoBoxUnreal/data/models/stand_r1_gpu10_dev/stand_r1_gpu10_dev.json"
+   "run_path": "PoBoxUnreal/data/models/stand_r1_gpu10_dev/stand_r1_gpu10_dev.json",
+   "contract_major": 1,
+   "current_contract_major": 2
   },
   {
    "name": "stand_r1_gpu10b_dev",
@@ -281,7 +297,9 @@
     "sensor_noise",
     "slope"
    ],
-   "run_path": "PoBoxUnreal/data/models/stand_r1_gpu10b_dev/stand_r1_gpu10b_dev.json"
+   "run_path": "PoBoxUnreal/data/models/stand_r1_gpu10b_dev/stand_r1_gpu10b_dev.json",
+   "contract_major": 1,
+   "current_contract_major": 2
   },
   {
    "name": "ppo-r1-edu-stand",
@@ -305,7 +323,9 @@
    "corners_passed": null,
    "corners_total": null,
    "failing_corners": [],
-   "run_path": null
+   "run_path": null,
+   "contract_major": 1,
+   "current_contract_major": 2
   }
  ],
  "runs": [

@@ -215,7 +215,14 @@ else if (_detail is { } d)
                                 <SeverityBadge Tone="StatusTone.Good" Text="robot-ready" />
                             }
                             <span class="global-note">@($"{c.EnvSteps:N0}") steps · @TrainingTargets.Label(c.Target) · <span class="global-mono">@c.RunId</span></span>
-                            <a class="po-link-btn small" href="@WatchUrl(c, null)">Watch in 3D</a>
+                            @if (UniteContractMajors.Problem(c.ContractMajor, c.CurrentContractMajor) is { } retrain)
+                            {
+                                <SeverityBadge Tone="StatusTone.Warn" Text="@retrain" />
+                            }
+                            else
+                            {
+                                <a class="po-link-btn small" href="@WatchUrl(c, null)">Watch in 3D</a>
+                            }
                         </div>
                         @if (c.MeetsContract && d.Behaviour.Status == BehaviourStatuses.InProgress && d.Versions.All(v => v.PolicySha256 != c.PolicySha256))
                         {

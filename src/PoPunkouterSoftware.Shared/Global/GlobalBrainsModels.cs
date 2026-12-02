@@ -48,6 +48,12 @@ public sealed class GlobalStoreBrainDto
 
     /// <summary>The local sidecar the corner counts came from (workspace-relative), when found.</summary>
     public string? RunPath { get; set; }
+
+    /// <summary>The UNITE contract major (R46) the brain was built for; null in a snapshot crawled before it was recorded.</summary>
+    public int? ContractMajor { get; set; }
+
+    /// <summary>The major of its creature's contract now; a brain of another major is refused by every v2 loader.</summary>
+    public int? CurrentContractMajor { get; set; }
 }
 
 public sealed class GlobalBrainRunDto

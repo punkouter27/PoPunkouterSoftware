@@ -182,7 +182,7 @@ public class GlobalUiTests : IAsyncLifetime
                     result = new
                     {
                         policySha256 = other, runId = "r1_stand_b", target = "laptop", tier = "release", envSteps = 10_000_000, meetsContract = true,
-                        corners = new Dictionary<string, bool>(), checks = Array.Empty<object>(),
+                        corners = new Dictionary<string, bool>(), checks = Array.Empty<object>(), contractMajor = 1, currentContractMajor = 2,
                     },
                 },
             },
@@ -212,6 +212,9 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(version.GetByRole(AriaRole.Link, new() { Name = "Watch in 3D: r1_walk_v1" }))
             .ToHaveAttributeAsync("href", $"/global/unite/live?behaviour=r1_walk&candidate={sha[..16]}");
         await Assertions.Expect(items.Filter(new() { HasText = "Stand" }).GetByRole(AriaRole.Button, new() { NameRegex = new("^Mark Stand ") })).ToBeVisibleAsync();
+        // A brain built for an older UNITE major (R46) is marked and not offered to the 3D viewer, which would refuse it.
+        await Assertions.Expect(items.Filter(new() { HasText = "Stand" })).ToContainTextAsync("Built for UNITE v1 — retrain to play");
+        await Assertions.Expect(items.Filter(new() { HasText = "Stand" }).GetByRole(AriaRole.Link, new() { NameRegex = new("^Watch in 3D") })).ToHaveCountAsync(0);
         await Assertions.Expect(version.GetByRole(AriaRole.Link, new() { Name = "Export r1_walk_v1 to repos" }))
             .ToHaveAttributeAsync("href", "/global/export?model=unitree_r1_a5&behaviour=r1_walk");
         var resultsOverflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
