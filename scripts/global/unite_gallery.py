@@ -226,6 +226,8 @@ def main() -> int:
             "controlDt": c["physics"]["control_dt"],
             "termination": {"fallHeightFrac": term["fall_height_frac"], "fallUprightMin": term["fall_upright_min"]},
             "files": ["scene.xml", "creature.xml", "contract.json", *[f"meshes/{m}" for m in meshes]],
+            # the rigged skinned mesh (UNITE R47) the live player draws over the physics; not a MuJoCo file
+            "skin": "skin.glb" if (cdir / "skin.glb").is_file() else None,
             "brains": entries,
         })
 

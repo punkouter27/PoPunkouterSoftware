@@ -3,10 +3,14 @@
 // Coordinates stay MuJoCo's (Z up): the camera's up vector is +Z. Everything MuJoCo draws sits in one `world` group.
 // A slope condition is gravity tilted under a flat floor (as unite_eval.py models it); the page shows the same physics
 // the natural way round by turning that group until gravity points straight down, so the floor looks sloped.
+// The model is drawn as its rigged skinned mesh, creatures/<id>/skin.glb (UNITE R47: one bone per MuJoCo body, named
+// after it), each bone set to its body's world transform every frame; the physics geoms are the fallback and a toggle.
 
 import * as THREE from "../../lib/unite/three/three.module.min.js";
 import { OrbitControls } from "../../lib/unite/three/OrbitControls.js";
+import { GLTFLoader } from "../../lib/unite/three/GLTFLoader.js";
 
+const API = "/api/global/unite";
 const players = new Map();
 let nextId = 1;
 
@@ -81,6 +85,7 @@ function buildScene(p, geoms, homeZ) {
     }
     obj.matrixAutoUpdate = false;
     obj.userData.body = d.body;
+    obj.userData.plane = d.type === GEOM.PLANE;
     world.add(obj);
     p.objects.set(d.id, obj);
   }
@@ -88,6 +93,7 @@ function buildScene(p, geoms, homeZ) {
   p.camera.position.set(2.2 * p.homeZ + 1, -2.6 * p.homeZ - 1, 1.2 * p.homeZ + 0.3);
   p.controls.target.set(0, 0, 0.7 * p.homeZ);
   p.controls.update();
+  applyView(p);
 }
 
 const tmpM = new THREE.Matrix4();
@@ -102,17 +108,77 @@ function tiltWorld(p, slopeDeg, headingDeg) {
   p.world.updateMatrixWorld(true);
 }
 
+/** Object i's world transform (row-major 3x3 xmat + xpos, MuJoCo Z-up) into `out`. */
+function worldMatrix(out, xpos, xmat, i) {
+  const i3 = i * 3, i9 = i * 9;
+  return out.set(
+    xmat[i9], xmat[i9 + 1], xmat[i9 + 2], xpos[i3],
+    xmat[i9 + 3], xmat[i9 + 4], xmat[i9 + 5], xpos[i3 + 1],
+    xmat[i9 + 6], xmat[i9 + 7], xmat[i9 + 8], xpos[i3 + 2],
+    0, 0, 0, 1);
+}
+
+/**
+ * Pose the skin: every matched bone's world matrix is its body's MuJoCo world transform inside the tilted `world`
+ * group. three skins with boneWorld x boneInverse, and the GLB's inverse bind matrices are inv(Y-up x home body
+ * transform), so a vertex lands at body transform x (its offset from the body at home): where the geom it was made
+ * from is. The GLB's own Y-up root rotation drops out.
+ */
+function applySkin(p, bxpos, bxmat) {
+  if (!p.skin || !bxpos) return;
+  for (const [b, bone] of p.skin.bones) {
+    bone.matrixWorld.multiplyMatrices(p.world.matrixWorld, worldMatrix(tmpM, bxpos, bxmat, b));
+  }
+}
+
+/**
+ * Bind a loaded skin.glb to the bodies of the running model; null when it has no skinned mesh or none of its bones
+ * is a body. Bones driven from the physics stop deriving their world matrix from the hierarchy.
+ */
+function attachSkin(p, gltf, bodies) {
+  const root = gltf.scene;
+  root.rotation.x = Math.PI / 2; // glTF is Y-up (unite_root turns MuJoCo -90 deg about X); undo it for anything undriven
+  const byName = new Map();
+  // GLTFLoader names nodes through sanitizeNodeName (no spaces, dots, colons...): match the bodies the same way
+  bodies.forEach((name, b) => { if (b > 0 && name) byName.set(THREE.PropertyBinding.sanitizeNodeName(name), b); });
+  const bones = [];
+  let skinned = 0;
+  root.traverse((o) => {
+    if (o.isBone && byName.has(o.name)) {
+      o.matrixAutoUpdate = false;
+      o.matrixWorldAutoUpdate = false;
+      bones.push([byName.get(o.name), o]);
+    }
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.frustumCulled = false; // its bind-pose bounds do not follow the bones
+      if (o.isSkinnedMesh) skinned += 1;
+    }
+  });
+  if (!skinned || !bones.length) return null;
+  p.world.add(root);
+  return { root, bones, matched: bones.length, total: bodies.length - 1 };
+}
+
+/** Skin and/or physics geoms; with both, the geoms are wireframes over the skin. The floor always shows. */
+function applyView(p) {
+  const skinOn = !!p.skin && p.view.skin;
+  const geomsOn = !skinOn || p.view.physics;
+  if (p.skin) p.skin.root.visible = skinOn;
+  for (const obj of p.objects.values()) {
+    if (obj.userData.plane) continue;
+    obj.visible = geomsOn;
+    obj.material.wireframe = skinOn;
+    obj.castShadow = !skinOn;
+  }
+}
+
 function applyFrame(p, xpos, xmat) {
   let rootSet = false;
   for (const [id, obj] of p.objects) {
-    const i3 = id * 3, i9 = id * 9;
+    const i3 = id * 3;
     // geom_xmat is row-major 3x3; Matrix4.set takes row-major arguments too.
-    tmpM.set(
-      xmat[i9], xmat[i9 + 1], xmat[i9 + 2], xpos[i3],
-      xmat[i9 + 3], xmat[i9 + 4], xmat[i9 + 5], xpos[i3 + 1],
-      xmat[i9 + 6], xmat[i9 + 7], xmat[i9 + 8], xpos[i3 + 2],
-      0, 0, 0, 1);
-    obj.matrix.copy(tmpM);
+    obj.matrix.copy(worldMatrix(tmpM, xpos, xmat, id));
     obj.matrixWorldNeedsUpdate = true;
     if (!rootSet && obj.userData.body === 1) {
       // follow the root body sideways so a walking brain stays in view; keep the user's orbit
@@ -128,9 +194,9 @@ function applyFrame(p, xpos, xmat) {
 
 /**
  * Start a player on `canvas`.
- * opts: { creature, gallery (creature entry), brain (entry or null) }
+ * opts: { creature, gallery (creature entry), brain (entry or null), view: {skin, physics} }
  * dotnet: DotNetObjectReference with [JSInvokable] OnProgress(string), OnReady(json), OnFrame(time, fellAtStep),
- *         OnError(string)
+ *         OnError(string), OnSkin(loaded, note)
  */
 export function start(canvas, opts, dotnet) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -157,7 +223,8 @@ export function start(canvas, opts, dotnet) {
   const id = nextId++;
   const p = {
     renderer, scene, world, camera, controls, worker, sun, objects: new Map(), follow: new THREE.Vector3(),
-    raf: 0, last: null, dotnet, lastReport: 0, homeZ: 0.8,
+    raf: 0, last: null, latest: null, dotnet, lastReport: 0, homeZ: 0.8, disposed: false,
+    skin: null, view: { skin: opts.view?.skin ?? true, physics: opts.view?.physics ?? false },
   };
   players.set(id, p);
 
@@ -171,15 +238,40 @@ export function start(canvas, opts, dotnet) {
   p.resizeObserver.observe(canvas);
   resize();
 
+  // The skin downloads while the worker loads MuJoCo, and is bound to the bodies once the model is ready. Any
+  // failure leaves the physics geoms on screen and tells the page why.
+  const skinFile = opts.gallery?.skin;
+  const skinLoad = skinFile
+    ? new GLTFLoader().loadAsync(`${API}/creatures/${encodeURIComponent(opts.creature)}/${skinFile}`)
+    : Promise.reject(new Error("no skin"));
+  skinLoad.catch(() => { }); // reported by bindSkin
+  const bindSkin = async (bodies) => {
+    let note = "";
+    try {
+      const gltf = await skinLoad;
+      if (p.disposed) return;
+      p.skin = attachSkin(p, gltf, bodies);
+      if (!p.skin) note = "its skin.glb has no bone named after a body of this model";
+      else if (p.skin.matched < p.skin.total) note = `${p.skin.total - p.skin.matched} of its bodies have no bone in skin.glb`;
+      applyView(p);
+      applySkin(p, p.latest?.bxpos, p.latest?.bxmat);
+    } catch (err) {
+      if (p.disposed) return;
+      note = skinFile ? `its skin.glb could not be loaded (${err?.message ?? err})` : "it has no skin.glb";
+    }
+    dotnet.invokeMethodAsync("OnSkin", !!p.skin, note);
+  };
+
   worker.onmessage = (e) => {
     const m = e.data;
     if (m.type === "progress") dotnet.invokeMethodAsync("OnProgress", m.text);
     else if (m.type === "error") dotnet.invokeMethodAsync("OnError", m.text);
     else if (m.type === "ready") {
       buildScene(p, m.geoms, m.homeZ);
+      bindSkin(m.bodies ?? []);
       dotnet.invokeMethodAsync("OnReady", JSON.stringify({ parity: m.parity, controlDt: m.controlDt }));
     } else if (m.type === "frame") {
-      p.last = m;
+      p.last = p.latest = m;
       const now = performance.now();
       if (now - p.lastReport > 200) { // the status line does not need 60 Hz
         p.lastReport = now;
@@ -193,6 +285,7 @@ export function start(canvas, opts, dotnet) {
     p.raf = requestAnimationFrame(loop);
     if (p.last) {
       applyFrame(p, p.last.xpos, p.last.xmat);
+      applySkin(p, p.last.bxpos, p.last.bxmat);
       sun.position.set(p.follow.x + 3, p.follow.y - 2, 6);
       sun.target.position.set(p.follow.x, p.follow.y, 0);
       p.last = null;
@@ -206,6 +299,14 @@ export function start(canvas, opts, dotnet) {
     type: "init", creature: opts.creature, gallery: opts.gallery, brain: opts.brain ?? null, noiseStd: opts.noiseStd ?? null,
   });
   return id;
+}
+
+/** Show the skin, the physics geoms, or both. Without a skin (or with neither asked for) the geoms show. */
+export function setView(id, view) {
+  const p = players.get(id);
+  if (!p) return;
+  p.view = { skin: !!view?.skin, physics: !!view?.physics };
+  applyView(p);
 }
 
 export function play(id) { players.get(id)?.worker.postMessage({ type: "play" }); }
@@ -229,6 +330,7 @@ export function push(id, speed) {
 export function dispose(id) {
   const p = players.get(id);
   if (!p) return;
+  p.disposed = true;
   cancelAnimationFrame(p.raf);
   p.resizeObserver.disconnect();
   p.worker.postMessage({ type: "dispose" });

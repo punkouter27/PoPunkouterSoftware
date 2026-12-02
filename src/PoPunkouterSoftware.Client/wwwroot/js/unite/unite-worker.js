@@ -10,8 +10,9 @@
 //               {type:"play"} {type:"pause"} {type:"reset"} {type:"push", vx, vy} {type:"dispose"}
 //               {type:"conditions", conditions}   (unite-sim.js setConditions fields; restarts the episode)
 // Messages out: {type:"progress", text}
-//               {type:"ready", geoms, parity, controlDt, homeZ}
-//               {type:"frame", time, fellAtStep, xpos: Float32Array, xmat: Float32Array}   (transferred)
+//               {type:"ready", geoms, bodies: [name per body id], parity, controlDt, homeZ}
+//               {type:"frame", time, fellAtStep, xpos, xmat, bxpos, bxmat}   (Float32Arrays, transferred: geom and
+//               body world transforms; the page drives the skin's bones, one per body, from the body ones, UNITE R47)
 //               {type:"error", text}
 
 import loadMujoco from "../../lib/unite/mujoco/mujoco.js";
@@ -64,11 +65,20 @@ function describeGeoms(model) {
   return geoms;
 }
 
+/** Body names by body id (0 is the world), to match the skin's bones, which are named after the bodies. */
+function bodyNames(model) {
+  const body = mujoco.mjtObj.mjOBJ_BODY.value;
+  return Array.from({ length: model.nbody }, (_, b) => mujoco.mj_id2name(model, body, b) ?? "");
+}
+
 function frame() {
   const d = sim.data;
   const xpos = Float32Array.from(d.geom_xpos);
   const xmat = Float32Array.from(d.geom_xmat);
-  post({ type: "frame", time: sim.time, fellAtStep: sim.fellAtStep, xpos, xmat }, [xpos.buffer, xmat.buffer]);
+  const bxpos = Float32Array.from(d.xpos);
+  const bxmat = Float32Array.from(d.xmat);
+  post({ type: "frame", time: sim.time, fellAtStep: sim.fellAtStep, xpos, xmat, bxpos, bxmat },
+    [xpos.buffer, xmat.buffer, bxpos.buffer, bxmat.buffer]);
 }
 
 /** Real-time loop: run however many control steps the wall clock owes, then post one frame. */
@@ -135,7 +145,7 @@ async function init({ creature, gallery, brain, noiseStd }) {
     progress("Checking the browser physics against the trainer's trajectory…");
     par = await parity(sim, ref, ref.steps);
   }
-  post({ type: "ready", geoms: describeGeoms(model), parity: par, controlDt: sim.controlDt, homeZ: sim.homeZ });
+  post({ type: "ready", geoms: describeGeoms(model), bodies: bodyNames(model), parity: par, controlDt: sim.controlDt, homeZ: sim.homeZ });
   frame();
 }
 

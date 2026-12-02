@@ -20,6 +20,7 @@
     "creature.xml",
     "contract.json"
    ],
+   "skin": "skin.glb",
    "brains": []
   },
   {
@@ -56,6 +57,7 @@
     "meshes/thigh_mirror_0.obj",
     "meshes/thigh_mirror_1.obj"
    ],
+   "skin": "skin.glb",
    "brains": [
     {
      "name": "ppo-go2",
@@ -166,6 +168,7 @@
     "creature.xml",
     "contract.json"
    ],
+   "skin": "skin.glb",
    "brains": [
     {
      "name": "grandma_stand_v1_dev",
@@ -365,6 +368,7 @@
     "creature.xml",
     "contract.json"
    ],
+   "skin": "skin.glb",
    "brains": []
   },
   {
@@ -385,6 +389,7 @@
     "creature.xml",
     "contract.json"
    ],
+   "skin": "skin.glb",
    "brains": []
   },
   {
@@ -405,6 +410,7 @@
     "creature.xml",
     "contract.json"
    ],
+   "skin": "skin.glb",
    "brains": [
     {
      "name": "ppo-streetball-stand",
@@ -557,6 +563,7 @@
     "meshes/waist_roll_link.STL",
     "meshes/waist_yaw_link.STL"
    ],
+   "skin": "skin.glb",
    "brains": [
     {
      "name": "footwork_r1_gpu10_dev",
@@ -1112,6 +1119,7 @@
     "creature.xml",
     "contract.json"
    ],
+   "skin": "skin.glb",
    "brains": []
   }
  ],

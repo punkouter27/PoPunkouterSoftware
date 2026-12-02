@@ -128,6 +128,12 @@ public sealed class GlobalUniteGalleryCreatureDto
 
     /// <summary>The creature's files the live player loads: scene.xml, creature.xml, contract.json, meshes/*.</summary>
     public List<string> Files { get; set; } = [];
+
+    /// <summary>
+    /// The rigged skinned mesh (UNITE R47), relative to the creature folder: <c>skin.glb</c>, or null when the
+    /// creature has none. The live player draws it driven by the MuJoCo body transforms.
+    /// </summary>
+    public string? Skin { get; set; }
     public List<GlobalUniteGalleryBrainDto> Brains { get; set; } = [];
 }
 
