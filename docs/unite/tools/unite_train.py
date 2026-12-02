@@ -121,6 +121,38 @@ def _lerp_range(lo: float, hi: float, nominal: float, scale: float) -> tuple[flo
 # stand run (bhv_r1_stand_20261201_025821) collapsed to ~2 s episodes at full envelope and failed push and slope.
 FACTOR_ON_PROB = 0.6
 FACTOR_MIN_STRENGTH = 0.3
+# Corner emphasis (2026-12-02): an "on" factor sits exactly at its envelope edge (the eval corner value: 0.8 m/s push,
+# 8 deg slope, 25 ms latency) this often; uniform [0.3, 1] strengths left the corner values in the rarely drawn tail.
+FACTOR_CORNER_PROB = 0.35
+
+RESET_JOINT_STD = 0.03  # rad, N(0, .) on every joint at reset (the card declares this value)
+HOLD_CENTRE_WEIGHT = -1.0  # hold_centre: x (metres off the spawn spot, capped at 1)^2
+
+
+def declared_reset(warp: bool) -> dict:
+    """The card's env.reset: what the env really does (keyframe stance, N(0, RESET_JOINT_STD) joints, random yaw on
+    the CPU env, no base position or roll/pitch noise)."""
+    import unite_warp_env as W  # noqa: PLC0415 - only for its NOT_RANDOMISED / RESET_YAW declarations
+    yaw = (not warp) or W.RESET_YAW
+    return {"yaw_rad": [-3.141593, 3.141593] if yaw else [0.0, 0.0], "roll_pitch_max_rad": 0.0,
+            "joint_std_rad": RESET_JOINT_STD, "base_pos_std_m": 0.0}
+
+
+def declared_randomisation(env_def: dict, warp: bool) -> dict:
+    """The card's randomisation: the R37 ranges the env draws from; on warp the factors it does not draw yet are
+    declared at their nominal value (so check_training flags them instead of the card claiming them)."""
+    import unite_warp_env as W  # noqa: PLC0415
+    nominal = {"com_offset_m": 0.0, "joint_offset_rad": 0.0, "terrain_rough_max_m": 0.0}
+    out = {}
+    for k, v in env_def["randomisation_min"].items():
+        if k.startswith("_"):
+            continue
+        if warp and k in W.NOT_RANDOMISED:
+            n = nominal.get(k, 1.0)
+            out[k] = [n, n]
+        else:
+            out[k] = list(v)
+    return out
 
 gravity_in_body = E.gravity_in_body  # real-IMU gravity on the tilted-gravity slope (shared with the eval)
 
@@ -166,6 +198,13 @@ class RealEarthEnv:
         self.base_mass = self.m.body_mass.copy()
         self.base_forcerange = self.m.actuator_forcerange.copy()
         self.base_gravity = self.m.opt.gravity.copy()
+        # The rest of the R37 envelope (2026-12-02; until then the card declared these but the env never drew them)
+        self.base_gainprm = self.m.actuator_gainprm.copy()
+        self.base_biasprm = self.m.actuator_biasprm.copy()
+        self.base_frictionloss = self.m.dof_frictionloss.copy()
+        self.base_armature = self.m.dof_armature.copy()
+        self.base_ipos = self.m.body_ipos.copy()
+        self.joint_offset = np.zeros(len(self.jm["jnt"]), dtype=np.float64)
 
         mujoco.mj_resetData(self.m, self.d)
         if self.m.nkey > 0:
@@ -187,14 +226,7 @@ class RealEarthEnv:
         self.gyro_bias = np.zeros(3, dtype=np.float64)
 
     def _sample_cmd(self):
-        if self.skill == "stand":
-            self.cmd = np.zeros(3, dtype=np.float64)
-        else:
-            self.cmd = np.array([
-                self.rng.uniform(-0.4, 0.8),
-                self.rng.uniform(-0.3, 0.3),
-                self.rng.uniform(-0.5, 0.5),
-            ])
+        self.cmd = E.sample_command(self.skill, self.rng)  # the skill's task (unite_eval.SKILL_TASKS)
         lo, hi = self.env_def["env"]["command_resample_s"]
         self.cmd_timer = int(round(self.rng.uniform(lo, hi) / self.control_dt))
 
@@ -209,12 +241,22 @@ class RealEarthEnv:
         self.m.body_mass[:] = self.base_mass
         self.m.actuator_forcerange[:] = self.base_forcerange
         self.m.opt.gravity[:] = self.base_gravity
+        self.m.actuator_gainprm[:] = self.base_gainprm
+        self.m.actuator_biasprm[:] = self.base_biasprm
+        self.m.dof_frictionloss[:] = self.base_frictionloss
+        self.m.dof_armature[:] = self.base_armature
+        self.m.body_ipos[:] = self.base_ipos
+        self.joint_offset[:] = 0.0
+        rough_m = 0.0
 
         if self.dr_scale > 0.0:
             def strength() -> float:
-                """0 (factor off this episode) or a stage-scaled strength in [FACTOR_MIN_STRENGTH, 1]."""
+                """0 (factor off this episode), or a stage-scaled strength: the envelope edge itself (the eval corner)
+                with FACTOR_CORNER_PROB, else uniform in [FACTOR_MIN_STRENGTH, 1]."""
                 if self.rng.random() >= FACTOR_ON_PROB:
                     return 0.0
+                if self.rng.random() < FACTOR_CORNER_PROB:
+                    return self.dr_scale
                 return float(self.rng.uniform(FACTOR_MIN_STRENGTH, 1.0)) * self.dr_scale
 
             def two_sided(key: str, nominal: float) -> float:
@@ -243,6 +285,19 @@ class RealEarthEnv:
             self.push_mps = dr["push_max_mps"][1] * strength()
             gb = dr["imu_gyro_bias_rad_s"][1] * strength()
             self.gyro_bias = self.rng.uniform(-gb, gb, size=3)
+            # Position servos: kp = gainprm[0] = -biasprm[1], kv = -biasprm[2]
+            kp = two_sided("kp_scale", 1.0)
+            self.m.actuator_gainprm[:, 0] = self.base_gainprm[:, 0] * kp
+            self.m.actuator_biasprm[:, 1] = self.base_biasprm[:, 1] * kp
+            self.m.actuator_biasprm[:, 2] = self.base_biasprm[:, 2] * two_sided("kd_scale", 1.0)
+            self.m.dof_frictionloss[:] = self.base_frictionloss * two_sided("joint_friction_scale", 1.0)
+            self.m.dof_armature[:] = self.base_armature * two_sided("armature_scale", 1.0)
+            if self.m.nbody > 1:
+                com = dr["com_offset_m"][1] * strength()
+                self.m.body_ipos[1] = self.base_ipos[1] + self.rng.uniform(-com, com, size=3)
+            jo = dr["joint_offset_rad"][1] * strength()
+            self.joint_offset[:] = self.rng.uniform(-jo, jo, size=len(self.joint_offset))
+            rough_m = dr["terrain_rough_max_m"][1] * strength()
         else:
             delay_steps = 0
             self.push_mps = 0.0
@@ -252,7 +307,17 @@ class RealEarthEnv:
         if self.m.nkey > 0:
             mujoco.mj_resetDataKeyframe(self.m, self.d, 0)
         for ri, qp in self.jm["qpos"].items():
-            self.d.qpos[qp] = self.jm["default"][ri] + float(self.rng.normal(0.0, 0.03))
+            self.d.qpos[qp] = self.jm["default"][ri] + float(self.rng.normal(0.0, RESET_JOINT_STD))
+        if self.m.nq >= 7:  # R36 reset: any heading (yaw about world z); the stance itself is the keyframe's
+            yaw = float(self.rng.uniform(-math.pi, math.pi))
+            qz = np.array([math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)])
+            w1, x1, y1, z1 = qz
+            w2, x2, y2, z2 = self.d.qpos[3:7]
+            self.d.qpos[3:7] = [w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2, w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
+                                w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2]
+        self.spawn_xy = (float(self.d.qpos[0]), float(self.d.qpos[1])) if self.m.nq >= 2 else (0.0, 0.0)
+        if rough_m > 0.0 and self.m.nq >= 3:  # the eval's rough corner: dropped onto the floor from up to 3 cm
+            self.d.qpos[2] += float(self.rng.uniform(0.0, rough_m))
         mujoco.mj_forward(self.m, self.d)
 
         self.step_count = 0
@@ -280,7 +345,8 @@ class RealEarthEnv:
 
     def _obs(self) -> np.ndarray:
         ns = self.env_def["obs_noise_min_std"]
-        jp = {jn: float(self.d.qpos[self.jm["qpos"][ri]]) for ri, jn in self.jm["jnt"].items()}
+        jp = {jn: float(self.d.qpos[self.jm["qpos"][ri]]) + float(self.joint_offset[i])  # encoder offset (R37)
+              for i, (ri, jn) in enumerate(self.jm["jnt"].items())}
         jv = {jn: float(self.d.qvel[self.jm["qvel"][ri]]) for ri, jn in self.jm["jnt"].items()}
         quat = self.d.qpos[3:7].copy() if self.m.nq >= 7 else np.array([1.0, 0.0, 0.0, 0.0])
         angvel = self.d.qvel[3:6].copy() if self.m.nv >= 6 else np.zeros(3)
@@ -343,6 +409,10 @@ class RealEarthEnv:
         rw = self.env_def["reward"]["reference_weights"]
         vx = float(self.d.qvel[0]) if self.m.nv >= 1 else 0.0
         vy = float(self.d.qvel[1]) if self.m.nv >= 2 else 0.0
+        if self.m.nq >= 7:  # the command is in the robot's heading frame (the reset yaw is random)
+            w, x, y, z = (float(v) for v in self.d.qpos[3:7])
+            yaw = math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+            vx, vy = math.cos(yaw) * vx + math.sin(yaw) * vy, -math.sin(yaw) * vx + math.cos(yaw) * vy
         wz = float(self.d.qvel[5]) if self.m.nv >= 6 else 0.0
         wx = float(self.d.qvel[3]) if self.m.nv >= 4 else 0.0
         wy = float(self.d.qvel[4]) if self.m.nv >= 5 else 0.0
@@ -371,6 +441,9 @@ class RealEarthEnv:
         stop = np.clip((STOP_MARGIN_RAD - to_stop) / STOP_MARGIN_RAD, 0.0, None)
         terms["task_torque_sat"] = TASK_WEIGHTS["task_torque_sat"] * float(np.sum(sat * sat))
         terms["task_joint_stop"] = TASK_WEIGHTS["task_joint_stop"] * float(np.sum(stop * stop))
+        if self.skill == "hold_centre" and self.m.nq >= 2:  # stay on the spawn spot (pushes move it away)
+            off = float(np.hypot(self.d.qpos[0] - self.spawn_xy[0], self.d.qpos[1] - self.spawn_xy[1]))
+            terms["task_hold_centre"] = HOLD_CENTRE_WEIGHT * min(off, 1.0) ** 2
         if self.task_reward_fn is not None:
             extra = self.task_reward_fn(self) or {}
             for k, v in extra.items():
@@ -695,8 +768,11 @@ def train(args) -> int:
         import unite_warp_env as W
 
         # the GPU env is RealEarthEnv batched: it must use this trainer's constants, not a copy that drifted
-        assert (W.N_PRIV, W.FACTOR_ON_PROB, W.FACTOR_MIN_STRENGTH, W.EPISODE_S, W.TASK_WEIGHTS) == (
-            N_PRIV, FACTOR_ON_PROB, FACTOR_MIN_STRENGTH, RealEarthEnv.episode_s, TASK_WEIGHTS)
+        assert (W.N_PRIV, W.FACTOR_ON_PROB, W.FACTOR_MIN_STRENGTH, W.FACTOR_CORNER_PROB, W.EPISODE_S,
+                W.TASK_WEIGHTS) == (N_PRIV, FACTOR_ON_PROB, FACTOR_MIN_STRENGTH, FACTOR_CORNER_PROB,
+                                    RealEarthEnv.episode_s, TASK_WEIGHTS)
+        if args.skill == "hold_centre":
+            raise SystemExit("hold_centre's centre-hold term is CPU only for now: use --backend cpu")
         assert (W.TORQUE_SOFT_FRAC, W.STOP_MARGIN_RAD) == (TORQUE_SOFT_FRAC, STOP_MARGIN_RAD)
         pool = W.WarpEnvPool(args.creature, args.skill, args.seed, args.num_envs, task_reward=args.task_reward,
                              nconmax=args.warp_nconmax, njmax=args.warp_njmax)
@@ -942,6 +1018,8 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
     import torch
 
     core_terms = list(env_def["reward"]["core_terms"].keys())
+    warp = (getattr(args, "backend_info", None) or {}).get("name", getattr(args, "backend", "cpu")) == "warp"
+    task_terms = {**TASK_WEIGHTS, **({"task_hold_centre": HOLD_CENTRE_WEIGHT} if args.skill == "hold_centre" else {})}
 
     # Export ONNX (R9, R12)
     onnx_path = out / "policy.onnx"
@@ -973,7 +1051,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
     eval_res = E.evaluate_policy(
         onnx_path, args.creature,
         episodes=eval_eps, episode_s=eval_ep_s,
-        command_mode="stand" if args.skill == "stand" else "walk",
+        command_mode=args.skill if args.skill in E.SKILL_TASKS else "walk",
         smoke=args.smoke,
     )
     (out / "eval.json").write_text(json.dumps(eval_res, indent=2) + "\n", encoding="utf-8")
@@ -1000,9 +1078,8 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
         "skill": {
             "name": args.skill,
             "app": args.app,
-            "kind": "locomotion",
-            "command_ranges": {"vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0]} if args.skill == "stand"
-            else {"vx": [-0.4, 0.8], "vy": [-0.3, 0.3], "wz": [-0.5, 0.5]},
+            "kind": E.skill_task(args.skill)["kind"],
+            "command_ranges": {k: list(E.skill_task(args.skill)[k]) for k in ("vx", "vy", "wz")},
         },
         "tier": tier,
         "lineage": {
@@ -1013,18 +1090,13 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
         "env": {
             "episode_s": RealEarthEnv.episode_s,
             "termination": dict(env_def["env"]["termination"]),
-            "reset": {
-                "yaw_rad": [-3.141593, 3.141593],
-                "roll_pitch_max_rad": 0.1,
-                "joint_std_rad": 0.05,
-                "base_pos_std_m": 0.02,
-            },
+            "reset": declared_reset(warp),
             "command_resample_s": list(env_def["env"]["command_resample_s"]),
         },
-        "randomisation": {k: v for k, v in env_def["randomisation_min"].items() if not k.startswith("_")},
+        "randomisation": declared_randomisation(env_def, warp),
         "obs_noise_std": {k: v for k, v in env_def["obs_noise_min_std"].items() if not k.startswith("_")},
         "reward": {
-            "terms": {**{k: float(rw[k]) for k in core_terms}, **TASK_WEIGHTS},
+            "terms": {**{k: float(rw[k]) for k in core_terms}, **task_terms},
         },
         "trainer": {
             "algorithm": "ppo",

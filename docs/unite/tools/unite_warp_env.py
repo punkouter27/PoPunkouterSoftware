@@ -69,6 +69,12 @@ NJMAX_PER_WORLD = 512    # constraint rows per world (R1 at the full envelope pe
 GAIT_PERIOD_S = 0.8      # RealEarthEnv: gait_phase advances control_dt / 0.8 per step
 FACTOR_ON_PROB = 0.6     # == unite_train.FACTOR_ON_PROB (asserted by the trainer when it builds this pool)
 FACTOR_MIN_STRENGTH = 0.3
+FACTOR_CORNER_PROB = 0.35  # == unite_train.FACTOR_CORNER_PROB: an "on" factor sits at its envelope edge this often
+# R37 factors and reset terms this GPU env does NOT draw yet (RealEarthEnv does). The card declares them nominal, so a
+# warp-trained card fails the R37 check until they are ported: it never claims randomisation that did not happen.
+NOT_RANDOMISED = ("com_offset_m", "kp_scale", "kd_scale", "joint_friction_scale", "armature_scale",
+                  "joint_offset_rad", "terrain_rough_max_m")
+RESET_YAW = False
 N_PRIV = 11
 EPISODE_S = 15.0
 TASK_WEIGHTS = {"task_torque_sat": -2.0, "task_joint_stop": -2.0}
@@ -308,6 +314,7 @@ class WarpEnvPool:
             """Per world: 0 (factor off this episode) or a stage-scaled strength in [FACTOR_MIN_STRENGTH, 1]."""
             on = torch_rand(self, k) < FACTOR_ON_PROB
             s = self._u(FACTOR_MIN_STRENGTH, 1.0, k) * dr_scale
+            s = torch.where(torch_rand(self, k) < FACTOR_CORNER_PROB, torch.full_like(s, dr_scale), s)
             return torch.where(on, s, torch.zeros_like(s))
 
         def two_sided(key, nominal):
@@ -370,10 +377,12 @@ class WarpEnvPool:
         k = int(ids.numel())
         if k == 0:
             return
-        if self.skill == "stand":
-            self.cmd[ids] = 0.0
-        else:
-            self.cmd[ids] = torch.stack([self._u(-0.4, 0.8, k), self._u(-0.3, 0.3, k), self._u(-0.5, 0.5, k)], -1)
+        t = E.skill_task(self.skill)  # the skill's task, as RealEarthEnv (unite_eval.SKILL_TASKS)
+        cmd = torch.stack([self._u(*t["vx"], k), self._u(*t["vy"], k), self._u(*t["wz"], k)], -1)
+        if t["still_prob"] > 0.0:
+            still = torch_rand(self, k) < float(t["still_prob"])
+            cmd = torch.where(still[:, None], torch.zeros_like(cmd), cmd)
+        self.cmd[ids] = cmd
         lo, hi = self.env_def["env"]["command_resample_s"]
         self.cmd_timer[ids] = torch.round(self._u(float(lo), float(hi), k) / self.control_dt).long()
 

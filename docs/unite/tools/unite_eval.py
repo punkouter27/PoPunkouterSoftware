@@ -47,6 +47,30 @@ import role_obs as RO  # noqa: E402
 SETTLE_S = 1.0
 
 
+# What each R1 skill is trained and evaluated on (2026-12-02). Until then every skill but "stand" got the walk commands,
+# so footwork and hold_centre trained the same task as walk. Commands are in the robot's heading frame:
+# (vx m/s, vy m/s, wz rad/s) ranges, plus the share of command draws that are "stand still" (footwork pauses between
+# shuffles). hold_centre stands still and is also rewarded for staying on its spawn spot (unite_train task term).
+SKILL_TASKS = {
+    "stand": {"kind": "balance", "vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0},
+    "hold_centre": {"kind": "balance", "vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0},
+    "walk": {"kind": "locomotion", "vx": [-0.4, 0.8], "vy": [-0.3, 0.3], "wz": [-0.5, 0.5], "still_prob": 0.0},
+    "footwork": {"kind": "footwork", "vx": [-0.3, 0.3], "vy": [-0.3, 0.3], "wz": [-0.6, 0.6], "still_prob": 0.25},
+}
+
+
+def skill_task(skill: str) -> dict:
+    """The task for a skill name; an unknown skill is treated as walk (the old behaviour)."""
+    return SKILL_TASKS.get(skill, SKILL_TASKS["walk"])
+
+
+def sample_command(skill: str, rng: np.random.Generator) -> np.ndarray:
+    t = skill_task(skill)
+    if t["still_prob"] >= 1.0 or (t["still_prob"] > 0.0 and rng.random() < t["still_prob"]):
+        return np.zeros(3, dtype=np.float64)
+    return np.array([rng.uniform(*t["vx"]), rng.uniform(*t["vy"]), rng.uniform(*t["wz"])], dtype=np.float64)
+
+
 def gravity_in_body(quat, gravity_world) -> np.ndarray:
     """The unit direction of the model's actual gravity in the body frame (what a real IMU measures).
 
@@ -279,10 +303,8 @@ def evaluate_policy(
             since_reset = 0.0
             gait_phase = 0.0
 
-            if command_mode == "stand":
-                cmd = np.zeros(3, dtype=np.float64)
-            else:
-                cmd = np.array([rng.uniform(-0.4, 0.8), rng.uniform(-0.3, 0.3), rng.uniform(-0.5, 0.5)])
+            # command_mode is a skill name (stand, walk, footwork, hold_centre); one command per episode
+            cmd = sample_command(command_mode, rng)
 
             for step in range(steps_per_ep):
                 jp = {jn: float(d.qpos[jm["qpos"][ri]]) for ri, jn in jm["jnt"].items()}
@@ -360,6 +382,10 @@ def evaluate_policy(
 
                 if not fallen and since_reset >= SETTLE_S and m.nv >= 2:
                     vx, vy = float(d.qvel[0]), float(d.qvel[1])
+                    if m.nq >= 7:  # the command is in the robot's heading frame (as in unite_train)
+                        qw, qx, qy, qz = (float(v) for v in d.qpos[3:7])
+                        yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
+                        vx, vy = math.cos(yaw) * vx + math.sin(yaw) * vy, -math.sin(yaw) * vx + math.cos(yaw) * vy
                     err_sum += math.hypot(cmd[0] - vx, cmd[1] - vy)
                     err_n += 1
 
@@ -424,7 +450,7 @@ def main() -> int:
     ap.add_argument("--creature")
     ap.add_argument("--episodes", type=int, default=20)
     ap.add_argument("--episode-s", type=float, default=10.0)
-    ap.add_argument("--command-mode", choices=["stand", "walk"], default="stand")
+    ap.add_argument("--command-mode", choices=sorted(SKILL_TASKS), default="stand", help="the skill's commands")
     ap.add_argument("--seed", type=int, default=100)
     ap.add_argument("--smoke", action="store_true", help="fast 2 ep x 2 s per corner (not portable certification)")
     ap.add_argument("--out", type=Path, help="write eval.json here (default: beside policy)")
