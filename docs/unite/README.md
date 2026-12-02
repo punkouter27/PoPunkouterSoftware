@@ -413,6 +413,28 @@ uv run --no-project --python 3.12 --with mujoco==4.1.0 --with mujoco-warp==4.1.0
 - `--task-reward` plugins are CPU only. The contact and constraint buffers (`--warp-nconmax 64`, `--warp-njmax 512`
   per world) are checked every iteration, and the run stops if they overflow.
 
+### What training draws, per skill (2026-12-02)
+
+- **The whole R37 envelope, on both backends.** Each episode switches every factor on with `FACTOR_ON_PROB` (0.6).
+  An "on" factor sits exactly at its envelope edge, which is the eval corner value (0.8 m/s push, 8° slope, 25 ms
+  latency), `FACTOR_CORNER_PROB` (35%) of the time. Otherwise its strength is uniform in [0.3, 1].
+  - Factors: friction, mass, payload, motor strength, slope, latency, pushes, gyro bias, kp/kd, joint friction,
+    armature, CoM offset, encoder offset and the rough drop.
+  - Reset: the keyframe stance at any heading, with joint noise N(0, 0.03).
+- **Velocity commands are in the robot's heading frame.** This holds in training and in the eval.
+- **One task per skill** (`unite_eval.SKILL_TASKS`), shared by both envs, the eval (`--command-mode <skill>`) and
+  the card (`skill.kind`, `command_ranges`):
+
+  | Skill | Kind | Commands |
+  |---|---|---|
+  | stand | balance | zero |
+  | hold_centre | balance | zero, plus `task_hold_centre` for staying on the spawn spot (CPU only) |
+  | walk | locomotion | vx −0.4–0.8, vy ±0.3, wz ±0.5 |
+  | footwork | footwork | vx and vy ±0.3, wz ±0.6, with 25% "stand still" draws |
+- **The card declares what the env really did.** This covers `env.reset` and `randomisation`. An env that does not
+  draw a factor declares it at its nominal value, so `check_training.py` fails the card. The card never claims
+  randomisation that did not happen.
+
 ---
 
 ## 8. Non-goals and hard constraints
