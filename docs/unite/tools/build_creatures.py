@@ -129,6 +129,13 @@ REGISTRY = {
               "worm archetype socket (67 obs / 12 act), trained with the limbless_crawler profile (no fall-height "
               "termination, body-relative payload scaling).",
     ),
+    "worm3": dict(
+        source=L.UNITE / "sources" / "worm3.xml",
+        kind="worm", root_body="seg0",
+        label="PoPunkouterSoftware/docs/unite/sources/worm3.xml",
+        notes="Minimal 3-segment worm (4 pitch/yaw DoF, ~0.36 kg) for fast UNITE v3 end-to-end training, ONNX "
+              "export, and 3D viewer verification.",
+    ),
 }
 
 # The hand-registered creatures above keep their morphology_id = their index in this sorted set, forever: an imported

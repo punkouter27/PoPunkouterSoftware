@@ -12,6 +12,7 @@ public sealed class GlobalUniteDto
     /// <summary>The UNITE contract version (RULES.md R46); empty in a snapshot crawled before R46.</summary>
     public GlobalUniteContractDto Contract { get; set; } = new();
     public GlobalUniteRulesDto Rules { get; set; } = new();
+    public GlobalUniteRulesDto Changelog { get; set; } = new();
     public List<GlobalUniteDocumentDto> Documents { get; set; } = [];
     public List<GlobalCreatureDto> Creatures { get; set; } = [];
 

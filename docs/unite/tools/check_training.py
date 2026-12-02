@@ -133,9 +133,7 @@ def _validate_card(card, card_dir, env, contract, E, N):
     if not (lo <= float(e.get("episode_s", -1)) <= hi):
         E.append(f"env.episode_s {e.get('episode_s')} outside [{lo}, {hi}]")
     t = e.get("termination", {})
-    prof_name = (contract or {}).get("locomotion", {}).get("profile")
-    want_term = (ee.get("profiles", {}).get(prof_name, {}).get("termination")
-                 if prof_name else None) or ee["termination"]
+    want_term = L.resolve_locomotion(contract, env)["termination"]
     for k, v in want_term.items():
         if t.get(k) != v:
             E.append(f"env.termination.{k} = {t.get(k)!r}, standard is {v!r}")

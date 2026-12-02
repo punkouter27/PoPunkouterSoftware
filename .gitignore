@@ -167,3 +167,6 @@ docs/unite/behaviour_runs/
 
 # scripts/run-dev.ps1 records the dev server it started here
 .run-dev.pid
+
+# Local Python virtual environments (e.g. docs/unite/tools/.venv)
+.venv/

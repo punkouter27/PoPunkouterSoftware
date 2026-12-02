@@ -116,6 +116,7 @@ def _role_arrays(c: dict) -> dict:
         "n_action": int(c["action"]["n_action"]),
         "morphology_id": int(c["roles"].get("morphology_id", 0)),
         "onehot_size": int(c["roles"].get("morphology_onehot_size", 8)),
+        "morphology_desc": [float(x) for x in c["roles"].get("morphology_desc", [0.0] * 8)],
     }
 
 
@@ -199,7 +200,7 @@ N_OBS = {r["n_obs"]}
 N_ACTION = {r["n_action"]}
 N_ROLES = {r["n_roles"]}
 MORPHOLOGY_ID = {r["morphology_id"]}
-MORPHOLOGY_ONEHOT_SIZE = {r["onehot_size"]}
+MORPHOLOGY_DESC: Tuple[float, ...] = {tuple(r["morphology_desc"])!r}
 ACTION_CLIP_LO = {r["clip_lo"]!r}
 ACTION_CLIP_HI = {r["clip_hi"]!r}
 
@@ -256,7 +257,7 @@ def build_obs(
     s_cmd, _, _ = SLOTS["velocity_commands"]
     s_phs, _, _ = SLOTS["gait_phase"]
     s_msk, _, _ = SLOTS["role_mask"]
-    s_one, _, _ = SLOTS["morphology_onehot"]
+    s_desc, _, _ = SLOTS["morphology_desc"]
 
     for i in range(N_ROLES):
         if ROLE_MASK[i] == 0:
@@ -290,8 +291,8 @@ def build_obs(
     for i in range(N_ROLES):
         obs[s_msk + i] = float(ROLE_MASK[i])
 
-    if 0 <= MORPHOLOGY_ID < MORPHOLOGY_ONEHOT_SIZE:
-        obs[s_one + MORPHOLOGY_ID] = 1.0
+    for i, v in enumerate(MORPHOLOGY_DESC):
+        obs[s_desc + i] = v
 
     return obs
 
@@ -373,7 +374,8 @@ inline constexpr int kNObs = {r["n_obs"]};
 inline constexpr int kNAction = {r["n_action"]};
 inline constexpr int kNRoles = {r["n_roles"]};
 inline constexpr int kMorphologyId = {r["morphology_id"]};
-inline constexpr int kMorphologyOnehotSize = {r["onehot_size"]};
+inline constexpr int kMorphologyDescSize = {len(r["morphology_desc"])};
+inline constexpr std::array<float, kMorphologyDescSize> kMorphologyDesc = {{{", ".join(f"{x:.6g}f" for x in r["morphology_desc"])}}};
 inline constexpr float kActionClipLo = {r["clip_lo"]:.8g}f;
 inline constexpr float kActionClipHi = {r["clip_hi"]:.8g}f;
 
@@ -392,7 +394,7 @@ inline constexpr int kSlotProjectedGravity = {s["projected_gravity"][0]};
 inline constexpr int kSlotVelocityCommands = {s["velocity_commands"][0]};
 inline constexpr int kSlotGaitPhase = {s["gait_phase"][0]};
 inline constexpr int kSlotRoleMask = {s["role_mask"][0]};
-inline constexpr int kSlotMorphologyOnehot = {s["morphology_onehot"][0]};
+inline constexpr int kSlotMorphologyDesc = {s["morphology_desc"][0]};
 
 inline constexpr uint8_t kRoleMask[kNRoles] = {{ {_cpp_ints(r["mask"])} }};
 inline constexpr float kRoleDefaults[kNRoles] = {{ {_cpp_floats(r["defaults"])} }};
@@ -453,8 +455,8 @@ inline void BuildObs(
     for (int i = 0; i < kNRoles; ++i) {{
         outObs[kSlotRoleMask + i] = static_cast<float>(kRoleMask[i]);
     }}
-    if (kMorphologyId >= 0 && kMorphologyId < kMorphologyOnehotSize) {{
-        outObs[kSlotMorphologyOnehot + kMorphologyId] = 1.0f;
+    for (int i = 0; i < kMorphologyDescSize; ++i) {{
+        outObs[kSlotMorphologyDesc + i] = kMorphologyDesc[i];
     }}
 }}
 
@@ -519,7 +521,7 @@ namespace Unite.Contracts
         public const int NAction = {r["n_action"]};
         public const int NRoles = {r["n_roles"]};
         public const int MorphologyId = {r["morphology_id"]};
-        public const int MorphologyOnehotSize = {r["onehot_size"]};
+        public static readonly float[] MorphologyDesc = {{{", ".join(f"{x:.6g}f" for x in r["morphology_desc"])}}};
         public const float ActionClipLo = {r["clip_lo"]:.8g}f;
         public const float ActionClipHi = {r["clip_hi"]:.8g}f;
 
@@ -583,8 +585,8 @@ namespace Unite.Contracts
             }}
 
             for (int i = 0; i < NRoles; i++) outObs[{s["role_mask"][0]} + i] = RoleMask[i];
-            if (MorphologyId >= 0 && MorphologyId < MorphologyOnehotSize)
-                outObs[{s["morphology_onehot"][0]} + MorphologyId] = 1f;
+            for (int i = 0; i < MorphologyDesc.Length; i++)
+                outObs[{s["morphology_desc"][0]} + i] = MorphologyDesc[i];
         }}
 
         public static bool VerifySidecarHashes(string interfaceSha, string morphologySha, string physicsSha)
@@ -614,7 +616,7 @@ export const N_OBS = {r["n_obs"]};
 export const N_ACTION = {r["n_action"]};
 export const N_ROLES = {r["n_roles"]};
 export const MORPHOLOGY_ID = {r["morphology_id"]};
-export const MORPHOLOGY_ONEHOT_SIZE = {r["onehot_size"]};
+export const MORPHOLOGY_DESC = new Float32Array([{", ".join(f"{x:.6g}" for x in r["morphology_desc"])}]);
 export const ACTION_CLIP = [{r["clip_lo"]}, {r["clip_hi"]}];
 
 export const INTERFACE_SHA256 = {json.dumps(h["interface_sha256"])};
@@ -661,8 +663,8 @@ export function buildObs(roleJointPos, roleJointVel, pelvisQuat, pelvisAngVel, p
     out[{s["gait_phase"][0]} + 1] = Math.cos(ang);
   }}
   for (let i = 0; i < N_ROLES; i++) out[{s["role_mask"][0]} + i] = ROLE_MASK[i];
-  if (MORPHOLOGY_ID >= 0 && MORPHOLOGY_ID < MORPHOLOGY_ONEHOT_SIZE) {{
-    out[{s["morphology_onehot"][0]} + MORPHOLOGY_ID] = 1;
+  for (let i = 0; i < MORPHOLOGY_DESC.length; i++) {{
+    out[{s["morphology_desc"][0]} + i] = MORPHOLOGY_DESC[i];
   }}
   return out;
 }}

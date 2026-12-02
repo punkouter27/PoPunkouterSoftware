@@ -19,15 +19,12 @@
 // noise (min_std on joints, gyro and gravity, plus a gyro bias). Nominal is the untouched path the parity
 // check measures; the eval draws random headings and noise, so a corner here is one sample of it.
 
-// training-envelope.json env.termination (v2); the page passes the live values from gallery.json.
+// training-envelope.json env.termination (v3); overridden per creature by contract.locomotion.termination.
 const FALL_DEFAULTS = { fallHeightFrac: 0.55, fallUprightMin: 0.3 };
-
-/** Where projected gravity sits in the 131 (contract observation.slots, the same for every creature). */
-const GRAVITY_SLOT = 87;
 
 /** Nominal Earth: every condition off. */
 export const NOMINAL = Object.freeze({
-  friction: null, payloadKg: 0, motorScale: 1, latencyMs: 0, slopeDeg: 0, slopeHeadingDeg: 0,
+  friction: null, payloadMassFrac: 0, motorScale: 1, latencyMs: 0, slopeDeg: 0, slopeHeadingDeg: 0,
   pushMps: 0, roughM: 0, noise: false,
 });
 
@@ -46,7 +43,7 @@ export function conditionsFromCorner(spec) {
   const c = { ...NOMINAL };
   for (const [k, v] of Object.entries(spec ?? {})) {
     if (k === "floor_friction") c.friction = Number(v);
-    else if (k === "base_payload_kg") c.payloadKg = Number(v);
+    else if (k === "base_payload_mass_frac") c.payloadMassFrac = Number(v);
     else if (k === "motor_strength_scale") c.motorScale = Number(v);
     else if (k === "action_latency_ms") c.latencyMs = Number(v);
     else if (k === "push_max_mps") c.pushMps = Number(v);
@@ -176,13 +173,18 @@ export class UniteSim {
     this.runtime = runtime;
     this.policy = policy;
     this.command = Float64Array.from(command);
-    this.term = termination;
+    const locoTerm = contract.locomotion?.termination;
+    this.term = locoTerm
+      ? { fallHeightFrac: Number(locoTerm.fall_height_frac), fallUprightMin: Number(locoTerm.fall_upright_min) }
+      : termination;
     applyContractPhysics(model, contract);
     this.data = new mujoco.MjData(model);
     this.maps = jointMaps(mujoco, model, contract);
     this.controlDt = Number(contract.physics.control_dt);
     this.decimation = Number(contract.physics.decimation);
     const n = this.maps.n;
+    const gSlot = contract.observation?.slots?.find((s) => s.name === "projected_gravity");
+    this.gravitySlot = gSlot ? Number(gSlot.start) : 3 * n + 3;
     this.prevAction = new Float32Array(n);
     this.obs = new Float32Array(runtime.N_OBS);
     this.jp = new Float64Array(n);
@@ -194,6 +196,11 @@ export class UniteSim {
       forcerange: Float64Array.from(model.actuator_forcerange),
       gravity: Float64Array.from(model.opt.gravity),
     };
+    let tm = 0;
+    for (let i = 1; i < this.base.mass.length; i++) tm += this.base.mass[i];
+    this.totalMass = tm > 0 ? tm : 1;
+    const bodyScaleM = Number(contract.locomotion?.body_scale_m ?? 0.7);
+    this.sizeScale = Math.min(1.0, Math.max(0.15, bodyScaleM / 0.5));
     this.cond = { ...NOMINAL };
     this.gyroBias = [0, 0, 0];
     this.queue = [];
@@ -212,7 +219,7 @@ export class UniteSim {
     fr.set(b.friction);
     if (cond.friction != null) for (let i = 0; i < m.ngeom; i++) fr[i * 3] = cond.friction;
     mass.set(b.mass);
-    if (m.nbody > 1) mass[1] = Math.max(0.5, b.mass[1] + cond.payloadKg);
+    if (m.nbody > 1) mass[1] = Math.max(0.05 * b.mass[1], b.mass[1] + cond.payloadMassFrac * this.totalMass);
     for (let i = 0; i < frange.length; i++) frange[i] = b.forcerange[i] * cond.motorScale;
     const gz = Math.abs(b.gravity[2]), rad = cond.slopeDeg * Math.PI / 180, hdg = cond.slopeHeadingDeg * Math.PI / 180;
     if (cond.slopeDeg > 0) {
@@ -235,7 +242,7 @@ export class UniteSim {
     const qpos = data.qpos;
     for (let i = 0; i < maps.n; i++) if (maps.qpos[i] >= 0) qpos[maps.qpos[i]] = maps.def[i];
     data.qvel.fill(0);
-    if (this.cond.roughM > 0 && model.nq >= 3) qpos[2] += Math.random() * this.cond.roughM;
+    if (this.cond.roughM > 0 && model.nq >= 3) qpos[2] += Math.random() * this.cond.roughM * this.sizeScale;
     mujoco.mj_forward(model, data);
     this.prevAction.fill(0);
     const delay = Math.round(this.cond.latencyMs / (this.controlDt * 1000));
@@ -267,9 +274,9 @@ export class UniteSim {
     const obs = runtime.buildObs(this.jp, this.jv, quat, angvel, this.prevAction, this.command, this.gaitPhase, this.obs);
     if (this.cond.slopeDeg > 0) {
       const gb = gravityInBody(quat[0], quat[1], quat[2], quat[3], this.model.opt.gravity);
-      for (let k = 0; k < 3; k++) obs[GRAVITY_SLOT + k] = gb[k];
+      for (let k = 0; k < 3; k++) obs[this.gravitySlot + k] = gb[k];
     }
-    if (this.cond.noise) for (let k = 0; k < 3; k++) obs[GRAVITY_SLOT + k] += gauss(ns.projected_gravity);
+    if (this.cond.noise) for (let k = 0; k < 3; k++) obs[this.gravitySlot + k] += gauss(ns.projected_gravity);
     return obs;
   }
 
@@ -299,7 +306,8 @@ export class UniteSim {
     this.prevAction.set(act.subarray ? act.subarray(0, maps.n) : act);
     if (this.cond.pushMps > 0 && --this.pushIn <= 0) {
       const ang = Math.random() * 2 * Math.PI;
-      this.push(this.cond.pushMps * Math.cos(ang), this.cond.pushMps * Math.sin(ang));
+      const spd = this.cond.pushMps * this.sizeScale;
+      this.push(spd * Math.cos(ang), spd * Math.sin(ang));
       this.pushIn = Math.max(1, Math.round(5.0 / this.controlDt));
     }
     for (let k = 0; k < this.decimation; k++) mujoco.mj_step(model, data);
@@ -315,8 +323,9 @@ export class UniteSim {
     const gz = this.cond.slopeDeg > 0
       ? gravityInBody(q[3], q[4], q[5], q[6], this.model.opt.gravity)[2]
       : projectedGravityZ(q[3], q[4], q[5], q[6]);
-    return q[2] < this.term.fallHeightFrac * this.homeZ || Math.abs(gz) < this.term.fallUprightMin
-      || !Number.isFinite(q[2]);
+    const tooLow = this.term.fallHeightFrac > 0 && q[2] < this.term.fallHeightFrac * this.homeZ;
+    const tilted = this.term.fallUprightMin > 0 && Math.abs(gz) < this.term.fallUprightMin;
+    return tooLow || tilted || !Number.isFinite(q[2]);
   }
 
   /** A shove: add a horizontal velocity to the root, as the trainer's push does. */

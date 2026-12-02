@@ -1,12 +1,12 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-02T07:02:00-05:00",
+ "generated": "2026-12-02T11:21:57-05:00",
  "creatures": [
   {
    "id": "g1",
    "kind": "humanoid",
    "morphology16": "8d58f80916042550",
-   "interface16": "94377ebae772ff6c",
+   "interface16": "baa53c0e2ab34bc8",
    "mujocoVersion": "4.1.0",
    "gif": "g1.gif",
    "runtime": "runtime/g1.gen.js",
@@ -22,13 +22,13 @@
    ],
    "skin": "skin.glb",
    "brains": [],
-   "contractMajor": 2
+   "contractMajor": 3
   },
   {
    "id": "go2",
    "kind": "quadruped",
-   "morphology16": "a0a6c46d0be178ed",
-   "interface16": "94377ebae772ff6c",
+   "morphology16": "bfdd45b8ef0983d4",
+   "interface16": "111b08c0e30dc933",
    "mujocoVersion": "4.1.0",
    "gif": "go2.gif",
    "runtime": "runtime/go2.gen.js",
@@ -68,10 +68,10 @@
      "portable": false,
      "published": "2026-11-29",
      "policySha256": "6ed0348dfdedcf7044b1bfa164d1dac262efb661949958f6bbaee649205d8b93",
-     "gif": "go2/6ed0348dfdedcf70.gif",
-     "ref": "go2/6ed0348dfdedcf70.ref.json",
+     "gif": null,
+     "ref": null,
      "fellAtSeconds": null,
-     "problem": null,
+     "problem": "interface hash does not match the contract; not rendered",
      "corners": {
       "nominal": {
        "pass": true,
@@ -151,13 +151,13 @@
      "contractMajor": 1
     }
    ],
-   "contractMajor": 2
+   "contractMajor": 3
   },
   {
    "id": "grandma",
    "kind": "humanoid",
    "morphology16": "852422c1a012661c",
-   "interface16": "94377ebae772ff6c",
+   "interface16": "baa53c0e2ab34bc8",
    "mujocoVersion": "4.1.0",
    "gif": "grandma.gif",
    "runtime": "runtime/grandma.gen.js",
@@ -175,7 +175,7 @@
    "brains": [
     {
      "name": "grandma_stand_v1_dev",
-     "app": "PoBasketball",
+     "app": "PoBasketballUnreal",
      "skill": "stand",
      "status": "legacy",
      "portable": false,
@@ -184,7 +184,7 @@
      "gif": null,
      "ref": null,
      "fellAtSeconds": null,
-     "problem": "trained on an earlier version of this body; kept as evidence, not rendered",
+     "problem": "interface hash does not match the contract; not rendered",
      "corners": {
       "nominal": {
        "pass": false,
@@ -265,16 +265,16 @@
     },
     {
      "name": "grandma_stand_v3_dev",
-     "app": "PoBasketball",
+     "app": "PoBasketballUnreal",
      "skill": "stand",
      "status": "release",
      "portable": false,
      "published": "2026-11-30",
      "policySha256": "8bada04a08455db05f6e8863fb21c69e4e5402f24f69f7b791c0e4328a845abd",
-     "gif": "grandma/8bada04a08455db0.gif",
-     "ref": "grandma/8bada04a08455db0.ref.json",
+     "gif": null,
+     "ref": null,
      "fellAtSeconds": null,
-     "problem": null,
+     "problem": "interface hash does not match the contract; not rendered",
      "corners": {
       "nominal": {
        "pass": true,
@@ -354,13 +354,13 @@
      "contractMajor": 1
     }
    ],
-   "contractMajor": 2
+   "contractMajor": 3
   },
   {
    "id": "kim",
    "kind": "humanoid",
    "morphology16": "f64252cdd100b354",
-   "interface16": "94377ebae772ff6c",
+   "interface16": "baa53c0e2ab34bc8",
    "mujocoVersion": "4.1.0",
    "gif": "kim.gif",
    "runtime": "runtime/kim.gen.js",
@@ -376,13 +376,13 @@
    ],
    "skin": "skin.glb",
    "brains": [],
-   "contractMajor": 2
+   "contractMajor": 3
   },
   {
    "id": "matthew",
    "kind": "humanoid",
    "morphology16": "28cd2d63851fb60b",
-   "interface16": "94377ebae772ff6c",
+   "interface16": "baa53c0e2ab34bc8",
    "mujocoVersion": "4.1.0",
    "gif": "matthew.gif",
    "runtime": "runtime/matthew.gen.js",
@@ -398,13 +398,13 @@
    ],
    "skin": "skin.glb",
    "brains": [],
-   "contractMajor": 2
+   "contractMajor": 3
   },
   {
    "id": "streetball_humanoid",
    "kind": "humanoid",
    "morphology16": "d87e871c0ec35c9d",
-   "interface16": "94377ebae772ff6c",
+   "interface16": "baa53c0e2ab34bc8",
    "mujocoVersion": "4.1.0",
    "gif": "streetball_humanoid.gif",
    "runtime": "runtime/streetball_humanoid.gen.js",
@@ -428,10 +428,10 @@
      "portable": false,
      "published": "2026-11-29",
      "policySha256": "c5f30f340afb162062231fac15cd4b81a09b610f613437ecfbeda79c71a74315",
-     "gif": "streetball_humanoid/c5f30f340afb1620.gif",
-     "ref": "streetball_humanoid/c5f30f340afb1620.ref.json",
-     "fellAtSeconds": 1.98,
-     "problem": null,
+     "gif": null,
+     "ref": null,
+     "fellAtSeconds": null,
+     "problem": "interface hash does not match the contract; not rendered",
      "corners": {
       "nominal": {
        "pass": false,
@@ -511,13 +511,13 @@
      "contractMajor": 1
     }
    ],
-   "contractMajor": 2
+   "contractMajor": 3
   },
   {
    "id": "unitree_r1_a5",
    "kind": "humanoid",
    "morphology16": "b49bb36630232e25",
-   "interface16": "94377ebae772ff6c",
+   "interface16": "baa53c0e2ab34bc8",
    "mujocoVersion": "4.1.0",
    "gif": "unitree_r1_a5.gif",
    "runtime": "runtime/unitree_r1_a5.gen.js",
@@ -583,10 +583,10 @@
      "portable": false,
      "published": "2026-11-29",
      "policySha256": "019d53ba4dfddcc512a53aaed0432a5f1fe1b7d710b9ca138bba64bb4f0632df",
-     "gif": "unitree_r1_a5/019d53ba4dfddcc5.gif",
-     "ref": "unitree_r1_a5/019d53ba4dfddcc5.ref.json",
-     "fellAtSeconds": 0.9,
-     "problem": null,
+     "gif": null,
+     "ref": null,
+     "fellAtSeconds": null,
+     "problem": "interface hash does not match the contract; not rendered",
      "corners": {
       "nominal": {
        "pass": false,
@@ -673,10 +673,10 @@
      "portable": false,
      "published": "2026-11-29",
      "policySha256": "fd096c0dd47ad033f43885bdc0b57682cbe74147fcfef44172bb982968d11065",
-     "gif": "unitree_r1_a5/fd096c0dd47ad033.gif",
-     "ref": "unitree_r1_a5/fd096c0dd47ad033.ref.json",
-     "fellAtSeconds": 2.06,
-     "problem": null,
+     "gif": null,
+     "ref": null,
+     "fellAtSeconds": null,
+     "problem": "interface hash does not match the contract; not rendered",
      "corners": {
       "nominal": {
        "pass": false,
@@ -766,7 +766,7 @@
      "gif": null,
      "ref": null,
      "fellAtSeconds": null,
-     "problem": "trained on an earlier version of this body; kept as evidence, not rendered",
+     "problem": "interface hash does not match the contract; not rendered",
      "corners": {
       "nominal": {
        "pass": false,
@@ -853,10 +853,10 @@
      "portable": false,
      "published": "2026-11-29",
      "policySha256": "1a566fbe96c96774ef9e5f488a863bf28ff02acdffec9f241bdd9829c0898fa2",
-     "gif": "unitree_r1_a5/1a566fbe96c96774.gif",
-     "ref": "unitree_r1_a5/1a566fbe96c96774.ref.json",
-     "fellAtSeconds": 2.52,
-     "problem": null,
+     "gif": null,
+     "ref": null,
+     "fellAtSeconds": null,
+     "problem": "interface hash does not match the contract; not rendered",
      "corners": {
       "nominal": {
        "pass": false,
@@ -943,10 +943,10 @@
      "portable": false,
      "published": "2026-11-29",
      "policySha256": "cce5bfe5ca348334f82f5c52a4ba71ed7a92aa8aa8dfd49c85a1e55e57d3d9ab",
-     "gif": "unitree_r1_a5/cce5bfe5ca348334.gif",
-     "ref": "unitree_r1_a5/cce5bfe5ca348334.ref.json",
+     "gif": null,
+     "ref": null,
      "fellAtSeconds": null,
-     "problem": null,
+     "problem": "interface hash does not match the contract; not rendered",
      "corners": {
       "nominal": {
        "pass": false,
@@ -1036,7 +1036,7 @@
      "gif": null,
      "ref": null,
      "fellAtSeconds": null,
-     "problem": "trained on an earlier version of this body; kept as evidence, not rendered",
+     "problem": "interface hash does not match the contract; not rendered",
      "corners": {
       "nominal": {
        "pass": false,
@@ -1116,13 +1116,57 @@
      "contractMajor": 1
     }
    ],
-   "contractMajor": 2
+   "contractMajor": 3
+  },
+  {
+   "id": "worm",
+   "kind": "worm",
+   "morphology16": "d6862f888d75f0c2",
+   "interface16": "63fc6fb1e7f0545b",
+   "mujocoVersion": "4.1.0",
+   "gif": "worm.gif",
+   "runtime": "runtime/worm.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.0,
+    "fallUprightMin": 0.0
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": "skin.glb",
+   "brains": [],
+   "contractMajor": 3
+  },
+  {
+   "id": "worm3",
+   "kind": "worm",
+   "morphology16": "d2e37e9836d3c4cf",
+   "interface16": "63fc6fb1e7f0545b",
+   "mujocoVersion": "4.1.0",
+   "gif": "worm3.gif",
+   "runtime": "runtime/worm3.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.0,
+    "fallUprightMin": 0.0
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": "skin.glb",
+   "brains": [],
+   "contractMajor": 3
   },
   {
    "id": "zombie",
    "kind": "humanoid",
    "morphology16": "9da9e17100a51125",
-   "interface16": "94377ebae772ff6c",
+   "interface16": "baa53c0e2ab34bc8",
    "mujocoVersion": "4.1.0",
    "gif": "zombie.gif",
    "runtime": "runtime/zombie.gen.js",
@@ -1138,7 +1182,7 @@
    ],
    "skin": "skin.glb",
    "brains": [],
-   "contractMajor": 2
+   "contractMajor": 3
   }
  ],
  "corners": {
@@ -1150,7 +1194,7 @@
    "floor_friction": 1.5
   },
   "payload_hi": {
-   "base_payload_kg": 3.0
+   "base_payload_mass_frac": 0.15
   },
   "motor_weak": {
    "motor_strength_scale": 0.8

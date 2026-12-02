@@ -212,14 +212,12 @@ class RealEarthEnv:
         mujoco.mj_forward(self.m, self.d)
         self.home_z = float(self.d.qpos[2]) if self.m.nq >= 3 else 0.7
 
-        loco = self.c.get("locomotion") or {}
-        term = loco.get("termination") or self.env_def["env"]["termination"]
-        prof = loco.get("profile", "upright_legged")
+        loco = L.resolve_locomotion(self.c, self.env_def)
+        term = loco["termination"]
         self.fall_h = float(term["fall_height_frac"]) * self.home_z
         self.fall_gz = float(term["fall_upright_min"])
-        self.upright_scale = float(
-            self.env_def["env"].get("profiles", {}).get(prof, {}).get("upright_reward_scale", 1.0)
-        )
+        self.upright_scale = loco["upright_reward_scale"]
+        self.size_scale = loco["size_scale"]
         self.total_mass = float(np.sum(self.base_mass[1:])) if self.m.nbody > 1 else 1.0
         self.dr_scale = 0.0
         self.step_count = 0
@@ -292,7 +290,7 @@ class RealEarthEnv:
                     g * math.sin(rad) * math.cos(hdg), g * math.sin(rad) * math.sin(hdg), -g * math.cos(rad)]
             lat_ms = dr["action_latency_ms"][1] * strength()
             delay_steps = int(round(lat_ms / (self.control_dt * 1000.0)))
-            self.push_mps = dr["push_max_mps"][1] * strength()
+            self.push_mps = dr["push_max_mps"][1] * strength() * self.size_scale
             gb = dr["imu_gyro_bias_rad_s"][1] * strength()
             self.gyro_bias = self.rng.uniform(-gb, gb, size=3)
             # Position servos: kp = gainprm[0] = -biasprm[1], kv = -biasprm[2]
@@ -303,11 +301,11 @@ class RealEarthEnv:
             self.m.dof_frictionloss[:] = self.base_frictionloss * two_sided("joint_friction_scale", 1.0)
             self.m.dof_armature[:] = self.base_armature * two_sided("armature_scale", 1.0)
             if self.m.nbody > 1:
-                com = dr["com_offset_m"][1] * strength()
+                com = dr["com_offset_m"][1] * strength() * self.size_scale
                 self.m.body_ipos[1] = self.base_ipos[1] + self.rng.uniform(-com, com, size=3)
             jo = dr["joint_offset_rad"][1] * strength()
             self.joint_offset[:] = self.rng.uniform(-jo, jo, size=len(self.joint_offset))
-            rough_m = dr["terrain_rough_max_m"][1] * strength()
+            rough_m = dr["terrain_rough_max_m"][1] * strength() * self.size_scale
         else:
             delay_steps = 0
             self.push_mps = 0.0

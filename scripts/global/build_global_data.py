@@ -118,6 +118,8 @@ def build_unite() -> Path:
 
     rules_path = UNITE / "RULES.md"
     rules = rules_path.read_text(encoding="utf-8") if rules_path.exists() else ""
+    changelog_path = UNITE / "CHANGELOG.md"
+    changelog = changelog_path.read_text(encoding="utf-8") if changelog_path.exists() else ""
     documents = []
     for path in sorted(UNITE.rglob("*.md")):
         rel = path.relative_to(sc.REPO).as_posix()
@@ -137,6 +139,9 @@ def build_unite() -> Path:
         "contract": _contract_version(),
         "rules": {"path": "docs/unite/RULES.md", "sha256": _sha16(rules_path) if rules_path.exists() else "",
                   "markdown": rules},
+        "changelog": {"path": "docs/unite/CHANGELOG.md",
+                      "sha256": _sha16(changelog_path) if changelog_path.exists() else "",
+                      "markdown": changelog},
         "documents": documents,
         "creatures": creatures,
         "brains": brains,
@@ -526,7 +531,20 @@ def main() -> int:
     if only in (None, "unite"):
         build_unite()
     if only in (None, "unite", "gallery"):
-        _run("unite_gallery.py")
+        import shutil
+        has_deps = subprocess.run([sys.executable, "-c", "import mujoco, onnxruntime, PIL, numpy"],
+                                  capture_output=True).returncode == 0
+        if has_deps:
+            _run("unite_gallery.py")
+        elif shutil.which("uv"):
+            print("\n== uv run unite_gallery.py", flush=True)
+            subprocess.run(
+                ["uv", "run", "--project", str(UNITE / "tools"), "python",
+                 str(sc.REPO / "scripts" / "global" / "unite_gallery.py")],
+                cwd=sc.REPO, check=False,
+            )
+        else:
+            _run("unite_gallery.py")
     if only in (None, "queue"):
         build_queue()
     if only in (None, "brains"):

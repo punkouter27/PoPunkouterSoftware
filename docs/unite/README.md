@@ -1,10 +1,11 @@
 # UNITE — one contract, every creature, every engine, the real robot
 
-**Current contract: UNITE v2.1** (`contract_version: 2`, MuJoCo 4.1.0, MuJoCo Warp 4.1.0 for GPU training). v2.1 is a
-compatible minor over v2.0: the same 131/28 interface and hashes, so every v2 brain still loads; it adds creatures
-imported from a rigged skinned mesh ([Import a model from a rigged mesh](#import-a-model-from-a-rigged-mesh)).
-Brains, creatures and apps work together only within one major version: v1 brains (MuJoCo 4.0.0) do not load in v2,
-and a future v3 or v4 may break v2 the same way ([RULES.md R46](RULES.md)).
+**Current contract: UNITE v3.0** (`contract_version: 3`, MuJoCo 4.1.0, MuJoCo Warp 4.1.0 for GPU training). v3.0 adds
+multi-archetype role sockets (`humanoid` 131/28, `quadruped` 67/12, `arachnid` 115/24, `worm` 67/12, `free` native DoF),
+procedural/primitive MJCF creatures alongside rigged mesh imports, per-archetype locomotion/termination profiles
+(`upright_legged` vs `limbless_crawler`), and body-relative real-Earth envelope scaling (`envelope_version: 3`,
+`base_payload_mass_frac`). Brains, creatures and apps work together only within one major version: v1/v2 brains do not
+load in v3 ([RULES.md R46](RULES.md)).
 
 UNITE is the single source of truth for **how a policy is described** across all Po
 RL projects. It does not train anything, run anything, or ship in any build. It defines

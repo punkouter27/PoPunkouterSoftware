@@ -15,8 +15,8 @@
         <div>
             <h1>UNITE Contract</h1>
             <p class="app-note">
-                The rules a robot model and its training must follow so one brain works in every UNITE app and on the real R1.
-                They come from <code>docs/unite/RULES.md</code>.
+                The rules a model and its training must follow so one brain works in every UNITE app and on the real R1.
+                They come from <code>docs/unite/RULES.md</code> · <a href="/global/unite/history">Version history</a>.
             </p>
         </div>
         @if (_unite is not null)
@@ -49,7 +49,7 @@
             <ul class="contract-version-points">
                 <li><strong>Major</strong> (v1, v2, v3, …): the <code>contract_version</code> in every robot model. Brains, models and
                     apps work together only within one major. A new major may be incompatible with every earlier one, and its brains are retrained.</li>
-                <li><strong>Minor</strong> (v1.1, v1.2, …): a compatible change. Same 131 inputs → 28 outputs and the same hashes, so
+                <li><strong>Minor</strong> (v1.1, v1.2, …): a compatible change. Same archetype interface and hashes, so
                     every brain of that major still loads.</li>
                 <li>Trainer and test fixes that change neither leave the version as it is (<a href="#R46">R46</a>).</li>
             </ul>

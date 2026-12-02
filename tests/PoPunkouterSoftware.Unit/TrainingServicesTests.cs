@@ -400,7 +400,12 @@ public sealed class TrainingServicesTests
         var at = new DateTimeOffset(2026, 12, 1, 1, 0, 0, TimeSpan.Zero);
         string State(BehaviourCandidateDto c, string id) => c.Checks.Single(x => x.Id == id).State;
 
-        var smoke = CandidateEvaluator.Evaluate(session, at, Fixture("policy.json"), Fixture("policy.training.json"), Fixture("eval.json"), contract)!;
+        var smokeSidecar = System.Text.Json.Nodes.JsonNode.Parse(Fixture("policy.json"))!;
+        smokeSidecar["interface_sha256"] = contract.InterfaceSha256;
+        smokeSidecar["interface_sha256_16"] = contract.InterfaceSha256[..16];
+        var smokeSidecarJson = smokeSidecar.ToJsonString();
+
+        var smoke = CandidateEvaluator.Evaluate(session, at, smokeSidecarJson, Fixture("policy.training.json"), Fixture("eval.json"), contract)!;
         smoke.PolicySha256.Should().HaveLength(64);
         smoke.Tier.Should().Be("smoke");
         smoke.Corners.Should().HaveCount(10);
@@ -411,9 +416,9 @@ public sealed class TrainingServicesTests
         smoke.Checks.Single(c => c.Id == "U9").Reason.Should().Contain("smoke is never portable");
         State(smoke, "U10").Should().Be(ContractChecks.AtComplete);
         smoke.MeetsContract.Should().BeFalse();
-        // R46: the fixture was trained under UNITE v1 (MuJoCo 4.0.0, no contract_version); the R1 contract is v2 now, so the
-        // pages mark it "retrain to play" and offer no Watch in 3D. A v2 sidecar (or one naming its major) plays.
-        (smoke.ContractMajor, smoke.CurrentContractMajor).Should().Be((1, 2));
+        // R46: the fixture was trained under UNITE v1 (MuJoCo 4.0.0, no contract_version); the R1 contract is v3 now, so the
+        // pages mark it "retrain to play" and offer no Watch in 3D. A v3 sidecar (or one naming its major) plays.
+        (smoke.ContractMajor, smoke.CurrentContractMajor).Should().Be((1, 3));
         UniteContractMajors.Problem(smoke.ContractMajor, smoke.CurrentContractMajor).Should().Be("Built for UNITE v1 — retrain to play");
         UniteContractMajors.FromSidecar(null, "4.1.0").Should().Be(2);
         UniteContractMajors.FromSidecar(2, "4.0.0").Should().Be(2);
@@ -424,7 +429,7 @@ public sealed class TrainingServicesTests
             .Checks.Single(c => c.Id == "U1").Reason.Should().Contain("(g1)");
 
         // The same run shaped like a release run: portable sidecar, 20 episodes everywhere → meets the contract.
-        var sidecar = System.Text.Json.Nodes.JsonNode.Parse(Fixture("policy.json"))!;
+        var sidecar = System.Text.Json.Nodes.JsonNode.Parse(smokeSidecarJson)!;
         sidecar["portable"] = true;
         sidecar["tier"] = "release";
         sidecar["not_portable_reasons"] = new System.Text.Json.Nodes.JsonArray();

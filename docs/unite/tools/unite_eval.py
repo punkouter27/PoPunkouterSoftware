@@ -106,7 +106,8 @@ def _build_eval_model(creature: str):
     return m, c
 
 
-def _apply_corner(m, base_friction, base_mass, base_forcerange, base_gravity, spec: dict, rng: np.random.Generator):
+def _apply_corner(m, base_friction, base_mass, base_forcerange, base_gravity, spec: dict, rng: np.random.Generator,
+                  size_scale: float = 1.0):
     """Perturb MuJoCo model in-place for one envelope corner."""
     m.geom_friction[:] = base_friction
     m.body_mass[:] = base_mass
@@ -137,7 +138,7 @@ def _apply_corner(m, base_friction, base_mass, base_forcerange, base_gravity, sp
         elif k == "action_latency_ms":
             latency_ms = float(v)
         elif k == "push_max_mps":
-            push_mps = float(v)
+            push_mps = float(v) * size_scale
         elif k == "terrain_slope_max_deg":
             # Equivalent tilted gravity for a flat plane sloped at deg in a random heading
             rad = math.radians(float(v))
@@ -149,7 +150,7 @@ def _apply_corner(m, base_friction, base_mass, base_forcerange, base_gravity, sp
                 -g * math.cos(rad),
             ]
         elif k == "terrain_rough_max_m":
-            rough_m = float(v)
+            rough_m = float(v) * size_scale
         elif k == "obs_noise":
             noise_on = True
         elif k == "imu_gyro_bias_rad_s":
@@ -271,7 +272,9 @@ def evaluate_policy(
     mujoco.mj_forward(m, d)
     home_z = float(d.qpos[2]) if m.nq >= 3 else 0.7
 
-    term = c.get("locomotion", {}).get("termination") or env_def["env"]["termination"]
+    loco = L.resolve_locomotion(c, env_def)
+    term = loco["termination"]
+    size_scale = loco["size_scale"]
     fall_h = float(term["fall_height_frac"]) * home_z
     fall_gz = float(term["fall_upright_min"])
     noise_std = env_def["obs_noise_min_std"]
@@ -283,7 +286,7 @@ def evaluate_policy(
 
     results = {}
     for corner_name, spec in env_def["eval"]["corners"].items():
-        cfg = _apply_corner(m, base_friction, base_mass, base_forcerange, base_gravity, spec, rng)
+        cfg = _apply_corner(m, base_friction, base_mass, base_forcerange, base_gravity, spec, rng, size_scale=size_scale)
         delay_steps = int(round(cfg["latency_ms"] / (control_dt * 1000.0)))
         push_every = max(1, int(round(5.0 / control_dt)))
 

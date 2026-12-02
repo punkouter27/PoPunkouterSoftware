@@ -1,3 +1,12 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "mujoco==4.1.0",
+#   "numpy==2.5.5",
+#   "onnxruntime==1.32.0",
+#   "pillow>=10.0.0",
+# ]
+# ///
 """Bake the UNITE gallery for /global/unite/gallery: GIFs per creature and per brain, plus what the live player needs.
 
 For every creature in docs/unite/creatures it writes:
@@ -215,6 +224,10 @@ def main() -> int:
 
         meshes = sorted(str(p.relative_to(cdir / "meshes")).replace("\\", "/") for p in (cdir / "meshes").rglob("*")
                         if p.is_file()) if (cdir / "meshes").is_dir() else []
+        sys.path.insert(0, str(TOOLS))
+        import pocontract_lib as L  # noqa: E402
+
+        cterm = L.resolve_locomotion(c, envelope)["termination"]
         creatures.append({
             "id": cid,
             "kind": c.get("kind"),
@@ -224,7 +237,7 @@ def main() -> int:
             "gif": f"{cid}.gif" if gif.is_file() else None,
             "runtime": f"runtime/{cid}.gen.js" if runtime.is_file() else None,
             "controlDt": c["physics"]["control_dt"],
-            "termination": {"fallHeightFrac": term["fall_height_frac"], "fallUprightMin": term["fall_upright_min"]},
+            "termination": {"fallHeightFrac": cterm["fall_height_frac"], "fallUprightMin": cterm["fall_upright_min"]},
             "files": ["scene.xml", "creature.xml", "contract.json", *[f"meshes/{m}" for m in meshes]],
             # the rigged skinned mesh (UNITE R47) the live player draws over the physics; not a MuJoCo file
             "skin": "skin.glb" if (cdir / "skin.glb").is_file() else None,

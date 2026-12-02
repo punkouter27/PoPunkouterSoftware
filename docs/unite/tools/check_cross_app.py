@@ -48,13 +48,18 @@ SKIP_DIRS = {".venv", "Library", "Intermediate", "Saved", "DerivedDataCache", "n
 
 def check_interface(creatures):
     hashes = {}
+    by_arch = {}
     for cid in creatures:
         c = json.loads((L.CREATURES / cid / "contract.json").read_text(encoding="utf-8"))
-        hashes[cid] = (c["hashes"]["interface_sha256_16"],
-                       c["observation"]["n_obs"], c["action"]["n_action"])
+        arch = c["roles"].get("archetype", c.get("kind", "humanoid"))
+        h = c["hashes"]["interface_sha256_16"]
+        n_obs, n_act = c["observation"]["n_obs"], c["action"]["n_action"]
+        hashes[cid] = (h, n_obs, n_act)
+        by_arch.setdefault(arch, set()).add((h, n_obs, n_act))
     distinct = {h for h, _o, _a in hashes.values()}
     shapes = {(o, a) for _h, o, a in hashes.values()}
-    ok = len(distinct) == 1 and shapes == {(131, 28)}
+    # In UNITE v3, every creature of the same archetype shares one interface hash and shape
+    ok = all(len(v) == 1 for arch, v in by_arch.items() if arch != "free")
     return ok, hashes, distinct, shapes
 
 

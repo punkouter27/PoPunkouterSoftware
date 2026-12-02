@@ -33,10 +33,10 @@
         </div>
         <div class="ucp-row">
             <span>Payload</span>
-            <RadzenSlider TValue="double" Min="-1m" Max="6m" Step="0.5" Disabled="@Disabled" aria-label="Payload in kilograms"
-                          Value="@Value.PayloadKg" Change="@(v => Set(Value with { PayloadKg = v }))" />
-            <span class="global-mono">@Value.PayloadKg.ToString("+0.0;-0.0;0", CultureInfo.InvariantCulture) kg</span>
-            <span class="ucp-hint">eval +3 kg</span>
+            <RadzenSlider TValue="double" Min="-0.05m" Max="0.30m" Step="0.05" Disabled="@Disabled" aria-label="Payload as fraction of body mass"
+                          Value="@Value.PayloadMassFrac" Change="@(v => Set(Value with { PayloadMassFrac = v }))" />
+            <span class="global-mono">@((Value.PayloadMassFrac * 100).ToString("+0;-0;0", CultureInfo.InvariantCulture)) %</span>
+            <span class="ucp-hint">eval +15 %</span>
         </div>
         <div class="ucp-row">
             <span>Motor strength</span>

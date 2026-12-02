@@ -8,7 +8,7 @@
     "tool": "pocontract",
     "tool_version": "0.3.0",
     "source": "PoPunkouterSoftware/docs/unite/creatures/kim/import/source.xml",
-    "written_at": "2026-12-02T15:11:33Z",
+    "written_at": "2026-12-02T16:21:49Z",
     "source_sha256": "d4536e827885227febe467b72e5371e2409c38ccdbccb4d3b7ccb5f18f61b1b7"
   },
   "physics": {
@@ -2424,6 +2424,16 @@
     ],
     "morphology_id": 6,
     "morphology_onehot_size": 8,
+    "morphology_desc": [
+      1.72764,
+      0.97825,
+      0.97722,
+      0.72244,
+      1.20407,
+      1.0,
+      1.79574,
+      1.0
+    ],
     "held_outside_brain": [
       "waist_pitch_joint"
     ]
@@ -2497,12 +2507,12 @@
         "rule": "1 where this creature has the role, 0 where padded"
       },
       {
-        "name": "morphology_onehot",
+        "name": "morphology_desc",
         "start": 123,
         "size": 8,
         "scale": 1.0,
         "frame": "none",
-        "rule": "one-hot index of this creature in the family registry"
+        "rule": "8 continuous normalized physical descriptors (replaces fixed one-hot)"
       }
     ],
     "normalizer": {
@@ -2532,8 +2542,8 @@
   },
   "hashes": {
     "morphology_sha256": "f64252cdd100b35434d1e986ed9adf2320b079c1be3bcbc614d7788ff986e9d2",
-    "interface_sha256": "7473551f7baef194e94207b956aab6102b61070b0b213170fbe28f71add32036",
+    "interface_sha256": "baa53c0e2ab34bc8bf5b02ed6d4b7a068ecd28f399c12f9bf98358c23c0f5c6b",
     "physics_sha256": "04910ad7bdb703e54af793cc61def6275c23f15a83b4cc36fd47ef6b506b694e",
-    "interface_sha256_16": "7473551f7baef194"
+    "interface_sha256_16": "baa53c0e2ab34bc8"
   }
 }

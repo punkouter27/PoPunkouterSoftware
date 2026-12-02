@@ -75,6 +75,13 @@ class RoleObs:
         self.n_obs = int(contract["observation"]["n_obs"])
         self.onehot_size = int(contract["roles"].get("morphology_onehot_size", 8))
         self.morphology_id = int(contract["roles"].get("morphology_id", 0) if morphology_id is None else morphology_id)
+        if "morphology_desc" in contract["roles"]:
+            self.morphology_desc = np.asarray(contract["roles"]["morphology_desc"], dtype=np.float32)
+        else:
+            oh = np.zeros(self.onehot_size, dtype=np.float32)
+            if 0 <= self.morphology_id < self.onehot_size:
+                oh[self.morphology_id] = 1.0
+            self.morphology_desc = oh
 
         # role -> joint, and each joint's default q, from the contract (the hardware/sim truth)
         self.joint_of_role = {}
@@ -113,10 +120,7 @@ class RoleObs:
         moved = float(np.linalg.norm(cmd)) >= 0.1
         phase = np.array([np.sin(2 * np.pi * gait_phase), np.cos(2 * np.pi * gait_phase)]) if moved else np.zeros(2)
 
-        onehot = np.zeros(self.onehot_size, dtype=np.float32)
-        if 0 <= self.morphology_id < self.onehot_size:
-            onehot[self.morphology_id] = 1.0
-
+        morph_slot = "morphology_desc" if "morphology_desc" in self.slots else "morphology_onehot"
         blocks = {
             "joint_pos_rel": pos,
             "joint_vel": vel * self.slots["joint_vel"][2],
@@ -126,7 +130,7 @@ class RoleObs:
             "velocity_commands": cmd,
             "gait_phase": phase,
             "role_mask": self.mask,
-            "morphology_onehot": onehot,
+            morph_slot: self.morphology_desc,
         }
         for name, values in blocks.items():
             start, size, _scale = self.slots[name]
@@ -291,7 +295,8 @@ def selftest():
 
     mask = b.slice(upright, "role_mask")
     check("role_mask has 26 ones", int(mask.sum()) == 26, f"({int(mask.sum())})")
-    check("morphology_onehot is a one-hot of 8", abs(float(b.slice(upright, "morphology_onehot").sum()) - 1.0) < 1e-6)
+    morph_key = "morphology_desc" if "morphology_desc" in b.slots else "morphology_onehot"
+    check(f"{morph_key} is 8 finite floats", len(b.slice(upright, morph_key)) == 8 and np.isfinite(b.slice(upright, morph_key)).all())
 
     # a masked role (toe_l, index 6) must be exactly zero in all three per-role blocks
     toe = b.roles.index("toe_l")

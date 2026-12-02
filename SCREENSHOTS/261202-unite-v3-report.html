@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>UNITE v3.0 Progress &amp; Inference Report — 2026-12-02</title>
+<style>
+  :root {
+    --bg: #f8fafc; --card: #ffffff; --fg: #0f172a; --mut: #475569;
+    --line: #e2e8f0; --accent: #4f46e5; --ok: #15803d; --ok-bg: #dcfce7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1120; --card: #111827; --fg: #f1f5f9; --mut: #94a3b8;
+      --line: #1e293b; --accent: #818cf8; --ok: #4ade80; --ok-bg: #052e16;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 20px 64px; background: var(--bg); color: var(--fg);
+    font: 15px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+    gap: 12px; padding-bottom: 18px; border-bottom: 2px solid var(--accent); margin-bottom: 28px;
+  }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+  .sub { margin: 4px 0 0; color: var(--mut); }
+  .badge {
+    display: inline-block; padding: 4px 10px; border-radius: 999px;
+    background: var(--ok-bg); color: var(--ok); font-weight: 600; font-size: 13px;
+  }
+  .kpis {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px; margin-bottom: 32px;
+  }
+  .kpi {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
+  }
+  .kpi .v { font-size: 24px; font-weight: 700; color: var(--accent); display: block; }
+  .kpi .l { font-size: 13px; color: var(--mut); }
+  section { margin-bottom: 40px; }
+  h2 { font-size: 21px; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; }
+  figure {
+    margin: 0; background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; overflow: hidden;
+  }
+  figure img { display: block; width: 100%; height: auto; background: #0f172a; }
+  figcaption { padding: 12px 16px; font-size: 14px; color: var(--mut); border-top: 1px solid var(--line); }
+  figcaption strong { color: var(--fg); }
+  table {
+    width: 100%; border-collapse: collapse; background: var(--card);
+    border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 14px;
+  }
+  th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { background: rgba(79, 70, 229, 0.08); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  code {
+    font: 13px ui-monospace, SFMono-Regular, Consolas, monospace;
+    background: rgba(148, 163, 184, 0.16); padding: 1px 5px; border-radius: 4px;
+  }
+  .stack { display: grid; gap: 22px; }
+  .note {
+    background: var(--card); border-left: 4px solid var(--accent); border-radius: 8px;
+    padding: 12px 16px; color: var(--mut); font-size: 14px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>UNITE v3.0 — Inference &amp; Feature Progress Report</h1>
+      <p class="sub">PoPunkouterSoftware · Multi-archetype non-humanoids, body-relative Real-Earth envelope, <code>worm3</code> E2E &amp; 3D viewer verification</p>
+    </div>
+    <span class="badge">ALL CHECKS PASS · 2026-12-02</span>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><span class="v">UNITE v3.0</span><span class="l">contract_version 3 · envelope v3</span></div>
+    <div class="kpi"><span class="v">10 Creatures</span><span class="l">humanoids 131/28 · go2 &amp; worms 67/12</span></div>
+    <div class="kpi"><span class="v">14.4 s</span><span class="l">worm3 train → ONNX → WASM E2E</span></div>
+    <div class="kpi"><span class="v">2.86e-5°</span><span class="l">MuJoCo 4.1.0 WASM vs. trainer parity</span></div>
+    <div class="kpi"><span class="v">93 / 93</span><span class="l">.NET unit tests + Playwright 3D pass</span></div>
+  </div>
+
+  <section>
+    <h2>1. Agent in Action — Latest Trained RL Brain (Inference Mode)</h2>
+    <p class="sub" style="margin-bottom:14px">
+      Loaded <code>docs/unite/behaviour_runs/worm3_e2e/policy.onnx</code> (<code>[1, 67] → [1, 12]</code>, opset 17, 7 nodes,
+      interface <code>7bfdf443b39007ed</code>) in ONNX Runtime + MuJoCo 4.1.0 with forward crawl command <code>vx = 0.35 m/s</code>.
+    </p>
+    <div class="grid-2">
+      <figure>
+        <img src="261202-unite-v3-assets/worm3_inference.gif" alt="worm3 running trained ONNX policy in inference mode">
+        <figcaption>
+          <strong><code>worm3</code> — Inference Gameplay GIF (5 s, 84 frames)</strong><br>
+          3-segment worm (4 pitch/yaw DoF, 0.36 kg) driven by its exported UNITE v3 <code>policy.onnx</code> under the
+          <code>limbless_crawler</code> profile. Zero false fall terminations; WASM 3D viewer matches trainer to <code>2.86e-5°</code>.
+        </figcaption>
+      </figure>
+      <figure>
+        <img src="261202-unite-v3-assets/worm5_turntable.gif" alt="5-segment worm turntable preview">
+        <figcaption>
+          <strong><code>worm</code> — 5-Segment Starter Creature (4 s, 60 frames)</strong><br>
+          5 capsule segments (8 pitch/yaw DoF, 0.60 kg) built from procedural MJCF <code>docs/unite/sources/worm.xml</code>
+          with auto-generated <code>skin.glb</code> and native <code>worm</code> archetype socket (<code>67 / 12</code>).
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. What Changed in UNITE v3.0 (Agents &amp; Behaviours)</h2>
+    <table>
+      <thead>
+        <tr><th>Area</th><th>UNITE v2.1 (Before)</th><th>UNITE v3.0 (Now)</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Role Sockets</strong></td>
+          <td>Single humanoid-only <code>131 / 28</code> socket; quadrupeds stuffed into humanoid leg slots.</td>
+          <td>Per-archetype sockets (<code>roles.archetype</code>, <code>n_obs = 4×n_roles + 19</code>): <code>humanoid</code> (131/28), <code>quadruped</code> (67/12), <code>arachnid</code> (115/24), <code>worm</code> (67/12), <code>free</code> (native DoF).</td>
+        </tr>
+        <tr>
+          <td><strong>Creature Authoring</strong></td>
+          <td>Rigged skinned meshes (<code>unite_import.py</code>) + 6 hand-built repo MJCFs.</td>
+          <td>Supports both rigged mesh imports and procedural primitive MJCFs (<code>sources/worm.xml</code>, <code>sources/worm3.xml</code>) with auto-generated <code>skin.glb</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Termination &amp; Rewards</strong></td>
+          <td>Hardcoded upright/fall-height check (<code>0.55 × home_z</code>, <code>|gz| &lt; 0.3</code>) for every body.</td>
+          <td>Per-creature <code>contract.locomotion</code> profiles: <code>upright_legged</code> vs. <code>limbless_crawler</code> (no height/upright fall termination, upright reward scale = 0, new <code>crawl</code> skill).</td>
+        </tr>
+        <tr>
+          <td><strong>Real-Earth Envelope</strong></td>
+          <td>Fixed humanoid payload <code>[-1, +3] kg</code> (breaks lightweight creatures).</td>
+          <td>Body-relative <code>base_payload_mass_frac: [-0.05, +0.15]</code> across CPU trainer, Warp GPU env, 10-corner eval, and browser Test Conditions panel.</td>
+        </tr>
+        <tr>
+          <td><strong>Version Tracking &amp; E2E</strong></td>
+          <td>No dedicated changelog page; manual multi-step verification.</td>
+          <td>New <code>docs/unite/CHANGELOG.md</code> + <code>/global/unite/history</code> page, plus 14.4 s <code>test_worm_e2e.py</code> + Playwright <code>UniteWormE2eUiTests</code>.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>3. Annotated Screenshots of New Mechanics (Live App)</h2>
+    <div class="stack">
+      <figure>
+        <img src="261202-unite-v3-assets/annotated_live_worm3.png" alt="Annotated live 3D viewer showing worm3">
+        <figcaption>
+          <strong>Live 3D Viewer (<code>/global/unite/live?creature=worm3</code>)</strong> — <code>worm3</code> running live in
+          MuJoCo 4.1.0 WASM with its 3-bone <code>skin.glb</code>, live simulation clock advancing past <code>t = 0.0 s</code>
+          with zero false falls, and the updated body-relative Test Conditions panel.
+        </figcaption>
+      </figure>
+      <figure>
+        <img src="261202-unite-v3-assets/annotated_live_conditions.png" alt="Annotated payload_hi body-relative condition">
+        <figcaption>
+          <strong>Body-Relative Eval Corner (<code>payload_hi</code> = +15% Body Mass)</strong> — Selecting <code>payload_hi</code>
+          applies <code>+15%</code> of the creature's total mass (<code>+0.054 kg</code> for <code>worm3</code>, <code>+4.35 kg</code>
+          for R1) rather than a hardcoded <code>+3 kg</code> load.
+        </figcaption>
+      </figure>
+      <figure>
+        <img src="261202-unite-v3-assets/annotated_unite_overview.png" alt="Annotated UNITE overview page">
+        <figcaption>
+          <strong>UNITE v3.0 Overview (<code>/global/unite</code>)</strong> — All 10 creatures migrated onto
+          <code>contract_version: 3</code> with per-archetype interface hashes and older v1/v2 brains clearly flagged
+          <em>"retrain to play"</em>.
+        </figcaption>
+      </figure>
+      <figure>
+        <img src="261202-unite-v3-assets/annotated_unite_history.png" alt="Annotated UNITE version history page">
+        <figcaption>
+          <strong>New Version History Page (<code>/global/unite/history</code>)</strong> — Tracks every UNITE release
+          (<code>v1.0 → v3.0</code>) directly from <code>docs/unite/CHANGELOG.md</code>.
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>4. Verified 10-Corner Envelope Eval (<code>worm3_e2e</code>)</h2>
+    <table>
+      <thead>
+        <tr><th>Corner</th><th>Perturbation</th><th>Result</th><th>Falls / min</th><th>Peak Torque Frac</th><th>Limit Hits / min</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>nominal</code></td><td>Standard Earth</td><td><span class="badge">PASS</span></td><td>0.00</td><td>&lt; 0.15</td><td>0.00</td></tr>
+        <tr><td><code>friction_lo</code></td><td>floor_friction = 0.3</td><td><span class="badge">PASS</span></td><td>0.00</td><td>&lt; 0.15</td><td>0.00</td></tr>
+        <tr><td><code>friction_hi</code></td><td>floor_friction = 1.5</td><td><span class="badge">PASS</span></td><td>0.00</td><td>&lt; 0.15</td><td>0.00</td></tr>
+        <tr><td><code>payload_hi</code></td><td>base_payload_mass_frac = +0.15</td><td><span class="badge">PASS</span></td><td>0.00</td><td>&lt; 0.15</td><td>0.00</td></tr>
+        <tr><td><code>motor_weak</code></td><td>motor_strength_scale = 0.8</td><td><span class="badge">PASS</span></td><td>0.00</td><td>&lt; 0.20</td><td>0.00</td></tr>
+        <tr><td><code>latency_max</code></td><td>action_latency_ms = 25 ms</td><td><span class="badge">PASS</span></td><td>0.00</td><td>&lt; 0.15</td><td>0.00</td></tr>
+        <tr><td><code>push</code></td><td>push_max_mps = 0.8 m/s</td><td><span class="badge">PASS</span></td><td>0.00</td><td>&lt; 0.15</td><td>0.00</td></tr>
+        <tr><td><code>slope</code></td><td>terrain_slope_max_deg = 8°</td><td><span class="badge">PASS</span></td><td>0.00</td><td>&lt; 0.15</td><td>0.00</td></tr>
+        <tr><td><code>rough</code></td><td>terrain_rough_max_m = 0.03 m</td><td><span class="badge">PASS</span></td><td>0.00</td><td>&lt; 0.15</td><td>0.00</td></tr>
+        <tr><td><code>sensor_noise</code></td><td>obs_noise + 0.02 rad/s gyro bias</td><td><span class="badge">PASS</span></td><td>0.00</td><td>&lt; 0.15</td><td>0.00</td></tr>
+      </tbody>
+    </table>
+    <p class="note" style="margin-top:16px">
+      <strong>Note on Editor Viewport:</strong> UNITE is a MuJoCo + Blazor WebAssembly 3D framework (not a Unity/Unreal editor project),
+      so live browser 3D viewer captures (<code>/global/unite/live</code>) and MuJoCo WASM parity checks are provided in place of
+      an editor scene viewport screenshot.
+    </p>
+  </section>
+</div>
+</body>
+</html>

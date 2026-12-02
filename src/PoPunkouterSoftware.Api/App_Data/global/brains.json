@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-02T12:02:02+00:00",
+ "generated": "2026-12-02T15:17:17+00:00",
  "brains": [
   {
    "name": "ppo-go2",
@@ -24,7 +24,7 @@
    "failing_corners": [],
    "run_path": null,
    "contract_major": 1,
-   "current_contract_major": 2
+   "current_contract_major": 3
   },
   {
    "name": "grandma_stand_v1_dev",
@@ -52,7 +52,7 @@
    "failing_corners": [],
    "run_path": null,
    "contract_major": 1,
-   "current_contract_major": 2
+   "current_contract_major": 3
   },
   {
    "name": "grandma_stand_v3_dev",
@@ -84,7 +84,7 @@
    "failing_corners": [],
    "run_path": null,
    "contract_major": 1,
-   "current_contract_major": 2
+   "current_contract_major": 3
   },
   {
    "name": "ppo-streetball-stand",
@@ -109,7 +109,7 @@
    "failing_corners": [],
    "run_path": null,
    "contract_major": 1,
-   "current_contract_major": 2
+   "current_contract_major": 3
   },
   {
    "name": "footwork_r1_gpu10_dev",
@@ -147,7 +147,7 @@
    ],
    "run_path": "PoBoxUnreal/data/models/footwork_r1_gpu10_dev/footwork_r1_gpu10_dev.json",
    "contract_major": 1,
-   "current_contract_major": 2
+   "current_contract_major": 3
   },
   {
    "name": "footwork_r1_gpu_dev",
@@ -185,7 +185,7 @@
    ],
    "run_path": "PoBoxUnreal/data/models/footwork_r1_gpu_dev/footwork_r1_gpu_dev.json",
    "contract_major": 1,
-   "current_contract_major": 2
+   "current_contract_major": 3
   },
   {
    "name": "footwork_r1_smoke",
@@ -223,7 +223,7 @@
    ],
    "run_path": "PoBoxUnreal/data/models/footwork_r1_smoke/footwork_r1_smoke.json",
    "contract_major": 1,
-   "current_contract_major": 2
+   "current_contract_major": 3
   },
   {
    "name": "stand_r1_gpu10_dev",
@@ -261,7 +261,7 @@
    ],
    "run_path": "PoBoxUnreal/data/models/stand_r1_gpu10_dev/stand_r1_gpu10_dev.json",
    "contract_major": 1,
-   "current_contract_major": 2
+   "current_contract_major": 3
   },
   {
    "name": "stand_r1_gpu10b_dev",
@@ -299,7 +299,7 @@
    ],
    "run_path": "PoBoxUnreal/data/models/stand_r1_gpu10b_dev/stand_r1_gpu10b_dev.json",
    "contract_major": 1,
-   "current_contract_major": 2
+   "current_contract_major": 3
   },
   {
    "name": "ppo-r1-edu-stand",
@@ -325,7 +325,7 @@
    "failing_corners": [],
    "run_path": null,
    "contract_major": 1,
-   "current_contract_major": 2
+   "current_contract_major": 3
   }
  ],
  "runs": [
@@ -683,6 +683,25 @@
    "description": "Follow a velocity command (forward, sideways, turn) on the ground, so the physical R1 can leave the stand.",
    "importance": 9,
    "jobs": [],
+   "status": "none",
+   "best": null,
+   "next_action": "No trainer yet: add a UNITE job for it to config/train_jobs.json or scripts/gcp/cloud_jobs.json.",
+   "store_brains": 0,
+   "local_runs": 0
+  },
+  {
+   "id": "worm_crawl",
+   "creature": "worm",
+   "skill": "crawl",
+   "title": "Worm: crawl forward",
+   "description": "Move forward cleanly across the UNITE v3 body-relative real-Earth envelope using the limbless crawler profile.",
+   "importance": 8,
+   "jobs": [
+    {
+     "id": "worm_crawl",
+     "catalog": "missing"
+    }
+   ],
    "status": "none",
    "best": null,
    "next_action": "No trainer yet: add a UNITE job for it to config/train_jobs.json or scripts/gcp/cloud_jobs.json.",
