@@ -61,13 +61,13 @@ the monitor was added and Google Cloud training VMs. It refreshes every 15 secon
 Cloud logs can lag by five minutes. Independent local trainers are not discovered, and a
 running long-lived cloud runner VM does not by itself prove a job is running.
 
-The local R1 stand UNITE pipeline uses an isolated Python environment under
-`scripts/global/.local/envs/robottrain` in this repo. Set it up from the repo root:
+The local R1 stand UNITE pipeline (`scripts/global/unite_pipeline.py`, jobs in `scripts/global/unite_pipelines.json`)
+trains with this repo's `docs/unite/tools/unite_train.py --backend warp` in an isolated Python environment under
+`scripts/global/.local/envs/robottrain`. Set it up from the repo root:
 
 ```powershell
 uv venv scripts\global\.local\envs\robottrain --python 3.12
-uv pip install --system-certs --python scripts\global\.local\envs\robottrain\Scripts\python.exe mujoco==4.0.0 mujoco-warp==4.0.0 warp-lang==1.19.0 numpy torch==2.14.1+cu130 onnx onnxruntime pyyaml --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match
-uv pip install --system-certs --python scripts\global\.local\envs\robottrain\Scripts\python.exe --no-deps -e ..\PoRobotTrain\RobotControl
+uv pip install --system-certs --python scripts\global\.local\envs\robottrain\Scripts\python.exe mujoco==4.1.0 mujoco-warp==4.1.0 warp-lang==1.19.0 numpy==2.5.5 torch==2.14.1+cu130 onnx==1.23.2 onnxruntime==1.32.0 --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match
 python scripts\global\build_global_data.py --only queue
 ```
 

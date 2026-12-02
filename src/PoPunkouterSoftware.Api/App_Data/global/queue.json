@@ -3,7 +3,7 @@
  "jobs": [
   {
    "id": "r1_stand_pipeline",
-   "repo": "PoRobotTrain",
+   "repo": "PoPunkouterSoftware",
    "label": "R1 stand until portable (UNITE pipeline: train in chunks, 10 corners, publish, PoBoxUnreal accepts)",
    "behavior_id": "boxunreal_r1_stand",
    "cwd": "PoPunkouterSoftware",
