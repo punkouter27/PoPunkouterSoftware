@@ -292,9 +292,17 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
             {
                 return new ModelImportJobDto
                 {
-                    Id = Id, ModelId = ModelId, FileName = FileName, Bytes = bytes, State = _state, StartedAt = started, EndedAt = EndedAt,
+                    Id = Id,
+                    ModelId = ModelId,
+                    FileName = FileName,
+                    Bytes = bytes,
+                    State = _state,
+                    StartedAt = started,
+                    EndedAt = EndedAt,
                     Steps = ModelImportSteps.All.Select(s => new ModelImportStepDto { Name = s, State = _steps[s] }).ToList(),
-                    Log = [.. _log], Result = Result, Error = _error,
+                    Log = [.. _log],
+                    Result = Result,
+                    Error = _error,
                 };
             }
         }
