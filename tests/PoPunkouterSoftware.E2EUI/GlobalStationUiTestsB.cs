@@ -77,6 +77,15 @@ public class GlobalStationUiTestsB : IAsyncLifetime
     private async Task Queue_Planner_WorksWithoutTheHelper_PersistsAndDownloads()
     {
         var (context, page) = await NewPageAsync(connected: false);
+        // "Start on this PC…" follows the server's localTrainingAvailable (this app on the PC, beside the repo's
+        // run_gpu_queue.ps1), not the helper: a dev server on the PC really can start training. Pin it to "cannot" so
+        // this test means the same on a dev server and on a temp publish.
+        await page.RouteAsync("**/api/global/queue", async route =>
+        {
+            var resp = await route.FetchAsync();
+            var body = (await resp.TextAsync()).Replace("\"localTrainingAvailable\":true", "\"localTrainingAvailable\":false");
+            await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = body });
+        });
         await page.GotoAsync($"{BaseUrl}/global/queue", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Jobs on this PC" })).ToBeVisibleAsync(new() { Timeout = 40_000 });
@@ -118,7 +127,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
 
         File.Delete(file);
 
-        // No helper: nothing to start, and nothing was sent.
+        // This PC cannot train (pinned above): nothing to start, and nothing was sent.
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Start on this PC…" })).ToHaveCountAsync(0);
         _actions.Should().BeEmpty();
 

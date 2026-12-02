@@ -313,6 +313,14 @@ public class GlobalUiTests : IAsyncLifetime
     private async Task Queue_WithoutTheToken_ListsJobsButOffersNoWayToStartThem(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(Helper.NeedsToken, width, height, isMobile);
+        // "Start on this PC…" follows the server's localTrainingAvailable, not the helper (a dev server on the PC can
+        // really train): pinned to "cannot" so the test means the same on a dev server and on a temp publish.
+        await page.RouteAsync("**/api/global/queue", async route =>
+        {
+            var resp = await route.FetchAsync();
+            var body = (await resp.TextAsync()).Replace("\"localTrainingAvailable\":true", "\"localTrainingAvailable\":false");
+            await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = body });
+        });
         await page.GotoAsync($"{BaseUrl}/global/queue", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
         await Assertions.Expect(page.Locator(".queue-catalog button.queue-add").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
