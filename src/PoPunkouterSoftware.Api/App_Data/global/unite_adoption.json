@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-01T12:02:29+00:00",
+ "generated": "2026-12-02T12:03:04+00:00",
  "rules": "docs/unite/RULES.md sections 5 and 8",
  "checks": [
   {
@@ -40,106 +40,23 @@
   }
  ],
  "summary": {
-  "rl_repos": 12,
-  "on_unite": 2,
-  "unite_native": 2,
-  "adopting": 6,
+  "rl_repos": 13,
+  "on_unite": 0,
+  "unite_native": 0,
+  "adopting": 8,
   "consumer_only": 3,
-  "not_started": 1,
-  "no_rl": 10
+  "not_started": 2,
+  "no_rl": 9
  },
  "repos": [
   {
-   "name": "PoBoxUnreal",
-   "class": "UNITE native",
-   "reason": "brains in the UNITE store",
-   "rl_stack": "",
-   "passed": 6,
-   "applicable": 6,
-   "on_unite": true,
-   "brains": {
-    "total": 5,
-    "portable": 0
-   },
-   "checks": [
-    {
-     "id": "lock",
-     "label": "Lock file",
-     "part": "Part 1",
-     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
-     "applies": true,
-     "ok": true,
-     "evidence": "contracts.lock.json",
-     "extra": [],
-     "detail": "unitree_r1_a5: matches"
-    },
-    {
-     "id": "loader",
-     "label": "Contract loader",
-     "part": "Part 1",
-     "meaning": "one module reads the UNITE contract",
-     "applies": true,
-     "ok": true,
-     "evidence": "training/contract.py",
-     "extra": [],
-     "detail": "reads the UNITE contract (+3 more)"
-    },
-    {
-     "id": "export_guard",
-     "label": "Export guard",
-     "part": "Part 2",
-     "meaning": "the ONNX export runs verify_policy / the policy guard",
-     "applies": true,
-     "ok": true,
-     "evidence": "training/export.py",
-     "extra": [],
-     "detail": "export runs verify_policy / the policy guard"
-    },
-    {
-     "id": "runtime_refusal",
-     "label": "Runtime refusal",
-     "part": "Part 3",
-     "meaning": "the loader refuses a sidecar mismatch, with a test",
-     "applies": true,
-     "ok": true,
-     "evidence": "Source/PoBoxUnreal/BoxPolicy.cpp",
-     "extra": [
-      "Source/PoBoxUnreal/BoxTests.cpp"
-     ],
-     "detail": "refuses a sidecar mismatch; tested"
-    },
-    {
-     "id": "legacy_registry",
-     "label": "Legacy registry",
-     "part": "Part 5",
-     "meaning": "agents/registry.json lists the old brains",
-     "applies": true,
-     "ok": true,
-     "evidence": "agents/registry.json",
-     "extra": [],
-     "detail": "6 policies registered"
-    },
-    {
-     "id": "r24_line",
-     "label": "R24 line",
-     "part": "Part 5",
-     "meaning": "training prints the contract and interface hash",
-     "applies": true,
-     "ok": true,
-     "evidence": "training/ppo.py",
-     "extra": [],
-     "detail": "the trainer prints the contract / interface line"
-    }
-   ]
-  },
-  {
    "name": "PoRobotTrain",
-   "class": "UNITE native",
+   "class": "adopting",
    "reason": "fleet crawl marks it RL",
    "rl_stack": "Unreal + MuJoCo",
-   "passed": 6,
+   "passed": 5,
    "applicable": 6,
-   "on_unite": true,
+   "on_unite": false,
    "brains": {
     "total": 0,
     "portable": 0
@@ -151,10 +68,10 @@
      "part": "Part 1",
      "meaning": "contracts.lock.json at the root, hashes equal the current contract",
      "applies": true,
-     "ok": true,
+     "ok": false,
      "evidence": "contracts.lock.json",
      "extra": [],
-     "detail": "unitree_r1_a5: matches"
+     "detail": "unitree_r1_a5: physics differ (stale lock)"
     },
     {
      "id": "loader",
@@ -212,6 +129,89 @@
      "evidence": "RobotControl/training/unite/train.py",
      "extra": [],
      "detail": "the trainer prints the contract / interface line"
+    }
+   ]
+  },
+  {
+   "name": "PoBoxUnreal",
+   "class": "adopting",
+   "reason": "brains in the UNITE store",
+   "rl_stack": "",
+   "passed": 4,
+   "applicable": 6,
+   "on_unite": false,
+   "brains": {
+    "total": 5,
+    "portable": 0
+   },
+   "checks": [
+    {
+     "id": "lock",
+     "label": "Lock file",
+     "part": "Part 1",
+     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
+     "applies": true,
+     "ok": false,
+     "evidence": "contracts.lock.json",
+     "extra": [],
+     "detail": "unitree_r1_a5: physics differ (stale lock)"
+    },
+    {
+     "id": "loader",
+     "label": "Contract loader",
+     "part": "Part 1",
+     "meaning": "one module reads the UNITE contract",
+     "applies": true,
+     "ok": true,
+     "evidence": "tools/contract.py",
+     "extra": [],
+     "detail": "reads the UNITE contract (+2 more)"
+    },
+    {
+     "id": "export_guard",
+     "label": "Export guard",
+     "part": "Part 2",
+     "meaning": "the ONNX export runs verify_policy / the policy guard",
+     "applies": true,
+     "ok": true,
+     "evidence": "tools/golden_export.py",
+     "extra": [],
+     "detail": "export compares interface_sha256 and can abort"
+    },
+    {
+     "id": "runtime_refusal",
+     "label": "Runtime refusal",
+     "part": "Part 3",
+     "meaning": "the loader refuses a sidecar mismatch, with a test",
+     "applies": true,
+     "ok": true,
+     "evidence": "Source/PoBoxUnreal/BoxPolicy.cpp",
+     "extra": [
+      "Source/PoBoxUnreal/BoxTests.cpp"
+     ],
+     "detail": "refuses a sidecar mismatch; tested"
+    },
+    {
+     "id": "legacy_registry",
+     "label": "Legacy registry",
+     "part": "Part 5",
+     "meaning": "agents/registry.json lists the old brains",
+     "applies": true,
+     "ok": true,
+     "evidence": "agents/registry.json",
+     "extra": [],
+     "detail": "6 policies registered"
+    },
+    {
+     "id": "r24_line",
+     "label": "R24 line",
+     "part": "Part 5",
+     "meaning": "training prints the contract and interface hash",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no training entrypoint found"
     }
    ]
   },
@@ -578,7 +578,7 @@
      "meaning": "one module reads the UNITE contract",
      "applies": true,
      "ok": true,
-     "evidence": "training/racelib/r1_guest.py",
+     "evidence": "tools/racesim/racelib/r1_guest.py",
      "extra": [],
      "detail": "reads the UNITE contract (+1 more)"
     },
@@ -600,7 +600,7 @@
      "meaning": "the loader refuses a sidecar mismatch, with a test",
      "applies": true,
      "ok": true,
-     "evidence": "training/racelib/r1_guest.py",
+     "evidence": "tools/racesim/racelib/r1_guest.py",
      "extra": [
       "tests/test_r1_guest.py"
      ],
@@ -626,7 +626,7 @@
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no trainer prints the contract / interface line"
+     "detail": "no training entrypoint found"
     }
    ]
   },
@@ -661,7 +661,7 @@
      "meaning": "one module reads the UNITE contract",
      "applies": true,
      "ok": true,
-     "evidence": "training/r1_guest.py",
+     "evidence": "tools/r1_guest.py",
      "extra": [],
      "detail": "reads the UNITE contract"
     },
@@ -683,7 +683,7 @@
      "meaning": "the loader refuses a sidecar mismatch, with a test",
      "applies": true,
      "ok": true,
-     "evidence": "training/r1_guest.py",
+     "evidence": "tools/r1_guest.py",
      "extra": [
       "tests/test_r1_guest.py"
      ],
@@ -709,7 +709,7 @@
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no trainer prints the contract / interface line"
+     "detail": "no training entrypoint found"
     }
    ]
   },
@@ -961,9 +961,9 @@
    ]
   },
   {
-   "name": "PoMiniGames",
+   "name": "PoDrunk",
    "class": "not started",
-   "reason": "tracked src/PoMiniGames.Client/wwwroot/models/boardai/connectfive.onnx",
+   "reason": "tracked src/PoDrunk.Api/MLModels/barcrawl-gait-model.onnx",
    "rl_stack": "",
    "passed": 0,
    "applicable": 6,
@@ -1037,14 +1037,14 @@
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no training entrypoint found"
+     "detail": "no trainer prints the contract / interface line"
     }
    ]
   },
   {
-   "name": "PoDrunk",
-   "class": "no RL",
-   "reason": "no trainer, no tracked .onnx, no lock, no brains",
+   "name": "PoMiniGames",
+   "class": "not started",
+   "reason": "tracked src/PoMiniGames.Client/wwwroot/models/boardai/connectfive.onnx",
    "rl_stack": "",
    "passed": 0,
    "applicable": 6,

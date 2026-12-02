@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-02T00:21:52-05:00",
+ "generated": "2026-12-02T07:02:00-05:00",
  "creatures": [
   {
    "id": "g1",
@@ -20,9 +20,9 @@
     "creature.xml",
     "contract.json"
    ],
+   "skin": "skin.glb",
    "brains": [],
-   "contractMajor": 2,
-   "skin": "skin.glb"
+   "contractMajor": 2
   },
   {
    "id": "go2",
@@ -58,6 +58,7 @@
     "meshes/thigh_mirror_0.obj",
     "meshes/thigh_mirror_1.obj"
    ],
+   "skin": "skin.glb",
    "brains": [
     {
      "name": "ppo-go2",
@@ -150,8 +151,7 @@
      "contractMajor": 1
     }
    ],
-   "contractMajor": 2,
-   "skin": "skin.glb"
+   "contractMajor": 2
   },
   {
    "id": "grandma",
@@ -171,6 +171,7 @@
     "creature.xml",
     "contract.json"
    ],
+   "skin": "skin.glb",
    "brains": [
     {
      "name": "grandma_stand_v1_dev",
@@ -353,8 +354,7 @@
      "contractMajor": 1
     }
    ],
-   "contractMajor": 2,
-   "skin": "skin.glb"
+   "contractMajor": 2
   },
   {
    "id": "kim",
@@ -374,9 +374,9 @@
     "creature.xml",
     "contract.json"
    ],
+   "skin": "skin.glb",
    "brains": [],
-   "contractMajor": 2,
-   "skin": "skin.glb"
+   "contractMajor": 2
   },
   {
    "id": "matthew",
@@ -396,9 +396,9 @@
     "creature.xml",
     "contract.json"
    ],
+   "skin": "skin.glb",
    "brains": [],
-   "contractMajor": 2,
-   "skin": "skin.glb"
+   "contractMajor": 2
   },
   {
    "id": "streetball_humanoid",
@@ -418,6 +418,7 @@
     "creature.xml",
     "contract.json"
    ],
+   "skin": "skin.glb",
    "brains": [
     {
      "name": "ppo-streetball-stand",
@@ -510,8 +511,7 @@
      "contractMajor": 1
     }
    ],
-   "contractMajor": 2,
-   "skin": "skin.glb"
+   "contractMajor": 2
   },
   {
    "id": "unitree_r1_a5",
@@ -573,6 +573,7 @@
     "meshes/waist_roll_link.STL",
     "meshes/waist_yaw_link.STL"
    ],
+   "skin": "skin.glb",
    "brains": [
     {
      "name": "footwork_r1_gpu10_dev",
@@ -1115,8 +1116,7 @@
      "contractMajor": 1
     }
    ],
-   "contractMajor": 2,
-   "skin": "skin.glb"
+   "contractMajor": 2
   },
   {
    "id": "zombie",
@@ -1136,9 +1136,9 @@
     "creature.xml",
     "contract.json"
    ],
+   "skin": "skin.glb",
    "brains": [],
-   "contractMajor": 2,
-   "skin": "skin.glb"
+   "contractMajor": 2
   }
  ],
  "corners": {

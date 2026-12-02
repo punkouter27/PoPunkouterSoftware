@@ -401,8 +401,17 @@
         ]
       }
     ],
-    "mjcf_count": 2,
+    "mjcf_count": 3,
     "mjcf_samples": [
+      {
+        "rel": "PoBasketball/sim/assets/grandma_unite.xml",
+        "bodies": 30,
+        "joints_total": 29,
+        "free_joints": 0,
+        "actuated_joints": 29,
+        "actuators": 29,
+        "timestep": "0.004"
+      },
       {
         "rel": "PoBasketball/sim/assets/humanoid.xml",
         "bodies": 18,
@@ -438,6 +447,12 @@
         "ext": ".gif",
         "kb": 12071.1,
         "mtime": 1795234241
+      },
+      {
+        "rel": "PoBasketball/docs/20261130/grandma_stand_v3_training.png",
+        "ext": ".png",
+        "kb": 120.9,
+        "mtime": 1796144528
       },
       {
         "rel": "PoBasketball/docs/phase_reports/A3_pose.png",
@@ -1221,8 +1236,8 @@
         }
       ]
     },
-    "onnx_total_found": 86,
-    "onnx_shipped_count": 12,
+    "onnx_total_found": 90,
+    "onnx_shipped_count": 16,
     "onnx_samples": [
       {
         "rel": "PoFootball/Assets/_Project/RL_Models/Football_v03/Defense.onnx",
@@ -2138,6 +2153,228 @@
             ]
           ]
         ]
+      },
+      {
+        "rel": "PoFootball/Assets/_Project/RL_Models/_Checkpoint/Defense.onnx",
+        "name": "Defense.onnx",
+        "kb": 403.0,
+        "inputs": [
+          [
+            "obs_0",
+            [
+              "batch",
+              84
+            ]
+          ],
+          [
+            "obs_1",
+            [
+              "batch",
+              50
+            ]
+          ],
+          [
+            "action_masks",
+            [
+              "batch",
+              2
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "version_number",
+            [
+              1
+            ]
+          ],
+          [
+            "memory_size",
+            [
+              1
+            ]
+          ],
+          [
+            "continuous_actions",
+            [
+              "batch",
+              2
+            ]
+          ],
+          [
+            "continuous_action_output_shape",
+            [
+              1
+            ]
+          ],
+          [
+            "deterministic_continuous_actions",
+            [
+              "Divdeterministic_continuous_actions_dim_0",
+              2
+            ]
+          ],
+          [
+            "discrete_actions",
+            [
+              "batch",
+              1
+            ]
+          ],
+          [
+            "discrete_action_output_shape",
+            [
+              1,
+              1
+            ]
+          ],
+          [
+            "deterministic_discrete_actions",
+            [
+              "Concatdeterministic_discrete_actions_dim_0",
+              1
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoFootball/Assets/_Project/RL_Models/_Checkpoint/DefenseCall.onnx",
+        "name": "DefenseCall.onnx",
+        "kb": 26.6,
+        "inputs": [
+          [
+            "obs_0",
+            [
+              "batch",
+              12
+            ]
+          ],
+          [
+            "action_masks",
+            [
+              "batch",
+              9
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "version_number",
+            [
+              1
+            ]
+          ],
+          [
+            "memory_size",
+            [
+              1
+            ]
+          ],
+          [
+            "discrete_actions",
+            [
+              "batch",
+              1
+            ]
+          ],
+          [
+            "discrete_action_output_shape",
+            [
+              1,
+              1
+            ]
+          ],
+          [
+            "deterministic_discrete_actions",
+            [
+              "Concatdeterministic_discrete_actions_dim_0",
+              1
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoFootball/Assets/_Project/RL_Models/_Checkpoint/Offense.onnx",
+        "name": "Offense.onnx",
+        "kb": 403.0,
+        "inputs": [
+          [
+            "obs_0",
+            [
+              "batch",
+              84
+            ]
+          ],
+          [
+            "obs_1",
+            [
+              "batch",
+              50
+            ]
+          ],
+          [
+            "action_masks",
+            [
+              "batch",
+              2
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "version_number",
+            [
+              1
+            ]
+          ],
+          [
+            "memory_size",
+            [
+              1
+            ]
+          ],
+          [
+            "continuous_actions",
+            [
+              "batch",
+              2
+            ]
+          ],
+          [
+            "continuous_action_output_shape",
+            [
+              1
+            ]
+          ],
+          [
+            "deterministic_continuous_actions",
+            [
+              "Divdeterministic_continuous_actions_dim_0",
+              2
+            ]
+          ],
+          [
+            "discrete_actions",
+            [
+              "batch",
+              1
+            ]
+          ],
+          [
+            "discrete_action_output_shape",
+            [
+              1,
+              1
+            ]
+          ],
+          [
+            "deterministic_discrete_actions",
+            [
+              "Concatdeterministic_discrete_actions_dim_0",
+              1
+            ]
+          ]
+        ]
       }
     ],
     "mjcf_count": 0,
@@ -2277,8 +2514,8 @@
         }
       ]
     },
-    "onnx_total_found": 30,
-    "onnx_shipped_count": 25,
+    "onnx_total_found": 35,
+    "onnx_shipped_count": 30,
     "onnx_samples": [
       {
         "rel": "PoHillKing/Assets/_Project/RL_Models/attacker_policy.onnx",
@@ -2626,7 +2863,7 @@
         ]
       }
     ],
-    "mjcf_count": 118,
+    "mjcf_count": 131,
     "mjcf_samples": [
       {
         "rel": "PoHillKing/training/assets/brawler/brawler_mjx.xml",
@@ -2725,133 +2962,83 @@
     ],
     "visuals": [
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/after-diag-1366.png",
-        "ext": ".png",
-        "kb": 21.3,
-        "mtime": 1795527992
+        "rel": "PoHillKing/SCREENSHOTS/review-261201b/gif1.gif",
+        "ext": ".gif",
+        "kb": 3544.7,
+        "mtime": 1796167819
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/after-diag-390.png",
-        "ext": ".png",
-        "kb": 17.3,
-        "mtime": 1795527992
+        "rel": "PoHillKing/SCREENSHOTS/review-261201b/gif2.gif",
+        "ext": ".gif",
+        "kb": 3445.5,
+        "mtime": 1796167819
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/after-game-1366.png",
-        "ext": ".png",
-        "kb": 203.9,
-        "mtime": 1795527992
+        "rel": "PoHillKing/SCREENSHOTS/review-261201/gif1.gif",
+        "ext": ".gif",
+        "kb": 3357.0,
+        "mtime": 1796144532
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/after-game-390.png",
-        "ext": ".png",
-        "kb": 57.3,
-        "mtime": 1795527992
+        "rel": "PoHillKing/SCREENSHOTS/review-261201/gif2.gif",
+        "ext": ".gif",
+        "kb": 3341.3,
+        "mtime": 1796144532
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/before-diag-1366.png",
+        "rel": "PoHillKing/SCREENSHOTS/review-261201b/b03_play_after_move.png",
         "ext": ".png",
-        "kb": 21.4,
-        "mtime": 1795527992
+        "kb": 678.9,
+        "mtime": 1796167819
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/before-diag-390.png",
+        "rel": "PoHillKing/SCREENSHOTS/review-261201b/raw/01_menu_roster.png",
         "ext": ".png",
-        "kb": 17.3,
-        "mtime": 1795527992
+        "kb": 436.9,
+        "mtime": 1796167819
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/before-game-1366.png",
+        "rel": "PoHillKing/SCREENSHOTS/review-261201b/raw/02_intro_tape.png",
         "ext": ".png",
-        "kb": 218.7,
-        "mtime": 1795527992
+        "kb": 610.6,
+        "mtime": 1796167819
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/before-game-390.png",
+        "rel": "PoHillKing/SCREENSHOTS/review-261201b/raw/03_combat_rl_overlay.png",
         "ext": ".png",
-        "kb": 65.5,
-        "mtime": 1795527992
+        "kb": 606.0,
+        "mtime": 1796167819
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/ui-261124-po-standard-audit/side-by-side.png",
+        "rel": "PoHillKing/SCREENSHOTS/review-261201b/raw/04_shoves_action.png",
         "ext": ".png",
-        "kb": 240.4,
-        "mtime": 1795527992
+        "kb": 580.8,
+        "mtime": 1796167819
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/archive/mountain_ejection.png",
+        "rel": "PoHillKing/SCREENSHOTS/review-261201b/raw/05_editor_playmode_unbroken.png",
         "ext": ".png",
-        "kb": 5202.0,
-        "mtime": 1794757586
+        "kb": 945.9,
+        "mtime": 1796167819
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/archive/mountain_menu.png",
+        "rel": "PoHillKing/SCREENSHOTS/review-261201b/raw/editor_gizmo_after.png",
         "ext": ".png",
-        "kb": 3580.3,
-        "mtime": 1794757586
+        "kb": 834.0,
+        "mtime": 1796167819
       },
       {
-        "rel": "PoHillKing/SCREENSHOTS/archive/mountain_overview.png",
+        "rel": "PoHillKing/SCREENSHOTS/review-261201b/raw/editor_gizmo_before.png",
         "ext": ".png",
-        "kb": 1329.0,
-        "mtime": 1794757586
+        "kb": 841.4,
+        "mtime": 1796167819
       }
     ]
   },
   "PoOlympic": {
-    "benchmark": {
-      "when": "2026-11-26T12:01:58-05:00",
-      "ok": true,
-      "machine_gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
-      "trainer": "mjlab 1.6.0 + rsl_rl 5.4.2",
-      "script": "mjlab train (training/.venv)",
-      "num_envs": 4096,
-      "horizon": 24,
-      "net": [
-        512,
-        256,
-        128
-      ],
-      "step_time_ms": 110.378,
-      "sim_ms": 84.479,
-      "learn_ms": 25.9,
-      "env_steps_per_s": 37109,
-      "versions": {
-        "python": "3.11.9",
-        "torch": "2.14.0+cu130",
-        "mujoco_warp": "3.11.0",
-        "warp": "1.17.0"
-      },
-      "total_benchmark_runs": 4,
-      "by_machine": [
-        {
-          "hostname": "WIN-C2ANEVBHN6Q",
-          "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
-          "cpu": "Intel(R) Core(TM) Ultra 9 275HX (24 threads)",
-          "runs": 2,
-          "failed_runs": 0,
-          "best_env_steps_per_s": 37109,
-          "best_num_envs": 4096,
-          "best_when": "2026-11-26T12:01:58-05:00",
-          "last_env_steps_per_s": 37109,
-          "last_when": "2026-11-26T12:01:58-05:00"
-        },
-        {
-          "hostname": "C4T4V44",
-          "gpu": "NVIDIA RTX 2000 Ada Generation Laptop GPU",
-          "cpu": "13th Gen Intel(R) Core(TM) i7-13850HX (28 threads)",
-          "runs": 2,
-          "failed_runs": 0,
-          "best_env_steps_per_s": 34692,
-          "best_num_envs": 4096,
-          "best_when": "2026-11-26T12:01:42-05:00",
-          "last_env_steps_per_s": 34692,
-          "last_when": "2026-11-26T12:01:42-05:00"
-        }
-      ]
-    },
-    "onnx_total_found": 137,
-    "onnx_shipped_count": 137,
+    "benchmark": null,
+    "onnx_total_found": 53,
+    "onnx_shipped_count": 53,
     "onnx_samples": [
       {
         "rel": "PoOlympic/Assets/_Project/RL_Models/Brains/crawl_grandma.critic.onnx",
@@ -3359,187 +3546,15 @@
     "reward_configs": [
       "PoOlympic/training/config/reward_penalties.json"
     ],
-    "visuals": [
-      {
-        "rel": "PoOlympic/SCREENSHOTS/events_roster_after_assets.png",
-        "ext": ".png",
-        "kb": 437.1,
-        "mtime": 1795387546
-      },
-      {
-        "rel": "PoOlympic/parity/tensorboard/zcrawl_v3_hands_down.png",
-        "ext": ".png",
-        "kb": 22.6,
-        "mtime": 1794757738
-      },
-      {
-        "rel": "PoOlympic/parity/tensorboard/zcrawl_v3_progress.png",
-        "ext": ".png",
-        "kb": 23.3,
-        "mtime": 1794757738
-      },
-      {
-        "rel": "PoOlympic/parity/tensorboard/zcrawl_v3_track_yaw.png",
-        "ext": ".png",
-        "kb": 20.6,
-        "mtime": 1794757738
-      },
-      {
-        "rel": "PoOlympic/parity/ui/fx_menu_before_after.png",
-        "ext": ".png",
-        "kb": 773.1,
-        "mtime": 1794757738
-      },
-      {
-        "rel": "PoOlympic/parity/ui/menu_after.png",
-        "ext": ".png",
-        "kb": 69.7,
-        "mtime": 1794757738
-      },
-      {
-        "rel": "PoOlympic/parity/ui/menu_allfours_before_after.png",
-        "ext": ".png",
-        "kb": 96.5,
-        "mtime": 1794757738
-      },
-      {
-        "rel": "PoOlympic/parity/ui/menu_before.png",
-        "ext": ".png",
-        "kb": 69.7,
-        "mtime": 1794757738
-      },
-      {
-        "rel": "PoOlympic/parity/ui/menu_gauntlet_before_after.png",
-        "ext": ".png",
-        "kb": 514.5,
-        "mtime": 1794757738
-      },
-      {
-        "rel": "PoOlympic/parity/ui/series_observe_1.png",
-        "ext": ".png",
-        "kb": 1566.2,
-        "mtime": 1794757738
-      },
-      {
-        "rel": "PoOlympic/parity/ui/series_observe_final.png",
-        "ext": ".png",
-        "kb": 267.7,
-        "mtime": 1794757738
-      },
-      {
-        "rel": "PoOlympic/parity/ui/after/dock_pedestal_result.png",
-        "ext": ".png",
-        "kb": 1132.1,
-        "mtime": 1794757738
-      }
-    ]
+    "visuals": []
   },
   "PoRaceUnreal": {
-    "benchmark": {
-      "when": "2026-11-26T12:06:27-05:00",
-      "ok": true,
-      "machine_gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
-      "trainer": "brax 0.14.2 ppo (jax 0.11.2, mujoco_warp 3.15.0)",
-      "script": "training/train.py (docker image porace-trainer, training/Dockerfile)",
-      "num_envs": 1024,
-      "horizon": 20,
-      "net": [
-        512,
-        256,
-        128
-      ],
-      "step_time_ms": 39.4,
-      "sim_ms": 39.4,
-      "learn_ms": 0.0,
-      "env_steps_per_s": 25990,
-      "versions": {
-        "python": "3.12.3",
-        "jax": "0.11.2",
-        "brax": "0.14.2",
-        "mujoco": "3.15.0",
-        "mujoco_warp": "3.15.0",
-        "playground": "0.2.0",
-        "image": "eedd49aae793"
-      },
-      "total_benchmark_runs": 4,
-      "by_machine": [
-        {
-          "hostname": "C4T4V44",
-          "gpu": "NVIDIA RTX 2000 Ada Generation Laptop GPU",
-          "cpu": "13th Gen Intel(R) Core(TM) i7-13850HX (28 threads)",
-          "runs": 2,
-          "failed_runs": 0,
-          "best_env_steps_per_s": 58583,
-          "best_num_envs": 1024,
-          "best_when": "2026-11-25T19:43:09-05:00",
-          "last_env_steps_per_s": 56035,
-          "last_when": "2026-11-26T12:02:19-05:00"
-        },
-        {
-          "hostname": "WIN-C2ANEVBHN6Q",
-          "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
-          "cpu": "Intel(R) Core(TM) Ultra 9 275HX (24 threads)",
-          "runs": 2,
-          "failed_runs": 0,
-          "best_env_steps_per_s": 26506,
-          "best_num_envs": 1024,
-          "best_when": "2026-11-21T17:28:43-05:00",
-          "last_env_steps_per_s": 25990,
-          "last_when": "2026-11-26T12:06:27-05:00"
-        }
-      ]
-    },
-    "onnx_total_found": 10,
-    "onnx_shipped_count": 10,
+    "benchmark": null,
+    "onnx_total_found": 8,
+    "onnx_shipped_count": 8,
     "onnx_samples": [
       {
-        "rel": "PoRaceUnreal/training/final/grandma_g14.onnx",
-        "name": "grandma_g14.onnx",
-        "kb": 865.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              103
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              29
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRaceUnreal/training/final/matt_m20.onnx",
-        "name": "matt_m20.onnx",
-        "kb": 865.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              103
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              29
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRaceUnreal/training/models/brains/go2_getup.onnx",
+        "rel": "PoRaceUnreal/data/models/brains/go2_getup.onnx",
         "name": "go2_getup.onnx",
         "kb": 734.5,
         "inputs": [
@@ -3562,7 +3577,7 @@
         ]
       },
       {
-        "rel": "PoRaceUnreal/training/models/brains/go2_loco.onnx",
+        "rel": "PoRaceUnreal/data/models/brains/go2_loco.onnx",
         "name": "go2_loco.onnx",
         "kb": 746.5,
         "inputs": [
@@ -3585,7 +3600,7 @@
         ]
       },
       {
-        "rel": "PoRaceUnreal/training/models/brains/go2_loco_bank.onnx",
+        "rel": "PoRaceUnreal/data/models/brains/go2_loco_bank.onnx",
         "name": "go2_loco_bank.onnx",
         "kb": 746.5,
         "inputs": [
@@ -3608,7 +3623,7 @@
         ]
       },
       {
-        "rel": "PoRaceUnreal/training/models/brains/go2_loco_fast.onnx",
+        "rel": "PoRaceUnreal/data/models/brains/go2_loco_fast.onnx",
         "name": "go2_loco_fast.onnx",
         "kb": 746.5,
         "inputs": [
@@ -3631,7 +3646,7 @@
         ]
       },
       {
-        "rel": "PoRaceUnreal/training/models/brains/go2_loco_steeple.onnx",
+        "rel": "PoRaceUnreal/data/models/brains/go2_loco_steeple.onnx",
         "name": "go2_loco_steeple.onnx",
         "kb": 746.5,
         "inputs": [
@@ -3654,7 +3669,7 @@
         ]
       },
       {
-        "rel": "PoRaceUnreal/training/models/brains/matt_loco.onnx",
+        "rel": "PoRaceUnreal/data/models/brains/matt_loco.onnx",
         "name": "matt_loco.onnx",
         "kb": 865.5,
         "inputs": [
@@ -3677,7 +3692,7 @@
         ]
       },
       {
-        "rel": "PoRaceUnreal/training/models/brains/stroller_roll.onnx",
+        "rel": "PoRaceUnreal/data/models/brains/stroller_roll.onnx",
         "name": "stroller_roll.onnx",
         "kb": 685.8,
         "inputs": [
@@ -3700,7 +3715,7 @@
         ]
       },
       {
-        "rel": "PoRaceUnreal/training/models/brains/zero_policy.onnx",
+        "rel": "PoRaceUnreal/data/models/brains/zero_policy.onnx",
         "name": "zero_policy.onnx",
         "kb": 2.5,
         "inputs": [
@@ -3726,61 +3741,7 @@
     "mjcf_count": 16,
     "mjcf_samples": [
       {
-        "rel": "PoRaceUnreal/docs/parity/unity_generated.xml",
-        "bodies": 17,
-        "joints_total": 12,
-        "free_joints": 0,
-        "actuated_joints": 12,
-        "actuators": 12,
-        "timestep": "0.004"
-      },
-      {
-        "rel": "PoRaceUnreal/Plugins/UnrealRoboticsLab/Content/TestData/issue72_includes/parent.xml",
-        "bodies": 1,
-        "joints_total": 1,
-        "free_joints": 1,
-        "actuated_joints": 0,
-        "actuators": 0,
-        "timestep": null
-      },
-      {
-        "rel": "PoRaceUnreal/training/assets/go2/go2_mjx.xml",
-        "bodies": 13,
-        "joints_total": 16,
-        "free_joints": 0,
-        "actuated_joints": 16,
-        "actuators": 12,
-        "timestep": null
-      },
-      {
-        "rel": "PoRaceUnreal/training/assets/go2/go2_porace.xml",
-        "bodies": 13,
-        "joints_total": 16,
-        "free_joints": 0,
-        "actuated_joints": 16,
-        "actuators": 12,
-        "timestep": "0.004"
-      },
-      {
-        "rel": "PoRaceUnreal/training/assets/tracks/flat_oval.xml",
-        "bodies": 48,
-        "joints_total": 52,
-        "free_joints": 3,
-        "actuated_joints": 49,
-        "actuators": 44,
-        "timestep": "0.004"
-      },
-      {
-        "rel": "PoRaceUnreal/training/assets/tracks/planar_sprint.xml",
-        "bodies": 48,
-        "joints_total": 52,
-        "free_joints": 3,
-        "actuated_joints": 49,
-        "actuators": 44,
-        "timestep": "0.004"
-      },
-      {
-        "rel": "PoRaceUnreal/training/g1/assets/g1_porace.xml",
+        "rel": "PoRaceUnreal/data/assets/g1/g1_porace.xml",
         "bodies": 30,
         "joints_total": 48,
         "free_joints": 1,
@@ -3789,7 +3750,25 @@
         "timestep": null
       },
       {
-        "rel": "PoRaceUnreal/training/grandma/assets/grandma_porace.xml",
+        "rel": "PoRaceUnreal/data/assets/go2/go2_mjx.xml",
+        "bodies": 13,
+        "joints_total": 16,
+        "free_joints": 0,
+        "actuated_joints": 16,
+        "actuators": 12,
+        "timestep": null
+      },
+      {
+        "rel": "PoRaceUnreal/data/assets/go2/go2_porace.xml",
+        "bodies": 13,
+        "joints_total": 16,
+        "free_joints": 0,
+        "actuated_joints": 16,
+        "actuators": 12,
+        "timestep": "0.004"
+      },
+      {
+        "rel": "PoRaceUnreal/data/assets/grandma/grandma_porace.xml",
         "bodies": 30,
         "joints_total": 29,
         "free_joints": 0,
@@ -3798,7 +3777,7 @@
         "timestep": "0.004"
       },
       {
-        "rel": "PoRaceUnreal/training/matt/assets/matt_porace.xml",
+        "rel": "PoRaceUnreal/data/assets/matt/matt_porace.xml",
         "bodies": 30,
         "joints_total": 29,
         "free_joints": 0,
@@ -3807,20 +3786,56 @@
         "timestep": "0.004"
       },
       {
-        "rel": "PoRaceUnreal/training/models/unity_flat/go2_unity.xml",
+        "rel": "PoRaceUnreal/data/assets/stroller/stroller_porace.xml",
+        "bodies": 5,
+        "joints_total": 4,
+        "free_joints": 0,
+        "actuated_joints": 4,
+        "actuators": 3,
+        "timestep": null
+      },
+      {
+        "rel": "PoRaceUnreal/data/assets/tracks/flat_oval.xml",
+        "bodies": 48,
+        "joints_total": 52,
+        "free_joints": 3,
+        "actuated_joints": 49,
+        "actuators": 44,
+        "timestep": "0.004"
+      },
+      {
+        "rel": "PoRaceUnreal/data/assets/tracks/planar_sprint.xml",
+        "bodies": 48,
+        "joints_total": 52,
+        "free_joints": 3,
+        "actuated_joints": 49,
+        "actuators": 44,
+        "timestep": "0.004"
+      },
+      {
+        "rel": "PoRaceUnreal/data/models/unity_flat/go2_unity.xml",
         "bodies": 17,
         "joints_total": 21,
         "free_joints": 5,
         "actuated_joints": 16,
         "actuators": 12,
         "timestep": "0.004"
+      },
+      {
+        "rel": "PoRaceUnreal/data/models/unity_flat/g1/g1_unity.xml",
+        "bodies": 30,
+        "joints_total": 48,
+        "free_joints": 1,
+        "actuated_joints": 47,
+        "actuators": 29,
+        "timestep": null
       }
     ],
     "yaml_configs": [
       "PoRaceUnreal/Plugins/UnrealRoboticsLab/mkdocs.yml"
     ],
     "reward_configs": [
-      "PoRaceUnreal/training/reward_config.json"
+      "PoRaceUnreal/data/reward_config.json"
     ],
     "visuals": [
       {
@@ -4412,63 +4427,12 @@
     "visuals": []
   },
   "PoSlapUnreal": {
-    "benchmark": {
-      "when": "2026-11-26T12:05:25-05:00",
-      "ok": true,
-      "machine_gpu": "NVIDIA RTX 2000 Ada Generation Laptop GPU",
-      "trainer": "own PPO (training/ppo.py), mujoco-warp 3.10.0.3",
-      "script": "training/train.py",
-      "num_envs": 8192,
-      "horizon": 24,
-      "net": [
-        512,
-        256,
-        128
-      ],
-      "step_time_ms": 157.653,
-      "sim_ms": 136.837,
-      "learn_ms": 20.816,
-      "env_steps_per_s": 51962,
-      "versions": {
-        "python": "3.12.16",
-        "torch": "2.11.0+cu128",
-        "mujoco": "3.10.0",
-        "mujoco_warp": "3.10.0.3",
-        "warp": "1.19.0"
-      },
-      "total_benchmark_runs": 4,
-      "by_machine": [
-        {
-          "hostname": "C4T4V44",
-          "gpu": "NVIDIA RTX 2000 Ada Generation Laptop GPU",
-          "cpu": "13th Gen Intel(R) Core(TM) i7-13850HX (28 threads)",
-          "runs": 2,
-          "failed_runs": 0,
-          "best_env_steps_per_s": 53092,
-          "best_num_envs": 8192,
-          "best_when": "2026-11-25T19:48:06-05:00",
-          "last_env_steps_per_s": 51962,
-          "last_when": "2026-11-26T12:05:25-05:00"
-        },
-        {
-          "hostname": "WIN-C2ANEVBHN6Q",
-          "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
-          "cpu": "Intel(R) Core(TM) Ultra 9 275HX (24 threads)",
-          "runs": 2,
-          "failed_runs": 0,
-          "best_env_steps_per_s": 47940,
-          "best_num_envs": 8192,
-          "best_when": "2026-11-26T12:03:57-05:00",
-          "last_env_steps_per_s": 47940,
-          "last_when": "2026-11-26T12:03:57-05:00"
-        }
-      ]
-    },
-    "onnx_total_found": 34,
+    "benchmark": null,
+    "onnx_total_found": 36,
     "onnx_shipped_count": 30,
     "onnx_samples": [
       {
-        "rel": "PoSlapUnreal/training/models/random_brain.onnx",
+        "rel": "PoSlapUnreal/data/models/random_brain.onnx",
         "name": "random_brain.onnx",
         "kb": 396.8,
         "inputs": [
@@ -4491,7 +4455,7 @@
         ]
       },
       {
-        "rel": "PoSlapUnreal/training/models/brains/grandpa_challenger_vs_kim.onnx",
+        "rel": "PoSlapUnreal/data/models/brains/grandpa_challenger_vs_kim.onnx",
         "name": "grandpa_challenger_vs_kim.onnx",
         "kb": 1850.5,
         "inputs": [
@@ -4521,7 +4485,7 @@
         ]
       },
       {
-        "rel": "PoSlapUnreal/training/models/brains/grandpa_final.onnx",
+        "rel": "PoSlapUnreal/data/models/brains/grandpa_final.onnx",
         "name": "grandpa_final.onnx",
         "kb": 1850.5,
         "inputs": [
@@ -4551,7 +4515,7 @@
         ]
       },
       {
-        "rel": "PoSlapUnreal/training/models/brains/grandpa_final_vs_kim.onnx",
+        "rel": "PoSlapUnreal/data/models/brains/grandpa_final_vs_kim.onnx",
         "name": "grandpa_final_vs_kim.onnx",
         "kb": 1850.5,
         "inputs": [
@@ -4581,7 +4545,7 @@
         ]
       },
       {
-        "rel": "PoSlapUnreal/training/models/brains/grandpa_final_vs_kim_v2.onnx",
+        "rel": "PoSlapUnreal/data/models/brains/grandpa_final_vs_kim_v2.onnx",
         "name": "grandpa_final_vs_kim_v2.onnx",
         "kb": 1850.5,
         "inputs": [
@@ -4611,7 +4575,7 @@
         ]
       },
       {
-        "rel": "PoSlapUnreal/training/models/brains/grandpa_L0.onnx",
+        "rel": "PoSlapUnreal/data/models/brains/grandpa_L0.onnx",
         "name": "grandpa_L0.onnx",
         "kb": 1738.2,
         "inputs": [
@@ -4641,7 +4605,7 @@
         ]
       },
       {
-        "rel": "PoSlapUnreal/training/models/brains/grandpa_L2.onnx",
+        "rel": "PoSlapUnreal/data/models/brains/grandpa_L2.onnx",
         "name": "grandpa_L2.onnx",
         "kb": 1850.5,
         "inputs": [
@@ -4671,7 +4635,7 @@
         ]
       },
       {
-        "rel": "PoSlapUnreal/training/models/brains/grandpa_L3_v4.onnx",
+        "rel": "PoSlapUnreal/data/models/brains/grandpa_L3_v4.onnx",
         "name": "grandpa_L3_v4.onnx",
         "kb": 1874.6,
         "inputs": [
@@ -4701,7 +4665,7 @@
         ]
       },
       {
-        "rel": "PoSlapUnreal/training/models/brains/grandpa_L4.onnx",
+        "rel": "PoSlapUnreal/data/models/brains/grandpa_L4.onnx",
         "name": "grandpa_L4.onnx",
         "kb": 1850.5,
         "inputs": [
@@ -4731,7 +4695,7 @@
         ]
       },
       {
-        "rel": "PoSlapUnreal/training/models/brains/grandpa_L4_v2.onnx",
+        "rel": "PoSlapUnreal/data/models/brains/grandpa_L4_v2.onnx",
         "name": "grandpa_L4_v2.onnx",
         "kb": 1850.5,
         "inputs": [
@@ -4761,7 +4725,7 @@
         ]
       },
       {
-        "rel": "PoSlapUnreal/training/models/brains/grandpa_L4_vs_kim_v4.onnx",
+        "rel": "PoSlapUnreal/data/models/brains/grandpa_L4_vs_kim_v4.onnx",
         "name": "grandpa_L4_vs_kim_v4.onnx",
         "kb": 1874.6,
         "inputs": [
@@ -4791,7 +4755,7 @@
         ]
       },
       {
-        "rel": "PoSlapUnreal/training/models/brains/grandpa_S2.onnx",
+        "rel": "PoSlapUnreal/data/models/brains/grandpa_S2.onnx",
         "name": "grandpa_S2.onnx",
         "kb": 1850.5,
         "inputs": [
@@ -4821,7 +4785,7 @@
         ]
       },
       {
-        "rel": "PoSlapUnreal/training/models/brains/kim_final.onnx",
+        "rel": "PoSlapUnreal/data/models/brains/kim_final.onnx",
         "name": "kim_final.onnx",
         "kb": 1850.5,
         "inputs": [
@@ -4851,7 +4815,7 @@
         ]
       },
       {
-        "rel": "PoSlapUnreal/training/models/brains/kim_final_vs_grandpa.onnx",
+        "rel": "PoSlapUnreal/data/models/brains/kim_final_vs_grandpa.onnx",
         "name": "kim_final_vs_grandpa.onnx",
         "kb": 1850.5,
         "inputs": [
@@ -4881,7 +4845,7 @@
         ]
       },
       {
-        "rel": "PoSlapUnreal/training/models/brains/kim_final_vs_grandpa_v2.onnx",
+        "rel": "PoSlapUnreal/data/models/brains/kim_final_vs_grandpa_v2.onnx",
         "name": "kim_final_vs_grandpa_v2.onnx",
         "kb": 1850.5,
         "inputs": [
@@ -4911,19 +4875,10 @@
         ]
       }
     ],
-    "mjcf_count": 132,
+    "mjcf_count": 133,
     "mjcf_samples": [
       {
-        "rel": "PoSlapUnreal/Plugins/UnrealRoboticsLab/Content/TestData/issue72_includes/parent.xml",
-        "bodies": 1,
-        "joints_total": 1,
-        "free_joints": 1,
-        "actuated_joints": 0,
-        "actuators": 0,
-        "timestep": null
-      },
-      {
-        "rel": "PoSlapUnreal/training/models/grandpa_loco.xml",
+        "rel": "PoSlapUnreal/data/models/grandpa_loco.xml",
         "bodies": 18,
         "joints_total": 32,
         "free_joints": 1,
@@ -4932,7 +4887,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoSlapUnreal/training/models/grandpa_solo.xml",
+        "rel": "PoSlapUnreal/data/models/grandpa_solo.xml",
         "bodies": 18,
         "joints_total": 32,
         "free_joints": 1,
@@ -4941,7 +4896,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoSlapUnreal/training/models/grandpa_vs_grandpa_arena.xml",
+        "rel": "PoSlapUnreal/data/models/grandpa_vs_grandpa_arena.xml",
         "bodies": 34,
         "joints_total": 63,
         "free_joints": 2,
@@ -4950,7 +4905,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoSlapUnreal/training/models/grandpa_vs_grandpa_arena_ue.xml",
+        "rel": "PoSlapUnreal/data/models/grandpa_vs_grandpa_arena_ue.xml",
         "bodies": 34,
         "joints_total": 63,
         "free_joints": 2,
@@ -4959,7 +4914,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoSlapUnreal/training/models/grandpa_vs_kim_arena.xml",
+        "rel": "PoSlapUnreal/data/models/grandpa_vs_kim_arena.xml",
         "bodies": 34,
         "joints_total": 63,
         "free_joints": 2,
@@ -4968,7 +4923,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoSlapUnreal/training/models/grandpa_vs_kim_arena_ue.xml",
+        "rel": "PoSlapUnreal/data/models/grandpa_vs_kim_arena_ue.xml",
         "bodies": 34,
         "joints_total": 63,
         "free_joints": 2,
@@ -4977,7 +4932,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoSlapUnreal/training/models/grandpa_vs_matt_arena.xml",
+        "rel": "PoSlapUnreal/data/models/grandpa_vs_matt_arena.xml",
         "bodies": 34,
         "joints_total": 63,
         "free_joints": 2,
@@ -4986,7 +4941,7 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoSlapUnreal/training/models/grandpa_vs_matt_arena_ue.xml",
+        "rel": "PoSlapUnreal/data/models/grandpa_vs_matt_arena_ue.xml",
         "bodies": 34,
         "joints_total": 63,
         "free_joints": 2,
@@ -4995,7 +4950,16 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoSlapUnreal/training/models/grandpa_vs_mom_arena.xml",
+        "rel": "PoSlapUnreal/data/models/grandpa_vs_mom_arena.xml",
+        "bodies": 34,
+        "joints_total": 63,
+        "free_joints": 2,
+        "actuated_joints": 61,
+        "actuators": 60,
+        "timestep": "0.005"
+      },
+      {
+        "rel": "PoSlapUnreal/data/models/grandpa_vs_mom_arena_ue.xml",
         "bodies": 34,
         "joints_total": 63,
         "free_joints": 2,
@@ -5008,7 +4972,7 @@
       "PoSlapUnreal/Plugins/UnrealRoboticsLab/mkdocs.yml"
     ],
     "reward_configs": [
-      "PoSlapUnreal/training/configs/reward_config.json"
+      "PoSlapUnreal/data/configs/reward_config.json"
     ],
     "visuals": [
       {

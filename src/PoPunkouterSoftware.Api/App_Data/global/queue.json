@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-01T12:01:57+00:00",
+ "generated": "2026-12-02T12:02:00+00:00",
  "jobs": [
   {
    "id": "r1_stand_pipeline",
@@ -29,21 +29,23 @@
    "repo": "PoSlapUnreal",
    "label": "Resume v5 retrain queue (Mom/Tong L1-L4 + G1 get-up)",
    "behavior_id": "slap_mom_tong_g1",
-   "cwd": "PoSlapUnreal/training",
+   "cwd": "PoPunkouterSoftware/docs/unite/tasks/poslapunreal",
    "command": ".venv/Scripts/python.exe overnight.py --resume --hours {hours} --queue retrain_v5_queue.json",
    "self_limiting": true,
    "device": "gpu",
    "default_hours": 6,
    "requires": [
-    "PoSlapUnreal/training/.venv/Scripts/python.exe",
-    "PoSlapUnreal/training/runs/retrain_v5_queue.json"
+    "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/.venv/Scripts/python.exe",
+    "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/runs/retrain_v5_queue.json"
    ],
    "close_editor": true,
-   "source": "PoSlapUnreal/training/overnight.py",
+   "source": "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/overnight.py",
    "source_line": 23,
    "after": ".venv/Scripts/python.exe eval_candidates.py <queue run>  (see eval_candidates.py docstring)",
    "unite": false,
-   "missing": []
+   "missing": [
+    "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/.venv/Scripts/python.exe"
+   ]
   },
   {
    "id": "bball_queue",
@@ -159,18 +161,18 @@
    "repo": "PoRaceUnreal",
    "label": "Brax joystick resume (Docker porace-trainer) \u2014 edit logdir per run",
    "behavior_id": "race_grandma_g1",
-   "cwd": "PoRaceUnreal",
-   "command": "powershell -File training\\run.ps1 -Gpu train.py --env joystick --num_envs 4096 --logdir runs/r1 --restore runs/r1/checkpoints",
+   "cwd": "PoPunkouterSoftware/docs/unite/tasks/poraceunreal",
+   "command": "powershell -File run.ps1 -Gpu train.py --env joystick --num_envs 4096 --logdir runs/r1 --restore runs/r1/checkpoints",
    "self_limiting": false,
    "device": "gpu",
    "default_hours": 2,
    "requires": [
-    "PoRaceUnreal/training/run.ps1"
+    "PoPunkouterSoftware/docs/unite/tasks/poraceunreal/run.ps1"
    ],
    "close_editor": true,
-   "source": "PoRaceUnreal/training/run.ps1",
+   "source": "PoPunkouterSoftware/docs/unite/tasks/poraceunreal/run.ps1",
    "source_line": 2,
-   "after": "powershell -File training\\run.ps1 eval.py --rung r1 --params runs/r1/params.pkl",
+   "after": "powershell -File run.ps1 eval.py --rung r1 --params runs/r1/params.pkl",
    "unite": false,
    "missing": []
   },
@@ -310,7 +312,7 @@
    "extra_repos": [],
    "device": "cpu",
    "cwd": "docs/unite/tools",
-   "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.0.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
+   "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
    "command": "mkdir -p ../cloud_runs/{run_id} && for s in 0 1 2 3; do OMP_NUM_THREADS=2 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill stand --app UNITE --iters 4900 --num-envs 16 --steps 128 --seed $s --cpu --out ../cloud_runs/{run_id}/seed$s > ../cloud_runs/{run_id}/seed$s.log 2>&1 & done; wait",
    "hours": 11,
    "timeout_grace_minutes": 30,
@@ -362,19 +364,20 @@
    "id": "slap_queue",
    "label": "Slap Unreal v5 retrain queue (Mom/Tong L1-L4 + G1 get-up)",
    "repo": "PoSlapUnreal",
-   "source": "PoSlapUnreal",
-   "extra_repos": [],
+   "source": "PoPunkouterSoftware/docs/unite",
+   "extra_repos": [
+    "PoSlapUnreal"
+   ],
    "device": "gpu",
-   "cwd": "training",
+   "cwd": "tasks/poslapunreal",
    "setup": "uv venv --python 3.10 .venv && uv pip install --python .venv/bin/python -r requirements.txt && uv pip install --python .venv/bin/python --torch-backend=auto torch",
    "command": ".venv/bin/python -u overnight.py --resume --hours {hours} --queue retrain_v5_queue.json",
    "hours": 6,
    "timeout_grace_minutes": 30,
    "self_limiting": true,
    "artifacts": [
-    "training/runs",
-    "training/models",
-    "training/configs"
+    "tasks/poslapunreal/runs",
+    "../../../PoSlapUnreal/data/models"
    ]
   },
   {
@@ -535,32 +538,11 @@
    "job_ids": []
   },
   {
-   "repo": "PoBoxUnreal",
-   "path": "cloud-train.ps1",
-   "kind": "cloud launcher",
-   "in_catalog": true,
-   "job_ids": [
-    "boxunreal_stand_cpu"
-   ]
-  },
-  {
-   "repo": "PoBoxUnreal",
-   "path": "training/gpu_ppo.py",
+   "repo": "PoDrunk",
+   "path": "ml/gaitcnn/train.py",
    "kind": "trainer",
-   "in_catalog": true,
-   "job_ids": [
-    "boxunreal_stand_check",
-    "boxunreal_stand_release"
-   ]
-  },
-  {
-   "repo": "PoBoxUnreal",
-   "path": "training/ppo.py",
-   "kind": "trainer",
-   "in_catalog": true,
-   "job_ids": [
-    "boxunreal_stand_cpu"
-   ]
+   "in_catalog": false,
+   "job_ids": []
   },
   {
    "repo": "PoFootball",
@@ -605,7 +587,7 @@
   },
   {
    "repo": "PoHillKing",
-   "path": "cloud-train.ps1",
+   "path": "scripts/cloud-train.ps1",
    "kind": "cloud launcher",
    "in_catalog": true,
    "job_ids": [
@@ -619,15 +601,6 @@
    "in_catalog": true,
    "job_ids": [
     "olympic_queue"
-   ]
-  },
-  {
-   "repo": "PoRaceUnreal",
-   "path": "training/train.py",
-   "kind": "trainer",
-   "in_catalog": true,
-   "job_ids": [
-    "race_resume_r1"
    ]
   },
   {
@@ -663,30 +636,6 @@
   {
    "repo": "PoRobotTrain",
    "path": "RobotControl/training/unite/train.py",
-   "kind": "trainer",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoSlapUnreal",
-   "path": "training/overnight.py",
-   "kind": "queue runner",
-   "in_catalog": true,
-   "job_ids": [
-    "slap_queue",
-    "slap_v5_resume"
-   ]
-  },
-  {
-   "repo": "PoSlapUnreal",
-   "path": "training/ppo.py",
-   "kind": "trainer",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoSlapUnreal",
-   "path": "training/train.py",
    "kind": "trainer",
    "in_catalog": false,
    "job_ids": []
