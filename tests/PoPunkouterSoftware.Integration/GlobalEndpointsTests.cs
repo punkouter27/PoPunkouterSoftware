@@ -126,7 +126,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
 
         brains.Should().NotBeNull();
         brains!.Generated.Should().NotBeNull();
-        brains.Brains.Should().NotBeEmpty();
+        // the store may be empty (UNITE v3, 2026-12-02: every v1/v2 brain was removed and no v3 brain exists yet)
         brains.Brains.Should().OnlyContain(b => b.PolicySha256.Length == 64 && b.Name.Length > 0);
         brains.Skills.Should().Contain(s => s.Creature == "unitree_r1_a5" && s.Skill == "stand");
         brains.Skills.Should().OnlyContain(s => s.NextAction.Length > 0);
