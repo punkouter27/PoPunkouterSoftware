@@ -127,6 +127,72 @@
       "notes": "The cross-app UNITE test (stand on the R1): UNITE reference trainer docs/unite/tools/unite_train.py on CPU (PoRobotTrain unite trainer is CUDA/MuJoCo Warp only). 4 seeds in parallel, one core each (~475 env steps/s): 4900 iters x 16 envs x 128 steps = 10.04M steps each (release tier), then the 10-corner eval, card and sidecar. mujoco 4.1.0 = the UNITE v2 contract pin (RULES.md R46). Pull, then load the passing seed unchanged in PoBoxUnreal and PoRobotTrain."
     },
     {
+      "id": "unite_worm_crawl_cpu",
+      "label": "UNITE 5-segment worm crawl forward, release tier (reference trainer, CPU)",
+      "repo": "PoPunkouterSoftware",
+      "source": "PoPunkouterSoftware",
+      "extra_repos": [],
+      "device": "cpu",
+      "cwd": "docs/unite/tools",
+      "python": "3.12",
+      "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
+      "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature worm --skill crawl --app UNITE --iters 2500 --num-envs 64 --steps 64 --workers 8 --cpu --out ../cloud_runs/{run_id}/worm_crawl > ../cloud_runs/{run_id}/worm_crawl.log 2>&1",
+      "hours": 4,
+      "timeout_grace_minutes": 30,
+      "self_limiting": true,
+      "artifacts": [
+        "docs/unite/cloud_runs"
+      ],
+      "excludes": [
+        "src",
+        "tests",
+        "infra",
+        "SCREENSHOTS",
+        "bin",
+        "obj",
+        "node_modules",
+        "docs/unite/runs",
+        "docs/unite/cloud_runs",
+        "scripts/gcp/runs",
+        "scripts/global/.local",
+        "docs/unite/behaviour_runs"
+      ],
+      "notes": "5-segment worm (creature worm, 8 DoF, worm archetype 67/12) on the UNITE reference trainer, CPU: 2500 iters x 64 envs x 64 steps = 10.24M env steps (release tier), then the 10-corner eval, card and sidecar. 8 env worker processes on the 8-vCPU Spot VM. Pull, then check with verify_policy.py --require-portable."
+    },
+    {
+      "id": "unite_worm2_crawl_cpu",
+      "label": "UNITE 2-segment worm crawl, 15-minute comparison run (CPU)",
+      "repo": "PoPunkouterSoftware",
+      "source": "PoPunkouterSoftware",
+      "extra_repos": [],
+      "device": "cpu",
+      "cwd": "docs/unite/tools",
+      "python": "3.12",
+      "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
+      "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature worm2 --skill crawl --app UNITE --iters 250 --num-envs 64 --steps 64 --workers 4 --cpu --out ../cloud_runs/{run_id}/worm2_crawl > ../cloud_runs/{run_id}/worm2_crawl.log 2>&1",
+      "hours": 1,
+      "timeout_grace_minutes": 30,
+      "self_limiting": true,
+      "artifacts": [
+        "docs/unite/cloud_runs"
+      ],
+      "excludes": [
+        "src",
+        "tests",
+        "infra",
+        "SCREENSHOTS",
+        "bin",
+        "obj",
+        "node_modules",
+        "docs/unite/runs",
+        "docs/unite/cloud_runs",
+        "scripts/gcp/runs",
+        "scripts/global/.local",
+        "docs/unite/behaviour_runs"
+      ],
+      "notes": "15-minute method comparison on the 2-segment worm: 250 iters x 64 envs x 64 steps = 1.0M env steps (dev tier), 4 workers."
+    },
+    {
       "id": "bball_queue",
       "label": "Streetball curriculum queue (l1 -> l4, gates, ONNX export)",
       "repo": "PoBasketballUnreal",

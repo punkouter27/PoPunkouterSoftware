@@ -130,15 +130,30 @@ REGISTRY = {
               "termination, body-relative payload scaling).",
     ),
     "worm3": dict(
-        source=L.UNITE / "sources" / "worm3.xml",
+        source=L.UNITE / "sources" / "worm3.xml", morphology_id=7,
         kind="worm", root_body="seg0",
         label="PoPunkouterSoftware/docs/unite/sources/worm3.xml",
         notes="Minimal 3-segment worm (4 pitch/yaw DoF, ~0.36 kg) for fast UNITE v3 end-to-end training, ONNX "
               "export, and 3D viewer verification.",
     ),
+    "worm2": dict(
+        source=L.UNITE / "sources" / "worm2.xml", morphology_id=9,
+        kind="worm", root_body="seg0",
+        label="PoPunkouterSoftware/docs/unite/sources/worm2.xml",
+        notes="Simplest worm: 2 segments, 2 pitch/yaw DoF (~0.24 kg). Used to compare every UNITE training method "
+              "(laptop CPU/GPU, pipeline, queue, cloud) on the same tiny body.",
+    ),
+    "worm4": dict(
+        source=L.UNITE / "sources" / "worm4.xml", morphology_id=8,
+        kind="worm", root_body="seg0",
+        label="PoPunkouterSoftware/docs/unite/sources/worm4.xml",
+        notes="4-segment worm (6 pitch/yaw DoF, ~0.48 kg) between worm3 and worm; the start-to-finish UNITE v3 "
+              "example: source MJCF -> creature package -> crawl brain -> portable -> brain store.",
+    ),
 }
 
-# The hand-registered creatures above keep their morphology_id = their index in this sorted set, forever: an imported
+# The hand-registered creatures above keep their morphology_id = their index in this sorted set, forever (worm2/3/4 pin
+# theirs explicitly, since a new id sorting before them would otherwise shift them): an imported
 # creature must never shift them (that would change every existing contract and brain).
 BUILTIN = frozenset(REGISTRY)
 

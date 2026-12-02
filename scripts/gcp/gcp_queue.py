@@ -596,7 +596,9 @@ def launch(s, job, hours, run_id, self_stop, extra_excludes=()):
     tarball = pack(s, job, run_id, extra_excludes)
     env_path = tarball.parent / "job.env"
     if not DRY_RUN:
-        env_path.write_text(env_file_text(job_env(s, job, hours, run_id, self_stop)), encoding="utf-8")
+        # newline="\n": the VM sources this with bash; on Windows text mode would write CRLF, every value would end in
+        # \r ("sleep 300\r", "docs/unite/tools\r missing") and the job died in seconds (2026-12-02).
+        env_path.write_text(env_file_text(job_env(s, job, hours, run_id, self_stop)), encoding="utf-8", newline="\n")
     print(f"[env ] {env_path}", flush=True)
 
     remote_dir = f"$HOME/po/jobs/{run_id}"

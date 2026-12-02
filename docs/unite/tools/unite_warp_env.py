@@ -176,7 +176,9 @@ class WarpEnvPool:
         self.fall_gz = float(term["fall_upright_min"])
         self.upright_scale = loco["upright_reward_scale"]
         self.size_scale = loco["size_scale"]
-        self.total_mass = float(np.sum(self.base_mass[1:])) if len(self.base_mass) > 1 else 1.0
+        # From the model, not self.base_mass: that tensor is only built further down (from the Warp model), and
+        # reading it here crashed every --backend warp run. Same sum as pocontract_lib / unite_eval (world excluded).
+        self.total_mass = float(np.sum(m.body_mass[1:])) if m.nbody > 1 else 1.0
 
         f64 = lambda x: torch.as_tensor(np.asarray(x, dtype=np.float64), device=dev)  # noqa: E731
         i64 = lambda x: torch.as_tensor(np.asarray(x, dtype=np.int64), device=dev)  # noqa: E731
