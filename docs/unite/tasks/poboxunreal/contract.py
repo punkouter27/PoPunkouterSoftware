@@ -92,6 +92,7 @@ def derived_hashes(c: dict) -> dict:
         "morphology_sha256": _sha(c["morphology"]),
         "interface_sha256": _sha(
             {
+                **({"archetype": c["roles"]["archetype"]} if c.get("contract_version", 0) >= 3 else {}),  # v3 recipe
                 "observation": c["observation"],
                 "action": c["action"],
                 "roles": c["roles"]["canonical_order"],
@@ -196,6 +197,7 @@ class Interface:
     soft_limit_factor: float
     morphology_id: int
     onehot_size: int
+    morphology_desc: list  # v3: 8 continuous descriptors, the last observation slot (replaces the one-hot)
     timestep: float
     decimation: int
     control_dt: float
@@ -261,6 +263,7 @@ def interface(creature: str = CREATURE, c: dict | None = None) -> Interface:
         soft_limit_factor=f,
         morphology_id=int(c["roles"]["morphology_id"]),
         onehot_size=int(c["roles"]["morphology_onehot_size"]),
+        morphology_desc=[float(v) for v in c["roles"]["morphology_desc"]],
         timestep=float(ph["timestep"]),
         decimation=int(ph["decimation"]),
         control_dt=float(ph["control_dt"]),
@@ -352,6 +355,7 @@ def render_header(iface: Interface, entry: dict) -> str:
         f"\tinline constexpr int NRoles = {iface.n_roles};",
         f"\tinline constexpr int MorphologyId = {iface.morphology_id};",
         f"\tinline constexpr int OnehotSize = {iface.onehot_size};",
+        f"\tinline constexpr float MorphologyDesc[{len(iface.morphology_desc)}] = {farr(iface.morphology_desc)};",
         f"\tinline constexpr float ActionClipLo = {f(iface.action_clip[0])}f;",
         f"\tinline constexpr float ActionClipHi = {f(iface.action_clip[1])}f;",
         "",

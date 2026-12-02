@@ -1,6 +1,6 @@
 """Matt zero-brain gate: PD hold at the knees_bent pose (ctrl = default pose, float32) for 1 s on CPU MuJoCo, recorded
 after the 5th physics step of every control interval, then compared with Unity's docs/parity/unity_matt_zero_brain.json.
-  host:  uv run --no-project --with mujoco==3.15.0 --with numpy python matt/zero_brain.py
+  host:  uv run --no-project --with mujoco==4.1.0 --with numpy python matt/zero_brain.py
 """
 
 import json

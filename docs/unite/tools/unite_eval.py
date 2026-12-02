@@ -21,7 +21,7 @@ so the numbers measure the exact artifact other apps will load.
     # Fast smoke check (2 episodes x 2 s per corner) for CI / dev iteration
     python unite_eval.py path/to/policy.onnx --creature unitree_r1_a5 --smoke
 
-    # Self-test on runs/ppo-go2
+    # Self-test (a zero-action go2 policy built from the current contract)
     python unite_eval.py --selftest
 
 Exit codes: 0 = all corners pass (or --selftest OK), 1 = one or more corners failed, 2 = error.
@@ -106,8 +106,16 @@ def _build_eval_model(creature: str):
     return m, c
 
 
-def _apply_corner(m, base_friction, base_mass, base_forcerange, base_gravity, spec: dict, rng: np.random.Generator,
-                  size_scale: float = 1.0):
+def _apply_corner(
+    m,
+    base_friction,
+    base_mass,
+    base_forcerange,
+    base_gravity,
+    spec: dict,
+    rng: np.random.Generator,
+    size_scale: float = 1.0,
+):
     """Perturb MuJoCo model in-place for one envelope corner."""
     m.geom_friction[:] = base_friction
     m.body_mass[:] = base_mass
@@ -286,7 +294,9 @@ def evaluate_policy(
 
     results = {}
     for corner_name, spec in env_def["eval"]["corners"].items():
-        cfg = _apply_corner(m, base_friction, base_mass, base_forcerange, base_gravity, spec, rng, size_scale=size_scale)
+        cfg = _apply_corner(
+            m, base_friction, base_mass, base_forcerange, base_gravity, spec, rng, size_scale=size_scale
+        )
         delay_steps = int(round(cfg["latency_ms"] / (control_dt * 1000.0)))
         push_every = max(1, int(round(5.0 / control_dt)))
 
@@ -339,10 +349,10 @@ def evaluate_policy(
                     gait_phase=gait_phase,
                 )
                 g_start = ro.slots["projected_gravity"][0]
-                obs[g_start:g_start + 3] = gravity_in_body(quat, m.opt.gravity).astype(np.float32)
+                obs[g_start : g_start + 3] = gravity_in_body(quat, m.opt.gravity).astype(np.float32)
                 if cfg["noise_on"]:
                     g_noise = rng.normal(0.0, noise_std["projected_gravity"], size=3)
-                    obs[g_start:g_start + 3] += g_noise.astype(np.float32)
+                    obs[g_start : g_start + 3] += g_noise.astype(np.float32)
 
                 raw_act = sess.run(None, {inp_name: obs.reshape(1, -1).astype(np.float32)})[0].reshape(-1)
                 act_queue.append(raw_act.copy())
@@ -443,16 +453,42 @@ def evaluate_policy(
     return results
 
 
+def _zero_policy(creature: str, out: Path) -> Path:
+    """A plain-MLP ONNX of the creature's current interface that always outputs 0 (hold the default pose): exercises
+    the evaluator without depending on a trained brain (the v2 runs/ppo-go2 it used was removed with UNITE v3)."""
+    import onnx
+    from onnx import TensorProto, helper, numpy_helper
+
+    c = json.loads((L.UNITE / "creatures" / creature / "contract.json").read_text(encoding="utf-8"))
+    n_obs, n_act = int(c["observation"]["n_obs"]), int(c["action"]["n_action"])
+    w = numpy_helper.from_array(np.zeros((n_obs, n_act), np.float32), "w")
+    g = helper.make_graph(
+        [helper.make_node("MatMul", ["obs", "w"], ["actions"])],
+        "zero",
+        [helper.make_tensor_value_info("obs", TensorProto.FLOAT, [1, n_obs])],
+        [helper.make_tensor_value_info("actions", TensorProto.FLOAT, [1, n_act])],
+        [w],
+    )
+    onnx.save(helper.make_model(g, opset_imports=[helper.make_opsetid("", 17)]), out)
+    return out
+
+
 def selftest() -> int:
-    pol = L.UNITE / "runs" / "ppo-go2" / "policy.onnx"
-    if not pol.is_file():
-        print(f"FAIL: missing {pol}")
-        return 1
-    res = evaluate_policy(pol, "go2", episodes=1, episode_s=0.5, smoke=True)
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        pol = _zero_policy("go2", Path(tmp) / "zero_go2.onnx")
+        res = evaluate_policy(pol, "go2", episodes=1, episode_s=0.5, smoke=True)
     assert len(res) == 10, f"expected 10 corners, got {len(res)}"
     for name, r in res.items():
-        for k in ("episodes", "falls_per_min", "lin_vel_err_mps", "peak_torque_frac",
-                  "joint_limit_hits_per_min", "pass"):
+        for k in (
+            "episodes",
+            "falls_per_min",
+            "lin_vel_err_mps",
+            "peak_torque_frac",
+            "joint_limit_hits_per_min",
+            "pass",
+        ):
             assert k in r, f"corner {name} missing {k}"
     print("UNITE_EVAL SELFTEST OK (10/10 corners evaluated)")
     return 0
@@ -468,8 +504,11 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=100)
     ap.add_argument("--smoke", action="store_true", help="fast 2 ep x 2 s per corner (not portable certification)")
     ap.add_argument("--out", type=Path, help="write eval.json here (default: beside policy)")
-    ap.add_argument("--stamp-card", action="store_true",
-                    help="update <policy>.training.json eval block & re-run verify_policy --write")
+    ap.add_argument(
+        "--stamp-card",
+        action="store_true",
+        help="update <policy>.training.json eval block & re-run verify_policy --write",
+    )
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
 
@@ -481,8 +520,13 @@ def main() -> int:
     eps = 2 if a.smoke else a.episodes
     ep_s = 2.0 if a.smoke else a.episode_s
     res = evaluate_policy(
-        a.policy, a.creature, episodes=eps, episode_s=ep_s,
-        command_mode=a.command_mode, seed=a.seed, smoke=a.smoke,
+        a.policy,
+        a.creature,
+        episodes=eps,
+        episode_s=ep_s,
+        command_mode=a.command_mode,
+        seed=a.seed,
+        smoke=a.smoke,
     )
     out = a.out or (a.policy.parent / "eval.json")
     out.write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
@@ -499,7 +543,8 @@ def main() -> int:
         card_p.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
         vp = L.UNITE / "tools" / "verify_policy.py"
         r = subprocess.run(
-            [sys.executable, str(vp), str(a.policy), "--creature", a.creature, "--write", "--require-card"])
+            [sys.executable, str(vp), str(a.policy), "--creature", a.creature, "--write", "--require-card"]
+        )
         if r.returncode != 0:
             return r.returncode
 

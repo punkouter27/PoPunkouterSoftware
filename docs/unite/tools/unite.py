@@ -92,7 +92,7 @@ def sync(args):
     r = subprocess.run(gallery_cmd, cwd=repo)
     if r.returncode != 0:
         return 1
-    r2 = subprocess.run([sys.executable, str(repo / "scripts" / "global" / "build_global_data.py"), "--only", "unite"], cwd=repo)
+    r2 = subprocess.run([sys.executable, str(repo / "scripts" / "global" / "build_global_data.py"), "--only", "unite"], cwd=repo)  # noqa: E501
     return 0 if r2.returncode == 0 else 1
 
 

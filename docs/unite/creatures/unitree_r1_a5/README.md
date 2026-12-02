@@ -32,13 +32,14 @@ load the same body, the same interface and the same slot map without copying the
 
 ## The first agent in the library
 
-`PoPunkouterSoftware/docs/unite/runs/ppo-r1-edu-stand` is the first conforming brain trained for this creature, and the
-example of what "portable" means end to end.
+No brain conforms to the current (v3) contract yet: the first one, `runs/ppo-r1-edu-stand` (v2), was removed on
+2026-12-02. Rebuild the example with the recipe in [`../../README.md`](../../README.md#the-first-agent-in-the-library)
+(it writes `runs/ppo-r1-stand`), then:
 
 ```powershell
 $py = 'PoRobotTrain\.venv\Scripts\python.exe'
-& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-edu-stand --hardware
-& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-edu-stand --all-creatures
+& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-stand --hardware
+& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-stand --all-creatures
 ```
 
 `--hardware` loads the policy only if its sidecar still matches this contract (R14), runs one control

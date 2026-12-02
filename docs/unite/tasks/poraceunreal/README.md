@@ -56,13 +56,14 @@ powershell -File run.ps1 eval.py --rung r1 --params runs/r1/params.pkl   # a run
 bash cpu.sh python matt/sim.py ladder --params runs/m1/params.pkl         # Matt / Grandma ladder on the CPU
 
 # Quick checks without Docker (no training): the reward config, the model contract and the zero-brain hold
-$py = @('run','--no-project','--python','3.12','--with','numpy','--with','mujoco==3.15.0','--with','onnxruntime')
+$py = @('run','--no-project','--python','3.12','--with','numpy','--with','mujoco==4.1.0','--with','onnxruntime')
 uv @py --with pytest python -m pytest -q            # tests/ (the trainer-stack tests skip without mujoco_playground)
 uv @py python check_model.py                        # scene_porace.xml matches go2/constants.py
 uv @py python zero_brain.py                         # Go2 zero-brain hold, Python side
 ```
 
-The trainer runs on MuJoCo 3.15.0 (`pyproject.toml`). The app's runtime checks run on 4.0.0.
+The trainer and the app's runtime checks run on MuJoCo 4.1.0 (`pyproject.toml`; every repo since 2026-12-02, owner
+decision). The shipped legacy brains were trained on 3.15.0 and gated on 4.0.0: re-gate them on 4.1.0 before they count.
 
 ## Where the outputs go
 

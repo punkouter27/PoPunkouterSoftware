@@ -1,6 +1,6 @@
 """B.5 zero-brain gate, Python side. Same scenario as Unity: reset to home, ctrl = default pose, step 2 s on
 CPU MuJoCo, record every control step. Then compare with docs/parity/unity_zero_brain.json if it exists.
-Run: uv run --no-project --with mujoco==3.15.0 --with numpy python zero_brain.py
+Run: uv run --no-project --with mujoco==4.1.0 --with numpy python zero_brain.py
 """
 
 import json

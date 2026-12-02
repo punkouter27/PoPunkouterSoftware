@@ -1,6 +1,6 @@
-# The PoSlapUnreal slap trainer (this folder). MuJoCo is pinned to URLab's version: trainer and Unreal step identical physics.
-mujoco==3.10.0
-mujoco-warp==3.10.0.3
+# The PoSlapUnreal slap trainer (this folder). MuJoCo 4.1.0 everywhere since 2026-12-02 (owner decision), the same as URLab: trainer and Unreal step identical physics.
+mujoco==4.1.0
+mujoco-warp==4.1.0
 numpy
 onnx
 onnxruntime

@@ -23,7 +23,7 @@ It trains one shared plain-MLP brain for the Unitree R1 A5 (`creatures/unitree_r
 | `export.py` | Builds the ONNX, card and sidecar. It runs UNITE `verify_policy.py --check --write --require-card` and `check_training.py card`, then registers the brain. |
 | `golden.py`, `tests/` | The env, reward and builder tests. The builder is checked against `golden_role_obs.npz` to 1e-5. |
 | `cloud-train.ps1`, `cloud/`, `training-dashboard.ps1` | Runs the CPU trainer on a GCP Spot VM. Settings are in `cloud/cloud.json`. |
-| `requirements.txt`, `requirements-gpu.txt` | Pinned stacks. MuJoCo is **4.0.0**. |
+| `requirements.txt`, `requirements-gpu.txt` | Pinned stacks. MuJoCo and MuJoCo Warp are **4.1.0** (every repo since 2026-12-02, owner decision). |
 | `benchmark.ps1`, `benchmark/` | The fleet training benchmark kit, moved from PoBoxUnreal. Release and robot cards need its `steps_per_s` (R42), and `export.py` reads the newest row of `benchmark/history.json`. |
 
 ## Where it reads the app

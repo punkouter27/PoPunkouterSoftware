@@ -1,4 +1,4 @@
-"""This repo's own 131-float observation builder (R6, R8), written from the contract's slot rules.
+"""This repo's own n_obs-float observation builder (R6, R8), written from the contract's slot rules.
 
 Every number (slot starts, sizes, scales, role order, mask, defaults, morphology id) comes from ``contract.Interface``.
 It must reproduce UNITE's ``golden_role_obs.npz`` to 1e-5 (tests/test_role_obs.py): two independent builders agreeing
@@ -13,7 +13,7 @@ Slot rules (contract.observation.slots[*].rule):
   velocity_commands  vx, vy, wz
   gait_phase         [sin 2*pi*p, cos 2*pi*p]; both 0 while |command| < 0.1
   role_mask          1 where the creature has the role
-  morphology_onehot  one-hot of contract.roles.morphology_id
+  morphology_desc    contract.roles.morphology_desc (UNITE v3: 8 descriptors, replaced the v2 one-hot) * scale
 """
 
 from __future__ import annotations
@@ -43,12 +43,10 @@ class RoleObs:
         self.i = iface
         self.s = iface.slots
         self.mask = iface.mask.astype(np.float64)
-        self.onehot = np.zeros(iface.onehot_size)
-        if 0 <= iface.morphology_id < iface.onehot_size:
-            self.onehot[iface.morphology_id] = 1.0
+        self.morphology_desc = np.asarray(iface.morphology_desc, dtype=np.float64)
         self.const = np.zeros(iface.n_obs, dtype=np.float32)
         self._put(self.const, "role_mask", self.mask)
-        self._put(self.const, "morphology_onehot", self.onehot)
+        self._put(self.const, "morphology_desc", self.morphology_desc * self.s["morphology_desc"][2])
 
     def _put(self, out, name, values):
         start, size, _ = self.s[name]

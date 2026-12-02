@@ -15,8 +15,8 @@ Runs longer than 15 minutes need `--allow-long` and the owner's approval. `--res
 
 ## Backend and versions
 
-`mujoco-warp` 4.0.0 is the build for the contract's MuJoCo 4.0.0 (R17), with `warp-lang` 1.19.0. Torch is
-2.14.1+cu130, because there is no 2.15.0 CUDA wheel. MJX 4.0.0 installs too, but JAX on Windows is CPU-only.
+`mujoco-warp` 4.1.0 is the build for the contract's MuJoCo 4.1.0 (R17; every repo since 2026-12-02), with `warp-lang` 1.19.0. Torch is
+2.14.1+cu130, because there is no 2.15.0 CUDA wheel. MJX 4.1.0 installs too, but JAX on Windows is CPU-only.
 
 ## Terrain: why the GPU env differs from env.py here
 

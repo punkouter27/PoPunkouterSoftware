@@ -127,10 +127,8 @@ class ObsTorch:
         self.mask = torch.as_tensor(iface.mask, dtype=torch.float64, device=device)
         self.default = torch.as_tensor(iface.default, dtype=torch.float64, device=device)
         self.slots = iface.slots
-        onehot = torch.zeros(iface.onehot_size, dtype=torch.float64, device=device)
-        if 0 <= iface.morphology_id < iface.onehot_size:
-            onehot[iface.morphology_id] = 1.0
-        self.onehot = onehot
+        # UNITE v3: the contract's 8 morphology descriptors (replaced the v2 one-hot), times the slot scale
+        self.morph = torch.as_tensor(iface.morphology_desc, dtype=torch.float64, device=device)
         self.gravity = torch.tensor([0.0, 0.0, -1.0], dtype=torch.float64, device=device)
 
     def build(self, q, dq, quat, w, prev_action, command, phase) -> torch.Tensor:
@@ -159,7 +157,7 @@ class ObsTorch:
             torch.stack([torch.sin(two_pi_p), torch.cos(two_pi_p)], -1) * moving[:, None] * sc("gait_phase"),
         )
         put("role_mask", self.mask.expand(B, -1))
-        put("morphology_onehot", self.onehot.expand(B, -1))
+        put("morphology_desc", self.morph.expand(B, -1) * sc("morphology_desc"))
         return out
 
 

@@ -69,8 +69,8 @@ def main() -> int:
     assert c["roles"]["archetype"] == "worm", f"expected worm archetype, got {c['roles']}"
     assert c["observation"]["n_obs"] == 67 and c["action"]["n_action"] == 12
     assert c["locomotion"]["profile"] == "limbless_crawler"
-    timings.append(("skin check", run_step("1a. Check worm3 skin.glb", [py, str(TOOLS / "build_skin.py"), "--check", CREATURE])))
-    timings.append(("golden check", run_step("1b. Verify worm3 golden obs", [py, str(TOOLS / "role_obs.py"), "--verify", CREATURE])))
+    timings.append(("skin check", run_step("1a. Check worm3 skin.glb", [py, str(TOOLS / "build_skin.py"), "--check", CREATURE])))  # noqa: E501
+    timings.append(("golden check", run_step("1b. Verify worm3 golden obs", [py, str(TOOLS / "role_obs.py"), "--verify", CREATURE])))  # noqa: E501
 
     # 2. Train worm3 and export ONNX + sidecar + card + 10-corner eval
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -102,7 +102,7 @@ def main() -> int:
         "verify sidecar",
         run_step(
             "3. Verify exported ONNX, sidecar & training card",
-            [py, str(TOOLS / "verify_policy.py"), str(onnx_path), "--creature", CREATURE, "--verify-sidecar", "--require-card"],
+            [py, str(TOOLS / "verify_policy.py"), str(onnx_path), "--creature", CREATURE, "--verify-sidecar", "--require-card"],  # noqa: E501
         ),
     ))
 
@@ -134,10 +134,10 @@ def main() -> int:
         ),
     ))
 
-    runtime_js = REPO / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "unite_gallery" / "runtime" / f"{CREATURE}.gen.js"
+    runtime_js = REPO / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "unite_gallery" / "runtime" / f"{CREATURE}.gen.js"  # noqa: E501
     timings.append((
         "emit JS runtime",
-        run_step("4b. Emit browser JS runtime", [py, str(TOOLS / "emit_contract.py"), "--creature", CREATURE, "--emit-js", str(runtime_js)]),
+        run_step("4b. Emit browser JS runtime", [py, str(TOOLS / "emit_contract.py"), "--creature", CREATURE, "--emit-js", str(runtime_js)]),  # noqa: E501
     ))
 
     timings.append((

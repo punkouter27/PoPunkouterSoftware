@@ -296,7 +296,7 @@ def selftest():
     mask = b.slice(upright, "role_mask")
     check("role_mask has 26 ones", int(mask.sum()) == 26, f"({int(mask.sum())})")
     morph_key = "morphology_desc" if "morphology_desc" in b.slots else "morphology_onehot"
-    check(f"{morph_key} is 8 finite floats", len(b.slice(upright, morph_key)) == 8 and np.isfinite(b.slice(upright, morph_key)).all())
+    check(f"{morph_key} is 8 finite floats", len(b.slice(upright, morph_key)) == 8 and np.isfinite(b.slice(upright, morph_key)).all())  # noqa: E501
 
     # a masked role (toe_l, index 6) must be exactly zero in all three per-role blocks
     toe = b.roles.index("toe_l")

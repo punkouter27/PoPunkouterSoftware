@@ -36,8 +36,8 @@ def test_masked_roles_and_constants(iface):
     for name in ("joint_pos_rel", "joint_vel", "prev_action"):
         assert np.all(b.slice(o, name)[iface.mask == 0] == 0)
     assert np.allclose(b.slice(o, "role_mask"), iface.mask)
-    onehot = b.slice(o, "morphology_onehot")
-    assert onehot[iface.morphology_id] == 1 and onehot.sum() == 1
+    desc_scale = iface.slots["morphology_desc"][2]
+    assert np.allclose(b.slice(o, "morphology_desc"), np.asarray(iface.morphology_desc) * desc_scale, atol=1e-6)
     assert np.allclose(b.slice(o, "projected_gravity"), [0, 0, -1])
     assert np.all(b.slice(o, "gait_phase") == 0)  # |command| < 0.1
     o2 = b.build(np.zeros(28), np.zeros(28), [1, 0, 0, 0], [0, 0, 0], np.zeros(28), [0.5, 0, 0], 0.25)

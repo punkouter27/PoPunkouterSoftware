@@ -143,7 +143,6 @@ def main() -> int:
     old_creatures = {c["id"]: c for c in old.get("creatures", [])}
     index = json.loads((UNITE / "brains.json").read_text(encoding="utf-8"))
     envelope = json.loads((UNITE / "training-envelope.json").read_text(encoding="utf-8"))
-    term = envelope["env"]["termination"]
     brains = index.get("brains", [])
 
     creatures = []

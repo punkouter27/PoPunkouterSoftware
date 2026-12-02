@@ -135,8 +135,10 @@ Worked example, with every joint named: [`contract-adapter-example.json`](./cont
 Not Chaos physics. Every repo in this family already states the same rule, and it is
 correct: *MuJoCo owns the physics; Unreal never simulates the creature.*
 `PoRobotTrain/AGENTS.md`, `PoSlapUnreal/AGENTS.md` and `PoBasketballUnreal` all say it, and
-`PoSlapUnreal` documents that upgrading MuJoCo 3.10 → 4.0 changes match outcomes, which
-is precisely why the physics engine must stay pinned and shared.
+`PoSlapUnreal` documented that upgrading MuJoCo 3.10 → 4.0 changed match outcomes, which
+is precisely why the physics engine must stay pinned and shared. Since 2026-12-02 (owner
+decision) every repo pins MuJoCo 4.1.0; brains trained on older versions are legacy and must
+be re-gated on 4.1.0 before they count.
 
 So the target is:
 
@@ -223,18 +225,19 @@ are the same index space. See [`creatures/unitree_r1_a5/README.md`](./creatures/
 
 ### The first agent in the library
 
-`runs/ppo-r1-edu-stand` is the first policy here that loads in every runtime at once: 131/28 role
-interface, a sidecar written by the export guard, and all 26 motors mapped onto their real
-`unitree_hg` slots. It is a **balance** policy (command `0,0,0`) trained for 200k steps — the contract
+There is no v3 brain yet. The first example, `runs/ppo-r1-edu-stand`, was a UNITE v2 brain and was removed on
+2026-12-02 with every other v1/v2 artifact (R46: majors do not load across). The recipe below rebuilds the same
+example on the current contract: a **balance** policy (command `0,0,0`, ~200k steps) on the 131/28 role interface,
+with a sidecar written by the export guard and all 26 motors mapped onto their real `unitree_hg` slots. The contract
 chain is the point of the example, not locomotion quality.
 
 ```powershell
 $py = 'PoRobotTrain\.venv\Scripts\python.exe'
 
 & $py PoPunkouterSoftware\docs\unite\tools\role_ppo.py --creature unitree_r1_a5 --command-range 0,0,0 --log-std -1.0 `
-      --iters 900 --steps 64 --envs 16 --lr 1e-4 --entropy 0.002 --out PoPunkouterSoftware\docs\unite\runs\ppo-r1-edu-stand
-& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-edu-stand --hardware
-& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-edu-stand --all-creatures
+      --iters 900 --steps 64 --envs 16 --lr 1e-4 --entropy 0.002 --out PoPunkouterSoftware\docs\unite\runs\ppo-r1-stand
+& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-stand --hardware
+& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-stand --all-creatures
 ```
 
 **What it is not.** This is 920k PPO steps on CPU, and it does not learn to stand: it holds the nominal stance for
@@ -448,7 +451,7 @@ uv run --no-project --python 3.12 --with mujoco==4.1.0 --with mujoco-warp==4.1.0
   and its own vector-observation layout into the graph, with its own input names and
   shapes, so those graphs would silently produce garbage on the R1 instead of failing.
 - **Do not let one contract cover two physics versions.** A contract records exactly one
-  MuJoCo version and one solver block. `PoRobotTrain` currently has two (4.0.0 for the
+  MuJoCo version and one solver block. `PoRobotTrain` currently has two (4.1.0 for the
   twin/URLab, 3.5.0 for the mjlab walk sandbox); those are two contracts, not one.
 - **Do not silently promote a policy.** Every repo already gates; UNITE keeps the gate
   and the SHA match as a load-time precondition, not a convention.
