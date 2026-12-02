@@ -27,6 +27,12 @@ let timer = 0;
 let lastWall = 0;
 let budget = 0;
 
+// The UNITE contract major (RULES.md R46) each MuJoCo pin belongs to. Sidecars written before v2 carry no
+// contract_version, so their MuJoCo pin says which major they are; a sidecar with neither is v1.
+const MAJOR_BY_MUJOCO = { "4.0.0": 1, "4.1.0": 2 };
+const sidecarMajor = (sidecar) =>
+  Number.isInteger(sidecar.contract_version) ? sidecar.contract_version : (MAJOR_BY_MUJOCO[sidecar.mujoco] ?? 1);
+
 const post = (msg, transfer) => self.postMessage(msg, transfer ?? []);
 const progress = (text) => post({ type: "progress", text });
 
@@ -98,7 +104,7 @@ async function tick() {
 }
 
 async function init({ creature, gallery, brain, noiseStd }) {
-  progress("Loading MuJoCo 4.0.0 (WASM)…");
+  progress("Loading MuJoCo 4.1.0 (WASM)…");
   mujoco ??= await loadMujoco();
 
   progress(`Loading ${creature}: contract, scene and runtime…`);
@@ -117,6 +123,16 @@ async function init({ creature, gallery, brain, noiseStd }) {
     // A behaviour's candidate carries its own URLs (served from its run); a store brain is fetched by hash.
     progress(`Loading brain ${brain.name}${brain.onnxUrl ? "" : " from the brain store"}…`);
     const sidecar = await fetchOk(brain.sidecarUrl ?? `${API}/brains/${brain.policySha256}/sidecar`);
+    // R46: a brain loads only under the contract major it was built for. Say so before the hash check, which would
+    // refuse it anyway (every major changes physics_sha256) but cannot say why.
+    const want = Number.isInteger(contract.contract_version) ? contract.contract_version : 1;
+    const got = sidecarMajor(sidecar);
+    if (got !== want) {
+      throw new Error(
+        `Built for UNITE v${got} (MuJoCo ${sidecar.mujoco ?? "unknown"}); this viewer runs UNITE v${want} ` +
+          `(MuJoCo ${contract.physics?.mujoco ?? "unknown"}). Retrain it under v${want} to play it (R46).`,
+      );
+    }
     if (!runtime.verifySidecarHashes(sidecar)) {
       throw new Error("The brain's sidecar hashes do not match this creature's contract (R14): refusing to load it.");
     }

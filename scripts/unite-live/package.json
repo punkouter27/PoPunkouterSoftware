@@ -7,7 +7,7 @@
     "parity": "node parity.mjs"
   },
   "dependencies": {
-    "@mujoco/mujoco": "4.0.0",
+    "@mujoco/mujoco": "4.1.0",
     "onnxruntime-web": "1.23.2"
   }
 }

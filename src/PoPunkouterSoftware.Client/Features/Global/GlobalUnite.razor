@@ -122,7 +122,7 @@
             @if (Counting.Count == 0)
             {
                 <p class="global-note">
-                    None yet. The store holds @_unite.Brains.Count brain(s), all still dev or legacy: none has passed all 10 test conditions.
+                    None yet. The store holds @_unite.Brains.Count brain(s), none portable under UNITE v@(_unite.Contract.Major)@(OldMajor > 0 ? $" ({OldMajor} built for an older major — retrain to play)" : "").
                     Each run's result is in <a href="/global/reports">Training reports</a>.
                 </p>
             }
@@ -218,7 +218,14 @@
     private string? _error;
 
     /// <summary>Brains that count: portable and in the store (docs/unite/brains.json).</summary>
-    private List<GlobalUniteBrainDto> Counting => _unite?.Brains.Where(b => b.Portable).ToList() ?? [];
+    private List<GlobalUniteBrainDto> Counting =>
+        _unite?.Brains.Where(b => b.Portable && UniteContractMajors.Plays(b.ContractMajor, CurrentMajor)).ToList() ?? [];
+
+    /// <summary>The current UNITE major (R46), or null in a snapshot crawled before it was recorded.</summary>
+    private int? CurrentMajor => _unite?.Contract.Major is > 0 and var major ? major : null;
+
+    /// <summary>Store brains built for another UNITE major: they count nowhere until retrained (R46).</summary>
+    private int OldMajor => _unite?.Brains.Count(b => !UniteContractMajors.Plays(b.ContractMajor, CurrentMajor)) ?? 0;
 
     protected override async Task OnInitializedAsync()
     {

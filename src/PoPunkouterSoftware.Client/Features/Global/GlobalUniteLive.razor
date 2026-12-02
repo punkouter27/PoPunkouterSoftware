@@ -9,7 +9,7 @@
 @inject NavigationManager Nav
 
 
-@* The live player: a UNITE creature in browser MuJoCo 4.0.0 (the version every contract pins), driven by a brain
+@* The live player: a UNITE creature in browser MuJoCo 4.1.0 (the version every UNITE v2 contract pins), driven by a brain
    from the private store through onnxruntime-web, stepped exactly as the UNITE trainer steps it at nominal Earth.
    Physics and the brain run in a worker (js/unite/unite-worker.js); this page draws (js/unite/unite-live.js).
    Before it plays, the worker replays the brain's 6 s reference (docs/unite/tools/render_brain.py) and reports
@@ -84,6 +84,19 @@
         @if (_ready && _error is not null)
         {
             <p class="global-note ul-error" role="alert">@_error</p>
+        }
+
+        @if (_refused is not null)
+        {
+            <p class="global-note ul-error" role="alert">@_refused</p>
+        }
+        @if (OldBrains.Count > 0)
+        {
+            <p class="global-note ul-old-brains">
+                @OldBrains.Count brain(s) for @_creatureId are not in the list:
+                @(UniteContractMajors.RetrainText(OldBrains[0].ContractMajor ?? 1)) (the viewer runs UNITE v@(Creature?.ContractMajor)).
+                Their 6 s previews are in the <a href="/global/unite/gallery">gallery</a>.
+            </p>
         }
 
         @if (_gallery.Corners.Count > 0)
@@ -167,6 +180,8 @@
     private string? _skinNote;
     private bool _showSkin = true;
     private bool _showPhysics;
+    /// <summary>Why the brain the link asked for is not playing (built for another UNITE major, R46); null otherwise.</summary>
+    private string? _refused;
 
     private sealed record Choice(string Value, string Text);
 
@@ -194,9 +209,17 @@
     private IEnumerable<Choice> BrainChoices =>
         new[] { new Choice("", "No brain (hold the default pose)") }
             .Concat(_candidateBrain is { } cb && _creatureId == _candidateCreature ? [new Choice(cb.PolicySha256, cb.Name)] : [])
-            .Concat(Creature?.Brains.Where(b => b.Ref is not null)
+            .Concat(Creature?.Brains.Where(b => Playable(Creature, b))
                         .Select(b => new Choice(b.PolicySha256, $"{b.Name} · {(b.Portable ? "portable" : b.Status ?? "dev")}"))
                     ?? []);
+
+    /// <summary>A store brain the viewer can play on <paramref name="creature"/>: it has a trainer reference and was built for the body's UNITE major.</summary>
+    internal static bool Playable(GlobalUniteGalleryCreatureDto creature, GlobalUniteGalleryBrainDto brain) =>
+        brain.Ref is not null && UniteContractMajors.Plays(brain.ContractMajor, creature.ContractMajor);
+
+    /// <summary>This body's brains built for another UNITE major: listed in a note, never offered to the viewer.</summary>
+    private List<GlobalUniteGalleryBrainDto> OldBrains =>
+        Creature is { } c ? c.Brains.Where(b => !UniteContractMajors.Plays(b.ContractMajor, c.ContractMajor)).ToList() : [];
 
     internal static string FormatDeg(double deg) => deg < 0.001 ? $"{deg:0.0e0}°" : $"{deg:0.###}°";
 
@@ -220,21 +243,36 @@
                 await LoadCandidateAsync(behaviourId, wanted, cts.Token);
             if (CornerQuery is { Length: > 0 } cornerName && _gallery.Corners.TryGetValue(cornerName, out var cornerSpec))
                 _conditions = UniteConditions.FromCorner(cornerSpec);
-            if (_candidateBrain is { } candidateBrain && _gallery.Creatures.Any(c => c.Id == _candidateCreature))
+            if (_candidateBrain is { } candidateBrain && _gallery.Creatures.FirstOrDefault(c => c.Id == _candidateCreature) is { } body
+                && UniteContractMajors.Problem(candidateBrain.ContractMajor, body.ContractMajor) is { } why)
+            {
+                _refused = $"{candidateBrain.Name}: {why}.";
+                _candidateBrain = null;
+                _creatureId = body.Id;
+                _brainSha = null;
+                _startPending = true;
+                return;
+            }
+
+            if (_candidateBrain is { } candidateBrain2 && _gallery.Creatures.Any(c => c.Id == _candidateCreature))
             {
                 _creatureId = _candidateCreature;
-                _brainSha = candidateBrain.PolicySha256;
+                _brainSha = candidateBrain2.PolicySha256;
                 _startPending = true;
                 return;
             }
 
             var creature = _gallery.Creatures.FirstOrDefault(c => c.Id == CreatureQuery)
-                ?? _gallery.Creatures.FirstOrDefault(c => c.Brains.Any(b => b.Ref is not null))
+                ?? _gallery.Creatures.FirstOrDefault(c => c.Brains.Any(b => Playable(c, b)))
                 ?? _gallery.Creatures[0];
             _creatureId = creature.Id;
+            if (BrainQuery is { Length: >= 16 } asked
+                && creature.Brains.FirstOrDefault(b => b.PolicySha256.StartsWith(asked, StringComparison.OrdinalIgnoreCase)) is { } wantedBrain
+                && UniteContractMajors.Problem(wantedBrain.ContractMajor, creature.ContractMajor) is { } refused)
+                _refused = $"{wantedBrain.Name}: {refused}.";
             _brainSha = BrainQuery is { Length: >= 16 } q
-                ? creature.Brains.FirstOrDefault(b => b.Ref is not null && b.PolicySha256.StartsWith(q, StringComparison.OrdinalIgnoreCase))?.PolicySha256
-                : CreatureQuery is null ? creature.Brains.FirstOrDefault(b => b.Ref is not null)?.PolicySha256 : null;
+                ? creature.Brains.FirstOrDefault(b => Playable(creature, b) && b.PolicySha256.StartsWith(q, StringComparison.OrdinalIgnoreCase))?.PolicySha256
+                : CreatureQuery is null ? creature.Brains.FirstOrDefault(b => Playable(creature, b))?.PolicySha256 : null;
             _startPending = true;
         }
         catch (Exception ex)
@@ -266,6 +304,7 @@
             Status = c.Tier,
             Portable = c.Portable,
             PolicySha256 = c.PolicySha256,
+            ContractMajor = c.ContractMajor,
             OnnxUrl = $"{files}/onnx",
             SidecarUrl = $"{files}/sidecar",
         };
@@ -331,13 +370,15 @@
     private async Task OnCreatureChanged(string id)
     {
         _creatureId = id;
-        _brainSha = Creature?.Brains.FirstOrDefault(b => b.Ref is not null)?.PolicySha256;
+        _refused = null;
+        _brainSha = Creature is { } body ? body.Brains.FirstOrDefault(b => Playable(body, b))?.PolicySha256 : null;
         SyncUrl();
         await StartPlayerAsync();
     }
 
     private async Task OnBrainChanged(string sha)
     {
+        _refused = null;
         _brainSha = string.IsNullOrEmpty(sha) ? null : sha;
         SyncUrl();
         await StartPlayerAsync();

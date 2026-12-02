@@ -92,6 +92,10 @@
                             {
                                 <SeverityBadge Tone="StatusTone.Good" Text="robot-ready" />
                             }
+                            @if (UniteContractMajors.Problem(c.ContractMajor, c.CurrentContractMajor) is { } retrain)
+                            {
+                                <SeverityBadge Tone="StatusTone.Warn" Text="@retrain" />
+                            }
                             <span class="global-note">@r.Creature · finished @GlobalFormat.Ago(r.FinishedAt)</span>
                         </div>
                         <div class="meta">
@@ -116,19 +120,30 @@
                             }
                         </div>
 
+                        @{ var plays = UniteContractMajors.Plays(c.ContractMajor, c.CurrentContractMajor); }
                         @if (c.Corners.Count > 0)
                         {
                             <div class="corner-grid" role="list" aria-label="@($"10 environments: {c.Corners.Count(x => x.Value)} of {c.Corners.Count} held up")">
                                 @foreach (var (corner, held) in c.Corners)
                                 {
-                                    <a role="listitem" href="@WatchUrl(r, corner)" class="corner @(held ? "held" : "fell")"
-                                       title="@($"{(held ? "Held up" : "Fell")} in {corner}: watch it there")">@corner @(held ? "✓" : "✗")</a>
+                                    @if (plays)
+                                    {
+                                        <a role="listitem" href="@WatchUrl(r, corner)" class="corner @(held ? "held" : "fell")"
+                                           title="@($"{(held ? "Held up" : "Fell")} in {corner}: watch it there")">@corner @(held ? "✓" : "✗")</a>
+                                    }
+                                    else
+                                    {
+                                        <span role="listitem" class="corner @(held ? "held" : "fell")">@corner @(held ? "✓" : "✗")</span>
+                                    }
                                 }
                             </div>
                         }
 
                         <div class="behaviour-actions results-actions">
-                            <a class="po-link-btn small" href="@WatchUrl(r, null)" aria-label="@($"Watch in 3D: {r.BrainName ?? r.BehaviourTitle}")">Watch in 3D</a>
+                            @if (plays)
+                            {
+                                <a class="po-link-btn small" href="@WatchUrl(r, null)" aria-label="@($"Watch in 3D: {r.BrainName ?? r.BehaviourTitle}")">Watch in 3D</a>
+                            }
                             @if (r.ReportPath is { } report)
                             {
                                 <a class="po-link-btn small" href="@($"/global/reports?report={Uri.EscapeDataString(Path.GetFileNameWithoutExtension(report))}")">Run report</a>

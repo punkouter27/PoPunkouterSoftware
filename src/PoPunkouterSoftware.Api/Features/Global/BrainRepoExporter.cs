@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
@@ -8,8 +9,10 @@ namespace PoPunkouterSoftware.Api;
 /// Export to repo (Results page): copies a brain from the shared brain store into a UNITE consumer repo beside this one
 /// with UNITE's own <c>brains.py fetch &lt;name&gt; --out &lt;repo&gt;/&lt;folder&gt;</c>, which downloads it, re-hashes it and
 /// re-verifies its sidecar. PC only, like Mark Complete: it needs the repos beside this one and the owner's <c>az</c>
-/// sign-in (Storage Blob Data Reader on <c>stpobrains</c>). It only copies files; wiring the brain into the app
-/// (e.g. PoBoxUnreal's <c>agents/registry.json</c>) is done in that repo.
+/// sign-in (Storage Blob Data Reader on <c>stpobrains</c>). When the target keeps a brain index
+/// (<see cref="BrainExportTargets.Target.Index"/>: PoBoxUnreal's <c>agents/registry.json</c>) the brain's entry is added or
+/// updated there too (<see cref="BrainRegistry"/>, keyed by hash, so a second export changes nothing); that file and the
+/// copied folder are the only writes, both inside the target repo. A target without an index is copy-only, and says so.
 /// </summary>
 public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTrainingService local, GlobalDataStore data,
     ILogger<BrainRepoExporter> logger)
@@ -41,7 +44,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
             }
         }
 
-        return [.. data.LoadBrains().Brains.Select(b => new BrainStoreIndex.Entry(b.Name, b.Status, b.PolicySha256))];
+        return [.. data.LoadBrains().Brains.Select(b => new BrainStoreIndex.Entry(b.Name, b.Status, b.PolicySha256, b.App))];
     }
 
     /// <summary>Runs <c>brains.py fetch</c> into the target's brain folder; the tool's own output is returned as is.</summary>
@@ -67,9 +70,42 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
             Ok = ok,
             Mode = "export-to-repo",
             Output = $"In {tools}:\n{command}\n\n{output.Trim()}\n\n" + (ok
-                ? $"Copied into {where} (hash and sidecar checked). This only copies files: wire the brain into {target.Repo} there (for example its agents/registry.json)."
+                ? $"Copied into {where} (hash and sidecar checked). {ListInIndex(brain, target, workspace, Path.Combine(folder, brain.Name))}"
                 : $"Not exported. brains.py fetch needs the Azure CLI signed in with Storage Blob Data Reader on stpobrains (az login)."),
         };
+    }
+
+    /// <summary>Adds or updates the brain's entry in the target's own brain index; the sentence says what happened.</summary>
+    private string ListInIndex(BrainStoreIndex.Entry brain, BrainExportTargets.Target target, string workspace, string brainFolder)
+    {
+        if (target.Index is not { } index)
+            return $"Copy only: {target.NoIndex ?? $"{target.Repo} has no brain index"}; wire the brain in there if it needs it.";
+        var display = $"{target.Repo}/{index}";
+        if (BrainExportTargets.ResolveIndex(workspace, target.Repo) is not { } path || !File.Exists(path))
+            return $"Copy only: {display} does not exist, so no entry was written.";
+
+        try
+        {
+            var onnx = Directory.EnumerateFiles(brainFolder, "*.onnx").Order(StringComparer.Ordinal).FirstOrDefault();
+            if (onnx is null)
+                return $"{display} not changed: no .onnx in {brainFolder}.";
+            var sidecarPath = Path.ChangeExtension(onnx, ".json");
+            var sidecar = File.Exists(sidecarPath) ? JsonNode.Parse(File.ReadAllText(sidecarPath)) as JsonObject : null;
+            var relative = Path.GetRelativePath(Path.Combine(workspace, target.Repo), onnx).Replace('\\', '/');
+            var result = BrainRegistry.Upsert(File.ReadAllText(path), new BrainRegistry.Brain(
+                brain.Name, brain.App.Length > 0 ? brain.App : "UNITE", brain.Status, brain.PolicySha256, relative, sidecar));
+            if (result.Problem is { } problem)
+                return $"{display} not changed: {problem}.";
+            if (result.Json is { } json)
+                File.WriteAllText(path, json);
+            logger.LogInformation("Export to repo {Brain}: {Index} {Outcome}", brain.Name, display, result.Outcome);
+            return $"Listed in {display} ({result.Outcome}).";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            logger.LogWarning(ex, "Could not update {Index}", path);
+            return $"{display} not changed: {ex.Message}";
+        }
     }
 
     public const string NotOnPc = "Export to repo runs on the PC (this app on localhost): it writes into the repos beside this one.";

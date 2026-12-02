@@ -1,15 +1,16 @@
 # Testing — PoPunkouterSoftware
 
-Four projects, one per tier. Counts are real (2026-11-30), not caps: add a test where it buys coverage, but
-prefer widening an existing test's assertions to adding a near-duplicate method (the tiers that had to be
-cut back were full of one-assertion Facts that each re-fetched the same document).
+Four projects, one per tier. Each tier has a **cap** (AGENTS.md): Unit ≤100, Integration ≤50, E2E API ≤25, E2E UI ≤25,
+enforced by `scripts/check-conventions.ps1` (part of `verify.ps1`). Stay under it by widening an existing test's assertions
+rather than adding a near-duplicate method (the tiers that had to be cut back were full of one-assertion Facts that each
+re-fetched the same document). The counts below are a snapshot (2026-12-02), not targets.
 
-| Tier | Project | Tests | Runs in CI | Needs | Without it |
-| --- | --- | --- | --- | --- | --- |
-| Unit | `tests/PoPunkouterSoftware.Unit` | 89 | yes | nothing | — |
-| Integration | `tests/PoPunkouterSoftware.Integration` | 48 | yes | Docker for the Testcontainers Azurite tests | those skip with "Docker is not running…"; the rest run |
-| E2E API | `tests/PoPunkouterSoftware.E2EAPI` | 22 | no | an app at `BASE_URL` (default http://localhost:8000) | every test skips with "No app is answering at …" |
-| E2E UI | `tests/PoPunkouterSoftware.E2EUI` | 21 | no | an app at `BASE_URL` with a stored Azure scan + Playwright Chromium | every test skips with the reason |
+| Tier | Project | Cap | Tests | Runs in CI | Needs | Without it |
+| --- | --- | --- | --- | --- | --- | --- |
+| Unit | `tests/PoPunkouterSoftware.Unit` | 100 | 93 | yes | nothing | — |
+| Integration | `tests/PoPunkouterSoftware.Integration` | 50 | 48 | yes | Docker for the Testcontainers Azurite tests | those skip with "Docker is not running…"; the rest run |
+| E2E API | `tests/PoPunkouterSoftware.E2EAPI` | 25 | 22 | no | an app at `BASE_URL` (default http://localhost:8000) | every test skips with "No app is answering at …" |
+| E2E UI | `tests/PoPunkouterSoftware.E2EUI` | 25 | 21 | no | an app at `BASE_URL` with a stored Azure scan + Playwright Chromium | every test skips with the reason |
 
 ```powershell
 pwsh ./scripts/verify.ps1            # the whole gate: format, ruff, Python, build, conventions, Unit, Integration, E2E

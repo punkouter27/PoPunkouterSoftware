@@ -75,7 +75,7 @@ Two facts that make this work and must not drift:
 1. **One action vector.** The role-vector is 28 wide and the slot map is on the joints, so the
    sim action and the hardware command are the same index space. 26 of 28 roles are populated;
    `toe_l` / `toe_r` are masked because the R1 has no toe joint.
-2. **One physics version per contract.** This contract records MuJoCo **4.0.0** (the URLab/twin
+2. **One physics version per contract.** This contract records MuJoCo **4.1.0** (UNITE v2; the URLab/twin
    pin). The Level 2 walk sandbox trains on mjlab with MuJoCo **3.5.0** — that is a different
    contract, recorded as a `legacy_interfaces` bridge, and its policy must be re-gated against
    this contract before it is considered deployable here.

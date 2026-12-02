@@ -230,6 +230,8 @@
             var results = await Api.GetResultsAsync(ct);
             _results = (results?.Results ?? [])
                 .Where(x => x.Result.RunId.Length > 0 && x.Result.PolicySha256.Length > 0)
+                // a brain built for another UNITE major (R46) does not play in the viewer: no Watch in 3D for it
+                .Where(x => UniteContractMajors.Plays(x.Result.ContractMajor, x.Result.CurrentContractMajor))
                 .GroupBy(x => x.Result.RunId)
                 .ToDictionary(g => g.Key, g => (g.First().BehaviourId, g.First().Result.PolicySha256));
         }

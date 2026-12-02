@@ -244,25 +244,22 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         text.Should().Contain("\"onUnite\"").And.Contain("\"rlRepos\"").And.NotContain("\"on_unite\"");
     }
 
-    private async Task Unite_ListsEveryCreatureFolder()
+    private async Task Unite_ListsTheSixCreatures()
     {
         using var client = SignedIn(app);
 
         var unite = await client.GetFromJsonAsync("/api/global/unite", GlobalJsonContext.Default.GlobalUniteDto);
 
-        unite.Should().NotBeNull();
-        var folders = Directory.GetDirectories(Path.Combine(RepoRoot(), "docs", "unite", "creatures"))
-            .Count(d => File.Exists(Path.Combine(d, "contract.json")));
-        unite!.Creatures.Should().HaveCount(folders, "every UNITE model folder (built-in and imported) is listed");
-        unite.Brains.Should().NotBeEmpty("the brain store index comes along for the 'brains that count' list");
-    }
-
-    private static string RepoRoot()
-    {
+        // Every UNITE model folder (built-in and imported from a rigged mesh) is catalogued, so the count grows with them.
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
             dir = dir.Parent;
-        return dir?.FullName ?? throw new InvalidOperationException("repo root not found");
+        var folders = Directory.GetDirectories(Path.Combine(dir!.FullName, "docs", "unite", "creatures"))
+            .Count(d => File.Exists(Path.Combine(d, "contract.json")));
+
+        unite.Should().NotBeNull();
+        unite!.Creatures.Should().HaveCount(folders);
+        unite.Brains.Should().NotBeEmpty("the brain store index comes along for the 'brains that count' list");
     }
 
     private async Task Queue_ListsTheTrainingJobsWithTheirCrawlCheck()
@@ -461,7 +458,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     public async Task GlobalEndpointsTests_Group03()
     {
         await Step.RunAsync("UniteAdoption_ListsEveryRepoWithCheckEvidenceInCamelCase", () => UniteAdoption_ListsEveryRepoWithCheckEvidenceInCamelCase());
-        await Step.RunAsync("Unite_ListsEveryCreatureFolder", () => Unite_ListsEveryCreatureFolder());
+        await Step.RunAsync("Unite_ListsTheSixCreatures", () => Unite_ListsTheSixCreatures());
         await Step.RunAsync("Queue_ListsTheTrainingJobsWithTheirCrawlCheck", () => Queue_ListsTheTrainingJobsWithTheirCrawlCheck());
         await Step.RunAsync("Home_CarriesFreshnessAttentionTrendAndBenchmarks", () => Home_CarriesFreshnessAttentionTrendAndBenchmarks());
         await Step.RunAsync("Queue_ListsTheCloudJobs", () => Queue_ListsTheCloudJobs());

@@ -63,4 +63,10 @@ public sealed class BehaviourCandidateDto
 
     /// <summary>True when every check that must pass before Complete (U1–U9) passed.</summary>
     public bool MeetsContract { get; set; }
+
+    /// <summary>The UNITE contract major (R46) the brain was built for; null in a snapshot crawled before it was recorded.</summary>
+    public int? ContractMajor { get; set; }
+
+    /// <summary>The major of its model's contract now; the 3D viewer plays the brain only when the two match.</summary>
+    public int? CurrentContractMajor { get; set; }
 }

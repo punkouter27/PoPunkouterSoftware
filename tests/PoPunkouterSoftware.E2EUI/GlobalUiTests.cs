@@ -182,7 +182,7 @@ public class GlobalUiTests : IAsyncLifetime
                     result = new
                     {
                         policySha256 = other, runId = "r1_stand_b", target = "laptop", tier = "release", envSteps = 10_000_000, meetsContract = true,
-                        corners = new Dictionary<string, bool>(), checks = Array.Empty<object>(),
+                        corners = new Dictionary<string, bool>(), checks = Array.Empty<object>(), contractMajor = 1, currentContractMajor = 2,
                     },
                 },
             },
@@ -212,6 +212,9 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(version.GetByRole(AriaRole.Link, new() { Name = "Watch in 3D: r1_walk_v1" }))
             .ToHaveAttributeAsync("href", $"/global/unite/live?behaviour=r1_walk&candidate={sha[..16]}");
         await Assertions.Expect(items.Filter(new() { HasText = "Stand" }).GetByRole(AriaRole.Button, new() { NameRegex = new("^Mark Stand ") })).ToBeVisibleAsync();
+        // A brain built for an older UNITE major (R46) is marked and not offered to the 3D viewer, which would refuse it.
+        await Assertions.Expect(items.Filter(new() { HasText = "Stand" })).ToContainTextAsync("Built for UNITE v1 — retrain to play");
+        await Assertions.Expect(items.Filter(new() { HasText = "Stand" }).GetByRole(AriaRole.Link, new() { NameRegex = new("^Watch in 3D") })).ToHaveCountAsync(0);
         await Assertions.Expect(version.GetByRole(AriaRole.Link, new() { Name = "Export r1_walk_v1 to repos" }))
             .ToHaveAttributeAsync("href", "/global/export?model=unitree_r1_a5&behaviour=r1_walk");
         var resultsOverflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
@@ -223,7 +226,7 @@ public class GlobalUiTests : IAsyncLifetime
         items = page.Locator("li.results-item");
         await Assertions.Expect(items).ToHaveCountAsync(1);
         version = items.Filter(new() { HasText = "Walk" });
-        await Assertions.Expect(page.Locator(".results-foot")).ToContainTextAsync("only copies files");
+        await Assertions.Expect(page.Locator(".results-foot")).ToContainTextAsync("the other repos are copy only");
 
         var export = version.GetByRole(AriaRole.Button, new() { Name = "Export r1_walk_v1 to the chosen repo" });
         await Assertions.Expect(export).ToBeDisabledAsync();
@@ -310,6 +313,14 @@ public class GlobalUiTests : IAsyncLifetime
     private async Task Queue_WithoutTheToken_ListsJobsButOffersNoWayToStartThem(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(Helper.NeedsToken, width, height, isMobile);
+        // "Start on this PC…" follows the server's localTrainingAvailable, not the helper (a dev server on the PC can
+        // really train): pinned to "cannot" so the test means the same on a dev server and on a temp publish.
+        await page.RouteAsync("**/api/global/queue", async route =>
+        {
+            var resp = await route.FetchAsync();
+            var body = (await resp.TextAsync()).Replace("\"localTrainingAvailable\":true", "\"localTrainingAvailable\":false");
+            await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = body });
+        });
         await page.GotoAsync($"{BaseUrl}/global/queue", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
         await Assertions.Expect(page.Locator(".queue-catalog button.queue-add").First).ToBeVisibleAsync(new() { Timeout = 40_000 });

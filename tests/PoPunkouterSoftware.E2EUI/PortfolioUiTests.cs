@@ -118,7 +118,8 @@ public class PortfolioUiTests : IAsyncLifetime
         await Assertions.Expect(page.GetByText("PoPunkouterSoftware").First).ToBeVisibleAsync();
         // Authenticated local tests get the brand plus the three owner links; the settings gear stays removed.
         await Assertions.Expect(page.Locator(".app-topbar a")).ToHaveCountAsync(4);
-        foreach (var href in new[] { "/", "/azure", "/users", "/global" })
+        // Unite opens on Step 1 (/global/discover) and stays lit on every /global page (PoHeader).
+        foreach (var href in new[] { "/", "/azure", "/users", "/global/discover" })
             await Assertions.Expect(page.Locator($".app-topbar a[href='{href}']")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".po-header__email")).ToHaveTextAsync("owner@example.com");
         await Assertions.Expect(page.Locator(".po-header .po-header__settings")).ToHaveCountAsync(0);

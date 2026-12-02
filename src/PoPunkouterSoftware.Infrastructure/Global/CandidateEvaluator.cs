@@ -17,7 +17,8 @@ public static class CandidateEvaluator
     public const int MinEpisodes = 20;
 
     /// <summary>What a creature's contract says the interface is (from <c>creatures/&lt;creature&gt;/contract.json</c>).</summary>
-    public sealed record ContractFacts(string InterfaceSha256, int NObs, int NAction, int EnvelopeVersion);
+    /// <param name="ContractMajor">The contract's <c>contract_version</c> (R46); 1 when it has none.</param>
+    public sealed record ContractFacts(string InterfaceSha256, int NObs, int NAction, int EnvelopeVersion, int ContractMajor = 1);
 
     /// <summary>Reads the facts the checks need from a creature's contract.json; null when it is not one.</summary>
     public static ContractFacts? ReadContract(string? contractJson, int envelopeVersion = 2)
@@ -26,7 +27,8 @@ public static class CandidateEvaluator
         var sha = c?["hashes"]?["interface_sha256"]?.GetValue<string>();
         var nObs = c?["observation"]?["n_obs"]?.GetValue<int>();
         var nAct = c?["action"]?["n_action"]?.GetValue<int>();
-        return sha is null || nObs is null || nAct is null ? null : new ContractFacts(sha, nObs.Value, nAct.Value, envelopeVersion);
+        var major = c?["contract_version"] is JsonValue mv && mv.TryGetValue<int>(out var m) ? m : 1;
+        return sha is null || nObs is null || nAct is null ? null : new ContractFacts(sha, nObs.Value, nAct.Value, envelopeVersion, major);
     }
 
     /// <summary>
@@ -95,6 +97,8 @@ public static class CandidateEvaluator
             Corners = corners,
             Checks = checks,
             MeetsContract = checks.All(c => c.State != ContractChecks.Fail),
+            ContractMajor = UniteContractMajors.FromSidecar(Int(sc, "contract_version"), Str(sc, "mujoco")),
+            CurrentContractMajor = contract.ContractMajor,
         };
     }
 

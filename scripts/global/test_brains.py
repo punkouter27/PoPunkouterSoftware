@@ -16,6 +16,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import build_brains as bb  # noqa: E402
+import build_global_data as bgd  # noqa: E402
 import local_helper as lh  # noqa: E402
 
 SHA_A = "a" * 64
@@ -212,6 +213,24 @@ class BrainFetchTests(Workspace):
             reply = self.fetch(SHA_A, "PoTarget", dry=False)
         self.assertFalse(reply["ok"])
         self.assertFalse((self.ws / "PoTarget" / "unite_brains" / "stand_dev").exists())
+
+
+class ContractMajorTest(unittest.TestCase):
+    """R46: which UNITE major a brain was built for, so the pages can say "retrain to play" for an older one."""
+
+    CONTRACT = {"contract_version": 2, "hashes": {"physics_sha256": "ab" * 32}}
+
+    def test_sidecar_wins_then_its_mujoco_pin(self):
+        self.assertEqual(bgd.brain_contract_major({"contract_version": 2, "mujoco": "4.0.0"}), 2)
+        self.assertEqual(bgd.brain_contract_major({"mujoco": "4.0.0"}, contract=self.CONTRACT), 1)
+        self.assertEqual(bgd.brain_contract_major({"mujoco": "4.1.0"}), 2)
+        self.assertEqual(bgd.brain_contract_major({}), 1)
+
+    def test_without_a_sidecar_the_store_entry_decides(self):
+        self.assertEqual(bgd.brain_contract_major(None, {"contract_version": 2}), 2)
+        self.assertEqual(bgd.brain_contract_major(None, {"physics_sha256_16": "ab" * 8}, self.CONTRACT), 2)
+        self.assertEqual(bgd.brain_contract_major(None, {"physics_sha256_16": "cd" * 8}, self.CONTRACT), 1)
+        self.assertEqual(bgd.brain_contract_major(None, None, None), 1)
 
 
 if __name__ == "__main__":

@@ -5,10 +5,14 @@
                                                 [--no-accept] [--cool-temp 80] [--dry-run]
     python scripts/global/unite_pipeline.py status [<run>]
 
-The job (scripts/global/unite_pipelines.json) names a repo's own UNITE trainer. The driver runs it in that repo with
-the repo's own Python, in chunks: train to N iterations (the trainer itself exports, runs the certified 10-corner eval
+The job (scripts/global/unite_pipelines.json) names the trainer: for UNITE that is docs/unite/tools/unite_train.py in
+this repo (RULES.md, AGENTS.md: UNITE trains only here); "repo": "PoPunkouterSoftware" means this checkout. The driver
+runs it with the job's Python, in chunks: train a chunk (the trainer itself exports, runs the certified 10-corner eval
 and writes the sidecar at the end of every invocation), read eval.json and the sidecar, keep the best chunk under
-<out>/chunks/it<N>/, then resume for the next chunk. It stops on the first of:
+<out>/chunks/it<N>/, then resume for the next chunk. A job's "iters_mode" says what --iters means: "target" (default,
+the cumulative iteration to train to, resumed with the bare "resume_flag") or "chunk" (this chunk's length, resumed
+with "resume" args such as ["--resume-from", "{out}/latest.pt"], a warm start from the previous chunk's export).
+It stops on the first of:
 
   * portable   - the sidecar says portable: true (all 10 corners passed at release tier, R41);
   * plateau    - `patience` chunks in a row did not beat the best corner count / total falls;
@@ -193,8 +197,26 @@ def snapshot(out: Path, files: dict, it: int) -> Path:
     return dest
 
 
+def repo_dir(job: dict) -> Path:
+    """The job's repo: this checkout for PoPunkouterSoftware (whatever its folder is called), else a sibling."""
+    return REPO if job["repo"] == "PoPunkouterSoftware" else WORKSPACE / job["repo"]
+
+
+def train_argv(job: dict, py: Path, run: str, it: int, target: int) -> list:
+    """The trainer command for the chunk from iteration `it` to `target`."""
+    out_rel = job["out"].format(run=run)
+    chunk = job.get("iters_mode", "target") == "chunk"
+    argv = [py, *job["train"], job["out_flag"], out_rel, job["iters_flag"], str(target - it if chunk else target)]
+    if it > 0:
+        if "resume" in job:
+            argv += [str(x).format(out=out_rel, run=run) for x in job["resume"]]
+        else:
+            argv.append(job["resume_flag"])
+    return argv
+
+
 def pipeline(job: dict, run: str, a) -> int:
-    repo = WORKSPACE / job["repo"]
+    repo = repo_dir(job)
     cwd = repo / job.get("cwd", ".")
     out = repo / job["out"].format(run=run)
     files = job["files"]
@@ -226,10 +248,7 @@ def pipeline(job: dict, run: str, a) -> int:
         if job.get("device") == "gpu":
             wait_cool(a.cool_temp)
         st.save(state="training", target=target)
-        argv = [py, *job["train"], job["out_flag"], job["out"].format(run=run), job["iters_flag"], str(target)]
-        if it > 0:
-            argv.append(job["resume_flag"])
-        rc = run_cmd(argv, cwd, log)
+        rc = run_cmd(train_argv(job, py, run, it, target), cwd, log)
         if rc != 0:
             st.save(state="failed", error=f"trainer exited {rc} at chunk to {target}")
             notify(f"UNITE {run} failed", f"trainer exited {rc}; log {log}")

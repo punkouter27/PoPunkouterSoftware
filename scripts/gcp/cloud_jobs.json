@@ -124,7 +124,7 @@
         "docs/unite/cloud_runs",
         "scripts/gcp/runs"
       ],
-      "notes": "The cross-app UNITE test (stand on the R1): UNITE reference trainer docs/unite/tools/unite_train.py on CPU (PoRobotTrain unite trainer is CUDA/MuJoCo Warp only). 4 seeds in parallel, one core each (~475 env steps/s): 4900 iters x 16 envs x 128 steps = 10.04M steps each (release tier), then the 10-corner eval, card and sidecar. Versions match PoRobotTrain .venv-train (mujoco 4.0.0 = the contract pin). Pull, then load the passing seed unchanged in PoBoxUnreal and PoRobotTrain."
+      "notes": "The cross-app UNITE test (stand on the R1): UNITE reference trainer docs/unite/tools/unite_train.py on CPU (PoRobotTrain unite trainer is CUDA/MuJoCo Warp only). 4 seeds in parallel, one core each (~475 env steps/s): 4900 iters x 16 envs x 128 steps = 10.04M steps each (release tier), then the 10-corner eval, card and sidecar. mujoco 4.1.0 = the UNITE v2 contract pin (RULES.md R46). Pull, then load the passing seed unchanged in PoBoxUnreal and PoRobotTrain."
     },
     {
       "id": "bball_queue",

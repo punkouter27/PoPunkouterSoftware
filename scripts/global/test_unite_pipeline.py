@@ -57,6 +57,11 @@ class ConfigurationTest(unittest.TestCase):
         for job_id in ("r1_stand", "r1_stand_hard"):
             job = up.load_jobs()[job_id]
             self.assertIn((up.WORKSPACE / job["repo"] / job["python"]).resolve(), required)
+            # UNITE trains only with this repo's reference trainer (RULES.md, AGENTS.md), never an app's own.
+            self.assertEqual(job["repo"], "PoPunkouterSoftware")
+            self.assertIn("docs/unite/tools/unite_train.py", job["train"])
+            self.assertTrue((up.REPO / "docs" / "unite" / "tools" / "unite_train.py").is_file())
+            self.assertEqual(up.repo_dir(job), up.REPO)
 
 
 class PipelineTest(unittest.TestCase):
@@ -120,6 +125,15 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual((rc, st["state"]), (0, "portable"))
         self.assertEqual([c["iter"] for c in st["chunks"]], [250])
         self.assertIn("--resume", (out / "args.log").read_text())
+
+    def test_chunk_mode_passes_the_chunk_length_and_warm_starts(self):
+        self.job.pop("resume_flag")
+        self.job.update(iters_mode="chunk", resume=["--resume-from", "{out}/latest.pt"])
+        rc, st = self.run_with({"100": 7, "50": 10, "default": 0})  # the fake keys on --iters
+        self.assertEqual((rc, st["state"]), (0, "portable"))
+        calls = (self.repo / "runs" / "r1" / "args.log").read_text().splitlines()
+        self.assertEqual(calls[0].split()[-2:], ["--iters", "100"])
+        self.assertIn("--iters 50 --resume-from runs/r1/latest.pt", calls[1])
 
     def test_budget_stops_at_max_iters(self):
         self.job["patience"] = 99

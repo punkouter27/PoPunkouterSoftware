@@ -8,8 +8,9 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// </summary>
 public static class BrainStoreIndex
 {
-    /// <summary>One index entry: its name, tier (<c>dev</c>, <c>release</c>, <c>robot</c>, <c>legacy</c>…) and hash.</summary>
-    public sealed record Entry(string Name, string Status, string PolicySha256);
+    /// <summary>One index entry: its name, tier (<c>dev</c>, <c>release</c>, <c>robot</c>, <c>legacy</c>…), hash and the repo
+    /// (or <c>UNITE</c>) that trained it.</summary>
+    public sealed record Entry(string Name, string Status, string PolicySha256, string App = "");
 
     /// <summary>The entries of a <c>brains.json</c> index (<c>{"brains": [{"name", "status", "policy_sha256"}, …]}</c>).</summary>
     public static List<Entry> Parse(string json)
@@ -22,7 +23,7 @@ public static class BrainStoreIndex
         static string Text(JsonElement e, string name) =>
             e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
 
-        return [.. brains.EnumerateArray().Select(b => new Entry(Text(b, "name"), Text(b, "status"), Text(b, "policy_sha256")))
+        return [.. brains.EnumerateArray().Select(b => new Entry(Text(b, "name"), Text(b, "status"), Text(b, "policy_sha256"), Text(b, "app")))
             .Where(b => b.Name.Length > 0)];
     }
 
