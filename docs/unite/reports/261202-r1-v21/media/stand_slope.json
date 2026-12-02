@@ -1,0 +1,18 @@
+{
+ "label": "Stand v2.1 (seed 1, 8/10)",
+ "corner": "slope",
+ "skill": "stand",
+ "cmd": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "fell_at_s": 1.08,
+ "events": [
+  {
+   "t": 1.08,
+   "event": "fell"
+  }
+ ],
+ "moved_m": 0.772
+}

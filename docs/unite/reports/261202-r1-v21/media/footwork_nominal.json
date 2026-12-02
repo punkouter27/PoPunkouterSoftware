@@ -1,0 +1,13 @@
+{
+ "label": "Footwork v2.1 (seed 0, 7/10)",
+ "corner": "nominal",
+ "skill": "footwork",
+ "cmd": [
+  0.2,
+  0.15,
+  0.4
+ ],
+ "fell_at_s": null,
+ "events": [],
+ "moved_m": 0.041
+}

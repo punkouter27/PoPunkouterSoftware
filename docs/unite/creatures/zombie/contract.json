@@ -1,14 +1,14 @@
 {
-  "contract_version": 2,
+  "contract_version": 3,
   "name": "zombie",
   "creature": "zombie",
   "kind": "humanoid",
   "notes": "Imported by tools/unite_import.py from the rigged mesh PoOlympic/SourceArt/test_ZOMBIE_RiggedAccurig.fbx (generic convention, humanoid). Generated physics, not measured: collision capsules/boxes fitted to the skin, masses from volume scaled to 25.3 kg, joint ranges from a human range-of-motion table, servo gains from the load each joint carries. Home = the rig's bind pose. skin.glb is the input mesh re-bound to one bone per body (R47).",
   "generated": {
     "tool": "pocontract",
-    "tool_version": "0.2.0",
+    "tool_version": "0.3.0",
     "source": "PoPunkouterSoftware/docs/unite/creatures/zombie/import/source.xml",
-    "written_at": "2026-12-01T23:22:41Z",
+    "written_at": "2026-12-02T15:11:34Z",
     "source_sha256": "a4cdd878e6b44a7f6d90d2dc58c948d95b7f95020fde6ee81f88331bffba6092"
   },
   "physics": {
@@ -2187,6 +2187,7 @@
     }
   },
   "roles": {
+    "archetype": "humanoid",
     "canonical_order": [
       "hip_pitch_l",
       "hip_roll_l",
@@ -2344,10 +2345,21 @@
     ],
     "soft_limit_factor": 0.9
   },
+  "locomotion": {
+    "profile": "upright_legged",
+    "default_skill": "stand",
+    "body_mass_kg": 25.255226,
+    "body_scale_m": 0.531649,
+    "termination": {
+      "fall_height_frac": 0.55,
+      "fall_upright_min": 0.3,
+      "timeout_is_truncation": true
+    }
+  },
   "hashes": {
     "morphology_sha256": "9da9e17100a51125d078d3692f97b61975476bc885d0ecc2c6d97598d32d5c03",
-    "interface_sha256": "94377ebae772ff6ce29d36bfbd90a71c86ffaba5cbc88a2639ac0bf3332650e9",
+    "interface_sha256": "7473551f7baef194e94207b956aab6102b61070b0b213170fbe28f71add32036",
     "physics_sha256": "04910ad7bdb703e54af793cc61def6275c23f15a83b4cc36fd47ef6b506b694e",
-    "interface_sha256_16": "94377ebae772ff6c"
+    "interface_sha256_16": "7473551f7baef194"
   }
 }

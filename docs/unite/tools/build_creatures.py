@@ -89,9 +89,7 @@ REGISTRY = {
         scene_source=RACE / "go2" / "scene_porace.xml",
         kind="quadruped", root_body="base",
         label="PoRaceUnreal/data/assets/go2/go2_porace.xml",
-        notes="Unitree Go2 quadruped. Legs map positionally into the humanoid limb block "
-              "(hip->hip_pitch, thigh->hip_roll, calf->hip_yaw) because a quadruped has no humanoid roles; "
-              "the mask and morphology one-hot tell a shared brain what it is driving.",
+        notes="Unitree Go2 quadruped using the native UNITE v3 quadruped archetype socket (12 DoF, 67 obs / 12 act).",
     ),
     "matthew": dict(
         source=RACE / "matt" / "matt_porace.xml", kind="humanoid", root_body="pelvis",
@@ -122,6 +120,14 @@ REGISTRY = {
         notes="The basketball mannequin. Source uses compiler angle=degree; every angle is converted to "
               "radians here so one unit system holds across the family (a host's <compiler> wins over an "
               "included file's, so mixed units would silently corrupt the model).",
+    ),
+    "worm": dict(
+        source=L.UNITE / "sources" / "worm.xml",
+        kind="worm", root_body="seg0",
+        label="PoPunkouterSoftware/docs/unite/sources/worm.xml",
+        notes="UNITE v3 limbless crawler starter creature: 5 capsule segments, 8 pitch/yaw DoF on the native "
+              "worm archetype socket (67 obs / 12 act), trained with the limbless_crawler profile (no fall-height "
+              "termination, body-relative payload scaling).",
     ),
 }
 
@@ -577,11 +583,12 @@ def index_text(contracts):
     for cid in sorted(contracts):
         c = contracts[cid]
         mapped = sum(c["roles"]["mask"])
+        total_roles = len(c["roles"]["canonical_order"])
         hw = "**yes**" if "hardware" in c else "no"
         src = c["generated"]["source"]
         lines.append(
             f"| [{cid}](./{cid}/creature.xml) | {c['kind']} | {len(c['morphology']['joints'])} | "
-            f"{mapped}/{L.N_ROLES} | {c['observation']['n_obs']} | {c['action']['n_action']} | {hw} | `{src}` |"
+            f"{mapped}/{total_roles} | {c['observation']['n_obs']} | {c['action']['n_action']} | {hw} | `{src}` |"
         )
     lines += [
         "",
@@ -617,12 +624,12 @@ def index_text(contracts):
         "- Unity cannot read `<include>` at all; give it `creature.xml` directly (it is already flat).",
         "- URLab drops the included `<option>` block; reapply `contract.json` -> `physics.option` at bind time.",
         "",
-        "## The universal agent interface",
+        "## Per-archetype agent interfaces (UNITE v3)",
         "",
-        "Every creature here answers the same 131-float observation and takes the same 28-float action",
-        "(`contract.observation` / `contract.action`). `tools/role_obs.py` is the reference builder and",
-        "writes `golden_role_obs.npz` beside each contract: 100 random states with the inputs and the",
-        "expected vector. `tools/role_env.py` steps any creature through that interface.",
+        "Each creature uses its archetype's role socket (`humanoid`: 131/28, `quadruped`: 67/12, `worm`: 67/12, "
+        "`arachnid`: 115/24, `free`: native DoF; declared in `contract.roles.archetype`). `tools/role_obs.py` is "
+        "the reference builder and writes `golden_role_obs.npz` beside each contract: 100 random states with the "
+        "inputs and the expected vector. `tools/role_env.py` steps any creature through its contract interface.",
         "",
         "Each runtime reimplements the builder and proves itself against the golden — the C++ twin, the",
         "web twin, a Unity plugin. Two independent implementations agreeing to 1e-5 is evidence; one",
@@ -657,7 +664,7 @@ def page_text(contracts):
             str(len(c["morphology"]["joints"])),
             str(len(c["morphology"]["actuators"])),
             str(int(m.nsensor)),
-            f"{sum(c['roles']['mask'])}/{L.N_ROLES}",
+            f"{sum(c['roles']['mask'])}/{len(c['roles']['canonical_order'])}",
             f"{c['observation']['n_obs']}/{c['action']['n_action']}",
             f"<span class={'hw' if hw == 'yes' else 'k'}>{hw}</span>",
             f"<code>{h}</code>",
@@ -727,7 +734,8 @@ def _generated_files(spec):
 
 
 def _summary(c):
-    return (f"joints={len(c['morphology']['joints']):2d} roles={sum(c['roles']['mask']):2d}/{L.N_ROLES} "
+    return (f"joints={len(c['morphology']['joints']):2d} "
+            f"roles={sum(c['roles']['mask']):2d}/{len(c['roles']['canonical_order'])} "
             f"n_obs={c['observation']['n_obs']} n_action={c['action']['n_action']}")
 
 

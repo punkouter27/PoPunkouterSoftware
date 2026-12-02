@@ -1,14 +1,14 @@
 {
-  "contract_version": 2,
+  "contract_version": 3,
   "name": "go2",
   "creature": "go2",
   "kind": "quadruped",
-  "notes": "Unitree Go2 quadruped. Legs map positionally into the humanoid limb block (hip->hip_pitch, thigh->hip_roll, calf->hip_yaw) because a quadruped has no humanoid roles; the mask and morphology one-hot tell a shared brain what it is driving.",
+  "notes": "Unitree Go2 quadruped using the native UNITE v3 quadruped archetype socket (12 DoF, 67 obs / 12 act).",
   "generated": {
     "tool": "pocontract",
-    "tool_version": "0.2.0",
+    "tool_version": "0.3.0",
     "source": "PoRaceUnreal/data/assets/go2/go2_porace.xml",
-    "written_at": "2026-12-01T21:04:50Z",
+    "written_at": "2026-12-02T15:11:33Z",
     "source_sha256": "55c57847f7ad9f042b7d0f8f460e22caa2b7e8ec6f3dada1ee86d4fa522612f7"
   },
   "physics": {
@@ -78,7 +78,7 @@
     "joints": [
       {
         "name": "FL_hip_joint",
-        "role": "hip_pitch_l",
+        "role": "fl_hip",
         "parent": "FL_hip",
         "axis": [
           1.0,
@@ -101,7 +101,7 @@
       },
       {
         "name": "FL_thigh_joint",
-        "role": "hip_roll_l",
+        "role": "fl_thigh",
         "parent": "FL_thigh",
         "axis": [
           0.0,
@@ -124,7 +124,7 @@
       },
       {
         "name": "FL_calf_joint",
-        "role": "hip_yaw_l",
+        "role": "fl_calf",
         "parent": "FL_calf",
         "axis": [
           0.0,
@@ -147,7 +147,7 @@
       },
       {
         "name": "FR_hip_joint",
-        "role": "hip_pitch_r",
+        "role": "fr_hip",
         "parent": "FR_hip",
         "axis": [
           1.0,
@@ -170,7 +170,7 @@
       },
       {
         "name": "FR_thigh_joint",
-        "role": "hip_roll_r",
+        "role": "fr_thigh",
         "parent": "FR_thigh",
         "axis": [
           0.0,
@@ -193,7 +193,7 @@
       },
       {
         "name": "FR_calf_joint",
-        "role": "hip_yaw_r",
+        "role": "fr_calf",
         "parent": "FR_calf",
         "axis": [
           0.0,
@@ -216,7 +216,7 @@
       },
       {
         "name": "RL_hip_joint",
-        "role": "knee_l",
+        "role": "rl_hip",
         "parent": "RL_hip",
         "axis": [
           1.0,
@@ -239,7 +239,7 @@
       },
       {
         "name": "RL_thigh_joint",
-        "role": "ankle_pitch_l",
+        "role": "rl_thigh",
         "parent": "RL_thigh",
         "axis": [
           0.0,
@@ -262,7 +262,7 @@
       },
       {
         "name": "RL_calf_joint",
-        "role": "ankle_roll_l",
+        "role": "rl_calf",
         "parent": "RL_calf",
         "axis": [
           0.0,
@@ -285,7 +285,7 @@
       },
       {
         "name": "RR_hip_joint",
-        "role": "knee_r",
+        "role": "rr_hip",
         "parent": "RR_hip",
         "axis": [
           1.0,
@@ -308,7 +308,7 @@
       },
       {
         "name": "RR_thigh_joint",
-        "role": "ankle_pitch_r",
+        "role": "rr_thigh",
         "parent": "RR_thigh",
         "axis": [
           0.0,
@@ -331,7 +331,7 @@
       },
       {
         "name": "RR_calf_joint",
-        "role": "ankle_roll_r",
+        "role": "rr_calf",
         "parent": "RR_calf",
         "axis": [
           0.0,
@@ -1146,35 +1146,20 @@
     }
   },
   "roles": {
+    "archetype": "quadruped",
     "canonical_order": [
-      "hip_pitch_l",
-      "hip_roll_l",
-      "hip_yaw_l",
-      "knee_l",
-      "ankle_pitch_l",
-      "ankle_roll_l",
-      "toe_l",
-      "hip_pitch_r",
-      "hip_roll_r",
-      "hip_yaw_r",
-      "knee_r",
-      "ankle_pitch_r",
-      "ankle_roll_r",
-      "toe_r",
-      "waist_roll",
-      "waist_yaw",
-      "shoulder_pitch_l",
-      "shoulder_roll_l",
-      "shoulder_yaw_l",
-      "elbow_l",
-      "wrist_l",
-      "shoulder_pitch_r",
-      "shoulder_roll_r",
-      "shoulder_yaw_r",
-      "elbow_r",
-      "wrist_r",
-      "head_pitch",
-      "head_yaw"
+      "fl_hip",
+      "fl_thigh",
+      "fl_calf",
+      "fr_hip",
+      "fr_thigh",
+      "fr_calf",
+      "rl_hip",
+      "rl_thigh",
+      "rl_calf",
+      "rr_hip",
+      "rr_thigh",
+      "rr_calf"
     ],
     "mask": [
       1,
@@ -1183,64 +1168,48 @@
       1,
       1,
       1,
-      0,
       1,
       1,
       1,
       1,
       1,
-      1,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
+      1
     ],
     "morphology_id": 1,
     "morphology_onehot_size": 8,
     "held_outside_brain": []
   },
   "observation": {
-    "n_obs": 131,
+    "n_obs": 67,
     "order": "roles",
     "slots": [
       {
         "name": "joint_pos_rel",
         "start": 0,
-        "size": 28,
+        "size": 12,
         "scale": 1.0,
         "frame": "pelvis",
         "rule": "q - default, role order, 0 for masked roles"
       },
       {
         "name": "joint_vel",
-        "start": 28,
-        "size": 28,
+        "start": 12,
+        "size": 12,
         "scale": 0.1,
         "frame": "pelvis",
         "rule": "qd, role order, 0 for masked roles"
       },
       {
         "name": "prev_action",
-        "start": 56,
-        "size": 28,
+        "start": 24,
+        "size": 12,
         "scale": 1.0,
         "frame": "none",
         "rule": "raw policy output, role order, 0 after reset"
       },
       {
         "name": "base_ang_vel",
-        "start": 84,
+        "start": 36,
         "size": 3,
         "scale": 0.25,
         "frame": "pelvis",
@@ -1248,7 +1217,7 @@
       },
       {
         "name": "projected_gravity",
-        "start": 87,
+        "start": 39,
         "size": 3,
         "scale": 1.0,
         "frame": "pelvis",
@@ -1256,7 +1225,7 @@
       },
       {
         "name": "velocity_commands",
-        "start": 90,
+        "start": 42,
         "size": 3,
         "scale": 1.0,
         "frame": "heading",
@@ -1264,7 +1233,7 @@
       },
       {
         "name": "gait_phase",
-        "start": 93,
+        "start": 45,
         "size": 2,
         "scale": 1.0,
         "frame": "none",
@@ -1272,15 +1241,15 @@
       },
       {
         "name": "role_mask",
-        "start": 95,
-        "size": 28,
+        "start": 47,
+        "size": 12,
         "scale": 1.0,
         "frame": "none",
         "rule": "1 where this creature has the role, 0 where padded"
       },
       {
         "name": "morphology_onehot",
-        "start": 123,
+        "start": 59,
         "size": 8,
         "scale": 1.0,
         "frame": "none",
@@ -1293,7 +1262,7 @@
     }
   },
   "action": {
-    "n_action": 28,
+    "n_action": 12,
     "rule": "ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); masked roles are PD-held at default",
     "clip": [
       -5.0,
@@ -1301,10 +1270,21 @@
     ],
     "soft_limit_factor": 0.9
   },
+  "locomotion": {
+    "profile": "upright_legged",
+    "default_skill": "stand",
+    "body_mass_kg": 15.206408,
+    "body_scale_m": 0.27,
+    "termination": {
+      "fall_height_frac": 0.55,
+      "fall_upright_min": 0.3,
+      "timeout_is_truncation": true
+    }
+  },
   "hashes": {
-    "morphology_sha256": "a0a6c46d0be178ede7946d0469ef83f6e63b72eae8c19d0caa9e438de488e431",
-    "interface_sha256": "94377ebae772ff6ce29d36bfbd90a71c86ffaba5cbc88a2639ac0bf3332650e9",
+    "morphology_sha256": "bfdd45b8ef0983d462a859f103a484d12a53e595552bc0e130046af0631bf26b",
+    "interface_sha256": "50f0059abb582713c7ca99eb83e571dfc8c40dc09419eda948abd462e6778d5a",
     "physics_sha256": "a18d3fa7b7ef235dd2695de370c003874f263db5a06ed260497554a1a05f2cb3",
-    "interface_sha256_16": "94377ebae772ff6c"
+    "interface_sha256_16": "50f0059abb582713"
   }
 }

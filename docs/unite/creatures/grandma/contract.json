@@ -1,14 +1,14 @@
 {
-  "contract_version": 2,
+  "contract_version": 3,
   "name": "grandma",
   "creature": "grandma",
   "kind": "humanoid",
   "notes": "Derived from PoRaceUnreal/data/assets/grandma/grandma_porace.xml by PoBasketball's sim/tools/build_grandma_unite.py (2026-11-30): level soles, a balanced home pose (CoM 5.3 cm ahead of the ankles, was 13.5) and ankle kp 50 -> 100, so ankle authority is 3.8x the static need (was 0.8x: no brain could stand her). PoRaceUnreal's own file and legacy brains are untouched.",
   "generated": {
     "tool": "pocontract",
-    "tool_version": "0.2.0",
+    "tool_version": "0.3.0",
     "source": "PoBasketball/sim/assets/grandma_unite.xml",
-    "written_at": "2026-12-01T21:04:50Z",
+    "written_at": "2026-12-02T15:11:33Z",
     "source_sha256": "580cf575bcefc972c8436fd12064e4c534a0062c897a98b2baedda5590e5860a"
   },
   "physics": {
@@ -2626,6 +2626,7 @@
     }
   },
   "roles": {
+    "archetype": "humanoid",
     "canonical_order": [
       "hip_pitch_l",
       "hip_roll_l",
@@ -2787,10 +2788,21 @@
     ],
     "soft_limit_factor": 0.9
   },
+  "locomotion": {
+    "profile": "upright_legged",
+    "default_skill": "stand",
+    "body_mass_kg": 73.6,
+    "body_scale_m": 0.786472,
+    "termination": {
+      "fall_height_frac": 0.55,
+      "fall_upright_min": 0.3,
+      "timeout_is_truncation": true
+    }
+  },
   "hashes": {
     "morphology_sha256": "852422c1a012661cf63d6443df99f2613e0268b26754fa50bc331c147e4a339e",
-    "interface_sha256": "94377ebae772ff6ce29d36bfbd90a71c86ffaba5cbc88a2639ac0bf3332650e9",
+    "interface_sha256": "7473551f7baef194e94207b956aab6102b61070b0b213170fbe28f71add32036",
     "physics_sha256": "f6442060231cdb2a0357c1accbc743593da7837037fdbaccf65a0c980a352e7f",
-    "interface_sha256_16": "94377ebae772ff6c"
+    "interface_sha256_16": "7473551f7baef194"
   }
 }

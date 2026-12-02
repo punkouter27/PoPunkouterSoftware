@@ -1,16 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://poshared.invalid/schemas/pocontract-1.json",
-  "title": "PoContract v1 - one creature + interface + timing contract for every runtime",
-  "description": "Merges PoBasketball shared/obs_spec.json + shared/humanoid_spec.json, PoRaceUnreal <creature>_fingerprint.json, PoSlapUnreal tools/constants.py, and PoRobotTrain r1_joint_map.yaml + deploy.yaml into one dialect. Every runtime (MuJoCo trainer, URLab/Unreal, Unity, browser WASM, physical robot) is a CONSUMER of this file and never a definer.",
+  "$id": "https://poshared.invalid/schemas/pocontract-3.json",
+  "title": "PoContract v3 - multi-archetype creature + interface + timing contract for every runtime",
+  "description": "UNITE v3 contract supporting humanoid, quadruped, arachnid, worm, and free creatures with per-archetype role sockets and body-relative real-Earth envelopes. Every runtime (MuJoCo trainer, Warp GPU, URLab/Unreal, browser WASM, physical robot) is a CONSUMER of this file and never a definer.",
   "type": "object",
-  "required": ["contract_version", "name", "creature", "physics", "morphology", "observation", "action", "roles", "hashes"],
+  "required": ["contract_version", "name", "creature", "physics", "morphology", "roles", "observation", "action", "locomotion", "hashes"],
   "additionalProperties": false,
   "properties": {
-    "contract_version": { "const": 2 },
+    "contract_version": { "const": 3 },
     "name": { "type": "string", "pattern": "^[a-z0-9_]+$" },
-    "creature": { "type": "string", "description": "e.g. unitree_r1_a5, humanoid_matt, humanoid_bball, go2, stroller" },
-    "kind": { "enum": ["humanoid", "quadruped", "wheeled", "free"] },
+    "creature": { "type": "string", "description": "e.g. unitree_r1_a5, go2, worm, spider" },
+    "kind": { "enum": ["humanoid", "quadruped", "arachnid", "worm", "wheeled", "free"] },
     "notes": { "type": "string" },
     "generated": {
       "type": "object",
@@ -100,9 +100,10 @@
     },
     "roles": {
       "type": "object",
-      "description": "CANONICAL role order. Morphology-independent. This is what makes one brain run on many creatures: the policy sees roles, the adapter maps roles to joints, missing roles are zero-filled and masked.",
-      "required": ["canonical_order", "mask"],
+      "description": "Archetype role socket order. Each body archetype (humanoid, quadruped, arachnid, worm, free) defines its own pinned role order; missing roles are zero-filled and masked.",
+      "required": ["archetype", "canonical_order", "mask"],
       "properties": {
+        "archetype": { "type": "string", "enum": ["humanoid", "quadruped", "arachnid", "worm", "free"] },
         "canonical_order": { "type": "array", "items": { "type": "string" } },
         "mask": { "type": "array", "items": { "type": "integer", "enum": [0, 1] }, "description": "1 = this creature has the role, 0 = padded" },
         "morphology_id": { "type": "integer", "description": "One-hot index fed to the policy so it can condition on the body it drives" },
@@ -156,6 +157,26 @@
         "held_joints": { "type": "array", "items": { "type": "string" } },
         "passive_joints": { "type": "array", "items": { "type": "string" } },
         "passive_kd": { "type": "number" }
+      }
+    },
+    "locomotion": {
+      "type": "object",
+      "required": ["profile", "default_skill", "body_mass_kg", "body_scale_m", "termination"],
+      "description": "Per-archetype locomotion, termination, and body-scaling profile used by trainer, evaluator, and live player.",
+      "properties": {
+        "profile": { "enum": ["upright_legged", "limbless_crawler"] },
+        "default_skill": { "type": "string" },
+        "body_mass_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "body_scale_m": { "type": "number", "exclusiveMinimum": 0 },
+        "termination": {
+          "type": "object",
+          "required": ["fall_height_frac", "fall_upright_min", "timeout_is_truncation"],
+          "properties": {
+            "fall_height_frac": { "type": "number", "minimum": 0 },
+            "fall_upright_min": { "type": "number", "minimum": 0 },
+            "timeout_is_truncation": { "type": "boolean" }
+          }
+        }
       }
     },
     "commands": {

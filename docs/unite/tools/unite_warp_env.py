@@ -170,9 +170,15 @@ class WarpEnvPool:
             mujoco.mj_resetDataKeyframe(m, d0, 0)
         mujoco.mj_forward(m, d0)
         self.home_z = float(d0.qpos[2])
-        term = self.env_def["env"]["termination"]
+        loco = self.c.get("locomotion") or {}
+        term = loco.get("termination") or self.env_def["env"]["termination"]
+        prof = loco.get("profile", "upright_legged")
         self.fall_h = float(term["fall_height_frac"]) * self.home_z
         self.fall_gz = float(term["fall_upright_min"])
+        self.upright_scale = float(
+            self.env_def["env"].get("profiles", {}).get(prof, {}).get("upright_reward_scale", 1.0)
+        )
+        self.total_mass = float(np.sum(self.base_mass[1:])) if len(self.base_mass) > 1 else 1.0
 
         f64 = lambda x: torch.as_tensor(np.asarray(x, dtype=np.float64), device=dev)  # noqa: E731
         i64 = lambda x: torch.as_tensor(np.asarray(x, dtype=np.int64), device=dev)  # noqa: E731
@@ -343,8 +349,12 @@ class WarpEnvPool:
         if dr_scale > 0.0:
             fric[:, :, 0] = two_sided("floor_friction", 0.8)[:, None].to(fric.dtype)
             mass = mass * two_sided("body_mass_scale", 1.0)[:, None].to(mass.dtype)
-            payload = two_sided("base_payload_kg", 0.0)
-            mass[:, 1] = torch.clamp(mass[:, 1].double() + payload, min=0.5).to(mass.dtype)
+            if "base_payload_mass_frac" in dr:
+                payload = two_sided("base_payload_mass_frac", 0.0) * self.total_mass
+            else:
+                payload = two_sided("base_payload_kg", 0.0)
+            min_root_mass = max(0.05 * float(self.base_mass[1]), 1e-3)
+            mass[:, 1] = torch.clamp(mass[:, 1].double() + payload, min=min_root_mass).to(mass.dtype)
             frange = frange * two_sided("motor_strength_scale", 1.0)[:, None, None].to(frange.dtype)
             slope = torch.deg2rad(float(dr["terrain_slope_max_deg"][1]) * strength())
             hdg = self._u(-math.pi, math.pi, k)
@@ -542,7 +552,11 @@ class WarpEnvPool:
         qpos, qvel = self.qpos.double(), self.qvel.double()
         gz = gravity_in_body(qpos[:, 3:7], self.f_grav.double())[:, 2]
         finite = torch.isfinite(qpos).all(-1)
-        terminated = (qpos[:, 2] < self.fall_h) | (gz.abs() < self.fall_gz) | ~finite
+        terminated = ~finite
+        if self.fall_h > 0.0:
+            terminated = terminated | (qpos[:, 2] < self.fall_h)
+        if self.fall_gz > 0.0:
+            terminated = terminated | (gz.abs() < self.fall_gz)
         truncated = ~terminated & (self.step_count >= self.max_steps)
         w = self.w
         vx, vy, wx, wy, wz = qvel[:, 0], qvel[:, 1], qvel[:, 3], qvel[:, 4], qvel[:, 5]
@@ -560,7 +574,7 @@ class WarpEnvPool:
             "alive": w["alive"] * (1.0 - term_f),
             "track_lin_vel_xy": w["track_lin_vel_xy"] * torch.exp(-lin_err2 / 0.25),
             "track_ang_vel_z": w["track_ang_vel_z"] * torch.exp(-ang_err2 / 0.25),
-            "upright": w["upright"] * (-gz).clamp(0.0, 1.0),
+            "upright": w["upright"] * self.upright_scale * (-gz).clamp(0.0, 1.0),
             "ang_vel_xy": w["ang_vel_xy"] * (wx * wx + wy * wy),
             "action_l2": w["action_l2"] * (actd * actd).sum(-1),
             "action_rate": w["action_rate"] * ((actd - prevd) ** 2).sum(-1),
@@ -729,7 +743,11 @@ def physics_parity(creature: str = "unitree_r1_a5", n: int = 8, steps: int = 25,
                                   -9.81 * math.cos(rad)]
             e.m.geom_friction[:, 0] = rng.uniform(*dr["floor_friction"])
             e.m.body_mass[:] = e.base_mass * rng.uniform(*dr["body_mass_scale"])
-            e.m.body_mass[1] = max(0.5, e.m.body_mass[1] + rng.uniform(*dr["base_payload_kg"]))
+            if "base_payload_mass_frac" in dr:
+                p_add = rng.uniform(*dr["base_payload_mass_frac"]) * e.total_mass
+            else:
+                p_add = rng.uniform(*dr["base_payload_kg"])
+            e.m.body_mass[1] = max(0.05 * float(e.base_mass[1]), e.m.body_mass[1] + p_add)
             e.m.actuator_forcerange[:] = e.base_forcerange * rng.uniform(*dr["motor_strength_scale"])
         f = lambda x, like: torch.as_tensor(np.asarray(x), dtype=like.dtype, device=pool.dev)  # noqa: E731
         pool.f_grav[i] = f(e.m.opt.gravity, pool.f_grav)

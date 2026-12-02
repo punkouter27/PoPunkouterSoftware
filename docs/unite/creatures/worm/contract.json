@@ -1,0 +1,856 @@
+{
+  "contract_version": 3,
+  "name": "worm",
+  "creature": "worm",
+  "kind": "worm",
+  "notes": "UNITE v3 limbless crawler starter creature: 5 capsule segments, 8 pitch/yaw DoF on the native worm archetype socket (67 obs / 12 act), trained with the limbless_crawler profile (no fall-height termination, body-relative payload scaling).",
+  "generated": {
+    "tool": "pocontract",
+    "tool_version": "0.3.0",
+    "source": "PoPunkouterSoftware/docs/unite/sources/worm.xml",
+    "written_at": "2026-12-02T15:11:34Z",
+    "source_sha256": "5ce765e2670138223227ed585195c51675bfe6b34465fc45ee8327833a2b5bd3"
+  },
+  "physics": {
+    "mujoco": "4.1.0",
+    "timestep": 0.005,
+    "decimation": 4,
+    "control_dt": 0.02,
+    "option": {
+      "timestep": 0.005,
+      "integrator": 3,
+      "cone": 0,
+      "solver": 2,
+      "jacobian": 2,
+      "iterations": 100,
+      "ls_iterations": 50,
+      "impratio": 1.0,
+      "tolerance": 1e-08,
+      "gravity": [
+        0.0,
+        0.0,
+        -9.81
+      ],
+      "o_solref": [
+        0.02,
+        1.0
+      ],
+      "o_solimp": [
+        0.9,
+        0.95,
+        0.001,
+        0.5,
+        2.0
+      ],
+      "o_friction": [
+        1.0,
+        1.0,
+        0.005,
+        0.0001,
+        0.0001
+      ]
+    }
+  },
+  "morphology": {
+    "root_body": "seg0",
+    "imu_site": null,
+    "qpos_names": [
+      "root[0]",
+      "root[1]",
+      "root[2]",
+      "root[3]",
+      "root[4]",
+      "root[5]",
+      "root[6]",
+      "seg1_pitch",
+      "seg1_yaw",
+      "seg2_pitch",
+      "seg2_yaw",
+      "seg3_pitch",
+      "seg3_yaw",
+      "seg4_pitch",
+      "seg4_yaw"
+    ],
+    "joints": [
+      {
+        "name": "seg1_pitch",
+        "role": "seg1_pitch",
+        "parent": "seg1",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -1.1,
+          1.1
+        ],
+        "default": 0.0,
+        "kp": 3.0,
+        "kd": 0.15,
+        "effort": 2.5,
+        "action_scale": 0.20833333333333334,
+        "actuator": "act_seg1_pitch",
+        "gear": 1.0,
+        "motor_slot": null,
+        "hardware_sign": 1
+      },
+      {
+        "name": "seg1_yaw",
+        "role": "seg1_yaw",
+        "parent": "seg1",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "range": [
+          -1.1,
+          1.1
+        ],
+        "default": 0.0,
+        "kp": 3.0,
+        "kd": 0.15,
+        "effort": 2.5,
+        "action_scale": 0.20833333333333334,
+        "actuator": "act_seg1_yaw",
+        "gear": 1.0,
+        "motor_slot": null,
+        "hardware_sign": 1
+      },
+      {
+        "name": "seg2_pitch",
+        "role": "seg2_pitch",
+        "parent": "seg2",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -1.1,
+          1.1
+        ],
+        "default": 0.0,
+        "kp": 3.0,
+        "kd": 0.15,
+        "effort": 2.5,
+        "action_scale": 0.20833333333333334,
+        "actuator": "act_seg2_pitch",
+        "gear": 1.0,
+        "motor_slot": null,
+        "hardware_sign": 1
+      },
+      {
+        "name": "seg2_yaw",
+        "role": "seg2_yaw",
+        "parent": "seg2",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "range": [
+          -1.1,
+          1.1
+        ],
+        "default": 0.0,
+        "kp": 3.0,
+        "kd": 0.15,
+        "effort": 2.5,
+        "action_scale": 0.20833333333333334,
+        "actuator": "act_seg2_yaw",
+        "gear": 1.0,
+        "motor_slot": null,
+        "hardware_sign": 1
+      },
+      {
+        "name": "seg3_pitch",
+        "role": "seg3_pitch",
+        "parent": "seg3",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -1.1,
+          1.1
+        ],
+        "default": 0.0,
+        "kp": 3.0,
+        "kd": 0.15,
+        "effort": 2.5,
+        "action_scale": 0.20833333333333334,
+        "actuator": "act_seg3_pitch",
+        "gear": 1.0,
+        "motor_slot": null,
+        "hardware_sign": 1
+      },
+      {
+        "name": "seg3_yaw",
+        "role": "seg3_yaw",
+        "parent": "seg3",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "range": [
+          -1.1,
+          1.1
+        ],
+        "default": 0.0,
+        "kp": 3.0,
+        "kd": 0.15,
+        "effort": 2.5,
+        "action_scale": 0.20833333333333334,
+        "actuator": "act_seg3_yaw",
+        "gear": 1.0,
+        "motor_slot": null,
+        "hardware_sign": 1
+      },
+      {
+        "name": "seg4_pitch",
+        "role": "seg4_pitch",
+        "parent": "seg4",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -1.1,
+          1.1
+        ],
+        "default": 0.0,
+        "kp": 3.0,
+        "kd": 0.15,
+        "effort": 2.5,
+        "action_scale": 0.20833333333333334,
+        "actuator": "act_seg4_pitch",
+        "gear": 1.0,
+        "motor_slot": null,
+        "hardware_sign": 1
+      },
+      {
+        "name": "seg4_yaw",
+        "role": "seg4_yaw",
+        "parent": "seg4",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "range": [
+          -1.1,
+          1.1
+        ],
+        "default": 0.0,
+        "kp": 3.0,
+        "kd": 0.15,
+        "effort": 2.5,
+        "action_scale": 0.20833333333333334,
+        "actuator": "act_seg4_yaw",
+        "gear": 1.0,
+        "motor_slot": null,
+        "hardware_sign": 1
+      }
+    ],
+    "bodies": {
+      "seg0": {
+        "mass": 0.14,
+        "inertia": [
+          0.00015,
+          0.00035,
+          0.00035
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.045
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "world"
+      },
+      "seg1": {
+        "mass": 0.12,
+        "inertia": [
+          0.00012,
+          0.0003,
+          0.0003
+        ],
+        "pos": [
+          -0.13,
+          0.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "seg0"
+      },
+      "seg2": {
+        "mass": 0.12,
+        "inertia": [
+          0.00012,
+          0.0003,
+          0.0003
+        ],
+        "pos": [
+          -0.13,
+          0.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "seg1"
+      },
+      "seg3": {
+        "mass": 0.12,
+        "inertia": [
+          0.00012,
+          0.0003,
+          0.0003
+        ],
+        "pos": [
+          -0.13,
+          0.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "seg2"
+      },
+      "seg4": {
+        "mass": 0.1,
+        "inertia": [
+          0.0001,
+          0.00025,
+          0.00025
+        ],
+        "pos": [
+          -0.13,
+          0.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "seg3"
+      }
+    },
+    "actuators": {
+      "act_seg1_pitch": {
+        "joint": "seg1_pitch",
+        "gainprm": [
+          3.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -3.0,
+          -0.15,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -1.1,
+          1.1
+        ],
+        "forcerange": [
+          -2.5,
+          2.5
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "act_seg1_yaw": {
+        "joint": "seg1_yaw",
+        "gainprm": [
+          3.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -3.0,
+          -0.15,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -1.1,
+          1.1
+        ],
+        "forcerange": [
+          -2.5,
+          2.5
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "act_seg2_pitch": {
+        "joint": "seg2_pitch",
+        "gainprm": [
+          3.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -3.0,
+          -0.15,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -1.1,
+          1.1
+        ],
+        "forcerange": [
+          -2.5,
+          2.5
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "act_seg2_yaw": {
+        "joint": "seg2_yaw",
+        "gainprm": [
+          3.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -3.0,
+          -0.15,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -1.1,
+          1.1
+        ],
+        "forcerange": [
+          -2.5,
+          2.5
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "act_seg3_pitch": {
+        "joint": "seg3_pitch",
+        "gainprm": [
+          3.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -3.0,
+          -0.15,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -1.1,
+          1.1
+        ],
+        "forcerange": [
+          -2.5,
+          2.5
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "act_seg3_yaw": {
+        "joint": "seg3_yaw",
+        "gainprm": [
+          3.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -3.0,
+          -0.15,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -1.1,
+          1.1
+        ],
+        "forcerange": [
+          -2.5,
+          2.5
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "act_seg4_pitch": {
+        "joint": "seg4_pitch",
+        "gainprm": [
+          3.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -3.0,
+          -0.15,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -1.1,
+          1.1
+        ],
+        "forcerange": [
+          -2.5,
+          2.5
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "act_seg4_yaw": {
+        "joint": "seg4_yaw",
+        "gainprm": [
+          3.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "biasprm": [
+          0.0,
+          -3.0,
+          -0.15,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ctrlrange": [
+          -1.1,
+          1.1
+        ],
+        "forcerange": [
+          -2.5,
+          2.5
+        ],
+        "gear": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "sites": {},
+    "geoms": [],
+    "frame": {
+      "sim": "metres, right-handed, Z-up, creature faces +X at qpos=0"
+    }
+  },
+  "roles": {
+    "archetype": "worm",
+    "canonical_order": [
+      "seg1_pitch",
+      "seg1_yaw",
+      "seg2_pitch",
+      "seg2_yaw",
+      "seg3_pitch",
+      "seg3_yaw",
+      "seg4_pitch",
+      "seg4_yaw",
+      "seg5_pitch",
+      "seg5_yaw",
+      "seg6_pitch",
+      "seg6_yaw"
+    ],
+    "mask": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0
+    ],
+    "morphology_id": 6,
+    "morphology_onehot_size": 8,
+    "held_outside_brain": []
+  },
+  "observation": {
+    "n_obs": 67,
+    "order": "roles",
+    "slots": [
+      {
+        "name": "joint_pos_rel",
+        "start": 0,
+        "size": 12,
+        "scale": 1.0,
+        "frame": "pelvis",
+        "rule": "q - default, role order, 0 for masked roles"
+      },
+      {
+        "name": "joint_vel",
+        "start": 12,
+        "size": 12,
+        "scale": 0.1,
+        "frame": "pelvis",
+        "rule": "qd, role order, 0 for masked roles"
+      },
+      {
+        "name": "prev_action",
+        "start": 24,
+        "size": 12,
+        "scale": 1.0,
+        "frame": "none",
+        "rule": "raw policy output, role order, 0 after reset"
+      },
+      {
+        "name": "base_ang_vel",
+        "start": 36,
+        "size": 3,
+        "scale": 0.25,
+        "frame": "pelvis",
+        "rule": "free-joint angular velocity, used directly (already body frame)"
+      },
+      {
+        "name": "projected_gravity",
+        "start": 39,
+        "size": 3,
+        "scale": 1.0,
+        "frame": "pelvis",
+        "rule": "(0,0,-1) rotated into the pelvis frame"
+      },
+      {
+        "name": "velocity_commands",
+        "start": 42,
+        "size": 3,
+        "scale": 1.0,
+        "frame": "heading",
+        "rule": "vx, vy m/s and wz rad/s; ranges live in the policy sidecar"
+      },
+      {
+        "name": "gait_phase",
+        "start": 45,
+        "size": 2,
+        "scale": 1.0,
+        "frame": "none",
+        "rule": "[sin 2*pi*p, cos 2*pi*p]; both 0 while |command| < 0.1"
+      },
+      {
+        "name": "role_mask",
+        "start": 47,
+        "size": 12,
+        "scale": 1.0,
+        "frame": "none",
+        "rule": "1 where this creature has the role, 0 where padded"
+      },
+      {
+        "name": "morphology_onehot",
+        "start": 59,
+        "size": 8,
+        "scale": 1.0,
+        "frame": "none",
+        "rule": "one-hot index of this creature in the family registry"
+      }
+    ],
+    "normalizer": {
+      "kind": "none",
+      "path": null
+    }
+  },
+  "action": {
+    "n_action": 12,
+    "rule": "ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi); masked roles are PD-held at default",
+    "clip": [
+      -5.0,
+      5.0
+    ],
+    "soft_limit_factor": 0.9
+  },
+  "locomotion": {
+    "profile": "limbless_crawler",
+    "default_skill": "crawl",
+    "body_mass_kg": 0.6,
+    "body_scale_m": 0.05,
+    "termination": {
+      "fall_height_frac": 0.0,
+      "fall_upright_min": 0.0,
+      "timeout_is_truncation": true
+    }
+  },
+  "hashes": {
+    "morphology_sha256": "d6862f888d75f0c238f4f5db005c1b7fd548216a805ec6450fc9a2a51a08f028",
+    "interface_sha256": "7bfdf443b39007ed4e31fcdfd91fc44ff9d0b6393933a9654963be17077dd3f1",
+    "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
+    "interface_sha256_16": "7bfdf443b39007ed"
+  }
+}

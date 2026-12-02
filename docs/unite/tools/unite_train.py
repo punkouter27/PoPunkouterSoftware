@@ -212,8 +212,15 @@ class RealEarthEnv:
         mujoco.mj_forward(self.m, self.d)
         self.home_z = float(self.d.qpos[2]) if self.m.nq >= 3 else 0.7
 
-        self.fall_h = float(self.env_def["env"]["termination"]["fall_height_frac"]) * self.home_z
-        self.fall_gz = float(self.env_def["env"]["termination"]["fall_upright_min"])
+        loco = self.c.get("locomotion") or {}
+        term = loco.get("termination") or self.env_def["env"]["termination"]
+        prof = loco.get("profile", "upright_legged")
+        self.fall_h = float(term["fall_height_frac"]) * self.home_z
+        self.fall_gz = float(term["fall_upright_min"])
+        self.upright_scale = float(
+            self.env_def["env"].get("profiles", {}).get(prof, {}).get("upright_reward_scale", 1.0)
+        )
+        self.total_mass = float(np.sum(self.base_mass[1:])) if self.m.nbody > 1 else 1.0
         self.dr_scale = 0.0
         self.step_count = 0
         self.gait_phase = 0.0
@@ -270,8 +277,11 @@ class RealEarthEnv:
             self.m.geom_friction[:, 0] = two_sided("floor_friction", 0.8)
             self.m.body_mass[:] = self.base_mass * two_sided("body_mass_scale", 1.0)
             if self.m.nbody > 1:
-                payload = two_sided("base_payload_kg", 0.0)
-                self.m.body_mass[1] = max(0.5, float(self.m.body_mass[1]) + payload)
+                if "base_payload_mass_frac" in dr:
+                    payload = two_sided("base_payload_mass_frac", 0.0) * self.total_mass
+                else:
+                    payload = two_sided("base_payload_kg", 0.0)
+                self.m.body_mass[1] = max(0.05 * float(self.base_mass[1]), float(self.m.body_mass[1]) + payload)
             self.m.actuator_forcerange[:] = self.base_forcerange * two_sided("motor_strength_scale", 1.0)
             slope_deg = dr["terrain_slope_max_deg"][1] * strength()
             if slope_deg > 0.0:
@@ -402,7 +412,11 @@ class RealEarthEnv:
         # R36 termination vs truncation
         gz = float(gravity_in_body(self.d.qpos[3:7], self.m.opt.gravity)[2]) if self.m.nq >= 7 else -1.0
         z = float(self.d.qpos[2]) if self.m.nq >= 3 else self.home_z
-        terminated = (z < self.fall_h) or (abs(gz) < self.fall_gz) or (not np.isfinite(self.d.qpos).all())
+        terminated = (
+            (self.fall_h > 0.0 and z < self.fall_h)
+            or (self.fall_gz > 0.0 and abs(gz) < self.fall_gz)
+            or (not np.isfinite(self.d.qpos).all())
+        )
         truncated = (not terminated) and (self.step_count >= self.max_steps)
 
         # R38 10 core reward terms
@@ -427,7 +441,7 @@ class RealEarthEnv:
             "alive": float(rw["alive"]) * (0.0 if terminated else 1.0),
             "track_lin_vel_xy": float(rw["track_lin_vel_xy"]) * math.exp(-lin_err2 / 0.25),
             "track_ang_vel_z": float(rw["track_ang_vel_z"]) * math.exp(-ang_err2 / 0.25),
-            "upright": float(rw["upright"]) * float(np.clip(-gz, 0.0, 1.0)),
+            "upright": float(rw["upright"]) * self.upright_scale * float(np.clip(-gz, 0.0, 1.0)),
             "ang_vel_xy": float(rw["ang_vel_xy"]) * (wx * wx + wy * wy),
             "action_l2": float(rw["action_l2"]) * float(np.sum(act * act)),
             "action_rate": float(rw["action_rate"]) * float(np.sum((act - prev) ** 2)),
@@ -1089,7 +1103,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
         },
         "env": {
             "episode_s": RealEarthEnv.episode_s,
-            "termination": dict(env_def["env"]["termination"]),
+            "termination": dict((c.get("locomotion") or {}).get("termination") or env_def["env"]["termination"]),
             "reset": declared_reset(warp),
             "command_resample_s": list(env_def["env"]["command_resample_s"]),
         },

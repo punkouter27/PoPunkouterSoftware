@@ -55,6 +55,7 @@ SKILL_TASKS = {
     "stand": {"kind": "balance", "vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0},
     "hold_centre": {"kind": "balance", "vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0},
     "walk": {"kind": "locomotion", "vx": [-0.4, 0.8], "vy": [-0.3, 0.3], "wz": [-0.5, 0.5], "still_prob": 0.0},
+    "crawl": {"kind": "locomotion", "vx": [0.15, 0.5], "vy": [0.0, 0.0], "wz": [-0.4, 0.4], "still_prob": 0.0},
     "footwork": {"kind": "footwork", "vx": [-0.3, 0.3], "vy": [-0.3, 0.3], "wz": [-0.6, 0.6], "still_prob": 0.25},
 }
 
@@ -122,10 +123,15 @@ def _apply_corner(m, base_friction, base_mass, base_forcerange, base_gravity, sp
         if k == "floor_friction":
             # Set sliding friction on floor + all geoms
             m.geom_friction[:, 0] = float(v)
-        elif k == "base_payload_kg":
-            # Add payload to root body (index 1, after worldbody 0)
+        elif k == "base_payload_mass_frac":
+            # Add body-relative payload to root body (index 1, after worldbody 0)
             if m.nbody > 1:
-                m.body_mass[1] = max(0.5, float(base_mass[1]) + float(v))
+                total_mass = float(np.sum(base_mass[1:]))
+                m.body_mass[1] = max(0.05 * float(base_mass[1]), float(base_mass[1]) + float(v) * total_mass)
+        elif k == "base_payload_kg":
+            # Legacy fixed-kg payload fallback
+            if m.nbody > 1:
+                m.body_mass[1] = max(0.05 * float(base_mass[1]), float(base_mass[1]) + float(v))
         elif k == "motor_strength_scale":
             m.actuator_forcerange[:] = base_forcerange * float(v)
         elif k == "action_latency_ms":
@@ -265,8 +271,9 @@ def evaluate_policy(
     mujoco.mj_forward(m, d)
     home_z = float(d.qpos[2]) if m.nq >= 3 else 0.7
 
-    fall_h = float(env_def["env"]["termination"]["fall_height_frac"]) * home_z
-    fall_gz = float(env_def["env"]["termination"]["fall_upright_min"])
+    term = c.get("locomotion", {}).get("termination") or env_def["env"]["termination"]
+    fall_h = float(term["fall_height_frac"]) * home_z
+    fall_gz = float(term["fall_upright_min"])
     noise_std = env_def["obs_noise_min_std"]
     passing = env_def["eval"]["pass"]
 
@@ -375,10 +382,14 @@ def evaluate_policy(
                 limit_hits += int(np.sum(cur_hit & ~prev_hit))
                 prev_hit = cur_hit
 
-                # Check fall (R36)
+                # Check fall (R36; disabled when fall_h == 0 and fall_gz == 0, e.g. limbless_crawler)
                 gz = float(gravity_in_body(d.qpos[3:7], m.opt.gravity)[2]) if m.nq >= 7 else -1.0
                 z = float(d.qpos[2]) if m.nq >= 3 else home_z
-                fallen = (z < fall_h) or (abs(gz) < fall_gz) or (not np.isfinite(d.qpos).all())
+                fallen = (
+                    (fall_h > 0.0 and z < fall_h)
+                    or (fall_gz > 0.0 and abs(gz) < fall_gz)
+                    or (not np.isfinite(d.qpos).all())
+                )
 
                 if not fallen and since_reset >= SETTLE_S and m.nv >= 2:
                     vx, vy = float(d.qvel[0]), float(d.qvel[1])

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R1 Brains Overnight</title>
+<style>
+:root {
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+  --good: #0aac23; --good-ink: #006c10; --bad: #dc3c3d; --bad-ink: #b42324; --warn: #fbb315;
+  --good-bg: #e8f6ea; --bad-bg: #fdecec; --chip: #f0f0f0; --code: #f3f3f3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+    --good-ink: #53c556; --bad-ink: #f07e7f; --good-bg: #13261a; --bad-bg: #2e1616; --chip: #262626; --code: #222;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+  --good-ink: #53c556; --bad-ink: #f07e7f; --good-bg: #13261a; --bad-bg: #2e1616; --chip: #262626; --code: #222;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
+main { max-width: 1060px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 20px; margin: 44px 0 6px; }
+h3 { font-size: 16px; margin: 0 0 4px; }
+p { margin: 6px 0 12px; }
+.sub { color: var(--ink-2); margin: 0 0 20px; }
+.muted { color: var(--ink-2); }
+code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 18px 0; }
+.tile { background: var(--surface); border: 1px solid var(--grid); border-radius: 10px; padding: 14px 16px; }
+.tile .n { font-size: 30px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.tile .l { color: var(--ink-2); font-size: 13px; }
+.card { background: var(--surface); border: 1px solid var(--grid); border-radius: 10px; padding: 16px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+figure { margin: 0; background: var(--surface); border: 1px solid var(--grid); border-radius: 10px; overflow: hidden; }
+figure img { display: block; width: 100%; height: auto; background: #111; }
+figcaption { padding: 10px 12px 12px; font-size: 14px; }
+figcaption b { display: block; margin-bottom: 2px; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; margin-right: 4px; }
+.tag.good { background: var(--good-bg); color: var(--good-ink); }
+.tag.bad { background: var(--bad-bg); color: var(--bad-ink); }
+.tag.info { background: var(--chip); color: var(--ink-2); }
+.toggle { font-size: 13px; color: var(--ink-2); cursor: pointer; border: 1px solid var(--grid); background: var(--surface);
+  border-radius: 6px; padding: 3px 9px; margin-left: 6px; }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--grid); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 8px; text-align: center; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { font-weight: 600; color: var(--ink-2); font-size: 12px; }
+td.name, th.name { text-align: left; position: sticky; left: 0; background: var(--surface); }
+td.c { cursor: default; }
+td.c.p { background: var(--good-bg); color: var(--good-ink); }
+td.c.f { background: var(--bad-bg); color: var(--bad-ink); font-weight: 600; }
+td.c span { display: block; font-size: 11px; font-weight: 400; opacity: .85; }
+tr.v1 td.name { color: var(--ink-2); }
+.score { font-weight: 650; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); margin: 4px 0 8px; }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--axis); border-radius: 8px;
+  padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.15); display: none; min-width: 170px; }
+.tip div { display: flex; justify-content: space-between; gap: 12px; }
+.tip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+ul.find { padding-left: 18px; margin: 6px 0; }
+ul.find li { margin: 6px 0; }
+.note { border-left: 3px solid var(--warn); padding: 8px 12px; background: var(--surface); border-radius: 0 8px 8px 0; }
+@media (max-width: 680px) { .pair { grid-template-columns: 1fr; } h1 { font-size: 23px; } }
+</style>
+</head>
+<body>
+<main>
+<h1>R1 brains after the overnight run</h1>
+<p class="sub">Unitree R1 · UNITE v2.1 (MuJoCo 4.1.0) · 2 December 2026 · 9-hour CPU queue plus one GPU run</p>
+
+<p>Seven new brains were trained overnight for the R1 robot, on training that now draws the same hard conditions
+the exam tests. This page shows what changed, filmed in MuJoCo, and where the brains still fail.
+The exam is 10 conditions (“corners”) × 20 episodes; a brain passes a corner at ≤1 fall/min, speed error ≤0.25 m/s,
+peak torque ≤90% and no joint-limit hits.</p>
+
+<div class="tiles">
+  <div class="tile"><div class="n">8 / 10</div><div class="l">best exam score (stand, hold-centre); v1 was 7 / 10</div></div>
+  <div class="tile"><div class="n">18 → 0</div><div class="l">falls/min with 25 ms control delay, v1 → v2.1</div></div>
+  <div class="tile"><div class="n">0 / 8</div><div class="l">brains that survive the 0.8 m/s push</div></div>
+  <div class="tile"><div class="n">7</div><div class="l">new brains · 200M simulated steps · 8 h on CPU + 23 min on GPU</div></div>
+</div>
+
+<h2>What changed in training</h2>
+<p>Before today, the training card listed hardware variation (motor gains, joint friction, sensor offsets…) that
+training never applied, and the hard exam conditions came up rarely. Now:</p>
+<ul class="find">
+  <li><b>The exam’s conditions come up on purpose.</b> 35% of the time a randomised factor is drawn at its full exam
+    strength: the 0.8 m/s push, the 8° slope, the 25 ms delay, +3 kg payload, 80% motors.</li>
+  <li><b>Hardware variation is real.</b> Motor stiffness and damping, joint friction, rotor inertia, centre of mass,
+    encoder offsets and floor roughness are now drawn every episode, on both CPU and GPU training.</li>
+  <li><b>Every heading.</b> The robot starts facing any direction; speed commands are in its own frame.</li>
+  <li><b>One task per behaviour.</b> Stand and hold-centre get no movement commands; walk gets forward/side/turn;
+    footwork gets small shuffles with pauses; hold-centre is also penalised for drifting from its start spot.</li>
+  <li><b>The card is honest.</b> It records exactly what was drawn, and the checker refuses a card that claims more.</li>
+</ul>
+
+<h2>Before and after: control delay</h2>
+<p>The clearest win. Real motors answer late; the exam adds 25 ms. The v1 brain never trained with a delay and
+falls within 3 s (hitting 100% torque); the v2.1 brain trained with it and stands still.</p>
+<div class="pair">
+  <figure><img src="media/v1_stand_latency.gif" alt="v1 stand brain with 25 ms delay: oscillates and falls at 2.6 s" loading="lazy">
+    <figcaption><b>Stand v1 · 25 ms delay</b><span class="tag bad">✕ falls at 2.6 s</span> slides 2.3 m while falling. Exam: 18 falls/min.</figcaption></figure>
+  <figure><img src="media/stand_latency.gif" alt="v2.1 stand brain with 25 ms delay: stands the full 10 seconds" loading="lazy">
+    <figcaption><b>Stand v2.1 · 25 ms delay</b><span class="tag good">✓ stands 10 s</span> drifts 4 cm. Exam: 0 falls/min.</figcaption></figure>
+</div>
+
+<h2>New behaviour: footwork holds a slope</h2>
+<p>Both brains stand still (no command) on an 8° slope, downhill in the same direction. The stand brain topples
+within about a second. The footwork brain stands with its knees bent and stays up.
+Swept over 8 downhill directions, footwork stayed up in all 8; stand fell in all 8 (after 1.1–5.6 s).</p>
+<div class="pair">
+  <figure><img src="media/stand_slope.gif" alt="stand brain on an 8 degree slope falls downhill at 1.1 s" loading="lazy">
+    <figcaption><b>Stand v2.1 · 8° slope</b><span class="tag bad">✕ falls at 1.1 s</span> Exam: 36 falls/min.</figcaption></figure>
+  <figure><img src="media/footwork_slope.gif" alt="footwork brain on the same slope stays standing for 10 s" loading="lazy">
+    <figcaption><b>Footwork v2.1 seed 1 · 8° slope</b><span class="tag good">✓ stands 10 s</span> Exam: 0.3 falls/min. It still falls when commanded to move on the slope.</figcaption></figure>
+</div>
+
+<h2>The agents in action</h2>
+<div class="grid3">
+  <figure><img src="media/stand_nominal.gif" alt="stand brain on flat ground, stands still" loading="lazy">
+    <figcaption><b>Stand v2.1 · flat ground</b><span class="tag good">✓ stands</span> 1.5 cm drift in 10 s. Passes 8 of 10 corners.</figcaption></figure>
+  <figure><img src="media/stand_push.gif" alt="stand brain shoved at 5 s, drops to a knee and falls" loading="lazy">
+    <figcaption><b>Stand v2.1 · 0.8 m/s push</b><span class="tag bad">✕ falls 0.7 s after the push</span> It drops to a knee instead of stepping.</figcaption></figure>
+  <figure><img src="media/hold_push.gif" alt="hold-centre brain shoved at 5 s, also falls" loading="lazy">
+    <figcaption><b>Hold-centre v2.1 · 0.8 m/s push</b><span class="tag bad">✕ falls 0.7 s after the push</span> Same failure as stand.</figcaption></figure>
+  <figure><img src="media/walk_nominal.gif" alt="walk brain asked for 0.5 m/s moves forward slowly" loading="lazy">
+    <figcaption><b>Walk v2.1 · asked for 0.5 m/s</b><span class="tag info">≈0.17 m/s</span> Stays up, but covers 1.7 m in 10 s: a third of the asked speed. Exam 1 / 10.</figcaption></figure>
+  <figure><img src="media/footwork_nominal.gif" alt="footwork brain asked to shuffle, barely moves" loading="lazy">
+    <figcaption><b>Footwork v2.1 seed 0 · asked to shuffle</b><span class="tag info">moved 4 cm</span> Asked for 0.2 / 0.15 m/s and a turn; it stands in place. Exam 7 / 10.</figcaption></figure>
+</div>
+
+<h2>Exam results, every brain <button class="toggle" id="metric">show torque</button></h2>
+<p class="muted">Each cell is the falls/min in that corner (or peak torque, with the button). Green = corner passed. A failed cell with few falls names the limit it broke instead (speed error, torque). Hover a cell for all four measures.</p>
+<div class="tablewrap"><table id="matrix"></table></div>
+
+<h2>Training: falls during practice</h2>
+<p class="muted">Falls per minute of practice as training goes on. The rise near 25% and 45% is the curriculum turning on harder
+physics (mild, then full randomisation), not the brain getting worse. Lower is better.</p>
+<div class="card chart">
+  <div class="legend" id="legend"></div>
+  <svg id="curve" viewBox="0 0 960 340" role="img" aria-label="Training falls per minute against millions of steps, one line per brain"></svg>
+  <div class="tip" id="tip"></div>
+</div>
+
+<h2>What the films show is still wrong</h2>
+<ul class="find">
+  <li><b>No brain survives the push.</b> Every brain scores 6.0–6.3 falls/min: one fall per shove, in every episode.
+    The films show why: they drop to a knee instead of taking a step.
+    Standing still cannot recover from 0.8 m/s; this needs a brain that steps.</li>
+  <li><b>Footwork learned to stand.</b> Asked to shuffle, it moved 4 cm in 10 s. Its exam speed error (≈0.2 m/s) is just the
+    size of the command it ignores. The movement reward is too weak next to the “don’t fall” rewards.</li>
+  <li><b>Walk is slow.</b> It stays up but moves at about a third of the asked speed and hits 100% torque in the push and slope corners.</li>
+  <li><b>But footwork found the slope answer.</b> Standing still, it holds 8° in every direction tested.
+    Whatever it learned there is what stand is missing.</li>
+</ul>
+
+<h2>Next</h2>
+<ol>
+  <li>Make the movement reward count in footwork and walk (raise velocity tracking, cut the standing penalties), so they actually step.</li>
+  <li>Start stand from the footwork brain (it already holds slopes) and keep small stepping commands in its mix so it learns to catch a push.</li>
+  <li>Run those on the GPU: 30M steps take 23 minutes there, against 2.5 hours on the CPU.</li>
+</ol>
+
+<h2>About this report</h2>
+<div class="note">
+  <p><b>Why no Unreal or Unity footage.</b> The R1 runs in PoBoxUnreal, whose robotics plugin (UnrealRoboticsLab) is
+    still MuJoCo 4.0.0 and locked to UNITE v1, so it refuses these v2.1 brains by design. There is no Unity app for R1.
+    So there are no editor-gizmo screenshots either: there is no editor scene to move. Moving PoBoxUnreal to 4.1.0 is the open migration.</p>
+  <p><b>Why not the in-browser 3D viewer.</b> It only plays brains from the private brain store; publishing these seven
+    there was not approved in this session.</p>
+  <p><b>How these films were made.</b> MuJoCo’s own offscreen renderer, with <code>film_corner.py</code> (beside this page):
+    one exam episode with the exam’s own model build, corner settings, inputs, delay, push timing and fall test,
+    so each film is what the exam scored. Slope is tilted gravity on a flat floor, which is how the exam models it.
+    Brains: <code>docs/unite/behaviour_runs/r1_*_20261202_*</code>. All seven are marked not portable (they fail corners).</p>
+</div>
+</main>
+<script>
+const DATA = [{"id":"r1_stand_20261201_020509","label":"Stand v1","skill":"stand","ver":"v1","steps_m":1.3,"wall_h":0.08,"corners":{"nominal":{"pass":true,"falls":0.0,"vel":0.0032,"torque":0.6599,"hits":0.0},"friction_lo":{"pass":true,"falls":0.0,"vel":0.0056,"torque":0.6179,"hits":0.0},"friction_hi":{"pass":true,"falls":0.0,"vel":0.0018,"torque":0.8466,"hits":0.0},"payload_hi":{"pass":true,"falls":0.0,"vel":0.0034,"torque":0.736,"hits":0.0},"motor_weak":{"pass":true,"falls":0.0,"vel":0.0029,"torque":0.7762,"hits":0.0},"latency_max":{"pass":false,"falls":18.0,"vel":1.0624,"torque":1.0,"hits":6.9},"push":{"pass":false,"falls":6.0,"vel":0.1032,"torque":0.7337,"hits":0.0},"slope":{"pass":false,"falls":48.0,"vel":1.702,"torque":0.6841,"hits":0.0},"rough":{"pass":true,"falls":0.0,"vel":0.0032,"torque":0.619,"hits":0.0},"sensor_noise":{"pass":true,"falls":0.0,"vel":0.067,"torque":0.7044,"hits":0.0}},"curve":[[0.0,45.7,1.08],[0.02,50.39,1.13],[0.04,51.56,1.12],[0.06,49.22,1.25],[0.08,43.36,1.32],[0.1,33.98,1.55],[0.13,41.02,1.42],[0.15,39.84,1.5],[0.17,37.5,1.55],[0.19,33.98,1.7],[0.21,32.81,1.55],[0.23,37.5,1.62],[0.25,38.67,1.66],[0.27,35.16,1.64],[0.29,29.3,1.71],[0.31,36.33,1.7],[0.33,32.81,1.68],[0.35,33.98,1.79],[0.37,37.5,1.74],[0.39,32.81,1.66],[0.41,39.84,1.71],[0.43,36.33,1.65],[0.45,36.33,1.77],[0.47,38.67,1.76],[0.49,35.16,1.75],[0.51,35.16,1.76],[0.54,35.16,1.77],[0.56,37.5,1.71],[0.58,32.81,1.71],[0.6,41.02,1.82],[0.62,26.95,1.93],[0.64,23.44,1.93],[0.66,31.64,1.93],[0.68,29.3,2.06],[0.7,22.27,2.15],[0.72,25.78,2.33],[0.74,23.44,2.45],[0.76,17.58,3.12],[0.78,18.75,2.69],[0.8,18.75,3.11],[0.82,16.41,3.63],[0.84,18.75,2.63],[0.86,22.27,4.77],[0.88,19.92,3.6],[0.9,4.69,4.57],[0.92,10.55,5.06],[0.94,7.03,4.16],[0.97,10.55,7.11],[0.99,5.86,9.53],[1.01,2.34,6.94],[1.03,5.86,3.14],[1.05,2.34,11.83],[1.07,1.17,11.8],[1.09,2.34,7.29],[1.11,4.69,9.25],[1.13,4.69,10.07],[1.15,2.34,8.19],[1.17,1.17,13.18],[1.19,2.34,11.88],[1.21,1.17,12.87],[1.23,2.34,11.46],[1.25,7.03,9.46],[1.27,3.52,9.79],[1.29,3.52,11.51],[1.31,1.17,13.11],[1.32,1.17,12.34]]},{"id":"r1_stand_v2gpu_20261202_0021","label":"Stand v2.1 GPU","skill":"stand","ver":"v2.1","steps_m":30.0,"wall_h":0.38,"corners":{"nominal":{"pass":true,"falls":0.0,"vel":0.0029,"torque":0.4152,"hits":0.0},"friction_lo":{"pass":true,"falls":0.0,"vel":0.0026,"torque":0.4364,"hits":0.0},"friction_hi":{"pass":true,"falls":0.0,"vel":0.0024,"torque":0.4674,"hits":0.0},"payload_hi":{"pass":true,"falls":0.0,"vel":0.0027,"torque":0.4675,"hits":0.0},"motor_weak":{"pass":true,"falls":0.0,"vel":0.0026,"torque":0.5795,"hits":0.0},"latency_max":{"pass":true,"falls":0.0,"vel":0.003,"torque":0.4411,"hits":0.0},"push":{"pass":false,"falls":6.0,"vel":0.0976,"torque":0.6256,"hits":2.1},"slope":{"pass":false,"falls":48.0,"vel":1.6874,"torque":0.593,"hits":47.7},"rough":{"pass":true,"falls":0.0,"vel":0.0018,"torque":0.5238,"hits":0.0},"sensor_noise":{"pass":true,"falls":0.0,"vel":0.0389,"torque":0.5271,"hits":0.0}},"curve":[[0.1,0.0,0.48],[0.59,14.89,1.27],[1.08,17.55,1.23],[1.57,26.61,1.28],[2.06,40.13,1.45],[2.56,40.07,1.59],[3.05,33.78,1.67],[3.54,34.3,1.71],[4.03,32.23,1.79],[4.52,31.56,1.88],[5.01,28.41,2.0],[5.51,26.0,2.22],[6.0,19.53,2.53],[6.49,17.52,3.14],[6.98,14.56,3.62],[7.47,10.83,3.86],[7.96,8.61,4.74],[8.45,6.93,5.18],[8.95,6.23,6.02],[9.44,5.16,7.72],[9.93,6.59,7.86],[10.42,7.87,8.22],[10.91,6.9,7.07],[11.4,6.26,6.64],[11.89,7.05,6.91],[12.39,5.92,6.33],[12.88,5.86,7.05],[13.37,7.54,6.43],[13.86,8.21,5.97],[14.35,8.91,6.06],[14.84,11.23,5.64],[15.34,12.39,4.55],[15.83,12.48,4.27],[16.32,12.51,4.45],[16.81,12.97,4.21],[17.3,12.57,3.97],[17.79,11.87,4.39],[18.28,12.6,4.16],[18.78,11.87,4.6],[19.27,12.91,4.32],[19.76,12.82,4.51],[20.25,10.56,4.34],[20.74,11.35,4.91],[21.23,12.09,4.34],[21.73,11.9,4.55],[22.22,12.24,3.95],[22.71,10.41,4.42],[23.2,9.98,5.16],[23.69,11.81,4.81],[24.18,11.2,4.59],[24.67,11.32,4.69],[25.17,9.55,4.74],[25.66,10.74,4.86],[26.15,10.77,4.66],[26.64,10.31,4.68],[27.13,10.31,5.2],[27.62,10.1,4.84],[28.11,10.25,4.91],[28.61,9.22,5.15],[29.1,11.05,4.97],[29.59,9.61,5.4],[29.98,8.61,5.28]]},{"id":"r1_stand_v2s0_20261202_0019","label":"Stand v2.1 s0","skill":"stand","ver":"v2.1","steps_m":30.0,"wall_h":2.8,"corners":{"nominal":{"pass":true,"falls":0.0,"vel":0.0029,"torque":0.5552,"hits":0.0},"friction_lo":{"pass":true,"falls":0.0,"vel":0.0016,"torque":0.5562,"hits":0.0},"friction_hi":{"pass":true,"falls":0.0,"vel":0.0032,"torque":0.6488,"hits":0.0},"payload_hi":{"pass":true,"falls":0.0,"vel":0.0031,"torque":0.6038,"hits":0.0},"motor_weak":{"pass":true,"falls":0.0,"vel":0.0027,"torque":0.6332,"hits":0.0},"latency_max":{"pass":true,"falls":0.0,"vel":0.0034,"torque":0.5472,"hits":0.0},"push":{"pass":false,"falls":6.0,"vel":0.0985,"torque":0.6609,"hits":0.6},"slope":{"pass":false,"falls":40.8,"vel":1.3326,"torque":0.7403,"hits":0.0},"rough":{"pass":true,"falls":0.0,"vel":0.0044,"torque":0.785,"hits":0.0},"sensor_noise":{"pass":true,"falls":0.0,"vel":0.0492,"torque":0.7328,"hits":0.0}},"curve":[[0.0,0.0,1.28],[0.5,3.52,11.93],[1.0,0.0,15.0],[1.5,2.34,13.71],[2.0,1.17,12.55],[2.5,1.17,13.33],[3.0,1.17,12.43],[3.5,3.52,12.35],[4.0,1.17,12.81],[4.5,0.0,15.0],[4.99,0.0,15.0],[5.49,0.0,15.0],[5.99,1.17,13.25],[6.49,0.0,15.0],[6.99,1.17,12.57],[7.49,0.0,15.0],[7.99,1.17,10.87],[8.49,0.0,15.0],[8.99,2.34,11.32],[9.49,0.0,15.0],[9.99,2.34,9.06],[10.49,2.34,11.51],[10.98,1.17,14.36],[11.48,1.17,13.7],[11.98,4.69,7.03],[12.48,2.34,8.06],[12.98,1.17,10.59],[13.48,5.86,4.36],[13.98,2.34,10.65],[14.48,3.52,13.46],[14.98,4.69,3.87],[15.48,7.03,4.72],[15.98,5.86,2.65],[16.48,10.55,3.41],[16.98,5.86,2.29],[17.47,10.55,3.49],[17.97,5.86,5.63],[18.47,10.55,4.72],[18.97,5.86,8.76],[19.47,11.72,6.01],[19.97,11.72,4.35],[20.47,15.23,2.22],[20.97,10.55,5.12],[21.47,4.69,9.08],[21.97,3.52,7.35],[22.47,7.03,8.06],[22.97,9.38,5.04],[23.46,11.72,6.67],[23.96,9.38,5.25],[24.46,10.55,6.23],[24.96,8.2,6.57],[25.46,5.86,8.79],[25.96,4.69,5.22],[26.46,10.55,5.8],[26.96,2.34,10.56],[27.46,4.69,6.69],[27.96,5.86,8.11],[28.46,9.38,3.36],[28.96,11.72,4.25],[29.46,11.72,4.14],[29.95,9.38,3.25],[30.0,11.72,4.74]]},{"id":"r1_stand_v2s1_20261202_0019","label":"Stand v2.1 s1","skill":"stand","ver":"v2.1","steps_m":30.0,"wall_h":2.77,"corners":{"nominal":{"pass":true,"falls":0.0,"vel":0.0022,"torque":0.5734,"hits":0.0},"friction_lo":{"pass":true,"falls":0.0,"vel":0.0024,"torque":0.5051,"hits":0.0},"friction_hi":{"pass":true,"falls":0.0,"vel":0.0023,"torque":0.7301,"hits":0.0},"payload_hi":{"pass":true,"falls":0.0,"vel":0.0029,"torque":0.6176,"hits":0.0},"motor_weak":{"pass":true,"falls":0.0,"vel":0.0022,"torque":0.6471,"hits":0.0},"latency_max":{"pass":true,"falls":0.0,"vel":0.0021,"torque":0.6406,"hits":0.0},"push":{"pass":false,"falls":6.0,"vel":0.0971,"torque":0.6354,"hits":1.5},"slope":{"pass":false,"falls":36.0,"vel":1.0953,"torque":0.8009,"hits":0.9},"rough":{"pass":true,"falls":0.9,"vel":0.0146,"torque":0.8512,"hits":0.0},"sensor_noise":{"pass":true,"falls":0.0,"vel":0.0432,"torque":0.661,"hits":0.0}},"curve":[[0.0,44.53,1.1],[0.5,36.33,1.75],[1.0,10.55,5.38],[1.5,3.52,10.24],[2.0,3.52,10.48],[2.5,1.17,13.46],[3.0,1.17,11.38],[3.5,5.86,9.81],[4.0,0.0,15.0],[4.5,0.0,15.0],[4.99,2.34,12.66],[5.49,1.17,10.65],[5.99,0.0,15.0],[6.49,1.17,13.13],[6.99,0.0,15.0],[7.49,3.52,12.31],[7.99,0.0,15.0],[8.49,0.0,15.0],[8.99,1.17,14.23],[9.49,0.0,15.0],[9.99,1.17,10.85],[10.49,0.0,15.0],[10.98,0.0,15.0],[11.48,1.17,12.05],[11.98,0.0,15.0],[12.48,0.0,15.0],[12.98,3.52,8.84],[13.48,3.52,7.78],[13.98,7.03,7.42],[14.48,2.34,11.88],[14.98,5.86,10.07],[15.48,4.69,4.14],[15.98,2.34,10.62],[16.48,7.03,2.54],[16.98,9.38,4.43],[17.47,9.38,4.64],[17.97,8.2,5.69],[18.47,10.55,7.96],[18.97,10.55,5.01],[19.47,10.55,5.64],[19.97,10.55,4.67],[20.47,8.2,5.74],[20.97,15.23,3.99],[21.47,10.55,5.16],[21.97,8.2,3.69],[22.47,10.55,3.7],[22.97,7.03,4.28],[23.46,7.03,5.28],[23.96,7.03,4.65],[24.46,12.89,6.09],[24.96,12.89,5.09],[25.46,9.38,8.5],[25.96,8.2,3.15],[26.46,9.38,5.23],[26.96,5.86,4.73],[27.46,9.38,2.53],[27.96,12.89,4.21],[28.46,7.03,8.92],[28.96,5.86,7.99],[29.46,5.86,3.5],[29.95,11.72,7.36],[30.0,8.2,6.19]]},{"id":"r1_hold_centre_v2s0_20261202_0019","label":"Hold-centre v2.1","skill":"hold_centre","ver":"v2.1","steps_m":20.0,"wall_h":1.84,"corners":{"nominal":{"pass":true,"falls":0.0,"vel":0.0006,"torque":0.4493,"hits":0.0},"friction_lo":{"pass":true,"falls":0.0,"vel":0.0008,"torque":0.496,"hits":0.0},"friction_hi":{"pass":true,"falls":0.0,"vel":0.0008,"torque":0.6066,"hits":0.0},"payload_hi":{"pass":true,"falls":0.0,"vel":0.0009,"torque":0.489,"hits":0.0},"motor_weak":{"pass":true,"falls":0.0,"vel":0.0008,"torque":0.5856,"hits":0.0},"latency_max":{"pass":true,"falls":0.0,"vel":0.001,"torque":0.5124,"hits":0.0},"push":{"pass":false,"falls":6.0,"vel":0.0917,"torque":0.6247,"hits":0.6},"slope":{"pass":false,"falls":30.6,"vel":0.7205,"torque":0.6523,"hits":0.0},"rough":{"pass":true,"falls":0.0,"vel":0.0012,"torque":0.7249,"hits":0.0},"sensor_noise":{"pass":true,"falls":0.0,"vel":0.0576,"torque":0.6282,"hits":0.0}},"curve":[[0.0,0.0,1.28],[0.34,0.0,15.0],[0.67,0.0,15.0],[1.0,0.0,15.0],[1.33,0.0,15.0],[1.67,0.0,15.0],[2.0,1.17,11.36],[2.33,1.17,10.94],[2.66,0.0,15.0],[3.0,0.0,15.0],[3.33,0.0,15.0],[3.66,0.0,1.28],[4.0,0.0,15.0],[4.33,0.0,15.0],[4.66,0.0,15.0],[4.99,0.0,15.0],[5.33,0.0,15.0],[5.66,0.0,15.0],[5.99,0.0,15.0],[6.33,0.0,15.0],[6.66,1.17,8.8],[6.99,1.17,12.47],[7.32,1.17,13.43],[7.66,0.0,15.0],[7.99,1.17,13.18],[8.32,1.17,13.09],[8.66,1.17,10.55],[8.99,1.17,12.13],[9.32,5.86,8.45],[9.65,2.34,10.97],[9.99,1.17,14.44],[10.32,4.69,4.7],[10.65,4.69,4.63],[10.98,8.2,5.78],[11.32,5.86,7.71],[11.65,4.69,7.11],[11.98,11.72,4.81],[12.32,12.89,7.38],[12.65,10.55,6.55],[12.98,5.86,7.56],[13.31,10.55,6.32],[13.65,5.86,4.7],[13.98,5.86,10.15],[14.31,8.2,6.16],[14.65,10.55,7.0],[14.98,9.38,5.62],[15.31,3.52,3.63],[15.64,4.69,6.34],[15.98,3.52,9.91],[16.31,5.86,6.2],[16.64,9.38,6.2],[16.98,4.69,5.62],[17.31,7.03,8.82],[17.64,5.86,2.29],[17.97,5.86,7.98],[18.31,8.2,8.05],[18.64,5.86,7.32],[18.97,7.03,5.88],[19.3,7.03,10.07],[19.64,12.89,4.52],[19.97,8.2,7.9],[20.0,8.2,4.57]]},{"id":"r1_footwork_v2s0_20261202_0019","label":"Footwork v2.1 s0","skill":"footwork","ver":"v2.1","steps_m":30.0,"wall_h":2.56,"corners":{"nominal":{"pass":true,"falls":0.0,"vel":0.2057,"torque":0.519,"hits":0.0},"friction_lo":{"pass":true,"falls":0.0,"vel":0.2229,"torque":0.6863,"hits":0.0},"friction_hi":{"pass":true,"falls":0.0,"vel":0.1942,"torque":0.5534,"hits":0.0},"payload_hi":{"pass":true,"falls":0.0,"vel":0.1824,"torque":0.4777,"hits":0.0},"motor_weak":{"pass":true,"falls":0.0,"vel":0.1128,"torque":0.644,"hits":0.0},"latency_max":{"pass":true,"falls":0.0,"vel":0.1755,"torque":0.577,"hits":0.0},"push":{"pass":false,"falls":6.0,"vel":0.2342,"torque":0.7088,"hits":1.2},"slope":{"pass":false,"falls":21.3,"vel":0.5534,"torque":0.5144,"hits":0.0},"rough":{"pass":true,"falls":0.0,"vel":0.1616,"torque":0.8321,"hits":0.0},"sensor_noise":{"pass":false,"falls":0.0,"vel":0.2649,"torque":0.7071,"hits":0.0}},"curve":[[0.0,0.0,1.28],[0.5,0.0,15.0],[1.0,0.0,15.0],[1.5,1.17,12.46],[2.0,0.0,15.0],[2.5,1.17,14.31],[3.0,0.0,15.0],[3.5,1.17,14.4],[4.0,1.17,13.1],[4.5,0.0,15.0],[4.99,0.0,15.0],[5.49,0.0,15.0],[5.99,1.17,12.96],[6.49,0.0,15.0],[6.99,0.0,15.0],[7.49,1.17,12.83],[7.99,1.17,11.75],[8.49,0.0,15.0],[8.99,0.0,15.0],[9.49,0.0,15.0],[9.99,2.34,6.29],[10.49,1.17,10.84],[10.98,0.0,15.0],[11.48,2.34,12.64],[11.98,0.0,15.0],[12.48,2.34,11.79],[12.98,2.34,5.75],[13.48,2.34,9.76],[13.98,4.69,6.71],[14.48,5.86,9.1],[14.98,3.52,10.52],[15.48,9.38,5.99],[15.98,5.86,9.18],[16.48,7.03,3.17],[16.98,3.52,10.14],[17.47,5.86,7.44],[17.97,9.38,4.29],[18.47,4.69,4.78],[18.97,9.38,6.91],[19.47,7.03,5.4],[19.97,5.86,7.94],[20.47,10.55,6.76],[20.97,10.55,5.52],[21.47,7.03,5.56],[21.97,11.72,5.4],[22.47,7.03,5.38],[22.97,10.55,7.21],[23.46,3.52,5.79],[23.96,5.86,5.68],[24.46,9.38,7.88],[24.96,9.38,5.38],[25.46,9.38,6.21],[25.96,10.55,6.93],[26.46,4.69,7.35],[26.96,5.86,6.44],[27.46,7.03,2.65],[27.96,9.38,7.97],[28.46,5.86,5.28],[28.96,9.38,6.09],[29.46,5.86,8.14],[29.95,3.52,8.49],[30.0,4.69,7.01]]},{"id":"r1_footwork_v2s1_20261202_0019","label":"Footwork v2.1 s1","skill":"footwork","ver":"v2.1","steps_m":30.0,"wall_h":2.55,"corners":{"nominal":{"pass":true,"falls":0.0,"vel":0.2045,"torque":0.8767,"hits":0.0},"friction_lo":{"pass":true,"falls":0.0,"vel":0.2239,"torque":0.8482,"hits":0.0},"friction_hi":{"pass":true,"falls":0.6,"vel":0.2016,"torque":0.8543,"hits":0.0},"payload_hi":{"pass":false,"falls":6.3,"vel":0.2116,"torque":1.0,"hits":0.0},"motor_weak":{"pass":false,"falls":0.0,"vel":0.1131,"torque":1.0,"hits":0.0},"latency_max":{"pass":true,"falls":0.0,"vel":0.1768,"torque":0.6963,"hits":0.0},"push":{"pass":false,"falls":6.3,"vel":0.2331,"torque":0.9258,"hits":3.6},"slope":{"pass":true,"falls":0.3,"vel":0.1763,"torque":0.8118,"hits":0.0},"rough":{"pass":false,"falls":0.3,"vel":0.1615,"torque":0.9589,"hits":0.0},"sensor_noise":{"pass":false,"falls":0.0,"vel":0.2615,"torque":0.8045,"hits":0.0}},"curve":[[0.0,0.0,1.28],[0.5,0.0,15.0],[1.0,1.17,14.07],[1.5,0.0,15.0],[2.0,0.0,15.0],[2.5,0.0,15.0],[3.0,0.0,15.0],[3.5,0.0,15.0],[4.0,0.0,15.0],[4.5,0.0,15.0],[4.99,1.17,13.24],[5.49,0.0,15.0],[5.99,0.0,15.0],[6.49,0.0,15.0],[6.99,1.17,12.34],[7.49,2.34,4.38],[7.99,0.0,15.0],[8.49,0.0,15.0],[8.99,1.17,14.74],[9.49,1.17,13.82],[9.99,1.17,10.48],[10.49,0.0,15.0],[10.98,1.17,11.78],[11.48,0.0,15.0],[11.98,2.34,12.11],[12.48,3.52,10.36],[12.98,1.17,12.98],[13.48,3.52,9.1],[13.98,2.34,11.11],[14.48,3.52,9.59],[14.98,4.69,7.18],[15.48,4.69,8.51],[15.98,2.34,10.21],[16.48,3.52,5.08],[16.98,9.38,5.02],[17.47,9.38,6.68],[17.97,12.89,5.34],[18.47,8.2,7.05],[18.97,14.06,6.21],[19.47,10.55,4.05],[19.97,7.03,7.57],[20.47,7.03,3.33],[20.97,7.03,5.25],[21.47,5.86,6.63],[21.97,3.52,7.93],[22.47,12.89,5.12],[22.97,3.52,10.36],[23.46,5.86,4.54],[23.96,2.34,7.67],[24.46,7.03,7.56],[24.96,3.52,10.24],[25.46,4.69,8.19],[25.96,3.52,8.55],[26.46,4.69,8.8],[26.96,3.52,3.73],[27.46,5.86,5.63],[27.96,7.03,8.01],[28.46,2.34,8.38],[28.96,3.52,8.58],[29.46,2.34,13.67],[29.95,3.52,9.51],[30.0,7.03,8.35]]},{"id":"r1_walk_v2s0_20261202_0019","label":"Walk v2.1","skill":"walk","ver":"v2.1","steps_m":30.0,"wall_h":2.46,"corners":{"nominal":{"pass":false,"falls":0.0,"vel":0.2556,"torque":0.7302,"hits":0.0},"friction_lo":{"pass":true,"falls":0.0,"vel":0.2281,"torque":0.7103,"hits":0.0},"friction_hi":{"pass":false,"falls":2.1,"vel":0.3042,"torque":0.8602,"hits":0.9},"payload_hi":{"pass":false,"falls":1.8,"vel":0.2227,"torque":0.9028,"hits":0.9},"motor_weak":{"pass":false,"falls":0.0,"vel":0.2639,"torque":0.9237,"hits":0.0},"latency_max":{"pass":false,"falls":0.3,"vel":0.3124,"torque":0.8869,"hits":0.3},"push":{"pass":false,"falls":3.0,"vel":0.2964,"torque":1.0,"hits":0.6},"slope":{"pass":false,"falls":13.5,"vel":0.5244,"torque":1.0,"hits":6.0},"rough":{"pass":false,"falls":0.0,"vel":0.2613,"torque":0.7274,"hits":0.0},"sensor_noise":{"pass":false,"falls":0.0,"vel":0.2799,"torque":0.7586,"hits":0.0}},"curve":[[0.0,0.0,1.28],[0.5,0.0,15.0],[1.0,0.0,15.0],[1.5,1.17,14.11],[2.0,0.0,15.0],[2.5,1.17,13.77],[3.0,0.0,15.0],[3.5,1.17,9.1],[4.0,0.0,15.0],[4.5,0.0,15.0],[4.99,0.0,15.0],[5.49,0.0,15.0],[5.99,0.0,15.0],[6.49,1.17,8.49],[6.99,1.17,13.58],[7.49,0.0,15.0],[7.99,2.34,11.83],[8.49,0.0,15.0],[8.99,1.17,11.75],[9.49,0.0,15.0],[9.99,0.0,15.0],[10.49,0.0,15.0],[10.98,0.0,15.0],[11.48,0.0,15.0],[11.98,1.17,10.92],[12.48,3.52,9.67],[12.98,0.0,15.0],[13.48,1.17,14.99],[13.98,2.34,8.36],[14.48,4.69,7.92],[14.98,1.17,11.73],[15.48,4.69,10.29],[15.98,3.52,8.89],[16.48,7.03,8.22],[16.98,4.69,6.82],[17.47,4.69,8.58],[17.97,8.2,9.75],[18.47,1.17,10.34],[18.97,10.55,7.39],[19.47,2.34,6.44],[19.97,2.34,10.57],[20.47,3.52,9.18],[20.97,4.69,8.1],[21.47,8.2,5.84],[21.97,2.34,8.5],[22.47,8.2,8.02],[22.97,3.52,11.23],[23.46,3.52,7.32],[23.96,2.34,10.93],[24.46,3.52,9.74],[24.96,3.52,13.03],[25.46,1.17,14.67],[25.96,5.86,10.79],[26.46,0.0,15.0],[26.96,5.86,7.13],[27.46,2.34,11.49],[27.96,5.86,9.2],[28.46,2.34,8.78],[28.96,5.86,8.6],[29.46,3.52,13.05],[29.95,0.0,1.28],[30.0,5.86,10.4]]}];
+const CORNERS = ["nominal","friction_lo","friction_hi","payload_hi","motor_weak","latency_max","push","slope","rough","sensor_noise"];
+const CNAME = {nominal:"Nominal",friction_lo:"Slippery",friction_hi:"Grippy",payload_hi:"+3 kg",motor_weak:"Weak motors",
+  latency_max:"25 ms delay",push:"Push",slope:"8° slope",rough:"Rough",sensor_noise:"Sensor noise"};
+let metric = "falls";
+function drawMatrix() {
+  const t = document.getElementById("matrix");
+  let h = "<thead><tr><th class='name'>Brain</th><th>Score</th>" + CORNERS.map(c => `<th>${CNAME[c]}</th>`).join("") + "</tr></thead><tbody>";
+  for (const r of DATA) {
+    const passed = CORNERS.filter(c => r.corners[c].pass).length;
+    h += `<tr class="${r.ver === "v1" ? "v1" : ""}"><td class="name">${r.label}<br><span class="muted" style="font-size:11px">${r.steps_m}M steps</span></td><td class="score">${passed}/10</td>`;
+    for (const c of CORNERS) {
+      const v = r.corners[c];
+      const val = metric === "falls" ? v.falls.toFixed(1) : Math.round(v.torque * 100) + "%";
+      const why = v.pass ? "" : v.falls > 1 ? "falls" : v.vel > 0.25 ? "speed " + v.vel.toFixed(2) : v.torque > 0.9 ? "torque " + Math.round(v.torque * 100) + "%" : "limit hits";
+      const tt = `${r.label} · ${CNAME[c]}\nfalls/min ${v.falls}\nspeed error ${v.vel} m/s\npeak torque ${Math.round(v.torque*100)}%\nlimit hits/min ${v.hits}`;
+      h += `<td class="c ${v.pass ? "p" : "f"}" title="${tt}">${v.pass ? "✓" : "✕"} ${val}${why && why !== "falls" ? "<span>" + why + "</span>" : ""}</td>`;
+    }
+    h += "</tr>";
+  }
+  t.innerHTML = h + "</tbody>";
+}
+document.getElementById("metric").onclick = e => {
+  metric = metric === "falls" ? "torque" : "falls";
+  e.target.textContent = metric === "falls" ? "show torque" : "show falls";
+  drawMatrix();
+};
+drawMatrix();
+
+// Training curves: one axis (falls/min) against millions of steps.
+const runs = DATA.filter(r => r.ver !== "v1");
+const css = getComputedStyle(document.documentElement);
+const colorOf = i => `var(--s${i + 1})`;
+const W = 960, H = 340, L = 48, R = 16, T = 14, B = 40;
+const xMax = 30, yMax = 50;
+const sx = x => L + (x / xMax) * (W - L - R), sy = y => T + (1 - Math.min(y, yMax) / yMax) * (H - T - B);
+const svg = document.getElementById("curve");
+let g = "";
+for (const [a, b, lab] of [[0, 7.5, "nominal"], [7.5, 13.5, "mild"], [13.5, 30, "full randomisation"]]) {
+  g += `<text x="${(sx(a) + sx(b)) / 2}" y="${T + 12}" text-anchor="middle" font-size="11" fill="var(--ink-2)">${lab}</text>`;
+}
+for (const x of [7.5, 13.5]) g += `<line x1="${sx(x)}" x2="${sx(x)}" y1="${T}" y2="${H - B}" stroke="var(--axis)" stroke-dasharray="3 4"/>`;
+for (let y = 0; y <= yMax; y += 10) {
+  g += `<line x1="${L}" x2="${W - R}" y1="${sy(y)}" y2="${sy(y)}" stroke="var(--grid)"/>`;
+  g += `<text x="${L - 8}" y="${sy(y) + 4}" text-anchor="end" font-size="11" fill="var(--ink-2)">${y}</text>`;
+}
+for (let x = 0; x <= 30; x += 5) g += `<text x="${sx(x)}" y="${H - B + 18}" text-anchor="middle" font-size="11" fill="var(--ink-2)">${x}M</text>`;
+g += `<line x1="${L}" x2="${W - R}" y1="${sy(0)}" y2="${sy(0)}" stroke="var(--axis)"/>`;
+g += `<text x="${L}" y="${H - 4}" font-size="11" fill="var(--ink-2)">simulated steps (stages shown for 30M runs) · y: falls per minute of practice</text>`;
+runs.forEach((r, i) => {
+  const d = r.curve.map((p, j) => `${j ? "L" : "M"}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join("");
+  g += `<path d="${d}" fill="none" stroke="${colorOf(i)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+});
+g += `<line id="xh" y1="${T}" y2="${H - B}" stroke="var(--ink-2)" stroke-width="1" visibility="hidden"/>`;
+svg.innerHTML = g;
+document.getElementById("legend").innerHTML = runs.map((r, i) => `<span><i style="background:${colorOf(i)}"></i>${r.label}</span>`).join("");
+const tip = document.getElementById("tip"), xh = document.getElementById("xh");
+svg.addEventListener("mousemove", ev => {
+  const box = svg.getBoundingClientRect();
+  const px = (ev.clientX - box.left) * W / box.width;
+  const x = Math.max(0, Math.min(xMax, (px - L) / (W - L - R) * xMax));
+  xh.setAttribute("x1", sx(x)); xh.setAttribute("x2", sx(x)); xh.setAttribute("visibility", "visible");
+  let rows = `<b>${x.toFixed(1)}M steps</b>`;
+  runs.forEach((r, i) => {
+    const p = r.curve.reduce((a, b) => Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a);
+    if (Math.abs(p[0] - x) < 1.5) rows += `<div><span><i style="background:${colorOf(i)}"></i>${r.label}</span><span>${p[1].toFixed(1)}</span></div>`;
+  });
+  tip.innerHTML = rows; tip.style.display = "block";
+  const left = ev.clientX - box.left + 14;
+  tip.style.left = (left + 190 > box.width ? left - 210 : left) + "px";
+  tip.style.top = (ev.clientY - box.top + 10) + "px";
+});
+svg.addEventListener("mouseleave", () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); });
+</script>
+</body>
+</html>

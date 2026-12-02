@@ -173,16 +173,16 @@ def check(cid, spec):
 
     # R47: the rig + skinned mesh (skin.glb) matches this physics
     errs += [f"skin: {e}" for e in SK.check(cid)]
-    return errs, standalone, mapped
+    return errs, standalone, mapped, len(contract["roles"]["canonical_order"])
 
 
 def main():
     failed = 0
     for cid in sorted(REGISTRY):
         spec = REGISTRY[cid]
-        errs, m, mapped = check(cid, spec)
+        errs, m, mapped, n_roles = check(cid, spec)
         tag = "OK  " if not errs else "FAIL"
-        print(f"{tag} {cid:20s} joints={m.njnt:2d} nu={m.nu:2d} mesh={m.nmesh:3d} roles={len(mapped):2d}/{L.N_ROLES}")
+        print(f"{tag} {cid:20s} joints={m.njnt:2d} nu={m.nu:2d} mesh={m.nmesh:3d} roles={len(mapped):2d}/{n_roles}")
         for e in errs:
             print(f"       {e}")
         failed += bool(errs)

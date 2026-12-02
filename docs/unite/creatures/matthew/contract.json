@@ -1,14 +1,14 @@
 {
-  "contract_version": 2,
+  "contract_version": 3,
   "name": "matthew",
   "creature": "matthew",
   "kind": "humanoid",
   "notes": "The Matt human racer (G1 joint layout). Source is a full scene; the floor, light, option and keyframe are split out into scene.xml.",
   "generated": {
     "tool": "pocontract",
-    "tool_version": "0.2.0",
+    "tool_version": "0.3.0",
     "source": "PoRaceUnreal/data/assets/matt/matt_porace.xml",
-    "written_at": "2026-12-01T21:04:50Z",
+    "written_at": "2026-12-02T15:11:33Z",
     "source_sha256": "a1f4c4dad050b5cd219b2652d9ee0c57cd11f4c329aabffe4309cbaa82109f9c"
   },
   "physics": {
@@ -2626,6 +2626,7 @@
     }
   },
   "roles": {
+    "archetype": "humanoid",
     "canonical_order": [
       "hip_pitch_l",
       "hip_roll_l",
@@ -2787,10 +2788,21 @@
     ],
     "soft_limit_factor": 0.9
   },
+  "locomotion": {
+    "profile": "upright_legged",
+    "default_skill": "stand",
+    "body_mass_kg": 89.6,
+    "body_scale_m": 0.9636,
+    "termination": {
+      "fall_height_frac": 0.55,
+      "fall_upright_min": 0.3,
+      "timeout_is_truncation": true
+    }
+  },
   "hashes": {
     "morphology_sha256": "28cd2d63851fb60b37d99254b7ec0fd9ed99f126ec8e0c567ffde58a6283417b",
-    "interface_sha256": "94377ebae772ff6ce29d36bfbd90a71c86ffaba5cbc88a2639ac0bf3332650e9",
+    "interface_sha256": "7473551f7baef194e94207b956aab6102b61070b0b213170fbe28f71add32036",
     "physics_sha256": "f6442060231cdb2a0357c1accbc743593da7837037fdbaccf65a0c980a352e7f",
-    "interface_sha256_16": "94377ebae772ff6c"
+    "interface_sha256_16": "7473551f7baef194"
   }
 }
