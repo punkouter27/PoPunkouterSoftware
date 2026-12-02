@@ -72,9 +72,8 @@ FACTOR_MIN_STRENGTH = 0.3
 FACTOR_CORNER_PROB = 0.35  # == unite_train.FACTOR_CORNER_PROB: an "on" factor sits at its envelope edge this often
 # R37 factors and reset terms this GPU env does NOT draw yet (RealEarthEnv does). The card declares them nominal, so a
 # warp-trained card fails the R37 check until they are ported: it never claims randomisation that did not happen.
-NOT_RANDOMISED = ("com_offset_m", "kp_scale", "kd_scale", "joint_friction_scale", "armature_scale",
-                  "joint_offset_rad", "terrain_rough_max_m")
-RESET_YAW = False
+NOT_RANDOMISED: tuple[str, ...] = ()  # (2026-12-02: all of R37 is drawn here too, as in RealEarthEnv)
+RESET_YAW = True
 N_PRIV = 11
 EPISODE_S = 15.0
 TASK_WEIGHTS = {"task_torque_sat": -2.0, "task_joint_stop": -2.0}
@@ -221,7 +220,8 @@ class WarpEnvPool:
         self.reset_default = f64([jm["default"][ri] for ri in jm["qpos"]])
 
         # ---- MuJoCo Warp model (per-world R37 fields) and data
-        batched = ("geom_friction", "body_mass", "actuator_forcerange")
+        batched = ("geom_friction", "body_mass", "actuator_forcerange", "actuator_gainprm", "actuator_biasprm",
+                   "dof_frictionloss", "dof_armature", "body_ipos")
         self.mw = mjw.put_model(m, batch_sizes={k: N for k in batched})
         self.mw.opt.gravity = wp.array(np.tile(np.asarray(m.opt.gravity, dtype=np.float32), (N, 1)), dtype=wp.vec3,
                                        device=wdev)  # per-world gravity: the slope (MuJoCo Warp indexes it per world)
@@ -241,6 +241,12 @@ class WarpEnvPool:
         self.base_mass = self.f_mass[0].clone()
         self.base_frange = self.f_frange[0].clone()
         self.base_grav = self.f_grav[0].clone()
+        self.f_gain, self.f_bias = tt(self.mw.actuator_gainprm), tt(self.mw.actuator_biasprm)
+        self.f_floss, self.f_arm = tt(self.mw.dof_frictionloss), tt(self.mw.dof_armature)
+        self.f_ipos = tt(self.mw.body_ipos)
+        self.base_gain, self.base_bias = self.f_gain[0].clone(), self.f_bias[0].clone()
+        self.base_floss, self.base_arm = self.f_floss[0].clone(), self.f_arm[0].clone()
+        self.base_ipos = self.f_ipos[0].clone()
         self.nconmax, self.njmax = int(nconmax), int(njmax)
 
         with wp.ScopedCapture(device=wdev) as cap:
@@ -262,6 +268,7 @@ class WarpEnvPool:
         self.push_timer = z(N, dt=torch.long)
         self.push_mps = z(N)
         self.gyro_bias = z(N, 3)
+        self.joint_offset = z(N, len(self.obs_qadr))  # per-world encoder offset (R37 joint_offset_rad)
         self.ep_ret = z(N)
         self.ep_len = z(N, dt=torch.long)
         rw = self.env_def["reward"]["reference_weights"]
@@ -326,6 +333,13 @@ class WarpEnvPool:
         mass = self.base_mass.expand(k, -1).clone()
         frange = self.base_frange.expand(k, -1, -1).clone()
         grav = self.base_grav.expand(k, -1).clone()
+        gain = self.base_gain.expand(k, -1, -1).clone()
+        bias = self.base_bias.expand(k, -1, -1).clone()
+        floss = self.base_floss.expand(k, -1).clone()
+        arm = self.base_arm.expand(k, -1).clone()
+        ipos = self.base_ipos.expand(k, -1, -1).clone()
+        joff = torch.zeros(k, self.joint_offset.shape[1], dtype=torch.float64, device=dev)
+        rough = torch.zeros(k, dtype=torch.float64, device=dev)
         if dr_scale > 0.0:
             fric[:, :, 0] = two_sided("floor_friction", 0.8)[:, None].to(fric.dtype)
             mass = mass * two_sided("body_mass_scale", 1.0)[:, None].to(mass.dtype)
@@ -343,6 +357,19 @@ class WarpEnvPool:
             push = float(dr["push_max_mps"][1]) * strength()
             gb = float(dr["imu_gyro_bias_rad_s"][1]) * strength()
             gyro = (2.0 * torch_rand(self, k, 3) - 1.0) * gb[:, None]
+            # the rest of R37, as RealEarthEnv.reset: position servos kp = gainprm[0] = -biasprm[1], kv = -biasprm[2]
+            kp = two_sided("kp_scale", 1.0)[:, None]
+            gain[:, :, 0] = (gain[:, :, 0].double() * kp).to(gain.dtype)
+            bias[:, :, 1] = (bias[:, :, 1].double() * kp).to(bias.dtype)
+            bias[:, :, 2] = (bias[:, :, 2].double() * two_sided("kd_scale", 1.0)[:, None]).to(bias.dtype)
+            floss = (floss.double() * two_sided("joint_friction_scale", 1.0)[:, None]).to(floss.dtype)
+            arm = (arm.double() * two_sided("armature_scale", 1.0)[:, None]).to(arm.dtype)
+            if ipos.shape[1] > 1:
+                com = float(dr["com_offset_m"][1]) * strength()
+                ipos[:, 1] = (ipos[:, 1].double() + (2.0 * torch_rand(self, k, 3) - 1.0) * com[:, None]).to(ipos.dtype)
+            jo = float(dr["joint_offset_rad"][1]) * strength()
+            joff = (2.0 * torch_rand(self, k, joff.shape[1]) - 1.0) * jo[:, None]
+            rough = float(dr["terrain_rough_max_m"][1]) * strength()
         else:
             delay = torch.zeros(k, dtype=torch.long, device=dev)
             push = torch.zeros(k, dtype=torch.float64, device=dev)
@@ -354,10 +381,24 @@ class WarpEnvPool:
         self.delay[ids] = delay
         self.push_mps[ids] = push
         self.gyro_bias[ids] = gyro
+        self.f_gain[ids] = gain
+        self.f_bias[ids] = bias
+        self.f_floss[ids] = floss
+        self.f_arm[ids] = arm
+        self.f_ipos[ids] = ipos
+        self.joint_offset[ids] = joff
 
         # mj_resetData + keyframe 0, joints at default + N(0, 0.03), at rest
         qp = self.key_qpos.expand(k, -1).clone()
         qp[:, self.reset_qadr] = self.reset_default + 0.03 * torch_randn(self, k, self.reset_qadr.numel())
+        if qp.shape[1] >= 7:  # any heading: yaw about world z times the keyframe orientation (RealEarthEnv.reset)
+            half = 0.5 * self._u(-math.pi, math.pi, k)
+            w1, z1 = torch.cos(half), torch.sin(half)
+            w2, x2, y2, z2 = (qp[:, 3 + i].double() for i in range(4))
+            qp[:, 3:7] = torch.stack([w1 * w2 - z1 * z2, w1 * x2 - z1 * y2, w1 * y2 + z1 * x2, w1 * z2 + z1 * w2],
+                                     -1).to(qp.dtype)
+        if qp.shape[1] >= 3:  # the rough drop: up to terrain_rough_max_m above the keyframe height
+            qp[:, 2] = qp[:, 2] + (torch_rand(self, k) * rough).to(qp.dtype)
         self.qpos[ids] = qp.to(self.qpos.dtype)
         self.qvel[ids] = self.key_qvel.to(self.qvel.dtype)
         self.qacc_ws[ids] = 0.0
@@ -387,7 +428,8 @@ class WarpEnvPool:
         self.cmd_timer[ids] = torch.round(self._u(float(lo), float(hi), k) / self.control_dt).long()
 
     # ------------------------------------------------------------------------------------------------ observation
-    def build_obs(self, qpos, qvel, gravity, prev_act, cmd, gait_phase, gyro_bias=None, noise_std=None):
+    def build_obs(self, qpos, qvel, gravity, prev_act, cmd, gait_phase, gyro_bias=None, noise_std=None,
+                  joint_offset=None):
         """The 131 floats per world (role_obs.RoleObs.build + true-gravity projected_gravity), float32. noise_std: per
         world dr_scale for the observation noise (None = clean)."""
         torch = self.torch
@@ -395,6 +437,8 @@ class WarpEnvPool:
         qpos = qpos.double()
         qvel = qvel.double()
         jp = qpos[:, self.obs_qadr]
+        if joint_offset is not None:
+            jp = jp + joint_offset
         jv = qvel[:, self.obs_vadr]
         quat = qpos[:, 3:7]
         angvel = qvel[:, 3:6]
@@ -449,7 +493,7 @@ class WarpEnvPool:
         # The noise std is each episode's dr_scale times the envelope's: exactly 0 (and the gyro bias 0) at dr_scale 0,
         # as in RealEarthEnv._obs.
         obs = self.build_obs(self.qpos, self.qvel, self.f_grav, self.prev_act, self.cmd, self.gait_phase,
-                             gyro_bias=self.gyro_bias, noise_std=self.dr)
+                             gyro_bias=self.gyro_bias, noise_std=self.dr, joint_offset=self.joint_offset)
         return self.torch.cat([obs, self.privileged()], -1)
 
     # ------------------------------------------------------------------------------------------------ pool API
@@ -502,6 +546,9 @@ class WarpEnvPool:
         truncated = ~terminated & (self.step_count >= self.max_steps)
         w = self.w
         vx, vy, wx, wy, wz = qvel[:, 0], qvel[:, 1], qvel[:, 3], qvel[:, 4], qvel[:, 5]
+        qw, qx, qy, qz = qpos[:, 3], qpos[:, 4], qpos[:, 5], qpos[:, 6]  # heading frame (the reset yaw is random)
+        yaw = torch.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
+        vx, vy = torch.cos(yaw) * vx + torch.sin(yaw) * vy, -torch.sin(yaw) * vx + torch.cos(yaw) * vy
         lin_err2 = (self.cmd[:, 0] - vx) ** 2 + (self.cmd[:, 1] - vy) ** 2
         ang_err2 = (self.cmd[:, 2] - wz) ** 2
         force = self.act_force.double()
