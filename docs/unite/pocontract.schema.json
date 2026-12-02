@@ -87,7 +87,7 @@
         "geoms": { "type": "array", "items": { "type": "object" } },
         "bone_map": {
           "type": "object",
-          "description": "Role or joint -> engine skeleton bone(s), with a rule for rigid/slerp/blend. Copied from PoBasketball humanoid_spec.json body_bone_map; lets one retargeter drive UE, Unity and the browser.",
+          "description": "Role or joint -> engine skeleton bone(s), with a rule for rigid/slerp/blend. Copied from PoBasketballUnreal humanoid_spec.json body_bone_map; lets one retargeter drive UE, Unity and the browser.",
           "additionalProperties": { "type": "object" }
         },
         "frame": {

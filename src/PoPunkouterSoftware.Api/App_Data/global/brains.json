@@ -28,7 +28,7 @@
   },
   {
    "name": "grandma_stand_v1_dev",
-   "app": "PoBasketball",
+   "app": "PoBasketballUnreal",
    "creature": "grandma",
    "skill": "stand",
    "status": "legacy",
@@ -56,7 +56,7 @@
   },
   {
    "name": "grandma_stand_v3_dev",
-   "app": "PoBasketball",
+   "app": "PoBasketballUnreal",
    "creature": "grandma",
    "skill": "stand",
    "status": "release",

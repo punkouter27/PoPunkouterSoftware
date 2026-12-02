@@ -106,7 +106,7 @@ Priority: **P0** = MVP, **P1** = soon after, **P2** = later.
   - *AC:* only available when the owner's PC is connected; otherwise the app says so and offers the download.
   - *AC:* the target list shows only apps that follow UNITE.
 - **F3 (P0)** As the owner, I want the app to remember which app received which version, so I can see e.g.
-  "PoBasketball has walk v3; v5 is Complete".
+  "PoBasketballUnreal has walk v3; v5 is Complete".
 
 ### Epic G — Fleet & Azure (owner)
 

@@ -190,7 +190,7 @@ public sealed partial class GlobalDataStore
 
     private static Dictionary<string, string> TypicalStacks() => new(StringComparer.OrdinalIgnoreCase)
     {
-        ["PoBasketball"] = "Unreal + MuJoCo",
+        ["PoBasketballUnreal"] = "Unreal + MuJoCo",
         ["PoRaceUnreal"] = "Unreal + MuJoCo",
         ["PoRobotTrain"] = "Unreal + MuJoCo",
         ["PoSlapUnreal"] = "Unreal + MuJoCo",

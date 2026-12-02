@@ -43,20 +43,20 @@
     },
     {
       "id": "bball_queue",
-      "repo": "PoBasketball",
+      "repo": "PoBasketballUnreal",
       "label": "Streetball curriculum queue (picks up at the next level)",
       "behavior_id": "bball_move_shoot",
-      "cwd": "PoBasketball/sim",
+      "cwd": "PoBasketballUnreal/sim",
       "command": "uv run python -m streetball.queue --hours {hours}",
       "self_limiting": true,
       "device": "gpu",
       "default_hours": 6,
       "requires": [
-        "PoBasketball/sim/.venv",
-        "PoBasketball/sim/streetball/queue.py"
+        "PoBasketballUnreal/sim/.venv",
+        "PoBasketballUnreal/sim/streetball/queue.py"
       ],
       "close_editor": true,
-      "source": "PoBasketball/sim/streetball/queue.py",
+      "source": "PoBasketballUnreal/sim/streetball/queue.py",
       "source_line": 5,
       "after": "uv run python -m streetball.evaluate --level <level> --ckpt runs/<run>/model.pt",
       "unite": false

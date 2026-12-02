@@ -16,7 +16,7 @@ Goal: one file that describes a creature, an interface and a timing, and nothing
 1b. `PoPunkouterSoftware/docs/unite/creatures/` (done) holds six mounted prefabs; `tools/check_creatures.py`
    proves each one loads in isolation and through `<include>` from a foreign directory.
 2. Run the existing generators and capture what each emits today, so nothing is lost:
-   - `PoBasketball/sim/streetball/obs.py::write_spec_and_golden` → `obs_spec.json`
+   - `PoBasketballUnreal/sim/streetball/obs.py::write_spec_and_golden` → `obs_spec.json`
    - `PoRaceUnreal/tools/racesim/contract.py --check` → `go2_fingerprint.json`
    - `PoSlapUnreal/tools/gen_constants.py --check` → `SlapShared.gen.h`
    - `PoRobotTrain/RobotControl/configs/joint_map.py` → `r1_joint_map.yaml`
@@ -56,14 +56,14 @@ Goal: `pocontract`, a dependency-free-ish Python tool that writes every downstre
 - Float comparison with 1e-12 relative tolerance across Windows/Linux libm
   (`PoRaceUnreal/tools/racesim/contract.py::_json_equal` already does this).
 - Hashes: `interface_sha256` covers slot names, sizes, scales, frames and `rule` prose
-  (a text-only edit must change the hash — `PoBasketball` learned this on 2026-11-20).
+  (a text-only edit must change the hash — `PoBasketballUnreal` learned this on 2026-11-20).
 
 **[CI] Per repo**
 - Vendor at `third_party/pocontract/<version>/` + `third_party/pocontract/VERSION`.
 - One test: `pocontract --check` is clean, and the vendored version is on an allowlist.
 
 **Exit criteria**
-- `poemittwice` regeneration is byte-identical in `PoRobotTrain`, `PoBasketball` and
+- `poemittwice` regeneration is byte-identical in `PoRobotTrain`, `PoBasketballUnreal` and
   `PoRaceUnreal`.
 - Each repo's existing contract test still passes, now driving the new generator.
 
@@ -76,11 +76,11 @@ Goal: one locomotion brain, four bodies, measured transfer.
 1. **[P]** `roles.py`: canonical order, `mask`, `morphology_onehot`, and
    `roles_to_joints(creature)` / `joints_to_roles(creature)`.
 2. **[P]** Extend the observation builder so ordering is by role, not by joint index.
-   Start from `PoBasketball/sim/streetball/obs.py::compute_obs` (it already separates
+   Start from `PoBasketballUnreal/sim/streetball/obs.py::compute_obs` (it already separates
    `joint_order` from slot layout) and `PoRobotTrain/RobotControl/walk/policy.py`.
 3. **[P]** Pad/mask + `held_outside_brain` PD-hold. `deploy.yaml`'s `passive_joints` /
    `passive_kd` / `held_joints` is already the mechanism; generalize it.
-4. **[P]** Retarget the nominal pose across morphologies — `PoBasketball/sim/tools/retarget_loco_mujoco.py`
+4. **[P]** Retarget the nominal pose across morphologies — `PoBasketballUnreal/sim/tools/retarget_loco_mujoco.py`
    is the seed.
 5. Train one velocity-tracking brain on R1 legs (12 roles), then evaluate the **same
    weights** on the basketball humanoid and Matt in MuJoCo, reporting per-creature
@@ -127,14 +127,14 @@ Goal: no policy reaches the robot, UE or a showcase without the same proof.
 
 1. **[P]** `pocontract verify <policy.onnx>` → `validation.json` with the checks every
    repo already does somewhere:
-   - ONNX vs trainer parity (`ort_vs_torch_max_abs_diff`, `PoBasketball`)
+   - ONNX vs trainer parity (`ort_vs_torch_max_abs_diff`, `PoBasketballUnreal`)
    - observation parity on goldens, ≤ `references.tolerance`
    - `policy_sha256` + three contract hashes recorded
    - gains/defaults/action scale match the joint map (`PoRobotTrain`'s gate checks this)
 2. **[C++]** Load-time precondition: UE refuses a policy whose sidecar does not match the
    contract it was built against. `PoRobotTrain` already does this for head skills;
-   `PoBasketball`'s `ObsBuilder` already checks `n_obs` at init. Make it a hard failure
-   everywhere, including `StreetballGym` and `PoRaceUnreal`.
+   `PoBasketballUnreal`'s `ObsBuilder` already checks `n_obs` at init. Make it a hard failure
+   everywhere, including `PoBasketballUnreal` and `PoRaceUnreal`.
 3. **[P]** Real-telemetry replay: feed recorded `PoRobotTrain` telemetry through the
    policy and diff actions against what the robot did. `telemetry_log.py` has the data;
    this is the only test that catches an encoder-sign or unit error before hardware.

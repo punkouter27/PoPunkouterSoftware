@@ -70,7 +70,7 @@ public sealed class GlobalDataStoreTests
 
         fleet.Repos.Should().NotBeEmpty();
         fleet.Repos.Should().OnlyContain(r => r.Name.Length > 0);
-        fleet.Repos.Select(r => r.Name).Should().Contain(["PoBasketball", "PoBox", "PoPunkouterSoftware"]);
+        fleet.Repos.Select(r => r.Name).Should().Contain(["PoBasketballUnreal", "PoBox", "PoPunkouterSoftware"]);
 
         var poBox = fleet.Repos.Single(r => r.Name == "PoBox");
         poBox.Git.IsGit.Should().BeTrue();

@@ -129,8 +129,8 @@
     {
       "id": "bball_queue",
       "label": "Streetball curriculum queue (l1 -> l4, gates, ONNX export)",
-      "repo": "PoBasketball",
-      "source": "PoBasketball",
+      "repo": "PoBasketballUnreal",
+      "source": "PoBasketballUnreal",
       "cwd": "sim",
       "python": "3.12",
       "setup": "uv sync",

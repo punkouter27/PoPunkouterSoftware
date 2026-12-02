@@ -3,7 +3,7 @@
  "behaviors": [
   {
    "id": "bball_move_shoot",
-   "repo": "PoBasketball",
+   "repo": "PoBasketballUnreal",
    "behavior": "Moving Dribble & Set Shot (L3a / L4)",
    "importance": 10,
    "quality": 10,
@@ -147,7 +147,7 @@
   },
   {
    "id": "bball_dribble",
-   "repo": "PoBasketball",
+   "repo": "PoBasketballUnreal",
    "behavior": "Stationary Dribble & Loose-Ball Scramble",
    "importance": 9,
    "quality": 98,

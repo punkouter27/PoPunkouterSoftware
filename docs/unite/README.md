@@ -54,7 +54,7 @@ Today the same idea is implemented four times, in four dialects, in four repos:
 
 | Repo | Contract artifact | Generator | What it pins |
 |---|---|---|---|
-| `PoBasketball` | `shared/obs_spec.json`, `shared/humanoid_spec.json`, `shared/golden/obs_golden.npz`, `shared/policies/*.json` | `sim/streetball/obs.py::write_spec_and_golden` | obs slots, joint order, bone map, golden vectors, `obs_spec_sha256` + `physics_sha` in every policy sidecar |
+| `PoBasketballUnreal` | `shared/obs_spec.json`, `shared/humanoid_spec.json`, `shared/golden/obs_golden.npz`, `shared/policies/*.json` | `sim/streetball/obs.py::write_spec_and_golden` | obs slots, joint order, bone map, golden vectors, `obs_spec_sha256` + `physics_sha` in every policy sidecar |
 | `PoRaceUnreal` | `training/models/<creature>_fingerprint.json`, `Source/PoRaceUnreal/RaceContract.gen.h` | `training/contract.py` (`--check` in CI) | full mjModel numbers, solver options, joint/actuator names, default pose |
 | `PoSlapUnreal` | `tools/constants.py`, `data/rules.json` → `Source/PoSlapUnreal/SlapShared.gen.h`, `Web/shared.gen.js` | `tools/gen_constants.py` (`--check`) | brain I/O sizes, timing, filters |
 | `PoRobotTrain` | `RobotControl/configs/r1_joint_map.yaml`, `RobotControl/models/*/deploy.yaml` + `deploy.json` | `RobotControl/configs/joint_map.py` | joint order, motor slots, gains, limits, action scale, validation gate + `policy_sha256` |
@@ -133,7 +133,7 @@ Worked example, with every joint named: [`contract-adapter-example.json`](./cont
 
 Not Chaos physics. Every repo in this family already states the same rule, and it is
 correct: *MuJoCo owns the physics; Unreal never simulates the creature.*
-`PoRobotTrain/AGENTS.md`, `PoSlapUnreal/AGENTS.md` and `PoBasketball` all say it, and
+`PoRobotTrain/AGENTS.md`, `PoSlapUnreal/AGENTS.md` and `PoBasketballUnreal` all say it, and
 `PoSlapUnreal` documents that upgrading MuJoCo 3.10 → 4.0 changes match outcomes, which
 is precisely why the physics engine must stay pinned and shared.
 
@@ -161,7 +161,7 @@ So the target is:
 ```
 
 Unreal becomes the **host, renderer, scenario system and gate** — which is what
-`PoRobotTrain`'s `R1Twin` and `PoBasketball`'s `StreetballGym` already are — while the
+`PoRobotTrain`'s `R1Twin` and `PoBasketballUnreal`'s `PoBasketballUnreal` already are — while the
 vectorised MuJoCo trainer keeps producing the sample throughput. Moving PPO *into* UE
 would cost an order of magnitude in throughput and buy nothing.
 
@@ -176,7 +176,7 @@ your repos and two imported from rigged meshes — not sketches. Each is `creatu
 | id | kind | joints | roles | hardware | source |
 |---|---|---|---|---|---|
 | `unitree_r1_a5` | humanoid | 26 | 26/28 | **yes** | PoRobotTrain twin |
-| `streetball_humanoid` | humanoid | 29 | 26/28 | no | PoBasketball |
+| `streetball_humanoid` | humanoid | 29 | 26/28 | no | PoBasketballUnreal |
 | `matthew` | humanoid | 29 | 24/28 | no | PoRaceUnreal (Matt) |
 | `grandma` | humanoid | 29 | 24/28 | no | PoRaceUnreal |
 | `g1` | humanoid | 29 | 24/28 | no | PoRaceUnreal |
@@ -244,7 +244,7 @@ upright shaping term in `role_ppo.py` used to be `clip(tilt + 0.7, -1, 0)`, whic
 falls. A policy that stands needs the GPU trainer and a 10⁷-step budget, not more CPU. The measured behaviour is
 in the `--hardware` report next to the 31-slot command, so nobody mistakes "loads everywhere" for "stands up".
 
-**It already runs inside three apps.** `PoRobotTrain`, `PoBasketball` and `PoRaceUnreal` are the first
+**It already runs inside three apps.** `PoRobotTrain`, `PoBasketballUnreal` and `PoRaceUnreal` are the first
 consumers, each with its own implementation of the builder and its own golden-parity test:
 `RobotControl/execution/role_interface.py` (drives `PolicyRunner`, refused on hash mismatch),
 `sim/streetball/role_obs.py` + `role_agent.py` (plays a portable brain on the court), and

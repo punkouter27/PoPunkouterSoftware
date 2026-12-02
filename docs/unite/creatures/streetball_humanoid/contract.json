@@ -7,7 +7,7 @@
   "generated": {
     "tool": "pocontract",
     "tool_version": "0.3.0",
-    "source": "PoBasketball/sim/assets/humanoid.xml",
+    "source": "PoBasketballUnreal/sim/assets/humanoid.xml",
     "written_at": "2026-12-02T15:11:34Z",
     "source_sha256": "319cd05af6f00d17ba23ac7240206e9c45fb2d3132bdbc4f9e73862e51d24893"
   },

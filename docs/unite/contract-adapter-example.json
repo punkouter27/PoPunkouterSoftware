@@ -69,7 +69,7 @@
     },
 
     "humanoid_bball": {
-      "source": "PoBasketball/shared/humanoid_spec.json",
+      "source": "PoBasketballUnreal/shared/humanoid_spec.json",
       "kind": "humanoid",
       "hardware": false,
       "control_dt": 0.02,

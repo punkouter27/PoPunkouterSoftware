@@ -13,7 +13,7 @@ Every MuJoCo-based project in the fleet simulates the **same physics engine (MuJ
 - **Single source of truth:** Every portable character is defined by a self-contained **MJCF `.xml`** file (joints, actuators, masses, collision geoms, PD gains).
 - **Joint order is immutable:** The order of `<actuator>` entries in the MJCF defines the action vector indices `0..N-1`. Never reorder actuators between projects without remapping.
 - **Control rate:** Target **50 Hz policy control** (`dt = 0.002` with 10 substeps, or `dt = 0.005` with 4 substeps).
-- **Physics engine boundary:** MuJoCo brains (`PoOlympic`, `PoHillKing`, `PoBox`, `PoBasketball`, `PoSlapUnreal`, `PoRaceUnreal`, `PoRobotTrain`) share physics. Unity PhysX / ML-Agents repos (`PoFootball`, `PoSoccer`, `PoSumo`) do not share MuJoCo bodies.
+- **Physics engine boundary:** MuJoCo brains (`PoOlympic`, `PoHillKing`, `PoBox`, `PoBasketballUnreal`, `PoSlapUnreal`, `PoRaceUnreal`, `PoRobotTrain`) share physics. Unity PhysX / ML-Agents repos (`PoFootball`, `PoSoccer`, `PoSumo`) do not share MuJoCo bodies.
 
 ### 2. Socket (`obs → action`)
 A brain's **socket** is its `(observation_dim → action_dim)` shape plus the exact ordering/units of every observation feature.

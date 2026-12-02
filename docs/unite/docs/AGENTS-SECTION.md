@@ -34,7 +34,7 @@ guidance exists.
 ## Optional repo-specific AGENTS.md section
 
 The cross-app agent contract, in the form it takes inside a repo. `PoRobotTrain/AGENTS.md` carries this
-already; the other MuJoCo repos (`PoBasketball`, `PoRaceUnreal`, `PoSlapUnreal`, and the C1 repos once
+already; the other MuJoCo repos (`PoBasketballUnreal`, `PoRaceUnreal`, `PoSlapUnreal`, and the C1 repos once
 their creatures have contracts) should carry the same section with their own creature ids and paths.
 
 Replace `unitree_r1_a5` with the repo's creature and adjust the two repo-local paths; everything else is

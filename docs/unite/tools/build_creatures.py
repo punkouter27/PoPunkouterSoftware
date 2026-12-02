@@ -49,7 +49,7 @@ import pocontract_lib as L  # noqa: E402
 ROOT = L.UNITE.parents[2]  # _CODEMATT (UNITE = PoPunkouterSoftware/docs/unite)
 RACE = ROOT / "PoRaceUnreal" / "data" / "assets"  # PoRaceUnreal's runtime models (its trainer: tasks/poraceunreal)
 MJCF = ROOT / "PoRobotTrain" / "mjcf"
-BB = ROOT / "PoBasketball" / "sim" / "assets"
+BB = ROOT / "PoBasketballUnreal" / "sim" / "assets"
 PAGE = ROOT / "creatures.html"  # the cross-app comparison page, generated from every contract.json
 
 # id -> source, kind, meshdir override, root body, hardware flag
@@ -99,8 +99,8 @@ REGISTRY = {
     ),
     "grandma": dict(
         source=BB / "grandma_unite.xml", kind="humanoid", root_body="pelvis",
-        label="PoBasketball/sim/assets/grandma_unite.xml",
-        notes="Derived from PoRaceUnreal/data/assets/grandma/grandma_porace.xml by PoBasketball's "
+        label="PoBasketballUnreal/sim/assets/grandma_unite.xml",
+        notes="Derived from PoRaceUnreal/data/assets/grandma/grandma_porace.xml by PoBasketballUnreal's "
               "sim/tools/build_grandma_unite.py (2026-11-30): level soles, a balanced home pose (CoM 5.3 cm "
               "ahead of the ankles, was 13.5) and ankle kp 50 -> 100, so ankle authority is 3.8x the static "
               "need (was 0.8x: no brain could stand her). PoRaceUnreal's own file and legacy brains are untouched.",
@@ -116,7 +116,7 @@ REGISTRY = {
     "streetball_humanoid": dict(
         source=BB / "humanoid.xml", scene_source=BB / "scene.xml",
         kind="humanoid", root_body="pelvis", angle_from="degree",
-        label="PoBasketball/sim/assets/humanoid.xml",
+        label="PoBasketballUnreal/sim/assets/humanoid.xml",
         notes="The basketball mannequin. Source uses compiler angle=degree; every angle is converted to "
               "radians here so one unit system holds across the family (a host's <compiler> wins over an "
               "included file's, so mixed units would silently corrupt the model).",

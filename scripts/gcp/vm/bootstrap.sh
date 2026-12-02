@@ -28,7 +28,7 @@ if [ "${PO_DEVICE:-gpu}" = gpu ]; then
   log "GPU: $GPU_INFO"
   DRIVER_MAJOR=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -n1 | cut -d. -f1)
   if [ "${DRIVER_MAJOR:-0}" -lt 580 ] 2>/dev/null; then
-    log "WARNING: driver $DRIVER_MAJOR.x is older than 580; the CUDA 13 wheels PoBasketball pins (torch cu130) need >= 580."
+    log "WARNING: driver $DRIVER_MAJOR.x is older than 580; the CUDA 13 wheels PoBasketballUnreal pins (torch cu130) need >= 580."
   fi
 else
   log "CPU runner: $(nproc) vCPU, no GPU driver needed"

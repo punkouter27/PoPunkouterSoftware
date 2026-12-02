@@ -351,8 +351,8 @@
       }
     },
     {
-      "id": "pobasketball",
-      "name": "PoBasketball",
+      "id": "pobasketballunreal",
+      "name": "PoBasketballUnreal",
       "description": "An autonomous streetball humanoid gym in Unreal Engine whose players learn balance, running, dribbling and loose-ball scrambles with reinforcement learning; watch baked replays in the browser.",
       "category": "rl-training",
       "status": "active",
@@ -361,9 +361,9 @@
         "Unreal Engine",
         "Reinforcement learning"
       ],
-      "url": "https://lively-flower-0ec39e30f.8.azurestaticapps.net",
-      "githubRepo": "punkouter27/PoBasketball",
-      "expect": "<title>PoBasketball Replays</title>",
+      "url": "https://victorious-plant-0880e2a0f.4.azurestaticapps.net",
+      "githubRepo": "punkouter27/PoBasketballUnreal",
+      "expect": "<title>PoBasketballUnreal</title>",
       "stack": {
         "frontend": "Unreal Engine 5.8",
         "ai": "RL agents",

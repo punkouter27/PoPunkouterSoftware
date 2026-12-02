@@ -1,5 +1,5 @@
 {
-  "PoBasketball": {
+  "PoBasketballUnreal": {
     "benchmark": {
       "when": "2026-11-26T11:58:52-05:00",
       "ok": true,
@@ -56,7 +56,7 @@
     "onnx_shipped_count": 23,
     "onnx_samples": [
       {
-        "rel": "PoBasketball/shared/dummy_policy.onnx",
+        "rel": "PoBasketballUnreal/shared/dummy_policy.onnx",
         "name": "dummy_policy.onnx",
         "kb": 909.1,
         "inputs": [
@@ -79,7 +79,7 @@
         ]
       },
       {
-        "rel": "PoBasketball/shared/policies/balance.onnx",
+        "rel": "PoBasketballUnreal/shared/policies/balance.onnx",
         "name": "balance.onnx",
         "kb": 910.7,
         "inputs": [
@@ -102,7 +102,7 @@
         ]
       },
       {
-        "rel": "PoBasketball/shared/policies/balance_posture.onnx",
+        "rel": "PoBasketballUnreal/shared/policies/balance_posture.onnx",
         "name": "balance_posture.onnx",
         "kb": 910.7,
         "inputs": [
@@ -125,7 +125,7 @@
         ]
       },
       {
-        "rel": "PoBasketball/shared/policies/balance_preview.onnx",
+        "rel": "PoBasketballUnreal/shared/policies/balance_preview.onnx",
         "name": "balance_preview.onnx",
         "kb": 910.7,
         "inputs": [
@@ -148,7 +148,7 @@
         ]
       },
       {
-        "rel": "PoBasketball/shared/policies/balance_v1w.onnx",
+        "rel": "PoBasketballUnreal/shared/policies/balance_v1w.onnx",
         "name": "balance_v1w.onnx",
         "kb": 910.7,
         "inputs": [
@@ -171,7 +171,7 @@
         ]
       },
       {
-        "rel": "PoBasketball/shared/policies/dribble.onnx",
+        "rel": "PoBasketballUnreal/shared/policies/dribble.onnx",
         "name": "dribble.onnx",
         "kb": 910.7,
         "inputs": [
@@ -194,7 +194,7 @@
         ]
       },
       {
-        "rel": "PoBasketball/shared/policies/dribble_anchor_init.onnx",
+        "rel": "PoBasketballUnreal/shared/policies/dribble_anchor_init.onnx",
         "name": "dribble_anchor_init.onnx",
         "kb": 910.7,
         "inputs": [
@@ -217,7 +217,7 @@
         ]
       },
       {
-        "rel": "PoBasketball/shared/policies/dribble_drift250.onnx",
+        "rel": "PoBasketballUnreal/shared/policies/dribble_drift250.onnx",
         "name": "dribble_drift250.onnx",
         "kb": 910.7,
         "inputs": [
@@ -240,7 +240,7 @@
         ]
       },
       {
-        "rel": "PoBasketball/shared/policies/l0_stand.onnx",
+        "rel": "PoBasketballUnreal/shared/policies/l0_stand.onnx",
         "name": "l0_stand.onnx",
         "kb": 910.7,
         "inputs": [
@@ -263,7 +263,7 @@
         ]
       },
       {
-        "rel": "PoBasketball/shared/policies/l3b_scramble.onnx",
+        "rel": "PoBasketballUnreal/shared/policies/l3b_scramble.onnx",
         "name": "l3b_scramble.onnx",
         "kb": 910.7,
         "inputs": [
@@ -286,7 +286,7 @@
         ]
       },
       {
-        "rel": "PoBasketball/shared/policies/locomotion.onnx",
+        "rel": "PoBasketballUnreal/shared/policies/locomotion.onnx",
         "name": "locomotion.onnx",
         "kb": 910.7,
         "inputs": [
@@ -309,7 +309,7 @@
         ]
       },
       {
-        "rel": "PoBasketball/shared/policies/scramble.onnx",
+        "rel": "PoBasketballUnreal/shared/policies/scramble.onnx",
         "name": "scramble.onnx",
         "kb": 910.7,
         "inputs": [
@@ -332,7 +332,7 @@
         ]
       },
       {
-        "rel": "PoBasketball/shared/policies_v1_27dof/balance.onnx",
+        "rel": "PoBasketballUnreal/shared/policies_v1_27dof/balance.onnx",
         "name": "balance.onnx",
         "kb": 897.6,
         "inputs": [
@@ -355,7 +355,7 @@
         ]
       },
       {
-        "rel": "PoBasketball/shared/policies_v1_27dof/l0_stand.onnx",
+        "rel": "PoBasketballUnreal/shared/policies_v1_27dof/l0_stand.onnx",
         "name": "l0_stand.onnx",
         "kb": 897.6,
         "inputs": [
@@ -378,7 +378,7 @@
         ]
       },
       {
-        "rel": "PoBasketball/shared/policies_v1_27dof/locomotion.onnx",
+        "rel": "PoBasketballUnreal/shared/policies_v1_27dof/locomotion.onnx",
         "name": "locomotion.onnx",
         "kb": 897.6,
         "inputs": [
@@ -404,7 +404,7 @@
     "mjcf_count": 3,
     "mjcf_samples": [
       {
-        "rel": "PoBasketball/sim/assets/grandma_unite.xml",
+        "rel": "PoBasketballUnreal/sim/assets/grandma_unite.xml",
         "bodies": 30,
         "joints_total": 29,
         "free_joints": 0,
@@ -413,7 +413,7 @@
         "timestep": "0.004"
       },
       {
-        "rel": "PoBasketball/sim/assets/humanoid.xml",
+        "rel": "PoBasketballUnreal/sim/assets/humanoid.xml",
         "bodies": 18,
         "joints_total": 30,
         "free_joints": 0,
@@ -422,7 +422,7 @@
         "timestep": null
       },
       {
-        "rel": "PoBasketball/unreal/StreetballGym/Content/Project/RL_Policies/humanoid.xml",
+        "rel": "PoBasketballUnreal/unreal/PoBasketballUnreal/Content/Project/RL_Policies/humanoid.xml",
         "bodies": 18,
         "joints_total": 30,
         "free_joints": 0,
@@ -433,53 +433,53 @@
     ],
     "yaml_configs": [],
     "reward_configs": [
-      "PoBasketball/shared/reward_config.json"
+      "PoBasketballUnreal/shared/reward_config.json"
     ],
     "visuals": [
       {
-        "rel": "PoBasketball/docs/20261119/dribble_overnight_147M.gif",
+        "rel": "PoBasketballUnreal/docs/20261119/dribble_overnight_147M.gif",
         "ext": ".gif",
         "kb": 6813.1,
         "mtime": 1795234241
       },
       {
-        "rel": "PoBasketball/docs/20261120/dribble_drift_250M.gif",
+        "rel": "PoBasketballUnreal/docs/20261120/dribble_drift_250M.gif",
         "ext": ".gif",
         "kb": 12071.1,
         "mtime": 1795234241
       },
       {
-        "rel": "PoBasketball/docs/20261130/grandma_stand_v3_training.png",
+        "rel": "PoBasketballUnreal/docs/20261130/grandma_stand_v3_training.png",
         "ext": ".png",
         "kb": 120.9,
         "mtime": 1796144528
       },
       {
-        "rel": "PoBasketball/docs/phase_reports/A3_pose.png",
+        "rel": "PoBasketballUnreal/docs/phase_reports/A3_pose.png",
         "ext": ".png",
         "kb": 401.2,
         "mtime": 1795234241
       },
       {
-        "rel": "PoBasketball/SCREENSHOTS/grandma_after_front.png",
+        "rel": "PoBasketballUnreal/SCREENSHOTS/grandma_after_front.png",
         "ext": ".png",
         "kb": 1534.0,
         "mtime": 1794843867
       },
       {
-        "rel": "PoBasketball/SCREENSHOTS/grandma_after_side.png",
+        "rel": "PoBasketballUnreal/SCREENSHOTS/grandma_after_side.png",
         "ext": ".png",
         "kb": 1486.3,
         "mtime": 1794843867
       },
       {
-        "rel": "PoBasketball/SCREENSHOTS/grandma_before_front.png",
+        "rel": "PoBasketballUnreal/SCREENSHOTS/grandma_before_front.png",
         "ext": ".png",
         "kb": 1541.5,
         "mtime": 1794843861
       },
       {
-        "rel": "PoBasketball/SCREENSHOTS/grandma_before_side.png",
+        "rel": "PoBasketballUnreal/SCREENSHOTS/grandma_before_side.png",
         "ext": ".png",
         "kb": 1486.5,
         "mtime": 1794843861

@@ -18,7 +18,7 @@ def esc(s: str) -> str:
 
 
 REPO_IDS = [
-    "PoBasketball",
+    "PoBasketballUnreal",
     "PoBox",
     "PoFootball",
     "PoHillKing",
@@ -36,7 +36,7 @@ BODY_2D = {"PoFootball", "PoSoccer"}
 BODY_REPO_IDS = [r for r in REPO_IDS if r not in BODY_2D]
 
 SHORT_NAME = {
-    "PoBasketball": "Basketball",
+    "PoBasketballUnreal": "Basketball",
     "PoBox": "Box",
     "PoFootball": "Football",
     "PoHillKing": "HillKing",
@@ -56,7 +56,7 @@ SHORT_NAME = {
 #   retrain = Keep Idea, Retrain Brain (same ML-Agents family or different creature/task)
 #   rebuild = Different Physics World (MuJoCo <-> Unity PhysX/ML-Agents)
 UNITY_MJ_23 = {"PoOlympic", "PoHillKing", "PoBox"}
-UNREAL_MJ_HUM = {"PoSlapUnreal", "PoBasketball"}
+UNREAL_MJ_HUM = {"PoSlapUnreal", "PoBasketballUnreal"}
 UNREAL_MJ_OTHER = {"PoRaceUnreal", "PoRobotTrain"}
 ALL_MJ = UNITY_MJ_23 | UNREAL_MJ_HUM | UNREAL_MJ_OTHER
 ML_AGENTS = {"PoFootball", "PoSoccer", "PoSumo"}
@@ -227,7 +227,7 @@ def make_character_passports_html() -> str:
         {
             "name": "Matt / Standard Humanoid",
             "body": "23–30 joint human body",
-            "homes": ["PoOlympic", "PoHillKing", "PoBox", "PoSlapUnreal", "PoBasketball", "PoRaceUnreal"],
+            "homes": ["PoOlympic", "PoHillKing", "PoBox", "PoSlapUnreal", "PoBasketballUnreal", "PoRaceUnreal"],
             "skills": "Sprinting, slopes, crawling, get-up, boxing, slapping, shooting hoops, hill king-of-the-hill",
             "next": "Drop PoOlympic get-up + sprint directly into PoHillKing or PoBox",
             "accent": "cyan",
@@ -253,7 +253,7 @@ def make_character_passports_html() -> str:
             "body": "12-joint quadruped",
             "homes": ["PoRaceUnreal"],
             "skills": "Flat racing, banked turns, steeplechase hurdles, self-righting get-up",
-            "next": "Can roam any Unreal MuJoCo arena (PoBasketball / PoSlapUnreal) as mascot or obstacle",
+            "next": "Can roam any Unreal MuJoCo arena (PoBasketballUnreal / PoSlapUnreal) as mascot or obstacle",
             "accent": "cyan",
         },
         {
@@ -372,7 +372,7 @@ def make_skill_library_html() -> str:
             (0.0, "1v1 turn-based power slap."),
             (0.0, "Game physics only (cheek-dent morphs, not hardware-capped)."),
         ],
-        "PoBasketball": [
+        "PoBasketballUnreal": [
             (9.0, "L0 stand & 29-DoF upright posture solid under ball-contact impulses."),
             (8.0, "L1 locomotion & L3b loose-ball scramble shipped; moving while dribbling (L3a) still untrained."),
             (4.0, "Scramble recovers loose ball, but dedicated knockdown recovery isn't a focus yet."),
@@ -550,7 +550,7 @@ def make_coaching_styles_html() -> str:
             "title": "Team Sport Coaching",
             "tag": "Hardest to Master",
             "accent": "purple",
-            "repos": ["PoBasketball", "PoFootball", "PoSoccer"],
+            "repos": ["PoBasketballUnreal", "PoFootball", "PoSoccer"],
             "how": "Teammates share goals (scoring, defending, passing) while coordinating around a moving ball.",
             "takeaway": "Requires multi-agent credit assignment (MA-POCA or role directors) so players pass instead of chasing the ball in a clump.",
         },
@@ -585,7 +585,7 @@ def make_plug_checklist_html() -> str:
         ("PoHillKing",   "23-joint Humanoid",            "MuJoCo", "Hill center + nearby foes", ".onnx (Sentis)", "Shares body with Olympic & Box"),
         ("PoBox",        "23-joint Humanoid",            "MuJoCo", "Opponent hands/head + ring", ".onnx (Sentis)", "Move footwork/guard easily"),
         ("PoSlapUnreal", "24–30-joint Humanoid",         "MuJoCo", "Opponent torso/slap phase", ".onnx (NNE ORT)", "Shares Unreal MuJoCo with Basketball"),
-        ("PoBasketball", "24–30-joint Humanoid",         "MuJoCo", "Ball + hoop + teammates",   ".onnx (NNE ORT)", "Locomotion transfers; shooting is sport-specific"),
+        ("PoBasketballUnreal", "24–30-joint Humanoid",         "MuJoCo", "Ball + hoop + teammates",   ".onnx (NNE ORT)", "Locomotion transfers; shooting is sport-specific"),
         ("PoRaceUnreal", "Go2 (12) / Matt (29) / Stroller (3)", "MuJoCo", "Track spline + rivals", ".onnx (NNE ORT)", "Bring MJCF body + drop into any UE MuJoCo scene"),
         ("PoRobotTrain", "Unitree R1 (24 joints)",       "MuJoCo", "Target gaze / velocity",    ".onnx (NNE/Jetson)", "Portable across Unreal & real robot"),
         ("PoSumo",       "Unity PhysX Wrestlers",        "Unity PhysX", "Opponent + ring edge",     ".onnx (ML-Agents)", "Unity PhysX body: rebuild it in MuJoCo to move it"),
@@ -632,7 +632,7 @@ def make_graduation_ladder_html() -> str:
         ("PoSlapUnreal", 5, "30 min – 4 hrs", "Fastest Warp Gym", "8,192 parallel worlds (32.5k steps/s) make rapid combat iteration effortless."),
         ("PoRobotTrain", 4, "20 min – 2 hrs", "Clean & Safe", "Small head/upper-body networks train fast with strict automatic safety checks."),
         ("PoOlympic",    4, "1 – 6 hrs",      "Best Skill Factory", "Mature curriculum + 6 parity gates; ideal for mass-producing locomotion skills."),
-        ("PoBasketball", 4, "2 – 8 hrs",      "Fast Team Gym", "26.4k steps/s GPU Warp keeps complex ball + humanoid training practical."),
+        ("PoBasketballUnreal", 4, "2 – 8 hrs",      "Fast Team Gym", "26.4k steps/s GPU Warp keeps complex ball + humanoid training practical."),
         ("PoHillKing",   4, "2 – 8 hrs",      "Crowd Sandbox", "22k steps/s; multi-agent shoving needs careful reward balance."),
         ("PoBox",        3, "4 – 12 hrs",     "Overnight Sparring", "11.1k steps/s; self-play boxing requires staged curriculum & gauntlet tests."),
         ("PoSumo",       2, "4 – 12 hrs",     "CPU Self-Play", "Unity ML-Agents self-play; slower than Warp, straightforward ring rules."),
@@ -669,7 +669,7 @@ def make_brain_size_svg(facts: dict, projects: list[dict]) -> str:
         "PoBox":        ("Specialist Team", "#f5c242"),
         "PoSlapUnreal": ("Specialist Team", "#60c6ff"),
         "PoHillKing":   ("Specialist Team", "#f5c242"),
-        "PoBasketball": ("Role Specialists", "#60c6ff"),
+        "PoBasketballUnreal": ("Role Specialists", "#60c6ff"),
         "PoSumo":       ("Staged Brains",   "#c084fc"),
         "PoRobotTrain": ("Skill Specialists", "#60c6ff"),
         "PoFootball":   ("Role Brains",     "#c084fc"),
@@ -728,7 +728,7 @@ def make_gym_to_game_html() -> str:
       </div>
       <div class="pipe-stack">
         <div class="pipe-row pipe-unreal">
-          <div class="pipe-label"><strong>Unreal 5.8 + MuJoCo</strong><span>PoBasketball · PoRaceUnreal · PoRobotTrain · PoSlapUnreal</span></div>
+          <div class="pipe-label"><strong>Unreal 5.8 + MuJoCo</strong><span>PoBasketballUnreal · PoRaceUnreal · PoRobotTrain · PoSlapUnreal</span></div>
           <div class="pipe-steps">
             <div class="pipe-box">1. Python GPU Gym<small>MuJoCo Warp (512–8,192 worlds)</small></div>
             <div class="pipe-arr">→</div>
@@ -797,7 +797,7 @@ def make_starter_recipes_html() -> str:
         },
         {
             "title": "Guest-Star the Go2 Robot Dog in Any Unreal Arena",
-            "route": "PoRaceUnreal → PoSlapUnreal / PoBasketball",
+            "route": "PoRaceUnreal → PoSlapUnreal / PoBasketballUnreal",
             "effort": "~1–2 hrs",
             "effort_cls": "easy",
             "why": "Go2 is a self-contained 12-joint MJCF body + 48-float locomotion/get-up .onnx already running in Unreal 5.8 NNE ORT.",
@@ -805,7 +805,7 @@ def make_starter_recipes_html() -> str:
         },
         {
             "title": "Reuse RobotTrain's Safety-Capped Head Skills on Any Humanoid",
-            "route": "PoRobotTrain → PoBasketball / PoSlapUnreal",
+            "route": "PoRobotTrain → PoBasketballUnreal / PoSlapUnreal",
             "effort": "~1 hr",
             "effort_cls": "easy",
             "why": "The 5 head skills (look_at, nod_yes, shake_no, glance, hold_centre) use only 9 tiny sense inputs and 2 neck joints.",

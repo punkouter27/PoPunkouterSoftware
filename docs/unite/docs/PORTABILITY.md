@@ -61,7 +61,7 @@ a futsal court and a dirt track that differ in friction — because it learned t
 trained on one exact floor will not, even if that floor is reproduced perfectly, because the moment
 anything drifts it is out of distribution.
 
-This is why `PoBasketball` randomises and why every repo records penalties and curriculum in
+This is why `PoBasketballUnreal` randomises and why every repo records penalties and curriculum in
 `reward_config.json`: the variation is the transfer mechanism, not a nuisance.
 
 ---
@@ -79,7 +79,7 @@ This is why `PoBasketball` randomises and why every repo records penalties and c
 ```
 
 `cone="elliptic"` vs `pyramidal` alone changes walking contact behaviour; `elliptic` is what
-`PoBasketball` uses and what the shipped humanoid brains expect.
+`PoBasketballUnreal` uses and what the shipped humanoid brains expect.
 
 ---
 

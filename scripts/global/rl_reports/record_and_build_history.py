@@ -31,7 +31,7 @@ SNAP_DIR = HIST_DIR / "snapshots"
 TIMELINE_PATH = HIST_DIR / "rl_timeline.jsonl"
 
 REPOS = [
-    ("PoBasketball", "unreal_mujoco", 18, 2.0),
+    ("PoBasketballUnreal", "unreal_mujoco", 18, 2.0),
     ("PoBox",        "unity_mujoco",  30, 3.0),
     ("PoFootball",   "unity_mlagents", 20, 0.1),
     ("PoHillKing",   "unity_mujoco",  22, 2.5),

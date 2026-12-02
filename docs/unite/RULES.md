@@ -10,7 +10,7 @@ Paste this whole file at the start of a session **inside one RL training repo**.
 it aligns the session with the universal training concept, and it tells the session exactly what to
 change so that every agent trained from now on is cross-compatible with every other Po app.
 
-**Use in:** `PoRobotTrain`, `PoBasketball`, `PoRaceUnreal`, `PoSlapUnreal`, or any new MuJoCo RL app.
+**Use in:** `PoRobotTrain`, `PoBasketballUnreal`, `PoRaceUnreal`, `PoSlapUnreal`, or any new MuJoCo RL app.
 **Do not use in:** Unity apps (`PoFootball`, `PoSoccer`, `PoSumo`) — they do not use UNITE at all, not even as consumers (§5).
 
 Existing checkpoints are **grandfathered**. They may stay incompatible. Everything trained from now on
@@ -417,7 +417,7 @@ Status is PASS / FAIL / N/A / NOT VERIFIED. Flaky is FAIL.
 | Policy conforms | sidecar `interface_sha256` equals the contract's |
 | Runtime refuses | the corrupt-sidecar test passes |
 | Parity | parity output with max deviation and the tolerance |
-| An app can consume 131 | `check_cross_app.py` → `PoRobotTrain`, `PoBasketball`, `PoRaceUnreal` `131 builder (9/9)` |
+| An app can consume 131 | `check_cross_app.py` → `PoRobotTrain`, `PoBasketballUnreal`, `PoRaceUnreal` `131 builder (9/9)` |
 | Training card valid | `check_training.py card <policy>.training.json` → `CARD OK` (R39) |
 | Policy portable | sidecar `portable: true`; `verify_policy.py … --verify-sidecar --require-portable` → OK (R41) |
 | App world inside envelope | `check_training.py world world.json` → `WORLD INSIDE ENVELOPE` (R37) |

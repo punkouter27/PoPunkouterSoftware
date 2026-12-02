@@ -100,8 +100,8 @@ PROJECTS = [
         "key_files": ["PoPunkouterSoftware/docs/unite/tasks/poslapunreal/ppo.py", "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/overnight.py", "PoSlapUnreal/Source/PoSlapUnreal/SlapBind.cpp", "PoSlapUnreal/SCREENSHOTS/review-261124/index.html"],
     },
     {
-        "id": "PoBasketball",
-        "name": "PoBasketball",
+        "id": "PoBasketballUnreal",
+        "name": "PoBasketballUnreal",
         "stack": "unreal_mujoco",
         "stack_label": "Unreal 5.8 + URLab + MuJoCo Warp",
         "runtime": "NNE ORT (.onnx) + Browser (onnxruntime-web)",
@@ -117,8 +117,8 @@ PROJECTS = [
         "status": "L2a Dribble Passed (100%)",
         "status_cls": "pass",
         "preferred_media": [
-            "PoBasketball/SCREENSHOTS/20261121_review/gif_new_dribble.gif",
-            "PoBasketball/SCREENSHOTS/20261121_review/ann_new_dribble.jpg",
+            "PoBasketballUnreal/SCREENSHOTS/20261121_review/gif_new_dribble.gif",
+            "PoBasketballUnreal/SCREENSHOTS/20261121_review/ann_new_dribble.jpg",
         ],
         "l1_summary": "A physics-simulated 29-DoF humanoid learns basketball motor primitives from scratch—standing, walking, scrambling for a loose ball, and right-handed stationary dribbling that recently hit 98.7–100% gate success after making pelvis drift observable.",
         "l2_skills": [
@@ -138,7 +138,7 @@ PROJECTS = [
         "l3_physics": "MuJoCo 4.0.0 / Warp 4.0.0 · 18 bodies, 29 actuators + free ball (`court.xml` adds explicit `ball_palm_l`/`ball_palm_r` contact pairs) · 50 Hz policy over 2 ms/5 ms sim steps.",
         "l3_hyperparams": "Custom PPO (`streetball`) · 4,096 envs · Horizon 24 · MLP [512, 256, 128] · KL target 0.02 · 2 epochs · LR 2e-5 → 1e-7 · Anchor coef 1.0 · `--freeze-norm` (critical when resuming ONNX-rebuilt checkpoints).",
         "l3_parity": "Export parity `1.6e-6` vs PyTorch; `sync_policies_to_unreal.py` now syncs `{scene,humanoid,court}.xml` together so Unreal contact pairs never go stale. Web viewer runs the same `.onnx` in-browser via `onnxruntime-web`. CLI: `uv run python -m streetball.train --level l2a_time`.",
-        "key_files": ["PoBasketball/docs/20261122/log.md", "PoBasketball/docs/20261122/dribble_anchor10.md", "PoBasketball/shared/reward_config.json", "PoBasketball/SCREENSHOTS/20261121_review/index.html"],
+        "key_files": ["PoBasketballUnreal/docs/20261122/log.md", "PoBasketballUnreal/docs/20261122/dribble_anchor10.md", "PoBasketballUnreal/shared/reward_config.json", "PoBasketballUnreal/SCREENSHOTS/20261121_review/index.html"],
     },
     {
         "id": "PoHillKing",
