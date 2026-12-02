@@ -243,7 +243,7 @@
       "unite": true,
       "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python gpu_ppo.py --run stand_r1_release --worlds 1024 --lr 5e-4 --minutes 120 --curriculum-minutes 40 --allow-long --resume",
       "default_hours": 2.2,
-      "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python export.py --run stand_r1_release"
+      "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.1.0 --with numpy --with torch --with onnx --with onnxruntime python export.py --run stand_r1_release"
     },
     {
       "id": "boxunreal_stand_check",
@@ -264,7 +264,7 @@
       "unite": true,
       "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python gpu_ppo.py --run stand_r1_check --worlds 1024 --lr 5e-4 --minutes 10",
       "default_hours": 0.4,
-      "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python export.py --run stand_r1_check"
+      "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.1.0 --with numpy --with torch --with onnx --with onnxruntime python export.py --run stand_r1_check"
     }
   ]
 }

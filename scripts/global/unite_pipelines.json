@@ -90,6 +90,53 @@
       "consumers": [
         "PoBoxUnreal"
       ]
+    },
+    {
+      "id": "r1_walk",
+      "label": "Unitree R1 walk (stand, walk, turn on command: vx -0.4..0.8, vy +-0.3, wz +-0.5) - the shared brain for PoHillKingUnreal and every R1 app. UNITE trainer on the GPU (MuJoCo Warp 4.1.0), full real-Earth envelope incl. the rocky terrain; warm-started from the 10-minute dev chunk runs/r1_walk_hill_dev1 (owner, 2026-12-02)",
+      "creature": "unitree_r1_a5",
+      "skill": "walk",
+      "repo": "PoPunkouterSoftware",
+      "cwd": ".",
+      "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
+      "train": [
+        "-u",
+        "docs/unite/tools/unite_train.py",
+        "--creature",
+        "unitree_r1_a5",
+        "--skill",
+        "walk",
+        "--app",
+        "UNITE",
+        "--backend",
+        "warp",
+        "--resume-from",
+        "docs/unite/runs/r1_walk_hill_dev1/latest.pt"
+      ],
+      "out_flag": "--out",
+      "iters_flag": "--iters",
+      "iters_mode": "chunk",
+      "resume": [
+        "--resume-from",
+        "{out}/latest.pt"
+      ],
+      "out": "docs/unite/behaviour_runs/{run}",
+      "first_iters": 800,
+      "chunk_iters": 500,
+      "max_iters": 3300,
+      "patience": 2,
+      "device": "gpu",
+      "app": "UNITE",
+      "files": {
+        "onnx": "policy.onnx",
+        "sidecar": "policy.json",
+        "card": "policy.training.json",
+        "eval": "eval.json"
+      },
+      "consumers": [
+        "PoHillKingUnreal",
+        "PoBoxUnreal"
+      ]
     }
   ]
 }
