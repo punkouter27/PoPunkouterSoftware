@@ -41,7 +41,8 @@ def _gce(path: str) -> str | None:
 
 def _cpu_model() -> str:
     if platform.system() == "Windows":
-        out = _run(["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_Processor | Select-Object -First 1).Name"])
+        out = _run(["powershell", "-NoProfile", "-Command",
+                    "(Get-CimInstance Win32_Processor | Select-Object -First 1).Name"])
         if out:
             return out
     try:
@@ -56,7 +57,8 @@ def _cpu_model() -> str:
 
 def _ram_gb() -> float | None:
     if platform.system() == "Windows":
-        out = _run(["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory"])
+        out = _run(["powershell", "-NoProfile", "-Command",
+                    "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory"])
         return round(int(out) / 2**30, 1) if out.isdigit() else None
     try:
         with open("/proc/meminfo", encoding="utf-8") as fh:

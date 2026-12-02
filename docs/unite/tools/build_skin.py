@@ -292,16 +292,17 @@ def build(cid: str, cell: float = 0.004) -> Path:
     J[:, 0] = np.concatenate(jnt)
     W = np.zeros((len(P), 4), dtype=np.float32)
     W[:, 0] = 1.0
-    I = np.concatenate(idx).astype(np.uint32).reshape(-1)
+    tri_idx = np.concatenate(idx).astype(np.uint32).reshape(-1)
 
-    ibm = np.stack([np.linalg.inv(_yup(_world_T(d, b))).T.reshape(-1) for b in bodies]).astype(np.float32)  # column-major
+    # column-major inverse bind matrices
+    ibm = np.stack([np.linalg.inv(_yup(_world_T(d, b))).T.reshape(-1) for b in bodies]).astype(np.float32)
 
     bin_ = _Bin()
     a_pos = bin_.add(P, 5126, "VEC3", 34962, minmax=True)
     a_nrm = bin_.add(N, 5126, "VEC3", 34962)
     a_jnt = bin_.add(J, 5123, "VEC4", 34962)
     a_wgt = bin_.add(W, 5126, "VEC4", 34962)
-    a_idx = bin_.add(I.reshape(-1, 1), 5125, "SCALAR", 34963)
+    a_idx = bin_.add(tri_idx.reshape(-1, 1), 5125, "SCALAR", 34963)
     a_ibm = bin_.add(ibm, 5126, "MAT4")
     mesh_node = len(nodes)
     nodes.append({"name": f"{cid}_skin", "mesh": 0, "skin": 0})
@@ -334,7 +335,8 @@ def build(cid: str, cell: float = 0.004) -> Path:
     }
     out = L.CREATURES / cid / SKIN
     _write_glb(out, gltf, bytes(bin_.data))
-    print(f"  wrote {out.relative_to(L.UNITE)}: {len(bodies)} bones, {len(P):,} vertices, {len(I) // 3:,} triangles, "
+    print(f"  wrote {out.relative_to(L.UNITE)}: {len(bodies)} bones, {len(P):,} vertices, "
+          f"{len(tri_idx) // 3:,} triangles, "
           f"{out.stat().st_size / 1e6:.1f} MB")
     return out
 
@@ -392,7 +394,8 @@ def check(cid: str) -> list[str]:
     if extras.get("morphology_sha256") != contract["hashes"]["morphology_sha256"]:
         errs.append("asset.extras.unite.morphology_sha256 does not match contract.json (rebuild the skin)")
     if extras.get("contract_version") != contract.get("contract_version"):
-        errs.append(f"skin is for contract v{extras.get('contract_version')}, contract is v{contract.get('contract_version')}")
+        errs.append(f"skin is for contract v{extras.get('contract_version')}, "
+                    f"contract is v{contract.get('contract_version')}")
     if not gltf.get("skins"):
         return errs + ["no skin in the file"]
     skin = gltf["skins"][0]
@@ -445,7 +448,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("creatures", nargs="*")
     ap.add_argument("--check", action="store_true", help="read-only: verify every skin.glb against its physics")
-    ap.add_argument("--cell", type=float, default=0.004, help="simplification grid in metres for dense part meshes (0 = off)")
+    ap.add_argument("--cell", type=float, default=0.004,
+                    help="simplification grid in metres for dense part meshes (0 = off)")
     a = ap.parse_args()
     ids = a.creatures or sorted(p.name for p in L.CREATURES.iterdir() if (p / "contract.json").exists())
     failed = False

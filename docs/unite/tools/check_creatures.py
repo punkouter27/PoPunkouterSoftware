@@ -29,8 +29,8 @@ from pathlib import Path
 import mujoco
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import pocontract_lib as L  # noqa: E402
 import build_skin as SK  # noqa: E402
+import pocontract_lib as L  # noqa: E402
 from build_creatures import REGISTRY  # noqa: E402
 
 MOUNT = """<mujoco model="host">

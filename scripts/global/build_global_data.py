@@ -482,7 +482,8 @@ def build_speed() -> Path:
             "hours": round(sum(r["wall_s"] for r in rs) / 3600, 2),
             "medianStepsPerS": round(med, 1), "bestStepsPerS": round(max(sps), 1) if sps else 0.0,
             "hoursPer10M": round(hours_10m, 2) if hours_10m else None,
-            "usdPer10M": round(hours_10m * usd_per_hour, 3) if cloud and hours_10m and usd_per_hour else (0.0 if not cloud else None),
+            "usdPer10M": (round(hours_10m * usd_per_hour, 3) if cloud and hours_10m and usd_per_hour
+                          else (0.0 if not cloud else None)),
             "lastUsed": max((r.get("finished") or r.get("started") or "") for r in rs) or None,
             "derivedRuns": sum(1 for r in rs if r.get("derived")),
         })

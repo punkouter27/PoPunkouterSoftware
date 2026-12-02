@@ -120,7 +120,8 @@ def local_runs(this_machine: dict) -> list[dict]:
                 continue
             card = _card(folder)
             tr = card.get("trainer", {})
-            run = json.loads((folder / "run.json").read_text(encoding="utf-8")) if (folder / "run.json").exists() else {}
+            run_file = folder / "run.json"
+            run = json.loads(run_file.read_text(encoding="utf-8")) if run_file.exists() else {}
             hw = str(run.get("hardware") or tr.get("hardware") or "")
             console = folder.parent / f"{folder.name}.console.log"  # a run stopped before run.json: its console log
             if not hw and console.exists() and "Warp" in console.read_text(encoding="utf-8", errors="replace")[:4000]:
@@ -136,7 +137,8 @@ def local_runs(this_machine: dict) -> list[dict]:
             out.append(_row(folder.name, f"{folder.relative_to(REPO).as_posix()}/train_log.csv", tot, machine,
                             started=started,
                             creature=card.get("creature") or TASK_CREATURE.get(root.parent.name),
-                            skill=skill.get("name") if isinstance(skill, dict) else skill or _skill_from_name(folder.name),
+                            skill=(skill.get("name") if isinstance(skill, dict)
+                                   else skill or _skill_from_name(folder.name)),
                             backend=backend, num_envs=tr.get("num_envs") or run.get("num_envs")))
     return out
 
@@ -208,7 +210,8 @@ def cloud_runs() -> list[dict]:
         if summary and (m := re.search(r"^started\s*:\s*(\S+)", summary, re.M)):
             started = m.group(1)
         skill = card.get("skill")
-        creature = card.get("creature") or ("unitree_r1_a5" if job.startswith(("bhv_r1_", "pbu-", "boxunreal_", "unite_r1_")) else None)
+        r1_job = job.startswith(("bhv_r1_", "pbu-", "boxunreal_", "unite_r1_"))
+        creature = card.get("creature") or ("unitree_r1_a5" if r1_job else None)
         out.append(_row(job, logs[0], tot, _cloud_machine(summary, progress), creature=creature,
                         skill=skill.get("name") if isinstance(skill, dict) else skill or _skill_from_name(job),
                         backend=tr.get("backend"), num_envs=tr.get("num_envs"), started=started))

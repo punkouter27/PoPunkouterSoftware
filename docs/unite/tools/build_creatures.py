@@ -586,7 +586,8 @@ def index_text(contracts):
     lines += [
         "",
         "Rows whose source is `creatures/<id>/import/source.xml` were imported from a rigged skinned mesh by",
-        "`tools/unite_import.py` (their `import/import.json` records the input file, the convention and every assumption;",
+        "`tools/unite_import.py` (their `import/import.json` records the input file, the convention and every "
+        "assumption;",
         "their `skin.glb` is that mesh, re-bound to one bone per body). To import one:",
         "",
         "```powershell",
