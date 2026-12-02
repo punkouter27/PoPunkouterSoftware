@@ -327,6 +327,19 @@ public sealed class TrainingServicesTests
 
         BehaviourTrainingPlan.StartProblem(walk, [], cloud).Should().BeNull();
         BehaviourTrainingPlan.StartProblem(walk, [], cont).Should().Contain("no stopped Google Cloud session");
+        BehaviourTrainingPlan.StartProblem(walk, [], new BehaviourTrainRequest { Target = TrainingTargets.Colab }).Should().Contain("Colab notebook");
+        TrainingTargets.Label(TrainingTargets.Colab).Should().Be("Google Colab (GPU)");
+        ColabTrainingConfig.RecommendedEnvs(ColabTrainingConfig.GpuL4).Should().Be(4096);
+        ColabTrainingConfig.RecommendedEnvs(ColabTrainingConfig.GpuA100).Should().Be(8192);
+        ColabTrainingConfig.TotalSteps(400, 4096, 24).Should().Be(39_321_600);
+        ColabTrainingConfig.BuildParamCell("unitree_r1_a5", "walk", "r1_walk_colab")
+            .Should().Contain("CREATURE = \"unitree_r1_a5\"")
+            .And.Contain("SKILL = \"walk\"")
+            .And.Contain("AUTO_RESUME = True");
+        ColabTrainingConfig.BuildPublishCommand("r1_walk_colab").Should().Contain("brains.py publish");
+        var notebookText = File.ReadAllText(RepoFile("docs", "unite", "tools", "unite_colab_train.ipynb"));
+        using (JsonDocument.Parse(notebookText)) { }
+        notebookText.Should().Contain("mujoco==4.1.0").And.Contain("mujoco-warp==4.1.0").And.Contain("unite_train.py");
         BehaviourTrainingPlan.StartProblem(walk, [], new BehaviourTrainRequest { Target = "mars" }).Should().Contain("Unknown");
         BehaviourTrainingPlan.StartProblem(walk with { Retired = true }, [], cloud).Should().Contain("retired");
         BehaviourTrainingPlan.StartProblem(walk with { Status = BehaviourStatuses.Complete, LatestVersion = 2 }, [], cloud)

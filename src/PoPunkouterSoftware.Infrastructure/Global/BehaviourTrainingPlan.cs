@@ -155,6 +155,8 @@ public static class BehaviourTrainingPlan
             return $"{b.Title} is Complete (v{b.LatestVersion}). Improve it to train a new version.";
         if (!TrainingTargets.IsKnown(request.Target))
             return $"Unknown training target '{request.Target}'.";
+        if (request.Target == TrainingTargets.Colab)
+            return "Google Colab (GPU) runs in your browser via the UNITE Colab notebook.";
         if (sessions.FirstOrDefault(s => s.State == SessionStates.Running) is { } running)
             return $"{b.Title} is already training ({running.RunId}, {TrainingTargets.Label(running.Target)}). Stop it first.";
         if (request.Continue && ContinueSource(sessions, request.Target) is null)
