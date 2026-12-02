@@ -47,10 +47,11 @@ if [ "$need" = 1 ]; then
 fi
 
 # --- uv -------------------------------------------------------------------------
+UV_VERSION="0.9.5"
 export PATH="$HOME/.local/bin:$PATH"
 if ! command -v uv >/dev/null 2>&1; then
-  log "installing uv"
-  curl -LsSf https://astral.sh/uv/install.sh | sh
+  log "installing uv ${UV_VERSION}"
+  curl --proto '=https' --tlsv1.2 -LsSf "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-installer.sh" | sh
   export PATH="$HOME/.local/bin:$PATH"
 fi
 if ! command -v uv >/dev/null 2>&1; then

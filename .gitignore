@@ -170,3 +170,6 @@ docs/unite/behaviour_runs/
 
 # Local Python virtual environments (e.g. docs/unite/tools/.venv)
 .venv/
+
+# Safe-cleanup archival quarantine (scripts/audit/prune_audit.py --quarantine)
+.quarantine/

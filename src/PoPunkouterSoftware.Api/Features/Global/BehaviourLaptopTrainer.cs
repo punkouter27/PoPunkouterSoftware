@@ -53,13 +53,8 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         File.WriteAllText(Path.Combine(folder, "launch.txt"), command + Environment.NewLine);
         try
         {
-            using var process = Process.Start(new ProcessStartInfo
-            {
-                FileName = "powershell",
-                Arguments = $"-NoExit -ExecutionPolicy Bypass -Command \"{command}\"",
-                WorkingDirectory = TrainerDir!,
-                UseShellExecute = true,
-            }) ?? throw new InvalidOperationException("PowerShell did not start.");
+            using var process = Process.Start(PowerShellWindow(command, TrainerDir!))
+                ?? throw new InvalidOperationException("PowerShell did not start.");
         }
         catch (Exception ex)
         {
@@ -109,13 +104,8 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         File.WriteAllText(Path.Combine(folder, BehaviourTrainingPlan.ExportMarker), command + Environment.NewLine);
         try
         {
-            using var process = Process.Start(new ProcessStartInfo
-            {
-                FileName = "powershell",
-                Arguments = $"-NoExit -ExecutionPolicy Bypass -Command \"{command}\"",
-                WorkingDirectory = TrainerDir!,
-                UseShellExecute = true,
-            }) ?? throw new InvalidOperationException("PowerShell did not start.");
+            using var process = Process.Start(PowerShellWindow(command, TrainerDir!))
+                ?? throw new InvalidOperationException("PowerShell did not start.");
         }
         catch (Exception ex)
         {
@@ -133,6 +123,25 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             Output = $"Exporting {stopped.RunId} in a new PowerShell window: ONNX, then the 10-environment check (a few minutes).\n" +
                      "Refresh to see the brain appear under Results.",
         };
+    }
+
+    /// <summary>Launches PowerShell with Base64 <c>-EncodedCommand</c> so shell metacharacters are never re-parsed.</summary>
+    private static ProcessStartInfo PowerShellWindow(string command, string workingDirectory)
+    {
+        var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(command));
+        var psi = new ProcessStartInfo
+        {
+            FileName = "powershell",
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false,
+            CreateNoWindow = false,
+        };
+        psi.ArgumentList.Add("-NoExit");
+        psi.ArgumentList.Add("-ExecutionPolicy");
+        psi.ArgumentList.Add("Bypass");
+        psi.ArgumentList.Add("-EncodedCommand");
+        psi.ArgumentList.Add(encoded);
+        return psi;
     }
 
     /// <summary>Writes the STOP file; the trainer stops after its current iteration and saves a checkpoint.</summary>

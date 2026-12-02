@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Safe-cleanup dry-run manifest generator and archival quarantine tool.
+
+Guardrails enforced on every deletion candidate:
+  1. Dry-run manifest generation first (--dry-run, default) — never mutates disk.
+  2. Explicit allowlist protection (scripts/audit/allowlist.json) for active training
+     checkpoints, canonical UNITE tools, dynamic web assets, and transitive CVE pins.
+  3. Archival quarantine (--quarantine) into .quarantine/<YYYYMMDD-HHMMSS>/ with a
+     rollback-manifest.json recording SHA-256 hashes and original paths prior to any
+     permanent removal.
+
+Usage:
+  python scripts/audit/prune_audit.py --dry-run
+  python scripts/audit/prune_audit.py --quarantine
+  python scripts/audit/prune_audit.py --check
+"""
+
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import hashlib
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+import time
+from typing import Any
+
+HERE = pathlib.Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+ALLOWLIST_PATH = HERE / "allowlist.json"
+QUARANTINE_ROOT = REPO / ".quarantine"
+
+# Static candidate rules (relative to REPO). Allowlist always overrides these.
+# Order parent directories before nested globs so sizes are never double-counted.
+CANDIDATE_RULES: list[dict[str, Any]] = [
+    {"id": "gcp-tarballs", "glob": "scripts/gcp/runs/*/*.tar.gz", "category": "staged-tarball"},
+    {"id": "duplicate-tools-venv", "path": "docs/unite/tools/.venv", "category": "duplicate-venv"},
+    {"id": "legacy-task-trainers", "glob": "docs/unite/tasks/*", "category": "legacy-task-trainer"},
+    {"id": "legacy-slap-runs", "path": "docs/unite/tasks/poslapunreal/runs", "category": "obsolete-checkpoints"},
+    {
+        "id": "legacy-race-final-models",
+        "glob": "docs/unite/tasks/poraceunreal/final/*.pkl",
+        "category": "committed-legacy-models",
+    },
+    {
+        "id": "legacy-race-final-onnx",
+        "glob": "docs/unite/tasks/poraceunreal/final/*.onnx",
+        "category": "committed-legacy-models",
+    },
+    {
+        "id": "legacy-race-bench",
+        "path": "docs/unite/tasks/poraceunreal/runs/_benchmark_init",
+        "category": "obsolete-checkpoints",
+    },
+    {"id": "tracked-report-gifs", "path": "docs/unite/reports/261202-r1-v21", "category": "tracked-report-gifs"},
+    {"id": "legacy-screenshots-261201", "glob": "SCREENSHOTS/261201-*", "category": "obsolete-screenshots"},
+    {"id": "legacy-screenshots-v1", "glob": "SCREENSHOTS/261202-unite-v1-brains.*", "category": "obsolete-screenshots"},
+    {
+        "id": "phantom-worm5-gif",
+        "path": "SCREENSHOTS/261202-unite-v3-assets/worm5_turntable.gif",
+        "category": "obsolete-screenshots",
+    },
+    {"id": "api-logs", "path": "src/PoPunkouterSoftware.Api/logs", "category": "unrotated-logs"},
+    {
+        "id": "stale-history-snapshots",
+        "glob": "src/PoPunkouterSoftware.Api/App_Data/global/history/snapshots/*.json",
+        "category": "stale-snapshots",
+    },
+    {"id": "stale-run-dev-pid", "path": ".run-dev.pid", "category": "runtime-cache"},
+    {"id": "stale-pytest-cache-root", "path": ".pytest_cache", "category": "runtime-cache"},
+    {"id": "stale-pytest-cache-global", "path": "scripts/global/.pytest_cache", "category": "runtime-cache"},
+]
+
+
+def load_allowlist(path: pathlib.Path = ALLOWLIST_PATH) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def norm_rel(path: pathlib.Path, repo: pathlib.Path = REPO) -> str:
+    return path.resolve().relative_to(repo.resolve()).as_posix()
+
+
+def is_allowlisted(rel: str, allowlist: dict[str, Any]) -> bool:
+    rel_clean = rel.strip("/")
+    for protected in allowlist.get("protectedPaths", []):
+        p = protected.strip("/")
+        if rel_clean == p or rel_clean.startswith(p + "/") or p.startswith(rel_clean + "/"):
+            return True
+    return any(fnmatch.fnmatch(rel_clean, pat) for pat in allowlist.get("protectedGlobs", []))
+
+
+def path_stats(target: pathlib.Path) -> tuple[int, int]:
+    if target.is_file():
+        return 1, target.stat().st_size
+    files = 0
+    total = 0
+    for child in target.rglob("*"):
+        if child.is_file():
+            files += 1
+            try:
+                total += child.stat().st_size
+            except OSError:
+                pass
+    return files, total
+
+
+def sha256_file(path: pathlib.Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def git_tracked_set(repo: pathlib.Path = REPO) -> set[str]:
+    proc = subprocess.run(["git", "-C", str(repo), "ls-files"], capture_output=True, text=True, encoding="utf-8")
+    if proc.returncode != 0:
+        return set()
+    return set(proc.stdout.splitlines())
+
+
+def discover_candidates(repo: pathlib.Path = REPO, allowlist: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    al = allowlist or load_allowlist()
+    tracked = git_tracked_set(repo)
+    seen: set[str] = set()
+    candidates: list[dict[str, Any]] = []
+
+    def add_candidate(target: pathlib.Path, rule_id: str, category: str) -> None:
+        if not target.exists():
+            return
+        rel = norm_rel(target, repo)
+        if rel in seen or is_allowlisted(rel, al):
+            return
+        # Skip if an already-added parent directory covers this path.
+        if any(rel.startswith(parent + "/") for parent in seen):
+            return
+        seen.add(rel)
+        files, size_bytes = path_stats(target)
+        is_tracked = rel in tracked or any(t.startswith(rel + "/") for t in tracked)
+        candidates.append({
+            "id": rule_id,
+            "path": rel,
+            "category": category,
+            "isDir": target.is_dir(),
+            "files": files,
+            "sizeBytes": size_bytes,
+            "sizeMB": round(size_bytes / (1024 * 1024), 2),
+            "gitTracked": is_tracked,
+        })
+
+    # 1. Static rules (order matters so parent folders take precedence cleanly only when explicit)
+    for rule in CANDIDATE_RULES:
+        if "path" in rule:
+            add_candidate(repo / rule["path"], rule["id"], rule["category"])
+        elif "glob" in rule:
+            for match in sorted(repo.glob(rule["glob"])):
+                add_candidate(match, rule["id"], rule["category"])
+
+    # 2. Local behaviour runs outside the allowlist
+    runs_dir = repo / "docs" / "unite" / "behaviour_runs"
+    if runs_dir.is_dir():
+        for run in sorted(p for p in runs_dir.iterdir() if p.is_dir()):
+            add_candidate(run, "superseded-behaviour-run", "superseded-smoke-runs")
+
+    return candidates
+
+
+def quarantine_candidates(
+    candidates: list[dict[str, Any]],
+    repo: pathlib.Path = REPO,
+    quarantine_base: pathlib.Path | None = None,
+) -> pathlib.Path:
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    dest_root = (quarantine_base or (repo / ".quarantine")) / stamp
+    dest_root.mkdir(parents=True, exist_ok=True)
+    records: list[dict[str, Any]] = []
+
+    for item in candidates:
+        src = repo / item["path"]
+        if not src.exists():
+            continue
+        dst = dest_root / item["path"]
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        digest = sha256_file(src) if src.is_file() else None
+        shutil.move(str(src), str(dst))
+        records.append({
+            **item,
+            "quarantinedTo": norm_rel(dst, repo) if dst.is_relative_to(repo) else str(dst),
+            "sha256": digest,
+        })
+
+    manifest = {
+        "quarantinedAtUtc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "count": len(records),
+        "totalMB": round(sum(r["sizeBytes"] for r in records) / (1024 * 1024), 2),
+        "items": records,
+    }
+    manifest_path = dest_root / "rollback-manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return manifest_path
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Safe-cleanup dry-run manifest and archival quarantine.")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=True,
+        help="Print manifest without moving files (default).",
+    )
+    mode.add_argument(
+        "--quarantine",
+        action="store_true",
+        help="Move non-allowlisted candidates into .quarantine/<timestamp>/.",
+    )
+    mode.add_argument("--check", action="store_true", help="Exit non-zero if any git-tracked dead candidate exists.")
+    ap.add_argument("--manifest", type=pathlib.Path, help="Optional path to write JSON manifest.")
+    args = ap.parse_args(argv)
+
+    al = load_allowlist()
+    candidates = discover_candidates(REPO, al)
+    total_mb = round(sum(c["sizeBytes"] for c in candidates) / (1024 * 1024), 2)
+    payload = {
+        "mode": "quarantine" if args.quarantine else ("check" if args.check else "dry-run"),
+        "candidateCount": len(candidates),
+        "totalMB": total_mb,
+        "candidates": candidates,
+    }
+
+    if args.manifest:
+        args.manifest.parent.mkdir(parents=True, exist_ok=True)
+        args.manifest.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+    if args.quarantine:
+        if not candidates:
+            print("Quarantine: 0 candidates (nothing moved).")
+            return 0
+        rb = quarantine_candidates(candidates, REPO)
+        print(f"Quarantined {len(candidates)} candidate(s) ({total_mb:.2f} MB) -> {rb}")
+        return 0
+
+    if args.check:
+        tracked_offenders = [c for c in candidates if c["gitTracked"]]
+        if tracked_offenders:
+            print(f"FAIL: {len(tracked_offenders)} git-tracked dead candidate(s) found:", file=sys.stderr)
+            for c in tracked_offenders:
+                print(f"  - {c['path']} ({c['category']}, {c['sizeMB']} MB)", file=sys.stderr)
+            return 1
+        print(f"Prune audit OK (0 git-tracked dead candidates; {len(candidates)} local untracked candidates).")
+        return 0
+
+    print(json.dumps(payload, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

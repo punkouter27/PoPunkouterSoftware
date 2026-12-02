@@ -1,3 +1,0 @@
-# Runs, checkpoints, queues, logs and reports the trainer writes here (SLAP_RUNS moves them); its venv
-runs/
-.venv/

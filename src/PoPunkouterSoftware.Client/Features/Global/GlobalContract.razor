@@ -16,7 +16,7 @@
             <h1>UNITE Contract</h1>
             <p class="app-note">
                 The rules a model and its training must follow so one brain works in every UNITE app and on the real R1.
-                They come from <code>docs/unite/RULES.md</code> · <a href="/global/unite/history">Version history</a>.
+                They come from <code>docs/unite/RULES.md</code>.
             </p>
         </div>
         @if (_unite is not null)
@@ -97,6 +97,16 @@
                 {
                     @Group(group)
                 }
+            </details>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(_unite.Changelog.Markdown))
+        {
+            <details id="changelog" class="contract-more">
+                <summary><strong>Version history</strong> · <code>docs/unite/CHANGELOG.md</code></summary>
+                <article class="global-doc" aria-label="UNITE changelog">
+                    @((MarkupString)GlobalMarkdown.ToHtml(_unite.Changelog.Markdown))
+                </article>
             </details>
         }
     }

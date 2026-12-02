@@ -1,5 +1,4 @@
-"""Tests for the brain store page's two Python halves: the `brains` crawler step (build_brains.py) and the
-local helper's `brain_fetch` action. Everything runs in a temporary workspace; nothing is downloaded.
+"""Tests for the brain store page's crawler step (build_brains.py) and contract major helper.
 
 Run:  python -m pytest -q scripts/global/test_brains.py   (or python -m unittest, from the repo root)
 """
@@ -11,13 +10,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import build_brains as bb  # noqa: E402
 import build_global_data as bgd  # noqa: E402
-import local_helper as lh  # noqa: E402
 
 SHA_A = "a" * 64
 SHA_B = "b" * 64
@@ -141,78 +138,6 @@ class CrawlerTests(Workspace):
         passed, total, failing = bb.corners(side, json.loads(side.read_text(encoding="utf-8")))
         self.assertEqual((passed, total), (7, 10))
         self.assertEqual(failing, sorted(CORNERS[7:]))
-
-
-class BrainFetchTests(Workspace):
-    def setUp(self):
-        super().setUp()
-        patches = [mock.patch.object(lh, "WORKSPACE", self.ws), mock.patch.object(lh, "BRAIN_INDEX", self.index),
-                   mock.patch.object(lh, "FETCHES", self.root / "fetch")]
-        for p in patches:
-            p.start()
-            self.addCleanup(p.stop)
-
-    def fetch(self, brain, target, dry=True) -> dict:
-        return lh.do_action({"action": "brain_fetch", "brain": brain, "target": target, "dry": dry})
-
-    def test_a_known_sha_and_po_repo_plan_the_fixed_destination(self):
-        reply = self.fetch(SHA_A, "PoTarget")
-        self.assertTrue(reply["ok"], reply["output"])
-        self.assertIn("PoTarget/unite_brains/stand_dev/", reply["output"])
-        self.assertIn("NOT portable", reply["output"])
-        self.assertFalse((self.ws / "PoTarget" / "unite_brains").exists(), "a dry run writes nothing")
-
-    def test_unknown_or_partial_shas_and_names_are_refused(self):
-        for brain in ("d" * 64, SHA_A[:12], "stand_dev", "", None, "../" + SHA_A, SHA_A + " && calc"):
-            reply = self.fetch(brain, "PoTarget")
-            self.assertFalse(reply["ok"], brain)
-
-    def test_legacy_brains_are_refused(self):
-        reply = self.fetch(SHA_LEGACY, "PoTarget")
-        self.assertFalse(reply["ok"])
-        self.assertIn("legacy", reply["output"])
-
-    def test_targets_must_be_po_repos_in_the_workspace(self):
-        for target in ("NotAPoRepo", "PoMissing", "..", "../PoTarget", "PoTarget/../PoBoxUnreal", "C:\\Windows", ""):
-            reply = self.fetch(SHA_A, target)
-            self.assertFalse(reply["ok"], target)
-
-    def test_an_index_name_with_path_parts_is_refused(self):
-        _write(self.index, {"brains": [_brain("../../evil", SHA_A)]})
-        reply = self.fetch(SHA_A, "PoTarget")
-        self.assertFalse(reply["ok"])
-        self.assertIn("safe folder name", reply["output"])
-
-    def test_an_existing_destination_is_never_overwritten(self):
-        dest = self.ws / "PoTarget" / "unite_brains" / "stand_dev"
-        dest.mkdir(parents=True)
-        (dest / "keep.txt").write_text("mine", encoding="utf-8")
-        with mock.patch.object(lh, "run_capture") as run:
-            reply = self.fetch(SHA_A, "PoTarget", dry=False)
-        self.assertFalse(reply["ok"])
-        self.assertIn("already exists", reply["output"])
-        run.assert_not_called()
-        self.assertEqual((dest / "keep.txt").read_text(encoding="utf-8"), "mine")
-
-    def test_the_command_is_brains_py_fetch_with_the_index_sha(self):
-        def fake(cmd, cwd=None, timeout=30):
-            out = Path(cmd[cmd.index("--out") + 1])
-            (out / "stand_dev").mkdir(parents=True)
-            (out / "stand_dev" / "stand_dev.onnx").write_bytes(b"x")
-            return True, "FETCHED stand_dev"
-
-        with mock.patch.object(lh, "run_capture", side_effect=fake) as run:
-            reply = self.fetch(SHA_A.upper(), "PoTarget", dry=False)
-        self.assertTrue(reply["ok"], reply["output"])
-        cmd = run.call_args.args[0]
-        self.assertEqual(cmd[1:4], [str(lh.BRAINS_TOOL), "fetch", SHA_A])
-        self.assertTrue((self.ws / "PoTarget" / "unite_brains" / "stand_dev" / "stand_dev.onnx").is_file())
-
-    def test_a_refused_fetch_copies_nothing(self):
-        with mock.patch.object(lh, "run_capture", return_value=(False, "REFUSED: hash")):
-            reply = self.fetch(SHA_A, "PoTarget", dry=False)
-        self.assertFalse(reply["ok"])
-        self.assertFalse((self.ws / "PoTarget" / "unite_brains" / "stand_dev").exists())
 
 
 class ContractMajorTest(unittest.TestCase):

@@ -29,7 +29,7 @@
        po-tokens.css (the estate file, same in every Po app), which flips with the
        device's light/dark setting on its own. So this block needs no light copy. */
     --app-bg: var(--po-bg);
-    --app-bg-deep: color-mix(in srgb, var(--po-bg) 92%, #000);
+    --app-bg-deep: color-mix(in srgb, var(--po-bg) 92%, black);
     --app-bg-alt: var(--po-surface-2);
     /* Cards no longer sit behind a backdrop-filter, so the surface carries its own
        opacity rather than relying on a blur to separate it from the page. */
@@ -50,7 +50,7 @@
     --app-accent-strong: var(--po-accent-hover);
     --app-accent-warm: var(--po-warning);
     --app-danger-soft: var(--po-danger);
-    --app-danger-strong: color-mix(in srgb, var(--po-danger) 80%, #000);
+    --app-danger-strong: color-mix(in srgb, var(--po-danger) 80%, black);
 
     /* Derived washes — replace the hand-typed rgba() literals that had already
        drifted out of sync with their source token (the warm wash was authored as
@@ -161,7 +161,7 @@
        Every name below is a variable Radzen's theme actually reads. The previous
        bridge set `--rz-primary-color` and `--rz-primary-hover-color`, neither of
        which exists in the theme — so every Radzen button, badge, and selected tab
-       silently kept the theme's stock teal (#598087) instead of the app accent. */
+       silently kept the theme's stock teal instead of the app accent. */
     --rz-primary: var(--app-accent-strong);
     --rz-primary-light: var(--app-accent);
     --rz-primary-lighter: var(--app-accent-wash);
@@ -198,14 +198,14 @@
        text is legible on either ground — the badge carries its own contrast — and
        Radzen's light/dark sheets define `--rz-warning` to the same pastel anyway, so
        a per-scheme block would only be a second place to keep in sync. */
-    --rz-success: #146c43;          /* white 6.45:1 */
-    --rz-on-success: #ffffff;
-    --rz-warning: #8a5a00;          /* white 5.93:1 */
-    --rz-on-warning: #ffffff;
-    --rz-danger: #b0393f;           /* white 5.99:1 */
-    --rz-on-danger: #ffffff;
-    --rz-info: #2f5aa8;             /* white 6.67:1 */
-    --rz-on-info: #ffffff;
+    --rz-success: var(--po-badge-success);          /* white 6.45:1 */
+    --rz-on-success: var(--po-on-badge);
+    --rz-warning: var(--po-badge-warning);          /* white 5.93:1 */
+    --rz-on-warning: var(--po-on-badge);
+    --rz-danger: var(--po-badge-danger);            /* white 5.99:1 */
+    --rz-on-danger: var(--po-on-badge);
+    --rz-info: var(--po-badge-info);                /* white 6.67:1 */
+    --rz-on-info: var(--po-on-badge);
 
     /* Radzen's theme sheet colours bare `h1`..`h6` from its own display tokens, which
        are baked for its dark theme. Left unbridged, every heading that does not set an

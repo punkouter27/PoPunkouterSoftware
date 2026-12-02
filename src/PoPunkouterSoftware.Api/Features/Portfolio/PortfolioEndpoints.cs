@@ -16,6 +16,7 @@ internal static partial class PortfolioEndpoints
         var portfolio = app.MapGroup("/api/portfolio").WithTags("Portfolio");
 
         portfolio.MapGet("", GetPortfolio)
+            .RequireRateLimiting(RateLimits.PublicRead)
             .WithName("GetPortfolio");
 
         portfolio.MapGet("/screenshots/{host}", GetScreenshot)

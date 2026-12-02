@@ -115,10 +115,8 @@ resource storage 'Microsoft.Storage/storageAccounts@2024-01-01' = {
   }
 }
 
-// 30-day blob lifecycle (declared here; not applied to the live account as of 2026-11-20). Nothing re-captures
-// the app screenshots since the nightly capture was dropped on 2026-11-20, so applying this would delete them
-// after 30 days; the home page then simply shows no thumbnails. Table data is aged out in
-// code instead (AzureReportStore retention sweep) — lifecycle policies cover blobs only.
+// 30-day blob lifecycle scoped strictly to report snapshots (`reports/`), so static `app-screenshots/`
+// blobs are preserved even when this template is applied directly.
 resource storageLifecycle 'Microsoft.Storage/storageAccounts/managementPolicies@2024-01-01' = {
   parent: storage
   name: 'default'
@@ -126,12 +124,13 @@ resource storageLifecycle 'Microsoft.Storage/storageAccounts/managementPolicies@
     policy: {
       rules: [
         {
-          name: 'delete-stale-blobs-30d'
+          name: 'delete-stale-reports-30d'
           enabled: true
           type: 'Lifecycle'
           definition: {
             filters: {
               blobTypes: ['blockBlob']
+              prefixMatch: ['reports/']
             }
             actions: {
               baseBlob: {

@@ -17,8 +17,7 @@
             <h1>UNITE: train once, use in every app</h1>
             <p class="app-note">
                 The shared robot &amp; creature models and the brain standard every Po app trains to: per-archetype role sockets,
-                six checks, rules R1–R47 on <a href="/global/contract">UNITE Contract</a>, and
-                <a href="/global/unite/history">Version history</a>. Files live under <code>docs/unite</code>.
+                six checks, and rules R1–R47 on <a href="/global/contract">UNITE Contract</a>. Files live under <code>docs/unite</code>.
             </p>
         </div>
         @if (_unite is not null)
@@ -44,7 +43,7 @@
     {
         <section class="global-kpis" aria-label="UNITE totals">
             <KpiTile Value="@($"{_unite.Creatures.Count}")" Label="verified creatures" />
-            <KpiTile Value="@($"{_unite.Brains.Count}")" Label="brains in the store" Href="/global/vault" />
+            <KpiTile Value="@($"{_unite.Brains.Count}")" Label="brains in the store" Href="/global/brains" />
             <KpiTile Value="@($"{Counting.Count}")" Label="brains that count (portable)" />
         </section>
 
@@ -124,7 +123,7 @@
             {
                 <p class="global-note">
                     None yet. The store holds @_unite.Brains.Count brain(s), none portable under UNITE v@(_unite.Contract.Major)@(OldMajor > 0 ? $" ({OldMajor} built for an older major — retrain to play)" : "").
-                    Each run's result is in <a href="/global/reports">Training reports</a>.
+                    Each run's result is in <a href="/global/results">Step 5 · View in 3D</a>.
                 </p>
             }
             else

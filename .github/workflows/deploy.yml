@@ -16,7 +16,7 @@ name: Build & Deploy
 on:
   push:
     branches: [master]
-    paths-ignore: ['*.md', 'docs/**/*.md', 'tasks/**', 'SCREENSHOTS/**']
+    paths-ignore: ['*.md', 'docs/**/*.md', 'docs/unite/tasks/**', 'docs/unite/reports/**', 'SCREENSHOTS/**']
   workflow_dispatch:
 
 concurrency:
@@ -64,10 +64,12 @@ jobs:
         run: pipx run ruff==0.17.6 check .
 
       # Standard library only. The gcp checks that need the sibling Po repos on disk skip themselves here.
-      - name: Python tests
+      - name: Python & audit tests
         run: |
           python3 -m unittest discover -s scripts/global -p "test_*.py"
           python3 -m unittest discover -s scripts/gcp -p "test_*.py"
+          python3 -m unittest discover -s scripts/audit -p "test_*.py"
+          python3 scripts/audit/prune_audit.py --check
 
       - name: Audit JS dependencies (unite-live)
         working-directory: scripts/unite-live
@@ -89,6 +91,12 @@ jobs:
 
       - name: Publish
         run: dotnet publish src/*.Api/*.csproj -c Release --no-build -o publish
+
+      - name: Enforce WASM _framework payload budget (<= 35 MB)
+        run: |
+          fw_mb=$(du -sm publish/wwwroot/_framework | awk '{print $1}')
+          echo "publish/wwwroot/_framework: ${fw_mb} MB (budget 35 MB)"
+          [ "$fw_mb" -le 35 ] || { echo "::error::_framework exceeded 35 MB budget (${fw_mb} MB)"; exit 1; }
 
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906   # v3
         with:

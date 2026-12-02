@@ -35,10 +35,7 @@ internal static class SecurityHeaders
         "script-src 'self' 'wasm-unsafe-eval'; " +
         "worker-src 'self' blob:; " +
         "manifest-src 'self'; " +
-        // 127.0.0.1:5050 is the owner's local helper (scripts/global/local_helper.py): the signed-in
-        // /global pages call it from the browser for the actions that must run on the PC. It is
-        // loopback only, so for every other visitor it is a closed port on their own machine.
-        "connect-src 'self' http://127.0.0.1:5050";
+        "connect-src 'self'";
 
     /// <summary>
     /// Development only: <c>dotnet watch</c> (scripts/run-dev.ps1) injects a browser-refresh script that opens a
@@ -79,6 +76,8 @@ internal static class SecurityHeaders
             // nothing in this app frames anything.
             headers["X-Frame-Options"] = "DENY";
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
+            headers["Cross-Origin-Resource-Policy"] = "same-origin";
+            headers["X-Permitted-Cross-Domain-Policies"] = "none";
             headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
             // X-Powered-By is NOT removed here on purpose: on App Service (Windows) IIS
             // appends it downstream of this pipeline, so a middleware Remove() is a no-op

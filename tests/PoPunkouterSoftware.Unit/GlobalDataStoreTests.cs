@@ -170,7 +170,8 @@ public sealed class GlobalDataStoreTests
     {
         var unite = Store().LoadUnite();
 
-        unite.Brains.Should().NotBeEmpty();
+        // UNITE v3 (2026-12-02) removed v1/v2 brains so the store may legitimately be empty until v3 brains publish.
+        unite.Brains.Should().NotBeNull();
         unite.Brains.Should().OnlyContain(b => b.Name.Length > 0 && b.File != null && b.File.EndsWith(".onnx"));
     }
 

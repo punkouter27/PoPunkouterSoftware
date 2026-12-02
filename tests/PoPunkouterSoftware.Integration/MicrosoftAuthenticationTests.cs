@@ -147,7 +147,7 @@ public class MicrosoftAuthenticationTests
                 response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, api);
         }
 
-        foreach (var page in new[] { "/azure", "/users", "/global", "/global/queue" })
+        foreach (var page in new[] { "/azure", "/users", "/global", "/global/behaviours" })
         {
             var response = await client.GetAsync(page);
             response.StatusCode.Should().Be(allowed ? HttpStatusCode.OK : HttpStatusCode.Redirect, page);

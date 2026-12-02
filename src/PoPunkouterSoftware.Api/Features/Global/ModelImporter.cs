@@ -73,6 +73,8 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
             return (null, "Upload a rigged mesh as .glb or .fbx.");
         if (file.Length <= 0 || file.Length > MaxMegabytes * 1024L * 1024L)
             return (null, $"The file must be between 1 byte and {MaxMegabytes} MB.");
+        if (!await HasExpectedMagicHeaderAsync(file, ext, ct))
+            return (null, $"The uploaded file does not have a valid {ext} header.");
         if (!ModelImportFields.Conventions.Contains(convention))
             return (null, "Skeleton must be auto, mixamo, ue5 or generic.");
         if (!await _one.WaitAsync(0, ct))
@@ -158,7 +160,40 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
         finally
         {
             job.EndedAt ??= clock.GetUtcNow();
+            TryDeleteTempUploadDir(path);
             _one.Release();
+        }
+    }
+
+    private static async Task<bool> HasExpectedMagicHeaderAsync(IFormFile file, string ext, CancellationToken ct)
+    {
+        var header = new byte[24];
+        await using var stream = file.OpenReadStream();
+        var read = await stream.ReadAsync(header.AsMemory(0, header.Length), ct);
+        if (ext == ".glb")
+            return read >= 4 && header[0] == (byte)'g' && header[1] == (byte)'l' && header[2] == (byte)'T' && header[3] == (byte)'F';
+        if (ext == ".fbx")
+        {
+            var text = System.Text.Encoding.ASCII.GetString(header, 0, read);
+            return text.StartsWith("Kaydara FBX Binary", StringComparison.Ordinal) || text.TrimStart().StartsWith(';');
+        }
+        return false;
+    }
+
+    private static void TryDeleteTempUploadDir(string uploadedFilePath)
+    {
+        try
+        {
+            if (Path.GetDirectoryName(uploadedFilePath) is { } dir && Directory.Exists(dir))
+                Directory.Delete(dir, recursive: true);
+        }
+        catch (IOException)
+        {
+            // Best-effort temp cleanup.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Best-effort temp cleanup.
         }
     }
 

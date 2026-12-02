@@ -50,7 +50,9 @@ internal static class Observability
                    formatProvider: System.Globalization.CultureInfo.InvariantCulture)
                .WriteTo.File("logs/app-.log",
                    rollingInterval: RollingInterval.Day,
-                   retainedFileCountLimit: 14,
+                   fileSizeLimitBytes: 10_485_760,
+                   rollOnFileSizeLimit: true,
+                   retainedFileCountLimit: 7,
                    outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {CorrelationId} {UserId} {Environment} {Message:lj}{NewLine}{Exception}",
                    formatProvider: System.Globalization.CultureInfo.InvariantCulture);
         }, writeToProviders: true);

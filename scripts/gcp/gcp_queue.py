@@ -219,6 +219,9 @@ def tar_argv(job, tarball, excludes):
     return argv
 
 
+MAX_TARBALL_MB = 25
+
+
 def pack(s, job, run_id, extra_excludes=()):
     work = RUNS_DIR / run_id
     if not DRY_RUN:
@@ -229,7 +232,14 @@ def pack(s, job, run_id, extra_excludes=()):
     print(f"[pack] {job['source']} -> {tarball}", flush=True)
     call(tar_argv(job, tarball, exclude_patterns(s.cfg, job) + list(extra_excludes)), capture=False)
     if not DRY_RUN:
-        print(f"[pack] {tarball.stat().st_size / 1e6:.1f} MB", flush=True)
+        size_mb = tarball.stat().st_size / (1024 * 1024)
+        print(f"[pack] {size_mb:.1f} MB", flush=True)
+        if size_mb > MAX_TARBALL_MB and os.environ.get("PO_GCP_ALLOW_LARGE_TAR") != "1":
+            tarball.unlink(missing_ok=True)
+            raise Failed(
+                f"tarball is {size_mb:.1f} MB (limit {MAX_TARBALL_MB} MB); "
+                "check cloud_jobs.json excludes or set PO_GCP_ALLOW_LARGE_TAR=1"
+            )
     return tarball
 
 
@@ -368,7 +378,7 @@ def create_args(s, zone, family):
         s.boot_disk_size,
         "--boot-disk-type",
         s.boot_disk_type,
-        "--scopes=cloud-platform",
+        "--scopes=storage-rw,compute-rw,logging-write",
         f"--labels=app=po-rl,po-device={s.device}",
         "--quiet",
     ]

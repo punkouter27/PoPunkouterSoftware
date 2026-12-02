@@ -159,6 +159,9 @@ public sealed class TrainingServicesTests
         root.GetProperty("labels").GetProperty("po-device").GetString().Should().Be("cpu");
         root.GetProperty("labels").GetProperty("purpose").GetString().Should().Be("rl-training");
         root.GetProperty("metadata").GetProperty("items").GetRawText().Should().NotContain("install-nvidia-driver");
+        var scopes = root.GetProperty("serviceAccounts")[0].GetProperty("scopes").EnumerateArray().Select(s => s.GetString()).ToList();
+        scopes.Should().NotContain("https://www.googleapis.com/auth/cloud-platform");
+        scopes.Should().Contain("https://www.googleapis.com/auth/devstorage.read_write");
     }
 
     private static void BuildCreateInstanceJson_GpuJob_UsesTheDeepLearningImageAndDriverMetadata()
@@ -241,7 +244,7 @@ public sealed class TrainingServicesTests
         from.Should().Be("gs://demo-jobs/jobs/r1_walk_a/docs/unite/cloud_runs/r1_walk_a/latest.pt");
         var job = BehaviourTrainingPlan.CloudJob(improved, null, 2, from);
         TrainingPayloadBuilder.ExpandCommand(job.Command, "r1_walk_b", 2).Should()
-            .Contain($"gcloud storage cp --quiet {from} ../cloud_runs/r1_walk_b.from.pt")
+            .Contain($"gcloud storage cp --quiet '{from}' ../cloud_runs/r1_walk_b.from.pt")
             .And.Contain("--resume-from ../cloud_runs/r1_walk_b.from.pt").And.NotContain("--continue-from");
         BehaviourTrainingPlan.VersionCheckpoint(new BehaviourVersionDto { RunId = "r1_walk_a", Target = TrainingTargets.Laptop }, "gs://x").Should().Be("../behaviour_runs/r1_walk_a/latest.pt");
 
@@ -281,7 +284,7 @@ public sealed class TrainingServicesTests
 
         var resumed = BehaviourTrainingPlan.CloudJob(walk, uri, 3);
         var command = TrainingPayloadBuilder.ExpandCommand(resumed.Command, "r1_walk_b", 3);
-        command.Should().Contain($"gcloud storage cp --quiet {uri} ../cloud_runs/r1_walk_b.from.pt && ")
+        command.Should().Contain($"gcloud storage cp --quiet '{uri}' ../cloud_runs/r1_walk_b.from.pt && ")
             .And.Contain("--continue-from ../cloud_runs/r1_walk_b.from.pt")
             .And.Contain("--out ../cloud_runs/r1_walk_b");
 

@@ -1,5 +1,5 @@
 {
-  "_readme": "One entry per training job that can run on a Google Cloud Spot VM. `device` picks the VM profile in `defaults.profiles` (cpu or gpu); a gpu job only launches while `defaults.gpu_enabled` is true (the project has no GPU quota). `repo` is the public GitHub repo the VM clones (the web app) or the sibling folder `source` that gcp_queue.py packs; `extra_repos` are cloned or packed beside it (`<Repo>/<path>`: the web app clones the whole public repo, gcp_queue.py packs only that path; e.g. PoPunkouterSoftware/docs/unite for the UNITE inputs). `cwd` is where the trainer runs inside the repo; `setup` prepares the Linux environment; `command` is the trainer command, with {hours}, {minutes} and {run_id} replaced. Commands run on Linux (bash, forward slashes, no .venv/Scripts). `excludes` never leave this PC when packing; `artifacts` are directories streamed to Cloud Storage while it runs. Runbook: docs/gcp-training.md.",
+  "_readme": "UNITE v3 training jobs that run on a Google Cloud Spot VM from this repo (docs/unite/tools/unite_train.py). `device` picks the VM profile in `defaults.profiles` (cpu or gpu); `defaults.gpu_enabled` stays false while GPU quota is 0. Non-UNITE and zero-quota GPU jobs were pruned during the 2026-12-02 audit; Unity and other Po apps keep their own training (AGENTS.md). Runbook: docs/gcp-training.md.",
   "defaults": {
     "_comment": "Project po-rl-training-7106 (paid account, credit to 2027-01-29). Quota checked 2026-11-28: CPUS_ALL_REGIONS 12, GPUS_ALL_REGIONS 0, so one 8-vCPU CPU VM at a time and no GPU VMs. Set gpu_enabled true only after GPU quota is granted.",
     "project": "po-rl-training-7106",
@@ -54,47 +54,23 @@
   "common_excludes": [
     ".git",
     ".venv",
+    ".quarantine",
     "venv",
     "__pycache__",
     ".pytest_cache",
     ".ruff_cache",
     "*.mp4",
     "*.blend1",
-    "*.blend2"
+    "*.blend2",
+    "docs/unite/tasks",
+    "docs/unite/reports",
+    "docs/unite/runs",
+    "docs/unite/cloud_runs",
+    "docs/unite/behaviour_runs",
+    "scripts/global/.local",
+    "scripts/gcp/runs"
   ],
   "jobs": [
-    {
-      "id": "boxunreal_stand_cpu",
-      "label": "PoBoxUnreal stand skill on CPU MuJoCo (ppo.py, UNITE R1)",
-      "repo": "PoBoxUnreal",
-      "source": "PoPunkouterSoftware/docs/unite",
-      "extra_repos": [
-        "PoBoxUnreal"
-      ],
-      "device": "cpu",
-      "cwd": "tasks/poboxunreal",
-      "python": "3.12",
-      "setup": "uv run --no-project --python 3.12 --with-requirements requirements.txt python contract.py --check",
-      "command": "POBOX_SKILL=stand uv run --no-project --python 3.12 --with-requirements requirements.txt python ppo.py --run cloud_{run_id} --minutes {minutes} --allow-long --resume",
-      "hours": 6,
-      "timeout_grace_minutes": 15,
-      "self_limiting": true,
-      "artifacts": [
-        "tasks/poboxunreal/runs"
-      ],
-      "excludes": [
-        "Content",
-        "Binaries",
-        "Intermediate",
-        "Saved",
-        "DerivedDataCache",
-        "Build",
-        "Plugins",
-        "SCREENSHOTS",
-        "runs"
-      ],
-      "notes": "CPU MuJoCo trainer from the UNITE task folder docs/unite/tasks/poboxunreal (its cloud-train.ps1 is the task's own launcher; training moved out of PoBoxUnreal 2026-12-01). contract.py checks PoBoxUnreal's lock (read by path from the PoBoxUnreal sibling, shipped as an extra repo) against docs/unite. ~4,200 env steps/s on c2d-highcpu-8. Export runs on the PC afterwards: docs/unite/tasks/poboxunreal/export.py --run <run>."
-    },
     {
       "id": "unite_r1_stand_release",
       "label": "UNITE R1 stand, release tier (reference trainer, 4 seeds, CPU)",
@@ -119,12 +95,9 @@
         "SCREENSHOTS",
         "bin",
         "obj",
-        "node_modules",
-        "docs/unite/runs",
-        "docs/unite/cloud_runs",
-        "scripts/gcp/runs"
+        "node_modules"
       ],
-      "notes": "The cross-app UNITE test (stand on the R1): UNITE reference trainer docs/unite/tools/unite_train.py on CPU (PoRobotTrain unite trainer is CUDA/MuJoCo Warp only). 4 seeds in parallel, one core each (~475 env steps/s): 4900 iters x 16 envs x 128 steps = 10.04M steps each (release tier), then the 10-corner eval, card and sidecar. mujoco 4.1.0 = the UNITE v2 contract pin (RULES.md R46). Pull, then load the passing seed unchanged in PoBoxUnreal and PoRobotTrain."
+      "notes": "The cross-app UNITE test (stand on the R1): UNITE reference trainer docs/unite/tools/unite_train.py on CPU. 4 seeds in parallel (~475 env steps/s): 4900 iters x 16 envs x 128 steps = 10.04M steps each (release tier), then 10-corner eval, card and sidecar. mujoco 4.1.0 = the UNITE v3 contract pin (RULES.md R46)."
     },
     {
       "id": "unite_worm_crawl_cpu",
@@ -150,14 +123,9 @@
         "SCREENSHOTS",
         "bin",
         "obj",
-        "node_modules",
-        "docs/unite/runs",
-        "docs/unite/cloud_runs",
-        "scripts/gcp/runs",
-        "scripts/global/.local",
-        "docs/unite/behaviour_runs"
+        "node_modules"
       ],
-      "notes": "5-segment worm (creature worm, 8 DoF, worm archetype 67/12) on the UNITE reference trainer, CPU: 2500 iters x 64 envs x 64 steps = 10.24M env steps (release tier), then the 10-corner eval, card and sidecar. 8 env worker processes on the 8-vCPU Spot VM. Pull, then check with verify_policy.py --require-portable."
+      "notes": "5-segment worm (creature worm, 8 DoF, worm archetype 67/12) on the UNITE v3 reference trainer, CPU: 2500 iters x 64 envs x 64 steps = 10.24M env steps (release tier), then 10-corner eval, card and sidecar."
     },
     {
       "id": "unite_worm2_crawl_cpu",
@@ -183,162 +151,9 @@
         "SCREENSHOTS",
         "bin",
         "obj",
-        "node_modules",
-        "docs/unite/runs",
-        "docs/unite/cloud_runs",
-        "scripts/gcp/runs",
-        "scripts/global/.local",
-        "docs/unite/behaviour_runs"
+        "node_modules"
       ],
       "notes": "15-minute method comparison on the 2-segment worm: 250 iters x 64 envs x 64 steps = 1.0M env steps (dev tier), 4 workers."
-    },
-    {
-      "id": "bball_queue",
-      "label": "Streetball curriculum queue (l1 -> l4, gates, ONNX export)",
-      "repo": "PoBasketballUnreal",
-      "source": "PoBasketballUnreal",
-      "cwd": "sim",
-      "python": "3.12",
-      "setup": "uv sync",
-      "command": "uv run python -m streetball.queue --hours {hours}",
-      "hours": 6,
-      "timeout_grace_minutes": 30,
-      "self_limiting": true,
-      "artifacts": [
-        "sim/runs",
-        "docs"
-      ],
-      "excludes": [
-        "sim/.venv",
-        "sim/runs",
-        "docs",
-        "Build",
-        "Builds",
-        "Library",
-        "Temp",
-        "Logs",
-        "UserSettings",
-        "Intermediate",
-        "Saved",
-        "DerivedDataCache",
-        "SCREENSHOTS",
-        "unreal",
-        "web"
-      ],
-      "notes": "Needs the sibling shared/obs_spec.json (version_tags hashes it) and writes docs/<date>/ reports; both travel with the source tree. torch is pinned to 2.14.1+cu130 from the explicit cu130 index, so the VM driver must be >= 580.",
-      "device": "gpu",
-      "extra_repos": []
-    },
-    {
-      "id": "box_queue",
-      "label": "PoBox queue runner (works through Training/logs/queue.json)",
-      "repo": "PoBox",
-      "source": "PoBox",
-      "cwd": "Training",
-      "python": "3.11",
-      "setup": "uv sync --group train",
-      "command": "uv run python tools/queue_runner.py",
-      "hours": 6,
-      "timeout_grace_minutes": 20,
-      "self_limiting": false,
-      "stop_file": "Training/logs/queue.hold",
-      "artifacts": [
-        "Training/checkpoints",
-        "Training/logs",
-        "Training/models",
-        "Training/queues"
-      ],
-      "excludes": [
-        "Library",
-        "Temp",
-        "Obj",
-        "Build",
-        "Builds",
-        "UserSettings",
-        "SCREENSHOTS",
-        "Assets",
-        "Packages",
-        "ProjectSettings",
-        "BLENDER",
-        "docs",
-        "training/checkpoints/v4*",
-        "training/checkpoints/_benchmark_warm",
-        "training/logs/*.csv",
-        "training/logs/tb"
-      ],
-      "notes": "The on-disk folder is training (lower case) - Windows hides that, Linux does not. The queue resumes from training/checkpoints/shipped (67 MB, ships with the tarball) and training/logs/queue.json. PyPI torch on Linux is already the CUDA build, so no extra uv pip step is needed.",
-      "device": "gpu",
-      "extra_repos": []
-    },
-    {
-      "id": "slap_queue",
-      "label": "Slap Unreal v5 retrain queue (Mom/Tong L1-L4 + G1 get-up)",
-      "repo": "PoSlapUnreal",
-      "source": "PoPunkouterSoftware/docs/unite",
-      "cwd": "tasks/poslapunreal",
-      "python": "3.10",
-      "setup": "uv venv --python 3.10 .venv && uv pip install --python .venv/bin/python -r requirements.txt && uv pip install --python .venv/bin/python --torch-backend=auto torch",
-      "command": ".venv/bin/python -u overnight.py --resume --hours {hours} --queue retrain_v5_queue.json",
-      "hours": 6,
-      "timeout_grace_minutes": 30,
-      "self_limiting": true,
-      "artifacts": [
-        "tasks/poslapunreal/runs",
-        "../../../PoSlapUnreal/data/models"
-      ],
-      "excludes": [
-        "PoPunkouterSoftware/docs/unite/runs*",
-        "PoPunkouterSoftware/docs/unite/behaviour_runs*",
-        "PoSlapUnreal/training*",
-        "Library",
-        "Temp",
-        "Saved",
-        "Intermediate",
-        "DerivedDataCache",
-        "Binaries",
-        "Build",
-        "Content",
-        "Plugins",
-        "Web",
-        "SCREENSHOTS"
-      ],
-      "notes": "The slap trainer moved out of PoSlapUnreal/training into docs/unite/tasks/poslapunreal on 2026-12-01; it reads PoSlapUnreal/data and imports PoSlapUnreal/tools by path (slap_app.py), so PoSlapUnreal ships as an extra repo (its old untracked training/ leftovers are excluded). overnight.py resolves --queue against tasks/poslapunreal/runs, so put runs/retrain_v5_queue.json (and any run folder it resumes from) there before launching. Graduated brains land in PoSlapUnreal/data/models/brains. --torch-backend=auto picks the CUDA wheel that matches the VM driver.",
-      "device": "gpu",
-      "extra_repos": [
-        "PoSlapUnreal"
-      ]
-    },
-    {
-      "id": "hill_train",
-      "label": "PoHillKing rung kim_r0b (MuJoCo Warp, GPU)",
-      "repo": "PoHillKing",
-      "source": "PoHillKing",
-      "extra_repos": [],
-      "device": "gpu",
-      "cwd": "Training",
-      "python": "3.12",
-      "setup": "uv sync --frozen",
-      "command": "uv run --frozen python scripts/train.py --rung kim_r0b --name cloud_{run_id} --num-envs 4096 --iters 600",
-      "hours": 6,
-      "timeout_grace_minutes": 20,
-      "self_limiting": false,
-      "artifacts": [
-        "Training/runs"
-      ],
-      "excludes": [
-        "Library",
-        "Temp",
-        "Obj",
-        "Build",
-        "Builds",
-        "UserSettings",
-        "Assets",
-        "Packages",
-        "ProjectSettings",
-        "SCREENSHOTS",
-        "Training/runs"
-      ],
-      "notes": "The example from PoHillKing/cloud-train.ps1 (its own GPU launcher). GPU only: waits for gpu_enabled."
     }
   ]
 }

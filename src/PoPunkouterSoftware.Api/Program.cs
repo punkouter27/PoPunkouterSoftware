@@ -2,6 +2,8 @@ using FluentValidation;
 using Azure.Core;
 using Azure.Identity;
 using Azure.ResourceManager;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.SignalR;
 using PoPunkouterSoftware.Api;
 using PoPunkouterSoftware.Infrastructure;
 using Radzen;
@@ -21,8 +23,15 @@ try
     var builder = WebApplication.CreateBuilder(args);
     ThreadPool.GetMinThreads(out var minWorkerThreads, out var minCompletionPortThreads);
     ThreadPool.SetMinThreads(
-        Math.Max(minWorkerThreads, builder.Configuration.GetValue("ThreadPool:MinWorkerThreads", 100)),
-        Math.Max(minCompletionPortThreads, builder.Configuration.GetValue("ThreadPool:MinCompletionPortThreads", 100)));
+        Math.Max(minWorkerThreads, builder.Configuration.GetValue("ThreadPool:MinWorkerThreads", 32)),
+        Math.Max(minCompletionPortThreads, builder.Configuration.GetValue("ThreadPool:MinCompletionPortThreads", 32)));
+
+    // Single trusted proxy hop (Azure App Service front end) for accurate client IP & HTTPS scheme.
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        o.ForwardLimit = 1;
+    });
 
     // ─── Azure Key Vault — default to shared PoShared vault unless overridden ───
     // Skipped under the "Testing" environment so integration/E2E runs are hermetic
@@ -115,7 +124,8 @@ try
     builder.Services.AddTransient<DowntimeDiagnosisService>();
     builder.Services.AddSingleton<ServicePingerService>();
     builder.Services.AddHostedService(sp => sp.GetRequiredService<ServicePingerService>());
-    builder.Services.AddSignalR();
+    builder.Services.AddSingleton<HubRateLimitFilter>();
+    builder.Services.AddSignalR(o => o.AddFilter<HubRateLimitFilter>());
     builder.Services.AddSingleton<ReportRefreshRunner>();
     builder.Services.AddSingleton<AiTriageService>();
     builder.Services.AddSingleton<AlertNotifier>();
@@ -159,6 +169,7 @@ try
 
     var app = builder.Build();
 
+    app.UseForwardedHeaders();
     app.UseExceptionHandler();
 
     // First in the pipeline so the headers land on every response — static assets, the
@@ -248,23 +259,21 @@ try
         }
     });
 
-    if (app.Environment.IsProduction())
+    // Immutable long-term cache for self-hosted fonts and vendored UNITE runtimes; app assets
+    // fall through to MapStaticAssets() for precompressed .br serving.
+    app.UseStaticFiles(new StaticFileOptions
     {
-        app.Use(async (ctx, next) =>
+        OnPrepareResponse = ctx =>
         {
-            if (ctx.Request.Path.Equals("/po-dev.html", StringComparison.OrdinalIgnoreCase)
-                || ctx.Request.Path.Equals("/js/po-dev.js", StringComparison.OrdinalIgnoreCase)
-                || ctx.Request.Path.Equals("/js/po-devwindow.js", StringComparison.OrdinalIgnoreCase))
+            var p = ctx.Context.Request.Path.Value ?? "";
+            if (p.StartsWith("/fonts/", StringComparison.OrdinalIgnoreCase)
+                || p.StartsWith("/lib/unite/", StringComparison.OrdinalIgnoreCase)
+                || p.StartsWith("/_content/Radzen.Blazor/", StringComparison.OrdinalIgnoreCase))
             {
-                ctx.Response.StatusCode = StatusCodes.Status404NotFound;
-                return;
+                ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
             }
-
-            await next();
-        });
-    }
-
-    app.UseStaticFiles();
+        },
+    });
     // Run UseResponseCompression AFTER UseStaticFiles so the fingerprinted asset
     // pipeline (MapStaticAssets, .br / .gz) is not double-compressed. JSON-only policy
     // above is the second guard rail; ordering is the first.

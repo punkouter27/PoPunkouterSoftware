@@ -1,27 +1,21 @@
 @page "/global/brains"
-@page "/global/vault"
 @page "/global/unite/gallery"
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
 @using PoPunkouterSoftware.Shared
 @implements IDisposable
 @inject PortfolioApiClient Api
-@inject LocalHelperClient Helper
 @inject ClipboardService Clipboard
 @inject NavigationManager Nav
 
 
-@* Brains: one page for every brain (UI audit 2026-12-01 folded three pages into it). "Store" is the shared UNITE store
-   (docs/unite/brains.json, R44) with "Copy into repo" through the local helper's brain_fetch (hash + sidecar
-   checked, never overwrites; the page sends only the sha and a repo name). "Gallery" is GlobalUniteGallery and
-   "All .onnx files" is GlobalVault, rendered here without their own page chrome. The old URLs (/global/vault,
-   /global/unite/gallery) open their view. The R1 skills list moved to Behaviours, where it is trained. *@
+@* Brains: the shared UNITE v3 brain store (docs/unite/brains.json, R44) and the gallery view. *@
 <GlobalPageShell Title="Brains">
     <Header>
         <div>
             <h1>Brains</h1>
             <p class="app-note">
-                Every trained brain: the shared UNITE store first, then the gallery of each one walking, then every <code>.onnx</code> file in the repos.
+                Every trained UNITE brain: the shared store first, plus the creature gallery.
             </p>
         </div>
         @if (_view == StoreView && _data?.Generated is { } generated)
@@ -34,20 +28,14 @@
     <div class="global-actions brains-views" role="group" aria-label="Which brains to show">
         <FilterChip On="@(_view == StoreView)" Click="@(() => Nav.NavigateTo(StoreView))">UNITE store</FilterChip>
         <FilterChip On="@(_view == GalleryView)" Click="@(() => Nav.NavigateTo(GalleryView))">Gallery</FilterChip>
-        <FilterChip On="@(_view == FilesView)" Click="@(() => Nav.NavigateTo(FilesView))">All .onnx files</FilterChip>
     </div>
 
     @if (_view == GalleryView)
     {
         <CascadingValue Name="GlobalEmbedded" Value="true"><GlobalUniteGallery /></CascadingValue>
     }
-    else if (_view == FilesView)
-    {
-        <CascadingValue Name="GlobalEmbedded" Value="true"><GlobalVault /></CascadingValue>
-    }
     else
     {
-    <LocalHelperBar OnChanged="StateHasChanged" />
 
     @if (_loading)
     {
@@ -135,23 +123,7 @@
                             <div class="global-actions brains-copy" aria-label="@($"Copy {brain.Name} into a repo")">
                                 <RadzenDropDown TValue="string" Data="@_data.TargetRepos" Placeholder="Target repo…" class="global-select brains-target"
                                                 aria-label="Target repo" Value="@_target"
-                                                Change="@(v => { _target = v as string ?? ""; _confirm = false; })" />
-                                @if (Helper.IsConnected)
-                                {
-                                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || _target.Length == 0)"
-                                                  Click="() => Fetch(dry: true)">Check (copies nothing)</RadzenButton>
-                                    @if (_confirm)
-                                    {
-                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip is-on" Disabled="@(_busy || _target.Length == 0)"
-                                                      Click="() => Fetch(dry: false)">Yes, fetch it into @_target/@GlobalBrainStore.DestinationFolder</RadzenButton>
-                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => _confirm = false">Cancel</RadzenButton>
-                                    }
-                                    else
-                                    {
-                                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Disabled="@(_busy || _target.Length == 0)"
-                                                      Click="() => _confirm = true">Copy…</RadzenButton>
-                                    }
-                                }
+                                                Change="@(v => _target = v as string ?? "")" />
                                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyCommand(sha)">Copy command</RadzenButton>
                                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="CloseCopy">Close</RadzenButton>
                             </div>
@@ -159,10 +131,7 @@
                             {
                                 <p class="global-note">Not portable: another app will refuse it (R41). Copy it only into the app that trained it, @brain.App.</p>
                             }
-                            @if (!Helper.IsConnected)
-                            {
-                                <p class="global-note">Connect the local helper above to copy from here; without it, copy the command and run it from the PoPunkouterSoftware folder.</p>
-                            }
+                            <p class="global-note">Run the copied command from the PoPunkouterSoftware folder, or export Complete brains directly from <a href="/global/export">Step 6 · Export to repos</a>.</p>
                         }
                         else if (GlobalBrainStore.CanCopy(brain))
                         {
@@ -191,7 +160,6 @@
     private bool _loading = true;
     private string? _error;
     private string? _output;
-    private bool _busy;
 
     private string _creature = GlobalBrainStore.DefaultCreature;
     private bool _portableOnly;
@@ -199,14 +167,12 @@
 
     private string? _copySha;
     private string _target = "";
-    private bool _confirm;
 
     private List<GlobalStoreBrainDto> Visible => GlobalBrainStore.Filter(_data?.Brains ?? [], _creature, _portableOnly);
 
     private void OpenCopy(string sha)
     {
         _copySha = sha;
-        _confirm = false;
         _output = null;
         if (_target.Length > 0 && !(_data?.TargetRepos.Contains(_target) ?? false))
             _target = "";
@@ -215,25 +181,6 @@
     private void CloseCopy()
     {
         _copySha = null;
-        _confirm = false;
-    }
-
-    private async Task Fetch(bool dry)
-    {
-        if (_copySha is not { } sha || _target.Length == 0)
-            return;
-
-        _confirm = false;
-        _busy = true;
-        _output = dry ? "Checking…" : "Fetching from the brain store (a minute or two)…";
-        try
-        {
-            _output = (await Helper.SendAsync(new LocalHelperRequest { Action = "brain_fetch", Brain = sha, Target = _target, Dry = dry })).Output;
-        }
-        finally
-        {
-            _busy = false;
-        }
     }
 
     private async Task CopyCommand(string sha)
@@ -248,7 +195,6 @@
 
     private const string StoreView = "/global/brains";
     private const string GalleryView = "/global/unite/gallery";
-    private const string FilesView = "/global/vault";
 
     private string _view = StoreView;
 
@@ -265,9 +211,7 @@
     private async Task ShowAsync()
     {
         var path = new Uri(Nav.Uri).AbsolutePath.TrimEnd('/');
-        _view = path.Equals(GalleryView, StringComparison.OrdinalIgnoreCase) ? GalleryView
-            : path.Equals(FilesView, StringComparison.OrdinalIgnoreCase) ? FilesView
-            : StoreView;
+        _view = path.Equals(GalleryView, StringComparison.OrdinalIgnoreCase) ? GalleryView : StoreView;
         if (_view == StoreView && _data is null && _error is null)
             await LoadAsync();
     }

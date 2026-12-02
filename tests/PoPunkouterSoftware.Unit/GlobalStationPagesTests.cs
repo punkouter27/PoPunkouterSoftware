@@ -1,4 +1,3 @@
-using PoPunkouterSoftware.Client.Features.Global;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
@@ -115,26 +114,5 @@ public sealed class GlobalStationPagesTests
 
         lessons.Should().Contain(l => l.Sources.Count > 1, "a bullet found in several repos keeps each source");
         lessons.Where(l => !l.Manual).Should().OnlyContain(l => l.Sources.Count > 0 && l.Sources.All(s => !string.IsNullOrEmpty(s.File)));
-    }
-
-    // ─── Disk ────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public void Disk_CleanupCommands_DeleteOnlyWhatIsSafe()
-    {
-        static GlobalHeavyDirDto Dir(string safety, string category = "x") =>
-            new() { Rel = "PoA/sub/folder", Safety = safety, Category = category };
-
-        GlobalDisk.CleanupCommand(Dir("regenerable"), @"C:\ws")
-            .Should().Be("Remove-Item -LiteralPath \"C:\\ws\\PoA\\sub\\folder\" -Recurse -Force");
-        GlobalDisk.CleanupCommand(Dir("recreate"), @"C:\ws\")
-            .Should().EndWith("Set-Location \"C:\\ws\\PoA\\sub\"; uv sync");
-        GlobalDisk.CleanupCommand(Dir("never"), null)
-            .Should().Be("git -C \"PoA\\sub\" gc --prune=now", "without the helper the path is relative to the workspace");
-
-        var review = GlobalDisk.CleanupCommand(Dir("review", "training_output"), @"C:\ws");
-        review.Should().Contain("-WhatIf").And.NotContain("-Force");
-        GlobalDisk.CleanupCommand(Dir("review", "builds"), @"C:\ws")
-            .Should().StartWith("Get-ChildItem").And.NotContain("Remove-Item");
     }
 }
