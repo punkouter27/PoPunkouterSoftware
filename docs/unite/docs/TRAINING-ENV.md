@@ -51,6 +51,14 @@ A card's range must **contain** each range below. Wider is fine.
 | terrain | up to 3 cm roughness, up to 8° slope | door thresholds, cables, mats, ramps, driveways |
 | observation noise σ | joint pos 0.01, joint vel 0.15, ang vel 0.2, gravity 0.05 | ≥ the measured R1 sensor noise, with margin |
 
+**Terrain is real ground** (2026-12-02, [`../tools/unite_terrain.py`](../tools/unite_terrain.py)). Roughness is a
+rocky, lumpy heightfield (lumps 0.5–2 m across, faceted rocks 4–44 cm, grit) that rises through the floor by the
+episode's roughness: a gentle episode meets the odd tall rock, the envelope edge (3 cm) meets the whole field. Each
+episode shifts it so the layout changes; with roughness 0 it is parked under the floor and nominal physics is
+bit-identical to the bare scene. The CPU env, the GPU env and the `rough` eval corner use the same field and placement.
+Slope stays a tilted gravity over the floor (no global incline in the field). Until 2026-12-02 roughness was only a
+drop of up to 3 cm onto the flat floor.
+
 **App worlds** (`world.json`, checked with `check_training.py world`) must be Earth, inside the envelope
 with margin:
 - friction 0.4–1.2;
@@ -121,7 +129,7 @@ Run ≥ 20 episodes on the policy's own creature at **10 corners**:
 - `latency_max` (25 ms);
 - `push` (0.8 m/s);
 - `slope` (8°);
-- `rough` (3 cm);
+- `rough` (3 cm: the whole rocky terrain risen through the floor);
 - `sensor_noise` (the minimum σ values plus gyro bias).
 
 **Pass at every corner:**

@@ -81,6 +81,7 @@ import check_training as T  # noqa: E402
 import pocontract_lib as L  # noqa: E402
 import role_obs as RO  # noqa: E402
 import unite_eval as E  # noqa: E402
+import unite_terrain as TR  # noqa: E402
 
 GAMMA, LAM, CLIP, VALUE_COEF = 0.99, 0.95, 0.2, 1.0
 
@@ -178,6 +179,7 @@ class RealEarthEnv:
         self.env_def = T.load_envelope()
         self.m, self.c = E._build_eval_model(creature)
         self.d = mujoco.MjData(self.m)
+        self.terrain_mid, self.terrain_top = TR.mocap_id(self.m), TR.max_rough_m(self.m)
         self.ro = RO.RoleObs(self.c)
         self.jm = E._joint_maps(self.m, self.c)
         # Index arrays for the vectorised action -> ctrl map and joint-limit count (same maths as unite_eval's loop)
@@ -326,8 +328,11 @@ class RealEarthEnv:
             self.d.qpos[3:7] = [w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2, w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
                                 w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2]
         self.spawn_xy = (float(self.d.qpos[0]), float(self.d.qpos[1])) if self.m.nq >= 2 else (0.0, 0.0)
-        if rough_m > 0.0 and self.m.nq >= 3:  # the eval's rough corner: dropped onto the floor from up to 3 cm
-            self.d.qpos[2] += float(self.rng.uniform(0.0, rough_m))
+        # R37 roughness: the rocky terrain risen rough_m through the floor at a random shift, parked when 0, and the
+        # creature lifted clear of it (unite_terrain.py; the same placement as the eval's rough corner and the GPU env)
+        self.d.mocap_pos[self.terrain_mid] = TR.placement(rough_m, self.terrain_top, tuple(self.rng.random(2)))
+        if rough_m > 0.0 and self.m.nq >= 3:
+            self.d.qpos[2] += rough_m
         mujoco.mj_forward(self.m, self.d)
 
         self.step_count = 0
@@ -1106,6 +1111,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
             "termination": dict((c.get("locomotion") or {}).get("termination") or env_def["env"]["termination"]),
             "reset": declared_reset(warp),
             "command_resample_s": list(env_def["env"]["command_resample_s"]),
+            "terrain": TR.describe(float(env_def["randomisation_min"]["terrain_rough_max_m"][1])),
         },
         "randomisation": declared_randomisation(env_def, warp),
         "obs_noise_std": {k: v for k, v in env_def["obs_noise_min_std"].items() if not k.startswith("_")},
@@ -1322,7 +1328,8 @@ def main() -> int:
                     help="cpu: MuJoCo 4.1.0 envs in --workers processes; warp: MuJoCo Warp 4.1.0 on one NVIDIA GPU "
                          "(unite_warp_env.py, same env semantics; needs mujoco-warp and the CUDA build of torch)")
     ap.add_argument("--warp-nconmax", type=int, default=64, help="warp: contacts per world")
-    ap.add_argument("--warp-njmax", type=int, default=512, help="warp: constraint rows per world")
+    ap.add_argument("--warp-njmax", type=int, default=1024,
+                    help="warp: constraint rows per world (== unite_warp_env.NJMAX_PER_WORLD; rocks peak ~712)")
     a = ap.parse_args()
     gpu = a.backend == "warp"
     a.num_envs = a.num_envs if a.num_envs is not None else (4096 if gpu else 40)

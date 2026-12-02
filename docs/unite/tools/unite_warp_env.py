@@ -44,6 +44,8 @@ Same semantics as RealEarthEnv, per world, in torch on the GPU:
     reading the true gravity (gravity_in_body). A tilted floor would be physically equivalent, but it changes which
     frame vx/vy and the fall height are measured in, so the policy would train on a different "slope" from the one
     the eval scores.
+  * Roughness: the rocky terrain of unite_terrain.py on its mocap body (dw.mocap_pos is per world), risen through the
+    floor by the episode's roughness at a random shift, parked under it otherwise -- as RealEarthEnv and the eval.
   * Critic extras (N_PRIV = 11): RealEarthEnv.privileged, batched.
 Not supported on this backend: --task-reward plugins (they take a CPU RealEarthEnv instance).
 Known numerical differences from CPU MuJoCo (both physically valid): MuJoCo Warp raises opt.tolerance to >= 1e-6 and
@@ -63,9 +65,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_training as T  # noqa: E402
 import pocontract_lib as L  # noqa: E402
 import unite_eval as E  # noqa: E402
+import unite_terrain as TR  # noqa: E402
 
 NCONMAX_PER_WORLD = 64   # contacts per world (MuJoCo Warp 4.1: per world, not for the batch)
-NJMAX_PER_WORLD = 512    # constraint rows per world (R1 at the full envelope peaks at 322: 256 overflowed)
+NJMAX_PER_WORLD = 1024   # constraint rows per world (R1 at the full envelope peaked at 322 on the flat floor; on the
+                         # rocky terrain a robot tumbling over rocks reached 692, 2026-12-02: 512 overflowed)
 GAIT_PERIOD_S = 0.8      # RealEarthEnv: gait_phase advances control_dt / 0.8 per step
 FACTOR_ON_PROB = 0.6     # == unite_train.FACTOR_ON_PROB (asserted by the trainer when it builds this pool)
 FACTOR_MIN_STRENGTH = 0.3
@@ -178,7 +182,7 @@ class WarpEnvPool:
         self.upright_scale = float(
             self.env_def["env"].get("profiles", {}).get(prof, {}).get("upright_reward_scale", 1.0)
         )
-        self.total_mass = float(np.sum(self.base_mass[1:])) if len(self.base_mass) > 1 else 1.0
+        self.total_mass = float(np.sum(m.body_mass[1:])) if m.nbody > 1 else 1.0  # == RealEarthEnv.total_mass
 
         f64 = lambda x: torch.as_tensor(np.asarray(x, dtype=np.float64), device=dev)  # noqa: E731
         i64 = lambda x: torch.as_tensor(np.asarray(x, dtype=np.int64), device=dev)  # noqa: E731
@@ -240,6 +244,8 @@ class WarpEnvPool:
         tt = wp.to_torch
         self.qpos, self.qvel, self.ctrl = tt(self.dw.qpos), tt(self.dw.qvel), tt(self.dw.ctrl)
         self.qacc_ws = tt(self.dw.qacc_warmstart)
+        self.mocap = tt(self.dw.mocap_pos)  # (N, nmocap, 3): the rocky terrain's per-world placement
+        self.terrain_mid, self.terrain_top = TR.mocap_id(m), TR.max_rough_m(m)
         self.act_force = tt(self.dw.actuator_force)
         self.f_fric, self.f_mass = tt(self.mw.geom_friction), tt(self.mw.body_mass)
         self.f_frange, self.f_grav = tt(self.mw.actuator_forcerange), tt(self.mw.opt.gravity)
@@ -295,7 +301,8 @@ class WarpEnvPool:
         return {"name": "warp", "mujoco": v["mujoco"], "mujoco_warp": v["mujoco-warp"], "warp": v["warp-lang"],
                 "torch": v["torch"], "gpu": torch.cuda.get_device_name(self.dev), "worlds": self.N,
                 "nconmax_per_world": self.nconmax, "njmax_per_world": self.njmax,
-                "slope": "tilted gravity per world (as RealEarthEnv and the eval), true-gravity IMU"}
+                "slope": "tilted gravity per world (as RealEarthEnv and the eval), true-gravity IMU",
+                "terrain": "rocky heightfield on a mocap body, per-world mocap_pos (as RealEarthEnv and the eval)"}
 
     def overflow(self) -> dict:
         """Contact/constraint use vs the buffers (MuJoCo Warp drops what does not fit)."""
@@ -407,8 +414,16 @@ class WarpEnvPool:
             w2, x2, y2, z2 = (qp[:, 3 + i].double() for i in range(4))
             qp[:, 3:7] = torch.stack([w1 * w2 - z1 * z2, w1 * x2 - z1 * y2, w1 * y2 + z1 * x2, w1 * z2 + z1 * w2],
                                      -1).to(qp.dtype)
-        if qp.shape[1] >= 3:  # the rough drop: up to terrain_rough_max_m above the keyframe height
-            qp[:, 2] = qp[:, 2] + (torch_rand(self, k) * rough).to(qp.dtype)
+        # R37 roughness: the rocky terrain (unite_terrain.placement, batched) risen `rough` through the floor at a
+        # random shift, parked when 0; the creature lifted clear of it
+        on = rough > 0.0
+        s = torch.clamp(rough / self.terrain_top, max=1.0)
+        shift = (2.0 * torch_rand(self, k, 2) - 1.0) * TR.SHIFT_MAX_M
+        tpos = torch.stack([torch.where(on, shift[:, 0], 0.0), torch.where(on, shift[:, 1], 0.0),
+                            torch.where(on, -(1.0 - s) * self.terrain_top, TR.OFF_Z_M)], -1)
+        self.mocap[ids, self.terrain_mid] = tpos.to(self.mocap.dtype)
+        if qp.shape[1] >= 3:
+            qp[:, 2] = qp[:, 2] + rough.to(qp.dtype)
         self.qpos[ids] = qp.to(self.qpos.dtype)
         self.qvel[ids] = self.key_qvel.to(self.qvel.dtype)
         self.qacc_ws[ids] = 0.0

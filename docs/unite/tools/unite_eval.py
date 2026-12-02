@@ -43,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_training as T  # noqa: E402
 import pocontract_lib as L  # noqa: E402
 import role_obs as RO  # noqa: E402
+import unite_terrain as TR  # noqa: E402
 
 SETTLE_S = 1.0
 
@@ -86,13 +87,21 @@ def gravity_in_body(quat, gravity_world) -> np.ndarray:
     return RO.quat_to_mat(quat).T @ (g / n)
 
 
-def _build_eval_model(creature: str):
+def _build_eval_model(creature: str, terrain: bool = True):
+    """scene.xml + the contract's physics options (R15), plus the rocky terrain (unite_terrain.py), parked under the
+    floor until an episode's roughness raises it. terrain=False is the bare scene (the terrain selftest's reference)."""
     import mujoco
 
     scene_xml = L.CREATURES / creature / "scene.xml"
     if not scene_xml.is_file():
         raise SystemExit(f"unite_eval: missing {scene_xml}")
-    m = mujoco.MjModel.from_xml_path(str(scene_xml))
+    if terrain:
+        spec = mujoco.MjSpec.from_file(str(scene_xml))
+        TR.add_to_spec(spec, float(T.load_envelope()["randomisation_min"]["terrain_rough_max_m"][1]))
+        m = spec.compile()
+        TR.fill(m)
+    else:
+        m = mujoco.MjModel.from_xml_path(str(scene_xml))
     c = json.loads((L.CREATURES / creature / "contract.json").read_text(encoding="utf-8"))
     # Reapply contract physics options (R15)
     opt = c["physics"]["option"]
@@ -253,6 +262,7 @@ def evaluate_policy(
 
     m, c = _build_eval_model(creature)
     d = mujoco.MjData(m)
+    terrain_mid, terrain_top = TR.mocap_id(m), TR.max_rough_m(m)
     ro = RO.RoleObs(c)
     jm = _joint_maps(m, c)
     control_dt = float(c["physics"]["control_dt"])
@@ -300,8 +310,11 @@ def evaluate_policy(
                 mujoco.mj_resetDataKeyframe(m, d, 0)
             for ri, qp in jm["qpos"].items():
                 d.qpos[qp] = jm["default"][ri] + float(rng.normal(0.0, 0.02))
+            # rough corner: the rocky terrain risen rough_m through the floor at a random shift (parked otherwise),
+            # the creature lifted clear of it (unite_terrain.py)
+            d.mocap_pos[terrain_mid] = TR.placement(cfg["rough_m"], terrain_top, tuple(rng.random(2)))
             if cfg["rough_m"] > 0.0 and m.nq >= 3:
-                d.qpos[2] += float(rng.uniform(0.0, cfg["rough_m"]))
+                d.qpos[2] += cfg["rough_m"]
             mujoco.mj_forward(m, d)
 
             prev_act = np.zeros(len(jm["roles"]), dtype=np.float32)
