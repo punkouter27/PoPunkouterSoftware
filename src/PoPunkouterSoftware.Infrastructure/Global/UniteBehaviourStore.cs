@@ -19,6 +19,7 @@ namespace PoPunkouterSoftware.Infrastructure;
 public sealed class UniteBehaviourStore : IDisposable
 {
     public const string DefaultTableName = "UniteBehaviours";
+    public const string DefaultCloudEndpoint = "https://stpopunkoutersoftware2.table.core.windows.net";
     public const string MetaRow = "meta";
     public const string SessionPrefix = "session-";
     public const string CandidatePrefix = "cand-";
@@ -30,8 +31,33 @@ public sealed class UniteBehaviourStore : IDisposable
     public UniteBehaviourStore(ILogger<UniteBehaviourStore> logger, IConfiguration config, TokenCredential? credential = null)
     {
         _logger = logger;
-        _tables = new TableClientProvider(config, logger, "UNITE behaviours", credential,
-            config["UniteBehaviours:TableName"] ?? DefaultTableName);
+        var allowEmulator = string.Equals(config["UniteBehaviours:AllowEmulatorForTests"], "true", StringComparison.OrdinalIgnoreCase);
+        var endpointOverride = allowEmulator ? null : ResolveCloudEndpoint(config);
+        _tables = new TableClientProvider(
+            config,
+            logger,
+            "UNITE behaviours",
+            credential,
+            config["UniteBehaviours:TableName"] ?? DefaultTableName,
+            endpointOverride: endpointOverride,
+            forbidLocalEmulator: !allowEmulator);
+    }
+
+    /// <summary>
+    /// Resolves the shared cloud Table Storage endpoint for UNITE training so every laptop and Azure share one table.
+    /// Never falls back to Azurite / UseDevelopmentStorage=true.
+    /// </summary>
+    public static string ResolveCloudEndpoint(IConfiguration config)
+    {
+        var explicitEndpoint = config["UniteBehaviours:Endpoint"];
+        if (!string.IsNullOrWhiteSpace(explicitEndpoint))
+            return explicitEndpoint;
+
+        var globalEndpoint = config["AzureTableStorage:Endpoint"];
+        if (!string.IsNullOrWhiteSpace(globalEndpoint) && !TableClientProvider.IsLocalEmulator(globalEndpoint))
+            return globalEndpoint;
+
+        return DefaultCloudEndpoint;
     }
 
     public void Dispose() => _tables.Dispose();

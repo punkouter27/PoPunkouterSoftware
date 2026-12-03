@@ -25,6 +25,8 @@ public sealed class TableClientProvider : IDisposable
     private readonly string _owner;
     private readonly TokenCredential? _credential;
     private readonly string? _tableName;
+    private readonly string? _endpointOverride;
+    private readonly bool _forbidLocalEmulator;
     private readonly CachedStorageClient<TableClient> _client;
 
     /// <summary>
@@ -38,14 +40,37 @@ public sealed class TableClientProvider : IDisposable
     /// <param name="owner">Names the caller in log messages ("uptime samples").</param>
     /// <param name="credential">The app's shared credential; a fresh DefaultAzureCredential when omitted.</param>
     /// <param name="tableName">A table of its own (same account); null uses <c>AzureTableStorage:TableName</c>.</param>
-    public TableClientProvider(IConfiguration config, ILogger logger, string owner, TokenCredential? credential = null, string? tableName = null)
+    /// <param name="endpointOverride">Optional cloud Table Storage endpoint URI overriding <c>AzureTableStorage</c>.</param>
+    /// <param name="forbidLocalEmulator">When true (UNITE training), refuses Azurite / localhost / UseDevelopmentStorage=true.</param>
+    public TableClientProvider(
+        IConfiguration config,
+        ILogger logger,
+        string owner,
+        TokenCredential? credential = null,
+        string? tableName = null,
+        string? endpointOverride = null,
+        bool forbidLocalEmulator = false)
     {
         _config = config;
         _logger = logger;
         _owner = owner;
         _credential = credential;
         _tableName = tableName;
+        _endpointOverride = endpointOverride;
+        _forbidLocalEmulator = forbidLocalEmulator;
         _client = new CachedStorageClient<TableClient>(CreateAsync, logger, owner);
+    }
+
+    /// <summary>True when a connection string or URI targets Azurite / local emulator.</summary>
+    public static bool IsLocalEmulator(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+        return value.Contains("UseDevelopmentStorage=true", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("devstoreaccount1", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("127.0.0.1", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("localhost", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("[::1]", StringComparison.OrdinalIgnoreCase);
     }
 
     public void Dispose() => _client.Dispose();
@@ -67,21 +92,56 @@ public sealed class TableClientProvider : IDisposable
     private async Task<TableClient?> CreateAsync(CancellationToken ct)
     {
         var tableName = _tableName ?? _config["AzureTableStorage:TableName"] ?? DefaultTableName;
-        var connectionString = _config["AzureTableStorage:ConnectionString"];
-
         TableServiceClient serviceClient;
 
-        if (!string.IsNullOrWhiteSpace(connectionString))
+        if (_forbidLocalEmulator)
         {
-            serviceClient = new TableServiceClient(connectionString);
+            var endpoint = !string.IsNullOrWhiteSpace(_endpointOverride)
+                ? _endpointOverride
+                : _config["AzureTableStorage:Endpoint"];
+
+            if (IsLocalEmulator(endpoint))
+            {
+                _logger.LogError(
+                    "Refusing local Azurite/emulator endpoint '{Endpoint}' for {Owner}: cloud Azure Table Storage is required.",
+                    endpoint, _owner);
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(endpoint))
+            {
+                var conn = _config["AzureTableStorage:ConnectionString"];
+                if (IsLocalEmulator(conn))
+                {
+                    _logger.LogError(
+                        "Refusing local Azurite connection string for {Owner}: configure a cloud Table Storage endpoint.",
+                        _owner);
+                    return null;
+                }
+                if (string.IsNullOrWhiteSpace(conn))
+                    return null;
+                serviceClient = new TableServiceClient(conn);
+            }
+            else
+            {
+                serviceClient = new TableServiceClient(new Uri(endpoint), _credential ?? new DefaultAzureCredential());
+            }
         }
         else
         {
-            var endpoint = _config["AzureTableStorage:Endpoint"];
-            if (string.IsNullOrWhiteSpace(endpoint))
-                return null;
+            var connectionString = _config["AzureTableStorage:ConnectionString"];
+            if (!string.IsNullOrWhiteSpace(connectionString))
+            {
+                serviceClient = new TableServiceClient(connectionString);
+            }
+            else
+            {
+                var endpoint = _config["AzureTableStorage:Endpoint"];
+                if (string.IsNullOrWhiteSpace(endpoint))
+                    return null;
 
-            serviceClient = new TableServiceClient(new Uri(endpoint), _credential ?? new DefaultAzureCredential());
+                serviceClient = new TableServiceClient(new Uri(endpoint), _credential ?? new DefaultAzureCredential());
+            }
         }
 
         var tableClient = serviceClient.GetTableClient(tableName);

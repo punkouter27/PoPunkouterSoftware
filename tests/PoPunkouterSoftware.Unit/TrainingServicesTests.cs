@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FluentAssertions;
+using Microsoft.Extensions.Configuration;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 using Xunit;
@@ -585,6 +586,37 @@ public sealed class TrainingServicesTests
         empty.Iteration.Should().BeNull();
         empty.Percent.Should().BeNull();
         BehaviourProgress.ReadLog("iter,env_steps\n").Should().BeNull("a header alone is no progress yet");
+    }
+
+    [Fact]
+    public async Task UniteBehaviourStore_RefusesAzurite_AndDefaultsToCloudTableStorage()
+    {
+        TableClientProvider.IsLocalEmulator("UseDevelopmentStorage=true").Should().BeTrue();
+        TableClientProvider.IsLocalEmulator("http://127.0.0.1:10002/devstoreaccount1").Should().BeTrue();
+        TableClientProvider.IsLocalEmulator("http://localhost:10002/devstoreaccount1").Should().BeTrue();
+        TableClientProvider.IsLocalEmulator("https://stpopunkoutersoftware2.table.core.windows.net").Should().BeFalse();
+
+        // Even when Development sets AzureTableStorage:ConnectionString=UseDevelopmentStorage=true,
+        // UniteBehaviourStore resolves the shared cloud endpoint so all laptops access the same table.
+        var devConfig = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["AzureTableStorage:ConnectionString"] = "UseDevelopmentStorage=true",
+                ["AzureTableStorage:Endpoint"] = "",
+            })
+            .Build();
+        UniteBehaviourStore.ResolveCloudEndpoint(devConfig)
+            .Should().Be("https://stpopunkoutersoftware2.table.core.windows.net");
+
+        // An explicit local emulator override is refused (never connects to Azurite).
+        var badConfig = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["UniteBehaviours:Endpoint"] = "http://127.0.0.1:10002/devstoreaccount1",
+            })
+            .Build();
+        using var store = new UniteBehaviourStore(Microsoft.Extensions.Logging.Abstractions.NullLogger<UniteBehaviourStore>.Instance, badConfig);
+        (await store.ListAsync()).Should().BeNull("Azurite must be refused for UNITE training storage");
     }
 
 }

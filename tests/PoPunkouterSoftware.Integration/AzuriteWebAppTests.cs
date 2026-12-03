@@ -45,6 +45,7 @@ public sealed class AzuriteWebApp : WebApplicationFactory<Program>, IAsyncLifeti
                 ["ApplicationInsights:ConnectionString"] = "",
                 ["Pinger:Enabled"] = "false",
                 ["AzureTableStorage:ConnectionString"] = _azurite?.GetConnectionString() ?? "",
+                ["UniteBehaviours:AllowEmulatorForTests"] = "true",
             });
         });
     }

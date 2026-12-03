@@ -1273,6 +1273,19 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
         print(r.stderr.strip(), file=sys.stderr)
         return r.returncode
 
+    # Sync non-smoke training runs to shared cloud Azure Table Storage (stpopunkoutersoftware2, never Azurite)
+    if not args.smoke:
+        ct_tool = L.UNITE / "tools" / "unite_cloud_table.py"
+        if ct_tool.is_file():
+            sr = subprocess.run(
+                ["uv", "run", str(ct_tool), "sync", str(out)],
+                capture_output=True, text=True,
+            )
+            if sr.stdout.strip():
+                print(sr.stdout.strip())
+            if sr.returncode != 0:
+                print(f"[UNITE CLOUD TABLE] warning: sync skipped ({sr.stderr.strip()})", file=sys.stderr)
+
     print(f"DONE: {onnx_path} (tier={tier}, ort_diff={max_diff:.2e}, ckpt={ckpt_path.name})")
     return 0
 
