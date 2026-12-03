@@ -991,8 +991,9 @@ served until the facts happen to change. It produces the
   `GlobalExceptionHandler` logs them through `ILogger` and the logs pipeline is not trace-sampled.
   `cloud_RoleName` comes from the OTel resource `service.name`, set by reflection **in the API only,
   never in WASM**.
-- **Storage & retention.** Azure Table Storage; local dev runs Azurite in Docker
-  ([docker-compose.yml](../docker-compose.yml), `UseDevelopmentStorage=true`). History rows are pruned
+- **Storage & retention.** Azure Table Storage. Local dev uses the same cloud account
+  (`stpopunkoutersoftware2`, owner 2026-12-03: one training list for every laptop, no local Azurite);
+  only the test scripts and Integration tier use a throwaway Azurite ([docker-compose.yml](../docker-compose.yml)). History rows are pruned
   after `Retention:HistoryDays` (default 30) on each save; blobs age out via the lifecycle policy in
   [infra/main.bicep](../infra/main.bicep). There is no incident log: `IncidentService` wrote a row per
   health transition on every scan, kept them forever, and **nothing ever read them** — no endpoint,

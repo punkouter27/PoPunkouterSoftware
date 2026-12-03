@@ -23,6 +23,8 @@ public sealed class ManagementGateApp(Dictionary<string, string?>? extra = null,
                 ["AzureKeyVaultUri"] = "",
                 ["ApplicationInsights:ConnectionString"] = "",
                 ["AzureTableStorage:ConnectionString"] = "",
+                // Development names the cloud table endpoint (no local Azurite since 2026-12-03); never from a test.
+                ["AzureTableStorage:Endpoint"] = "",
                 ["Pinger:Enabled"] = "false",
                 ["MicrosoftAuth:ClientId"] = "",
                 ["MicrosoftAuth:ClientSecret"] = "",

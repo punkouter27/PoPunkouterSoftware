@@ -29,13 +29,14 @@ Azure estate behind them.
 Prerequisites:
 
 - .NET SDK from `global.json`
-- Docker Desktop (Azurite for the local run and the Integration tier's Testcontainers)
+- Docker Desktop (Azurite for the test scripts and the Integration tier's Testcontainers; the local run uses the cloud tables)
+- `az login` as the owner (Storage Table Data Contributor on `stpopunkoutersoftware2`)
 - PowerShell 7 (`scripts/run-dev.ps1`)
 
 Common commands (the full, tested list is "3. Verification" in [AGENTS.md](AGENTS.md)):
 
 ```powershell
-pwsh ./scripts/run-dev.ps1 -NoWatch        # http://localhost:8000 (starts Azurite if needed)
+pwsh ./scripts/run-dev.ps1 -NoWatch        # http://localhost:8000 (cloud Table Storage, shared by every laptop)
 dotnet build PoPunkouterSoftware.slnx -c Release
 dotnet test tests/PoPunkouterSoftware.Unit -c Release --no-build
 dotnet test tests/PoPunkouterSoftware.Integration -c Release --no-build
@@ -45,7 +46,6 @@ Available VS Code tasks in this workspace include:
 
 - `build`
 - `test-unit`
-- `start-azurite`
 - `start-api-server`
 - `deep-clean` (removes every `bin/` and `obj/`; `dotnet clean` leaves `obj/` behind)
 

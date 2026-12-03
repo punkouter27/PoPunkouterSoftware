@@ -68,12 +68,9 @@ if ($owner) {
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:ASPNETCORE_URLS = "http://localhost:$Port"
 
-# ── 3. Azurite must be up (AzureTableStorage uses UseDevelopmentStorage=true) ─
-$azurite = Test-NetConnection -ComputerName 127.0.0.1 -Port 10002 -WarningAction SilentlyContinue
-if (-not $azurite.TcpTestSucceeded) {
-    Write-Host 'Azurite (table :10002) is not reachable — starting docker compose...' -ForegroundColor Yellow
-    docker compose -f (Join-Path $repoRoot 'docker-compose.yml') up -d azurite
-}
+# ── 3. Table Storage is the cloud account (owner 2026-12-03: no local Azurite) ─
+# appsettings.Development.json points at stpopunkoutersoftware2 (PoShared), the same tables the live site uses, so
+# every laptop sees one training list. Sign-in: az login (Storage Table Data Contributor on that account).
 
 Write-Host "Starting PoPunkouterSoftware (Development) on http://localhost:$Port  (stop: ./scripts/run-dev.ps1 -Stop)" -ForegroundColor Green
 $PID | Set-Content $pidFile

@@ -51,6 +51,8 @@ if (-not (Test-NetConnection 127.0.0.1 -Port 10002 -WarningAction SilentlyContin
     $startedAzurite = $true
 }
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
+# Tests write throwaway rows: keep them in Azurite, never in the cloud tables Development now uses.
+$env:AzureTableStorage__ConnectionString = 'UseDevelopmentStorage=true'
 $env:ASPNETCORE_URLS = $baseUrl
 $env:Pinger__Enabled = 'false'
 $env:Diag__ProbeServices = 'false'

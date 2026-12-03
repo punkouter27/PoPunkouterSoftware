@@ -112,6 +112,8 @@ try {
         if (Test-Path $scan) { New-Item -ItemType Directory -Force (Join-Path $pub 'App_Data') | Out-Null; Copy-Item $scan (Join-Path $pub 'App_Data') }
 
         $env:ASPNETCORE_ENVIRONMENT = 'Development'
+        # Screenshots write throwaway rows: keep them in Azurite, never in the cloud tables Development now uses.
+        $env:AzureTableStorage__ConnectionString = 'UseDevelopmentStorage=true'
         $env:ASPNETCORE_URLS = "http://localhost:$Port"
         $env:Pinger__Enabled = 'false'
         $env:Diag__ProbeServices = 'false'
