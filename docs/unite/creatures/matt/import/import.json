@@ -1,0 +1,236 @@
+{
+  "_comment": "unite_import.py provenance for this creature; build_creatures.py registers every creatures/*/import/import.json and rebuilds it from source.xml next to it.",
+  "tool": "unite_import.py",
+  "tool_version": "1.0.0",
+  "input": {
+    "name": "test_MATT_Avaturn.glb",
+    "sha256": "898f05b8c6598dbda86634ece268a580a0096ddfccc73175deb4a6168d4696a9",
+    "bytes": 3641852,
+    "converted_with": null,
+    "label": "test_MATT_Avaturn.glb"
+  },
+  "convention": "mixamo",
+  "kind": "humanoid",
+  "root_body": "Hips",
+  "morphology_id": 0,
+  "height_m": 1.857,
+  "mass_kg": 75.8688,
+  "assumptions": [
+    "units read as metres (glTF)",
+    "facing from the mixamo left/right bones",
+    "frame: MuJoCo Z-up, metres, faces +X with its left on +Y, soles on z = 0 (R19, INDEX.md)",
+    "mass: geom volume x 1000 kg/m^3 scaled to the total = 22 kg/m^2 x height^2 (humanoid default)",
+    "home keyframe = the rig's bind pose (every joint 0)",
+    "servo: kp = load torque / 0.15 rad, force limit = 3 x load torque, kd = 0.6 sqrt(kp I); load = body weight share x 0.35 x joint height for leg joints, distal mass x lever otherwise"
+  ],
+  "bones": {
+    "Hips": "Hips",
+    "Spine": "Spine",
+    "Spine1": "Spine",
+    "Spine2": "Spine",
+    "Neck": "Neck",
+    "Head": "Neck",
+    "LeftShoulder": "Spine",
+    "LeftArm": "LeftArm",
+    "LeftForeArm": "LeftForeArm",
+    "LeftHand": "LeftHand",
+    "LeftHandThumb1": "LeftHand",
+    "LeftHandThumb2": "LeftHand",
+    "LeftHandThumb3": "LeftHand",
+    "LeftHandIndex1": "LeftHand",
+    "LeftHandIndex2": "LeftHand",
+    "LeftHandIndex3": "LeftHand",
+    "LeftHandMiddle1": "LeftHand",
+    "LeftHandMiddle2": "LeftHand",
+    "LeftHandMiddle3": "LeftHand",
+    "LeftHandRing1": "LeftHand",
+    "LeftHandRing2": "LeftHand",
+    "LeftHandRing3": "LeftHand",
+    "LeftHandPinky1": "LeftHand",
+    "LeftHandPinky2": "LeftHand",
+    "LeftHandPinky3": "LeftHand",
+    "RightShoulder": "Spine",
+    "RightArm": "RightArm",
+    "RightForeArm": "RightForeArm",
+    "RightHand": "RightHand",
+    "RightHandThumb1": "RightHand",
+    "RightHandThumb2": "RightHand",
+    "RightHandThumb3": "RightHand",
+    "RightHandIndex1": "RightHand",
+    "RightHandIndex2": "RightHand",
+    "RightHandIndex3": "RightHand",
+    "RightHandMiddle1": "RightHand",
+    "RightHandMiddle2": "RightHand",
+    "RightHandMiddle3": "RightHand",
+    "RightHandRing1": "RightHand",
+    "RightHandRing2": "RightHand",
+    "RightHandRing3": "RightHand",
+    "RightHandPinky1": "RightHand",
+    "RightHandPinky2": "RightHand",
+    "RightHandPinky3": "RightHand",
+    "LeftUpLeg": "LeftUpLeg",
+    "LeftLeg": "LeftLeg",
+    "LeftFoot": "LeftFoot",
+    "LeftToeBase": "LeftToeBase",
+    "RightUpLeg": "RightUpLeg",
+    "RightLeg": "RightLeg",
+    "RightFoot": "RightFoot",
+    "RightToeBase": "RightToeBase"
+  },
+  "bodies": {
+    "Hips": {
+      "part": "pelvis",
+      "verts": 704,
+      "mass": 12.104,
+      "joints": []
+    },
+    "Spine": {
+      "part": "torso",
+      "verts": 2314,
+      "mass": 24.934,
+      "joints": [
+        "waist_yaw_joint",
+        "waist_roll_joint",
+        "waist_pitch_joint"
+      ]
+    },
+    "Neck": {
+      "part": "head",
+      "verts": 4569,
+      "mass": 3.3582,
+      "joints": [
+        "head_yaw_joint",
+        "head_pitch_joint"
+      ]
+    },
+    "LeftArm": {
+      "part": "upperarm_l",
+      "verts": 806,
+      "mass": 2.5847,
+      "joints": [
+        "left_shoulder_pitch_joint",
+        "left_shoulder_roll_joint",
+        "left_shoulder_yaw_joint"
+      ]
+    },
+    "LeftForeArm": {
+      "part": "forearm_l",
+      "verts": 529,
+      "mass": 0.9979,
+      "joints": [
+        "left_elbow_joint"
+      ]
+    },
+    "LeftHand": {
+      "part": "hand_l",
+      "verts": 1070,
+      "mass": 0.4776,
+      "joints": [
+        "left_wrist_joint"
+      ]
+    },
+    "RightArm": {
+      "part": "upperarm_r",
+      "verts": 837,
+      "mass": 2.5228,
+      "joints": [
+        "right_shoulder_pitch_joint",
+        "right_shoulder_roll_joint",
+        "right_shoulder_yaw_joint"
+      ]
+    },
+    "RightForeArm": {
+      "part": "forearm_r",
+      "verts": 535,
+      "mass": 0.9815,
+      "joints": [
+        "right_elbow_joint"
+      ]
+    },
+    "RightHand": {
+      "part": "hand_r",
+      "verts": 1057,
+      "mass": 0.5078,
+      "joints": [
+        "right_wrist_joint"
+      ]
+    },
+    "RightUpLeg": {
+      "part": "thigh_r",
+      "verts": 627,
+      "mass": 7.9176,
+      "joints": [
+        "right_hip_pitch_joint",
+        "right_hip_roll_joint",
+        "right_hip_yaw_joint"
+      ]
+    },
+    "RightLeg": {
+      "part": "shin_r",
+      "verts": 593,
+      "mass": 3.8919,
+      "joints": [
+        "right_knee_joint"
+      ]
+    },
+    "RightFoot": {
+      "part": "foot_r",
+      "verts": 267,
+      "mass": 1.4325,
+      "joints": [
+        "right_ankle_pitch_joint",
+        "right_ankle_roll_joint"
+      ]
+    },
+    "RightToeBase": {
+      "part": "toe_r",
+      "verts": 229,
+      "mass": 0.3989,
+      "joints": [
+        "right_toe_joint"
+      ]
+    },
+    "LeftUpLeg": {
+      "part": "thigh_l",
+      "verts": 634,
+      "mass": 8.1037,
+      "joints": [
+        "left_hip_pitch_joint",
+        "left_hip_roll_joint",
+        "left_hip_yaw_joint"
+      ]
+    },
+    "LeftLeg": {
+      "part": "shin_l",
+      "verts": 572,
+      "mass": 3.8361,
+      "joints": [
+        "left_knee_joint"
+      ]
+    },
+    "LeftFoot": {
+      "part": "foot_l",
+      "verts": 267,
+      "mass": 1.4174,
+      "joints": [
+        "left_ankle_pitch_joint",
+        "left_ankle_roll_joint"
+      ]
+    },
+    "LeftToeBase": {
+      "part": "toe_l",
+      "verts": 229,
+      "mass": 0.4022,
+      "joints": [
+        "left_toe_joint"
+      ]
+    }
+  },
+  "excluded_contacts_at_home": [
+    [
+      "LeftUpLeg",
+      "RightUpLeg"
+    ]
+  ],
+  "notes": "Imported by tools/unite_import.py from the rigged mesh test_MATT_Avaturn.glb (mixamo convention, humanoid). Generated physics, not measured: collision capsules/boxes fitted to the skin, masses from volume scaled to 75.9 kg, joint ranges from a human range-of-motion table, servo gains from the load each joint carries. Home = the rig's bind pose. skin.glb is the input mesh re-bound to one bone per body (R47)."
+}

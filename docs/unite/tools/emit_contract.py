@@ -338,8 +338,15 @@ def verify_sidecar(sidecar: Mapping[str, object], *, require_portable: bool = Fa
 
 # ---------------------------------------------------------------- C++ (UE5) emitter
 
+def _cpp_f(v: float, prec: int = 8) -> str:
+    s = f"{float(v):.{prec}g}"
+    if "." not in s and "e" not in s and "E" not in s:
+        s += ".0"
+    return s + "f"
+
+
 def _cpp_floats(vals: list[float]) -> str:
-    return ", ".join(f"{float(v):.8g}f" for v in vals)
+    return ", ".join(_cpp_f(v) for v in vals)
 
 
 def _cpp_ints(vals: list[int]) -> str:
@@ -357,6 +364,7 @@ def render_cpp(c: dict) -> str:
 // Zero per-tick heap allocations (R34). Re-run emit_contract.py --check in CI.
 #pragma once
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -366,18 +374,18 @@ namespace {ns} {{
 inline constexpr const char* kCreature = "{c["creature"]}";
 inline constexpr int kContractVersion = {int(c.get("contract_version", 1))};
 inline constexpr const char* kMujocoVersion = "{p["mujoco"]}";
-inline constexpr float kTimestep = {float(p["timestep"]):.8g}f;
+inline constexpr float kTimestep = {_cpp_f(p["timestep"])};
 inline constexpr int kDecimation = {int(p["decimation"])};
-inline constexpr float kControlDt = {float(p["control_dt"]):.8g}f;
+inline constexpr float kControlDt = {_cpp_f(p["control_dt"])};
 
 inline constexpr int kNObs = {r["n_obs"]};
 inline constexpr int kNAction = {r["n_action"]};
 inline constexpr int kNRoles = {r["n_roles"]};
 inline constexpr int kMorphologyId = {r["morphology_id"]};
 inline constexpr int kMorphologyDescSize = {len(r["morphology_desc"])};
-inline constexpr std::array<float, kMorphologyDescSize> kMorphologyDesc = {{{", ".join(f"{x:.6g}f" for x in r["morphology_desc"])}}};
-inline constexpr float kActionClipLo = {r["clip_lo"]:.8g}f;
-inline constexpr float kActionClipHi = {r["clip_hi"]:.8g}f;
+inline constexpr std::array<float, kMorphologyDescSize> kMorphologyDesc = {{{", ".join(_cpp_f(x, 6) for x in r["morphology_desc"])}}};
+inline constexpr float kActionClipLo = {_cpp_f(r["clip_lo"])};
+inline constexpr float kActionClipHi = {_cpp_f(r["clip_hi"])};
 
 inline constexpr const char* kInterfaceSha256 = "{h["interface_sha256"]}";
 inline constexpr const char* kMorphologySha256 = "{h["morphology_sha256"]}";
@@ -386,10 +394,10 @@ inline constexpr const char* kInterfaceSha256_16 = "{h["interface_sha256_16"]}";
 
 inline constexpr int kSlotJointPosRel = {s["joint_pos_rel"][0]};
 inline constexpr int kSlotJointVel = {s["joint_vel"][0]};
-inline constexpr float kScaleJointVel = {s["joint_vel"][2]:.8g}f;
+inline constexpr float kScaleJointVel = {_cpp_f(s["joint_vel"][2])};
 inline constexpr int kSlotPrevAction = {s["prev_action"][0]};
 inline constexpr int kSlotBaseAngVel = {s["base_ang_vel"][0]};
-inline constexpr float kScaleBaseAngVel = {s["base_ang_vel"][2]:.8g}f;
+inline constexpr float kScaleBaseAngVel = {_cpp_f(s["base_ang_vel"][2])};
 inline constexpr int kSlotProjectedGravity = {s["projected_gravity"][0]};
 inline constexpr int kSlotVelocityCommands = {s["velocity_commands"][0]};
 inline constexpr int kSlotGaitPhase = {s["gait_phase"][0]};
