@@ -1,5 +1,5 @@
 {
-  "_readme": "UNITE train-until-portable jobs for scripts/global/unite_pipeline.py. UNITE trains only with docs/unite/tools/unite_train.py in this repo (RULES.md, AGENTS.md), so every job runs it here (\"repo\": \"PoPunkouterSoftware\" = this checkout) with the job's Python; apps only load the result. Paths are relative to the repo. {run} is the run name, {out} the run folder. The driver trains in chunks (first chunk first_iters, then chunk_iters; with iters_mode \"chunk\" --iters is the chunk's length and later chunks warm-start from the previous chunk's latest.pt), reads the 10-corner eval after each chunk, keeps the best chunk, and stops when the sidecar says portable, when patience chunks bring no improvement, or at max_iters. On the GPU (--backend warp, 4096 worlds x 24 steps) every chunk of 102+ iterations is 10M+ env steps on its own, the release tier (R41). R1 only: the owner's robot is a Unitree R1.",
+  "_readme": "UNITE train-until-portable jobs for scripts/global/unite_pipeline.py. UNITE trains only with docs/unite/tools/unite_train.py in this repo (RULES.md, AGENTS.md), so every job runs it here (\"repo\": \"PoPunkouterSoftware\" = this checkout) with the job's Python; apps only load the result. Paths are relative to the repo. {run} is the run name, {out} the run folder. The driver trains in chunks (first chunk first_iters, then chunk_iters; with iters_mode \"chunk\" --iters is the chunk's length and later chunks warm-start from the previous chunk's latest.pt), reads the 10-corner eval after each chunk, keeps the best chunk, and stops when the sidecar says portable, when patience chunks bring no improvement, or at max_iters. On the GPU (--backend warp, 4096 worlds x 24 steps) every chunk of 102+ iterations is 10M+ env steps on its own, the release tier (R41). R1 only: the owner's robot is a Unitree R1. Posture jobs (UNITE v3.2, R49-R51: r1_air_step, r1_leg_swing, r1_arm_wave on the gantry; r1_supine_* lying on the back) stop when the sidecar is posture_portable (portable on that posture only, never a free-standing brain).",
   "jobs": [
     {
       "id": "r1_stand",
@@ -192,6 +192,282 @@
         "PoRobotTrain",
         "PoHillKingUnreal",
         "PoBoxUnreal"
+      ]
+    },
+    {
+      "id": "r1_air_step",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): step in the air, left then right, at the commanded rate (vx = 0.3-0.6 Hz cycle). Exercises hip pitch, knee, ankle pitch for leg calibration; base welded, feet clear, joint speed <= 3 rad/s, torque <= 50%. Posture corners (nominal, payload_hi, motor_weak, latency_max, sensor_noise); stops when the sidecar is posture_portable (R50)",
+      "creature": "unitree_r1_a5",
+      "skill": "air_step",
+      "repo": "PoPunkouterSoftware",
+      "cwd": ".",
+      "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
+      "train": [
+        "-u",
+        "docs/unite/tools/unite_train.py",
+        "--creature",
+        "unitree_r1_a5",
+        "--skill",
+        "air_step",
+        "--app",
+        "UNITE",
+        "--backend",
+        "warp",
+        "--curriculum",
+        "full"
+      ],
+      "out_flag": "--out",
+      "iters_flag": "--iters",
+      "iters_mode": "chunk",
+      "resume": [
+        "--resume-from",
+        "{out}/latest.pt"
+      ],
+      "out": "docs/unite/behaviour_runs/{run}",
+      "first_iters": 300,
+      "chunk_iters": 300,
+      "max_iters": 1500,
+      "patience": 2,
+      "device": "gpu",
+      "app": "UNITE",
+      "files": {
+        "onnx": "policy.onnx",
+        "sidecar": "policy.json",
+        "card": "policy.training.json",
+        "eval": "eval.json"
+      },
+      "consumers": [
+        "PoRobotTrain"
+      ]
+    },
+    {
+      "id": "r1_leg_swing",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): hip sweeps at commanded frequency/amplitude, axis picked by wz (pitch anti-phase, roll outward, yaw in/out). Single-axis hip excitation for armature/damping/friction identification; joint speed <= 2.5 rad/s, torque <= 50%",
+      "creature": "unitree_r1_a5",
+      "skill": "leg_swing",
+      "repo": "PoPunkouterSoftware",
+      "cwd": ".",
+      "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
+      "train": [
+        "-u",
+        "docs/unite/tools/unite_train.py",
+        "--creature",
+        "unitree_r1_a5",
+        "--skill",
+        "leg_swing",
+        "--app",
+        "UNITE",
+        "--backend",
+        "warp",
+        "--curriculum",
+        "full"
+      ],
+      "out_flag": "--out",
+      "iters_flag": "--iters",
+      "iters_mode": "chunk",
+      "resume": [
+        "--resume-from",
+        "{out}/latest.pt"
+      ],
+      "out": "docs/unite/behaviour_runs/{run}",
+      "first_iters": 300,
+      "chunk_iters": 300,
+      "max_iters": 1500,
+      "patience": 2,
+      "device": "gpu",
+      "app": "UNITE",
+      "files": {
+        "onnx": "policy.onnx",
+        "sidecar": "policy.json",
+        "card": "policy.training.json",
+        "eval": "eval.json"
+      },
+      "consumers": [
+        "PoRobotTrain"
+      ]
+    },
+    {
+      "id": "r1_arm_wave",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): raise one arm sideways, wave twice, lower (vx = 0.15-0.3 Hz, vy picks the arm). Shoulder roll + elbow calibration, the friendliest first demo; joint speed <= 3 rad/s, torque <= 50%",
+      "creature": "unitree_r1_a5",
+      "skill": "arm_wave",
+      "repo": "PoPunkouterSoftware",
+      "cwd": ".",
+      "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
+      "train": [
+        "-u",
+        "docs/unite/tools/unite_train.py",
+        "--creature",
+        "unitree_r1_a5",
+        "--skill",
+        "arm_wave",
+        "--app",
+        "UNITE",
+        "--backend",
+        "warp",
+        "--curriculum",
+        "full"
+      ],
+      "out_flag": "--out",
+      "iters_flag": "--iters",
+      "iters_mode": "chunk",
+      "resume": [
+        "--resume-from",
+        "{out}/latest.pt"
+      ],
+      "out": "docs/unite/behaviour_runs/{run}",
+      "first_iters": 300,
+      "chunk_iters": 300,
+      "max_iters": 1500,
+      "patience": 2,
+      "device": "gpu",
+      "app": "UNITE",
+      "files": {
+        "onnx": "policy.onnx",
+        "sidecar": "policy.json",
+        "card": "policy.training.json",
+        "eval": "eval.json"
+      },
+      "consumers": [
+        "PoRobotTrain"
+      ]
+    },
+    {
+      "id": "r1_supine_hold",
+      "label": "Unitree R1 lying on its BACK (UNITE v3.2 posture, R49): lie still in the rest pose with low torque under every supine corner - the first brain to run on the floor; torque <= 50%, joint speed <= 1 rad/s, no roll-over",
+      "creature": "unitree_r1_a5",
+      "skill": "supine_hold",
+      "repo": "PoPunkouterSoftware",
+      "cwd": ".",
+      "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
+      "train": [
+        "-u",
+        "docs/unite/tools/unite_train.py",
+        "--creature",
+        "unitree_r1_a5",
+        "--skill",
+        "supine_hold",
+        "--app",
+        "UNITE",
+        "--backend",
+        "warp",
+        "--curriculum",
+        "full"
+      ],
+      "out_flag": "--out",
+      "iters_flag": "--iters",
+      "iters_mode": "chunk",
+      "resume": [
+        "--resume-from",
+        "{out}/latest.pt"
+      ],
+      "out": "docs/unite/behaviour_runs/{run}",
+      "first_iters": 300,
+      "chunk_iters": 300,
+      "max_iters": 1500,
+      "patience": 2,
+      "device": "gpu",
+      "app": "UNITE",
+      "files": {
+        "onnx": "policy.onnx",
+        "sidecar": "policy.json",
+        "card": "policy.training.json",
+        "eval": "eval.json"
+      },
+      "consumers": [
+        "PoRobotTrain"
+      ]
+    },
+    {
+      "id": "r1_supine_leg_cycle",
+      "label": "Unitree R1 lying on its BACK (UNITE v3.2 posture, R49): pedal one leg then the other (hip flex + knee loop, vx = 0.2-0.35 Hz, vy amplitude). Hip pitch + knee against gravity for leg calibration under load; joint speed <= 3 rad/s, torque <= 60%, no roll-over",
+      "creature": "unitree_r1_a5",
+      "skill": "supine_leg_cycle",
+      "repo": "PoPunkouterSoftware",
+      "cwd": ".",
+      "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
+      "train": [
+        "-u",
+        "docs/unite/tools/unite_train.py",
+        "--creature",
+        "unitree_r1_a5",
+        "--skill",
+        "supine_leg_cycle",
+        "--app",
+        "UNITE",
+        "--backend",
+        "warp",
+        "--curriculum",
+        "full"
+      ],
+      "out_flag": "--out",
+      "iters_flag": "--iters",
+      "iters_mode": "chunk",
+      "resume": [
+        "--resume-from",
+        "{out}/latest.pt"
+      ],
+      "out": "docs/unite/behaviour_runs/{run}",
+      "first_iters": 300,
+      "chunk_iters": 300,
+      "max_iters": 1500,
+      "patience": 2,
+      "device": "gpu",
+      "app": "UNITE",
+      "files": {
+        "onnx": "policy.onnx",
+        "sidecar": "policy.json",
+        "card": "policy.training.json",
+        "eval": "eval.json"
+      },
+      "consumers": [
+        "PoRobotTrain"
+      ]
+    },
+    {
+      "id": "r1_supine_arm_raise",
+      "label": "Unitree R1 lying on its BACK (UNITE v3.2 posture, R49): raise an arm (or both) toward the ceiling, hold, lower (vx = 0.12-0.22 Hz, vy picks the arm). Shoulder pitch + elbow against gravity; joint speed <= 3 rad/s, torque <= 50%, no roll-over",
+      "creature": "unitree_r1_a5",
+      "skill": "supine_arm_raise",
+      "repo": "PoPunkouterSoftware",
+      "cwd": ".",
+      "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
+      "train": [
+        "-u",
+        "docs/unite/tools/unite_train.py",
+        "--creature",
+        "unitree_r1_a5",
+        "--skill",
+        "supine_arm_raise",
+        "--app",
+        "UNITE",
+        "--backend",
+        "warp",
+        "--curriculum",
+        "full"
+      ],
+      "out_flag": "--out",
+      "iters_flag": "--iters",
+      "iters_mode": "chunk",
+      "resume": [
+        "--resume-from",
+        "{out}/latest.pt"
+      ],
+      "out": "docs/unite/behaviour_runs/{run}",
+      "first_iters": 300,
+      "chunk_iters": 300,
+      "max_iters": 1500,
+      "patience": 2,
+      "device": "gpu",
+      "app": "UNITE",
+      "files": {
+        "onnx": "policy.onnx",
+        "sidecar": "policy.json",
+        "card": "policy.training.json",
+        "eval": "eval.json"
+      },
+      "consumers": [
+        "PoRobotTrain"
       ]
     }
   ]

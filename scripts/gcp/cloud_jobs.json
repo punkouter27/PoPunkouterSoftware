@@ -182,6 +182,34 @@
         "node_modules"
       ],
       "notes": "2026-12-03: r1_walk_push_cloud (10M steps of extra pushes) stayed at push 1.5 falls/min: like the stand brain it falls only to backward pushes. This fine-tunes it with 60% of pushes aimed into the rear half (--push-back-frac 0.6), 10.24M steps (release tier). Seed: that run's latest.pt, straight from the job bucket."
+    },
+    {
+      "id": "unite_r1_supine_hold_cpu",
+      "label": "UNITE R1 lying on its back, hold still (posture skill, UNITE v3.2), release tier (reference trainer, CPU)",
+      "repo": "PoPunkouterSoftware",
+      "source": "PoPunkouterSoftware",
+      "extra_repos": [],
+      "device": "cpu",
+      "cwd": "docs/unite/tools",
+      "python": "3.12",
+      "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
+      "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill supine_hold --app UNITE --curriculum full --iters 2500 --num-envs 64 --steps 64 --workers 8 --cpu --out ../cloud_runs/{run_id}/r1_supine_hold > ../cloud_runs/{run_id}/r1_supine_hold.log 2>&1",
+      "hours": 9,
+      "timeout_grace_minutes": 30,
+      "self_limiting": true,
+      "artifacts": [
+        "docs/unite/cloud_runs"
+      ],
+      "excludes": [
+        "src",
+        "tests",
+        "infra",
+        "SCREENSHOTS",
+        "bin",
+        "obj",
+        "node_modules"
+      ],
+      "notes": "UNITE v3.2 posture example (RULES.md R49-R51): the R1 lying on its back holds still with low torque under the supine corners. 2500 iters x 64 envs x 64 steps = 10.2M env steps (release tier) on CPU MuJoCo 4.1.0, then the supine posture eval (7 corners), card (posture block) and sidecar (posture_portable). Pipeline twin of the GPU job r1_supine_hold."
     }
   ]
 }

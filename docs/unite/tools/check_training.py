@@ -18,7 +18,14 @@ A card has two outcomes, kept apart on purpose:
   `release`, too few env steps, an eval corner missing or failing, or no benchmark. Such a policy may
   run in the app that trained it, never in another (R41).
 
-Exit codes: 0 = valid (card: and portable), 1 = errors, 3 = valid card but not portable, 2 = cannot decide.
+A posture card (UNITE v3.2, R49-R51: the card has a `posture` block other than `standing`) is checked against
+postures.json instead where the posture differs: its own termination rule, the R37 factors that do not apply declared
+at nominal (and the rest still covering the envelope), its own eval corners and the skill's pass rule. Its second
+outcome is **posture-portable**: portable on that posture only (a runner holding the robot on the gantry, or lying it
+down), never `portable` (R41), which keeps meaning a free-standing real-Earth brain.
+
+Exit codes: 0 = valid (card: and portable, or posture-portable), 1 = errors, 3 = valid card but not portable,
+2 = cannot decide.
 """
 
 import argparse
@@ -31,6 +38,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pocontract_lib as L  # noqa: E402
+import unite_posture as P  # noqa: E402
 
 ENVELOPE_PATH = L.UNITE / "training-envelope.json"
 CARD_SUFFIX = ".training.json"
@@ -60,8 +68,14 @@ def _contains(have, need):
 
 # ---------------------------------------------------------------- card
 
+def card_posture(card):
+    """The card's posture name: 'standing' for every card without a posture block (all pre-v3.2 cards)."""
+    return (card.get("posture") or {}).get("name") or P.STANDING
+
+
 def validate_card(card, card_dir, env, contract=None):
-    """Return (errors, not_portable_reasons, not_robot_ready_reasons)."""
+    """Return (errors, not_portable_reasons, not_robot_ready_reasons). For a posture card (R50) the second list is
+    the reasons it is not posture-portable."""
     E, N, R = [], [], []
     E2, N2 = _validate_card(card, card_dir, env, contract, E, N)
     tier = card.get("tier")
@@ -127,13 +141,29 @@ def _validate_card(card, card_dir, env, contract, E, N):
             if card[k] != contract["hashes"][k]:
                 E.append(f"{k} {card[k][:16]}... != contract {contract['hashes'][k][:16]}... (R36)")
 
+    # posture (R49/R50): which situation the brain was trained and certified in
+    posture = card_posture(card)
+    if posture != P.STANDING:
+        pb, defs = card["posture"], P.load()
+        if posture not in defs["postures"]:
+            E.append(f"posture {posture!r} is not defined in postures.json")
+            return E, N
+        if pb.get("posture_version") != defs["posture_version"] or pb.get("postures_sha256") != P.postures_sha256():
+            E.append(f"card pins postures v{pb.get('posture_version')} {str(pb.get('postures_sha256'))[:16]}..., "
+                     f"current is v{defs['posture_version']} {P.postures_sha256()[:16]}... (R50)")
+        sname = card["skill"].get("name")
+        if P.posture_of(sname) != posture:
+            E.append(f"skill {sname!r} is not a {posture} skill in postures.json (R50)")
+            return E, N
+
     # env (R36)
     e, ee = card["env"], env["env"]
     lo, hi = ee["episode_s"]
     if not (lo <= float(e.get("episode_s", -1)) <= hi):
         E.append(f"env.episode_s {e.get('episode_s')} outside [{lo}, {hi}]")
     t = e.get("termination", {})
-    want_term = L.resolve_locomotion(contract, env)["termination"]
+    want_term = (P.termination(posture) if posture != P.STANDING
+                 else L.resolve_locomotion(contract, env)["termination"])
     for k, v in want_term.items():
         if t.get(k) != v:
             E.append(f"env.termination.{k} = {t.get(k)!r}, standard is {v!r}")
@@ -150,13 +180,18 @@ def _validate_card(card, card_dir, env, contract, E, N):
     if not rs or not (rs_lim[0] <= float(rs[0]) <= float(rs[1]) <= rs_lim[1]):
         E.append(f"env.command_resample_s {rs} must lie inside {rs_lim}")
 
-    # randomisation (R37)
+    # randomisation (R37); a posture declares the factors that do not apply to it at nominal 0 (R49)
     dr = card["randomisation"]
+    n_a = P.not_applicable(posture) if posture != P.STANDING else {}
     for k, need in env["randomisation_min"].items():
         if k.startswith("_"):
             continue
         if k not in dr:
             E.append(f"randomisation.{k} missing (must cover {need})")
+        elif k in n_a:
+            if [float(x) for x in dr[k]] != [0.0, 0.0]:
+                E.append(f"randomisation.{k} {dr[k]} claimed, but it does not apply to the {posture} posture "
+                         f"({n_a[k]}); declare [0.0, 0.0] (R49)")
         elif not _contains(dr[k], need):
             E.append(f"randomisation.{k} {dr[k]} does not cover the envelope {need}")
     for k, need in env["obs_noise_min_std"].items():
@@ -218,8 +253,22 @@ def _validate_card(card, card_dir, env, contract, E, N):
         if missing:
             E.append(f"{log_file.name} is missing columns {missing}")
 
-    # eval (R40)
+    # eval (R40); a posture brain: its posture's corners and the skill's posture pass rule (R50)
     ev, env_ev = card["eval"].get("corners", {}), env["eval"]
+    if posture != P.STANDING:
+        rules = P.pass_rules(card["skill"]["name"])
+        for corner in P.corners(posture, env):
+            res = ev.get(corner)
+            if res is None:
+                N.append(f"eval corner {corner!r} not run ({posture} posture)")
+                continue
+            if int(res.get("episodes", 0)) < env_ev["episodes_min"]:
+                N.append(f"eval {corner}: {res.get('episodes')} episodes < {env_ev['episodes_min']}")
+            for why in P.corner_passes(res, rules):
+                N.append(f"eval {corner}: {why} ({posture} pass rule)")
+        if tier in env["benchmark"]["required_for"] and not card.get("benchmark", {}).get(env["benchmark"]["field"]):
+            N.append(f"no benchmark.{env['benchmark']['field']} from {env['benchmark']['tool']}")
+        return E, N
     for corner in env_ev["corners"]:
         res = ev.get(corner)
         if res is None:
@@ -339,6 +388,24 @@ def example_card(env, contract, tier="release"):
     return card
 
 
+def example_posture_card(env, contract, skill="air_step", tier="release"):
+    """A posture card (R50) that passes everything: the template a posture trainer fills in."""
+    posture = P.posture_of(skill)
+    card = example_card(env, contract, tier=tier)
+    sd = P.skill_def(skill)
+    card["skill"] = {"name": skill, "kind": "posture",
+                     "command_ranges": {k: list(sd["command"][k]) for k in ("vx", "vy", "wz")}}
+    card["env"]["termination"] = P.termination(posture)
+    for k in P.not_applicable(posture):
+        card["randomisation"][k] = [0.0, 0.0]
+    card["reward"]["terms"].update({"task_torque_sat": -2.0, "task_joint_stop": -2.0, **P.task_weights()})
+    ok = {"episodes": 20, "falls_per_min": 0.0, "lin_vel_err_mps": 0.01, "peak_torque_frac": 0.3,
+          "joint_limit_hits_per_min": 0.0, "peak_joint_speed_rad_s": 1.0, "track_rms_rad": 0.05}
+    card["eval"] = {"corners": {cn: dict(ok) for cn in P.corners(posture, env)}}
+    card["posture"] = P.card_block(skill)
+    return card
+
+
 def write_example_log(dirpath, env, terms):
     cols = env["logs"]["required_columns"] + [env["logs"]["per_term_prefix"] + t for t in terms]
     with open(Path(dirpath) / env["logs"]["file"], "w", newline="", encoding="utf-8") as f:
@@ -414,6 +481,34 @@ def selftest():
     print(f"{'robot_no_hardware':22s} {'PASS' if good else 'FAIL'}  ({(e or ['-'])[0]})")
     ok &= good
 
+    # postures (R49-R51)
+    run("posture_ok", example_posture_card(env, contract), False, True)
+    run("supine_ok", example_posture_card(env, contract, "supine_leg_cycle"), False, True)
+    c = example_posture_card(env, contract)
+    c["randomisation"]["push_max_mps"] = [0.0, 0.8]
+    run("posture_claims_push", c, True, True)
+    c = example_posture_card(env, contract)
+    c["randomisation"]["motor_strength_scale"] = [0.9, 1.0]
+    run("posture_narrow_motor", c, True, True)
+    c = example_posture_card(env, contract)
+    c["env"]["termination"] = dict(env["env"]["termination"])
+    run("posture_fall_rule", c, True, True)
+    c = example_posture_card(env, contract)
+    c["eval"]["corners"]["motor_weak"]["peak_torque_frac"] = 0.7  # fine for R40 (0.9), over air_step's 0.5 cap
+    run("posture_torque_cap", c, False, False)
+    c = example_posture_card(env, contract)
+    c["eval"]["corners"]["latency_max"]["falls_per_min"] = 0.5  # one anchor tear-off is one too many
+    run("posture_terminated", c, False, False)
+    c = example_posture_card(env, contract)
+    c["eval"]["corners"].pop("sensor_noise")
+    run("posture_corner_missing", c, False, False)
+    c = example_posture_card(env, contract)
+    c["posture"]["postures_sha256"] = "0" * 64
+    run("posture_stale_defs", c, True, True)
+    c = example_posture_card(env, contract)
+    c["posture"]["name"] = "supine"
+    run("posture_wrong_skill", c, True, True)
+
     w_ok = {"app": "x", "floor_friction": [0.6, 1.0], "terrain_rough_max_m": 0.0, "terrain_slope_max_deg": 0.0,
             "action_latency_ms": 10, "condim": 3, "gravity": [0, 0, -9.81], "control_dt": 0.02}
     good = not validate_world(w_ok, env, {"unitree_r1_a5": contract})
@@ -463,17 +558,22 @@ def main():
         return 0 if not errors else 1
 
     card, errors, notp, notr = check_card_file(a.path, env)
+    posture = card_posture(card)
     for e in errors:
         print(f"  ERROR {e}")
     for n in notp:
-        print(f"  not portable: {n}")
+        print(f"  not {'posture-' if posture != P.STANDING else ''}portable: {n}")
     if card.get("tier") == "robot":
         for r in notr:
             print(f"  not robot-ready: {r}")
     if errors:
         print("CARD BREAKS THE TRAINING STANDARD")
         return 1
-    print("CARD OK, PORTABLE" if not notp else "CARD OK, NOT PORTABLE (own app only)")
+    if posture != P.STANDING:  # R50: portable on its posture only, never a free-standing brain
+        print(f"CARD OK, POSTURE-PORTABLE ({posture} only, R50)" if not notp
+              else f"CARD OK, NOT POSTURE-PORTABLE ({posture}, own app only)")
+    else:
+        print("CARD OK, PORTABLE" if not notp else "CARD OK, NOT PORTABLE (own app only)")
     if card.get("tier") == "robot":
         print("ROBOT-READY: deploy through the owner app's gate, staged" if not notr else "NOT ROBOT-READY")
     return 0 if not notp and (card.get("tier") != "robot" or not notr) else 3

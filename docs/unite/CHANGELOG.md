@@ -4,6 +4,42 @@ Every UNITE contract release (`MAJOR.MINOR`, [RULES.md R46](RULES.md)). Brains, 
 
 ---
 
+## v3.2 — 2026-12-03 *(Compatible — same interfaces and hashes; every v3 brain still loads)*
+
+Safe hardware postures and measured values for the R1 ([RULES.md R49–R51](RULES.md), numbers in
+[`postures.json`](postures.json)).
+
+- **Postures (R49):** a skill is trained and certified in a posture. `standing` is every earlier skill, unchanged
+  (same env, same 10 corners, bit-identical rollouts). New: `gantry` (the pelvis welded to a mocap anchor 0.15 m above
+  the standing keyframe, compliance of PoRobotTrain's stand, feet in the air; no fall rule, an episode ends if the
+  pelvis is torn more than 5 cm off the anchor) and `supine` (the keyframe turned onto its back, dropped and settled;
+  no fall rule, an episode ends if it rolls or sits up more than 60°). Push, slope and roughness do not apply to them
+  (drawn, then zeroed; the card declares them `[0, 0]`); every other R37 factor and the observation noise stay.
+- **Posture skills:** `air_step`, `leg_swing`, `arm_wave` (gantry), `supine_hold`, `supine_leg_cycle`,
+  `supine_arm_raise` (supine). Same 131/28 interface: the three command floats carry the skill's command (cycle Hz,
+  amplitude, side/axis; `command.meaning`), the gait-phase slot the skill's cycle clock; a new command takes effect
+  at a cycle boundary. Reward: the ten core terms (base velocity target 0) plus `task_track` (follow the skill's
+  reference motion), `task_joint_speed` and `task_torque_cap` (each skill declares `max_joint_speed_rad_s` and
+  `max_torque_frac`, which a robot-side runner enforces too).
+- **Posture eval and portability (R50):** the posture's corners (gantry 5, supine 7: the envelope's own corner specs
+  that apply) and a stricter pass rule: no termination at all, the skill's torque and joint-speed caps, zero
+  joint-limit hits, base drift ≤ 0.25 m/s, tracking RMS under the skill's limit. A posture brain is never `portable`
+  (that stays "free-standing on real Earth", so every existing loader refuses it); it earns `posture_portable` for its
+  posture only, loaded with `verify_policy.py --verify-sidecar --require-posture gantry|supine`. The card records the
+  posture block (name, `posture_version`, `postures_sha256`, command meaning, limits, pass rule).
+- **Measured values (R51):** `creatures/<id>/measured.json` (with provenance: date, source tool, source file, robot
+  log) is applied by `build_creatures.py` on the next build: per-joint armature/damping/frictionloss, encoder zero
+  offsets into `hardware.json`, measured total mass; its hash goes into the physics block. Absent or empty: no change.
+  `--measured-from <sim_calibration.yaml> --robot-log <log>` writes one from PoRobotTrain's calibration. None is
+  applied yet: the R1 creature and every hash are unchanged.
+- **Tools:** `tools/unite_posture.py` (posture model, reset poses, reference motions and posture maths shared by the
+  CPU env, the GPU env and the eval; `--selftest`), posture paths in `unite_train.py` (both backends),
+  `unite_warp_env.py` (per-world gantry anchor; `physics_parity(..., skill=)`), `unite_eval.py`, `check_training.py`,
+  `verify_policy.py`, `unite_pipeline.py` (stops on `posture_portable`); six `r1_*` posture jobs in
+  `scripts/global/unite_pipelines.json` and a CPU cloud example (`unite_r1_supine_hold_cpu`).
+
+---
+
 ## v3.1 — 2026-12-03 *(Compatible — same interfaces and hashes; every v3 brain still loads)*
 
 Eyes for the app-level policy ([RULES.md R48](RULES.md), [docs/EYES.md](docs/EYES.md)).

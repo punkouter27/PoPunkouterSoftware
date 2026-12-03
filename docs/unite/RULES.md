@@ -100,7 +100,7 @@ The R1 is compatible and not yet fidelity-verified (§9).
 
 ## 3a. Core rules — UNITE v3.0
 
-The eight rules you follow (owner, 2026-12-01: "simplify"). Everything in §4 (R1–R47) is how the tools check them:
+The eight rules you follow (owner, 2026-12-01: "simplify"). Everything in §4 (R1–R51) is how the tools check them:
 each core rule names the checks that enforce it, and those run automatically (the creature checks, the export guard,
 the loader, the eval, the brain store). The Unreal render rules (R29–R34) and the legacy rules (R22–R23) are an
 appendix for the apps that need them.
@@ -125,7 +125,7 @@ appendix for the apps that need them.
 
 ---
 
-## 4. The rules — R1 to R47
+## 4. The rules — R1 to R51
 
 ### Creature
 
@@ -287,7 +287,7 @@ appendix for the apps that need them.
 
 ### Contract versions
 
-- **R46.** **Contract versions are MAJOR.MINOR; the current contract is UNITE v3.1** (2026-12-03; `CHANGELOG.md`).
+- **R46.** **Contract versions are MAJOR.MINOR; the current contract is UNITE v3.2** (2026-12-03; `CHANGELOG.md`).
   - **History.** v1.0 (2026-12-01): MuJoCo 4.0.0, CPU training. **v2.0** (2026-12-01, owner: "switch now"): MuJoCo
     **4.1.0** and **MuJoCo Warp 4.1.0** for GPU training (an NVIDIA GPU: the owner's laptop; the Google Cloud project
     has no GPU quota, so cloud runs stay CPU MuJoCo 4.1.0). Same 131/28 interface and morphology; every contract's
@@ -299,7 +299,9 @@ appendix for the apps that need them.
     free), `morphology_desc` instead of `morphology_onehot`, body-relative envelope v3; still MuJoCo 4.1.0, which every
     repo uses since 2026-12-02 (owner decision). v1/v2 brains are legacy and must be retrained or re-gated on v3/4.1.0.
     **v3.1** (2026-12-03, compatible): eyes v1 for the app-level policy (R48); same interfaces and hashes, so every v3
-    brain still loads.
+    brain still loads. **v3.2** (2026-12-03, compatible): safe hardware postures (gantry, supine) and their skills,
+    posture certification and `measured.json` intake (R49–R51); same interfaces and hashes, so every v3 brain still
+    loads and every standing skill trains exactly as before.
   - The **major** is the integer `contract_version` in every `contract.json`, lock and generated runtime
     (`CONTRACT_MAJOR` in `tools/pocontract_lib.py`; the schema pins it with `"const"`, now 3). Brains, creatures,
     locks and apps are compatible **only within one major**. A loader refuses a brain, contract or lock whose major
@@ -345,6 +347,51 @@ appendix for the apps that need them.
     (MuJoCo or Unreal line traces) match it: every class exactly, every distance within 1e-3 of range.
   - A different fan or class list is a new eyes version (`eyes_v2`), never an edit to v1; a Tier 2 policy records
     the eyes version it was trained with and refuses another.
+
+### Postures (safe hardware situations) — numbers in [`postures.json`](postures.json), code in [`tools/unite_posture.py`](tools/unite_posture.py)
+
+- **R49.** **A skill is trained in a posture** (owner, 2026-12-03; part of v3.2). `standing` is the default and every
+  earlier skill: free base, the R36 fall rule, the whole R37 envelope, the 10 R40 corners, untouched. The safe
+  postures, for a first trial on the real R1 where nothing can fall over:
+  - `gantry`: the pelvis is welded (weld equality to a mocap anchor, PoRobotTrain's stand compliance) at the standing
+    pose raised 0.15 m, feet in the air. No fall rule; the episode ends if the pelvis is pulled > 5 cm off the anchor.
+  - `supine`: lying on the back (the keyframe turned -90° about the body y axis, dropped onto the floor, settled 1.5 s
+    with the joints held). No fall rule; the episode ends if the settled pose's up axis tilts > 60° (rolled or sat up).
+  - The interface does not change: 131 observations, 28 actions, the same hashes. The three command floats carry the
+    skill's own command, the gait-phase slot its cycle clock (`skills.<id>.command.meaning` says what they mean; a
+    runner must feed the same). A new command is taken at a cycle boundary, so the reference never jumps.
+  - Randomisation keeps every R37 factor that acts on a held or lying robot (friction, mass, payload, CoM, PD gains,
+    motor strength, joint friction, armature, encoder offset, latency, gyro bias, observation noise). Push, slope and
+    roughness do not apply: the env draws and zeroes them and the card declares them `[0, 0]`; claiming them fails.
+  - Every posture skill declares its command meaning, reference motion, `max_joint_speed_rad_s`, `max_torque_frac`
+    and tracking limit; the reference itself stays under 90% of its speed cap and inside the soft joint limits
+    (`unite_posture.py --selftest`). Rewards: the ten core terms (base velocity target 0) plus `task_track`,
+    `task_joint_speed`, `task_torque_cap`.
+  - The CPU env (`RealEarthEnv`), the GPU env (`unite_warp_env.py`) and the eval run one implementation of the posture
+    maths (numpy and torch, checked equal by `unite_posture.py --selftest`; `physics_parity(skill=...)` on the GPU).
+- **R50.** **A posture brain is certified on its posture and is portable only there.**
+  - Eval: the posture's corners, which are the envelope's own corner specs that apply (gantry: nominal, payload_hi,
+    motor_weak, latency_max, sensor_noise; supine: those plus friction_lo/hi), ≥ 20 episodes each. Every corner must
+    pass: **no termination**, base velocity ≤ 0.25 m/s, peak torque ≤ the skill's `max_torque_frac`, peak joint speed
+    ≤ its `max_joint_speed_rad_s`, zero joint-limit hits, tracking RMS ≤ its limit.
+  - The card carries a `posture` block (name, `posture_version`, `postures_sha256`, command meaning, limits, pass
+    rule); a card pinning other posture definitions is an error.
+  - `portable` (R41) keeps its meaning, a free-standing real-Earth brain: a posture brain is always `portable: false`,
+    so every loader that asks for a portable brain refuses it. Instead it earns `posture_portable` (valid card, tier
+    release or robot, every posture corner passing, a benchmark) and loads only with `verify_policy.py
+    --verify-sidecar --require-posture <posture>`, in a runner that holds the robot in that posture and enforces the
+    skill's limits. For the robot, `--require-posture` with `--require-robot-ready` asks for `posture_robot_ready`
+    (R43's evidence plus posture-portable).
+- **R51.** **Measured values come in through one file per creature, with their source.** `creatures/<id>/measured.json`
+  (`measured_version: 1`; `provenance`: date, source tool, source file, robot log) holds what was measured on the
+  real robot: per-joint `armature`, `damping`, `frictionloss` (written onto the joint in `creature.xml`),
+  `zero_offset_rad` (the encoder zero, into `hardware.json` for the runner, never physics) and `mass.total_kg`.
+  - `build_creatures.py` applies it on the next build of that creature and records it in `generated.measured`
+    (provenance, sha256, what was applied); its sha256 goes into the physics block, so `physics_sha256` changes and
+    every brain of the creature retrains (R17). Absent, or with no joints and no mass, it changes nothing.
+  - `build_creatures.py --measured-from <PoRobotTrain sim_calibration.yaml> --robot-log <log> <id>` writes one from
+    PoRobotTrain's calibration (its per-joint entries; `--include-groups` for the group values). Review it before
+    rebuilding. Values are never typed in by hand without a source.
 
 ---
 
@@ -562,7 +609,8 @@ All under `PoPunkouterSoftware/docs/unite/` unless marked otherwise:
 | [`tools/emit_contract.py`](tools/emit_contract.py) + [`contracts-lock.schema.json`](contracts-lock.schema.json) | **the code & lockfile generator** (R26): emits canonical `contracts.lock.json` (`lock_version: 2`) and zero-allocation `build_obs` / `map_action` / `verify_sidecar` runtimes for Python, UE5 C++ and Browser JS (`--check` in CI); its Unity C# target is unused, since Unity apps do not use UNITE |
 | [`tools/unite_train.py`](tools/unite_train.py) | **the reference R35–R42 PPO trainer**: 3-stage real-Earth curriculum, all 10 R38 core rewards + pluggable `--task-reward`, `.pt` checkpoints + `--resume-from` fine-tuning (`parent_sha256`), ONNX export + card + sidecar guard |
 | [`tools/unite_terrain.py`](tools/unite_terrain.py) | **the rocky terrain** (R37 roughness as real ground): one lumpy, rocky heightfield on a mocap body, risen through the floor by the episode's roughness, shared by the CPU env, the GPU env and the `rough` eval corner; `--selftest` proves nominal physics is bit-identical, `--png` draws it |
-| [`tools/unite_eval.py`](tools/unite_eval.py) | **the certified 10-corner evaluator** (R40/R41): evaluates exported `.onnx` in ORT CPU across all 10 envelope corners and stamps `<policy>.training.json` (`--stamp-card`) |
+| [`tools/unite_eval.py`](tools/unite_eval.py) | **the certified 10-corner evaluator** (R40/R41): evaluates exported `.onnx` in ORT CPU across all 10 envelope corners and stamps `<policy>.training.json` (`--stamp-card`); posture skills get their posture's corners and pass rule (R50) |
+| [`postures.json`](postures.json) + [`tools/unite_posture.py`](tools/unite_posture.py) | **postures** (R49–R50): gantry and supine, their skills (command meaning, reference motion, speed/torque caps, pass rule), and the posture model, reset poses and maths shared by the CPU env, the GPU env and the eval |
 | [`tools/adopt_creature.py`](tools/adopt_creature.py) | **adopt a creature into an app repo** (R26/R27): run inside that repo; merges the creature into its `contracts.lock.json` and generates the runtime (`--lang py js cs cpp`); copies no UNITE file; `--check` is the CI drift guard |
 | [`tools/render_brain.py`](tools/render_brain.py) | **film a creature or a brain**: turntable GIF of the body, or 6 s of a brain on nominal Earth (deterministic reset) plus `--ref`, the qpos trajectory a live player must reproduce |
 | [`tools/role_obs.py`](tools/role_obs.py) | **the reference 131-float builder** (R6/R8) and the per-creature goldens every other runtime must reproduce |
@@ -631,6 +679,11 @@ uv run PoPunkouterSoftware\docs\unite\tools\unite_train.py --creature <id> --ski
 uv run PoPunkouterSoftware\docs\unite\tools\unite_eval.py <policy.onnx> --creature <id> --episodes 20 [--stamp-card]
 uv run PoPunkouterSoftware\docs\unite\tools\morphology_descriptors.py --selftest
 uv run PoPunkouterSoftware\docs\unite\tools\unite_terrain.py --selftest [--png terrain.png]   # the rocky terrain (R37)
+uv run PoPunkouterSoftware\docs\unite\tools\unite_posture.py --selftest                       # postures (R49-R50)
+uv run PoPunkouterSoftware\docs\unite\tools\unite_posture.py --show air_step                  # a posture skill's command, limits, pass
+uv run PoPunkouterSoftware\docs\unite\tools\unite_train.py --creature unitree_r1_a5 --skill air_step --out runs/<run> --curriculum full
+uv run PoPunkouterSoftware\docs\unite\tools\verify_policy.py <policy.onnx> --creature unitree_r1_a5 --verify-sidecar --require-posture gantry  # R50
+uv run PoPunkouterSoftware\docs\unite\tools\build_creatures.py --selftest-measured           # measured.json intake (R51)
 uv run PoPunkouterSoftware\docs\unite\tools\check_training.py world world.json              # R37
 uv run PoPunkouterSoftware\docs\unite\tools\check_training.py example --creature <id>       # card template
 uv run PoPunkouterSoftware\docs\unite\tools\check_training.py --selftest

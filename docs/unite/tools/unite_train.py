@@ -81,6 +81,7 @@ import check_training as T  # noqa: E402
 import pocontract_lib as L  # noqa: E402
 import role_obs as RO  # noqa: E402
 import unite_eval as E  # noqa: E402
+import unite_posture as P  # noqa: E402
 import unite_terrain as TR  # noqa: E402
 
 GAMMA, LAM, CLIP, VALUE_COEF = 0.99, 0.95, 0.2, 1.0
@@ -139,16 +140,20 @@ def declared_reset(warp: bool) -> dict:
             "joint_std_rad": RESET_JOINT_STD, "base_pos_std_m": 0.0}
 
 
-def declared_randomisation(env_def: dict, warp: bool) -> dict:
+def declared_randomisation(env_def: dict, warp: bool, posture: str = P.STANDING) -> dict:
     """The card's randomisation: the R37 ranges the env draws from; on warp the factors it does not draw yet are
-    declared at their nominal value (so check_training flags them instead of the card claiming them)."""
+    declared at their nominal value (so check_training flags them instead of the card claiming them). A posture
+    (R49) declares the factors that do not apply to it (postures.json not_applicable: push, slope, roughness) at their
+    nominal 0: the env draws them and then zeroes them."""
     import unite_warp_env as W  # noqa: PLC0415
-    nominal = {"com_offset_m": 0.0, "joint_offset_rad": 0.0, "terrain_rough_max_m": 0.0}
+    nominal = {"com_offset_m": 0.0, "joint_offset_rad": 0.0, "terrain_rough_max_m": 0.0, "push_max_mps": 0.0,
+               "terrain_slope_max_deg": 0.0}
+    skip = set(P.not_applicable(posture)) if posture != P.STANDING else set()
     out = {}
     for k, v in env_def["randomisation_min"].items():
         if k.startswith("_"):
             continue
-        if warp and k in W.NOT_RANDOMISED:
+        if (warp and k in W.NOT_RANDOMISED) or k in skip:
             n = nominal.get(k, 1.0)
             out[k] = [n, n]
         else:
@@ -183,7 +188,10 @@ class RealEarthEnv:
         self.creature = creature
         self.skill = skill
         self.env_def = T.load_envelope()
-        self.m, self.c = E._build_eval_model(creature)
+        # UNITE v3.2 postures (R49): standing (every pre-v3.2 skill, untouched), gantry or supine
+        self.posture = P.posture_of(skill)
+        self.posture_on = self.posture != P.STANDING
+        self.m, self.c = E._build_eval_model(creature, posture=self.posture)
         self.d = mujoco.MjData(self.m)
         self.terrain_mid, self.terrain_top = TR.mocap_id(self.m), TR.max_rough_m(self.m)
         self.ro = RO.RoleObs(self.c)
@@ -224,6 +232,22 @@ class RealEarthEnv:
         term = loco["termination"]
         self.fall_h = float(term["fall_height_frac"]) * self.home_z
         self.fall_gz = float(term["fall_upright_min"])
+        self.pending_cmd = None
+        if self.posture_on:  # the posture's reset pose, termination (no fall rule), reference motion and limits
+            if self.m.nq < 7:
+                raise SystemExit(f"{creature}: postures need a floating base (free joint first)")
+            ks = P.key_state(creature, self.posture)
+            self.key_qpos, self.up_body = ks["qpos"].copy(), ks["up_body"].copy()
+            self.home_z = float(self.key_qpos[2])
+            self.fall_h, self.fall_gz = 0.0, 0.0
+            self.anchor = P.anchor_mocap_id(self.m)
+            self.motion = P.Motion(skill, self.jm["roles"])
+            self.limits = dict(P.skill_def(skill)["limits"])
+            t_ri = self._q_ri[jm["mask"][self._q_ri] != 0]
+            self._t_ri = t_ri
+            self._t_adr = np.array([jm["qpos"][ri] for ri in t_ri], dtype=np.int64)
+            self._t_vadr = np.array([jm["qvel"][ri] for ri in t_ri], dtype=np.int64)
+            self._t_move = np.asarray(P.move_mask(self.motion, t_ri), dtype=np.float64)
         self.upright_scale = loco["upright_reward_scale"]
         self.size_scale = loco["size_scale"]
         self.total_mass = float(np.sum(self.base_mass[1:])) if self.m.nbody > 1 else 1.0
@@ -238,8 +262,12 @@ class RealEarthEnv:
         self.push_mps = 0.0
         self.gyro_bias = np.zeros(3, dtype=np.float64)
 
-    def _sample_cmd(self):
-        self.cmd = E.sample_command(self.skill, self.rng)  # the skill's task (unite_eval.SKILL_TASKS)
+    def _sample_cmd(self, latch: bool = False):
+        new = E.sample_command(self.skill, self.rng)  # the skill's task (unite_eval.SKILL_TASKS)
+        if latch and self.posture_on:
+            self.pending_cmd = new  # a posture skill switches command only at a cycle boundary (R49)
+        else:
+            self.cmd = new
         lo, hi = self.env_def["env"]["command_resample_s"]
         self.cmd_timer = int(round(self.rng.uniform(lo, hi) / self.control_dt))
 
@@ -318,10 +346,16 @@ class RealEarthEnv:
             delay_steps = 0
             self.push_mps = 0.0
             self.gyro_bias = np.zeros(3)
+        if self.posture_on:  # drawn as for standing (same RNG stream), then zeroed: they do not apply (R49)
+            self.push_mps = 0.0
+            self.m.opt.gravity[:] = self.base_gravity
+            rough_m = 0.0
 
         mujoco.mj_resetData(self.m, self.d)
         if self.m.nkey > 0:
             mujoco.mj_resetDataKeyframe(self.m, self.d, 0)
+        if self.posture_on:
+            self.d.qpos[:] = self.key_qpos
         for ri, qp in self.jm["qpos"].items():
             self.d.qpos[qp] = self.jm["default"][ri] + float(self.rng.normal(0.0, RESET_JOINT_STD))
         if self.m.nq >= 7:  # R36 reset: any heading (yaw about world z); the stance itself is the keyframe's
@@ -337,10 +371,13 @@ class RealEarthEnv:
         self.d.mocap_pos[self.terrain_mid] = TR.placement(rough_m, self.terrain_top, tuple(self.rng.random(2)))
         if rough_m > 0.0 and self.m.nq >= 3:
             self.d.qpos[2] += rough_m
+        if self.posture_on:
+            P.place_anchor(self.m, self.d, self.anchor)  # gantry: the anchor at the (yawed) hang pose
         mujoco.mj_forward(self.m, self.d)
 
         self.step_count = 0
         self.gait_phase = 0.0
+        self.pending_cmd = None
         self.prev_act = np.zeros(len(self.jm["roles"]), dtype=np.float32)
         self.act_queue = deque([self.prev_act.copy() for _ in range(delay_steps + 1)], maxlen=delay_steps + 1)
         self._sample_cmd()
@@ -417,10 +454,17 @@ class RealEarthEnv:
             mujoco.mj_step(self.m, self.d)
 
         self.step_count += 1
-        self.gait_phase = (self.gait_phase + self.control_dt / 0.8) % 1.0
+        wrapped = False
+        if self.posture_on:  # the skill's cycle clock (cmd[0] Hz while active, 0 while still)
+            ph, wr = P.advance_phase(np.array([self.gait_phase]), self.cmd[None, :], self.control_dt, np)
+            self.gait_phase, wrapped = float(ph[0]), bool(wr[0])
+        else:
+            self.gait_phase = (self.gait_phase + self.control_dt / 0.8) % 1.0
         self.cmd_timer -= 1
         if self.cmd_timer <= 0:
-            self._sample_cmd()
+            self._sample_cmd(latch=True)
+        if self.pending_cmd is not None and (wrapped or not bool(P.cmd_active(self.cmd[None, :], np)[0])):
+            self.cmd, self.pending_cmd = self.pending_cmd, None
 
         # R36 termination vs truncation
         gz = float(gravity_in_body(self.d.qpos[3:7], self.m.opt.gravity)[2]) if self.m.nq >= 7 else -1.0
@@ -430,6 +474,13 @@ class RealEarthEnv:
             or (self.fall_gz > 0.0 and abs(gz) < self.fall_gz)
             or (not np.isfinite(self.d.qpos).all())
         )
+        if self.posture_on:  # R49: no fall rule; gantry anchor drift / supine roll-over
+            g_body = gravity_in_body(self.d.qpos[3:7], self.m.opt.gravity)[None, :]
+            up = P.up_score(g_body, self.up_body[None, :], np)
+            drift = (np.array([float(np.linalg.norm(self.d.qpos[0:3] - self.d.mocap_pos[self.anchor]))])
+                     if self.anchor >= 0 else np.zeros(1))
+            terminated = terminated or bool(P.terminated(self.posture, up, drift, np)[0])
+            gz = -float(np.clip(up[0], -1.0, 1.0))  # the upright reward reads the posture's own up axis
         truncated = (not terminated) and (self.step_count >= self.max_steps)
 
         # R38 10 core reward terms
@@ -446,6 +497,8 @@ class RealEarthEnv:
 
         lin_err2 = (self.cmd[0] - vx) ** 2 + (self.cmd[1] - vy) ** 2
         ang_err2 = (self.cmd[2] - wz) ** 2
+        if self.posture_on:  # a posture command is the skill's, never a velocity: the base target is 0
+            lin_err2, ang_err2 = vx * vx + vy * vy, wz * wz
         tau_sq = float(np.sum(self.d.actuator_force ** 2)) if self.m.nu > 0 else 0.0
         q = self.d.qpos[self._q_adr]
         over_lim = float(np.sum((q < self.jm["soft_lo"][self._q_ri]) | (q > self.jm["soft_hi"][self._q_ri])))
@@ -471,6 +524,15 @@ class RealEarthEnv:
         if self.skill == "hold_centre" and self.m.nq >= 2:  # stay on the spawn spot (pushes move it away)
             off = float(np.hypot(self.d.qpos[0] - self.spawn_xy[0], self.d.qpos[1] - self.spawn_xy[1]))
             terms["task_hold_centre"] = HOLD_CENTRE_WEIGHT * min(off, 1.0) ** 2
+        if self.posture_on:  # R49 posture task terms: follow the reference, inside the skill's speed/torque caps
+            jm, t_ri = self.jm, self._t_ri
+            q_ref = np.clip(jm["default"][t_ri] + self.motion.delta(np.array([self.gait_phase]), self.cmd[None, :],
+                                                                    np)[0, t_ri], jm["soft_lo"][t_ri],
+                            jm["soft_hi"][t_ri])
+            pt = P.task_terms(self.d.qpos[self._t_adr][None, :], self.d.qvel[self._t_vadr][None, :], q_ref[None, :],
+                              frac[None, :], self.limits, self._t_move, np)
+            for k, v in pt.items():
+                terms[k] = float(v[0])
         if self.task_reward_fn is not None:
             extra = self.task_reward_fn(self) or {}
             for k, v in extra.items():
@@ -827,6 +889,8 @@ def train(args) -> int:
                                     RealEarthEnv.episode_s, TASK_WEIGHTS)
         if args.skill == "hold_centre":
             raise SystemExit("hold_centre's centre-hold term is CPU only for now: use --backend cpu")
+        # postures (R49): the same unite_posture code on both backends; the per-episode draws must agree too
+        assert W.P is P
         assert (W.TORQUE_SOFT_FRAC, W.STOP_MARGIN_RAD) == (TORQUE_SOFT_FRAC, STOP_MARGIN_RAD)
         pool = W.WarpEnvPool(args.creature, args.skill, args.seed, args.num_envs, task_reward=args.task_reward,
                              nconmax=args.warp_nconmax, njmax=args.warp_njmax)
@@ -1080,6 +1144,9 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
     core_terms = list(env_def["reward"]["core_terms"].keys())
     warp = (getattr(args, "backend_info", None) or {}).get("name", getattr(args, "backend", "cpu")) == "warp"
     task_terms = {**TASK_WEIGHTS, **({"task_hold_centre": HOLD_CENTRE_WEIGHT} if args.skill == "hold_centre" else {})}
+    posture = P.posture_of(args.skill)
+    if posture != P.STANDING:
+        task_terms.update(P.task_weights())
 
     # Export ONNX (R9, R12)
     onnx_path = out / "policy.onnx"
@@ -1129,7 +1196,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
     wall_total = max(0.01, time.time() - t0)
     card = {
         "card_version": 1,
-        "unite_version": L.CONTRACT_VERSION_LABEL,  # R46 MAJOR.MINOR of the tools that trained it (v3.1: R48 eyes)
+        "unite_version": L.CONTRACT_VERSION_LABEL,  # R46 MAJOR.MINOR of the tools that trained it (v3.2: postures)
         "envelope_version": env_def["envelope_version"],
         "envelope_sha256": T.envelope_sha256(env_def),
         "creature": args.creature,
@@ -1150,12 +1217,13 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
         },
         "env": {
             "episode_s": RealEarthEnv.episode_s,
-            "termination": dict((c.get("locomotion") or {}).get("termination") or env_def["env"]["termination"]),
+            "termination": (P.termination(posture) if posture != P.STANDING else
+                            dict((c.get("locomotion") or {}).get("termination") or env_def["env"]["termination"])),
             "reset": declared_reset(warp),
             "command_resample_s": list(env_def["env"]["command_resample_s"]),
             "terrain": TR.describe(float(env_def["randomisation_min"]["terrain_rough_max_m"][1])),
         },
-        "randomisation": declared_randomisation(env_def, warp),
+        "randomisation": declared_randomisation(env_def, warp, posture),
         "obs_noise_std": {k: v for k, v in env_def["obs_noise_min_std"].items() if not k.startswith("_")},
         "reward": {
             "terms": {**{k: float(rw[k]) for k in core_terms}, **task_terms},
@@ -1185,6 +1253,8 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
         "eval": {"episodes": eval_eps, "corners": eval_res},
         "benchmark": {"steps_per_s": round(total_env_steps / wall_total, 1)},
     }
+    if posture != P.STANDING:  # R50: the posture, its definition hash, the skill's command meaning, limits, pass rule
+        card["posture"] = P.card_block(args.skill)
     card_path = T.card_path_for(onnx_path)
     card_path.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
 
@@ -1262,8 +1332,30 @@ def selftest() -> int:
         assert card3["trainer"]["hyperparameters"]["iters"] == 1, card3["trainer"]["hyperparameters"]
         assert (part / "policy.onnx").is_file() and (part / "policy.json").is_file() and (part / "eval.json").is_file()
         assert (part / "train_log.csv").read_bytes() == log_before
+
+        # UNITE v3.2 postures (R49-R51): a gantry and a supine skill through the same pipeline; the card records the
+        # posture, declares push/slope/roughness nominal, carries the posture task terms and the posture's corners
+        env_def = T.load_envelope()
+        for sk in ("air_step", "supine_leg_cycle"):
+            rc = train(argparse.Namespace(**{**vars(ns), "creature": "unitree_r1_a5", "skill": sk,
+                                             "out": str(out / sk)}))
+            if rc != 0:
+                return rc
+            pc = json.loads((out / sk / "policy.training.json").read_text(encoding="utf-8"))
+            posture = P.posture_of(sk)
+            assert pc["posture"]["name"] == posture and pc["skill"]["kind"] == "posture", pc["posture"]
+            assert list(pc["eval"]["corners"]) == list(P.corners(posture, env_def)), list(pc["eval"]["corners"])
+            assert pc["env"]["termination"] == P.termination(posture)
+            assert all(pc["randomisation"][k] == [0.0, 0.0] for k in P.not_applicable(posture))
+            assert pc["randomisation"]["motor_strength_scale"] == env_def["randomisation_min"]["motor_strength_scale"]
+            cols = (out / sk / "train_log.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
+            assert all(f"r_{k}" in cols for k in P.task_weights()), cols
+            side = json.loads((out / sk / "policy.json").read_text(encoding="utf-8"))
+            assert side["posture"] == posture and side["portable"] is False, side
+            _, errs, _n, _r = T.check_card_file(out / sk / "policy.training.json")
+            assert not errs, errs
     print("UNITE_TRAIN SELFTEST OK (train -> ckpt -> fine-tune -> stop -> continue -> export stopped -> onnx "
-          "-> 10-corner eval -> card -> sidecar)")
+          "-> 10-corner eval -> card -> sidecar; gantry + supine posture runs)")
     return 0
 
 
@@ -1282,6 +1374,10 @@ def selftest_warp() -> int:
     phys = W.physics_parity("unitree_r1_a5", n=4, steps=1)
     print(f"[warp selftest] one control step vs CPU MuJoCo: {json.dumps(phys)}", flush=True)
     assert phys["qpos_max_abs_diff_step1"] < 1e-3 and phys["reward_max_abs_diff_step1"] < 1e-3, phys
+    for sk in ("air_step", "supine_leg_cycle"):  # UNITE v3.2 postures (R49): gantry weld per world, supine reset
+        phys = W.physics_parity("unitree_r1_a5", n=4, steps=1, skill=sk)
+        print(f"[warp selftest] {sk}: one control step vs CPU MuJoCo: {json.dumps(phys)}", flush=True)
+        assert phys["qpos_max_abs_diff_step1"] < 1e-3 and phys["reward_max_abs_diff_step1"] < 1e-3, phys
 
     with tempfile.TemporaryDirectory() as tmp:
         ns = argparse.Namespace(

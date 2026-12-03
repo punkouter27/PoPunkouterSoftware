@@ -1,0 +1,163 @@
+{
+  "_comment": "UNITE postures v1 (UNITE v3.2, RULES.md R49-R51). A posture is the situation a skill is trained and certified in: 'standing' (the default: free base on the floor, the real-Earth envelope and its 10 corners, unchanged) or a safe hardware situation where nothing can fall over: 'gantry' (pelvis held on a stand, feet in the air) and 'supine' (lying flat on the back). Posture skills reuse the 131/28 interface: the 3 velocity_commands floats carry the skill command declared here (never a base velocity), the gait_phase slot carries the skill's own cycle clock. Read by tools/unite_posture.py (env, eval, card) and tools/check_training.py (card rules). The numbers of the real Earth stay in training-envelope.json; this file only says which of them apply to a held or lying robot. Change it only with a posture_version bump.",
+  "posture_version": 1,
+
+  "postures": {
+    "standing": {
+      "label": "Free-standing on the floor (every pre-v3.2 skill)",
+      "base": "free",
+      "termination": "envelope",
+      "corners": "envelope",
+      "not_applicable": {}
+    },
+    "gantry": {
+      "label": "Hanging from a gantry by the pelvis, feet clear of the floor",
+      "base": "welded",
+      "_base": "A weld equality pins the pelvis to a mocap anchor at the reset pose, raised hang_clearance_m above the standing keyframe; weld_solref is the gantry's compliance (PoRobotTrain sim_calibration.yaml stand: timeconst 0.03 s, damping ratio 1.0). The free joint stays, so the 131 observations are the standing ones (projected gravity ~ straight down, base angular velocity ~ 0).",
+      "hang_clearance_m": 0.15,
+      "weld_solref": [0.03, 1.0],
+      "termination": {"anchor_drift_max_m": 0.05, "timeout_is_truncation": true},
+      "_termination": "No fall rule: the base cannot fall. An episode ends if the pelvis is pulled more than anchor_drift_max_m off the anchor (violent motion) or the state goes non-finite.",
+      "up_axis_body": [0.0, 0.0, 1.0],
+      "not_applicable": {
+        "push_max_mps": "a held base is not pushed",
+        "terrain_slope_max_deg": "the stand is level; the feet never touch the floor",
+        "terrain_rough_max_m": "the feet never touch the floor"
+      },
+      "corners": ["nominal", "payload_hi", "motor_weak", "latency_max", "sensor_noise"],
+      "_corners": "The envelope's own corner specs. friction_lo/hi are left out because the feet never touch the floor (friction is still randomised in training); push, slope and rough do not apply."
+    },
+    "supine": {
+      "label": "Lying flat on the back on the floor",
+      "base": "free",
+      "_base": "The standing keyframe rotated -90 deg about the body y axis (chest up), lowered until its lowest collision geom is drop_clearance_m above the floor, then settled for settle_s with the joints PD-held at their defaults on nominal Earth. The settled state is the reset pose (plus the standard joint noise and a random heading).",
+      "drop_clearance_m": 0.02,
+      "settle_s": 1.5,
+      "termination": {"up_min": 0.5, "timeout_is_truncation": true},
+      "_termination": "No fall rule (nothing can fall). An episode ends if the robot rolls or sits up more than 60 deg away from lying on its back: the settled pose's body-frame 'up' axis dotted with the true up direction drops below up_min.",
+      "not_applicable": {
+        "push_max_mps": "a lying robot is not pushed",
+        "terrain_slope_max_deg": "supine trials are on a flat floor",
+        "terrain_rough_max_m": "supine trials are on a flat floor"
+      },
+      "corners": ["nominal", "friction_lo", "friction_hi", "payload_hi", "motor_weak", "latency_max", "sensor_noise"]
+    }
+  },
+
+  "pass": {
+    "_comment": "Posture pass rule (every corner of the posture, >= episodes_min episodes each). Stricter than R40 where it matters for a first hardware trial: no termination at all (no anchor tear-off, no roll-over), the skill's own torque cap instead of 0.9, the skill's joint-speed cap, joint-limit hits 0, and the skill's tracking error (RMS over the joints the skill moves; every tracked joint for a hold skill). lin_vel_err is the base velocity against 0 (a held or lying base must not slide).",
+    "falls_per_min_max": 0.0,
+    "lin_vel_err_mps_max": 0.25,
+    "joint_limit_hits_per_min_max": 0.0
+  },
+
+  "task_weights": {
+    "_comment": "task_* terms of every posture skill (R38 extras), on top of the ten core terms and task_torque_sat / task_joint_stop. task_track rewards following the skill's reference on the joints it moves: w * exp(-mean squared error / track_sigma2); task_hold the same for every other joint (stay at rest; a hold skill tracks every joint in task_track). task_joint_speed costs the mean squared excess over max_joint_speed_rad_s (each joint's excess capped at speed_excess_cap), task_torque_cap the summed squared excess over max_torque_frac (as a share of the headroom to 1).",
+    "task_track": 2.0,
+    "task_hold": 1.0,
+    "task_joint_speed": -0.2,
+    "task_torque_cap": -2.0,
+    "track_sigma2": 0.02,
+    "hold_sigma2": 0.01,
+    "speed_excess_cap": 3.0
+  },
+
+  "skills": {
+    "air_step": {
+      "posture": "gantry",
+      "label": "Step in the air on the stand: left knee up, right knee up, at the commanded rate",
+      "why": "Exercises hip pitch, knee and ankle pitch of both legs through a known, repeatable cycle (leg-dynamics calibration); the owner can watch it; feet never touch anything.",
+      "command": {"vx": [0.3, 0.6], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 0.2,
+                  "meaning": {"vx": "cycle frequency in Hz (one left step, then one right step, per cycle)", "vy": "unused (0)", "wz": "unused (0)", "zero": "hold the rest pose"}},
+      "motion": {"amplitude_from": null, "variants": [
+        {"when": null, "terms": {
+          "hip_pitch_l": [["bump", -0.45, 0.0, 0.5]], "knee_l": [["bump", 0.6, 0.0, 0.5]], "ankle_pitch_l": [["bump", -0.15, 0.0, 0.5]],
+          "hip_pitch_r": [["bump", -0.45, 0.5, 1.0]], "knee_r": [["bump", 0.6, 0.5, 1.0]], "ankle_pitch_r": [["bump", -0.15, 0.5, 1.0]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 3.0, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.12}
+    },
+    "leg_swing": {
+      "posture": "gantry",
+      "label": "Swing the legs on the stand: hip pitch (anti-phase), hip roll (both out) or hip yaw (toes in/out)",
+      "why": "Single-axis sweeps of the three hip joints at a commanded frequency and amplitude: the cleanest excitation for identifying hip armature, damping and friction; the feet stay in the air.",
+      "command": {"vx": [0.25, 0.6], "vy": [0.4, 1.0], "wz": [-1.0, 1.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz", "vy": "amplitude fraction (0..1) of the declared amplitude", "wz": "axis: |wz| < 0.5 hip pitch, wz >= 0.5 hip roll, wz <= -0.5 hip yaw", "zero": "hold the rest pose"}},
+      "motion": {"amplitude_from": 1, "variants": [
+        {"when": {"cmd": 2, "min": -0.5, "max": 0.5}, "terms": {
+          "hip_pitch_l": [["sine", -0.35, 0.0, 1.0]], "hip_pitch_r": [["sine", 0.35, 0.0, 1.0]]}},
+        {"when": {"cmd": 2, "min": 0.5, "max": 1.01}, "terms": {
+          "hip_roll_l": [["bump", 0.25, 0.0, 1.0]], "hip_roll_r": [["bump", -0.25, 0.0, 1.0]]}},
+        {"when": {"cmd": 2, "min": -1.01, "max": -0.5}, "terms": {
+          "hip_yaw_l": [["sine", 0.3, 0.0, 1.0]], "hip_yaw_r": [["sine", -0.3, 0.0, 1.0]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 2.5, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.1}
+    },
+    "arm_wave": {
+      "posture": "gantry",
+      "label": "Raise one arm sideways on the stand, wave twice with the elbow, lower it",
+      "why": "Exercises shoulder roll and elbow on a known cycle (arm calibration) and is the friendliest thing to watch; on the stand the base cannot be unbalanced by it.",
+      "command": {"vx": [0.15, 0.3], "vy": [-1.0, 1.0], "wz": [0.0, 0.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz (raise, wave twice, lower)", "vy": "arm: >= 0 right, < 0 left", "wz": "unused (0)", "zero": "hold the rest pose"}},
+      "motion": {"amplitude_from": null, "variants": [
+        {"when": {"cmd": 1, "min": 0.0, "max": 1.01}, "terms": {
+          "shoulder_roll_r": [["plateau", -1.0, 0.0, 1.0]], "elbow_r": [["wave2", 0.35, 0.25, 0.75]]}},
+        {"when": {"cmd": 1, "min": -1.01, "max": 0.0}, "terms": {
+          "shoulder_roll_l": [["plateau", 1.0, 0.0, 1.0]], "elbow_l": [["wave2", 0.35, 0.25, 0.75]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 3.0, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.12}
+    },
+    "supine_leg_cycle": {
+      "posture": "supine",
+      "label": "Lying on the back: pedal one leg (hip flexes, knee bends then straightens), then the other",
+      "why": "Hip pitch and knee against gravity in a closed loop, one leg at a time, with the body lying flat: leg-dynamics calibration under load, nothing can fall.",
+      "command": {"vx": [0.2, 0.35], "vy": [0.5, 1.0], "wz": [0.0, 0.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz (left loop, then right loop, per cycle)", "vy": "amplitude fraction (0..1) of the declared amplitude", "wz": "unused (0)", "zero": "lie still in the rest pose"}},
+      "motion": {"amplitude_from": 1, "variants": [
+        {"when": null, "terms": {
+          "hip_pitch_l": [["bump", -0.8, 0.0, 0.5]], "knee_l": [["bump", 0.8, 0.0, 0.375]],
+          "hip_pitch_r": [["bump", -0.8, 0.5, 1.0]], "knee_r": [["bump", 0.8, 0.5, 0.875]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 3.0, "max_torque_frac": 0.6},
+      "pass": {"track_rms_rad_max": 0.15}
+    },
+    "supine_arm_raise": {
+      "posture": "supine",
+      "label": "Lying on the back: raise an arm (or both) toward the ceiling, hold, lower",
+      "why": "Shoulder pitch and elbow against gravity through a slow raise-hold-lower: arm calibration under load, low speed, nothing can fall.",
+      "command": {"vx": [0.12, 0.22], "vy": [-1.0, 1.0], "wz": [0.0, 0.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz (raise, hold, lower)", "vy": "arm: >= 0.33 right, <= -0.33 left, between: both", "wz": "unused (0)", "zero": "lie still in the rest pose"}},
+      "motion": {"amplitude_from": null, "variants": [
+        {"when": {"cmd": 1, "min": 0.33, "max": 1.01}, "terms": {
+          "shoulder_pitch_r": [["plateau", -1.4, 0.0, 1.0]], "elbow_r": [["plateau", -0.6, 0.0, 1.0]]}},
+        {"when": {"cmd": 1, "min": -1.01, "max": -0.33}, "terms": {
+          "shoulder_pitch_l": [["plateau", -1.4, 0.0, 1.0]], "elbow_l": [["plateau", -0.6, 0.0, 1.0]]}},
+        {"when": {"cmd": 1, "min": -0.33, "max": 0.33}, "terms": {
+          "shoulder_pitch_l": [["plateau", -1.4, 0.0, 1.0]], "elbow_l": [["plateau", -0.6, 0.0, 1.0]],
+          "shoulder_pitch_r": [["plateau", -1.4, 0.0, 1.0]], "elbow_r": [["plateau", -0.6, 0.0, 1.0]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 3.0, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.12}
+    },
+    "supine_hold": {
+      "posture": "supine",
+      "label": "Lying on the back, relaxed: hold the rest pose with low torque",
+      "why": "The first thing to run on the floor: proves the brain holds a lying robot still under every corner (latency, weak motors, noise) with low torque; a baseline for the sim-real comparison.",
+      "command": {"vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0,
+                  "meaning": {"vx": "unused (0)", "vy": "unused (0)", "wz": "unused (0)", "zero": "lie still in the rest pose"}},
+      "motion": {"amplitude_from": null, "variants": [{"when": null, "terms": {}}]},
+      "limits": {"max_joint_speed_rad_s": 1.0, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.08}
+    }
+  },
+
+  "profiles": {
+    "_comment": "Phase profiles of the reference motion, u = (phase - u0) / (u1 - u0) clipped to [0, 1]; every profile is 0 at u = 0 and u = 1, so the reference starts and ends at the rest pose and the command is only switched at a cycle boundary (no jump).",
+    "bump": "0.5 * (1 - cos(2 pi u))",
+    "sine": "sin(2 pi u)",
+    "wave2": "sin(4 pi u)",
+    "plateau": "smooth ramp up over u in [0, 0.25] (0.5 * (1 - cos(pi u / 0.25))), 1, smooth ramp down over [0.75, 1]"
+  }
+}

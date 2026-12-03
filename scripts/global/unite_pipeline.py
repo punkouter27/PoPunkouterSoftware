@@ -14,7 +14,8 @@ the cumulative iteration to train to, resumed with the bare "resume_flag") or "c
 with "resume" args such as ["--resume-from", "{out}/latest.pt"], a warm start from the previous chunk's export).
 It stops on the first of:
 
-  * portable   - the sidecar says portable: true (all 10 corners passed at release tier, R41);
+  * portable   - the sidecar says portable: true (all 10 corners passed at release tier, R41), or, for a posture
+                 skill (UNITE v3.2, R50: gantry / supine), posture_portable: true (every corner of its posture passed);
   * plateau    - `patience` chunks in a row did not beat the best corner count / total falls;
   * budget     - max_iters reached.
 
@@ -61,6 +62,11 @@ def load_jobs() -> dict[str, dict]:
 
 
 # --------------------------------------------------------------------------- eval reading
+
+
+def is_portable(sc: dict) -> bool:
+    """The stop condition: portable (R41), or posture-portable for a posture brain (R50, never portable itself)."""
+    return bool(sc.get("portable") or (sc.get("posture") and sc.get("posture_portable")))
 
 
 def score(eval_res: dict) -> tuple[int, float]:
@@ -254,7 +260,7 @@ def pipeline(job: dict, run: str, a) -> int:
             best_score = score(ev0)
             sc0 = read_json(out / files["sidecar"]) or {}
             best = {"iter": it, "score": list(best_score), "dir": str(snapshot(out, files, it)),
-                    "portable": bool(sc0.get("portable"))}
+                    "portable": is_portable(sc0)}
         print(f"continuing the existing run at iteration {it} (best {best_score})", flush=True)
         st.save(iter=it, best=best)
     verdict = None
@@ -280,7 +286,7 @@ def pipeline(job: dict, run: str, a) -> int:
             return 1
         s = score(ev) if ev else None
         dest = snapshot(out, files, it)
-        chunk = {"iter": it, "score": list(s) if s else None, "portable": bool(sc.get("portable")),
+        chunk = {"iter": it, "score": list(s) if s else None, "portable": is_portable(sc),
                  "tier": sc.get("tier"),
                  "failed": [k for k, c in ev.items() if isinstance(c, dict) and not c.get("pass")],
                  "at": now()}
@@ -290,7 +296,7 @@ def pipeline(job: dict, run: str, a) -> int:
             best = {"iter": it, "score": list(s), "dir": str(dest), "portable": chunk["portable"]}
         else:
             stale += 1
-        print(f"[chunk] iter {it}: {s[0] if s else '?'}/10 corners, falls {s[1] if s else '?'}/min total, "
+        print(f"[chunk] iter {it}: {s[0] if s else '?'}/{len(ev) or 10} corners, falls {s[1] if s else '?'}/min total, "
               f"portable={chunk['portable']}  best=it{best['iter'] if best else '-'}", flush=True)
         st.save(iter=it, best=best, stale=stale)
         if chunk["portable"]:

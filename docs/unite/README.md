@@ -1,6 +1,8 @@
 # UNITE — one contract, every creature, every engine, the real robot
 
-**Current contract: UNITE v3.1** (v3.1 adds eyes v1 for the app-level policy, R48; `contract_version: 3`, MuJoCo 4.1.0, MuJoCo Warp 4.1.0 for GPU training). v3.0 adds
+**Current contract: UNITE v3.2** (v3.2 adds safe hardware postures for the real R1, `gantry` and `supine`, with
+their own skills, posture certification and `posture_portable`, plus `measured.json` intake of values measured on the
+robot, R49–R51, [`postures.json`](postures.json); v3.1 adds eyes v1 for the app-level policy, R48; `contract_version: 3`, MuJoCo 4.1.0, MuJoCo Warp 4.1.0 for GPU training). v3.0 adds
 multi-archetype role sockets (`humanoid` 131/28, `quadruped` 67/12, `arachnid` 115/24, `worm` 67/12, `free` native DoF),
 procedural/primitive MJCF creatures alongside rigged mesh imports, per-archetype locomotion/termination profiles
 (`upright_legged` vs `limbless_crawler`), and body-relative real-Earth envelope scaling (`envelope_version: 3`,
@@ -363,7 +365,8 @@ URLab or a MuJoCo version today.
 | [`tools/emit_contract.py`](./tools/emit_contract.py) + [`contracts-lock.schema.json`](./contracts-lock.schema.json) | **the code & lockfile generator** (R26): emits canonical `contracts.lock.json` (`lock_version: 2`) and zero-allocation runtimes for Python, UE5 C++ and Browser JS (`--check`, `--selftest`); its Unity C# target is unused, since Unity apps do not use UNITE |
 | [`tools/unite_train.py`](./tools/unite_train.py) | **the reference R35–R42 PPO trainer**: 3-stage real-Earth curriculum, R38 rewards + `--task-reward`, `.pt` checkpoints + `--resume-from` fine-tuning, ONNX export + card + sidecar guard |
 | [`tools/unite_warp_env.py`](./tools/unite_warp_env.py) | **the GPU env** behind `unite_train.py --backend warp`: `RealEarthEnv` batched on MuJoCo Warp 4.1.0 (same obs, actions, rewards, randomisation, curriculum; `--parity`, `--bench`) |
-| [`tools/unite_eval.py`](./tools/unite_eval.py) | **the certified 10-corner evaluator** (R40/R41): evaluates exported `.onnx` across all 10 envelope corners and stamps `<policy>.training.json` |
+| [`tools/unite_eval.py`](./tools/unite_eval.py) | **the certified 10-corner evaluator** (R40/R41): evaluates exported `.onnx` across all 10 envelope corners and stamps `<policy>.training.json`; a posture skill gets its posture's corners and pass rule (R50) |
+| [`tools/unite_posture.py`](./tools/unite_posture.py) + [`postures.json`](./postures.json) | **postures** (R49–R51): the R1 on a gantry (`air_step`, `leg_swing`, `arm_wave`) or lying on its back (`supine_hold`, `supine_leg_cycle`, `supine_arm_raise`): safe first trials on the real robot that exercise the legs for calibration; brains are `posture_portable` on their posture only |
 | [`tools/adopt_creature.py`](./tools/adopt_creature.py) | **adopt a creature into an app repo** (R26/R27): run inside that repo; merges the creature into its `contracts.lock.json` and generates the runtime (`--lang py js cs cpp`); copies no UNITE file; `--check` is the CI drift guard |
 | [`tools/render_brain.py`](./tools/render_brain.py) | **film a creature or a brain**: turntable GIF of the body, or 6 s of a brain on nominal Earth (deterministic reset) plus `--ref`, the qpos trajectory a live player must reproduce |
 | [`tools/morphology_descriptors.py`](./tools/morphology_descriptors.py) + [`docs/INTERFACE-V2.md`](./docs/INTERFACE-V2.md) | draft `interface_v2` spec (command socket + 8 continuous morphology descriptors + archetype sockets) |

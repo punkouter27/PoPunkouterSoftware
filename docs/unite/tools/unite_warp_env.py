@@ -47,6 +47,9 @@ Same semantics as RealEarthEnv, per world, in torch on the GPU:
   * Roughness: the rocky terrain of unite_terrain.py on its mocap body (dw.mocap_pos is per world), risen through the
     floor by the episode's roughness at a random shift, parked under it otherwise -- as RealEarthEnv and the eval.
   * Critic extras (N_PRIV = 11): RealEarthEnv.privileged, batched.
+  * Postures (UNITE v3.2, R49): the model, reset pose, cycle clock, command latch, reference motion, posture task terms
+    and posture termination come from unite_posture.py (the same numpy/torch code RealEarthEnv runs); the gantry anchor
+    is per world (dw.mocap_pos / dw.mocap_quat), push / slope / roughness are drawn and then zeroed, as on the CPU.
 Not supported on this backend: --task-reward plugins (they take a CPU RealEarthEnv instance).
 Known numerical differences from CPU MuJoCo (both physically valid): MuJoCo Warp raises opt.tolerance to >= 1e-6 and
 runs in float32; `selftest()` reports the one-step physics difference against CPU MuJoCo 4.1.0.
@@ -65,6 +68,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_training as T  # noqa: E402
 import pocontract_lib as L  # noqa: E402
 import unite_eval as E  # noqa: E402
+import unite_posture as P  # noqa: E402
 import unite_terrain as TR  # noqa: E402
 
 NCONMAX_PER_WORLD = 64   # contacts per world (MuJoCo Warp 4.1: per world, not for the batch)
@@ -155,7 +159,9 @@ class WarpEnvPool:
         self.gen = torch.Generator(device=dev).manual_seed(int(seed))
 
         self.env_def = T.load_envelope()
-        self.m, self.c = E._build_eval_model(creature)
+        self.posture = P.posture_of(skill)  # UNITE v3.2 (R49): standing, gantry or supine, as RealEarthEnv
+        self.posture_on = self.posture != P.STANDING
+        self.m, self.c = E._build_eval_model(creature, posture=self.posture)
         m, c = self.m, self.c
         if m.nq < 7 or m.nv < 6 or int(m.jnt_type[0]) != int(mujoco.mjtJoint.mjJNT_FREE):
             raise SystemExit(f"{creature}: the GPU env needs a floating base (free joint first)")
@@ -181,6 +187,16 @@ class WarpEnvPool:
         term = loco["termination"]
         self.fall_h = float(term["fall_height_frac"]) * self.home_z
         self.fall_gz = float(term["fall_upright_min"])
+        self.anchor = P.anchor_mocap_id(m)
+        if self.posture_on:  # RealEarthEnv.__init__: the posture's reset pose replaces the keyframe; no fall rule
+            ks = P.key_state(creature, self.posture)
+            d0.qpos[:] = ks["qpos"]
+            P.place_anchor(m, d0, self.anchor)
+            mujoco.mj_forward(m, d0)
+            self.home_z = float(d0.qpos[2])
+            self.fall_h, self.fall_gz = 0.0, 0.0
+            self.motion = P.Motion(skill, E._joint_maps(m, c)["roles"])
+            self.limits = dict(P.skill_def(skill)["limits"])
         self.upright_scale = loco["upright_reward_scale"]
         self.size_scale = loco["size_scale"]
         # From the model, not self.base_mass: that tensor is only built further down (from the Warp model), and
@@ -234,6 +250,14 @@ class WarpEnvPool:
         self.clip_lo, self.clip_hi = float(jm["clip_lo"]), float(jm["clip_hi"])
         self.reset_qadr = i64([jm["qpos"][ri] for ri in jm["qpos"]])
         self.reset_default = f64([jm["default"][ri] for ri in jm["qpos"]])
+        if self.posture_on:  # tracked joints of the posture task terms (RealEarthEnv._t_*)
+            q_sorted = np.array(sorted(jm["qpos"]), dtype=np.int64)
+            t_ri = q_sorted[jm["mask"][q_sorted] != 0]
+            self.t_ri = i64(t_ri)
+            self.t_adr = i64([jm["qpos"][ri] for ri in t_ri])
+            self.t_vadr = i64([jm["qvel"][ri] for ri in t_ri])
+            self.t_move = f64(P.move_mask(self.motion, t_ri))
+            self.up_body = f64(P.key_state(creature, self.posture)["up_body"])
 
         # ---- MuJoCo Warp model (per-world R37 fields) and data
         batched = ("geom_friction", "body_mass", "actuator_forcerange", "actuator_gainprm", "actuator_biasprm",
@@ -251,6 +275,7 @@ class WarpEnvPool:
         self.qpos, self.qvel, self.ctrl = tt(self.dw.qpos), tt(self.dw.qvel), tt(self.dw.ctrl)
         self.qacc_ws = tt(self.dw.qacc_warmstart)
         self.mocap = tt(self.dw.mocap_pos)  # (N, nmocap, 3): the rocky terrain's per-world placement
+        self.mocap_quat = tt(self.dw.mocap_quat)  # (N, nmocap, 4): the gantry anchor's per-world orientation
         self.terrain_mid, self.terrain_top = TR.mocap_id(m), TR.max_rough_m(m)
         self.act_force = tt(self.dw.actuator_force)
         self.f_fric, self.f_mass = tt(self.mw.geom_friction), tt(self.mw.body_mass)
@@ -282,6 +307,8 @@ class WarpEnvPool:
         self.gait_phase = z(N)
         self.prev_act = z(N, self.n_roles, dt=torch.float32)
         self.cmd = z(N, 3)
+        self.pending = z(N, 3)  # posture skills: the next command, latched at a cycle boundary (RealEarthEnv)
+        self.has_pending = z(N, dt=torch.bool)
         self.cmd_timer = z(N, dt=torch.long)
         self.push_timer = z(N, dt=torch.long)
         self.push_mps = z(N)
@@ -397,6 +424,10 @@ class WarpEnvPool:
             delay = torch.zeros(k, dtype=torch.long, device=dev)
             push = torch.zeros(k, dtype=torch.float64, device=dev)
             gyro = torch.zeros(k, 3, dtype=torch.float64, device=dev)
+        if self.posture_on:  # drawn as for standing, then zeroed: push, slope and roughness do not apply (R49)
+            push = torch.zeros_like(push)
+            grav = self.base_grav.expand(k, -1).clone()
+            rough = torch.zeros_like(rough)
         self.f_fric[ids] = fric
         self.f_mass[ids] = mass
         self.f_frange[ids] = frange
@@ -430,6 +461,9 @@ class WarpEnvPool:
         self.mocap[ids, self.terrain_mid] = tpos.to(self.mocap.dtype)
         if qp.shape[1] >= 3:
             qp[:, 2] = qp[:, 2] + rough.to(qp.dtype)
+        if self.anchor >= 0:  # gantry: the anchor at the (yawed) hang pose, per world (unite_posture.place_anchor)
+            self.mocap[ids, self.anchor] = qp[:, 0:3].to(self.mocap.dtype)
+            self.mocap_quat[ids, self.anchor] = qp[:, 3:7].to(self.mocap_quat.dtype)
         self.qpos[ids] = qp.to(self.qpos.dtype)
         self.qvel[ids] = self.key_qvel.to(self.qvel.dtype)
         self.qacc_ws[ids] = 0.0
@@ -439,12 +473,13 @@ class WarpEnvPool:
         self.gait_phase[ids] = 0.0
         self.prev_act[ids] = 0.0
         self.hist[:, ids] = 0.0
+        self.has_pending[ids] = False
         self._sample_cmd(ids)
         self.push_timer[ids] = torch.round(self._u(4.0, 10.0, k) / self.control_dt).long()
         self.ep_ret[ids] = 0.0
         self.ep_len[ids] = 0
 
-    def _sample_cmd(self, ids) -> None:
+    def _sample_cmd(self, ids, latch: bool = False) -> None:
         torch = self.torch
         k = int(ids.numel())
         if k == 0:
@@ -454,7 +489,11 @@ class WarpEnvPool:
         if t["still_prob"] > 0.0:
             still = torch_rand(self, k) < float(t["still_prob"])
             cmd = torch.where(still[:, None], torch.zeros_like(cmd), cmd)
-        self.cmd[ids] = cmd
+        if latch and self.posture_on:  # a posture skill switches command only at a cycle boundary (R49)
+            self.pending[ids] = cmd
+            self.has_pending[ids] = True
+        else:
+            self.cmd[ids] = cmd
         lo, hi = self.env_def["env"]["command_resample_s"]
         self.cmd_timer[ids] = torch.round(self._u(float(lo), float(hi), k) / self.control_dt).long()
 
@@ -583,6 +622,15 @@ class WarpEnvPool:
             terminated = terminated | (qpos[:, 2] < self.fall_h)
         if self.fall_gz > 0.0:
             terminated = terminated | (gz.abs() < self.fall_gz)
+        if self.posture_on:  # R49: no fall rule; gantry anchor drift / supine roll-over (unite_posture.terminated)
+            g_body = gravity_in_body(qpos[:, 3:7], self.f_grav.double())
+            up = P.up_score(g_body, self.up_body, torch)
+            if self.anchor >= 0:
+                drift = (qpos[:, 0:3] - self.mocap[:, self.anchor].double()).norm(dim=-1)
+            else:
+                drift = torch.zeros_like(up)
+            terminated = terminated | P.terminated(self.posture, up, drift, torch)
+            gz = -up.clamp(-1.0, 1.0)  # the upright reward reads the posture's own up axis
         truncated = ~terminated & (self.step_count >= self.max_steps)
         w = self.w
         vx, vy, wx, wy, wz = qvel[:, 0], qvel[:, 1], qvel[:, 3], qvel[:, 4], qvel[:, 5]
@@ -591,6 +639,8 @@ class WarpEnvPool:
         vx, vy = torch.cos(yaw) * vx + torch.sin(yaw) * vy, -torch.sin(yaw) * vx + torch.cos(yaw) * vy
         lin_err2 = (self.cmd[:, 0] - vx) ** 2 + (self.cmd[:, 1] - vy) ** 2
         ang_err2 = (self.cmd[:, 2] - wz) ** 2
+        if self.posture_on:  # a posture command is the skill's, never a velocity: the base target is 0
+            lin_err2, ang_err2 = vx * vx + vy * vy, wz * wz
         force = self.act_force.double()
         q = qpos[:, self.q_adr]
         over = ((q < self.soft_lo[self.q_ri]) | (q > self.soft_hi[self.q_ri])).double().sum(-1)
@@ -614,6 +664,12 @@ class WarpEnvPool:
         stop = ((STOP_MARGIN_RAD - to_stop) / STOP_MARGIN_RAD).clamp_min(0.0)
         terms["task_torque_sat"] = TASK_WEIGHTS["task_torque_sat"] * (sat * sat).sum(-1)
         terms["task_joint_stop"] = TASK_WEIGHTS["task_joint_stop"] * (stop * stop).sum(-1)
+        if self.posture_on:  # R49 posture task terms (unite_posture.task_terms, as RealEarthEnv)
+            t_ri = self.t_ri
+            q_ref = torch.clamp(self.default[t_ri] + self.motion.delta(self.gait_phase, self.cmd, torch)[:, t_ri],
+                                self.soft_lo[t_ri], self.soft_hi[t_ri])
+            terms.update(P.task_terms(qpos[:, self.t_adr], qvel[:, self.t_vadr], q_ref, frac, self.limits, self.t_move,
+                                      torch))
         # A world whose state went non-finite ends as a fall; its other terms count 0 (the CPU env would return NaN
         # and poison the batch; on the GPU one world must not).
         for name in terms:
@@ -630,9 +686,16 @@ class WarpEnvPool:
         self._push()
         self.physics()
         self.step_count += 1
-        self.gait_phase = (self.gait_phase + self.control_dt / GAIT_PERIOD_S) % 1.0
+        if self.posture_on:  # the skill's cycle clock and the command latch (RealEarthEnv.step)
+            self.gait_phase, wrapped = P.advance_phase(self.gait_phase, self.cmd, self.control_dt, torch)
+        else:
+            self.gait_phase = (self.gait_phase + self.control_dt / GAIT_PERIOD_S) % 1.0
         self.cmd_timer -= 1
-        self._sample_cmd((self.cmd_timer <= 0).nonzero().squeeze(-1))
+        self._sample_cmd((self.cmd_timer <= 0).nonzero().squeeze(-1), latch=True)
+        if self.posture_on:
+            take = self.has_pending & (wrapped | ~P.cmd_active(self.cmd, torch))
+            self.cmd = torch.where(take[:, None], self.pending, self.cmd)
+            self.has_pending = self.has_pending & ~take
 
         terminated, truncated, terms = self.outcome(act, prev)
         names = list(terms)
@@ -748,25 +811,31 @@ def obs_parity(creature: str = "unitree_r1_a5", n: int = 64, seed: int = 0) -> d
             "golden_states": G, "golden_max_abs_diff": golden_diff}
 
 
-def physics_parity(creature: str = "unitree_r1_a5", n: int = 8, steps: int = 25, seed: int = 1) -> dict:
+def physics_parity(creature: str = "unitree_r1_a5", n: int = 8, steps: int = 25, seed: int = 1,
+                   skill: str = "stand") -> dict:
     """The same reset states, the same per-world R37 draws and the same actions on CPU MuJoCo (RealEarthEnv.step) and
     on the GPU pool: per control step, the largest |qpos| difference and the reward difference. World 0 is nominal
     Earth; the others get a tilted gravity (slope up to 8 deg), friction, body mass scale, payload and motor strength
-    drawn from the envelope, written into both, so the check covers MuJoCo Warp's per-world model fields."""
+    drawn from the envelope, written into both, so the check covers MuJoCo Warp's per-world model fields. A posture
+    skill (R49: air_step, supine_leg_cycle, ...) runs on its posture's model (gantry anchor per world) with the same
+    command in both, so the cycle clock, reference, posture task terms and termination are compared too (no slope:
+    it does not apply to a posture)."""
     import torch
     import unite_train as UT
 
-    pool = WarpEnvPool(creature, "stand", seed, n)
+    pool = WarpEnvPool(creature, skill, seed, n)
     pool.reset(0.0)
-    envs = [UT.RealEarthEnv(creature, "stand", seed=seed + i) for i in range(n)]
+    envs = [UT.RealEarthEnv(creature, skill, seed=seed + i) for i in range(n)]
+    posture = P.is_posture_skill(skill)
     rng = np.random.default_rng(seed)
     dr = pool.env_def["randomisation_min"]
     for i, e in enumerate(envs):
         e.reset(0.0)
         if i > 0:
             rad, hdg = math.radians(rng.uniform(2.0, dr["terrain_slope_max_deg"][1])), rng.uniform(-math.pi, math.pi)
-            e.m.opt.gravity[:] = [9.81 * math.sin(rad) * math.cos(hdg), 9.81 * math.sin(rad) * math.sin(hdg),
-                                  -9.81 * math.cos(rad)]
+            if not posture:
+                e.m.opt.gravity[:] = [9.81 * math.sin(rad) * math.cos(hdg), 9.81 * math.sin(rad) * math.sin(hdg),
+                                      -9.81 * math.cos(rad)]
             e.m.geom_friction[:, 0] = rng.uniform(*dr["floor_friction"])
             e.m.body_mass[:] = e.base_mass * rng.uniform(*dr["body_mass_scale"])
             if "base_payload_mass_frac" in dr:
@@ -783,7 +852,20 @@ def physics_parity(creature: str = "unitree_r1_a5", n: int = 8, steps: int = 25,
         e.d.qpos[:] = pool.qpos[i].double().cpu().numpy()
         e.d.qvel[:] = 0.0
         e.push_timer = 10 ** 9
+        if pool.anchor >= 0:
+            e.d.mocap_pos[pool.anchor] = pool.mocap[i, pool.anchor].double().cpu().numpy()
+            e.d.mocap_quat[pool.anchor] = pool.mocap_quat[i, pool.anchor].double().cpu().numpy()
+        if posture:  # the same command and clock in both; no resample during the check
+            sd = P.skill_def(skill)["command"]
+            e.cmd = np.array([sd["vx"][1], sd["vy"][1], sd["wz"][1]], dtype=np.float64)
+            pool.cmd[i] = torch.as_tensor(e.cmd, dtype=pool.cmd.dtype, device=pool.dev)
+            e.gait_phase, e.cmd_timer, e.pending_cmd = 0.0, 10 ** 9, None
+        e.d.qacc_warmstart[:] = 0.0
     pool.push_timer[:] = 10 ** 9
+    if posture:
+        pool.gait_phase[:] = 0.0
+        pool.cmd_timer[:] = 10 ** 9
+        pool.has_pending[:] = False
     worst_q, worst_r = [], []
     for _ in range(steps):
         a = rng.normal(0, 0.3, (n, pool.n_roles)).astype(np.float32)
@@ -794,7 +876,7 @@ def physics_parity(creature: str = "unitree_r1_a5", n: int = 8, steps: int = 25,
         worst_q.append(float(np.abs(q_cpu - q_gpu).max()))
         worst_r.append(float(np.abs(r_cpu - r_gpu).max()))
     _ = torch
-    return {"creature": creature, "worlds": n, "control_steps": steps,
+    return {"creature": creature, "skill": skill, "worlds": n, "control_steps": steps,
             "qpos_max_abs_diff_step1": worst_q[0], "qpos_max_abs_diff_last": worst_q[-1],
             "reward_max_abs_diff_step1": worst_r[0], "reward_max_abs_diff_last": worst_r[-1]}
 
@@ -833,5 +915,7 @@ if __name__ == "__main__":
     if a.parity:
         print(_json.dumps(obs_parity(a.creature), indent=2))
         print(_json.dumps(physics_parity(a.creature), indent=2))
+        for sk in ("air_step", "supine_leg_cycle"):  # the postures (R49): gantry weld per world, supine reset
+            print(_json.dumps(physics_parity(a.creature, skill=sk), indent=2))
     if a.bench:
         print(_json.dumps(benchmark(a.creature, worlds=a.worlds, nconmax=a.nconmax, njmax=a.njmax), indent=2))

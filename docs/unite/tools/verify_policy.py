@@ -29,6 +29,11 @@ passes `--require-portable` and refuses anything that is not (R41). Before anyth
 robot, `--require-robot-ready` refuses unless the card is tier `robot` with calibration, sim_real_diff,
 deploy-gate and staged bring-up evidence (R43); the owner app's deploy gate still runs on top.
 
+Postures (UNITE v3.2, R50): a brain trained in a safe posture (gantry, supine) is never `portable` (that means a
+free-standing real-Earth brain, and every existing loader that asks for it refuses a posture brain). Its sidecar says
+`posture`, `posture_portable` and `posture_robot_ready`; a runner that holds the robot in that posture loads it with
+`--require-posture <name>` (with `--require-robot-ready` it then asks for `posture_robot_ready`).
+
 Exit codes: 0 = OK, 1 = the policy does not conform, 2 = the tool cannot decide (missing file, etc).
 
 Needs `onnx` and `hashlib` only. `onnxruntime` is not required.
@@ -190,6 +195,27 @@ def training_status(policy, contract, require_card=False):
                                                  "not_robot_ready_reasons": [msg]}
     card, errors, notp, notr = T.check_card_file(card_path, contract=contract)
     env = T.load_envelope()
+    posture = T.card_posture(card)
+    if posture != "standing":  # R50: posture-portable at most, never portable / robot_ready
+        block = {
+            "training_card": card_path.name,
+            "training_card_sha256": sha256_file(card_path),
+            "envelope_version": env["envelope_version"],
+            "envelope_sha256_16": T.envelope_sha256(env)[:16],
+            "tier": card.get("tier"),
+            "skill": card.get("skill", {}).get("name"),
+            "posture": posture,
+            "postures_sha256_16": str((card.get("posture") or {}).get("postures_sha256"))[:16],
+            "portable": False,
+            "not_portable_reasons": [f"posture brain ({posture}): runs only on a robot held in that posture "
+                                     f"(--require-posture {posture}, R50)"] + errors + notp,
+            "posture_portable": not errors and not notp,
+            "posture_not_portable_reasons": errors + notp,
+            "robot_ready": False,
+            "not_robot_ready_reasons": [f"posture brain ({posture}): see posture_robot_ready"] + errors + notr,
+            "posture_robot_ready": not errors and not notp and not notr,
+        }
+        return [f"training standard: {e}" for e in errors], block
     block = {
         "training_card": card_path.name,
         "training_card_sha256": sha256_file(card_path),
@@ -232,8 +258,10 @@ def sidecar_for(policy, creature, info, contract, extra=None):
     return sc
 
 
-def verify_sidecar(policy, creature, contract, info, require_portable=False, require_robot_ready=False):
-    """What a runtime does at load time (R14, R41). Returns a list of problems."""
+def verify_sidecar(policy, creature, contract, info, require_portable=False, require_robot_ready=False,
+                   require_posture=None):
+    """What a runtime does at load time (R14, R41, R50). Returns a list of problems. require_posture: the runner holds
+    the robot in this posture (gantry, supine) and loads only a posture-portable brain of that posture."""
     path = policy.with_suffix(SIDECAR_SUFFIX)
     if not path.exists():
         return [f"no sidecar beside {policy.name}; R10 requires one"]
@@ -270,6 +298,17 @@ def verify_sidecar(policy, creature, contract, info, require_portable=False, req
     if require_portable and not sc.get("portable"):
         why = "; ".join(sc.get("not_portable_reasons") or ["sidecar predates the training standard"])
         problems.append(f"not portable (R41): {why}")
+    if require_posture:
+        if sc.get("posture", "standing") != require_posture:
+            problems.append(f"brain is for the {sc.get('posture', 'standing')} posture, the runner holds the robot "
+                            f"{require_posture} (R50)")
+        elif not sc.get("posture_portable"):
+            why = "; ".join(sc.get("posture_not_portable_reasons") or ["no posture certification"])
+            problems.append(f"not posture-portable (R50): {why}")
+        if require_robot_ready and not sc.get("posture_robot_ready"):
+            why = "; ".join(sc.get("not_robot_ready_reasons") or ["sidecar predates the robot tier"])
+            problems.append(f"not robot-ready on the {require_posture} posture (R43, R50): {why}")
+        return problems
     if require_robot_ready and not sc.get("robot_ready"):
         why = "; ".join(sc.get("not_robot_ready_reasons") or ["sidecar predates the robot tier"])
         problems.append(f"not robot-ready (R43): {why}")
@@ -391,6 +430,23 @@ def selftest():
     print(f"robot card -> robot-ready:  {'PASS' if passed else 'FAIL ' + str((problems or vp)[:1])}")
     ok &= passed
 
+    # a posture card (R50): posture-portable on its posture only, refused as a free-standing brain
+    pcard = T.example_posture_card(env, c, "air_step")
+    T.card_path_for(good).write_text(json.dumps(pcard, indent=2) + "\n", encoding="utf-8")
+    T.write_example_log(tmp, env, pcard["reward"]["terms"])
+    problems, info4, _c = check(good, "unitree_r1_a5", require_card=True)
+    sc = sidecar_for(good, "unitree_r1_a5", info4, c)
+    good.with_suffix(".json").write_text(json.dumps(sc, indent=2) + "\n", encoding="utf-8")
+    refused = bool(verify_sidecar(good, "unitree_r1_a5", c, info4, require_portable=True))
+    on_gantry = verify_sidecar(good, "unitree_r1_a5", c, info4, require_posture="gantry")
+    supine = bool(verify_sidecar(good, "unitree_r1_a5", c, info4, require_posture="supine"))
+    passed = (not problems and refused and not on_gantry and supine and sc["posture_portable"]
+              and not sc["portable"] and not sc["robot_ready"])
+    print(f"posture card -> gantry only: {'PASS' if passed else 'FAIL ' + str((problems or on_gantry)[:1])}")
+    ok &= passed
+    T.card_path_for(good).write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
+    T.write_example_log(tmp, env, card["reward"]["terms"])
+
     # a card that breaks the standard fails the guard
     card["randomisation"]["floor_friction"] = [0.8, 1.0]
     T.card_path_for(good).write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
@@ -417,6 +473,9 @@ def main():
                     help="R41 (with --verify-sidecar): refuse a policy whose sidecar is not portable")
     ap.add_argument("--require-robot-ready", action="store_true",
                     help="R43 (with --verify-sidecar): refuse unless the card is tier robot with sim-to-real evidence")
+    ap.add_argument("--require-posture", choices=["gantry", "supine"],
+                    help="R50 (with --verify-sidecar): the runner holds the robot in this posture; load only a "
+                         "posture-portable brain of that posture")
     ap.add_argument("--selftest", action="store_true", help="test the tool itself and exit")
     a = ap.parse_args()
 
@@ -447,7 +506,8 @@ def main():
             return 1
 
     if a.verify_sidecar:
-        vp = verify_sidecar(policy, a.creature, contract, info, a.require_portable, a.require_robot_ready)
+        vp = verify_sidecar(policy, a.creature, contract, info, a.require_portable, a.require_robot_ready,
+                            a.require_posture)
         if vp:
             print("\nSIDECAR REFUSED")
             for p in vp:
@@ -462,9 +522,11 @@ def main():
         sc = sidecar_for(policy, a.creature, info, contract)
         out = policy.with_suffix(SIDECAR_SUFFIX)
         out.write_text(json.dumps(sc, indent=2) + "\n", encoding="utf-8")
-        print(f"\nwrote {out.name}  policy_sha256 {sc['policy_sha256'][:16]}...  portable={sc['portable']}")
-        for why in sc.get("not_portable_reasons") or []:
-            print(f"  not portable: {why}")
+        print(f"\nwrote {out.name}  policy_sha256 {sc['policy_sha256'][:16]}...  portable={sc['portable']}"
+              + (f"  posture={sc['posture']} posture_portable={sc['posture_portable']}" if "posture" in sc else ""))
+        whys = sc.get("posture_not_portable_reasons") if "posture" in sc else sc.get("not_portable_reasons")
+        for why in whys or []:
+            print(f"  not {'posture-' if 'posture' in sc else ''}portable: {why}")
 
     if not problems and not a.verify_sidecar and not a.write:
         print("\nCONFORMS")

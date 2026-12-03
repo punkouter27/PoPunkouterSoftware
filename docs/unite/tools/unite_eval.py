@@ -64,6 +64,23 @@ SKILL_TASKS = {
 }
 
 
+def _posture_skill_tasks() -> dict:
+    """The posture skills of postures.json (UNITE v3.2, R49): their command ranges in SKILL_TASKS form. Read as plain
+    JSON here (unite_posture imports this module); their command is the skill's (vx = cycle Hz, ...), not a velocity."""
+    p = L.UNITE / "postures.json"
+    if not p.is_file():
+        return {}
+    out = {}
+    for sid, sd in json.loads(p.read_text(encoding="utf-8"))["skills"].items():
+        cmd = sd["command"]
+        out[sid] = {"kind": "posture", "posture": sd["posture"], "vx": list(cmd["vx"]), "vy": list(cmd["vy"]),
+                    "wz": list(cmd["wz"]), "still_prob": float(cmd["still_prob"])}
+    return out
+
+
+SKILL_TASKS.update(_posture_skill_tasks())
+
+
 def skill_task(skill: str) -> dict:
     """The task for a skill name; an unknown skill is treated as walk (the old behaviour)."""
     return SKILL_TASKS.get(skill, SKILL_TASKS["walk"])
@@ -90,9 +107,11 @@ def gravity_in_body(quat, gravity_world) -> np.ndarray:
     return RO.quat_to_mat(quat).T @ (g / n)
 
 
-def _build_eval_model(creature: str, terrain: bool = True):
+def _build_eval_model(creature: str, terrain: bool = True, posture: str | None = None):
     """scene.xml + the contract's physics options (R15), plus the rocky terrain (unite_terrain.py), parked under the
-    floor until an episode's roughness raises it. terrain=False is the bare scene (the terrain selftest's reference)."""
+    floor until an episode's roughness raises it. terrain=False is the bare scene (the terrain selftest's reference).
+    posture (UNITE v3.2, R49): 'gantry' adds the gantry anchor + weld (unite_posture.add_to_spec); None, 'standing'
+    and 'supine' build the unchanged scene."""
     import mujoco
 
     scene_xml = L.CREATURES / creature / "scene.xml"
@@ -101,6 +120,10 @@ def _build_eval_model(creature: str, terrain: bool = True):
     if terrain:
         spec = mujoco.MjSpec.from_file(str(scene_xml))
         TR.add_to_spec(spec, float(T.load_envelope()["randomisation_min"]["terrain_rough_max_m"][1]))
+        if posture not in (None, "standing", "supine"):
+            import unite_posture as P  # noqa: PLC0415 - unite_posture imports this module
+
+            P.add_to_spec(spec, posture)
         m = spec.compile()
         TR.fill(m)
     else:
@@ -265,6 +288,11 @@ def evaluate_policy(
     import mujoco
     import onnxruntime as ort
 
+    if skill_task(command_mode).get("kind") == "posture":  # UNITE v3.2 (R50): the posture's corners and pass rule
+        import unite_posture as P  # noqa: PLC0415
+
+        return P.evaluate_posture_policy(policy, creature, command_mode, episodes=episodes, episode_s=episode_s,
+                                         seed=seed, smoke=smoke)
     env_def = T.load_envelope()
     if not smoke and episodes < int(env_def["eval"]["episodes_min"]):
         raise SystemExit(
