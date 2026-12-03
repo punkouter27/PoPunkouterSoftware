@@ -16,10 +16,10 @@
                 var active = step.Paths.Any(IsPath);
                 var pick = step.Number switch { 1 => _model, 2 => _behaviour, _ => null };
                 <li>
-                    @if (UniteStepper.NeedsModel(step) && _model is null)
+                    @if (UniteStepper.LockReason(step, _model, _behaviour) is { } locked)
                     {
-                        @* Step 2 shows the picked model's behaviours: it opens only once Step 1 has a model *@
-                        <span class="global-step is-locked" aria-disabled="true" title="Pick a model on Step 1 first">
+                        @* Step 2 needs a model, Step 3 a model and a behaviour: locked until they are picked *@
+                        <span class="global-step is-locked" aria-disabled="true" title="@locked">
                             <span class="global-step__n" aria-hidden="true">@step.Number</span>
                             <span class="global-step__label">@step.Label</span>
                         </span>

@@ -3,7 +3,6 @@
 @using PoPunkouterSoftware.Shared
 @implements IAsyncDisposable
 @inject PortfolioApiClient Api
-@inject IJSRuntime Js
 
 @* Train one behaviour (slice 3): start fresh, continue the newest stopped session, or stop the running one, on
    Google Cloud or (when this app runs on the laptop) the laptop. Every read re-checks a running session on the
@@ -99,13 +98,20 @@ else if (_detail is { } d)
                         <RadzenRadioButtonList TValue="string" Name="tp-target" @bind-Value="_request.Target" Orientation="Orientation.Horizontal">
                             <Items>
                                 <RadzenRadioButtonListItem Text="Google Cloud" Value="@TrainingTargets.Cloud" />
-                                <RadzenRadioButtonListItem Text="Google Colab (GPU)" Value="@TrainingTargets.Colab" />
                                 <RadzenRadioButtonListItem Text="This laptop" Value="@TrainingTargets.Laptop" Disabled="@(!d.LaptopAvailable)" />
                             </Items>
                         </RadzenRadioButtonList>
                         @if (!d.LaptopAvailable && _request.Target == TrainingTargets.Laptop)
                         {
                             <span class="global-note">Laptop training needs this app running on the laptop (localhost).</span>
+                        }
+                        else if (_request.Target == TrainingTargets.Laptop)
+                        {
+                            <span class="global-note">@(d.LaptopGpu
+                                ? "Trains on the laptop's NVIDIA GPU: about 5 minutes for the full schedule."
+                                : TrainingSchedule.GpuSupports(d.Behaviour.Skill)
+                                    ? "Trains on the laptop's CPU (no NVIDIA GPU found)."
+                                    : $"Trains on the laptop's CPU: the {d.Behaviour.Skill} task does not run on the GPU yet.")</span>
                         }
                         else if (d.CloudMode == "unconfigured" && _request.Target == TrainingTargets.Cloud)
                         {
@@ -121,118 +127,62 @@ else if (_detail is { } d)
                         </div>
                     }
                 </div>
-                @if (_request.Target == TrainingTargets.Colab)
+                @if (SpeedRows.Count > 0)
                 {
-                    var colabSteps = ColabTrainingConfig.TotalSteps(_colabIters, _colabEnvs, ColabTrainingConfig.DefaultStepsPerEnv);
-                    <div class="training-colab" aria-label="Google Colab GPU configuration">
-                        <div class="behaviour-row">
-                            <div class="behaviour-field">
-                                <RadzenLabel Component="tp-colab-gpu" Text="Colab GPU runtime" />
-                                <RadzenRadioButtonList TValue="string" Name="tp-colab-gpu" Value="@_colabGpu" ValueChanged="OnColabGpuChanged" Orientation="Orientation.Horizontal">
-                                    <Items>
-                                        <RadzenRadioButtonListItem Text="L4 (24 GB · recommended)" Value="@ColabTrainingConfig.GpuL4" />
-                                        <RadzenRadioButtonListItem Text="A100 (40/80 GB · sweeps)" Value="@ColabTrainingConfig.GpuA100" />
-                                    </Items>
-                                </RadzenRadioButtonList>
-                                <span class="global-note">Uses your 2,000 monthly Colab Compute Units (90-day rollover) on MuJoCo Warp 4.1.0 with zero GCP GPU quota wait.</span>
-                            </div>
-                            <div class="behaviour-field">
-                                <RadzenLabel Component="tp-colab-iters" Text="Iterations" />
-                                <RadzenNumeric TValue="int" Name="tp-colab-iters" @bind-Value="_colabIters" Min="10m" Max="5000m" Step="25" class="global-num" />
-                            </div>
-                            <div class="behaviour-field">
-                                <RadzenLabel Component="tp-colab-envs" Text="Parallel worlds" />
-                                <RadzenNumeric TValue="int" Name="tp-colab-envs" @bind-Value="_colabEnvs" Min="256m" Max="16384m" Step="256" class="global-num" />
-                            </div>
-                        </div>
-                        <div class="behaviour-row">
-                            <div class="behaviour-field">
-                                <RadzenLabel Component="tp-colab-drive" Text="Google Drive output folder" />
-                                <RadzenTextBox Name="tp-colab-drive" @bind-Value="_colabDriveDir" class="global-search" />
-                            </div>
-                            <div class="behaviour-field">
-                                <RadzenLabel Component="tp-colab-resume" Text="Auto-resume" />
-                                <div class="brains-row">
-                                    <RadzenCheckBox TValue="bool" Name="tp-colab-resume" @bind-Value="_colabAutoResume" AriaLabel="Auto-resume from Google Drive checkpoint" />
-                                    <span class="global-note">Resume <span class="global-mono">checkpoint.pt</span> if Colab disconnects</span>
-                                </div>
-                            </div>
-                        </div>
-                        <p class="global-note">
-                            Schedule: <strong>@SpeedFormat.Steps(colabSteps) steps</strong>
-                            (@_colabIters iters × @_colabEnvs envs × @ColabTrainingConfig.DefaultStepsPerEnv steps ·
-                            @(colabSteps >= 10_000_000 ? "meets release tier ≥ 10M" : "below release tier 10M")).
-                        </p>
-                        <div class="behaviour-actions">
-                            <a class="po-link-btn" href="@ColabTrainingConfig.NotebookUrl" target="_blank" rel="noopener noreferrer">Open in Google Colab ↗</a>
-                            <RadzenButton Text="@(_copiedColab ? "Copied Cell 1 config" : "Copy Cell 1 config")" Icon="content_copy" ButtonStyle="ButtonStyle.Secondary" Click="CopyColabConfigAsync" />
-                        </div>
-                        <pre class="global-code" tabindex="0"><code>@ColabParamSnippet</code></pre>
-                        <p class="global-note">
-                            After Google Drive syncs the finished run locally, publish it to the shared brain store:
-                            <code>@ColabTrainingConfig.BuildPublishCommand(ColabRunName)</code>
-                        </p>
-                    </div>
-                }
-                else
-                {
-                    @if (SpeedRows.Count > 0)
-                    {
-                        <div class="training-speed" aria-label="Measured training speed">
-                            <span class="global-note">Measured speed so far (<a href="/global/rl?view=benchmarks">Benchmarks</a>), for this schedule's @SpeedFormat.Steps(ScheduleSteps) steps:</span>
-                            <ul>
-                                @foreach (var (label, place, target) in SpeedRows)
-                                {
-                                    var hours = ScheduleSteps / place.MedianStepsPerS / 3600;
-                                    <li class="@(target == _request.Target ? "is-chosen" : null)">
-                                        <strong>@label</strong>
-                                        <span class="global-note">@place.Name</span>
-                                        · @SpeedFormat.Rate(place.MedianStepsPerS)
-                                        · takes ≈ @SpeedFormat.Duration(hours)
-                                        · @(place.UsdPer10M is { } usd && usd > 0 ? $"≈ ${usd * ScheduleSteps / 1e7:0.00}" : "free")
-                                    </li>
-                                }
-                            </ul>
-                            @if (_request.Target == TrainingTargets.Cloud && CloudPlace is { MedianStepsPerS: > 0 } cloud)
+                    <div class="training-speed" aria-label="Measured training speed">
+                        <span class="global-note">Measured speed so far (<a href="/global/rl?view=benchmarks">Benchmarks</a>), for this schedule's @SpeedFormat.Steps(ScheduleSteps) steps:</span>
+                        <ul>
+                            @foreach (var (label, place, target) in SpeedRows)
                             {
-                                var need = ScheduleSteps / cloud.MedianStepsPerS / 3600;
-                                <span class="global-note">
-                                    @if (_request.Hours >= need)
-                                    {
-                                        <span>Your @(_request.Hours.ToString("0.##")) h budget covers the whole schedule (≈ @SpeedFormat.Duration(need)); the VM stops when training ends.</span>
-                                    }
-                                    else
-                                    {
-                                        <span>Your @(_request.Hours.ToString("0.##")) h budget covers ≈ @SpeedFormat.Steps((long)(_request.Hours * 3600 * cloud.MedianStepsPerS)) of the @SpeedFormat.Steps(ScheduleSteps) steps; Continue picks up the rest.</span>
-                                    }
-                                </span>
+                                var hours = ScheduleSteps / place.MedianStepsPerS / 3600;
+                                <li class="@(target == _request.Target ? "is-chosen" : null)">
+                                    <strong>@label</strong>
+                                    <span class="global-note">@place.Name</span>
+                                    · @SpeedFormat.Rate(place.MedianStepsPerS)
+                                    · takes ≈ @SpeedFormat.Duration(hours)
+                                    · @(place.UsdPer10M is { } usd && usd > 0 ? $"≈ ${usd * ScheduleSteps / 1e7:0.00}" : "free")
+                                </li>
                             }
-                        </div>
-                    }
-                    <div class="behaviour-field">
-                        <label class="tp-quick">
-                            <RadzenCheckBox TValue="bool" @bind-Value="_request.Quick" AriaLabel="Quick test" />
-                            <span><strong>Quick test</strong> (about 3 minutes, to see a first result)</span>
-                        </label>
-                    </div>
-                    <p class="global-note">
-                        The UNITE reference trainer: @(_request.Quick ? TrainingSchedule.QuickSummary : TrainingSchedule.Summary), the real-Earth envelope, then the 10-environment check.
-                        @if (_request.Quick && _request.Target == TrainingTargets.Cloud)
+                        </ul>
+                        @if (_request.Target == TrainingTargets.Cloud && CloudPlace is { MedianStepsPerS: > 0 } cloud)
                         {
-                            <text> In the cloud the VM also needs a few minutes to start and install before training.</text>
+                            var need = ScheduleSteps / cloud.MedianStepsPerS / 3600;
+                            <span class="global-note">
+                                @if (_request.Hours >= need)
+                                {
+                                    <span>Your @(_request.Hours.ToString("0.##")) h budget covers the whole schedule (≈ @SpeedFormat.Duration(need)); the VM stops when training ends.</span>
+                                }
+                                else
+                                {
+                                    <span>Your @(_request.Hours.ToString("0.##")) h budget covers ≈ @SpeedFormat.Steps((long)(_request.Hours * 3600 * cloud.MedianStepsPerS)) of the @SpeedFormat.Steps(ScheduleSteps) steps; Continue picks up the rest.</span>
+                                }
+                            </span>
                         }
-                    </p>
-                    <div class="behaviour-actions">
-                        <RadzenButton Text="Start fresh" Click="@(() => TrainAsync(continueRun: false, dry: false))" Disabled="@_busy" IsBusy="@_busy" />
-                        @if (resume is not null && resume.Target == _request.Target)
-                        {
-                            <RadzenButton Text="@($"Continue {resume.RunId}")" ButtonStyle="ButtonStyle.Secondary"
-                                          Click="@(() => TrainAsync(continueRun: true, dry: false))" Disabled="@_busy" />
-                        }
-                        <RadzenButton Text="Preview" Icon="visibility" ButtonStyle="ButtonStyle.Light"
-                                      Click="@(() => TrainAsync(continueRun: resume is not null && resume.Target == _request.Target, dry: true))" Disabled="@_busy" />
                     </div>
                 }
+                <div class="behaviour-field">
+                    <label class="tp-quick">
+                        <RadzenCheckBox TValue="bool" @bind-Value="_request.Quick" AriaLabel="Quick test" />
+                        <span><strong>Quick test</strong> (about 3 minutes, to see a first result)</span>
+                    </label>
+                </div>
+                <p class="global-note">
+                    The UNITE reference trainer: @ScheduleText, the real-Earth envelope, then the 10-environment check.
+                    @if (_request.Quick && _request.Target == TrainingTargets.Cloud)
+                    {
+                        <text> In the cloud the VM also needs a few minutes to start and install before training.</text>
+                    }
+                </p>
+                <div class="behaviour-actions">
+                    <RadzenButton Text="Start fresh" Click="@(() => TrainAsync(continueRun: false, dry: false))" Disabled="@_busy" IsBusy="@_busy" />
+                    @if (resume is not null && resume.Target == _request.Target)
+                    {
+                        <RadzenButton Text="@($"Continue {resume.RunId}")" ButtonStyle="ButtonStyle.Secondary"
+                                      Click="@(() => TrainAsync(continueRun: true, dry: false))" Disabled="@_busy" />
+                    }
+                    <RadzenButton Text="Preview" Icon="visibility" ButtonStyle="ButtonStyle.Light"
+                                  Click="@(() => TrainAsync(continueRun: resume is not null && resume.Target == _request.Target, dry: true))" Disabled="@_busy" />
+                </div>
             </section>
         }
 
@@ -436,8 +386,15 @@ else if (_detail is { } d)
 
     private static long ScheduleSteps => (long)TrainingSchedule.Iterations * TrainingSchedule.NumEnvs * TrainingSchedule.StepsPerEnv;
 
+    /// <summary>True when Start would train on the laptop GPU (the server decides per behaviour: GPU present, skill supported).</summary>
+    private bool OnGpu => _request.Target == TrainingTargets.Laptop && _detail is { LaptopGpu: true };
+
+    private string ScheduleText => OnGpu
+        ? (_request.Quick ? TrainingSchedule.GpuQuickSummary : TrainingSchedule.GpuSummary)
+        : (_request.Quick ? TrainingSchedule.QuickSummary : TrainingSchedule.Summary);
+
     /// <summary>The fastest measured place of each kind (Training speed): the cloud CPU VM, a laptop/PC on CPU (what
-    /// "This laptop" runs here) and the GPU (MuJoCo Warp, command line only so far).</summary>
+    /// "This laptop" runs here) and the GPU (MuJoCo Warp: what "This laptop" uses when it has an NVIDIA GPU and the skill runs there).</summary>
     private GlobalSpeedPlaceDto? CloudPlace => Best(p => p.Kind == "cloud" && p.Backend == "cpu");
 
     private List<(string Label, GlobalSpeedPlaceDto Place, string? Target)> SpeedRows
@@ -446,27 +403,15 @@ else if (_detail is { } d)
         {
             var rows = new List<(string, GlobalSpeedPlaceDto, string?)>();
             if (CloudPlace is { } cloud) rows.Add(("Google Cloud", cloud, TrainingTargets.Cloud));
-            if (Best(p => p.Kind is "laptop" or "pc" && p.Backend == "cpu") is { } laptop) rows.Add(("Laptop CPU", laptop, TrainingTargets.Laptop));
-            if (Best(p => p.Backend == "warp") is { } gpu) rows.Add(("Laptop GPU (command line only)", gpu, null));
+            var laptopGpu = _detail is { LaptopGpu: true };
+            if (Best(p => p.Kind is "laptop" or "pc" && p.Backend == "cpu") is { } laptop) rows.Add(("Laptop CPU", laptop, laptopGpu ? null : TrainingTargets.Laptop));
+            if (Best(p => p.Backend == "warp") is { } gpu) rows.Add(("Laptop GPU", gpu, laptopGpu ? TrainingTargets.Laptop : null));
             return rows;
         }
     }
 
     private GlobalSpeedPlaceDto? Best(Func<GlobalSpeedPlaceDto, bool> match) =>
         _speed?.Places.Where(p => p.MedianStepsPerS > 0 && match(p)).MaxBy(p => p.MedianStepsPerS);
-    private bool _loading = true;
-    private bool _busy;
-    private string? _error;
-    private string? _output;
-
-    // Google Colab (GPU) options
-    private string _colabGpu = ColabTrainingConfig.GpuL4;
-    private int _colabIters = ColabTrainingConfig.DefaultIters;
-    private int _colabEnvs = ColabTrainingConfig.DefaultNumEnvsL4;
-    private string _colabDriveDir = ColabTrainingConfig.DefaultDriveDir;
-    private bool _colabAutoResume = true;
-    private bool _copiedColab;
-
     // Live Google Cloud / active-run progress polling while a session is running
     private readonly CancellationTokenSource _dispose = new();
     private Task? _livePoll;
@@ -474,38 +419,10 @@ else if (_detail is { } d)
     private TrainingRunStatusDto? _liveVm;
     private string? _liveCloudMessage;
 
-    private string ColabRunName => ColabTrainingConfig.DefaultRunName(BehaviourId);
-
-    private string ColabParamSnippet => ColabTrainingConfig.BuildParamCell(
-        Model ?? GlobalBrainStore.DefaultCreature,
-        _detail?.Behaviour.Skill ?? "stand",
-        ColabRunName,
-        _colabIters,
-        _colabEnvs,
-        ColabTrainingConfig.DefaultStepsPerEnv,
-        ColabTrainingConfig.DefaultCkptEvery,
-        _colabDriveDir,
-        _colabAutoResume);
-
-    private void OnColabGpuChanged(string gpu)
-    {
-        _colabGpu = gpu;
-        _colabEnvs = ColabTrainingConfig.RecommendedEnvs(gpu);
-        _copiedColab = false;
-    }
-
-    private async Task CopyColabConfigAsync()
-    {
-        try
-        {
-            await Js.InvokeVoidAsync("navigator.clipboard.writeText", ColabParamSnippet);
-            _copiedColab = true;
-        }
-        catch (Exception)
-        {
-            _copiedColab = false;
-        }
-    }
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private string? _output;
 
     protected override async Task OnParametersSetAsync() => await LoadAsync();
 

@@ -3,6 +3,7 @@
 @rendermode WasmRenderModes.Interactive
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
+@inject NavigationManager Nav
 
 @* Step 3 · Start training (owner, 2026-12-01): BehaviourTrainingPanel for the behaviour picked on Step 2 (?behaviour=),
    on the page rather than in a drawer: start fresh, continue, stop, preview and Export now, on Google Cloud or the
@@ -71,7 +72,11 @@
         _behaviour = null;
         if (string.IsNullOrEmpty(BehaviourQuery))
         {
+            // Step 3 needs Step 1 and Step 2 picked (owner, 2026-12-02): send a bare visit back to the missing step.
             _loading = false;
+            Nav.NavigateTo(string.IsNullOrEmpty(ModelQuery)
+                ? UniteStepper.ModelPath
+                : UniteStepper.Href(UniteStepper.BehaviourPath, ModelQuery, null), replace: true);
             return;
         }
 

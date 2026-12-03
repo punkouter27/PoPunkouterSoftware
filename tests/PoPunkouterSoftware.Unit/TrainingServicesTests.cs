@@ -308,6 +308,15 @@ public sealed class TrainingServicesTests
         // A Windows ARM laptop: torch has no win_arm64 wheels, so the x64 Python runs under emulation.
         BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_c", null, python: BehaviourTrainingPlan.WindowsArm64Python)
             .Should().StartWith("uv run --no-project --python cpython-3.12-windows-x86_64-none --with mujoco==4.1.0");
+
+        // The laptop GPU (MuJoCo Warp): CUDA torch from the cu130 index, 102 × 4096 × 24 ≥ 10M steps, no CPU workers.
+        var gpu = BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_g", null, gpu: true);
+        gpu.Should().Contain("--with mujoco-warp==4.1.0").And.Contain("torch==2.14.1+cu130").And.Contain("download.pytorch.org/whl/cu130")
+            .And.Contain("--backend warp").And.Contain("--iters 102 --num-envs 4096 --steps 24").And.NotContain("--cpu");
+        ((long)TrainingSchedule.GpuIterations * TrainingSchedule.GpuNumEnvs * TrainingSchedule.GpuStepsPerEnv).Should().BeGreaterThanOrEqualTo(10_000_000);
+        BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_g", null, quick: true, gpu: true).Should().Contain("--iters 25 ");
+        TrainingSchedule.GpuSupports("hold_centre").Should().BeFalse();
+        TrainingSchedule.GpuSupports("stand").Should().BeTrue();
     }
 
     // When Start and Continue are allowed, and which session Continue resumes.
@@ -330,19 +339,7 @@ public sealed class TrainingServicesTests
 
         BehaviourTrainingPlan.StartProblem(walk, [], cloud).Should().BeNull();
         BehaviourTrainingPlan.StartProblem(walk, [], cont).Should().Contain("no stopped Google Cloud session");
-        BehaviourTrainingPlan.StartProblem(walk, [], new BehaviourTrainRequest { Target = TrainingTargets.Colab }).Should().Contain("Colab notebook");
-        TrainingTargets.Label(TrainingTargets.Colab).Should().Be("Google Colab (GPU)");
-        ColabTrainingConfig.RecommendedEnvs(ColabTrainingConfig.GpuL4).Should().Be(4096);
-        ColabTrainingConfig.RecommendedEnvs(ColabTrainingConfig.GpuA100).Should().Be(8192);
-        ColabTrainingConfig.TotalSteps(400, 4096, 24).Should().Be(39_321_600);
-        ColabTrainingConfig.BuildParamCell("unitree_r1_a5", "walk", "r1_walk_colab")
-            .Should().Contain("CREATURE = \"unitree_r1_a5\"")
-            .And.Contain("SKILL = \"walk\"")
-            .And.Contain("AUTO_RESUME = True");
-        ColabTrainingConfig.BuildPublishCommand("r1_walk_colab").Should().Contain("brains.py publish");
-        var notebookText = File.ReadAllText(RepoFile("docs", "unite", "tools", "unite_colab_train.ipynb"));
-        using (JsonDocument.Parse(notebookText)) { }
-        notebookText.Should().Contain("mujoco==4.1.0").And.Contain("mujoco-warp==4.1.0").And.Contain("unite_train.py");
+        BehaviourTrainingPlan.StartProblem(walk, [], new BehaviourTrainRequest { Target = "colab" }).Should().Contain("Unknown");
         BehaviourTrainingPlan.StartProblem(walk, [], new BehaviourTrainRequest { Target = "mars" }).Should().Contain("Unknown");
         BehaviourTrainingPlan.StartProblem(walk with { Retired = true }, [], cloud).Should().Contain("retired");
         BehaviourTrainingPlan.StartProblem(walk with { Status = BehaviourStatuses.Complete, LatestVersion = 2 }, [], cloud)

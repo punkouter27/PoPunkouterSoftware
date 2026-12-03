@@ -127,6 +127,7 @@ internal static class GlobalBehaviourEndpoints
                     Versions = await store.ListVersionsAsync(id, ct) ?? [],
                     CanComplete = publisher.IsAvailable,
                     LaptopAvailable = laptop.IsAvailable,
+                    LaptopGpu = laptop.UsesGpu(record.Skill),
                     CloudMode = cloud.Mode,
                     StartProblem = BehaviourTrainingPlan.StartProblem(record, sessions, new BehaviourTrainRequest()),
                     ContinueRunId = resume?.RunId,

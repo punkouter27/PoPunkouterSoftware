@@ -21,6 +21,35 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
     /// <summary>The files a live run keeps touching: the log every iteration, the checkpoint every 25.</summary>
     private static readonly string[] ActivityFiles = ["train_log.csv", "checkpoint.pt"];
 
+    private readonly Lazy<bool> _gpu = new(DetectNvidiaGpu);
+
+    /// <summary>True when this PC has an NVIDIA GPU (nvidia-smi lists one): the trainer's MuJoCo Warp backend can run.</summary>
+    public bool HasGpu => IsAvailable && _gpu.Value;
+
+    /// <summary>Whether a fresh laptop run of <paramref name="skill"/> trains on the GPU.</summary>
+    public bool UsesGpu(string? skill) => HasGpu && TrainingSchedule.GpuSupports(skill);
+
+    private static bool DetectNvidiaGpu()
+    {
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo("nvidia-smi", "-L") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true });
+            if (p is null) return false;
+            var output = p.StandardOutput.ReadToEnd();
+            p.WaitForExit(5000);
+            return p.ExitCode == 0 && output.Contains("GPU", StringComparison.Ordinal);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>A continued run keeps its backend: a GPU checkpoint continues on the GPU, a CPU one on the CPU.</summary>
+    private bool WasGpuRun(string runId) =>
+        File.Exists(Path.Combine(RunFolder(runId), "launch.txt"))
+        && File.ReadAllText(Path.Combine(RunFolder(runId), "launch.txt")).Contains("--backend warp", StringComparison.Ordinal);
+
     private string? TrainerDir => local.RepoRoot is { } root ? Path.Combine(root, "docs", "unite", "tools") : null;
 
     /// <summary>True only when this app runs on the laptop with the repo's trainer beside it.</summary>
@@ -36,7 +65,8 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             return new TrainActionResponse { Ok = false, Mode = "laptop", Output = "Laptop training works only when this app runs on the laptop (http://localhost:8000)." };
 
         var checkpoint = continueFrom is null ? null : $"../behaviour_runs/{continueFrom.RunId}/checkpoint.pt";
-        var command = BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint, improveFrom, BehaviourTrainingPlan.LaptopPython(), quick);
+        var command = BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint, improveFrom, BehaviourTrainingPlan.LaptopPython(), quick,
+            gpu: continueFrom is not null ? WasGpuRun(continueFrom.RunId) : UsesGpu(behaviour.Skill));
         if (dry)
         {
             return new TrainActionResponse

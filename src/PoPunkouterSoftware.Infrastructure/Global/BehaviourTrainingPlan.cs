@@ -20,6 +20,11 @@ public static class BehaviourTrainingPlan
     /// <summary>Pins shared with <c>unite_r1_stand_release</c> in cloud_jobs.json; mujoco 4.1.0 is the UNITE v3 contract's version.</summary>
     public const string Packages = "mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1";
 
+    /// <summary>The GPU stack (unite_train.py docstring): MuJoCo Warp plus CUDA torch from the PyTorch cu130 index.</summary>
+    public const string GpuPackages = "mujoco==4.1.0 mujoco-warp==4.1.0 warp-lang==1.19.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1+cu130";
+
+    public const string GpuIndex = "--extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match";
+
     public const string TrainerDir = "docs/unite/tools";
 
     /// <summary>Cloud runs write here (synced to the bucket); git-ignored.</summary>
@@ -36,9 +41,14 @@ public static class BehaviourTrainingPlan
         $"{behaviourId}_{now.UtcDateTime.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture)}";
 
     /// <summary>The trainer's arguments after <c>unite_train.py</c>, the same on both targets.</summary>
-    public static string TrainerArgs(UniteBehaviourRecord b, string outDir, string? continueFrom, string? improveFrom = null, bool quick = false) =>
-        $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters {(quick ? TrainingSchedule.QuickIterations : Iterations)} --num-envs {NumEnvs} --steps {StepsPerEnv} " +
-        $"--cpu --workers {Workers} --out {outDir}"
+    public static string TrainerArgs(UniteBehaviourRecord b, string outDir, string? continueFrom, string? improveFrom = null, bool quick = false,
+        bool gpu = false) =>
+        (gpu
+            ? $"--backend warp --creature {b.Creature} --skill {b.Skill} --app UNITE " +
+              $"--iters {(quick ? TrainingSchedule.GpuQuickIterations : TrainingSchedule.GpuIterations)} " +
+              $"--num-envs {TrainingSchedule.GpuNumEnvs} --steps {TrainingSchedule.GpuStepsPerEnv} --out {outDir}"
+            : $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters {(quick ? TrainingSchedule.QuickIterations : Iterations)} --num-envs {NumEnvs} --steps {StepsPerEnv} " +
+              $"--cpu --workers {Workers} --out {outDir}")
         + (continueFrom is not null ? $" --continue-from {continueFrom}" : improveFrom is not null ? $" --resume-from {improveFrom}" : "");
 
     /// <summary>Where a version's final checkpoint (<c>latest.pt</c>) is: in the bucket for a cloud run, the run folder on the laptop.</summary>
@@ -98,13 +108,13 @@ public static class BehaviourTrainingPlan
 
     /// <summary>The PowerShell line the laptop window runs from <see cref="TrainerDir"/> (uv brings the pinned packages).</summary>
     public static string LaptopCommand(UniteBehaviourRecord b, string runId, string? continueCheckpointPath, string? improveCheckpointPath = null,
-        string python = DefaultPython, bool quick = false)
+        string python = DefaultPython, bool quick = false, bool gpu = false)
     {
-        var with = string.Join(' ', Packages.Split(' ').Select(p => $"--with {p}"));
+        var with = string.Join(' ', (gpu ? GpuPackages : Packages).Split(' ').Select(p => $"--with {p}")) + (gpu ? $" {GpuIndex}" : "");
         var resume = continueCheckpointPath is null ? null : Quote(continueCheckpointPath);
         var improve = improveCheckpointPath is null ? null : Quote(improveCheckpointPath);
         return $"uv run --no-project --python {python} {with} python -u unite_train.py " +
-               TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve, quick);
+               TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve, quick, gpu);
     }
 
     /// <summary>Written to a laptop run folder when Export now starts; its presence marks the folder as exporting.</summary>
@@ -156,8 +166,6 @@ public static class BehaviourTrainingPlan
             return $"{b.Title} is Complete (v{b.LatestVersion}). Improve it to train a new version.";
         if (!TrainingTargets.IsKnown(request.Target))
             return $"Unknown training target '{request.Target}'.";
-        if (request.Target == TrainingTargets.Colab)
-            return "Google Colab (GPU) runs in your browser via the UNITE Colab notebook.";
         if (sessions.FirstOrDefault(s => s.State == SessionStates.Running) is { } running)
             return $"{b.Title} is already training ({running.RunId}, {TrainingTargets.Label(running.Target)}). Stop it first.";
         if (request.Continue && ContinueSource(sessions, request.Target) is null)

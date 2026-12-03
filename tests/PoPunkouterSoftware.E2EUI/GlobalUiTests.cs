@@ -110,11 +110,11 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global/disk']")).ToHaveAttributeAsync("aria-current", "page");
         await Assertions.Expect(page.Locator("nav.global-extras a.global-extra.is-active")).ToHaveTextAsync("More");
 
-        // Each step is one page with a short "Step N" heading and no views row; opened without its picks, Start training
-        // points back to Step 2 instead of failing.
+        // Each step is one page with a short "Step N" heading and no views row. Pick behaviour needs a model and Start
+        // training a model and a behaviour, so with no picks both are locked in the stepper and a bare visit goes back.
         foreach (var (step, heading) in new[]
                  {
-                     ("Pick model", "Step 1 · Pick model"), ("Pick behaviour", "Step 2 · Pick behaviour"), ("Start training", "Step 3 · Start training"),
+                     ("Pick model", "Step 1 · Pick model"),
                      ("Training status", "Step 4 · Training status"), ("View in 3D", "Step 5 · View in 3D"), ("Export to repos", "Step 6 · Export to repos"),
                  })
         {
@@ -126,8 +126,11 @@ public class GlobalUiTests : IAsyncLifetime
             await Assertions.Expect(page.Locator(".loading-skeleton")).ToHaveCountAsync(0, new() { Timeout = 40_000 });
             await CaptureAsync(page, $"global-step-{step.Replace(' ', '-').ToLowerInvariant()}.png");
         }
+        await Assertions.Expect(page.Locator("nav.global-steps span.global-step.is-locked")).ToHaveCountAsync(2);
         await page.GotoAsync($"{BaseUrl}/global/start", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page.Locator(".global-step-prompt a[href='/global/behaviours']")).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/global/discover$"), new() { Timeout = 40_000 });
+        await page.GotoAsync($"{BaseUrl}/global/start?model=g1", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/behaviours\?model=g1$"), new() { Timeout = 40_000 });
 
         // The picks ride in the URL: every step link keeps ?model= and ?behaviour=.
         await page.GotoAsync($"{BaseUrl}/global/training?model=g1&behaviour=g1_walk", new() { WaitUntil = WaitUntilState.NetworkIdle });

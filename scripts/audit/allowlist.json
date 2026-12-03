@@ -12,7 +12,6 @@
     "docs/unite/creatures/go2",
     "docs/unite/tools/pyproject.toml",
     "docs/unite/tools/uv.lock",
-    "docs/unite/tools/unite_colab_train.ipynb",
     "docs/unite/brains.json",
     "docs/unite/RULES.md",
     "docs/unite/training-envelope.json",

@@ -1,23 +1,19 @@
 namespace PoPunkouterSoftware.Shared;
 
-/// <summary>Where a behaviour trains (owner's decision D1: cloud, Colab GPU, or laptop).</summary>
+/// <summary>Where a behaviour trains (owner, 2026-12-02: Google Cloud or this laptop; Colab removed to keep training simple).</summary>
 public static class TrainingTargets
 {
     /// <summary>A Google Cloud Spot CPU VM, started from Azure or localhost.</summary>
     public const string Cloud = "cloud";
 
-    /// <summary>Google Colab GPU runtime (L4 / A100 via monthly Colab Compute Units) running MuJoCo Warp.</summary>
-    public const string Colab = "colab";
-
     /// <summary>The owner's laptop, only when the app itself runs on it (localhost, Development).</summary>
     public const string Laptop = "laptop";
 
-    public static bool IsKnown(string? target) => target is Cloud or Colab or Laptop;
+    public static bool IsKnown(string? target) => target is Cloud or Laptop;
 
     public static string Label(string? target) => target switch
     {
         Laptop => "Laptop",
-        Colab => "Google Colab (GPU)",
         _ => "Google Cloud",
     };
 }
@@ -33,6 +29,21 @@ public static class TrainingSchedule
 
     /// <summary>Quick test (owner, 2026-12-02: "training that takes no longer than 3 minutes"): ~0.5M steps, dev tier.</summary>
     public const int QuickIterations = 200;
+
+    /// <summary>
+    /// The same ≥ 10M steps on the laptop GPU (MuJoCo Warp, unite_train.py --backend warp: 4096 worlds × 24 steps =
+    /// 98,304 steps per iteration): 102 iterations = 10.03M, about 5 minutes on the RTX 5070 Ti (owner, 2026-12-02).
+    /// </summary>
+    public const int GpuIterations = 102;
+    public const int GpuQuickIterations = 25;
+    public const int GpuNumEnvs = 4096;
+    public const int GpuStepsPerEnv = 24;
+
+    public const string GpuSummary = "102 iterations × 4096 worlds × 24 steps = 10.0M steps on the laptop GPU (release tier)";
+    public const string GpuQuickSummary = "25 iterations × 4096 worlds × 24 steps = 2.5M steps on the laptop GPU (quick test, dev tier: under a minute of training)";
+
+    /// <summary>Skills the GPU trainer cannot run yet (unite_train.py: hold_centre's centre-hold term is CPU only).</summary>
+    public static bool GpuSupports(string? skill) => skill != "hold_centre";
 
     public const string QuickSummary = "200 iterations × 40 envs × 64 steps = 0.5M steps (quick test, dev tier: about 2 min of training)";
 }
@@ -122,6 +133,9 @@ public sealed class UniteBehaviourDetailDto
 
     /// <summary>True when this app runs on the laptop and can start the trainer there.</summary>
     public bool LaptopAvailable { get; set; }
+
+    /// <summary>True when "This laptop" trains on its NVIDIA GPU for this behaviour (a GPU is present and the skill runs there).</summary>
+    public bool LaptopGpu { get; set; }
 
     /// <summary>How cloud training would run from this host: gcp-api, gcloud-login or unconfigured.</summary>
     public string CloudMode { get; set; } = "unconfigured";

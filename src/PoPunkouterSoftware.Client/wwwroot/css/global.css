@@ -649,6 +649,9 @@ a.global-card h3 { color: var(--po-accent); }
 
 /* Step 4 · Training status: a run with a brain opens it in the 3D viewer on click (GlobalTrainingProgress). */
 .training-progress-grid .training-row-watchable { cursor: pointer; }
+.training-progress-grid .tp-main { font-weight: 700; font-size: 1rem; }
+.training-progress-grid .tp-result { margin-left: .4rem; color: var(--po-text-muted, #555); }
+.training-progress-grid td.tp-detail, .training-progress-grid th.tp-detail { color: var(--po-text-muted, #666); font-size: .85rem; }
 .training-progress-grid .training-row-watchable:hover td { background: var(--po-accent-soft); }
 
 /* Step 1 · Add a model (ModelImportPanel) */

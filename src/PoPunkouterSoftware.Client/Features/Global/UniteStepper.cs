@@ -35,6 +35,19 @@ public static class UniteStepper
     /// </summary>
     public static bool NeedsModel(Step step) => step.Path == BehaviourPath;
 
+    /// <summary>
+    /// Step 3 trains one behaviour of one model (owner, 2026-12-02: "do not allow user to navigate to step 3 unless they
+    /// selected from step 1 and 2"): the stepper locks it until both are picked, and the page sends a bare visit back.
+    /// </summary>
+    public static bool NeedsBehaviour(Step step) => step.Path == StartPath;
+
+    /// <summary>Why <paramref name="step"/> is locked for these picks, or null when it opens.</summary>
+    public static string? LockReason(Step step, string? model, string? behaviour) =>
+        NeedsModel(step) && string.IsNullOrEmpty(model) ? "Pick a model on Step 1 first"
+        : NeedsBehaviour(step) && string.IsNullOrEmpty(model) ? "Pick a model on Step 1 and a behaviour on Step 2 first"
+        : NeedsBehaviour(step) && string.IsNullOrEmpty(behaviour) ? "Pick a behaviour on Step 2 first"
+        : null;
+
     /// <summary><paramref name="path"/> with the picks that are set, e.g. <c>/global/start?model=g1&amp;behaviour=g1_walk</c>.</summary>
     public static string Href(string path, string? model, string? behaviour)
     {
