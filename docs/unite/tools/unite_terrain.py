@@ -271,7 +271,8 @@ def save_web(folder: Path, top_m: float) -> None:
     name = f"terrain-v{VERSION}.bin"
     (folder / name).write_bytes(data.tobytes())
     meta = {"name": NAME, "version": VERSION, "seed": SEED, "file": name, "n": int(hm.shape[0]),
-            "half_size_m": HALF_SIZE_M, "cell_m": CELL_M, "base_m": BASE_M, "top_m": float(top_m), "shift_max_m": SHIFT_MAX_M, "off_z_m": OFF_Z_M,
+            "half_size_m": HALF_SIZE_M, "cell_m": CELL_M, "base_m": BASE_M, "top_m": float(top_m),
+            "shift_max_m": SHIFT_MAX_M, "off_z_m": OFF_Z_M,
             "group": GROUP, "rgba": list(RGBA)}
     (folder / "terrain.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {folder / name} ({data.nbytes / 1e6:.1f} MB) and terrain.json")
