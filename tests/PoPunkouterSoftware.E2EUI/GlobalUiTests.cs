@@ -141,9 +141,10 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(steps.Filter(new() { HasText = "Start training" }))
             .ToHaveAttributeAsync("href", "/global/start?model=g1&behaviour=g1_walk", new() { Timeout = 40_000 });
 
-        // The 3D viewer belongs to View finished behaviour; Brain store is one page whose old URLs open its views.
-        await page.GotoAsync($"{BaseUrl}/global/unite/live", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page.Locator("nav.global-steps a.global-step.is-active .global-step__label")).ToHaveTextAsync("View finished behaviour", new() { Timeout = 40_000 });
+        // The 3D player is part of Step 5 (one page): the old viewer URL is Step 5, and without a run picked it goes to Step 4.
+        await page.GotoAsync($"{BaseUrl}/global/unite/live?model=g1", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/training\?model=g1$"), new() { Timeout = 40_000 });
+        // Brain store is one page whose old URLs open its views.
         await page.GotoAsync($"{BaseUrl}/global/unite/gallery", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global/brains']")).ToHaveAttributeAsync("aria-current", "page", new() { Timeout = 40_000 });
     }
@@ -192,17 +193,29 @@ public class GlobalUiTests : IAsyncLifetime
                         corners = new Dictionary<string, bool>(), checks = Array.Empty<object>(), contractMajor = 1, currentContractMajor = 2,
                     },
                 },
+                new
+                {
+                    behaviourId = "r1_walk", behaviourTitle = "Walk", creature = "unitree_r1_a5", skill = "walk", behaviourStatus = "complete",
+                    inStore = false, requirements = "Walk.", finishedAt = DateTimeOffset.UtcNow.AddHours(-9), canMarkComplete = true, curve = Array.Empty<double>(),
+                    result = new
+                    {
+                        policySha256 = new string('c', 64), runId = "r1_walk_old", target = "cloud", tier = "release", envSteps = 10_000_000,
+                        meetsContract = true, corners = new Dictionary<string, bool>(), checks = Array.Empty<object>(),
+                    },
+                },
             },
         });
         await page.RouteAsync("**/api/global/results", route => route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = body }));
         // Step 4: the Walk run finished with a brain, the Stand run's brain is built for an older UNITE major (it does not
-        // play), and a third run is still training; only Walk is a finished behaviour.
+        // play), and a third run is still training; only Walk is a finished behaviour, listed once: its newest run (r1_walk_a),
+        // not the older finished r1_walk_old (one row per behaviour).
         var progress = JsonSerializer.Serialize(new
         {
             generated = DateTimeOffset.UtcNow,
             runs = new object[]
             {
                 new { behaviourId = "r1_walk", behaviourTitle = "Walk", creature = "unitree_r1_a5", skill = "walk", runId = "r1_walk_a", target = "cloud", state = "finished", startedAt = DateTimeOffset.UtcNow.AddHours(-6), iterations = 500, percent = 100.0 },
+                new { behaviourId = "r1_walk", behaviourTitle = "Walk", creature = "unitree_r1_a5", skill = "walk", runId = "r1_walk_old", target = "cloud", state = "finished", startedAt = DateTimeOffset.UtcNow.AddHours(-12), iterations = 500, percent = 100.0 },
                 new { behaviourId = "r1_stand", behaviourTitle = "Stand", creature = "unitree_r1_a5", skill = "stand", runId = "r1_stand_b", target = "laptop", state = "finished", startedAt = DateTimeOffset.UtcNow.AddHours(-2), iterations = 500, percent = 100.0 },
                 new { behaviourId = "r1_stand", behaviourTitle = "Stand", creature = "unitree_r1_a5", skill = "stand", runId = "r1_stand_c", target = "laptop", state = "running", startedAt = DateTimeOffset.UtcNow.AddMinutes(-5), iterations = 500, percent = 10.0 },
             },
@@ -234,9 +247,11 @@ public class GlobalUiTests : IAsyncLifetime
         var version = items.Filter(new() { HasText = "Walk" });
         await Assertions.Expect(version.Locator("svg.results-curve")).ToHaveAttributeAsync("aria-label", new System.Text.RegularExpressions.Regex("from 10.0 to 812.4"));
         await Assertions.Expect(version.Locator(".results-facts")).ToContainTextAsync("2.5 h");
-        await Assertions.Expect(version.Locator(".corner-grid a")).ToHaveCountAsync(3);
-        await Assertions.Expect(version.GetByRole(AriaRole.Link, new() { Name = "Watch in 3D: r1_walk_v1" }))
-            .ToHaveAttributeAsync("href", $"/global/unite/live?model=unitree_r1_a5&behaviour=r1_walk&run=r1_walk_a&candidate={sha[..16]}");
+        // The 3D player opens on this page (Watch in 3D, or an environment): no separate viewer page, no picker.
+        await Assertions.Expect(version.Locator(".corner-grid button")).ToHaveCountAsync(3);
+        await Assertions.Expect(version.GetByRole(AriaRole.Button, new() { Name = "Watch in 3D: r1_walk_v1" }))
+            .ToHaveAttributeAsync("aria-expanded", "false");
+        await Assertions.Expect(page.Locator(".rz-dropdown")).ToHaveCountAsync(0);
         await Assertions.Expect(version.GetByRole(AriaRole.Link, new() { Name = "Export r1_walk_v1 to repos" }))
             .ToHaveAttributeAsync("href", "/global/export?model=unitree_r1_a5&behaviour=r1_walk");
         var resultsOverflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
@@ -250,7 +265,7 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(items.Filter(new() { HasText = "Stand" }).GetByRole(AriaRole.Button, new() { NameRegex = new("^Mark Stand ") })).ToBeVisibleAsync();
         // A brain built for an older UNITE major (R46) is marked and not offered to the 3D viewer, which would refuse it.
         await Assertions.Expect(items.Filter(new() { HasText = "Stand" })).ToContainTextAsync("Built for UNITE v1 — retrain to play");
-        await Assertions.Expect(items.Filter(new() { HasText = "Stand" }).GetByRole(AriaRole.Link, new() { NameRegex = new("^Watch in 3D") })).ToHaveCountAsync(0);
+        await Assertions.Expect(items.Filter(new() { HasText = "Stand" }).GetByRole(AriaRole.Button, new() { NameRegex = new("^Watch in 3D") })).ToHaveCountAsync(0);
 
         await page.GotoAsync($"{BaseUrl}/global/export", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Step 6 · Export to repos", new() { Timeout = 40_000 });

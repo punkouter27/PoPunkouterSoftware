@@ -1,12 +1,10 @@
 {
   "_comment": "Explicit allowlist protecting active UNITE v3 training runs, active creatures, canonical tools, dynamic web assets, and transitive NuGet security pins from automated cleanup/quarantine.",
   "protectedPaths": [
-    "docs/unite/behaviour_runs/worm4_crawl_v1",
-    "docs/unite/behaviour_runs/worm2_fix1",
+    "docs/unite/behaviour_runs/worm_crawl_v3",
     "scripts/global/.local/envs/robottrain",
     "docs/unite/creatures/unitree_r1_a5",
     "docs/unite/creatures/worm",
-    "docs/unite/creatures/worm3",
     "docs/unite/creatures/kim",
     "docs/unite/creatures/zombie",
     "docs/unite/creatures/go2",

@@ -241,7 +241,7 @@ else if (_detail is { } d)
                                 <SeverityBadge Tone="StatusTone.Good" Text="robot-ready" />
                             }
                             <span class="global-note">approved @GlobalFormat.Ago(v.ApprovedAt)@(v.ImprovedFrom is { } f ? $" · improved v{f}" : "")</span>
-                            <a class="po-link-btn small" href="@WatchUrlFor(v.PolicySha256, null)">Watch in 3D</a>
+                            <a class="po-link-btn small" href="@WatchUrlFor(v.RunId, v.PolicySha256, null)">Watch in 3D</a>
                         </div>
                         <div class="text"><strong>Approved against:</strong> @v.Requirements</div>
                     </li>
@@ -606,11 +606,14 @@ else if (_detail is { } d)
         }
     }
 
-    /// <summary>The live player on this result, optionally in one of the 10 environments.</summary>
-    private string WatchUrl(BehaviourCandidateDto c, string? corner) => WatchUrlFor(c.PolicySha256, corner);
+    /// <summary>
+    /// Step 5 for this result's run with its 3D player open, optionally in one of the 10 environments (Step 5 is the one
+    /// page that shows a finished behaviour in 3D, owner 2026-12-03).
+    /// </summary>
+    private string WatchUrl(BehaviourCandidateDto c, string? corner) => WatchUrlFor(c.RunId, c.PolicySha256, corner);
 
-    private string WatchUrlFor(string sha, string? corner) =>
-        $"/global/unite/live?behaviour={Uri.EscapeDataString(BehaviourId)}&candidate={sha[..16]}"
+    private string WatchUrlFor(string runId, string sha, string? corner) =>
+        UniteStepper.Href(UniteStepper.ViewPath, Model, BehaviourId, runId) + $"&candidate={sha[..16]}"
         + (corner is null ? "" : $"&corner={Uri.EscapeDataString(corner)}");
 
     private string? _confirmSha;

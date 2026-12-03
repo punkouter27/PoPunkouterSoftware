@@ -418,11 +418,13 @@ internal static class GlobalBehaviourEndpoints
         // Results (Step 5 · View finished behaviour; Step 6 · Export lists its Complete rows): every finished brain across the behaviours, newest first. Sessions are re-checked and finished
         // runs ingested as on the drawer's read, so a run that finished since shows up here without opening Train.
         app.MapGet("/api/global/results", async (UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
-                BehaviourPublisher publisher, BrainRepoExporter exporter, TimeProvider clock, IWebHostEnvironment env, CancellationToken ct) =>
+                BehaviourPublisher publisher, BrainRepoExporter exporter, TimeProvider clock, IWebHostEnvironment env,
+                GlobalDataStore data, CancellationToken ct) =>
             {
                 var dto = new BehaviourResultsDto
                 {
                     Generated = clock.GetUtcNow(),
+                    CurrentUniteVersion = data.LoadUnite().Contract.Label,
                     CanComplete = publisher.IsAvailable,
                     CanExport = exporter.IsAvailable,
                     Targets = [.. BrainExportTargets.All.Select(t => new BrainExportTargetDto { Repo = t.Repo, Folder = t.Folder })],

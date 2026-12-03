@@ -56,8 +56,8 @@ SKILL_TASKS = {
     "stand": {"kind": "balance", "vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0},
     "hold_centre": {"kind": "balance", "vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0},
     "walk": {"kind": "locomotion", "vx": [-0.4, 0.8], "vy": [-0.3, 0.3], "wz": [-0.5, 0.5], "still_prob": 0.0},
-    # Simple straight-ahead crawl (2026-12-02): slow enough for every worm (worm2's open-loop sine gait tops out at
-    # ~0.15 m/s) and no turning. The old 0.15-0.5 m/s +-0.4 rad/s range was beyond the small worms, so every brain
+    # Simple straight-ahead crawl (2026-12-02): slow enough for a worm (a 2-segment worm's open-loop sine gait tops out
+    # at ~0.15 m/s) and no turning. The old 0.15-0.5 m/s +-0.4 rad/s range was beyond the small worms, so every brain
     # learned to lie still.
     "crawl": {"kind": "locomotion", "vx": [0.08, 0.15], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 0.0},
     "footwork": {"kind": "footwork", "vx": [-0.3, 0.3], "vy": [-0.3, 0.3], "wz": [-0.6, 0.6], "still_prob": 0.25},

@@ -393,7 +393,7 @@ the last two `station_timeline.jsonl` entries (commits, brain hashes, disk, CI f
 counts), and readiness suggests a stage from the crawl unless `config/readiness.json` sets one.
 `docs/global-migration.md` is the full record, including what was retired.
 
-### UNITE gallery and live player (`/global/unite/gallery`, `/global/unite/live`)
+### UNITE gallery and live player (`/global/unite/gallery`, the player on Step 5 `/global/results?run=`)
 
 - **Gallery = baked.** `scripts/global/unite_gallery.py` (the `gallery` step) calls
   `docs/unite/tools/render_brain.py` per creature (turntable) and per brain (6 s on nominal Earth, plus a
@@ -466,7 +466,9 @@ Product: [docs/prd.md](prd.md). The contract checks, owner decisions and risks a
 - **Candidates** (slice 4): a Finished session becomes a row `cand-<policy_sha256>` holding a `BehaviourCandidateDto`.
   `CandidateEvaluator` reads the run's `policy.json` (exists only if `verify_policy.py --check --write --require-card`
   passed), `policy.training.json` and `eval.json` and sets U1–U9 (see the U1–U11 table below); U10/U11 are done by Mark Complete.
-- **Watch** (slice 5): `/global/unite/live?behaviour=&candidate=&corner=` plays a candidate. Its `.onnx` and sidecar come
+- **Watch** (slice 5): Step 5 (`/global/results?run=`) opens the 3D player (`UniteLivePlayer`) on the one brain picked on
+  Step 4, in calm or in one of the 10 environments; there is no model or brain picker (owner, 2026-12-03), and the old
+  viewer URL `/global/unite/live` is Step 5 itself. The player plays a candidate. Its `.onnx` and sidecar come
   from `/api/global/behaviours/{id}/candidates/{sha}/{onnx|sidecar}`, read from the run (bucket or laptop folder) and
   hash-checked like a store brain; the worker uses a brain's `onnxUrl`/`sidecarUrl` when set. No trainer trajectory,
   so no parity line for candidates. A laptop result can be watched only from the app on the laptop.

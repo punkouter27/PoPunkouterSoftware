@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T12:01:23+00:00",
+ "generated": "2026-12-03T15:25:52+00:00",
  "jobs": [
   {
    "id": "r1_stand_pipeline",
@@ -52,23 +52,6 @@
    "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
    "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature worm --skill crawl --app UNITE --iters 2500 --num-envs 64 --steps 64 --workers 8 --cpu --out ../cloud_runs/{run_id}/worm_crawl > ../cloud_runs/{run_id}/worm_crawl.log 2>&1",
    "hours": 4,
-   "timeout_grace_minutes": 30,
-   "self_limiting": true,
-   "artifacts": [
-    "docs/unite/cloud_runs"
-   ]
-  },
-  {
-   "id": "unite_worm2_crawl_cpu",
-   "label": "UNITE 2-segment worm crawl, 15-minute comparison run (CPU)",
-   "repo": "PoPunkouterSoftware",
-   "source": "PoPunkouterSoftware",
-   "extra_repos": [],
-   "device": "cpu",
-   "cwd": "docs/unite/tools",
-   "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
-   "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature worm2 --skill crawl --app UNITE --iters 250 --num-envs 64 --steps 64 --workers 4 --cpu --out ../cloud_runs/{run_id}/worm2_crawl > ../cloud_runs/{run_id}/worm2_crawl.log 2>&1",
-   "hours": 1,
    "timeout_grace_minutes": 30,
    "self_limiting": true,
    "artifacts": [

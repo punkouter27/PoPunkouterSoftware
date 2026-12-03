@@ -2,7 +2,7 @@
 // engine: MuJoCo 4.1.0 WASM + onnxruntime-web + unite-sim.js + the generated <creature>.gen.js runtime.
 //
 // Usage:
-//   node verify_run.mjs --creature worm3 --onnx path/to/policy.onnx --sidecar path/to/policy.json --ref path/to/ref.json [--tol 0.1]
+//   node verify_run.mjs --creature worm --onnx path/to/policy.onnx --sidecar path/to/policy.json --ref path/to/ref.json [--tol 0.1]
 
 import fs from "node:fs";
 import path from "node:path";

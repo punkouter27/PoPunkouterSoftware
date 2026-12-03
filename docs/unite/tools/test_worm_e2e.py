@@ -9,11 +9,11 @@
 #   "torch>=2.5.0",
 # ]
 # ///
-"""End-to-end UNITE v3 pipeline test on the 3-segment worm (`worm3`).
+"""End-to-end UNITE v3 pipeline test on the 5-segment worm (`worm`).
 
 Proves the entire UNITE v3 lifecycle start to finish in well under 3 minutes:
-  1. Contract, skin.glb, and golden observation verification (`worm3`)
-  2. Training with `unite_train.py --creature worm3 --skill crawl --smoke`
+  1. Contract, skin.glb, and golden observation verification (`worm`)
+  2. Training with `unite_train.py --creature worm --skill crawl --smoke`
   3. Exported ONNX (`policy.onnx`), sidecar (`policy.json`), training card, and 10-corner eval checks
   4. 3D viewer export: reference trajectory (`ref.json`), preview GIF (`preview.gif`), JS runtime, and
      headless MuJoCo 4.1.0 WASM + onnxruntime-web parity check (`scripts/unite-live/verify_run.mjs`)
@@ -36,8 +36,8 @@ import onnxruntime as ort
 TOOLS = Path(__file__).resolve().parent
 UNITE = TOOLS.parent
 REPO = UNITE.parents[1]
-CREATURE = "worm3"
-OUT_DIR = UNITE / "behaviour_runs" / "worm3_e2e"
+CREATURE = "worm"
+OUT_DIR = UNITE / "behaviour_runs" / "worm_e2e"
 BUDGET_S = 180.0
 
 
@@ -69,15 +69,15 @@ def main() -> int:
     assert c["roles"]["archetype"] == "worm", f"expected worm archetype, got {c['roles']}"
     assert c["observation"]["n_obs"] == 67 and c["action"]["n_action"] == 12
     assert c["locomotion"]["profile"] == "limbless_crawler"
-    timings.append(("skin check", run_step("1a. Check worm3 skin.glb", [py, str(TOOLS / "build_skin.py"), "--check", CREATURE])))  # noqa: E501
-    timings.append(("golden check", run_step("1b. Verify worm3 golden obs", [py, str(TOOLS / "role_obs.py"), "--verify", CREATURE])))  # noqa: E501
+    timings.append(("skin check", run_step("1a. Check worm skin.glb", [py, str(TOOLS / "build_skin.py"), "--check", CREATURE])))  # noqa: E501
+    timings.append(("golden check", run_step("1b. Verify worm golden obs", [py, str(TOOLS / "role_obs.py"), "--verify", CREATURE])))  # noqa: E501
 
-    # 2. Train worm3 and export ONNX + sidecar + card + 10-corner eval
+    # 2. Train worm and export ONNX + sidecar + card + 10-corner eval
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     timings.append((
         "train + export",
         run_step(
-            "2. Train worm3 (crawl, smoke) & export ONNX",
+            "2. Train worm (crawl, smoke) & export ONNX",
             [
                 py, str(TOOLS / "unite_train.py"),
                 "--creature", CREATURE,

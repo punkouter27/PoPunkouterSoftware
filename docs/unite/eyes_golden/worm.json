@@ -1,0 +1,419 @@
+{
+ "version": "eyes_v1",
+ "creature": "worm",
+ "eye": {
+  "body": "seg0",
+  "pos_in_body": [
+   0.055,
+   0.0,
+   0.022
+  ],
+  "world_at_home": [
+   0.055,
+   0.0,
+   0.067
+  ]
+ },
+ "range_m": 2.0,
+ "scene": "creature at home facing +x on the floor; wall 0.6R straight ahead of the eye; object_ball 0.35R out on the ray el +10 az +45; agent_other 0.4R out on the ray el +10 az -30 (R = range_m)",
+ "props": [
+  {
+   "name": "wall",
+   "shape": "box",
+   "class": "static",
+   "pos": [
+    1.255,
+    0.0,
+    0.067
+   ],
+   "half_size": [
+    0.04,
+    0.4,
+    0.267
+   ]
+  },
+  {
+   "name": "object_ball",
+   "shape": "sphere",
+   "class": "object",
+   "pos": [
+    0.542455,
+    0.487455,
+    0.188554
+   ],
+   "half_size": [
+    0.08
+   ]
+  },
+  {
+   "name": "agent_other",
+   "shape": "box",
+   "class": "agent",
+   "pos": [
+    0.737295,
+    -0.393923,
+    0.205919
+   ],
+   "half_size": [
+    0.08,
+    0.08,
+    0.08
+   ]
+  }
+ ],
+ "rays": [
+  {
+   "elevation": -30,
+   "azimuth": -60,
+   "distance": 0.067,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -30,
+   "azimuth": -45,
+   "distance": 0.067,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -30,
+   "azimuth": -30,
+   "distance": 0.067,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -30,
+   "azimuth": -15,
+   "distance": 0.067,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -30,
+   "azimuth": 0,
+   "distance": 0.067,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -30,
+   "azimuth": 15,
+   "distance": 0.067,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -30,
+   "azimuth": 30,
+   "distance": 0.067,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -30,
+   "azimuth": 45,
+   "distance": 0.067,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -30,
+   "azimuth": 60,
+   "distance": 0.067,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -10,
+   "azimuth": -60,
+   "distance": 0.192919,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -10,
+   "azimuth": -45,
+   "distance": 0.192919,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -10,
+   "azimuth": -30,
+   "distance": 0.192919,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -10,
+   "azimuth": -15,
+   "distance": 0.192919,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -10,
+   "azimuth": 0,
+   "distance": 0.192919,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -10,
+   "azimuth": 15,
+   "distance": 0.192919,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -10,
+   "azimuth": 30,
+   "distance": 0.192919,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -10,
+   "azimuth": 45,
+   "distance": 0.192919,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": -10,
+   "azimuth": 60,
+   "distance": 0.192919,
+   "class": "ground",
+   "geom": "floor"
+  },
+  {
+   "elevation": 10,
+   "azimuth": -60,
+   "distance": 1.0,
+   "class": "none",
+   "geom": null
+  },
+  {
+   "elevation": 10,
+   "azimuth": -45,
+   "distance": 1.0,
+   "class": "none",
+   "geom": null
+  },
+  {
+   "elevation": 10,
+   "azimuth": -30,
+   "distance": 0.353099,
+   "class": "agent",
+   "geom": "agent_other"
+  },
+  {
+   "elevation": 10,
+   "azimuth": -15,
+   "distance": 0.609723,
+   "class": "static",
+   "geom": "wall"
+  },
+  {
+   "elevation": 10,
+   "azimuth": 0,
+   "distance": 0.588947,
+   "class": "static",
+   "geom": "wall"
+  },
+  {
+   "elevation": 10,
+   "azimuth": 15,
+   "distance": 0.609723,
+   "class": "static",
+   "geom": "wall"
+  },
+  {
+   "elevation": 10,
+   "azimuth": 30,
+   "distance": 1.0,
+   "class": "none",
+   "geom": null
+  },
+  {
+   "elevation": 10,
+   "azimuth": 45,
+   "distance": 0.31,
+   "class": "object",
+   "geom": "ball"
+  },
+  {
+   "elevation": 10,
+   "azimuth": 60,
+   "distance": 1.0,
+   "class": "none",
+   "geom": null
+  }
+ ],
+ "obs": [
+  0.067,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.067,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.067,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.067,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.067,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.067,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.067,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.067,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.067,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.192919,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.192919,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.192919,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.192919,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.192919,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.192919,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.192919,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.192919,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.192919,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  1.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  1.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.353099,
+  0.0,
+  0.0,
+  0.0,
+  1.0,
+  0.0,
+  0.609723,
+  0.0,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.588947,
+  0.0,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.609723,
+  0.0,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  1.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.31,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  1.0,
+  1.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0
+ ]
+}

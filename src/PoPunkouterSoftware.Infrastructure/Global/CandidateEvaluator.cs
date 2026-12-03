@@ -106,6 +106,7 @@ public static class CandidateEvaluator
             MeetsContract = checks.All(c => c.State != ContractChecks.Fail),
             ContractMajor = UniteContractMajors.FromSidecar(Int(sc, "contract_version"), Str(sc, "mujoco")),
             CurrentContractMajor = contract.ContractMajor,
+            UniteVersion = Str(sc, "unite_version"),
         };
     }
 

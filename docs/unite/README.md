@@ -1,6 +1,6 @@
 # UNITE — one contract, every creature, every engine, the real robot
 
-**Current contract: UNITE v3.0** (`contract_version: 3`, MuJoCo 4.1.0, MuJoCo Warp 4.1.0 for GPU training). v3.0 adds
+**Current contract: UNITE v3.1** (v3.1 adds eyes v1 for the app-level policy, R48; `contract_version: 3`, MuJoCo 4.1.0, MuJoCo Warp 4.1.0 for GPU training). v3.0 adds
 multi-archetype role sockets (`humanoid` 131/28, `quadruped` 67/12, `arachnid` 115/24, `worm` 67/12, `free` native DoF),
 procedural/primitive MJCF creatures alongside rigged mesh imports, per-archetype locomotion/termination profiles
 (`upright_legged` vs `limbless_crawler`), and body-relative real-Earth envelope scaling (`envelope_version: 3`,
@@ -339,6 +339,7 @@ URLab or a MuJoCo version today.
 | [`creatures/INDEX.md`](./creatures/INDEX.md) | the eight drop-in creatures (two imported from rigged meshes): mount snippet, roles, sources |
 | **docs/** | why and how, no code |
 | [`docs/VISION.md`](./docs/VISION.md) | the goal, the two kinds of compatibility, and what this folder is not |
+| [`docs/EYES.md`](./docs/EYES.md) | eyes v1 (R48): the standard ray-cast vision for the app-level policy; numbers in [`eyes.json`](./eyes.json), reference [`tools/unite_eyes.py`](./tools/unite_eyes.py), answers in `eyes_golden/` |
 | [`docs/PORTABILITY.md`](./docs/PORTABILITY.md) | why matching gravity/friction is not enough: the six layers, and what may differ |
 | [`docs/GOVERNANCE.md`](./docs/GOVERNANCE.md) | versioning, vendoring, review checklist, how to add a creature |
 | [`docs/ROADMAP.md`](./docs/ROADMAP.md) | the phases, in order, with exit criteria and real file targets |

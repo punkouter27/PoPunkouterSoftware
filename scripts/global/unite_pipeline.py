@@ -187,6 +187,18 @@ def run_cmd(argv: list[str], cwd: Path, log: Path | None = None) -> int:
         return proc.wait()
 
 
+def unite_version(repo: Path) -> str | None:
+    """The UNITE MAJOR.MINOR of the trainer this job runs (RULES.md R46, CONTRACT_MAJOR / CONTRACT_MINOR in
+    docs/unite/tools/pocontract_lib.py; read as text, the lib pulls in MuJoCo)."""
+    import re
+
+    lib = repo / "docs" / "unite" / "tools" / "pocontract_lib.py"
+    text = lib.read_text(encoding="utf-8") if lib.exists() else ""
+    major = re.search(r"^CONTRACT_MAJOR\s*=\s*(\d+)", text, re.M)
+    minor = re.search(r"^CONTRACT_MINOR\s*=\s*(\d+)", text, re.M)
+    return f"v{major.group(1)}.{minor.group(1) if minor else 0}" if major else None
+
+
 def snapshot(out: Path, files: dict, it: int) -> Path:
     dest = out / "chunks" / f"it{it}"
     if not DRY:
@@ -225,7 +237,9 @@ def pipeline(job: dict, run: str, a) -> int:
     max_iters = a.max_iters or job["max_iters"]
     st = Status(job, run)
     log = STATE / run / "train.log"
-    print(f"UNITE pipeline {job['id']} run {run}: {job['repo']} -> {out} (max {max_iters} iters)", flush=True)
+    version = unite_version(repo)
+    print(f"UNITE pipeline {job['id']} run {run}: {job['repo']} -> {out} (max {max_iters} iters, UNITE {version})",
+          flush=True)
 
     it = int(st.data.get("iter") or 0)
     best = st.data.get("best")
@@ -257,6 +271,13 @@ def pipeline(job: dict, run: str, a) -> int:
         it = target
         ev = read_json(out / files["eval"]) or {}
         sc = read_json(out / files["sidecar"]) or {}
+        # every new brain is trained with the current UNITE (owner, 2026-12-03: "all new training from this point on
+        # uses v3.1"): a chunk whose brain says otherwise ran stale tools and does not count
+        if sc and version and sc.get("unite_version") != version:
+            st.save(state="failed", error=f"brain says UNITE {sc.get('unite_version')}, the tools are {version}")
+            notify(f"UNITE {run} failed", f"the brain is not UNITE {version} (stale trainer?); log {log}")
+            print(f"[version] FAIL: brain unite_version={sc.get('unite_version')!r}, expected {version}", flush=True)
+            return 1
         s = score(ev) if ev else None
         dest = snapshot(out, files, it)
         chunk = {"iter": it, "score": list(s) if s else None, "portable": bool(sc.get("portable")),

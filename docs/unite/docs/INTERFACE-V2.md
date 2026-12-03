@@ -41,6 +41,8 @@
                            MuJoCo / Real Robot PD
 ```
 
+Tier 2 sees through **eyes v1** (UNITE v3.1, [EYES.md](EYES.md)): a standard ray fan, never an input of Tier 1.
+
 Every game (`PoBoxUnreal`, `PoBasketballUnreal`, `PoSlapUnreal`, `PoRaceUnreal`) and `PoRobotTrain` can share the
 **same** Tier-1 real-Earth-certified motor foundation brain without retraining low-level balance or locomotion.
 

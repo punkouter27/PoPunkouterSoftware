@@ -702,7 +702,7 @@ def train(args) -> int:
 
     # R24 mandatory conformance line
     print(
-        f"[UNITE R24] training creature={args.creature} skill={args.skill} "
+        f"[UNITE R24] UNITE {L.CONTRACT_VERSION_LABEL} training creature={args.creature} skill={args.skill} "
         f"contract=creatures/{args.creature}/contract.json "
         f"interface_sha256={c['hashes']['interface_sha256']} "
         f"envelope=v{env_def['envelope_version']}",
@@ -1086,6 +1086,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
     wall_total = max(0.01, time.time() - t0)
     card = {
         "card_version": 1,
+        "unite_version": L.CONTRACT_VERSION_LABEL,  # R46 MAJOR.MINOR of the tools that trained it (v3.1: R48 eyes)
         "envelope_version": env_def["envelope_version"],
         "envelope_sha256": T.envelope_sha256(env_def),
         "creature": args.creature,

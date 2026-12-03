@@ -144,13 +144,17 @@
 
     /// <summary>
     /// The finished runs (not training, and with a brain that plays) of the picked model / behaviour (Step 1 and 2), or
-    /// of every model when none is picked.
+    /// of every model when none is picked. One row per behaviour (owner, 2026-12-03: "all behaviours should be unique"):
+    /// its newest finished run.
     /// </summary>
     private List<BehaviourRunProgressDto> Runs => (_data?.Runs ?? [])
         .Where(r => r.State != SessionStates.Running && _results is not null && _results.ContainsKey(r.RunId))
         .Where(r => string.IsNullOrEmpty(ModelQuery) || (r.Creature.Length > 0 ? r.Creature : GlobalBrainStore.DefaultCreature) == ModelQuery)
         .Where(r => string.IsNullOrEmpty(BehaviourQuery) || r.BehaviourId == BehaviourQuery)
         .Where(r => _targetFilter == "all" || string.Equals(r.Target, _targetFilter, StringComparison.OrdinalIgnoreCase))
+        .GroupBy(r => r.BehaviourId, StringComparer.Ordinal)
+        .Select(g => g.MaxBy(r => r.StartedAt)!)
+        .OrderByDescending(r => r.StartedAt)
         .ToList();
 
     private readonly CancellationTokenSource _stop = new();

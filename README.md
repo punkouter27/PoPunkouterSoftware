@@ -80,8 +80,8 @@ their dependency versions are not necessarily compatible with this one.
   report/summary/sign-in APIs, Azure mutation APIs, and `/hubs/refresh` require Microsoft sign-in.
   The GLOBAL/RL pages moved into this app on 2026-11-27 and sit behind the same boundary
   (`/global` and `/api/global/*`). See [docs/global-migration.md](docs/global-migration.md).
-- `/global/brains` shows the UNITE brain store and gallery (`/global/unite/gallery`); `/global/unite/live` runs a
-  brain on its body in the browser (MuJoCo WASM 4.1.0, the UNITE v3 pin, + onnxruntime-web in a worker, three.js on the page) and checks
+- `/global/brains` shows the UNITE brain store and gallery (`/global/unite/gallery`); Step 5 (`/global/results?run=`, the old
+  `/global/unite/live` URL lands there) runs the brain picked on Step 4 on its body in the browser (MuJoCo WASM 4.1.0, the UNITE v3 pin, + onnxruntime-web in a worker, three.js on the page) and checks
   it against the trainer's own trajectory before it plays. Brains stream from the private store through
   `/api/global/unite/brains/{sha}/onnx|sidecar` with the site identity (Storage Blob Data Reader on `stpobrains`);
   they are never committed here. `scripts/unite-live/parity.mjs` runs the same check headless for every brain.

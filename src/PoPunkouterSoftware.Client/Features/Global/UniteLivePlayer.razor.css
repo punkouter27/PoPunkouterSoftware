@@ -1,9 +1,5 @@
-.ul-pickers {
-    margin-bottom: var(--po-space-3);
-}
-
-::deep .ul-brain-select {
-    min-width: min(100%, 320px);
+.ul-player {
+    margin-top: var(--po-space-3);
 }
 
 .ul-stage {
@@ -48,19 +44,6 @@
     align-items: center;
     gap: var(--po-space-2);
     margin-left: auto;
-}
-
-.ul-facts {
-    margin-top: var(--po-space-3);
-}
-
-.ul-sha {
-    font-size: var(--po-text-xs);
-    color: var(--po-text-muted);
-}
-
-.ul-parity {
-    overflow-wrap: anywhere;
 }
 
 .ul-error {

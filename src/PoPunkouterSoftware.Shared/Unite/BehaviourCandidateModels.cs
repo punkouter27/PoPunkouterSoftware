@@ -69,4 +69,10 @@ public sealed class BehaviourCandidateDto
 
     /// <summary>The major of its model's contract now; the 3D viewer plays the brain only when the two match.</summary>
     public int? CurrentContractMajor { get; set; }
+
+    /// <summary>
+    /// The UNITE MAJOR.MINOR of the tools that trained it (the sidecar's <c>unite_version</c>, e.g. "v3.1"); null for a
+    /// brain trained before the minor was recorded (2026-12-03), which means v3.0 or earlier.
+    /// </summary>
+    public string? UniteVersion { get; set; }
 }

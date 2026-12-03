@@ -596,6 +596,11 @@ a.global-card h3 { color: var(--po-accent); }
 .corner { font-size: 0.8em; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--po-border); }
 .corner.held { border-color: var(--po-success); }
 .corner.fell { border-color: var(--po-danger); color: var(--po-danger); }
+/* Step 5: an environment chip is a button that opens the 3D player there */
+button.corner { font: inherit; font-size: 0.8em; background: transparent; color: inherit; cursor: pointer; }
+button.corner.fell { color: var(--po-danger); }
+button.corner:hover, button.corner.is-on { background: var(--po-surface-2, rgba(0,0,0,0.06)); }
+button.corner.is-on { outline: 2px solid var(--po-focus, currentColor); outline-offset: 1px; }
 .contract-checks { list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.85em; }
 .contract-checks li { overflow-wrap: anywhere; }
 .contract-checks li.fail { color: var(--po-danger); }

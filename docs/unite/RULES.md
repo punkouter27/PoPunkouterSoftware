@@ -287,7 +287,7 @@ appendix for the apps that need them.
 
 ### Contract versions
 
-- **R46.** **Contract versions are MAJOR.MINOR; the current contract is UNITE v3.0** (2026-12-02; `CHANGELOG.md`).
+- **R46.** **Contract versions are MAJOR.MINOR; the current contract is UNITE v3.1** (2026-12-03; `CHANGELOG.md`).
   - **History.** v1.0 (2026-12-01): MuJoCo 4.0.0, CPU training. **v2.0** (2026-12-01, owner: "switch now"): MuJoCo
     **4.1.0** and **MuJoCo Warp 4.1.0** for GPU training (an NVIDIA GPU: the owner's laptop; the Google Cloud project
     has no GPU quota, so cloud runs stay CPU MuJoCo 4.1.0). Same 131/28 interface and morphology; every contract's
@@ -298,6 +298,8 @@ appendix for the apps that need them.
     breaking): per-archetype interfaces (`roles.archetype`: humanoid 131/28, quadruped and worm 67/12, arachnid 115/24,
     free), `morphology_desc` instead of `morphology_onehot`, body-relative envelope v3; still MuJoCo 4.1.0, which every
     repo uses since 2026-12-02 (owner decision). v1/v2 brains are legacy and must be retrained or re-gated on v3/4.1.0.
+    **v3.1** (2026-12-03, compatible): eyes v1 for the app-level policy (R48); same interfaces and hashes, so every v3
+    brain still loads.
   - The **major** is the integer `contract_version` in every `contract.json`, lock and generated runtime
     (`CONTRACT_MAJOR` in `tools/pocontract_lib.py`; the schema pins it with `"const"`, now 3). Brains, creatures,
     locks and apps are compatible **only within one major**. A loader refuses a brain, contract or lock whose major
@@ -328,6 +330,21 @@ appendix for the apps that need them.
     weights folded onto their body); `build_skin.py` only restamps its hash, it never replaces it with capsules.
   - Unreal display meshes (R29–R34) may still retarget a Mannequin mesh for looks; `skin.glb` is the model's own
     skin, the one that travels with it.
+
+### Eyes (app-level vision)
+
+- **R48.** **Vision is the app layer's, through one standard: eyes v1** (owner, 2026-12-03; part of v3.1; details in
+  [`docs/EYES.md`](docs/EYES.md), numbers in [`eyes.json`](eyes.json)).
+  - The Tier 1 motor brain never sees: its v3 inputs stay proprioception + command + morphology. A brain that wants
+    eyes in its own inputs is a new major (v4), not a v3 brain.
+  - A Tier 2 policy (the app's planner) that sees the world uses eyes v1: 27 rays (elevations −30°, −10°, +10° ×
+    azimuths −60°…+60° in 15° steps) from the creature's eye point in its heading frame, each reporting distance ÷
+    range and a one-hot class (`none, ground, static, agent, object`): 162 floats, the creature's own geoms
+    see-through.
+  - `tools/unite_eyes.py` is the reference; `eyes_golden/<id>.json` is the answer in a fixed scene. An app's eyes
+    (MuJoCo or Unreal line traces) match it: every class exactly, every distance within 1e-3 of range.
+  - A different fan or class list is a new eyes version (`eyes_v2`), never an edit to v1; a Tier 2 policy records
+    the eyes version it was trained with and refuses another.
 
 ---
 
@@ -518,7 +535,6 @@ The only sim-to-real evidence that counts: `sim_real_diff` at **<5° max per-joi
 | `zombie` | humanoid | 27 | 26/28 | no |
 | `go2` | quadruped | 12 | 12/12 | no |
 | `worm` | worm | 8 | 8/12 | no |
-| `worm3` | worm | 4 | 4/12 | no |
 
 UNITE v3.0, MuJoCo 4.1.0, gravity `[0,0,-9.81]`. Humanoids: `n_obs` 131, `n_action` 28, `interface_sha256_16`
 `baa53c0e2ab34bc8`. `go2`: 67/12, `111b08c0e30dc933`. Worms: 67/12, `63fc6fb1e7f0545b`.
@@ -555,6 +571,7 @@ All under `PoPunkouterSoftware/docs/unite/` unless marked otherwise:
 | [`tools/check_training.py`](tools/check_training.py) | **the training standard** (R35–R43): validates a training card and an app `world.json` against [`training-envelope.json`](training-envelope.json); `example` prints a card template |
 | [`tools/run_report.py`](tools/run_report.py) | **the run report** (R45): a plain-language before/after page per exported brain, published on the site |
 | [`tools/brains.py`](tools/brains.py) + [`brains.json`](brains.json) | **the shared brain store** (R44): publish (with optional `--checkpoint`, `--parent`, `--curriculum-stage`), fetch (`--with-checkpoint`), lineage, list, check; blobs in `stpobrains/brains`, the index in git |
+| [`docs/EYES.md`](docs/EYES.md) + [`eyes.json`](eyes.json) + [`tools/unite_eyes.py`](tools/unite_eyes.py) + `eyes_golden/` | eyes v1 (R48): the standard ray-cast vision for the app-level policy, its reference implementation and goldens |
 | [`docs/INTERFACE-V2.md`](docs/INTERFACE-V2.md) + [`tools/morphology_descriptors.py`](tools/morphology_descriptors.py) | draft `interface_v2` spec (hierarchical command socket, continuous 8-float morphology descriptors, archetype sockets, optional recurrent profile) |
 | [`docs/TRAINING-ENV.md`](docs/TRAINING-ENV.md) | the real-Earth training standard: envelope, env, reward, logs, eval, tiers, robot tier |
 | [`prompts/PROMPT-ProfileC.md`](prompts/PROMPT-ProfileC.md) | the *fleet-wide* CODECONSISTANT Profile C: scope gate (C0/C1/C2/N/A) + the fix pass (different job) |

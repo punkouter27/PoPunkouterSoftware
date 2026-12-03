@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-03T07:01:23-05:00",
+ "generated": "2026-12-03T09:35:22-05:00",
  "creatures": [
   {
    "id": "go2",
@@ -161,75 +161,6 @@
    "gif": "worm.gif",
    "meshGif": "worm.mesh.gif",
    "runtime": "runtime/worm.gen.js",
-   "controlDt": 0.02,
-   "termination": {
-    "fallHeightFrac": 0.0,
-    "fallUprightMin": 0.0
-   },
-   "files": [
-    "scene.xml",
-    "creature.xml",
-    "contract.json"
-   ],
-   "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 3
-  },
-  {
-   "id": "worm2",
-   "kind": "worm",
-   "morphology16": "adf21d7fbd5a72b5",
-   "interface16": "63fc6fb1e7f0545b",
-   "mujocoVersion": "4.1.0",
-   "gif": "worm2.gif",
-   "meshGif": "worm2.mesh.gif",
-   "runtime": "runtime/worm2.gen.js",
-   "controlDt": 0.02,
-   "termination": {
-    "fallHeightFrac": 0.0,
-    "fallUprightMin": 0.0
-   },
-   "files": [
-    "scene.xml",
-    "creature.xml",
-    "contract.json"
-   ],
-   "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 3
-  },
-  {
-   "id": "worm3",
-   "kind": "worm",
-   "morphology16": "d2e37e9836d3c4cf",
-   "interface16": "63fc6fb1e7f0545b",
-   "mujocoVersion": "4.1.0",
-   "gif": "worm3.gif",
-   "meshGif": "worm3.mesh.gif",
-   "runtime": "runtime/worm3.gen.js",
-   "controlDt": 0.02,
-   "termination": {
-    "fallHeightFrac": 0.0,
-    "fallUprightMin": 0.0
-   },
-   "files": [
-    "scene.xml",
-    "creature.xml",
-    "contract.json"
-   ],
-   "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 3
-  },
-  {
-   "id": "worm4",
-   "kind": "worm",
-   "morphology16": "7bd9e844a49b0510",
-   "interface16": "63fc6fb1e7f0545b",
-   "mujocoVersion": "4.1.0",
-   "gif": "worm4.gif",
-   "meshGif": "worm4.mesh.gif",
-   "runtime": "runtime/worm4.gen.js",
    "controlDt": 0.02,
    "termination": {
     "fallHeightFrac": 0.0,

@@ -17,9 +17,10 @@ player drives it by copying MuJoCo body transforms onto bones of the same name (
 creature's home keyframe (contract.action.default), so a brain's default pose is the rest pose.
 
 What this tool writes: every body's visual meshes (geoms that do not collide), or, for a body with none, its collision
-primitives tessellated, each vertex skinned 100 % to its own body's bone (rigid skinning). That is a valid, checkable
-starting skin; an artist may replace skin.glb with a smooth hand-skinned mesh as long as --check still passes (same
-bones, same hierarchy, same bind pose, weights only on existing bones).
+primitives tessellated together with any visual primitives (e.g. eyes), each vertex skinned 100 % to its own body's
+bone (rigid skinning). That is a valid, checkable starting skin; an artist may replace skin.glb with a smooth
+hand-skinned mesh as long as --check still passes (same bones, same hierarchy, same bind pose, weights only on
+existing bones).
 
 glTF conventions: metres, Y-up. MuJoCo is Z-up, so the root node "unite_root" carries a -90 deg rotation about X;
 bone names, hierarchy and the bind pose are otherwise MuJoCo's. asset.extras.unite records the creature, contract
@@ -153,12 +154,18 @@ def _geom_local(m, g: int):
 
 
 def _skin_geoms(m, bodies: list[int]) -> dict[int, list[int]]:
-    """Per body, the geoms to draw: its visual geoms (contype == conaffinity == 0), else its collision geoms."""
+    """Per body, the geoms to draw. A body whose visual geoms (contype == conaffinity == 0) include a mesh is drawn
+    from its visual geoms alone: that mesh is the body's look and its collision primitives are proxies for it (R1,
+    Go2). Otherwise every geom is drawn: visual primitives without a mesh are add-ons such as the worm's eyes, and
+    drawing only them would drop the body itself and leave them floating in the air."""
+    import mujoco
+
     out = {}
     for b in bodies:
         gs = [g for g in range(m.ngeom) if int(m.geom_bodyid[g]) == b]
         visual = [g for g in gs if m.geom_contype[g] == 0 and m.geom_conaffinity[g] == 0]
-        out[b] = visual or gs
+        has_mesh = any(int(m.geom_type[g]) == mujoco.mjtGeom.mjGEOM_MESH for g in visual)
+        out[b] = visual if has_mesh else gs
     return out
 
 

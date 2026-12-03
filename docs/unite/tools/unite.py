@@ -38,6 +38,7 @@ COMMANDS = {
     "training": ("check_training", "a training card or app world against the training envelope"),
     "validate": ("validate", "every contract against the JSON schema"),
     "verify-policy": ("verify_policy", "a policy and its sidecar against a creature contract"),
+    "eyes": ("unite_eyes", "eyes v1 (R48) against eyes_golden/ (--check), or rewrite them (--golden)"),
     "sync": ("sync", "rebuild creatures, skins, goldens, gallery runtimes, and unite.json in one step ([ids...])"),
 }
 # the codes that mean "drift or contract gap only"; every other non-zero code is a failure. (verify_policy and

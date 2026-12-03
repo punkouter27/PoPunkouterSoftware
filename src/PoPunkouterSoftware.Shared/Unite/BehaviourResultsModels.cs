@@ -76,6 +76,9 @@ public sealed class BehaviourResultsDto
     public DateTimeOffset Generated { get; set; }
     public List<BehaviourResultDto> Results { get; set; } = [];
 
+    /// <summary>The UNITE version every new training run uses (RULES.md R46, e.g. "v3.1"); null when not crawled.</summary>
+    public string? CurrentUniteVersion { get; set; }
+
     /// <summary>True on the PC: Mark Complete publishes to the shared brain store from there.</summary>
     public bool CanComplete { get; set; }
 

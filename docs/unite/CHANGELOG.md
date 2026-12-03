@@ -4,6 +4,20 @@ Every UNITE contract release (`MAJOR.MINOR`, [RULES.md R46](RULES.md)). Brains, 
 
 ---
 
+## v3.1 — 2026-12-03 *(Compatible — same interfaces and hashes; every v3 brain still loads)*
+
+Eyes for the app-level policy ([RULES.md R48](RULES.md), [docs/EYES.md](docs/EYES.md)).
+
+- **Eyes v1:** a standard ray fan for the Tier 2 policy (the app's planner): 27 rays (elevations −30°, −10°, +10° ×
+  azimuths −60°…+60° in 15° steps) from each creature's eye point in its heading frame, reporting distance ÷ range
+  and a one-hot class (`none, ground, static, agent, object`): 162 floats. Numbers in `eyes.json`; the R1 sees from
+  its real `head_camera` site.
+- **Reference and goldens:** `tools/unite_eyes.py` (MuJoCo `mj_ray`, own geoms see-through); `eyes_golden/<id>.json`
+  holds the answer in a fixed scene (wall, ball, another agent) for all 9 creatures; `unite.py eyes --check` guards it.
+- **Unchanged:** the Tier 1 motor brain never sees; its v3 inputs, every contract and every hash stay as they were.
+
+---
+
 ## v3.0 — 2026-12-02 *(Breaking — `contract_version: 3`, `envelope_version: 3`, MuJoCo 4.1.0)*
 
 Multi-archetype non-humanoid support and body-relative real-Earth training.

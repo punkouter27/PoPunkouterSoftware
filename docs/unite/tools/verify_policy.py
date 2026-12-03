@@ -222,6 +222,7 @@ def sidecar_for(policy, creature, info, contract, extra=None):
         "policy_sha256": sha256_file(policy),
         "mujoco": contract["physics"]["mujoco"],
         "contract_version": int(contract.get("contract_version", 1)),  # R46 major
+        "unite_version": L.CONTRACT_VERSION_LABEL,  # R46 MAJOR.MINOR of the tools that exported it
         "contract_path": f"PoPunkouterSoftware/docs/unite/creatures/{creature}/contract.json",
         "status": "conforming",
     }

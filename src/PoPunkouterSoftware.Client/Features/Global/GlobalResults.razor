@@ -1,4 +1,5 @@
 @page "/global/results"
+@page "/global/unite/live"
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
 @using System.Globalization
@@ -9,17 +10,19 @@
 @* Step 5 · View finished behaviour (owner, 2026-12-01; renamed and narrowed 2026-12-03: "step 5 should be called View
    Finished behaviour and only works if you select a behaviour from step 4"): the brain of the one finished run picked on
    Step 4 (?run=, with ?model= and ?behaviour=); a visit without a run goes back to Step 4. It shows how it trained
-   (steps, time, last return and falls, a small mean-return curve from its train_log.csv), its 10-environment check
-   (each environment opens the 3D viewer there), Watch in 3D (/global/unite/live, part of this step) and Mark Complete
-   (the existing endpoint, PC only). The run's candidate and its Complete version (same run) both show. Export to repo is
-   Step 6 (/global/export); start, stop, continue and Export now are on Step 3. *@
+   (steps, time, last return and falls, a small mean-return curve from its train_log.csv), its 10-environment check,
+   the 3D player (UniteLivePlayer: Watch in 3D, or an environment to watch it there) and Mark Complete (the existing
+   endpoint, PC only). The run's candidate and its Complete version (same run) both show. One page (owner, 2026-12-03:
+   "there are two step 5 pages. consolidate them into one page"): the old viewer URL /global/unite/live lands here, with
+   ?corner= opening the player in that environment; no model or brain picker, only the brain picked on Step 4. Export to
+   repo is Step 6 (/global/export); start, stop, continue and Export now are on Step 3. *@
 <GlobalPageShell Title="View finished behaviour">
     <Header>
         <div>
             <h1>Step 5 · View finished behaviour</h1>
             <p class="app-note">
                 The behaviour you picked on <a href="@UniteStepper.Href(UniteStepper.StatusPath, ModelQuery, BehaviourQuery)">Step 4</a>:
-                how it trained, how it did in each of the 10 environments (open one to watch it there), Watch in 3D and Mark Complete.
+                how it trained, how it did in each of the 10 environments (pick one to watch it there in 3D), Watch in 3D and Mark Complete.
             </p>
         </div>
         @if (_data is { } d)
@@ -77,6 +80,13 @@
                                                Text="@(c.MeetsContract ? "meets the contract" : "does not meet the contract yet")" />
                             }
                             <SeverityBadge Tone="@GlobalBrainStore.TierTone(c.Tier)" Text="@c.Tier" />
+                            @if (data.CurrentUniteVersion is { } current)
+                            {
+                                @* every new run trains with the current UNITE (owner, 2026-12-03: "all new training from this point on uses v3.1") *@
+                                <SeverityBadge Tone="@(c.UniteVersion == current ? StatusTone.Good : StatusTone.Warn)"
+                                               Text="@(c.UniteVersion == current ? $"UNITE {current}" : c.UniteVersion is { } trainedWith ? $"UNITE {trainedWith}, not {current}" : $"trained before UNITE {current}")"
+                                               title="@($"New training uses UNITE {current}; this brain's tools: {c.UniteVersion ?? "not recorded (before 2026-12-03)"}")" />
+                            }
                             @if (c.Portable)
                             {
                                 <SeverityBadge Tone="StatusTone.Good" Text="portable" />
@@ -113,16 +123,19 @@
                             }
                         </div>
 
-                        @{ var plays = UniteContractMajors.Plays(c.ContractMajor, c.CurrentContractMajor); }
+                        @{ var plays = Plays(r); var player = plays && r == PlayerRow; }
                         @if (c.Corners.Count > 0)
                         {
                             <div class="corner-grid" role="list" aria-label="@($"10 environments: {c.Corners.Count(x => x.Value)} of {c.Corners.Count} held up")">
                                 @foreach (var (corner, held) in c.Corners)
                                 {
-                                    @if (plays)
+                                    @if (player)
                                     {
-                                        <a role="listitem" href="@WatchUrl(r, corner)" class="corner @(held ? "held" : "fell")"
-                                           title="@($"{(held ? "Held up" : "Fell")} in {corner}: watch it there")">@corner @(held ? "✓" : "✗")</a>
+                                        <span role="listitem">
+                                            <button type="button" class="corner @(held ? "held" : "fell") @(_watching && _corner == corner ? "is-on" : null)"
+                                                    aria-pressed="@(_watching && _corner == corner ? "true" : "false")" @onclick="() => Watch(corner)"
+                                                    title="@($"{(held ? "Held up" : "Fell")} in {corner}: watch it there in 3D")">@corner @(held ? "✓" : "✗")</button>
+                                        </span>
                                     }
                                     else
                                     {
@@ -133,15 +146,23 @@
                         }
 
                         <div class="behaviour-actions results-actions">
-                            @if (plays)
+                            @if (player)
                             {
-                                <a class="po-link-btn small" href="@WatchUrl(r, null)" aria-label="@($"Watch in 3D: {r.BrainName ?? r.BehaviourTitle}")">Watch in 3D</a>
+                                <button type="button" class="po-link-btn small" aria-expanded="@(_watching ? "true" : "false")"
+                                        aria-label="@($"{(_watching ? "Hide the 3D player" : "Watch in 3D")}: {r.BrainName ?? r.BehaviourTitle}")"
+                                        @onclick="ToggleWatch">@(_watching ? "Hide 3D" : "Watch in 3D")</button>
                             }
                             @if (r.ReportPath is { } report)
                             {
                                 <a class="po-link-btn small" href="@($"/api/global/run-reports/{Uri.EscapeDataString(Path.GetFileNameWithoutExtension(report))}")" target="_blank" rel="noopener noreferrer">Run report</a>
                             }
                         </div>
+
+                        @if (player && _watching)
+                        {
+                            <UniteLivePlayer BehaviourId="@r.BehaviourId" PolicySha256="@c.PolicySha256" Corner="@_corner"
+                                             Title="@(r.BrainName ?? r.BehaviourTitle)" />
+                        }
 
                         @if (r.CanMarkComplete)
                         {
@@ -227,12 +248,46 @@
 
     private static string Model(BehaviourResultDto r) => r.Creature.Length > 0 ? r.Creature : GlobalBrainStore.DefaultCreature;
 
+    /// <summary>An environment to open the 3D player in (the old viewer links carried it): opens the player on arrival.</summary>
+    [SupplyParameterFromQuery(Name = "corner")] public string? CornerQuery { get; set; }
+
+    /// <summary>The old viewer links' brain hash: opens the player on arrival.</summary>
+    [SupplyParameterFromQuery(Name = "candidate")] public string? CandidateQuery { get; set; }
+
+    private bool _watching;
+    private string? _corner;
+    private bool _arrived;
+
     /// <summary>The picked run's brain: its candidate and, once marked, its Complete version.</summary>
     private IEnumerable<BehaviourResultDto> Visible =>
         (_data?.Results ?? []).Where(r => r.Result.RunId == RunQuery);
 
+    private static bool Plays(BehaviourResultDto r) => UniteContractMajors.Plays(r.Result.ContractMajor, r.Result.CurrentContractMajor);
+
+    /// <summary>The row that carries the 3D player: the first that plays (the candidate and its version are the same brain).</summary>
+    private BehaviourResultDto? PlayerRow => Visible.FirstOrDefault(Plays);
+
+    private void ToggleWatch()
+    {
+        _watching = !_watching;
+        if (!_watching)
+            _corner = null;
+    }
+
+    private void Watch(string corner)
+    {
+        _watching = true;
+        _corner = corner;
+    }
+
     protected override async Task OnParametersSetAsync()
     {
+        if (!_arrived)
+        {
+            _arrived = true;
+            _corner = string.IsNullOrEmpty(CornerQuery) ? null : CornerQuery;
+            _watching = _corner is not null || !string.IsNullOrEmpty(CandidateQuery);
+        }
         if (string.IsNullOrEmpty(RunQuery))
         {
             // Step 5 needs a finished behaviour picked on Step 4 (owner, 2026-12-03): a bare visit goes there.
@@ -264,12 +319,6 @@
     }
 
     private static string Key(BehaviourResultDto r) => $"{r.BehaviourId}:{r.Version}:{r.Result.PolicySha256}";
-
-    /// <summary>The 3D viewer for this brain (in one environment when given); it keeps the Step 4 pick so the stepper does.</summary>
-    private static string WatchUrl(BehaviourResultDto r, string? corner) =>
-        $"/global/unite/live?model={Uri.EscapeDataString(Model(r))}&behaviour={Uri.EscapeDataString(r.BehaviourId)}"
-        + $"&run={Uri.EscapeDataString(r.Result.RunId)}&candidate={r.Result.PolicySha256[..Math.Min(16, r.Result.PolicySha256.Length)]}"
-        + (corner is null ? "" : $"&corner={Uri.EscapeDataString(corner)}");
 
     private async Task CompleteAsync(BehaviourResultDto r)
     {
