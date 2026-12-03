@@ -6,19 +6,19 @@
 @inject PortfolioApiClient Api
 @inject NavigationManager Nav
 
-@* Step 4 of the stepper (owner, 2026-12-03: "only show model behaviours that are complete"): the UNITE behaviour runs,
-   laptop and Google Cloud, that finished with a brain that plays (from /api/global/results by run id), newest first.
-   Runs still training, and stopped or failed runs without a brain, are on Step 3 (its live training monitor). With
-   ?model= / ?behaviour= it shows only that model's or behaviour's runs (with a link to show them all). Picking a row
-   ("View finished behaviour" or a click on the row) opens Step 5 for that run (?run=): the finished behaviour in the 10
-   environments. Refreshes every 30 seconds, so a run that finishes appears on its own. *@
+@* Step 4 of the stepper (owner, 2026-12-03: "Step 4 should show all behaviours that have started, are in progress, or
+   finished; click one and Step 5 shows it in the 3D viewer"): one row per behaviour (its newest run, any state: running,
+   finished, stopped, failed), laptop and Google Cloud, newest first. With ?model= / ?behaviour= it shows only that
+   model's or behaviour's rows (with a link to show them all). A click on a row opens Step 5 (?run=) on the run's brain;
+   a run without a brain yet (still training) opens the behaviour's last finished brain, with a note. Refreshes every
+   30 seconds, so a run's progress and its finish show on their own. *@
 <GlobalPageShell Title="Training status">
     <Header>
         <div>
             <h1>Step 4 · Training status</h1>
             <p class="app-note">
-                The behaviours that finished training with a brain, laptop and Google Cloud, newest first. Pick one to see it in
-                the 10 environments on Step 5. Runs still training are on
+                Every behaviour that has started training, laptop and Google Cloud: running, finished, stopped or failed,
+                newest first. Pick one to see it in 3D in the 10 environments on Step 5. Start or stop training on
                 <a href="@UniteStepper.Href(UniteStepper.StartPath, ModelQuery, BehaviourQuery)">Step 3</a>.
             </p>
         </div>
@@ -55,7 +55,7 @@
             }
 
             <div class="global-toolbar">
-                <span class="global-count">@Runs.Count finished behaviour(s)</span>
+                <span class="global-count">@Runs.Count behaviour(s) · @Runs.Count(r => r.State == SessionStates.Running) training now</span>
                 <RadzenRadioButtonList TValue="string" Name="tp-target-filter" @bind-Value="_targetFilter" Orientation="Orientation.Horizontal">
                     <Items>
                         <RadzenRadioButtonListItem Text="All" Value="@("all")" />
@@ -69,14 +69,14 @@
             @if (Runs.Count == 0)
             {
                 <EmptyState>
-                    No finished behaviours yet. Start training on <a href="@UniteStepper.Href(UniteStepper.StartPath, ModelQuery, BehaviourQuery)">Step 3 · Start training</a>;
-                    a run shows here once it has finished with a brain.
+                    No training started yet. Start training on <a href="@UniteStepper.Href(UniteStepper.StartPath, ModelQuery, BehaviourQuery)">Step 3 · Start training</a>;
+                    the run shows here as soon as it starts.
                 </EmptyState>
             }
             else
             {
                 <RadzenDataGrid TItem="BehaviourRunProgressDto" Data="@Runs" class="global-datagrid training-progress-grid" Density="Density.Compact"
-                                AllowSorting="true" AriaLabel="Finished behaviours" RowClick="@OnRowClick" RowRender="@OnRowRender">
+                                AllowSorting="true" AriaLabel="Behaviours in training and finished" RowClick="@OnRowClick" RowRender="@OnRowRender">
                     <Columns>
                         @* The three things a row answers first: which model, which behaviour, and is it done. *@
                         <RadzenDataGridColumn Property="Creature" Title="Model" Width="10rem">
@@ -93,7 +93,14 @@
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn Title="" Sortable="false" Width="12rem">
                             <Template Context="r">
-                                <a class="po-link-btn small" href="@ViewUrl(r)" aria-label="@($"View finished behaviour: {r.RunId}")">View finished behaviour</a>
+                                @if (BrainRun(r) is not null)
+                                {
+                                    <a class="po-link-btn small" href="@ViewUrl(r)" aria-label="@($"View in 3D: {r.RunId}")">View in 3D</a>
+                                }
+                                else
+                                {
+                                    <span class="tp-result">3D when it has a brain</span>
+                                }
                             </Template>
                         </RadzenDataGridColumn>
 
@@ -143,12 +150,11 @@
     private string _targetFilter = "all";
 
     /// <summary>
-    /// The finished runs (not training, and with a brain that plays) of the picked model / behaviour (Step 1 and 2), or
-    /// of every model when none is picked. One row per behaviour (owner, 2026-12-03: "all behaviours should be unique"):
-    /// its newest finished run.
+    /// Every behaviour that has started training (running, finished, stopped or failed) of the picked model / behaviour
+    /// (Step 1 and 2), or of every model when none is picked. One row per behaviour (owner, 2026-12-03: "all behaviours
+    /// should be unique"): its newest run, whatever its state.
     /// </summary>
     private List<BehaviourRunProgressDto> Runs => (_data?.Runs ?? [])
-        .Where(r => r.State != SessionStates.Running && _results is not null && _results.ContainsKey(r.RunId))
         .Where(r => string.IsNullOrEmpty(ModelQuery) || (r.Creature.Length > 0 ? r.Creature : GlobalBrainStore.DefaultCreature) == ModelQuery)
         .Where(r => string.IsNullOrEmpty(BehaviourQuery) || r.BehaviourId == BehaviourQuery)
         .Where(r => _targetFilter == "all" || string.Equals(r.Target, _targetFilter, StringComparison.OrdinalIgnoreCase))
@@ -163,9 +169,22 @@
     /// <summary>Run id -> its brain's behaviour, from the Results data (brains that play only); null until loaded.</summary>
     private Dictionary<string, string>? _results;
 
-    /// <summary>Step 5 for this run: its finished behaviour in the 10 environments.</summary>
-    private string ViewUrl(BehaviourRunProgressDto r) =>
-        UniteStepper.Href(UniteStepper.ViewPath, CreatureId(r), _results?.GetValueOrDefault(r.RunId) ?? r.BehaviourId, r.RunId);
+    /// <summary>
+    /// The run whose brain Step 5 shows for this row: the row's own run when it has a brain, else (still training, or
+    /// stopped before a brain) the behaviour's newest run that has one; null when the behaviour has no brain at all.
+    /// </summary>
+    private BehaviourRunProgressDto? BrainRun(BehaviourRunProgressDto r) =>
+        _results is null ? null
+        : _results.ContainsKey(r.RunId) ? r
+        : (_data?.Runs ?? []).Where(x => x.BehaviourId == r.BehaviourId && _results.ContainsKey(x.RunId)).MaxBy(x => x.StartedAt);
+
+    /// <summary>Step 5 for this row: the behaviour in 3D in the 10 environments (its newest brain, see BrainRun).</summary>
+    private string ViewUrl(BehaviourRunProgressDto r)
+    {
+        var run = BrainRun(r) ?? r;
+        var url = UniteStepper.Href(UniteStepper.ViewPath, CreatureId(run), _results?.GetValueOrDefault(run.RunId) ?? run.BehaviourId, run.RunId);
+        return run.RunId == r.RunId ? url : $"{url}&training={Uri.EscapeDataString(r.RunId)}";
+    }
 
     private void OnRowClick(DataGridRowMouseEventArgs<BehaviourRunProgressDto> args)
     {
@@ -176,7 +195,9 @@
     private void OnRowRender(RowRenderEventArgs<BehaviourRunProgressDto> args)
     {
         args.Attributes["class"] = "training-row-watchable";
-        args.Attributes["title"] = "View this finished behaviour in the 10 environments (Step 5)";
+        args.Attributes["title"] = args.Data is not { } row || BrainRun(row) is null
+            ? "No brain yet: Step 5 shows it in 3D once training saves one"
+            : "View this behaviour in 3D in the 10 environments (Step 5)";
     }
     private string? _error;
     private bool _refreshing;
@@ -250,16 +271,23 @@
 
     private static string Model(BehaviourRunProgressDto r) => UniteStepper.ModelName(CreatureId(r));
 
-    /// <summary>One plain line beside the status badge: every listed run has a brain; a stopped one says how far it got.</summary>
-    private static string ResultText(BehaviourRunProgressDto r) => r.State switch
+    /// <summary>One plain line beside the status badge: how far a running run is, whether a stopped/failed one has a brain.</summary>
+    private string ResultText(BehaviourRunProgressDto r)
     {
-        SessionStates.Stopped => r.Percent is { } p ? $"brain ready · stopped at {p:0}%" : "brain ready",
-        _ => "brain ready",
-    };
+        var brain = _results?.ContainsKey(r.RunId) == true;
+        return r.State switch
+        {
+            SessionStates.Running => r.Percent is { } p ? $"training · {p:0}%" : "starting…",
+            SessionStates.Stopped => brain ? (r.Percent is { } p ? $"brain ready · stopped at {p:0}%" : "brain ready") : "stopped, no brain",
+            SessionStates.Failed => brain ? "brain ready" : "failed, no brain",
+            _ => brain ? "brain ready" : "no brain",
+        };
+    }
 
     private static StatusTone Tone(string state) => state switch
     {
         SessionStates.Finished => StatusTone.Good,
+        SessionStates.Running => StatusTone.Info,
         SessionStates.Stopped => StatusTone.Warn,
         _ => StatusTone.Bad,
     };

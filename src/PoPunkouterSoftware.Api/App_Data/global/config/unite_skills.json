@@ -1,8 +1,8 @@
 {
  "_readme": "The Unitree R1 skills to build (hand-edited). build_global_data.py --only brains matches each skill to the brain store (docs/unite/brains.json) and to the run folders in run_globs (UNITE sidecars on this PC), and writes its status (none / dev / release / portable / robot-ready) and next action into App_Data/global/brains.json. importance 1-10. jobs = ids in config/train_jobs.json or scripts/gcp/cloud_jobs.json, or null when no trainer exists yet. skill must equal the sidecar's skill field.",
  "run_globs": [
-  "PoRobotTrain/logs/unite/*/policy.json",
-  "PoRobotTrain/logs/unite/*/*/policy.json",
+  "PoPunkouterSoftware/docs/unite/behaviour_runs/*/policy.json",
+  "PoPunkouterSoftware/scripts/gcp/runs/*/artifacts/docs/unite/cloud_runs/*/*/policy.json",
   "PoBoxUnreal/data/models/*/*.json"
  ],
  "skills": [

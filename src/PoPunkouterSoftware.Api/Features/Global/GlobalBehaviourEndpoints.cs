@@ -396,7 +396,9 @@ internal static class GlobalBehaviourEndpoints
                     ? cloud.ReadRunFileAsync(r.Session.RunId, "train_log.csv", ct)
                     : Task.FromResult(laptop.ReadRunFile(r.Session.RunId, "train_log.csv"))));
 
-                var rows = newest.Select((r, i) => BehaviourProgress.Build(r.Behaviour, r.Session, logs[i])).ToList();
+                // a laptop run's launch.txt holds its own --iters (GPU 102, CPU 3910); a cloud run uses the default schedule
+                var rows = newest.Select((r, i) => BehaviourProgress.Build(r.Behaviour, r.Session, logs[i],
+                    r.Session.Target == TrainingTargets.Cloud ? null : laptop.ReadRunFile(r.Session.RunId, "launch.txt"))).ToList();
                 return Results.Ok(new BehaviourProgressDto
                 {
                     Generated = clock.GetUtcNow(),
@@ -414,6 +416,37 @@ internal static class GlobalBehaviourEndpoints
             .WithTags("Global")
             .WithName("GetGlobalTrainingProgress")
             .RequireAuthorization();
+
+        // One record of training: a run started from the command line (unite_pipeline.py, gcp_queue.py) records itself
+        // here, so Step 4 lists it while it trains. Loopback only (this PC, no sign-in there); 404 for anyone else.
+        app.MapPost("/api/global/training/runs", async (TrainingRunRegisterRequest request, IValidator<TrainingRunRegisterRequest> validator,
+                TrainingRunRegistry registry, CancellationToken ct) =>
+            {
+                var validation = await validator.ValidateAsync(request, ct);
+                if (!validation.IsValid)
+                    return Results.ValidationProblem(validation.ToDictionary());
+
+                var (result, problem) = await registry.RegisterAsync(request, ct);
+                if (problem is not null)
+                    return Results.Problem(problem, statusCode: StatusCodes.Status404NotFound);
+                return result is null ? Unavailable() : Results.Ok(result);
+            })
+            .WithTags("Global")
+            .WithName("RegisterGlobalTrainingRun")
+            .RequireAuthorization()
+            .RequireLoopback()
+            .RequireSameOrigin()
+            .ProducesValidationProblem();
+
+        // Adopt: every UNITE run on this PC without a session gets one (laptop run folders, cloud runs launched with
+        // gcp_queue.py), so runs trained before registration existed show on Steps 4 and 5. Idempotent.
+        app.MapPost("/api/global/training/adopt", async (TrainingRunRegistry registry, CancellationToken ct) =>
+                await registry.AdoptAsync(ct) is { } result ? Results.Ok(result) : Unavailable())
+            .WithTags("Global")
+            .WithName("AdoptGlobalTrainingRuns")
+            .RequireAuthorization()
+            .RequireLoopback()
+            .RequireSameOrigin();
 
         // Results (Step 5 · View finished behaviour; Step 6 · Export lists its Complete rows): every finished brain across the behaviours, newest first. Sessions are re-checked and finished
         // runs ingested as on the drawer's read, so a run that finished since shows up here without opening Train.
@@ -530,7 +563,7 @@ internal static class GlobalBehaviourEndpoints
                 State = probe.State,
                 HasCheckpoint = probe.HasCheckpoint,
                 Note = probe.Note,
-                EndedAt = probe.State == SessionStates.Running ? null : clock.GetUtcNow(),
+                EndedAt = probe.State == SessionStates.Running ? null : probe.At ?? clock.GetUtcNow(),
             };
             await store.SaveSessionAsync(moved, ct);
             result.Add(moved);

@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import http.server
 import json
+import os
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import site_runs  # noqa: E402
 import unite_pipeline as up  # noqa: E402
 
 CORNERS = ["nominal", "friction_lo", "friction_hi", "payload_hi", "motor_weak", "latency_max", "push", "slope",
@@ -140,6 +144,77 @@ class PipelineTest(unittest.TestCase):
         self.job["max_iters"] = 200
         rc, st = self.run_with({"100": 1, "150": 2, "200": 3, "default": 0})
         self.assertEqual((rc, st["state"], st["iter"]), (3, "budget", 200))
+
+
+class FakeSite:
+    """A local stand-in for the site's POST /api/global/training/runs: records each body, answers like the site."""
+
+    def __init__(self, status: int = 200):
+        self.bodies, self.headers = [], []
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                outer.headers.append(dict(self.headers))
+                outer.bodies.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                answer = json.dumps({"adopted": ["r1 -> r1_stand"]} if status == 200 else {"detail": "no behaviour"})
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(answer.encode())
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.saved = os.environ.get("PO_SITE_URL")
+        os.environ["PO_SITE_URL"] = f"http://127.0.0.1:{self.server.server_port}"
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+        if self.saved is None:
+            os.environ.pop("PO_SITE_URL", None)
+        else:
+            os.environ["PO_SITE_URL"] = self.saved
+
+
+class SiteRegistrationTest(unittest.TestCase):
+    """One record of training: a pipeline run records itself on the local site, best effort and loopback only."""
+
+    def test_a_unite_run_registers_with_the_local_site(self):
+        site = FakeSite()
+        try:
+            job = up.load_jobs()["r1_stand"]
+            st = SimpleNamespace(data={"started": "2026-12-03T17:42:51+00:00"})
+            up.DRY = False
+            up.tell_site(job, "r1_stand_v9", "running", st)
+            up.tell_site({**job, "repo": "PoFake"}, "r1_other", "running", st)  # not this repo's run folder: silent
+        finally:
+            site.close()
+        self.assertEqual(len(site.bodies), 1)
+        self.assertEqual(site.bodies[0]["runId"], "r1_stand_v9")
+        self.assertEqual((site.bodies[0]["target"], site.bodies[0]["creature"], site.bodies[0]["skill"]),
+                         ("laptop", "unitree_r1_a5", "stand"))
+        self.assertEqual(site.bodies[0]["startedAt"], "2026-12-03T17:42:51+00:00")
+        self.assertEqual(site.headers[0]["X-Management-Request"], "1")
+
+    def test_a_refusal_or_no_site_never_fails_the_run(self):
+        site = FakeSite(status=404)
+        try:
+            self.assertFalse(site_runs.register_run("r1", "laptop", "worm", "crawl"))
+        finally:
+            site.close()
+        os.environ["PO_SITE_URL"] = "http://127.0.0.1:9"  # nothing listens there
+        try:
+            self.assertFalse(site_runs.register_run("r1", "laptop", "worm", "crawl"))
+            os.environ["PO_SITE_URL"] = "http://example.com"  # never a remote host
+            self.assertIsNone(site_runs.site_url())
+            os.environ["PO_SITE_URL"] = ""  # switched off
+            self.assertFalse(site_runs.register_run("r1", "laptop", "worm", "crawl"))
+        finally:
+            os.environ.pop("PO_SITE_URL", None)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,239 @@
 {
- "generated": "2026-12-03T12:01:24+00:00",
+ "generated": "2026-12-03T19:05:30+00:00",
  "brains": [],
- "runs": [],
+ "runs": [
+  {
+   "path": "PoPunkouterSoftware/scripts/gcp/runs/r1_walk_backstep_cloud/artifacts/docs/unite/cloud_runs/r1_walk_backstep_cloud/walk/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "walk",
+   "creature": "unitree_r1_a5",
+   "skill": "walk",
+   "tier": "release",
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "a797ead8df89e79c36f250203e7cfd4c91c6f1d04786891e05eb3a06ab94679d",
+   "corners_passed": 9,
+   "corners_total": 10,
+   "failing_corners": [
+    "push"
+   ],
+   "in_store": false,
+   "modified": "2026-12-03"
+  },
+  {
+   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_stand_v5/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "r1_stand_v5",
+   "creature": "unitree_r1_a5",
+   "skill": "stand",
+   "tier": "release",
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "b617c3da54583d14876852e0eb802ebbfd9b37d9b80420eee0442579031cd957",
+   "corners_passed": 9,
+   "corners_total": 10,
+   "failing_corners": [
+    "push"
+   ],
+   "in_store": false,
+   "modified": "2026-12-03"
+  },
+  {
+   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_stand_v4/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "r1_stand_v4",
+   "creature": "unitree_r1_a5",
+   "skill": "stand",
+   "tier": "release",
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "7abb5ddf96703039270aceb56f185d2e0a671881a9b818eab6286aaf684555a7",
+   "corners_passed": 9,
+   "corners_total": 10,
+   "failing_corners": [
+    "push"
+   ],
+   "in_store": false,
+   "modified": "2026-12-03"
+  },
+  {
+   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/worm_crawl_v3/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "worm_crawl_v3",
+   "creature": "worm",
+   "skill": "crawl",
+   "tier": "release",
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "6963d028ab8a071119bf6938bc2706658f0fb82c39b636e88eec3e25cd3450b4",
+   "corners_passed": 10,
+   "corners_total": 10,
+   "failing_corners": [],
+   "in_store": false,
+   "modified": "2026-12-03"
+  },
+  {
+   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_walk_v3/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "r1_walk_v3",
+   "creature": "unitree_r1_a5",
+   "skill": "walk",
+   "tier": "release",
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "25fbe1700c8eb4221ce2e8d7b5a267f8a7e63464a7c9213e5464a6f1967fa43a",
+   "corners_passed": 9,
+   "corners_total": 10,
+   "failing_corners": [
+    "push"
+   ],
+   "in_store": false,
+   "modified": "2026-12-03"
+  },
+  {
+   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_stand_v3/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "r1_stand_v3",
+   "creature": "unitree_r1_a5",
+   "skill": "stand",
+   "tier": "release",
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "e568b5da9331192d04618cbec065d7b901ee013aa81d224505cceee81ea06434",
+   "corners_passed": 8,
+   "corners_total": 10,
+   "failing_corners": [
+    "push",
+    "slope"
+   ],
+   "in_store": false,
+   "modified": "2026-12-03"
+  },
+  {
+   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/grandma_stand_gpu_release/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "grandma_stand_gpu_release",
+   "creature": "grandma",
+   "skill": "stand",
+   "tier": "release",
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "a618dde33c58e99669e9ff6061d0f67a2421bac9412fe411802d496f32883b0e",
+   "corners_passed": 0,
+   "corners_total": 10,
+   "failing_corners": [
+    "friction_hi",
+    "friction_lo",
+    "latency_max",
+    "motor_weak",
+    "nominal",
+    "payload_hi",
+    "push",
+    "rough",
+    "sensor_noise",
+    "slope"
+   ],
+   "in_store": false,
+   "modified": "2026-12-03"
+  },
+  {
+   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/grandma_stand_gpu_quick/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "grandma_stand_gpu_quick",
+   "creature": "grandma",
+   "skill": "stand",
+   "tier": "dev",
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "be5cb6726f2aa0691b8f818f9f332ebd9c0759d7fb59f767cfec5a264c4ac8c5",
+   "corners_passed": 0,
+   "corners_total": 10,
+   "failing_corners": [
+    "friction_hi",
+    "friction_lo",
+    "latency_max",
+    "motor_weak",
+    "nominal",
+    "payload_hi",
+    "push",
+    "rough",
+    "sensor_noise",
+    "slope"
+   ],
+   "in_store": false,
+   "modified": "2026-12-03"
+  },
+  {
+   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/grandma_balance_20261203_012617/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "grandma_balance_20261203_012617",
+   "creature": "grandma",
+   "skill": "hold_centre",
+   "tier": "smoke",
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "467d8dc30f2343bb93db7803fc0372ea9051cf6a2acf0f0ab162def486be66d0",
+   "corners_passed": 0,
+   "corners_total": 10,
+   "failing_corners": [
+    "friction_hi",
+    "friction_lo",
+    "latency_max",
+    "motor_weak",
+    "nominal",
+    "payload_hi",
+    "push",
+    "rough",
+    "sensor_noise",
+    "slope"
+   ],
+   "in_store": false,
+   "modified": "2026-12-03"
+  },
+  {
+   "path": "PoPunkouterSoftware/scripts/gcp/runs/worm5_crawl_cloud/artifacts/docs/unite/cloud_runs/worm5_crawl_cloud/worm_crawl/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "worm_crawl",
+   "creature": "worm",
+   "skill": "crawl",
+   "tier": "release",
+   "portable": true,
+   "robot_ready": false,
+   "policy_sha256": "bb33e73f78f07d531a856e9511b333b373acf264f461569924d56a129c1c02d6",
+   "corners_passed": 10,
+   "corners_total": 10,
+   "failing_corners": [],
+   "in_store": false,
+   "modified": "2026-12-02"
+  },
+  {
+   "path": "PoPunkouterSoftware/scripts/gcp/runs/worm2_m5_cloud/artifacts/docs/unite/cloud_runs/worm2_m5_cloud/worm2_crawl/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "worm2_crawl",
+   "creature": "worm2",
+   "skill": "crawl",
+   "tier": "dev",
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "de69c1a8f59232801c58f14c0e6d80cbb8f7f3caa3db400487513fea638e6ff1",
+   "corners_passed": 0,
+   "corners_total": 10,
+   "failing_corners": [
+    "friction_hi",
+    "friction_lo",
+    "latency_max",
+    "motor_weak",
+    "nominal",
+    "payload_hi",
+    "push",
+    "rough",
+    "sensor_noise",
+    "slope"
+   ],
+   "in_store": false,
+   "modified": "2026-12-02"
+  }
+ ],
  "skills": [
   {
    "id": "r1_stand",
@@ -32,11 +264,26 @@
      "catalog": "cloud"
     }
    ],
-   "status": "none",
-   "best": null,
-   "next_action": "Train a first brain with r1_stand_pipeline (Run tab).",
+   "status": "release",
+   "best": {
+    "name": "r1_stand_v5",
+    "policy_sha256": "b617c3da54583d14876852e0eb802ebbfd9b37d9b80420eee0442579031cd957",
+    "source": "run",
+    "tier": "release",
+    "portable": false,
+    "robot_ready": false,
+    "in_store": false,
+    "corners_passed": 9,
+    "corners_total": 10,
+    "failing_corners": [
+     "push"
+    ],
+    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_stand_v5/policy.json",
+    "date": "2026-12-03"
+   },
+   "next_action": "Close the envelope: 9/10 corners pass (failing: push). Retrain with r1_stand_pipeline until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
    "store_brains": 0,
-   "local_runs": 0
+   "local_runs": 3
   },
   {
    "id": "r1_walk",
@@ -46,11 +293,26 @@
    "description": "Follow a velocity command (forward, sideways, turn) on the ground, so the physical R1 can leave the stand.",
    "importance": 9,
    "jobs": [],
-   "status": "none",
-   "best": null,
-   "next_action": "No trainer yet: add a UNITE job for it to config/train_jobs.json or scripts/gcp/cloud_jobs.json.",
+   "status": "release",
+   "best": {
+    "name": "walk",
+    "policy_sha256": "a797ead8df89e79c36f250203e7cfd4c91c6f1d04786891e05eb3a06ab94679d",
+    "source": "run",
+    "tier": "release",
+    "portable": false,
+    "robot_ready": false,
+    "in_store": false,
+    "corners_passed": 9,
+    "corners_total": 10,
+    "failing_corners": [
+     "push"
+    ],
+    "path": "PoPunkouterSoftware/scripts/gcp/runs/r1_walk_backstep_cloud/artifacts/docs/unite/cloud_runs/r1_walk_backstep_cloud/walk/policy.json",
+    "date": "2026-12-03"
+   },
+   "next_action": "Close the envelope: 9/10 corners pass (failing: push). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
    "store_brains": 0,
-   "local_runs": 0
+   "local_runs": 2
   },
   {
    "id": "worm_crawl",
@@ -65,11 +327,24 @@
      "catalog": "missing"
     }
    ],
-   "status": "none",
-   "best": null,
-   "next_action": "No trainer yet: add a UNITE job for it to config/train_jobs.json or scripts/gcp/cloud_jobs.json.",
+   "status": "portable",
+   "best": {
+    "name": "worm_crawl_v3",
+    "policy_sha256": "6963d028ab8a071119bf6938bc2706658f0fb82c39b636e88eec3e25cd3450b4",
+    "source": "run",
+    "tier": "release",
+    "portable": true,
+    "robot_ready": false,
+    "in_store": false,
+    "corners_passed": 10,
+    "corners_total": 10,
+    "failing_corners": [],
+    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/worm_crawl_v3/policy.json",
+    "date": "2026-12-03"
+   },
+   "next_action": "Publish it to the brain store (brains.py publish) so other apps can fetch it.",
    "store_brains": 0,
-   "local_runs": 0
+   "local_runs": 2
   },
   {
    "id": "r1_footwork",

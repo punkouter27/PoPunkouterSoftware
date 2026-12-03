@@ -67,6 +67,7 @@ try
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.SignInSearchFilter>, PoPunkouterSoftware.Shared.SignInSearchFilterValidator>();
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.AiTriageAdHocRequest>, PoPunkouterSoftware.Shared.AiTriageAdHocRequestValidator>();
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.UniteBehaviourEditRequest>, PoPunkouterSoftware.Shared.UniteBehaviourEditRequestValidator>();
+    builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.TrainingRunRegisterRequest>, PoPunkouterSoftware.Shared.TrainingRunRegisterRequestValidator>();
     builder.AddAppLogging();
 
     // ─── .NET 10 TimeProvider abstraction — enables testable time ────────────
@@ -116,6 +117,7 @@ try
     builder.Services.AddSingleton<LocalTrainingService>();
     builder.Services.AddSingleton<GcpTrainingService>();
     builder.Services.AddSingleton<BehaviourLaptopTrainer>();
+    builder.Services.AddSingleton<TrainingRunRegistry>();
     builder.Services.AddSingleton<ModelImporter>();
     builder.Services.AddSingleton<BehaviourPublisher>();
     builder.Services.AddSingleton<BrainRepoExporter>();

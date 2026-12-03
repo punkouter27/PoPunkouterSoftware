@@ -26,6 +26,8 @@ namespace PoPunkouterSoftware.Shared;
 [JsonSerializable(typeof(UniteBehaviourEditRequest))]
 [JsonSerializable(typeof(UniteBehaviourDetailDto))]
 [JsonSerializable(typeof(BehaviourTrainRequest))]
+[JsonSerializable(typeof(TrainingRunRegisterRequest))]
+[JsonSerializable(typeof(TrainingRunAdoptResultDto))]
 [JsonSerializable(typeof(BehaviourCandidateDto))]
 [JsonSerializable(typeof(BehaviourVersionDto))]
 [JsonSerializable(typeof(BehaviourCompleteRequest))]

@@ -1,0 +1,287 @@
+using PoPunkouterSoftware.Infrastructure;
+using PoPunkouterSoftware.Shared;
+
+namespace PoPunkouterSoftware.Api;
+
+/// <summary>
+/// One record of training: every UNITE run gets a session on its behaviour, however it was started. Step 3 records its
+/// own runs; the command-line starters (<c>scripts/global/unite_pipeline.py</c>, <c>scripts/gcp/gcp_queue.py</c>)
+/// <see cref="RegisterAsync">register</see> theirs through the loopback-only <c>POST /api/global/training/runs</c>; runs
+/// that never did (trained before this existed, or while the site was down) are <see cref="AdoptAsync">adopted</see>
+/// from their folders. A run belongs to the behaviour whose creature and skill are the brain's (sidecar), or, before
+/// there is a brain, the trainer command's <c>--creature</c> and <c>--skill</c>.
+/// </summary>
+public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLaptopTrainer laptop, GcpTrainingService cloud,
+    IWebHostEnvironment env, TimeProvider clock, ILogger<TrainingRunRegistry> logger)
+{
+    /// <summary>Records (or moves) a command-line run's session. Null when the table cannot be reached.</summary>
+    public async Task<(TrainingRunAdoptResultDto? Result, string? Problem)> RegisterAsync(TrainingRunRegisterRequest request, CancellationToken ct)
+    {
+        var records = await store.ListAsync(ct);
+        if (records is null)
+            return (null, null);
+        if (BehaviourRunAdoption.Match(records, request.Creature, request.Skill) is not { } record)
+            return (null, NoBehaviour(request.Creature, request.Skill));
+        var sessions = await store.ListSessionsAsync(record.Id, ct);
+        if (sessions is null)
+            return (null, null);
+
+        var result = new TrainingRunAdoptResultDto();
+        var now = clock.GetUtcNow();
+        var line = $"{request.RunId} -> {record.Id} ({TrainingTargets.Label(request.Target)}, {request.State})";
+        if (sessions.FirstOrDefault(s => s.RunId == request.RunId && s.Target == request.Target) is { } existing)
+        {
+            if (existing.State == request.State)
+            {
+                result.Known.Add(line);
+                return (result, null);
+            }
+
+            var moved = existing with
+            {
+                State = request.State,
+                EndedAt = request.State == SessionStates.Running ? null : now,
+                Note = request.State == SessionStates.Running ? existing.Note : $"{SessionStates.Label(request.State)} (reported by {Source(request)}).",
+            };
+            if (await store.SaveSessionAsync(moved, ct) != UniteBehaviourWrite.Ok)
+                return (null, null);
+            result.Adopted.Add(line);
+            return (result, null);
+        }
+
+        var session = new UniteBehaviourSession
+        {
+            BehaviourId = record.Id,
+            RunId = request.RunId,
+            Target = request.Target,
+            State = request.State,
+            StartedAt = request.StartedAt ?? now,
+            EndedAt = request.State == SessionStates.Running ? null : now,
+            Checkpoint = request.Target == TrainingTargets.Cloud
+                ? BehaviourRunAdoption.CloudCheckpoint(cloud.BucketRoot, request.RunId, request.Subfolder)
+                : BehaviourRunAdoption.LaptopCheckpoint(request.RunId),
+            Note = $"Started from the command line ({Source(request)}).",
+        };
+        if (await store.SaveSessionAsync(session, ct) != UniteBehaviourWrite.Ok)
+            return (null, null);
+        await MarkInProgressAsync(record.Id, ct);
+        logger.LogInformation("Registered {Target} run {RunId} for {Behaviour} ({Source})", request.Target, request.RunId, record.Id, Source(request));
+        result.Adopted.Add(line);
+        return (result, null);
+    }
+
+    /// <summary>
+    /// Gives every UNITE run on this PC that has no session one: laptop run folders (<c>docs/unite/behaviour_runs/*</c>)
+    /// and cloud runs launched from here (<c>scripts/gcp/runs/*/job.env</c>, artifacts pulled or still in the bucket).
+    /// Idempotent: a run already recorded (on any behaviour) is left as it is. Null when the table cannot be reached.
+    /// </summary>
+    public async Task<TrainingRunAdoptResultDto?> AdoptAsync(CancellationToken ct)
+    {
+        var records = await store.ListAsync(ct);
+        if (records is null)
+            return null;
+
+        var known = new HashSet<(string Target, string RunId)>();
+        foreach (var record in records)
+        {
+            if (await store.ListSessionsAsync(record.Id, ct) is not { } sessions)
+                return null;
+            known.UnionWith(sessions.Select(s => (s.Target, s.RunId)));
+        }
+
+        var result = new TrainingRunAdoptResultDto();
+        var found = new List<(UniteBehaviourSession Session, CloudRunProbe? Probe)>();
+        if (!laptop.IsAvailable && cloud.RepoRoot is null)
+        {
+            result.Skipped.Add("Nothing to adopt here: run folders are only on the PC (this app on localhost).");
+            return result;
+        }
+
+        foreach (var (runId, identity, started, why) in LaptopRuns())
+        {
+            if (known.Contains((TrainingTargets.Laptop, runId)))
+            {
+                result.Known.Add(runId);
+                continue;
+            }
+
+            if (Pick(records, identity, why, runId, result) is not { } record)
+                continue;
+            var session = NewSession(record, runId, TrainingTargets.Laptop, started, BehaviourRunAdoption.LaptopCheckpoint(runId), "unite_pipeline.py or by hand");
+            found.Add((session, laptop.Probe(session)));
+        }
+
+        foreach (var (runId, identity, subfolder, started, why) in CloudRuns())
+        {
+            if (known.Contains((TrainingTargets.Cloud, runId)))
+            {
+                result.Known.Add(runId);
+                continue;
+            }
+
+            if (Pick(records, identity, why, runId, result) is not { } record)
+                continue;
+            var session = NewSession(record, runId, TrainingTargets.Cloud, started,
+                BehaviourRunAdoption.CloudCheckpoint(cloud.BucketRoot, runId, subfolder), "gcp_queue.py");
+            found.Add((session, await cloud.ProbeRunAsync(runId, ct)));
+        }
+
+        var now = clock.GetUtcNow();
+        foreach (var (session, probe) in found)
+        {
+            var adopted = probe is null
+                ? session with { Note = session.Note + " Its state is checked again on every read." }
+                : session with
+                {
+                    State = probe.State,
+                    HasCheckpoint = probe.HasCheckpoint,
+                    Note = probe.Note ?? session.Note,
+                    EndedAt = probe.State == SessionStates.Running ? null : probe.At ?? now,
+                };
+            if (await store.SaveSessionAsync(adopted, ct) != UniteBehaviourWrite.Ok)
+            {
+                result.Skipped.Add($"{session.RunId}: the session could not be saved; adopt again.");
+                continue;
+            }
+
+            await MarkInProgressAsync(session.BehaviourId, ct);
+            result.Adopted.Add($"{session.RunId} -> {session.BehaviourId} ({TrainingTargets.Label(session.Target)}, {adopted.State})");
+        }
+
+        logger.LogInformation("Adopted {Count} training run(s); {Known} already recorded, {Skipped} skipped",
+            result.Adopted.Count, result.Known.Count, result.Skipped.Count);
+        return result;
+    }
+
+    private UniteBehaviourRecord? Pick(List<UniteBehaviourRecord> records, BehaviourRunAdoption.RunIdentity? identity, string? why,
+        string runId, TrainingRunAdoptResultDto result)
+    {
+        if (identity is null)
+        {
+            result.Skipped.Add($"{runId}: {why}");
+            return null;
+        }
+
+        if (BehaviourRunAdoption.Match(records, identity.Creature, identity.Skill) is not { } record)
+        {
+            result.Skipped.Add($"{runId}: {NoBehaviour(identity.Creature, identity.Skill)}");
+            return null;
+        }
+
+        // A brain from an older UNITE contract than its creature's current one is legacy: it is not this behaviour's run.
+        if (identity.ContractVersion is { } brainMajor && ContractMajor(identity.Creature) is { } current && brainMajor != current)
+        {
+            result.Skipped.Add($"{runId}: a UNITE v{brainMajor} brain; {identity.Creature} is on contract v{current} now.");
+            return null;
+        }
+
+        return record;
+    }
+
+    private static UniteBehaviourSession NewSession(UniteBehaviourRecord record, string runId, string target, DateTimeOffset started,
+        string checkpoint, string source) => new()
+        {
+            BehaviourId = record.Id,
+            RunId = runId,
+            Target = target,
+            State = SessionStates.Running,
+            StartedAt = started,
+            Checkpoint = checkpoint,
+            Note = $"Adopted: trained outside the site ({source}).",
+        };
+
+    /// <summary>Laptop run folders with what names their creature and skill: the sidecar, the pipeline's status, or launch.txt.</summary>
+    private IEnumerable<(string RunId, BehaviourRunAdoption.RunIdentity? Identity, DateTimeOffset Started, string? Why)> LaptopRuns()
+    {
+        if (!laptop.IsAvailable)
+            yield break;
+        var root = laptop.RunsRoot;
+        if (!Directory.Exists(root))
+            yield break;
+
+        foreach (var dir in Directory.GetDirectories(root).Order(StringComparer.Ordinal))
+        {
+            var runId = Path.GetFileName(dir);
+            if (!BehaviourRunAdoption.IsRunId(runId))
+                continue;
+
+            var (pipeline, _, pipelineStarted) = BehaviourRunAdoption.ReadPipelineStatus(laptop.ReadPipelineStatus(runId));
+            var started = pipelineStarted ?? Earliest(dir);
+            var sidecar = laptop.ReadRunFile(runId, "policy.json");
+            if (sidecar is not null)
+            {
+                var identity = BehaviourRunAdoption.ReadSidecar(sidecar);
+                yield return (runId, identity, started, identity is null ? "its brain is not a UNITE brain (legacy or foreign sidecar)." : null);
+                continue;
+            }
+
+            var launched = BehaviourRunAdoption.ParseTrainerCommand(laptop.ReadRunFile(runId, "launch.txt"))?.Identity;
+            var named = pipeline ?? launched;
+            yield return (runId, named, started, named is null ? "nothing names its creature and skill (no sidecar, pipeline status or launch.txt)." : null);
+        }
+    }
+
+    /// <summary>Cloud runs launched from this PC by gcp_queue.py: job.env names the trainer command (and so the creature, skill and folder).</summary>
+    private IEnumerable<(string RunId, BehaviourRunAdoption.RunIdentity? Identity, string? Subfolder, DateTimeOffset Started, string? Why)> CloudRuns()
+    {
+        if (cloud.RepoRoot is not { } repo)
+            yield break;
+        var root = Path.Combine(repo, GcpTrainingService.PulledRunsDir);
+        if (!Directory.Exists(root))
+            yield break;
+
+        foreach (var dir in Directory.GetDirectories(root).Order(StringComparer.Ordinal))
+        {
+            var runId = Path.GetFileName(dir);
+            var envPath = Path.Combine(dir, "job.env");
+            if (!BehaviourRunAdoption.IsRunId(runId) || !File.Exists(envPath))
+                continue;
+
+            var jobEnv = BehaviourRunAdoption.ReadJobEnv(File.ReadAllText(envPath));
+            var started = new DateTimeOffset(File.GetLastWriteTimeUtc(envPath), TimeSpan.Zero);
+            if (jobEnv.GetValueOrDefault("RUN_ID") != runId || BehaviourRunAdoption.ParseTrainerCommand(jobEnv.GetValueOrDefault("COMMAND")) is not { } command)
+            {
+                yield return (runId, null, null, started, "not one UNITE trainer run (another trainer, or several brains in one job).");
+                continue;
+            }
+
+            if (BehaviourRunAdoption.CloudSubfolder(runId, command.Out) is not { } subfolder)
+            {
+                yield return (runId, null, null, started, $"its trainer writes outside cloud_runs/{runId}.");
+                continue;
+            }
+
+            // The brain, once there is one, has the last word on what it is.
+            var pulled = cloud.PulledRunDir(runId) is { } p && File.Exists(Path.Combine(p, "policy.json")) ? File.ReadAllText(Path.Combine(p, "policy.json")) : null;
+            var identity = pulled is null ? command.Identity : BehaviourRunAdoption.ReadSidecar(pulled);
+            yield return (runId, identity, subfolder, started, identity is null ? "its brain is not a UNITE brain (legacy or foreign sidecar)." : null);
+        }
+    }
+
+    private int? ContractMajor(string creature)
+    {
+        var root = GlobalUniteGalleryEndpoints.CreaturesRoot(env.ContentRootPath);
+        var path = root is null || !BehaviourIds.IsValid(creature) ? null : Path.Combine(root, creature, "contract.json");
+        return path is not null && File.Exists(path) ? CandidateEvaluator.ReadContract(File.ReadAllText(path))?.ContractMajor : null;
+    }
+
+    private async Task MarkInProgressAsync(string behaviourId, CancellationToken ct)
+    {
+        // PRD C1, as Step 3 does: a Not trained behaviour that is training is In progress. The ETag keeps an edit made meanwhile.
+        var (_, record, etag) = await store.GetAsync(behaviourId, ct);
+        if (record is { Status: BehaviourStatuses.NotTrained })
+            await store.ReplaceAsync(record with { Status = BehaviourStatuses.InProgress, UpdatedAt = clock.GetUtcNow() }, etag, ct);
+    }
+
+    private static DateTimeOffset Earliest(string dir)
+    {
+        var log = Path.Combine(dir, "train_log.csv");
+        return new DateTimeOffset(File.Exists(log) ? File.GetCreationTimeUtc(log) : Directory.GetCreationTimeUtc(dir), TimeSpan.Zero);
+    }
+
+    private static string Source(TrainingRunRegisterRequest request) =>
+        string.IsNullOrWhiteSpace(request.Source) ? "the command line" : request.Source.Trim();
+
+    private static string NoBehaviour(string creature, string skill) =>
+        $"no behaviour trains {creature} + {skill}. Add one on Step 2 of /global/training, then adopt again.";
+}

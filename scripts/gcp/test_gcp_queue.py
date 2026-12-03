@@ -222,5 +222,30 @@ class DryRunTest(unittest.TestCase):
             gcp_queue.DRY_RUN = False
 
 
+class SiteRegistrationTest(unittest.TestCase):
+    """A UNITE cloud job records itself on the local site (one record of training); other jobs do not."""
+
+    def test_unite_jobs_register_with_their_creature_skill_and_folder(self):
+        jobs = {j["id"]: j for j in json.loads(gcp_queue.JOBS_FILE.read_text(encoding="utf-8"))["jobs"]}
+        walk = gcp_queue.expand(jobs["unite_r1_walk_backstep_cpu"]["command"], 8, "r1_walk_backstep_cloud")
+        creature, skill, out = gcp_queue.site_runs.trainer_identity(walk)
+        self.assertEqual((creature, skill), ("unitree_r1_a5", "walk"))
+        self.assertEqual(gcp_queue.site_runs.cloud_subfolder("r1_walk_backstep_cloud", out), "walk")
+        # four seeds in one job are four brains: not one run of a behaviour
+        seeds = gcp_queue.expand(jobs["unite_r1_stand_release"]["command"], 11, "r1_seeds")
+        self.assertIsNone(gcp_queue.site_runs.trainer_identity(seeds))
+
+        sent = []
+        saved = gcp_queue.site_runs.register_run
+        gcp_queue.site_runs.register_run = lambda *a, **k: sent.append((a, k)) or True
+        try:
+            self.assertTrue(gcp_queue.tell_site(jobs["unite_r1_walk_backstep_cpu"], 8, "r1_walk_backstep_cloud"))
+            self.assertFalse(gcp_queue.tell_site(jobs["unite_r1_stand_release"], 11, "r1_seeds"))
+        finally:
+            gcp_queue.site_runs.register_run = saved
+        self.assertEqual(sent[0][0], ("r1_walk_backstep_cloud", "cloud", "unitree_r1_a5", "walk", "running"))
+        self.assertEqual(sent[0][1]["subfolder"], "walk")
+
+
 if __name__ == "__main__":
     unittest.main()

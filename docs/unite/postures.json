@@ -14,7 +14,7 @@
       "label": "Hanging from a gantry by the pelvis, feet clear of the floor",
       "base": "welded",
       "_base": "A weld equality pins the pelvis to a mocap anchor at the reset pose, raised hang_clearance_m above the standing keyframe; weld_solref is the gantry's compliance (PoRobotTrain sim_calibration.yaml stand: timeconst 0.03 s, damping ratio 1.0). The free joint stays, so the 131 observations are the standing ones (projected gravity ~ straight down, base angular velocity ~ 0).",
-      "hang_clearance_m": 0.15,
+      "hang_clearance_m": 0.18,
       "weld_solref": [0.03, 1.0],
       "termination": {"anchor_drift_max_m": 0.05, "timeout_is_truncation": true},
       "_termination": "No fall rule: the base cannot fall. An episode ends if the pelvis is pulled more than anchor_drift_max_m off the anchor (violent motion) or the state goes non-finite.",

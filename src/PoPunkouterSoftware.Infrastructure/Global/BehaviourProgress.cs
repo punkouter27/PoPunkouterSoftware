@@ -10,7 +10,10 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// </summary>
 public static class BehaviourProgress
 {
-    public static BehaviourRunProgressDto Build(UniteBehaviourRecord behaviour, UniteBehaviourSession session, string? log)
+    /// <param name="launch">The run's launch command (launch.txt), when known: its <c>--iters</c> is the run's own
+    /// schedule (the GPU schedule is 102 iterations, the CPU one 3910), so the percent is of the run, not of a default.</param>
+    public static BehaviourRunProgressDto Build(UniteBehaviourRecord behaviour, UniteBehaviourSession session, string? log,
+        string? launch = null)
     {
         var row = new BehaviourRunProgressDto
         {
@@ -23,7 +26,7 @@ public static class BehaviourProgress
             State = session.State,
             StartedAt = session.StartedAt,
             EndedAt = session.EndedAt,
-            Iterations = TrainingSchedule.Iterations,
+            Iterations = PlannedIterations(launch) ?? TrainingSchedule.Iterations,
             Note = session.Note,
         };
 
@@ -33,6 +36,7 @@ public static class BehaviourProgress
         var (first, last) = read;
         row.Iteration = (int)last["iter"];
         row.EnvSteps = (long)last["env_steps"];
+        row.Iterations = Math.Max(row.Iterations, row.Iteration.Value);
         row.Percent = Math.Round(Math.Clamp(100.0 * row.Iteration.Value / row.Iterations, 0, 100), 1);
         row.MeanReturn = last.GetValueOrDefault("mean_return");
         row.EpisodeSeconds = last.GetValueOrDefault("mean_ep_len_s");
@@ -43,6 +47,15 @@ public static class BehaviourProgress
             row.EtaMinutes = Math.Round(Math.Max(0, row.Iterations - row.Iteration.Value) * wall / done / 60.0, 1);
 
         return row;
+    }
+
+    /// <summary>The <c>--iters N</c> of a launch command, or null when it has none.</summary>
+    public static int? PlannedIterations(string? launch)
+    {
+        if (string.IsNullOrEmpty(launch))
+            return null;
+        var m = System.Text.RegularExpressions.Regex.Match(launch, @"--iters\s+(\d+)");
+        return m.Success && int.TryParse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n > 0 ? n : null;
     }
 
     /// <summary>The first and last data rows of the log, or null when it has none yet.</summary>

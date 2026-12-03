@@ -269,6 +269,63 @@ public sealed class GlobalBrainsTests : IDisposable
         UniteBehaviourCatalog.Edit(complete with { Retired = true }, sameRequirements, now).Problem.Should().Contain("retired");
     }
 
+    // One record of training: a run started outside the site belongs to the behaviour with its creature and skill, read
+    // from its sidecar (UNITE only), the pipeline's status, or the trainer command; catalog cloud jobs write one folder down.
+    private static void RunAdoption_MatchesByCreatureAndSkill_AndReadsWhereTheRunIs()
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        UniteBehaviourRecord B(string id, string creature, string skill, string status = BehaviourStatuses.NotTrained, bool retired = false) =>
+            new() { Id = id, Title = id, Creature = creature, Skill = skill, Status = status, Retired = retired, UpdatedAt = now };
+        List<UniteBehaviourRecord> records =
+        [
+            B("r1_walk_old", "unitree_r1_a5", "walk", retired: true),
+            B("r1_stand_v1", "unitree_r1_a5", "stand", BehaviourStatuses.Complete),
+            B("r1_stand", "unitree_r1_a5", "stand"),
+            B("r1_walk", "unitree_r1_a5", "walk"),
+        ];
+        BehaviourRunAdoption.Match(records, "unitree_r1_a5", "stand")!.Id.Should().Be("r1_stand", "one still training wins over a Complete one");
+        BehaviourRunAdoption.Match(records, "unitree_r1_a5", "walk")!.Id.Should().Be("r1_walk", "a retired behaviour never gets runs");
+        BehaviourRunAdoption.Match(records, "worm", "crawl").Should().BeNull();
+
+        BehaviourRunAdoption.ReadSidecar("""{"creature":"unitree_r1_a5","skill":"walk","contract_version":3}""")
+            .Should().Be(new BehaviourRunAdoption.RunIdentity("unitree_r1_a5", "walk", 3));
+        BehaviourRunAdoption.ReadSidecar("""{"creature":"r1","skill":"walk"}""").Should().BeNull("a sidecar without a contract version is not UNITE");
+        BehaviourRunAdoption.ReadSidecar("not json").Should().BeNull();
+
+        var (identity, state, started) = BehaviourRunAdoption.ReadPipelineStatus(
+            """{"creature":"unitree_r1_a5","skill":"stand","state":"training","started":"2026-12-03T17:42:51+00:00"}""");
+        (identity, state, started).Should().Be((new BehaviourRunAdoption.RunIdentity("unitree_r1_a5", "stand"), "training",
+            new DateTimeOffset(2026, 12, 3, 17, 42, 51, TimeSpan.Zero)));
+        BehaviourRunAdoption.IsPipelineVerdict("plateau").Should().BeTrue();
+        BehaviourRunAdoption.IsPipelineVerdict("training").Should().BeFalse();
+
+        var env = BehaviourRunAdoption.ReadJobEnv("RUN_ID='r1_walk_backstep_cloud'\nCOMMAND='mkdir -p ../cloud_runs/r1_walk_backstep_cloud && " +
+            ".venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill walk --cpu --out ../cloud_runs/r1_walk_backstep_cloud/walk > x.log'\n" +
+            "Q='it'\\''s'\n");
+        env["Q"].Should().Be("it's");
+        var command = BehaviourRunAdoption.ParseTrainerCommand(env["COMMAND"])!.Value;
+        command.Identity.Should().Be(new BehaviourRunAdoption.RunIdentity("unitree_r1_a5", "walk"));
+        BehaviourRunAdoption.CloudSubfolder("r1_walk_backstep_cloud", command.Out).Should().Be("walk");
+        BehaviourRunAdoption.CloudSubfolder("bhv_run", "../cloud_runs/bhv_run").Should().Be("");
+        BehaviourRunAdoption.CloudSubfolder("bhv_run", "../elsewhere").Should().BeNull();
+        BehaviourRunAdoption.ParseTrainerCommand("for s in 0 1; do python unite_train.py --creature a --skill b --out ../cloud_runs/x/seed$s; done")
+            .Should().BeNull("four seeds are four brains, not one run");
+        BehaviourRunAdoption.ParseTrainerCommand("python train.py --creature a --skill b").Should().BeNull();
+        BehaviourRunAdoption.CloudCheckpoint("gs://b", "run1", "walk").Should().Be("gs://b/jobs/run1/docs/unite/cloud_runs/run1/walk/checkpoint.pt");
+        BehaviourRunAdoption.CloudCheckpoint("gs://b", "run1", "").Should().Be(BehaviourTrainingPlan.CloudCheckpoint("gs://b", "run1"));
+
+        const string root = "jobs/run1/docs/unite/cloud_runs/run1";
+        BehaviourRunAdoption.RunDirFromListing(root, System.Text.Json.Nodes.JsonNode.Parse($$"""{"items":[{"name":"{{root}}/policy.json"}]}"""))
+            .Should().Be(root, "the site's own jobs write into the run folder");
+        BehaviourRunAdoption.RunDirFromListing(root, System.Text.Json.Nodes.JsonNode.Parse($$"""{"items":[{"name":"{{root}}/walk.log"}],"prefixes":["{{root}}/walk/"]}"""))
+            .Should().Be(root + "/walk", "catalog jobs write one folder down");
+        BehaviourRunAdoption.RunDirFromListing(root, System.Text.Json.Nodes.JsonNode.Parse("{}")).Should().BeNull();
+
+        BehaviourRunAdoption.IsRunId("r1_stand_v5").Should().BeTrue();
+        BehaviourRunAdoption.IsRunId("../secrets").Should().BeFalse();
+        BehaviourRunAdoption.IsRunId("Run").Should().BeFalse();
+    }
+
     private static int BehaviourStatusesOrder(string status) => BehaviourStatuses.All.ToList().IndexOf(status);
 
     [Fact]
@@ -279,6 +336,7 @@ public sealed class GlobalBrainsTests : IDisposable
         Step.Run("Behaviours_AddAndEdit_ValidateAndProtectTrainedAndCompleteFields", () => Behaviours_AddAndEdit_ValidateAndProtectTrainedAndCompleteFields());
         Step.Run("NullFields_AreFilledBackInAndNamelessRowsDropped", () => NullFields_AreFilledBackInAndNamelessRowsDropped());
         Step.Run("NullCollections_AndACorruptFile_DegradeToEmpty", () => NullCollections_AndACorruptFile_DegradeToEmpty());
+        Step.Run("RunAdoption_MatchesByCreatureAndSkill_AndReadsWhereTheRunIs", () => RunAdoption_MatchesByCreatureAndSkill_AndReadsWhereTheRunIs());
     }
 
     [Fact]

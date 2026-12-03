@@ -57,6 +57,9 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
 
     public string RunFolder(string runId) => Path.Combine(local.RepoRoot!, BehaviourTrainingPlan.LaptopRunFolder(runId));
 
+    /// <summary>The folder holding every laptop run (<c>docs/unite/behaviour_runs</c>).</summary>
+    public string RunsRoot => Path.Combine(local.RepoRoot!, BehaviourTrainingPlan.LaptopRunsDir);
+
     /// <summary>Starts the trainer window (or, dry, says what it would run). <paramref name="continueFrom"/> is the stopped run.</summary>
     public TrainActionResponse Start(UniteBehaviourRecord behaviour, string runId, UniteBehaviourSession? continueFrom, bool dry,
         string? improveFrom = null, bool quick = false)
@@ -201,10 +204,28 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
     /// <summary>A file of a laptop run (the .onnx for the live player); null when absent or this app is not on the laptop.</summary>
     public byte[]? ReadRunBytes(string runId, string fileName)
     {
-        if (!IsAvailable)
+        if (!IsAvailable || !BehaviourRunAdoption.IsRunId(runId))
             return null;
         var path = Path.Combine(RunFolder(runId), fileName);
-        return File.Exists(path) ? File.ReadAllBytes(path) : null;
+        if (!File.Exists(path))
+            return null;
+        // The trainer keeps train_log.csv (and rewrites its other files) open while it runs: share it, and treat a
+        // file it holds exclusively for a moment as not readable yet rather than failing the whole page.
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var copy = new MemoryStream();
+            stream.CopyTo(copy);
+            return copy.ToArray();
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Where a laptop run stands, read from its folder; null when this app is not on the laptop.</summary>
@@ -213,11 +234,17 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         if (!IsAvailable)
             return null;
 
+        if (!BehaviourRunAdoption.IsRunId(session.RunId))
+            return null;
         var folder = RunFolder(session.RunId);
         var checkpoint = File.Exists(Path.Combine(folder, "checkpoint.pt"));
-        if (File.Exists(Path.Combine(folder, "policy.training.json")))
-            return new CloudRunProbe(SessionStates.Finished, checkpoint, "Finished the whole schedule: brain, card and 10-environment results are in the run folder.");
+        var card = Path.Combine(folder, "policy.training.json");
         var now = clock.GetUtcNow();
+        if (PipelineProbe(session, folder, card, checkpoint, now) is { } pipeline)
+            return pipeline;
+        if (File.Exists(card))
+            return new CloudRunProbe(SessionStates.Finished, checkpoint, "Finished the whole schedule: brain, card and 10-environment results are in the run folder.",
+                WrittenAt(card));
         var marker = Path.Combine(folder, BehaviourTrainingPlan.ExportMarker);
         if (File.Exists(marker))
         {
@@ -229,7 +256,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         }
 
         if (File.Exists(Path.Combine(folder, "stopped.json")))
-            return new CloudRunProbe(SessionStates.Stopped, checkpoint, "Stopped with a checkpoint.");
+            return new CloudRunProbe(SessionStates.Stopped, checkpoint, "Stopped with a checkpoint.", WrittenAt(Path.Combine(folder, "stopped.json")));
 
         // A session that already ended (stopped, failed, cancelled) never comes back to Running from its start grace.
         if (session.State != SessionStates.Running)
@@ -248,5 +275,81 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             ? new CloudRunProbe(SessionStates.Failed, checkpoint,
                 "No progress for a while: the training window may have been closed." + (checkpoint ? " Its last checkpoint can be continued." : ""))
             : new CloudRunProbe(SessionStates.Running, checkpoint, null);
+    }
+
+    /// <summary>
+    /// The pipeline's silence limit: between chunks it runs the 10-environment check and may wait up to 20 minutes for
+    /// the GPU to cool, writing nothing to the run folder meanwhile.
+    /// </summary>
+    public static readonly TimeSpan PipelineSilenceLimit = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// A run of the chunked laptop pipeline (<c>scripts/global/unite_pipeline.py</c>, status in
+    /// <c>scripts/global/.local/unite_pipeline/&lt;run&gt;/status.json</c>). It writes a brain and card after every
+    /// chunk, so the card alone does not mean finished: the pipeline's own state does. Null for any other run.
+    /// </summary>
+    private CloudRunProbe? PipelineProbe(UniteBehaviourSession session, string folder, string card, bool checkpoint, DateTimeOffset now)
+    {
+        var stateDir = Path.Combine(local.RepoRoot!, PipelineStateDir, session.RunId);
+        var statusPath = Path.Combine(stateDir, "status.json");
+        if (!File.Exists(statusPath))
+            return null;
+
+        var (_, state, _) = BehaviourRunAdoption.ReadPipelineStatus(ReadShared(statusPath));
+        if (BehaviourRunAdoption.IsPipelineVerdict(state))
+        {
+            return File.Exists(card)
+                ? new CloudRunProbe(SessionStates.Finished, checkpoint, $"The pipeline finished ({state}): its last chunk's brain, card and 10-environment results are in the run folder.",
+                    WrittenAt(card))
+                : new CloudRunProbe(SessionStates.Failed, checkpoint, $"The pipeline ended ({state}) without a brain in the run folder.", WrittenAt(statusPath));
+        }
+
+        if (state == "failed")
+            return new CloudRunProbe(SessionStates.Failed, checkpoint, "The pipeline failed: see scripts/global/.local/unite_pipeline/" + session.RunId + "/train.log.",
+                WrittenAt(statusPath));
+
+        var activity = ActivityFiles.Select(f => Path.Combine(folder, f))
+            .Append(statusPath)
+            .Append(Path.Combine(stateDir, "train.log"))
+            .Where(File.Exists)
+            .Select(WrittenAt)
+            .Max();
+        if (now - activity <= PipelineSilenceLimit)
+            return new CloudRunProbe(SessionStates.Running, checkpoint, "Training in chunks (unite_pipeline.py): each chunk ends with a brain and the 10-environment check.");
+
+        // The pipeline was closed between or during chunks: the last chunk's brain (if any) is the run's result.
+        return File.Exists(card)
+            ? new CloudRunProbe(SessionStates.Finished, checkpoint, "The pipeline stopped before its verdict; the last chunk's brain is the result.", WrittenAt(card))
+            : new CloudRunProbe(SessionStates.Failed, checkpoint, "No progress for a while: the pipeline window may have been closed." +
+                (checkpoint ? " Its last checkpoint can be continued." : ""), activity);
+    }
+
+    /// <summary>Where unite_pipeline.py keeps each run's status, relative to the repo.</summary>
+    public const string PipelineStateDir = "scripts/global/.local/unite_pipeline";
+
+    /// <summary>A pipeline run's status.json text, or null (none, or this app is not on the laptop).</summary>
+    public string? ReadPipelineStatus(string runId)
+    {
+        if (!IsAvailable || !BehaviourRunAdoption.IsRunId(runId))
+            return null;
+        var path = Path.Combine(local.RepoRoot!, PipelineStateDir, runId, "status.json");
+        return File.Exists(path) ? ReadShared(path) : null;
+    }
+
+    private static DateTimeOffset WrittenAt(string path) => new(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
+
+    /// <summary>Reads a file another process may be rewriting (the pipeline saves status.json after every chunk).</summary>
+    private static string? ReadShared(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
+        catch (IOException)
+        {
+            return null;
+        }
     }
 }

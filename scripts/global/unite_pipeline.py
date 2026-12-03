@@ -24,7 +24,9 @@ the plain-language run report (docs/unite/tools/run_report.py, R45), and runs ea
 (<Consumer>/Scripts/accept_brain.ps1 -Brain <onnx>, which must print one JSON line {"accepted": bool, ...}).
 Before each GPU chunk it waits for the GPU to cool below --cool-temp (laptop GPUs throttle hard when hot).
 
-Status lives in scripts/global/.local/unite_pipeline/<run>/status.json (read by the site crawler and `status`); the
+Status lives in scripts/global/.local/unite_pipeline/<run>/status.json (read by the site crawler and `status`); a UNITE
+run also records itself on the local site's training page (site_runs.py: at the start, after every chunk and at the
+end; best effort, it trains the same when the site is down); the
 end of a pipeline raises a Windows notification, and, when PO_NTFY_TOPIC is set, an ntfy.sh push. This driver only
 runs commands from the job file, never from a page, and writes into another repo only through that repo's trainer.
 Python standard library only.
@@ -42,6 +44,8 @@ import sys
 import time
 import urllib.request
 from pathlib import Path
+
+import site_runs
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]  # PoPunkouterSoftware
@@ -234,6 +238,15 @@ def train_argv(job: dict, py: Path, run: str, it: int, target: int) -> list:
     return argv
 
 
+def tell_site(job: dict, run: str, state: str, st: Status) -> None:
+    """One record of training: the local site lists this run on /global/training (Step 4, then Step 5). Only for UNITE
+    runs in this repo's laptop run folder, the one the site reads; never blocks or fails the run."""
+    if DRY or job["repo"] != "PoPunkouterSoftware" or not job["out"].startswith("docs/unite/behaviour_runs/"):
+        return
+    site_runs.register_run(run, "laptop", job["creature"], job["skill"], state, started=st.data.get("started"),
+                           source="unite_pipeline.py")
+
+
 def pipeline(job: dict, run: str, a) -> int:
     repo = repo_dir(job)
     cwd = repo / job.get("cwd", ".")
@@ -263,6 +276,7 @@ def pipeline(job: dict, run: str, a) -> int:
                     "portable": is_portable(sc0)}
         print(f"continuing the existing run at iteration {it} (best {best_score})", flush=True)
         st.save(iter=it, best=best)
+    tell_site(job, run, "running", st)
     verdict = None
     while verdict is None:
         target = min(max_iters, it + (job["first_iters"] if it == 0 else job["chunk_iters"]))
@@ -273,6 +287,7 @@ def pipeline(job: dict, run: str, a) -> int:
         if rc != 0:
             st.save(state="failed", error=f"trainer exited {rc} at chunk to {target}")
             notify(f"UNITE {run} failed", f"trainer exited {rc}; log {log}")
+            tell_site(job, run, "failed", st)
             return 1
         it = target
         ev = read_json(out / files["eval"]) or {}
@@ -283,6 +298,7 @@ def pipeline(job: dict, run: str, a) -> int:
             st.save(state="failed", error=f"brain says UNITE {sc.get('unite_version')}, the tools are {version}")
             notify(f"UNITE {run} failed", f"the brain is not UNITE {version} (stale trainer?); log {log}")
             print(f"[version] FAIL: brain unite_version={sc.get('unite_version')!r}, expected {version}", flush=True)
+            tell_site(job, run, "failed", st)
             return 1
         s = score(ev) if ev else None
         dest = snapshot(out, files, it)
@@ -299,6 +315,10 @@ def pipeline(job: dict, run: str, a) -> int:
         print(f"[chunk] iter {it}: {s[0] if s else '?'}/{len(ev) or 10} corners, falls {s[1] if s else '?'}/min total, "
               f"portable={chunk['portable']}  best=it{best['iter'] if best else '-'}", flush=True)
         st.save(iter=it, best=best, stale=stale)
+        if chunk["portable"] or stale >= job["patience"] or it >= max_iters:
+            tell_site(job, run, "finished", st)
+        else:
+            tell_site(job, run, "running", st)
         if chunk["portable"]:
             verdict = "portable"
         elif stale >= job["patience"]:

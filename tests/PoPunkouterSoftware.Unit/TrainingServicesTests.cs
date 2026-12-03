@@ -507,6 +507,11 @@ public sealed class TrainingServicesTests
         row.EtaMinutes.Should().Be(Math.Round((3910 - 1000) * 250.0 / 500 / 60, 1), "500 iterations took 250 s in this session");
 
         BehaviourProgress.Build(stand, session with { State = SessionStates.Finished }, log).EtaMinutes.Should().BeNull();
+        // the run's own --iters (a GPU run: 102) sets the percent, not the CPU default of 3910
+        BehaviourProgress.PlannedIterations("python -u unite_train.py --backend warp --iters 102 --num-envs 4096").Should().Be(102);
+        BehaviourProgress.PlannedIterations("no iters here").Should().BeNull();
+        BehaviourProgress.Build(stand, session, null, "unite_train.py --iters 102").Iterations.Should().Be(102);
+        BehaviourProgress.Build(stand, session, log, "unite_train.py --iters 102").Iterations.Should().Be(1000); // never below the iteration reached
         var empty = BehaviourProgress.Build(stand, session, null);
         empty.Iteration.Should().BeNull();
         empty.Percent.Should().BeNull();

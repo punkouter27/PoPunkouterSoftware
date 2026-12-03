@@ -44,6 +44,9 @@ import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]  # the folder holding the sibling Po repos
+sys.path.insert(0, str(HERE.parent / "global"))
+import site_runs  # noqa: E402  (scripts/global/site_runs.py: tells the local site about a UNITE run)
+
 JOBS_FILE = HERE / "cloud_jobs.json"
 VM_DIR = HERE / "vm"
 RUNS_DIR = HERE / "runs"
@@ -698,6 +701,21 @@ def cmd_logs(s, args):
     return 0
 
 
+def tell_site(job, hours, run_id) -> bool:
+    """One record of training: a UNITE job (one unite_train.py brain under docs/unite/cloud_runs/<run>) records
+    itself on the local site's /global/training (Step 4 while it trains, Step 5 when done). Best effort; the run is
+    started either way, and `python scripts/global/site_runs.py adopt` records it later."""
+    found = site_runs.trainer_identity(expand(job["command"], hours, run_id))
+    if DRY_RUN or job.get("repo") != "PoPunkouterSoftware" or found is None:
+        return False
+    creature, skill, out = found
+    subfolder = site_runs.cloud_subfolder(run_id, out)
+    if subfolder is None:
+        return False
+    return site_runs.register_run(run_id, "cloud", creature, skill, "running", subfolder=subfolder,
+                                  started=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), source="gcp_queue.py")
+
+
 def cmd_run(s, args):
     jobs = [s.job(job_id) for job_id in args.job]
     if len(jobs) > 1 and not args.wait:
@@ -717,6 +735,7 @@ def cmd_run(s, args):
         hours = args.hours or job.get("hours", 6)
         run_id = args.run_id if (args.run_id and len(jobs) == 1) else f"{job['id']}_{time.strftime('%Y%m%d_%H%M%S')}"
         launch(s, job, hours, run_id, self_stop=(index == len(jobs) - 1), extra_excludes=args.exclude or ())
+        tell_site(job, hours, run_id)
         if args.wait:
             wait_run(s, job, run_id, poll=args.poll)
             if args.pull:

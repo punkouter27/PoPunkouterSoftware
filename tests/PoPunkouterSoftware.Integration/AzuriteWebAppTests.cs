@@ -2,6 +2,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging.Abstractions;
+using PoPunkouterSoftware.Api;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 using System.Net;
@@ -110,6 +113,144 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
         await Step.RunAsync("Behaviours_SeedAddEditAndRefuse_AgainstRealTables", () => Behaviours_SeedAddEditAndRefuse_AgainstRealTables());
         await Step.RunAsync("Behaviours_TrainPreviewContinueAndOneRunAtATime_AgainstRealTables", () => Behaviours_TrainPreviewContinueAndOneRunAtATime_AgainstRealTables());
         await Step.RunAsync("ModelImport_OffThePc_SaysWhyAndRefusesTheUpload", () => ModelImport_OffThePc_SaysWhyAndRefusesTheUpload());
+        await Step.RunAsync("TrainingRuns_RegisterFromTheCommandLine_AgainstRealTables", () => TrainingRuns_RegisterFromTheCommandLine_AgainstRealTables());
+        await Step.RunAsync("TrainingRuns_AdoptRunFoldersOnce_AgainstRealTables", () => TrainingRuns_AdoptRunFoldersOnce_AgainstRealTables());
+    }
+
+    // One record of training: a run started from the command line (unite_pipeline.py, gcp_queue.py) records itself on the
+    // behaviour with its creature and skill, moves with the run, is listed on Step 4, and never lands on the wrong behaviour.
+    private async Task TrainingRuns_RegisterFromTheCommandLine_AgainstRealTables()
+    {
+        var client = _app.CreateSignedInClient();
+        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
+        (await client.GetAsync("/api/global/behaviours")).EnsureSuccessStatusCode(); // seeds the table
+        async Task<HttpResponseMessage> Register(TrainingRunRegisterRequest r) =>
+            await client.PostAsJsonAsync("/api/global/training/runs", r, GlobalJsonContext.Default.TrainingRunRegisterRequest);
+        var run = new TrainingRunRegisterRequest
+        {
+            RunId = "r1_stand_cli",
+            Target = TrainingTargets.Laptop,
+            Creature = "unitree_r1_a5",
+            Skill = "stand",
+            Source = "unite_pipeline.py",
+        };
+
+        var first = await Register(run);
+        first.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await first.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainingRunAdoptResultDto))!.Adopted.Should().ContainSingle()
+            .Which.Should().StartWith("r1_stand_cli -> r1_stand ");
+        (await (await Register(run)).Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainingRunAdoptResultDto))!.Known
+            .Should().ContainSingle("a chunk that changes nothing writes nothing");
+
+        var progress = await client.GetFromJsonAsync("/api/global/training/progress", GlobalJsonContext.Default.BehaviourProgressDto);
+        progress!.Runs.Should().Contain(r => r.RunId == "r1_stand_cli" && r.BehaviourId == "r1_stand" && r.State == SessionStates.Running);
+
+        run.State = SessionStates.Finished;
+        (await Register(run)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var detail = await client.GetFromJsonAsync("/api/global/behaviours/r1_stand", GlobalJsonContext.Default.UniteBehaviourDetailDto);
+        detail!.Sessions.Should().ContainSingle(s => s.RunId == "r1_stand_cli").Which.State.Should().Be(SessionStates.Finished);
+        detail.Behaviour.Status.Should().NotBe(BehaviourStatuses.NotTrained, "a behaviour that trains is In progress, as when Step 3 starts it");
+
+        // A cloud job's run folder is where its --out put it (one folder down for catalog jobs).
+        (await Register(new TrainingRunRegisterRequest
+        {
+            RunId = "r1_walk_cloud_cli",
+            Target = TrainingTargets.Cloud,
+            Creature = "unitree_r1_a5",
+            Skill = "walk",
+            Subfolder = "walk",
+        })).StatusCode.Should().Be(HttpStatusCode.OK);
+        var store = _app.Services.GetRequiredService<UniteBehaviourStore>();
+        (await store.ListSessionsAsync("r1_walk"))!.Single(s => s.RunId == "r1_walk_cloud_cli").Checkpoint
+            .Should().EndWith("/jobs/r1_walk_cloud_cli/docs/unite/cloud_runs/r1_walk_cloud_cli/walk/checkpoint.pt");
+
+        var orphan = await Register(new TrainingRunRegisterRequest { RunId = "worm_cli", Creature = "worm", Skill = "crawl" });
+        orphan.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await orphan.Content.ReadAsStringAsync()).Should().Contain("no behaviour trains worm");
+        (await Register(new TrainingRunRegisterRequest { RunId = "../x", Creature = "worm", Skill = "crawl" })).StatusCode
+            .Should().Be(HttpStatusCode.BadRequest);
+
+        var noHeader = _app.CreateSignedInClient();
+        (await noHeader.PostAsJsonAsync("/api/global/training/runs", run, GlobalJsonContext.Default.TrainingRunRegisterRequest)).StatusCode
+            .Should().Be(HttpStatusCode.Forbidden, "a cross-site form cannot record runs");
+    }
+
+    private sealed class PcEnvironment(string root) : IWebHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = "Development";
+        public string ApplicationName { get; set; } = "Test";
+        public string ContentRootPath { get; set; } = root;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+        public string WebRootPath { get; set; } = root;
+        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
+    }
+
+    // Adopt: the runs on the PC that never registered (trained before, or with the site down) get sessions, once. A laptop
+    // pipeline still training stays Running although its last chunk wrote a card; a cloud job's pulled result is read one
+    // folder down; worm (no behaviour) and a legacy brain are left out with the reason.
+    private async Task TrainingRuns_AdoptRunFoldersOnce_AgainstRealTables()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"po-adopt-test-{Guid.NewGuid():N}");
+        void Write(string rel, string text) { Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, rel))!); File.WriteAllText(Path.Combine(root, rel), text); }
+        const string walkSidecar = """{"creature":"unitree_r1_a5","skill":"walk","contract_version":3,"policy_sha256":"x"}""";
+        try
+        {
+            Write("PoPunkouterSoftware.slnx", "");
+            Write("docs/unite/tools/unite_train.py", "");
+            Write("docs/unite/behaviour_runs/r1_walk_done/policy.json", walkSidecar);
+            Write("docs/unite/behaviour_runs/r1_walk_done/policy.training.json", "{}");
+            Write("docs/unite/behaviour_runs/r1_walk_done/train_log.csv", "iter,env_steps\n1,100\n");
+            Write("docs/unite/behaviour_runs/r1_stand_live/policy.json", walkSidecar.Replace("walk", "stand", StringComparison.Ordinal));
+            Write("docs/unite/behaviour_runs/r1_stand_live/policy.training.json", "{}");
+            Write("docs/unite/behaviour_runs/r1_stand_live/train_log.csv", "iter,env_steps\n1,100\n");
+            Write("scripts/global/.local/unite_pipeline/r1_stand_live/status.json",
+                """{"creature":"unitree_r1_a5","skill":"stand","state":"training","started":"2026-12-03T17:42:51+00:00"}""");
+            Write("docs/unite/behaviour_runs/worm_done/policy.json", """{"creature":"worm","skill":"crawl","contract_version":3}""");
+            Write("docs/unite/behaviour_runs/legacy_done/policy.json", """{"creature":"unitree_r1_a5","skill":"walk"}""");
+            Write("scripts/gcp/runs/r1_walk_cloud_done/job.env",
+                "RUN_ID='r1_walk_cloud_done'\nCOMMAND='.venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill walk --out ../cloud_runs/r1_walk_cloud_done/walk'\n");
+            const string pulled = "scripts/gcp/runs/r1_walk_cloud_done/artifacts/docs/unite/cloud_runs/r1_walk_cloud_done/walk";
+            Write($"{pulled}/policy.json", walkSidecar);
+            Write($"{pulled}/policy.training.json", "{}");
+            Write($"{pulled}/train_log.csv", "iter,env_steps\n1,100\n");
+
+            var env = new PcEnvironment(root);
+            var data = _app.Services.GetRequiredService<GlobalDataStore>();
+            var local = new LocalTrainingService(env, data, NullLogger<LocalTrainingService>.Instance);
+            var laptop = new BehaviourLaptopTrainer(env, local, TimeProvider.System, NullLogger<BehaviourLaptopTrainer>.Instance);
+            var cloud = new GcpTrainingService(_app.Services.GetRequiredService<IHttpClientFactory>(), new ConfigurationBuilder().Build(),
+                env, data, NullLogger<GcpTrainingService>.Instance);
+            var store = _app.Services.GetRequiredService<UniteBehaviourStore>();
+            var registry = new TrainingRunRegistry(store, laptop, cloud, env, TimeProvider.System, NullLogger<TrainingRunRegistry>.Instance);
+
+            var adopted = (await registry.AdoptAsync(CancellationToken.None))!;
+            adopted.Adopted.Should().BeEquivalentTo(
+                "r1_stand_live -> r1_stand (Laptop, running)",
+                "r1_walk_done -> r1_walk (Laptop, finished)",
+                "r1_walk_cloud_done -> r1_walk (Google Cloud, finished)");
+            adopted.Skipped.Should().Contain(s => s.StartsWith("worm_done: no behaviour trains worm", StringComparison.Ordinal))
+                .And.Contain(s => s.StartsWith("legacy_done: its brain is not a UNITE brain", StringComparison.Ordinal));
+
+            var again = (await registry.AdoptAsync(CancellationToken.None))!;
+            again.Adopted.Should().BeEmpty("adopting is idempotent");
+            again.Known.Should().Contain(["r1_stand_live", "r1_walk_done", "r1_walk_cloud_done"]);
+
+            var walk = (await store.ListSessionsAsync("r1_walk"))!;
+            walk.Single(s => s.RunId == "r1_walk_cloud_done").Checkpoint.Should().EndWith("/r1_walk_cloud_done/walk/checkpoint.pt");
+            walk.Single(s => s.RunId == "r1_walk_done").EndedAt.Should().BeCloseTo(
+                new DateTimeOffset(File.GetLastWriteTimeUtc(Path.Combine(root, "docs/unite/behaviour_runs/r1_walk_done/policy.training.json")), TimeSpan.Zero),
+                TimeSpan.FromSeconds(1), "a run found later keeps its real end time");
+            (await store.ListSessionsAsync("r1_stand"))!.Single(s => s.RunId == "r1_stand_live").StartedAt
+                .Should().Be(new DateTimeOffset(2026, 12, 3, 17, 42, 51, TimeSpan.Zero));
+
+            // Steps 4 and 5 read each run where it is: the laptop folder, and the pulled cloud result one folder down.
+            laptop.ReadRunFile("r1_walk_done", "train_log.csv").Should().StartWith("iter");
+            (await cloud.ReadRunFileAsync("r1_walk_cloud_done", "policy.json", CancellationToken.None)).Should().Be(walkSidecar);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     // Step 1 · Add a model: the test host is not the owner's PC (Testing, not Development), so the importer is not
@@ -186,7 +327,8 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
         var complete = await client.PostAsJsonAsync("/api/global/behaviours/r1_walk/complete",
             new BehaviourCompleteRequest { PolicySha256 = unknown }, GlobalJsonContext.Default.BehaviourCompleteRequest);
         complete.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await complete.Content.ReadAsStringAsync()).Should().Contain("no training result yet");
+        // The seed is In progress when the crawl's brains.json already has a walk brain, else Not trained: refused either way.
+        (await complete.Content.ReadAsStringAsync()).Should().ContainAny("no training result yet", "not one of this behaviour's finished runs");
         var improve = await client.PostAsJsonAsync("/api/global/behaviours/r1_walk/improve",
             new BehaviourImproveRequest { Requirements = "Faster." }, GlobalJsonContext.Default.BehaviourImproveRequest);
         improve.StatusCode.Should().Be(HttpStatusCode.Conflict);

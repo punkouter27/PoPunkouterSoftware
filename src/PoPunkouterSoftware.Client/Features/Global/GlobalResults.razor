@@ -52,10 +52,18 @@
             <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="LoadAsync" Disabled="@(_loading || _busy)" />
         </div>
 
+        @if (!string.IsNullOrEmpty(TrainingQuery))
+        {
+            <p class="global-note" role="status">
+                A newer run, <span class="global-mono">@TrainingQuery</span>, is still training (or stopped before saving a brain).
+                This is the behaviour's last finished brain; the new one shows here when that run finishes.
+            </p>
+        }
         @if (!Visible.Any())
         {
             <EmptyState>
-                The run <span class="global-mono">@RunQuery</span> has no finished brain. Pick a finished behaviour on
+                The run <span class="global-mono">@RunQuery</span> has no brain yet: it is still training, or stopped before
+                saving one. It shows here in 3D when it has one; follow it on
                 <a href="@UniteStepper.Href(UniteStepper.StatusPath, ModelQuery, BehaviourQuery)">Step 4</a>.
             </EmptyState>
         }
@@ -238,6 +246,8 @@
 
     /// <summary>The finished run picked on Step 4: the only brain(s) this page shows.</summary>
     [SupplyParameterFromQuery(Name = "run")] public string? RunQuery { get; set; }
+    /// <summary>Set by Step 4 when the picked behaviour's newest run has no brain yet: that run's id (shown as a note).</summary>
+    [SupplyParameterFromQuery(Name = "training")] public string? TrainingQuery { get; set; }
 
     private BehaviourResultsDto? _data;
     private bool _loading = true;

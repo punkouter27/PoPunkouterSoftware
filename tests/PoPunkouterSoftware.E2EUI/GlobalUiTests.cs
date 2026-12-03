@@ -207,8 +207,8 @@ public class GlobalUiTests : IAsyncLifetime
         });
         await page.RouteAsync("**/api/global/results", route => route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = body }));
         // Step 4: the Walk run finished with a brain, the Stand run's brain is built for an older UNITE major (it does not
-        // play), and a third run is still training; only Walk is a finished behaviour, listed once: its newest run (r1_walk_a),
-        // not the older finished r1_walk_old (one row per behaviour).
+        // play), and a newer Stand run is still training. One row per behaviour, its newest run: Walk (r1_walk_a, not the
+        // older r1_walk_old) with its 3D link, and Stand (r1_stand_c, training) without one.
         var progress = JsonSerializer.Serialize(new
         {
             generated = DateTimeOffset.UtcNow,
@@ -235,9 +235,12 @@ public class GlobalUiTests : IAsyncLifetime
 
         await page.GotoAsync($"{BaseUrl}/global/training?model=unitree_r1_a5", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Step 4 · Training status", new() { Timeout = 40_000 });
-        var pick = page.GetByRole(AriaRole.Link, new() { NameRegex = new("^View finished behaviour: ") });
+        var pick = page.GetByRole(AriaRole.Link, new() { NameRegex = new("^View in 3D: ") });
         await Assertions.Expect(pick).ToHaveCountAsync(1, new() { Timeout = 40_000 });
-        await Assertions.Expect(pick).ToHaveAttributeAsync("aria-label", "View finished behaviour: r1_walk_a");
+        await Assertions.Expect(pick).ToHaveAttributeAsync("aria-label", "View in 3D: r1_walk_a");
+        // Step 4 lists every behaviour that started (owner, 2026-12-03): Stand's newest run is still training, so its row
+        // shows the progress and no 3D link (its only finished brain is for an older UNITE major and does not play).
+        await Assertions.Expect(page.GetByText("training · 10%")).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await pick.ClickAsync();
         await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/results\?model=unitree_r1_a5&behaviour=r1_walk&run=r1_walk_a$"), new() { Timeout = 40_000 });
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Step 5 · View finished behaviour", new() { Timeout = 40_000 });
