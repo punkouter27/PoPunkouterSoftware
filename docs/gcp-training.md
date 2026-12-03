@@ -34,18 +34,16 @@ Both write to `gs://po-rl-training-7106-jobs/jobs/<run-id>/` (artifact folders, 
 Each job names its `device`, `repo`, optional `extra_repos` (`<Repo>/<path>`, cloned or packed
 beside it), `cwd`, `setup`, `command` (with `{hours}`, `{minutes}`, `{run_id}`), `artifacts` and
 `excludes`. Paths use **git's** casing (what the GitHub clone has); `gcp_queue.py` maps them to the
-PC's disk casing when it packs (`PoBox` and `PoHillKing` have `Training` in git, `training` on disk).
+PC's disk casing when it packs.
 
 | Job | Device | Trainer | Writes back |
 | --- | --- | --- | --- |
-| `boxunreal_stand_cpu` | cpu | `PoPunkouterSoftware/docs/unite/tasks/poboxunreal`: `ppo.py` (CPU MuJoCo, stand skill) after `contract.py --check` (PoBoxUnreal's lock, read by path, against `docs/unite`) | `tasks/poboxunreal/runs` |
-| `bball_queue` | gpu | `PoBasketballUnreal/sim`: `uv run python -m streetball.queue --hours N` | `sim/runs`, `docs` |
-| `box_queue` | gpu | `PoBox/Training`: `uv run python tools/queue_runner.py` | checkpoints, logs, models, queues |
-| `slap_queue` | gpu | `PoPunkouterSoftware/docs/unite/tasks/poslapunreal`: `overnight.py --resume --hours N` (reads `PoSlapUnreal/data`, imports `PoSlapUnreal/tools` by path; PoSlapUnreal ships as an extra repo) | `tasks/poslapunreal/runs`, `PoSlapUnreal/data/models` |
-| `hill_train` | gpu | `PoHillKing/Training`: `scripts/train.py --rung kim_r0b …` | `Training/runs` |
+| `unite_r1_stand_release` | cpu | `PoPunkouterSoftware/docs/unite/tools`: `unite_train.py --creature unitree_r1_a5 --skill stand --iters 4900 --num-envs 16 --steps 128 --cpu`, 4 seeds in parallel (release tier) | `docs/unite/cloud_runs` |
+| `unite_worm_crawl_cpu` | cpu | `PoPunkouterSoftware/docs/unite/tools`: `unite_train.py --creature worm --skill crawl --iters 2500 --num-envs 64 --steps 64 --workers 8 --cpu` (release tier) | `docs/unite/cloud_runs` |
+| `unite_worm2_crawl_cpu` | cpu | `PoPunkouterSoftware/docs/unite/tools`: `unite_train.py --creature worm2 --skill crawl --iters 250 --num-envs 64 --steps 64 --workers 4 --cpu` (15-minute dev-tier comparison) | `docs/unite/cloud_runs` |
 
-The GPU jobs use MuJoCo Warp, which needs CUDA; on a CPU VM they would crawl or fail, which is
-why they wait for GPU quota instead of falling back to CPU.
+Every job is a CPU job. The per-app jobs (`boxunreal_stand_cpu`, `slap_queue`) went with the task
+trainers retired on 2026-12-02, and the non-UNITE GPU jobs were pruned in the 2026-12-02 audit.
 
 **Finding trainers.** The morning crawl (`build_global_data.py`, queue step) scans every Po repo's
 tracked files for cloud launchers, queue runners and `train*.py` / `ppo.py`, read-only, and lists

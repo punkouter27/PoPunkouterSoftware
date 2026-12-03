@@ -80,8 +80,6 @@
                                 <span><strong>@Count(m.Id, BehaviourStatuses.NotTrained)</strong> to learn</span>
                             </span>
                             <span class="discover-actions">
-                                <a class="po-link-btn small" href="@($"/global/discover/model?creature={Uri.EscapeDataString(m.Id)}")"
-                                   aria-label="@($"See {UniteStepper.ModelName(m.Id)} in 3D")">See in 3D</a>
                                 <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.BehaviourPath, m.Id, null)"
                                    aria-label="@($"{(picked ? "Picked: its behaviours" : "Pick this model")}: {UniteStepper.ModelName(m.Id)}")">@(picked ? "Picked: its behaviours ›" : "Pick this model ›")</a>
                             </span>

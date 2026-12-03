@@ -97,7 +97,8 @@ PROJECTS = [
         "l3_physics": "MuJoCo 3.10.0 / Warp 1.19.0 · dt = 0.005 s (200 Hz physics, 50 Hz control, decimation 4) · 18 bodies, 30 actuated joints + free root · Physics v4 bodies with cheek-dent morphs & drawn-hand clamp; Chaos collision disabled on all 124 render primitives.",
         "l3_hyperparams": "Custom PyTorch PPO (`training/ppo.py`) · 8,192 envs · Horizon 24 · MLP [512, 256, 128] · Adaptive KL · Critic warm-up 20 iters on interface widening (136→142) · GPU thermal cooldown (<75 °C) in `overnight.py`.",
         "l3_parity": "Zero-weight widening when adding command inputs; `build_body.py` A12 fingerprint gate; deterministic bit-for-bit UE 5.8 PIE parity verified even when moving Editor scenery actors; CLI: `.venv/Scripts/python.exe overnight.py --resume --hours 16 --queue retrain_v5_queue.json`.",
-        "key_files": ["PoPunkouterSoftware/docs/unite/tasks/poslapunreal/ppo.py", "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/overnight.py", "PoSlapUnreal/Source/PoSlapUnreal/SlapBind.cpp", "PoSlapUnreal/SCREENSHOTS/review-261124/index.html"],
+        # ppo.py and overnight.py went with the PoSlapUnreal task trainer, retired 2026-12-02
+        "key_files": ["PoSlapUnreal/Source/PoSlapUnreal/SlapBind.cpp", "PoSlapUnreal/SCREENSHOTS/review-261124/index.html"],
     },
     {
         "id": "PoBasketballUnreal",

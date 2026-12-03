@@ -51,8 +51,9 @@
         @if (Visible.Count == 0)
         {
             <EmptyState>
-                No Complete brains yet. Watch a finished brain and Mark it Complete on
-                <a href="@UniteStepper.Href(UniteStepper.ViewPath, ModelQuery, BehaviourQuery)">Step 5 · View in 3D</a>.
+                No Complete brains yet. Pick a finished behaviour on
+                <a href="@UniteStepper.Href(UniteStepper.StatusPath, ModelQuery, BehaviourQuery)">Step 4</a>, watch it and Mark it Complete on
+                Step 5 · View finished behaviour.
             </EmptyState>
         }
         else

@@ -3,11 +3,12 @@
 @inject NavigationManager Nav
 
 @* The numbered stepper across the top of every /global page (owner, 2026-12-01): 1 Pick model › 2 Pick behaviour ›
-   3 Start training › 4 Training status › 5 View in 3D › 6 Export to repos, one page per step (UniteStepper). The picks
-   ride in the URL (?model=&behaviour=) and every step link keeps them, so any step opens directly. UNITE Contract and
-   More are small links beside the stepper, outside the numbered steps; More keeps its chip row of views (the fleet hub
-   and health, queue, reports, brain store, apps and reference). Every existing URL stays intact: /global/vault and
-   /global/unite/gallery are views of Brain store (Also), /global/unite/live lights View in 3D. *@
+   3 Start training › 4 Training status › 5 View finished behaviour › 6 Export to repos, one page per step
+   (UniteStepper). The picks ride in the URL (?model=&behaviour=, and ?run= for the finished run picked on Step 4) and
+   every step link keeps them, so any step opens directly. UNITE Contract and More are small links beside the stepper,
+   outside the numbered steps; More keeps its chip row of views (the fleet hub and health, queue, reports, brain store,
+   apps and reference). Every existing URL stays intact: /global/vault and /global/unite/gallery are views of Brain
+   store (Also), /global/unite/live lights View finished behaviour. *@
 <div class="global-stepbar">
     <nav class="global-steps" aria-label="Unite steps">
         <ol>
@@ -16,9 +17,10 @@
                 var active = step.Paths.Any(IsPath);
                 var pick = step.Number switch { 1 => _model, 2 => _behaviour, _ => null };
                 <li>
-                    @if (UniteStepper.LockReason(step, _model, _behaviour) is { } locked)
+                    @* Step 2 needs a model, Step 3 a model and a behaviour, Step 5 a finished run from Step 4: locked until
+                       they are picked (never the page you are on: the 3D viewer, part of Step 5, also opens on its own) *@
+                    @if (!active && UniteStepper.LockReason(step, _model, _behaviour, _run) is { } locked)
                     {
-                        @* Step 2 needs a model, Step 3 a model and a behaviour: locked until they are picked *@
                         <span class="global-step is-locked" aria-disabled="true" title="@locked">
                             <span class="global-step__n" aria-hidden="true">@step.Number</span>
                             <span class="global-step__label">@step.Label</span>
@@ -26,7 +28,7 @@
                     }
                     else
                     {
-                        <a href="@UniteStepper.Href(step.Path, _model, _behaviour)" class="global-step @(active ? "is-active" : null) @(pick is not null ? "is-picked" : null)"
+                        <a href="@UniteStepper.Href(step.Path, _model, _behaviour, UniteStepper.NeedsRun(step) ? _run : null)" class="global-step @(active ? "is-active" : null) @(pick is not null ? "is-picked" : null)"
                            aria-current="@(active ? "step" : null)" title="@(pick is null ? null : $"{step.Label}: {pick}")">
                             <span class="global-step__n" aria-hidden="true">@step.Number</span>
                             <span class="global-step__label">@step.Label</span>
@@ -85,6 +87,7 @@
 
     private string? _model;
     private string? _behaviour;
+    private string? _run;
 
     private Group? Current => Groups.FirstOrDefault(g => g.Views.Any(v => v.Paths.Any(IsPath)));
 
@@ -101,12 +104,13 @@
             StateHasChanged();
         });
 
-    /// <summary>The picks in the current URL (?model=, ?behaviour=); the stepper links carry them on.</summary>
+    /// <summary>The picks in the current URL (?model=, ?behaviour=, ?run=); the stepper links carry them on.</summary>
     private void ReadPicks()
     {
         var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
         _model = query["model"] is { Length: > 0 } m ? m : null;
         _behaviour = query["behaviour"] is { Length: > 0 } b ? b : null;
+        _run = query["run"] is { Length: > 0 } r ? r : null;
     }
 
     private bool IsPath(string href) =>

@@ -6,18 +6,20 @@
 @inject PortfolioApiClient Api
 @inject NavigationManager Nav
 
-@* Step 5 · View in 3D (owner, 2026-12-01): every finished brain across the behaviours, newest first: Complete versions
-   and finished runs' candidates, narrowed to the picked model / behaviour (?model=, ?behaviour=) when given. Each shows
-   how it trained (steps, time, last return and falls, a small mean-return curve from its train_log.csv), its
-   10-environment check (each corner opens the 3D viewer there), Watch in 3D (/global/unite/live, part of this step) and
-   Mark Complete (the existing endpoint, PC only). Export to repo is Step 6 (/global/export); start, stop, continue and
-   Export now are on Step 3. *@
-<GlobalPageShell Title="View in 3D">
+@* Step 5 · View finished behaviour (owner, 2026-12-01; renamed and narrowed 2026-12-03: "step 5 should be called View
+   Finished behaviour and only works if you select a behaviour from step 4"): the brain of the one finished run picked on
+   Step 4 (?run=, with ?model= and ?behaviour=); a visit without a run goes back to Step 4. It shows how it trained
+   (steps, time, last return and falls, a small mean-return curve from its train_log.csv), its 10-environment check
+   (each environment opens the 3D viewer there), Watch in 3D (/global/unite/live, part of this step) and Mark Complete
+   (the existing endpoint, PC only). The run's candidate and its Complete version (same run) both show. Export to repo is
+   Step 6 (/global/export); start, stop, continue and Export now are on Step 3. *@
+<GlobalPageShell Title="View finished behaviour">
     <Header>
         <div>
-            <h1>Step 5 · View in 3D</h1>
+            <h1>Step 5 · View finished behaviour</h1>
             <p class="app-note">
-                Finished brains, newest first: how each trained, its 10-environment check, Watch in 3D and Mark Complete.
+                The behaviour you picked on <a href="@UniteStepper.Href(UniteStepper.StatusPath, ModelQuery, BehaviourQuery)">Step 4</a>:
+                how it trained, how it did in each of the 10 environments (open one to watch it there), Watch in 3D and Mark Complete.
             </p>
         </div>
         @if (_data is { } d)
@@ -42,25 +44,16 @@
             <p class="global-note" role="status">@note</p>
         }
 
-        @if (!string.IsNullOrEmpty(ModelQuery))
-        {
-            <p class="global-note" role="status">
-                Showing the @UniteStepper.ModelName(ModelQuery)'s brains only. <a href="@UniteStepper.Href(UniteStepper.ViewPath, null, BehaviourQuery)">Show every model</a>.
-            </p>
-        }
-
         <div class="global-toolbar">
-            <RadzenDropDown TValue="string" Data="@BehaviourChoices" TextProperty="Text" ValueProperty="Value" Value="@_behaviour"
-                            Change="@(v => Filter(v as string ?? ""))" class="global-select results-select" aria-label="Filter by behaviour" />
-            <span class="global-count">@Visible.Count() of @ForModel.Count() shown</span>
+            <span class="global-count">@UniteStepper.ModelName(ModelQuery ?? "") · run <span class="global-mono">@RunQuery</span></span>
             <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="LoadAsync" Disabled="@(_loading || _busy)" />
         </div>
 
         @if (!Visible.Any())
         {
             <EmptyState>
-                No finished brains yet. Start training on <a href="@UniteStepper.Href(UniteStepper.StartPath, ModelQuery, BehaviourQuery)">Step 3</a>
-                and follow it on <a href="@UniteStepper.Href(UniteStepper.StatusPath, ModelQuery, BehaviourQuery)">Step 4</a>.
+                The run <span class="global-mono">@RunQuery</span> has no finished brain. Pick a finished behaviour on
+                <a href="@UniteStepper.Href(UniteStepper.StatusPath, ModelQuery, BehaviourQuery)">Step 4</a>.
             </EmptyState>
         }
         else
@@ -219,40 +212,36 @@
 
     [SupplyParameterFromQuery(Name = "behaviour")] public string? BehaviourQuery { get; set; }
 
-    /// <summary>The model picked on Step 1: only its brains are listed.</summary>
+    /// <summary>The model picked on Step 1 (carried on by the stepper links).</summary>
     [SupplyParameterFromQuery(Name = "model")] public string? ModelQuery { get; set; }
+
+    /// <summary>The finished run picked on Step 4: the only brain(s) this page shows.</summary>
+    [SupplyParameterFromQuery(Name = "run")] public string? RunQuery { get; set; }
 
     private BehaviourResultsDto? _data;
     private bool _loading = true;
     private bool _busy;
     private string? _error;
-    private string _behaviour = "";
     private string? _confirm;
     private readonly Dictionary<string, string> _outputs = [];
 
     private static string Model(BehaviourResultDto r) => r.Creature.Length > 0 ? r.Creature : GlobalBrainStore.DefaultCreature;
 
-    private IEnumerable<BehaviourResultDto> ForModel =>
-        (_data?.Results ?? []).Where(r => string.IsNullOrEmpty(ModelQuery) || Model(r) == ModelQuery);
+    /// <summary>The picked run's brain: its candidate and, once marked, its Complete version.</summary>
+    private IEnumerable<BehaviourResultDto> Visible =>
+        (_data?.Results ?? []).Where(r => r.Result.RunId == RunQuery);
 
-    private IEnumerable<BehaviourResultDto> Visible => ForModel.Where(r => _behaviour.Length == 0 || r.BehaviourId == _behaviour);
-
-    private IEnumerable<Choice> BehaviourChoices =>
-    [
-        new("", "All behaviours"),
-        .. ForModel.DistinctBy(r => r.BehaviourId).OrderBy(r => r.BehaviourTitle).Select(r => new Choice(r.BehaviourId, r.BehaviourTitle)),
-    ];
-
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
-        _behaviour = BehaviourQuery ?? "";
-        await LoadAsync();
-    }
-
-    private void Filter(string behaviour)
-    {
-        _behaviour = behaviour;
-        Nav.NavigateTo(Nav.GetUriWithQueryParameter("behaviour", behaviour.Length == 0 ? null : behaviour), replace: true);
+        if (string.IsNullOrEmpty(RunQuery))
+        {
+            // Step 5 needs a finished behaviour picked on Step 4 (owner, 2026-12-03): a bare visit goes there.
+            _loading = false;
+            Nav.NavigateTo(UniteStepper.Href(UniteStepper.StatusPath, ModelQuery, BehaviourQuery), replace: true);
+            return;
+        }
+        if (_data is null)
+            await LoadAsync();
     }
 
     private async Task LoadAsync()
@@ -276,8 +265,10 @@
 
     private static string Key(BehaviourResultDto r) => $"{r.BehaviourId}:{r.Version}:{r.Result.PolicySha256}";
 
+    /// <summary>The 3D viewer for this brain (in one environment when given); it keeps the Step 4 pick so the stepper does.</summary>
     private static string WatchUrl(BehaviourResultDto r, string? corner) =>
-        $"/global/unite/live?behaviour={Uri.EscapeDataString(r.BehaviourId)}&candidate={r.Result.PolicySha256[..Math.Min(16, r.Result.PolicySha256.Length)]}"
+        $"/global/unite/live?model={Uri.EscapeDataString(Model(r))}&behaviour={Uri.EscapeDataString(r.BehaviourId)}"
+        + $"&run={Uri.EscapeDataString(r.Result.RunId)}&candidate={r.Result.PolicySha256[..Math.Min(16, r.Result.PolicySha256.Length)]}"
         + (corner is null ? "" : $"&corner={Uri.EscapeDataString(corner)}");
 
     private async Task CompleteAsync(BehaviourResultDto r)

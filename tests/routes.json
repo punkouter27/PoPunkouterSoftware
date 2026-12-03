@@ -24,7 +24,6 @@
     { "path": "/global/training", "group": "global", "ready": "main h1" },
     { "path": "/global/unite", "group": "global", "ready": "main h1" },
     { "path": "/global/unite/gallery", "group": "global", "ready": "main h1" },
-    { "path": "/global/unite/live", "group": "global", "ready": "main h1" },
-    { "path": "/global/discover/model?creature=unitree_r1_a5", "group": "global", "ready": "main h1" }
+    { "path": "/global/unite/live", "group": "global", "ready": "main h1" }
   ]
 }

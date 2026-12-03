@@ -48,9 +48,13 @@
                 <BehaviourTrainingPanel BehaviourId="@BehaviourQuery" />
             </section>
             <p class="global-note">
-                Next: follow it on <a href="@UniteStepper.Href(UniteStepper.StatusPath, ModelOrQuery, BehaviourQuery)">Step 4 · Training status</a>,
-                then watch the finished brain on <a href="@UniteStepper.Href(UniteStepper.ViewPath, ModelOrQuery, BehaviourQuery)">Step 5 · View in 3D</a>.
+                Next: follow the run in the training monitor below. Once it finishes with a brain it is listed on
+                <a href="@UniteStepper.Href(UniteStepper.StatusPath, ModelOrQuery, BehaviourQuery)">Step 4 · Training status</a>;
+                pick it there to see it in the 10 environments on Step 5 · View finished behaviour.
             </p>
+            @* Live Google Cloud Spot VMs (with progress.log) and local queue runs, refreshed every 15 s: the runs still
+               training (moved here from Step 4, which lists finished behaviours only; owner, 2026-12-03). *@
+            <TrainingStatus />
         }
     </ChildContent>
 </GlobalPageShell>

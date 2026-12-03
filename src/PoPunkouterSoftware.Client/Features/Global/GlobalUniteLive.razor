@@ -1,5 +1,4 @@
 @page "/global/unite/live"
-@page "/global/discover/model"
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
 @implements IAsyncDisposable
@@ -17,29 +16,25 @@
    the worst joint-angle gap, so a browser that drifts from the trainer says so. The body is drawn as its rigged
    skinned mesh (creatures/<id>/skin.glb, UNITE R47) driven by the simulated bodies; Skin / Physics toggle it and the
    MuJoCo geoms, which also stand in when a body has no usable skin. *@
-<GlobalPageShell Title="@(Preview ? "Model in 3D" : "3D viewer")">
+@* 3D is for finished behaviours only (owner, 2026-12-03): Step 1's untrained-model preview (/global/discover/model)
+   was removed, so this page is Step 5's viewer alone. *@
+<GlobalPageShell Title="3D viewer">
     <Header>
-        @if (Preview)
-        {
-            <div>
-                <h1>Step 1 · @UniteStepper.ModelName(_creatureId) in 3D</h1>
-                <p class="app-note">
-                    The model as imported, before any training: it holds its default pose, and falls when you press Play.
-                    Back to <a href="@UniteStepper.Href(UniteStepper.ModelPath, _creatureId, null)">Step 1 · Pick model</a>.
-                </p>
-            </div>
-            <a class="po-link-btn" href="@UniteStepper.Href(UniteStepper.BehaviourPath, _creatureId, null)">Pick this model ›</a>
-        }
-        else
-        {
-            <div>
-                <h1>Step 5 · Watch in 3D</h1>
-                <p class="app-note">
-                    A trained brain on its body in your browser: the same physics and the same contract interface as training.
-                    Back to <a href="/global/results">Step 5 · View in 3D</a>; animated previews of every brain are in the <a href="/global/unite/gallery">gallery</a>.
-                </p>
-            </div>
-        }
+        <div>
+            <h1>Step 5 · Watch in 3D</h1>
+            <p class="app-note">
+                A trained brain on its body in your browser: the same physics and the same contract interface as training.
+                @if (!string.IsNullOrEmpty(RunQuery) && !string.IsNullOrEmpty(CandidateQuery))
+                {
+                    <text>Back to <a href="@UniteStepper.Href(UniteStepper.ViewPath, ModelQuery, BehaviourQuery, RunQuery)">Step 5 · View finished behaviour</a>;</text>
+                }
+                else
+                {
+                    <text>Pick a finished behaviour on <a href="@UniteStepper.Href(UniteStepper.StatusPath, ModelQuery, BehaviourQuery)">Step 4</a>;</text>
+                }
+                animated previews of every brain are in the <a href="/global/unite/gallery">gallery</a>.
+            </p>
+        </div>
     </Header>
     <ChildContent>
 
@@ -56,12 +51,9 @@
         <div class="global-actions ul-pickers">
             <RadzenDropDown TValue="string" Data="@CreatureIds" Value="@_creatureId" ValueChanged="@OnCreatureChanged"
                             class="global-select" aria-label="Body" title="Body" />
-            @if (!Preview)
-            {
-                <RadzenDropDown TValue="string" Data="@BrainChoices" TextProperty="Text" ValueProperty="Value"
-                                Value="@(_brainSha ?? "")" ValueChanged="@OnBrainChanged"
-                                class="global-select ul-brain-select" aria-label="Brain" title="Brain" />
-            }
+            <RadzenDropDown TValue="string" Data="@BrainChoices" TextProperty="Text" ValueProperty="Value"
+                            Value="@(_brainSha ?? "")" ValueChanged="@OnBrainChanged"
+                            class="global-select ul-brain-select" aria-label="Brain" title="Brain" />
         </div>
 
         <div class="ul-stage">
@@ -172,6 +164,9 @@
     [SupplyParameterFromQuery(Name = "candidate")] public string? CandidateQuery { get; set; }
     [SupplyParameterFromQuery(Name = "corner")] public string? CornerQuery { get; set; }
     [SupplyParameterFromQuery(Name = "run")] public string? RunQuery { get; set; }
+
+    /// <summary>The model picked on Step 1, carried from Step 5 so its back link (and the stepper) keep it.</summary>
+    [SupplyParameterFromQuery(Name = "model")] public string? ModelQuery { get; set; }
 
     /// <summary>The behaviour result being watched, served from its run; null when watching a store brain.</summary>
     private GlobalUniteGalleryBrainDto? _candidateBrain;
@@ -306,8 +301,6 @@
             _brainSha = BrainQuery is { Length: >= 16 } q
                 ? creature.Brains.FirstOrDefault(b => Playable(creature, b) && b.PolicySha256.StartsWith(q, StringComparison.OrdinalIgnoreCase))?.PolicySha256
                 : CreatureQuery is null ? creature.Brains.FirstOrDefault(b => Playable(creature, b))?.PolicySha256 : null;
-            if (Preview)
-                _brainSha = null;
             _startPending = true;
         }
         catch (Exception ex)
@@ -397,16 +390,8 @@
         _player = null;
     }
 
-    /// <summary>
-    /// Step 1's look at an untrained model (/global/discover/model?creature=id, owner 2026-12-02): the same player with
-    /// no brain and no brain picker, lit as Pick model in the stepper.
-    /// </summary>
-    private bool Preview => new Uri(Nav.Uri).AbsolutePath.TrimEnd('/').Equals(PreviewPath, StringComparison.OrdinalIgnoreCase);
-    internal const string PreviewPath = "/global/discover/model";
-
     private void SyncUrl() =>
-        Nav.NavigateTo(Preview ? $"{PreviewPath}?creature={Uri.EscapeDataString(_creatureId)}"
-            : _brainSha is null
+        Nav.NavigateTo(_brainSha is null
             ? $"/global/unite/live?creature={Uri.EscapeDataString(_creatureId)}"
             : $"/global/unite/live?creature={Uri.EscapeDataString(_creatureId)}&brain={_brainSha[..16]}", replace: true);
 
@@ -414,7 +399,7 @@
     {
         _creatureId = id;
         _refused = null;
-        _brainSha = !Preview && Creature is { } body ? body.Brains.FirstOrDefault(b => Playable(body, b))?.PolicySha256 : null;
+        _brainSha = Creature is { } body ? body.Brains.FirstOrDefault(b => Playable(body, b))?.PolicySha256 : null;
         SyncUrl();
         await StartPlayerAsync();
     }

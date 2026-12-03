@@ -77,7 +77,7 @@ else if (_detail is { } d)
                     }
                 }
                 <p class="global-note">
-                    Follow all runs on <a href="@UniteStepper.Href(UniteStepper.StatusPath, Model, BehaviourId)">Step 4 · Training status</a>. Start, Preview and Export come back once this run stops or finishes.
+                    Follow all runs in the training monitor below; finished ones are listed on <a href="@UniteStepper.Href(UniteStepper.StatusPath, Model, BehaviourId)">Step 4 · Training status</a>. Start, Preview and Export come back once this run stops or finishes.
                 </p>
                 <div class="behaviour-actions">
                     <RadzenButton Text="Stop (keeps a checkpoint)" ButtonStyle="ButtonStyle.Warning" Click="StopAsync" Disabled="@_busy" IsBusy="@_busy" />
@@ -191,7 +191,7 @@ else if (_detail is { } d)
             <section class="training-export" aria-label="Export now">
                 <p>
                     <strong>Export now:</strong> turn the stopped run <span class="global-mono">@exportRun</span> into a brain as it is
-                    (ONNX, then the 10-environment check), with no more training. It shows on <a href="@UniteStepper.Href(UniteStepper.ViewPath, Model, BehaviourId)">Step 5 · View in 3D</a>, where you can watch it.
+                    (ONNX, then the 10-environment check), with no more training. It is then listed on <a href="@UniteStepper.Href(UniteStepper.StatusPath, Model, BehaviourId)">Step 4 · Training status</a>; pick it there to watch it on Step 5 · View finished behaviour.
                 </p>
                 <div class="behaviour-actions">
                     <RadzenButton Text="Export now" Icon="download" ButtonStyle="ButtonStyle.Secondary" Click="ExportAsync" Disabled="@_busy" IsBusy="@_busy" />
@@ -254,9 +254,9 @@ else if (_detail is { } d)
             <h3 class="training-head">Finished brains</h3>
             <p class="global-note">
                 Each finished run's brain, checked against the UNITE contract. You decide whether it is good; the contract decides
-                whether it may be marked Complete (every check before "at Complete" must pass). Review them all, with their training
-                curve, on <a href="@UniteStepper.Href(UniteStepper.ViewPath, Model, BehaviourId)">Step 5 · View in 3D</a>, where a Complete
-                version can also be exported to a repo.
+                whether it may be marked Complete (every check before "at Complete" must pass). Pick one on
+                <a href="@UniteStepper.Href(UniteStepper.StatusPath, Model, BehaviourId)">Step 4 · Training status</a> to review it, with its
+                training curve and its 10 environments, on Step 5 · View finished behaviour; a Complete version is exported on Step 6.
             </p>
             <ul class="global-list">
                 @foreach (var c in d.Candidates)

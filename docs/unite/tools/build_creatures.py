@@ -47,7 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pocontract_lib as L  # noqa: E402
 
 ROOT = L.UNITE.parents[2]  # _CODEMATT (UNITE = PoPunkouterSoftware/docs/unite)
-RACE = ROOT / "PoRaceUnreal" / "data" / "assets"  # PoRaceUnreal's runtime models (its trainer: tasks/poraceunreal)
+RACE = ROOT / "PoRaceUnreal" / "data" / "assets"  # PoRaceUnreal's runtime models (task trainer retired 2026-12-02)
 MJCF = ROOT / "PoRobotTrain" / "mjcf"
 BB = ROOT / "PoBasketballUnreal" / "sim" / "assets"
 PAGE = ROOT / "creatures.html"  # the cross-app comparison page, generated from every contract.json

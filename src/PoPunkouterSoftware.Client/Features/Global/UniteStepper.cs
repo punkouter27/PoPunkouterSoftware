@@ -21,11 +21,11 @@ public static class UniteStepper
 
     public static readonly Step[] Steps =
     [
-        new(1, "Pick model", ModelPath, ["/global/discover/model"]),
+        new(1, "Pick model", ModelPath),
         new(2, "Pick behaviour", BehaviourPath),
         new(3, "Start training", StartPath),
         new(4, "Training status", StatusPath),
-        new(5, "View in 3D", ViewPath, ["/global/unite/live"]),
+        new(5, "View finished behaviour", ViewPath, ["/global/unite/live"]),
         new(6, "Export to repos", ExportPath),
     ];
 
@@ -41,21 +41,33 @@ public static class UniteStepper
     /// </summary>
     public static bool NeedsBehaviour(Step step) => step.Path == StartPath;
 
+    /// <summary>
+    /// Step 5 shows one finished behaviour (owner, 2026-12-03: "only works if you select a behaviour from step 4"): it
+    /// needs the run picked on Step 4 (<c>?run=</c>), so the stepper locks it until then and a bare visit goes to Step 4.
+    /// </summary>
+    public static bool NeedsRun(Step step) => step.Path == ViewPath;
+
     /// <summary>Why <paramref name="step"/> is locked for these picks, or null when it opens.</summary>
-    public static string? LockReason(Step step, string? model, string? behaviour) =>
+    public static string? LockReason(Step step, string? model, string? behaviour, string? run = null) =>
         NeedsModel(step) && string.IsNullOrEmpty(model) ? "Pick a model on Step 1 first"
         : NeedsBehaviour(step) && string.IsNullOrEmpty(model) ? "Pick a model on Step 1 and a behaviour on Step 2 first"
         : NeedsBehaviour(step) && string.IsNullOrEmpty(behaviour) ? "Pick a behaviour on Step 2 first"
+        : NeedsRun(step) && string.IsNullOrEmpty(run) ? "Pick a finished behaviour on Step 4 first"
         : null;
 
-    /// <summary><paramref name="path"/> with the picks that are set, e.g. <c>/global/start?model=g1&amp;behaviour=g1_walk</c>.</summary>
-    public static string Href(string path, string? model, string? behaviour)
+    /// <summary>
+    /// <paramref name="path"/> with the picks that are set, e.g. <c>/global/start?model=g1&amp;behaviour=g1_walk</c>;
+    /// <paramref name="run"/> is the finished run picked on Step 4 (Step 5 and its 3D viewer).
+    /// </summary>
+    public static string Href(string path, string? model, string? behaviour, string? run = null)
     {
-        var query = new List<string>(2);
+        var query = new List<string>(3);
         if (!string.IsNullOrWhiteSpace(model))
             query.Add($"model={Uri.EscapeDataString(model)}");
         if (!string.IsNullOrWhiteSpace(behaviour))
             query.Add($"behaviour={Uri.EscapeDataString(behaviour)}");
+        if (!string.IsNullOrWhiteSpace(run))
+            query.Add($"run={Uri.EscapeDataString(run)}");
         return query.Count == 0 ? path : $"{path}?{string.Join('&', query)}";
     }
 

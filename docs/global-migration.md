@@ -43,9 +43,9 @@ when it is added, then fixed; the server checks it is in `unite.json` or the cre
 | --- | --- | --- |
 | 1 Pick model | `/global/discover` | Every UNITE model as a card (contract version, rig, "train here" when it has a contract, behaviour counts); Pick opens Step 2 with `?model=` |
 | 2 Pick behaviour | `/global/behaviours` | The picked model's behaviours (every model's when none is picked); Add (preset to the model) / Edit in the drawer; Pick opens Step 3. The old `?train=<id>` link redirects to Step 3 |
-| 3 Start training | `/global/start` | `BehaviourTrainingPanel` for `?behaviour=`: start, stop, continue (laptop or Google Cloud), Preview, Export now, Improve |
-| 4 Training status | `/global/training` | Every run with its log's numbers, refreshed every 30 s, narrowed to the picked model / behaviour |
-| 5 View in 3D | `/global/results` (and the 3D viewer `/global/unite/live`) | Every finished brain (Complete versions and finished runs), newest first, with its training (steps, time, last return, falls, mean-return curve), 10 environments, Watch in 3D and Mark Complete |
+| 3 Start training | `/global/start` | `BehaviourTrainingPanel` for `?behaviour=`: start, stop, continue (laptop or Google Cloud), Preview, Export now, Improve; below it the live training monitor (`TrainingStatus`: Google Cloud VMs and local queue runs) |
+| 4 Training status | `/global/training` | Only the finished behaviours: runs that ended with a brain that plays (2026-12-03), with their log's numbers, refreshed every 30 s, narrowed to the picked model / behaviour. Picking one opens Step 5 with `?run=` |
+| 5 View finished behaviour | `/global/results?run=` (and the 3D viewer `/global/unite/live`) | The one finished run picked on Step 4 (a visit without `?run=` goes back to Step 4; locked in the stepper until then): its training (steps, time, last return, falls, mean-return curve), its 10 environments (each opens the 3D viewer there), Watch in 3D and Mark Complete |
 | 6 Export to repos | `/global/export` | The Complete brains with **Export to repo** (`POST /api/global/brains/{name}/export-to-repo`: `brains.py fetch` into PoBoxUnreal / PoRaceUnreal / PoSlapUnreal `data/models/` or PoRobotTrain `logs/unite/`; PC only, stored brains only, copies files only) |
 
 ## More: fifteen pages

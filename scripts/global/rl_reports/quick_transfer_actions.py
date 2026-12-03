@@ -54,7 +54,8 @@ QUICK = [
         "what": "Next 2 h of the v5 retrain queue (Mom / Tong L1 onward)",
         "why": "#3 urgent item. The queue file is the state, so a 2 h slice is real progress and the next run resumes where it stopped.",
         "cmd": r".venv\Scripts\python.exe overnight.py --resume --hours 2 --queue retrain_v5_queue.json",
-        "source": "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/overnight.py docstring (--resume, --hours); queue in its runs/",
+        "source": "Retired 2026-12-02: overnight.py and its queue went with the PoSlapUnreal task trainer; "
+                  "PoSlapUnreal/data/models/brains keeps the legacy brains",
     },
     {
         "repo": "PoBasketballUnreal", "kind": "slice", "time": "2 h slice", "dir": r"PoBasketballUnreal\sim",
