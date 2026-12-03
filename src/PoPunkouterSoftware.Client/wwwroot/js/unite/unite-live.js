@@ -1,6 +1,8 @@
 // UNITE live player, page side: draws what unite-worker.js simulates. three.js only; no physics here.
 // GlobalUniteLive.razor imports this module and calls start / play / pause / reset / push / dispose.
 // Coordinates stay MuJoCo's (Z up): the camera's up vector is +Z. Everything MuJoCo draws sits in one `world` group.
+// Rough ground is the trainer's rocky heightfield (unite-sim.js): the worker sends its heights once, its pose comes
+// with every frame, and the page draws the 8 x 8 m of it around the creature while it is raised through the floor.
 // A slope condition is gravity tilted under a flat floor (as unite_eval.py models it); the page shows the same physics
 // the natural way round by turning that group until gravity points straight down, so the floor looks sloped.
 // The model is drawn as its rigged skinned mesh, creatures/<id>/skin.glb (UNITE R47: one bone per MuJoCo body, named
@@ -96,6 +98,54 @@ function buildScene(p, geoms, homeZ) {
   applyView(p);
 }
 
+const PATCH_CELLS = 200; // 8 m at the field's 4 cm cells
+
+/** The mesh the rocky ground is drawn with: one fixed-size grid, refilled from the field when it has to move. */
+function makeTerrain(p, info) {
+  const k = PATCH_CELLS + 1;
+  const geo = new THREE.PlaneGeometry(1, 1, PATCH_CELLS, PATCH_CELLS);
+  geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(k * k * 3), 3));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 1, metalness: 0, flatShading: true, polygonOffset: true, polygonOffsetFactor: -1,
+  }));
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.visible = false;
+  mesh.frustumCulled = false;
+  p.world.add(mesh);
+  p.terrain = { ...info, mesh, key: "" };
+}
+
+const LOW = new THREE.Color(0.20, 0.18, 0.16), HIGH = new THREE.Color(0.72, 0.68, 0.60), tmpC = new THREE.Color();
+
+/** Show the rocky ground under the creature when it is raised (parked = hidden), refilling the patch as needed. */
+function updateTerrain(p, bxpos) {
+  const t = p.terrain;
+  if (!t || !bxpos) return;
+  const b3 = t.body * 3, ox = bxpos[b3], oy = bxpos[b3 + 1], oz = bxpos[b3 + 2];
+  const raised = oz > -0.5;
+  t.mesh.visible = raised;
+  if (!raised) return;
+  const { n, half_size_m: half, cell_m: cell, top_m: top } = t.meta;
+  // the patch's corner cell: the creature's root in field coordinates, snapped to 1 m so it is refilled rarely
+  const rx = bxpos[3] - ox, ry = bxpos[4] - oy;
+  const c0 = Math.max(0, Math.min(n - 1 - PATCH_CELLS, Math.round((Math.round(rx) + half) / cell) - PATCH_CELLS / 2));
+  const r0 = Math.max(0, Math.min(n - 1 - PATCH_CELLS, Math.round((Math.round(ry) + half) / cell) - PATCH_CELLS / 2));
+  const key = `${c0},${r0},${ox.toFixed(4)},${oy.toFixed(4)},${oz.toFixed(5)}`;
+  if (key === t.key) return;
+  t.key = key;
+  const pos = t.mesh.geometry.attributes.position, col = t.mesh.geometry.attributes.color, k = PATCH_CELLS + 1;
+  for (let j = 0; j < k; j++) {
+    for (let i = 0; i < k; i++) {
+      const v = j * k + i, h = t.heights[(r0 + j) * n + (c0 + i)] / 65535;
+      pos.setXYZ(v, ox - half + (c0 + i) * cell, oy - half + (r0 + j) * cell, oz + h * top);
+      tmpC.copy(LOW).lerp(HIGH, h);
+      col.setXYZ(v, tmpC.r, tmpC.g, tmpC.b);
+    }
+  }
+  pos.needsUpdate = col.needsUpdate = true;
+  t.mesh.geometry.computeVertexNormals();
+}
+
 const tmpM = new THREE.Matrix4();
 const tmpV = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, 0, -1);
@@ -141,6 +191,7 @@ function attachSkin(p, gltf, bodies) {
   const byName = new Map();
   // GLTFLoader names nodes through sanitizeNodeName (no spaces, dots, colons...): match the bodies the same way
   bodies.forEach((name, b) => { if (b > 0 && name) byName.set(THREE.PropertyBinding.sanitizeNodeName(name), b); });
+  const named = bodies.filter((name, b) => b > 0 && name).length;
   const bones = [];
   let skinned = 0;
   root.traverse((o) => {
@@ -157,7 +208,7 @@ function attachSkin(p, gltf, bodies) {
   });
   if (!skinned || !bones.length) return null;
   p.world.add(root);
-  return { root, bones, matched: bones.length, total: bodies.length - 1 };
+  return { root, bones, matched: bones.length, total: named };
 }
 
 /** Skin and/or physics geoms; with both, the geoms are wireframes over the skin. The floor always shows. */
@@ -268,6 +319,8 @@ export function start(canvas, opts, dotnet) {
     else if (m.type === "error") dotnet.invokeMethodAsync("OnError", m.text);
     else if (m.type === "ready") {
       buildScene(p, m.geoms, m.homeZ);
+      if (p.terrain) { p.world.remove(p.terrain.mesh); p.terrain.mesh.geometry.dispose(); p.terrain = null; }
+      if (m.terrain) makeTerrain(p, m.terrain);
       bindSkin(m.bodies ?? []);
       dotnet.invokeMethodAsync("OnReady", JSON.stringify({ parity: m.parity, controlDt: m.controlDt }));
     } else if (m.type === "frame") {
@@ -286,6 +339,7 @@ export function start(canvas, opts, dotnet) {
     if (p.last) {
       applyFrame(p, p.last.xpos, p.last.xmat);
       applySkin(p, p.last.bxpos, p.last.bxmat);
+      updateTerrain(p, p.last.bxpos);
       sun.position.set(p.follow.x + 3, p.follow.y - 2, 6);
       sun.target.position.set(p.follow.x, p.follow.y, 0);
       p.last = null;

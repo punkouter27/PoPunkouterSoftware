@@ -27,6 +27,8 @@ Stays inside the envelope (R37): rocks rise at most terrain_rough_max_m above th
 
     uv run docs/unite/tools/unite_terrain.py --selftest
     uv run docs/unite/tools/unite_terrain.py --png terrain.png   # top view of the field, for a look
+    uv run docs/unite/tools/unite_terrain.py --web src/PoPunkouterSoftware.Client/wwwroot/data/unite
+        # the same field for the browser's 3D viewer (unite-sim.js): terrain-v<VERSION>.bin + terrain.json
 """
 
 from __future__ import annotations
@@ -257,16 +259,40 @@ def save_png(path: Path) -> None:
     print(f"wrote {path} (centre 8 x 8 m, {img.shape[1]}x{img.shape[0]} px)")
 
 
+def save_web(folder: Path, top_m: float) -> None:
+    """The field for the browser's live viewer (wwwroot/js/unite/unite-sim.js adds it to the model as unite_eval does):
+    terrain-v<VERSION>.bin = the [0, 1] heights as little-endian uint16 (0..65535; at the 3 cm top a step is 0.5 um),
+    row = y, column = x, as fill() writes them; terrain.json = how big it is and how to place it."""
+    import json
+
+    folder.mkdir(parents=True, exist_ok=True)
+    hm = heightmap()
+    data = np.round(hm.astype(np.float64) * 65535.0).astype("<u2")
+    name = f"terrain-v{VERSION}.bin"
+    (folder / name).write_bytes(data.tobytes())
+    meta = {"name": NAME, "version": VERSION, "seed": SEED, "file": name, "n": int(hm.shape[0]), "half_size_m": HALF_SIZE_M,
+            "cell_m": CELL_M, "base_m": BASE_M, "top_m": float(top_m), "shift_max_m": SHIFT_MAX_M, "off_z_m": OFF_Z_M,
+            "group": GROUP, "rgba": list(RGBA)}
+    (folder / "terrain.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    print(f"wrote {folder / name} ({data.nbytes / 1e6:.1f} MB) and terrain.json")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--png", type=Path, help="write a shaded top view of the field's centre")
+    ap.add_argument("--web", type=Path, help="write the field for the browser viewer into this folder")
     a = ap.parse_args()
+    if a.web:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import check_training as T  # noqa: PLC0415
+
+        save_web(a.web, float(T.load_envelope()["randomisation_min"]["terrain_rough_max_m"][1]))
     if a.png:
         save_png(a.png)
     if a.selftest:
         return selftest()
-    if not a.png:
+    if not (a.png or a.web):
         ap.print_help()
     return 0
 

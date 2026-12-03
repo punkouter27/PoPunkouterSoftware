@@ -86,7 +86,7 @@
         </div>
         <div class="ucp-row">
             <span>Rough ground</span>
-            <RadzenSlider TValue="double" Min="0m" Max="0.06m" Step="0.005" Disabled="@Disabled" aria-label="Rough ground drop in metres"
+            <RadzenSlider TValue="double" Min="0m" Max="0.06m" Step="0.005" Disabled="@Disabled" aria-label="Rough ground height in metres"
                           Value="@Value.RoughM" Change="@(v => Set(Value with { RoughM = v }))" />
             <span class="global-mono">@((Value.RoughM * 100).ToString("0.0", CultureInfo.InvariantCulture)) cm</span>
             <span class="ucp-hint" title="The eval drops the body from up to this height at the start">eval 3 cm drop</span>

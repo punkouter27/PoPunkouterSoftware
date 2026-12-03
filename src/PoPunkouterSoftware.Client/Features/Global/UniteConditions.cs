@@ -41,7 +41,7 @@ public sealed record UniteConditions
         new("Calm", "Flat floor, no wind, perfect sensors: the training default.", Nominal),
         new("Slippery floor", "Floor friction 0.6, like polished wood.", new() { Friction = 0.6 }),
         new("Gentle slope", "A gentle 4° incline.", new() { SlopeDeg = 4 }),
-        new("Bumpy ground", "Starts up to 1.5 cm off the floor, like an uneven surface.", new() { RoughM = 0.015 }),
+        new("Bumpy ground", "Rocky, lumpy ground up to 3 cm high: the trainer's rough terrain at its envelope edge.", new() { RoughM = 0.03 }),
         new("Light nudges", "A soft 0.3 m/s push in a random direction every 5 s.", new() { PushMps = 0.3 }),
         new("Carrying a bag", "+5 % body mass on the torso.", new() { PayloadMassFrac = 0.05 }),
         new("Real-robot feel", "Sensor noise, 20 ms action delay and motors at 90 %.", new() { Noise = true, LatencyMs = 20, MotorScale = 0.9 }),

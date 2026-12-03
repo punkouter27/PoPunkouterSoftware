@@ -1,0 +1,20 @@
+{
+  "name": "unite_terrain",
+  "version": 1,
+  "seed": 20261202,
+  "file": "terrain-v1.bin",
+  "n": 801,
+  "half_size_m": 16.0,
+  "cell_m": 0.04,
+  "base_m": 0.05,
+  "top_m": 0.03,
+  "shift_max_m": 8.0,
+  "off_z_m": -1.0,
+  "group": 3,
+  "rgba": [
+    0.46,
+    0.43,
+    0.39,
+    1.0
+  ]
+}

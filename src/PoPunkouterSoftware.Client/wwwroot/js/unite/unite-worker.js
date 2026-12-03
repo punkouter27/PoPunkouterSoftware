@@ -10,16 +10,34 @@
 //               {type:"play"} {type:"pause"} {type:"reset"} {type:"push", vx, vy} {type:"dispose"}
 //               {type:"conditions", conditions}   (unite-sim.js setConditions fields; restarts the episode)
 // Messages out: {type:"progress", text}
-//               {type:"ready", geoms, bodies: [name per body id], parity, controlDt, homeZ}
+//               {type:"ready", geoms, bodies: [name per body id], parity, controlDt, homeZ,
+//                terrain: {meta, heights: Uint16Array, body} | null}   (the rocky ground; its pose is in bxpos[body])
 //               {type:"frame", time, fellAtStep, xpos, xmat, bxpos, bxmat}   (Float32Arrays, transferred: geom and
 //               body world transforms; the page drives the skin's bones, one per body, from the body ones, UNITE R47)
 //               {type:"error", text}
 
 import loadMujoco from "../../lib/unite/mujoco/mujoco.js";
 import * as ort from "../../lib/unite/ort/ort.wasm.min.mjs";
-import { loadModel, UniteSim, parity } from "./unite-sim.js";
+import { loadModel, UniteSim, parity, TERRAIN_NAME } from "./unite-sim.js";
 
 const API = "/api/global/unite";
+const TERRAIN = new URL("../../data/unite/", import.meta.url).href;
+let terrainLoad = null;
+
+/** The trainer's rocky ground (unite_terrain.py --web), fetched once; null when it cannot be had (rough = old drop). */
+function loadTerrain() {
+  terrainLoad ??= (async () => {
+    try {
+      const meta = await fetchOk(`${TERRAIN}terrain.json`);
+      const bytes = await fetchOk(`${TERRAIN}${meta.file}`, "bytes");
+      const heights = new Uint16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
+      return heights.length === meta.n * meta.n ? { meta, heights } : null;
+    } catch {
+      return null;
+    }
+  })();
+  return terrainLoad;
+}
 let mujoco = null;
 let sim = null;
 let playing = false;
@@ -74,7 +92,11 @@ function describeGeoms(model) {
 /** Body names by body id (0 is the world), to match the skin's bones, which are named after the bodies. */
 function bodyNames(model) {
   const body = mujoco.mjtObj.mjOBJ_BODY.value;
-  return Array.from({ length: model.nbody }, (_, b) => mujoco.mj_id2name(model, body, b) ?? "");
+  // the terrain is a host body, not part of the creature: blank, so the skin does not look for a bone for it
+  return Array.from({ length: model.nbody }, (_, b) => {
+    const name = mujoco.mj_id2name(model, body, b) ?? "";
+    return name === TERRAIN_NAME ? "" : name;
+  });
 }
 
 function frame() {
@@ -105,6 +127,7 @@ async function tick() {
 
 async function init({ creature, gallery, brain, noiseStd }) {
   progress("Loading MuJoCo 4.1.0 (WASM)…");
+  const terrainP = loadTerrain();
   mujoco ??= await loadMujoco();
 
   progress(`Loading ${creature}: contract, scene and runtime…`);
@@ -148,7 +171,8 @@ async function init({ creature, gallery, brain, noiseStd }) {
   }
 
   sim?.dispose();
-  const model = loadModel(mujoco, creature, files);
+  const terrain = await terrainP;
+  const model = loadModel(mujoco, creature, files, terrain);
   sim = new UniteSim({
     mujoco, model, contract, runtime, policy,
     command: ref?.command ?? [0, 0, 0],
@@ -161,7 +185,11 @@ async function init({ creature, gallery, brain, noiseStd }) {
     progress("Checking the browser physics against the trainer's trajectory…");
     par = await parity(sim, ref, ref.steps);
   }
-  post({ type: "ready", geoms: describeGeoms(model), bodies: bodyNames(model), parity: par, controlDt: sim.controlDt, homeZ: sim.homeZ });
+  const terrainInfo = terrain && sim.terrain
+    ? { meta: terrain.meta, heights: Uint16Array.from(terrain.heights), body: sim.terrain.body }
+    : null;
+  post({ type: "ready", geoms: describeGeoms(model), bodies: bodyNames(model), parity: par, controlDt: sim.controlDt,
+    homeZ: sim.homeZ, terrain: terrainInfo }, terrainInfo ? [terrainInfo.heights.buffer] : []);
   frame();
 }
 

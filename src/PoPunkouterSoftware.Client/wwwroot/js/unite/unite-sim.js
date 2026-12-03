@@ -15,7 +15,8 @@
 //
 // Conditions (setConditions) reproduce unite_eval._apply_corner and its rollout, so the page can show each of
 // the 10 envelope corners: friction on every geom, payload on the root body, motor force-range scale, action
-// latency as a delay queue, slope as tilted gravity, rough ground as a reset drop, a push every 5 s, and sensor
+// latency as a delay queue, slope as tilted gravity, rough ground as the trainer's rocky heightfield (below), a push
+// every 5 s, and sensor
 // noise (min_std on joints, gyro and gravity, plus a gyro bias). Nominal is the untouched path the parity
 // check measures; the eval draws random headings and noise, so a corner here is one sample of it.
 
@@ -54,8 +55,49 @@ export function conditionsFromCorner(spec) {
   return c;
 }
 
-/** Write the creature's files into the WASM file system under /unite/<id>/ and load scene.xml. */
-export function loadModel(mujoco, creatureId, files) {
+// Rough ground (docs/unite/tools/unite_terrain.py, 2026-12-02): one 32 x 32 m rocky heightfield on a mocap body, parked
+// 1 m under the floor; an episode with roughness r raises it so its highest r metres poke through, shifted up to 8 m
+// sideways, and lifts the creature r clear of it, exactly as unite_eval's rough corner does. The heights come from
+// wwwroot/data/unite (unite_terrain.py --web: the trainer's field as uint16) and the body goes last in the model, so
+// every creature body and geom keeps its id. Without the terrain files the model is the bare scene and rough
+// ground falls back to the old drop onto the flat floor.
+export const TERRAIN_NAME = "unite_terrain";
+
+/** scene.xml with the terrain's hfield asset and parked mocap body appended (unite_terrain.add_to_spec). */
+export function sceneWithTerrain(sceneXml, meta) {
+  const n = meta.n, h = meta.half_size_m, name = meta.name ?? TERRAIN_NAME;
+  const add =
+    `<asset><hfield name="${name}" nrow="${n}" ncol="${n}" size="${h} ${h} ${meta.top_m} ${meta.base_m}"/></asset>` +
+    `<worldbody><body name="${name}" mocap="true" pos="0 0 ${meta.off_z_m}">` +
+    `<geom name="${name}" type="hfield" hfield="${name}" group="${meta.group}" rgba="${meta.rgba.join(" ")}"/>` +
+    `</body></worldbody>`;
+  const end = sceneXml.lastIndexOf("</mujoco>");
+  if (end < 0) throw new Error("scene.xml has no </mujoco>");
+  return sceneXml.slice(0, end) + add + sceneXml.slice(end);
+}
+
+/** Write the heights into the compiled model and give the terrain the floor's contact, as unite_terrain does. */
+function fillTerrain(mujoco, model, meta, heights) {
+  const hid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_HFIELD.value, meta.name ?? TERRAIN_NAME);
+  const tg = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM.value, meta.name ?? TERRAIN_NAME);
+  const fl = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM.value, "floor");
+  if (hid < 0 || tg < 0 || fl < 0) return false;
+  const adr = model.hfield_adr[hid], data = model.hfield_data;
+  for (let i = 0; i < heights.length; i++) data[adr + i] = heights[i] / 65535;
+  const copy = (field, width) => {
+    const a = model[field];
+    for (let k = 0; k < width; k++) a[tg * width + k] = a[fl * width + k];
+  };
+  copy("geom_contype", 1); copy("geom_conaffinity", 1); copy("geom_condim", 1); copy("geom_priority", 1);
+  copy("geom_friction", 3); copy("geom_solref", 2); copy("geom_solimp", 5); copy("geom_margin", 1); copy("geom_gap", 1);
+  return true;
+}
+
+/**
+ * Write the creature's files into the WASM file system under /unite/<id>/ and load scene.xml.
+ * terrain = { meta: terrain.json, heights: Uint16Array } adds the rocky ground (see TERRAIN_NAME); null = bare scene.
+ */
+export function loadModel(mujoco, creatureId, files, terrain = null) {
   const root = `/unite/${creatureId}`;
   const fs = mujoco.FS;
   const mkdirs = (dir) => {
@@ -70,7 +112,12 @@ export function loadModel(mujoco, creatureId, files) {
     mkdirs(full.slice(0, full.lastIndexOf("/")));
     fs.writeFile(full, body);
   }
-  return mujoco.MjModel.from_xml_path(`${root}/scene.xml`);
+  if (!terrain) return mujoco.MjModel.from_xml_path(`${root}/scene.xml`);
+  const scene = typeof files["scene.xml"] === "string" ? files["scene.xml"] : new TextDecoder().decode(files["scene.xml"]);
+  fs.writeFile(`${root}/scene_terrain.xml`, sceneWithTerrain(scene, terrain.meta));
+  const model = mujoco.MjModel.from_xml_path(`${root}/scene_terrain.xml`);
+  fillTerrain(mujoco, model, terrain.meta, terrain.heights);
+  return model;
 }
 
 /** Reapply the contract's physics option, as unite_eval._build_eval_model does (R15). */
@@ -201,6 +248,11 @@ export class UniteSim {
     this.totalMass = tm > 0 ? tm : 1;
     const bodyScaleM = Number(contract.locomotion?.body_scale_m ?? 0.7);
     this.sizeScale = Math.min(1.0, Math.max(0.15, bodyScaleM / 0.5));
+    const tb = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY.value, TERRAIN_NAME);
+    const th = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_HFIELD.value, TERRAIN_NAME);
+    this.terrain = tb >= 0 && th >= 0 && model.body_mocapid[tb] >= 0
+      ? { body: tb, mocap: model.body_mocapid[tb], top: model.hfield_size[th * 4 + 2], offZ: model.body_pos[tb * 3 + 2], shiftMax: 8.0 }
+      : null;
     this.cond = { ...NOMINAL };
     this.gyroBias = [0, 0, 0];
     this.queue = [];
@@ -242,7 +294,22 @@ export class UniteSim {
     const qpos = data.qpos;
     for (let i = 0; i < maps.n; i++) if (maps.qpos[i] >= 0) qpos[maps.qpos[i]] = maps.def[i];
     data.qvel.fill(0);
-    if (this.cond.roughM > 0 && model.nq >= 3) qpos[2] += Math.random() * this.cond.roughM * this.sizeScale;
+    const rough = this.cond.roughM * this.sizeScale;
+    if (this.terrain) {
+      // unite_eval's rough corner: the field risen `rough` through the floor at a random shift, the body lifted clear
+      const t = this.terrain, mp = data.mocap_pos, i3 = t.mocap * 3;
+      if (rough > 0) {
+        const s = Math.min(1, rough / t.top);
+        mp[i3] = (2 * Math.random() - 1) * t.shiftMax;
+        mp[i3 + 1] = (2 * Math.random() - 1) * t.shiftMax;
+        mp[i3 + 2] = -(1 - s) * t.top;
+        if (model.nq >= 3) qpos[2] += rough;
+      } else {
+        mp[i3] = 0; mp[i3 + 1] = 0; mp[i3 + 2] = t.offZ;
+      }
+    } else if (rough > 0 && model.nq >= 3) {
+      qpos[2] += Math.random() * rough; // no terrain files: the pre-2026-12-02 drop onto the flat floor
+    }
     mujoco.mj_forward(model, data);
     this.prevAction.fill(0);
     const delay = Math.round(this.cond.latencyMs / (this.controlDt * 1000));
