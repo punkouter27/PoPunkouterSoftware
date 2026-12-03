@@ -91,36 +91,6 @@ REGISTRY = {
         label="PoRaceUnreal/data/assets/go2/go2_porace.xml",
         notes="Unitree Go2 quadruped using the native UNITE v3 quadruped archetype socket (12 DoF, 67 obs / 12 act).",
     ),
-    "matthew": dict(
-        source=RACE / "matt" / "matt_porace.xml", kind="humanoid", root_body="pelvis",
-        label="PoRaceUnreal/data/assets/matt/matt_porace.xml",
-        notes="The Matt human racer (G1 joint layout). Source is a full scene; the floor, light, option and "
-              "keyframe are split out into scene.xml.",
-    ),
-    "grandma": dict(
-        source=BB / "grandma_unite.xml", kind="humanoid", root_body="pelvis",
-        label="PoBasketballUnreal/sim/assets/grandma_unite.xml",
-        notes="Derived from PoRaceUnreal/data/assets/grandma/grandma_porace.xml by PoBasketballUnreal's "
-              "sim/tools/build_grandma_unite.py (2026-11-30): level soles, a balanced home pose (CoM 5.3 cm "
-              "ahead of the ankles, was 13.5) and ankle kp 50 -> 100, so ankle authority is 3.8x the static "
-              "need (was 0.8x: no brain could stand her). PoRaceUnreal's own file and legacy brains are untouched.",
-    ),
-    "g1": dict(
-        source=RACE / "g1" / "g1_porace.xml", kind="humanoid", root_body="pelvis",
-        label="PoRaceUnreal/data/assets/g1/g1_porace.xml",
-        notes="KNOWN DEFECT: only 2 of 13 geoms collide (left_foot, right_foot, both thin meshes), so "
-              "the creature sinks through the floor within ~6 s of falling (pelvis z +0.43 -> -0.74). "
-              "It is usable for kinematic/render work but not for physics training until collision "
-              "geoms are added to the body links.",
-    ),
-    "streetball_humanoid": dict(
-        source=BB / "humanoid.xml", scene_source=BB / "scene.xml",
-        kind="humanoid", root_body="pelvis", angle_from="degree",
-        label="PoBasketballUnreal/sim/assets/humanoid.xml",
-        notes="The basketball mannequin. Source uses compiler angle=degree; every angle is converted to "
-              "radians here so one unit system holds across the family (a host's <compiler> wins over an "
-              "included file's, so mixed units would silently corrupt the model).",
-    ),
     "worm": dict(
         source=L.UNITE / "sources" / "worm.xml",
         kind="worm", root_body="seg0",

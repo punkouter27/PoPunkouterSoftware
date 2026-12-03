@@ -100,7 +100,7 @@
                 </ol>
                 <p class="global-note">
                     @(_rl.TrainNext.Count > 5 ? $"Top 5 of {_rl.TrainNext.Count}. " : "")Start training from
-                    <a href="/global/behaviours">Step 2 · Pick behaviour</a>; the priority map is in the <a href="@Href("full")">full report</a>.
+                    <a href="@UniteStepper.ModelPath">Step 1 · Pick model</a>; the priority map is in the <a href="@Href("full")">full report</a>.
                 </p>
             }
         </section>
@@ -161,7 +161,7 @@
 
         <section class="global-kpis" aria-label="RL totals">
             <KpiTile Value="@(GlobalFormat.Number(_rl.Repos.Sum(r => r.VaultBrains)))" Label="shipped policies" Href="/global/brains" title="@ShippedRule" />
-            <KpiTile Value="@(GlobalFormat.Number(TrainNow))" Label="behaviours to train now" Href="/global/behaviours"
+            <KpiTile Value="@(GlobalFormat.Number(TrainNow))" Label="behaviours to train now" Href="@UniteStepper.Href(UniteStepper.BehaviourPath, GlobalBrainStore.DefaultCreature, null)"
                      title="Importance 7/10 or more and quality under 55%" />
             <KpiTile Value="@(GlobalFormat.Number(_rl.Updated7d))" Label="brain files updated in 7 days" Href="@Href("history")" />
             <KpiTile Value="@(GlobalFormat.Number(_rl.EstHours))" Label="estimated training hours" Href="@Href("history")" />

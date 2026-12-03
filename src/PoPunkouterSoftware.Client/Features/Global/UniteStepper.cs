@@ -29,6 +29,12 @@ public static class UniteStepper
         new(6, "Export to repos", ExportPath),
     ];
 
+    /// <summary>
+    /// Steps that only make sense for a picked model: Step 2 lists that model's behaviours (owner, 2026-12-02), so
+    /// the stepper locks it until Step 1 has a pick and the page itself sends a bare visit back to Step 1.
+    /// </summary>
+    public static bool NeedsModel(Step step) => step.Path == BehaviourPath;
+
     /// <summary><paramref name="path"/> with the picks that are set, e.g. <c>/global/start?model=g1&amp;behaviour=g1_walk</c>.</summary>
     public static string Href(string path, string? model, string? behaviour)
     {
@@ -44,9 +50,7 @@ public static class UniteStepper
     public static string ModelName(string id) => id switch
     {
         GlobalBrainStore.DefaultCreature => "Unitree R1",
-        "g1" => "Unitree G1",
         "go2" => "Unitree Go2",
-        "streetball_humanoid" => "Streetball humanoid",
         { Length: > 0 } => char.ToUpperInvariant(id[0]) + id[1..].Replace('_', ' '),
         _ => id,
     };

@@ -1,29 +1,7 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-02T17:14:30-05:00",
+ "generated": "2026-12-02T18:39:38-05:00",
  "creatures": [
-  {
-   "id": "g1",
-   "kind": "humanoid",
-   "morphology16": "8d58f80916042550",
-   "interface16": "baa53c0e2ab34bc8",
-   "mujocoVersion": "4.1.0",
-   "gif": "g1.gif",
-   "runtime": "runtime/g1.gen.js",
-   "controlDt": 0.02,
-   "termination": {
-    "fallHeightFrac": 0.55,
-    "fallUprightMin": 0.3
-   },
-   "files": [
-    "scene.xml",
-    "creature.xml",
-    "contract.json"
-   ],
-   "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 3
-  },
   {
    "id": "go2",
    "kind": "quadruped",
@@ -31,6 +9,7 @@
    "interface16": "111b08c0e30dc933",
    "mujocoVersion": "4.1.0",
    "gif": "go2.gif",
+   "meshGif": "go2.mesh.gif",
    "runtime": "runtime/go2.gen.js",
    "controlDt": 0.02,
    "termination": {
@@ -59,30 +38,7 @@
     "meshes/thigh_mirror_1.obj"
    ],
    "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 3
-  },
-  {
-   "id": "grandma",
-   "kind": "humanoid",
-   "morphology16": "852422c1a012661c",
-   "interface16": "baa53c0e2ab34bc8",
-   "mujocoVersion": "4.1.0",
-   "gif": "grandma.gif",
-   "runtime": "runtime/grandma.gen.js",
-   "controlDt": 0.02,
-   "termination": {
-    "fallHeightFrac": 0.55,
-    "fallUprightMin": 0.3
-   },
-   "files": [
-    "scene.xml",
-    "creature.xml",
-    "contract.json"
-   ],
-   "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 3
+   "brains": []
   },
   {
    "id": "kim",
@@ -91,6 +47,7 @@
    "interface16": "baa53c0e2ab34bc8",
    "mujocoVersion": "4.1.0",
    "gif": "kim.gif",
+   "meshGif": "kim.mesh.gif",
    "runtime": "runtime/kim.gen.js",
    "controlDt": 0.02,
    "termination": {
@@ -103,52 +60,7 @@
     "contract.json"
    ],
    "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 3
-  },
-  {
-   "id": "matthew",
-   "kind": "humanoid",
-   "morphology16": "28cd2d63851fb60b",
-   "interface16": "baa53c0e2ab34bc8",
-   "mujocoVersion": "4.1.0",
-   "gif": "matthew.gif",
-   "runtime": "runtime/matthew.gen.js",
-   "controlDt": 0.02,
-   "termination": {
-    "fallHeightFrac": 0.55,
-    "fallUprightMin": 0.3
-   },
-   "files": [
-    "scene.xml",
-    "creature.xml",
-    "contract.json"
-   ],
-   "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 3
-  },
-  {
-   "id": "streetball_humanoid",
-   "kind": "humanoid",
-   "morphology16": "d87e871c0ec35c9d",
-   "interface16": "baa53c0e2ab34bc8",
-   "mujocoVersion": "4.1.0",
-   "gif": "streetball_humanoid.gif",
-   "runtime": "runtime/streetball_humanoid.gen.js",
-   "controlDt": 0.02,
-   "termination": {
-    "fallHeightFrac": 0.55,
-    "fallUprightMin": 0.3
-   },
-   "files": [
-    "scene.xml",
-    "creature.xml",
-    "contract.json"
-   ],
-   "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 3
+   "brains": []
   },
   {
    "id": "unitree_r1_a5",
@@ -157,6 +69,7 @@
    "interface16": "baa53c0e2ab34bc8",
    "mujocoVersion": "4.1.0",
    "gif": "unitree_r1_a5.gif",
+   "meshGif": "unitree_r1_a5.mesh.gif",
    "runtime": "runtime/unitree_r1_a5.gen.js",
    "controlDt": 0.02,
    "termination": {
@@ -211,8 +124,7 @@
     "meshes/waist_yaw_link.STL"
    ],
    "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 3
+   "brains": []
   },
   {
    "id": "worm",
@@ -221,6 +133,7 @@
    "interface16": "63fc6fb1e7f0545b",
    "mujocoVersion": "4.1.0",
    "gif": "worm.gif",
+   "meshGif": "worm.mesh.gif",
    "runtime": "runtime/worm.gen.js",
    "controlDt": 0.02,
    "termination": {
@@ -233,8 +146,7 @@
     "contract.json"
    ],
    "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 3
+   "brains": []
   },
   {
    "id": "worm2",
@@ -243,6 +155,7 @@
    "interface16": "63fc6fb1e7f0545b",
    "mujocoVersion": "4.1.0",
    "gif": "worm2.gif",
+   "meshGif": "worm2.mesh.gif",
    "runtime": "runtime/worm2.gen.js",
    "controlDt": 0.02,
    "termination": {
@@ -255,8 +168,7 @@
     "contract.json"
    ],
    "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 3
+   "brains": []
   },
   {
    "id": "worm3",
@@ -265,6 +177,7 @@
    "interface16": "63fc6fb1e7f0545b",
    "mujocoVersion": "4.1.0",
    "gif": "worm3.gif",
+   "meshGif": "worm3.mesh.gif",
    "runtime": "runtime/worm3.gen.js",
    "controlDt": 0.02,
    "termination": {
@@ -277,8 +190,7 @@
     "contract.json"
    ],
    "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 3
+   "brains": []
   },
   {
    "id": "worm4",
@@ -287,6 +199,7 @@
    "interface16": "63fc6fb1e7f0545b",
    "mujocoVersion": "4.1.0",
    "gif": "worm4.gif",
+   "meshGif": "worm4.mesh.gif",
    "runtime": "runtime/worm4.gen.js",
    "controlDt": 0.02,
    "termination": {
@@ -299,8 +212,7 @@
     "contract.json"
    ],
    "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 3
+   "brains": []
   },
   {
    "id": "zombie",
@@ -309,6 +221,7 @@
    "interface16": "baa53c0e2ab34bc8",
    "mujocoVersion": "4.1.0",
    "gif": "zombie.gif",
+   "meshGif": "zombie.mesh.gif",
    "runtime": "runtime/zombie.gen.js",
    "controlDt": 0.02,
    "termination": {
@@ -321,8 +234,7 @@
     "contract.json"
    ],
    "skin": "skin.glb",
-   "brains": [],
-   "contractMajor": 3
+   "brains": []
   }
  ],
  "corners": {

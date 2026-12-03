@@ -21,7 +21,7 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
     public const int MaxMegabytes = 200;
     private const int LogLines = 60;
     private const string Uv = "uv";
-    private static readonly string[] ToolPackages = ["mujoco==4.1.0", "numpy==2.5.5", "pyyaml==6.0.4"];
+    private static readonly string[] ToolPackages = ["mujoco==4.1.0", "numpy==2.5.5", "pyyaml==6.0.4", "pillow==13.0.0"];
 
     private readonly ConcurrentDictionary<string, Job> _jobs = new();
     private readonly SemaphoreSlim _one = new(1, 1);
@@ -110,7 +110,8 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
             var args = new List<string> { "run", "--no-project", "--python", "3.12" };
             foreach (var p in ToolPackages)
                 args.AddRange(["--with", p]);
-            args.AddRange(["python", "unite_import.py", path, "--id", job.ModelId, "--convention", convention, "--json"]);
+            // --keep-textures: the uploaded mesh keeps its colour (unite_import caps the texture at 1024 px)
+            args.AddRange(["python", "unite_import.py", path, "--id", job.ModelId, "--convention", convention, "--keep-textures", "--json"]);
             if (heightM is { } h)
                 args.AddRange(["--height-m", h.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
             if (massKg is { } m)

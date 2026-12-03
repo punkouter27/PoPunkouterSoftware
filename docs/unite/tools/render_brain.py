@@ -12,10 +12,10 @@
 Two modes:
 
     # a brain: roll it out on nominal Earth (no randomisation, no noise) and film it
-    python render_brain.py --creature grandma --onnx runs/x/policy.onnx --gif out.gif --ref out.ref.json
+    python render_brain.py --creature unitree_r1_a5 --onnx runs/x/policy.onnx --gif out.gif --ref out.ref.json
 
     # no brain: a turntable of the creature in its home keyframe (physics paused)
-    python render_brain.py --creature grandma --gif grandma.gif
+    python render_brain.py --creature unitree_r1_a5 --gif unitree_r1_a5.gif
 
 The rollout uses `unite_train.RealEarthEnv` at `dr_scale=0`, so the brain sees exactly the
 observation builder, action mapping, control rate and contract physics it was trained with. The
@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import sys
 import tempfile
@@ -200,6 +201,149 @@ def turntable(creature: str, seconds: float, width: int, height: int, fps: int, 
     return frames
 
 
+FRONT_AZIMUTH = 180.0  # the camera sits on +x looking back down -x: UNITE bodies face +x, so this is their front
+
+
+def _orbit(m, d, lo: np.ndarray, hi: np.ndarray, width: int, height: int, n: int) -> list[np.ndarray]:
+    """n frames of one camera turn around the box lo..hi from its front, backed off so it fits at every angle."""
+    import mujoco
+
+    renderer = mujoco.Renderer(m, height, width)
+    cam = mujoco.MjvCamera()
+    cam.type = mujoco.mjtCamera.mjCAMERA_FREE
+    cam.lookat[:] = (lo + hi) / 2
+    tan_v = np.tan(np.radians(m.vis.global_.fovy / 2))
+    tan_h = tan_v * width / height
+    across = float(np.hypot(hi[0] - lo[0], hi[1] - lo[1]))  # the widest the body gets from any side
+    cam.distance = 1.1 * max(float(hi[2] - lo[2]) / 2 / tan_v, across / 2 / tan_h) + across / 2
+    cam.elevation = -8.0
+    frames = []
+    for i in range(n):
+        cam.azimuth = FRONT_AZIMUTH + 360.0 * i / n
+        renderer.update_scene(d, cam)
+        frames.append(renderer.render().copy())
+    renderer.close()
+    return frames
+
+
+_MESH_STAGE = """<mujoco model="mesh_stage">
+  <asset>
+    <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.25 0.27 0.3" rgb2="0.15 0.16 0.18"
+      markrgb="1 1 1" width="300" height="300"/>
+    <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0"/>
+  </asset>
+  <worldbody>
+    <light name="sun" pos="0 0 3" dir="0 0 -1" directional="true" diffuse="0.8 0.8 0.8"/>
+    <geom name="floor" type="plane" size="0 0 0.05" material="groundplane"/>
+    <body name="skin"/>
+  </worldbody>
+</mujoco>"""
+
+
+def read_skin(path: Path) -> tuple[np.ndarray, np.ndarray, list[float], np.ndarray | None, bytes | None]:
+    """The skin.glb mesh in its bind pose (= home), MuJoCo Z-up: (vertices, triangles, base colour rgba, uv, image).
+
+    UNITE skins (R47) are glTF 2.0 binary, metres, Y-up, vertices stored in the bind pose; every primitive is
+    concatenated. POSITION, indices, the material's baseColorFactor and, when every primitive has TEXCOORD_0 and
+    one embedded base-colour texture is shared (unite_import.py --keep-textures), the UVs and that image's bytes.
+    """
+    import struct
+
+    raw = path.read_bytes()
+    jlen = struct.unpack_from("<I", raw, 12)[0]
+    g = json.loads(raw[20:20 + jlen])
+    off = 20 + jlen
+    blen = struct.unpack_from("<I", raw, off)[0]
+    binchunk = raw[off + 8:off + 8 + blen]
+    dtypes = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
+    sizes = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+
+    def accessor(i: int) -> np.ndarray:
+        a = g["accessors"][i]
+        v = g["bufferViews"][a["bufferView"]]
+        dt = np.dtype(dtypes[a["componentType"]])
+        k = sizes[a["type"]]
+        start = v.get("byteOffset", 0) + a.get("byteOffset", 0)
+        stride = v.get("byteStride", 0) or dt.itemsize * k
+        rows = [np.frombuffer(binchunk, dt, k, start + r * stride) for r in range(a["count"])] \
+            if stride != dt.itemsize * k else [np.frombuffer(binchunk, dt, a["count"] * k, start)]
+        return np.concatenate(rows).reshape(a["count"], k)
+
+    verts, faces, uvs, rgba = [], [], [], [0.72, 0.74, 0.78, 1.0]
+    textures: set[int] = set()
+    base = 0
+    for mesh in g["meshes"]:
+        for p in mesh["primitives"]:
+            if p.get("mode", 4) != 4:
+                continue  # triangles only
+            v = accessor(p["attributes"]["POSITION"]).astype(np.float64)
+            f = accessor(p["indices"]).reshape(-1, 3) if "indices" in p else np.arange(len(v)).reshape(-1, 3)
+            verts.append(v)
+            faces.append(f.astype(np.int64) + base)
+            uvs.append(accessor(p["attributes"]["TEXCOORD_0"]).astype(np.float64)
+                       if "TEXCOORD_0" in p["attributes"] else None)
+            base += len(v)
+            if "material" in p:
+                pbr = g["materials"][p["material"]].get("pbrMetallicRoughness", {})
+                rgba = pbr.get("baseColorFactor", rgba)
+                if "baseColorTexture" in pbr:
+                    textures.add(int(pbr["baseColorTexture"]["index"]))
+    yup = np.concatenate(verts)
+    zup = np.stack([yup[:, 0], -yup[:, 2], yup[:, 1]], axis=1)  # glTF Y-up -> MuJoCo Z-up (inverse of build_skin)
+    uv, image = None, None
+    if len(textures) == 1 and all(u is not None for u in uvs):
+        src = g["images"][g["textures"][textures.pop()]["source"]]
+        if "bufferView" in src:
+            view = g["bufferViews"][src["bufferView"]]
+            image = bytes(binchunk[view.get("byteOffset", 0):view.get("byteOffset", 0) + view["byteLength"]])
+            uv = np.concatenate(uvs)
+    return zup, np.concatenate(faces), list(rgba), uv, image
+
+
+def turntable_mesh(creature: str, seconds: float, width: int, height: int, fps: int) -> list[np.ndarray] | None:
+    """A turntable of the creature's rig + skinned mesh (skin.glb) in its bind pose (= home), or None without one.
+
+    The camera starts at the front and turns once around the mesh, which is drawn in MuJoCo on the training floor.
+    """
+    import mujoco
+
+    path = L.CREATURES / creature / "skin.glb"
+    if not path.is_file():
+        return None
+    verts, faces, rgba, uv, image = read_skin(path)
+    spec = mujoco.MjSpec.from_string(_MESH_STAGE)
+    mesh = spec.add_mesh()
+    mesh.name = "skin"
+    mesh.uservert = verts.astype(np.float32).ravel().tolist()
+    mesh.userface = faces.astype(np.int32).ravel().tolist()
+    mesh.inertia = mujoco.mjtMeshInertia.mjMESH_INERTIA_SHELL  # an open surface has no volume
+    geom = spec.body("skin").add_geom()
+    geom.type = mujoco.mjtGeom.mjGEOM_MESH
+    geom.meshname = "skin"
+    geom.rgba = rgba
+    geom.contype = geom.conaffinity = 0
+    if image is not None:
+        # the embedded base-colour texture; MuJoCo's texture rows and glTF's UVs share v = 0 at the image top
+        from PIL import Image
+
+        rgb = np.asarray(Image.open(io.BytesIO(image)).convert("RGB"), dtype=np.uint8)
+        tex = spec.add_texture()
+        tex.name = "skin_tex"
+        tex.type = mujoco.mjtTexture.mjTEXTURE_2D
+        tex.width, tex.height, tex.nchannel = rgb.shape[1], rgb.shape[0], 3
+        tex.data = rgb.tobytes()
+        mat = spec.add_material()
+        mat.name = "skin_mat"
+        mat.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = "skin_tex"
+        mesh.usertexcoord = uv.astype(np.float32).ravel().tolist()
+        geom.material = "skin_mat"
+        geom.rgba = [1.0, 1.0, 1.0, 1.0]
+    m = spec.compile()
+    d = mujoco.MjData(m)
+    mujoco.mj_forward(m, d)
+    return _orbit(m, d, verts.min(axis=0), verts.max(axis=0), width, height, int(round(seconds * fps)))
+
+
 def _auto_distance(creature: str) -> float:
     """Frame the body by its standing height: 3.6x the root height in the home keyframe."""
     import mujoco
@@ -220,6 +364,7 @@ def main() -> int:
     ap.add_argument("--onnx", type=Path, help="brain to roll out; omit for a turntable of the body")
     ap.add_argument("--gif", type=Path)
     ap.add_argument("--ref", type=Path, help="write the reference trajectory (brain mode only)")
+    ap.add_argument("--mesh-gif", type=Path, help="write a turntable of skin.glb, from the front")
     ap.add_argument("--seconds", type=float, default=6.0)
     ap.add_argument("--cmd", type=float, nargs=3, default=(0.0, 0.0, 0.0), metavar=("VX", "VY", "WZ"))
     ap.add_argument("--width", type=int, default=320)
@@ -230,12 +375,22 @@ def main() -> int:
 
     if a.selftest:
         return selftest()
-    if not a.creature or not (a.gif or a.ref):
-        ap.error("--creature and one of --gif/--ref are required")
+    if not a.creature or not (a.gif or a.ref or a.mesh_gif):
+        ap.error("--creature and one of --gif/--ref/--mesh-gif are required")
     if not (L.CREATURES / a.creature / "contract.json").is_file():
         print(f"render_brain: no contract for creature '{a.creature}' (R28: report it, do not invent one)")
         return 2
     dist = a.distance or _auto_distance(a.creature)
+
+    if a.mesh_gif:
+        frames = turntable_mesh(a.creature, a.seconds, a.width, a.height, a.fps)
+        if frames is None:
+            print(f"render_brain: {a.creature} has no skin.glb; no mesh turntable")
+        else:
+            _save_gif(frames, a.mesh_gif, a.fps)
+            print(f"WROTE {a.mesh_gif} (mesh turntable, {len(frames)} frames)")
+        if not (a.gif or a.ref):
+            return 0
 
     if a.onnx is None:
         if a.ref:
@@ -265,8 +420,8 @@ def selftest() -> int:
             frames = turntable(cdir.name, 0.4, 64, 48, 10, _auto_distance(cdir.name))
             _save_gif(frames, t / f"{cdir.name}.gif", 10)
             ok &= (t / f"{cdir.name}.gif").stat().st_size > 0
-        _f, r1 = rollout("grandma", None, 0.2, (0.0, 0.0, 0.0), 64, 48, 10, 3.0, render=False)
-        _f, r2 = rollout("grandma", None, 0.2, (0.0, 0.0, 0.0), 64, 48, 10, 3.0, render=False)
+        _f, r1 = rollout("unitree_r1_a5", None, 0.2, (0.0, 0.0, 0.0), 64, 48, 10, 3.0, render=False)
+        _f, r2 = rollout("unitree_r1_a5", None, 0.2, (0.0, 0.0, 0.0), 64, 48, 10, 3.0, render=False)
         ok &= r1["qpos"] == r2["qpos"]  # the reset is deterministic
     print("render_brain selftest:", "OK" if ok else "FAIL")
     return 0 if ok else 1

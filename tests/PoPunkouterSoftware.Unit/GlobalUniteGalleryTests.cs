@@ -47,7 +47,7 @@ public sealed class GlobalUniteGalleryTests
     {
         var gallery = new GlobalDataStore(GlobalDir()).LoadUniteGallery();
         var named = gallery.Creatures
-            .SelectMany(c => new[] { c.Gif, c.Runtime }.Concat(c.Brains.SelectMany(b => new[] { b.Gif, b.Ref })))
+            .SelectMany(c => new[] { c.Gif, c.MeshGif, c.Runtime }.Concat(c.Brains.SelectMany(b => new[] { b.Gif, b.Ref })))
             .OfType<string>()
             .Append("gallery.json")
             .ToHashSet(StringComparer.Ordinal);

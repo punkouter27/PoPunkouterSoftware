@@ -10,6 +10,7 @@
     { "path": "/not-found", "group": "public", "ready": "main h1" },
     { "path": "/global", "group": "global", "ready": "main h1" },
     { "path": "/global/behaviours", "group": "global", "ready": "main h1" },
+    { "path": "/global/behaviours?model=unitree_r1_a5", "group": "global", "ready": ".behaviours-pick" },
     { "path": "/global/contract", "group": "global", "ready": "main h1" },
     { "path": "/global/brains", "group": "global", "ready": "main h1" },
     { "path": "/global/discover", "group": "global", "ready": "main h1" },

@@ -46,6 +46,19 @@
                         var trainable = Trainable(m);
                         var picked = m.Id == ModelQuery;
                         <article class="global-tile discover-model @(picked ? "is-picked" : null)" aria-label="@($"Robot model {m.Id}")">
+                            @{ var stills = Stills(m.Id); var name = UniteStepper.ModelName(m.Id); }
+                            @* one picture: the mesh turning around from the front; the physics turntable when the model has no mesh *@
+                            @if ((stills?.MeshGif ?? stills?.Gif) is { } spin)
+                            {
+                                <img class="discover-model-still" src="@GlobalUniteGallery.GalleryUrl(spin)" loading="lazy" width="320" height="240"
+                                     alt="@($"{name}: the {(stills?.MeshGif is null ? "MuJoCo physics bodies" : "rig + skinned mesh")} turning around, starting from the front")" />
+                            }
+                            else
+                            {
+                                <div class="discover-model-still is-missing" role="img" aria-label="@($"No picture of {name} yet")">
+                                    <span class="global-note">No picture yet: run <code>python scripts/global/unite_gallery.py --creature @m.Id</code></span>
+                                </div>
+                            }
                             <h3>@UniteStepper.ModelName(m.Id) <span class="global-mono global-note">@m.Id</span></h3>
                             <span class="v">@m.Kind · @m.Joints joints · @(m.Obs ?? 0) inputs → @(m.Action ?? 0) outputs</span>
                             <span class="n discover-badges">
@@ -99,7 +112,11 @@
 
     private GlobalUniteDto? _unite;
     private UniteBehaviourListDto? _behaviours;
+    private GlobalUniteGalleryDto? _gallery;
     private bool _loading = true;
+
+    /// <summary>The model's gallery entry with its front-facing stills (unite_gallery.py), or null when none is baked yet.</summary>
+    private GlobalUniteGalleryCreatureDto? Stills(string id) => _gallery?.Creatures.FirstOrDefault(c => c.Id == id);
     private string? _error;
 
     /// <summary>Every UNITE model, the owner's R1 first, then by name.</summary>
@@ -158,6 +175,19 @@
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
+    /// <summary>The pictures are extra: when the gallery index is missing the cards still load, with "No picture yet".</summary>
+    private async Task<GlobalUniteGalleryDto?> LoadGalleryAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await Api.GetGlobalUniteGalleryAsync(ct);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
     private async Task LoadAsync()
     {
         _loading = true;
@@ -166,8 +196,10 @@
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var behaviours = Api.GetGlobalBehavioursAsync(cts.Token);
+            var gallery = LoadGalleryAsync(cts.Token);
             _unite = await Api.GetGlobalUniteAsync(cts.Token);
             _behaviours = await behaviours;
+            _gallery = await gallery;
         }
         catch (Exception ex)
         {

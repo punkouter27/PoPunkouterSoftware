@@ -238,16 +238,16 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
             .StatusCode.Should().Be(HttpStatusCode.Conflict);
 
         // Every UNITE model can be trained, but only a model UNITE knows; the model is fixed once created.
-        var g1 = new UniteBehaviourEditRequest { Id = "g1_wave", Creature = "g1", Skill = "wave", Title = "Wave", Importance = 4, Requirements = "Wave." };
-        var g1Created = await client.PostAsJsonAsync("/api/global/behaviours", g1, GlobalJsonContext.Default.UniteBehaviourEditRequest);
-        g1Created.StatusCode.Should().Be(HttpStatusCode.Created);
-        (await g1Created.Content.ReadFromJsonAsync(GlobalJsonContext.Default.UniteBehaviourDto))!.Creature.Should().Be("g1");
-        g1.Id = "nope_wave";
-        g1.Creature = "no_such_robot";
-        (await client.PostAsJsonAsync("/api/global/behaviours", g1, GlobalJsonContext.Default.UniteBehaviourEditRequest))
+        var kim = new UniteBehaviourEditRequest { Id = "kim_wave", Creature = "kim", Skill = "wave", Title = "Wave", Importance = 4, Requirements = "Wave." };
+        var kimCreated = await client.PostAsJsonAsync("/api/global/behaviours", kim, GlobalJsonContext.Default.UniteBehaviourEditRequest);
+        kimCreated.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await kimCreated.Content.ReadFromJsonAsync(GlobalJsonContext.Default.UniteBehaviourDto))!.Creature.Should().Be("kim");
+        kim.Id = "nope_wave";
+        kim.Creature = "no_such_robot";
+        (await client.PostAsJsonAsync("/api/global/behaviours", kim, GlobalJsonContext.Default.UniteBehaviourEditRequest))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        g1.Creature = "go2";
-        (await client.PutAsJsonAsync("/api/global/behaviours/g1_wave", g1, GlobalJsonContext.Default.UniteBehaviourEditRequest))
+        kim.Creature = "go2";
+        (await client.PutAsJsonAsync("/api/global/behaviours/kim_wave", kim, GlobalJsonContext.Default.UniteBehaviourEditRequest))
             .StatusCode.Should().Be(HttpStatusCode.Conflict);
 
         wave.Id = "r1_stand"; // ignored: the route names the behaviour

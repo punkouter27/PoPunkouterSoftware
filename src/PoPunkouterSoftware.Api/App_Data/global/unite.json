@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-02T17:14:02-05:00",
+ "generated": "2026-12-02T18:39:26-05:00",
  "contract": {
   "major": 3,
   "minor": 0,
@@ -24,7 +24,7 @@
   {
    "path": "docs/unite/creatures/INDEX.md",
    "name": "INDEX.md",
-   "bytes": 4202
+   "bytes": 3681
   },
   {
    "path": "docs/unite/creatures/unitree_r1_a5/README.md",
@@ -95,40 +95,169 @@
    "path": "docs/unite/RULES.md",
    "name": "RULES.md",
    "bytes": 44335
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/accelerated/SKILL.md",
+   "name": "SKILL.md",
+   "bytes": 13055
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/deformables/references/benchmarks.md",
+   "name": "benchmarks.md",
+   "bytes": 35237
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/deformables/references/mjwarp.md",
+   "name": "mjwarp.md",
+   "bytes": 11691
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/deformables/SKILL.md",
+   "name": "SKILL.md",
+   "bytes": 36473
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/gui/SKILL.md",
+   "name": "SKILL.md",
+   "bytes": 23642
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/parity/SKILL.md",
+   "name": "SKILL.md",
+   "bytes": 27979
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/python/SKILL.md",
+   "name": "SKILL.md",
+   "bytes": 23704
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/README.md",
+   "name": "README.md",
+   "bytes": 7835
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/rendering/SKILL.md",
+   "name": "SKILL.md",
+   "bytes": 12741
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/spec_editing/SKILL.md",
+   "name": "SKILL.md",
+   "bytes": 17929
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/studio/SKILL.md",
+   "name": "SKILL.md",
+   "bytes": 29469
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco-4.1.0.dist-info/licenses/LICENSES_THIRD_PARTY.md",
+   "name": "LICENSES_THIRD_PARTY.md",
+   "bytes": 227883
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco_core-4.1.0.dist-info/licenses/LICENSES_THIRD_PARTY.md",
+   "name": "LICENSES_THIRD_PARTY.md",
+   "bytes": 227883
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco_studio-4.1.0.dist-info/licenses/LICENSES_THIRD_PARTY.md",
+   "name": "LICENSES_THIRD_PARTY.md",
+   "bytes": 227883
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco_studio_wasm-4.1.0.dist-info/licenses/LICENSES_THIRD_PARTY.md",
+   "name": "LICENSES_THIRD_PARTY.md",
+   "bytes": 227883
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy/random/LICENSE.md",
+   "name": "LICENSE.md",
+   "bytes": 3582
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md",
+   "name": "LICENSE.md",
+   "bytes": 1542
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/fft/pocketfft/LICENSE.md",
+   "name": "LICENSE.md",
+   "bytes": 1523
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/LICENSE.md",
+   "name": "LICENSE.md",
+   "bytes": 3582
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/distributions/LICENSE.md",
+   "name": "LICENSE.md",
+   "bytes": 2805
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/mt19937/LICENSE.md",
+   "name": "LICENSE.md",
+   "bytes": 2986
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/pcg64/LICENSE.md",
+   "name": "LICENSE.md",
+   "bytes": 1176
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/philox/LICENSE.md",
+   "name": "LICENSE.md",
+   "bytes": 1540
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/sfc64/LICENSE.md",
+   "name": "LICENSE.md",
+   "bytes": 1253
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/numpy-2.5.5.dist-info/licenses/numpy/random/src/splitmix64/LICENSE.md",
+   "name": "LICENSE.md",
+   "bytes": 340
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/onnxruntime/Privacy.md",
+   "name": "Privacy.md",
+   "bytes": 6635
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/onnxruntime/tools/mobile_helpers/coreml_supported_mlprogram_ops.md",
+   "name": "coreml_supported_mlprogram_ops.md",
+   "bytes": 3114
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/onnxruntime/tools/mobile_helpers/coreml_supported_neuralnetwork_ops.md",
+   "name": "coreml_supported_neuralnetwork_ops.md",
+   "bytes": 1958
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/onnxruntime/tools/mobile_helpers/nnapi_supported_ops.md",
+   "name": "nnapi_supported_ops.md",
+   "bytes": 2385
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/torch-2.15.0.dist-info/licenses/third_party/concurrentqueue/moodycamel/LICENSE.md",
+   "name": "LICENSE.md",
+   "bytes": 3328
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/torch-2.15.0.dist-info/licenses/third_party/fbgemm/external/asmjit/LICENSE.md",
+   "name": "LICENSE.md",
+   "bytes": 879
+  },
+  {
+   "path": "docs/unite/tools/.venv/Lib/site-packages/torch-2.15.0.dist-info/licenses/third_party/pocketfft/LICENSE.md",
+   "name": "LICENSE.md",
+   "bytes": 1523
   }
  ],
  "creatures": [
-  {
-   "id": "g1",
-   "contractVersion": 3,
-   "kind": "humanoid",
-   "morphologyId": 0,
-   "joints": 29,
-   "rolesTotal": 28,
-   "rolesMapped": 24,
-   "heldOutside": [],
-   "obs": 131,
-   "action": 28,
-   "timestep": 0.002,
-   "controlDt": 0.02,
-   "hardware": false,
-   "source": "PoRaceUnreal/data/assets/g1/g1_porace.xml",
-   "generatedAt": "2026-12-02T16:21:48Z",
-   "notes": "KNOWN DEFECT: only 2 of 13 geoms collide (left_foot, right_foot, both thin meshes), so the creature sinks through the floor within ~6 s of falling (pelvis z +0.43 -> -0.74). It is usable for kinematic/render work but not for physics training until collision geoms are added to the body links.",
-   "interfaceSha": "baa53c0e2ab34bc8",
-   "meshes": 0,
-   "skinned": [
-    "skin.glb"
-   ],
-   "files": {
-    "contract.json": 53661,
-    "creature.xml": 21223,
-    "golden_role_obs.npz": 145414,
-    "role_map.json": 1403,
-    "scene.xml": 3246,
-    "skin.glb": 93536
-   }
-  },
   {
    "id": "go2",
    "contractVersion": 3,
@@ -161,37 +290,6 @@
    }
   },
   {
-   "id": "grandma",
-   "contractVersion": 3,
-   "kind": "humanoid",
-   "morphologyId": 2,
-   "joints": 29,
-   "rolesTotal": 28,
-   "rolesMapped": 24,
-   "heldOutside": [],
-   "obs": 131,
-   "action": 28,
-   "timestep": 0.004,
-   "controlDt": 0.02,
-   "hardware": false,
-   "source": "PoBasketballUnreal/sim/assets/grandma_unite.xml",
-   "generatedAt": "2026-12-02T16:21:49Z",
-   "notes": "Derived from PoRaceUnreal/data/assets/grandma/grandma_porace.xml by PoBasketballUnreal's sim/tools/build_grandma_unite.py (2026-11-30): level soles, a balanced home pose (CoM 5.3 cm ahead of the ankles, was 13.5) and ankle kp 50 -> 100, so ankle authority is 3.8x the static need (was 0.8x: no brain could stand her). PoRaceUnreal's own file and legacy brains are untouched.",
-   "interfaceSha": "baa53c0e2ab34bc8",
-   "meshes": 0,
-   "skinned": [
-    "skin.glb"
-   ],
-   "files": {
-    "contract.json": 53211,
-    "creature.xml": 17338,
-    "golden_role_obs.npz": 145010,
-    "role_map.json": 1403,
-    "scene.xml": 3287,
-    "skin.glb": 194052
-   }
-  },
-  {
    "id": "kim",
    "contractVersion": 3,
    "kind": "humanoid",
@@ -219,69 +317,7 @@
     "golden_role_obs.npz": 147730,
     "role_map.json": 1386,
     "scene.xml": 1069,
-    "skin.glb": 414220
-   }
-  },
-  {
-   "id": "matthew",
-   "contractVersion": 3,
-   "kind": "humanoid",
-   "morphologyId": 3,
-   "joints": 29,
-   "rolesTotal": 28,
-   "rolesMapped": 24,
-   "heldOutside": [],
-   "obs": 131,
-   "action": 28,
-   "timestep": 0.004,
-   "controlDt": 0.02,
-   "hardware": false,
-   "source": "PoRaceUnreal/data/assets/matt/matt_porace.xml",
-   "generatedAt": "2026-12-02T16:21:49Z",
-   "notes": "The Matt human racer (G1 joint layout). Source is a full scene; the floor, light, option and keyframe are split out into scene.xml.",
-   "interfaceSha": "baa53c0e2ab34bc8",
-   "meshes": 0,
-   "skinned": [
-    "skin.glb"
-   ],
-   "files": {
-    "contract.json": 52897,
-    "creature.xml": 17259,
-    "golden_role_obs.npz": 145075,
-    "role_map.json": 1403,
-    "scene.xml": 3267,
-    "skin.glb": 193644
-   }
-  },
-  {
-   "id": "streetball_humanoid",
-   "contractVersion": 3,
-   "kind": "humanoid",
-   "morphologyId": 4,
-   "joints": 29,
-   "rolesTotal": 28,
-   "rolesMapped": 26,
-   "heldOutside": [],
-   "obs": 131,
-   "action": 28,
-   "timestep": 0.002,
-   "controlDt": 0.02,
-   "hardware": false,
-   "source": "PoBasketballUnreal/sim/assets/humanoid.xml",
-   "generatedAt": "2026-12-02T16:21:49Z",
-   "notes": "The basketball mannequin. Source uses compiler angle=degree; every angle is converted to radians here so one unit system holds across the family (a host's <compiler> wins over an included file's, so mixed units would silently corrupt the model).",
-   "interfaceSha": "baa53c0e2ab34bc8",
-   "meshes": 0,
-   "skinned": [
-    "skin.glb"
-   ],
-   "files": {
-    "contract.json": 47995,
-    "creature.xml": 12805,
-    "golden_role_obs.npz": 144228,
-    "role_map.json": 1125,
-    "scene.xml": 1503,
-    "skin.glb": 133140
+    "skin.glb": 568180
    }
   },
   {
@@ -469,7 +505,7 @@
     "golden_role_obs.npz": 139327,
     "role_map.json": 1323,
     "scene.xml": 1071,
-    "skin.glb": 2289368
+    "skin.glb": 2752144
    }
   }
  ],

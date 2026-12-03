@@ -16,15 +16,26 @@
                 var active = step.Paths.Any(IsPath);
                 var pick = step.Number switch { 1 => _model, 2 => _behaviour, _ => null };
                 <li>
-                    <a href="@UniteStepper.Href(step.Path, _model, _behaviour)" class="global-step @(active ? "is-active" : null) @(pick is not null ? "is-picked" : null)"
-                       aria-current="@(active ? "step" : null)" title="@(pick is null ? null : $"{step.Label}: {pick}")">
-                        <span class="global-step__n" aria-hidden="true">@step.Number</span>
-                        <span class="global-step__label">@step.Label</span>
-                        @if (pick is not null)
-                        {
-                            <span class="global-step__pick">@(step.Number == 1 ? UniteStepper.ModelName(pick) : pick)</span>
-                        }
-                    </a>
+                    @if (UniteStepper.NeedsModel(step) && _model is null)
+                    {
+                        @* Step 2 shows the picked model's behaviours: it opens only once Step 1 has a model *@
+                        <span class="global-step is-locked" aria-disabled="true" title="Pick a model on Step 1 first">
+                            <span class="global-step__n" aria-hidden="true">@step.Number</span>
+                            <span class="global-step__label">@step.Label</span>
+                        </span>
+                    }
+                    else
+                    {
+                        <a href="@UniteStepper.Href(step.Path, _model, _behaviour)" class="global-step @(active ? "is-active" : null) @(pick is not null ? "is-picked" : null)"
+                           aria-current="@(active ? "step" : null)" title="@(pick is null ? null : $"{step.Label}: {pick}")">
+                            <span class="global-step__n" aria-hidden="true">@step.Number</span>
+                            <span class="global-step__label">@step.Label</span>
+                            @if (pick is not null)
+                            {
+                                <span class="global-step__pick">@(step.Number == 1 ? UniteStepper.ModelName(pick) : pick)</span>
+                            }
+                        </a>
+                    }
                 </li>
             }
         </ol>

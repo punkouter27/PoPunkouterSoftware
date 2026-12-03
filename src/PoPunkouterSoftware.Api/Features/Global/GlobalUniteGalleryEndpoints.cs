@@ -37,7 +37,7 @@ internal static partial class GlobalUniteGalleryEndpoints
     [GeneratedRegex("^[0-9a-f]{64}$")]
     internal static partial Regex PolicySha();
 
-    [GeneratedRegex(@"^(?:[a-z0-9_]{1,64}\.gif|runtime/[a-z0-9_]{1,64}\.gen\.js|[a-z0-9_]{1,64}/[0-9a-f]{16}\.(?:gif|ref\.json))$")]
+    [GeneratedRegex(@"^(?:[a-z0-9_]{1,64}\.(?:mesh\.)?gif|runtime/[a-z0-9_]{1,64}\.gen\.js|[a-z0-9_]{1,64}/[0-9a-f]{16}\.(?:gif|ref\.json))$")]
     internal static partial Regex GalleryFile();
 
     [GeneratedRegex(@"^(?:scene\.xml|creature\.xml|contract\.json|skin\.glb|meshes/[A-Za-z0-9_.-]{1,128}\.(?:obj|stl|STL|png))$")]

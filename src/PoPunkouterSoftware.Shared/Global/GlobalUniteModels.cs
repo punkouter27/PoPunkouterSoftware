@@ -128,6 +128,10 @@ public sealed class GlobalUniteGalleryCreatureDto
     /// <summary>Turntable GIF of the body, relative to the gallery folder.</summary>
     public string? Gif { get; set; }
 
+    /// <summary>Turntable GIF of the rig + skinned mesh <c>skin.glb</c>, starting at the front (Step 1 model card),
+    /// relative to the gallery folder; null when the model has no mesh.</summary>
+    public string? MeshGif { get; set; }
+
     /// <summary>The generated browser runtime (<c>emit_contract.py --emit-js</c>), relative to the gallery folder.</summary>
     public string? Runtime { get; set; }
     public double ControlDt { get; set; }
