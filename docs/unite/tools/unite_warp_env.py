@@ -316,7 +316,7 @@ class WarpEnvPool:
         self.joint_offset = z(N, len(self.obs_qadr))  # per-world encoder offset (R37 joint_offset_rad)
         self.ep_ret = z(N)
         self.ep_len = z(N, dt=torch.long)
-        rw = self.env_def["reward"]["reference_weights"]
+        rw = T.reward_weights(self.env_def)  # the envelope's weights x the run's --reward-scale
         self.core_terms = list(self.env_def["reward"]["core_terms"].keys())
         self.w = {k: float(rw[k]) for k in self.core_terms}
         self.ns = self.env_def["obs_noise_min_std"]

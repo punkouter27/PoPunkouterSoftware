@@ -32,6 +32,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -46,6 +47,33 @@ CARD_SUFFIX = ".training.json"
 
 def load_envelope(path=ENVELOPE_PATH):
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+REWARD_SCALE_ENV = "UNITE_REWARD_SCALE"
+
+
+def reward_scale() -> dict:
+    """``unite_train.py --reward-scale torque_l2=3,joint_limit=5`` as {term: factor}; set in the environment so the
+    trainer's worker processes and the GPU pool read the same weights. Factors > 0: weights free, signs fixed."""
+    raw = os.environ.get(REWARD_SCALE_ENV, "").strip()
+    out = {}
+    for part in filter(None, (p.strip() for p in raw.split(","))):
+        k, _, v = part.partition("=")
+        f = float(v)
+        if not k or not f > 0:
+            raise SystemExit(f"--reward-scale {part!r}: use term=factor with factor > 0 (signs are fixed)")
+        out[k.strip()] = f
+    return out
+
+
+def reward_weights(env) -> dict:
+    """The envelope's reference reward weights, times the run's --reward-scale (the envelope itself is unchanged)."""
+    w = dict(env["reward"]["reference_weights"])
+    for k, f in reward_scale().items():
+        if k not in w:
+            raise SystemExit(f"--reward-scale: unknown reward term {k!r} (known: {', '.join(sorted(w))})")
+        w[k] = float(w[k]) * f
+    return w
 
 
 def envelope_sha256(env):

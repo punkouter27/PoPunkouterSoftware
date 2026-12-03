@@ -484,7 +484,7 @@ class RealEarthEnv:
         truncated = (not terminated) and (self.step_count >= self.max_steps)
 
         # R38 10 core reward terms
-        rw = self.env_def["reward"]["reference_weights"]
+        rw = T.reward_weights(self.env_def)
         vx = float(self.d.qvel[0]) if self.m.nv >= 1 else 0.0
         vy = float(self.d.qvel[1]) if self.m.nv >= 2 else 0.0
         if self.m.nq >= 7:  # the command is in the robot's heading frame (the reset yaw is random)
@@ -1192,7 +1192,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
         tier = "smoke"
 
     # Write R39 training card
-    rw = env_def["reward"]["reference_weights"]
+    rw = T.reward_weights(env_def)
     wall_total = max(0.01, time.time() - t0)
     card = {
         "card_version": 1,
@@ -1239,6 +1239,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
                 "init_std": args.init_std, "entropy_coef": args.entropy_coef, "gamma": GAMMA, "lam": LAM, "clip": CLIP,
                 "curriculum": getattr(args, "curriculum", "staged"), "push_on_prob": _push_on_prob(args),
                 "push_back_frac": _push_back_frac(args),
+                "reward_scale": T.reward_scale() or None,
             },
             "network": {"kind": "mlp", "hidden": [256, 256, 128], "export": "deterministic_mean"},
             "hardware": f"{device} ({platform.machine()})",
@@ -1467,6 +1468,9 @@ def main() -> int:
     ap.add_argument("--push-back-frac", type=float, default=None,
                     help="share of pushes aimed into the robot's rear half (default: uniform directions); a robot "
                          "that never steps backward falls to backward pushes (recorded in the card)")
+    ap.add_argument("--reward-scale", default=None,
+                    help="scale core reward weights for this run, e.g. torque_l2=3,joint_limit=5 (factors > 0: weights "
+                         "free, signs fixed; the envelope is unchanged; recorded in the card)")
     ap.add_argument("--ckpt-every", type=int, default=25, help="write checkpoint.pt every N iterations")
     ap.add_argument("--task-reward", help="optional plugin module:fn returning dict of task_* rewards")
     ap.add_argument("--eval-episodes", type=int, default=20)
@@ -1481,6 +1485,9 @@ def main() -> int:
     ap.add_argument("--warp-njmax", type=int, default=1024,
                     help="warp: constraint rows per world (== unite_warp_env.NJMAX_PER_WORLD; rocks peak ~712)")
     a = ap.parse_args()
+    if a.reward_scale:  # in the environment, so spawned env workers and the GPU pool use the same weights
+        os.environ[T.REWARD_SCALE_ENV] = a.reward_scale
+        T.reward_weights(T.load_envelope())  # validate now, before any env starts
     gpu = a.backend == "warp"
     a.num_envs = a.num_envs if a.num_envs is not None else (4096 if gpu else 40)
     a.steps = a.steps if a.steps is not None else (24 if gpu else 64)
