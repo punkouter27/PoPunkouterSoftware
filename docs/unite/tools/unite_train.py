@@ -173,6 +173,9 @@ class RealEarthEnv:
     # Push emphasis (--push-on-prob): how often the push factor is on in an episode. The push strength range (and so
     # the R37 envelope) is unchanged; only the share of episodes with pushes rises. Default: every other factor's.
     push_on_prob = FACTOR_ON_PROB
+    # Backward-push emphasis (--push-back-frac): this share of pushes points into the robot's rear half (heading frame,
+    # 90..270 deg from facing); the rest stay uniform. None = uniform, the original draw (no extra random numbers).
+    push_back_frac = None
 
     def __init__(self, creature: str, skill: str, seed: int = 0, task_reward_fn=None):
         import mujoco
@@ -402,6 +405,10 @@ class RealEarthEnv:
         self.push_timer -= 1
         if self.push_mps > 0.0 and self.push_timer <= 0 and self.m.nv >= 2:
             ang = float(self.rng.uniform(-math.pi, math.pi))
+            if self.push_back_frac is not None and self.m.nq >= 7 and self.rng.random() < self.push_back_frac:
+                qw, qx, qy, qz = (float(v) for v in self.d.qpos[3:7])
+                yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
+                ang = yaw + math.pi + 0.5 * ang  # into the rear half: facing + 180 deg +- 90 deg
             self.d.qvel[0] += self.push_mps * math.cos(ang)
             self.d.qvel[1] += self.push_mps * math.sin(ang)
             self.push_timer = int(round(self.rng.uniform(4.0, 10.0) / self.control_dt))
@@ -515,8 +522,18 @@ def _push_on_prob(args) -> float:
     return float(p)
 
 
+def _push_back_frac(args) -> float | None:
+    """--push-back-frac, or None (push directions uniform, the original draw)."""
+    p = getattr(args, "push_back_frac", None)
+    if p is None:
+        return None
+    if not 0.0 <= float(p) <= 1.0:
+        raise SystemExit(f"--push-back-frac must be in [0, 1], got {p}")
+    return float(p)
+
+
 def _env_worker(conn, creature: str, skill: str, seeds: list[int], task_reward: str | None,
-                push_on_prob: float = FACTOR_ON_PROB) -> None:
+                push_on_prob: float = FACTOR_ON_PROB, push_back_frac: float | None = None) -> None:
     """One worker process: owns the envs for `seeds` and steps them on request (see _EnvPool)."""
     # Ctrl+C reaches every process of the console; only the trainer decides when to stop (after an iteration,
     # with a checkpoint), so a worker must not die under it mid-step.
@@ -524,7 +541,7 @@ def _env_worker(conn, creature: str, skill: str, seeds: list[int], task_reward: 
     task_fn = _load_task_reward(task_reward)
     envs = [RealEarthEnv(creature, skill, seed=s, task_reward_fn=task_fn) for s in seeds]
     for e in envs:
-        e.push_on_prob = push_on_prob
+        e.push_on_prob, e.push_back_frac = push_on_prob, push_back_frac
     ep_ret = np.zeros(len(envs), dtype=np.float64)
     ep_len = np.zeros(len(envs), dtype=np.int32)
     try:
@@ -548,14 +565,15 @@ class _EnvPool:
     logged reward-term sums can differ. Workers use the 'spawn' start method on every OS.
     """
 
-    def __init__(self, creature, skill, seed, num_envs, task_reward, workers, push_on_prob=FACTOR_ON_PROB):
+    def __init__(self, creature, skill, seed, num_envs, task_reward, workers, push_on_prob=FACTOR_ON_PROB,
+                 push_back_frac=None):
         self.workers = max(1, min(int(workers), int(num_envs)))
         seeds = [seed + i for i in range(num_envs)]
         if self.workers == 1:
             task_fn = _load_task_reward(task_reward)
             self.envs = [RealEarthEnv(creature, skill, seed=s, task_reward_fn=task_fn) for s in seeds]
             for e in self.envs:
-                e.push_on_prob = push_on_prob
+                e.push_on_prob, e.push_back_frac = push_on_prob, push_back_frac
             self.ep_ret = np.zeros(num_envs, dtype=np.float64)
             self.ep_len = np.zeros(num_envs, dtype=np.int32)
             return
@@ -567,7 +585,7 @@ class _EnvPool:
             lo, hi = int(chunk[0]), int(chunk[-1]) + 1
             parent, child = ctx.Pipe()
             proc = ctx.Process(target=_env_worker,
-                               args=(child, creature, skill, seeds[lo:hi], task_reward, push_on_prob),
+                               args=(child, creature, skill, seeds[lo:hi], task_reward, push_on_prob, push_back_frac),
                                daemon=True)
             proc.start()
             child.close()
@@ -813,13 +831,14 @@ def train(args) -> int:
         pool = W.WarpEnvPool(args.creature, args.skill, args.seed, args.num_envs, task_reward=args.task_reward,
                              nconmax=args.warp_nconmax, njmax=args.warp_njmax)
         pool.push_on_prob = _push_on_prob(args)
+        pool.push_back_frac = _push_back_frac(args)
         args.backend_info = pool.info()
         print(f"[UNITE] backend warp: {args.num_envs} worlds on {args.backend_info['gpu']} "
               f"(MuJoCo Warp {args.backend_info['mujoco_warp']})", flush=True)
     else:
         workers = (os.cpu_count() or 1) if args.workers <= 0 else args.workers
         pool = _EnvPool(args.creature, args.skill, args.seed, args.num_envs, args.task_reward, workers,
-                        push_on_prob=_push_on_prob(args))
+                        push_on_prob=_push_on_prob(args), push_back_frac=_push_back_frac(args))
         args.backend_info = {"name": "cpu", "mujoco": c["physics"]["mujoco"], "workers": pool.workers}
         if pool.workers > 1:
             print(f"[UNITE] {args.num_envs} envs on {pool.workers} worker processes", flush=True)
@@ -1151,6 +1170,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
                 "epochs": args.epochs, "minibatches": args.minibatches, "desired_kl": args.desired_kl,
                 "init_std": args.init_std, "entropy_coef": args.entropy_coef, "gamma": GAMMA, "lam": LAM, "clip": CLIP,
                 "curriculum": getattr(args, "curriculum", "staged"), "push_on_prob": _push_on_prob(args),
+                "push_back_frac": _push_back_frac(args),
             },
             "network": {"kind": "mlp", "hidden": [256, 256, 128], "export": "deterministic_mean"},
             "hardware": f"{device} ({platform.machine()})",
@@ -1348,6 +1368,9 @@ def main() -> int:
     ap.add_argument("--push-on-prob", type=float, default=None,
                     help=f"share of episodes with pushes (default {FACTOR_ON_PROB}, like every R37 factor); same push "
                          "strengths, so the envelope is unchanged (recorded in the card)")
+    ap.add_argument("--push-back-frac", type=float, default=None,
+                    help="share of pushes aimed into the robot's rear half (default: uniform directions); a robot "
+                         "that never steps backward falls to backward pushes (recorded in the card)")
     ap.add_argument("--ckpt-every", type=int, default=25, help="write checkpoint.pt every N iterations")
     ap.add_argument("--task-reward", help="optional plugin module:fn returning dict of task_* rewards")
     ap.add_argument("--eval-episodes", type=int, default=20)

@@ -3,7 +3,7 @@
   "jobs": [
     {
       "id": "r1_stand",
-      "label": "Unitree R1 stand (balance, zero command) - UNITE trainer unite_train.py on the GPU (MuJoCo Warp 4.1.0). Warm-started from the r1_walk_v3 walk brain (2026-12-03): the from-scratch stand brain (r1_stand_v3, 8/10) never learned to step, so it fell at every 0.8 m/s push and facing downhill on 8 deg, while the walk brain at zero command already passed 9/10 stand corners. Full envelope from iter 1 (--curriculum full) and pushes in 90% of episodes (--push-on-prob 0.9, same strengths) for the push corner",
+      "label": "Unitree R1 stand (balance, zero command) - UNITE trainer unite_train.py on the GPU (MuJoCo Warp 4.1.0). Warm-started from the r1_walk_v3 walk brain (2026-12-03): the from-scratch stand brain (r1_stand_v3, 8/10) never learned to step, so it fell at every 0.8 m/s push and facing downhill on 8 deg, while the walk brain at zero command already passed 9/10 stand corners. Full envelope from iter 1 (--curriculum full) and pushes in 90% of episodes (--push-on-prob 0.9, same strengths) for the push corner. 2026-12-03 (later): r1_stand_v4 (from walk) stalled at 9/10, push 2.4 falls/min: it falls to every backward push (135-225 deg) with motors at only 24-41% torque - it never steps back. Now fine-tuned from r1_stand_v4 with 60% of pushes aimed into the rear half (--push-back-frac 0.6)",
       "creature": "unitree_r1_a5",
       "skill": "stand",
       "repo": "PoPunkouterSoftware",
@@ -21,11 +21,13 @@
         "--backend",
         "warp",
         "--resume-from",
-        "docs/unite/behaviour_runs/r1_walk_v3/latest.pt",
+        "docs/unite/behaviour_runs/r1_stand_v4/latest.pt",
         "--curriculum",
         "full",
         "--push-on-prob",
-        "0.9"
+        "0.9",
+        "--push-back-frac",
+        "0.6"
       ],
       "out_flag": "--out",
       "iters_flag": "--iters",

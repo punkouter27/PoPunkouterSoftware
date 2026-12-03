@@ -126,6 +126,7 @@ class WarpEnvPool:
     """num_envs RealEarthEnv worlds on one GPU. Drop-in for unite_train._EnvPool (same reset/step/close contract)."""
 
     push_on_prob = FACTOR_ON_PROB  # == RealEarthEnv.push_on_prob; the trainer sets it from --push-on-prob
+    push_back_frac = None  # == RealEarthEnv.push_back_frac; the trainer sets it from --push-back-frac
 
     def __init__(self, creature: str, skill: str, seed: int, num_envs: int, task_reward=None, device: str = "cuda:0",
                  nconmax: int = NCONMAX_PER_WORLD, njmax: int = NJMAX_PER_WORLD):
@@ -561,6 +562,11 @@ class WarpEnvPool:
         if k == 0:
             return
         ang = self._u(-math.pi, math.pi, k)
+        if self.push_back_frac is not None and self.qpos.shape[1] >= 7:  # RealEarthEnv: into the rear half
+            q = self.qpos[ids, 3:7].double()
+            yaw = torch.atan2(2.0 * (q[:, 0] * q[:, 3] + q[:, 1] * q[:, 2]), 1.0 - 2.0 * (q[:, 2] ** 2 + q[:, 3] ** 2))
+            back = torch_rand(self, k) < self.push_back_frac
+            ang = torch.where(back, yaw + math.pi + 0.5 * ang, ang)
         p = self.push_mps[ids]
         self.qvel[ids, 0] += (p * torch.cos(ang)).to(self.qvel.dtype)
         self.qvel[ids, 1] += (p * torch.sin(ang)).to(self.qvel.dtype)
