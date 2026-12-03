@@ -1,10 +1,11 @@
 # UNITE — one contract, every creature, every engine, the real robot
 
-**Current contract: UNITE v2.1** (`contract_version: 2`, MuJoCo 4.1.0, MuJoCo Warp 4.1.0 for GPU training). v2.1 is a
-compatible minor over v2.0: the same 131/28 interface and hashes, so every v2 brain still loads; it adds creatures
-imported from a rigged skinned mesh ([Import a model from a rigged mesh](#import-a-model-from-a-rigged-mesh)).
-Brains, creatures and apps work together only within one major version: v1 brains (MuJoCo 4.0.0) do not load in v2,
-and a future v3 or v4 may break v2 the same way ([RULES.md R46](RULES.md)).
+**Current contract: UNITE v3.0** (`contract_version: 3`, MuJoCo 4.1.0, MuJoCo Warp 4.1.0 for GPU training). v3.0 adds
+multi-archetype role sockets (`humanoid` 131/28, `quadruped` 67/12, `arachnid` 115/24, `worm` 67/12, `free` native DoF),
+procedural/primitive MJCF creatures alongside rigged mesh imports, per-archetype locomotion/termination profiles
+(`upright_legged` vs `limbless_crawler`), and body-relative real-Earth envelope scaling (`envelope_version: 3`,
+`base_payload_mass_frac`). Brains, creatures and apps work together only within one major version: v1/v2 brains do not
+load in v3 ([RULES.md R46](RULES.md)).
 
 UNITE is the single source of truth for **how a policy is described** across all Po
 RL projects. It does not train anything, run anything, or ship in any build. It defines
@@ -54,7 +55,7 @@ Today the same idea is implemented four times, in four dialects, in four repos:
 
 | Repo | Contract artifact | Generator | What it pins |
 |---|---|---|---|
-| `PoBasketball` | `shared/obs_spec.json`, `shared/humanoid_spec.json`, `shared/golden/obs_golden.npz`, `shared/policies/*.json` | `sim/streetball/obs.py::write_spec_and_golden` | obs slots, joint order, bone map, golden vectors, `obs_spec_sha256` + `physics_sha` in every policy sidecar |
+| `PoBasketballUnreal` | `shared/obs_spec.json`, `shared/humanoid_spec.json`, `shared/golden/obs_golden.npz`, `shared/policies/*.json` | `sim/streetball/obs.py::write_spec_and_golden` | obs slots, joint order, bone map, golden vectors, `obs_spec_sha256` + `physics_sha` in every policy sidecar |
 | `PoRaceUnreal` | `training/models/<creature>_fingerprint.json`, `Source/PoRaceUnreal/RaceContract.gen.h` | `training/contract.py` (`--check` in CI) | full mjModel numbers, solver options, joint/actuator names, default pose |
 | `PoSlapUnreal` | `tools/constants.py`, `data/rules.json` → `Source/PoSlapUnreal/SlapShared.gen.h`, `Web/shared.gen.js` | `tools/gen_constants.py` (`--check`) | brain I/O sizes, timing, filters |
 | `PoRobotTrain` | `RobotControl/configs/r1_joint_map.yaml`, `RobotControl/models/*/deploy.yaml` + `deploy.json` | `RobotControl/configs/joint_map.py` | joint order, motor slots, gains, limits, action scale, validation gate + `policy_sha256` |
@@ -133,9 +134,11 @@ Worked example, with every joint named: [`contract-adapter-example.json`](./cont
 
 Not Chaos physics. Every repo in this family already states the same rule, and it is
 correct: *MuJoCo owns the physics; Unreal never simulates the creature.*
-`PoRobotTrain/AGENTS.md`, `PoSlapUnreal/AGENTS.md` and `PoBasketball` all say it, and
-`PoSlapUnreal` documents that upgrading MuJoCo 3.10 → 4.0 changes match outcomes, which
-is precisely why the physics engine must stay pinned and shared.
+`PoRobotTrain/AGENTS.md`, `PoSlapUnreal/AGENTS.md` and `PoBasketballUnreal` all say it, and
+`PoSlapUnreal` documented that upgrading MuJoCo 3.10 → 4.0 changed match outcomes, which
+is precisely why the physics engine must stay pinned and shared. Since 2026-12-02 (owner
+decision) every repo pins MuJoCo 4.1.0; brains trained on older versions are legacy and must
+be re-gated on 4.1.0 before they count.
 
 So the target is:
 
@@ -161,7 +164,7 @@ So the target is:
 ```
 
 Unreal becomes the **host, renderer, scenario system and gate** — which is what
-`PoRobotTrain`'s `R1Twin` and `PoBasketball`'s `StreetballGym` already are — while the
+`PoRobotTrain`'s `R1Twin` and `PoBasketballUnreal`'s `PoBasketballUnreal` already are — while the
 vectorised MuJoCo trainer keeps producing the sample throughput. Moving PPO *into* UE
 would cost an order of magnitude in throughput and buy nothing.
 
@@ -176,7 +179,7 @@ your repos and two imported from rigged meshes — not sketches. Each is `creatu
 | id | kind | joints | roles | hardware | source |
 |---|---|---|---|---|---|
 | `unitree_r1_a5` | humanoid | 26 | 26/28 | **yes** | PoRobotTrain twin |
-| `streetball_humanoid` | humanoid | 29 | 26/28 | no | PoBasketball |
+| `streetball_humanoid` | humanoid | 29 | 26/28 | no | PoBasketballUnreal |
 | `matthew` | humanoid | 29 | 24/28 | no | PoRaceUnreal (Matt) |
 | `grandma` | humanoid | 29 | 24/28 | no | PoRaceUnreal |
 | `g1` | humanoid | 29 | 24/28 | no | PoRaceUnreal |
@@ -222,18 +225,19 @@ are the same index space. See [`creatures/unitree_r1_a5/README.md`](./creatures/
 
 ### The first agent in the library
 
-`runs/ppo-r1-edu-stand` is the first policy here that loads in every runtime at once: 131/28 role
-interface, a sidecar written by the export guard, and all 26 motors mapped onto their real
-`unitree_hg` slots. It is a **balance** policy (command `0,0,0`) trained for 200k steps — the contract
+There is no v3 brain yet. The first example, `runs/ppo-r1-edu-stand`, was a UNITE v2 brain and was removed on
+2026-12-02 with every other v1/v2 artifact (R46: majors do not load across). The recipe below rebuilds the same
+example on the current contract: a **balance** policy (command `0,0,0`, ~200k steps) on the 131/28 role interface,
+with a sidecar written by the export guard and all 26 motors mapped onto their real `unitree_hg` slots. The contract
 chain is the point of the example, not locomotion quality.
 
 ```powershell
 $py = 'PoRobotTrain\.venv\Scripts\python.exe'
 
 & $py PoPunkouterSoftware\docs\unite\tools\role_ppo.py --creature unitree_r1_a5 --command-range 0,0,0 --log-std -1.0 `
-      --iters 900 --steps 64 --envs 16 --lr 1e-4 --entropy 0.002 --out PoPunkouterSoftware\docs\unite\runs\ppo-r1-edu-stand
-& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-edu-stand --hardware
-& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-edu-stand --all-creatures
+      --iters 900 --steps 64 --envs 16 --lr 1e-4 --entropy 0.002 --out PoPunkouterSoftware\docs\unite\runs\ppo-r1-stand
+& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-stand --hardware
+& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-stand --all-creatures
 ```
 
 **What it is not.** This is 920k PPO steps on CPU, and it does not learn to stand: it holds the nominal stance for
@@ -244,7 +248,7 @@ upright shaping term in `role_ppo.py` used to be `clip(tilt + 0.7, -1, 0)`, whic
 falls. A policy that stands needs the GPU trainer and a 10⁷-step budget, not more CPU. The measured behaviour is
 in the `--hardware` report next to the 31-slot command, so nobody mistakes "loads everywhere" for "stands up".
 
-**It already runs inside three apps.** `PoRobotTrain`, `PoBasketball` and `PoRaceUnreal` are the first
+**It already runs inside three apps.** `PoRobotTrain`, `PoBasketballUnreal` and `PoRaceUnreal` are the first
 consumers, each with its own implementation of the builder and its own golden-parity test:
 `RobotControl/execution/role_interface.py` (drives `PolicyRunner`, refused on hash mismatch),
 `sim/streetball/role_obs.py` + `role_agent.py` (plays a portable brain on the court), and
@@ -447,7 +451,7 @@ uv run --no-project --python 3.12 --with mujoco==4.1.0 --with mujoco-warp==4.1.0
   and its own vector-observation layout into the graph, with its own input names and
   shapes, so those graphs would silently produce garbage on the R1 instead of failing.
 - **Do not let one contract cover two physics versions.** A contract records exactly one
-  MuJoCo version and one solver block. `PoRobotTrain` currently has two (4.0.0 for the
+  MuJoCo version and one solver block. `PoRobotTrain` currently has two (4.1.0 for the
   twin/URLab, 3.5.0 for the mjlab walk sandbox); those are two contracts, not one.
 - **Do not silently promote a policy.** Every repo already gates; UNITE keeps the gate
   and the SHA match as a load-time precondition, not a convention.

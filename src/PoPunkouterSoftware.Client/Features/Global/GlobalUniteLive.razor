@@ -21,7 +21,7 @@
         <div>
             <h1>Step 5 · Watch in 3D</h1>
             <p class="app-note">
-                A trained brain on its body in your browser: the same physics and the same 131 inputs → 28 outputs as training.
+                A trained brain on its body in your browser: the same physics and the same contract interface as training.
                 Back to <a href="/global/results">Step 5 · View in 3D</a>; animated previews of every brain are in the <a href="/global/unite/gallery">gallery</a>.
             </p>
         </div>
@@ -153,6 +153,7 @@
     [SupplyParameterFromQuery(Name = "behaviour")] public string? BehaviourQuery { get; set; }
     [SupplyParameterFromQuery(Name = "candidate")] public string? CandidateQuery { get; set; }
     [SupplyParameterFromQuery(Name = "corner")] public string? CornerQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "run")] public string? RunQuery { get; set; }
 
     /// <summary>The behaviour result being watched, served from its run; null when watching a store brain.</summary>
     private GlobalUniteGalleryBrainDto? _candidateBrain;
@@ -241,6 +242,20 @@
 
             if (BehaviourQuery is { Length: > 0 } behaviourId && CandidateQuery is { Length: >= 12 } wanted)
                 await LoadCandidateAsync(behaviourId, wanted, cts.Token);
+            else if (RunQuery is { Length: > 0 } runName && CreatureQuery is { Length: > 0 } runCreature)
+            {
+                var safeRun = Uri.EscapeDataString(runName);
+                _candidateCreature = runCreature;
+                _candidateBrain = new GlobalUniteGalleryBrainDto
+                {
+                    Name = $"Local run · {runName}",
+                    App = "UNITE",
+                    Status = "local",
+                    PolicySha256 = $"local:{runName}",
+                    OnnxUrl = $"/api/global/unite/runs/{safeRun}/onnx",
+                    SidecarUrl = $"/api/global/unite/runs/{safeRun}/sidecar",
+                };
+            }
             if (CornerQuery is { Length: > 0 } cornerName && _gallery.Corners.TryGetValue(cornerName, out var cornerSpec))
                 _conditions = UniteConditions.FromCorner(cornerSpec);
             if (_candidateBrain is { } candidateBrain && _gallery.Creatures.FirstOrDefault(c => c.Id == _candidateCreature) is { } body

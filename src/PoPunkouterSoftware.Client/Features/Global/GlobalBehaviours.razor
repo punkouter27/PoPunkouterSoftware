@@ -230,6 +230,14 @@
 
     protected override async Task OnInitializedAsync()
     {
+        // Step 2 lists one model's behaviours, so it needs the model picked on Step 1 (owner, 2026-12-02): without
+        // ?model= (and without the old ?train= link, which names its behaviour) it sends you back to Step 1.
+        if (string.IsNullOrEmpty(ModelQuery) && string.IsNullOrEmpty(TrainQuery))
+        {
+            Nav.NavigateTo(UniteStepper.ModelPath, replace: true);
+            return;
+        }
+
         await LoadAsync();
         if (!string.IsNullOrEmpty(TrainQuery))
         {

@@ -11,7 +11,7 @@
     left: 0;
     width: 0;
     height: 2px;
-    background: linear-gradient(90deg, #5b7cd6, #93b4f5);
+    background: linear-gradient(90deg, var(--po-boot-accent-start), var(--po-boot-accent-end));
     z-index: 10000;
     opacity: 0;
     pointer-events: none;
@@ -44,8 +44,8 @@
     align-items: center;
     justify-content: center;
     gap: 14px;
-    background: #060a14;
-    color: #94a3b8;
+    background: var(--po-bg);
+    color: var(--po-text-muted);
     z-index: 9999;
     font-family: var(--po-font);
     transition: opacity 0.3s;
@@ -60,7 +60,7 @@
     height: 38px;
     border-radius: 50%;
     border: 3px solid rgba(147, 180, 245, 0.22);
-    border-top-color: #93b4f5;
+    border-top-color: var(--po-boot-accent-end);
     animation: app-boot-spin 0.8s linear infinite;
 }
 
@@ -75,18 +75,7 @@
     }
 }
 
-/* The splash is the first thing painted, before any token is available (this file has to
-   stand alone — see the header), so its two colours are the only hardcoded hex left in the
-   app. They are the `--app-bg-deep` / `--app-text-muted` pair.
-
-   The theme follows the device for everyone (2026-11-17), so the media query alone
-   decides. */
-@media (prefers-color-scheme: light) {
-    #app-boot-splash {
-        background: #f6f8fa;
-        color: #475569;
-    }
-}
+/* po-tokens.css loads before boot.css, so --po-bg and --po-text-muted already track prefers-color-scheme. */
 
 @media (prefers-reduced-motion: reduce) {
     .app-boot-spinner {

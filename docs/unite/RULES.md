@@ -10,7 +10,7 @@ Paste this whole file at the start of a session **inside one RL training repo**.
 it aligns the session with the universal training concept, and it tells the session exactly what to
 change so that every agent trained from now on is cross-compatible with every other Po app.
 
-**Use in:** `PoRobotTrain`, `PoBasketball`, `PoRaceUnreal`, `PoSlapUnreal`, or any new MuJoCo RL app.
+**Use in:** `PoRobotTrain`, `PoBasketballUnreal`, `PoRaceUnreal`, `PoSlapUnreal`, or any new MuJoCo RL app.
 **Do not use in:** Unity apps (`PoFootball`, `PoSoccer`, `PoSumo`) — they do not use UNITE at all, not even as consumers (§5).
 
 Existing checkpoints are **grandfathered**. They may stay incompatible. Everything trained from now on
@@ -98,7 +98,7 @@ The R1 is compatible and not yet fidelity-verified (§9).
 
 ---
 
-## 3a. Core rules — UNITE v2.1
+## 3a. Core rules — UNITE v3.0
 
 The eight rules you follow (owner, 2026-12-01: "simplify"). Everything in §4 (R1–R47) is how the tools check them:
 each core rule names the checks that enforce it, and those run automatically (the creature checks, the export guard,
@@ -111,7 +111,7 @@ appendix for the apps that need them.
   whose physics are measured and never guessed from a mesh. *Checked by R1–R5, R21, R28, R47.*
 - **C2.** **Every brain speaks one interface:** 131 inputs → 28 outputs, role-ordered by the contract, a plain MLP
   ONNX with a sidecar of hashes. *Checked by R6–R13.*
-- **C3.** **One physics per major version:** UNITE v2 is MuJoCo 4.1.0 on real Earth (gravity, SI units, fixed control
+- **C3.** **One physics per major version:** UNITE v3 is MuJoCo 4.1.0 on real Earth (gravity, SI units, fixed control
   rate); MuJoCo steps the model, the app only renders it. *Checked by R15–R19, R46.*
 - **C4.** **Train only with the UNITE trainer** (`tools/unite_train.py`, CPU or `--backend warp` GPU) in
   PoPunkouterSoftware, on the real-Earth envelope; every brain gets a training card, a log and a speed record.
@@ -287,16 +287,19 @@ appendix for the apps that need them.
 
 ### Contract versions
 
-- **R46.** **Contract versions are MAJOR.MINOR; the current contract is UNITE v2.1** (owner, 2026-12-01).
+- **R46.** **Contract versions are MAJOR.MINOR; the current contract is UNITE v3.0** (2026-12-02; `CHANGELOG.md`).
   - **History.** v1.0 (2026-12-01): MuJoCo 4.0.0, CPU training. **v2.0** (2026-12-01, owner: "switch now"): MuJoCo
     **4.1.0** and **MuJoCo Warp 4.1.0** for GPU training (an NVIDIA GPU: the owner's laptop; the Google Cloud project
     has no GPU quota, so cloud runs stay CPU MuJoCo 4.1.0). Same 131/28 interface and morphology; every contract's
     `physics_sha256` changed (R17), so v1 brains are refused by v2 loaders and every brain is retrained, and every
     app (the Unreal apps' URLab plugin, PoRobotTrain, the site's browser player) re-pins to 4.1.0. **v2.1**
     (2026-12-01, compatible): the eight core rules (§3a) and models imported from a rigged skinned mesh
-    (`tools/unite_import.py`); same interface, hashes and MuJoCo, so every v2 brain still loads.
+    (`tools/unite_import.py`); same interface, hashes and MuJoCo, so every v2 brain still loads. **v3.0** (2026-12-02,
+    breaking): per-archetype interfaces (`roles.archetype`: humanoid 131/28, quadruped and worm 67/12, arachnid 115/24,
+    free), `morphology_desc` instead of `morphology_onehot`, body-relative envelope v3; still MuJoCo 4.1.0, which every
+    repo uses since 2026-12-02 (owner decision). v1/v2 brains are legacy and must be retrained or re-gated on v3/4.1.0.
   - The **major** is the integer `contract_version` in every `contract.json`, lock and generated runtime
-    (`CONTRACT_MAJOR` in `tools/pocontract_lib.py`; the schema pins it with `"const"`, now 2). Brains, creatures,
+    (`CONTRACT_MAJOR` in `tools/pocontract_lib.py`; the schema pins it with `"const"`, now 3). Brains, creatures,
     locks and apps are compatible **only within one major**. A loader refuses a brain, contract or lock whose major
     differs from its own (R14), with no conversion and no fallback.
   - A **new major** (v2, v3, v4, …) is allowed to be incompatible with every earlier one: a new observation or action
@@ -413,11 +416,11 @@ Status is PASS / FAIL / N/A / NOT VERIFIED. Flaky is FAIL.
 | Contracts current | `unite.py build --check` → `OK` (exit 0); `DRIFT` (exit 2) is a contract gap: a source moved |
 | Creatures portable | `check_creatures.py` → `OK` |
 | Contracts valid | `validate.py` → `OK` |
-| Interface unchanged | `interface_sha256_16` is `94377ebae772ff6c` for every creature |
+| Interface unchanged | `interface_sha256_16` is `baa53c0e2ab34bc8` for every humanoid (v3; quadruped `111b08c0e30dc933`, worm `63fc6fb1e7f0545b`) |
 | Policy conforms | sidecar `interface_sha256` equals the contract's |
 | Runtime refuses | the corrupt-sidecar test passes |
 | Parity | parity output with max deviation and the tolerance |
-| An app can consume 131 | `check_cross_app.py` → `PoRobotTrain`, `PoBasketball`, `PoRaceUnreal` `131 builder (9/9)` |
+| An app can consume 131 | `check_cross_app.py` → `PoRobotTrain`, `PoBasketballUnreal`, `PoRaceUnreal` `131 builder (9/9)` |
 | Training card valid | `check_training.py card <policy>.training.json` → `CARD OK` (R39) |
 | Policy portable | sidecar `portable: true`; `verify_policy.py … --verify-sidecar --require-portable` → OK (R41) |
 | App world inside envelope | `check_training.py world world.json` → `WORLD INSIDE ENVELOPE` (R37) |
@@ -511,9 +514,14 @@ The only sim-to-real evidence that counts: `sim_real_diff` at **<5° max per-joi
 | `matthew` | humanoid | 29 | 24/28 | no |
 | `grandma` | humanoid | 29 | 24/28 | no |
 | `g1` | humanoid | 29 | 24/28 | no |
-| `go2` | quadruped | 12 | 12/28 | no |
+| `kim` | humanoid | 29 | 28/28 | no |
+| `zombie` | humanoid | 27 | 26/28 | no |
+| `go2` | quadruped | 12 | 12/12 | no |
+| `worm` | worm | 8 | 8/12 | no |
+| `worm3` | worm | 4 | 4/12 | no |
 
-All six: `n_obs` 131, `n_action` 28, `interface_sha256_16` `94377ebae772ff6c`, gravity `[0,0,-9.81]`.
+UNITE v3.0, MuJoCo 4.1.0, gravity `[0,0,-9.81]`. Humanoids: `n_obs` 131, `n_action` 28, `interface_sha256_16`
+`baa53c0e2ab34bc8`. `go2`: 67/12, `111b08c0e30dc933`. Worms: 67/12, `63fc6fb1e7f0545b`.
 Creature compatibility is done and verified; brain compatibility applies to new training only.
 
 ---
@@ -573,8 +581,8 @@ uv run PoPunkouterSoftware\docs\unite\tools\role_obs.py --verify          # ever
 uv run PoPunkouterSoftware\docs\unite\tools\role_env.py --smoke           # step every creature through one 28/131 interface
 uv run PoPunkouterSoftware\docs\unite\tools\role_ppo.py --smoke           # 2 tiny iterations, then export + guard (~5 s)
 uv run PoPunkouterSoftware\docs\unite\tools\role_agent.py --selftest      # test the runtime: bus map, sim/bus agreement, refusal
-uv run PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-edu-stand --hardware   # twin + motor bus
-uv run PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-edu-stand --all-creatures
+uv run PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-stand --hardware   # twin + motor bus
+uv run PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-stand --all-creatures
 uv run PoPunkouterSoftware\docs\unite\tools\check_cross_app.py            # is a new agent actually usable in every app?
 uv run PoPunkouterSoftware\docs\unite\tools\validate.py
 

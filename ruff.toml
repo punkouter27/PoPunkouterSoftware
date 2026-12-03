@@ -8,3 +8,9 @@ extend-exclude = ["**/bin", "**/obj", "**/node_modules", "scripts/global/rl_repo
 
 [lint]
 select = ["E", "F", "W", "I", "B", "UP"]
+
+[lint.per-file-ignores]
+# emit_contract.py writes C++/JS source from f-string templates: a long generated line cannot carry a noqa comment
+"docs/unite/tools/emit_contract.py" = ["E501"]
+# Colab notebooks: shell/pip cells force imports mid-cell, and setup lines carry long URLs
+"**/*.ipynb" = ["E402", "E501"]

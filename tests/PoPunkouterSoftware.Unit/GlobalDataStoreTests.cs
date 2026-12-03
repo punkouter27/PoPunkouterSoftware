@@ -70,7 +70,7 @@ public sealed class GlobalDataStoreTests
 
         fleet.Repos.Should().NotBeEmpty();
         fleet.Repos.Should().OnlyContain(r => r.Name.Length > 0);
-        fleet.Repos.Select(r => r.Name).Should().Contain(["PoBasketball", "PoBox", "PoPunkouterSoftware"]);
+        fleet.Repos.Select(r => r.Name).Should().Contain(["PoBasketballUnreal", "PoBox", "PoPunkouterSoftware"]);
 
         var poBox = fleet.Repos.Single(r => r.Name == "PoBox");
         poBox.Git.IsGit.Should().BeTrue();
@@ -170,7 +170,8 @@ public sealed class GlobalDataStoreTests
     {
         var unite = Store().LoadUnite();
 
-        unite.Brains.Should().NotBeEmpty();
+        // UNITE v3 (2026-12-02) removed v1/v2 brains so the store may legitimately be empty until v3 brains publish.
+        unite.Brains.Should().NotBeNull();
         unite.Brains.Should().OnlyContain(b => b.Name.Length > 0 && b.File != null && b.File.EndsWith(".onnx"));
     }
 
@@ -199,9 +200,11 @@ public sealed class GlobalDataStoreTests
         var unite = Store().LoadUnite();
 
         unite.Creatures.Should().HaveCount(CreatureFolders(), "every docs/unite/creatures/<id> with a contract is catalogued");
-        unite.Creatures.Should().OnlyContain(c => c.Obs == 131 && c.Action == 28);
-        unite.Creatures.Should().ContainSingle(c => c.Id == "unitree_r1_a5" && c.Hardware);
+        unite.Creatures.Should().OnlyContain(c => c.Action > 0 && c.Obs == 4 * c.Action + 19);
+        unite.Creatures.Should().ContainSingle(c => c.Id == "unitree_r1_a5" && c.Hardware && c.Obs == 131 && c.Action == 28);
+        unite.Creatures.Should().ContainSingle(c => c.Id == "worm" && c.Kind == "worm" && c.Obs == 67 && c.Action == 12);
         unite.Rules.Markdown.Should().NotBeEmpty();
+        unite.Changelog.Markdown.Should().Contain("v3.0");
         unite.Documents.Should().NotBeEmpty();
     }
 

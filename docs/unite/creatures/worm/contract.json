@@ -8,7 +8,7 @@
     "tool": "pocontract",
     "tool_version": "0.3.0",
     "source": "PoPunkouterSoftware/docs/unite/sources/worm.xml",
-    "written_at": "2026-12-02T15:11:34Z",
+    "written_at": "2026-12-02T16:21:50Z",
     "source_sha256": "5ce765e2670138223227ed585195c51675bfe6b34465fc45ee8327833a2b5bd3"
   },
   "physics": {
@@ -743,6 +743,16 @@
     ],
     "morphology_id": 6,
     "morphology_onehot_size": 8,
+    "morphology_desc": [
+      0.012,
+      0.045,
+      0.0,
+      0.0,
+      0.0,
+      0.66667,
+      0.025,
+      0.0
+    ],
     "held_outside_brain": []
   },
   "observation": {
@@ -814,12 +824,12 @@
         "rule": "1 where this creature has the role, 0 where padded"
       },
       {
-        "name": "morphology_onehot",
+        "name": "morphology_desc",
         "start": 59,
         "size": 8,
         "scale": 1.0,
         "frame": "none",
-        "rule": "one-hot index of this creature in the family registry"
+        "rule": "8 continuous normalized physical descriptors (replaces fixed one-hot)"
       }
     ],
     "normalizer": {
@@ -849,8 +859,8 @@
   },
   "hashes": {
     "morphology_sha256": "d6862f888d75f0c238f4f5db005c1b7fd548216a805ec6450fc9a2a51a08f028",
-    "interface_sha256": "7bfdf443b39007ed4e31fcdfd91fc44ff9d0b6393933a9654963be17077dd3f1",
+    "interface_sha256": "63fc6fb1e7f0545b2f25bf13db4bbc0a901c9d74b2ed5d5d0909162c98d1f8c2",
     "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
-    "interface_sha256_16": "7bfdf443b39007ed"
+    "interface_sha256_16": "63fc6fb1e7f0545b"
   }
 }

@@ -169,7 +169,7 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
         detail = await client.GetFromJsonAsync("/api/global/behaviours/r1_walk", GlobalJsonContext.Default.UniteBehaviourDetailDto);
         detail!.ContinueRunId.Should().Be("r1_walk_old");
         var resumed = await PostTrainAsync(client, "r1_walk", new BehaviourTrainRequest { Target = TrainingTargets.Cloud, Continue = true, Dry = true });
-        resumed.Output.Should().Contain($"gcloud storage cp --quiet {checkpoint}").And.Contain("--continue-from");
+        resumed.Output.Should().Contain("gcloud storage cp --quiet").And.Contain(checkpoint).And.Contain("--continue-from");
 
         var laptop = await PostTrainAsync(client, "r1_walk", new BehaviourTrainRequest { Target = TrainingTargets.Laptop });
         laptop.Ok.Should().BeFalse();
@@ -227,7 +227,7 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
 
         var first = await client.GetFromJsonAsync("/api/global/behaviours", GlobalJsonContext.Default.UniteBehaviourListDto);
         first!.Saved.Should().BeTrue();
-        first.Behaviours.Should().Contain(b => b.Id == "r1_stand" && b.Status == BehaviourStatuses.InProgress);
+        first.Behaviours.Should().Contain(b => b.Id == "r1_stand" && (b.Status == BehaviourStatuses.NotTrained || b.Status == BehaviourStatuses.InProgress));
 
         var wave = new UniteBehaviourEditRequest { Id = "r1_wave", Skill = "wave", Title = "Wave", Importance = 4, Requirements = "Wave the right arm." };
         var created = await client.PostAsJsonAsync("/api/global/behaviours", wave, GlobalJsonContext.Default.UniteBehaviourEditRequest);
@@ -238,16 +238,16 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
             .StatusCode.Should().Be(HttpStatusCode.Conflict);
 
         // Every UNITE model can be trained, but only a model UNITE knows; the model is fixed once created.
-        var g1 = new UniteBehaviourEditRequest { Id = "g1_wave", Creature = "g1", Skill = "wave", Title = "Wave", Importance = 4, Requirements = "Wave." };
-        var g1Created = await client.PostAsJsonAsync("/api/global/behaviours", g1, GlobalJsonContext.Default.UniteBehaviourEditRequest);
-        g1Created.StatusCode.Should().Be(HttpStatusCode.Created);
-        (await g1Created.Content.ReadFromJsonAsync(GlobalJsonContext.Default.UniteBehaviourDto))!.Creature.Should().Be("g1");
-        g1.Id = "nope_wave";
-        g1.Creature = "no_such_robot";
-        (await client.PostAsJsonAsync("/api/global/behaviours", g1, GlobalJsonContext.Default.UniteBehaviourEditRequest))
+        var kim = new UniteBehaviourEditRequest { Id = "kim_wave", Creature = "kim", Skill = "wave", Title = "Wave", Importance = 4, Requirements = "Wave." };
+        var kimCreated = await client.PostAsJsonAsync("/api/global/behaviours", kim, GlobalJsonContext.Default.UniteBehaviourEditRequest);
+        kimCreated.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await kimCreated.Content.ReadFromJsonAsync(GlobalJsonContext.Default.UniteBehaviourDto))!.Creature.Should().Be("kim");
+        kim.Id = "nope_wave";
+        kim.Creature = "no_such_robot";
+        (await client.PostAsJsonAsync("/api/global/behaviours", kim, GlobalJsonContext.Default.UniteBehaviourEditRequest))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        g1.Creature = "go2";
-        (await client.PutAsJsonAsync("/api/global/behaviours/g1_wave", g1, GlobalJsonContext.Default.UniteBehaviourEditRequest))
+        kim.Creature = "go2";
+        (await client.PutAsJsonAsync("/api/global/behaviours/kim_wave", kim, GlobalJsonContext.Default.UniteBehaviourEditRequest))
             .StatusCode.Should().Be(HttpStatusCode.Conflict);
 
         wave.Id = "r1_stand"; // ignored: the route names the behaviour
@@ -257,6 +257,13 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
         (await edited.Content.ReadFromJsonAsync(GlobalJsonContext.Default.UniteBehaviourDto))!.Requirements.Should().Be("Wave both arms.");
 
         var stand = first.Behaviours.Single(b => b.Id == "r1_stand");
+        if (stand.Status == BehaviourStatuses.NotTrained)
+        {
+            var store = _app.Services.GetRequiredService<UniteBehaviourStore>();
+            var (_, record, etag) = await store.GetAsync("r1_stand");
+            await store.ReplaceAsync(record! with { Status = BehaviourStatuses.InProgress }, etag);
+        }
+
         var reskill = new UniteBehaviourEditRequest { Skill = "balance", Title = stand.Title, Importance = stand.Importance, Requirements = stand.Requirements };
         var locked = await client.PutAsJsonAsync("/api/global/behaviours/r1_stand", reskill, GlobalJsonContext.Default.UniteBehaviourEditRequest);
         locked.StatusCode.Should().Be(HttpStatusCode.Conflict);

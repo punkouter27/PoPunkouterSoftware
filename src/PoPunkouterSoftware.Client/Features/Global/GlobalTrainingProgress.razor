@@ -28,6 +28,9 @@
         }
     </Header>
     <ChildContent>
+        @* Live Google Cloud Spot VMs (with progress.log) and local queue runs, refreshed every 15 s. *@
+        <TrainingStatus />
+
         @if (_data is null && _error is null)
         {
             <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading training progress" />
@@ -56,6 +59,14 @@
 
             <div class="global-toolbar">
                 <span class="global-count">@Runs.Count(r => r.State == SessionStates.Running) running · @Runs.Count run(s)</span>
+                <RadzenRadioButtonList TValue="string" Name="tp-target-filter" @bind-Value="_targetFilter" Orientation="Orientation.Horizontal">
+                    <Items>
+                        <RadzenRadioButtonListItem Text="All" Value="@("all")" />
+                        <RadzenRadioButtonListItem Text="Google Cloud" Value="@TrainingTargets.Cloud" />
+                        <RadzenRadioButtonListItem Text="Laptop" Value="@TrainingTargets.Laptop" />
+                    </Items>
+                </RadzenRadioButtonList>
+                <a class="po-link-btn small" href="@ColabTrainingConfig.NotebookUrl" target="_blank" rel="noopener noreferrer">Open Colab GPU ↗</a>
                 <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="RefreshAsync" Disabled="@_refreshing" />
             </div>
 
@@ -125,9 +136,6 @@
                 </RadzenDataGrid>
             }
         }
-
-        @* Queue runs and cloud jobs started from the Queue page are not behaviour runs, so they show here, with their VM logs. *@
-        <TrainingStatus />
     </ChildContent>
 </GlobalPageShell>
 
@@ -141,10 +149,13 @@
         ? $"the {UniteStepper.ModelName(ModelQuery ?? "")}"
         : $"'{Runs.FirstOrDefault()?.BehaviourTitle ?? BehaviourQuery}'";
 
+    private string _targetFilter = "all";
+
     /// <summary>The runs of the picked model / behaviour (Step 1 and 2), or every run when none is picked.</summary>
     private List<BehaviourRunProgressDto> Runs => (_data?.Runs ?? [])
         .Where(r => string.IsNullOrEmpty(ModelQuery) || (r.Creature.Length > 0 ? r.Creature : GlobalBrainStore.DefaultCreature) == ModelQuery)
         .Where(r => string.IsNullOrEmpty(BehaviourQuery) || r.BehaviourId == BehaviourQuery)
+        .Where(r => _targetFilter == "all" || string.Equals(r.Target, _targetFilter, StringComparison.OrdinalIgnoreCase))
         .ToList();
 
     private readonly CancellationTokenSource _stop = new();

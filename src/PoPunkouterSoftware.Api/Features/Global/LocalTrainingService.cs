@@ -79,15 +79,24 @@ public sealed class LocalTrainingService
             };
         }
 
-        var args = $"-NoExit -ExecutionPolicy Bypass -File \"{_runQueueScript}\" -QueueFile \"{queueFile}\" -RunId \"{runId}\""
-            + (request.Dry ? " -DryRun" : "");
         var psi = new ProcessStartInfo
         {
             FileName = "powershell",
-            Arguments = args,
             WorkingDirectory = _workspaceRoot!,
-            UseShellExecute = true,
+            UseShellExecute = false,
+            CreateNoWindow = false,
         };
+        psi.ArgumentList.Add("-NoExit");
+        psi.ArgumentList.Add("-ExecutionPolicy");
+        psi.ArgumentList.Add("Bypass");
+        psi.ArgumentList.Add("-File");
+        psi.ArgumentList.Add(_runQueueScript!);
+        psi.ArgumentList.Add("-QueueFile");
+        psi.ArgumentList.Add(queueFile);
+        psi.ArgumentList.Add("-RunId");
+        psi.ArgumentList.Add(runId);
+        if (request.Dry)
+            psi.ArgumentList.Add("-DryRun");
 
         try
         {

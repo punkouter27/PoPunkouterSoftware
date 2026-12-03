@@ -38,6 +38,7 @@ COMMANDS = {
     "training": ("check_training", "a training card or app world against the training envelope"),
     "validate": ("validate", "every contract against the JSON schema"),
     "verify-policy": ("verify_policy", "a policy and its sidecar against a creature contract"),
+    "sync": ("sync", "rebuild creatures, skins, goldens, gallery runtimes, and unite.json in one step ([ids...])"),
 }
 # the codes that mean "drift or contract gap only"; every other non-zero code is a failure. (verify_policy and
 # check_training return 2 for a missing input file, which is a failure here, not drift.)
@@ -70,11 +71,38 @@ def run(module, args):
     return 2 if code in GAP_CODES.get(module, ()) else 1
 
 
+def sync(args):
+    """Run build_creatures -> build_skin -> role_obs --golden -> unite_gallery -> build_global_data --only unite."""
+    import subprocess
+
+    repo = Path(__file__).resolve().parents[3]
+    ids = [a for a in args if not a.startswith("-")]
+    for mod, margs in (
+        ("build_creatures", ids),
+        ("build_skin", ids),
+        ("role_obs", ["--golden", *ids]),
+    ):
+        rc = run(mod, margs)
+        if rc != 0:
+            return rc
+
+    gallery_cmd = [sys.executable, str(repo / "scripts" / "global" / "unite_gallery.py")]
+    if len(ids) == 1:
+        gallery_cmd += ["--creature", ids[0]]
+    r = subprocess.run(gallery_cmd, cwd=repo)
+    if r.returncode != 0:
+        return 1
+    r2 = subprocess.run([sys.executable, str(repo / "scripts" / "global" / "build_global_data.py"), "--only", "unite"], cwd=repo)  # noqa: E501
+    return 0 if r2.returncode == 0 else 1
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(usage())
         return 0
+    if argv[0] == "sync":
+        return sync(argv[1:])
     if argv[0] not in COMMANDS:
         print(f"unknown command {argv[0]!r}\n\n{usage()}", file=sys.stderr)
         return 1

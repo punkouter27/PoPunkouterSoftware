@@ -1,6 +1,0 @@
-# training output stays local; finished brains are published through UNITE (tools/brains.py) and placed in
-# PoRaceUnreal/data/models/brains
-runs/
-__pycache__/
-.pytest_cache/
-MUJOCO_LOG.TXT

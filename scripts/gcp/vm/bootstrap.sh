@@ -28,7 +28,7 @@ if [ "${PO_DEVICE:-gpu}" = gpu ]; then
   log "GPU: $GPU_INFO"
   DRIVER_MAJOR=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -n1 | cut -d. -f1)
   if [ "${DRIVER_MAJOR:-0}" -lt 580 ] 2>/dev/null; then
-    log "WARNING: driver $DRIVER_MAJOR.x is older than 580; the CUDA 13 wheels PoBasketball pins (torch cu130) need >= 580."
+    log "WARNING: driver $DRIVER_MAJOR.x is older than 580; the CUDA 13 wheels PoBasketballUnreal pins (torch cu130) need >= 580."
   fi
 else
   log "CPU runner: $(nproc) vCPU, no GPU driver needed"
@@ -47,10 +47,11 @@ if [ "$need" = 1 ]; then
 fi
 
 # --- uv -------------------------------------------------------------------------
+UV_VERSION="0.9.5"
 export PATH="$HOME/.local/bin:$PATH"
 if ! command -v uv >/dev/null 2>&1; then
-  log "installing uv"
-  curl -LsSf https://astral.sh/uv/install.sh | sh
+  log "installing uv ${UV_VERSION}"
+  curl --proto '=https' --tlsv1.2 -LsSf "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-installer.sh" | sh
   export PATH="$HOME/.local/bin:$PATH"
 fi
 if ! command -v uv >/dev/null 2>&1; then

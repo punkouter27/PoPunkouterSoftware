@@ -21,7 +21,7 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
     public const int MaxMegabytes = 200;
     private const int LogLines = 60;
     private const string Uv = "uv";
-    private static readonly string[] ToolPackages = ["mujoco==4.1.0", "numpy==2.5.5", "pyyaml==6.0.4"];
+    private static readonly string[] ToolPackages = ["mujoco==4.1.0", "numpy==2.5.5", "pyyaml==6.0.4", "pillow==13.0.0"];
 
     private readonly ConcurrentDictionary<string, Job> _jobs = new();
     private readonly SemaphoreSlim _one = new(1, 1);
@@ -73,6 +73,8 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
             return (null, "Upload a rigged mesh as .glb or .fbx.");
         if (file.Length <= 0 || file.Length > MaxMegabytes * 1024L * 1024L)
             return (null, $"The file must be between 1 byte and {MaxMegabytes} MB.");
+        if (!await HasExpectedMagicHeaderAsync(file, ext, ct))
+            return (null, $"The uploaded file does not have a valid {ext} header.");
         if (!ModelImportFields.Conventions.Contains(convention))
             return (null, "Skeleton must be auto, mixamo, ue5 or generic.");
         if (!await _one.WaitAsync(0, ct))
@@ -108,7 +110,8 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
             var args = new List<string> { "run", "--no-project", "--python", "3.12" };
             foreach (var p in ToolPackages)
                 args.AddRange(["--with", p]);
-            args.AddRange(["python", "unite_import.py", path, "--id", job.ModelId, "--convention", convention, "--json"]);
+            // --keep-textures: the uploaded mesh keeps its colour (unite_import caps the texture at 1024 px)
+            args.AddRange(["python", "unite_import.py", path, "--id", job.ModelId, "--convention", convention, "--keep-textures", "--json"]);
             if (heightM is { } h)
                 args.AddRange(["--height-m", h.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
             if (massKg is { } m)
@@ -158,7 +161,40 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
         finally
         {
             job.EndedAt ??= clock.GetUtcNow();
+            TryDeleteTempUploadDir(path);
             _one.Release();
+        }
+    }
+
+    private static async Task<bool> HasExpectedMagicHeaderAsync(IFormFile file, string ext, CancellationToken ct)
+    {
+        var header = new byte[24];
+        await using var stream = file.OpenReadStream();
+        var read = await stream.ReadAsync(header.AsMemory(0, header.Length), ct);
+        if (ext == ".glb")
+            return read >= 4 && header[0] == (byte)'g' && header[1] == (byte)'l' && header[2] == (byte)'T' && header[3] == (byte)'F';
+        if (ext == ".fbx")
+        {
+            var text = System.Text.Encoding.ASCII.GetString(header, 0, read);
+            return text.StartsWith("Kaydara FBX Binary", StringComparison.Ordinal) || text.TrimStart().StartsWith(';');
+        }
+        return false;
+    }
+
+    private static void TryDeleteTempUploadDir(string uploadedFilePath)
+    {
+        try
+        {
+            if (Path.GetDirectoryName(uploadedFilePath) is { } dir && Directory.Exists(dir))
+                Directory.Delete(dir, recursive: true);
+        }
+        catch (IOException)
+        {
+            // Best-effort temp cleanup.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Best-effort temp cleanup.
         }
     }
 

@@ -22,7 +22,7 @@ ever disagree, RULES.md wins and this text is the bug.
 
 | Class | Repos | What Profile C does |
 |---|---|---|
-| **C0 full** | `PoRobotTrain`, `PoBasketball`, `PoRaceUnreal`, `PoSlapUnreal` | all six parts of RULES.md §5 |
+| **C0 full** | `PoRobotTrain`, `PoBasketballUnreal`, `PoRaceUnreal`, `PoSlapUnreal` | all six parts of RULES.md §5 |
 | **C1 partial** | `PoBox`, `PoHillKing`, `PoOlympic` | Parts 1–2 only where a contract resolves for that repo's creature; otherwise record a **contract gap** and stop that repo |
 | **C2 consumer-only** | `PoFootball`, `PoSoccer`, `PoSumo` (Unity ML-Agents) | never attempt Part 2; N/A on interface, parity and portability; only the contract-driven loader if it is a small change |
 | **N/A** | every other repo | Profile C does not apply. Record one N/A row and move on |
@@ -122,7 +122,7 @@ described. N/A needs a reason, not just the label.
 1. Paste CODECONSISTANT v4 with this Profile C in place of the old one.
 2. Do the **scope gate for the whole fleet first** and write the C0/C1/C2/N/A column before touching a
    single repo. That is what keeps the matrix honest and stops N/A rows from looking like failures.
-3. Run C0 repos in this order: `PoRobotTrain` (hardware path), `PoBasketball` (second creature),
+3. Run C0 repos in this order: `PoRobotTrain` (hardware path), `PoBasketballUnreal` (second creature),
    `PoRaceUnreal` (in-engine rebuild path), `PoSlapUnreal`. One repo per pass, republish the report after
    each.
 4. After each repo, check the interface hash. If it moved, that pass is a FAIL: the whole design depends

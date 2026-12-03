@@ -51,6 +51,8 @@ public class TestWebApp : WebApplicationFactory<Program>
                 // have — slow, non-hermetic, and dependent on whether the developer happens to
                 // be logged in with `az`. Unset is the deterministic "unavailable" branch.
                 ["SignIns:ResourceId"] = "",
+                // Base appsettings.json fails closed; Testing enables management routes so endpoint tests can exercise them.
+                ["FeatureFlags:EnableManagementActions"] = "true",
             });
         });
 

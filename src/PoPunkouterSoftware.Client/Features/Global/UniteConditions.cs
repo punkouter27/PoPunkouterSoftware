@@ -12,7 +12,8 @@ public sealed record UniteConditions
 {
     /// <summary>Sliding friction on every geom; null keeps each geom's own (nominal).</summary>
     public double? Friction { get; init; }
-    public double PayloadKg { get; init; }
+    /// <summary>Added root payload as a fraction of total body mass (e.g. 0.15 = +15% body mass).</summary>
+    public double PayloadMassFrac { get; init; }
     public double MotorScale { get; init; } = 1.0;
     public double LatencyMs { get; init; }
     public double SlopeDeg { get; init; }
@@ -47,7 +48,7 @@ public sealed record UniteConditions
             c = key switch
             {
                 "floor_friction" => c with { Friction = Num() },
-                "base_payload_kg" => c with { PayloadKg = Num() },
+                "base_payload_mass_frac" => c with { PayloadMassFrac = Num() },
                 "motor_strength_scale" => c with { MotorScale = Num() },
                 "action_latency_ms" => c with { LatencyMs = Num() },
                 "push_max_mps" => c with { PushMps = Num() },
@@ -69,7 +70,7 @@ public sealed record UniteConditions
     public object ToJs() => new
     {
         friction = Friction,
-        payloadKg = PayloadKg,
+        payloadMassFrac = PayloadMassFrac,
         motorScale = MotorScale,
         latencyMs = LatencyMs,
         slopeDeg = SlopeDeg,

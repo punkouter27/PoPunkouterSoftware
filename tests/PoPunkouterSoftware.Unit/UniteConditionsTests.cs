@@ -48,7 +48,7 @@ public sealed partial class UniteConditionsTests
         var c = Corners().ToDictionary(kv => kv.Key, kv => UniteConditions.FromCorner(kv.Value));
 
         c["friction_lo"].Friction.Should().Be(0.3);
-        c["payload_hi"].PayloadKg.Should().Be(3.0);
+        c["payload_hi"].PayloadMassFrac.Should().Be(0.15);
         c["motor_weak"].MotorScale.Should().Be(0.8);
         c["latency_max"].LatencyMs.Should().Be(25.0);
         c["push"].PushMps.Should().Be(0.8);

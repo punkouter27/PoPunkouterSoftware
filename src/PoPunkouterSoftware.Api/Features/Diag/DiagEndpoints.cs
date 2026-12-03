@@ -34,6 +34,7 @@ internal static class DiagEndpoints
             return Results.Json(DiagStatusBuilder.Build(snapshot.Health, env.EnvironmentName, snapshot.Probes, snapshot.CheckedAt));
         })
         .WithName("GetDiag")
+        .RequireRateLimiting(RateLimits.PublicRead)
         .Produces<DiagReportDto>(StatusCodes.Status200OK);
 
         // Keep subscription IDs masked even for authenticated readers.

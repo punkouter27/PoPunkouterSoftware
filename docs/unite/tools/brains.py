@@ -16,6 +16,8 @@ folder) is the index, committed to git so every change to it is reviewed.
     python tools/brains.py publish <policy.onnx> --app PoBoxUnreal [--legacy] [--name N] [--note TEXT]
     python tools/brains.py fetch <name | sha256 prefix> --out <dir>   # download + hash check + sidecar check
     python tools/brains.py check [--remote]                      # index vs contracts (and vs the blobs)
+    python tools/brains.py remove (<name | sha256 prefix> ... | --superseded) [--keep-blobs]
+                                                                 # drop index entries and delete their blob folders
 
 publish runs the R10/R14 sidecar check first (verify_policy.py --verify-sidecar) and refuses a brain that fails it,
 unless --legacy: a legacy brain is stored as evidence and every loader refuses it by design (R14, R22).
@@ -237,10 +239,7 @@ def cmd_fetch(a) -> int:
     out.mkdir(parents=True, exist_ok=True)
     prefix = b["blob"].removeprefix(f"{ACCOUNT}/{CONTAINER}/")
     ckpt_name = b.get("checkpoint")
-    want_files = [
-        f for f in b["files"]
-        if a.with_checkpoint or (f != ckpt_name and not f.endswith(".pt"))
-    ]
+    want_files = [f for f in b["files"] if a.with_checkpoint or (f != ckpt_name and not f.endswith(".pt"))]
     for f in want_files:
         az("blob", "download", "-c", CONTAINER, "-n", prefix + f, "-f", str(out / f), "--overwrite", "true")
     onnx = out / next(f for f in b["files"] if f.endswith(".onnx"))
@@ -257,6 +256,33 @@ def cmd_fetch(a) -> int:
         print(f"REFUSED: the sidecar check failed\n{text}", file=sys.stderr)
         return 1
     print(f"FETCHED {b['name']} ({b['status']}) -> {onnx}" + ("  [legacy: loaders refuse it]" if not ok else ""))
+    return 0
+
+
+def cmd_remove(a) -> int:
+    """Drop brains from the index and delete their blob folders (the container keeps deleted blobs for its 30-day
+    retention). --superseded selects every brain whose interface no longer matches its creature's contract: after a
+    major contract change (R46) those can never load again, so they are not kept as legacy evidence."""
+    ix = load_index()
+    if a.superseded:
+        targets = []
+        for b in ix["brains"]:
+            h = contract_hashes(b["creature"])
+            if h is None or b["interface_sha256_16"] != h["interface_sha256"][:16]:
+                targets.append(b)
+    else:
+        targets = [find(ix, k) for k in a.keys]
+    if not targets:
+        print("nothing to remove")
+        return 0
+    for b in targets:
+        prefix = b["blob"].removeprefix(f"{ACCOUNT}/{CONTAINER}/")
+        if not a.keep_blobs:
+            az("blob", "delete-batch", "-s", CONTAINER, "--pattern", prefix + "*")
+        ix["brains"] = [x for x in ix["brains"] if x["policy_sha256"] != b["policy_sha256"]]
+        blobs = "" if a.keep_blobs else " + blobs " + prefix
+        print(f"removed {b['app']}/{b['name']} ({b['policy_sha256'][:16]}){blobs}")
+    save_index(ix)
     return 0
 
 
@@ -346,11 +372,13 @@ def main() -> int:
     p.add_argument("policy", help="the .onnx; its sidecar (.json) and training card sit beside it")
     p.add_argument("--app", required=True, help="the repo that trained it, e.g. PoBoxUnreal")
     p.add_argument("--legacy", action="store_true", help="store a refused-by-design brain as evidence")
-    p.add_argument("--checkpoint",
-                   help="optional .pt training checkpoint (actor+critic+optimizer) for warm-start/fine-tuning")
+    p.add_argument(
+        "--checkpoint", help="optional .pt training checkpoint (actor+critic+optimizer) for warm-start/fine-tuning"
+    )
     p.add_argument("--parent", help="optional parent brain name or policy_sha256 for lineage tracking")
-    p.add_argument("--curriculum-stage",
-                   help="optional curriculum stage label (e.g. nominal, mild_dr, full_earth, finetune)")
+    p.add_argument(
+        "--curriculum-stage", help="optional curriculum stage label (e.g. nominal, mild_dr, full_earth, finetune)"
+    )
     p.add_argument("--note", help="one line for the index")
     p.add_argument("--name", help="index name when the sidecar's policy_name is generic (e.g. 'policy')")
     p = sub.add_parser("fetch")
@@ -359,19 +387,26 @@ def main() -> int:
     p.add_argument("--with-checkpoint", action="store_true", help="also download the .pt training checkpoint if stored")
     p = sub.add_parser("lineage")
     p.add_argument("key", help="brain name or policy_sha256 prefix")
+    p = sub.add_parser("remove")
+    p.add_argument("keys", nargs="*", help="brain names or policy_sha256 prefixes")
+    p.add_argument(
+        "--superseded", action="store_true", help="every brain whose interface no longer matches its contract"
+    )
+    p.add_argument("--keep-blobs", action="store_true", help="only drop the index entries")
     p = sub.add_parser("check")
     p.add_argument("--remote", action="store_true", help="also confirm every blob exists and hashes right")
     a = ap.parse_args()
     if a.selftest:
         return cmd_selftest()
     if not a.cmd:
-        ap.error("a subcommand (list, publish, fetch, lineage, check) or --selftest is required")
+        ap.error("a subcommand (list, publish, fetch, lineage, check, remove) or --selftest is required")
     return {
         "list": cmd_list,
         "publish": cmd_publish,
         "fetch": cmd_fetch,
         "lineage": cmd_lineage,
         "check": cmd_check,
+        "remove": cmd_remove,
     }[a.cmd](a)
 
 

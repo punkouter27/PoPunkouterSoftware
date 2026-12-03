@@ -31,10 +31,13 @@ internal static partial class GlobalUniteGalleryEndpoints
     [GeneratedRegex("^[a-z0-9_]{1,64}$")]
     internal static partial Regex CreatureId();
 
+    [GeneratedRegex("^[A-Za-z0-9_.-]{1,128}$")]
+    internal static partial Regex RunName();
+
     [GeneratedRegex("^[0-9a-f]{64}$")]
     internal static partial Regex PolicySha();
 
-    [GeneratedRegex(@"^(?:[a-z0-9_]{1,64}\.gif|runtime/[a-z0-9_]{1,64}\.gen\.js|[a-z0-9_]{1,64}/[0-9a-f]{16}\.(?:gif|ref\.json))$")]
+    [GeneratedRegex(@"^(?:[a-z0-9_]{1,64}\.(?:mesh\.)?gif|runtime/[a-z0-9_]{1,64}\.gen\.js|[a-z0-9_]{1,64}/[0-9a-f]{16}\.(?:gif|ref\.json))$")]
     internal static partial Regex GalleryFile();
 
     [GeneratedRegex(@"^(?:scene\.xml|creature\.xml|contract\.json|skin\.glb|meshes/[A-Za-z0-9_.-]{1,128}\.(?:obj|stl|STL|png))$")]
@@ -81,10 +84,23 @@ internal static partial class GlobalUniteGalleryEndpoints
         return null;
     }
 
+    internal static string? BehaviourRunsRoot(string contentRoot)
+    {
+        for (var dir = new DirectoryInfo(contentRoot); dir is not null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "docs", "unite", "behaviour_runs");
+            if (Directory.Exists(candidate))
+                return candidate;
+        }
+
+        return null;
+    }
+
     internal static WebApplication MapGlobalUniteGalleryEndpoints(this WebApplication app)
     {
         var galleryRoot = Path.Combine(app.Environment.ContentRootPath, "App_Data", "global", "unite_gallery");
         var creaturesRoot = CreaturesRoot(app.Environment.ContentRootPath);
+        var runsRoot = app.Environment.IsDevelopment() ? BehaviourRunsRoot(app.Environment.ContentRootPath) : null;
         var unite = app.MapGroup("/api/global/unite").WithTags("Global").RequireAuthorization();
 
         unite.MapGet("/gallery", (GlobalDataStore store) => Results.Ok(store.LoadUniteGallery()))
@@ -136,6 +152,20 @@ internal static partial class GlobalUniteGalleryEndpoints
                 return Results.Bytes(bytes, kind == "onnx" ? "application/octet-stream" : "application/json");
             })
             .WithName("GetGlobalUniteBrainFile");
+
+        // Development-only: stream a local docs/unite/behaviour_runs/<run>/policy.{onnx,json} into /global/unite/live?creature=...&run=...
+        unite.MapGet("/runs/{run}/{kind}", (string run, string kind, HttpContext http) =>
+            {
+                if (runsRoot is null || !RunName().IsMatch(run) || kind is not ("onnx" or "sidecar"))
+                    return Results.NotFound();
+                var file = kind == "onnx" ? "policy.onnx" : "policy.json";
+                if (Inside(runsRoot, Path.Combine(run, file)) is not { } full || !File.Exists(full))
+                    return Results.NotFound();
+
+                http.Response.Headers.CacheControl = "no-store";
+                return Results.File(full, kind == "onnx" ? "application/octet-stream" : "application/json");
+            })
+            .WithName("GetGlobalUniteLocalRunFile");
 
         return app;
     }

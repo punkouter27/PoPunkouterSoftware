@@ -44,6 +44,14 @@
   --po-warning-soft: #fcefd9;
   --po-danger-soft: #fbe4e5;
   --po-info-soft: #e3edfb;
+  /* solid semantic badge fills (WCAG AA/AAA contrast with white text on either theme) */
+  --po-badge-success: #146c43;
+  --po-badge-warning: #8a5a00;
+  --po-badge-danger: #b0393f;
+  --po-badge-info: #2f5aa8;
+  --po-on-badge: #ffffff;
+  --po-boot-accent-start: #5b7cd6;
+  --po-boot-accent-end: #93b4f5;
 
   /* type */
   --po-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

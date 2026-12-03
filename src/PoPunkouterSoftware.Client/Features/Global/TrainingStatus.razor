@@ -4,26 +4,64 @@
 @inject DialogService Dialogs
 
 <section class="training-monitor" aria-labelledby="training-monitor-title">
-    <h2 id="training-monitor-title">Running training</h2>
-    <p class="global-note">Local queue runs and Google Cloud training VMs. Refreshes every 15 seconds.</p>
+    <div class="training-monitor__head">
+        <div>
+            <h2 id="training-monitor-title">Google Cloud &amp; live training monitor</h2>
+            <p class="global-note">Active Google Cloud Spot VMs (with live progress.log) and local queue runs. Refreshes every 15 seconds.</p>
+        </div>
+        <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="RefreshAsync" Disabled="@_refreshing" />
+    </div>
     @if (_error is not null)
     {
         <p role="alert">@_error</p>
+    }
+    @if (_monitor?.CloudMessage is { } cloudMessage)
+    {
+        <p class="global-note" role="status">@cloudMessage</p>
     }
     @if (_monitor?.LocalMessage is { } localMessage)
     {
         <p class="global-note">@localMessage</p>
     }
-    @if (_monitor?.CloudMessage is { } cloudMessage)
-    {
-        <p class="global-note">@cloudMessage</p>
-    }
     @if (_monitor is null && _error is null)
     {
-        <p>Loading training status…</p>
+        <p>Loading Google Cloud and local training status…</p>
     }
     else if (_monitor?.Runs.Count > 0)
     {
+        var cloudRuns = _monitor.Runs.Where(r => string.Equals(r.Location, "Google Cloud", StringComparison.OrdinalIgnoreCase)).ToList();
+        @if (cloudRuns.Count > 0)
+        {
+            <div class="training-monitor__cloud-grid" aria-label="Active Google Cloud training VMs">
+                @foreach (var run in cloudRuns)
+                {
+                    <article class="training-monitor__cloud-card">
+                        <div class="training-monitor__card-head">
+                            <SeverityBadge Tone="@CloudTone(run.Status)" Text="@run.Status" />
+                            <strong>@run.Job</strong>
+                            <span class="global-mono">@run.Id</span>
+                            <span class="global-note">started @FormatTime(run.StartedUtc)@FormatElapsedSuffix(run.StartedUtc)</span>
+                            <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" Text="Details" Click="@(() => OpenProgress(run.Id))" />
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(run.Detail))
+                        {
+                            <p class="global-note training-monitor__detail">@run.Detail</p>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(run.Log))
+                        {
+                            <details class="training-monitor__log-wrap" open>
+                                <summary>Live Google Cloud log (progress.log)</summary>
+                                <pre class="training-monitor__log" tabindex="0"><code>@run.Log</code></pre>
+                            </details>
+                        }
+                        else
+                        {
+                            <p class="global-note">No progress.log uploaded yet (VM syncs to Cloud Storage every 5 minutes).</p>
+                        }
+                    </article>
+                }
+            </div>
+        }
         <div class="training-monitor__scroll">
             <table>
                 <thead><tr><th>Where</th><th>Job</th><th>Status</th><th>Started</th><th>Progress</th></tr></thead>
@@ -42,7 +80,7 @@
     }
     else if (_monitor is not null)
     {
-        <p>No tracked runs found. Other trainers started outside the queue are not monitored here.</p>
+        <p class="global-note">No active Google Cloud training VMs or tracked local queue runs right now. Colab GPU runs stream checkpoints directly to Google Drive.</p>
     }
 </section>
 
@@ -112,6 +150,25 @@
 
     private static string FormatTime(string? value) =>
         DateTimeOffset.TryParse(value, out var date) ? date.ToLocalTime().ToString("g") : "—";
+
+    private static string FormatElapsedSuffix(string? value)
+    {
+        if (!DateTimeOffset.TryParse(value, out var date))
+            return "";
+        var elapsed = DateTimeOffset.UtcNow - date;
+        if (elapsed < TimeSpan.Zero)
+            return "";
+        return elapsed.TotalHours >= 1
+            ? $" · {(int)elapsed.TotalHours} h {elapsed.Minutes} min elapsed"
+            : $" · {Math.Max(1, (int)elapsed.TotalMinutes)} min elapsed";
+    }
+
+    private static StatusTone CloudTone(string? status) => status?.ToUpperInvariant() switch
+    {
+        "RUNNING" => StatusTone.Info,
+        "PROVISIONING" or "STAGING" or "REPAIRING" => StatusTone.Warn,
+        _ => StatusTone.Muted,
+    };
 
     public async ValueTask DisposeAsync()
     {

@@ -1,7 +1,7 @@
 # Unreal humanoid standard — how a UNITE creature is shown in UE5
 
 This is the render-side half of UNITE. `RULES.md` R29–R34 refer to it. It applies to every Unreal app
-in the family, including `PoRaceUnreal`, `PoSlapUnreal`, `PoBasketball` and the `PoRobotTrain` twin.
+in the family, including `PoRaceUnreal`, `PoSlapUnreal`, `PoBasketballUnreal` and the `PoRobotTrain` twin.
 
 The contract decides what the brain sees. This file decides what the player sees. Nothing in it may feed
 back into the observation.

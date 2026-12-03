@@ -89,7 +89,7 @@ to load it rather than run it approximately.
 }
 ```
 
-`PoBasketball/shared/policies/*.json` and `PoRobotTrain/RobotControl/models/*/deploy.json`
+`PoBasketballUnreal/shared/policies/*.json` and `PoRobotTrain/RobotControl/models/*/deploy.json`
 are both almost this already; converge them rather than inventing a third shape.
 
 ---
@@ -120,6 +120,6 @@ One scheduled job, outside every repo, that:
 3. prints a table of repo → generator version → interface hash per creature.
 
 Drift is then a version mismatch on one line, not a policy that behaves oddly six weeks
-later. `PoBasketball`'s `sim/tools/sync_policies_to_unreal.py` already warns on a
+later. `PoBasketballUnreal`'s `sim/tools/sync_policies_to_unreal.py` already warns on a
 `obs_spec` hash mismatch; this generalizes that instinct across repos without syncing
 anything.

@@ -1,8 +1,18 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "mujoco==4.1.0",
+#   "numpy==2.5.5",
+#   "onnxruntime==1.32.0",
+#   "pillow>=10.0.0",
+# ]
+# ///
 """Bake the UNITE gallery for /global/unite/gallery: GIFs per creature and per brain, plus what the live player needs.
 
 For every creature in docs/unite/creatures it writes:
 
   App_Data/global/unite_gallery/<creature>.gif               turntable of the body (render_brain.py, no brain)
+  App_Data/global/unite_gallery/<creature>.mesh.gif          turntable of skin.glb from the front (Step 1 model card)
   App_Data/global/unite_gallery/runtime/<creature>.gen.js    the browser runtime emit_contract.py generates
                                                               (buildObs + the contract constants), for the live player
 
@@ -19,7 +29,7 @@ written into this public repo (UNITE R44). The live player streams them through 
 Work is keyed by hash: a brain's folder in the store never changes, so an existing GIF for a sha is
 kept; a creature's turntable is redone when its morphology hash changes.
 
-Usage:  python scripts/global/unite_gallery.py [--creature grandma] [--force]
+Usage:  python scripts/global/unite_gallery.py [--creature unitree_r1_a5] [--force]
         (build_global_data.py runs it as the `gallery` step)
 Needs:  a Python with mujoco, onnxruntime, numpy and Pillow. Set UNITE_PYTHON to one if this
         interpreter has none (e.g. a training repo's venv); without one the step says so and stops.
@@ -134,7 +144,6 @@ def main() -> int:
     old_creatures = {c["id"]: c for c in old.get("creatures", [])}
     index = json.loads((UNITE / "brains.json").read_text(encoding="utf-8"))
     envelope = json.loads((UNITE / "training-envelope.json").read_text(encoding="utf-8"))
-    term = envelope["env"]["termination"]
     brains = index.get("brains", [])
 
     creatures = []
@@ -153,6 +162,17 @@ def main() -> int:
             r = _run(py, "render_brain.py", "--creature", cid, "--gif", str(gif), "--seconds", "4", "--fps", "12",
                      "--width", "240", "--height", "180")
             print("  turntable:", (r.stdout or r.stderr).strip().splitlines()[-1:])
+
+        mesh_gif = OUT / f"{cid}.mesh.gif"
+        skin = cdir / "skin.glb"
+        if not skin.is_file():
+            mesh_gif.unlink(missing_ok=True)
+        elif a.force or not mesh_gif.is_file() or old_creatures.get(cid, {}).get("morphology16") != morph16:
+            r = _run(py, "render_brain.py", "--creature", cid, "--mesh-gif", str(mesh_gif), "--seconds", "4",
+                     "--fps", "12", "--width", "320", "--height", "240")
+            print("  mesh turntable:", (r.stdout or r.stderr).strip().splitlines()[-1:])
+        for old_still in (OUT / f"{cid}.front.png", OUT / f"{cid}.mesh.png"):  # replaced by the mesh turntable
+            old_still.unlink(missing_ok=True)
 
         runtime = OUT / "runtime" / f"{cid}.gen.js"
         runtime.parent.mkdir(parents=True, exist_ok=True)
@@ -215,6 +235,10 @@ def main() -> int:
 
         meshes = sorted(str(p.relative_to(cdir / "meshes")).replace("\\", "/") for p in (cdir / "meshes").rglob("*")
                         if p.is_file()) if (cdir / "meshes").is_dir() else []
+        sys.path.insert(0, str(TOOLS))
+        import pocontract_lib as L  # noqa: E402
+
+        cterm = L.resolve_locomotion(c, envelope)["termination"]
         creatures.append({
             "id": cid,
             "kind": c.get("kind"),
@@ -222,9 +246,11 @@ def main() -> int:
             "interface16": c["hashes"]["interface_sha256"][:16],
             "mujocoVersion": c["physics"].get("mujoco"),
             "gif": f"{cid}.gif" if gif.is_file() else None,
+            # the Step 1 model card picture: a turntable of skin.glb (bind pose = home), starting at the front
+            "meshGif": f"{cid}.mesh.gif" if mesh_gif.is_file() else None,
             "runtime": f"runtime/{cid}.gen.js" if runtime.is_file() else None,
             "controlDt": c["physics"]["control_dt"],
-            "termination": {"fallHeightFrac": term["fall_height_frac"], "fallUprightMin": term["fall_upright_min"]},
+            "termination": {"fallHeightFrac": cterm["fall_height_frac"], "fallUprightMin": cterm["fall_upright_min"]},
             "files": ["scene.xml", "creature.xml", "contract.json", *[f"meshes/{m}" for m in meshes]],
             # the rigged skinned mesh (UNITE R47) the live player draws over the physics; not a MuJoCo file
             "skin": "skin.glb" if (cdir / "skin.glb").is_file() else None,

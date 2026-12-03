@@ -1,6 +1,0 @@
-# The CPU training environment of the PoBoxUnreal task: uv run --no-project --python 3.12 --with-requirements requirements.txt
-mujoco==4.1.0
-numpy==2.5.5
-torch==2.15.0
-onnx==1.23.2
-onnxruntime==1.32.0

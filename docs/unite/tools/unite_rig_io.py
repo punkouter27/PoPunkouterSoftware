@@ -39,6 +39,11 @@ class BadInput(SystemExit):
         self.msg = msg
 
 
+# Only rigged meshes are imported (owner, 2026-12-02): auto-rigging a bare mesh is not part of UNITE.
+NOT_RIGGED = ("this mesh has no skeleton and skin weights, and only rigged meshes can be added. Rig it first "
+              "(Mixamo, AccuRig, Mesh2Motion or Blender), then upload the rigged .fbx or .glb.")
+
+
 BLENDER_DEFAULT = r"C:/Program Files/Blender Foundation/Blender 5.3/blender.exe"
 
 _FBX_TO_GLB = r'''
@@ -175,8 +180,7 @@ def read_glb(path) -> Rig:
 
     skins = gltf.get("skins", [])
     if not skins:
-        raise BadInput(f"{path}: no skin (bones + weights). unite_import needs a RIGGED mesh; auto-rigging a bare "
-                         "mesh is out of scope (rig it in Mixamo, AccuRig or Blender first)")
+        raise BadInput(f"{Path(path).name}: {NOT_RIGGED}")
     # bones = the union of every skin's joints, by node index
     bone_nodes = []
     for s in skins:
@@ -337,8 +341,7 @@ def fbx_to_glb(fbx: Path, out_glb: Path, blender: str | None = None, textures: b
         raise BadInput(f"Blender could not convert {fbx}:\n{tail}")
     arm = [ln for ln in r.stdout.splitlines() if ln.startswith("UNITE_ARMATURES")]
     if arm and arm[0].split()[1] == "0":
-        raise BadInput(f"{fbx}: no armature. unite_import needs a RIGGED mesh (skeleton + skin weights); "
-                         "auto-rigging a bare mesh is out of scope")
+        raise BadInput(f"{Path(fbx).name}: {NOT_RIGGED}")
     return Path(out_glb)
 
 

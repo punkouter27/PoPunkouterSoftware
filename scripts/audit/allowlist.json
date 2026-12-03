@@ -1,0 +1,41 @@
+{
+  "_comment": "Explicit allowlist protecting active UNITE v3 training runs, active creatures, canonical tools, dynamic web assets, and transitive NuGet security pins from automated cleanup/quarantine.",
+  "protectedPaths": [
+    "docs/unite/behaviour_runs/worm4_crawl_v1",
+    "docs/unite/behaviour_runs/worm2_fix1",
+    "scripts/global/.local/envs/robottrain",
+    "docs/unite/creatures/unitree_r1_a5",
+    "docs/unite/creatures/worm",
+    "docs/unite/creatures/worm3",
+    "docs/unite/creatures/kim",
+    "docs/unite/creatures/zombie",
+    "docs/unite/creatures/go2",
+    "docs/unite/tools/pyproject.toml",
+    "docs/unite/tools/uv.lock",
+    "docs/unite/tools/unite_colab_train.ipynb",
+    "docs/unite/brains.json",
+    "docs/unite/RULES.md",
+    "docs/unite/training-envelope.json",
+    "src/PoPunkouterSoftware.Client/wwwroot/data/apps.json",
+    "src/PoPunkouterSoftware.Client/wwwroot/fonts",
+    "src/PoPunkouterSoftware.Client/wwwroot/lib/unite",
+    "src/PoPunkouterSoftware.Api/App_Data/global/showroom",
+    "src/PoPunkouterSoftware.Api/App_Data/global/unite_gallery"
+  ],
+  "protectedGlobs": [
+    "docs/unite/tools/*.py",
+    "docs/unite/*.schema.json",
+    "src/PoPunkouterSoftware.Api/App_Data/global/*.json",
+    "src/PoPunkouterSoftware.Api/App_Data/global/reports/**/*.html"
+  ],
+  "protectedNuGetTransitivePins": [
+    "Microsoft.OpenApi",
+    "Microsoft.AspNetCore.SignalR.Common"
+  ],
+  "activeRunMaxAgeHours": 48,
+  "budgets": {
+    "maxTarballMB": 25,
+    "maxCssHexLiteralsOutsideTokens": 0,
+    "maxFrameworkWasmMB": 35
+  }
+}

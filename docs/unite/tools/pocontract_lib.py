@@ -18,7 +18,7 @@ TOOL_VERSION = "0.3.0"
 # may be incompatible with every earlier one and gets its own schema, creatures and brains. The MINOR records
 # compatible changes (same interface, same hashes) and is never written into a contract.
 CONTRACT_MAJOR = 3
-CONTRACT_MINOR = 0  # v3.0 (2026-12-02): multi-archetype sockets (humanoid, quadruped, arachnid, worm, free) + body-relative envelope
+CONTRACT_MINOR = 0  # v3.0 (2026-12-02): multi-archetype sockets (humanoid, quadruped, arachnid, worm, free) + body-relative envelope  # noqa: E501
 CONTRACT_VERSION_LABEL = f"v{CONTRACT_MAJOR}.{CONTRACT_MINOR}"
 
 UNITE = Path(__file__).resolve().parent.parent
@@ -92,6 +92,31 @@ def locomotion_profile_for(kind: str, body_mass_kg: float, body_scale_m: float) 
             "fall_upright_min": 0.3,
             "timeout_is_truncation": True,
         },
+    }
+
+
+def resolve_locomotion(contract: dict | None, env_def: dict) -> dict:
+    """Single source of truth for per-creature termination, upright scaling, and body-relative factor scaling.
+
+    Used by unite_train.py, unite_warp_env.py, unite_eval.py, check_training.py, and unite_gallery.py so CPU,
+    Warp GPU, evaluator, card validator, and browser viewer always agree.
+    """
+    ee = env_def["env"]
+    loco = (contract or {}).get("locomotion") or {}
+    profile = loco.get("profile", "upright_legged")
+    prof_def = (ee.get("profiles") or {}).get(profile) or {}
+    term = loco.get("termination") or prof_def.get("termination") or ee["termination"]
+    body_mass_kg = float(loco.get("body_mass_kg") or 29.0)
+    body_scale_m = float(loco.get("body_scale_m") or 0.7)
+    # 1.0 for humanoid-scale bodies (>= 0.5 m), scaled down to [0.15, 1.0] for small non-humanoids (worms/spiders).
+    size_scale = min(1.0, max(0.15, body_scale_m / 0.5))
+    return {
+        "profile": profile,
+        "termination": dict(term),
+        "upright_reward_scale": float(prof_def.get("upright_reward_scale", 1.0)),
+        "body_mass_kg": body_mass_kg,
+        "body_scale_m": body_scale_m,
+        "size_scale": size_scale,
     }
 
 OPT_SCALARS = [
@@ -309,7 +334,7 @@ def observation_slots(n_roles: int | None = None):
         ("velocity_commands", 3, 1.0, "heading", "vx, vy m/s and wz rad/s; ranges live in the policy sidecar"),
         ("gait_phase", 2, 1.0, "none", "[sin 2*pi*p, cos 2*pi*p]; both 0 while |command| < 0.1"),
         ("role_mask", nr, 1.0, "none", "1 where this creature has the role, 0 where padded"),
-        ("morphology_onehot", 8, 1.0, "none", "one-hot index of this creature in the family registry"),
+        ("morphology_desc", 8, 1.0, "none", "8 continuous normalized physical descriptors (replaces fixed one-hot)"),
     ]:
         slots.append({"name": name, "start": at, "size": size, "scale": scale, "frame": frame, "rule": rule})
         at += size
@@ -417,12 +442,47 @@ def build_contract(*, cid, xml_path, role_map, kind, mujoco_version, root_body=N
         "option": option_of(m),
     }
 
+    # Continuous 8-float morphology descriptors (removes the 8-creature one-hot ceiling)
+    d_tmp = mujoco.MjData(m)
+    d_tmp.qpos[:] = home
+    mujoco.mj_forward(m, d_tmp)
+    total_mass = float(np.sum(m.body_mass[1:])) if m.nbody > 1 else sum(float(b["mass"]) for b in bodies.values())
+    home_z = float(home[2]) if len(home) > 2 else 0.5
+    bpos = d_tmp.xpos[1:] if m.nbody > 1 else np.zeros((1, 3))
+    min_z = float(np.min(bpos[:, 2]))
+    leg_span = max(0.0, home_z - min_z)
+    lateral_span = float(np.max(bpos[:, 1]) - np.min(bpos[:, 1])) if len(bpos) > 1 else 0.0
+    sh_ys = [
+        float(d_tmp.xpos[bi, 1])
+        for bi in range(1, m.nbody)
+        if any(k in (mujoco.mj_id2name(m, T.mjOBJ_BODY, bi) or "").lower() for k in ("shoulder", "hip"))
+    ]
+    torso_width = (max(sh_ys) - min(sh_ys)) if len(sh_ys) >= 2 else 0.5 * lateral_span
+    mapped_count = int(sum(mask))
+    has_head = 1.0 if any(mask[i] == 1 and canonical_order[i].startswith("head_") for i in range(n_roles)) else 0.0
+    if m.nu > 0:
+        flims = np.abs(m.actuator_forcerange[:, 1])
+        mean_torque = float(np.mean(flims[flims > 0])) if np.any(flims > 0) else 50.0
+    else:
+        mean_torque = 50.0
+    morphology_desc = [
+        round(total_mass / 50.0, 5),
+        round(home_z / 1.0, 5),
+        round(leg_span / 1.0, 5),
+        round(lateral_span / 2.0, 5),
+        round(torso_width / 0.6, 5),
+        round(mapped_count / float(max(1, n_roles)), 5),
+        round(mean_torque / 100.0, 5),
+        round(has_head, 5),
+    ]
+
     roles = {
         "archetype": archetype,
         "canonical_order": canonical_order,
         "mask": mask,
         "morphology_id": morphology_id,
         "morphology_onehot_size": 8,
+        "morphology_desc": morphology_desc,
         "held_outside_brain": sorted({j["name"] for j in joints if not j["role"]}),
     }
     observation = {"n_obs": n_obs, "order": "roles", "slots": slots, "normalizer": {"kind": "none", "path": None}}
@@ -433,8 +493,6 @@ def build_contract(*, cid, xml_path, role_map, kind, mujoco_version, root_body=N
         "clip": [-5.0, 5.0],
         "soft_limit_factor": 0.9,
     }
-    total_mass = sum(float(b["mass"]) for b in bodies.values())
-    home_z = float(home[2]) if len(home) > 2 else 0.5
     body_scale = max(0.05, home_z)
     locomotion = locomotion_profile_for(kind, total_mass, body_scale)
     morphology = {

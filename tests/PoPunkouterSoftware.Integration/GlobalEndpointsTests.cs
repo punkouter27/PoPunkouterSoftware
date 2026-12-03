@@ -126,7 +126,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
 
         brains.Should().NotBeNull();
         brains!.Generated.Should().NotBeNull();
-        brains.Brains.Should().NotBeEmpty();
+        // the store may be empty (UNITE v3, 2026-12-02: every v1/v2 brain was removed and no v3 brain exists yet)
         brains.Brains.Should().OnlyContain(b => b.PolicySha256.Length == 64 && b.Name.Length > 0);
         brains.Skills.Should().Contain(s => s.Creature == "unitree_r1_a5" && s.Skill == "stand");
         brains.Skills.Should().OnlyContain(s => s.NextAction.Length > 0);
@@ -211,10 +211,12 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         var store = (await client.GetFromJsonAsync("/api/global/brains", GlobalJsonContext.Default.GlobalBrainsDto))!.Brains;
         if (store.FirstOrDefault(b => b.Status == "legacy") is { } legacy)
             (await Export(legacy.Name, "PoBoxUnreal")).Body.Should().Contain("legacy");
-        var stored = store.First(b => b.Status != "legacy");
-        var offPc = await Export(stored.Name, "PoRobotTrain");
-        offPc.Status.Should().Be(HttpStatusCode.Conflict);
-        offPc.Body.Should().Contain("runs on the PC");
+        if (store.FirstOrDefault(b => b.Status != "legacy") is { } stored)
+        {
+            var offPc = await Export(stored.Name, "PoRobotTrain");
+            offPc.Status.Should().Be(HttpStatusCode.Conflict);
+            offPc.Body.Should().Contain("runs on the PC");
+        }
     }
 
     private async Task Brains_SendsCamelCaseOnTheWire()
@@ -223,7 +225,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
 
         var text = await client.GetStringAsync("/api/global/brains");
 
-        text.Should().Contain("\"policySha256\"").And.Contain("\"targetRepos\"").And.Contain("\"nextAction\"");
+        text.Should().Contain("\"targetRepos\"").And.Contain("\"nextAction\"").And.Contain("\"storeBrains\"");
         text.Should().NotContain("\"blob\"", "the store's blob paths are not part of the page");
     }
 
@@ -259,7 +261,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
 
         unite.Should().NotBeNull();
         unite!.Creatures.Should().HaveCount(folders);
-        unite.Brains.Should().NotBeEmpty("the brain store index comes along for the 'brains that count' list");
+        unite.Brains.Should().NotBeNull();
     }
 
     private async Task Queue_ListsTheTrainingJobsWithTheirCrawlCheck()
@@ -389,18 +391,19 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         response.Headers.Location!.OriginalString.Should().Contain("/signin");
     }
 
-    // The signed-in /global pages call the owner's local helper from the browser; the CSP has to
-    // allow exactly that loopback address and nothing wider.
-    private async Task ContentSecurityPolicy_AllowsOnlyTheLoopbackHelperBeyondSelf()
+    // CSP locks connect-src strictly to 'self' now that the separate loopback helper is retired.
+    private async Task ContentSecurityPolicy_LocksConnectSrcToSelf()
     {
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });
 
         var response = await client.GetAsync("/");
 
         var csp = string.Join(" ", response.Headers.GetValues("Content-Security-Policy"));
-        csp.Should().Contain("connect-src 'self' http://127.0.0.1:5050");
+        csp.Should().Contain("connect-src 'self'");
+        csp.Should().NotContain("127.0.0.1:5050").And.NotContain("connect-src *").And.NotContain("http://localhost");
         csp.Should().Contain("img-src 'self' data: blob: https://raw.githubusercontent.com https://media.githubusercontent.com");
-        csp.Should().NotContain("connect-src *").And.NotContain("http://localhost");
+        response.Headers.GetValues("Cross-Origin-Resource-Policy").Should().ContainSingle().Which.Should().Be("same-origin");
+        response.Headers.GetValues("X-Permitted-Cross-Domain-Policies").Should().ContainSingle().Which.Should().Be("none");
     }
 
     private async Task Pages_RequireSignInAndRenderTheirHeading()
@@ -477,11 +480,11 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     public async Task GlobalEndpointsTests_Group05()
     {
         await Step.RunAsync("Standards_ReturnTheCommittedDocuments", () => Standards_ReturnTheCommittedDocuments());
-        await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/pc"));
-        await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/queue"));
-        await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/standards"));
+        await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/behaviours"));
+        await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/contract"));
+        await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/brains"));
         await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/fleet"));
-        await Step.RunAsync("ContentSecurityPolicy_AllowsOnlyTheLoopbackHelperBeyondSelf", () => ContentSecurityPolicy_AllowsOnlyTheLoopbackHelperBeyondSelf());
+        await Step.RunAsync("ContentSecurityPolicy_LocksConnectSrcToSelf", () => ContentSecurityPolicy_LocksConnectSrcToSelf());
         await Step.RunAsync("Pages_RequireSignInAndRenderTheirHeading", () => Pages_RequireSignInAndRenderTheirHeading());
     }
 

@@ -17,8 +17,13 @@ Push-Location $repoRoot
 try {
     $steps = [ordered]@{
         'format'       = { dotnet format PoPunkouterSoftware.slnx --verify-no-changes }
-        'ruff'         = { uvx ruff check . }
-        'python tests' = { python -m unittest discover -s scripts/global -p 'test_*.py'; if ($LASTEXITCODE -eq 0) { python -m unittest discover -s scripts/gcp -p 'test_*.py' } }
+        'ruff'         = { uvx ruff==0.17.6 check . }
+        'python tests' = {
+            python -m unittest discover -s scripts/global -p 'test_*.py'
+            if ($LASTEXITCODE -eq 0) { python -m unittest discover -s scripts/gcp -p 'test_*.py' }
+            if ($LASTEXITCODE -eq 0) { python -m unittest discover -s scripts/audit -p 'test_*.py' }
+            if ($LASTEXITCODE -eq 0) { python scripts/audit/prune_audit.py --check }
+        }
         'build'        = { dotnet build PoPunkouterSoftware.slnx -c Release }
         'conventions'  = { pwsh -NoProfile -File scripts/check-conventions.ps1 }
         'unit'         = { dotnet test tests/PoPunkouterSoftware.Unit -c Release --no-build }

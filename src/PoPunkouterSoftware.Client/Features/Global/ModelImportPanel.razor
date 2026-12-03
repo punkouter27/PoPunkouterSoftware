@@ -19,8 +19,13 @@
     else if (_job is null)
     {
         <p class="app-note">
-            Give UNITE a <strong>rigged</strong> mesh: a skeleton with skin weights (Mixamo, UE5 Mannequin, or any rig for a non-humanoid).
+            Give UNITE a <strong>rigged</strong> mesh: a skeleton with skin weights. Rig humanoids to the <strong>UE5 Mannequin</strong>
+            skeleton so they play Mannequin and MetaHuman animations in Unreal; give any other creature its own custom rig.
             It works out where the MuJoCo bodies, joints, masses and motors go, binds your mesh as the model's skin, checks it, and adds it to Step 1.
+        </p>
+        <p class="global-note" role="note">
+            <strong>Only rigged meshes are accepted.</strong> A plain mesh with no skeleton is turned away: rig it first (Auto-Rig Pro or
+            Unreal's Skeletal Mesh Editor for a humanoid, Blender for any other creature), then upload the rigged file. Keep textures embedded to see the model in colour.
         </p>
         <form class="behaviour-form" @onsubmit="StartAsync" @onsubmit:preventDefault novalidate>
             <div class="behaviour-field">
@@ -138,17 +143,17 @@
 
     private static readonly Choice[] Skeletons =
     [
+        new("ue5", "UE5 Mannequin (humanoid)"),
+        new("generic", "Custom rig (any other creature)"),
+        new("mixamo", "Mixamo (older humanoid files)"),
         new("auto", "Detect automatically"),
-        new("mixamo", "Mixamo"),
-        new("ue5", "UE5 Mannequin"),
-        new("generic", "Other / non-humanoid"),
     ];
 
     private ModelImportStatusDto? _status;
     private ModelImportJobDto? _job;
     private IBrowserFile? _file;
     private string _id = "";
-    private string _convention = "auto";
+    private string _convention = "ue5";
     private double? _heightM;
     private double? _massKg;
     private bool _busy;

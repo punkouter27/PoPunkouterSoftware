@@ -55,7 +55,7 @@ Authoritative rules: `PoPunkouterSoftware/docs/unite/RULES.md` (43 rules). This 
 
 | Class | Repos | What Profile C does |
 |---|---|---|
-| **C0 full** | `PoRobotTrain`, `PoBasketball`, `PoRaceUnreal`, `PoSlapUnreal` | all six parts of RULES.md §5 |
+| **C0 full** | `PoRobotTrain`, `PoBasketballUnreal`, `PoRaceUnreal`, `PoSlapUnreal` | all six parts of RULES.md §5 |
 | **C1 partial** | `PoBox`, `PoHillKing`, `PoOlympic` | Parts 1–2 only where a contract resolves for that repo's creature; otherwise record a **contract gap** and stop that repo |
 | **C2 consumer-only** | `PoFootball`, `PoSoccer`, `PoSumo` (Unity ML-Agents) | never attempt Part 2; N/A on interface, parity and portability; only the contract-driven loader if it is a small change |
 | **N/A** | every other repo | Profile C does not apply. Record one N/A row and move on |
@@ -119,6 +119,6 @@ For **C1** repos: run Parts 1–2, stop at the first missing contract, and submi
 - claims sim-to-real fidelity without `sim_real_diff`;
 - edits `PoPunkouterSoftware/docs/unite` from inside a repo — report the gap instead (R27).
 
-*Running Profile C.* Scope-gate the whole fleet first and write the C0/C1/C2/N/A column before touching a repo — that is what keeps the matrix honest and stops N/A rows from looking like failures. Then run C0 in this order: `PoRobotTrain` (hardware path), `PoBasketball` (second creature), `PoRaceUnreal` (in-engine rebuild path), `PoSlapUnreal`. One repo per pass, republish after each. After every pass, if `interface_sha256` moved, that pass is a FAIL: the whole design depends on that value never changing.
+*Running Profile C.* Scope-gate the whole fleet first and write the C0/C1/C2/N/A column before touching a repo — that is what keeps the matrix honest and stops N/A rows from looking like failures. Then run C0 in this order: `PoRobotTrain` (hardware path), `PoBasketballUnreal` (second creature), `PoRaceUnreal` (in-engine rebuild path), `PoSlapUnreal`. One repo per pass, republish after each. After every pass, if `interface_sha256` moved, that pass is a FAIL: the whole design depends on that value never changing.
 
 **Per repo:** audit before, fix, run local checks, rebase, commit only your files, push (approved, except PoRobotTrain: stays local), watch the deploy, verify live, record after. Leave a clean tree, no stashes, and nothing running that you started. For Profile C repos, "fix" means the six parts above, and "record after" means the C-rows with pasted output.

@@ -8,7 +8,7 @@
     "tool": "pocontract",
     "tool_version": "0.3.0",
     "source": "PoRaceUnreal/data/assets/go2/go2_porace.xml",
-    "written_at": "2026-12-02T15:11:33Z",
+    "written_at": "2026-12-02T16:21:49Z",
     "source_sha256": "55c57847f7ad9f042b7d0f8f460e22caa2b7e8ec6f3dada1ee86d4fa522612f7"
   },
   "physics": {
@@ -1177,6 +1177,16 @@
     ],
     "morphology_id": 1,
     "morphology_onehot_size": 8,
+    "morphology_desc": [
+      0.30413,
+      0.27,
+      0.1324,
+      0.142,
+      0.155,
+      1.0,
+      0.24,
+      0.0
+    ],
     "held_outside_brain": []
   },
   "observation": {
@@ -1248,12 +1258,12 @@
         "rule": "1 where this creature has the role, 0 where padded"
       },
       {
-        "name": "morphology_onehot",
+        "name": "morphology_desc",
         "start": 59,
         "size": 8,
         "scale": 1.0,
         "frame": "none",
-        "rule": "one-hot index of this creature in the family registry"
+        "rule": "8 continuous normalized physical descriptors (replaces fixed one-hot)"
       }
     ],
     "normalizer": {
@@ -1283,8 +1293,8 @@
   },
   "hashes": {
     "morphology_sha256": "bfdd45b8ef0983d462a859f103a484d12a53e595552bc0e130046af0631bf26b",
-    "interface_sha256": "50f0059abb582713c7ca99eb83e571dfc8c40dc09419eda948abd462e6778d5a",
+    "interface_sha256": "111b08c0e30dc933cadbc257d7e12e2e06ba5c7d87583c5e83576100bf6d5fcc",
     "physics_sha256": "a18d3fa7b7ef235dd2695de370c003874f263db5a06ed260497554a1a05f2cb3",
-    "interface_sha256_16": "50f0059abb582713"
+    "interface_sha256_16": "111b08c0e30dc933"
   }
 }

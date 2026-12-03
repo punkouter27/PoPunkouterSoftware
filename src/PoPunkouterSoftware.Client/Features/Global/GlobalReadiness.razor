@@ -5,16 +5,12 @@
 @using System.Text.Json
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
-@inject LocalHelperClient Helper
 @inject BrowserStorageService Storage
 @inject ClipboardService Clipboard
 
 
-@* GLOBAL's ship board: where every app stands, Prototype to Shipped. A stage set in
-   config/readiness.json wins; until then the board suggests one from what it can see (the
-   checklist, a live URL with green CI, captures) and says why. Edits are kept in this browser
-   first (like the old page); "Save to config" writes readiness.json on the PC through the local
-   helper, and "Push to the live site" commits and pushes it without a crawl. *@
+@* Ship board: where every app stands, Prototype to Shipped. Edits are kept in this browser and can be
+   copied as readiness.json. *@
 <GlobalPageShell Title="Ship board">
     <Header>
         <div>
@@ -38,8 +34,6 @@
     }
     else
     {
-        <LocalHelperBar OnChanged="StateHasChanged" />
-
         <h2>Closest to shipping</h2>
         <ol class="global-card rb-closest">
             @foreach (var (app, row) in _closest)
@@ -67,17 +61,7 @@
                 {
                     <SeverityBadge Tone="StatusTone.Warn" Text="unsaved changes" role="status" />
                 }
-                else if (_savedOnPc)
-                {
-                    <SeverityBadge Tone="StatusTone.Good" Text="saved on the PC" role="status" />
-                }
                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain rb-action" Click="CopyJson">Copy JSON</RadzenButton>
-                @if (Helper.IsConnected)
-                {
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain rb-action" Disabled="@_busy" Click="Save">Save to config</RadzenButton>
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain rb-action" Disabled="@(_busy || !_savedOnPc)" Click="Push"
-                                  title="@(_savedOnPc ? "Commit and push readiness.json (no crawl)" : "Save to config first")">Push to the live site</RadzenButton>
-                }
                 @if (_dirty)
                 {
                     <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain rb-action" Click="Discard">Discard my edits</RadzenButton>
@@ -177,9 +161,7 @@
     private Dictionary<string, Edit> _edits = new(StringComparer.Ordinal);
     private Dictionary<string, Edit> _baseline = new(StringComparer.Ordinal);
     private bool _loading = true;
-    private bool _busy;
     private bool _dirty;
-    private bool _savedOnPc;
     private string? _error;
     private string? _output;
     private string _filter = "all";
@@ -287,7 +269,6 @@
     {
         Recompute();
         _dirty = !Same(_edits, _baseline);
-        _savedOnPc = false;
         var local = _edits.Where(kv => !Same(kv.Value, _baseline[kv.Key]))
             .ToDictionary(kv => kv.Key, kv => ToEntry(kv.Value));
         await Storage.SetJsonAsync(StorageKey, new GlobalReadinessFileDto { Apps = local }, GlobalJsonContext.Default.GlobalReadinessFileDto);
@@ -350,60 +331,6 @@
         _output = copied
             ? "Copied readiness.json. Paste it into src/PoPunkouterSoftware.Api/App_Data/global/config/readiness.json."
             : "The clipboard is unavailable. readiness.json:\n\n" + json;
-    }
-
-    private async Task Save()
-    {
-        _busy = true;
-        _output = "Saving…";
-        try
-        {
-            var data = JsonSerializer.SerializeToElement(Export(), GlobalJsonContext.Default.GlobalReadinessFileDto);
-            var reply = await Helper.SendAsync(new LocalHelperRequest { Action = "save_config", Arg = "readiness", Data = data });
-            _output = reply.Output;
-            if (reply.Ok)
-            {
-                _baseline = Clone(_edits);
-                _dirty = false;
-                _savedOnPc = true;
-                // readiness.json changed on the PC: later /api/global reads must not reuse this session's copy.
-                Api.InvalidateGlobal();
-            }
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    private async Task Push()
-    {
-        _busy = true;
-        _output = "Pushing…";
-        StateHasChanged();
-        try
-        {
-            var reply = await Helper.SendAsync(new LocalHelperRequest { Action = "refresh", Push = true, NoCrawl = true });
-            _output = reply.Output;
-            if (reply.Job is not { Length: > 0 } job)
-                return;
-
-            for (var i = 0; i < 100; i++)
-            {
-                await Task.Delay(TimeSpan.FromSeconds(3));
-                var status = await Helper.SendAsync(new LocalHelperRequest { Action = "job_status", Job = job });
-                _output = status.Output;
-                StateHasChanged();
-                if (status.Done != false)
-                    break;
-            }
-
-            Api.InvalidateGlobal();
-        }
-        finally
-        {
-            _busy = false;
-        }
     }
 
     // ─── load ─────────────────────────────────────────────────────────────────

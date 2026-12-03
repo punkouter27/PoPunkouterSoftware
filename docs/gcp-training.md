@@ -39,7 +39,7 @@ PC's disk casing when it packs (`PoBox` and `PoHillKing` have `Training` in git,
 | Job | Device | Trainer | Writes back |
 | --- | --- | --- | --- |
 | `boxunreal_stand_cpu` | cpu | `PoPunkouterSoftware/docs/unite/tasks/poboxunreal`: `ppo.py` (CPU MuJoCo, stand skill) after `contract.py --check` (PoBoxUnreal's lock, read by path, against `docs/unite`) | `tasks/poboxunreal/runs` |
-| `bball_queue` | gpu | `PoBasketball/sim`: `uv run python -m streetball.queue --hours N` | `sim/runs`, `docs` |
+| `bball_queue` | gpu | `PoBasketballUnreal/sim`: `uv run python -m streetball.queue --hours N` | `sim/runs`, `docs` |
 | `box_queue` | gpu | `PoBox/Training`: `uv run python tools/queue_runner.py` | checkpoints, logs, models, queues |
 | `slap_queue` | gpu | `PoPunkouterSoftware/docs/unite/tasks/poslapunreal`: `overnight.py --resume --hours N` (reads `PoSlapUnreal/data`, imports `PoSlapUnreal/tools` by path; PoSlapUnreal ships as an extra repo) | `tasks/poslapunreal/runs`, `PoSlapUnreal/data/models` |
 | `hill_train` | gpu | `PoHillKing/Training`: `scripts/train.py --rung kim_r0b …` | `Training/runs` |

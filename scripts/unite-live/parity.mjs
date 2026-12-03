@@ -6,7 +6,7 @@
 // trainer-side reference docs/unite/tools/render_brain.py wrote. Exit 1 when any brain drifts more than
 // --tol degrees or falls at a different step.
 //
-//   cd scripts/unite-live && npm install && node parity.mjs [--creature grandma] [--tol 0.5] [--corners]
+//   cd scripts/unite-live && npm install && node parity.mjs [--creature unitree_r1_a5] [--tol 0.5] [--corners]
 //
 // --corners also plays one 10 s sample of each of the 10 envelope corners per brain (the live page's condition
 // presets) and prints when it fell; a sanity view next to unite_eval.py, not a certification.

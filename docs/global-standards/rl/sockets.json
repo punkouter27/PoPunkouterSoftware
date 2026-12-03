@@ -35,7 +35,7 @@
       "body_family": "29-DoF Humanoid + Ball (MuJoCo)",
       "cross_engine": false,
       "engines": ["Unreal (URLab + NNE ORT)"],
-      "repos": ["PoBasketball"],
+      "repos": ["PoBasketballUnreal"],
       "opsets": [17],
       "input_tensor": "obs [1, 125]",
       "output_tensor": "action [1, 29]",

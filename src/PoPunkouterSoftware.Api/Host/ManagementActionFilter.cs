@@ -10,13 +10,21 @@ internal sealed class ManagementActionFilter : IEndpointFilter
                 http.RequestServices.GetRequiredService<IWebHostEnvironment>()))
             return Results.Problem(detail: "Management actions are disabled in this environment.", statusCode: 403);
 
-        // Cross-site forms cannot send this header; the host does not enable CORS.
-        var origin = http.Request.Headers.Origin.ToString();
-        if (http.Request.Headers["X-Management-Request"] != "1"
-            || (!string.IsNullOrEmpty(origin) && origin != $"{http.Request.Scheme}://{http.Request.Host}"))
+        if (!IsSameOriginRequest(http.Request))
             return Results.Problem(detail: "A same-origin management request is required.", statusCode: 403);
 
         return await next(context);
+    }
+
+    /// <summary>Shared CSRF/same-origin guard: cross-site forms cannot set <c>X-Management-Request: 1</c>.</summary>
+    internal static bool IsSameOriginRequest(HttpRequest request)
+    {
+        if (request.Headers["X-Management-Request"] != "1")
+            return false;
+
+        var origin = request.Headers.Origin.ToString();
+        return string.IsNullOrEmpty(origin)
+            || string.Equals(origin, $"{request.Scheme}://{request.Host}", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary><c>FeatureFlags:EnableManagementActions</c>, on by default locally (also what /api/config reports).</summary>
@@ -33,10 +41,7 @@ internal sealed class SameOriginWriteFilter : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
-        var http = context.HttpContext;
-        var origin = http.Request.Headers.Origin.ToString();
-        if (http.Request.Headers["X-Management-Request"] != "1"
-            || (!string.IsNullOrEmpty(origin) && origin != $"{http.Request.Scheme}://{http.Request.Host}"))
+        if (!ManagementActionFilter.IsSameOriginRequest(context.HttpContext.Request))
             return Results.Problem(detail: "A same-origin request is required.", statusCode: 403);
 
         return await next(context);

@@ -4,6 +4,7 @@
 #   "mujoco==4.1.0",
 #   "numpy==2.5.5",
 #   "pyyaml==6.0.4",
+#   "pillow==13.0.0",
 # ]
 # ///
 """Import a RIGGED skinned mesh as a UNITE creature (contract v2.1): skeleton + skin weights in, a trainable
@@ -208,7 +209,8 @@ def assign_template(tree: Tree, convention: str):
                 parts[by[c.lower()]] = part
                 break
     if "pelvis" not in parts.values():
-        raise RIO.BadInput(f"{convention} rig without its pelvis bone ({TEMPLATES[convention]['pelvis']})")
+        raise RIO.BadInput(f"{convention} rig without its pelvis bone ({TEMPLATES[convention]['pelvis']}): "
+                          "pick the skeleton the file was rigged with, or Custom rig for a non-humanoid")
     root = next(b for b, p in parts.items() if p == "pelvis")
     # a bone whose skin is negligible would become a massless body: merge it (e.g. an unweighted toe)
     owner = _resolve(tree, set(parts), root)
@@ -691,8 +693,7 @@ def _quad_role(jname):
     m = re.match(r"^(FL|FR|RL|RR)_(hip|thigh|calf)_joint$", jname)
     if not m:
         return None
-    grp = {"FL": "l", "FR": "r", "RL": "lr", "RR": "rr"}[m.group(1)]
-    return L.QUAD_POSITIONAL.get((grp, m.group(2)))
+    return L.QUAD_NATIVE.get((m.group(1).lower(), m.group(2)))  # the native quadruped socket: fl/fr/rl/rr legs
 
 
 def build_model(rig: RIO.Rig, tree: Tree, parts: dict, root: int, kind: str, legs, mass_kg: float | None,
@@ -914,6 +915,27 @@ def _home_contacts(xml_text: str):
 
 # ---------------------------------------------------------------- skin
 
+TEXTURE_MAX_PX = 1024  # a 4096 px source texture made a 10-15 MB skin.glb; 1024 px keeps it ~1-3 MB
+
+
+def _cap_texture(data: bytes, mime: str) -> tuple[bytes, str]:
+    """The texture scaled down to at most TEXTURE_MAX_PX a side (JPEG unless it has real transparency)."""
+    import io
+
+    from PIL import Image
+
+    img = Image.open(io.BytesIO(data))
+    if max(img.size) <= TEXTURE_MAX_PX:
+        return data, mime
+    img.thumbnail((TEXTURE_MAX_PX, TEXTURE_MAX_PX), Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    if img.mode in ("RGBA", "LA", "P") and img.convert("RGBA").getextrema()[3][0] < 255:
+        img.save(out, "PNG", optimize=True)
+        return out.getvalue(), "image/png"
+    img.convert("RGB").save(out, "JPEG", quality=88)
+    return out.getvalue(), "image/jpeg"
+
+
 def write_skin(cid: str, rig: RIO.Rig, model: dict, keep_textures: bool, input_name: str) -> Path:
     """The input mesh, re-bound: one bone per MuJoCo body (same name, same tree), bind pose = home keyframe."""
     import build_skin as SK
@@ -969,10 +991,11 @@ def write_skin(cid: str, rig: RIO.Rig, model: dict, keep_textures: bool, input_n
         ti = mat.get("texture")
         if use_tex and ti is not None and ti < len(rig.images) and rig.images[ti]:
             if ti not in img_map:
-                raw = np.frombuffer(rig.images[ti]["data"], dtype=np.uint8).reshape(-1, 1)
+                data, mime = _cap_texture(rig.images[ti]["data"], rig.images[ti]["mime"])
+                raw = np.frombuffer(data, dtype=np.uint8).reshape(-1, 1)
                 bv = bin_.add(raw, 5121, "SCALAR")
                 view = bin_.accessors.pop(bv)["bufferView"]          # images reference views, not accessors
-                images.append({"bufferView": view, "mimeType": rig.images[ti]["mime"]})
+                images.append({"bufferView": view, "mimeType": mime})
                 textures.append({"source": len(images) - 1})
                 img_map[ti] = len(textures) - 1
             pbr["baseColorTexture"] = {"index": img_map[ti]}
@@ -1128,9 +1151,13 @@ def import_rig(path: Path, cid: str, mass_kg=None, height_m=None, convention="au
     mujoco.MjModel.from_xml_string(xml)   # compiles or raises
 
     roles = {}
+    allowed = set(L.ARCHETYPE_ROLES.get(kind, ()))
     for b in model["order"]:
         for jn, role, _a, _r in bodies[b]["joints"]:
-            roles[jn] = role if role else (_quad_role(jn) if kind == "quadruped" else None)
+            if kind == "quadruped":
+                role = role or _quad_role(jn)
+            # a role this archetype has no slot for (a quadruped's neck has no head role) stays outside the brain
+            roles[jn] = role if role in allowed else None
     roles = L.dedupe_roles(roles)
     mid = _free_morphology_id(cid, morphology_id, kind, notes)
     meta = {
@@ -1219,7 +1246,7 @@ def verify(cid: str) -> list[str]:
     import build_skin as SK
     import check_creatures as CC
 
-    errs, _m, _mapped = CC.check(cid, BC.import_spec(cid))
+    errs = list(CC.check(cid, BC.import_spec(cid))[0])  # check() -> (errors, standalone, mapped, total roles)
     errs += [f"skin: {e}" for e in SK.check(cid) if f"skin: {e}" not in errs]
     za = zero_action_rollout(cid)
     if not za["finite"]:

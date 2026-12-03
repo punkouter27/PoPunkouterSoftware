@@ -1,6 +1,9 @@
 @namespace PoPunkouterSoftware.Client
+@using Microsoft.JSInterop
 @using PoPunkouterSoftware.Shared
+@implements IAsyncDisposable
 @inject PortfolioApiClient Api
+@inject IJSRuntime Js
 
 @* Train one behaviour (slice 3): start fresh, continue the newest stopped session, or stop the running one, on
    Google Cloud or (when this app runs on the laptop) the laptop. Every read re-checks a running session on the
@@ -33,16 +36,53 @@ else if (_detail is { } d)
         @if (running is not null)
         {
             <section class="training-now" aria-label="Training now">
-                <p>
-                    <strong>Training now</strong> on @TrainingTargets.Label(running.Target) · started @GlobalFormat.Ago(running.StartedAt)
-                    (<span class="global-mono">@running.RunId</span>).
-                </p>
+                <div class="brains-row">
+                    <SeverityBadge Tone="StatusTone.Info" Text="@(_liveVm?.Status ?? "Running")" />
+                    <strong>Training now</strong>
+                    <span>on @TrainingTargets.Label(running.Target) · started @GlobalFormat.Ago(running.StartedAt)</span>
+                    <span class="global-mono">@running.RunId</span>
+                </div>
+                @if (_liveProgress is { Percent: { } pct } prog)
+                {
+                    <div class="training-live-metrics">
+                        <RadzenProgressBar Value="@pct" ShowValue="true" Unit="%" AriaLabel="@($"{running.RunId} {pct:0.#}% done")" />
+                        <p class="global-note">
+                            iter @prog.Iteration / @prog.Iterations
+                            @if (prog.EnvSteps is { } steps) { <span> · @($"{steps / 1e6:0.00}M") steps</span> }
+                            @if (prog.EpisodeSeconds is { } ep) { <span> · stays up @($"{ep:0.0} s")</span> }
+                            @if (prog.FallsPerMinute is { } falls) { <span> · @($"{falls:0.0}") falls/min</span> }
+                            @if (prog.EtaMinutes is { } eta) { <span> · ETA @(eta < 90 ? $"{eta:0} min" : $"{eta / 60:0.0} h")</span> }
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    <p class="global-note">Waiting for the first log sync (auto-refreshes every 15 s; Google Cloud logs sync every 5 min).</p>
+                }
+                @if (running.Target == TrainingTargets.Cloud)
+                {
+                    @if (_liveVm is { } vm)
+                    {
+                        <p class="global-note"><strong>Google Cloud VM:</strong> @vm.Detail</p>
+                        @if (!string.IsNullOrWhiteSpace(vm.Log))
+                        {
+                            <details class="training-cloud-log" open>
+                                <summary>Latest Google Cloud log</summary>
+                                <pre class="global-code global-output" tabindex="0"><code>@vm.Log</code></pre>
+                            </details>
+                        }
+                    }
+                    else if (!string.IsNullOrWhiteSpace(_liveCloudMessage))
+                    {
+                        <p class="global-note">@_liveCloudMessage</p>
+                    }
+                }
                 <p class="global-note">
-                    Follow it on <a href="@UniteStepper.Href(UniteStepper.StatusPath, Model, BehaviourId)">Step 4 · Training status</a>. Start, Preview and Export come back once this run stops or finishes.
+                    Follow all runs on <a href="@UniteStepper.Href(UniteStepper.StatusPath, Model, BehaviourId)">Step 4 · Training status</a>. Start, Preview and Export come back once this run stops or finishes.
                 </p>
                 <div class="behaviour-actions">
                     <RadzenButton Text="Stop (keeps a checkpoint)" ButtonStyle="ButtonStyle.Warning" Click="StopAsync" Disabled="@_busy" IsBusy="@_busy" />
-                    <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Click="LoadAsync" Disabled="@_busy" />
+                    <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Click="RefreshNowAsync" Disabled="@_busy" />
                 </div>
             </section>
         }
@@ -59,14 +99,15 @@ else if (_detail is { } d)
                         <RadzenRadioButtonList TValue="string" Name="tp-target" @bind-Value="_request.Target" Orientation="Orientation.Horizontal">
                             <Items>
                                 <RadzenRadioButtonListItem Text="Google Cloud" Value="@TrainingTargets.Cloud" />
+                                <RadzenRadioButtonListItem Text="Google Colab (GPU)" Value="@TrainingTargets.Colab" />
                                 <RadzenRadioButtonListItem Text="This laptop" Value="@TrainingTargets.Laptop" Disabled="@(!d.LaptopAvailable)" />
                             </Items>
                         </RadzenRadioButtonList>
-                        @if (!d.LaptopAvailable)
+                        @if (!d.LaptopAvailable && _request.Target == TrainingTargets.Laptop)
                         {
                             <span class="global-note">Laptop training needs this app running on the laptop (localhost).</span>
                         }
-                        else if (d.CloudMode == "unconfigured")
+                        else if (d.CloudMode == "unconfigured" && _request.Target == TrainingTargets.Cloud)
                         {
                             <span class="global-note">Google Cloud is not configured on this host.</span>
                         }
@@ -76,56 +117,112 @@ else if (_detail is { } d)
                         <div class="behaviour-field">
                             <RadzenLabel Component="tp-hours" Text="Time budget (hours)" />
                             <RadzenNumeric TValue="double" Name="tp-hours" @bind-Value="_request.Hours" Min="0.25m" Max="12m" Step="0.5" Format="0.##" class="global-num" />
-                            <span class="global-note">At the limit it stops with a checkpoint; Continue picks it up. Spot CPU ≈ $0.08/h.</span>
+                            <span class="global-note">At the limit it stops with a checkpoint; Continue picks it up. Spot CPU ≈ $0.08/h (covered by monthly GCP credits).</span>
                         </div>
                     }
                 </div>
-                @if (SpeedRows.Count > 0)
+                @if (_request.Target == TrainingTargets.Colab)
                 {
-                    <div class="training-speed" aria-label="Measured training speed">
-                        <span class="global-note">Measured speed so far (<a href="/global/speed">Training speed</a>), for this schedule's @SpeedFormat.Steps(ScheduleSteps) steps:</span>
-                        <ul>
-                            @foreach (var (label, place, target) in SpeedRows)
-                            {
-                                var hours = ScheduleSteps / place.MedianStepsPerS / 3600;
-                                <li class="@(target == _request.Target ? "is-chosen" : null)">
-                                    <strong>@label</strong>
-                                    <span class="global-note">@place.Name</span>
-                                    · @SpeedFormat.Rate(place.MedianStepsPerS)
-                                    · takes ≈ @SpeedFormat.Duration(hours)
-                                    · @(place.UsdPer10M is { } usd && usd > 0 ? $"≈ ${usd * ScheduleSteps / 1e7:0.00}" : "free")
-                                </li>
-                            }
-                        </ul>
-                        @if (_request.Target == TrainingTargets.Cloud && CloudPlace is { MedianStepsPerS: > 0 } cloud)
-                        {
-                            var need = ScheduleSteps / cloud.MedianStepsPerS / 3600;
-                            <span class="global-note">
-                                @if (_request.Hours >= need)
-                                {
-                                    <span>Your @(_request.Hours.ToString("0.##")) h budget covers the whole schedule (≈ @SpeedFormat.Duration(need)); the VM stops when training ends.</span>
-                                }
-                                else
-                                {
-                                    <span>Your @(_request.Hours.ToString("0.##")) h budget covers ≈ @SpeedFormat.Steps((long)(_request.Hours * 3600 * cloud.MedianStepsPerS)) of the @SpeedFormat.Steps(ScheduleSteps) steps; Continue picks up the rest.</span>
-                                }
-                            </span>
-                        }
+                    var colabSteps = ColabTrainingConfig.TotalSteps(_colabIters, _colabEnvs, ColabTrainingConfig.DefaultStepsPerEnv);
+                    <div class="training-colab" aria-label="Google Colab GPU configuration">
+                        <div class="behaviour-row">
+                            <div class="behaviour-field">
+                                <RadzenLabel Component="tp-colab-gpu" Text="Colab GPU runtime" />
+                                <RadzenRadioButtonList TValue="string" Name="tp-colab-gpu" Value="@_colabGpu" ValueChanged="OnColabGpuChanged" Orientation="Orientation.Horizontal">
+                                    <Items>
+                                        <RadzenRadioButtonListItem Text="L4 (24 GB · recommended)" Value="@ColabTrainingConfig.GpuL4" />
+                                        <RadzenRadioButtonListItem Text="A100 (40/80 GB · sweeps)" Value="@ColabTrainingConfig.GpuA100" />
+                                    </Items>
+                                </RadzenRadioButtonList>
+                                <span class="global-note">Uses your 2,000 monthly Colab Compute Units (90-day rollover) on MuJoCo Warp 4.1.0 with zero GCP GPU quota wait.</span>
+                            </div>
+                            <div class="behaviour-field">
+                                <RadzenLabel Component="tp-colab-iters" Text="Iterations" />
+                                <RadzenNumeric TValue="int" Name="tp-colab-iters" @bind-Value="_colabIters" Min="10m" Max="5000m" Step="25" class="global-num" />
+                            </div>
+                            <div class="behaviour-field">
+                                <RadzenLabel Component="tp-colab-envs" Text="Parallel worlds" />
+                                <RadzenNumeric TValue="int" Name="tp-colab-envs" @bind-Value="_colabEnvs" Min="256m" Max="16384m" Step="256" class="global-num" />
+                            </div>
+                        </div>
+                        <div class="behaviour-row">
+                            <div class="behaviour-field">
+                                <RadzenLabel Component="tp-colab-drive" Text="Google Drive output folder" />
+                                <RadzenTextBox Name="tp-colab-drive" @bind-Value="_colabDriveDir" class="global-search" />
+                            </div>
+                            <div class="behaviour-field">
+                                <RadzenLabel Component="tp-colab-resume" Text="Auto-resume" />
+                                <div class="brains-row">
+                                    <RadzenCheckBox TValue="bool" Name="tp-colab-resume" @bind-Value="_colabAutoResume" AriaLabel="Auto-resume from Google Drive checkpoint" />
+                                    <span class="global-note">Resume <span class="global-mono">checkpoint.pt</span> if Colab disconnects</span>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="global-note">
+                            Schedule: <strong>@SpeedFormat.Steps(colabSteps) steps</strong>
+                            (@_colabIters iters × @_colabEnvs envs × @ColabTrainingConfig.DefaultStepsPerEnv steps ·
+                            @(colabSteps >= 10_000_000 ? "meets release tier ≥ 10M" : "below release tier 10M")).
+                        </p>
+                        <div class="behaviour-actions">
+                            <a class="po-link-btn" href="@ColabTrainingConfig.NotebookUrl" target="_blank" rel="noopener noreferrer">Open in Google Colab ↗</a>
+                            <RadzenButton Text="@(_copiedColab ? "Copied Cell 1 config" : "Copy Cell 1 config")" Icon="content_copy" ButtonStyle="ButtonStyle.Secondary" Click="CopyColabConfigAsync" />
+                        </div>
+                        <pre class="global-code" tabindex="0"><code>@ColabParamSnippet</code></pre>
+                        <p class="global-note">
+                            After Google Drive syncs the finished run locally, publish it to the shared brain store:
+                            <code>@ColabTrainingConfig.BuildPublishCommand(ColabRunName)</code>
+                        </p>
                     </div>
                 }
-                <p class="global-note">
-                    The UNITE reference trainer on the R1: @TrainingSchedule.Summary, real-Earth envelope v2, then the 10-environment check.
-                </p>
-                <div class="behaviour-actions">
-                    <RadzenButton Text="Start fresh" Click="@(() => TrainAsync(continueRun: false, dry: false))" Disabled="@_busy" IsBusy="@_busy" />
-                    @if (resume is not null && resume.Target == _request.Target)
+                else
+                {
+                    @if (SpeedRows.Count > 0)
                     {
-                        <RadzenButton Text="@($"Continue {resume.RunId}")" ButtonStyle="ButtonStyle.Secondary"
-                                      Click="@(() => TrainAsync(continueRun: true, dry: false))" Disabled="@_busy" />
+                        <div class="training-speed" aria-label="Measured training speed">
+                            <span class="global-note">Measured speed so far (<a href="/global/rl?view=benchmarks">Benchmarks</a>), for this schedule's @SpeedFormat.Steps(ScheduleSteps) steps:</span>
+                            <ul>
+                                @foreach (var (label, place, target) in SpeedRows)
+                                {
+                                    var hours = ScheduleSteps / place.MedianStepsPerS / 3600;
+                                    <li class="@(target == _request.Target ? "is-chosen" : null)">
+                                        <strong>@label</strong>
+                                        <span class="global-note">@place.Name</span>
+                                        · @SpeedFormat.Rate(place.MedianStepsPerS)
+                                        · takes ≈ @SpeedFormat.Duration(hours)
+                                        · @(place.UsdPer10M is { } usd && usd > 0 ? $"≈ ${usd * ScheduleSteps / 1e7:0.00}" : "free")
+                                    </li>
+                                }
+                            </ul>
+                            @if (_request.Target == TrainingTargets.Cloud && CloudPlace is { MedianStepsPerS: > 0 } cloud)
+                            {
+                                var need = ScheduleSteps / cloud.MedianStepsPerS / 3600;
+                                <span class="global-note">
+                                    @if (_request.Hours >= need)
+                                    {
+                                        <span>Your @(_request.Hours.ToString("0.##")) h budget covers the whole schedule (≈ @SpeedFormat.Duration(need)); the VM stops when training ends.</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Your @(_request.Hours.ToString("0.##")) h budget covers ≈ @SpeedFormat.Steps((long)(_request.Hours * 3600 * cloud.MedianStepsPerS)) of the @SpeedFormat.Steps(ScheduleSteps) steps; Continue picks up the rest.</span>
+                                    }
+                                </span>
+                            }
+                        </div>
                     }
-                    <RadzenButton Text="Preview" Icon="visibility" ButtonStyle="ButtonStyle.Light"
-                                  Click="@(() => TrainAsync(continueRun: resume is not null && resume.Target == _request.Target, dry: true))" Disabled="@_busy" />
-                </div>
+                    <p class="global-note">
+                        The UNITE reference trainer on the R1: @TrainingSchedule.Summary, real-Earth envelope v2, then the 10-environment check.
+                    </p>
+                    <div class="behaviour-actions">
+                        <RadzenButton Text="Start fresh" Click="@(() => TrainAsync(continueRun: false, dry: false))" Disabled="@_busy" IsBusy="@_busy" />
+                        @if (resume is not null && resume.Target == _request.Target)
+                        {
+                            <RadzenButton Text="@($"Continue {resume.RunId}")" ButtonStyle="ButtonStyle.Secondary"
+                                          Click="@(() => TrainAsync(continueRun: true, dry: false))" Disabled="@_busy" />
+                        }
+                        <RadzenButton Text="Preview" Icon="visibility" ButtonStyle="ButtonStyle.Light"
+                                      Click="@(() => TrainAsync(continueRun: resume is not null && resume.Target == _request.Target, dry: true))" Disabled="@_busy" />
+                    </div>
+                }
             </section>
         }
 
@@ -352,7 +449,61 @@ else if (_detail is { } d)
     private string? _error;
     private string? _output;
 
+    // Google Colab (GPU) options
+    private string _colabGpu = ColabTrainingConfig.GpuL4;
+    private int _colabIters = ColabTrainingConfig.DefaultIters;
+    private int _colabEnvs = ColabTrainingConfig.DefaultNumEnvsL4;
+    private string _colabDriveDir = ColabTrainingConfig.DefaultDriveDir;
+    private bool _colabAutoResume = true;
+    private bool _copiedColab;
+
+    // Live Google Cloud / active-run progress polling while a session is running
+    private readonly CancellationTokenSource _dispose = new();
+    private Task? _livePoll;
+    private BehaviourRunProgressDto? _liveProgress;
+    private TrainingRunStatusDto? _liveVm;
+    private string? _liveCloudMessage;
+
+    private string ColabRunName => ColabTrainingConfig.DefaultRunName(BehaviourId);
+
+    private string ColabParamSnippet => ColabTrainingConfig.BuildParamCell(
+        Model ?? GlobalBrainStore.DefaultCreature,
+        _detail?.Behaviour.Skill ?? "stand",
+        ColabRunName,
+        _colabIters,
+        _colabEnvs,
+        ColabTrainingConfig.DefaultStepsPerEnv,
+        ColabTrainingConfig.DefaultCkptEvery,
+        _colabDriveDir,
+        _colabAutoResume);
+
+    private void OnColabGpuChanged(string gpu)
+    {
+        _colabGpu = gpu;
+        _colabEnvs = ColabTrainingConfig.RecommendedEnvs(gpu);
+        _copiedColab = false;
+    }
+
+    private async Task CopyColabConfigAsync()
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", ColabParamSnippet);
+            _copiedColab = true;
+        }
+        catch (Exception)
+        {
+            _copiedColab = false;
+        }
+    }
+
     protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task RefreshNowAsync()
+    {
+        await LoadAsync();
+        await RefreshLiveAsync();
+    }
 
     private async Task LoadAsync()
     {
@@ -372,6 +523,17 @@ else if (_detail is { } d)
             {
                 _speed = null;
             }
+            if (_detail?.Sessions.Any(s => s.State == SessionStates.Running) == true)
+            {
+                await RefreshLiveAsync();
+                _livePoll ??= PollLiveAsync();
+            }
+            else
+            {
+                _liveProgress = null;
+                _liveVm = null;
+                _liveCloudMessage = null;
+            }
         }
         catch (Exception ex)
         {
@@ -381,6 +543,63 @@ else if (_detail is { } d)
         {
             _loading = false;
         }
+    }
+
+    private async Task PollLiveAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_dispose.Token))
+            {
+                if (_detail?.Sessions.Any(s => s.State == SessionStates.Running) != true)
+                    continue;
+                await InvokeAsync(async () =>
+                {
+                    await RefreshLiveAsync();
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException) when (_dispose.IsCancellationRequested) { }
+    }
+
+    private async Task RefreshLiveAsync()
+    {
+        var running = _detail?.Sessions.FirstOrDefault(s => s.State == SessionStates.Running);
+        if (running is null)
+            return;
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(_dispose.Token);
+            cts.CancelAfter(TimeSpan.FromSeconds(30));
+            var progress = await Api.GetTrainingProgressAsync(cts.Token);
+            _liveProgress = progress?.Runs.FirstOrDefault(r => r.RunId == running.RunId);
+            if (running.Target == TrainingTargets.Cloud)
+            {
+                var status = await Api.GetTrainingStatusAsync(cts.Token);
+                _liveVm = status?.Runs.FirstOrDefault(r => r.Id == running.RunId)
+                    ?? status?.Runs.FirstOrDefault(r => r.Location == "Google Cloud" && r.Job == $"bhv_{BehaviourId}");
+                _liveCloudMessage = status?.CloudMessage;
+            }
+            else
+            {
+                _liveVm = null;
+                _liveCloudMessage = null;
+            }
+        }
+        catch (Exception) when (!_dispose.IsCancellationRequested)
+        {
+            // Keep last known live numbers on transient polling errors.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _dispose.Cancel();
+        if (_livePoll is not null)
+            await _livePoll;
+        _dispose.Dispose();
     }
 
     private async Task TrainAsync(bool continueRun, bool dry)

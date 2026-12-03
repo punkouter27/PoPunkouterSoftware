@@ -159,6 +159,9 @@ public sealed class TrainingServicesTests
         root.GetProperty("labels").GetProperty("po-device").GetString().Should().Be("cpu");
         root.GetProperty("labels").GetProperty("purpose").GetString().Should().Be("rl-training");
         root.GetProperty("metadata").GetProperty("items").GetRawText().Should().NotContain("install-nvidia-driver");
+        var scopes = root.GetProperty("serviceAccounts")[0].GetProperty("scopes").EnumerateArray().Select(s => s.GetString()).ToList();
+        scopes.Should().NotContain("https://www.googleapis.com/auth/cloud-platform");
+        scopes.Should().Contain("https://www.googleapis.com/auth/devstorage.read_write");
     }
 
     private static void BuildCreateInstanceJson_GpuJob_UsesTheDeepLearningImageAndDriverMetadata()
@@ -241,7 +244,7 @@ public sealed class TrainingServicesTests
         from.Should().Be("gs://demo-jobs/jobs/r1_walk_a/docs/unite/cloud_runs/r1_walk_a/latest.pt");
         var job = BehaviourTrainingPlan.CloudJob(improved, null, 2, from);
         TrainingPayloadBuilder.ExpandCommand(job.Command, "r1_walk_b", 2).Should()
-            .Contain($"gcloud storage cp --quiet {from} ../cloud_runs/r1_walk_b.from.pt")
+            .Contain($"gcloud storage cp --quiet '{from}' ../cloud_runs/r1_walk_b.from.pt")
             .And.Contain("--resume-from ../cloud_runs/r1_walk_b.from.pt").And.NotContain("--continue-from");
         BehaviourTrainingPlan.VersionCheckpoint(new BehaviourVersionDto { RunId = "r1_walk_a", Target = TrainingTargets.Laptop }, "gs://x").Should().Be("../behaviour_runs/r1_walk_a/latest.pt");
 
@@ -281,7 +284,7 @@ public sealed class TrainingServicesTests
 
         var resumed = BehaviourTrainingPlan.CloudJob(walk, uri, 3);
         var command = TrainingPayloadBuilder.ExpandCommand(resumed.Command, "r1_walk_b", 3);
-        command.Should().Contain($"gcloud storage cp --quiet {uri} ../cloud_runs/r1_walk_b.from.pt && ")
+        command.Should().Contain($"gcloud storage cp --quiet '{uri}' ../cloud_runs/r1_walk_b.from.pt && ")
             .And.Contain("--continue-from ../cloud_runs/r1_walk_b.from.pt")
             .And.Contain("--out ../cloud_runs/r1_walk_b");
 
@@ -327,6 +330,19 @@ public sealed class TrainingServicesTests
 
         BehaviourTrainingPlan.StartProblem(walk, [], cloud).Should().BeNull();
         BehaviourTrainingPlan.StartProblem(walk, [], cont).Should().Contain("no stopped Google Cloud session");
+        BehaviourTrainingPlan.StartProblem(walk, [], new BehaviourTrainRequest { Target = TrainingTargets.Colab }).Should().Contain("Colab notebook");
+        TrainingTargets.Label(TrainingTargets.Colab).Should().Be("Google Colab (GPU)");
+        ColabTrainingConfig.RecommendedEnvs(ColabTrainingConfig.GpuL4).Should().Be(4096);
+        ColabTrainingConfig.RecommendedEnvs(ColabTrainingConfig.GpuA100).Should().Be(8192);
+        ColabTrainingConfig.TotalSteps(400, 4096, 24).Should().Be(39_321_600);
+        ColabTrainingConfig.BuildParamCell("unitree_r1_a5", "walk", "r1_walk_colab")
+            .Should().Contain("CREATURE = \"unitree_r1_a5\"")
+            .And.Contain("SKILL = \"walk\"")
+            .And.Contain("AUTO_RESUME = True");
+        ColabTrainingConfig.BuildPublishCommand("r1_walk_colab").Should().Contain("brains.py publish");
+        var notebookText = File.ReadAllText(RepoFile("docs", "unite", "tools", "unite_colab_train.ipynb"));
+        using (JsonDocument.Parse(notebookText)) { }
+        notebookText.Should().Contain("mujoco==4.1.0").And.Contain("mujoco-warp==4.1.0").And.Contain("unite_train.py");
         BehaviourTrainingPlan.StartProblem(walk, [], new BehaviourTrainRequest { Target = "mars" }).Should().Contain("Unknown");
         BehaviourTrainingPlan.StartProblem(walk with { Retired = true }, [], cloud).Should().Contain("retired");
         BehaviourTrainingPlan.StartProblem(walk with { Status = BehaviourStatuses.Complete, LatestVersion = 2 }, [], cloud)
@@ -400,7 +416,12 @@ public sealed class TrainingServicesTests
         var at = new DateTimeOffset(2026, 12, 1, 1, 0, 0, TimeSpan.Zero);
         string State(BehaviourCandidateDto c, string id) => c.Checks.Single(x => x.Id == id).State;
 
-        var smoke = CandidateEvaluator.Evaluate(session, at, Fixture("policy.json"), Fixture("policy.training.json"), Fixture("eval.json"), contract)!;
+        var smokeSidecar = System.Text.Json.Nodes.JsonNode.Parse(Fixture("policy.json"))!;
+        smokeSidecar["interface_sha256"] = contract.InterfaceSha256;
+        smokeSidecar["interface_sha256_16"] = contract.InterfaceSha256[..16];
+        var smokeSidecarJson = smokeSidecar.ToJsonString();
+
+        var smoke = CandidateEvaluator.Evaluate(session, at, smokeSidecarJson, Fixture("policy.training.json"), Fixture("eval.json"), contract)!;
         smoke.PolicySha256.Should().HaveLength(64);
         smoke.Tier.Should().Be("smoke");
         smoke.Corners.Should().HaveCount(10);
@@ -411,9 +432,9 @@ public sealed class TrainingServicesTests
         smoke.Checks.Single(c => c.Id == "U9").Reason.Should().Contain("smoke is never portable");
         State(smoke, "U10").Should().Be(ContractChecks.AtComplete);
         smoke.MeetsContract.Should().BeFalse();
-        // R46: the fixture was trained under UNITE v1 (MuJoCo 4.0.0, no contract_version); the R1 contract is v2 now, so the
-        // pages mark it "retrain to play" and offer no Watch in 3D. A v2 sidecar (or one naming its major) plays.
-        (smoke.ContractMajor, smoke.CurrentContractMajor).Should().Be((1, 2));
+        // R46: the fixture was trained under UNITE v1 (MuJoCo 4.0.0, no contract_version); the R1 contract is v3 now, so the
+        // pages mark it "retrain to play" and offer no Watch in 3D. A v3 sidecar (or one naming its major) plays.
+        (smoke.ContractMajor, smoke.CurrentContractMajor).Should().Be((1, 3));
         UniteContractMajors.Problem(smoke.ContractMajor, smoke.CurrentContractMajor).Should().Be("Built for UNITE v1 — retrain to play");
         UniteContractMajors.FromSidecar(null, "4.1.0").Should().Be(2);
         UniteContractMajors.FromSidecar(2, "4.0.0").Should().Be(2);
@@ -424,7 +445,7 @@ public sealed class TrainingServicesTests
             .Checks.Single(c => c.Id == "U1").Reason.Should().Contain("(g1)");
 
         // The same run shaped like a release run: portable sidecar, 20 episodes everywhere → meets the contract.
-        var sidecar = System.Text.Json.Nodes.JsonNode.Parse(Fixture("policy.json"))!;
+        var sidecar = System.Text.Json.Nodes.JsonNode.Parse(smokeSidecarJson)!;
         sidecar["portable"] = true;
         sidecar["tier"] = "release";
         sidecar["not_portable_reasons"] = new System.Text.Json.Nodes.JsonArray();

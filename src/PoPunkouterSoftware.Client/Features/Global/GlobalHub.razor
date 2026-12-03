@@ -42,7 +42,7 @@
                      Tone="@(_summary.DirtyRepos > 0 ? StatusTone.Warn : StatusTone.Good)">
                 @Delta(_home.Now.Dirty, _home.Previous?.Dirty, badWhenUp: true)
             </KpiTile>
-            <KpiTile Href="/global/vault" Value="@GlobalFormat.Number(_summary.BrainCount)"
+            <KpiTile Href="/global/brains" Value="@GlobalFormat.Number(_summary.BrainCount)"
                      Label="@($".onnx brains on disk ({GlobalFormat.Number(_summary.ShippedBrainCount)} shipped)")">
                 @Delta(_home.Now.Brains, _home.Previous?.Brains, badWhenUp: false)
             </KpiTile>

@@ -6,8 +6,8 @@
 
 Run it FROM the app repo (it writes only under --repo, the current directory by default):
 
-    python ../PoPunkouterSoftware/docs/unite/tools/adopt_creature.py grandma --lang py
-    python ../PoPunkouterSoftware/docs/unite/tools/adopt_creature.py grandma go2 --lang js cs --out-dir src/unite
+    python ../PoPunkouterSoftware/docs/unite/tools/adopt_creature.py unitree_r1_a5 --lang py
+    python ../PoPunkouterSoftware/docs/unite/tools/adopt_creature.py unitree_r1_a5 go2 --lang js cs --out-dir src/unite
     python ../PoPunkouterSoftware/docs/unite/tools/adopt_creature.py --check          # CI: exit 1 when stale
 
 What it writes in that repo:

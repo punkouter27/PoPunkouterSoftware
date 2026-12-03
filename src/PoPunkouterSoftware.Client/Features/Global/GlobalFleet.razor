@@ -3,15 +3,12 @@
 @rendermode WasmRenderModes.Interactive
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
-@inject LocalHelperClient Helper
 @inject ClipboardService Clipboard
 @inject NavigationManager Nav
 
 
-@* GLOBAL's Fleet Health & Git Radar: every git repo's uncommitted work, sync state, latest GitHub
-   Actions run, test folders and staleness, failing and uncommitted first, plus the uncommitted file
-   lists. Disk use is on Disk and the commit feed on What changed. Rows, alerts and counts are
-   computed once per load; with the local helper connected each row gets buttons that act on this PC. *@
+@* Fleet Health & Git Radar: every git repo's uncommitted work, sync state, latest GitHub
+   Actions run, test folders and staleness, failing and uncommitted first. *@
 <GlobalPageShell Title="Fleet health">
     <Header>
         <div>
@@ -24,8 +21,6 @@
         }
     </Header>
     <ChildContent>
-
-    <LocalHelperBar OnChanged="StateHasChanged" />
 
     @if (_output is not null)
     {
@@ -87,20 +82,7 @@
                             }
                         </div>
                         <div class="global-actions fleet-row-actions">
-                            @if (Helper.IsConnected)
-                            {
-                                <FilterChip Disabled="@_busy" Click='() => Run("open_vscode", name)'>Code</FilterChip>
-                                <FilterChip Disabled="@_busy" Click='() => Run("open_folder", name)'>Folder</FilterChip>
-                                <FilterChip Disabled="@_busy" Click='() => Run("git_status", name)'>Status</FilterChip>
-                                @if (repo.Kind is "unity" or "unreal")
-                                {
-                                    <FilterChip Disabled="@_busy" Click='() => Run("open_engine", name)'>@GlobalFormat.KindLabel(repo.Kind)</FilterChip>
-                                }
-                            }
-                            else
-                            {
-                                <FilterChip Click="() => CopyOpen(name)" Title="Copies a command that opens this repo in VS Code">Copy VS Code command</FilterChip>
-                            }
+                            <FilterChip Click="() => CopyOpen(name)" Title="Copies a command that opens this repo in VS Code">Copy VS Code command</FilterChip>
                         </div>
                     </Template>
                 </RadzenDataGridColumn>
@@ -198,7 +180,6 @@
                 </RadzenDataGridColumn>
             </Columns>
         </RadzenDataGrid>
-        <p class="global-note">Recent commits across the fleet are on <a href="/global/briefing">What changed</a>; disk use is on <a href="/global/disk">Disk</a>.</p>
 
         <section aria-label="Uncommitted files">
             <h2 class="fleet-h">Uncommitted files</h2>
@@ -236,7 +217,6 @@
 
     private GlobalFleetDto? _fleet;
     private bool _loading = true;
-    private bool _busy;
     private string? _error;
     private string? _output;
     private string _search = "";
@@ -340,28 +320,13 @@
         _visible = rows.ToList();
     }
 
-    private async Task Run(string action, string repo)
-    {
-        _busy = true;
-        try
-        {
-            var reply = await Helper.SendAsync(new LocalHelperRequest { Action = action, Repo = repo });
-            _output = $"{repo}: {reply.Output}";
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
     private async Task CopyOpen(string repo)
     {
-        var path = Helper.Workspace is { Length: > 0 } root ? $"{root.TrimEnd('\\', '/')}\\{repo}" : repo;
-        var command = $"code \"{path}\"";
+        var command = $"code \"{repo}\"";
         var copied = await Clipboard.CopyAsync(command);
 
         _output = copied
-            ? $"Copied: {command}" + (Helper.Workspace is null ? "  (run it from the workspace folder)" : "")
+            ? $"Copied: {command}  (run it from the workspace folder)"
             : $"Could not copy. Run this yourself: {command}";
     }
 

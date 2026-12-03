@@ -90,17 +90,26 @@ class CatalogTest(unittest.TestCase):
 class ExcludeTest(unittest.TestCase):
     def setUp(self):
         self.cfg = json.loads(gcp_queue.JOBS_FILE.read_text(encoding="utf-8"))
-        self.job = next(j for j in self.cfg["jobs"] if j["id"] == "box_queue")
+        self.job = next(j for j in self.cfg["jobs"] if j["id"] == "unite_r1_stand_release")
 
     def test_plain_names_are_pruned_at_any_depth(self):
         patterns = gcp_queue.exclude_patterns(self.cfg, self.job)
-        self.assertIn("PoBox/Library", patterns)
-        self.assertIn("*/Library", patterns)
+        self.assertIn("PoPunkouterSoftware/src", patterns)
+        self.assertIn("*/src", patterns)
+        for heavy in (
+            "PoPunkouterSoftware/docs/unite/tasks",
+            "PoPunkouterSoftware/docs/unite/reports",
+            "PoPunkouterSoftware/docs/unite/behaviour_runs",
+            "PoPunkouterSoftware/scripts/global/.local",
+            "PoPunkouterSoftware/scripts/gcp/runs",
+            "PoPunkouterSoftware/.quarantine",
+        ):
+            self.assertIn(heavy, patterns, f"{heavy} must be excluded from cloud tarballs")
 
     def test_globs_stay_globs(self):
         patterns = gcp_queue.exclude_patterns(self.cfg, self.job)
         self.assertIn("*.mp4", patterns)
-        self.assertIn("PoBox/training/checkpoints/v4*", patterns)
+        self.assertIn("PoPunkouterSoftware/*.mp4", patterns)
 
     def test_patterns_are_deduplicated(self):
         patterns = gcp_queue.exclude_patterns(self.cfg, self.job)
@@ -151,27 +160,30 @@ class EnvFileTest(unittest.TestCase):
     def test_job_env_replaces_hours_and_quotes(self):
         cfg = json.loads(gcp_queue.JOBS_FILE.read_text(encoding="utf-8"))
         settings = gcp_queue.Settings(_args(), cfg)
-        job = settings.job("bball_queue")
-        env = gcp_queue.job_env(settings, job, 6, "bball_queue_test", self_stop=True)
-        self.assertEqual(env["COMMAND"], "uv run python -m streetball.queue --hours 6")
+        job = settings.job("unite_worm_crawl_cpu")
+        env = gcp_queue.job_env(settings, job, 4, "worm_crawl_test", self_stop=True)
+        self.assertIn("cloud_runs/worm_crawl_test/worm_crawl", env["COMMAND"])
         self.assertEqual(env["SELF_STOP"], "1")
-        self.assertEqual(env["TIMEOUT_SECONDS"], str(6 * 3600 + 30 * 60))
+        self.assertEqual(env["TIMEOUT_SECONDS"], str(4 * 3600 + 30 * 60))
         text = gcp_queue.env_file_text({"SETUP": "uv sync --group train"})
         self.assertEqual(text, "SETUP='uv sync --group train'\n")
         self.assertEqual(gcp_queue.env_file_text({"X": "it's"}), "X='it'\\''s'\n")
 
-    def test_cpu_job_uses_the_cpu_profile_and_fills_every_placeholder(self):
+    def test_cpu_job_uses_the_cpu_profile_and_least_privilege_scopes(self):
         cfg = json.loads(gcp_queue.JOBS_FILE.read_text(encoding="utf-8"))
         settings = gcp_queue.Settings(_args(zone=None), cfg)
-        job = settings.job("boxunreal_stand_cpu")
+        job = settings.job("unite_r1_stand_release")
         settings.use_device(job["device"])
         self.assertEqual(settings.device, "cpu")
         self.assertTrue(settings.machine_type.endswith("highcpu-8"))
         self.assertEqual(settings.image_project, "ubuntu-os-cloud")
-        self.assertNotIn("--metadata=install-nvidia-driver=True", gcp_queue.create_args(settings, "z", "f"))
+        args = gcp_queue.create_args(settings, "z", "f")
+        self.assertNotIn("--metadata=install-nvidia-driver=True", args)
+        self.assertNotIn("--scopes=cloud-platform", args)
+        self.assertIn("--scopes=storage-rw,compute-rw,logging-write", args)
         env = gcp_queue.job_env(settings, job, 2, "run_x", self_stop=True)
-        self.assertIn("--run cloud_run_x --minutes 120", env["COMMAND"])
-        self.assertEqual(env["SOURCE"], "PoPunkouterSoftware/docs/unite")  # the PoBoxUnreal task trains from UNITE
+        self.assertIn("cloud_runs/run_x/seed$s", env["COMMAND"])
+        self.assertEqual(env["SOURCE"], "PoPunkouterSoftware")
         self.assertEqual(settings.project, "demo-project")
 
     def test_gpu_jobs_wait_for_gpu_quota(self):
@@ -203,7 +215,7 @@ class DryRunTest(unittest.TestCase):
         gcp_queue.DRY_RUN = True
         try:
             self.assertEqual(
-                gcp_queue.main(["--project", "demo-project", "--dry-run", "run", "--job", "bball_queue"]),
+                gcp_queue.main(["--project", "demo-project", "--dry-run", "run", "--job", "unite_worm_crawl_cpu"]),
                 0,
             )
         finally:

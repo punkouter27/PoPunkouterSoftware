@@ -1,17 +1,25 @@
 namespace PoPunkouterSoftware.Shared;
 
-/// <summary>Where a behaviour trains (owner's decision D1: both).</summary>
+/// <summary>Where a behaviour trains (owner's decision D1: cloud, Colab GPU, or laptop).</summary>
 public static class TrainingTargets
 {
     /// <summary>A Google Cloud Spot CPU VM, started from Azure or localhost.</summary>
     public const string Cloud = "cloud";
 
+    /// <summary>Google Colab GPU runtime (L4 / A100 via monthly Colab Compute Units) running MuJoCo Warp.</summary>
+    public const string Colab = "colab";
+
     /// <summary>The owner's laptop, only when the app itself runs on it (localhost, Development).</summary>
     public const string Laptop = "laptop";
 
-    public static bool IsKnown(string? target) => target is Cloud or Laptop;
+    public static bool IsKnown(string? target) => target is Cloud or Colab or Laptop;
 
-    public static string Label(string? target) => target == Laptop ? "Laptop" : "Google Cloud";
+    public static string Label(string? target) => target switch
+    {
+        Laptop => "Laptop",
+        Colab => "Google Colab (GPU)",
+        _ => "Google Cloud",
+    };
 }
 
 /// <summary>The one training schedule for every behaviour (the release tier needs ≥ 10⁷ env steps, UNITE R41).</summary>

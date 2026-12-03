@@ -29,9 +29,6 @@
         cmds.push(
             { id: 'nav-diag', title: 'Go to Diagnostics (is everything working?)', icon: 'monitor_heart', category: 'Navigation', action: function () { navigate('/diag'); } }
         );
-        if (typeof window.poOpenDevWindow === 'function') {
-            cmds.push({ id: 'act-devwindow', title: 'Open developer window (live stats)', icon: 'data_object', category: 'System', action: function () { window.poOpenDevWindow(); } });
-        }
         cmds.push({ id: 'act-reload', title: 'Hard Reload Application', icon: 'refresh', category: 'System', action: function () { window.location.reload(); } });
         return cmds;
     }
@@ -59,8 +56,10 @@
                     cmds.push({ id: 'copy-' + app.id, title: 'Copy ' + app.name + ' link', icon: 'link', category: 'Apps', app: true,
                         action: function () { if (navigator.clipboard) navigator.clipboard.writeText(app.url); } });
                 }
-                cmds.push({ id: 'focus-' + app.id, title: 'Show ' + app.name + ' uptime', icon: 'my_location', category: 'Apps', app: true,
-                    action: function () { navigate('/azure?focus=' + encodeURIComponent(app.name)); } });
+                if (isSignedIn()) {
+                    cmds.push({ id: 'focus-' + app.id, title: 'Show ' + app.name + ' uptime', icon: 'my_location', category: 'Apps', app: true,
+                        action: function () { navigate('/azure?focus=' + encodeURIComponent(app.name)); } });
+                }
                 // Repo and Actions straight from the catalog's githubRepo — Details rows,
                 // always listed (details are fixed to Full since 2026-11-17). No Azure portal row:
                 // a portal deep link carries the subscription id, which every anonymous

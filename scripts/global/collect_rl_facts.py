@@ -15,7 +15,7 @@ from station_common import WORKSPACE as ROOT
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 REPOS = [
-    "PoBasketball",
+    "PoBasketballUnreal",
     "PoBox",
     "PoFootball",
     "PoHillKing",

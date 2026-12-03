@@ -128,11 +128,11 @@ public static class TrainingPayloadBuilder
             export WARP_CACHE_PATH="/opt/po/cache/warp"
             export PYTHONUNBUFFERED=1
 
-            WORKDIR="/opt/po/jobs/{{runId}}"
+            WORKDIR="/opt/po/jobs/"{{ShellQuote(runId)}}
             mkdir -p "$WORKDIR" "$WARP_CACHE_PATH"
             PROGRESS="$WORKDIR/progress.log"
             LOG="$WORKDIR/train.log"
-            BUCKET_URI="{{bucketUri}}"
+            BUCKET_URI={{ShellQuote(bucketUri)}}
             START_EPOCH=$(date +%s)
             STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
             md() { curl -sf -H 'Metadata-Flavor: Google' "http://metadata.google.internal/computeMetadata/v1/instance/$1"; }
@@ -189,8 +189,9 @@ public static class TrainingPayloadBuilder
 
             apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
               libegl1 libgl1 libglib2.0-0 libegl1-mesa-dev libgles2-mesa-dev git curl rsync >/dev/null 2>&1
+            UV_VERSION="0.9.5"
             if ! command -v uv >/dev/null 2>&1; then
-              curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1
+              curl --proto '=https' --tlsv1.2 -LsSf "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-installer.sh" | sh >/dev/null 2>&1
               export PATH="$HOME/.local/bin:$PATH"
             fi
             command -v uv >/dev/null 2>&1 || finish 92 "uv install failed"
@@ -206,7 +207,7 @@ public static class TrainingPayloadBuilder
             ( while :; do sleep 300; sync_once; done ) &
             SYNC_PID=$!
 
-            cd "$WORKDIR/{{repo}}/{{cwd}}" || finish 90 "cwd {{cwd}} missing"
+            cd "$WORKDIR/{{repo}}/"{{ShellQuote(cwd)}} || finish 90 "cwd missing"
 
             if [ -n {{ShellQuote(setup)}} ]; then
               log "Running setup"
@@ -309,8 +310,13 @@ public static class TrainingPayloadBuilder
                 new JsonObject
                 {
                     ["email"] = "default",
-                    // cloud-platform: the VM writes to the bucket and deletes itself when the run ends.
-                    ["scopes"] = new JsonArray { "https://www.googleapis.com/auth/cloud-platform" },
+                    // Least-privilege OAuth scopes: bucket artifacts, self-delete VM, and logs (never broad cloud-platform).
+                    ["scopes"] = new JsonArray
+                    {
+                        "https://www.googleapis.com/auth/devstorage.read_write",
+                        "https://www.googleapis.com/auth/compute",
+                        "https://www.googleapis.com/auth/logging.write",
+                    },
                 },
             },
             ["metadata"] = new JsonObject { ["items"] = metadata },

@@ -1,4 +1,3 @@
-@inject IHostEnvironment Env
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -61,11 +60,6 @@
        by the browser and the loading splash would never be dismissed. Any new host-page
        script goes in a file under wwwroot/js for the same reason. *@
     <script src="js/app-boot.js"></script>
-    @if (!Env.IsProduction())
-    {
-        @* Collects live stats for the developer window (/po-dev.html), opened from Ctrl+K. *@
-        <script src="js/po-devwindow.js"></script>
-    }
     <script src="js/helpers.js"></script>
     <script src="js/command-palette.js"></script>
     <script src="js/visit.js" defer></script>

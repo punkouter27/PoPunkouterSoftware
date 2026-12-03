@@ -57,11 +57,11 @@ QUICK = [
         "source": "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/overnight.py docstring (--resume, --hours); queue in its runs/",
     },
     {
-        "repo": "PoBasketball", "kind": "slice", "time": "2 h slice", "dir": r"PoBasketball\sim",
+        "repo": "PoBasketballUnreal", "kind": "slice", "time": "2 h slice", "dir": r"PoBasketballUnreal\sim",
         "what": "Streetball curriculum queue, 2 h (moving dribble L3a)",
         "why": "#1 urgent item (urgency 90). 26k steps/s ≈ 190M env-steps in 2 h; the queue picks up at the next level.",
         "cmd": r"uv run python -m streetball.queue --hours 2",
-        "source": "PoBasketball/sim/streetball/queue.py:5",
+        "source": "PoBasketballUnreal/sim/streetball/queue.py:5",
     },
     {
         "repo": "PoHillKing", "kind": "slice", "time": "≤ 2 h slice", "dir": r"PoHillKing\Training",
@@ -107,7 +107,7 @@ TRANSFER = [
     },
     {
         "ease": 2, "title": "PartyMimic G1 tracker → any 29-DoF G1 game",
-        "from": "PartyMimic checkpoints/g1_mlp.pt (MIT code)", "to": "PoHillKing / PoRaceUnreal / PoBasketball G1-family bodies",
+        "from": "PartyMimic checkpoints/g1_mlp.pt (MIT code)", "to": "PoHillKing / PoRaceUnreal / PoBasketballUnreal G1-family bodies",
         "match": {"body": "yes", "physics": "yes", "senses": "no", "file": "export"},
         "evidence": "Same robot (Unitree G1, 29 joints) on MuJoCo; but the tracker needs a reference motion as input, not game commands.",
         "how": "Use it for motion quality: track mocap clips to get natural poses, then distill into the game's own controller. Checkpoint licence follows its datasets (some non-commercial).",

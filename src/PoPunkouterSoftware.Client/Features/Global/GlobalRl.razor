@@ -99,8 +99,8 @@
                     }
                 </ol>
                 <p class="global-note">
-                    @(_rl.TrainNext.Count > 5 ? $"Top 5 of {_rl.TrainNext.Count}. " : "")Start a job from
-                    <a href="/global/queue">Run → Training queue</a>; the priority map is in the <a href="@Href("full")">full report</a>.
+                    @(_rl.TrainNext.Count > 5 ? $"Top 5 of {_rl.TrainNext.Count}. " : "")Start training from
+                    <a href="@UniteStepper.ModelPath">Step 1 · Pick model</a>; the priority map is in the <a href="@Href("full")">full report</a>.
                 </p>
             }
         </section>
@@ -118,8 +118,8 @@
                     <Template Context="repo">
                         @if (repo.VaultBrains > 0)
                         {
-                            <a href="@($"/global/vault?repo={Uri.EscapeDataString(repo.Name)}")"
-                               aria-label="@($"{repo.VaultBrains} brains of {repo.Name} in the vault")">@repo.VaultBrains</a>
+                            <a href="/global/brains"
+                               aria-label="@($"{repo.VaultBrains} brains of {repo.Name}")">@repo.VaultBrains</a>
                         }
                         else
                         {
@@ -155,13 +155,13 @@
             </Columns>
         </RadzenDataGrid>
         <p class="global-note">
-            Brains = shipped policies, as the <a href="/global/vault">Brain vault</a> counts them; a number opens that repo's brains there.
+            Brains = shipped policies in the <a href="/global/brains">Brain store</a>.
             UNITE is the status of the newest one. Speeds and hardware are under <a href="@Href("benchmarks")">Benchmarks</a>.
         </p>
 
         <section class="global-kpis" aria-label="RL totals">
-            <KpiTile Value="@(GlobalFormat.Number(_rl.Repos.Sum(r => r.VaultBrains)))" Label="shipped policies" Href="/global/vault" title="@ShippedRule" />
-            <KpiTile Value="@(GlobalFormat.Number(TrainNow))" Label="behaviours to train now" Href="/global/queue"
+            <KpiTile Value="@(GlobalFormat.Number(_rl.Repos.Sum(r => r.VaultBrains)))" Label="shipped policies" Href="/global/brains" title="@ShippedRule" />
+            <KpiTile Value="@(GlobalFormat.Number(TrainNow))" Label="behaviours to train now" Href="@UniteStepper.Href(UniteStepper.BehaviourPath, GlobalBrainStore.DefaultCreature, null)"
                      title="Importance 7/10 or more and quality under 55%" />
             <KpiTile Value="@(GlobalFormat.Number(_rl.Updated7d))" Label="brain files updated in 7 days" Href="@Href("history")" />
             <KpiTile Value="@(GlobalFormat.Number(_rl.EstHours))" Label="estimated training hours" Href="@Href("history")" />
@@ -220,9 +220,7 @@
         var key = match.Success ? match.Groups[1].Value : "summary";
         if (key == "runs")
         {
-            // Training reports moved to Brains → Training reports.
-            var report = System.Text.RegularExpressions.Regex.Match(query, @"[?&]report=([a-z0-9-]+)");
-            Nav.NavigateTo(report.Success ? $"/global/reports?report={report.Groups[1].Value}" : "/global/reports", replace: true);
+            Nav.NavigateTo("/global/results", replace: true);
             return false;
         }
 

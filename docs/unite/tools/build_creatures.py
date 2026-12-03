@@ -49,7 +49,7 @@ import pocontract_lib as L  # noqa: E402
 ROOT = L.UNITE.parents[2]  # _CODEMATT (UNITE = PoPunkouterSoftware/docs/unite)
 RACE = ROOT / "PoRaceUnreal" / "data" / "assets"  # PoRaceUnreal's runtime models (its trainer: tasks/poraceunreal)
 MJCF = ROOT / "PoRobotTrain" / "mjcf"
-BB = ROOT / "PoBasketball" / "sim" / "assets"
+BB = ROOT / "PoBasketballUnreal" / "sim" / "assets"
 PAGE = ROOT / "creatures.html"  # the cross-app comparison page, generated from every contract.json
 
 # id -> source, kind, meshdir override, root body, hardware flag
@@ -91,36 +91,6 @@ REGISTRY = {
         label="PoRaceUnreal/data/assets/go2/go2_porace.xml",
         notes="Unitree Go2 quadruped using the native UNITE v3 quadruped archetype socket (12 DoF, 67 obs / 12 act).",
     ),
-    "matthew": dict(
-        source=RACE / "matt" / "matt_porace.xml", kind="humanoid", root_body="pelvis",
-        label="PoRaceUnreal/data/assets/matt/matt_porace.xml",
-        notes="The Matt human racer (G1 joint layout). Source is a full scene; the floor, light, option and "
-              "keyframe are split out into scene.xml.",
-    ),
-    "grandma": dict(
-        source=BB / "grandma_unite.xml", kind="humanoid", root_body="pelvis",
-        label="PoBasketball/sim/assets/grandma_unite.xml",
-        notes="Derived from PoRaceUnreal/data/assets/grandma/grandma_porace.xml by PoBasketball's "
-              "sim/tools/build_grandma_unite.py (2026-11-30): level soles, a balanced home pose (CoM 5.3 cm "
-              "ahead of the ankles, was 13.5) and ankle kp 50 -> 100, so ankle authority is 3.8x the static "
-              "need (was 0.8x: no brain could stand her). PoRaceUnreal's own file and legacy brains are untouched.",
-    ),
-    "g1": dict(
-        source=RACE / "g1" / "g1_porace.xml", kind="humanoid", root_body="pelvis",
-        label="PoRaceUnreal/data/assets/g1/g1_porace.xml",
-        notes="KNOWN DEFECT: only 2 of 13 geoms collide (left_foot, right_foot, both thin meshes), so "
-              "the creature sinks through the floor within ~6 s of falling (pelvis z +0.43 -> -0.74). "
-              "It is usable for kinematic/render work but not for physics training until collision "
-              "geoms are added to the body links.",
-    ),
-    "streetball_humanoid": dict(
-        source=BB / "humanoid.xml", scene_source=BB / "scene.xml",
-        kind="humanoid", root_body="pelvis", angle_from="degree",
-        label="PoBasketball/sim/assets/humanoid.xml",
-        notes="The basketball mannequin. Source uses compiler angle=degree; every angle is converted to "
-              "radians here so one unit system holds across the family (a host's <compiler> wins over an "
-              "included file's, so mixed units would silently corrupt the model).",
-    ),
     "worm": dict(
         source=L.UNITE / "sources" / "worm.xml",
         kind="worm", root_body="seg0",
@@ -129,9 +99,31 @@ REGISTRY = {
               "worm archetype socket (67 obs / 12 act), trained with the limbless_crawler profile (no fall-height "
               "termination, body-relative payload scaling).",
     ),
+    "worm3": dict(
+        source=L.UNITE / "sources" / "worm3.xml", morphology_id=7,
+        kind="worm", root_body="seg0",
+        label="PoPunkouterSoftware/docs/unite/sources/worm3.xml",
+        notes="Minimal 3-segment worm (4 pitch/yaw DoF, ~0.36 kg) for fast UNITE v3 end-to-end training, ONNX "
+              "export, and 3D viewer verification.",
+    ),
+    "worm2": dict(
+        source=L.UNITE / "sources" / "worm2.xml", morphology_id=9,
+        kind="worm", root_body="seg0",
+        label="PoPunkouterSoftware/docs/unite/sources/worm2.xml",
+        notes="Simplest worm: 2 segments, 2 pitch/yaw DoF (~0.24 kg). Used to compare every UNITE training method "
+              "(laptop CPU/GPU, pipeline, queue, cloud) on the same tiny body.",
+    ),
+    "worm4": dict(
+        source=L.UNITE / "sources" / "worm4.xml", morphology_id=8,
+        kind="worm", root_body="seg0",
+        label="PoPunkouterSoftware/docs/unite/sources/worm4.xml",
+        notes="4-segment worm (6 pitch/yaw DoF, ~0.48 kg) between worm3 and worm; the start-to-finish UNITE v3 "
+              "example: source MJCF -> creature package -> crawl brain -> portable -> brain store.",
+    ),
 }
 
-# The hand-registered creatures above keep their morphology_id = their index in this sorted set, forever: an imported
+# The hand-registered creatures above keep their morphology_id = their index in this sorted set, forever (worm2/3/4 pin
+# theirs explicitly, since a new id sorting before them would otherwise shift them): an imported
 # creature must never shift them (that would change every existing contract and brain).
 BUILTIN = frozenset(REGISTRY)
 

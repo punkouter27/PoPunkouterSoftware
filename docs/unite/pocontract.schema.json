@@ -87,7 +87,7 @@
         "geoms": { "type": "array", "items": { "type": "object" } },
         "bone_map": {
           "type": "object",
-          "description": "Role or joint -> engine skeleton bone(s), with a rule for rigid/slerp/blend. Copied from PoBasketball humanoid_spec.json body_bone_map; lets one retargeter drive UE, Unity and the browser.",
+          "description": "Role or joint -> engine skeleton bone(s), with a rule for rigid/slerp/blend. Copied from PoBasketballUnreal humanoid_spec.json body_bone_map; lets one retargeter drive UE, Unity and the browser.",
           "additionalProperties": { "type": "object" }
         },
         "frame": {
@@ -106,8 +106,15 @@
         "archetype": { "type": "string", "enum": ["humanoid", "quadruped", "arachnid", "worm", "free"] },
         "canonical_order": { "type": "array", "items": { "type": "string" } },
         "mask": { "type": "array", "items": { "type": "integer", "enum": [0, 1] }, "description": "1 = this creature has the role, 0 = padded" },
-        "morphology_id": { "type": "integer", "description": "One-hot index fed to the policy so it can condition on the body it drives" },
+        "morphology_id": { "type": "integer", "description": "Legacy registry index (kept for provenance)" },
         "morphology_onehot_size": { "type": "integer" },
+        "morphology_desc": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 8,
+          "maxItems": 8,
+          "description": "8 continuous normalized physical descriptors fed to the policy (supports unlimited creatures)"
+        },
         "held_outside_brain": {
           "type": "array",
           "items": { "type": "string" },

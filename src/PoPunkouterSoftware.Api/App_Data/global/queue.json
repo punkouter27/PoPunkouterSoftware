@@ -1,10 +1,10 @@
 {
- "generated": "2026-12-02T12:02:00+00:00",
+ "generated": "2026-12-02T22:14:26+00:00",
  "jobs": [
   {
    "id": "r1_stand_pipeline",
    "repo": "PoPunkouterSoftware",
-   "label": "R1 stand until portable (UNITE pipeline: train in chunks, 10 corners, publish, PoBoxUnreal accepts)",
+   "label": "R1 stand until portable (UNITE v3 pipeline: train in chunks, 10 corners, publish, PoBoxUnreal accepts)",
    "behavior_id": "boxunreal_r1_stand",
    "cwd": "PoPunkouterSoftware",
    "command": "python scripts/global/unite_pipeline.py run r1_stand --max-iters 4000",
@@ -20,290 +20,10 @@
    "source_line": 1,
    "after": "python scripts/global/unite_pipeline.py status   (then /global/brains)",
    "unite": true,
-   "missing": [
-    "PoPunkouterSoftware/scripts/global/.local/envs/robottrain/Scripts/python.exe"
-   ]
-  },
-  {
-   "id": "slap_v5_resume",
-   "repo": "PoSlapUnreal",
-   "label": "Resume v5 retrain queue (Mom/Tong L1-L4 + G1 get-up)",
-   "behavior_id": "slap_mom_tong_g1",
-   "cwd": "PoPunkouterSoftware/docs/unite/tasks/poslapunreal",
-   "command": ".venv/Scripts/python.exe overnight.py --resume --hours {hours} --queue retrain_v5_queue.json",
-   "self_limiting": true,
-   "device": "gpu",
-   "default_hours": 6,
-   "requires": [
-    "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/.venv/Scripts/python.exe",
-    "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/runs/retrain_v5_queue.json"
-   ],
-   "close_editor": true,
-   "source": "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/overnight.py",
-   "source_line": 23,
-   "after": ".venv/Scripts/python.exe eval_candidates.py <queue run>  (see eval_candidates.py docstring)",
-   "unite": false,
-   "missing": [
-    "PoPunkouterSoftware/docs/unite/tasks/poslapunreal/.venv/Scripts/python.exe"
-   ]
-  },
-  {
-   "id": "bball_queue",
-   "repo": "PoBasketball",
-   "label": "Streetball curriculum queue (picks up at the next level)",
-   "behavior_id": "bball_move_shoot",
-   "cwd": "PoBasketball/sim",
-   "command": "uv run python -m streetball.queue --hours {hours}",
-   "self_limiting": true,
-   "device": "gpu",
-   "default_hours": 6,
-   "requires": [
-    "PoBasketball/sim/.venv",
-    "PoBasketball/sim/streetball/queue.py"
-   ],
-   "close_editor": true,
-   "source": "PoBasketball/sim/streetball/queue.py",
-   "source_line": 5,
-   "after": "uv run python -m streetball.evaluate --level <level> --ckpt runs/<run>/model.pt",
-   "unite": false,
-   "missing": []
-  },
-  {
-   "id": "box_queue",
-   "repo": "PoBox",
-   "label": "PoBox queue runner (works through training/logs/queue.json)",
-   "behavior_id": "box_short_reach",
-   "cwd": "PoBox/training",
-   "command": "uv run python tools/queue_runner.py",
-   "self_limiting": false,
-   "stop_file": "PoBox/training/logs/queue.hold",
-   "device": "gpu",
-   "default_hours": 6,
-   "requires": [
-    "PoBox/.venv",
-    "PoBox/training/tools/queue_runner.py",
-    "PoBox/training/logs/queue.json"
-   ],
-   "close_editor": true,
-   "source": "PoBox/AGENTS.md",
-   "source_line": 254,
-   "after": "uv run python tools/exam_v2.py --only <boxer>",
-   "unite": false,
-   "missing": []
-  },
-  {
-   "id": "hill_queue",
-   "repo": "PoHillKing",
-   "label": "Hill queue (kim / trump / grandpa bodies)",
-   "behavior_id": "",
-   "cwd": "PoHillKing/Training",
-   "command": ".venv/Scripts/python.exe scripts/queue_hill.py",
-   "self_limiting": false,
-   "device": "gpu",
-   "default_hours": 4,
-   "requires": [
-    "PoHillKing/Training/.venv",
-    "PoHillKing/Training/scripts/queue_hill.py"
-   ],
-   "close_editor": true,
-   "source": "PoHillKing/AGENTS.md",
-   "source_line": 220,
-   "after": "uv run python scripts/eval.py --rung r4league --ckpt <ckpt> --opponent <opp> --seeds 3 --num-envs 256",
-   "unite": false,
-   "missing": []
-  },
-  {
-   "id": "olympic_queue",
-   "repo": "PoOlympic",
-   "label": "Olympic train_queue.ps1 (runs Training/runs/queue.txt)",
-   "behavior_id": "",
-   "cwd": "PoOlympic/Training",
-   "command": "powershell -NoProfile -ExecutionPolicy Bypass -File tools\\train_queue.ps1",
-   "self_limiting": false,
-   "stop_file": "PoOlympic/Training/runs/queue.stop",
-   "device": "gpu",
-   "default_hours": 6,
-   "requires": [
-    "PoOlympic/Training/.venv",
-    "PoOlympic/Training/tools/train_queue.ps1",
-    "PoOlympic/Training/runs/queue.txt"
-   ],
-   "close_editor": true,
-   "source": "PoOlympic/AGENTS.md",
-   "source_line": 275,
-   "after": "uv run python tools/watch_gate.py <run_dir> <prefix> --gates S,2 --its 200,400,600",
-   "unite": false,
-   "missing": []
-  },
-  {
-   "id": "robot_level0",
-   "repo": "PoRobotTrain",
-   "label": "Level 0 upper-body train (~20 min) + validate",
-   "behavior_id": "",
-   "cwd": "PoRobotTrain",
-   "command": ".venv\\Scripts\\python.exe -u RobotControl\\training\\train_level0.py --iters 1500 --num-envs 512",
-   "self_limiting": true,
-   "device": "gpu",
-   "default_hours": 1,
-   "requires": [
-    "PoRobotTrain/.venv",
-    "PoRobotTrain/RobotControl/training/train_level0.py"
-   ],
-   "close_editor": true,
-   "source": "PoRobotTrain/README.md",
-   "source_line": 41,
-   "after": ".venv\\Scripts\\python.exe RobotControl\\training\\validate_level0.py",
-   "unite": false,
-   "missing": []
-  },
-  {
-   "id": "race_resume_r1",
-   "repo": "PoRaceUnreal",
-   "label": "Brax joystick resume (Docker porace-trainer) \u2014 edit logdir per run",
-   "behavior_id": "race_grandma_g1",
-   "cwd": "PoPunkouterSoftware/docs/unite/tasks/poraceunreal",
-   "command": "powershell -File run.ps1 -Gpu train.py --env joystick --num_envs 4096 --logdir runs/r1 --restore runs/r1/checkpoints",
-   "self_limiting": false,
-   "device": "gpu",
-   "default_hours": 2,
-   "requires": [
-    "PoPunkouterSoftware/docs/unite/tasks/poraceunreal/run.ps1"
-   ],
-   "close_editor": true,
-   "source": "PoPunkouterSoftware/docs/unite/tasks/poraceunreal/run.ps1",
-   "source_line": 2,
-   "after": "powershell -File run.ps1 eval.py --rung r1 --params runs/r1/params.pkl",
-   "unite": false,
-   "missing": []
-  },
-  {
-   "id": "football_unattended",
-   "repo": "PoFootball",
-   "label": "Football Base31 unattended (CPU \u2014 can run beside a GPU job)",
-   "behavior_id": "",
-   "cwd": "PoFootball",
-   "command": "$env:CUDA_VISIBLE_DEVICES='-1'; .venv\\Scripts\\python.exe Tools\\run_unattended.py --run football_base31 --config Training\\FootballBase31.yaml --hours {hours} --resume --stall-after 1500000",
-   "self_limiting": true,
-   "device": "cpu",
-   "default_hours": 8,
-   "requires": [
-    "PoFootball/.venv",
-    "PoFootball/Builds/FootballEnv"
-   ],
-   "close_editor": true,
-   "source": "PoFootball/Tools/run_unattended.py",
-   "source_line": 4,
-   "after": ".venv\\Scripts\\python.exe Tools\\checkpoint_realism.py --run football_base31 --last 4",
-   "unite": false,
-   "missing": []
-  },
-  {
-   "id": "soccer_loop",
-   "repo": "PoSoccer",
-   "label": "Soccer train-loop (MATT, KIM, NICK profiles)",
-   "behavior_id": "",
-   "cwd": "PoSoccer",
-   "command": "pwsh -ExecutionPolicy Bypass -File scripts\\train-loop.ps1 -Hours {hours} -Profiles MATT,KIM,NICK -AdoptTag p39bot -BaselineTag p38",
-   "self_limiting": true,
-   "device": "cpu",
-   "default_hours": 8,
-   "requires": [
-    "PoSoccer/.venv",
-    "PoSoccer/Builds/PoSoccer/PoSoccer.exe"
-   ],
-   "close_editor": true,
-   "source": "PoSoccer/scripts/train-loop.ps1",
-   "source_line": 3,
-   "after": ".\\scripts\\evaluate.ps1 -RunId <run> -Episodes 350",
-   "unite": false,
-   "missing": []
-  },
-  {
-   "id": "sumo_extended",
-   "repo": "PoSumo",
-   "label": "Sumo extended campaign (Run-Extended8h.ps1)",
-   "behavior_id": "",
-   "cwd": "PoSumo",
-   "command": "pwsh -ExecutionPolicy Bypass -File Training\\Run-Extended8h.ps1 -TotalHours {hours}",
-   "self_limiting": true,
-   "device": "cpu",
-   "default_hours": 8,
-   "requires": [
-    "PoSumo/Training/venv",
-    "PoSumo/Builds/MattEnv"
-   ],
-   "close_editor": true,
-   "source": "PoSumo/docs/20261110/unique01.md",
-   "source_line": 77,
-   "after": "Check the ELO curve in TensorBoard (AGENTS.md 4.x)",
-   "unite": false,
-   "missing": []
-  },
-  {
-   "id": "boxunreal_stand_release",
-   "label": "R1 stand (balance), UNITE release run: 2 h on the GPU, easy-to-hard curriculum, resumes",
-   "repo": "PoBoxUnreal",
-   "behavior_id": "boxunreal_r1_stand",
-   "cwd": "PoPunkouterSoftware/docs/unite/tasks/poboxunreal",
-   "self_limiting": true,
-   "device": "gpu",
-   "requires": [
-    "PoPunkouterSoftware/docs/unite/tasks/poboxunreal/gpu_ppo.py",
-    "PoPunkouterSoftware/docs/unite/tasks/poboxunreal/requirements-gpu.txt",
-    "PoBoxUnreal/contracts.lock.json",
-    "PoPunkouterSoftware/docs/unite/creatures/unitree_r1_a5/contract.json"
-   ],
-   "close_editor": true,
-   "source": "PoBoxUnreal/docs/ROADMAP.md",
-   "unite": true,
-   "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python gpu_ppo.py --run stand_r1_release --worlds 1024 --lr 5e-4 --minutes 120 --curriculum-minutes 40 --allow-long --resume",
-   "default_hours": 2.2,
-   "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python export.py --run stand_r1_release",
-   "missing": []
-  },
-  {
-   "id": "boxunreal_stand_check",
-   "label": "R1 stand (balance), 10-minute UNITE check run + export + report",
-   "repo": "PoBoxUnreal",
-   "behavior_id": "boxunreal_r1_stand",
-   "cwd": "PoPunkouterSoftware/docs/unite/tasks/poboxunreal",
-   "self_limiting": true,
-   "device": "gpu",
-   "requires": [
-    "PoPunkouterSoftware/docs/unite/tasks/poboxunreal/gpu_ppo.py",
-    "PoPunkouterSoftware/docs/unite/tasks/poboxunreal/requirements-gpu.txt",
-    "PoBoxUnreal/contracts.lock.json",
-    "PoPunkouterSoftware/docs/unite/creatures/unitree_r1_a5/contract.json"
-   ],
-   "close_editor": true,
-   "source": "PoBoxUnreal/docs/ROADMAP.md",
-   "unite": true,
-   "command": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with-requirements requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match python gpu_ppo.py --run stand_r1_check --worlds 1024 --lr 5e-4 --minutes 10",
-   "default_hours": 0.4,
-   "after": "$env:POBOX_SKILL='stand'; uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy --with torch --with onnx --with onnxruntime python export.py --run stand_r1_check",
    "missing": []
   }
  ],
  "cloud_jobs": [
-  {
-   "id": "boxunreal_stand_cpu",
-   "label": "PoBoxUnreal stand skill on CPU MuJoCo (ppo.py, UNITE R1)",
-   "repo": "PoBoxUnreal",
-   "source": "PoPunkouterSoftware/docs/unite",
-   "extra_repos": [
-    "PoBoxUnreal"
-   ],
-   "device": "cpu",
-   "cwd": "tasks/poboxunreal",
-   "setup": "uv run --no-project --python 3.12 --with-requirements requirements.txt python contract.py --check",
-   "command": "POBOX_SKILL=stand uv run --no-project --python 3.12 --with-requirements requirements.txt python ppo.py --run cloud_{run_id} --minutes {minutes} --allow-long --resume",
-   "hours": 6,
-   "timeout_grace_minutes": 15,
-   "self_limiting": true,
-   "artifacts": [
-    "tasks/poboxunreal/runs"
-   ]
-  },
   {
    "id": "unite_r1_stand_release",
    "label": "UNITE R1 stand, release tier (reference trainer, 4 seeds, CPU)",
@@ -322,79 +42,37 @@
    ]
   },
   {
-   "id": "bball_queue",
-   "label": "Streetball curriculum queue (l1 -> l4, gates, ONNX export)",
-   "repo": "PoBasketball",
-   "source": "PoBasketball",
+   "id": "unite_worm_crawl_cpu",
+   "label": "UNITE 5-segment worm crawl forward, release tier (reference trainer, CPU)",
+   "repo": "PoPunkouterSoftware",
+   "source": "PoPunkouterSoftware",
    "extra_repos": [],
-   "device": "gpu",
-   "cwd": "sim",
-   "setup": "uv sync",
-   "command": "uv run python -m streetball.queue --hours {hours}",
-   "hours": 6,
+   "device": "cpu",
+   "cwd": "docs/unite/tools",
+   "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
+   "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature worm --skill crawl --app UNITE --iters 2500 --num-envs 64 --steps 64 --workers 8 --cpu --out ../cloud_runs/{run_id}/worm_crawl > ../cloud_runs/{run_id}/worm_crawl.log 2>&1",
+   "hours": 4,
    "timeout_grace_minutes": 30,
    "self_limiting": true,
    "artifacts": [
-    "sim/runs",
-    "docs"
+    "docs/unite/cloud_runs"
    ]
   },
   {
-   "id": "box_queue",
-   "label": "PoBox queue runner (works through Training/logs/queue.json)",
-   "repo": "PoBox",
-   "source": "PoBox",
+   "id": "unite_worm2_crawl_cpu",
+   "label": "UNITE 2-segment worm crawl, 15-minute comparison run (CPU)",
+   "repo": "PoPunkouterSoftware",
+   "source": "PoPunkouterSoftware",
    "extra_repos": [],
-   "device": "gpu",
-   "cwd": "Training",
-   "setup": "uv sync --group train",
-   "command": "uv run python tools/queue_runner.py",
-   "hours": 6,
-   "timeout_grace_minutes": 20,
-   "self_limiting": false,
-   "stop_file": "Training/logs/queue.hold",
-   "artifacts": [
-    "Training/checkpoints",
-    "Training/logs",
-    "Training/models",
-    "Training/queues"
-   ]
-  },
-  {
-   "id": "slap_queue",
-   "label": "Slap Unreal v5 retrain queue (Mom/Tong L1-L4 + G1 get-up)",
-   "repo": "PoSlapUnreal",
-   "source": "PoPunkouterSoftware/docs/unite",
-   "extra_repos": [
-    "PoSlapUnreal"
-   ],
-   "device": "gpu",
-   "cwd": "tasks/poslapunreal",
-   "setup": "uv venv --python 3.10 .venv && uv pip install --python .venv/bin/python -r requirements.txt && uv pip install --python .venv/bin/python --torch-backend=auto torch",
-   "command": ".venv/bin/python -u overnight.py --resume --hours {hours} --queue retrain_v5_queue.json",
-   "hours": 6,
+   "device": "cpu",
+   "cwd": "docs/unite/tools",
+   "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
+   "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature worm2 --skill crawl --app UNITE --iters 250 --num-envs 64 --steps 64 --workers 4 --cpu --out ../cloud_runs/{run_id}/worm2_crawl > ../cloud_runs/{run_id}/worm2_crawl.log 2>&1",
+   "hours": 1,
    "timeout_grace_minutes": 30,
    "self_limiting": true,
    "artifacts": [
-    "tasks/poslapunreal/runs",
-    "../../../PoSlapUnreal/data/models"
-   ]
-  },
-  {
-   "id": "hill_train",
-   "label": "PoHillKing rung kim_r0b (MuJoCo Warp, GPU)",
-   "repo": "PoHillKing",
-   "source": "PoHillKing",
-   "extra_repos": [],
-   "device": "gpu",
-   "cwd": "Training",
-   "setup": "uv sync --frozen",
-   "command": "uv run --frozen python scripts/train.py --rung kim_r0b --name cloud_{run_id} --num-envs 4096 --iters 600",
-   "hours": 6,
-   "timeout_grace_minutes": 20,
-   "self_limiting": false,
-   "artifacts": [
-    "Training/runs"
+    "docs/unite/cloud_runs"
    ]
   }
  ],
@@ -450,30 +128,28 @@
  },
  "discovered": [
   {
-   "repo": "PoBasketball",
+   "repo": "PoBasketballUnreal",
    "path": "sim/streetball/ppo.py",
    "kind": "trainer",
    "in_catalog": false,
    "job_ids": []
   },
   {
-   "repo": "PoBasketball",
+   "repo": "PoBasketballUnreal",
    "path": "sim/streetball/queue.py",
    "kind": "queue runner",
-   "in_catalog": true,
-   "job_ids": [
-    "bball_queue"
-   ]
+   "in_catalog": false,
+   "job_ids": []
   },
   {
-   "repo": "PoBasketball",
+   "repo": "PoBasketballUnreal",
    "path": "sim/streetball/train.py",
    "kind": "trainer",
    "in_catalog": false,
    "job_ids": []
   },
   {
-   "repo": "PoBasketball",
+   "repo": "PoBasketballUnreal",
    "path": "sim/streetball/train_amp.py",
    "kind": "trainer",
    "in_catalog": false,
@@ -490,10 +166,8 @@
    "repo": "PoBox",
    "path": "Training/tools/queue_runner.py",
    "kind": "queue runner",
-   "in_catalog": true,
-   "job_ids": [
-    "box_queue"
-   ]
+   "in_catalog": false,
+   "job_ids": []
   },
   {
    "repo": "PoBox",
@@ -548,19 +222,15 @@
    "repo": "PoFootball",
    "path": "Tools/run_unattended.py",
    "kind": "queue runner",
-   "in_catalog": true,
-   "job_ids": [
-    "football_unattended"
-   ]
+   "in_catalog": false,
+   "job_ids": []
   },
   {
    "repo": "PoHillKing",
    "path": "Training/scripts/queue_hill.py",
    "kind": "queue runner",
-   "in_catalog": true,
-   "job_ids": [
-    "hill_queue"
-   ]
+   "in_catalog": false,
+   "job_ids": []
   },
   {
    "repo": "PoHillKing",
@@ -580,28 +250,22 @@
    "repo": "PoHillKing",
    "path": "Training/scripts/train.py",
    "kind": "trainer",
-   "in_catalog": true,
-   "job_ids": [
-    "hill_train"
-   ]
+   "in_catalog": false,
+   "job_ids": []
   },
   {
    "repo": "PoHillKing",
    "path": "scripts/cloud-train.ps1",
    "kind": "cloud launcher",
-   "in_catalog": true,
-   "job_ids": [
-    "hill_train"
-   ]
+   "in_catalog": false,
+   "job_ids": []
   },
   {
    "repo": "PoOlympic",
    "path": "Training/tools/train_queue.ps1",
    "kind": "queue runner",
-   "in_catalog": true,
-   "job_ids": [
-    "olympic_queue"
-   ]
+   "in_catalog": false,
+   "job_ids": []
   },
   {
    "repo": "PoRobotTrain",
@@ -621,10 +285,8 @@
    "repo": "PoRobotTrain",
    "path": "RobotControl/training/train_level0.py",
    "kind": "trainer",
-   "in_catalog": true,
-   "job_ids": [
-    "robot_level0"
-   ]
+   "in_catalog": false,
+   "job_ids": []
   },
   {
    "repo": "PoRobotTrain",
@@ -644,19 +306,15 @@
    "repo": "PoSoccer",
    "path": "scripts/train-loop.ps1",
    "kind": "queue runner",
-   "in_catalog": true,
-   "job_ids": [
-    "soccer_loop"
-   ]
+   "in_catalog": false,
+   "job_ids": []
   },
   {
    "repo": "PoSumo",
    "path": "Training/Run-Extended8h.ps1",
    "kind": "queue runner",
-   "in_catalog": true,
-   "job_ids": [
-    "sumo_extended"
-   ]
+   "in_catalog": false,
+   "job_ids": []
   },
   {
    "repo": "PoSumo",
@@ -682,7 +340,7 @@
   },
   {
    "id": "bball_move_shoot",
-   "repo": "PoBasketball",
+   "repo": "PoBasketballUnreal",
    "behavior": "Moving Dribble & Set Shot (L3a / L4)",
    "importance": 10,
    "quality": 10,
@@ -916,7 +574,7 @@
   },
   {
    "id": "bball_dribble",
-   "repo": "PoBasketball",
+   "repo": "PoBasketballUnreal",
    "behavior": "Stationary Dribble & Loose-Ball Scramble",
    "importance": 9,
    "quality": 98,
@@ -942,6 +600,52 @@
   }
  ],
  "past_runs": [
+  {
+   "stamp": "20261202_155802_e78704aa",
+   "queue": "worm2_compare.json",
+   "has_summary": true,
+   "jobs": [
+    {
+     "id": "worm2_queue_gpu",
+     "repo": "PoPunkouterSoftware",
+     "outcome": "finished",
+     "minutes": 2,
+     "hours": 0.25,
+     "new_onnx": [
+      "PoPunkouterSoftware/docs/unite/behaviour_runs/worm2_m4_queue/policy.onnx",
+      "PoPunkouterSoftware/docs/unite/behaviour_runs/worm4_crawl_v1/policy.onnx",
+      "PoPunkouterSoftware/docs/unite/behaviour_runs/worm4_crawl_v1/chunks/it2500/policy.onnx"
+     ]
+    }
+   ],
+   "log": [
+    "[15:58:03] Queue 20261202_155802_e78704aa - 1 job(s), cool to 85C, gap 0 min",
+    "[15:58:03] START worm2_queue_gpu (0.25 h) in PoPunkouterSoftware: scripts/global/.local/envs/robottrain/Scripts/python.exe -u docs/unite/tools/unite_train.py --creature worm2 --skill crawl --app UNITE --backend warp --iters 105 --out docs/unite/behaviour_runs/worm2_m4_queue",
+    "[15:59:58] END worm2_queue_gpu: finished after 2 min, 3 new .onnx",
+    "[15:59:58] Done. Report: C:\\Users\\punko\\Downloads\\_CODEMATT\\PoPunkouterSoftware\\scripts\\global\\.local\\runs\\20261202_155802_e78704aa\\summary.md"
+   ]
+  },
+  {
+   "stamp": "20261202_154944_9024142a",
+   "queue": "worm2_compare.json",
+   "has_summary": true,
+   "jobs": [
+    {
+     "id": "worm2_queue_gpu",
+     "repo": "PoPunkouterSoftware",
+     "outcome": "exited with code 1",
+     "minutes": 0,
+     "hours": 0.25,
+     "new_onnx": []
+    }
+   ],
+   "log": [
+    "[15:49:44] Queue 20261202_154944_9024142a - 1 job(s), cool to 85C, gap 0 min",
+    "[15:49:44] START worm2_queue_gpu (0.25 h) in PoPunkouterSoftware: scripts/global/.local/envs/robottrain/Scripts/python.exe -u docs/unite/tools/unite_train.py --creature worm2 --skill crawl --app UNITE --backend warp --iters 105 --out docs/unite/behaviour_runs/worm2_m4_queue",
+    "[15:49:57] END worm2_queue_gpu: exited with code 1 after 0 min, 0 new .onnx",
+    "[15:49:57] Done. Report: C:\\Users\\punko\\Downloads\\_CODEMATT\\PoPunkouterSoftware\\scripts\\global\\.local\\runs\\20261202_154944_9024142a\\summary.md"
+   ]
+  },
   {
    "stamp": "20261127_062210",
    "queue": null,

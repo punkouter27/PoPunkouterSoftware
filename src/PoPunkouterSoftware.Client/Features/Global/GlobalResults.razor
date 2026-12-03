@@ -146,7 +146,7 @@
                             }
                             @if (r.ReportPath is { } report)
                             {
-                                <a class="po-link-btn small" href="@($"/global/reports?report={Uri.EscapeDataString(Path.GetFileNameWithoutExtension(report))}")">Run report</a>
+                                <a class="po-link-btn small" href="@($"/api/global/run-reports/{Uri.EscapeDataString(Path.GetFileNameWithoutExtension(report))}")" target="_blank" rel="noopener noreferrer">Run report</a>
                             }
                         </div>
 

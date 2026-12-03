@@ -8,7 +8,7 @@
 ## 1. Why `interface_v2` exists
 
 `interface_v1` (131 obs / 28 actions) proved creature portability across 6 bodies, but real adoption in
-`PoRobotTrain`, `PoBoxUnreal`, `PoBasketball`, and `PoSlapUnreal` surfaced three structural limits:
+`PoRobotTrain`, `PoBoxUnreal`, `PoBasketballUnreal`, and `PoSlapUnreal` surfaced three structural limits:
 
 1. **No skill/task command channel.** Only `velocity_commands(3)` and `gait_phase(2)` exist. Command-driven
    skills (*Look At*, *Nod*, *Shake*, boxing guard/punch targets, basketball reach/shoot) cannot fit without
@@ -41,7 +41,7 @@
                            MuJoCo / Real Robot PD
 ```
 
-Every game (`PoBoxUnreal`, `PoBasketball`, `PoSlapUnreal`, `PoRaceUnreal`) and `PoRobotTrain` can share the
+Every game (`PoBoxUnreal`, `PoBasketballUnreal`, `PoSlapUnreal`, `PoRaceUnreal`) and `PoRobotTrain` can share the
 **same** Tier-1 real-Earth-certified motor foundation brain without retraining low-level balance or locomotion.
 
 ---

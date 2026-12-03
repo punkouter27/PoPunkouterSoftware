@@ -17,7 +17,7 @@ public static class BehaviourTrainingPlan
     public const int StepsPerEnv = TrainingSchedule.StepsPerEnv;
     public const int Workers = 8;
 
-    /// <summary>Pins shared with <c>unite_r1_stand_release</c> in cloud_jobs.json; mujoco 4.1.0 is the UNITE v2 contract's version.</summary>
+    /// <summary>Pins shared with <c>unite_r1_stand_release</c> in cloud_jobs.json; mujoco 4.1.0 is the UNITE v3 contract's version.</summary>
     public const string Packages = "mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1";
 
     public const string TrainerDir = "docs/unite/tools";
@@ -62,7 +62,7 @@ public static class BehaviourTrainingPlan
         var source = continueCheckpointUri ?? improveCheckpointUri;
         var fetch = source is null
             ? ""
-            : $"gcloud storage cp --quiet {source} ../cloud_runs/{{run_id}}.from.pt && ";
+            : $"gcloud storage cp --quiet {Quote(source)} ../cloud_runs/{{run_id}}.from.pt && ";
         var resume = continueCheckpointUri is null ? null : "../cloud_runs/{run_id}.from.pt";
         var improve = continueCheckpointUri is null && improveCheckpointUri is not null ? "../cloud_runs/{run_id}.from.pt" : null;
         return new GlobalCloudJobDto
@@ -155,6 +155,8 @@ public static class BehaviourTrainingPlan
             return $"{b.Title} is Complete (v{b.LatestVersion}). Improve it to train a new version.";
         if (!TrainingTargets.IsKnown(request.Target))
             return $"Unknown training target '{request.Target}'.";
+        if (request.Target == TrainingTargets.Colab)
+            return "Google Colab (GPU) runs in your browser via the UNITE Colab notebook.";
         if (sessions.FirstOrDefault(s => s.State == SessionStates.Running) is { } running)
             return $"{b.Title} is already training ({running.RunId}, {TrainingTargets.Label(running.Target)}). Stop it first.";
         if (request.Continue && ContinueSource(sessions, request.Target) is null)
