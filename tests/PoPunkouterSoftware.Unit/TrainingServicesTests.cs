@@ -309,14 +309,78 @@ public sealed class TrainingServicesTests
         BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_c", null, python: BehaviourTrainingPlan.WindowsArm64Python)
             .Should().StartWith("uv run --no-project --python cpython-3.12-windows-x86_64-none --with mujoco==4.1.0");
 
-        // The laptop GPU (MuJoCo Warp): CUDA torch from the cu130 index, 102 × 4096 × 24 ≥ 10M steps, no CPU workers.
+        // The laptop GPU (MuJoCo Warp): CUDA torch from the cu130 index, 500 × 4096 × 24 = 49M steps (102 = 10M did not
+        // teach the R1 to stand, 2026-12-03), no CPU workers.
         var gpu = BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_g", null, gpu: true);
         gpu.Should().Contain("--with mujoco-warp==4.1.0").And.Contain("torch==2.14.1+cu130").And.Contain("download.pytorch.org/whl/cu130")
-            .And.Contain("--backend warp").And.Contain("--iters 102 --num-envs 4096 --steps 24").And.NotContain("--cpu");
+            .And.Contain("--backend warp").And.Contain("--iters 500 --num-envs 4096 --steps 24").And.NotContain("--cpu").And.NotContain("--curriculum");
+        TrainingSchedule.PlannedIterations(gpu: true, quick: false).Should().Be(500);
+        TrainingSchedule.PlannedIterations(gpu: false, quick: true).Should().Be(TrainingSchedule.QuickIterations);
         ((long)TrainingSchedule.GpuIterations * TrainingSchedule.GpuNumEnvs * TrainingSchedule.GpuStepsPerEnv).Should().BeGreaterThanOrEqualTo(10_000_000);
         BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_g", null, quick: true, gpu: true).Should().Contain("--iters 25 ");
         TrainingSchedule.GpuSupports("hold_centre").Should().BeFalse();
         TrainingSchedule.GpuSupports("stand").Should().BeTrue();
+
+        // A fine-tune (--resume-from) trains on the full envelope from iteration 1, and so does the Continue of one.
+        BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_h", null, "../behaviour_runs/r1_walk_v3/latest.pt", gpu: true)
+            .Should().Contain("--resume-from '../behaviour_runs/r1_walk_v3/latest.pt' --curriculum full");
+        BehaviourTrainingPlan.LaptopCommand(walk, "r1_walk_i", "../behaviour_runs/r1_walk_h/checkpoint.pt", fullCurriculum: true)
+            .Should().Contain("--continue-from '../behaviour_runs/r1_walk_h/checkpoint.pt' --curriculum full").And.NotContain("--resume-from");
+        TrainingPayloadBuilder.ExpandCommand(BehaviourTrainingPlan.CloudJob(walk, null, 3, "gs://b/jobs/x/latest.pt").Command, "r1_walk_j", 3)
+            .Should().Contain("gcloud storage cp --quiet 'gs://b/jobs/x/latest.pt' ../cloud_runs/r1_walk_j.from.pt")
+            .And.Contain("--resume-from ../cloud_runs/r1_walk_j.from.pt --curriculum full");
+
+        BehaviourPlan_SeedIsTheBestBrainItCanStartFrom();
+    }
+
+    // Step 3 (owner, 2026-12-03): a new run starts from the behaviour's own best brain, else the best brain of the same
+    // model (the R1 stand from the walk: unite_train.py --resume-from takes any checkpoint of the creature), only where
+    // the checkpoint is, never a brain of an older contract; nothing to start from means scratch.
+    private static void BehaviourPlan_SeedIsTheBestBrainItCanStartFrom()
+    {
+        var stand = new UniteBehaviourRecord { Id = "r1_stand", Title = "Stand", Creature = UniteBehaviourCatalog.R1, Skill = "stand" };
+        var walk = stand with { Id = "r1_walk", Title = "Walk", Skill = "walk" };
+        var worm = stand with { Id = "worm_crawl", Title = "Crawl", Creature = "worm", Skill = "crawl" };
+        BehaviourCandidateDto C(string run, string target, int held, int major = 3, int day = 1) => new()
+        {
+            RunId = run,
+            Target = target,
+            ProducedAt = new DateTimeOffset(2026, 12, day, 0, 0, 0, TimeSpan.Zero),
+            Corners = Enumerable.Range(0, 10).ToDictionary(i => $"c{i}", i => i < held),
+            ContractMajor = major,
+            CurrentContractMajor = 3,
+        };
+        UniteBehaviourSession S(string behaviour, string run, string checkpoint) => new()
+        {
+            BehaviourId = behaviour, RunId = run, Target = TrainingTargets.Cloud, State = SessionStates.Finished, Checkpoint = checkpoint,
+        };
+        var brains = new List<BehaviourTrainingPlan.SeedBrain>
+        {
+            new(walk, C("r1_walk_v3", TrainingTargets.Laptop, 9), null),
+            new(walk, C("r1_walk_backstep_cloud", TrainingTargets.Cloud, 9),
+                S("r1_walk", "r1_walk_backstep_cloud", "gs://b/jobs/r1_walk_backstep_cloud/docs/unite/cloud_runs/r1_walk_backstep_cloud/walk/checkpoint.pt")),
+            new(walk, C("r1_walk_v1", TrainingTargets.Laptop, 10, major: 1), null),
+            new(worm, C("worm_v3", TrainingTargets.Laptop, 10), null),
+        };
+
+        var fromWalk = BehaviourTrainingPlan.Seed(stand, TrainingTargets.Laptop, null, brains, "gs://b")!;
+        (fromWalk.Kind, fromWalk.RunId, fromWalk.Skill, fromWalk.CornersHeld).Should().Be(("model", "r1_walk_v3", "walk", 9),
+            "no stand brain yet: the walk brain of the same model, not a v1 brain nor another model's");
+        fromWalk.Checkpoint.Should().Be("../behaviour_runs/r1_walk_v3/latest.pt");
+        BehaviourTrainingPlan.Seed(stand, TrainingTargets.Cloud, null, brains, "gs://b")!.Checkpoint
+            .Should().Be("gs://b/jobs/r1_walk_backstep_cloud/docs/unite/cloud_runs/r1_walk_backstep_cloud/walk/latest.pt", "a catalog job's sub-folder");
+        BehaviourTrainingPlan.Seed(stand, TrainingTargets.Laptop, null, brains, "gs://b", run => run != "r1_walk_v3")
+            .Should().BeNull("a laptop run folder without latest.pt cannot be fine-tuned");
+
+        brains.Add(new(stand, C("r1_stand_v4", TrainingTargets.Laptop, 9, day: 2), null));
+        brains.Add(new(stand, C("r1_stand_scratch", TrainingTargets.Laptop, 6, day: 3), null));
+        var own = BehaviourTrainingPlan.Seed(stand, TrainingTargets.Laptop, null, brains, "gs://b")!;
+        (own.Kind, own.RunId).Should().Be(("own", "r1_stand_v4"), "the behaviour's own best brain, not its newest");
+        BehaviourTrainingPlan.Seed(worm with { Id = "worm_new" }, TrainingTargets.Cloud, null, brains, "gs://b").Should().BeNull("nothing to start from: scratch");
+
+        var v2 = new BehaviourVersionDto { Version = 2, RunId = "r1_stand_v2run", Target = TrainingTargets.Laptop, Result = C("r1_stand_v2run", TrainingTargets.Laptop, 10) };
+        var version = BehaviourTrainingPlan.Seed(stand, TrainingTargets.Laptop, v2, brains, "gs://b")!;
+        (version.Kind, version.Version, version.Checkpoint).Should().Be(("version", 2, "../behaviour_runs/r1_stand_v2run/latest.pt"), "Improve trains from its version");
     }
 
     // When Start and Continue are allowed, and which session Continue resumes.
@@ -512,6 +576,11 @@ public sealed class TrainingServicesTests
         BehaviourProgress.PlannedIterations("no iters here").Should().BeNull();
         BehaviourProgress.Build(stand, session, null, "unite_train.py --iters 102").Iterations.Should().Be(102);
         BehaviourProgress.Build(stand, session, log, "unite_train.py --iters 102").Iterations.Should().Be(1000); // never below the iteration reached
+        // the session's recorded --iters wins (a cloud run has no launch.txt: r1_walk_backstep_cloud ran 2500, not 3910)
+        BehaviourProgress.Build(stand, session with { PlannedIterations = 2000 }, log, "unite_train.py --iters 102").Percent.Should().Be(50);
+        // a finished run never shows under 100% (a fine-tune that ended at its own schedule, a pipeline's last chunk)
+        BehaviourProgress.Build(stand, session with { State = SessionStates.Finished }, log).Percent.Should().Be(100);
+        BehaviourProgress.Build(stand, session with { State = SessionStates.Finished }, null).Percent.Should().Be(100);
         var empty = BehaviourProgress.Build(stand, session, null);
         empty.Iteration.Should().BeNull();
         empty.Percent.Should().BeNull();

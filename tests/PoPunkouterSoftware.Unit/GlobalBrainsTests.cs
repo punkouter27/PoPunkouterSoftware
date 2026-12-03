@@ -296,6 +296,17 @@ public sealed class GlobalBrainsTests : IDisposable
             """{"creature":"unitree_r1_a5","skill":"stand","state":"training","started":"2026-12-03T17:42:51+00:00"}""");
         (identity, state, started).Should().Be((new BehaviourRunAdoption.RunIdentity("unitree_r1_a5", "stand"), "training",
             new DateTimeOffset(2026, 12, 3, 17, 42, 51, TimeSpan.Zero)));
+        // the pipeline's chunk is the --iters Step 4 counts against (each chunk's log counts from 1)
+        BehaviourRunAdoption.PipelineChunkIterations("""{"iter":500,"target":1000}""").Should().Be(500);
+        BehaviourRunAdoption.PipelineChunkIterations("""{"iter":1000,"target":1000,"chunks":[{"iter":500},{"iter":800}]}""").Should().Be(300);
+        BehaviourRunAdoption.PipelineChunkIterations("""{"iter":0}""").Should().BeNull();
+        // a laptop run's real start: the pipeline's, else launch.txt's time, else the earliest file time or the log's clock
+        var t = new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
+        BehaviourRunAdoption.LaptopStart(t, t.AddHours(1), null, null, null, null).Should().Be(t);
+        BehaviourRunAdoption.LaptopStart(null, t.AddHours(1), t, null, null, null).Should().Be(t.AddHours(1));
+        BehaviourRunAdoption.LaptopStart(null, null, t.AddHours(3), t.AddHours(3), t.AddHours(4), "iter,env_steps,wall_s\n1,10,5\n102,1000,7200\n")
+            .Should().Be(t.AddHours(2), "the log's last write minus its wall_s");
+        BehaviourRunAdoption.LaptopStart(null, null, null, null, null, null).Should().BeNull();
         BehaviourRunAdoption.IsPipelineVerdict("plateau").Should().BeTrue();
         BehaviourRunAdoption.IsPipelineVerdict("training").Should().BeFalse();
 

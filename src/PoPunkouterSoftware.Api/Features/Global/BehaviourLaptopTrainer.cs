@@ -57,19 +57,23 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
 
     public string RunFolder(string runId) => Path.Combine(local.RepoRoot!, BehaviourTrainingPlan.LaptopRunFolder(runId));
 
+    /// <summary>True when a laptop run folder holds its final checkpoint (<c>latest.pt</c>), the one a fine-tune starts from.</summary>
+    public bool HasLatestCheckpoint(string runId) =>
+        IsAvailable && BehaviourRunAdoption.IsRunId(runId) && File.Exists(Path.Combine(RunFolder(runId), "latest.pt"));
+
     /// <summary>The folder holding every laptop run (<c>docs/unite/behaviour_runs</c>).</summary>
     public string RunsRoot => Path.Combine(local.RepoRoot!, BehaviourTrainingPlan.LaptopRunsDir);
 
     /// <summary>Starts the trainer window (or, dry, says what it would run). <paramref name="continueFrom"/> is the stopped run.</summary>
     public TrainActionResponse Start(UniteBehaviourRecord behaviour, string runId, UniteBehaviourSession? continueFrom, bool dry,
-        string? improveFrom = null, bool quick = false)
+        string? improveFrom = null, bool quick = false, bool fullCurriculum = false)
     {
         if (!IsAvailable)
             return new TrainActionResponse { Ok = false, Mode = "laptop", Output = "Laptop training works only when this app runs on the laptop (http://localhost:8000)." };
 
         var checkpoint = continueFrom is null ? null : $"../behaviour_runs/{continueFrom.RunId}/checkpoint.pt";
         var command = BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint, improveFrom, BehaviourTrainingPlan.LaptopPython(), quick,
-            gpu: continueFrom is not null ? WasGpuRun(continueFrom.RunId) : UsesGpu(behaviour.Skill));
+            gpu: continueFrom is not null ? WasGpuRun(continueFrom.RunId) : UsesGpu(behaviour.Skill), fullCurriculum: fullCurriculum);
         if (dry)
         {
             return new TrainActionResponse

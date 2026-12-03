@@ -32,7 +32,7 @@ public sealed class BehaviourRunProgressDto
     /// <summary>The last iteration in the log, or null when the log is not readable yet.</summary>
     public int? Iteration { get; set; }
 
-    /// <summary>The schedule's length (<see cref="TrainingSchedule.Iterations"/>).</summary>
+    /// <summary>The run's own schedule: the session's recorded <c>--iters</c>, else its launch.txt, else <see cref="TrainingSchedule.Iterations"/>.</summary>
     public int Iterations { get; set; }
     public long? EnvSteps { get; set; }
     public double? Percent { get; set; }

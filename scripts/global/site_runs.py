@@ -60,10 +60,13 @@ def post(path: str, body: dict | None, timeout: float = 10.0) -> dict | None:
 
 
 def register_run(run_id: str, target: str, creature: str, skill: str, state: str = "running",
-                 subfolder: str | None = None, started: str | None = None, source: str | None = None) -> bool:
-    """Record the run as a session of the behaviour that trains `creature` + `skill`; True when the site took it."""
+                 subfolder: str | None = None, started: str | None = None, source: str | None = None,
+                 iters: int | None = None) -> bool:
+    """Record the run as a session of the behaviour that trains `creature` + `skill`; True when the site took it.
+    `iters` is the trainer's --iters (a pipeline chunk's length): Step 4's percent is of it, not of a default."""
     body = {"runId": run_id, "target": target, "creature": creature, "skill": skill, "state": state,
-            "subfolder": subfolder or None, "startedAt": started, "source": source}
+            "subfolder": subfolder or None, "startedAt": started, "source": source,
+            "iterations": iters if iters and iters > 0 else None}
     answer = post("/api/global/training/runs", body, timeout=5.0)
     if answer is None:
         return False
@@ -90,6 +93,16 @@ def trainer_identity(command: str) -> tuple[str, str, str | None] | None:
     if not creature or not skill or (out and "$" in out):
         return None
     return creature, skill, out
+
+
+ITERS = re.compile(r"--iters\s+(\d+)")
+
+
+def trainer_iters(command: str) -> int | None:
+    """The --iters of the unite_train.py call in a shell command, or None."""
+    found = TRAINER_ARGS.search(command or "")
+    m = ITERS.search(found.group("args")) if found else None
+    return int(m.group(1)) if m and int(m.group(1)) > 0 else None
 
 
 def cloud_subfolder(run_id: str, out: str | None) -> str | None:

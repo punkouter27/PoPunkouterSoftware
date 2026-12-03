@@ -119,12 +119,19 @@ internal static class GlobalBehaviourEndpoints
                 candidates = await IngestAsync(record, sessions, candidates, store, cloud, laptop, clock, env, ct);
                 var newest = sessions.MaxBy(s => s.StartedAt);
                 var resume = newest is null ? null : BehaviourTrainingPlan.ContinueSource(sessions, newest.Target);
+                var versions = await store.ListVersionsAsync(id, ct) ?? [];
+                var basis = record.BasedOnVersion is { } basedOn ? versions.FirstOrDefault(v => v.Version == basedOn) : null;
+                var brains = await SeedBrainsAsync(record, candidates, sessions, store, ct);
+                var startFrom = new[] { TrainingTargets.Cloud, TrainingTargets.Laptop }
+                    .Select(t => BehaviourTrainingPlan.Seed(record, t, basis, brains, cloud.BucketRoot, laptop.HasLatestCheckpoint))
+                    .OfType<BehaviourSeedDto>()
+                    .ToList();
                 return Results.Ok(new UniteBehaviourDetailDto
                 {
                     Behaviour = Project(record, data),
                     Sessions = [.. sessions.OrderByDescending(s => s.StartedAt).Select(s => s.ToDto())],
                     Candidates = candidates,
-                    Versions = await store.ListVersionsAsync(id, ct) ?? [],
+                    Versions = versions,
                     CanComplete = publisher.IsAvailable,
                     LaptopAvailable = laptop.IsAvailable,
                     LaptopGpu = laptop.UsesGpu(record.Skill),
@@ -132,6 +139,7 @@ internal static class GlobalBehaviourEndpoints
                     StartProblem = BehaviourTrainingPlan.StartProblem(record, sessions, new BehaviourTrainRequest()),
                     ContinueRunId = resume?.RunId,
                     ExportRunId = laptop.IsAvailable ? BehaviourTrainingPlan.ExportSource(sessions)?.RunId : null,
+                    StartFrom = startFrom,
                 });
             })
             .WithName("GetGlobalBehaviour");
@@ -155,9 +163,11 @@ internal static class GlobalBehaviourEndpoints
                 var from = request.Continue ? BehaviourTrainingPlan.ContinueSource(sessions, request.Target) : null;
                 var now = clock.GetUtcNow();
 
-                // After Improve, a fresh start fine-tunes the Complete version it improves (its latest.pt), never from scratch.
+                // A new run fine-tunes the best brain it can start from (owner, 2026-12-03: 10M steps from scratch barely
+                // taught the R1 to stand): after Improve the Complete version it improves, else the behaviour's own best
+                // brain, else the best brain of the same model (the R1 stand from the walk). "From scratch" opts out.
                 BehaviourVersionDto? basis = null;
-                if (from is null && record.BasedOnVersion is { } basedOn)
+                if (from is null && !request.Scratch && record.BasedOnVersion is { } basedOn)
                 {
                     basis = (await store.ListVersionsAsync(id, ct) ?? []).FirstOrDefault(v => v.Version == basedOn);
                     if (basis is not null && basis.Target != request.Target)
@@ -166,22 +176,47 @@ internal static class GlobalBehaviourEndpoints
                             statusCode: StatusCodes.Status409Conflict);
                     }
                 }
+
+                BehaviourSeedDto? seed = null;
+                if (from is null && !request.Scratch)
+                {
+                    var brains = await SeedBrainsAsync(record, await store.ListCandidatesAsync(id, ct) ?? [], sessions, store, ct);
+                    seed = BehaviourTrainingPlan.Seed(record, request.Target, basis, brains, cloud.BucketRoot, laptop.HasLatestCheckpoint);
+                }
+
+                // A Continue keeps its checkpoint's schedule and curriculum (unite_train.py takes the iterations from the checkpoint).
+                var quick = request.Quick && from is null;
+                var fullCurriculum = from?.StartedFrom is not null;
                 TrainActionResponse launched;
                 string? checkpoint = null;
+                int planned;
                 if (request.Target == TrainingTargets.Cloud)
                 {
-                    var job = BehaviourTrainingPlan.CloudJob(record, from?.Checkpoint, request.Hours,
-                        basis is null ? null : BehaviourTrainingPlan.VersionCheckpoint(basis, cloud.BucketRoot), request.Quick && from is null);
+                    var job = BehaviourTrainingPlan.CloudJob(record, from?.Checkpoint, request.Hours, seed?.Checkpoint, quick, fullCurriculum);
+                    planned = TrainingSchedule.PlannedIterations(false, quick);
                     launched = await cloud.LaunchBehaviourAsync(job, request.Dry, ct);
                     if (launched is { Ok: true, RunId: { } run })
                         checkpoint = BehaviourTrainingPlan.CloudCheckpoint(cloud.BucketRoot, run);
                 }
                 else
                 {
-                    launched = laptop.Start(record, BehaviourTrainingPlan.RunId(record.Id, now), from, request.Dry,
-                        basis is null ? null : BehaviourTrainingPlan.VersionCheckpoint(basis, cloud.BucketRoot), request.Quick && from is null);
+                    planned = TrainingSchedule.PlannedIterations(laptop.UsesGpu(record.Skill), quick);
+                    launched = laptop.Start(record, BehaviourTrainingPlan.RunId(record.Id, now), from, request.Dry, seed?.Checkpoint, quick, fullCurriculum);
                     if (launched is { Ok: true, RunId: { } run })
                         checkpoint = $"{BehaviourTrainingPlan.LaptopRunFolder(run)}/checkpoint.pt";
+                }
+
+                if (from is not null)
+                    planned = from.PlannedIterations ?? BehaviourProgress.PlannedIterations(from.Target == TrainingTargets.Laptop
+                        ? laptop.ReadRunFile(from.RunId, "launch.txt") : null) ?? planned;
+                var startedFrom = from?.StartedFrom ?? (seed is null ? null : seed.Version is { } v ? $"v{v}" : seed.RunId);
+                if (launched.Ok)
+                {
+                    launched.Output = (from is not null
+                        ? $"Continues {from.RunId}{(startedFrom is null ? "" : $" (fine-tuned from {startedFrom})")}."
+                        : seed is not null
+                            ? $"Starts from {SeedLabel(seed)}, on the full envelope (--curriculum full)."
+                            : "Starts from scratch (random weights).") + $" {planned} iterations.\n" + launched.Output;
                 }
 
                 if (request.Dry || !launched.Ok || launched.RunId is null || checkpoint is null)
@@ -195,6 +230,8 @@ internal static class GlobalBehaviourEndpoints
                     StartedAt = now,
                     ContinuedFrom = from?.RunId,
                     Checkpoint = checkpoint,
+                    PlannedIterations = planned,
+                    StartedFrom = startedFrom,
                 }, ct);
                 if (saved != UniteBehaviourWrite.Ok)
                     launched.Output += "\nWARNING: the run started but its session could not be recorded; check the table before starting another.";
@@ -614,6 +651,33 @@ internal static class GlobalBehaviourEndpoints
 
         return [.. result.OrderByDescending(c => c.ProducedAt)];
     }
+
+    /// <summary>
+    /// The finished brains a new run of <paramref name="record"/> could start from: its own candidates and those of every
+    /// other behaviour of the same model, each with the session that trained it (for its checkpoint's place).
+    /// </summary>
+    private static async Task<List<BehaviourTrainingPlan.SeedBrain>> SeedBrainsAsync(UniteBehaviourRecord record,
+        List<BehaviourCandidateDto> ownCandidates, List<UniteBehaviourSession> ownSessions, UniteBehaviourStore store, CancellationToken ct)
+    {
+        var brains = ownCandidates.Select(c => new BehaviourTrainingPlan.SeedBrain(record, c, ownSessions.FirstOrDefault(s => s.RunId == c.RunId))).ToList();
+        var creature = record.Creature.Length > 0 ? record.Creature : UniteBehaviourCatalog.R1;
+        foreach (var other in await store.ListAsync(ct) ?? [])
+        {
+            if (other.Id == record.Id || other.Retired || (other.Creature.Length > 0 ? other.Creature : UniteBehaviourCatalog.R1) != creature)
+                continue;
+            var candidates = await store.ListCandidatesAsync(other.Id, ct) ?? [];
+            if (candidates.Count == 0)
+                continue;
+            var sessions = await store.ListSessionsAsync(other.Id, ct) ?? [];
+            brains.AddRange(candidates.Select(c => new BehaviourTrainingPlan.SeedBrain(other, c, sessions.FirstOrDefault(s => s.RunId == c.RunId))));
+        }
+
+        return brains;
+    }
+
+    private static string SeedLabel(BehaviourSeedDto seed) =>
+        (seed.Version is { } v ? $"v{v} ({seed.RunId})" : seed.RunId) + $" ({seed.BehaviourTitle}, {seed.Skill}" +
+        (seed.CornersHeld is { } held && seed.Corners is { } of ? $", {held}/{of} environments)" : ")");
 
     /// <summary>A creature UNITE knows: the R1, one in the catalogue (unite.json), or one with a contract.json in the creatures folder.</summary>
     private static bool IsKnownCreature(string creature, GlobalDataStore data, IWebHostEnvironment env)

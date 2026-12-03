@@ -31,16 +31,27 @@ public static class TrainingSchedule
     public const int QuickIterations = 200;
 
     /// <summary>
-    /// The same ≥ 10M steps on the laptop GPU (MuJoCo Warp, unite_train.py --backend warp: 4096 worlds × 24 steps =
-    /// 98,304 steps per iteration): 102 iterations = 10.03M, about 5 minutes on the RTX 5070 Ti (owner, 2026-12-02).
+    /// The laptop GPU schedule (MuJoCo Warp, unite_train.py --backend warp: 4096 worlds × 24 steps = 98,304 steps per
+    /// iteration). 102 iterations (10M steps, the release-tier minimum) is too short to learn the R1 stand: the owner's
+    /// 102-iteration stand from scratch (2026-12-03) held 6/10 environments and fell 31 times a minute. 500 iterations
+    /// (49.2M steps) is one chunk of the r1_stand pipeline (scripts/global/unite_pipelines.json), the length of the R1
+    /// brains that reach 9/10: about 25 min at the recorded R1 GPU speed (31-38k steps/s, docs/unite/speed/runs.jsonl),
+    /// up to ~90 min at the 10.6 s/iteration measured on 2026-12-03.
     /// </summary>
-    public const int GpuIterations = 102;
+    public const int GpuIterations = 500;
     public const int GpuQuickIterations = 25;
     public const int GpuNumEnvs = 4096;
     public const int GpuStepsPerEnv = 24;
 
-    public const string GpuSummary = "102 iterations × 4096 worlds × 24 steps = 10.0M steps on the laptop GPU (release tier)";
+    public const string GpuSummary = "500 iterations × 4096 worlds × 24 steps = 49.2M steps on the laptop GPU (release tier)";
     public const string GpuQuickSummary = "25 iterations × 4096 worlds × 24 steps = 2.5M steps on the laptop GPU (quick test, dev tier: under a minute of training)";
+
+    /// <summary>The iterations a new run trains (a Continue keeps its checkpoint's own schedule instead).</summary>
+    public static int PlannedIterations(bool gpu, bool quick) =>
+        gpu ? (quick ? GpuQuickIterations : GpuIterations) : (quick ? QuickIterations : Iterations);
+
+    /// <summary>Env steps of one iteration on that backend.</summary>
+    public static long StepsPerIteration(bool gpu) => gpu ? (long)GpuNumEnvs * GpuStepsPerEnv : (long)NumEnvs * StepsPerEnv;
 
     /// <summary>Skills the GPU trainer cannot run yet (unite_train.py: hold_centre's centre-hold term is CPU only).</summary>
     public static bool GpuSupports(string? skill) => skill != "hold_centre";
@@ -88,6 +99,12 @@ public sealed class BehaviourTrainRequest
 
     /// <summary>A short run (<see cref="TrainingSchedule.QuickIterations"/>) to see a first result in minutes.</summary>
     public bool Quick { get; set; }
+
+    /// <summary>
+    /// Start from random weights. Off by default: a new run fine-tunes the best brain it can start from (see
+    /// <see cref="UniteBehaviourDetailDto.StartFrom"/>) on the full envelope, because a short run from scratch does not learn.
+    /// </summary>
+    public bool Scratch { get; set; }
 }
 
 /// <summary>One training session as the drawer shows it.</summary>
@@ -109,6 +126,39 @@ public sealed class BehaviourSessionDto
 
     /// <summary>A plain-language line: why it stopped, what failed, how far it got.</summary>
     public string? Note { get; set; }
+
+    /// <summary>The iterations the run was started for (its <c>--iters</c>), when recorded.</summary>
+    public int? PlannedIterations { get; set; }
+
+    /// <summary>The brain it was fine-tuned from (a run id or <c>v2</c>), when it did not start from scratch.</summary>
+    public string? StartedFrom { get; set; }
+}
+
+/// <summary>
+/// The brain a new run of a behaviour starts from on one target (Step 3): the behaviour's Complete version being improved,
+/// else its own best brain, else the best brain of another behaviour of the same model (the R1 stand starts from the
+/// walk brain). unite_train.py --resume-from takes any checkpoint of the same creature (same observation and action
+/// contract), whatever its skill, and the run then trains on the full envelope (--curriculum full).
+/// </summary>
+public sealed class BehaviourSeedDto
+{
+    public string Target { get; set; } = TrainingTargets.Cloud;
+
+    /// <summary><c>version</c> (the Complete version Improve trains from), <c>own</c> (this behaviour's best brain) or
+    /// <c>model</c> (another behaviour's brain of the same model).</summary>
+    public string Kind { get; set; } = "own";
+
+    public string RunId { get; set; } = "";
+    public string BehaviourTitle { get; set; } = "";
+    public string Skill { get; set; } = "";
+    public int? Version { get; set; }
+
+    /// <summary>Environments held of the 10 (its eval), when known.</summary>
+    public int? CornersHeld { get; set; }
+    public int? Corners { get; set; }
+
+    /// <summary>The checkpoint the trainer loads (<c>latest.pt</c>): a path from the trainer folder or a <c>gs://</c> URI.</summary>
+    public string Checkpoint { get; set; } = "";
 }
 
 /// <summary>What <c>GET /api/global/behaviours/{id}</c> returns: the behaviour, its sessions and what can train it here.</summary>
@@ -148,6 +198,9 @@ public sealed class UniteBehaviourDetailDto
 
     /// <summary>The stopped laptop session Export now would turn into a brain, or null when there is none.</summary>
     public string? ExportRunId { get; set; }
+
+    /// <summary>What a new run starts from, per target that has a brain to start from; a target missing here starts from scratch.</summary>
+    public List<BehaviourSeedDto> StartFrom { get; set; } = [];
 }
 
 /// <summary>Export now: turn the stopped laptop run's checkpoint into a brain without more training.</summary>

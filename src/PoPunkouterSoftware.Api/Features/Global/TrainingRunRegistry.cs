@@ -31,18 +31,23 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
         var line = $"{request.RunId} -> {record.Id} ({TrainingTargets.Label(request.Target)}, {request.State})";
         if (sessions.FirstOrDefault(s => s.RunId == request.RunId && s.Target == request.Target) is { } existing)
         {
-            if (existing.State == request.State)
+            var planned = request.Iterations ?? existing.PlannedIterations;
+            if (existing.State == request.State && existing.PlannedIterations == planned)
             {
                 result.Known.Add(line);
                 return (result, null);
             }
 
-            var moved = existing with
-            {
-                State = request.State,
-                EndedAt = request.State == SessionStates.Running ? null : now,
-                Note = request.State == SessionStates.Running ? existing.Note : $"{SessionStates.Label(request.State)} (reported by {Source(request)}).",
-            };
+            // A pipeline reports every chunk: the next chunk's --iters is the schedule Step 4 counts against.
+            var moved = existing.State == request.State
+                ? existing with { PlannedIterations = planned }
+                : existing with
+                {
+                    State = request.State,
+                    EndedAt = request.State == SessionStates.Running ? null : now,
+                    Note = request.State == SessionStates.Running ? existing.Note : $"{SessionStates.Label(request.State)} (reported by {Source(request)}).",
+                    PlannedIterations = planned,
+                };
             if (await store.SaveSessionAsync(moved, ct) != UniteBehaviourWrite.Ok)
                 return (null, null);
             result.Adopted.Add(line);
@@ -61,6 +66,7 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
                 ? BehaviourRunAdoption.CloudCheckpoint(cloud.BucketRoot, request.RunId, request.Subfolder)
                 : BehaviourRunAdoption.LaptopCheckpoint(request.RunId),
             Note = $"Started from the command line ({Source(request)}).",
+            PlannedIterations = request.Iterations,
         };
         if (await store.SaveSessionAsync(session, ct) != UniteBehaviourWrite.Ok)
             return (null, null);
@@ -81,12 +87,17 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
         if (records is null)
             return null;
 
-        var known = new HashSet<(string Target, string RunId)>();
+        var known = new Dictionary<(string Target, string RunId), List<UniteBehaviourSession>>();
         foreach (var record in records)
         {
             if (await store.ListSessionsAsync(record.Id, ct) is not { } sessions)
                 return null;
-            known.UnionWith(sessions.Select(s => (s.Target, s.RunId)));
+            foreach (var session in sessions)
+            {
+                if (!known.TryGetValue((session.Target, session.RunId), out var list))
+                    known[(session.Target, session.RunId)] = list = [];
+                list.Add(session);
+            }
         }
 
         var result = new TrainingRunAdoptResultDto();
@@ -97,32 +108,33 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
             return result;
         }
 
-        foreach (var (runId, identity, started, why) in LaptopRuns())
+        foreach (var (runId, identity, started, planned, why) in LaptopRuns())
         {
-            if (known.Contains((TrainingTargets.Laptop, runId)))
+            if (known.TryGetValue((TrainingTargets.Laptop, runId), out var recorded))
             {
-                result.Known.Add(runId);
+                result.Known.Add(await CorrectAsync(recorded, started, planned, ct) ?? runId);
                 continue;
             }
 
             if (Pick(records, identity, why, runId, result) is not { } record)
                 continue;
-            var session = NewSession(record, runId, TrainingTargets.Laptop, started, BehaviourRunAdoption.LaptopCheckpoint(runId), "unite_pipeline.py or by hand");
+            var session = NewSession(record, runId, TrainingTargets.Laptop, started ?? clock.GetUtcNow(), BehaviourRunAdoption.LaptopCheckpoint(runId),
+                "unite_pipeline.py or by hand") with { PlannedIterations = planned };
             found.Add((session, laptop.Probe(session)));
         }
 
-        foreach (var (runId, identity, subfolder, started, why) in CloudRuns())
+        foreach (var (runId, identity, subfolder, started, planned, why) in CloudRuns())
         {
-            if (known.Contains((TrainingTargets.Cloud, runId)))
+            if (known.TryGetValue((TrainingTargets.Cloud, runId), out var recorded))
             {
-                result.Known.Add(runId);
+                result.Known.Add(await CorrectAsync(recorded, started, planned, ct) ?? runId);
                 continue;
             }
 
             if (Pick(records, identity, why, runId, result) is not { } record)
                 continue;
             var session = NewSession(record, runId, TrainingTargets.Cloud, started,
-                BehaviourRunAdoption.CloudCheckpoint(cloud.BucketRoot, runId, subfolder), "gcp_queue.py");
+                BehaviourRunAdoption.CloudCheckpoint(cloud.BucketRoot, runId, subfolder), "gcp_queue.py") with { PlannedIterations = planned };
             found.Add((session, await cloud.ProbeRunAsync(runId, ct)));
         }
 
@@ -151,6 +163,39 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
         logger.LogInformation("Adopted {Count} training run(s); {Known} already recorded, {Skipped} skipped",
             result.Adopted.Count, result.Known.Count, result.Skipped.Count);
         return result;
+    }
+
+    /// <summary>
+    /// A run already recorded: moves its session to the run's real start when it is off by more than
+    /// <see cref="BehaviourRunAdoption.StartTolerance"/> (sessions adopted before this read the adoption time), fills its
+    /// planned iterations when missing, and drops a duplicate row a half-done move left. Idempotent: a session that is
+    /// right is not written. Returns the line for the result.
+    /// </summary>
+    private async Task<string?> CorrectAsync(List<UniteBehaviourSession> recorded, DateTimeOffset? started, int? planned, CancellationToken ct)
+    {
+        var session = recorded.MinBy(s => started is { } at ? (s.StartedAt - at).Duration() : TimeSpan.Zero)!;
+        foreach (var duplicate in recorded.Where(s => s != session && s.BehaviourId == session.BehaviourId))
+            await store.MoveSessionAsync(session, duplicate.StartedAt, ct);
+
+        var moveStart = started is { } real && (session.StartedAt - real).Duration() > BehaviourRunAdoption.StartTolerance;
+        var fillPlanned = session.PlannedIterations is null && planned is not null;
+        if (!moveStart && !fillPlanned)
+            return null;
+
+        var corrected = session with
+        {
+            StartedAt = moveStart ? started!.Value : session.StartedAt,
+            PlannedIterations = session.PlannedIterations ?? planned,
+        };
+        if (await store.MoveSessionAsync(corrected, session.StartedAt, ct) != UniteBehaviourWrite.Ok)
+            return $"{session.RunId}: could not be corrected; adopt again.";
+        logger.LogInformation("Corrected {RunId}: started {Old} -> {New}, planned {Planned}", session.RunId, session.StartedAt, corrected.StartedAt,
+            corrected.PlannedIterations);
+        return $"{session.RunId} (corrected: " + string.Join(", ", new[]
+        {
+            moveStart ? $"started {corrected.StartedAt:yyyy-MM-dd HH:mm} UTC, not {session.StartedAt:yyyy-MM-dd HH:mm}" : null,
+            fillPlanned ? $"{planned} iterations planned" : null,
+        }.OfType<string>()) + ")";
     }
 
     private UniteBehaviourRecord? Pick(List<UniteBehaviourRecord> records, BehaviourRunAdoption.RunIdentity? identity, string? why,
@@ -190,8 +235,12 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
             Note = $"Adopted: trained outside the site ({source}).",
         };
 
-    /// <summary>Laptop run folders with what names their creature and skill: the sidecar, the pipeline's status, or launch.txt.</summary>
-    private IEnumerable<(string RunId, BehaviourRunAdoption.RunIdentity? Identity, DateTimeOffset Started, string? Why)> LaptopRuns()
+    /// <summary>
+    /// Laptop run folders with what names their creature and skill (the sidecar, the pipeline's status, or launch.txt),
+    /// when each really started (<see cref="BehaviourRunAdoption.LaptopStart"/>) and its planned iterations (launch.txt's
+    /// <c>--iters</c>, or the pipeline's chunk).
+    /// </summary>
+    private IEnumerable<(string RunId, BehaviourRunAdoption.RunIdentity? Identity, DateTimeOffset? Started, int? Planned, string? Why)> LaptopRuns()
     {
         if (!laptop.IsAvailable)
             yield break;
@@ -205,24 +254,30 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
             if (!BehaviourRunAdoption.IsRunId(runId))
                 continue;
 
-            var (pipeline, _, pipelineStarted) = BehaviourRunAdoption.ReadPipelineStatus(laptop.ReadPipelineStatus(runId));
-            var started = pipelineStarted ?? Earliest(dir);
+            var status = laptop.ReadPipelineStatus(runId);
+            var (pipeline, _, pipelineStarted) = BehaviourRunAdoption.ReadPipelineStatus(status);
+            var launch = laptop.ReadRunFile(runId, "launch.txt");
+            var started = Started(dir, pipelineStarted, launch is not null, laptop.ReadRunFile(runId, "train_log.csv"));
+            var planned = BehaviourProgress.PlannedIterations(launch) ?? BehaviourRunAdoption.PipelineChunkIterations(status);
             var sidecar = laptop.ReadRunFile(runId, "policy.json");
             if (sidecar is not null)
             {
                 var identity = BehaviourRunAdoption.ReadSidecar(sidecar);
-                yield return (runId, identity, started, identity is null ? "its brain is not a UNITE brain (legacy or foreign sidecar)." : null);
+                yield return (runId, identity, started, planned, identity is null ? "its brain is not a UNITE brain (legacy or foreign sidecar)." : null);
                 continue;
             }
 
-            var launched = BehaviourRunAdoption.ParseTrainerCommand(laptop.ReadRunFile(runId, "launch.txt"))?.Identity;
+            var launched = BehaviourRunAdoption.ParseTrainerCommand(launch)?.Identity;
             var named = pipeline ?? launched;
-            yield return (runId, named, started, named is null ? "nothing names its creature and skill (no sidecar, pipeline status or launch.txt)." : null);
+            yield return (runId, named, started, planned, named is null ? "nothing names its creature and skill (no sidecar, pipeline status or launch.txt)." : null);
         }
     }
 
-    /// <summary>Cloud runs launched from this PC by gcp_queue.py: job.env names the trainer command (and so the creature, skill and folder).</summary>
-    private IEnumerable<(string RunId, BehaviourRunAdoption.RunIdentity? Identity, string? Subfolder, DateTimeOffset Started, string? Why)> CloudRuns()
+    /// <summary>
+    /// Cloud runs launched from this PC by gcp_queue.py: job.env names the trainer command (and so the creature, skill,
+    /// folder and <c>--iters</c>); gcp_queue.py writes it when it launches the VM, so its time is the run's start.
+    /// </summary>
+    private IEnumerable<(string RunId, BehaviourRunAdoption.RunIdentity? Identity, string? Subfolder, DateTimeOffset Started, int? Planned, string? Why)> CloudRuns()
     {
         if (cloud.RepoRoot is not { } repo)
             yield break;
@@ -239,22 +294,23 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
 
             var jobEnv = BehaviourRunAdoption.ReadJobEnv(File.ReadAllText(envPath));
             var started = new DateTimeOffset(File.GetLastWriteTimeUtc(envPath), TimeSpan.Zero);
+            var planned = BehaviourProgress.PlannedIterations(jobEnv.GetValueOrDefault("COMMAND"));
             if (jobEnv.GetValueOrDefault("RUN_ID") != runId || BehaviourRunAdoption.ParseTrainerCommand(jobEnv.GetValueOrDefault("COMMAND")) is not { } command)
             {
-                yield return (runId, null, null, started, "not one UNITE trainer run (another trainer, or several brains in one job).");
+                yield return (runId, null, null, started, planned, "not one UNITE trainer run (another trainer, or several brains in one job).");
                 continue;
             }
 
             if (BehaviourRunAdoption.CloudSubfolder(runId, command.Out) is not { } subfolder)
             {
-                yield return (runId, null, null, started, $"its trainer writes outside cloud_runs/{runId}.");
+                yield return (runId, null, null, started, planned, $"its trainer writes outside cloud_runs/{runId}.");
                 continue;
             }
 
             // The brain, once there is one, has the last word on what it is.
             var pulled = cloud.PulledRunDir(runId) is { } p && File.Exists(Path.Combine(p, "policy.json")) ? File.ReadAllText(Path.Combine(p, "policy.json")) : null;
             var identity = pulled is null ? command.Identity : BehaviourRunAdoption.ReadSidecar(pulled);
-            yield return (runId, identity, subfolder, started, identity is null ? "its brain is not a UNITE brain (legacy or foreign sidecar)." : null);
+            yield return (runId, identity, subfolder, started, planned, identity is null ? "its brain is not a UNITE brain (legacy or foreign sidecar)." : null);
         }
     }
 
@@ -273,10 +329,19 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
             await store.ReplaceAsync(record with { Status = BehaviourStatuses.InProgress, UpdatedAt = clock.GetUtcNow() }, etag, ct);
     }
 
-    private static DateTimeOffset Earliest(string dir)
+    /// <summary>A laptop run folder's real start (<see cref="BehaviourRunAdoption.LaptopStart"/>) from its file times.</summary>
+    private static DateTimeOffset? Started(string dir, DateTimeOffset? pipelineStarted, bool hasLaunch, string? log)
     {
-        var log = Path.Combine(dir, "train_log.csv");
-        return new DateTimeOffset(File.Exists(log) ? File.GetCreationTimeUtc(log) : Directory.GetCreationTimeUtc(dir), TimeSpan.Zero);
+        static DateTimeOffset Utc(DateTime t) => new(DateTime.SpecifyKind(t, DateTimeKind.Utc), TimeSpan.Zero);
+        var files = new DirectoryInfo(dir).GetFiles();
+        var launch = files.FirstOrDefault(f => f.Name == "launch.txt");
+        var logFile = files.FirstOrDefault(f => f.Name == "train_log.csv");
+        return BehaviourRunAdoption.LaptopStart(pipelineStarted,
+            hasLaunch && launch is not null ? Utc(launch.LastWriteTimeUtc) : null,
+            Utc(Directory.GetCreationTimeUtc(dir)),
+            files.Length == 0 ? null : Utc(files.Min(f => f.LastWriteTimeUtc)),
+            logFile is null ? null : Utc(logFile.LastWriteTimeUtc),
+            log);
     }
 
     private static string Source(TrainingRunRegisterRequest request) =>

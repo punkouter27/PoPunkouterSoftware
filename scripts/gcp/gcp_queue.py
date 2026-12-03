@@ -705,7 +705,8 @@ def tell_site(job, hours, run_id) -> bool:
     """One record of training: a UNITE job (one unite_train.py brain under docs/unite/cloud_runs/<run>) records
     itself on the local site's /global/training (Step 4 while it trains, Step 5 when done). Best effort; the run is
     started either way, and `python scripts/global/site_runs.py adopt` records it later."""
-    found = site_runs.trainer_identity(expand(job["command"], hours, run_id))
+    command = expand(job["command"], hours, run_id)
+    found = site_runs.trainer_identity(command)
     if DRY_RUN or job.get("repo") != "PoPunkouterSoftware" or found is None:
         return False
     creature, skill, out = found
@@ -713,7 +714,8 @@ def tell_site(job, hours, run_id) -> bool:
     if subfolder is None:
         return False
     return site_runs.register_run(run_id, "cloud", creature, skill, "running", subfolder=subfolder,
-                                  started=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), source="gcp_queue.py")
+                                  started=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), source="gcp_queue.py",
+                                  iters=site_runs.trainer_iters(command))
 
 
 def cmd_run(s, args):

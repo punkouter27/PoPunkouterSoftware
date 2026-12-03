@@ -189,7 +189,7 @@ class SiteRegistrationTest(unittest.TestCase):
             job = up.load_jobs()["r1_stand"]
             st = SimpleNamespace(data={"started": "2026-12-03T17:42:51+00:00"})
             up.DRY = False
-            up.tell_site(job, "r1_stand_v9", "running", st)
+            up.tell_site(job, "r1_stand_v9", "running", st, up.chunk_iters(job, 0, job["max_iters"]))
             up.tell_site({**job, "repo": "PoFake"}, "r1_other", "running", st)  # not this repo's run folder: silent
         finally:
             site.close()
@@ -198,6 +198,9 @@ class SiteRegistrationTest(unittest.TestCase):
         self.assertEqual((site.bodies[0]["target"], site.bodies[0]["creature"], site.bodies[0]["skill"]),
                          ("laptop", "unitree_r1_a5", "stand"))
         self.assertEqual(site.bodies[0]["startedAt"], "2026-12-03T17:42:51+00:00")
+        # the coming chunk's --iters: each chunk's train_log counts from 1
+        self.assertEqual(site.bodies[0]["iterations"], job["first_iters"])
+        self.assertEqual(up.chunk_iters({"first_iters": 500, "chunk_iters": 500}, 2800, 3000), 200)
         self.assertEqual(site.headers[0]["X-Management-Request"], "1")
 
     def test_a_refusal_or_no_site_never_fails_the_run(self):

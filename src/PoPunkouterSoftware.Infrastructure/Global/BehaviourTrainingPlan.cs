@@ -11,7 +11,7 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// </summary>
 public static class BehaviourTrainingPlan
 {
-    /// <summary>Release tier needs ≥ 10⁷ env steps (R41): 3910 iterations × 40 envs × 64 steps = 10.0M.</summary>
+    /// <summary>Release tier needs ≥ 10⁷ env steps (R41): 3910 iterations × 40 envs × 64 steps = 10.0M (CPU; the laptop GPU runs <see cref="TrainingSchedule.GpuIterations"/>).</summary>
     public const int Iterations = TrainingSchedule.Iterations;
     public const int NumEnvs = TrainingSchedule.NumEnvs;
     public const int StepsPerEnv = TrainingSchedule.StepsPerEnv;
@@ -40,16 +40,92 @@ public static class BehaviourTrainingPlan
     public static string RunId(string behaviourId, DateTimeOffset now) =>
         $"{behaviourId}_{now.UtcDateTime.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture)}";
 
-    /// <summary>The trainer's arguments after <c>unite_train.py</c>, the same on both targets.</summary>
+    /// <summary>
+    /// The trainer's arguments after <c>unite_train.py</c>, the same on both targets. A fine-tune (<paramref name="improveFrom"/>,
+    /// unite_train.py --resume-from) trains on the full envelope from its first iteration (<c>--curriculum full</c>), as
+    /// does the Continue of one (<paramref name="fullCurriculum"/>): the staged curriculum would restart it at nominal.
+    /// </summary>
     public static string TrainerArgs(UniteBehaviourRecord b, string outDir, string? continueFrom, string? improveFrom = null, bool quick = false,
-        bool gpu = false) =>
+        bool gpu = false, bool fullCurriculum = false) =>
         (gpu
             ? $"--backend warp --creature {b.Creature} --skill {b.Skill} --app UNITE " +
-              $"--iters {(quick ? TrainingSchedule.GpuQuickIterations : TrainingSchedule.GpuIterations)} " +
+              $"--iters {TrainingSchedule.PlannedIterations(true, quick)} " +
               $"--num-envs {TrainingSchedule.GpuNumEnvs} --steps {TrainingSchedule.GpuStepsPerEnv} --out {outDir}"
-            : $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters {(quick ? TrainingSchedule.QuickIterations : Iterations)} --num-envs {NumEnvs} --steps {StepsPerEnv} " +
+            : $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters {TrainingSchedule.PlannedIterations(false, quick)} --num-envs {NumEnvs} --steps {StepsPerEnv} " +
               $"--cpu --workers {Workers} --out {outDir}")
-        + (continueFrom is not null ? $" --continue-from {continueFrom}" : improveFrom is not null ? $" --resume-from {improveFrom}" : "");
+        + (continueFrom is not null ? $" --continue-from {continueFrom}" : improveFrom is not null ? $" --resume-from {improveFrom}" : "")
+        + (fullCurriculum || (continueFrom is null && improveFrom is not null) ? " --curriculum full" : "");
+
+    /// <summary>A finished brain a new run could start from: its behaviour, its candidate and the session that trained it.</summary>
+    public sealed record SeedBrain(UniteBehaviourRecord Behaviour, BehaviourCandidateDto Candidate, UniteBehaviourSession? Session);
+
+    /// <summary>
+    /// What a new run of <paramref name="b"/> on <paramref name="target"/> starts from when the owner does not pick
+    /// "from scratch" (owner, 2026-12-03: a 10M-step R1 stand from scratch barely balanced): the Complete version
+    /// Improve trains from (<paramref name="basis"/>), else the behaviour's own best brain, else the best brain of another
+    /// behaviour of the same model, since unite_train.py --resume-from loads any checkpoint of the same creature (same
+    /// contract: observation and action sizes) whatever its skill. Best = most of the 10 environments held, then meets the
+    /// contract, then newest. Only brains of the creature's current contract major, and only where the checkpoint is
+    /// (a laptop run on the laptop, a cloud run in the bucket; <paramref name="laptopCheckpointExists"/> checks a laptop
+    /// run folder). Null: nothing to start from, the run starts from scratch.
+    /// </summary>
+    public static BehaviourSeedDto? Seed(UniteBehaviourRecord b, string target, BehaviourVersionDto? basis, IEnumerable<SeedBrain> brains,
+        string bucketRoot, Func<string, bool>? laptopCheckpointExists = null)
+    {
+        if (basis is not null)
+        {
+            return basis.Target != target
+                ? null
+                : new BehaviourSeedDto
+                {
+                    Target = target,
+                    Kind = "version",
+                    RunId = basis.RunId,
+                    BehaviourTitle = b.Title,
+                    Skill = b.Skill,
+                    Version = basis.Version,
+                    CornersHeld = basis.Result.Corners.Count > 0 ? basis.Result.Corners.Count(c => c.Value) : null,
+                    Corners = basis.Result.Corners.Count > 0 ? basis.Result.Corners.Count : null,
+                    Checkpoint = VersionCheckpoint(basis, bucketRoot),
+                };
+        }
+
+        var creature = CreatureOf(b);
+        var best = brains
+            .Where(x => !x.Behaviour.Retired && CreatureOf(x.Behaviour) == creature && x.Candidate.Target == target)
+            .Where(x => UniteContractMajors.Problem(x.Candidate.ContractMajor, x.Candidate.CurrentContractMajor) is null)
+            .Select(x => (Brain: x, Checkpoint: SeedCheckpoint(x, bucketRoot)))
+            .Where(x => target != TrainingTargets.Laptop || laptopCheckpointExists is null || laptopCheckpointExists(x.Brain.Candidate.RunId))
+            .OrderByDescending(x => x.Brain.Behaviour.Id == b.Id)
+            .ThenByDescending(x => x.Brain.Candidate.Corners.Count(c => c.Value))
+            .ThenByDescending(x => x.Brain.Candidate.MeetsContract)
+            .ThenByDescending(x => x.Brain.Candidate.ProducedAt)
+            .FirstOrDefault();
+        if (best.Brain is not { } brain)
+            return null;
+        return new BehaviourSeedDto
+        {
+            Target = target,
+            Kind = brain.Behaviour.Id == b.Id ? "own" : "model",
+            RunId = brain.Candidate.RunId,
+            BehaviourTitle = brain.Behaviour.Title,
+            Skill = brain.Behaviour.Skill,
+            CornersHeld = brain.Candidate.Corners.Count > 0 ? brain.Candidate.Corners.Count(c => c.Value) : null,
+            Corners = brain.Candidate.Corners.Count > 0 ? brain.Candidate.Corners.Count : null,
+            Checkpoint = best.Checkpoint,
+        };
+    }
+
+    /// <summary>A finished run's final checkpoint (<c>latest.pt</c>, written with its brain): in the run folder on the laptop
+    /// (as the trainer, in <see cref="TrainerDir"/>, sees it), beside the session's checkpoint in the bucket (a catalog job's
+    /// sub-folder included).</summary>
+    private static string SeedCheckpoint(SeedBrain brain, string bucketRoot) => brain.Candidate.Target == TrainingTargets.Laptop
+        ? $"../behaviour_runs/{brain.Candidate.RunId}/latest.pt"
+        : (brain.Session?.Checkpoint is { } ckpt && ckpt.StartsWith("gs://", StringComparison.Ordinal)
+            ? ckpt
+            : CloudCheckpoint(bucketRoot, brain.Candidate.RunId)).Replace("/checkpoint.pt", "/latest.pt", StringComparison.Ordinal);
+
+    private static string CreatureOf(UniteBehaviourRecord b) => b.Creature.Length > 0 ? b.Creature : UniteBehaviourCatalog.R1;
 
     /// <summary>Where a version's final checkpoint (<c>latest.pt</c>) is: in the bucket for a cloud run, the run folder on the laptop.</summary>
     public static string VersionCheckpoint(BehaviourVersionDto v, string bucketRoot) => v.Target == TrainingTargets.Cloud
@@ -68,7 +144,7 @@ public static class BehaviourTrainingPlan
     /// the stopped run's checkpoint from the bucket, then train. <c>{run_id}</c> is filled in at launch.
     /// </summary>
     public static GlobalCloudJobDto CloudJob(UniteBehaviourRecord b, string? continueCheckpointUri, double hours, string? improveCheckpointUri = null,
-        bool quick = false)
+        bool quick = false, bool fullCurriculum = false)
     {
         var source = continueCheckpointUri ?? improveCheckpointUri;
         var fetch = source is null
@@ -85,7 +161,7 @@ public static class BehaviourTrainingPlan
             Device = "cpu",
             Cwd = TrainerDir,
             Setup = $"uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python {Packages} --torch-backend=cpu",
-            Command = $"mkdir -p ../cloud_runs && {fetch}.venv/bin/python -u unite_train.py {TrainerArgs(b, "../cloud_runs/{run_id}", resume, improve, quick)}",
+            Command = $"mkdir -p ../cloud_runs && {fetch}.venv/bin/python -u unite_train.py {TrainerArgs(b, "../cloud_runs/{run_id}", resume, improve, quick, fullCurriculum: fullCurriculum)}",
             Hours = quick ? MinHours : ClampHours(hours),
             TimeoutGraceMinutes = 10,
             SelfLimiting = true,
@@ -108,13 +184,13 @@ public static class BehaviourTrainingPlan
 
     /// <summary>The PowerShell line the laptop window runs from <see cref="TrainerDir"/> (uv brings the pinned packages).</summary>
     public static string LaptopCommand(UniteBehaviourRecord b, string runId, string? continueCheckpointPath, string? improveCheckpointPath = null,
-        string python = DefaultPython, bool quick = false, bool gpu = false)
+        string python = DefaultPython, bool quick = false, bool gpu = false, bool fullCurriculum = false)
     {
         var with = string.Join(' ', (gpu ? GpuPackages : Packages).Split(' ').Select(p => $"--with {p}")) + (gpu ? $" {GpuIndex}" : "");
         var resume = continueCheckpointPath is null ? null : Quote(continueCheckpointPath);
         var improve = improveCheckpointPath is null ? null : Quote(improveCheckpointPath);
         return $"uv run --no-project --python {python} {with} python -u unite_train.py " +
-               TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve, quick, gpu);
+               TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve, quick, gpu, fullCurriculum);
     }
 
     /// <summary>Written to a laptop run folder when Export now starts; its presence marks the folder as exporting.</summary>

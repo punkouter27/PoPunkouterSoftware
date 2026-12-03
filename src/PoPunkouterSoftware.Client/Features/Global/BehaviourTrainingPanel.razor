@@ -108,7 +108,7 @@ else if (_detail is { } d)
                         else if (_request.Target == TrainingTargets.Laptop)
                         {
                             <span class="global-note">@(d.LaptopGpu
-                                ? "Trains on the laptop's NVIDIA GPU: about 5 minutes for the full schedule."
+                                ? "Trains on the laptop's NVIDIA GPU (MuJoCo Warp)."
                                 : TrainingSchedule.GpuSupports(d.Behaviour.Skill)
                                     ? "Trains on the laptop's CPU (no NVIDIA GPU found)."
                                     : $"Trains on the laptop's CPU: the {d.Behaviour.Skill} task does not run on the GPU yet.")</span>
@@ -130,7 +130,7 @@ else if (_detail is { } d)
                 @if (SpeedRows.Count > 0)
                 {
                     <div class="training-speed" aria-label="Measured training speed">
-                        <span class="global-note">Measured speed so far (<a href="/global/rl?view=benchmarks">Benchmarks</a>), for this schedule's @SpeedFormat.Steps(ScheduleSteps) steps:</span>
+                        <span class="global-note">Measured speed so far (<a href="/global/rl?view=benchmarks">Benchmarks</a>, all models), for this run's @SpeedFormat.Steps(ScheduleSteps) steps:</span>
                         <ul>
                             @foreach (var (label, place, target) in SpeedRows)
                             {
@@ -160,21 +160,42 @@ else if (_detail is { } d)
                         }
                     </div>
                 }
+                @{
+                    var seed = Seed;
+                    var estimate = Estimate;
+                }
+                <div class="training-plan" aria-label="What the run starts from">
+                    <p>
+                        <strong>Starts from:</strong>
+                        @if (seed is not null)
+                        {
+                            <span>@SeedText(seed): fine-tuned on the full real-Earth envelope from its first iteration (<code>--resume-from</code> its <code>latest.pt</code>, <code>--curriculum full</code>).</span>
+                        }
+                        else
+                        {
+                            <span>scratch (random weights): no finished brain of the @UniteStepper.ModelName(Model ?? "") on @TrainingTargets.Label(_request.Target) to start from.</span>
+                        }
+                    </p>
+                    <p>
+                        <strong>Length:</strong> @ScheduleText@(estimate is { } e ? $", ≈ {SpeedFormat.Duration(e.Hours)} at {e.Basis}" : "").
+                    </p>
+                </div>
                 <div class="behaviour-field">
                     <label class="tp-quick">
                         <RadzenCheckBox TValue="bool" @bind-Value="_request.Quick" AriaLabel="Quick test" />
-                        <span><strong>Quick test</strong> (about 3 minutes, to see a first result)</span>
+                        <span><strong>Quick test</strong> (a few minutes, to check the setup: too short to learn)</span>
                     </label>
                 </div>
                 <p class="global-note">
-                    The UNITE reference trainer: @ScheduleText, the real-Earth envelope, then the 10-environment check.
+                    The UNITE reference trainer: the real-Earth envelope, then the 10-environment check.
                     @if (_request.Quick && _request.Target == TrainingTargets.Cloud)
                     {
                         <text> In the cloud the VM also needs a few minutes to start and install before training.</text>
                     }
                 </p>
                 <div class="behaviour-actions">
-                    <RadzenButton Text="Start fresh" Click="@(() => TrainAsync(continueRun: false, dry: false))" Disabled="@_busy" IsBusy="@_busy" />
+                    <RadzenButton Text="@(seed is null ? "Start from scratch" : $"Start from {(seed.Version is { } v ? $"v{v}" : seed.RunId)}")"
+                                  Click="@(() => TrainAsync(continueRun: false, dry: false))" Disabled="@_busy" IsBusy="@_busy" />
                     @if (resume is not null && resume.Target == _request.Target)
                     {
                         <RadzenButton Text="@($"Continue {resume.RunId}")" ButtonStyle="ButtonStyle.Secondary"
@@ -183,6 +204,18 @@ else if (_detail is { } d)
                     <RadzenButton Text="Preview" Icon="visibility" ButtonStyle="ButtonStyle.Light"
                                   Click="@(() => TrainAsync(continueRun: resume is not null && resume.Target == _request.Target, dry: true))" Disabled="@_busy" />
                 </div>
+                @if (seed is not null)
+                {
+                    <div class="behaviour-actions training-scratch">
+                        <RadzenButton Text="Start from scratch" ButtonStyle="ButtonStyle.Light"
+                                      Click="@(() => TrainAsync(continueRun: false, dry: false, scratch: true))" Disabled="@_busy" />
+                        <span class="global-note">@ScratchWarning</span>
+                    </div>
+                }
+                else
+                {
+                    <p class="global-note">@ScratchWarning</p>
+                }
             </section>
         }
 
@@ -384,7 +417,53 @@ else if (_detail is { } d)
     private BehaviourTrainRequest _request = new();
     private GlobalSpeedDto? _speed;
 
-    private static long ScheduleSteps => (long)TrainingSchedule.Iterations * TrainingSchedule.NumEnvs * TrainingSchedule.StepsPerEnv;
+    private int ScheduleIterations => TrainingSchedule.PlannedIterations(OnGpu, _request.Quick);
+
+    private long ScheduleSteps => ScheduleIterations * TrainingSchedule.StepsPerIteration(OnGpu);
+
+    /// <summary>What Start fine-tunes on the chosen target (the server picks it), or null: Start trains from scratch.</summary>
+    private BehaviourSeedDto? Seed => _detail?.StartFrom.FirstOrDefault(f => f.Target == _request.Target);
+
+    private const string ScratchWarning =
+        "From scratch: a short run will not learn. The R1 stand from scratch on 10M steps (102 GPU iterations, 2026-12-03) held 6 of 10 environments and fell 31 times a minute.";
+
+    private static string SeedText(BehaviourSeedDto seed) =>
+        (seed.Kind switch
+        {
+            "version" => $"v{seed.Version} (run {seed.RunId}), the Complete version this improves",
+            "own" => $"{seed.RunId}, this behaviour's best brain",
+            _ => $"{seed.RunId}, the best brain of the same model ({seed.BehaviourTitle}, skill {seed.Skill})",
+        }) + (seed.CornersHeld is { } held && seed.Corners is { } of ? $", {held}/{of} environments held" : "");
+
+    /// <summary>
+    /// How long this run takes: at this model's own recorded speed on the same kind of place and backend (the median of
+    /// its runs in docs/unite/speed), else at the place's median over all models.
+    /// </summary>
+    private (double Hours, string Basis)? Estimate
+    {
+        get
+        {
+            if (_speed is null || _detail is null)
+                return null;
+            var backend = OnGpu ? "warp" : "cpu";
+            bool KindMatches(string? kind) => _request.Target == TrainingTargets.Cloud ? kind == "cloud" : kind is "laptop" or "pc";
+            var kinds = _speed.Places.GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.First().Kind);
+            var own = _speed.Runs
+                .Where(r => r.Creature == Model && r.Backend == backend && r.StepsPerS > 0 && KindMatches(kinds.GetValueOrDefault(r.Place)))
+                .Select(r => r.StepsPerS)
+                .Order()
+                .ToList();
+            if (own.Count > 0)
+            {
+                var median = own[own.Count / 2];
+                return (ScheduleSteps / median / 3600, $"this model's recorded speed ({SpeedFormat.Rate(median)}, {own.Count} run{(own.Count == 1 ? "" : "s")})");
+            }
+
+            return SpeedRows.FirstOrDefault(r => r.Target == _request.Target) is { Place: { MedianStepsPerS: > 0 } place }
+                ? (ScheduleSteps / place.MedianStepsPerS / 3600, $"{place.Name}'s median speed (all models)")
+                : null;
+        }
+    }
 
     /// <summary>True when Start would train on the laptop GPU (the server decides per behaviour: GPU present, skill supported).</summary>
     private bool OnGpu => _request.Target == TrainingTargets.Laptop && _detail is { LaptopGpu: true };
@@ -529,7 +608,7 @@ else if (_detail is { } d)
         _dispose.Dispose();
     }
 
-    private async Task TrainAsync(bool continueRun, bool dry)
+    private async Task TrainAsync(bool continueRun, bool dry, bool scratch = false)
     {
         if (_busy)
             return;
@@ -544,6 +623,7 @@ else if (_detail is { } d)
                 Continue = continueRun,
                 Dry = dry,
                 Quick = _request.Quick && !continueRun,
+                Scratch = scratch && !continueRun,
             });
             _output = result.Output;
             if (result.Ok && !dry)

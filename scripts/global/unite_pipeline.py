@@ -238,13 +238,19 @@ def train_argv(job: dict, py: Path, run: str, it: int, target: int) -> list:
     return argv
 
 
-def tell_site(job: dict, run: str, state: str, st: Status) -> None:
+def tell_site(job: dict, run: str, state: str, st: Status, iters: int | None = None) -> None:
     """One record of training: the local site lists this run on /global/training (Step 4, then Step 5). Only for UNITE
-    runs in this repo's laptop run folder, the one the site reads; never blocks or fails the run."""
+    runs in this repo's laptop run folder, the one the site reads; never blocks or fails the run. `iters` is the
+    coming chunk's --iters: each chunk's train_log counts from 1, so Step 4's percent is of the chunk."""
     if DRY or job["repo"] != "PoPunkouterSoftware" or not job["out"].startswith("docs/unite/behaviour_runs/"):
         return
     site_runs.register_run(run, "laptop", job["creature"], job["skill"], state, started=st.data.get("started"),
-                           source="unite_pipeline.py")
+                           source="unite_pipeline.py", iters=iters)
+
+
+def chunk_iters(job: dict, it: int, max_iters: int) -> int:
+    """The length of the chunk that starts at iteration `it` (the trainer's --iters in chunk mode)."""
+    return max(0, min(max_iters, it + (job["first_iters"] if it == 0 else job["chunk_iters"])) - it)
 
 
 def pipeline(job: dict, run: str, a) -> int:
@@ -276,7 +282,7 @@ def pipeline(job: dict, run: str, a) -> int:
                     "portable": is_portable(sc0)}
         print(f"continuing the existing run at iteration {it} (best {best_score})", flush=True)
         st.save(iter=it, best=best)
-    tell_site(job, run, "running", st)
+    tell_site(job, run, "running", st, chunk_iters(job, it, max_iters))
     verdict = None
     while verdict is None:
         target = min(max_iters, it + (job["first_iters"] if it == 0 else job["chunk_iters"]))
@@ -318,7 +324,7 @@ def pipeline(job: dict, run: str, a) -> int:
         if chunk["portable"] or stale >= job["patience"] or it >= max_iters:
             tell_site(job, run, "finished", st)
         else:
-            tell_site(job, run, "running", st)
+            tell_site(job, run, "running", st, chunk_iters(job, it, max_iters))
         if chunk["portable"]:
             verdict = "portable"
         elif stale >= job["patience"]:

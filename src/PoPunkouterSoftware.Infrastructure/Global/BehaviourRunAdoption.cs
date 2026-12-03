@@ -84,6 +84,58 @@ public static class BehaviourRunAdoption
         return (identity, Text(node?["state"]), started);
     }
 
+    /// <summary>
+    /// The <c>--iters</c> of a pipeline run's current (or last) chunk, from its <c>status.json</c>: each chunk is its own
+    /// unite_train.py call whose train_log counts from 1, so Step 4's percent is of the chunk. Null when unknown.
+    /// </summary>
+    public static int? PipelineChunkIterations(string? json)
+    {
+        JsonNode? node;
+        try
+        {
+            node = string.IsNullOrWhiteSpace(json) ? null : JsonNode.Parse(json);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+
+        static int? Int(JsonNode? n) => n is JsonValue v && v.TryGetValue<int>(out var i) ? i : null;
+        var done = Int(node?["iter"]) ?? 0;
+        if (Int(node?["target"]) is { } target && target > done)
+            return target - done;
+        var chunks = (node?["chunks"] as JsonArray ?? []).Select(c => Int(c?["iter"])).OfType<int>().ToList();
+        return chunks.Count switch
+        {
+            0 => null,
+            1 => chunks[0] > 0 ? chunks[0] : null,
+            _ => chunks[^1] - chunks[^2] is > 0 and var n ? n : null,
+        };
+    }
+
+    /// <summary>
+    /// When a laptop run really started (owner, 2026-12-03: adopted runs showed the adoption time): the pipeline's
+    /// recorded start, else the time Step 3 wrote launch.txt, else the earliest of the folder's creation, its oldest file
+    /// and the log's last write minus its last <c>wall_s</c> (the trainer's own clock since it started).
+    /// </summary>
+    public static DateTimeOffset? LaptopStart(DateTimeOffset? pipelineStarted, DateTimeOffset? launchWritten, DateTimeOffset? folderCreated,
+        DateTimeOffset? oldestFile, DateTimeOffset? logWritten, string? log)
+    {
+        if (pipelineStarted is not null)
+            return pipelineStarted;
+        if (launchWritten is not null)
+            return launchWritten;
+        DateTimeOffset? fromLog = logWritten is { } at && BehaviourProgress.ReadLog(log) is { } read
+            && read.Last.TryGetValue("wall_s", out var wall) && wall > 0 && double.IsFinite(wall)
+            ? at.AddSeconds(-wall)
+            : null;
+        return new[] { folderCreated, oldestFile, fromLog }.OfType<DateTimeOffset>().Select(t => (DateTimeOffset?)t).Min();
+    }
+
+    /// <summary>An adopted session's start differs from the real one by more than this: adopt moves it (clock skew and
+    /// the seconds between Step 3 recording a session and writing launch.txt stay inside).</summary>
+    public static readonly TimeSpan StartTolerance = TimeSpan.FromMinutes(2);
+
     /// <summary>Pipeline states (unite_pipeline.py) that end a run with a brain: its verdict.</summary>
     public static bool IsPipelineVerdict(string? state) => state is "portable" or "plateau" or "budget";
 

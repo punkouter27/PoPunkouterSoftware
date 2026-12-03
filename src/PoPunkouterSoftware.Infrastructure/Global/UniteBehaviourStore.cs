@@ -188,6 +188,20 @@ public sealed class UniteBehaviourStore : IDisposable
     public Task<UniteBehaviourWrite> SaveSessionAsync(UniteBehaviourSession session, CancellationToken ct = default) =>
         WriteAsync(table => table.UpsertEntityAsync(SessionToEntity(session), TableUpdateMode.Replace, ct), session.BehaviourId, ct);
 
+    /// <summary>
+    /// Moves a session to another start time (the row key is the start time): writes the new row, then deletes the old
+    /// one, so a failure in between leaves a duplicate the next adopt removes, never a lost session.
+    /// </summary>
+    public async Task<UniteBehaviourWrite> MoveSessionAsync(UniteBehaviourSession session, DateTimeOffset oldStartedAt, CancellationToken ct = default)
+    {
+        var saved = await SaveSessionAsync(session, ct);
+        if (saved != UniteBehaviourWrite.Ok || SessionRowKey(oldStartedAt) == SessionRowKey(session.StartedAt))
+            return saved;
+        var deleted = await WriteAsync(table => table.DeleteEntityAsync(session.BehaviourId, SessionRowKey(oldStartedAt), Azure.ETag.All, ct),
+            session.BehaviourId, ct);
+        return deleted == UniteBehaviourWrite.Missing ? UniteBehaviourWrite.Ok : deleted;
+    }
+
     /// <summary>A behaviour's candidates (finished runs' brains), or null when the table cannot be reached.</summary>
     public async Task<List<BehaviourCandidateDto>?> ListCandidatesAsync(string behaviourId, CancellationToken ct = default)
     {
@@ -291,6 +305,8 @@ public sealed class UniteBehaviourStore : IDisposable
         ["Checkpoint"] = s.Checkpoint,
         ["HasCheckpoint"] = s.HasCheckpoint,
         ["Note"] = s.Note,
+        ["PlannedIterations"] = s.PlannedIterations,
+        ["StartedFrom"] = s.StartedFrom,
     };
 
     public static UniteBehaviourSession? SessionFromEntity(TableEntity e)
@@ -315,6 +331,8 @@ public sealed class UniteBehaviourStore : IDisposable
             Checkpoint = checkpoint,
             HasCheckpoint = e.GetBoolean("HasCheckpoint") ?? false,
             Note = e.GetString("Note"),
+            PlannedIterations = e.GetInt32("PlannedIterations") is > 0 and var planned ? planned : null,
+            StartedFrom = e.GetString("StartedFrom"),
         };
     }
 

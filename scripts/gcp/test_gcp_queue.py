@@ -245,6 +245,11 @@ class SiteRegistrationTest(unittest.TestCase):
             gcp_queue.site_runs.register_run = saved
         self.assertEqual(sent[0][0], ("r1_walk_backstep_cloud", "cloud", "unitree_r1_a5", "walk", "running"))
         self.assertEqual(sent[0][1]["subfolder"], "walk")
+        # the job's own --iters (2500), so Step 4's percent is of this run, not of the 3910-iteration default
+        self.assertEqual(sent[0][1]["iters"], 2500)
+        iters = gcp_queue.site_runs.trainer_iters
+        self.assertEqual(iters("python unite_train.py --skill walk --iters 102 --out x"), 102)
+        self.assertIsNone(iters("python other.py --iters 5"))
 
 
 if __name__ == "__main__":

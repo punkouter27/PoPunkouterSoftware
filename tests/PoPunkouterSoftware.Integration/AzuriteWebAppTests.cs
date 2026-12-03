@@ -121,6 +121,7 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
     // behaviour with its creature and skill, moves with the run, is listed on Step 4, and never lands on the wrong behaviour.
     private async Task TrainingRuns_RegisterFromTheCommandLine_AgainstRealTables()
     {
+        var store = _app.Services.GetRequiredService<UniteBehaviourStore>();
         var client = _app.CreateSignedInClient();
         client.DefaultRequestHeaders.Add("X-Management-Request", "1");
         (await client.GetAsync("/api/global/behaviours")).EnsureSuccessStatusCode(); // seeds the table
@@ -133,6 +134,7 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
             Creature = "unitree_r1_a5",
             Skill = "stand",
             Source = "unite_pipeline.py",
+            Iterations = 500,
         };
 
         var first = await Register(run);
@@ -143,13 +145,19 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
             .Should().ContainSingle("a chunk that changes nothing writes nothing");
 
         var progress = await client.GetFromJsonAsync("/api/global/training/progress", GlobalJsonContext.Default.BehaviourProgressDto);
-        progress!.Runs.Should().Contain(r => r.RunId == "r1_stand_cli" && r.BehaviourId == "r1_stand" && r.State == SessionStates.Running);
+        progress!.Runs.Should().Contain(r => r.RunId == "r1_stand_cli" && r.BehaviourId == "r1_stand" && r.State == SessionStates.Running
+            && r.Iterations == 500, "the run's own --iters, not the 3910-iteration default");
+        run.Iterations = 300; // the pipeline's next chunk
+        (await (await Register(run)).Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainingRunAdoptResultDto))!.Adopted.Should().ContainSingle();
+        (await store.ListSessionsAsync("r1_stand"))!.Single(s => s.RunId == "r1_stand_cli").PlannedIterations.Should().Be(300);
 
         run.State = SessionStates.Finished;
         (await Register(run)).StatusCode.Should().Be(HttpStatusCode.OK);
         var detail = await client.GetFromJsonAsync("/api/global/behaviours/r1_stand", GlobalJsonContext.Default.UniteBehaviourDetailDto);
         detail!.Sessions.Should().ContainSingle(s => s.RunId == "r1_stand_cli").Which.State.Should().Be(SessionStates.Finished);
         detail.Behaviour.Status.Should().NotBe(BehaviourStatuses.NotTrained, "a behaviour that trains is In progress, as when Step 3 starts it");
+        (await client.GetFromJsonAsync("/api/global/training/progress", GlobalJsonContext.Default.BehaviourProgressDto))!.Runs
+            .Single(r => r.RunId == "r1_stand_cli").Percent.Should().Be(100, "a finished run never shows under 100%");
 
         // A cloud job's run folder is where its --out put it (one folder down for catalog jobs).
         (await Register(new TrainingRunRegisterRequest
@@ -160,7 +168,6 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
             Skill = "walk",
             Subfolder = "walk",
         })).StatusCode.Should().Be(HttpStatusCode.OK);
-        var store = _app.Services.GetRequiredService<UniteBehaviourStore>();
         (await store.ListSessionsAsync("r1_walk"))!.Single(s => s.RunId == "r1_walk_cloud_cli").Checkpoint
             .Should().EndWith("/jobs/r1_walk_cloud_cli/docs/unite/cloud_runs/r1_walk_cloud_cli/walk/checkpoint.pt");
 
@@ -213,6 +220,13 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
             Write($"{pulled}/policy.json", walkSidecar);
             Write($"{pulled}/policy.training.json", "{}");
             Write($"{pulled}/train_log.csv", "iter,env_steps\n1,100\n");
+            // Step 3's own laptop run, recorded at the adoption time by an older adopt: moved to its launch.txt time.
+            Write("docs/unite/behaviour_runs/r1_walk_late/launch.txt", "uv run python -u unite_train.py --creature unitree_r1_a5 --skill walk --iters 102 --out x");
+            Write("docs/unite/behaviour_runs/r1_walk_late/train_log.csv", "iter,env_steps,wall_s\n1,100,10\n");
+            var launched = new DateTime(2026, 12, 3, 19, 43, 34, DateTimeKind.Utc);
+            File.SetLastWriteTimeUtc(Path.Combine(root, "docs/unite/behaviour_runs/r1_walk_late/launch.txt"), launched);
+            var jobEnvAt = new DateTime(2026, 12, 3, 17, 43, 54, DateTimeKind.Utc);
+            File.SetLastWriteTimeUtc(Path.Combine(root, "scripts/gcp/runs/r1_walk_cloud_done/job.env"), jobEnvAt);
 
             var env = new PcEnvironment(root);
             var data = _app.Services.GetRequiredService<GlobalDataStore>();
@@ -222,6 +236,16 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
                 env, data, NullLogger<GcpTrainingService>.Instance);
             var store = _app.Services.GetRequiredService<UniteBehaviourStore>();
             var registry = new TrainingRunRegistry(store, laptop, cloud, env, TimeProvider.System, NullLogger<TrainingRunRegistry>.Instance);
+            var adoptedAt = DateTimeOffset.UtcNow;
+            (await store.SaveSessionAsync(new UniteBehaviourSession
+            {
+                BehaviourId = "r1_walk",
+                RunId = "r1_walk_late",
+                Target = TrainingTargets.Laptop,
+                State = SessionStates.Finished,
+                StartedAt = adoptedAt,
+                Checkpoint = "docs/unite/behaviour_runs/r1_walk_late/checkpoint.pt",
+            })).Should().Be(UniteBehaviourWrite.Ok);
 
             var adopted = (await registry.AdoptAsync(CancellationToken.None))!;
             adopted.Adopted.Should().BeEquivalentTo(
@@ -233,10 +257,14 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
 
             var again = (await registry.AdoptAsync(CancellationToken.None))!;
             again.Adopted.Should().BeEmpty("adopting is idempotent");
-            again.Known.Should().Contain(["r1_stand_live", "r1_walk_done", "r1_walk_cloud_done"]);
+            again.Known.Should().Contain(["r1_stand_live", "r1_walk_done", "r1_walk_cloud_done", "r1_walk_late"], "the second adopt corrects nothing");
+            adopted.Known.Should().ContainSingle(k => k.StartsWith("r1_walk_late (corrected: started 2026-12-03 19:43 UTC", StringComparison.Ordinal));
 
             var walk = (await store.ListSessionsAsync("r1_walk"))!;
             walk.Single(s => s.RunId == "r1_walk_cloud_done").Checkpoint.Should().EndWith("/r1_walk_cloud_done/walk/checkpoint.pt");
+            walk.Single(s => s.RunId == "r1_walk_cloud_done").StartedAt.Should().Be(new DateTimeOffset(jobEnvAt), "launched when gcp_queue.py wrote job.env");
+            var late = walk.Should().ContainSingle(s => s.RunId == "r1_walk_late", "the move leaves no duplicate row").Which;
+            (late.StartedAt, late.PlannedIterations).Should().Be((new DateTimeOffset(launched), 102));
             walk.Single(s => s.RunId == "r1_walk_done").EndedAt.Should().BeCloseTo(
                 new DateTimeOffset(File.GetLastWriteTimeUtc(Path.Combine(root, "docs/unite/behaviour_runs/r1_walk_done/policy.training.json")), TimeSpan.Zero),
                 TimeSpan.FromSeconds(1), "a run found later keeps its real end time");
@@ -311,6 +339,48 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
         detail!.ContinueRunId.Should().Be("r1_walk_old");
         var resumed = await PostTrainAsync(client, "r1_walk", new BehaviourTrainRequest { Target = TrainingTargets.Cloud, Continue = true, Dry = true });
         resumed.Output.Should().Contain("gcloud storage cp --quiet").And.Contain(checkpoint).And.Contain("--continue-from");
+
+        // Step 3 starts from the best brain it can (owner, 2026-12-03): r1_walk has none, so the R1 stand's finished cloud
+        // brain is fine-tuned on the full envelope; "from scratch" opts out.
+        const string standRun = "r1_stand_seed";
+        await store.SaveSessionAsync(new UniteBehaviourSession
+        {
+            BehaviourId = "r1_stand",
+            RunId = standRun,
+            Target = TrainingTargets.Cloud,
+            State = SessionStates.Finished,
+            StartedAt = t0.AddMinutes(5),
+            EndedAt = t0.AddMinutes(50),
+            Checkpoint = $"gs://po-rl-training-7106-jobs/jobs/{standRun}/docs/unite/cloud_runs/{standRun}/stand/checkpoint.pt",
+            HasCheckpoint = true,
+        });
+        await store.SaveCandidateAsync("r1_stand", new BehaviourCandidateDto
+        {
+            PolicySha256 = new string('b', 64),
+            RunId = standRun,
+            Target = TrainingTargets.Cloud,
+            ProducedAt = t0.AddMinutes(50),
+            Corners = Enumerable.Range(0, 10).ToDictionary(i => $"c{i}", i => i < 9),
+            ContractMajor = 3,
+            CurrentContractMajor = 3,
+        });
+        detail = await client.GetFromJsonAsync("/api/global/behaviours/r1_walk", GlobalJsonContext.Default.UniteBehaviourDetailDto);
+        detail!.StartFrom.Should().ContainSingle().Which.Should().BeEquivalentTo(new BehaviourSeedDto
+        {
+            Target = TrainingTargets.Cloud,
+            Kind = "model",
+            RunId = standRun,
+            BehaviourTitle = detail.StartFrom[0].BehaviourTitle,
+            Skill = "stand",
+            CornersHeld = 9,
+            Corners = 10,
+            Checkpoint = $"gs://po-rl-training-7106-jobs/jobs/{standRun}/docs/unite/cloud_runs/{standRun}/stand/latest.pt",
+        });
+        var seeded = await PostTrainAsync(client, "r1_walk", new BehaviourTrainRequest { Target = TrainingTargets.Cloud, Dry = true });
+        seeded.Output.Should().StartWith($"Starts from {standRun}").And.Contain($"{standRun}/stand/latest.pt")
+            .And.Contain("--resume-from").And.Contain("--curriculum full").And.Contain($"{TrainingSchedule.Iterations} iterations");
+        var scratch = await PostTrainAsync(client, "r1_walk", new BehaviourTrainRequest { Target = TrainingTargets.Cloud, Dry = true, Scratch = true });
+        scratch.Output.Should().StartWith("Starts from scratch").And.NotContain("--resume-from").And.NotContain("--curriculum full");
 
         var laptop = await PostTrainAsync(client, "r1_walk", new BehaviourTrainRequest { Target = TrainingTargets.Laptop });
         laptop.Ok.Should().BeFalse();

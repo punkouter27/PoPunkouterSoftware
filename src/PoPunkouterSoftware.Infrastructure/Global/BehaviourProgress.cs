@@ -10,8 +10,9 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// </summary>
 public static class BehaviourProgress
 {
-    /// <param name="launch">The run's launch command (launch.txt), when known: its <c>--iters</c> is the run's own
-    /// schedule (the GPU schedule is 102 iterations, the CPU one 3910), so the percent is of the run, not of a default.</param>
+    /// <param name="launch">The run's launch command (launch.txt), when known. The percent is of the run's own schedule:
+    /// the session's recorded <see cref="UniteBehaviourSession.PlannedIterations"/> (Step 3, the CLI register, adopt), else
+    /// this command's <c>--iters</c>, else the default <see cref="TrainingSchedule.Iterations"/>. A finished run is 100%.</param>
     public static BehaviourRunProgressDto Build(UniteBehaviourRecord behaviour, UniteBehaviourSession session, string? log,
         string? launch = null)
     {
@@ -26,18 +27,25 @@ public static class BehaviourProgress
             State = session.State,
             StartedAt = session.StartedAt,
             EndedAt = session.EndedAt,
-            Iterations = PlannedIterations(launch) ?? TrainingSchedule.Iterations,
+            Iterations = session.PlannedIterations ?? PlannedIterations(launch) ?? TrainingSchedule.Iterations,
             Note = session.Note,
         };
 
         if (ReadLog(log) is not { } read)
+        {
+            if (session.State == SessionStates.Finished)
+                row.Percent = 100;
             return row;
+        }
 
         var (first, last) = read;
         row.Iteration = (int)last["iter"];
         row.EnvSteps = (long)last["env_steps"];
         row.Iterations = Math.Max(row.Iterations, row.Iteration.Value);
-        row.Percent = Math.Round(Math.Clamp(100.0 * row.Iteration.Value / row.Iterations, 0, 100), 1);
+        // a finished run ran its whole schedule (a pipeline's last chunk, a fine-tune that ended early): never under 100%
+        row.Percent = session.State == SessionStates.Finished
+            ? 100
+            : Math.Round(Math.Clamp(100.0 * row.Iteration.Value / row.Iterations, 0, 100), 1);
         row.MeanReturn = last.GetValueOrDefault("mean_return");
         row.EpisodeSeconds = last.GetValueOrDefault("mean_ep_len_s");
         row.FallsPerMinute = last.GetValueOrDefault("fall_rate");

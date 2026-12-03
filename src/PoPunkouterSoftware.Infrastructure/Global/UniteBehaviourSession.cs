@@ -24,6 +24,12 @@ public sealed record UniteBehaviourSession
     public bool HasCheckpoint { get; init; }
     public string? Note { get; init; }
 
+    /// <summary>The iterations the run was started for (its <c>--iters</c>; a Continue keeps its source's), when recorded.</summary>
+    public int? PlannedIterations { get; init; }
+
+    /// <summary>The brain it fine-tunes (a run id, or <c>v2</c> for a Complete version); null for a run from scratch.</summary>
+    public string? StartedFrom { get; init; }
+
     public BehaviourSessionDto ToDto() => new()
     {
         RunId = RunId,
@@ -34,5 +40,7 @@ public sealed record UniteBehaviourSession
         ContinuedFrom = ContinuedFrom,
         HasCheckpoint = HasCheckpoint,
         Note = Note,
+        PlannedIterations = PlannedIterations,
+        StartedFrom = StartedFrom,
     };
 }

@@ -30,6 +30,9 @@ public sealed class TrainingRunRegisterRequest
 
     /// <summary>Who started it, for the session's note (<c>unite_pipeline.py</c>, <c>gcp_queue.py</c>).</summary>
     public string? Source { get; set; }
+
+    /// <summary>The trainer's <c>--iters</c> (a pipeline chunk's length), so Step 4's percent is of the run's own schedule.</summary>
+    public int? Iterations { get; set; }
 }
 
 public sealed class TrainingRunRegisterRequestValidator : AbstractValidator<TrainingRunRegisterRequest>
@@ -50,6 +53,8 @@ public sealed class TrainingRunRegisterRequestValidator : AbstractValidator<Trai
             .Must(s => string.IsNullOrEmpty(s) || BehaviourIds.IsValid(s))
             .WithMessage("The sub-folder is one lowercase name, like walk.");
         RuleFor(x => x.Source).MaximumLength(40);
+        RuleFor(x => x.Iterations).InclusiveBetween(1, 1_000_000).When(x => x.Iterations is not null)
+            .WithMessage("Iterations is the trainer's --iters: 1 to 1,000,000.");
     }
 }
 
