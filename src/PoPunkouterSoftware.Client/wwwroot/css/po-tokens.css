@@ -38,6 +38,8 @@
   --po-warning: #9a5b00;
   --po-danger: #c0262d;
   --po-info: #1d5fbf;
+  /* backdrop behind rendered model stills and 3D views: dark in both themes, like the renders themselves */
+  --po-render-bg: #0b0d12;
   --po-focus: #4f46e5;
   /* status backgrounds: always paired with --po-text, never with the status colour itself */
   --po-success-soft: #e3f4e9;
