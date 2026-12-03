@@ -191,7 +191,8 @@ def snapshot(out: Path, files: dict, it: int) -> Path:
     dest = out / "chunks" / f"it{it}"
     if not DRY:
         dest.mkdir(parents=True, exist_ok=True)
-        for name in files.values():
+        # train_log.csv travels with the brain (UNITE R10/R39); the trainer rewrites it each chunk, so keep this one's
+        for name in [*files.values(), "train_log.csv"]:
             if (out / name).exists():
                 shutil.copy2(out / name, dest / name)
     return dest
