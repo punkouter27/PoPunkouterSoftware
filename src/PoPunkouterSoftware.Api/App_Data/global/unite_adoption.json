@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-02T12:03:04+00:00",
+ "generated": "2026-12-03T12:02:02+00:00",
  "rules": "docs/unite/RULES.md sections 5 and 8",
  "checks": [
   {
@@ -41,9 +41,9 @@
  ],
  "summary": {
   "rl_repos": 13,
-  "on_unite": 0,
-  "unite_native": 0,
-  "adopting": 8,
+  "on_unite": 1,
+  "unite_native": 1,
+  "adopting": 7,
   "consumer_only": 3,
   "not_started": 2,
   "no_rl": 9
@@ -51,12 +51,12 @@
  "repos": [
   {
    "name": "PoRobotTrain",
-   "class": "adopting",
+   "class": "UNITE native",
    "reason": "fleet crawl marks it RL",
    "rl_stack": "Unreal + MuJoCo",
-   "passed": 5,
+   "passed": 6,
    "applicable": 6,
-   "on_unite": false,
+   "on_unite": true,
    "brains": {
     "total": 0,
     "portable": 0
@@ -68,10 +68,10 @@
      "part": "Part 1",
      "meaning": "contracts.lock.json at the root, hashes equal the current contract",
      "applies": true,
-     "ok": false,
+     "ok": true,
      "evidence": "contracts.lock.json",
      "extra": [],
-     "detail": "unitree_r1_a5: physics differ (stale lock)"
+     "detail": "unitree_r1_a5: matches"
     },
     {
      "id": "loader",
@@ -117,7 +117,7 @@
      "ok": true,
      "evidence": "agents/registry.json",
      "extra": [],
-     "detail": "12 policies registered"
+     "detail": "9 policies registered"
     },
     {
      "id": "r24_line",
@@ -135,13 +135,13 @@
   {
    "name": "PoBoxUnreal",
    "class": "adopting",
-   "reason": "brains in the UNITE store",
+   "reason": "contracts.lock.json",
    "rl_stack": "",
-   "passed": 4,
+   "passed": 5,
    "applicable": 6,
    "on_unite": false,
    "brains": {
-    "total": 5,
+    "total": 0,
     "portable": 0
    },
    "checks": [
@@ -151,10 +151,10 @@
      "part": "Part 1",
      "meaning": "contracts.lock.json at the root, hashes equal the current contract",
      "applies": true,
-     "ok": false,
+     "ok": true,
      "evidence": "contracts.lock.json",
      "extra": [],
-     "detail": "unitree_r1_a5: physics differ (stale lock)"
+     "detail": "unitree_r1_a5: matches"
     },
     {
      "id": "loader",
@@ -165,7 +165,7 @@
      "ok": true,
      "evidence": "tools/contract.py",
      "extra": [],
-     "detail": "reads the UNITE contract (+2 more)"
+     "detail": "reads the UNITE contract (+3 more)"
     },
     {
      "id": "export_guard",
@@ -185,9 +185,9 @@
      "meaning": "the loader refuses a sidecar mismatch, with a test",
      "applies": true,
      "ok": true,
-     "evidence": "Source/PoBoxUnreal/BoxPolicy.cpp",
+     "evidence": "tools/policy_guard.py",
      "extra": [
-      "Source/PoBoxUnreal/BoxTests.cpp"
+      "tests/test_policies.py"
      ],
      "detail": "refuses a sidecar mismatch; tested"
     },
@@ -200,7 +200,7 @@
      "ok": true,
      "evidence": "agents/registry.json",
      "extra": [],
-     "detail": "6 policies registered"
+     "detail": "0 policies registered"
     },
     {
      "id": "r24_line",
@@ -216,7 +216,7 @@
    ]
   },
   {
-   "name": "PoBasketball",
+   "name": "PoBasketballUnreal",
    "class": "adopting",
    "reason": "fleet crawl marks it RL",
    "rl_stack": "Unreal + MuJoCo",
@@ -224,7 +224,7 @@
    "applicable": 6,
    "on_unite": false,
    "brains": {
-    "total": 2,
+    "total": 0,
     "portable": 0
    },
    "checks": [
@@ -797,9 +797,9 @@
    ]
   },
   {
-   "name": "PoSumo",
+   "name": "PoSoccer",
    "class": "consumer only",
-   "reason": "Unity ML-Agents (Packages/manifest.json)",
+   "reason": "Unity ML-Agents (Packages/com.unity.ml-agents)",
    "rl_stack": "Unity ML-Agents",
    "passed": 2,
    "applicable": 4,
@@ -880,11 +880,11 @@
    ]
   },
   {
-   "name": "PoSoccer",
+   "name": "PoSumo",
    "class": "consumer only",
-   "reason": "Unity ML-Agents (Packages/com.unity.ml-agents)",
+   "reason": "Unity ML-Agents (Packages/manifest.json)",
    "rl_stack": "Unity ML-Agents",
-   "passed": 1,
+   "passed": 2,
    "applicable": 4,
    "on_unite": false,
    "brains": {
@@ -931,10 +931,12 @@
      "part": "Part 3",
      "meaning": "the loader refuses a sidecar mismatch, with a test",
      "applies": true,
-     "ok": false,
+     "ok": true,
      "evidence": "scripts/r1_guest.py",
-     "extra": [],
-     "detail": "refuses a mismatch, but no test exercises the refusal"
+     "extra": [
+      "tests/test_r1_guest.py"
+     ],
+     "detail": "refuses a sidecar mismatch; tested"
     },
     {
      "id": "legacy_registry",

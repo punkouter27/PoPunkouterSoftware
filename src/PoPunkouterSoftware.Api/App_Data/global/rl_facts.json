@@ -52,7 +52,7 @@
         }
       ]
     },
-    "onnx_total_found": 24,
+    "onnx_total_found": 31,
     "onnx_shipped_count": 23,
     "onnx_samples": [
       {
@@ -2514,8 +2514,8 @@
         }
       ]
     },
-    "onnx_total_found": 35,
-    "onnx_shipped_count": 30,
+    "onnx_total_found": 33,
+    "onnx_shipped_count": 28,
     "onnx_samples": [
       {
         "rel": "PoHillKing/Assets/_Project/RL_Models/attacker_policy.onnx",
@@ -3965,8 +3965,8 @@
         }
       ]
     },
-    "onnx_total_found": 40,
-    "onnx_shipped_count": 39,
+    "onnx_total_found": 18,
+    "onnx_shipped_count": 17,
     "onnx_samples": [
       {
         "rel": "PoRobotTrain/logs/head_skills/staging/hold_centre_ndfcejs_/policy.onnx",
@@ -4038,9 +4038,55 @@
         ]
       },
       {
-        "rel": "PoRobotTrain/logs/unite/head/hold_centre_20261129_180408/policy.onnx",
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/glance_around/policy.onnx",
         "name": "policy.onnx",
-        "kb": 920.7,
+        "kb": 39.2,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              9
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              2
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/glance_around/versions/v1/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 39.2,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              9
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              2
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/glance_around/versions/v2/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 106.5,
         "inputs": [
           [
             "obs",
@@ -4061,9 +4107,55 @@
         ]
       },
       {
-        "rel": "PoRobotTrain/logs/unite/r1_stand_hard/policy.onnx",
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/look_at/policy.onnx",
         "name": "policy.onnx",
-        "kb": 920.7,
+        "kb": 39.2,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              9
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              2
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/look_at/versions/v1/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 39.2,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              9
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              2
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/look_at/versions/v2/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 106.5,
         "inputs": [
           [
             "obs",
@@ -4084,9 +4176,9 @@
         ]
       },
       {
-        "rel": "PoRobotTrain/logs/unite/r1_stand_hard/chunks/it1000/policy.onnx",
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/nod_yes/policy.onnx",
         "name": "policy.onnx",
-        "kb": 920.7,
+        "kb": 106.5,
         "inputs": [
           [
             "obs",
@@ -4107,9 +4199,32 @@
         ]
       },
       {
-        "rel": "PoRobotTrain/logs/unite/r1_stand_hard/chunks/it1500/policy.onnx",
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/nod_yes/versions/v1/policy.onnx",
         "name": "policy.onnx",
-        "kb": 920.7,
+        "kb": 37.4,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              6
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              1
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/nod_yes/versions/v2/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 106.5,
         "inputs": [
           [
             "obs",
@@ -4130,15 +4245,15 @@
         ]
       },
       {
-        "rel": "PoRobotTrain/logs/unite/r1_stand_hard/chunks/it2000/policy.onnx",
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/shake_no/policy.onnx",
         "name": "policy.onnx",
-        "kb": 920.7,
+        "kb": 37.4,
         "inputs": [
           [
             "obs",
             [
               "batch",
-              131
+              6
             ]
           ]
         ],
@@ -4147,21 +4262,21 @@
             "actions",
             [
               "batch",
-              28
+              1
             ]
           ]
         ]
       },
       {
-        "rel": "PoRobotTrain/logs/unite/r1_stand_hard/chunks/it500/policy.onnx",
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/shake_no/versions/v1/policy.onnx",
         "name": "policy.onnx",
-        "kb": 920.7,
+        "kb": 37.4,
         "inputs": [
           [
             "obs",
             [
               "batch",
-              131
+              6
             ]
           ]
         ],
@@ -4170,130 +4285,15 @@
             "actions",
             [
               "batch",
-              28
+              1
             ]
           ]
         ]
       },
       {
-        "rel": "PoRobotTrain/logs/unite/r1_stand_release/policy.onnx",
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/shake_no/versions/v2/policy.onnx",
         "name": "policy.onnx",
-        "kb": 920.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              131
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              28
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/logs/unite/r1_stand_release/chunks/it2000/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 920.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              131
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              28
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/logs/unite/r1_stand_release/chunks/it2500/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 920.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              131
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              28
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/logs/unite/r1_stand_release/chunks/it3000/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 920.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              131
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              28
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/logs/unite/r1_stand_release/chunks/it3500/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 920.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              131
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              28
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/logs/unite/r1_stand_release/chunks/it4000/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 920.7,
+        "kb": 106.5,
         "inputs": [
           [
             "obs",
@@ -4416,10 +4416,10 @@
       "PoRobotTrain/RobotControl/configs/r1_joint_map.yaml",
       "PoRobotTrain/RobotControl/configs/sim_calibration.yaml",
       "PoRobotTrain/RobotControl/models/head_skills/glance_around/deploy.yaml",
-      "PoRobotTrain/RobotControl/models/head_skills/hold_centre/deploy.yaml",
       "PoRobotTrain/RobotControl/models/head_skills/look_at/deploy.yaml",
       "PoRobotTrain/RobotControl/models/head_skills/nod_yes/deploy.yaml",
-      "PoRobotTrain/RobotControl/models/head_skills/shake_no/deploy.yaml"
+      "PoRobotTrain/RobotControl/models/head_skills/shake_no/deploy.yaml",
+      "PoRobotTrain/RobotControl/models/r1_level0_upperbody/deploy.yaml"
     ],
     "reward_configs": [
       "PoRobotTrain/RobotControl/configs/reward_config.json"
