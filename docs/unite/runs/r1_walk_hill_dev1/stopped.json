@@ -1,0 +1,11 @@
+{
+  "stopped": true,
+  "why": "STOP file",
+  "iter": 160,
+  "iters": 400,
+  "env_steps": 15728640,
+  "creature": "unitree_r1_a5",
+  "skill": "walk",
+  "checkpoint": "checkpoint.pt",
+  "continue": "--continue-from C:\\Users\\punko\\Downloads\\_CODEMATT\\PoPunkouterSoftware\\docs\\unite\\runs\\r1_walk_hill_dev1\\checkpoint.pt"
+}
