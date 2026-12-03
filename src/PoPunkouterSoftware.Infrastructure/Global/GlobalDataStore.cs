@@ -195,7 +195,6 @@ public sealed partial class GlobalDataStore
         ["PoRobotTrain"] = "Unreal + MuJoCo",
         ["PoSlapUnreal"] = "Unreal + MuJoCo",
         ["PoBox"] = "Unity + MuJoCo",
-        ["PoHillKing"] = "Unity + MuJoCo",
         ["PoOlympic"] = "Unity + MuJoCo",
         ["PoFootball"] = "Unity ML-Agents",
         ["PoSoccer"] = "Unity ML-Agents",

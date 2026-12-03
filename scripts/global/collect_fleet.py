@@ -34,13 +34,13 @@ from station_common import DATA, HIST
 from station_common import WORKSPACE as ROOT
 
 RL_REPOS = {
-    "PoBasketballUnreal", "PoBox", "PoFootball", "PoHillKing", "PoOlympic",
+    "PoBasketballUnreal", "PoBox", "PoFootball", "PoOlympic",
     "PoRaceUnreal", "PoRobotTrain", "PoSlapUnreal", "PoSoccer", "PoSumo",
 }
 RL_STACK = {
     "PoBasketballUnreal": "Unreal + MuJoCo", "PoRaceUnreal": "Unreal + MuJoCo",
     "PoRobotTrain": "Unreal + MuJoCo", "PoSlapUnreal": "Unreal + MuJoCo",
-    "PoBox": "Unity + MuJoCo", "PoHillKing": "Unity + MuJoCo", "PoOlympic": "Unity + MuJoCo",
+    "PoBox": "Unity + MuJoCo", "PoOlympic": "Unity + MuJoCo",
     "PoFootball": "Unity ML-Agents", "PoSoccer": "Unity ML-Agents", "PoSumo": "Unity ML-Agents",
 }
 IGNORE_TOP = {"global", "_rl_overview_media"}  # lower-case: the hub folder is `global/`

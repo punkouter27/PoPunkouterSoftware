@@ -250,7 +250,7 @@ def on_disk(source: str, rel: str) -> str:
     """`rel` in the casing it has on this PC's disk, which is what the tarball carries.
 
     cloud_jobs.json uses git's casing (what the web app's GitHub clone sees), but Windows folders can differ only
-    in case (PoBox and PoHillKing: git `Training`, disk `training`). Parts that do not exist yet stay as written.
+    in case (PoBox: git `Training`, disk `training`). Parts that do not exist yet stay as written.
     """
     current = ROOT / source
     out = []

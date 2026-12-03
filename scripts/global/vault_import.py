@@ -40,7 +40,7 @@ def sha1(p: Path) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("brain", help="path relative to _CODEMATT, e.g. PoOlympic/Assets/.../sprint.onnx")
-    ap.add_argument("target", help="target repo folder name, e.g. PoHillKing")
+    ap.add_argument("target", help="target repo folder name, e.g. PoBox")
     ap.add_argument("--dest", help="destination folder inside the target repo (default vault_imports/<SourceRepo>)")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()

@@ -40,10 +40,10 @@
   }
  ],
  "summary": {
-  "rl_repos": 13,
+  "rl_repos": 12,
   "on_unite": 1,
   "unite_native": 1,
-  "adopting": 7,
+  "adopting": 6,
   "consumer_only": 3,
   "not_started": 2,
   "no_rl": 9
@@ -354,89 +354,6 @@
      "evidence": "Training/r1_guest.py",
      "extra": [
       "tests/test_r1_guest.py"
-     ],
-     "detail": "refuses a sidecar mismatch; tested"
-    },
-    {
-     "id": "legacy_registry",
-     "label": "Legacy registry",
-     "part": "Part 5",
-     "meaning": "agents/registry.json lists the old brains",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no agents/registry.json"
-    },
-    {
-     "id": "r24_line",
-     "label": "R24 line",
-     "part": "Part 5",
-     "meaning": "training prints the contract and interface hash",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no trainer prints the contract / interface line"
-    }
-   ]
-  },
-  {
-   "name": "PoHillKing",
-   "class": "adopting",
-   "reason": "fleet crawl marks it RL",
-   "rl_stack": "Unity + MuJoCo",
-   "passed": 2,
-   "applicable": 6,
-   "on_unite": false,
-   "brains": {
-    "total": 0,
-    "portable": 0
-   },
-   "checks": [
-    {
-     "id": "lock",
-     "label": "Lock file",
-     "part": "Part 1",
-     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no contracts.lock.json at the repo root"
-    },
-    {
-     "id": "loader",
-     "label": "Contract loader",
-     "part": "Part 1",
-     "meaning": "one module reads the UNITE contract",
-     "applies": true,
-     "ok": true,
-     "evidence": "Training/koth/r1_guest.py",
-     "extra": [],
-     "detail": "reads the UNITE contract"
-    },
-    {
-     "id": "export_guard",
-     "label": "Export guard",
-     "part": "Part 2",
-     "meaning": "the ONNX export runs verify_policy / the policy guard",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no ONNX export that runs verify_policy or a policy guard"
-    },
-    {
-     "id": "runtime_refusal",
-     "label": "Runtime refusal",
-     "part": "Part 3",
-     "meaning": "the loader refuses a sidecar mismatch, with a test",
-     "applies": true,
-     "ok": true,
-     "evidence": "Training/koth/r1_guest.py",
-     "extra": [
-      "Training/tests/test_r1_guest.py"
      ],
      "detail": "refuses a sidecar mismatch; tested"
     },

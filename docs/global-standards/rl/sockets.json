@@ -22,13 +22,13 @@
     {
       "socket": "103->29",
       "body_family": "Unitree G1 / 29-DoF Humanoid (MuJoCo)",
-      "cross_engine": true,
-      "engines": ["Unity (org.mujoco + Sentis)", "Unreal (URLab + NNE ORT)"],
-      "repos": ["PoHillKing", "PoRaceUnreal"],
+      "cross_engine": false,
+      "engines": ["Unreal (URLab + NNE ORT)"],
+      "repos": ["PoRaceUnreal"],
       "opsets": [17],
       "input_tensor": "obs [1, 103]",
       "output_tensor": "actions [1, 29]",
-      "notes": "Shared socket across Unity and Unreal. Verify observation feature order (e.g. gait clock) before direct drop-in."
+      "notes": "G1-family humanoid socket. Was shared with the Unity PoHillKing until it was retired (2026-12-03)."
     },
     {
       "socket": "125->29",
@@ -40,17 +40,6 @@
       "input_tensor": "obs [1, 125]",
       "output_tensor": "action [1, 29]",
       "notes": "29-DoF humanoid with basketball-specific observation tail (dribble/ball state)."
-    },
-    {
-      "socket": "112->29",
-      "body_family": "29-DoF Brawler Humanoid (MuJoCo)",
-      "cross_engine": false,
-      "engines": ["Unity (org.mujoco + Sentis)"],
-      "repos": ["PoHillKing"],
-      "opsets": [17, 18],
-      "input_tensor": "obs [1, 112]",
-      "output_tensor": "actions [1, 29]",
-      "notes": "29-DoF fighter policy with opponent/hill context."
     },
     {
       "socket": "84->23",

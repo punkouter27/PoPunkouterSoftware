@@ -209,41 +209,6 @@
    "job_ids": []
   },
   {
-   "repo": "PoHillKing",
-   "path": "Training/scripts/queue_hill.py",
-   "kind": "queue runner",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoHillKing",
-   "path": "Training/scripts/queue_hill4.py",
-   "kind": "queue runner",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoHillKing",
-   "path": "Training/scripts/queue_human_fixes.py",
-   "kind": "queue runner",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoHillKing",
-   "path": "Training/scripts/train.py",
-   "kind": "trainer",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoHillKing",
-   "path": "scripts/cloud-train.ps1",
-   "kind": "cloud launcher",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
    "repo": "PoOlympic",
    "path": "Training/tools/train_queue.ps1",
    "kind": "queue runner",
@@ -437,19 +402,6 @@
    "current_state": "1v1 boxing & handover carry-on are strong; multi-opponent target switching and crowd footing need Phase F fine-tuning.",
    "next_action": "Fine-tune from v4r checkpoints in multi-opponent ring spawns once short-reach punching is locked in.",
    "urgency": 32
-  },
-  {
-   "id": "hill_balance_parity",
-   "repo": "PoHillKing",
-   "behavior": "8-Way Platform Balance & Unity Parity Sign-Off",
-   "importance": 8,
-   "quality": 65,
-   "est_time": "2\u20134 hrs (22.0k sps)",
-   "quick_win": true,
-   "game_role": "Fair Multiplayer Brawls \u2014 ensures no single fighter dominates the widened 2.5 m concrete platform.",
-   "current_state": "Overnight strike_pass lifted Trump (0.680 3-way) and Kim (0.525); Grandpa & Brawler still need round-robin balancing + Unity parity gate.",
-   "next_action": "Run strike_pass round-robin across all fighters and verify Unity vs CPU MuJoCo duel parity.",
-   "urgency": 28
   },
   {
    "id": "football_antistall",

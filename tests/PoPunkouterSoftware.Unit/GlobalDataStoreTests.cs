@@ -61,7 +61,7 @@ public sealed class GlobalDataStoreTests
             GlobalCrawlerJsonContext.Default.DictionaryStringGlobalRlRepoFactDto);
 
         facts.Should().NotBeNull();
-        facts!.Should().HaveCount(10);
+        facts!.Should().HaveCount(9);
     }
 
     private static void Fleet_ReadsEveryRepoWithItsNameAndGitState()
@@ -99,7 +99,7 @@ public sealed class GlobalDataStoreTests
         var summary = Store().LoadSummary();
 
         summary.RepoCount.Should().BeGreaterThan(10);
-        summary.RlCount.Should().Be(10);
+        summary.RlCount.Should().Be(9);
         summary.BrainCount.Should().BeGreaterThan(summary.ShippedBrainCount);
         summary.LessonsCount.Should().BeGreaterThan(0);
         summary.CreaturesCount.Should().Be(CreatureFolders(), "every UNITE model folder (built-in and imported) is counted");
@@ -140,7 +140,7 @@ public sealed class GlobalDataStoreTests
     {
         var rl = Store().LoadRl();
 
-        rl.Repos.Should().HaveCount(10);
+        rl.Repos.Should().HaveCount(9);
         rl.History.Should().NotBeEmpty();
         rl.Repos.Should().OnlyContain(r => r.Found > 0);
         rl.ShippedBrains.Should().BePositive();

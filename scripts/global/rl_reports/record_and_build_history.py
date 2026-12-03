@@ -34,7 +34,6 @@ REPOS = [
     ("PoBasketballUnreal", "unreal_mujoco", 18, 2.0),
     ("PoBox",        "unity_mujoco",  30, 3.0),
     ("PoFootball",   "unity_mlagents", 20, 0.1),
-    ("PoHillKing",   "unity_mujoco",  22, 2.5),
     ("PoOlympic",    "unity_mujoco",  40, 4.0),
     ("PoRaceUnreal", "unreal_mujoco", 12, 0.5),
     ("PoRobotTrain", "unreal_mujoco",  5, 0.2),

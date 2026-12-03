@@ -155,7 +155,7 @@ Do this **last**, contract by contract, not repo by repo.
 |---|---|---|
 | `PoFootball`, `PoSoccer`, `PoSumo` (Unity ML-Agents) | MuJoCo + contract + UE NNE | next time the env needs a change |
 | `PoOlympic` (Unity + mjlab/Sentis) | same | after its parity folder is expressed as goldens |
-| `PoBox`, `PoHillKing` (MuJoCo in C#) | contract consumer, engine TBD | when their physics pin is next bumped |
+| `PoBox` (MuJoCo in C#) | contract consumer, engine TBD | when their physics pin is next bumped |
 
 ML-Agents graphs are not portable as-is (§7 of the README). A Unity game moves when its
 brain is re-exported as a plain MLP with normalisation outside the graph — that is a

@@ -580,7 +580,7 @@ public sealed class GcpTrainingService
             ? GetServiceAccountTokenAsync(ct)
             : GetGcloudTokenAsync(ct);
 
-    /// <summary>Local PC only: the owner's own gcloud login (the CLI the PoHillKing / PoBoxUnreal launchers use).</summary>
+    /// <summary>Local PC only: the owner's own gcloud login (the CLI the PoBoxUnreal launchers use).</summary>
     private async Task<string> GetGcloudTokenAsync(CancellationToken ct)
     {
         var gcloud = _gcloud.Value ?? throw new InvalidOperationException("gcloud was not found.");

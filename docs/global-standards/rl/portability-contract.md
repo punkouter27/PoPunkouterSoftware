@@ -13,12 +13,12 @@ Every MuJoCo-based project in the fleet simulates the **same physics engine (MuJ
 - **Single source of truth:** Every portable character is defined by a self-contained **MJCF `.xml`** file (joints, actuators, masses, collision geoms, PD gains).
 - **Joint order is immutable:** The order of `<actuator>` entries in the MJCF defines the action vector indices `0..N-1`. Never reorder actuators between projects without remapping.
 - **Control rate:** Target **50 Hz policy control** (`dt = 0.002` with 10 substeps, or `dt = 0.005` with 4 substeps).
-- **Physics engine boundary:** MuJoCo brains (`PoOlympic`, `PoHillKing`, `PoBox`, `PoBasketballUnreal`, `PoSlapUnreal`, `PoRaceUnreal`, `PoRobotTrain`) share physics. Unity PhysX / ML-Agents repos (`PoFootball`, `PoSoccer`, `PoSumo`) do not share MuJoCo bodies.
+- **Physics engine boundary:** MuJoCo brains (`PoOlympic`, `PoBox`, `PoBasketballUnreal`, `PoSlapUnreal`, `PoRaceUnreal`, `PoRobotTrain`) share physics. Unity PhysX / ML-Agents repos (`PoFootball`, `PoSoccer`, `PoSumo`) do not share MuJoCo bodies.
 
 ### 2. Socket (`obs → action`)
 A brain's **socket** is its `(observation_dim → action_dim)` shape plus the exact ordering/units of every observation feature.
 - See [`sockets.json`](sockets.json) for the catalog of active sockets across the fleet.
-- **Cross-engine shared socket today:** `103 → 29` (29-DoF G1-family humanoid, used by both **PoHillKing [Unity]** and **PoRaceUnreal [Unreal]**).
+- **Cross-engine shared socket today:** none outside UNITE. `103 → 29` (29-DoF G1-family humanoid) was shared by **PoHillKing [Unity]** and **PoRaceUnreal [Unreal]** until PoHillKing was retired (2026-12-03); its successor PoHillKingUnreal uses the UNITE `unitree_r1_a5` contract.
 - **Target standard for new humanoids:** Use the **29-DoF G1-family** MJCF and standardize the base proprioception prefix (root height/orientation/vel, joint pos/vel, previous action) before appending game-specific task senses.
 
 ### 3. ONNX Export Contract (Unity Sentis ↔ Unreal NNE ORT)

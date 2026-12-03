@@ -18,7 +18,6 @@ REPOS = [
     "PoBasketballUnreal",
     "PoBox",
     "PoFootball",
-    "PoHillKing",
     "PoOlympic",
     "PoRaceUnreal",
     "PoRobotTrain",

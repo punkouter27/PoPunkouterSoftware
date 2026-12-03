@@ -65,13 +65,6 @@ QUICK = [
         "source": "PoBasketballUnreal/sim/streetball/queue.py:5",
     },
     {
-        "repo": "PoHillKing", "kind": "slice", "time": "≤ 2 h slice", "dir": r"PoHillKing\Training",
-        "what": "Hill queue, one short round (--iters 400)",
-        "why": "Polishes the 8-way platform balance item; 400 iterations is the queue's own short setting.",
-        "cmd": r".venv\Scripts\python.exe scripts\queue_hill.py --iters 400",
-        "source": "PoHillKing/AGENTS.md:220 + queue_hill.py docstring",
-    },
-    {
         "repo": "PoRobotTrain", "kind": "finish", "time": "~2 min (cached)", "dir": r"..\_rl_scratch",
         "what": "PartyMimic R1 whole-body tracker: refresh the Linux image",
         "why": "PartyMimic needs Linux (torch cu128 + mjlab), so it runs in Docker. This rebuilds partymimic-r1:scratch from "
@@ -100,15 +93,8 @@ TRANSFER = [
         "how": "Pick the boxer with the closest reach and height, then warm-start it on that boxer's own sparring body: training\\train_box.py --stage footwork --xml training\\models\\v2\\grandma_spar.xml --resume training\\checkpoints\\bag_grandma\\latest.pt — swap in the xml and checkpoint of the boxer (and the new body) you picked.",
     },
     {
-        "ease": 2, "title": "PoHillKing G1-family fighter → PoRaceUnreal G1 racer",
-        "from": "PoHillKing getup_policy / r0–r3 (103 → 29)", "to": "PoRaceUnreal G1 (no race brain yet)",
-        "match": {"body": "yes", "physics": "partly", "senses": "check", "file": "yes"},
-        "evidence": "The only socket two different games share: 103 inputs → 29 joints, both at 50 Hz, both on a 29-joint G1-family body. PoRaceUnreal's 103 inputs include a 2-value gait clock and it trains in JAX/Brax, so the input order is not proven to match.",
-        "how": "First compare the two observation layouts (PoHillKing koth/obs.py vs PoRaceUnreal G1Controller.cs). If they match, try the get-up brain in the race scene as-is; if not, use it as a teacher (distill) for the G1 racer.",
-    },
-    {
         "ease": 2, "title": "PartyMimic G1 tracker → any 29-DoF G1 game",
-        "from": "PartyMimic checkpoints/g1_mlp.pt (MIT code)", "to": "PoHillKing / PoRaceUnreal / PoBasketballUnreal G1-family bodies",
+        "from": "PartyMimic checkpoints/g1_mlp.pt (MIT code)", "to": "PoRaceUnreal / PoBasketballUnreal G1-family bodies",
         "match": {"body": "yes", "physics": "yes", "senses": "no", "file": "export"},
         "evidence": "Same robot (Unitree G1, 29 joints) on MuJoCo; but the tracker needs a reference motion as input, not game commands.",
         "how": "Use it for motion quality: track mocap clips to get natural poses, then distill into the game's own controller. Checkpoint licence follows its datasets (some non-commercial).",

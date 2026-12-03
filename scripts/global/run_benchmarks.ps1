@@ -17,7 +17,7 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $root = Split-Path $repo -Parent          # the workspace that holds every Po repo
 # -File passes "A,B" as one string; split it so both -Repos A,B and -Repos A B work.
 if ($Repos) { $Repos = @($Repos | ForEach-Object { $_ -split ',' } | Where-Object { $_ }) }
-$all = 'PoBasketballUnreal','PoBox','PoFootball','PoHillKing','PoOlympic','PoRaceUnreal','PoRobotTrain','PoSlapUnreal','PoSoccer','PoSumo'
+$all = 'PoBasketballUnreal','PoBox','PoFootball','PoOlympic','PoRaceUnreal','PoRobotTrain','PoSlapUnreal','PoSoccer','PoSumo'
 if (-not $Repos) { $Repos = $all }
 $stamp = Get-Date -Format 'yyyy-MM-dd_HHmm'
 $logDir = Join-Path $PSScriptRoot ".local\benchmarks\$stamp"

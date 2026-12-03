@@ -74,18 +74,6 @@
    "next_action": "Run staged_queue.txt with Zombie-specific torque/hunch curriculum for R3 Get-Up, then tackle next event batch."
   },
   {
-   "id": "hill_balance_parity",
-   "repo": "PoHillKing",
-   "behavior": "8-Way Platform Balance & Unity Parity Sign-Off",
-   "importance": 8,
-   "quality": 65,
-   "est_time": "2–4 hrs (22.0k sps)",
-   "quick_win": true,
-   "game_role": "Fair Multiplayer Brawls — ensures no single fighter dominates the widened 2.5 m concrete platform.",
-   "current_state": "Overnight strike_pass lifted Trump (0.680 3-way) and Kim (0.525); Grandpa & Brawler still need round-robin balancing + Unity parity gate.",
-   "next_action": "Run strike_pass round-robin across all fighters and verify Unity vs CPU MuJoCo duel parity."
-  },
-  {
    "id": "slap_league",
    "repo": "PoSlapUnreal",
    "behavior": "5-Athlete League & Cross-Fighter Sparring",

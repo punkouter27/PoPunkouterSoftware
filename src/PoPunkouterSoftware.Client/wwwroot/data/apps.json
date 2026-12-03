@@ -461,43 +461,6 @@
       }
     },
     {
-      "id": "pohillking",
-      "name": "PoHillKing",
-      "description": "Sixteen physics-simulated bodies of three types fight to stay on a mountain top as the sea rises, each body type driven by its own trained brain.",
-      "category": "rl-training",
-      "status": "active",
-      "technologies": [
-        "Azure Static Web Apps",
-        "Unity WebGL",
-        "Reinforcement learning"
-      ],
-      "url": "https://white-bush-08dbace0f.4.azurestaticapps.net",
-      "githubRepo": "punkouter27/PoHillKing",
-      "expect": "<title>PoHillKing</title>",
-      "androidPackage": "com.punkoutersoftware.pohillking",
-      "stack": {
-        "frontend": "Unity 6.6 (WebGL)",
-        "ai": "RL agents",
-        "physics": "MuJoCo 3.15",
-        "training": "MuJoCo Warp + rsl_rl PPO (PyTorch)",
-        "trainingPath": "Training",
-        "extras": "Cinemachine + glTFast",
-        "details": {
-          "frontend": "Built on Unity 6000.6 for the browser; URP draws the mountain map and the rising sea, and a custom shockwave effect plays on big hits",
-          "physics": "MuJoCo 3.15, compiled to WebAssembly, simulates all sixteen bodies, the hill and the sea's buoyancy at 500 steps a second; Unity's own physics is switched off",
-          "training": "Trained with rsl_rl PPO on PyTorch 2.9 while MuJoCo Warp runs 4,096 hilltop fights at once on the GPU; each body's fighter learned against the other two bodies' frozen fighters",
-          "extras": "Cinemachine is the only camera: a crane shot up the mountain on a spline for the intro, then orbits and group shots of whoever is still on top, with shake on big impacts; glTFast imports Trump's model and the mountain map in the editor"
-        },
-        "aiServices": [
-          {
-            "cloud": "In-app",
-            "name": "Reinforcement-learning agents",
-            "use": "Kim, Trump and Grandpa each have a fighter brain and a get-up brain that Unity's Inference Engine runs 50 times a second, reading 112 numbers about the body and its nearest opponent and driving 29 joints; the training critics also power the live win-odds bar"
-          }
-        ]
-      }
-    },
-    {
       "id": "poolympic",
       "name": "PoOlympic",
       "description": "Up to eight physics-simulated athletes, driven by trained brains, compete in made-up Olympic-style events such as Gust Gauntlet, Slalom Sprint and Steeplechase Jog.",

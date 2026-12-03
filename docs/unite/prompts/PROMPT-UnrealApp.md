@@ -172,7 +172,7 @@ Work in this order. Each item has a check you run, and a failing check is fixed 
    the card, and its entrypoint prints the contract, interface and envelope hashes.
 3. Add an eval script for the 10 envelope corners, writing falls/min, velocity error, peak torque fraction
    and joint-limit hits into the card.
-4. Add the benchmark kit (`benchmark.ps1` + `benchmark/`, copied from PoHillKing's reference).
+4. Add the benchmark kit (`benchmark.ps1` + `benchmark/`, copied from PoBasketballUnreal's).
 5. **Run a smoke/dev training (≤ 15 min)**, then the eval, then the export with `--require-card`.
    - **Check:** the guard passes and the sidecar is written. `check_training.py card` returns `CARD OK`.
      Expect `NOT PORTABLE` at this tier. That is correct; report the reasons.

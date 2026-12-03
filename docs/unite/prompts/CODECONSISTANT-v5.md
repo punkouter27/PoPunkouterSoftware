@@ -56,7 +56,7 @@ Authoritative rules: `PoPunkouterSoftware/docs/unite/RULES.md` (43 rules). This 
 | Class | Repos | What Profile C does |
 |---|---|---|
 | **C0 full** | `PoRobotTrain`, `PoBasketballUnreal`, `PoRaceUnreal`, `PoSlapUnreal` | all six parts of RULES.md §5 |
-| **C1 partial** | `PoBox`, `PoHillKing`, `PoOlympic` | Parts 1–2 only where a contract resolves for that repo's creature; otherwise record a **contract gap** and stop that repo |
+| **C1 partial** | `PoBox`, `PoOlympic` | Parts 1–2 only where a contract resolves for that repo's creature; otherwise record a **contract gap** and stop that repo |
 | **C2 consumer-only** | `PoFootball`, `PoSoccer`, `PoSumo` (Unity ML-Agents) | never attempt Part 2; N/A on interface, parity and portability; only the contract-driven loader if it is a small change |
 | **N/A** | every other repo | Profile C does not apply. Record one N/A row and move on |
 

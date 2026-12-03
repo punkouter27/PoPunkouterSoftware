@@ -21,7 +21,6 @@ REPO_IDS = [
     "PoBasketballUnreal",
     "PoBox",
     "PoFootball",
-    "PoHillKing",
     "PoOlympic",
     "PoRaceUnreal",
     "PoRobotTrain",
@@ -39,7 +38,6 @@ SHORT_NAME = {
     "PoBasketballUnreal": "Basketball",
     "PoBox": "Box",
     "PoFootball": "Football",
-    "PoHillKing": "HillKing",
     "PoOlympic": "Olympic",
     "PoRaceUnreal": "RaceUE",
     "PoRobotTrain": "RobotR1",
@@ -55,7 +53,7 @@ SHORT_NAME = {
 #   adapt = Adapt Senses / Joint Map (both MuJoCo, cross-engine or different joint count)
 #   retrain = Keep Idea, Retrain Brain (same ML-Agents family or different creature/task)
 #   rebuild = Different Physics World (MuJoCo <-> Unity PhysX/ML-Agents)
-UNITY_MJ_23 = {"PoOlympic", "PoHillKing", "PoBox"}
+UNITY_MJ_23 = {"PoOlympic", "PoBox"}
 UNREAL_MJ_HUM = {"PoSlapUnreal", "PoBasketballUnreal"}
 UNREAL_MJ_OTHER = {"PoRaceUnreal", "PoRobotTrain"}
 ALL_MJ = UNITY_MJ_23 | UNREAL_MJ_HUM | UNREAL_MJ_OTHER
@@ -227,9 +225,9 @@ def make_character_passports_html() -> str:
         {
             "name": "Matt / Standard Humanoid",
             "body": "23–30 joint human body",
-            "homes": ["PoOlympic", "PoHillKing", "PoBox", "PoSlapUnreal", "PoBasketballUnreal", "PoRaceUnreal"],
+            "homes": ["PoOlympic", "PoBox", "PoSlapUnreal", "PoBasketballUnreal", "PoRaceUnreal"],
             "skills": "Sprinting, slopes, crawling, get-up, boxing, slapping, shooting hoops, hill king-of-the-hill",
-            "next": "Drop PoOlympic get-up + sprint directly into PoHillKing or PoBox",
+            "next": "Drop PoOlympic get-up + sprint directly into PoBox",
             "accent": "cyan",
         },
         {
@@ -237,7 +235,7 @@ def make_character_passports_html() -> str:
             "body": "65 kg stooped 23-joint human",
             "homes": ["PoOlympic", "PoRaceUnreal (stub)"],
             "skills": "Stooped sprint, all-fours crawl, 15° alpine ramp, supine/prone get-up, Flamingo stance",
-            "next": "Ready to guest-star in PoHillKing, PoBox, or finish PoRaceUnreal",
+            "next": "Ready to guest-star in PoBox, or finish PoRaceUnreal",
             "accent": "gold",
         },
         {
@@ -245,7 +243,7 @@ def make_character_passports_html() -> str:
             "body": "1.1 m hunched 23-joint body",
             "homes": ["PoOlympic"],
             "skills": "Hunched shuffle sprint, trench crawl, 15° ramp climb, balance (get-up in progress)",
-            "next": "Instant comic fighter in PoHillKing or PoSlapUnreal",
+            "next": "Instant comic fighter in PoSlapUnreal",
             "accent": "green",
         },
         {
@@ -335,18 +333,6 @@ def make_skill_library_html() -> str:
             (0.0, "No ball handling in current 18 events."),
             (0.0, "Individual 8-lane racing & events (no team cooperation)."),
             (0.0, "Game simulation only (not capped for real hardware)."),
-        ],
-        "PoHillKing": [
-            (9.5, "R0/R1 stand survives 99.4% of heavy impacts on the 2.5m concrete platform."),
-            (8.5, "0.14 m/s velocity error with goal-driven approach & rim avoidance."),
-            (9.5, "Dedicated get-up brain recovers 99.5% of knockdowns within 5 seconds."),
-            (8.0, "Handles convex mountain dome & concrete platform elevation cleanly."),
-            (0.0, "No crawling behavior in King-of-the-Hill."),
-            (5.5, "Basic scripted/RL jabs layered on top of shoving."),
-            (8.0, "Overnight strike_pass lifted Trump to 0.680 3-way share & Kim to 0.525."),
-            (0.0, "No ball mechanics."),
-            (0.0, "Free-for-all 8-fighter brawls (every fighter for themselves)."),
-            (0.0, "Game simulation only (no physical robot safety caps)."),
         ],
         "PoBox": [
             (8.0, "v4r_trump cut falls from 8.67→0.33/min & 69% guard; short-reach bodies still weaker under pressure."),
@@ -491,7 +477,7 @@ def make_skill_library_html() -> str:
         <div>
           <h3>Fleet Skill Library (0–10 Quality Scores) — Compare Any Skill Across Repos</h3>
           <p class="pe-sub">
-            Every skill is scored <strong>0–10</strong> so you can compare repos head-to-head (e.g., <code>PoHillKing</code> Balance <strong>9.5</strong> vs. <code>PoBox</code> Balance <strong>8</strong>).
+            Every skill is scored <strong>0–10</strong> so you can compare repos head-to-head (e.g., <code>PoOlympic</code> Balance <strong>9.5</strong> vs. <code>PoBox</code> Balance <strong>8</strong>).
             <strong>Click any score</strong> for evidence, or <strong>click any column header</strong> (like <em>Balance</em>) to rank all repos on that skill.
           </p>
         </div>
@@ -542,7 +528,7 @@ def make_coaching_styles_html() -> str:
             "title": "Pack / Free-for-All",
             "tag": "Chaos & Crowds",
             "accent": "cyan",
-            "repos": ["PoHillKing", "PoRaceUnreal"],
+            "repos": ["PoRaceUnreal"],
             "how": "Multiple bodies shove, pass, or block each other in the same space. Agents must handle bumps and traffic.",
             "takeaway": "Teaches sturdy balance and collision recovery—ideal for party games and racing.",
         },
@@ -582,7 +568,6 @@ def make_plug_checklist_html() -> str:
     """#6: The 4 Things That Must Match to Move a Brain."""
     rows_data = [
         ("PoOlympic",    "23-joint Humanoid (4 bodies)", "MuJoCo", "Target speed + stance cmd", ".onnx (Sentis)", "Easy donor for HillKing & Box"),
-        ("PoHillKing",   "23-joint Humanoid",            "MuJoCo", "Hill center + nearby foes", ".onnx (Sentis)", "Shares body with Olympic & Box"),
         ("PoBox",        "23-joint Humanoid",            "MuJoCo", "Opponent hands/head + ring", ".onnx (Sentis)", "Move footwork/guard easily"),
         ("PoSlapUnreal", "24–30-joint Humanoid",         "MuJoCo", "Opponent torso/slap phase", ".onnx (NNE ORT)", "Shares Unreal MuJoCo with Basketball"),
         ("PoBasketballUnreal", "24–30-joint Humanoid",         "MuJoCo", "Ball + hoop + teammates",   ".onnx (NNE ORT)", "Locomotion transfers; shooting is sport-specific"),
@@ -633,7 +618,6 @@ def make_graduation_ladder_html() -> str:
         ("PoRobotTrain", 4, "20 min – 2 hrs", "Clean & Safe", "Small head/upper-body networks train fast with strict automatic safety checks."),
         ("PoOlympic",    4, "1 – 6 hrs",      "Best Skill Factory", "Mature curriculum + 6 parity gates; ideal for mass-producing locomotion skills."),
         ("PoBasketballUnreal", 4, "2 – 8 hrs",      "Fast Team Gym", "26.4k steps/s GPU Warp keeps complex ball + humanoid training practical."),
-        ("PoHillKing",   4, "2 – 8 hrs",      "Crowd Sandbox", "22k steps/s; multi-agent shoving needs careful reward balance."),
         ("PoBox",        3, "4 – 12 hrs",     "Overnight Sparring", "11.1k steps/s; self-play boxing requires staged curriculum & gauntlet tests."),
         ("PoSumo",       2, "4 – 12 hrs",     "CPU Self-Play", "Unity ML-Agents self-play; slower than Warp, straightforward ring rules."),
         ("PoSoccer",     2, "8 – 24 hrs",     "CPU Team Play", "119 steps/s on CPU; 3v3 teamwork needs long MA-POCA sessions."),
@@ -668,7 +652,6 @@ def make_brain_size_svg(facts: dict, projects: list[dict]) -> str:
         "PoOlympic":    ("Specialist Team", "#f5c242"),
         "PoBox":        ("Specialist Team", "#f5c242"),
         "PoSlapUnreal": ("Specialist Team", "#60c6ff"),
-        "PoHillKing":   ("Specialist Team", "#f5c242"),
         "PoBasketballUnreal": ("Role Specialists", "#60c6ff"),
         "PoSumo":       ("Staged Brains",   "#c084fc"),
         "PoRobotTrain": ("Skill Specialists", "#60c6ff"),
@@ -741,7 +724,7 @@ def make_gym_to_game_html() -> str:
         </div>
         <div class="pipe-bridge">⇅ &nbsp; <strong>SHARED MUJOCO BRIDGE:</strong> Same MJCF body XML + Same MuJoCo physics + Same <code>.onnx</code> math &nbsp; ⇅</div>
         <div class="pipe-row pipe-unity-mj">
-          <div class="pipe-label"><strong>Unity 6 + MuJoCo</strong><span>PoBox · PoHillKing · PoOlympic</span></div>
+          <div class="pipe-label"><strong>Unity 6 + MuJoCo</strong><span>PoBox · PoOlympic</span></div>
           <div class="pipe-steps">
             <div class="pipe-box">1. Python GPU Gym<small>MuJoCo Warp (4,096–4,592 worlds)</small></div>
             <div class="pipe-arr">→</div>
@@ -769,16 +752,8 @@ def make_gym_to_game_html() -> str:
 
 
 def make_starter_recipes_html() -> str:
-    """#10: 'You Can Do This Today' — Top 6 Cross-Repo Starter Recipes."""
+    """#10: 'You Can Do This Today' — Top 4 Cross-Repo Starter Recipes."""
     recipes = [
-        {
-            "title": "Drop Olympic Sprint, Crawl & Get-Up into HillKing",
-            "route": "PoOlympic → PoHillKing",
-            "effort": "~30 min",
-            "effort_cls": "easy",
-            "why": "Same Unity 6 + MuJoCo stack and same 23-joint humanoid body.",
-            "steps": "Copy the .onnx brain (e.g. Grandma or Mattbio get-up/sprint), point HillKing's skill director at it when knocked down, and verify observation order.",
-        },
         {
             "title": "Bring Grandma & Zombie into the Boxing Ring",
             "route": "PoOlympic → PoBox",
@@ -829,7 +804,7 @@ def make_starter_recipes_html() -> str:
       <div class="pe-head">
         <span class="pe-num">10</span>
         <div>
-          <h3>"You Can Do This Today" — Top 6 Cross-Repo Starter Recipes</h3>
+          <h3>"You Can Do This Today" — Top 4 Cross-Repo Starter Recipes</h3>
           <p class="pe-sub">Concrete, highest-value ways to move an existing character or brain from one of your repos into another app right now.</p>
         </div>
       </div>
