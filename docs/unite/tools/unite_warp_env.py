@@ -125,6 +125,8 @@ def backend_versions() -> dict:
 class WarpEnvPool:
     """num_envs RealEarthEnv worlds on one GPU. Drop-in for unite_train._EnvPool (same reset/step/close contract)."""
 
+    push_on_prob = FACTOR_ON_PROB  # == RealEarthEnv.push_on_prob; the trainer sets it from --push-on-prob
+
     def __init__(self, creature: str, skill: str, seed: int, num_envs: int, task_reward=None, device: str = "cuda:0",
                  nconmax: int = NCONMAX_PER_WORLD, njmax: int = NJMAX_PER_WORLD):
         import mujoco
@@ -333,9 +335,9 @@ class WarpEnvPool:
         dev = self.dev
         self.dr[ids] = dr_scale
 
-        def strength():
+        def strength(on_prob=FACTOR_ON_PROB):
             """Per world: 0 (factor off this episode) or a stage-scaled strength in [FACTOR_MIN_STRENGTH, 1]."""
-            on = torch_rand(self, k) < FACTOR_ON_PROB
+            on = torch_rand(self, k) < on_prob
             s = self._u(FACTOR_MIN_STRENGTH, 1.0, k) * dr_scale
             s = torch.where(torch_rand(self, k) < FACTOR_CORNER_PROB, torch.full_like(s, dr_scale), s)
             return torch.where(on, s, torch.zeros_like(s))
@@ -374,7 +376,7 @@ class WarpEnvPool:
             grav = torch.where((slope > 0.0)[:, None], tilted, grav)
             lat_ms = float(dr["action_latency_ms"][1]) * strength()
             delay = torch.round(lat_ms / (self.control_dt * 1000.0)).long().clamp(0, self.max_delay)
-            push = float(dr["push_max_mps"][1]) * strength() * self.size_scale
+            push = float(dr["push_max_mps"][1]) * strength(self.push_on_prob) * self.size_scale
             gb = float(dr["imu_gyro_bias_rad_s"][1]) * strength()
             gyro = (2.0 * torch_rand(self, k, 3) - 1.0) * gb[:, None]
             # the rest of R37, as RealEarthEnv.reset: position servos kp = gainprm[0] = -biasprm[1], kv = -biasprm[2]

@@ -15,6 +15,13 @@ Eyes for the app-level policy ([RULES.md R48](RULES.md), [docs/EYES.md](docs/EYE
 - **Reference and goldens:** `tools/unite_eyes.py` (MuJoCo `mj_ray`, own geoms see-through); `eyes_golden/<id>.json`
   holds the answer in a fixed scene (wall, ball, another agent) for all 9 creatures; `unite.py eyes --check` guards it.
 - **Unchanged:** the Tier 1 motor brain never sees; its v3 inputs, every contract and every hash stay as they were.
+- **Trainer (`tools/unite_train.py`), same day:** `--curriculum full` trains on the whole envelope from the first
+  iteration. Fine-tunes and the pipeline's resumed chunks use it: each chunk is its own run, so the staged curriculum
+  restarted at nominal Earth every 500 iterations (only the last 40% of a chunk saw the full envelope).
+  `--push-on-prob P` sets the share of episodes with pushes (default 0.6, like every factor); push strengths and the
+  envelope are unchanged. Both are recorded in the card (`trainer.hyperparameters`). The R1 jobs use them: `r1_stand`
+  now fine-tunes from the walk brain, because the from-scratch stand brain never learned to step (it fell at every
+  0.8 m/s push and facing downhill on 8°).
 
 ---
 

@@ -170,6 +170,9 @@ class RealEarthEnv:
     """Single-instance MuJoCo env speaking UNITE 131/28 with R36/R37/R38 compliance."""
 
     episode_s = 15.0  # seconds per training episode (also recorded in the card)
+    # Push emphasis (--push-on-prob): how often the push factor is on in an episode. The push strength range (and so
+    # the R37 envelope) is unchanged; only the share of episodes with pushes rises. Default: every other factor's.
+    push_on_prob = FACTOR_ON_PROB
 
     def __init__(self, creature: str, skill: str, seed: int = 0, task_reward_fn=None):
         import mujoco
@@ -257,10 +260,10 @@ class RealEarthEnv:
         rough_m = 0.0
 
         if self.dr_scale > 0.0:
-            def strength() -> float:
+            def strength(on_prob: float = FACTOR_ON_PROB) -> float:
                 """0 (factor off this episode), or a stage-scaled strength: the envelope edge itself (the eval corner)
                 with FACTOR_CORNER_PROB, else uniform in [FACTOR_MIN_STRENGTH, 1]."""
-                if self.rng.random() >= FACTOR_ON_PROB:
+                if self.rng.random() >= on_prob:
                     return 0.0
                 if self.rng.random() < FACTOR_CORNER_PROB:
                     return self.dr_scale
@@ -292,7 +295,7 @@ class RealEarthEnv:
                     g * math.sin(rad) * math.cos(hdg), g * math.sin(rad) * math.sin(hdg), -g * math.cos(rad)]
             lat_ms = dr["action_latency_ms"][1] * strength()
             delay_steps = int(round(lat_ms / (self.control_dt * 1000.0)))
-            self.push_mps = dr["push_max_mps"][1] * strength() * self.size_scale
+            self.push_mps = dr["push_max_mps"][1] * strength(self.push_on_prob) * self.size_scale
             gb = dr["imu_gyro_bias_rad_s"][1] * strength()
             self.gyro_bias = self.rng.uniform(-gb, gb, size=3)
             # Position servos: kp = gainprm[0] = -biasprm[1], kv = -biasprm[2]
@@ -502,13 +505,26 @@ def _step_envs(envs, ep_ret, ep_len, acts, dr_scale):
             term_sums, done_rets, done_lens, np.asarray(truncs, dtype=np.float32))
 
 
-def _env_worker(conn, creature: str, skill: str, seeds: list[int], task_reward: str | None) -> None:
+def _push_on_prob(args) -> float:
+    """--push-on-prob, or the default factor gating (FACTOR_ON_PROB)."""
+    p = getattr(args, "push_on_prob", None)
+    if p is None:
+        return FACTOR_ON_PROB
+    if not 0.0 <= float(p) <= 1.0:
+        raise SystemExit(f"--push-on-prob must be in [0, 1], got {p}")
+    return float(p)
+
+
+def _env_worker(conn, creature: str, skill: str, seeds: list[int], task_reward: str | None,
+                push_on_prob: float = FACTOR_ON_PROB) -> None:
     """One worker process: owns the envs for `seeds` and steps them on request (see _EnvPool)."""
     # Ctrl+C reaches every process of the console; only the trainer decides when to stop (after an iteration,
     # with a checkpoint), so a worker must not die under it mid-step.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     task_fn = _load_task_reward(task_reward)
     envs = [RealEarthEnv(creature, skill, seed=s, task_reward_fn=task_fn) for s in seeds]
+    for e in envs:
+        e.push_on_prob = push_on_prob
     ep_ret = np.zeros(len(envs), dtype=np.float64)
     ep_len = np.zeros(len(envs), dtype=np.int32)
     try:
@@ -532,12 +548,14 @@ class _EnvPool:
     logged reward-term sums can differ. Workers use the 'spawn' start method on every OS.
     """
 
-    def __init__(self, creature, skill, seed, num_envs, task_reward, workers):
+    def __init__(self, creature, skill, seed, num_envs, task_reward, workers, push_on_prob=FACTOR_ON_PROB):
         self.workers = max(1, min(int(workers), int(num_envs)))
         seeds = [seed + i for i in range(num_envs)]
         if self.workers == 1:
             task_fn = _load_task_reward(task_reward)
             self.envs = [RealEarthEnv(creature, skill, seed=s, task_reward_fn=task_fn) for s in seeds]
+            for e in self.envs:
+                e.push_on_prob = push_on_prob
             self.ep_ret = np.zeros(num_envs, dtype=np.float64)
             self.ep_len = np.zeros(num_envs, dtype=np.int32)
             return
@@ -548,7 +566,8 @@ class _EnvPool:
         for chunk in np.array_split(np.arange(num_envs), self.workers):
             lo, hi = int(chunk[0]), int(chunk[-1]) + 1
             parent, child = ctx.Pipe()
-            proc = ctx.Process(target=_env_worker, args=(child, creature, skill, seeds[lo:hi], task_reward),
+            proc = ctx.Process(target=_env_worker,
+                               args=(child, creature, skill, seeds[lo:hi], task_reward, push_on_prob),
                                daemon=True)
             proc.start()
             child.close()
@@ -793,12 +812,14 @@ def train(args) -> int:
         assert (W.TORQUE_SOFT_FRAC, W.STOP_MARGIN_RAD) == (TORQUE_SOFT_FRAC, STOP_MARGIN_RAD)
         pool = W.WarpEnvPool(args.creature, args.skill, args.seed, args.num_envs, task_reward=args.task_reward,
                              nconmax=args.warp_nconmax, njmax=args.warp_njmax)
+        pool.push_on_prob = _push_on_prob(args)
         args.backend_info = pool.info()
         print(f"[UNITE] backend warp: {args.num_envs} worlds on {args.backend_info['gpu']} "
               f"(MuJoCo Warp {args.backend_info['mujoco_warp']})", flush=True)
     else:
         workers = (os.cpu_count() or 1) if args.workers <= 0 else args.workers
-        pool = _EnvPool(args.creature, args.skill, args.seed, args.num_envs, args.task_reward, workers)
+        pool = _EnvPool(args.creature, args.skill, args.seed, args.num_envs, args.task_reward, workers,
+                        push_on_prob=_push_on_prob(args))
         args.backend_info = {"name": "cpu", "mujoco": c["physics"]["mujoco"], "workers": pool.workers}
         if pool.workers > 1:
             print(f"[UNITE] {args.num_envs} envs on {pool.workers} worker processes", flush=True)
@@ -853,7 +874,10 @@ def train(args) -> int:
     with open(log_path, "w", newline="", encoding="utf-8") as fh:
         writer = None
         for it in range(start_iter + 1, iters + 1):
-            stage, dr_scale = _stage_for_progress(it / max(1, iters))
+            if getattr(args, "curriculum", "staged") == "full":
+                stage, dr_scale = "full_earth", 1.0  # a fine-tune / resumed chunk: the whole envelope from iter 1
+            else:
+                stage, dr_scale = _stage_for_progress(it / max(1, iters))
             last_stage = stage
 
             b_obs, b_act, b_logp, b_rew, b_done, b_val, b_mu = [], [], [], [], [], [], []
@@ -1126,6 +1150,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
                 "lr": args.lr, "critic_lr": args.critic_lr, "steps_per_env": steps_per_env, "iters": iters,
                 "epochs": args.epochs, "minibatches": args.minibatches, "desired_kl": args.desired_kl,
                 "init_std": args.init_std, "entropy_coef": args.entropy_coef, "gamma": GAMMA, "lam": LAM, "clip": CLIP,
+                "curriculum": getattr(args, "curriculum", "staged"), "push_on_prob": _push_on_prob(args),
             },
             "network": {"kind": "mlp", "hidden": [256, 256, 128], "export": "deterministic_mean"},
             "hardware": f"{device} ({platform.machine()})",
@@ -1316,6 +1341,13 @@ def main() -> int:
                     help="resume a stopped run's checkpoint.pt: same schedule and lineage, env steps carried over")
     ap.add_argument("--export-from", type=Path,
                     help="export a stopped run's checkpoint.pt as it is (ONNX, eval, card, sidecar) to --out")
+    ap.add_argument("--curriculum", choices=["staged", "full"], default="staged",
+                    help="staged: nominal -> mild -> full envelope over the run (a fresh run); full: the whole "
+                         "envelope from the first iteration (fine-tunes and resumed chunks, which would otherwise "
+                         "restart at nominal every chunk)")
+    ap.add_argument("--push-on-prob", type=float, default=None,
+                    help=f"share of episodes with pushes (default {FACTOR_ON_PROB}, like every R37 factor); same push "
+                         "strengths, so the envelope is unchanged (recorded in the card)")
     ap.add_argument("--ckpt-every", type=int, default=25, help="write checkpoint.pt every N iterations")
     ap.add_argument("--task-reward", help="optional plugin module:fn returning dict of task_* rewards")
     ap.add_argument("--eval-episodes", type=int, default=20)

@@ -3,7 +3,7 @@
   "jobs": [
     {
       "id": "r1_stand",
-      "label": "Unitree R1 stand (balance, zero command) - UNITE trainer unite_train.py on the GPU (MuJoCo Warp 4.1.0)",
+      "label": "Unitree R1 stand (balance, zero command) - UNITE trainer unite_train.py on the GPU (MuJoCo Warp 4.1.0). Warm-started from the r1_walk_v3 walk brain (2026-12-03): the from-scratch stand brain (r1_stand_v3, 8/10) never learned to step, so it fell at every 0.8 m/s push and facing downhill on 8 deg, while the walk brain at zero command already passed 9/10 stand corners. Full envelope from iter 1 (--curriculum full) and pushes in 90% of episodes (--push-on-prob 0.9, same strengths) for the push corner",
       "creature": "unitree_r1_a5",
       "skill": "stand",
       "repo": "PoPunkouterSoftware",
@@ -19,7 +19,13 @@
         "--app",
         "UNITE",
         "--backend",
-        "warp"
+        "warp",
+        "--resume-from",
+        "docs/unite/behaviour_runs/r1_walk_v3/latest.pt",
+        "--curriculum",
+        "full",
+        "--push-on-prob",
+        "0.9"
       ],
       "out_flag": "--out",
       "iters_flag": "--iters",
@@ -29,10 +35,10 @@
         "{out}/latest.pt"
       ],
       "out": "docs/unite/behaviour_runs/{run}",
-      "first_iters": 1000,
+      "first_iters": 500,
       "chunk_iters": 500,
-      "max_iters": 4000,
-      "patience": 2,
+      "max_iters": 3000,
+      "patience": 3,
       "device": "gpu",
       "app": "UNITE",
       "files": {
@@ -42,6 +48,7 @@
         "eval": "eval.json"
       },
       "consumers": [
+        "PoRobotTrain",
         "PoBoxUnreal"
       ]
     },
@@ -135,7 +142,7 @@
     },
     {
       "id": "r1_walk",
-      "label": "Unitree R1 walk (stand, walk, turn on command: vx -0.4..0.8, vy +-0.3, wz +-0.5) - the shared brain for PoHillKingUnreal and every R1 app. UNITE trainer on the GPU (MuJoCo Warp 4.1.0), full real-Earth envelope incl. the rocky terrain; fine-tuned (parent_sha256 recorded) from runs/r1_walk_v1, the 3300-iter brain trained on interface 7473551f (9/10 corners, push failed), retrained under interface baa53c0e (owner, 2026-12-02)",
+      "label": "Unitree R1 walk (stand, walk, turn on command: vx -0.4..0.8, vy +-0.3, wz +-0.5) - the shared brain for PoHillKingUnreal and every R1 app. UNITE trainer on the GPU (MuJoCo Warp 4.1.0), full real-Earth envelope incl. the rocky terrain; fine-tuned (parent_sha256 recorded) from runs/r1_walk_v1, the 3300-iter brain trained on interface 7473551f (9/10 corners, push failed), retrained under interface baa53c0e (owner, 2026-12-02); 2026-12-03: fine-tuned from r1_walk_v3 (9/10, push 1.5 falls/min: falls when pushed backward) with --curriculum full and --push-on-prob 0.9",
       "creature": "unitree_r1_a5",
       "skill": "walk",
       "repo": "PoPunkouterSoftware",
@@ -153,7 +160,11 @@
         "--backend",
         "warp",
         "--resume-from",
-        "docs/unite/runs/r1_walk_v1/latest.pt"
+        "docs/unite/behaviour_runs/r1_walk_v3/latest.pt",
+        "--curriculum",
+        "full",
+        "--push-on-prob",
+        "0.9"
       ],
       "out_flag": "--out",
       "iters_flag": "--iters",
@@ -166,7 +177,7 @@
       "first_iters": 500,
       "chunk_iters": 500,
       "max_iters": 3000,
-      "patience": 2,
+      "patience": 3,
       "device": "gpu",
       "app": "UNITE",
       "files": {
@@ -176,6 +187,7 @@
         "eval": "eval.json"
       },
       "consumers": [
+        "PoRobotTrain",
         "PoHillKingUnreal",
         "PoBoxUnreal"
       ]
