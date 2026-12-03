@@ -224,7 +224,7 @@
     },
     {
       "id": "r1_walk",
-      "label": "Unitree R1 walk (stand, walk, turn on command: vx -0.4..0.8, vy +-0.3, wz +-0.5) - the shared brain for PoHillKingUnreal and every R1 app. UNITE trainer on the GPU (MuJoCo Warp 4.1.0), full real-Earth envelope incl. the rocky terrain; warm-started from the 10-minute dev chunk runs/r1_walk_hill_dev1 (owner, 2026-12-02)",
+      "label": "Unitree R1 walk (stand, walk, turn on command: vx -0.4..0.8, vy +-0.3, wz +-0.5) - the shared brain for PoHillKingUnreal and every R1 app. UNITE trainer on the GPU (MuJoCo Warp 4.1.0), full real-Earth envelope incl. the rocky terrain; fine-tuned (parent_sha256 recorded) from runs/r1_walk_v1, the 3300-iter brain trained on interface 7473551f (9/10 corners, push failed), retrained under interface baa53c0e (owner, 2026-12-02)",
       "creature": "unitree_r1_a5",
       "skill": "walk",
       "repo": "PoPunkouterSoftware",
@@ -242,7 +242,7 @@
         "--backend",
         "warp",
         "--resume-from",
-        "docs/unite/runs/r1_walk_hill_dev1/latest.pt"
+        "docs/unite/runs/r1_walk_v1/latest.pt"
       ],
       "out_flag": "--out",
       "iters_flag": "--iters",
@@ -252,9 +252,9 @@
         "{out}/latest.pt"
       ],
       "out": "docs/unite/behaviour_runs/{run}",
-      "first_iters": 800,
+      "first_iters": 500,
       "chunk_iters": 500,
-      "max_iters": 3300,
+      "max_iters": 3000,
       "patience": 2,
       "device": "gpu",
       "app": "UNITE",
