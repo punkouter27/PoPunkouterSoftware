@@ -32,6 +32,21 @@ public sealed record UniteConditions
 
     public bool IsNominal => this == Nominal;
 
+    /// <summary>One environment preset: a small, everyday change (the eval corners are the harsh ones).</summary>
+    public sealed record Preset(string Name, string Hint, UniteConditions Conditions);
+
+    /// <summary>The live player's presets, mildest first; each changes one or two knobs a little.</summary>
+    public static IReadOnlyList<Preset> Presets { get; } =
+    [
+        new("Calm", "Flat floor, no wind, perfect sensors: the training default.", Nominal),
+        new("Slippery floor", "Floor friction 0.6, like polished wood.", new() { Friction = 0.6 }),
+        new("Gentle slope", "A gentle 4° incline.", new() { SlopeDeg = 4 }),
+        new("Bumpy ground", "Starts up to 1.5 cm off the floor, like an uneven surface.", new() { RoughM = 0.015 }),
+        new("Light nudges", "A soft 0.3 m/s push in a random direction every 5 s.", new() { PushMps = 0.3 }),
+        new("Carrying a bag", "+5 % body mass on the torso.", new() { PayloadMassFrac = 0.05 }),
+        new("Real-robot feel", "Sensor noise, 20 ms action delay and motors at 90 %.", new() { Noise = true, LatencyMs = 20, MotorScale = 0.9 }),
+    ];
+
     /// <summary>
     /// One eval corner's spec as conditions. Mirrors <c>conditionsFromCorner</c> in unite-sim.js and the keys
     /// <c>unite_eval._apply_corner</c> reads; an unknown key is ignored there too.

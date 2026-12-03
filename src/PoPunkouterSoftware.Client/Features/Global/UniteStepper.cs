@@ -21,7 +21,7 @@ public static class UniteStepper
 
     public static readonly Step[] Steps =
     [
-        new(1, "Pick model", ModelPath),
+        new(1, "Pick model", ModelPath, ["/global/discover/model"]),
         new(2, "Pick behaviour", BehaviourPath),
         new(3, "Start training", StartPath),
         new(4, "Training status", StatusPath),

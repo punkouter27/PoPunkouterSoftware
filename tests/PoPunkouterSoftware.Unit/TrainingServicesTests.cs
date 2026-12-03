@@ -403,6 +403,9 @@ public sealed class TrainingServicesTests
         var contract = CandidateEvaluator.ReadContract(File.ReadAllText(RepoFile("docs", "unite", "creatures", "unitree_r1_a5", "contract.json")))!;
         contract.NObs.Should().Be(131);
         contract.NAction.Should().Be(28);
+        // U6 follows the envelope file (v3 since 2026-12-02), not a fixed number; unreadable falls back to 2.
+        CandidateEvaluator.ReadEnvelopeVersion(File.ReadAllText(RepoFile("docs", "unite", "training-envelope.json"))).Should().BeGreaterThanOrEqualTo(3);
+        CandidateEvaluator.ReadEnvelopeVersion(null).Should().Be(2);
 
         var session = new UniteBehaviourSession
         {

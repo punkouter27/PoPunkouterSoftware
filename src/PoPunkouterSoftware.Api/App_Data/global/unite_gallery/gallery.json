@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-02T18:39:38-05:00",
+ "generated": "2026-12-02T23:00:12-05:00",
  "creatures": [
   {
    "id": "go2",
@@ -38,7 +38,31 @@
     "meshes/thigh_mirror_1.obj"
    ],
    "skin": "skin.glb",
-   "brains": []
+   "brains": [],
+   "contractMajor": 3
+  },
+  {
+   "id": "grandma",
+   "kind": "humanoid",
+   "morphology16": "6406707051e2267f",
+   "interface16": "baa53c0e2ab34bc8",
+   "mujocoVersion": "4.1.0",
+   "gif": "grandma.gif",
+   "meshGif": "grandma.mesh.gif",
+   "runtime": "runtime/grandma.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": "skin.glb",
+   "brains": [],
+   "contractMajor": 3
   },
   {
    "id": "kim",
@@ -60,7 +84,8 @@
     "contract.json"
    ],
    "skin": "skin.glb",
-   "brains": []
+   "brains": [],
+   "contractMajor": 3
   },
   {
    "id": "unitree_r1_a5",
@@ -124,7 +149,8 @@
     "meshes/waist_yaw_link.STL"
    ],
    "skin": "skin.glb",
-   "brains": []
+   "brains": [],
+   "contractMajor": 3
   },
   {
    "id": "worm",
@@ -146,7 +172,8 @@
     "contract.json"
    ],
    "skin": "skin.glb",
-   "brains": []
+   "brains": [],
+   "contractMajor": 3
   },
   {
    "id": "worm2",
@@ -168,7 +195,8 @@
     "contract.json"
    ],
    "skin": "skin.glb",
-   "brains": []
+   "brains": [],
+   "contractMajor": 3
   },
   {
    "id": "worm3",
@@ -190,7 +218,8 @@
     "contract.json"
    ],
    "skin": "skin.glb",
-   "brains": []
+   "brains": [],
+   "contractMajor": 3
   },
   {
    "id": "worm4",
@@ -212,7 +241,8 @@
     "contract.json"
    ],
    "skin": "skin.glb",
-   "brains": []
+   "brains": [],
+   "contractMajor": 3
   },
   {
    "id": "zombie",
@@ -234,7 +264,8 @@
     "contract.json"
    ],
    "skin": "skin.glb",
-   "brains": []
+   "brains": [],
+   "contractMajor": 3
   }
  ],
  "corners": {

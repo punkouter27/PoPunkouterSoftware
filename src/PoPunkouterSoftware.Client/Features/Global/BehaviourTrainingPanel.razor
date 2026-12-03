@@ -209,8 +209,18 @@ else if (_detail is { } d)
                             }
                         </div>
                     }
+                    <div class="behaviour-field">
+                        <label class="tp-quick">
+                            <RadzenCheckBox TValue="bool" @bind-Value="_request.Quick" AriaLabel="Quick test" />
+                            <span><strong>Quick test</strong> (about 3 minutes, to see a first result)</span>
+                        </label>
+                    </div>
                     <p class="global-note">
-                        The UNITE reference trainer on the R1: @TrainingSchedule.Summary, real-Earth envelope v2, then the 10-environment check.
+                        The UNITE reference trainer: @(_request.Quick ? TrainingSchedule.QuickSummary : TrainingSchedule.Summary), the real-Earth envelope, then the 10-environment check.
+                        @if (_request.Quick && _request.Target == TrainingTargets.Cloud)
+                        {
+                            <text> In the cloud the VM also needs a few minutes to start and install before training.</text>
+                        }
                     </p>
                     <div class="behaviour-actions">
                         <RadzenButton Text="Start fresh" Click="@(() => TrainAsync(continueRun: false, dry: false))" Disabled="@_busy" IsBusy="@_busy" />
@@ -616,6 +626,7 @@ else if (_detail is { } d)
                 Hours = _request.Hours,
                 Continue = continueRun,
                 Dry = dry,
+                Quick = _request.Quick && !continueRun,
             });
             _output = result.Output;
             if (result.Ok && !dry)

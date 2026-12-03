@@ -81,6 +81,49 @@ public static class BehaviourIds
 }
 
 /// <summary>
+/// The simple Add behaviour form asks only for a name and what it should learn; this fills in the rest.
+/// The trainer has a fixed set of reward tasks (<c>docs/unite/tools/unite_eval.py</c> SKILL_TASKS), so the
+/// description picks the closest one rather than defining a new reward.
+/// </summary>
+public static class BehaviourSkills
+{
+    public const string Stand = "stand";
+
+    /// <summary>Trainer skills, each with the words that select it, checked in this order (first hit wins).</summary>
+    public static readonly IReadOnlyList<(string Skill, string Label, string[] Words)> Known =
+    [
+        ("crawl", "crawl slowly forward", ["crawl", "creep", "inch forward"]),
+        ("footwork", "step around in place", ["footwork", "step", "shuffle", "dance", "turn", "spin", "sidestep", "side step", "pivot"]),
+        ("walk", "walk to commanded speeds", ["walk", "move", "go forward", "forward", "backward", "stroll", "run", "jog", "travel", "follow", "locomot"]),
+        ("hold_centre", "stay balanced on the spot", ["centre", "center", "spot", "push", "shove", "recover", "balance", "steady"]),
+        (Stand, "stand up and stay upright", ["stand", "upright", "still", "idle", "pose", "hold"]),
+    ];
+
+    /// <summary>The trainer skill a free-text description asks for; <see cref="Stand"/> when nothing matches.</summary>
+    public static string Infer(string? text)
+    {
+        var t = (text ?? "").ToLowerInvariant();
+        foreach (var (skill, _, words) in Known)
+            if (words.Any(w => t.Contains(w, StringComparison.Ordinal)))
+                return skill;
+        return Stand;
+    }
+
+    public static string Label(string skill) => Known.FirstOrDefault(k => k.Skill == skill).Label ?? skill;
+
+    /// <summary>A behaviour id from the model and the name: <c>rigged_grandma_walk_slowly</c>.</summary>
+    public static string MakeId(string? creature, string? name)
+    {
+        var slug = new string((name ?? "").ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '_').ToArray());
+        while (slug.Contains("__", StringComparison.Ordinal)) slug = slug.Replace("__", "_", StringComparison.Ordinal);
+        slug = slug.Trim('_');
+        var id = string.IsNullOrEmpty(creature) ? slug : string.IsNullOrEmpty(slug) ? creature : $"{creature}_{slug}";
+        if (id.Length == 0 || !char.IsAsciiLetterLower(id[0])) id = "b_" + id;
+        return id.Length <= BehaviourIds.MaxLength ? id : id[..BehaviourIds.MaxLength].TrimEnd('_');
+    }
+}
+
+/// <summary>
 /// The add / edit form's body (<c>POST /api/global/behaviours</c>, <c>PUT /api/global/behaviours/{id}</c>).
 /// The creature is taken only when the behaviour is created (empty = the Unitree R1) and never changes.
 /// </summary>

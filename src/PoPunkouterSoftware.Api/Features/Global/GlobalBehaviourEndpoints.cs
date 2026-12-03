@@ -170,7 +170,7 @@ internal static class GlobalBehaviourEndpoints
                 if (request.Target == TrainingTargets.Cloud)
                 {
                     var job = BehaviourTrainingPlan.CloudJob(record, from?.Checkpoint, request.Hours,
-                        basis is null ? null : BehaviourTrainingPlan.VersionCheckpoint(basis, cloud.BucketRoot));
+                        basis is null ? null : BehaviourTrainingPlan.VersionCheckpoint(basis, cloud.BucketRoot), request.Quick && from is null);
                     launched = await cloud.LaunchBehaviourAsync(job, request.Dry, ct);
                     if (launched is { Ok: true, RunId: { } run })
                         checkpoint = BehaviourTrainingPlan.CloudCheckpoint(cloud.BucketRoot, run);
@@ -178,7 +178,7 @@ internal static class GlobalBehaviourEndpoints
                 else
                 {
                     launched = laptop.Start(record, BehaviourTrainingPlan.RunId(record.Id, now), from, request.Dry,
-                        basis is null ? null : BehaviourTrainingPlan.VersionCheckpoint(basis, cloud.BucketRoot));
+                        basis is null ? null : BehaviourTrainingPlan.VersionCheckpoint(basis, cloud.BucketRoot), request.Quick && from is null);
                     if (launched is { Ok: true, RunId: { } run })
                         checkpoint = $"{BehaviourTrainingPlan.LaptopRunFolder(run)}/checkpoint.pt";
                 }
@@ -553,7 +553,11 @@ internal static class GlobalBehaviourEndpoints
         var root = GlobalUniteGalleryEndpoints.CreaturesRoot(env.ContentRootPath);
         var creature = record.Creature.Length > 0 ? record.Creature : UniteBehaviourCatalog.R1;
         var contractPath = root is null || !BehaviourIds.IsValid(creature) ? null : Path.Combine(root, creature, "contract.json");
-        if (CandidateEvaluator.ReadContract(contractPath is not null && File.Exists(contractPath) ? await File.ReadAllTextAsync(contractPath, ct) : null) is not { } contract)
+        var envelopePath = root is null ? null : Path.Combine(Path.GetDirectoryName(root.TrimEnd('/', '\\'))!, "training-envelope.json");
+        var envelopeVersion = CandidateEvaluator.ReadEnvelopeVersion(
+            envelopePath is not null && File.Exists(envelopePath) ? await File.ReadAllTextAsync(envelopePath, ct) : null);
+        if (CandidateEvaluator.ReadContract(contractPath is not null && File.Exists(contractPath) ? await File.ReadAllTextAsync(contractPath, ct) : null,
+                envelopeVersion) is not { } contract)
             return candidates;
 
         var result = new List<BehaviourCandidateDto>(candidates);

@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-02T18:39:26-05:00",
+ "generated": "2026-12-02T23:00:08-05:00",
  "contract": {
   "major": 3,
   "minor": 0,
@@ -24,7 +24,7 @@
   {
    "path": "docs/unite/creatures/INDEX.md",
    "name": "INDEX.md",
-   "bytes": 3681
+   "bytes": 4000
   },
   {
    "path": "docs/unite/creatures/unitree_r1_a5/README.md",
@@ -287,6 +287,37 @@
     "role_map.json": 578,
     "scene.xml": 2226,
     "skin.glb": 2999676
+   }
+  },
+  {
+   "id": "grandma",
+   "contractVersion": 3,
+   "kind": "humanoid",
+   "morphologyId": 2,
+   "joints": 29,
+   "rolesTotal": 28,
+   "rolesMapped": 28,
+   "heldOutside": [],
+   "obs": 131,
+   "action": 28,
+   "timestep": 0.005,
+   "controlDt": 0.02,
+   "hardware": false,
+   "source": "PoPunkouterSoftware/docs/unite/creatures/grandma/import/source.xml",
+   "generatedAt": "2026-12-03T01:14:20Z",
+   "notes": "Imported by tools/unite_import.py from the rigged mesh grandma.fbx (ue5 convention, humanoid). Generated physics, not measured: collision capsules/boxes fitted to the skin, masses from volume scaled to 28.8 kg, joint ranges from a human range-of-motion table, servo gains from the load each joint carries. Home = the rig's bind pose. skin.glb is the input mesh re-bound to one bone per body (R47).",
+   "interfaceSha": "baa53c0e2ab34bc8",
+   "meshes": 0,
+   "skinned": [
+    "skin.glb"
+   ],
+   "files": {
+    "contract.json": 49391,
+    "creature.xml": 16273,
+    "golden_role_obs.npz": 147758,
+    "role_map.json": 1386,
+    "scene.xml": 1077,
+    "skin.glb": 2483532
    }
   },
   {

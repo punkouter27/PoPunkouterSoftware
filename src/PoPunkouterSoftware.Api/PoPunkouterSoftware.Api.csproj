@@ -64,6 +64,8 @@
     <Content Include="App_Data\global\unite_gallery\**\*.gif;App_Data\global\unite_gallery\**\*.js" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The creature prefabs the live player loads (/api/global/unite/creatures/{id}/{path}). Exclude non-served
          import sources and offline test goldens so publish stays lean. -->
+    <!-- The envelope next to the creatures: U6 reads its envelope_version (CandidateEvaluator.ReadEnvelopeVersion). -->
+    <Content Include="..\..\docs\unite\training-envelope.json" Link="App_Data\unite\training-envelope.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\docs\unite\creatures\**\*" Exclude="..\..\docs\unite\creatures\**\*.npz;..\..\docs\unite\creatures\**\*.md;..\..\docs\unite\creatures\**\role_map.json;..\..\docs\unite\creatures\**\hardware.json;..\..\docs\unite\creatures\**\import\**" Link="App_Data\unite\creatures\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 

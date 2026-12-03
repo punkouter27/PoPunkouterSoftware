@@ -2,17 +2,28 @@
 @using System.Globalization
 @using System.Text.Json
 
-@* The live player's test conditions: one chip per envelope eval corner (training-envelope.json eval.corners) and a
-   slider per knob, so you can watch why a brain is or is not portable. Each change restarts the episode, as each
-   eval episode starts fresh. The "eval" hint on a slider is the value its corner uses. *@
+@* The live player's test conditions (owner, 2026-12-02: "a few presets that give subtle changes to the environment").
+   The presets are milder than the eval corners, for watching how a brain copes with everyday differences. The
+   eval corners and the per-knob sliders are still there under "Fine-tune" for a portability check. Each change
+   restarts the episode, as each eval episode starts fresh. *@
 <section class="ucp" aria-labelledby="ucp-title">
     <div class="ucp-head">
-        <h2 id="ucp-title">Test conditions</h2>
-        <span class="global-note">
-            @(Value.CornerName(Corners) is { } corner ? $"= eval corner \"{corner}\"" : "custom mix")
-            · each change restarts the run
-        </span>
+        <h2 id="ucp-title">Environment</h2>
+        <span class="global-note">each change restarts the run</span>
     </div>
+
+    <div class="global-actions ucp-corners" role="group" aria-label="Environment presets">
+        @foreach (var preset in UniteConditions.Presets)
+        {
+            <FilterChip Disabled="@Disabled" On="@(preset.Conditions == Value)" Click="() => Set(preset.Conditions)"
+                        Title="@preset.Hint">@preset.Name</FilterChip>
+        }
+    </div>
+    <p class="global-note">@(UniteConditions.Presets.FirstOrDefault(p => p.Conditions == Value)?.Hint
+        ?? (Value.CornerName(Corners) is { } corner ? $"Eval corner \"{corner}\"." : "Custom mix."))</p>
+
+    <details class="ucp-more">
+        <summary>Fine-tune (eval corners and every knob)</summary>
 
     <div class="global-actions ucp-corners" role="group" aria-label="Eval corners">
         @foreach (var (name, spec) in Corners)
@@ -88,6 +99,7 @@
             <span class="ucp-hint">eval on</span>
         </div>
     </div>
+    </details>
 </section>
 
 @code {

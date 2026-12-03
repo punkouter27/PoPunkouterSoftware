@@ -30,6 +30,11 @@ public static class TrainingSchedule
     public const int StepsPerEnv = 64;
 
     public const string Summary = "3910 iterations × 40 envs × 64 steps = 10.0M steps (release tier)";
+
+    /// <summary>Quick test (owner, 2026-12-02: "training that takes no longer than 3 minutes"): ~0.5M steps, dev tier.</summary>
+    public const int QuickIterations = 200;
+
+    public const string QuickSummary = "200 iterations × 40 envs × 64 steps = 0.5M steps (quick test, dev tier: about 2 min of training)";
 }
 
 /// <summary>The lifecycle of one training session: one run of the trainer, from start until it stops or ends.</summary>
@@ -69,6 +74,9 @@ public sealed class BehaviourTrainRequest
 
     /// <summary>Show what would run (command, VM, cost) without starting anything or recording a session.</summary>
     public bool Dry { get; set; }
+
+    /// <summary>A short run (<see cref="TrainingSchedule.QuickIterations"/>) to see a first result in minutes.</summary>
+    public bool Quick { get; set; }
 }
 
 /// <summary>One training session as the drawer shows it.</summary>

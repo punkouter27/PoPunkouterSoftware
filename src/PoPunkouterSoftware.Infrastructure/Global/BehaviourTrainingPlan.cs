@@ -36,8 +36,8 @@ public static class BehaviourTrainingPlan
         $"{behaviourId}_{now.UtcDateTime.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture)}";
 
     /// <summary>The trainer's arguments after <c>unite_train.py</c>, the same on both targets.</summary>
-    public static string TrainerArgs(UniteBehaviourRecord b, string outDir, string? continueFrom, string? improveFrom = null) =>
-        $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters {Iterations} --num-envs {NumEnvs} --steps {StepsPerEnv} " +
+    public static string TrainerArgs(UniteBehaviourRecord b, string outDir, string? continueFrom, string? improveFrom = null, bool quick = false) =>
+        $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters {(quick ? TrainingSchedule.QuickIterations : Iterations)} --num-envs {NumEnvs} --steps {StepsPerEnv} " +
         $"--cpu --workers {Workers} --out {outDir}"
         + (continueFrom is not null ? $" --continue-from {continueFrom}" : improveFrom is not null ? $" --resume-from {improveFrom}" : "");
 
@@ -57,7 +57,8 @@ public static class BehaviourTrainingPlan
     /// The one-off cloud job for this behaviour: clone this repo, set up the pinned packages, (for a Continue) fetch
     /// the stopped run's checkpoint from the bucket, then train. <c>{run_id}</c> is filled in at launch.
     /// </summary>
-    public static GlobalCloudJobDto CloudJob(UniteBehaviourRecord b, string? continueCheckpointUri, double hours, string? improveCheckpointUri = null)
+    public static GlobalCloudJobDto CloudJob(UniteBehaviourRecord b, string? continueCheckpointUri, double hours, string? improveCheckpointUri = null,
+        bool quick = false)
     {
         var source = continueCheckpointUri ?? improveCheckpointUri;
         var fetch = source is null
@@ -74,8 +75,8 @@ public static class BehaviourTrainingPlan
             Device = "cpu",
             Cwd = TrainerDir,
             Setup = $"uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python {Packages} --torch-backend=cpu",
-            Command = $"mkdir -p ../cloud_runs && {fetch}.venv/bin/python -u unite_train.py {TrainerArgs(b, "../cloud_runs/{run_id}", resume, improve)}",
-            Hours = ClampHours(hours),
+            Command = $"mkdir -p ../cloud_runs && {fetch}.venv/bin/python -u unite_train.py {TrainerArgs(b, "../cloud_runs/{run_id}", resume, improve, quick)}",
+            Hours = quick ? MinHours : ClampHours(hours),
             TimeoutGraceMinutes = 10,
             SelfLimiting = true,
             Artifacts = [CloudRunsDir],
@@ -97,13 +98,13 @@ public static class BehaviourTrainingPlan
 
     /// <summary>The PowerShell line the laptop window runs from <see cref="TrainerDir"/> (uv brings the pinned packages).</summary>
     public static string LaptopCommand(UniteBehaviourRecord b, string runId, string? continueCheckpointPath, string? improveCheckpointPath = null,
-        string python = DefaultPython)
+        string python = DefaultPython, bool quick = false)
     {
         var with = string.Join(' ', Packages.Split(' ').Select(p => $"--with {p}"));
         var resume = continueCheckpointPath is null ? null : Quote(continueCheckpointPath);
         var improve = improveCheckpointPath is null ? null : Quote(improveCheckpointPath);
         return $"uv run --no-project --python {python} {with} python -u unite_train.py " +
-               TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve);
+               TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve, quick);
     }
 
     /// <summary>Written to a laptop run folder when Export now starts; its presence marks the folder as exporting.</summary>

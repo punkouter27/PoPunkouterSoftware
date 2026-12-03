@@ -16,7 +16,7 @@ public static class ContractChecks
         new("U3", "Plain brain file: plain MLP, pinned opset, no normalisation inside", "R9"),
         new("U4", "Has its sidecar (hashes, opset, MuJoCo version, provenance)", "R10"),
         new("U5", "Brain matches the trainer (ONNX vs trainer actions ≤ 1e-5)", "R12"),
-        new("U6", "Trained in the real-Earth envelope v2", "R35–R38"),
+        new("U6", "Trained in the current real-Earth envelope", "R35–R38"),
         new("U7", "Has its training card and log", "R39"),
         new("U8", "Held up in all 10 environments", "R40"),
         new("U9", "Portable: usable in every UNITE app (release tier, ≥ 10M steps)", "R41, R42"),

@@ -4,75 +4,42 @@
 @inject IValidator<UniteBehaviourEditRequest> Validator
 @inject PortfolioApiClient Api
 
-@* Add / edit one behaviour (slice 2) for any UNITE model with a contract (owner, 2026-12-01): a new one picks its model
-   (preset from Step 1's ?model=); the model never changes afterwards. The same FluentValidation rules as the endpoint run here first, so
-   a mistake is a message under its field, not a round trip. The server's own refusals (id taken, skill
-   locked after training, requirements frozen in a Complete version) come back as one message above the
-   buttons. The id is fixed once created; the skill only while nothing has been trained. *@
+@* Add / edit one behaviour (owner, 2026-12-02: "all I should have to do is give the behaviour a name and describe what I
+   want it to learn"). Two fields only: the model is the one picked in Step 1 (?model=), the id is made from the model and
+   the name, the trainer task is picked from the words (BehaviourSkills), importance stays 5. The same FluentValidation
+   rules as the endpoint run first; the server's refusals (id taken, skill locked after training, requirements frozen
+   in a Complete version) come back as one message above the buttons. *@
 <form class="behaviour-form" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
-    @if (IsNew)
-    {
-        <div class="behaviour-field">
-            <RadzenLabel Component="bf-creature" Text="Model" />
-            <RadzenDropDown TValue="string" Name="bf-creature" Data="@ModelChoices" TextProperty="Text" ValueProperty="Value"
-                            @bind-Value="Request.Creature" class="global-select" aria-label="Model" />
-            <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Creature)" />
-        </div>
-
-        <div class="behaviour-field">
-            <RadzenLabel Component="bf-id" Text="Id" />
-            <RadzenTextBox Name="bf-id" @bind-Value="Request.Id" MaxLength="@BehaviourIds.MaxLength" Placeholder="r1_walk" class="global-search" />
-            <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Id)" />
-        </div>
-    }
-
     <div class="behaviour-field">
-        <RadzenLabel Component="bf-title" Text="Title" />
-        <RadzenTextBox Name="bf-title" @bind-Value="Request.Title" MaxLength="@UniteBehaviourEditRequestValidator.MaxTitle" class="global-search" />
+        <RadzenLabel Component="bf-title" Text="Name" />
+        <RadzenTextBox Name="bf-title" @bind-Value="Request.Title" MaxLength="@UniteBehaviourEditRequestValidator.MaxTitle"
+                       Placeholder="Walk across the room" class="global-search" />
         <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Title)" />
-    </div>
-
-    <div class="behaviour-row">
-        <div class="behaviour-field">
-            <RadzenLabel Component="bf-skill" Text="Trainer skill" />
-            <RadzenTextBox Name="bf-skill" @bind-Value="Request.Skill" MaxLength="@BehaviourIds.MaxLength" Placeholder="walk"
-                           Disabled="@SkillLocked" class="global-search" />
-            @if (SkillLocked)
-            {
-                <span class="global-note">Locked: this behaviour already has training results for it.</span>
-            }
-            <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Skill)" />
-        </div>
-        <div class="behaviour-field">
-            <RadzenLabel Component="bf-importance" Text="Importance (1–10)" />
-            <RadzenNumeric TValue="int" Name="bf-importance" @bind-Value="Request.Importance" Min="1" Max="10" class="global-num" />
-            <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Importance)" />
-        </div>
+        <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Id)" />
     </div>
 
     <div class="behaviour-field">
-        <RadzenLabel Component="bf-requirements" Text="Requirements: what it must do" />
-        <RadzenTextArea Name="bf-requirements" @bind-Value="Request.Requirements" Rows="4"
-                        MaxLength="@UniteBehaviourEditRequestValidator.MaxRequirements" Disabled="@RequirementsLocked" class="global-search" />
+        <RadzenLabel Component="bf-requirements" Text="What should it learn?" />
+        <textarea id="bf-requirements" name="bf-requirements" class="rz-textarea global-search" rows="4"
+                  @bind="Request.Requirements" @bind:event="oninput" disabled="@RequirementsLocked"
+                  maxlength="@UniteBehaviourEditRequestValidator.MaxRequirements"
+                  placeholder="Stand up and walk forward without falling over"></textarea>
         @if (RequirementsLocked)
         {
-            <span class="global-note">Frozen in the Complete version. Improve (coming in a later slice) opens the next version with new requirements.</span>
+            <span class="global-note">Frozen in the Complete version.</span>
         }
         <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Requirements)" />
+        <span class="global-note">
+            @if (SkillLocked)
+            {
+                <text>Trains with the <strong>@Request.Skill</strong> task (fixed once it has training results).</text>
+            }
+            else
+            {
+                <text>Trains with the <strong>@Inferred</strong> task: @BehaviourSkills.Label(Inferred).</text>
+            }
+        </span>
     </div>
-
-    <div class="behaviour-field">
-        <RadzenLabel Component="bf-description" Text="Description (optional)" />
-        <RadzenTextArea Name="bf-description" @bind-Value="Request.Description" Rows="2"
-                        MaxLength="@UniteBehaviourEditRequestValidator.MaxDescription" class="global-search" />
-        <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Description)" />
-    </div>
-
-    @if (!IsNew)
-    {
-        <p class="global-note">Model: @UniteStepper.ModelName(Model) (<code>@Model</code>), fixed when the behaviour was made.</p>
-    }
-    <p class="global-note">Every behaviour made here follows UNITE.</p>
 
     @if (_problem is not null)
     {
@@ -95,42 +62,32 @@
     [Parameter] public EventCallback OnCancel { get; set; }
 
     private Dictionary<string, string> _errors = [];
-    private List<Choice> _models = [];
-
     private string Model => string.IsNullOrEmpty(Request.Creature) ? GlobalBrainStore.DefaultCreature : Request.Creature;
 
-    /// <summary>The UNITE models with a contract (the trainer runs on each), the preset one kept even if the catalogue is unreachable.</summary>
-    private IEnumerable<Choice> ModelChoices =>
-        _models.Any(m => m.Value == Model) ? _models : _models.Prepend(new Choice(Model, UniteStepper.ModelName(Model)));
-
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         if (string.IsNullOrEmpty(Request.Creature))
             Request.Creature = GlobalBrainStore.DefaultCreature;
-        if (!IsNew)
-            return;
-        try
-        {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            var unite = await Api.GetGlobalUniteAsync(cts.Token);
-            _models = (unite?.Creatures ?? [])
-                .Where(c => c.Files.ContainsKey("contract.json") || c.InterfaceSha is not null)
-                .OrderBy(c => c.Id == GlobalBrainStore.DefaultCreature ? 0 : 1).ThenBy(c => c.Id, StringComparer.Ordinal)
-                .Select(c => new Choice(c.Id, $"{UniteStepper.ModelName(c.Id)} ({c.Id})"))
-                .ToList();
-        }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
-        {
-            // The preset model stays the only choice; the server still checks it is a UNITE model.
-        }
     }
+
     private string? _problem;
     private bool _saving;
+
+    /// <summary>The trainer task the name and description point at (updates as the owner types).</summary>
+    private string Inferred => BehaviourSkills.Infer($"{Request.Title} {Request.Requirements}");
 
     private async Task SaveAsync()
     {
         if (_saving)
             return;
+
+        // Only a name and a description are asked for; the rest follows from them.
+        if (IsNew)
+            Request.Id = BehaviourSkills.MakeId(Model, Request.Title);
+        if (!SkillLocked)
+            Request.Skill = Inferred;
+        if (Request.Importance is < 1 or > 10)
+            Request.Importance = 5;
 
         var validation = Validator.Validate(Request);
         _errors = validation.Errors

@@ -1,0 +1,297 @@
+{
+  "_comment": "unite_import.py provenance for this creature; build_creatures.py registers every creatures/*/import/import.json and rebuilds it from source.xml next to it.",
+  "tool": "unite_import.py",
+  "tool_version": "1.0.0",
+  "input": {
+    "name": "grandma.fbx",
+    "sha256": "b527faba6a73f1f8f0c4052380ee773201ee5a1b94939d0c8cbaae59262e40f7",
+    "bytes": 50299024,
+    "converted_with": "Blender (fbx import, glTF export, rest pose)",
+    "label": "grandma.fbx"
+  },
+  "convention": "ue5",
+  "kind": "humanoid",
+  "root_body": "pelvis",
+  "morphology_id": 2,
+  "height_m": 1.1445,
+  "mass_kg": 28.8153,
+  "assumptions": [
+    "units read as metres (glTF)",
+    "facing from the ue5 left/right bones",
+    "frame: MuJoCo Z-up, metres, faces +X with its left on +Y, soles on z = 0 (R19, INDEX.md)",
+    "mass: geom volume x 1000 kg/m^3 scaled to the total = 22 kg/m^2 x height^2 (humanoid default)",
+    "home keyframe = the rig's bind pose (every joint 0)",
+    "servo: kp = load torque / 0.15 rad, force limit = 3 x load torque, kd = 0.6 sqrt(kp I); load = body weight share x 0.35 x joint height for leg joints, distal mass x lever otherwise"
+  ],
+  "bones": {
+    "root": "pelvis",
+    "ik_foot_root": "pelvis",
+    "ik_foot_l": "pelvis",
+    "ik_foot_r": "pelvis",
+    "ik_hand_root": "pelvis",
+    "ik_hand_gun": "pelvis",
+    "ik_hand_l": "pelvis",
+    "ik_hand_r": "pelvis",
+    "pelvis": "pelvis",
+    "cc_base_pelvis": "pelvis",
+    "spine_01": "spine_01",
+    "spine_02": "spine_01",
+    "spine_03": "spine_01",
+    "spine_04": "spine_01",
+    "cc_base_l_ribstwist": "spine_01",
+    "cc_base_l_breast": "spine_01",
+    "cc_base_r_ribstwist": "spine_01",
+    "cc_base_r_breast": "spine_01",
+    "spine_05": "spine_01",
+    "clavicle_l": "spine_01",
+    "upperarm_l": "upperarm_l",
+    "cc_base_l_upperarmtwist01": "upperarm_l",
+    "cc_base_l_upperarmtwist02": "upperarm_l",
+    "lowerarm_l": "lowerarm_l",
+    "cc_base_l_elbowsharebone": "lowerarm_l",
+    "cc_base_l_forearmtwist01": "lowerarm_l",
+    "cc_base_l_forearmtwist02": "lowerarm_l",
+    "hand_l": "hand_l",
+    "index_metacarpal_l": "hand_l",
+    "index_01_l": "hand_l",
+    "index_02_l": "hand_l",
+    "index_03_l": "hand_l",
+    "middle_metacarpal_l": "hand_l",
+    "middle_01_l": "hand_l",
+    "middle_02_l": "hand_l",
+    "middle_03_l": "hand_l",
+    "pinky_metacarpal_l": "hand_l",
+    "pinky_01_l": "hand_l",
+    "pinky_02_l": "hand_l",
+    "pinky_03_l": "hand_l",
+    "ring_metacarpal_l": "hand_l",
+    "ring_01_l": "hand_l",
+    "ring_02_l": "hand_l",
+    "ring_03_l": "hand_l",
+    "thumb_01_l": "hand_l",
+    "thumb_02_l": "hand_l",
+    "thumb_03_l": "hand_l",
+    "clavicle_r": "spine_01",
+    "upperarm_r": "upperarm_r",
+    "cc_base_r_upperarmtwist01": "upperarm_r",
+    "cc_base_r_upperarmtwist02": "upperarm_r",
+    "lowerarm_r": "lowerarm_r",
+    "cc_base_r_elbowsharebone": "lowerarm_r",
+    "cc_base_r_forearmtwist01": "lowerarm_r",
+    "cc_base_r_forearmtwist02": "lowerarm_r",
+    "hand_r": "hand_r",
+    "index_metacarpal_r": "hand_r",
+    "index_01_r": "hand_r",
+    "index_02_r": "hand_r",
+    "index_03_r": "hand_r",
+    "middle_metacarpal_r": "hand_r",
+    "middle_01_r": "hand_r",
+    "middle_02_r": "hand_r",
+    "middle_03_r": "hand_r",
+    "pinky_metacarpal_r": "hand_r",
+    "pinky_01_r": "hand_r",
+    "pinky_02_r": "hand_r",
+    "pinky_03_r": "hand_r",
+    "ring_metacarpal_r": "hand_r",
+    "ring_01_r": "hand_r",
+    "ring_02_r": "hand_r",
+    "ring_03_r": "hand_r",
+    "thumb_01_r": "hand_r",
+    "thumb_02_r": "hand_r",
+    "thumb_03_r": "hand_r",
+    "neck_01": "neck_01",
+    "neck_02": "neck_01",
+    "head": "neck_01",
+    "cc_base_facialbone": "neck_01",
+    "cc_base_jawroot": "neck_01",
+    "cc_base_teeth02": "neck_01",
+    "cc_base_tongue01": "neck_01",
+    "cc_base_tongue02": "neck_01",
+    "cc_base_tongue03": "neck_01",
+    "cc_base_l_eye": "neck_01",
+    "cc_base_r_eye": "neck_01",
+    "cc_base_upperjaw": "neck_01",
+    "cc_base_teeth01": "neck_01",
+    "thigh_l": "thigh_l",
+    "calf_l": "calf_l",
+    "cc_base_l_calftwist01": "calf_l",
+    "cc_base_l_calftwist02": "calf_l",
+    "cc_base_l_kneesharebone": "calf_l",
+    "foot_l": "foot_l",
+    "ball_l": "ball_l",
+    "cc_base_l_bigtoe1": "ball_l",
+    "cc_base_l_indextoe1": "ball_l",
+    "cc_base_l_midtoe1": "ball_l",
+    "cc_base_l_pinkytoe1": "ball_l",
+    "cc_base_l_ringtoe1": "ball_l",
+    "cc_base_l_toebasesharebone": "foot_l",
+    "cc_base_l_thightwist01": "thigh_l",
+    "cc_base_l_thightwist02": "thigh_l",
+    "thigh_r": "thigh_r",
+    "calf_r": "calf_r",
+    "cc_base_r_calftwist01": "calf_r",
+    "cc_base_r_calftwist02": "calf_r",
+    "cc_base_r_kneesharebone": "calf_r",
+    "foot_r": "foot_r",
+    "ball_r": "ball_r",
+    "cc_base_r_bigtoe1": "ball_r",
+    "cc_base_r_indextoe1": "ball_r",
+    "cc_base_r_midtoe1": "ball_r",
+    "cc_base_r_pinkytoe1": "ball_r",
+    "cc_base_r_ringtoe1": "ball_r",
+    "cc_base_r_toebasesharebone": "foot_r",
+    "cc_base_r_thightwist01": "thigh_r",
+    "cc_base_r_thightwist02": "thigh_r"
+  },
+  "bodies": {
+    "pelvis": {
+      "part": "pelvis",
+      "verts": 2525,
+      "mass": 5.41,
+      "joints": []
+    },
+    "spine_01": {
+      "part": "torso",
+      "verts": 8353,
+      "mass": 12.5697,
+      "joints": [
+        "waist_yaw_joint",
+        "waist_roll_joint",
+        "waist_pitch_joint"
+      ]
+    },
+    "neck_01": {
+      "part": "head",
+      "verts": 4038,
+      "mass": 1.9136,
+      "joints": [
+        "head_yaw_joint",
+        "head_pitch_joint"
+      ]
+    },
+    "upperarm_r": {
+      "part": "upperarm_r",
+      "verts": 1545,
+      "mass": 0.4972,
+      "joints": [
+        "right_shoulder_pitch_joint",
+        "right_shoulder_roll_joint",
+        "right_shoulder_yaw_joint"
+      ]
+    },
+    "lowerarm_r": {
+      "part": "forearm_r",
+      "verts": 549,
+      "mass": 0.3623,
+      "joints": [
+        "right_elbow_joint"
+      ]
+    },
+    "hand_r": {
+      "part": "hand_r",
+      "verts": 1618,
+      "mass": 0.165,
+      "joints": [
+        "right_wrist_joint"
+      ]
+    },
+    "upperarm_l": {
+      "part": "upperarm_l",
+      "verts": 1554,
+      "mass": 0.6154,
+      "joints": [
+        "left_shoulder_pitch_joint",
+        "left_shoulder_roll_joint",
+        "left_shoulder_yaw_joint"
+      ]
+    },
+    "lowerarm_l": {
+      "part": "forearm_l",
+      "verts": 654,
+      "mass": 0.3085,
+      "joints": [
+        "left_elbow_joint"
+      ]
+    },
+    "hand_l": {
+      "part": "hand_l",
+      "verts": 1730,
+      "mass": 0.2541,
+      "joints": [
+        "left_wrist_joint"
+      ]
+    },
+    "thigh_r": {
+      "part": "thigh_r",
+      "verts": 1772,
+      "mass": 1.5336,
+      "joints": [
+        "right_hip_pitch_joint",
+        "right_hip_roll_joint",
+        "right_hip_yaw_joint"
+      ]
+    },
+    "calf_r": {
+      "part": "shin_r",
+      "verts": 1554,
+      "mass": 1.234,
+      "joints": [
+        "right_knee_joint"
+      ]
+    },
+    "foot_r": {
+      "part": "foot_r",
+      "verts": 560,
+      "mass": 0.2773,
+      "joints": [
+        "right_ankle_pitch_joint",
+        "right_ankle_roll_joint"
+      ]
+    },
+    "ball_r": {
+      "part": "toe_r",
+      "verts": 371,
+      "mass": 0.1172,
+      "joints": [
+        "right_toe_joint"
+      ]
+    },
+    "thigh_l": {
+      "part": "thigh_l",
+      "verts": 1779,
+      "mass": 1.9454,
+      "joints": [
+        "left_hip_pitch_joint",
+        "left_hip_roll_joint",
+        "left_hip_yaw_joint"
+      ]
+    },
+    "calf_l": {
+      "part": "shin_l",
+      "verts": 1362,
+      "mass": 1.1333,
+      "joints": [
+        "left_knee_joint"
+      ]
+    },
+    "foot_l": {
+      "part": "foot_l",
+      "verts": 639,
+      "mass": 0.3528,
+      "joints": [
+        "left_ankle_pitch_joint",
+        "left_ankle_roll_joint"
+      ]
+    },
+    "ball_l": {
+      "part": "toe_l",
+      "verts": 563,
+      "mass": 0.126,
+      "joints": [
+        "left_toe_joint"
+      ]
+    }
+  },
+  "excluded_contacts_at_home": [],
+  "notes": "Imported by tools/unite_import.py from the rigged mesh grandma.fbx (ue5 convention, humanoid). Generated physics, not measured: collision capsules/boxes fitted to the skin, masses from volume scaled to 28.8 kg, joint ranges from a human range-of-motion table, servo gains from the load each joint carries. Home = the rig's bind pose. skin.glb is the input mesh re-bound to one bone per body (R47)."
+}

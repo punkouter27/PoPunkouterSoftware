@@ -15,7 +15,9 @@ internal sealed class ManagementRequestHandler : DelegatingHandler
             && request.RequestUri?.AbsolutePath is { } path
             && (path.StartsWith("/api/diag/", StringComparison.Ordinal)
                 || path.StartsWith("/api/global/train/", StringComparison.Ordinal)
-                || path.StartsWith("/api/global/behaviours", StringComparison.Ordinal)))
+                || path.StartsWith("/api/global/behaviours", StringComparison.Ordinal)
+                || path.StartsWith("/api/global/models/", StringComparison.Ordinal)
+                || path.StartsWith("/api/global/brains/", StringComparison.Ordinal)))
             request.Headers.TryAddWithoutValidation("X-Management-Request", "1");
 
         return base.SendAsync(request, cancellationToken);

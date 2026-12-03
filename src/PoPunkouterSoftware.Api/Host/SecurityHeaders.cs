@@ -35,7 +35,9 @@ internal static class SecurityHeaders
         "script-src 'self' 'wasm-unsafe-eval'; " +
         "worker-src 'self' blob:; " +
         "manifest-src 'self'; " +
-        "connect-src 'self'";
+        // blob: — three.js GLTFLoader decodes a .glb's embedded textures with fetch(blob:...) (ImageBitmapLoader),
+        // which connect-src governs; without it every UNITE skin rendered untextured grey.
+        "connect-src 'self' blob:";
 
     /// <summary>
     /// Development only: <c>dotnet watch</c> (scripts/run-dev.ps1) injects a browser-refresh script that opens a
