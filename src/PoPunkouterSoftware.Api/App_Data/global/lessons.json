@@ -1,5 +1,5 @@
 {
-"count": 647,
+"count": 663,
 "lessons": [
 {
 "repo": "PoBasketballUnreal",
@@ -1695,7 +1695,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1007,
+"line": 1022,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**Client JSON is source-generated.** Every type the WASM client (de)serialises needs a `[JsonSerializable]` entry in [AppJsonContext.cs](../src/PoPunkouterSoftware.Client/AppJsonContext.cs). `PublishTrimmed` + `EnableTrimAnalyzer` are on for `.Client` with no `WarningsNotAsErrors` escape hatch, so reflection-based JSON fails the build.",
@@ -1707,7 +1707,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1007
+"line": 1022
 }
 ],
 "tags": []
@@ -1715,7 +1715,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1011,
+"line": 1026,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**The icon font is a SUBSET, and adding an icon means rebuilding it.** Radzen.Blazor ships the Material Symbols variable font (~3,600 glyphs, 1,068,920 bytes) and self-hosts it as family `\"Material Symbols\"`. This app draws about thirty of those glyphs, so [scripts/Build-IconFontSubset.py](../scripts/Build-IconFontSubset.py) builds `wwwroot/fonts/material-symbols-subset.woff2` (16,744 bytes, from the Radzen version pinned in `Directory.Packages.props` \u2014 the script used to take the \"newest\" cache folder by string sort, which picked 8.7.3) and `modern-ui.css` declares the family against that. **Material Symbols renders through LIGATURES** \u2014 the element's text is the icon's name \u2014 so a name mis",
@@ -1727,7 +1727,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1011
+"line": 1026
 }
 ],
 "tags": []
@@ -1735,7 +1735,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1029,
+"line": 1044,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**A `RadzenChart` over time needs a DATE category, not a formatted label.** Bound to strings, `RadzenCategoryAxis` draws one tick per category and honours neither `Step` nor `TickDistance` \u2014 30 day-labels on `/users` ran into each other and 90 were a solid grey band, through two attempts at thinning them from the markup. Give the axis `DateTime` values and a `FormatString`, and it thins its own ticks to the available width at every viewport with no breakpoint. `SignInTrendPoint.Day` is a `DateTime` for exactly this reason.",
@@ -1747,7 +1747,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1029
+"line": 1044
 }
 ],
 "tags": []
@@ -1755,7 +1755,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1035,
+"line": 1050,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**A page root that is `display: grid` needs `grid-template-columns: minmax(0, 1fr)`.** The default `auto` track is floored at the min-content width of its widest item, so one child with an intrinsic minimum \u2014 a `RadzenChart` with a legend \u2014 pushed `/users` to 441px inside a 390px viewport and every sibling stretched with it. **It does not show up as a horizontal scrollbar**: the overflow is clipped, `document.scrollWidth` stays exactly `clientWidth`, and the header, KPI tiles and card borders are simply cropped off the right. An E2E test that measures `scrollWidth` passes throughout. `Users_RostersRender_AndNothingOverflowsTheBody` therefore measures **element bounds**, excluding anything in",
@@ -1767,7 +1767,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1035
+"line": 1050
 }
 ],
 "tags": [
@@ -1778,7 +1778,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1044,
+"line": 1059,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**One application stylesheet.** `wwwroot/css/modern-ui.css` is the whole thing (plus `boot.css` for the pre-Blazor splash). It was a four-line aggregator over `modern-ui.base/.components/.responsive`; CSS `@import` is serial, so the split cost three extra round trips on the critical path and bought nothing a section comment does not. Order inside the file is load-bearing: tokens, then components that consume them, then breakpoint overrides.",
@@ -1790,7 +1790,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1044
+"line": 1059
 }
 ],
 "tags": [
@@ -1800,7 +1800,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1049,
+"line": 1064,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**Scoped CSS does not cross component boundaries.** Blazor stamps the scope attribute only on the owning component's own elements, so moving markup from a page into a child component silently kills every scoped rule that styled it. `AzureDashboard.razor.css` is written as `.azure-ops-page ::deep \u2026` for exactly that reason \u2014 keep **every** rule in that form, media-query overrides included. `::deep` also moves the scope attribute leftward, so mixing forms breaks specificity: `.azure-ops-page ::deep .x` compiles to `.azure-ops-page[b-id] .x` (0,3,0) while a bare `.x` compiles to `.x[b-id]` (0,2,0). Media queries add no specificity, so a bare override loses to its own base rule** and the layout ",
@@ -1812,7 +1812,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1049
+"line": 1064
 }
 ],
 "tags": [
@@ -1822,7 +1822,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1059,
+"line": 1074,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**A global rule that must beat a page-root scoped rule needs (0,2,1), not (0,2,0).** A page root such as `.azure-ops-page` carries a scoped rule compiling to `.azure-ops-page[b-hash]` \u2014 (0,2,0) \u2014 and `App.razor` loads `PoPunkouterSoftware.Client.styles.css` **after** `modern-ui.css`, so a global selector that merely ties loses the tie on document order. Prefix it with `html`. The removed phone pager learned this the hard way: its `display: block` lost to the scoped `display: grid`, the panes became grid rows a sixth of a screen tall painting over one another, and every E2E assertion that measured CONTENT still passed. Measure the rendered box.",
@@ -1834,7 +1834,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1059
+"line": 1074
 }
 ],
 "tags": [
@@ -1845,7 +1845,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1066,
+"line": 1081,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**The Integration fixture must hand back a developer's local report.** `TestWebApp` sets `App_Data/azure-full-report.json` aside, seeds its own, and restores on dispose. Its `Dispose(true)` runs TWICE (`WebApplicationFactory` reaches it from `DisposeAsync` and `Dispose`), and until 2026-11-03 the second pass deleted the real report the first had just put back \u2014 every test run wiped the local cache. It clears its fields before touching a file, and it never moves aside a seed it finds in place.",
@@ -1857,7 +1857,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1066
+"line": 1081
 }
 ],
 "tags": [
@@ -1868,7 +1868,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1072,
+"line": 1087,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**`Testing` is the hermetic switch.** It skips Key Vault entirely. Integration tests boot the real entry point via `WebApplicationFactory`, and collections run sequentially (`AssemblyInfo.cs`) because concurrent entry-point boots race.",
@@ -1880,7 +1880,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1072
+"line": 1087
 }
 ],
 "tags": [
@@ -1890,7 +1890,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1075,
+"line": 1090,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**UI tests must cover both viewports.** `PortfolioUiTests` drives every test at mobile-portrait (390\u00d7844) and desktop-landscape (1440\u00d71000) through the shared `Viewports` theory data. Visual parity is a hard rule, not a preference.",
@@ -1902,7 +1902,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1075
+"line": 1090
 }
 ],
 "tags": [
@@ -1912,7 +1912,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1078,
+"line": 1093,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**Screenshots are no longer captured; the app shows the last ones.** `screenshots.yml` was the only writer of the `app-screenshots` blob container (one PNG per host, plus PageSpeed scores) and was dropped on 2026-11-20 by the owner's choice, together with the PageSpeed score chips it fed (production never held a score: anonymous PageSpeed calls answered 429). `AppScreenshotStore` still reads the stored PNGs, so cards show the last captured picture and the home page says the pictures are no longer updated; a new app shows its placeholder. In-process capture (Playwright) was removed on 2026-11-07 and must not come back: the F1 sandbox has no Chromium (an install once filled the worker disk and",
@@ -1924,7 +1924,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1078
+"line": 1093
 }
 ],
 "tags": []
@@ -1932,7 +1932,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 436,
+"line": 500,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Invent a role, or extend/reorder `canonical_order`.",
@@ -1944,7 +1944,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 436
+"line": 500
 }
 ],
 "tags": []
@@ -1952,7 +1952,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 437,
+"line": 501,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Hand-edit a `contract.json`.",
@@ -1964,7 +1964,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 437
+"line": 501
 }
 ],
 "tags": []
@@ -1972,7 +1972,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 438,
+"line": 502,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Copy `PoPunkouterSoftware/docs/unite` files into a repo.",
@@ -1984,7 +1984,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 438
+"line": 502
 }
 ],
 "tags": []
@@ -1992,7 +1992,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 439,
+"line": 503,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Bake normalisation into a graph.",
@@ -2004,7 +2004,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 439
+"line": 503
 }
 ],
 "tags": []
@@ -2012,7 +2012,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 440,
+"line": 504,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "\"Fix\" compatibility by reordering observations at load time.",
@@ -2024,7 +2024,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 440
+"line": 504
 }
 ],
 "tags": []
@@ -2032,7 +2032,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 441,
+"line": 505,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Upgrade a MuJoCo pin to make a test pass.",
@@ -2044,7 +2044,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 441
+"line": 505
 }
 ],
 "tags": [
@@ -2055,7 +2055,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 442,
+"line": 506,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Train against joint order instead of roles.",
@@ -2067,7 +2067,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 442
+"line": 506
 }
 ],
 "tags": []
@@ -2075,7 +2075,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 443,
+"line": 507,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Force apps onto identical worlds to fake compatibility.",
@@ -2087,7 +2087,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 443
+"line": 507
 }
 ],
 "tags": []
@@ -2095,7 +2095,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 444,
+"line": 508,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Claim sim-to-real fidelity without `sim_real_diff`.",
@@ -2107,7 +2107,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 444
+"line": 508
 }
 ],
 "tags": []
@@ -2115,7 +2115,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 445,
+"line": 509,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Reformat untouched files or add a second workflow.",
@@ -2127,7 +2127,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 445
+"line": 509
 }
 ],
 "tags": [
@@ -2137,7 +2137,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 460,
+"line": 524,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**R1 mass follows the manufacturer (2026-11-28).** The creature is **29.000 kg**: Unitree's published \"Weight (With Battery) About 29kg\" for the 26-DoF R1 / R1 EDU (unitree.com/R1), applied by `build_creatures.py` (`mass_target_kg`, one uniform factor 0.961852 on every body's mass and inertia, so the CoM is the source's). Before that, the twin was 30.150 kg**; mjlab's training model `r1.xml` is **28.932 kg**. The whole 1.218 kg is the twin's two head links (`head_pitch_link` 0.504 + `head_yaw_link` 0.714, from Unitree's `R1.urdf`), which mjlab's model omits; every other body mass is identical. The real A5 has head motors (bus slots 29/30), so 28.93 kg is the mjlab figure, **not** the robot's",
@@ -2149,7 +2149,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 460
+"line": 524
 }
 ],
 "tags": []
@@ -2157,7 +2157,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 470,
+"line": 534,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**Contacts.** Twin `condim 6` / foot friction 1.0 / floor 0.9 vs training `condim 3` / 0.6 randomised 0.3\u20131.6. The real floor is unmeasured.",
@@ -2169,7 +2169,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 470
+"line": 534
 }
 ],
 "tags": []
@@ -2177,7 +2177,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 472,
+"line": 536,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**Never calibrated.** `sim_calibration.yaml` has `last_calibrated_at: null`, `parity_rms_deg: null`. Every gain is an estimate.",
@@ -2189,7 +2189,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 472
+"line": 536
 }
 ],
 "tags": []
@@ -2197,7 +2197,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 474,
+"line": 538,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**No randomisation in the twin**, while training randomises encoder bias, CoM and pushes. The twin is the easier test.",
@@ -2209,7 +2209,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 474
+"line": 538
 }
 ],
 "tags": [
@@ -2220,7 +2220,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 476,
+"line": 540,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**mjlab training model.** mjlab's `r1.xml` (28.932 kg, no head links) is vendored at `PoRobotTrain/external/unitree_rl_mjlab/src/assets/robots/unitree_r1/xmls/r1.xml`. It is a different body from this contract (no head), so its policies are a `legacy_interfaces` bridge, not this creature.",
@@ -2232,7 +2232,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 476
+"line": 540
 }
 ],
 "tags": []
@@ -2240,7 +2240,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 480,
+"line": 544,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**Three contracts carry no `kd`.** `matthew`, `grandma` and `g1` have `\"kd\": null` on every joint, because their MJCF actuators are `biasprm=\"0 -kp\"` \u2014 the source models have no velocity damping. A runtime must read that as `0`, not as \"missing\". Writing `0.0` into the contracts would change `morphology_sha256` and invalidate every policy trained against them, so it is recorded here instead. `unitree_r1_a5` and `streetball_humanoid` carry real gains.",
@@ -2252,7 +2252,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 480
+"line": 544
 }
 ],
 "tags": [
@@ -2262,7 +2262,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 486,
+"line": 550,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**PoSlapUnreal has no creature to adopt.** Its five bodies (`grandpa`, `kim`, `matt`, `mom`, `tong`) use their own rig \u2014 `waist_twist` / `waist_flex` / `waist_side` / `neck_turn`, 30 joints \u2014 and share no joint name with the six creatures, so not even its `matt` is `matthew`. R28: this is reported, not invented. Giving it a portable brain means building contracts for those bodies through `tools/build_creatures.py` (a new creature per body, each needing a `role_map.json` and a golden), which is an owner decision. `PoRaceUnreal`'s stroller is the same kind of gap: 4 joints, no contract, named in its test.",
@@ -2274,7 +2274,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 486
+"line": 550
 }
 ],
 "tags": [
@@ -2284,7 +2284,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 493,
+"line": 557,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**No portable brain exists yet.** The training standard (R35\u2013R43) is new on 2026-11-28. Every policy in the fleet, including `runs/ppo-*`, is at most *conforming*. `tools/role_ppo.py` and `tools/role_env.py` are interface references only: they do not randomise friction, mass, gains, latency or terrain, and do not write a card, so their exports carry `portable: false`. The trainer that implements R36\u2013R40 is `tools/unite_train.py`, on the CPU or on the GPU (`--backend warp`, MuJoCo Warp 4.1.0); the first portable brain still needs a release-tier run of it that passes all 10 corners.",
@@ -2296,7 +2296,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 493
+"line": 557
 }
 ],
 "tags": [
@@ -2309,7 +2309,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 500,
+"line": 564,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**The R1 twin's world is outside the envelope.** It uses `condim 6`, and R37 allows only 3 (see gap 2). Until that changes, the PoRobotTrain twin can run portable brains, but its `world.json` fails `check_training.py world`.",
@@ -2321,7 +2321,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 500
+"line": 564
 }
 ],
 "tags": []
@@ -2495,8 +2495,8 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/unite_r1_robot_path.md",
-"line": 46,
-"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx)",
+"line": 103,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx) \u203a Getting the brain onto the robot: `robot_gate push` (the only path)",
 "kind": "trap",
 "text": "[ ] `gantry` - hanging, feet off the floor.",
 "id": "bddbd45ca10d9c",
@@ -2507,20 +2507,22 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/unite_r1_robot_path.md",
-"line": 46
+"line": 103
 }
 ],
 "tags": [
 "onnx",
 "training",
-"ci/deploy"
+"ci/deploy",
+"git",
+"windows"
 ]
 },
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/unite_r1_robot_path.md",
-"line": 47,
-"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx)",
+"line": 104,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx) \u203a Getting the brain onto the robot: `robot_gate push` (the only path)",
 "kind": "trap",
 "text": "[ ] `low_gain` - reduced gains, ready to cut power.",
 "id": "43c93c73bfdfac",
@@ -2531,20 +2533,22 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/unite_r1_robot_path.md",
-"line": 47
+"line": 104
 }
 ],
 "tags": [
 "onnx",
 "training",
-"ci/deploy"
+"ci/deploy",
+"git",
+"windows"
 ]
 },
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/unite_r1_robot_path.md",
-"line": 48,
-"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx)",
+"line": 105,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx) \u203a Getting the brain onto the robot: `robot_gate push` (the only path)",
 "kind": "trap",
 "text": "[ ] `supported_floor` - feet down, harness or spotter taking the load.",
 "id": "5f2eae20fdefa8",
@@ -2555,7 +2559,109 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/unite_r1_robot_path.md",
-"line": 48
+"line": 105
+}
+],
+"tags": [
+"onnx",
+"training",
+"ci/deploy",
+"git",
+"windows"
+]
+},
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 106,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx) \u203a Getting the brain onto the robot: `robot_gate push` (the only path)",
+"kind": "trap",
+"text": "[ ] `free` - only after every stage above passed, in order.",
+"id": "d7110cdcf73e72",
+"repos": [
+"PoRobotTrain"
+],
+"sources": [
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 106
+}
+],
+"tags": [
+"onnx",
+"training",
+"ci/deploy",
+"git",
+"windows"
+]
+},
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 122,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx) \u203a Posture brains (UNITE v3.2: gantry and supine)",
+"kind": "trap",
+"text": "`robot_gate status` shows the posture and its stage list; `allow`, `push` and `stage` refuse a stage outside it, and `unite_runner` refuses (exit 5) before anything else when the posture and the stage do not match (a gantry brain on `low_gain`, a standing brain on `supine`, ...). No robot card is written for a posture brain.",
+"id": "8c57d32130df95",
+"repos": [
+"PoRobotTrain"
+],
+"sources": [
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 122
+}
+],
+"tags": [
+"onnx",
+"training",
+"ci/deploy",
+"git"
+]
+},
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 125,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx) \u203a Posture brains (UNITE v3.2: gantry and supine)",
+"kind": "trap",
+"text": "`scripts\\accept_brain.ps1 -Brain <policy.onnx> -RequirePosture gantry|supine` accepts a posture brain on its own scene; without the flag a posture brain is refused, and a standing brain is refused with the flag.",
+"id": "521049113fbd9f",
+"repos": [
+"PoRobotTrain"
+],
+"sources": [
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 125
+}
+],
+"tags": [
+"onnx",
+"training",
+"ci/deploy",
+"windows"
+]
+},
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 127,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx) \u203a Posture brains (UNITE v3.2: gantry and supine)",
+"kind": "trap",
+"text": "`unite_play.py --scene gantry|supine --command VX VY WZ` plays one on the twin: the start comes from `../PoPunkouterSoftware/docs/unite/postures.json` (read as data by `configs/postures.py`, never imported): gantry = pelvis welded 0.18 m (the real stand: feet ~7 in off the floor) above the standing keyframe; supine = the keyframe turned onto its back, dropped and settled for 1.5 s. The skill command is clamped to the card's `command_ranges` and the cycle clock advances at `vx` Hz and takes a new command only at a cycle boundary.",
+"id": "17a5d2b5b59480",
+"repos": [
+"PoRobotTrain"
+],
+"sources": [
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 127
 }
 ],
 "tags": [
@@ -2567,11 +2673,11 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/unite_r1_robot_path.md",
-"line": 49,
-"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx)",
+"line": 132,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx) \u203a Posture brains (UNITE v3.2: gantry and supine)",
 "kind": "trap",
-"text": "[ ] `free` - only after every stage above passed, in order.",
-"id": "d7110cdcf73e72",
+"text": "Runner stage `supine`: the gains the brain was trained with (owner 2026-12-03), zero base command, the skill command only, SafetyGuard's tilt measured from the lying up axis (the pelvis x axis), the skill's speed limit as a slew cap and its `max_torque_frac` as a torque cap (both only tighten the guard). `gantry` runs gantry posture brains with the stand stage's gains.",
+"id": "a81b810bee85d0",
 "repos": [
 "PoRobotTrain"
 ],
@@ -2579,13 +2685,141 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/unite_r1_robot_path.md",
-"line": 49
+"line": 132
 }
 ],
 "tags": [
 "onnx",
 "training",
 "ci/deploy"
+]
+},
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 160,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx) \u203a Lying-flat tests (leg calibration with nothing able to fall)",
+"kind": "trap",
+"text": "On the twin first (no robot): `python -m robotcontrol.tools.supine_tests run --target sim` (all 12 pass in a few seconds).",
+"id": "5659699702fddb",
+"repos": [
+"PoRobotTrain"
+],
+"sources": [
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 160
+}
+],
+"tags": [
+"onnx",
+"training",
+"python/env",
+"ci/deploy",
+"testing"
+]
+},
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 162,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx) \u203a Lying-flat tests (leg calibration with nothing able to fall)",
+"kind": "trap",
+"text": "Lay the R1 flat on its back on a mat, legs straight, area clear, remote in hand (L2 + B is the hardware stop).",
+"id": "13d4dea4677279",
+"repos": [
+"PoRobotTrain"
+],
+"sources": [
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 162
+}
+],
+"tags": [
+"onnx",
+"training",
+"ci/deploy",
+"testing"
+]
+},
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 163,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx) \u203a Lying-flat tests (leg calibration with nothing able to fall)",
+"kind": "trap",
+"text": "Pre-flight complete, then on the Jetson: `./run.sh robotcontrol.tools.supine_tests run --target real` (or Run on R1 on `/lying`); copy `logs/supine/*.npz` + `.json` back to the laptop.",
+"id": "2f5b5c35520f79",
+"repos": [
+"PoRobotTrain"
+],
+"sources": [
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 163
+}
+],
+"tags": [
+"onnx",
+"training",
+"ci/deploy",
+"testing"
+]
+},
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 165,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx) \u203a Lying-flat tests (leg calibration with nothing able to fall)",
+"kind": "trap",
+"text": "Fit: `python -m robotcontrol.tools.calibrate_sim fit-supine logs/supine/<log>.npz --write` (writes the joint's entry and a `supine_fits` record into `sim_calibration.yaml`).",
+"id": "2e0287eb18bc53",
+"repos": [
+"PoRobotTrain"
+],
+"sources": [
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 165
+}
+],
+"tags": [
+"onnx",
+"training",
+"python/env",
+"ci/deploy",
+"testing"
+]
+},
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 167,
+"heading": "From a portable UNITE brain to the physical R1 \u203a 5. Staged bring-up through this repo's deploy gate (never by copying the .onnx) \u203a Lying-flat tests (leg calibration with nothing able to fall)",
+"kind": "trap",
+"text": "Check: `python -m robotcontrol.tools.supine_tests diff logs/supine/<log>.npz [--brain <supine brain dir>]` replays the log on the supine twin; with `--brain` the result is that brain's `sim_real_diff` evidence.",
+"id": "105c4c6594bba9",
+"repos": [
+"PoRobotTrain"
+],
+"sources": [
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/unite_r1_robot_path.md",
+"line": 167
+}
+],
+"tags": [
+"onnx",
+"training",
+"python/env",
+"ci/deploy",
+"testing"
 ]
 },
 {
@@ -4320,7 +4554,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 159,
+"line": 168,
 "heading": "1. Coding standard \u203a Po Game Standard (Unity / Unreal RL games) \u203a Web page around the game (WebGL template / web viewer)",
 "kind": "rule",
 "text": "The page chrome is drawn ONCE, by the HTML page, OUTSIDE the game canvas, so it can never overlap the HUD: a 44px top bar (game name top-left, settings gear / fullscreen top-right) and the version `vYYMMDD` bottom-right in the bar's counterpart or a 20px footer strip. The canvas fills the remaining viewport.",
@@ -4338,7 +4572,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 159
+"line": 168
 },
 {
 "repo": "PoBox",
@@ -4353,12 +4587,12 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 164
+"line": 154
 },
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 166
+"line": 175
 },
 {
 "repo": "PoSoccer",
@@ -4380,7 +4614,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 162,
+"line": 171,
 "heading": "1. Coding standard \u203a Po Game Standard (Unity / Unreal RL games) \u203a Web page around the game (WebGL template / web viewer)",
 "kind": "rule",
 "text": "The in-game HUD does NOT repeat the game name or version (it may show them inside menus, not as corner chrome).",
@@ -4398,7 +4632,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 162
+"line": 171
 },
 {
 "repo": "PoBox",
@@ -4413,12 +4647,12 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 167
+"line": 157
 },
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 169
+"line": 178
 },
 {
 "repo": "PoSoccer",
@@ -4440,7 +4674,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 163,
+"line": 172,
 "heading": "1. Coding standard \u203a Po Game Standard (Unity / Unreal RL games) \u203a Web page around the game (WebGL template / web viewer)",
 "kind": "rule",
 "text": "Same tokens as the web apps: dark background `#0b0f17`, surface `#121826`, text `#e6e9f2`, muted `#9aa3b5`, accent `#6366f1`, Inter/system-ui font. Text \u2265 4.5:1 contrast.",
@@ -4458,7 +4692,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 163
+"line": 172
 },
 {
 "repo": "PoBox",
@@ -4473,12 +4707,12 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 168
+"line": 158
 },
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 170
+"line": 179
 },
 {
 "repo": "PoSoccer",
@@ -4500,7 +4734,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 199,
+"line": 208,
 "heading": "1. Coding standard \u203a Po Game Standard (Unity / Unreal RL games) \u203a Workflow",
 "kind": "rule",
 "text": "Unity: the WebGL player is built locally with the EXACT pinned editor (Unity cannot be licensed in CI) by `scripts/publish_webgl.ps1`, which runs EditMode tests first, then builds, zips and publishes a `webgl-*` release. The one workflow: on release \u2192 deploy to the game's Static Web App \u2192 check the live page AND /diag; on push \u2192 Python checks (`ruff check`, `ruff format --check`, `pytest`) only.",
@@ -4518,7 +4752,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 199
+"line": 208
 },
 {
 "repo": "PoBox",
@@ -4533,12 +4767,12 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 204
+"line": 194
 },
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 206
+"line": 215
 },
 {
 "repo": "PoSoccer",
@@ -4564,7 +4798,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 203,
+"line": 212,
 "heading": "1. Coding standard \u203a Po Game Standard (Unity / Unreal RL games) \u203a Workflow",
 "kind": "rule",
 "text": "Unreal: the one workflow builds and deploys the repo's web front (viewer / showcase + /diag) to its Static Web App, after Python checks. The Unreal project must compile from a fresh clone (all plugins vendored in `Plugins/`).",
@@ -4581,7 +4815,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 203
+"line": 212
 },
 {
 "repo": "PoBox",
@@ -4596,7 +4830,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 208
+"line": 198
 },
 {
 "repo": "PoSoccer",
@@ -4619,7 +4853,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 16,
+"line": 25,
 "heading": "1. Coding standard \u203a UU_AGENT rules \u203a 1. Workflow & Setup",
 "kind": "rule",
 "text": "**Git:** Work on `master`. Commit before syncing or pulling. Check `/docs` first.",
@@ -4633,7 +4867,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 16
+"line": 25
 },
 {
 "repo": "PoSoccer",
@@ -4654,7 +4888,89 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 15,
+"line": 9,
+"heading": "UU_AGENT \u203a All training starts and ends in PoPunkouterSoftware (owner rule 2026-12-03)",
+"kind": "rule",
+"text": "Every training run, for every creature and app, starts and ends in PoPunkouterSoftware. Start it from the site's training wizard (`/global/training`, Step 3) or from PoPunkouterSoftware's own tools, which register the run with the site. A run the site does not list does not count.",
+"id": "98197cc37429eb",
+"repos": [
+"PoBasketballUnreal",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 9
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 9
+}
+],
+"tags": []
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 12,
+"heading": "UU_AGENT \u203a All training starts and ends in PoPunkouterSoftware (owner rule 2026-12-03)",
+"kind": "rule",
+"text": "The PoPunkouterSoftware site is the owner's one place to review every model and trained behaviour: training status (Step 4), finished behaviours and their evaluation (Step 5), export (Step 6).",
+"id": "ca9e8309aefadb",
+"repos": [
+"PoBasketballUnreal",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 12
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 12
+}
+],
+"tags": [
+"onnx"
+]
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 14,
+"heading": "UU_AGENT \u203a All training starts and ends in PoPunkouterSoftware (owner rule 2026-12-03)",
+"kind": "rule",
+"text": "This repo never trains. It only receives finished brains (the brain store, or Step 6 export) and loads them; it never retrains, edits or promotes one. Need a new or better behaviour? Train it in PoPunkouterSoftware.",
+"id": "b4f26810dd3204",
+"repos": [
+"PoBasketballUnreal",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 14
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 14
+}
+],
+"tags": [
+"onnx"
+]
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 24,
 "heading": "1. Coding standard \u203a UU_AGENT rules \u203a 1. Workflow & Setup",
 "kind": "rule",
 "text": "**Target Engine:** Unreal Engine exclusively. Built-in engine physics (Chaos) is strictly disabled; UE5 serves solely as an audiovisual rendering, camera tracking, and input layer.",
@@ -4667,12 +4983,12 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 15
+"line": 24
 },
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 14
+"line": 23
 }
 ],
 "tags": [
@@ -4683,7 +4999,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 17,
+"line": 26,
 "heading": "1. Coding standard \u203a UU_AGENT rules \u203a 1. Workflow & Setup",
 "kind": "rule",
 "text": "**Automation:** Set up levels, actors, and MJCF bindings via CLI and headless Blender. UI changes require before/after screenshots and an HTML report in `SCREENSHOTS/`.",
@@ -4696,88 +5012,27 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 17
+"line": 26
 },
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 17
+"line": 26
 }
 ],
 "tags": [
 "mujoco",
 "ci/deploy"
-]
-},
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 18,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 1. Workflow & Setup",
-"kind": "rule",
-"text": "**Build stamp:** Render the build date (`YYMMDD`) in the bottom-right corner.",
-"id": "f2df8b4eb58f7b",
-"repos": [
-"PoBasketballUnreal",
-"PoSlapUnreal"
-],
-"sources": [
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 18
-},
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 19
-}
-],
-"tags": [
-"ci/deploy"
-]
-},
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 19,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 1. Workflow & Setup",
-"kind": "rule",
-"text": "**Paths & Toolchain:** Raw assets: `Content/Art/Raw/` Exported assets / MJCF: `Content/Art/Exports/` Physics runtime: MuJoCo C++ Plugin / URLab runtime (no Chaos) Policy inference: UE5 NNE / ONNX Runtime via Native C++ Editor settings: Disable \"Use Less CPU when in Background\"",
-"id": "d4a8dd9055120d",
-"repos": [
-"PoBasketballUnreal",
-"PoSlapUnreal"
-],
-"sources": [
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 19
-},
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 20
-}
-],
-"tags": [
-"unity",
-"unreal",
-"mujoco",
-"onnx",
-"ci/deploy",
-"windows"
 ]
 },
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
 "line": 27,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 2. Physics & Transform Conventions",
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 1. Workflow & Setup",
 "kind": "rule",
-"text": "**Coordinate & Unit Space:** UE5 uses Z-Up, Left-Handed coordinates in centimeters. MuJoCo / URLab uses Z-Up (or Y-Up depending on model XML), Right-Handed coordinates in meters. Apply an explicit 100\u00d7 unit scale factor and axis transformation in the bridge layer.",
-"id": "341379172ee0f1",
+"text": "**Build stamp:** Render the build date (`YYMMDD`) in the bottom-right corner.",
+"id": "f2df8b4eb58f7b",
 "repos": [
 "PoBasketballUnreal",
 "PoSlapUnreal"
@@ -4795,18 +5050,17 @@
 }
 ],
 "tags": [
-"unreal",
-"mujoco"
+"ci/deploy"
 ]
 },
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
 "line": 28,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 2. Physics & Transform Conventions",
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 1. Workflow & Setup",
 "kind": "rule",
-"text": "**Deterministic Allocation:** Pre-allocate all character skeletal meshes, ground collision surfaces, and props from simulation definitions at startup. Dynamic runtime spawning or actor destruction is forbidden.",
-"id": "71a87e70cb4d16",
+"text": "**Paths & Toolchain:** Raw assets: `Content/Art/Raw/` Exported assets / MJCF: `Content/Art/Exports/` Physics runtime: MuJoCo C++ Plugin / URLab runtime (no Chaos) Policy inference: UE5 NNE / ONNX Runtime via Native C++ Editor settings: Disable \"Use Less CPU when in Background\"",
+"id": "d4a8dd9055120d",
 "repos": [
 "PoBasketballUnreal",
 "PoSlapUnreal"
@@ -4820,151 +5074,26 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 31
-}
-],
-"tags": []
-},
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 29,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 2. Physics & Transform Conventions",
-"kind": "rule",
-"text": "**Collision:** Primitive colliders only (capsules, spheres, boxes). Non-adjacent bodies collide. Zero penetration at rest, at joint limits, and during active motion.",
-"id": "f79b73880fad3d",
-"repos": [
-"PoBasketballUnreal",
-"PoSlapUnreal"
-],
-"sources": [
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
 "line": 29
-},
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 33
-}
-],
-"tags": []
-},
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 30,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 2. Physics & Transform Conventions",
-"kind": "rule",
-"text": "**Fidelity:** Gravity \u22129.81 m/s\u00b2, anatomical mass distributions, strict torque, velocity, and joint-limit envelopes. Visual skeletal bones strictly mirror physics body transforms.",
-"id": "71077a21c5759b",
-"repos": [
-"PoBasketballUnreal",
-"PoSlapUnreal"
-],
-"sources": [
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 30
-},
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 35
-}
-],
-"tags": []
-},
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 31,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 2. Physics & Transform Conventions",
-"kind": "rule",
-"text": "**Smooth Motion:** Policy rewards must enforce action-rate/jerk penalties (or low-pass filtering) to prevent high-frequency jitter.",
-"id": "6c1cbfbdccc29e",
-"repos": [
-"PoBasketballUnreal",
-"PoSlapUnreal"
-],
-"sources": [
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 31
-},
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 37
 }
 ],
 "tags": [
-"training"
+"unity",
+"unreal",
+"mujoco",
+"onnx",
+"ci/deploy",
+"windows"
 ]
 },
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 34,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 3. Policy Architecture & Hand-Overs",
-"kind": "rule",
-"text": "**Hierarchy:** Lean policies divided by motor skill family (Level 0 balance, locomotion, task skills). Variances are handled via command vectors (target velocity, gait style), not separate networks.",
-"id": "9e787a2909cad0",
-"repos": [
-"PoBasketballUnreal",
-"PoSlapUnreal"
-],
-"sources": [
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 34
-},
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 41
-}
-],
-"tags": []
-},
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 35,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 3. Policy Architecture & Hand-Overs",
-"kind": "rule",
-"text": "**Directors:** Layered rule-based state machines (game flow \u2192 body state \u2192 skill selector) switch policies based on physical sensors (contact flags, center of mass, foot slip). Policies never switch or invoke each other directly.",
-"id": "b8256b0886a97e",
-"repos": [
-"PoBasketballUnreal",
-"PoSlapUnreal"
-],
-"sources": [
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 35
-},
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 43
-}
-],
-"tags": []
-},
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
 "line": 36,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 3. Policy Architecture & Hand-Overs",
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 2. Physics & Transform Conventions",
 "kind": "rule",
-"text": "**Hand-Overs:** All policies for a given character share the observation space, joint ordering, action layout, step rate ($dt$), and style rewards. Preload all policies at level initialization. Carry over the last action vector; never snap poses or blend bone transforms. Train recovery/get-up skills starting from real simulated falls.",
-"id": "aa7bf969001322",
+"text": "**Coordinate & Unit Space:** UE5 uses Z-Up, Left-Handed coordinates in centimeters. MuJoCo / URLab uses Z-Up (or Y-Up depending on model XML), Right-Handed coordinates in meters. Apply an explicit 100\u00d7 unit scale factor and axis transformation in the bridge layer.",
+"id": "341379172ee0f1",
 "repos": [
 "PoBasketballUnreal",
 "PoSlapUnreal"
@@ -4978,21 +5107,22 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 45
+"line": 37
 }
 ],
 "tags": [
-"training"
+"unreal",
+"mujoco"
 ]
 },
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
 "line": 37,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 3. Policy Architecture & Hand-Overs",
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 2. Physics & Transform Conventions",
 "kind": "rule",
-"text": "**Interface Stability:** Append new observation features only at the end with zero-initialized weights; never reorder or delete inputs. Breakages require policy distillation.",
-"id": "bb9ba716b48900",
+"text": "**Deterministic Allocation:** Pre-allocate all character skeletal meshes, ground collision surfaces, and props from simulation definitions at startup. Dynamic runtime spawning or actor destruction is forbidden.",
+"id": "71a87e70cb4d16",
 "repos": [
 "PoBasketballUnreal",
 "PoSlapUnreal"
@@ -5006,7 +5136,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 48
+"line": 40
 }
 ],
 "tags": []
@@ -5015,10 +5145,10 @@
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
 "line": 38,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 3. Policy Architecture & Hand-Overs",
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 2. Physics & Transform Conventions",
 "kind": "rule",
-"text": "**Isolation:** Each character trains from scratch with its own policy weights and character card traits. No policy sharing across different character bodies. Avoid full retraining once a baseline character passes all gates.",
-"id": "a5dda79bd7bf12",
+"text": "**Collision:** Primitive colliders only (capsules, spheres, boxes). Non-adjacent bodies collide. Zero penetration at rest, at joint limits, and during active motion.",
+"id": "f79b73880fad3d",
 "repos": [
 "PoBasketballUnreal",
 "PoSlapUnreal"
@@ -5032,21 +5162,19 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 50
+"line": 42
 }
 ],
-"tags": [
-"training"
-]
+"tags": []
 },
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
 "line": 39,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 3. Policy Architecture & Hand-Overs",
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 2. Physics & Transform Conventions",
 "kind": "rule",
-"text": "**Audit Trail:** Log all affected policies, state machine rows, and interface revisions in `/docs` prior to modifications. Re-run task and kinematic regression benchmarks after any update.",
-"id": "ee43629147b480",
+"text": "**Fidelity:** Gravity \u22129.81 m/s\u00b2, anatomical mass distributions, strict torque, velocity, and joint-limit envelopes. Visual skeletal bones strictly mirror physics body transforms.",
+"id": "71077a21c5759b",
 "repos": [
 "PoBasketballUnreal",
 "PoSlapUnreal"
@@ -5060,7 +5188,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 52
+"line": 44
 }
 ],
 "tags": []
@@ -5068,11 +5196,11 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 42,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 4. Training, Gates & Optimization",
+"line": 40,
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 2. Physics & Transform Conventions",
 "kind": "rule",
-"text": "**Execution & Resources:** Close the UE5 editor during headless training runs exceeding 30 minutes or when available system RAM drops below 4 GB. Save and commit state beforehand.",
-"id": "844e69a0f0685d",
+"text": "**Smooth Motion:** Policy rewards must enforce action-rate/jerk penalties (or low-pass filtering) to prevent high-frequency jitter.",
+"id": "6c1cbfbdccc29e",
 "repos": [
 "PoBasketballUnreal",
 "PoSlapUnreal"
@@ -5081,29 +5209,26 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 42
+"line": 40
 },
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 56
+"line": 46
 }
 ],
 "tags": [
-"unity",
-"unreal",
-"training",
-"git"
+"training"
 ]
 },
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
 "line": 43,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 4. Training, Gates & Optimization",
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 3. Policy Architecture & Hand-Overs",
 "kind": "rule",
-"text": "**Cleanup:** Purge failed runs, short checks (<5,000 steps), and redundant checkpoints. Never delete a run modified within the last 24 hours or one tied to an active training queue.",
-"id": "38964596de7783",
+"text": "**Hierarchy:** Lean policies divided by motor skill family (Level 0 balance, locomotion, task skills). Variances are handled via command vectors (target velocity, gait style), not separate networks.",
+"id": "9e787a2909cad0",
 "repos": [
 "PoBasketballUnreal",
 "PoSlapUnreal"
@@ -5117,21 +5242,19 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 58
+"line": 50
 }
 ],
-"tags": [
-"training"
-]
+"tags": []
 },
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
 "line": 44,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 4. Training, Gates & Optimization",
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 3. Policy Architecture & Hand-Overs",
 "kind": "rule",
-"text": "**Verification Gate:** Export the final ONNX model only after holding target rewards for 100 consecutive episodes with zero NaN gradients. Validate a 5-second rollout ensuring: 1. *Kinematics:* Root velocity, angular momentum, and joint angles match the MuJoCo/URLab baseline. 2. *Contacts:* No foot sliding, ground clipping, or contact chatter.",
-"id": "c42939bf299dc6",
+"text": "**Directors:** Layered rule-based state machines (game flow \u2192 body state \u2192 skill selector) switch policies based on physical sensors (contact flags, center of mass, foot slip). Policies never switch or invoke each other directly.",
+"id": "b8256b0886a97e",
 "repos": [
 "PoBasketballUnreal",
 "PoSlapUnreal"
@@ -5145,24 +5268,73 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 60
+"line": 52
+}
+],
+"tags": []
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 45,
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 3. Policy Architecture & Hand-Overs",
+"kind": "rule",
+"text": "**Hand-Overs:** All policies for a given character share the observation space, joint ordering, action layout, step rate ($dt$), and style rewards. Preload all policies at level initialization. Carry over the last action vector; never snap poses or blend bone transforms. Train recovery/get-up skills starting from real simulated falls.",
+"id": "aa7bf969001322",
+"repos": [
+"PoBasketballUnreal",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 45
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 54
 }
 ],
 "tags": [
-"unreal",
-"mujoco",
-"onnx",
 "training"
 ]
 },
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 47,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 4. Training, Gates & Optimization",
+"line": 46,
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 3. Policy Architecture & Hand-Overs",
 "kind": "rule",
-"text": "**Telemetry:** Run TensorBoard alongside all runs. Output training metrics to `/docs/<YYYYMMDD>/`.",
-"id": "2e4b443b4e0d2f",
+"text": "**Interface Stability:** Append new observation features only at the end with zero-initialized weights; never reorder or delete inputs. Breakages require policy distillation.",
+"id": "bb9ba716b48900",
+"repos": [
+"PoBasketballUnreal",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 46
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 57
+}
+],
+"tags": []
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 47,
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 3. Policy Architecture & Hand-Overs",
+"kind": "rule",
+"text": "**Isolation:** Each character trains from scratch with its own policy weights and character card traits. No policy sharing across different character bodies. Avoid full retraining once a baseline character passes all gates.",
+"id": "a5dda79bd7bf12",
 "repos": [
 "PoBasketballUnreal",
 "PoSlapUnreal"
@@ -5176,7 +5348,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 64
+"line": 59
 }
 ],
 "tags": [
@@ -5187,10 +5359,10 @@
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
 "line": 48,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 4. Training, Gates & Optimization",
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 3. Policy Architecture & Hand-Overs",
 "kind": "rule",
-"text": "**Runtime Profiling:** Enforce zero heap allocation (no dynamic allocations) inside the real-time C++ inference loop to guarantee consistent frame budgets.",
-"id": "2d981bebca219f",
+"text": "**Audit Trail:** Log all affected policies, state machine rows, and interface revisions in `/docs` prior to modifications. Re-run task and kinematic regression benchmarks after any update.",
+"id": "ee43629147b480",
 "repos": [
 "PoBasketballUnreal",
 "PoSlapUnreal"
@@ -5204,21 +5376,19 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 65
+"line": 61
 }
 ],
-"tags": [
-"training"
-]
+"tags": []
 },
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 49,
+"line": 51,
 "heading": "1. Coding standard \u203a UU_AGENT rules \u203a 4. Training, Gates & Optimization",
 "kind": "rule",
-"text": "**Reporting:** Runs over 30 minutes require an HTML report with convergence curves and run-over-run deltas. Provide hourly progress summaries.",
-"id": "525b8453e30c41",
+"text": "**Execution & Resources:** Close the UE5 editor during headless training runs exceeding 30 minutes or when available system RAM drops below 4 GB. Save and commit state beforehand.",
+"id": "844e69a0f0685d",
 "repos": [
 "PoBasketballUnreal",
 "PoSlapUnreal"
@@ -5227,7 +5397,38 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 49
+"line": 51
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 65
+}
+],
+"tags": [
+"unity",
+"unreal",
+"training",
+"git"
+]
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 52,
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 4. Training, Gates & Optimization",
+"kind": "rule",
+"text": "**Cleanup:** Purge failed runs, short checks (<5,000 steps), and redundant checkpoints. Never delete a run modified within the last 24 hours or one tied to an active training queue.",
+"id": "38964596de7783",
+"repos": [
+"PoBasketballUnreal",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 52
 },
 {
 "repo": "PoSlapUnreal",
@@ -5242,37 +5443,11 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 52,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 5. Communication & Phased Interaction Protocol",
-"kind": "rule",
-"text": "**State Header:** Prefix all task execution responses with `**Current Phase: Step X of 5**`.",
-"id": "a545ac6cb2b2b4",
-"repos": [
-"PoBasketballUnreal",
-"PoSlapUnreal"
-],
-"sources": [
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 52
-},
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 71
-}
-],
-"tags": []
-},
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
 "line": 53,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 5. Communication & Phased Interaction Protocol",
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 4. Training, Gates & Optimization",
 "kind": "rule",
-"text": "**Approval Protocol:** Stop completely at each designated `[STOP]` gate. Do not output code or subsequent phases until explicit user approval is provided.",
-"id": "78ebd01389585f",
+"text": "**Verification Gate:** Export the final ONNX model only after holding target rewards for 100 consecutive episodes with zero NaN gradients. Validate a 5-second rollout ensuring: 1. *Kinematics:* Root velocity, angular momentum, and joint angles match the MuJoCo/URLab baseline. 2. *Contacts:* No foot sliding, ground clipping, or contact chatter.",
+"id": "c42939bf299dc6",
 "repos": [
 "PoBasketballUnreal",
 "PoSlapUnreal"
@@ -5286,73 +5461,24 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 72
+"line": 69
 }
 ],
 "tags": [
+"unreal",
+"mujoco",
+"onnx",
 "training"
 ]
 },
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 54,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 5. Communication & Phased Interaction Protocol",
-"kind": "rule",
-"text": "**Large Changes:** For code modifications exceeding 100 lines, provide 3 architectural/roadmap questions before implementation.",
-"id": "da30a42a3869dd",
-"repos": [
-"PoBasketballUnreal",
-"PoSlapUnreal"
-],
-"sources": [
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 54
-},
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 74
-}
-],
-"tags": []
-},
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 55,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 5. Communication & Phased Interaction Protocol",
-"kind": "rule",
-"text": "**Summary:** Responses exceeding 100 words must conclude with a concise ~20-word TL;DR.",
-"id": "7b0e8e0a83f4a6",
-"repos": [
-"PoBasketballUnreal",
-"PoSlapUnreal"
-],
-"sources": [
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 55
-},
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 76
-}
-],
-"tags": []
-},
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
 "line": 56,
-"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 5. Communication & Phased Interaction Protocol",
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 4. Training, Gates & Optimization",
 "kind": "rule",
-"text": "**Issue Resolution:** Conclude technical troubleshooting with a direct proposed resolution for the primary open issue and await confirmation before applying it.",
-"id": "36d5f939053525",
+"text": "**Telemetry:** Run TensorBoard alongside all runs. Output training metrics to `/docs/<YYYYMMDD>/`.",
+"id": "2e4b443b4e0d2f",
 "repos": [
 "PoBasketballUnreal",
 "PoSlapUnreal"
@@ -5366,7 +5492,91 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 77
+"line": 73
+}
+],
+"tags": [
+"training"
+]
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 57,
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 4. Training, Gates & Optimization",
+"kind": "rule",
+"text": "**Runtime Profiling:** Enforce zero heap allocation (no dynamic allocations) inside the real-time C++ inference loop to guarantee consistent frame budgets.",
+"id": "2d981bebca219f",
+"repos": [
+"PoBasketballUnreal",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 57
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 74
+}
+],
+"tags": [
+"training"
+]
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 58,
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 4. Training, Gates & Optimization",
+"kind": "rule",
+"text": "**Reporting:** Runs over 30 minutes require an HTML report with convergence curves and run-over-run deltas. Provide hourly progress summaries.",
+"id": "525b8453e30c41",
+"repos": [
+"PoBasketballUnreal",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 58
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 76
+}
+],
+"tags": [
+"training"
+]
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 61,
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 5. Communication & Phased Interaction Protocol",
+"kind": "rule",
+"text": "**State Header:** Prefix all task execution responses with `**Current Phase: Step X of 5**`.",
+"id": "a545ac6cb2b2b4",
+"repos": [
+"PoBasketballUnreal",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 61
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 80
 }
 ],
 "tags": []
@@ -5374,7 +5584,113 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 218,
+"line": 62,
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 5. Communication & Phased Interaction Protocol",
+"kind": "rule",
+"text": "**Approval Protocol:** Stop completely at each designated `[STOP]` gate. Do not output code or subsequent phases until explicit user approval is provided.",
+"id": "78ebd01389585f",
+"repos": [
+"PoBasketballUnreal",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 62
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 81
+}
+],
+"tags": [
+"training"
+]
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 63,
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 5. Communication & Phased Interaction Protocol",
+"kind": "rule",
+"text": "**Large Changes:** For code modifications exceeding 100 lines, provide 3 architectural/roadmap questions before implementation.",
+"id": "da30a42a3869dd",
+"repos": [
+"PoBasketballUnreal",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 63
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 83
+}
+],
+"tags": []
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 64,
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 5. Communication & Phased Interaction Protocol",
+"kind": "rule",
+"text": "**Summary:** Responses exceeding 100 words must conclude with a concise ~20-word TL;DR.",
+"id": "7b0e8e0a83f4a6",
+"repos": [
+"PoBasketballUnreal",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 64
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 85
+}
+],
+"tags": []
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 65,
+"heading": "1. Coding standard \u203a UU_AGENT rules \u203a 5. Communication & Phased Interaction Protocol",
+"kind": "rule",
+"text": "**Issue Resolution:** Conclude technical troubleshooting with a direct proposed resolution for the primary open issue and await confirmation before applying it.",
+"id": "36d5f939053525",
+"repos": [
+"PoBasketballUnreal",
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 65
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 86
+}
+],
+"tags": []
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 227,
 "heading": "UU_AGENT \u203a 2. Concurrent work",
 "kind": "rule",
 "text": "Asset moves touch many `.uasset` files at once: do them in their own commit while nobody else has the editor open.",
@@ -5387,12 +5703,12 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 218
+"line": 227
 },
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 227
+"line": 236
 }
 ],
 "tags": [
@@ -5422,6 +5738,58 @@
 "repo": "PoSumo",
 "file": "PoSumo/AGENTS.md",
 "line": 447
+}
+],
+"tags": []
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 25,
+"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
+"kind": "rule",
+"text": "**Evidence for every claim**: `file:line`, or a command and its output. PASS / FAIL / N/A / NOT VERIFIED. Flaky is FAIL.",
+"id": "72e64455ec57c1",
+"repos": [
+"PoBoxUnreal",
+"PoHillKingUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 25
+},
+{
+"repo": "PoHillKingUnreal",
+"file": "PoHillKingUnreal/AGENTS.md",
+"line": 30
+}
+],
+"tags": []
+},
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 26,
+"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
+"kind": "rule",
+"text": "**Screenshots** come from the engine render or a window-only capture, never a desktop grab. They go in `SCREENSHOTS/`.",
+"id": "8d8db6aec43edf",
+"repos": [
+"PoBoxUnreal",
+"PoHillKingUnreal"
+],
+"sources": [
+{
+"repo": "PoBoxUnreal",
+"file": "PoBoxUnreal/AGENTS.md",
+"line": 26
+},
+{
+"repo": "PoHillKingUnreal",
+"file": "PoHillKingUnreal/AGENTS.md",
+"line": 32
 }
 ],
 "tags": []
@@ -5897,7 +6265,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 62,
+"line": 71,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a Project notes (PoBasketballUnreal / Streetball Humanoid Gym)",
 "kind": "rule",
 "text": "Engine: Unreal 5.8.4 with the `MuJoCoRuntime` plugin (libmujoco 4.1.0; MuJoCo 4.1.0 everywhere since 2026-12-02, owner decision; brains trained on older versions are legacy and must be re-gated on 4.1.0 before they count). Training: MuJoCo Warp in `sim/`.",
@@ -5909,7 +6277,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 62
+"line": 71
 }
 ],
 "tags": [
@@ -5921,7 +6289,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 63,
+"line": 72,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a Project notes (PoBasketballUnreal / Streetball Humanoid Gym)",
 "kind": "rule",
 "text": "`/docs` holds the step documents (`01_\u2026`, `02_\u2026`, `03_\u2026`), `phase_reports/`, and daily logs under `docs/<YYYYMMDD>/`.",
@@ -5933,7 +6301,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 63
+"line": 72
 }
 ],
 "tags": []
@@ -5941,7 +6309,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 64,
+"line": 73,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a Project notes (PoBasketballUnreal / Streetball Humanoid Gym)",
 "kind": "rule",
 "text": "Shared contracts (`shared/obs_spec.json`, `shared/humanoid_spec.json`, assets in `sim/assets/`) are frozen; a change bumps the hashes in `docs/phase_reports/PhaseA_summary.md` and re-runs A5/A6/A8.",
@@ -5953,7 +6321,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 64
+"line": 73
 }
 ],
 "tags": []
@@ -5961,7 +6329,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 65,
+"line": 74,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a Project notes (PoBasketballUnreal / Streetball Humanoid Gym)",
 "kind": "rule",
 "text": "**Cross-app agent interface (UNITE).** `sim/streetball/role_obs.py` builds the portable **131-float / 28-role** observation and action map from `PoPunkouterSoftware/docs/unite/creatures/streetball_humanoid/contract.json`, and reproduces that creature's `golden_role_obs.npz` to 1e-5 (`sim/tests/test_role_obs.py`). It does not** replace `sim/streetball/obs.py`: the 119-float task observation (ball, palm, contact, level block) is still what the trainer, the UE plugin and the web twin speak. A portable brain \u2014 any creature, any app \u2014 is played with `python -m streetball.role_agent --policy <run dir>` from `sim/`; a brain trained for another body is accepted with `foreign=True` and labelled, neve",
@@ -5973,7 +6341,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 65
+"line": 74
 }
 ],
 "tags": [
@@ -5985,7 +6353,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 72,
+"line": 81,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a Project notes (PoBasketballUnreal / Streetball Humanoid Gym)",
 "kind": "rule",
 "text": "Headless Unreal: always go through `unreal/PoBasketballUnreal/Scripts/run_headless.ps1`; never pass string CVars through `-ExecCmds`; never use `-nullrhi`.",
@@ -5997,7 +6365,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 72
+"line": 81
 }
 ],
 "tags": [
@@ -6008,7 +6376,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 73,
+"line": 82,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a Project notes (PoBasketballUnreal / Streetball Humanoid Gym)",
 "kind": "rule",
 "text": "Content layout (moved through the editor on 2026-11-22, redirectors fixed up and deleted): everything cooked lives in `/Game/Project/` = `Content/Project/`: `Agents/` (Grandma, UE Mannequins), `Core/` (Audio, VFX, Cinematics: MRQ broadcast render assets), `DataAssets/` (DA_RewardConfig, DA_ShowcaseConfig, DA_CourtAudioBank, DA_CourtFXBank, DA_GrandmaVoiceBank), `Environments/` (Maps, Env proxies, Materials, PCG), `RL_Policies/` (not assets: the MJCF scene, obs/humanoid specs, transition table and the ONNX policies that `sim/tools/sync_policies_to_unreal.py` copies in; `policies/` is git-ignored), `UI/` (none yet: the HUD and overlay are C++ Slate/UMG). Source files stay outside the cooked tr",
@@ -6020,7 +6388,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 73
+"line": 82
 }
 ],
 "tags": [
@@ -6035,7 +6403,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 83,
+"line": 92,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a Project notes (PoBasketballUnreal / Streetball Humanoid Gym)",
 "kind": "rule",
 "text": "Gaze tracking: the MuJoCo body has no neck/head joint and the visual bones strictly mirror physics, so there is no gaze yet. Adding one needs an owner decision: a neck joint (frozen-contract change + retraining) or a render-only head look-at as an exception to the mirroring rule.",
@@ -6047,7 +6415,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 83
+"line": 92
 }
 ],
 "tags": [
@@ -6057,7 +6425,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 105,
+"line": 114,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a CI/CD and Azure",
 "kind": "rule",
 "text": "One workflow, `.github/workflows/deploy.yml`, on a GitHub-hosted runner. Every push and pull request: Python checks (`ruff check .`, `ruff format --check .`, `pytest` on CPU; GPU tests skip with a message), then `web/build.py` bakes `shared/golden/replay_*.json` into the three.js replay viewer and `web/dist/`. Push to `master` only: deploy to the Azure Static Web App `pobasketballunreal` (resource group `PoBasketballUnreal`), then check that the live site serves this commit (`X-Commit` header, stamped on every response by `web/build.py` via `staticwebapp.config.json`), the page version and `/diag` (which also shows the deployed commit).",
@@ -6069,7 +6437,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 105
+"line": 114
 }
 ],
 "tags": [
@@ -6083,7 +6451,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 111,
+"line": 120,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a CI/CD and Azure",
 "kind": "rule",
 "text": "The Unreal project is not built in CI (GitHub's runners have no Unreal Engine); build it locally and from a fresh clone (its `MuJoCoRuntime` plugin and libmujoco 4.1.0 are vendored in `unreal/PoBasketballUnreal/Plugins/`).",
@@ -6095,62 +6463,12 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 111
+"line": 120
 }
 ],
 "tags": [
 "unreal",
 "mujoco",
-"ci/deploy"
-]
-},
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 113,
-"heading": "UU_AGENT \u203a 1. Coding standard \u203a CI/CD and Azure",
-"kind": "rule",
-"text": "GPU tests (`sim/tests/test_env.py`, `test_determinism.py`) run locally in `sim/.venv` (`uv run python -m pytest tests -q`). `test_determinism` writes its report to a temp dir only; refresh `docs/phase_reports/A8_determinism.md` on purpose with `uv run python tools/a8_determinism_report.py` (why Warp worlds are not bit-identical: `docs/phase_reports/A8_root_cause.md`).",
-"id": "f7c037db314c2b",
-"repos": [
-"PoBasketballUnreal"
-],
-"sources": [
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 113
-}
-],
-"tags": [
-"mujoco",
-"python/env",
-"ci/deploy",
-"testing",
-"perf"
-]
-},
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 117,
-"heading": "UU_AGENT \u203a 1. Coding standard \u203a CI/CD and Azure",
-"kind": "rule",
-"text": "Reward penalty weights and curriculum gates: `shared/reward_config.json`, read by `sim/streetball/reward_config.py` and mirrored by the Unreal DataAsset `/Game/Project/DataAssets/DA_RewardConfig` (Project Settings > Game > Streetball Showcase, `Config/DefaultGame.ini`); `Streetball.Showcase.ConfigDataAssets` fails when the asset and the JSON differ. Each weighted penalty term is logged separately (`m/pen_<term>` in TensorBoard / progress.csv). Changing them does not retrain the shipped policies.",
-"id": "88f093f1810cd7",
-"repos": [
-"PoBasketballUnreal"
-],
-"sources": [
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 117
-}
-],
-"tags": [
-"unreal",
-"training",
 "ci/deploy"
 ]
 },
@@ -6160,8 +6478,8 @@
 "line": 122,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a CI/CD and Azure",
 "kind": "rule",
-"text": "Diagnostics overlay (Tab / corner \"i\"): FPS, episode reward, inference latency, curriculum stage, and a \"Benchmark sim speed [B]\" button: a bounded (1.5 s) CPU MuJoCo run of `scene.xml` reported as physics steps/s. Training runs MuJoCo Warp on the GPU, so this is a local proxy, labelled as such. Demo mode starts after 30 s without input; frames longer than 0.25 s (shader warm-up, loads) do not count as idle time.",
-"id": "5aebbfc2ce7311",
+"text": "GPU tests (`sim/tests/test_env.py`, `test_determinism.py`) run locally in `sim/.venv` (`uv run python -m pytest tests -q`). `test_determinism` writes its report to a temp dir only; refresh `docs/phase_reports/A8_determinism.md` on purpose with `uv run python tools/a8_determinism_report.py` (why Warp worlds are not bit-identical: `docs/phase_reports/A8_root_cause.md`).",
+"id": "f7c037db314c2b",
 "repos": [
 "PoBasketballUnreal"
 ],
@@ -6174,6 +6492,56 @@
 ],
 "tags": [
 "mujoco",
+"python/env",
+"ci/deploy",
+"testing",
+"perf"
+]
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 126,
+"heading": "UU_AGENT \u203a 1. Coding standard \u203a CI/CD and Azure",
+"kind": "rule",
+"text": "Reward penalty weights and curriculum gates: `shared/reward_config.json`, read by `sim/streetball/reward_config.py` and mirrored by the Unreal DataAsset `/Game/Project/DataAssets/DA_RewardConfig` (Project Settings > Game > Streetball Showcase, `Config/DefaultGame.ini`); `Streetball.Showcase.ConfigDataAssets` fails when the asset and the JSON differ. Each weighted penalty term is logged separately (`m/pen_<term>` in TensorBoard / progress.csv). Changing them does not retrain the shipped policies.",
+"id": "88f093f1810cd7",
+"repos": [
+"PoBasketballUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 126
+}
+],
+"tags": [
+"unreal",
+"training",
+"ci/deploy"
+]
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 131,
+"heading": "UU_AGENT \u203a 1. Coding standard \u203a CI/CD and Azure",
+"kind": "rule",
+"text": "Diagnostics overlay (Tab / corner \"i\"): FPS, episode reward, inference latency, curriculum stage, and a \"Benchmark sim speed [B]\" button: a bounded (1.5 s) CPU MuJoCo run of `scene.xml` reported as physics steps/s. Training runs MuJoCo Warp on the GPU, so this is a local proxy, labelled as such. Demo mode starts after 30 s without input; frames longer than 0.25 s (shader warm-up, loads) do not count as idle time.",
+"id": "5aebbfc2ce7311",
+"repos": [
+"PoBasketballUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 131
+}
+],
+"tags": [
+"mujoco",
 "training",
 "ci/deploy",
 "perf"
@@ -6182,7 +6550,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 126,
+"line": 135,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a CI/CD and Azure",
 "kind": "rule",
 "text": "Web viewer (the live site): the same Tab / corner \"i\" overlay (FPS, episode reward = n/a because replays record no reward, inference latency, policy-vs-recorded action check, stage) and the same 30 s demo mode (`web/idle.js`, frames > 0.25 s ignored, tested by `web/idle.test.mjs` through pytest, needs `node`). `web/build.py` ships each policy replay's ONNX (`shared/policies/<name>.onnx`) and its recorded obs/action; the page runs it with onnxruntime-web (WASM, CDN-pinned in the import map) and logs `[policy] ... inference in the browser` to the console. /diag caches its results for 60 s per tab (sessionStorage, `web/diag.html` CACHE_S); \"Re-check\" probes again.",
@@ -6194,7 +6562,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 126
+"line": 135
 }
 ],
 "tags": [
@@ -6208,7 +6576,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 132,
+"line": 141,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a CI/CD and Azure",
 "kind": "rule",
 "text": "The Unreal gate tests (`Streetball.Gate.*`) write `Saved/Reports/Step4_gate_unreal.md`; refresh the committed `docs/phase_reports/Step4_gate_unreal.md` on purpose with `-StreetballGateReportToDocs`.",
@@ -6220,7 +6588,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 132
+"line": 141
 }
 ],
 "tags": [
@@ -6234,7 +6602,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 134,
+"line": 143,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a CI/CD and Azure",
 "kind": "rule",
 "text": "Version: one stamp, UTC `yyMMdd` of the HEAD commit, computed by `web/build.py` (index.html, diag.html) with the same rule as the Unreal build. /diag checks are listed in `web/diag_checks.json`.",
@@ -6246,7 +6614,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 134
+"line": 143
 }
 ],
 "tags": [
@@ -6258,7 +6626,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 136,
+"line": 145,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a CI/CD and Azure",
 "kind": "rule",
 "text": "A replay recorded against an older body (qpos length differs from `sim/assets/scene.xml`) is skipped with a warning; re-record it with `sim/tools/replay_recorder.py` after changing the humanoid. `replay_locomotion_ppo.json` is a 27-DoF v1-only PPO-vs-AMP comparison with no v2 counterpart and stays skipped (docs/20261118/log.md).",
@@ -6270,7 +6638,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 136
+"line": 145
 }
 ],
 "tags": [
@@ -6282,7 +6650,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 139,
+"line": 148,
 "heading": "UU_AGENT \u203a 1. Coding standard \u203a CI/CD and Azure",
 "kind": "rule",
 "text": "Repo secret: `AZURE_STATIC_WEB_APPS_API_TOKEN`.",
@@ -6294,7 +6662,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 139
+"line": 148
 }
 ],
 "tags": [
@@ -6304,7 +6672,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 212,
+"line": 221,
 "heading": "UU_AGENT \u203a 2. Concurrent work",
 "kind": "rule",
 "text": "One engine at a time: close the Unreal editor before a headless run, a `-game` capture or a browser test, and never run two `UnrealEditor*` processes on this project (they lock the same packages and DDC).",
@@ -6316,7 +6684,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 212
+"line": 221
 }
 ],
 "tags": [
@@ -6328,7 +6696,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 214,
+"line": 223,
 "heading": "UU_AGENT \u203a 2. Concurrent work",
 "kind": "rule",
 "text": "Training runs (`sim/`, GPU) and Unreal runs compete for the RTX 2060: check `nvidia-smi` and the training queue (`sim/streetball/queue.py`) before starting anything heavy; never delete a run modified in the last 24 h.",
@@ -6340,7 +6708,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 214
+"line": 223
 }
 ],
 "tags": [
@@ -6351,7 +6719,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 216,
+"line": 225,
 "heading": "UU_AGENT \u203a 2. Concurrent work",
 "kind": "rule",
 "text": "`git status` before you start; commit your own files only (never `Saved/`, `Intermediate/`, `sim/runs/`, `web/dist/`, screenshots outside `SCREENSHOTS/`). Pull/rebase before pushing; never force-push.",
@@ -6363,7 +6731,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 216
+"line": 225
 }
 ],
 "tags": [
@@ -6373,7 +6741,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 219,
+"line": 228,
 "heading": "UU_AGENT \u203a 2. Concurrent work",
 "kind": "rule",
 "text": "Live site: see **Hosting** in section 1 for the live-check budget.",
@@ -6385,7 +6753,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 219
+"line": 228
 }
 ],
 "tags": []
@@ -6393,7 +6761,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 256,
+"line": 265,
 "heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
 "kind": "rule",
 "text": "**Train against the creature's contract.** Use `docs/unite/creatures/<creature>/contract.json`, which fixes the 131-observation / 28-action role-ordered interface and the contract physics, and use the real-Earth envelope in `training-envelope.json`. If the body has no contract there, stop and report. Do not invent one.",
@@ -6405,7 +6773,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 256
+"line": 265
 }
 ],
 "tags": []
@@ -6413,79 +6781,11 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 259,
+"line": 268,
 "heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
 "kind": "rule",
 "text": "**Export to the UNITE format.** That means a plain-MLP ONNX with no normalisation in the graph and a sidecar beside it. It must pass `tools/verify_policy.py`. It may be called portable only after it passes the 10-corner envelope eval.",
 "id": "68a644f5850fac",
-"repos": [
-"PoBasketballUnreal"
-],
-"sources": [
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 259
-}
-],
-"tags": [
-"onnx"
-]
-},
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 261,
-"heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
-"kind": "rule",
-"text": "**Read UNITE by path.** Never copy UNITE files into this repo. Loaders and observation builders here are this repo's own code; repos share no code.",
-"id": "83a66776e16e07",
-"repos": [
-"PoBasketballUnreal"
-],
-"sources": [
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 261
-}
-],
-"tags": [
-"windows"
-]
-},
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 263,
-"heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
-"kind": "rule",
-"text": "**This repo owns the UNITE `grandma` source.** `sim/assets/grandma_unite.xml` is generated by `sim/tools/build_grandma_unite.py` from PoRaceUnreal's grandma (level soles, a balanced home pose, ankle kp 100), because as exported no brain could stand her (ankle authority 0.8x). UNITE's `build_creatures.py` reads it; after a change run that tool, then `role_obs.py --golden grandma`. `sim/tests/test_grandma_unite.py` guards it. Report: `docs/20261130/grandma_unite.md`.",
-"id": "172e2eeb2501d1",
-"repos": [
-"PoBasketballUnreal"
-],
-"sources": [
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 263
-}
-],
-"tags": [
-"mujoco",
-"onnx",
-"testing"
-]
-},
-{
-"repo": "PoBasketballUnreal",
-"file": "PoBasketballUnreal/AGENTS.md",
-"line": 268,
-"heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
-"kind": "rule",
-"text": "**Load portable brains unchanged.** A brain trained elsewhere is not retrained or re-exported here. One example is the Unitree R1 walk brain at `PoRobotTrain/logs/unite/r1_walk_*/policy.onnx`.",
-"id": "ee98756727a484",
 "repos": [
 "PoBasketballUnreal"
 ],
@@ -6506,8 +6806,8 @@
 "line": 270,
 "heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
 "kind": "rule",
-"text": "**Legacy brains are grandfathered.** Shipped non-UNITE brains keep running and are not migrated. New training runs, including retrains of those brains, use UNITE.",
-"id": "faf020ac6ed4a0",
+"text": "**Read UNITE by path.** Never copy UNITE files into this repo. Loaders and observation builders here are this repo's own code; repos share no code.",
+"id": "83a66776e16e07",
 "repos": [
 "PoBasketballUnreal"
 ],
@@ -6518,12 +6818,80 @@
 "line": 270
 }
 ],
-"tags": []
+"tags": [
+"windows"
+]
 },
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
 "line": 272,
+"heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
+"kind": "rule",
+"text": "**This repo owns the UNITE `grandma` source.** `sim/assets/grandma_unite.xml` is generated by `sim/tools/build_grandma_unite.py` from PoRaceUnreal's grandma (level soles, a balanced home pose, ankle kp 100), because as exported no brain could stand her (ankle authority 0.8x). UNITE's `build_creatures.py` reads it; after a change run that tool, then `role_obs.py --golden grandma`. `sim/tests/test_grandma_unite.py` guards it. Report: `docs/20261130/grandma_unite.md`.",
+"id": "172e2eeb2501d1",
+"repos": [
+"PoBasketballUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 272
+}
+],
+"tags": [
+"mujoco",
+"onnx",
+"testing"
+]
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 277,
+"heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
+"kind": "rule",
+"text": "**Load portable brains unchanged.** A brain trained elsewhere is not retrained or re-exported here. One example is the Unitree R1 walk brain at `PoRobotTrain/logs/unite/r1_walk_*/policy.onnx`.",
+"id": "ee98756727a484",
+"repos": [
+"PoBasketballUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 277
+}
+],
+"tags": [
+"onnx"
+]
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 279,
+"heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
+"kind": "rule",
+"text": "**Legacy brains are grandfathered.** Shipped non-UNITE brains keep running and are not migrated. New training runs, including retrains of those brains, use UNITE.",
+"id": "faf020ac6ed4a0",
+"repos": [
+"PoBasketballUnreal"
+],
+"sources": [
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 279
+}
+],
+"tags": []
+},
+{
+"repo": "PoBasketballUnreal",
+"file": "PoBasketballUnreal/AGENTS.md",
+"line": 281,
 "heading": "UU_AGENT \u203a Reinforcement-learning training must use UNITE",
 "kind": "rule",
 "text": "**Direction: this whole repo moves onto UNITE.** Owner direction (2026-11-30): every Po RL repo ends up fully on UNITE, not only its new runs. Whenever you touch training here, move it a step along `RULES.md` section 5 (Part 1 contract lock, Part 2 interface and export guard, Part 3 runtime refusal, Part 5 legacy registry), and retrain a grandfathered brain the UNITE way the next time it needs work. `/global/queue` on PoPunkouterSoftware tags every training job UNITE or legacy; the goal is no legacy jobs left.",
@@ -6535,7 +6903,7 @@
 {
 "repo": "PoBasketballUnreal",
 "file": "PoBasketballUnreal/AGENTS.md",
-"line": 272
+"line": 281
 }
 ],
 "tags": [
@@ -7168,7 +7536,7 @@
 "line": 199,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Architecture (the parts that span files)",
 "kind": "rule",
-"text": "**Scenes are authored from prefabs**, not generated at runtime: `Assets/_Project/Scenes/Menu.unity` (pick boxers), `Arena.unity` (every boxer as switched-off `NAME Red`/`NAME Blue` prefabs; `MatchSetup` enables the picked pair before MuJoCo compiles), `Melee.unity` (free-for-all, menu ALL: `FreeForAll` replaces `Bout` + `MatchSetup`, gives the eight boxers prefixes `a_`..`h_` before compile; `MjRing` handles more than two), `Testbed.unity` (one boxer, shoves, a pool of 8 cubes). Ten bodies: Matt, Zombie, Nick, Trump, Grandma, Grandpa, Kim, Sokol, Soldat and Timmy (2026-11-16); the roster has sixteen slots, and a slot nobody fills is a BYE.",
+"text": "**Scenes are authored from prefabs**, not generated at runtime: `Assets/_Project/Scenes/Menu.unity` (pick boxers), `Arena.unity` (every boxer as switched-off `NAME Red`/`NAME Blue` prefabs; `MatchSetup` enables the picked pair before MuJoCo compiles), `Melee.unity` (free-for-all, menu ALL: `FreeForAll` replaces `Bout` + `MatchSetup`, gives the eight boxers prefixes `a_`..`h_` before compile; `MjRing` handles more than two), `Testbed.unity` (one boxer, shoves, a pool of 8 cubes). Eight bodies: Matt, Zombie, Nick, Trump, Grandma, Grandpa, Kim, Sokol (Soldat and Timmy, added 2026-11-16, were taken off the roster on 2026-12-02, owner; their assets are in `../PoBox_quarantine_2026-12-02/`, their ",
 "id": "29b4c8f1643f59",
 "repos": [
 "PoBox"
@@ -7188,7 +7556,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 205,
+"line": 206,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Architecture (the parts that span files)",
 "kind": "rule",
 "text": "**Naming new assets** (from 2026-10-30; existing names stay, a rename breaks scene and trainer references): PascalCase with a type prefix: `PF_` prefab, `M_` material, `SM_` static mesh, `SK_` skinned mesh, `T_` texture, `A_` audio clip, `VP_` volume profile. Scripts are plain PascalCase, one class a file. Folders follow the layout in section 1 (moved 2026-11-22; before that the top-level `Assets/` folders were kept on purpose). The trainer, `MjRetrofit`, the tests and the build settings find `Assets/_Project/Agents/Boxers`, `Assets/_Project/RL_Models` and `Assets/_Project/Scenes` by path: change them together.",
@@ -7200,7 +7568,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 205
+"line": 206
 }
 ],
 "tags": [
@@ -7212,7 +7580,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 211,
+"line": 212,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Architecture (the parts that span files)",
 "kind": "rule",
 "text": "**Plugin quirks**: `Packages/org.mujoco` (MuJoCo 4.1.0, with its Windows `mujoco.dll`) is embedded with local changes marked `PoBox:` (listed in `Packages/org.mujoco/POBOX_PATCHES.md`); the Android library is `Assets/Plugins/MuJoCo/Android/arm64-v8a/libmujoco.so` and the browser's is `Assets/Plugins/WebGL/MuJoCo` (README beside it), all 4.1.0 (everywhere since 2026-12-02, owner decision; brains gated on older versions are legacy until re-gated on 4.1.0). Python pins the same version (`pyproject.toml`), and `tests/test_physics.py` replays every boxer's C MuJoCo recording with it. The plugin copies each `MjActuator.Control` over `mjData.ctrl` after every step, so targets are rewritten before e",
@@ -7224,7 +7592,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 211
+"line": 212
 }
 ],
 "tags": [
@@ -7239,7 +7607,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 220,
+"line": 221,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Architecture (the parts that span files)",
 "kind": "rule",
 "text": "**Training** (`Training/`): envs `envs/footwork.py` (stand/walk/turn, style reward from CMU clips via `style.py`), `envs/getup.py`, `envs/match.py`; PPO in `ppo.py`; entry point `train_box.py --stage {auto,getup,footwork,v2}`. Mesh to body: `glb_to_rig.py` -> `rig_to_mjcf.py` (roster in `roster.json`, `tools/build_roster.py`). A checkpoint folder holding `REJECTED.txt` is skipped by the exams and the importer.",
@@ -7251,7 +7619,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 220
+"line": 221
 }
 ],
 "tags": [
@@ -7262,7 +7630,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 236,
+"line": 237,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
 "text": "Run only this project's tests with the filter `PoBox.Tests` (fixtures `MjParityTests`, `MjGateTests`, `OneScreenTests` incl. the layout audit, `FreeForAllTests`, `StateFlowTests`). One fixture per `--filter`: a semicolon list matches nothing; the plugin's own tests fail when run after ours (a leftover scene).",
@@ -7274,7 +7642,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 236
+"line": 237
 }
 ],
 "tags": [
@@ -7285,7 +7653,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 240,
+"line": 241,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
 "text": "`unity command eval` has a 5 s main-thread limit; split long editor work. A test run can leave the editor in play mode, which silently blocks compiles: check `EditorApplication.isPlaying` and stop play first.",
@@ -7297,7 +7665,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 240
+"line": 241
 }
 ],
 "tags": [
@@ -7308,7 +7676,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 242,
+"line": 243,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
 "text": "Interrupted play runs can bake tilted gravity or zero timeScale into ProjectSettings; check the diff.",
@@ -7320,7 +7688,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 242
+"line": 243
 }
 ],
 "tags": []
@@ -7328,7 +7696,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 243,
+"line": 244,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
 "text": "Never edit a `.unity` file on disk while the editor has that scene open: Unity raises a modal (\"modified externally\") that blocks its main thread, and every CLI command times out until someone clicks Reload. Edit scenes through `eval`.",
@@ -7340,29 +7708,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 243
-}
-],
-"tags": [
-"unity"
-]
-},
-{
-"repo": "PoBox",
-"file": "PoBox/AGENTS.md",
-"line": 245,
-"heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
-"kind": "rule",
-"text": "Compile-check C# without touching the editor: `dotnet build PoBox.Mj.csproj -nologo -v q -o \"$TEMP/pobox_csbuild\"`.",
-"id": "2fbc5e4634efaf",
-"repos": [
-"PoBox"
-],
-"sources": [
-{
-"repo": "PoBox",
-"file": "PoBox/AGENTS.md",
-"line": 245
+"line": 244
 }
 ],
 "tags": [
@@ -7375,8 +7721,8 @@
 "line": 246,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
-"text": "Dev script commands (`play`, `stop`, `shot-begin 1080 1920` / `shot-end name`, `call MenuView Fight`, ...) are listed at the top of `Assets/_Project/Core/Scripts/Editor/DevTools.cs`.",
-"id": "192aab505dade0",
+"text": "Compile-check C# without touching the editor: `dotnet build PoBox.Mj.csproj -nologo -v q -o \"$TEMP/pobox_csbuild\"`.",
+"id": "2fbc5e4634efaf",
 "repos": [
 "PoBox"
 ],
@@ -7394,7 +7740,29 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 248,
+"line": 247,
+"heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
+"kind": "rule",
+"text": "Dev script commands (`play`, `stop`, `shot-begin 1080 1920` / `shot-end name`, `call MenuView Fight`, ...) are listed at the top of `Assets/_Project/Core/Scripts/Editor/DevTools.cs`.",
+"id": "192aab505dade0",
+"repos": [
+"PoBox"
+],
+"sources": [
+{
+"repo": "PoBox",
+"file": "PoBox/AGENTS.md",
+"line": 247
+}
+],
+"tags": [
+"unity"
+]
+},
+{
+"repo": "PoBox",
+"file": "PoBox/AGENTS.md",
+"line": 249,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
 "text": "Android: menu `PoBox/Android/Prepare`, then `PoBox/Android/Build APK` (arm64).",
@@ -7406,7 +7774,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 248
+"line": 249
 }
 ],
 "tags": []
@@ -7414,7 +7782,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 249,
+"line": 250,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
 "text": "Unity 6.6 writes two-line `.cs.meta` files (fileFormatVersion + guid); that is normal. A new script the compiler silently leaves out of its assembly (missing from `Library/Bee/artifacts/*/PoBox.Runtime.rsp`) was fixed once only by renaming the file.",
@@ -7426,7 +7794,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 249
+"line": 250
 }
 ],
 "tags": [
@@ -7436,7 +7804,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 252,
+"line": 253,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
 "text": "An unfocused editor runs a few frames a second: `delayCall` may never fire, and play-mode intros take longer.",
@@ -7448,7 +7816,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 252
+"line": 253
 }
 ],
 "tags": [
@@ -7589,7 +7957,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/AGENTS.md",
-"line": 11,
+"line": 20,
 "heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
 "kind": "rule",
 "text": "**master only**, one CI workflow (`.github/workflows/deploy.yml`) on GitHub-hosted runners. Do not commit, push, start training longer than 15 minutes, or use GCP without an explicit ask from the owner.",
@@ -7601,7 +7969,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/AGENTS.md",
-"line": 11
+"line": 20
 }
 ],
 "tags": [
@@ -7612,7 +7980,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/AGENTS.md",
-"line": 13,
+"line": 22,
 "heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
 "kind": "rule",
 "text": "**Repos share no code.** UNITE is read at `../PoPunkouterSoftware/docs/unite` (never copied, never imported; its tools are only shelled out to). Third-party plugins are vendored: URLab via `Scripts/setup_urlab.ps1` (upstream `efbc5e2` + `Plugins/urlab_pobox.patch`).",
@@ -7624,7 +7992,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/AGENTS.md",
-"line": 13
+"line": 22
 }
 ],
 "tags": [
@@ -7635,47 +8003,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/AGENTS.md",
-"line": 16,
-"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
-"kind": "rule",
-"text": "**Evidence for every claim**: `file:line`, or a command and its output. PASS / FAIL / N/A / NOT VERIFIED. Flaky is FAIL.",
-"id": "72e64455ec57c1",
-"repos": [
-"PoBoxUnreal"
-],
-"sources": [
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 16
-}
-],
-"tags": []
-},
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 17,
-"heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
-"kind": "rule",
-"text": "**Screenshots** come from the engine render or a window-only capture, never a desktop grab. They go in `SCREENSHOTS/`.",
-"id": "8d8db6aec43edf",
-"repos": [
-"PoBoxUnreal"
-],
-"sources": [
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 17
-}
-],
-"tags": []
-},
-{
-"repo": "PoBoxUnreal",
-"file": "PoBoxUnreal/AGENTS.md",
-"line": 18,
+"line": 27,
 "heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
 "kind": "rule",
 "text": "**Home corners** (fleet rule): title upper-left, settings gear upper-right (no sign-in, so no email corner), version `YYMMDD` lower-right; `/diag` is the in-game status panel (Tab / F1).",
@@ -7687,7 +8015,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/AGENTS.md",
-"line": 18
+"line": 27
 }
 ],
 "tags": []
@@ -7695,7 +8023,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/AGENTS.md",
-"line": 20,
+"line": 29,
 "heading": "AGENTS.md \u2014 PoBoxUnreal \u203a House rules",
 "kind": "rule",
 "text": "**The physical robot**: this app never sends a command to the robot and never copies an `.onnx` onto it. A brain reaches the R1 only through PoRobotTrain's deploy gate (R43). The virtual and the physical R1 must match; close gaps by measurement (weighing, `calibrate_sim.py`, `sim_real_diff`), never by copying another model's numbers.",
@@ -7707,7 +8035,7 @@
 {
 "repo": "PoBoxUnreal",
 "file": "PoBoxUnreal/AGENTS.md",
-"line": 20
+"line": 29
 }
 ],
 "tags": [
@@ -9841,6 +10169,136 @@
 ]
 },
 {
+"repo": "PoHillKingUnreal",
+"file": "PoHillKingUnreal/AGENTS.md",
+"line": 21,
+"heading": "AGENTS.md \u2014 PoHillKingUnreal \u203a House rules",
+"kind": "rule",
+"text": "**master only.** Do not commit, push, start training longer than 15 minutes, or use cloud resources without an explicit ask from the owner.",
+"id": "feba14f6b34ace",
+"repos": [
+"PoHillKingUnreal"
+],
+"sources": [
+{
+"repo": "PoHillKingUnreal",
+"file": "PoHillKingUnreal/AGENTS.md",
+"line": 21
+}
+],
+"tags": [
+"git"
+]
+},
+{
+"repo": "PoHillKingUnreal",
+"file": "PoHillKingUnreal/AGENTS.md",
+"line": 23,
+"heading": "AGENTS.md \u2014 PoHillKingUnreal \u203a House rules",
+"kind": "rule",
+"text": "**Repos share no code.** UNITE is *read* at `../PoPunkouterSoftware/docs/unite` (never copied, never imported). Its tools are only shelled out to. URLab is vendored by `Scripts/setup_urlab.ps1` (upstream `efbc5e2` + `Plugins/urlab_hill.patch`, MuJoCo 4.1.0).",
+"id": "7aaadd7ec0f128",
+"repos": [
+"PoHillKingUnreal"
+],
+"sources": [
+{
+"repo": "PoHillKingUnreal",
+"file": "PoHillKingUnreal/AGENTS.md",
+"line": 23
+}
+],
+"tags": [
+"unreal",
+"mujoco",
+"windows"
+]
+},
+{
+"repo": "PoHillKingUnreal",
+"file": "PoHillKingUnreal/AGENTS.md",
+"line": 26,
+"heading": "AGENTS.md \u2014 PoHillKingUnreal \u203a House rules",
+"kind": "rule",
+"text": "**Brains are trained only in PoPunkouterSoftware** (`docs/unite/tools/unite_train.py`, driven by `scripts/global/unite_pipeline.py`). This repo only loads them, unchanged.",
+"id": "c17a2d0885502e",
+"repos": [
+"PoHillKingUnreal"
+],
+"sources": [
+{
+"repo": "PoHillKingUnreal",
+"file": "PoHillKingUnreal/AGENTS.md",
+"line": 26
+}
+],
+"tags": []
+},
+{
+"repo": "PoHillKingUnreal",
+"file": "PoHillKingUnreal/AGENTS.md",
+"line": 28,
+"heading": "AGENTS.md \u2014 PoHillKingUnreal \u203a House rules",
+"kind": "rule",
+"text": "**UNITE v3** is pinned in `contracts.lock.json`. Re-pin only with a deliberate `tools/contract.py --pin`, never by hand.",
+"id": "88c0dd70f8b15f",
+"repos": [
+"PoHillKingUnreal"
+],
+"sources": [
+{
+"repo": "PoHillKingUnreal",
+"file": "PoHillKingUnreal/AGENTS.md",
+"line": 28
+}
+],
+"tags": []
+},
+{
+"repo": "PoHillKingUnreal",
+"file": "PoHillKingUnreal/AGENTS.md",
+"line": 34,
+"heading": "AGENTS.md \u2014 PoHillKingUnreal \u203a House rules",
+"kind": "rule",
+"text": "**Home corners** (fleet rule): title upper-left, settings gear upper-right, version `YYMMDD` lower-right. `/diag` is the in-game status panel (Tab / F1).",
+"id": "15b0042e418cc4",
+"repos": [
+"PoHillKingUnreal"
+],
+"sources": [
+{
+"repo": "PoHillKingUnreal",
+"file": "PoHillKingUnreal/AGENTS.md",
+"line": 34
+}
+],
+"tags": []
+},
+{
+"repo": "PoHillKingUnreal",
+"file": "PoHillKingUnreal/AGENTS.md",
+"line": 36,
+"heading": "AGENTS.md \u2014 PoHillKingUnreal \u203a House rules",
+"kind": "rule",
+"text": "**The physical robot**: this app never sends a command to the robot and never copies an `.onnx` onto it. A brain reaches the R1 only through PoRobotTrain's deploy gate (R43).",
+"id": "870688e731b575",
+"repos": [
+"PoHillKingUnreal"
+],
+"sources": [
+{
+"repo": "PoHillKingUnreal",
+"file": "PoHillKingUnreal/AGENTS.md",
+"line": 36
+}
+],
+"tags": [
+"onnx",
+"training",
+"ci/deploy"
+]
+},
+{
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/AGENTS.md",
 "line": 20,
@@ -9955,7 +10413,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 27,
+"line": 36,
 "heading": "Agent guide \u2014 PoRaceUnreal \u203a Project contracts",
 "kind": "rule",
 "text": "Keep the Python reference race, Unreal runtime, and browser runtime aligned. `tools/racesim/contract.py` is the source for generated contract files; regenerate and run its `--check` mode instead of editing generated values by hand (`RaceContract.gen.h`).",
@@ -9967,7 +10425,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 27
+"line": 36
 }
 ],
 "tags": [
@@ -9978,7 +10436,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 30,
+"line": 39,
 "heading": "Agent guide \u2014 PoRaceUnreal \u203a Project contracts",
 "kind": "rule",
 "text": "Preserve the frozen physics, observation, action, joint-order, and checkpoint contracts. Changes to them require the corresponding parity and race gates in `docs/tasks/plan.md`; do not retrain, promote, or replace brains without those gates.",
@@ -9990,7 +10448,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 30
+"line": 39
 }
 ],
 "tags": [
@@ -10000,7 +10458,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 33,
+"line": 42,
 "heading": "Agent guide \u2014 PoRaceUnreal \u203a Project contracts",
 "kind": "rule",
 "text": "**Cross-app agent interface (UNITE).** `tools/racesim/racelib/role_obs.py` builds the portable UNITE **v3** (`CONTRACT_MAJOR = 3`, MuJoCo 4.1.0; R46) observation and action map, sized by archetype (humanoid 131 / 28, quadruped 67 / 12), for any body that has a contract under `PoPunkouterSoftware/docs/unite/creatures` (Go2, Matt, Grandma, G1), and reproduces each creature's `golden_role_obs.npz` to 1e-5 (`tests/test_role_obs.py`). It does **not** replace the racing layout in `racelib/human.py` / `go2racer.py`, which `Source/PoRaceUnreal/RacerHuman.cpp` mirrors line for line \u2014 changing that layout is a C++-and-Python change, not a Python one. The stroller has no contract (R28): `find_contract`",
@@ -10012,7 +10470,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 33
+"line": 42
 }
 ],
 "tags": [
@@ -10024,7 +10482,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 41,
+"line": 50,
 "heading": "Agent guide \u2014 PoRaceUnreal \u203a Project contracts",
 "kind": "rule",
 "text": "Chaos must not simulate racers, track elements, or props (verified by `ARaceDirector::CheckChaos`). Use the existing MuJoCo / URLab pipeline and its model and contact audits.",
@@ -10036,7 +10494,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 41
+"line": 50
 }
 ],
 "tags": [
@@ -10047,7 +10505,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 43,
+"line": 52,
 "heading": "Agent guide \u2014 PoRaceUnreal \u203a Project contracts",
 "kind": "rule",
 "text": "Reward penalty weights (torque\u00b2, joint angular velocity\u00b2, action rate, foot slip) and curriculum thresholds live in `data/reward_config.json`; the PoRaceUnreal task trainer (retired 2026-12-02) read them by path and the Unreal DataAsset mirrors them (`tests/test_unreal_reward_mirror.py` checks parity). Shipped brains predate the file; changing a weight does not retrain them.",
@@ -10059,7 +10517,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 43
+"line": 52
 }
 ],
 "tags": [
@@ -10072,7 +10530,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 47,
+"line": 56,
 "heading": "Agent guide \u2014 PoRaceUnreal \u203a Project contracts",
 "kind": "rule",
 "text": "Follow the approved slice order and stop at any failed gate. Do not imply unverified features are complete.",
@@ -10084,7 +10542,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 47
+"line": 56
 }
 ],
 "tags": [
@@ -10094,7 +10552,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 48,
+"line": 57,
 "heading": "Agent guide \u2014 PoRaceUnreal \u203a Project contracts",
 "kind": "rule",
 "text": "Seeds: `-Seed=<n>` CLI parameter / `?Seed=<n>` URL option seeds `FRaceRules::Seed`.",
@@ -10106,7 +10564,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 48
+"line": 57
 }
 ],
 "tags": []
@@ -10114,7 +10572,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 74,
+"line": 83,
 "heading": "Agent guide \u2014 PoRaceUnreal \u203a Coding standard",
 "kind": "rule",
 "text": "C++ (`Source/PoRaceUnreal/`): Unreal conventions (tabs, `F`/`U`/`A` prefixes, `UPROPERTY` for anything a designer tunes). The game module builds with 0 warnings. Tunables go in DataAssets / `UDeveloperSettings`, never literals scattered through gameplay code. Chaos never simulates racers or track elements.",
@@ -10126,7 +10584,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 74
+"line": 83
 }
 ],
 "tags": [
@@ -10136,7 +10594,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 77,
+"line": 86,
 "heading": "Agent guide \u2014 PoRaceUnreal \u203a Coding standard",
 "kind": "rule",
 "text": "Python: `ruff check` + `ruff format` clean (config in `pyproject.toml`, line length 120, py311). Tests are real pytest tests under `tests/` and never write into tracked files.",
@@ -10148,7 +10606,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 77
+"line": 86
 }
 ],
 "tags": [
@@ -10159,7 +10617,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 79,
+"line": 88,
 "heading": "Agent guide \u2014 PoRaceUnreal \u203a Coding standard",
 "kind": "rule",
 "text": "Assets live under `/Game/Project/...` and are moved or renamed ONLY through the editor (AssetTools rename + fix up redirectors), never with git or the file system. URLab's importer always writes to `/Game/MuJoCoImports`: after a re-import (`scripts/build_track.py`) move the new meshes to `/Game/Project/Environments/MuJoCoImports` in the editor.",
@@ -10171,7 +10629,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 79
+"line": 88
 }
 ],
 "tags": [
@@ -10184,7 +10642,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 82,
+"line": 91,
 "heading": "Agent guide \u2014 PoRaceUnreal \u203a Coding standard",
 "kind": "rule",
 "text": "Web (`web/`): plain HTML/CSS/JS, the Po tokens in `style.css`, text >= 4.5:1. Version stamp from `web/build.py` only.",
@@ -10196,7 +10654,7 @@
 {
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
-"line": 82
+"line": 91
 }
 ],
 "tags": []
@@ -10204,11 +10662,11 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 16,
+"line": 20,
 "heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Project contracts",
 "kind": "rule",
-"text": "Keep training, MuJoCo simulation, the browser 3D viewer, and hardware interfaces aligned with the same model, timing, joint map, and ONNX deployment contract. Do not silently reorder or reinterpret observations, actions, or motor slots.",
-"id": "d159d1a1d20994",
+"text": "Keep MuJoCo simulation, the browser 3D viewer, and hardware interfaces aligned with the same model, timing, joint map, and ONNX deployment contract. Do not silently reorder or reinterpret observations, actions, or motor slots.",
+"id": "9a07298af44725",
 "repos": [
 "PoRobotTrain"
 ],
@@ -10216,7 +10674,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 16
+"line": 20
 }
 ],
 "tags": [
@@ -10228,11 +10686,11 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 19,
+"line": 23,
 "heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Project contracts",
 "kind": "rule",
-"text": "The interface shape and hashes are pinned in `contracts.lock.json` (re-pin with `scripts/pin_contract.py`, a deliberate act); new exports are gated by `RobotControl/training/policy_guard.py`; every existing policy is listed in `agents/registry.json`. See `docs/cross_compatibility.md`.",
-"id": "43a074d407487f",
+"text": "The interface shape and hashes are pinned in `contracts.lock.json` (re-pin with `scripts/pin_contract.py`, a deliberate act); a brain runs only when its `policy.json` sidecar matches (`scripts/accept_brain.ps1` checks it); every existing policy is listed in `agents/registry.json`. See `docs/cross_compatibility.md`.",
+"id": "f88a88d61b3364",
 "repos": [
 "PoRobotTrain"
 ],
@@ -10240,19 +10698,18 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 19
+"line": 23
 }
 ],
 "tags": [
-"onnx",
-"training"
+"windows"
 ]
 },
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 30,
-"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (applies to every policy trained from now on)",
+"line": 34,
+"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (every brain this repo runs)",
 "kind": "rule",
 "text": "**One interface for every creature.** Role-ordered, not joint-ordered: **131 observations** (`joint_pos_rel` 28, `joint_vel` 28, `prev_action` 28, `base_ang_vel` 3, `projected_gravity` 3, `velocity_commands` 3, `gait_phase` 2, `role_mask` 28, `morphology_onehot` 8) and **28 actions** (`clip(default + a*action_scale, soft_lo, hi)`). Roles this creature lacks are zero-filled and PD-held at nominal. Get the numbers from `RobotControl/configs/contract.py`, never from a literal.",
 "id": "319a39f71b79c3",
@@ -10263,7 +10720,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 30
+"line": 34
 }
 ],
 "tags": []
@@ -10271,34 +10728,11 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 35,
-"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (applies to every policy trained from now on)",
+"line": 39,
+"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (every brain this repo runs)",
 "kind": "rule",
 "text": "**The observation is shared data, the builder is not.** `PoPunkouterSoftware/docs/unite/tools/role_obs.py` writes `golden_role_obs.npz` (100 states per creature). Any runtime that builds the 131 floats \u2014 Python runner, web twin, a Unity plugin \u2014 must reproduce that golden to 1e-5. Two implementations agreeing is evidence; one library imported from two places is not.",
 "id": "27698f454c6136",
-"repos": [
-"PoRobotTrain"
-],
-"sources": [
-{
-"repo": "PoRobotTrain",
-"file": "PoRobotTrain/docs/agent_reference.md",
-"line": 35
-}
-],
-"tags": [
-"unity",
-"python/env"
-]
-},
-{
-"repo": "PoRobotTrain",
-"file": "PoRobotTrain/docs/agent_reference.md",
-"line": 39,
-"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (applies to every policy trained from now on)",
-"kind": "rule",
-"text": "**No normalisation inside the exported graph** (R9). Normalisation belongs in the runtime and is declared in `contract.observation.normalizer`. The shipped Level 0 and head-skill policies violate this, which is why they are legacy and cannot be ported \u2014 only retrained.",
-"id": "12b763ebb27ac5",
 "repos": [
 "PoRobotTrain"
 ],
@@ -10310,6 +10744,29 @@
 }
 ],
 "tags": [
+"unity",
+"python/env"
+]
+},
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/agent_reference.md",
+"line": 43,
+"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (every brain this repo runs)",
+"kind": "rule",
+"text": "**No normalisation inside the exported graph** (R9). Normalisation belongs in the runtime and is declared in `contract.observation.normalizer`. The shipped Level 0 and head-skill policies violate this, which is why they are legacy and cannot be ported \u2014 only retrained.",
+"id": "12b763ebb27ac5",
+"repos": [
+"PoRobotTrain"
+],
+"sources": [
+{
+"repo": "PoRobotTrain",
+"file": "PoRobotTrain/docs/agent_reference.md",
+"line": 43
+}
+],
+"tags": [
 "onnx",
 "training"
 ]
@@ -10317,8 +10774,8 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 42,
-"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (applies to every policy trained from now on)",
+"line": 46,
+"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (every brain this repo runs)",
 "kind": "rule",
 "text": "**Legacy is fenced, not migrated.** The 23/7, 9/2, 6/1 and 83/24 interfaces stay runnable (`agents/registry.json` marks them `legacy`) and are never promoted. New work targets 131/28 only.",
 "id": "7ac3857dd712da",
@@ -10329,7 +10786,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 42
+"line": 46
 }
 ],
 "tags": []
@@ -10338,7 +10795,7 @@
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
 "line": 65,
-"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (applies to every policy trained from now on)",
+"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (every brain this repo runs)",
 "kind": "rule",
 "text": "Headless MuJoCo (Python) is the only simulated physics; no viewer simulates the robot. Preserve the documented 5 ms physics step and 50 Hz policy rate.",
 "id": "3fff91409f62ce",
@@ -10361,7 +10818,7 @@
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
 "line": 67,
-"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (applies to every policy trained from now on)",
+"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (every brain this repo runs)",
 "kind": "rule",
 "text": "Keep the Level 0 scope bounded to the stand-mounted upper-body policy and its documented safety checks. Do not start a real-robot session or change hardware safety behavior unless explicitly requested.",
 "id": "b55e86b3311dfc",
@@ -10381,7 +10838,7 @@
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
 "line": 70,
-"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (applies to every policy trained from now on)",
+"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (every brain this repo runs)",
 "kind": "rule",
 "text": "Keep generated models, policies, and external reference checkouts in their documented locations. Do not replace or promote a policy without its validation gate.",
 "id": "a343011009a9b3",
@@ -10403,30 +10860,7 @@
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
 "line": 73,
-"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (applies to every policy trained from now on)",
-"kind": "rule",
-"text": "Level 2 walking exists only in the simulated walk sandbox (`RobotControl/walk/`, `docs/level2_walk.md`). It must never reach the robot: `robot_kit.py` excludes `walk/`, and the sandbox has no robot backend. A walking policy is loaded only from `RobotControl/models/r1_level2_velocity/` after `robotcontrol.training.validate_level2 --promote` passed (deploy.yaml `validation.policy_sha256` must match the ONNX). Training runs in Docker (`scripts/level2/`).",
-"id": "0c45e1951e740b",
-"repos": [
-"PoRobotTrain"
-],
-"sources": [
-{
-"repo": "PoRobotTrain",
-"file": "PoRobotTrain/docs/agent_reference.md",
-"line": 73
-}
-],
-"tags": [
-"onnx",
-"ci/deploy"
-]
-},
-{
-"repo": "PoRobotTrain",
-"file": "PoRobotTrain/docs/agent_reference.md",
-"line": 77,
-"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (applies to every policy trained from now on)",
+"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (every brain this repo runs)",
 "kind": "rule",
 "text": "Operator console (`RobotControl/behaviours/console.py`, `docs/service_api.md` sections 4-7): poses, motions and modes power several joints, so they stay simulation-only (the service refuses target `real`); the pre-flight checklist and session limits may only add restrictions; zero offsets are stored, never applied to a controller.",
 "id": "67fdf9e658e4e6",
@@ -10437,7 +10871,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 77
+"line": 73
 }
 ],
 "tags": []
@@ -10445,11 +10879,11 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 80,
-"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (applies to every policy trained from now on)",
+"line": 76,
+"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (every brain this repo runs)",
 "kind": "rule",
-"text": "One client: the Blazor web app (`src/`) debugs and trains with the R1 on its stand (train + validate skills, skill library, every real-robot path (preview, read-only check, pre-flight, confirm, mirror), health, setup, logs, assistant, robustness, walk page) and is the one place to view and play back UNITE ONNX behaviours, in its WebGPU three.js 3D viewer. The web app is a five-step flow (1 Check, 2 Coded moves, 3 Train, 4 Virtual robot, 5 Real robot; a step opens when the previous one is done) plus the Library (every trained skill and session). The service endpoints in `docs/service_api.md` are implemented by the web app. The public showcase (`web/`) is a static site.",
-"id": "fdda085bd8a74b",
+"text": "One client: the Blazor web app (`src/`) works with the R1 on its stand: the brain library (installed brains and their stored sessions; no Train button), every real-robot path (preview, read-only check, pre-flight, confirm, mirror), health, setup, logs, assistant, the sim-vs-real gap check, and the WebGPU three.js 3D viewer, the one place to view and play back UNITE ONNX behaviours. The service endpoints in `docs/service_api.md` are implemented by the web app. The public showcase (`web/`) is a static site.",
+"id": "fc62fcbab4f829",
 "repos": [
 "PoRobotTrain"
 ],
@@ -10457,7 +10891,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 80
+"line": 76
 }
 ],
 "tags": [
@@ -10469,29 +10903,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 86,
-"heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Cross-app agent format (applies to every policy trained from now on)",
-"kind": "rule",
-"text": "Reward penalty weights (torque\u00b2, joint angular velocity\u00b2, action rate, foot slip) and the curriculum thresholds live in `RobotControl/configs/reward_config.json`; `Level0Config` reads them. Level 0 hangs on a stand, so `foot_slip` is inactive there. The shipped Level 0 policy predates the file; changing a weight does not retrain it. Each weighted penalty is also logged on its own (`pen_torque_sq`, `pen_joint_ang_vel_sq`, `pen_action_rate_sq`, `pen_foot_slip` in the env's step info and a `penalties |` line in the trainers' console log; `level0_env.penalty_terms`, tested in `test_reward_config.py`).",
-"id": "aba03dc8dc6f9e",
-"repos": [
-"PoRobotTrain"
-],
-"sources": [
-{
-"repo": "PoRobotTrain",
-"file": "PoRobotTrain/docs/agent_reference.md",
-"line": 86
-}
-],
-"tags": [
-"training"
-]
-},
-{
-"repo": "PoRobotTrain",
-"file": "PoRobotTrain/docs/agent_reference.md",
-"line": 94,
+"line": 84,
 "heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Blazor control UI (`src/`, Profile A)",
 "kind": "rule",
 "text": "Preserve existing local work. Do not commit, push, or deploy unless explicitly requested.",
@@ -10503,7 +10915,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 94
+"line": 84
 }
 ],
 "tags": [
@@ -10514,7 +10926,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 96,
+"line": 86,
 "heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Blazor control UI (`src/`, Profile A)",
 "kind": "rule",
 "text": "Checks before a push: the list in [\u00a73 Verify the repo](#3-verify-the-repo-exact-commands) (the one copy). Run the smallest relevant validation scripts for changed code. Report skipped device and hardware gates explicitly; the mock bridge is not evidence that the robot is driven.",
@@ -10526,7 +10938,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 96
+"line": 86
 }
 ],
 "tags": [
@@ -10537,7 +10949,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 99,
+"line": 89,
 "heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Blazor control UI (`src/`, Profile A)",
 "kind": "rule",
 "text": "For UI changes, document before/after screenshots and an HTML report under `SCREENSHOTS/`.",
@@ -10549,7 +10961,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 99
+"line": 89
 }
 ],
 "tags": []
@@ -10557,7 +10969,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 100,
+"line": 90,
 "heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Blazor control UI (`src/`, Profile A)",
 "kind": "rule",
 "text": "Radzen is the only component library (`Radzen.Blazor` pinned in `Directory.Packages.props`; owner decision, Radzen wins). Buttons are `RadzenButton class=\"po-plain ...\"`: Radzen's theme sits in a low CSS layer (`app.css` `@layer radzen, po-reset`), `po-plain` drops the theme look, so the app's `po-chip` / `po-btn` styling stays. Inputs are `RadzenTextBox` / `RadzenNumeric` / `RadzenDropDown` / `RadzenCheckBox` / `RadzenSlider` / `RadzenFileInput`. Allowed exceptions (no other raw form controls): read-only data tables (`<table class=\"diag-table\">` on Health, Setup, Diagnostics, Robustness, the keyframe grid; `<table class=\"lib-table\">` on the Library). The Radzen theme CSS is loaded once, by ",
@@ -10569,7 +10981,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 100
+"line": 90
 }
 ],
 "tags": []
@@ -10577,7 +10989,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 108,
+"line": 98,
 "heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Blazor control UI (`src/`, Profile A)",
 "kind": "rule",
 "text": "Joint sliders move a joint once, on release (pointer up / key up over the slider), never on every drag step.",
@@ -10589,7 +11001,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 108
+"line": 98
 }
 ],
 "tags": []
@@ -10597,7 +11009,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 109,
+"line": 99,
 "heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Blazor control UI (`src/`, Profile A)",
 "kind": "rule",
 "text": "Form rules are FluentValidation validators in `src/PoRobotTrain.Shared/Validation` (same rules as the behaviour service), registered BY TYPE (`AddScoped<IValidator<X>, XValidator>`) in the Client and the Api `Program.cs` (no assembly scan, trimming-safe; the Api endpoints take them from DI) and shown inline with `FieldError`. No `alert()` / `confirm()`.",
@@ -10609,7 +11021,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 109
+"line": 99
 }
 ],
 "tags": []
@@ -10617,7 +11029,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 113,
+"line": 103,
 "heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Blazor control UI (`src/`, Profile A)",
 "kind": "rule",
 "text": "One layout (`MainLayout`: title top-left, version stamp in the footer after the content; the red STOP is in the Robots page's real-robot column, not the header), a NotFound page, loading / empty / error states. API endpoints live in `Features/*` modules (`MapXEndpoints`), Serilog, `/health` (ASP.NET health checks). `/health` and `/api/diag` share ONE cached probe of the behaviour service (`Features/Diagnostics/ServiceHealthReport.cs`: GET /status, kept 60 s while reachable, 5 s while not; the service down = `Degraded`, still 200). `/diag` also probes the browser runtime live; capabilities that are off on purpose (WebGPU, speech recognition) show a grey OFF, are not counted in the FAILING pil",
@@ -10629,7 +11041,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 113
+"line": 103
 }
 ],
 "tags": [
@@ -10639,7 +11051,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 120,
+"line": 110,
 "heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Blazor control UI (`src/`, Profile A)",
 "kind": "rule",
 "text": "Sign-in: none today (local operator console next to the robot). Profile A asks for Microsoft Entra; that needs an owner decision because the console also hosts the software E-STOP and may run offline next to the robot.",
@@ -10651,7 +11063,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 120
+"line": 110
 }
 ],
 "tags": []
@@ -10659,7 +11071,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 122,
+"line": 112,
 "heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a Blazor control UI (`src/`, Profile A)",
 "kind": "rule",
 "text": "The control UI is NOT deployed; only the static showcase (`web/`) is.",
@@ -10671,7 +11083,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 122
+"line": 112
 }
 ],
 "tags": [
@@ -10681,7 +11093,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 126,
+"line": 116,
 "heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a CI/CD and Azure",
 "kind": "rule",
 "text": "`.github/workflows/deploy.yml` (the only workflow): on push to `master` it runs the Python checks (ruff, pytest), the .NET checks (format, Release build with 0 warnings, Unit, Integration), builds the showcase site (`web/build.py`), deploys it to the Azure Static Web App `swa-porobottrain` (resource group `PoRobotTrain`, secret `AZURE_STATIC_WEB_APPS_API_TOKEN`) and checks `/`, `/diag` and the `X-Commit` header (= the pushed commit) live.",
@@ -10693,7 +11105,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 126
+"line": 116
 }
 ],
 "tags": [
@@ -10706,7 +11118,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 130,
+"line": 120,
 "heading": "Agent guide \u2014 PoRobotTrain \u203a 1. Coding standard \u203a CI/CD and Azure",
 "kind": "rule",
 "text": "**Hosting:** Azure Static Web App `swa-porobottrain` (RG `PoRobotTrain`), Free tier; the control UI is not hosted. Never run test suites against the live site; live checks = at most 6 page loads + /diag + X-Commit.",
@@ -10718,7 +11130,7 @@
 {
 "repo": "PoRobotTrain",
 "file": "PoRobotTrain/docs/agent_reference.md",
-"line": 130
+"line": 120
 }
 ],
 "tags": [
@@ -10730,7 +11142,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 16,
+"line": 25,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a 1. Workflow & Setup",
 "kind": "rule",
 "text": "**Git:** Work on `master`. Commit before syncing or pulling.",
@@ -10742,7 +11154,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 16
+"line": 25
 }
 ],
 "tags": [
@@ -10753,7 +11165,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 82,
+"line": 91,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a Repo notes (PoSlapUnreal)",
 "kind": "rule",
 "text": "**Layout (2026-12-01):** this repo does not train. `data/` holds everything read at run time (`models/` with arenas, fingerprints, `brains/`, `league.json`, `winprob.json`; `characters/`; `roster.json`; `rules.json`; `configs/reward_config.json`); `tools/` holds the app-side Python (reference match engine, generators, checks). The slap trainer, league and win-probability fit (the PoSlapUnreal task trainer) were retired on 2026-12-02. New brains are trained with `../PoPunkouterSoftware/docs/unite/tools/unite_train.py`, only for this app's UNITE creature (the R1 guest); legacy brains, `league.json` and `winprob.json` stay as they are (grandfathered).",
@@ -10765,7 +11177,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 82
+"line": 91
 }
 ],
 "tags": [
@@ -10776,7 +11188,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 88,
+"line": 97,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a Repo notes (PoSlapUnreal)",
 "kind": "rule",
 "text": "**Engines:** three engines step the same MuJoCo physics and read the same generated numbers: the Python reference (`tools/match.py`, which the central trainer imports by path), the Unreal game (`Source/PoSlapUnreal`, URLab in `Plugins/UnrealRoboticsLab`: upstream + `Plugins/urlab_poslap.patch`, recreated by `scripts/setup_urlab.ps1`), and the browser port \"PoSlap Arena\" (`Web/`, MuJoCo WASM + onnxruntime-web). `tools/constants.py` + `data/rules.json` are the source; `tools/gen_constants.py` writes `Source/PoSlapUnreal/SlapShared.gen.h` and `Web/shared.gen.js` (`--check` in CI).",
@@ -10788,7 +11200,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 88
+"line": 97
 }
 ],
 "tags": [
@@ -10802,7 +11214,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 93,
+"line": 102,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a Repo notes (PoSlapUnreal)",
 "kind": "rule",
 "text": "**MuJoCo is pinned to 4.1.0** in all three engines (`tools/requirements.txt`, `Web/package.json`, URLab's MuJoCo gitlink in `Plugins/urlab_poslap.patch`): MuJoCo 4.1.0 everywhere since 2026-12-02 (owner decision). The shipped slap brains were trained and gated on 3.10.0 and are legacy: re-gate them on 4.1.0 before they count (the `parity_check` 5/6 baseline is from 3.10.0; on 2026-11-20 4.0.0 already changed match outcomes, KOs a round earlier on the same seeds). The committed body fingerprints (`data/models/*_fingerprint.json`, A12) still record 3.10.0 until rebuilt.",
@@ -10814,7 +11226,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 93
+"line": 102
 }
 ],
 "tags": [
@@ -10827,7 +11239,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 98,
+"line": 107,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a Repo notes (PoSlapUnreal)",
 "kind": "rule",
 "text": "**Physics & sim:** MuJoCo / URLab with Chaos disabled; gravity -9.81 m/s^2; seed via `-SlapSeed=<N>`.",
@@ -10839,7 +11251,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 98
+"line": 107
 }
 ],
 "tags": [
@@ -10850,7 +11262,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 99,
+"line": 108,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a Repo notes (PoSlapUnreal)",
 "kind": "rule",
 "text": "**Controls:** `F1` mode (Watch / Play / Testbed), `F2`/`C` camera, `F3`/`Tab` telemetry + diagnostics, `F4` hot-swap striker brain, `Space` skip replay / pause, `R` rematch.",
@@ -10862,7 +11274,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 99
+"line": 108
 }
 ],
 "tags": []
@@ -10870,7 +11282,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 101,
+"line": 110,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a Repo notes (PoSlapUnreal)",
 "kind": "rule",
 "text": "**Contracts:** `USlapController::AppendZeroInitInputs` appends zero-initialised tail inputs without reordering; `RunNet` counts and sanitises non-finite outputs (`docs/BRAIN_IO.md`).",
@@ -10882,7 +11294,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 101
+"line": 110
 }
 ],
 "tags": []
@@ -10890,7 +11302,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 103,
+"line": 112,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a Repo notes (PoSlapUnreal)",
 "kind": "rule",
 "text": "**Reward config:** penalty weights and curriculum thresholds live in `data/configs/reward_config.json`; the central trainer reads them by path and the Unreal DataAsset mirrors them (see `docs/reward_config.md`). Each penalty term is logged on its own (`reward_config.TermLog` -> `pen_torque_sq`, `pen_joint_ang_vel_sq`, `pen_action_rate_sq`, `pen_foot_slip` in TensorBoard and `telemetry.jsonl`, once per iteration).",
@@ -10902,7 +11314,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 103
+"line": 112
 }
 ],
 "tags": [
@@ -10914,7 +11326,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 107,
+"line": 116,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a Repo notes (PoSlapUnreal)",
 "kind": "rule",
 "text": "**Web port checks:** the console prints `[policy] <brain>.onnx ... inference in the browser` on each corner's first decision (then once a minute); TAB shows fps, inference ms, the critics' reward estimate, stage and mode on an opaque panel; demo mode's idle clock is `Web/idle.js` (frames > 0.25 s ignored), tested by `Web/idle.test.mjs` through pytest (`tests/test_web_idle.py`); `/diag` caches its results 60 s per tab and build (`?fresh` re-probes).",
@@ -10926,7 +11338,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 107
+"line": 116
 }
 ],
 "tags": [
@@ -10939,7 +11351,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 111,
+"line": 120,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a Repo notes (PoSlapUnreal)",
 "kind": "rule",
 "text": "**Folders:** `Content/Art/Raw/`, `Content/Art/Exports/`, `data/`, `docs/`, `scripts/`, `SCREENSHOTS/`, `tools/`, `Web/`.",
@@ -10951,7 +11363,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 111
+"line": 120
 }
 ],
 "tags": [
@@ -10961,7 +11373,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 112,
+"line": 121,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a Repo notes (PoSlapUnreal)",
 "kind": "rule",
 "text": "**Content layout (Po Game Standard, Unreal):** every asset lives under `/Game/Project/`: `Agents/Athletes`, `Core/{Audio,FX,Cinematics}`, `DataAssets` (`DA_RewardConfig`, `DA_ShowcaseConfig`, selected in `Config/DefaultGame.ini`), `Environments/{Arena,Levels}`, `RL_Policies/Brains`; `UI/` has no assets (the HUD and overlay are C++ Slate). Move assets only through the editor (AssetTools rename + redirector fix-up), never with git or the file system. `Content/Art/` (raw files and exports) and `Content/Data/` (staged brain binaries and cards) are files, not assets.",
@@ -10973,7 +11385,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 112
+"line": 121
 }
 ],
 "tags": [
@@ -10987,7 +11399,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 117,
+"line": 126,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a Repo notes (PoSlapUnreal)",
 "kind": "rule",
 "text": "**URLab is not tracked** (its own git repo, ~2.3 GB with build output; owner decision 5ff2b5c): `Plugins/UnrealRoboticsLab` is recreated from upstream + `Plugins/urlab_poslap.patch` by `scripts/setup_urlab.ps1` (clone, patch, third-party build); that one script is what makes a fresh clone build.",
@@ -10999,7 +11411,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 117
+"line": 126
 }
 ],
 "tags": [
@@ -11011,7 +11423,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 120,
+"line": 129,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a Repo notes (PoSlapUnreal)",
 "kind": "rule",
 "text": "**Gaze:** real eye contact through the neck joints (`neck_turn` goal servo: `match.py gaze_*`, Unreal `ApplyGaze`, `sim.js`), not a render-only look-at; `tests/test_physics_contract.py` checks it with the rest of the physics contract.",
@@ -11023,7 +11435,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 120
+"line": 129
 }
 ],
 "tags": [
@@ -11034,7 +11446,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 139,
+"line": 148,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a CI/CD and Azure",
 "kind": "rule",
 "text": "A push to `master` runs `.github/workflows/deploy.yml` (the only workflow): Python checks (`ruff check`, `ruff format --check`, `pytest`) -> browser-engine checks -> `Web/build.py` -> deploy `Web/dist` to the Azure Static Web App -> live check that every response carries `X-Commit: <this commit>` (`Web/build.py` writes it into `staticwebapp.config.json`), plus `/`, `/Web/` and `/diag`. Nothing is deployed by hand. Live: https://ashy-plant-0f75ec30f.3.azurestaticapps.net",
@@ -11046,7 +11458,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 139
+"line": 148
 }
 ],
 "tags": [
@@ -11059,7 +11471,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 143,
+"line": 152,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a CI/CD and Azure",
 "kind": "rule",
 "text": "The Unreal project is built locally (UE 5.8 is not available on GitHub runners); it must compile from a fresh clone.",
@@ -11071,7 +11483,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 143
+"line": 152
 }
 ],
 "tags": [
@@ -11082,7 +11494,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 144,
+"line": 153,
 "heading": "UU_AGENT (agents.md) \u203a 1. Coding standard \u203a CI/CD and Azure",
 "kind": "rule",
 "text": "Tests pass on any machine: no drive-letter, temp-folder or working-directory assumptions, and tests never write into tracked files.",
@@ -11094,7 +11506,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 144
+"line": 153
 }
 ],
 "tags": [
@@ -11105,37 +11517,11 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 210,
+"line": 219,
 "heading": "1. Coding standard \u203a Po Game Standard (Unity / Unreal RL games) \u203a Workflow",
 "kind": "rule",
 "text": "Unreal: the one workflow builds and deploys the repo's web front (viewer / showcase + /diag) to its Static Web App, after Python checks. The Unreal project must compile from a fresh clone after `scripts/setup_urlab.ps1`.",
 "id": "00710061e35370",
-"repos": [
-"PoSlapUnreal"
-],
-"sources": [
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 210
-}
-],
-"tags": [
-"unity",
-"unreal",
-"python/env",
-"ci/deploy",
-"windows"
-]
-},
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 219,
-"heading": "UU_AGENT (agents.md) \u203a 2. Concurrent work",
-"kind": "rule",
-"text": "One engine at a time: close the Unreal editor before a commandlet, a `-game` check or a browser test, and never run two `UnrealEditor*` processes on this project (they lock the same packages and DDC). Kill what you started.",
-"id": "4510be99286755",
 "repos": [
 "PoSlapUnreal"
 ],
@@ -11149,53 +11535,9 @@
 "tags": [
 "unity",
 "unreal",
-"testing"
-]
-},
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 221,
-"heading": "UU_AGENT (agents.md) \u203a 2. Concurrent work",
-"kind": "rule",
-"text": "Central training runs (`../PoPunkouterSoftware/docs/unite/tools/unite_train.py`, GPU; the PoSlapUnreal task trainer and its night queue were retired on 2026-12-02) and Unreal runs compete for the same GPU on this PC: check `nvidia-smi` and the PoPunkouterSoftware `/global/training` before anything heavy; never delete a run modified in the last 24 h.",
-"id": "0fe4808d805a0d",
-"repos": [
-"PoSlapUnreal"
-],
-"sources": [
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 221
-}
-],
-"tags": [
-"unreal",
-"perf"
-]
-},
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 224,
-"heading": "UU_AGENT (agents.md) \u203a 2. Concurrent work",
-"kind": "rule",
-"text": "`git status` before you start; commit only your own files (never `Saved/`, `Intermediate/`, `Binaries/`, `Plugins/UnrealRoboticsLab/`, `.venv/`, `Web/dist/`, screenshots outside `SCREENSHOTS/`). Pull/rebase before pushing; never force-push.",
-"id": "8e6b7f236fa243",
-"repos": [
-"PoSlapUnreal"
-],
-"sources": [
-{
-"repo": "PoSlapUnreal",
-"file": "PoSlapUnreal/AGENTS.md",
-"line": 224
-}
-],
-"tags": [
 "python/env",
-"git"
+"ci/deploy",
+"windows"
 ]
 },
 {
@@ -11204,8 +11546,8 @@
 "line": 228,
 "heading": "UU_AGENT (agents.md) \u203a 2. Concurrent work",
 "kind": "rule",
-"text": "Live site: see **Hosting** in section 1 for the budget. Run the full checks locally against `Web/dist` (the artefact that deploys).",
-"id": "b687cb9bee576a",
+"text": "One engine at a time: close the Unreal editor before a commandlet, a `-game` check or a browser test, and never run two `UnrealEditor*` processes on this project (they lock the same packages and DDC). Kill what you started.",
+"id": "4510be99286755",
 "repos": [
 "PoSlapUnreal"
 ],
@@ -11217,13 +11559,83 @@
 }
 ],
 "tags": [
+"unity",
+"unreal",
+"testing"
+]
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 230,
+"heading": "UU_AGENT (agents.md) \u203a 2. Concurrent work",
+"kind": "rule",
+"text": "Central training runs (`../PoPunkouterSoftware/docs/unite/tools/unite_train.py`, GPU; the PoSlapUnreal task trainer and its night queue were retired on 2026-12-02) and Unreal runs compete for the same GPU on this PC: check `nvidia-smi` and the PoPunkouterSoftware `/global/training` before anything heavy; never delete a run modified in the last 24 h.",
+"id": "0fe4808d805a0d",
+"repos": [
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 230
+}
+],
+"tags": [
+"unreal",
+"perf"
+]
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 233,
+"heading": "UU_AGENT (agents.md) \u203a 2. Concurrent work",
+"kind": "rule",
+"text": "`git status` before you start; commit only your own files (never `Saved/`, `Intermediate/`, `Binaries/`, `Plugins/UnrealRoboticsLab/`, `.venv/`, `Web/dist/`, screenshots outside `SCREENSHOTS/`). Pull/rebase before pushing; never force-push.",
+"id": "8e6b7f236fa243",
+"repos": [
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 233
+}
+],
+"tags": [
+"python/env",
+"git"
+]
+},
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 237,
+"heading": "UU_AGENT (agents.md) \u203a 2. Concurrent work",
+"kind": "rule",
+"text": "Live site: see **Hosting** in section 1 for the budget. Run the full checks locally against `Web/dist` (the artefact that deploys).",
+"id": "b687cb9bee576a",
+"repos": [
+"PoSlapUnreal"
+],
+"sources": [
+{
+"repo": "PoSlapUnreal",
+"file": "PoSlapUnreal/AGENTS.md",
+"line": 237
+}
+],
+"tags": [
 "ci/deploy"
 ]
 },
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 294,
+"line": 303,
 "heading": "UU_AGENT (agents.md) \u203a Models and behaviours come from UNITE in PoPunkouterSoftware",
 "kind": "rule",
 "text": "**Training happens in PoPunkouterSoftware, not here.** The models (creature bodies and contracts, `docs/unite/creatures/<creature>/`) and the behaviours (brains: plain-MLP ONNX + sidecar + training card) this app uses are trained with UNITE in `../PoPunkouterSoftware/docs/unite` (`tools/unite_train.py`, `tools/unite_eval.py`; jobs are queued and tracked on PoPunkouterSoftware `/global/training`). Follow its `RULES.md` and `docs/AGENTS-SECTION.md`.",
@@ -11235,7 +11647,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 294
+"line": 303
 }
 ],
 "tags": [
@@ -11245,7 +11657,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 299,
+"line": 308,
 "heading": "UU_AGENT (agents.md) \u203a Models and behaviours come from UNITE in PoPunkouterSoftware",
 "kind": "rule",
 "text": "**This app loads finished brains.** Take them from the shared brain store (`tools/brains.py`, R44) unchanged, with `--verify-sidecar --require-portable`, and refuse a mismatched contract, interface or physics hash. A brain is never retrained or re-exported here.",
@@ -11257,7 +11669,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 299
+"line": 308
 }
 ],
 "tags": [
@@ -11267,7 +11679,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 302,
+"line": 311,
 "heading": "UU_AGENT (agents.md) \u203a Models and behaviours come from UNITE in PoPunkouterSoftware",
 "kind": "rule",
 "text": "**There is no `training/` folder here any more (2026-12-01).** The slap training code (env, rewards, PPO trainer, evaluation, export, league, win probability, night queue, reports) moved to a PoSlapUnreal task trainer in PoPunkouterSoftware, which was retired on 2026-12-02. New brains for this app's UNITE creature are trained with `../PoPunkouterSoftware/docs/unite/tools/unite_train.py`; legacy brains stay as they are (grandfathered). The runtime data is in `data/` (models, brains, cards, roster, rules, reward config); the app-side contract loader, observation builder and policy guard (`tools/r1_guest.py`) and the Python reference engine and checks stay in `tools/` so the runtime matches the",
@@ -11279,7 +11691,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 302
+"line": 311
 }
 ],
 "tags": [
@@ -11291,7 +11703,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 309,
+"line": 318,
 "heading": "UU_AGENT (agents.md) \u203a Models and behaviours come from UNITE in PoPunkouterSoftware",
 "kind": "rule",
 "text": "**Read UNITE by path.** Never copy UNITE files into this repo; repos share no code.",
@@ -11303,7 +11715,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 309
+"line": 318
 }
 ],
 "tags": [
@@ -11313,7 +11725,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 310,
+"line": 319,
 "heading": "UU_AGENT (agents.md) \u203a Models and behaviours come from UNITE in PoPunkouterSoftware",
 "kind": "rule",
 "text": "**No contract, no training.** If a body has no creature contract in `docs/unite/creatures/`, stop and report it; do not invent one. Known gap: the five bodies (`grandpa`, `kim`, `matt`, `mom`, `tong`) have no UNITE creature (`RULES.md` section 9, gap 7). Building their contracts through `tools/build_creatures.py` is an owner decision.",
@@ -11325,7 +11737,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 310
+"line": 319
 }
 ],
 "tags": []
@@ -11333,7 +11745,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 314,
+"line": 323,
 "heading": "UU_AGENT (agents.md) \u203a Models and behaviours come from UNITE in PoPunkouterSoftware",
 "kind": "rule",
 "text": "**Legacy brains** already shipped stay runnable and fenced as legacy; their replacements come from UNITE in PoPunkouterSoftware.",
@@ -11345,7 +11757,7 @@
 {
 "repo": "PoSlapUnreal",
 "file": "PoSlapUnreal/AGENTS.md",
-"line": 314
+"line": 323
 }
 ],
 "tags": []

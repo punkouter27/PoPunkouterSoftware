@@ -1,6 +1,6 @@
 {
- "generated": "2026-12-03T07:00:02-05:00",
- "stamp": "20261203_070002",
+ "generated": "2026-12-04T07:00:02-05:00",
+ "stamp": "20261204_070002",
  "root": "C:\\Users\\punko\\Downloads\\_CODEMATT",
  "used_gh": true,
  "repos": {
@@ -20,16 +20,26 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-12-02T19:57:12-05:00",
-    "last_commit_msg": "gitignore all of unreal/StreetballGym (1.1 GB of assets, two files over GitHub's 100 MB limit)",
-    "last_commit_hash": "af614f4",
-    "days_since_commit": 0.5,
-    "commits_7d": 34,
-    "commits_30d": 177,
-    "commits_total": 177,
+    "last_commit_iso": "2026-12-03T23:23:27-05:00",
+    "last_commit_msg": "Add unite.app.json configuration file for project setup",
+    "last_commit_hash": "a2830bd",
+    "days_since_commit": 0.3,
+    "commits_7d": 28,
+    "commits_30d": 179,
+    "commits_total": 179,
     "remote": "https://github.com/punkouter27/PoBasketballUnreal.git",
     "slug": "punkouter27/PoBasketballUnreal",
     "recent_commits": [
+     {
+      "iso": "2026-12-03T23:23:27-05:00",
+      "hash": "a2830bd",
+      "msg": "Add unite.app.json configuration file for project setup"
+     },
+     {
+      "iso": "2026-12-03T15:32:14-05:00",
+      "hash": "f84b4ab",
+      "msg": "AGENTS.md: all training starts and ends in PoPunkouterSoftware (owner rule 2026-12-03)"
+     },
      {
       "iso": "2026-12-02T19:57:12-05:00",
       "hash": "af614f4",
@@ -59,16 +69,6 @@
       "iso": "2026-12-02T11:01:51-05:00",
       "hash": "cd26bfb",
       "msg": "Skip the two torch tests when PyTorch is absent (CI has no torch)"
-     },
-     {
-      "iso": "2026-12-02T10:38:08-05:00",
-      "hash": "e901d11",
-      "msg": "Rename PoBasketball to PoBasketballUnreal"
-     },
-     {
-      "iso": "2026-11-30T19:45:20-05:00",
-      "hash": "048634b",
-      "msg": "Keep UNITE guidance in sync"
      }
     ]
    },
@@ -76,22 +76,7 @@
     "workflows": [
      "deploy.yml"
     ],
-    "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-12-03T00:57:17Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoBasketballUnreal/actions/runs/47007480482",
-     "workflowName": "Test & Deploy",
-     "recent": [
-      "success",
-      "success",
-      "success",
-      "success",
-      "failure"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -1141,9 +1126,9 @@
     }
    ],
    "disk": {
-    "total_bytes": 15061866670,
+    "total_bytes": 15061882624,
     "categories": {
-     "git": 1051169429,
+     "git": 1051184134,
      "python_env": 3733819049,
      "media": 6211622,
      "builds": 14658049,
@@ -1151,7 +1136,7 @@
      "unreal_cache": 8089921034,
      "unreal_saved": 663125799,
      "training_output": 849550620,
-     "source_other": 499391949
+     "source_other": 499393198
     },
     "heavy_dirs": [
      {
@@ -1172,8 +1157,8 @@
       "rel": "PoBasketballUnreal/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 1051169429,
-      "files": 1056
+      "bytes": 1051184134,
+      "files": 1062
      },
      {
       "rel": "PoBasketballUnreal/sim/runs",
@@ -1224,55 +1209,55 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-12-02T14:53:51-05:00",
-    "last_commit_msg": "MuJoCo 4.1.0 on every side: Unity plugin, native libs and trainer",
-    "last_commit_hash": "121c61b",
-    "days_since_commit": 0.7,
-    "commits_7d": 15,
-    "commits_30d": 120,
-    "commits_total": 451,
+    "last_commit_iso": "2026-12-03T10:49:34-05:00",
+    "last_commit_msg": "Melee: AGAIN puts the result away at once",
+    "last_commit_hash": "3cba0af",
+    "days_since_commit": 0.8,
+    "commits_7d": 42,
+    "commits_30d": 149,
+    "commits_total": 485,
     "remote": "https://github.com/punkouter27/PoBox.git",
     "slug": "punkouter27/PoBox",
     "recent_commits": [
      {
-      "iso": "2026-12-02T14:53:51-05:00",
-      "hash": "121c61b",
-      "msg": "MuJoCo 4.1.0 on every side: Unity plugin, native libs and trainer"
+      "iso": "2026-12-03T10:49:34-05:00",
+      "hash": "3cba0af",
+      "msg": "Melee: AGAIN puts the result away at once"
      },
      {
-      "iso": "2026-12-01T12:08:25-05:00",
-      "hash": "fce1651",
-      "msg": "AGENTS: UNITE is for Unreal apps and the robot repo only; this repo uses its own pipeline"
+      "iso": "2026-12-03T10:33:35-05:00",
+      "hash": "6828391",
+      "msg": "All eight on last night's brains: Kim, Nick, Grandma, Zombie, Trump promoted"
      },
      {
-      "iso": "2026-11-30T19:45:25-05:00",
-      "hash": "090e16d",
-      "msg": "Keep UNITE guidance in sync"
+      "iso": "2026-12-03T10:24:52-05:00",
+      "hash": "fd081ac",
+      "msg": "UI review: roster-sized menu grid, closable sheets, clearer cup, HUD fixes"
      },
      {
-      "iso": "2026-11-30T19:29:20-05:00",
-      "hash": "6793787",
-      "msg": "Remove station_train.json: PoStation retired, training is launched from PoPunkouterSoftware"
+      "iso": "2026-12-03T10:24:52-05:00",
+      "hash": "ea53c92",
+      "msg": "Matt's match brain: importer settings for the promoted ONNX"
      },
      {
-      "iso": "2026-11-30T15:00:03-05:00",
-      "hash": "f31f53e",
-      "msg": "AGENTS: owner direction - this repo moves fully onto UNITE over time"
+      "iso": "2026-12-03T09:20:46-05:00",
+      "hash": "0115e2f",
+      "msg": "Promote the 4.1.0 match brains of Matt, Sokol and Grandpa"
      },
      {
-      "iso": "2026-11-30T11:45:49-05:00",
-      "hash": "9c69752",
-      "msg": "docs: add UNITE framework training directive to CLAUDE.md"
+      "iso": "2026-12-03T06:49:05-05:00",
+      "hash": "fba4588",
+      "msg": "Night report 2026-12-03: nine hours on the 4.1.0 match brains"
      },
      {
-      "iso": "2026-11-29T12:48:30-05:00",
-      "hash": "61c2cc0",
-      "msg": "Add UNITE R1 guest loader and tests; AGENTS.md: future RL training must use UNITE"
+      "iso": "2026-12-03T06:16:18-05:00",
+      "hash": "31e1859",
+      "msg": "RL log: n41c_matt ties n41b_matt at 5/7; the earlier run stays the candidate"
      },
      {
-      "iso": "2026-11-27T10:44:43-05:00",
-      "hash": "1805986",
-      "msg": "Add station_train.json configuration for PoBox queue runner"
+      "iso": "2026-12-03T06:02:56-05:00",
+      "hash": "fa68637",
+      "msg": "RL log: n41b_kim fills the night's last 48 minutes"
      }
     ]
    },
@@ -1280,22 +1265,7 @@
     "workflows": [
      "webgl.yml"
     ],
-    "latest_run": {
-     "conclusion": "failure",
-     "createdAt": "2026-12-02T19:54:06Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoBox/actions/runs/46957239193",
-     "workflowName": "Deploy WebGL",
-     "recent": [
-      "failure",
-      "success",
-      "success",
-      "success",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -1436,17 +1406,17 @@
    },
    "onnx": [
     {
-     "rel": "PoBox/Assets/_Project/RL_Models/Matt/match.onnx",
+     "rel": "PoBox/Assets/_Project/RL_Models/Grandma/match.onnx",
      "name": "match.onnx",
      "kb": 1713.7,
-     "mtime": 1795711245,
-     "sha1": "c8f197fa5cf6",
+     "mtime": 1796344967,
+     "sha1": "d8d9418c9d0b",
      "shipped": true,
      "inputs": [
       [
        "obs",
        [
-        "batch",
+        1,
         103
        ]
       ]
@@ -1455,14 +1425,50 @@
       [
        "actions",
        [
-        "batch",
+        1,
         21
        ]
       ],
       [
        "value",
        [
-        "batch",
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 103,
+     "act": 21
+    },
+    {
+     "rel": "PoBox/Assets/_Project/RL_Models/Kim/match.onnx",
+     "name": "match.onnx",
+     "kb": 1713.7,
+     "mtime": 1796344967,
+     "sha1": "169ed82faafe",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        103
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "actions",
+       [
+        1,
+        21
+       ]
+      ],
+      [
+       "value",
+       [
+        1,
         1
        ]
       ]
@@ -1475,44 +1481,8 @@
      "rel": "PoBox/Assets/_Project/RL_Models/Nick/match.onnx",
      "name": "match.onnx",
      "kb": 1713.7,
-     "mtime": 1795616324,
-     "sha1": "ac4b93a58fae",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        103
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "actions",
-       [
-        1,
-        21
-       ]
-      ],
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 103,
-     "act": 21
-    },
-    {
-     "rel": "PoBox/Assets/_Project/RL_Models/Timmy/match.onnx",
-     "name": "match.onnx",
-     "kb": 1713.7,
-     "mtime": 1795616324,
-     "sha1": "c4630787ac37",
+     "mtime": 1796344967,
+     "sha1": "dcbbdb3d4252",
      "shipped": true,
      "inputs": [
       [
@@ -1547,8 +1517,8 @@
      "rel": "PoBox/Assets/_Project/RL_Models/Trump/match.onnx",
      "name": "match.onnx",
      "kb": 1713.7,
-     "mtime": 1795616324,
-     "sha1": "0dfadf1118df",
+     "mtime": 1796344967,
+     "sha1": "e53025f88a41",
      "shipped": true,
      "inputs": [
       [
@@ -1583,8 +1553,116 @@
      "rel": "PoBox/Assets/_Project/RL_Models/Zombie/match.onnx",
      "name": "match.onnx",
      "kb": 1713.7,
-     "mtime": 1795616324,
-     "sha1": "19ebfbb96a08",
+     "mtime": 1796344967,
+     "sha1": "8a54f44b9cae",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        103
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "actions",
+       [
+        1,
+        21
+       ]
+      ],
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 103,
+     "act": 21
+    },
+    {
+     "rel": "PoBox/Assets/_Project/RL_Models/Grandpa/match.onnx",
+     "name": "match.onnx",
+     "kb": 1713.7,
+     "mtime": 1796312394,
+     "sha1": "4a76194f7212",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        103
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "actions",
+       [
+        1,
+        21
+       ]
+      ],
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 103,
+     "act": 21
+    },
+    {
+     "rel": "PoBox/Assets/_Project/RL_Models/Matt/match.onnx",
+     "name": "match.onnx",
+     "kb": 1713.7,
+     "mtime": 1796312394,
+     "sha1": "8d3b6b0da7f4",
+     "shipped": true,
+     "inputs": [
+      [
+       "obs",
+       [
+        1,
+        103
+       ]
+      ]
+     ],
+     "outputs": [
+      [
+       "actions",
+       [
+        1,
+        21
+       ]
+      ],
+      [
+       "value",
+       [
+        1,
+        1
+       ]
+      ]
+     ],
+     "opset": 17,
+     "obs": 103,
+     "act": 21
+    },
+    {
+     "rel": "PoBox/Assets/_Project/RL_Models/Sokol/match.onnx",
+     "name": "match.onnx",
+     "kb": 1713.7,
+     "mtime": 1796312394,
+     "sha1": "1a48ce512a85",
      "shipped": true,
      "inputs": [
       [
@@ -1730,42 +1808,6 @@
      "mtime": 1795616300,
      "sha1": "19ebfbb96a08",
      "shipped": false,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        103
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "actions",
-       [
-        1,
-        21
-       ]
-      ],
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 103,
-     "act": 21
-    },
-    {
-     "rel": "PoBox/Assets/_Project/RL_Models/Grandpa/match.onnx",
-     "name": "match.onnx",
-     "kb": 1713.7,
-     "mtime": 1795448581,
-     "sha1": "4bb29ac18465",
-     "shipped": true,
      "inputs": [
       [
        "obs",
@@ -1976,42 +2018,6 @@
      "act": 21
     },
     {
-     "rel": "PoBox/Assets/_Project/RL_Models/Grandma/match.onnx",
-     "name": "match.onnx",
-     "kb": 1713.7,
-     "mtime": 1795387531,
-     "sha1": "4e908803dcab",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        103
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "actions",
-       [
-        1,
-        21
-       ]
-      ],
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 103,
-     "act": 21
-    },
-    {
      "rel": "PoBox/Assets/_Project/RL_Models/Grandma/policy.onnx",
      "name": "policy.onnx",
      "kb": 1713.7,
@@ -2147,42 +2153,6 @@
        "value",
        [
         "batch",
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 103,
-     "act": 21
-    },
-    {
-     "rel": "PoBox/Assets/_Project/RL_Models/Kim/match.onnx",
-     "name": "match.onnx",
-     "kb": 1713.7,
-     "mtime": 1795387531,
-     "sha1": "5122dd5df38f",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        103
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "actions",
-       [
-        1,
-        21
-       ]
-      ],
-      [
-       "value",
-       [
-        1,
         1
        ]
       ]
@@ -2444,227 +2414,11 @@
      "act": 21
     },
     {
-     "rel": "PoBox/Assets/_Project/RL_Models/Sokol/match.onnx",
-     "name": "match.onnx",
-     "kb": 1713.7,
-     "mtime": 1795387531,
-     "sha1": "3752333ff5f4",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        103
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "actions",
-       [
-        1,
-        21
-       ]
-      ],
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 103,
-     "act": 21
-    },
-    {
      "rel": "PoBox/Assets/_Project/RL_Models/Sokol/policy.onnx",
      "name": "policy.onnx",
      "kb": 1713.7,
      "mtime": 1795387531,
      "sha1": "2c00a19bc1a6",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        103
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "actions",
-       [
-        1,
-        21
-       ]
-      ],
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 103,
-     "act": 21
-    },
-    {
-     "rel": "PoBox/Assets/_Project/RL_Models/Soldat/getup.onnx",
-     "name": "getup.onnx",
-     "kb": 1713.7,
-     "mtime": 1795387531,
-     "sha1": "75a2a1268af5",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        "batch",
-        103
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "actions",
-       [
-        "batch",
-        21
-       ]
-      ],
-      [
-       "value",
-       [
-        "batch",
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 103,
-     "act": 21
-    },
-    {
-     "rel": "PoBox/Assets/_Project/RL_Models/Soldat/match.onnx",
-     "name": "match.onnx",
-     "kb": 1713.7,
-     "mtime": 1795387531,
-     "sha1": "fb9cb1278ee9",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        103
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "actions",
-       [
-        1,
-        21
-       ]
-      ],
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 103,
-     "act": 21
-    },
-    {
-     "rel": "PoBox/Assets/_Project/RL_Models/Soldat/policy.onnx",
-     "name": "policy.onnx",
-     "kb": 1713.7,
-     "mtime": 1795387531,
-     "sha1": "51c9ac75b85c",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        1,
-        103
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "actions",
-       [
-        1,
-        21
-       ]
-      ],
-      [
-       "value",
-       [
-        1,
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 103,
-     "act": 21
-    },
-    {
-     "rel": "PoBox/Assets/_Project/RL_Models/Timmy/getup.onnx",
-     "name": "getup.onnx",
-     "kb": 1713.7,
-     "mtime": 1795387531,
-     "sha1": "5c18e77a3398",
-     "shipped": true,
-     "inputs": [
-      [
-       "obs",
-       [
-        "batch",
-        103
-       ]
-      ]
-     ],
-     "outputs": [
-      [
-       "actions",
-       [
-        "batch",
-        21
-       ]
-      ],
-      [
-       "value",
-       [
-        "batch",
-        1
-       ]
-      ]
-     ],
-     "opset": 17,
-     "obs": 103,
-     "act": 21
-    },
-    {
-     "rel": "PoBox/Assets/_Project/RL_Models/Timmy/policy.onnx",
-     "name": "policy.onnx",
-     "kb": 1713.7,
-     "mtime": 1795387531,
-     "sha1": "4b1a7f78a23c",
      "shipped": true,
      "inputs": [
       [
@@ -4763,15 +4517,15 @@
     }
    ],
    "disk": {
-    "total_bytes": 13097814692,
+    "total_bytes": 13044470961,
     "categories": {
-     "git": 1496914225,
+     "git": 1509919732,
      "python_env": 3741991290,
      "builds": 258714768,
      "unity_cache": 5315081424,
      "media": 25215822,
      "training_output": 1227876193,
-     "source_other": 1032020970
+     "source_other": 965671732
     },
     "heavy_dirs": [
      {
@@ -4792,8 +4546,8 @@
       "rel": "PoBox/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 1496914225,
-      "files": 248
+      "bytes": 1509919732,
+      "files": 81
      },
      {
       "rel": "PoBox/training/checkpoints",
@@ -4844,16 +4598,26 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-12-03T00:32:54-05:00",
-    "last_commit_msg": "Update documentation to reflect the retirement of the PoBoxUnreal task trainer and the transition to unite_train.py for training new brains",
-    "last_commit_hash": "4e810c3",
+    "last_commit_iso": "2026-12-03T23:23:13-05:00",
+    "last_commit_msg": "Refactor hash extraction in FBoxLock::Load and contract_errors for improved clarity; add unite.app.json configuration file",
+    "last_commit_hash": "082fecb",
     "days_since_commit": 0.3,
-    "commits_7d": 19,
-    "commits_30d": 19,
-    "commits_total": 19,
+    "commits_7d": 21,
+    "commits_30d": 21,
+    "commits_total": 21,
     "remote": "https://github.com/punkouter27/PoBoxUnreal.git",
     "slug": "punkouter27/PoBoxUnreal",
     "recent_commits": [
+     {
+      "iso": "2026-12-03T23:23:13-05:00",
+      "hash": "082fecb",
+      "msg": "Refactor hash extraction in FBoxLock::Load and contract_errors for improved clarity; add unite.app.json configuration file"
+     },
+     {
+      "iso": "2026-12-03T15:32:21-05:00",
+      "hash": "413af6c",
+      "msg": "AGENTS.md: all training starts and ends in PoPunkouterSoftware (owner rule 2026-12-03)"
+     },
      {
       "iso": "2026-12-03T00:32:54-05:00",
       "hash": "4e810c3",
@@ -4883,16 +4647,6 @@
       "iso": "2026-12-01T13:18:18-05:00",
       "hash": "35f2a0e",
       "msg": "Clear remaining training material: checkpoints, run leftovers and training-only scenes/reports moved to PoPunkouterSoftware docs/unite/tasks"
-     },
-     {
-      "iso": "2026-12-01T13:08:03-05:00",
-      "hash": "59367c6",
-      "msg": "..."
-     },
-     {
-      "iso": "2026-12-01T13:08:00-05:00",
-      "hash": "d2f5768",
-      "msg": "..."
      }
     ]
    },
@@ -4900,22 +4654,7 @@
     "workflows": [
      "deploy.yml"
     ],
-    "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-12-03T05:33:09Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoBoxUnreal/actions/runs/47043408128",
-     "workflowName": "Checks",
-     "recent": [
-      "success",
-      "success",
-      "cancelled",
-      "failure",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -5001,16 +4740,16 @@
     ]
    },
    "disk": {
-    "total_bytes": 6867921149,
+    "total_bytes": 6867943538,
     "categories": {
-     "git": 870543899,
+     "git": 870564883,
      "unreal_binaries": 134062589,
      "unreal_cache": 2817411779,
      "unreal_saved": 200782663,
      "media": 13386649,
      "builds": 274150004,
      "training_output": 3228561,
-     "source_other": 2554355005
+     "source_other": 2554356410
     },
     "heavy_dirs": [
      {
@@ -5024,8 +4763,8 @@
       "rel": "PoBoxUnreal/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 320378919,
-      "files": 1383
+      "bytes": 320399903,
+      "files": 1394
      },
      {
       "rel": "PoBoxUnreal/Plugins/UnrealRoboticsLab/.git",
@@ -5088,149 +4827,6 @@
     "complete": true
    }
   },
-  "PoDrunk": {
-   "name": "PoDrunk",
-   "kind": "dotnet",
-   "unity_version": "",
-   "uproject": "",
-   "has_csproj": true,
-   "has_sln": true,
-   "is_rl": false,
-   "rl_stack": "",
-   "git": {
-    "is_git": true,
-    "branch": "master",
-    "dirty_count": 0,
-    "dirty_files": [],
-    "ahead": 0,
-    "behind": 0,
-    "last_commit_iso": "2026-12-01T18:21:27-05:00",
-    "last_commit_msg": "feat: Implement ResultCard control for displaying test results with dynamic content",
-    "last_commit_hash": "d3706bf",
-    "days_since_commit": 1.5,
-    "commits_7d": 16,
-    "commits_30d": 16,
-    "commits_total": 16,
-    "remote": "https://github.com/punkouter27/PoDrunk.git",
-    "slug": "punkouter27/PoDrunk",
-    "recent_commits": [
-     {
-      "iso": "2026-12-01T18:21:27-05:00",
-      "hash": "d3706bf",
-      "msg": "feat: Implement ResultCard control for displaying test results with dynamic content"
-     },
-     {
-      "iso": "2026-12-01T17:41:16-05:00",
-      "hash": "60f298a",
-      "msg": "Add HelpPage and integrate help functionality into the app"
-     },
-     {
-      "iso": "2026-12-01T17:30:32-05:00",
-      "hash": "f4d4061",
-      "msg": "..."
-     },
-     {
-      "iso": "2026-12-01T12:08:30-05:00",
-      "hash": "9a8b4de",
-      "msg": "AGENTS: UNITE is for Unreal apps and the robot repo only; this repo uses its own pipeline"
-     },
-     {
-      "iso": "2026-11-30T23:02:19-05:00",
-      "hash": "be6fb72",
-      "msg": ".."
-     },
-     {
-      "iso": "2026-11-30T23:02:15-05:00",
-      "hash": "fb1f948",
-      "msg": "..."
-     },
-     {
-      "iso": "2026-11-30T22:17:51-05:00",
-      "hash": "f281f65",
-      "msg": "..."
-     },
-     {
-      "iso": "2026-11-30T22:17:04-05:00",
-      "hash": "09d14d5",
-      "msg": "..."
-     }
-    ]
-   },
-   "ci": {
-    "workflows": [
-     "deploy.yml"
-    ],
-    "latest_run": null
-   },
-   "docs": {
-    "files": {
-     "README.md": true,
-     "CLAUDE.md": false,
-     "AGENTS.md": true,
-     "tasks.md": false
-    },
-    "tests": [
-     "tests",
-     "tests/PoDrunk.Tests/PoDrunk.Tests.csproj"
-    ],
-    "live_url": "https://app-podrunk2.azurewebsites.net",
-    "benchmark_ps1": false,
-    "benchmark_history": false
-   },
-   "media": {
-    "count": 0,
-    "gif_count": 0,
-    "newest": [],
-    "showcase": []
-   },
-   "disk": {
-    "total_bytes": 2567250150,
-    "categories": {
-     "git": 1921471,
-     "dotnet_build": 1872171364,
-     "source_other": 693157315
-    },
-    "heavy_dirs": [
-     {
-      "rel": "PoDrunk/src/PoDrunk.Mobile/obj",
-      "category": "dotnet_build",
-      "safety": "regenerable",
-      "bytes": 914944242,
-      "files": 11573
-     },
-     {
-      "rel": "PoDrunk/tests/PoDrunk.Tests/bin",
-      "category": "dotnet_build",
-      "safety": "regenerable",
-      "bytes": 714033023,
-      "files": 1004
-     },
-     {
-      "rel": "PoDrunk/src/PoDrunk.Mobile/bin",
-      "category": "dotnet_build",
-      "safety": "regenerable",
-      "bytes": 159605181,
-      "files": 18
-     },
-     {
-      "rel": "PoDrunk/src/PoDrunk.Api/bin",
-      "category": "dotnet_build",
-      "safety": "regenerable",
-      "bytes": 45593198,
-      "files": 170
-     },
-     {
-      "rel": "PoDrunk/src/PoDrunk.Trainer/bin",
-      "category": "dotnet_build",
-      "safety": "regenerable",
-      "bytes": 32504316,
-      "files": 106
-     }
-    ],
-    "scan_errors": 0,
-    "complete": true
-   }
-  },
   "PoFightJudge": {
    "name": "PoFightJudge",
    "kind": "blazor",
@@ -5250,7 +4846,7 @@
     "last_commit_iso": "2026-12-01T12:08:34-05:00",
     "last_commit_msg": "AGENTS: UNITE is for Unreal apps and the robot repo only; this repo uses its own pipeline",
     "last_commit_hash": "6bf1716",
-    "days_since_commit": 1.8,
+    "days_since_commit": 2.8,
     "commits_7d": 4,
     "commits_30d": 43,
     "commits_total": 353,
@@ -5303,22 +4899,7 @@
     "workflows": [
      "deploy.yml"
     ],
-    "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-11-25T00:52:01Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoFightJudge/actions/runs/45521401031",
-     "workflowName": "Build & Deploy",
-     "recent": [
-      "success",
-      "success",
-      "success",
-      "success",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -5507,8 +5088,8 @@
     "last_commit_iso": "2026-12-02T19:39:31-05:00",
     "last_commit_msg": "Merge origin/master; r1_guest reads UNITE's morphology_desc (interface baa53c0e)",
     "last_commit_hash": "b1d109d",
-    "days_since_commit": 0.5,
-    "commits_7d": 18,
+    "days_since_commit": 1.5,
+    "commits_7d": 10,
     "commits_30d": 61,
     "commits_total": 173,
     "remote": "https://github.com/punkouter27/PoFootball.git",
@@ -5560,22 +5141,7 @@
     "workflows": [
      "webgl.yml"
     ],
-    "latest_run": {
-     "conclusion": "failure",
-     "createdAt": "2026-12-03T00:39:38Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoFootball/actions/runs/47005092144",
-     "workflowName": "Deploy WebGL",
-     "recent": [
-      "failure",
-      "failure",
-      "failure",
-      "failure",
-      "failure"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -13387,9 +12953,9 @@
    ],
    "mjcf": [],
    "disk": {
-    "total_bytes": 12010132823,
+    "total_bytes": 12010132824,
     "categories": {
-     "git": 472565110,
+     "git": 472565111,
      "python_env": 4819808256,
      "builds": 208553828,
      "unity_cache": 5333484842,
@@ -13423,7 +12989,7 @@
       "rel": "PoFootball/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 472565110,
+      "bytes": 472565111,
       "files": 785
      },
      {
@@ -13452,6 +13018,370 @@
     "complete": true
    }
   },
+  "PoHillKing": {
+   "name": "PoHillKing",
+   "kind": "unity",
+   "unity_version": "6000.6.9f1",
+   "uproject": "",
+   "has_csproj": true,
+   "has_sln": true,
+   "is_rl": false,
+   "rl_stack": "",
+   "git": {
+    "is_git": true,
+    "branch": "master",
+    "dirty_count": 0,
+    "dirty_files": [],
+    "ahead": 0,
+    "behind": 0,
+    "last_commit_iso": "2026-12-02T10:19:52-05:00",
+    "last_commit_msg": "Update project settings and add new statistics files for training results",
+    "last_commit_hash": "9f5ad657",
+    "days_since_commit": 1.9,
+    "commits_7d": 44,
+    "commits_30d": 111,
+    "commits_total": 205,
+    "remote": "https://github.com/punkouter27/PoHillKing.git",
+    "slug": "punkouter27/PoHillKing",
+    "recent_commits": [
+     {
+      "iso": "2026-12-02T10:19:52-05:00",
+      "hash": "9f5ad657",
+      "msg": "Update project settings and add new statistics files for training results"
+     },
+     {
+      "iso": "2026-12-02T00:14:28-05:00",
+      "hash": "3206245c",
+      "msg": "Kim's Unity gates on MuJoCo 4.1, Trump's game-rule reference; gates_mj41.sh and the 9 h finish_queue.sh"
+     },
+     {
+      "iso": "2026-12-01T23:14:47-05:00",
+      "hash": "a5505ee2",
+      "msg": "Audit fixes: drop 17 unwired modules, quarantine Matt's failed fighter, mirror-duel floor 0.15"
+     },
+     {
+      "iso": "2026-12-01T18:25:20-05:00",
+      "hash": "70455311",
+      "msg": "Log: 4.1 references for all three fighters, audio crackle fix, one-page menu"
+     },
+     {
+      "iso": "2026-12-01T18:19:45-05:00",
+      "hash": "e8b177cc",
+      "msg": "Add review 261201b: Update game mechanics, telemetry, and reporting features"
+     },
+     {
+      "iso": "2026-12-01T17:12:15-05:00",
+      "hash": "27f65df4",
+      "msg": "Matt's get-up brain (99 % up in 5 s); Kim's CPU references on MuJoCo 4.1; matt_bull.sh: Matt's fighter on Trump's heavy-body rung"
+     },
+     {
+      "iso": "2026-12-01T16:29:59-05:00",
+      "hash": "8927fcc2",
+      "msg": "WebGL player builds on MuJoCo 4.1 (0 errors); refs_mj41.sh rewrites the CPU gate references on 4.1; Matt fighter ONNX metas"
+     },
+     {
+      "iso": "2026-12-01T16:13:48-05:00",
+      "hash": "852a04fe",
+      "msg": "MuJoCo 4.1.0 for Android arm64 (NDK r27c, API 28); AGENTS.md: 4.1 on every side, deviation closed; port notes"
+     }
+    ]
+   },
+   "ci": {
+    "workflows": [
+     "webgl.yml"
+    ],
+    "latest_run": null
+   },
+   "docs": {
+    "files": {
+     "README.md": true,
+     "CLAUDE.md": true,
+     "AGENTS.md": true,
+     "tasks.md": false
+    },
+    "tests": [
+     "Training/tests",
+     "Assets/_Project/Core/Tests"
+    ],
+    "live_url": "https://white-bush-08dbace0f.4.azurestaticapps.net",
+    "benchmark_ps1": false,
+    "benchmark_history": true
+   },
+   "media": {
+    "count": 408,
+    "gif_count": 4,
+    "newest": [
+     {
+      "rel": "PoHillKing/SCREENSHOTS/review-261201b/b03_play_after_move.png",
+      "ext": ".png",
+      "kb": 678.9,
+      "mtime": 1796167819
+     }
+    ],
+    "showcase": [
+     {
+      "rel": "PoHillKing/SCREENSHOTS/review-261201b/gif1.gif",
+      "ext": ".gif",
+      "kb": 3544.7,
+      "mtime": 1796167819,
+      "pushed": true,
+      "lfs": false,
+      "thumb": "4c57d5e6cee95d12-t.webp",
+      "hero": "4c57d5e6cee95d12-h.webp"
+     },
+     {
+      "rel": "PoHillKing/SCREENSHOTS/review-261201b/gif2.gif",
+      "ext": ".gif",
+      "kb": 3445.5,
+      "mtime": 1796167819,
+      "pushed": true,
+      "lfs": false,
+      "thumb": "77714a439dfb5ab5-t.webp"
+     },
+     {
+      "rel": "PoHillKing/SCREENSHOTS/review-261201/gif1.gif",
+      "ext": ".gif",
+      "kb": 3357.0,
+      "mtime": 1796144532,
+      "pushed": true,
+      "lfs": false,
+      "thumb": "13bc0c3a4e9a019b-t.webp"
+     },
+     {
+      "rel": "PoHillKing/SCREENSHOTS/review-261201/gif2.gif",
+      "ext": ".gif",
+      "kb": 3341.3,
+      "mtime": 1796144532,
+      "pushed": true,
+      "lfs": false,
+      "thumb": "09e77596c0a79001-t.webp"
+     },
+     {
+      "rel": "PoHillKing/SCREENSHOTS/review-261201b/b03_play_after_move.png",
+      "ext": ".png",
+      "kb": 678.9,
+      "mtime": 1796167819,
+      "pushed": true,
+      "lfs": false,
+      "thumb": "63a784fe8753eb64-t.webp"
+     },
+     {
+      "rel": "PoHillKing/SCREENSHOTS/review-261201b/raw/01_menu_roster.png",
+      "ext": ".png",
+      "kb": 436.9,
+      "mtime": 1796167819,
+      "pushed": true,
+      "lfs": false,
+      "thumb": "5e12bc204bb97e4f-t.webp"
+     },
+     {
+      "rel": "PoHillKing/SCREENSHOTS/review-261201b/raw/02_intro_tape.png",
+      "ext": ".png",
+      "kb": 610.6,
+      "mtime": 1796167819,
+      "pushed": true,
+      "lfs": false,
+      "thumb": "f8c1886b0b71470d-t.webp"
+     },
+     {
+      "rel": "PoHillKing/SCREENSHOTS/review-261201b/raw/03_combat_rl_overlay.png",
+      "ext": ".png",
+      "kb": 606.0,
+      "mtime": 1796167819,
+      "pushed": true,
+      "lfs": false,
+      "thumb": "322451d5fbf0afc8-t.webp"
+     },
+     {
+      "rel": "PoHillKing/SCREENSHOTS/review-261201b/raw/04_shoves_action.png",
+      "ext": ".png",
+      "kb": 580.8,
+      "mtime": 1796167819,
+      "pushed": true,
+      "lfs": false,
+      "thumb": "042d3654060fb6b6-t.webp"
+     },
+     {
+      "rel": "PoHillKing/SCREENSHOTS/review-261201b/raw/05_editor_playmode_unbroken.png",
+      "ext": ".png",
+      "kb": 945.9,
+      "mtime": 1796167819,
+      "pushed": true,
+      "lfs": false,
+      "thumb": "ad62045e8d90616f-t.webp"
+     }
+    ]
+   },
+   "disk": {
+    "total_bytes": 11913183137,
+    "categories": {
+     "git": 865207302,
+     "builds": 223401906,
+     "unity_cache": 4431523660,
+     "media": 282975954,
+     "python_env": 5198153260,
+     "training_output": 155752012,
+     "source_other": 756169043
+    },
+    "heavy_dirs": [
+     {
+      "rel": "PoHillKing/training/.venv",
+      "category": "python_env",
+      "safety": "recreate",
+      "bytes": 5198153260,
+      "files": 25478
+     },
+     {
+      "rel": "PoHillKing/Library",
+      "category": "unity_cache",
+      "safety": "slow_rebuild",
+      "bytes": 4430486048,
+      "files": 37244
+     },
+     {
+      "rel": "PoHillKing/.git",
+      "category": "git",
+      "safety": "never",
+      "bytes": 865207302,
+      "files": 298
+     },
+     {
+      "rel": "PoHillKing/SCREENSHOTS",
+      "category": "media",
+      "safety": "review",
+      "bytes": 282975954,
+      "files": 460
+     },
+     {
+      "rel": "PoHillKing/Builds",
+      "category": "builds",
+      "safety": "review",
+      "bytes": 223401906,
+      "files": 10
+     },
+     {
+      "rel": "PoHillKing/training/runs",
+      "category": "training_output",
+      "safety": "review",
+      "bytes": 155752012,
+      "files": 92
+     }
+    ],
+    "scan_errors": 0,
+    "complete": true
+   }
+  },
+  "PoHillKingUnreal": {
+   "name": "PoHillKingUnreal",
+   "kind": "unreal",
+   "unity_version": "",
+   "uproject": "PoHillKingUnreal/PoHillKingUnreal.uproject",
+   "has_csproj": false,
+   "has_sln": false,
+   "is_rl": false,
+   "rl_stack": "",
+   "git": {
+    "is_git": true,
+    "branch": "master",
+    "dirty_count": 0,
+    "dirty_files": [],
+    "ahead": 0,
+    "behind": 0,
+    "last_commit_iso": "2026-12-03T23:23:05-05:00",
+    "last_commit_msg": "Refactor FHillLock loading logic to handle contract version and hash extraction more robustly; add entry_hashes handling in contract_errors function; introduce unite.app.json configuration file.",
+    "last_commit_hash": "d01ebd4",
+    "days_since_commit": 0.3,
+    "commits_7d": 8,
+    "commits_30d": 8,
+    "commits_total": 8,
+    "remote": "https://github.com/punkouter27/PoHillKingUnreal.git",
+    "slug": "punkouter27/PoHillKingUnreal",
+    "recent_commits": [
+     {
+      "iso": "2026-12-03T23:23:05-05:00",
+      "hash": "d01ebd4",
+      "msg": "Refactor FHillLock loading logic to handle contract version and hash extraction more robustly; add entry_hashes handling in contract_errors function; introduce unite.app.json configuration file."
+     },
+     {
+      "iso": "2026-12-03T18:26:59-05:00",
+      "hash": "1697330",
+      "msg": "AGENTS.md: all training starts and ends in PoPunkouterSoftware (owner rule 2026-12-03)"
+     },
+     {
+      "iso": "2026-12-03T11:12:47-05:00",
+      "hash": "4cafed1",
+      "msg": "Add frozen Unity PoHillKing snapshot under reference/ (rules, game code, arena art, camera scene, screenshots)"
+     },
+     {
+      "iso": "2026-12-02T20:00:22-05:00",
+      "hash": "e779d47",
+      "msg": "Draft Amendment 01: one end-to-end hill brain (awaiting owner approval)"
+     },
+     {
+      "iso": "2026-12-02T19:52:31-05:00",
+      "hash": "0f9ce8b",
+      "msg": "Re-pin to GitHub's UNITE v3 R1 interface baa53c0e (morphology_desc); drop the 7473551f brain"
+     },
+     {
+      "iso": "2026-12-02T19:09:26-05:00",
+      "hash": "bb8bc16",
+      "msg": "S1: pure sim, scripted command sequence instead of WASD (owner decision)"
+     },
+     {
+      "iso": "2026-12-02T19:06:17-05:00",
+      "hash": "ae635ed",
+      "msg": "Test brain: r1_walk_v1_it3300 replaces r1_walk_hill_dev1"
+     },
+     {
+      "iso": "2026-12-02T14:57:46-05:00",
+      "hash": "70d92f2",
+      "msg": "PoHillKingUnreal S0 + S1 brain path: UNITE v3 pin, URLab on MuJoCo 4.1.0, summit world, Hill.* tests, dev walk brain"
+     }
+    ]
+   },
+   "ci": {
+    "workflows": [],
+    "latest_run": null
+   },
+   "docs": {
+    "files": {
+     "README.md": true,
+     "CLAUDE.md": true,
+     "AGENTS.md": true,
+     "tasks.md": false
+    },
+    "tests": [
+     "tests"
+    ],
+    "live_url": "",
+    "benchmark_ps1": false,
+    "benchmark_history": false
+   },
+   "media": {
+    "count": 0,
+    "gif_count": 0,
+    "newest": [],
+    "showcase": []
+   },
+   "disk": {
+    "total_bytes": 517617433,
+    "categories": {
+     "git": 255423995,
+     "source_other": 262193438
+    },
+    "heavy_dirs": [
+     {
+      "rel": "PoHillKingUnreal/.git",
+      "category": "git",
+      "safety": "never",
+      "bytes": 255423995,
+      "files": 120
+     }
+    ],
+    "scan_errors": 0,
+    "complete": true
+   }
+  },
   "PoLocalCompare": {
    "name": "PoLocalCompare",
    "kind": "blazor",
@@ -13471,7 +13401,7 @@
     "last_commit_iso": "2026-12-01T12:08:39-05:00",
     "last_commit_msg": "AGENTS: UNITE is for Unreal apps and the robot repo only; this repo uses its own pipeline",
     "last_commit_hash": "438344b",
-    "days_since_commit": 1.8,
+    "days_since_commit": 2.8,
     "commits_7d": 5,
     "commits_30d": 46,
     "commits_total": 222,
@@ -13524,22 +13454,7 @@
     "workflows": [
      "deploy.yml"
     ],
-    "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-11-30T23:29:41Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoLocalCompare/actions/runs/46537092550",
-     "workflowName": "Build & Deploy",
-     "recent": [
-      "success",
-      "success",
-      "success",
-      "success",
-      "failure"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -13727,9 +13642,9 @@
     "last_commit_iso": "2026-12-02T21:30:12-05:00",
     "last_commit_msg": "Refactor PoCapitolPage: Remove House map functionality and related code",
     "last_commit_hash": "80898acc",
-    "days_since_commit": 0.4,
+    "days_since_commit": 1.4,
     "commits_7d": 96,
-    "commits_30d": 403,
+    "commits_30d": 401,
     "commits_total": 988,
     "remote": "https://github.com/punkouter27/PoMiniGames.git",
     "slug": "punkouter27/PoMiniGames",
@@ -13780,22 +13695,7 @@
     "workflows": [
      "deploy.yml"
     ],
-    "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-12-03T02:30:27Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoMiniGames/actions/runs/47020246133",
-     "workflowName": "Build & Deploy",
-     "recent": [
-      "success",
-      "success",
-      "success",
-      "success",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -13917,16 +13817,31 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-12-01T12:08:49-05:00",
-    "last_commit_msg": "AGENTS: UNITE is for Unreal apps and the robot repo only; this repo uses its own pipeline",
-    "last_commit_hash": "7711530",
-    "days_since_commit": 1.8,
-    "commits_7d": 5,
-    "commits_30d": 48,
-    "commits_total": 233,
+    "last_commit_iso": "2026-12-03T22:31:27-05:00",
+    "last_commit_msg": "fix: add AriaLabel attributes to progress bars for improved accessibility",
+    "last_commit_hash": "106f3ea",
+    "days_since_commit": 0.4,
+    "commits_7d": 8,
+    "commits_30d": 51,
+    "commits_total": 236,
     "remote": "https://github.com/punkouter27/PoMode.git",
     "slug": "punkouter27/PoMode",
     "recent_commits": [
+     {
+      "iso": "2026-12-03T22:31:27-05:00",
+      "hash": "106f3ea",
+      "msg": "fix: add AriaLabel attributes to progress bars for improved accessibility"
+     },
+     {
+      "iso": "2026-12-03T22:16:52-05:00",
+      "hash": "c769e74",
+      "msg": "fix(Song.razor): handle transient server errors and improve user feedback"
+     },
+     {
+      "iso": "2026-12-03T22:11:08-05:00",
+      "hash": "66dd8a7",
+      "msg": "Refactor and clean up codebase"
+     },
      {
       "iso": "2026-12-01T12:08:49-05:00",
       "hash": "7711530",
@@ -13951,21 +13866,6 @@
       "iso": "2026-11-27T11:09:38-05:00",
       "hash": "e173b6e",
       "msg": "Add missing workload pack configuration for .NET Runtime MonoTargets"
-     },
-     {
-      "iso": "2026-11-25T16:31:29-05:00",
-      "hash": "ce51f69",
-      "msg": "..."
-     },
-     {
-      "iso": "2026-11-24T08:41:21-05:00",
-      "hash": "af5ec2a",
-      "msg": "Browser separation failure fails the job with a clear reason, not mock stems"
-     },
-     {
-      "iso": "2026-11-23T18:05:18-05:00",
-      "hash": "4a817cd",
-      "msg": "diag report cached a minute and shared with /health, stamp is a footer, axe clean on every route"
      }
     ]
    },
@@ -13973,22 +13873,7 @@
     "workflows": [
      "deploy.yml"
     ],
-    "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-11-27T16:09:47Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoMode/actions/runs/46031219553",
-     "workflowName": "Build & Deploy",
-     "recent": [
-      "success",
-      "success",
-      "success",
-      "success",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -14067,12 +13952,12 @@
     ]
    },
    "disk": {
-    "total_bytes": 8509249570,
+    "total_bytes": 8509328274,
     "categories": {
-     "git": 8619258,
+     "git": 9060455,
      "media": 73686608,
-     "dotnet_build": 7411782923,
-     "source_other": 1015160781
+     "dotnet_build": 7411722111,
+     "source_other": 1014859100
     },
     "heavy_dirs": [
      {
@@ -14114,7 +13999,7 @@
       "rel": "PoMode/src/PoMode.Mobile/obj",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 747517138,
+      "bytes": 747516630,
       "files": 10273
      },
      {
@@ -14135,7 +14020,7 @@
       "rel": "PoMode/src/PoMode.Client/obj",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 130358275,
+      "bytes": 130358042,
       "files": 1434
      },
      {
@@ -14169,8 +14054,8 @@
     "last_commit_iso": "2026-11-30T23:05:18-05:00",
     "last_commit_msg": "...",
     "last_commit_hash": "76a0662",
-    "days_since_commit": 2.3,
-    "commits_7d": 9,
+    "days_since_commit": 3.3,
+    "commits_7d": 5,
     "commits_30d": 67,
     "commits_total": 240,
     "remote": "https://github.com/punkouter27/PoOlympic.git",
@@ -14222,22 +14107,7 @@
     "workflows": [
      "webgl.yml"
     ],
-    "latest_run": {
-     "conclusion": "failure",
-     "createdAt": "2026-12-01T04:05:33Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoOlympic/actions/runs/46573232593",
-     "workflowName": "Deploy WebGL",
-     "recent": [
-      "failure",
-      "success",
-      "success",
-      "success",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -17924,62 +17794,59 @@
    "git": {
     "is_git": true,
     "branch": "master",
-    "dirty_count": 2,
-    "dirty_files": [
-     "?? SCREENSHOTS/261203-unite-finished-behaviours.html",
-     "?? SCREENSHOTS/261203-unite-finished-behaviours.png"
-    ],
+    "dirty_count": 0,
+    "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-12-03T00:33:13-05:00",
-    "last_commit_msg": "Refactor global training steps and UI components for improved clarity and functionality",
-    "last_commit_hash": "571fca0",
+    "last_commit_iso": "2026-12-04T00:06:26-05:00",
+    "last_commit_msg": "Update Integration test assertions for 6 export targets and seed Creature field",
+    "last_commit_hash": "d948020",
     "days_since_commit": 0.3,
-    "commits_7d": 201,
-    "commits_30d": 283,
-    "commits_total": 583,
+    "commits_7d": 229,
+    "commits_30d": 293,
+    "commits_total": 611,
     "remote": "https://github.com/punkouter27/PoPunkouterSoftware.git",
     "slug": "punkouter27/PoPunkouterSoftware",
     "recent_commits": [
      {
-      "iso": "2026-12-03T00:33:13-05:00",
-      "hash": "571fca0",
-      "msg": "Refactor global training steps and UI components for improved clarity and functionality"
+      "iso": "2026-12-04T00:06:26-05:00",
+      "hash": "d948020",
+      "msg": "Update Integration test assertions for 6 export targets and seed Creature field"
      },
      {
-      "iso": "2026-12-02T23:43:51-05:00",
-      "hash": "e0024fe",
-      "msg": "UNITE live viewer: bumpy ground is the trainer's rocky heightfield"
+      "iso": "2026-12-03T23:54:54-05:00",
+      "hash": "3ebce7c",
+      "msg": "Fix upload icon font subset, CI formatting/ruff, wire custom model E2E into deploy.yml, and add showcase"
      },
      {
-      "iso": "2026-12-02T23:37:31-05:00",
-      "hash": "a4b4929",
-      "msg": "UNITE: Google Cloud default, laptop GPU, no Colab, Step 3 lock, clearer status grid"
+      "iso": "2026-12-03T23:22:11-05:00",
+      "hash": "4b1313a",
+      "msg": "Enhance UNITE training and model import functionality"
      },
      {
-      "iso": "2026-12-02T23:03:46-05:00",
-      "hash": "fb60371",
-      "msg": "UNITE: grandma model, quick training, simpler behaviour/3D UI, U6 follows envelope"
+      "iso": "2026-12-03T22:44:14-05:00",
+      "hash": "b88550f",
+      "msg": "Implement AI-generated skill plugin validation and generation"
      },
      {
-      "iso": "2026-12-02T19:57:40-05:00",
-      "hash": "87ea985",
-      "msg": "r1_walk: keep run r1_walk_v1 (interface 7473551f, 9/10 corners) as evidence and fine-tune parent for the baa53c0e retrain"
+      "iso": "2026-12-03T22:44:04-05:00",
+      "hash": "362fb55",
+      "msg": "feat(unite): add README and catalog for UNITE tasks and skills"
      },
      {
-      "iso": "2026-12-02T19:54:33-05:00",
-      "hash": "9ef3266",
-      "msg": "Add rocky terrain support to UNITE environment and tools"
+      "iso": "2026-12-03T22:19:06-05:00",
+      "hash": "837b4d5",
+      "msg": "Add UNITE task documentation, catalog, and behavior request tools"
      },
      {
-      "iso": "2026-12-02T19:38:26-05:00",
-      "hash": "d7bc0c7",
-      "msg": "Merge origin/master: GitHub's UNITE v3 (morphology_desc, interface baa53c0e) wins on overlap"
+      "iso": "2026-12-03T21:26:21-05:00",
+      "hash": "9914b94",
+      "msg": "style: wrap long lines in unite_cloud_table.py for ruff"
      },
      {
-      "iso": "2026-12-02T19:32:28-05:00",
-      "hash": "42524a3",
-      "msg": "UNITE: textured turntables, rigged-only uploads, UE5 Mannequin default"
+      "iso": "2026-12-03T21:23:08-05:00",
+      "hash": "af28106",
+      "msg": "style: apply dotnet format to TrainingRunRegistry and TrainingServicesTests"
      }
     ]
    },
@@ -17987,22 +17854,7 @@
     "workflows": [
      "deploy.yml"
     ],
-    "latest_run": {
-     "conclusion": "failure",
-     "createdAt": "2026-12-03T05:33:24Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoPunkouterSoftware/actions/runs/47043440137",
-     "workflowName": "Build & Deploy",
-     "recent": [
-      "failure",
-      "failure",
-      "failure",
-      "failure",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -18019,14 +17871,14 @@
     "benchmark_history": false
    },
    "media": {
-    "count": 8,
+    "count": 11,
     "gif_count": 1,
     "newest": [
      {
-      "rel": "PoPunkouterSoftware/SCREENSHOTS/261203-unite-finished-behaviours.png",
+      "rel": "PoPunkouterSoftware/SCREENSHOTS/261204-unite-step2-compatible-behaviours.png",
       "ext": ".png",
-      "kb": 292.1,
-      "mtime": 1796276185
+      "kb": 235.4,
+      "mtime": 1796354179
      }
     ],
     "showcase": [
@@ -18040,12 +17892,41 @@
       "thumb": "eb02510556cdb334-t.webp"
      },
      {
+      "rel": "PoPunkouterSoftware/SCREENSHOTS/261204-unite-step2-compatible-behaviours.png",
+      "ext": ".png",
+      "kb": 235.4,
+      "mtime": 1796354179,
+      "pushed": true,
+      "lfs": false,
+      "thumb": "99ad37bf31320988-t.webp",
+      "hero": "99ad37bf31320988-h.webp"
+     },
+     {
       "rel": "PoPunkouterSoftware/SCREENSHOTS/261203-unite-finished-behaviours.png",
       "ext": ".png",
       "kb": 292.1,
-      "mtime": 1796276185,
-      "pushed": false,
-      "lfs": false
+      "mtime": 1796312385,
+      "pushed": true,
+      "lfs": false,
+      "thumb": "eb8205c7a12dc6bd-t.webp"
+     },
+     {
+      "rel": "PoPunkouterSoftware/SCREENSHOTS/261203-unite-step5-one-page.png",
+      "ext": ".png",
+      "kb": 286.6,
+      "mtime": 1796312385,
+      "pushed": true,
+      "lfs": false,
+      "thumb": "4298a226abae79bf-t.webp"
+     },
+     {
+      "rel": "PoPunkouterSoftware/SCREENSHOTS/261203-worm-skin-head-fix.png",
+      "ext": ".png",
+      "kb": 296.5,
+      "mtime": 1796312385,
+      "pushed": true,
+      "lfs": false,
+      "thumb": "e35dd1407779be83-t.webp"
      },
      {
       "rel": "PoPunkouterSoftware/SCREENSHOTS/261202-unite-v3-assets/annotated_unite_history.png",
@@ -18054,8 +17935,7 @@
       "mtime": 1796225938,
       "pushed": true,
       "lfs": false,
-      "thumb": "da86e735807cc115-t.webp",
-      "hero": "da86e735807cc115-h.webp"
+      "thumb": "da86e735807cc115-t.webp"
      },
      {
       "rel": "PoPunkouterSoftware/SCREENSHOTS/261202-unite-v3-assets/annotated_unite_overview.png",
@@ -18065,47 +17945,20 @@
       "pushed": true,
       "lfs": false,
       "thumb": "3bf9ec62a9d319cf-t.webp"
-     },
-     {
-      "rel": "PoPunkouterSoftware/SCREENSHOTS/261202-unite-v3-assets/annotated_live_conditions.png",
-      "ext": ".png",
-      "kb": 134.6,
-      "mtime": 1796225932,
-      "pushed": true,
-      "lfs": false,
-      "thumb": "a7cdfc820d227e2c-t.webp"
-     },
-     {
-      "rel": "PoPunkouterSoftware/SCREENSHOTS/261202-unite-v3-assets/annotated_live_worm3.png",
-      "ext": ".png",
-      "kb": 141.2,
-      "mtime": 1796225931,
-      "pushed": true,
-      "lfs": false,
-      "thumb": "64b5ce01660867ac-t.webp"
-     },
-     {
-      "rel": "PoPunkouterSoftware/SCREENSHOTS/261202-export-registry.png",
-      "ext": ".png",
-      "kb": 167.2,
-      "mtime": 1796222996,
-      "pushed": true,
-      "lfs": false,
-      "thumb": "d70b8d7fb8ba584f-t.webp"
      }
     ]
    },
    "disk": {
-    "total_bytes": 8838797996,
+    "total_bytes": 9060930391,
     "categories": {
-     "git": 354064019,
-     "media": 13479342,
-     "dotnet_build": 1060930898,
-     "training_output": 1764789730,
+     "git": 370532559,
+     "media": 24032711,
+     "dotnet_build": 1072904185,
+     "training_output": 1864194303,
      "node": 134243865,
      "builds": 7170258,
-     "python_env": 1516465960,
-     "source_other": 3987653924
+     "python_env": 1559942628,
+     "source_other": 4027909882
     },
     "heavy_dirs": [
      {
@@ -18116,6 +17969,13 @@
       "files": 4
      },
      {
+      "rel": "PoPunkouterSoftware/docs/unite/tools/.venv",
+      "category": "python_env",
+      "safety": "recreate",
+      "bytes": 780303439,
+      "files": 23173
+     },
+     {
       "rel": "PoPunkouterSoftware/.quarantine/20261202-170155/docs/unite/tools/.venv",
       "category": "python_env",
       "safety": "recreate",
@@ -18123,18 +17983,11 @@
       "files": 23162
      },
      {
-      "rel": "PoPunkouterSoftware/docs/unite/tools/.venv",
-      "category": "python_env",
-      "safety": "recreate",
-      "bytes": 736826771,
-      "files": 21495
-     },
-     {
       "rel": "PoPunkouterSoftware/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 354064019,
-      "files": 3402
+      "bytes": 370532559,
+      "files": 4129
      },
      {
       "rel": "PoPunkouterSoftware/.quarantine/20261202-170155/docs/unite/tasks/poslapunreal/runs",
@@ -18147,36 +18000,36 @@
       "rel": "PoPunkouterSoftware/tests/PoPunkouterSoftware.E2EUI/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 234073920,
+      "bytes": 234115096,
       "files": 422
      },
      {
       "rel": "PoPunkouterSoftware/tests/PoPunkouterSoftware.Integration/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 195594047,
-      "files": 1386
-     },
-     {
-      "rel": "PoPunkouterSoftware/src/PoPunkouterSoftware.Client/bin",
-      "category": "dotnet_build",
-      "safety": "regenerable",
-      "bytes": 185877557,
-      "files": 1147
+      "bytes": 197560461,
+      "files": 1378
      },
      {
       "rel": "PoPunkouterSoftware/src/PoPunkouterSoftware.Client/obj",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 183542385,
-      "files": 1507
+      "bytes": 187081561,
+      "files": 1530
+     },
+     {
+      "rel": "PoPunkouterSoftware/src/PoPunkouterSoftware.Client/bin",
+      "category": "dotnet_build",
+      "safety": "regenerable",
+      "bytes": 186985562,
+      "files": 1147
      },
      {
       "rel": "PoPunkouterSoftware/src/PoPunkouterSoftware.Api/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 134890835,
-      "files": 550
+      "bytes": 137276010,
+      "files": 542
      },
      {
       "rel": "PoPunkouterSoftware/scripts/unite-live/node_modules",
@@ -18186,18 +18039,18 @@
       "files": 1089
      },
      {
-      "rel": "PoPunkouterSoftware/tests/PoPunkouterSoftware.Unit/bin",
-      "category": "dotnet_build",
-      "safety": "regenerable",
-      "bytes": 75639577,
-      "files": 266
-     },
-     {
       "rel": "PoPunkouterSoftware/scripts/gcp/runs",
       "category": "training_output",
       "safety": "review",
-      "bytes": 12807348,
-      "files": 30
+      "bytes": 112138944,
+      "files": 51
+     },
+     {
+      "rel": "PoPunkouterSoftware/tests/PoPunkouterSoftware.Unit/bin",
+      "category": "dotnet_build",
+      "safety": "regenerable",
+      "bytes": 76340633,
+      "files": 266
      },
      {
       "rel": "PoPunkouterSoftware/docs/unite/runs",
@@ -18217,8 +18070,8 @@
       "rel": "PoPunkouterSoftware/src/PoPunkouterSoftware.Api/App_Data/global/reports/runs",
       "category": "training_output",
       "safety": "review",
-      "bytes": 131989,
-      "files": 6
+      "bytes": 204966,
+      "files": 11
      },
      {
       "rel": "PoPunkouterSoftware/scripts/global/.local/runs",
@@ -18248,16 +18101,26 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-12-03T00:33:32-05:00",
-    "last_commit_msg": "Update documentation and code comments to reflect the retirement of the PoRaceUnreal task trainer on 2026-12-02",
-    "last_commit_hash": "dc61a72",
+    "last_commit_iso": "2026-12-03T23:22:28-05:00",
+    "last_commit_msg": "Add unite.app.json configuration file for PoRaceUnreal",
+    "last_commit_hash": "dcafca3",
     "days_since_commit": 0.3,
-    "commits_7d": 20,
-    "commits_30d": 51,
-    "commits_total": 51,
+    "commits_7d": 18,
+    "commits_30d": 53,
+    "commits_total": 53,
     "remote": "https://github.com/punkouter27/PoRaceUnreal.git",
     "slug": "punkouter27/PoRaceUnreal",
     "recent_commits": [
+     {
+      "iso": "2026-12-03T23:22:28-05:00",
+      "hash": "dcafca3",
+      "msg": "Add unite.app.json configuration file for PoRaceUnreal"
+     },
+     {
+      "iso": "2026-12-03T15:34:10-05:00",
+      "hash": "fca8e36",
+      "msg": "AGENTS.md: all training starts and ends in PoPunkouterSoftware (owner rule 2026-12-03)"
+     },
      {
       "iso": "2026-12-03T00:33:32-05:00",
       "hash": "dc61a72",
@@ -18287,16 +18150,6 @@
       "iso": "2026-12-02T14:45:11-05:00",
       "hash": "6fe4f1f",
       "msg": "MuJoCo 4.1.0: URLab on 4.1, fingerprints regenerated, brains re-gated"
-     },
-     {
-      "iso": "2026-12-02T10:44:25-05:00",
-      "hash": "47cd891",
-      "msg": "Ignore local training leftovers (training now lives in PoPunkouterSoftware)"
-     },
-     {
-      "iso": "2026-12-01T13:18:25-05:00",
-      "hash": "8815da3",
-      "msg": "Clear remaining training material: checkpoints, run leftovers and training-only scenes/reports moved to PoPunkouterSoftware docs/unite/tasks"
      }
     ]
    },
@@ -18304,22 +18157,7 @@
     "workflows": [
      "deploy.yml"
     ],
-    "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-12-03T05:34:09Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoRaceUnreal/actions/runs/47043532379",
-     "workflowName": "Test & Deploy Showcase",
-     "recent": [
-      "success",
-      "success",
-      "success",
-      "success",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -21245,9 +21083,9 @@
     }
    ],
    "disk": {
-    "total_bytes": 6955488211,
+    "total_bytes": 6955502442,
     "categories": {
-     "git": 944679302,
+     "git": 944692531,
      "python_env": 206427651,
      "unreal_binaries": 71830748,
      "unreal_cache": 2826678546,
@@ -21255,7 +21093,7 @@
      "media": 12747272,
      "builds": 273818424,
      "training_output": 3228561,
-     "source_other": 2585116032
+     "source_other": 2585117034
     },
     "heavy_dirs": [
      {
@@ -21269,8 +21107,8 @@
       "rel": "PoRaceUnreal/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 405373659,
-      "files": 1396
+      "bytes": 405386888,
+      "files": 1402
      },
      {
       "rel": "PoRaceUnreal/Plugins/UnrealRoboticsLab/.git",
@@ -21356,16 +21194,26 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-12-02T14:44:28-05:00",
-    "last_commit_msg": "Cleanup dead assets, harden auth/FFmpeg/CSP, and optimize WASM/CI",
-    "last_commit_hash": "ce24669",
+    "last_commit_iso": "2026-12-03T13:27:26-05:00",
+    "last_commit_msg": "Mobile: drop unused usings now that IDE0005 applies repo-wide",
+    "last_commit_hash": "911cff9",
     "days_since_commit": 0.7,
-    "commits_7d": 6,
-    "commits_30d": 76,
-    "commits_total": 149,
+    "commits_7d": 8,
+    "commits_30d": 78,
+    "commits_total": 151,
     "remote": "https://github.com/punkouter27/PoRedoMedia.git",
     "slug": "punkouter27/PoRedoMedia",
     "recent_commits": [
+     {
+      "iso": "2026-12-03T13:27:26-05:00",
+      "hash": "911cff9",
+      "msg": "Mobile: drop unused usings now that IDE0005 applies repo-wide"
+     },
+     {
+      "iso": "2026-12-03T13:15:30-05:00",
+      "hash": "bcb3b40",
+      "msg": "Cleanup audit, taste model, photo-only Create, still comic video, David Lynch style"
+     },
      {
       "iso": "2026-12-02T14:44:28-05:00",
       "hash": "ce24669",
@@ -21395,16 +21243,6 @@
       "iso": "2026-11-27T11:09:51-05:00",
       "hash": "8b53a6a",
       "msg": "feat: Add project file for missing workload pack configuration"
-     },
-     {
-      "iso": "2026-11-25T16:31:41-05:00",
-      "hash": "71e005a",
-      "msg": "..."
-     },
-     {
-      "iso": "2026-11-24T21:50:58-05:00",
-      "hash": "48c24d4",
-      "msg": "..."
      }
     ]
    },
@@ -21412,22 +21250,7 @@
     "workflows": [
      "deploy.yml"
     ],
-    "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-12-03T04:41:05Z",
-     "event": "dynamic",
-     "headBranch": "copilot/fix-failing-github-actions-job",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoRedoMedia/actions/runs/47037055447",
-     "workflowName": "Copilot cloud agent",
-     "recent": [
-      "success",
-      "failure",
-      "success",
-      "success",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -21450,82 +21273,55 @@
     "showcase": []
    },
    "disk": {
-    "total_bytes": 5731735757,
+    "total_bytes": 1367883187,
     "categories": {
-     "git": 36307080,
-     "dotnet_build": 5691937155,
-     "source_other": 3491522
+     "git": 42642611,
+     "media": 7565587,
+     "dotnet_build": 1314326094,
+     "source_other": 3348895
     },
     "heavy_dirs": [
-     {
-      "rel": "PoRedoMedia/tests/PoRedoMedia.Integration/bin",
-      "category": "dotnet_build",
-      "safety": "regenerable",
-      "bytes": 1145881034,
-      "files": 1114
-     },
-     {
-      "rel": "PoRedoMedia/tests/PoRedoMedia.E2EAPI/bin",
-      "category": "dotnet_build",
-      "safety": "regenerable",
-      "bytes": 1125032776,
-      "files": 1088
-     },
-     {
-      "rel": "PoRedoMedia/tests/PoRedoMedia.Unit/bin",
-      "category": "dotnet_build",
-      "safety": "regenerable",
-      "bytes": 1108745100,
-      "files": 474
-     },
      {
       "rel": "PoRedoMedia/src/PoRedoMedia.Api/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 1087084917,
-      "files": 300
+      "bytes": 542908134,
+      "files": 153
      },
      {
       "rel": "PoRedoMedia/src/PoRedoMedia.Mobile/obj",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 458502579,
-      "files": 5745
-     },
-     {
-      "rel": "PoRedoMedia/tests/PoRedoMedia.E2EUI/bin",
-      "category": "dotnet_build",
-      "safety": "regenerable",
-      "bytes": 231814382,
-      "files": 416
+      "bytes": 488120819,
+      "files": 8674
      },
      {
       "rel": "PoRedoMedia/src/PoRedoMedia.Mobile/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 187859846,
-      "files": 451
+      "bytes": 122555703,
+      "files": 20
      },
      {
       "rel": "PoRedoMedia/src/PoRedoMedia.Client/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 176267610,
-      "files": 1177
+      "bytes": 80180173,
+      "files": 471
      },
      {
       "rel": "PoRedoMedia/src/PoRedoMedia.Client/obj",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 118493380,
-      "files": 1175
+      "bytes": 62405860,
+      "files": 588
      },
      {
       "rel": "PoRedoMedia/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 36307080,
-      "files": 1423
+      "bytes": 42642611,
+      "files": 1650
      }
     ],
     "scan_errors": 0,
@@ -21551,9 +21347,9 @@
     "last_commit_iso": "2026-12-01T12:08:55-05:00",
     "last_commit_msg": "AGENTS: UNITE is for Unreal apps and the robot repo only; this repo uses its own pipeline",
     "last_commit_hash": "e5171bd",
-    "days_since_commit": 1.8,
+    "days_since_commit": 2.8,
     "commits_7d": 29,
-    "commits_30d": 75,
+    "commits_30d": 71,
     "commits_total": 335,
     "remote": "https://github.com/punkouter27/PoRepoLineTracker.git",
     "slug": "punkouter27/PoRepoLineTracker",
@@ -21604,22 +21400,7 @@
     "workflows": [
      "deploy.yml"
     ],
-    "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-11-30T17:21:56Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoRepoLineTracker/actions/runs/46472480212",
-     "workflowName": "Build & Deploy",
-     "recent": [
-      "success",
-      "success",
-      "failure",
-      "success",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -21783,55 +21564,55 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-12-02T19:46:51-05:00",
-    "last_commit_msg": "Merge origin/master: GitHub's MuJoCo 4.1.0 / UNITE v3 upgrade wins on overlap",
-    "last_commit_hash": "5ebce87",
-    "days_since_commit": 0.5,
+    "last_commit_iso": "2026-12-03T23:22:41-05:00",
+    "last_commit_msg": "Adjust twin stage minimum height and refine frame redraw timing logic",
+    "last_commit_hash": "3f28e0d",
+    "days_since_commit": 0.3,
     "commits_7d": 44,
-    "commits_30d": 88,
-    "commits_total": 88,
+    "commits_30d": 95,
+    "commits_total": 95,
     "remote": "https://github.com/punkouter27/PoRobotTrain.git",
     "slug": "punkouter27/PoRobotTrain",
     "recent_commits": [
      {
+      "iso": "2026-12-03T23:22:41-05:00",
+      "hash": "3f28e0d",
+      "msg": "Adjust twin stage minimum height and refine frame redraw timing logic"
+     },
+     {
+      "iso": "2026-12-03T19:49:51-05:00",
+      "hash": "8a66f12",
+      "msg": "Behaviour service: no robot ssh at startup"
+     },
+     {
+      "iso": "2026-12-03T18:59:51-05:00",
+      "hash": "1de5544",
+      "msg": "Motions page: no squeezed 3D stage, a lighter twin on software GPUs"
+     },
+     {
+      "iso": "2026-12-03T18:18:50-05:00",
+      "hash": "a682e05",
+      "msg": "Refactor UNITE brain handling to enforce \"Complete brains only\" policy"
+     },
+     {
+      "iso": "2026-12-03T15:30:03-05:00",
+      "hash": "cceccc2",
+      "msg": "PoRobotTrain: no training here; brains, stand, bring-up, lying-flat, camera"
+     },
+     {
+      "iso": "2026-12-03T12:28:53-05:00",
+      "hash": "a407a79",
+      "msg": "Robot kit ships the contract; first twin calibration from the real R1"
+     },
+     {
+      "iso": "2026-12-03T11:46:50-05:00",
+      "hash": "520922d",
+      "msg": "R1 UNITE path: 29 kg twin, brain intake, R43 deploy gate, staged runner"
+     },
+     {
       "iso": "2026-12-02T19:46:51-05:00",
       "hash": "5ebce87",
       "msg": "Merge origin/master: GitHub's MuJoCo 4.1.0 / UNITE v3 upgrade wins on overlap"
-     },
-     {
-      "iso": "2026-12-02T14:58:29-05:00",
-      "hash": "201a6b8",
-      "msg": "Upgrade to MuJoCo 4.1.0 / UNITE v3"
-     },
-     {
-      "iso": "2026-12-02T14:53:35-05:00",
-      "hash": "7e5409d",
-      "msg": "UNITE v3 / MuJoCo 4.1.0: re-pin, v3 observation, v1/v2 brains removed"
-     },
-     {
-      "iso": "2026-12-02T10:44:25-05:00",
-      "hash": "cfcef9f",
-      "msg": "Ignore stray top-level UnrealProject/ build folder"
-     },
-     {
-      "iso": "2026-12-01T11:51:37-05:00",
-      "hash": "5b0b6d1",
-      "msg": "Fit every page on one 1080p screen, remove the manual pre-flight checklist, finish the 20 ideas"
-     },
-     {
-      "iso": "2026-12-01T10:40:13-05:00",
-      "hash": "c63f5e4",
-      "msg": "..."
-     },
-     {
-      "iso": "2026-12-01T10:30:54-05:00",
-      "hash": "7bf965b",
-      "msg": "Enhance RobotControl and UI with various improvements and fixes"
-     },
-     {
-      "iso": "2026-12-01T08:59:31-05:00",
-      "hash": "0006d8c",
-      "msg": "..."
      }
     ]
    },
@@ -21839,22 +21620,7 @@
     "workflows": [
      "deploy.yml"
     ],
-    "latest_run": {
-     "conclusion": "failure",
-     "createdAt": "2026-12-03T00:46:57Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoRobotTrain/actions/runs/47006094540",
-     "workflowName": "Test & Deploy Showcase",
-     "recent": [
-      "failure",
-      "failure",
-      "failure",
-      "failure",
-      "failure"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -21868,8 +21634,8 @@
      "RobotControl/tests"
     ],
     "live_url": "",
-    "benchmark_ps1": true,
-    "benchmark_history": true
+    "benchmark_ps1": false,
+    "benchmark_history": false
    },
    "media": {
     "count": 0,
@@ -23420,7 +23186,7 @@
      "actuators": 26,
      "timestep": "0.005",
      "includes": 0,
-     "mtime": 1796139915
+     "mtime": 1796315171
     },
     {
      "rel": "PoRobotTrain/mjcf/r1_twin_stand.xml",
@@ -23432,7 +23198,7 @@
      "actuators": 26,
      "timestep": "0.005",
      "includes": 0,
-     "mtime": 1796139915
+     "mtime": 1796315171
     },
     {
      "rel": "PoRobotTrain/mjcf/r1_twin_stand_train.xml",
@@ -23444,7 +23210,7 @@
      "actuators": 26,
      "timestep": "0.005",
      "includes": 0,
-     "mtime": 1796139915
+     "mtime": 1796315171
     },
     {
      "rel": "PoRobotTrain/mjcf/r1_twin_train.xml",
@@ -23456,7 +23222,7 @@
      "actuators": 26,
      "timestep": "0.005",
      "includes": 0,
-     "mtime": 1796139915
+     "mtime": 1796315171
     },
     {
      "rel": "PoRobotTrain/mjcf/scene_ground.xml",
@@ -23468,7 +23234,7 @@
      "actuators": 26,
      "timestep": "0.005",
      "includes": 0,
-     "mtime": 1796139915
+     "mtime": 1796315171
     },
     {
      "rel": "PoRobotTrain/mjcf/scene_stand.xml",
@@ -23480,61 +23246,61 @@
      "actuators": 26,
      "timestep": "0.005",
      "includes": 0,
-     "mtime": 1796139915
+     "mtime": 1796315171
     }
    ],
    "disk": {
-    "total_bytes": 10672991915,
+    "total_bytes": 10828606721,
     "categories": {
-     "git": 340920741,
-     "python_env": 4677271138,
-     "builds": 250659664,
-     "dotnet_build": 890139940,
+     "git": 341595527,
+     "python_env": 4703050703,
+     "builds": 341977758,
+     "dotnet_build": 916963375,
      "training_output": 559,
-     "source_other": 4513999873
+     "source_other": 4525018799
     },
     "heavy_dirs": [
      {
       "rel": "PoRobotTrain/.venv",
       "category": "python_env",
       "safety": "recreate",
-      "bytes": 4677271138,
-      "files": 22453
-     },
-     {
-      "rel": "PoRobotTrain/tests/PoRobotTrain.E2EUI/bin",
-      "category": "dotnet_build",
-      "safety": "regenerable",
-      "bytes": 230050710,
-      "files": 416
-     },
-     {
-      "rel": "PoRobotTrain/src/PoRobotTrain.Client/bin",
-      "category": "dotnet_build",
-      "safety": "regenerable",
-      "bytes": 218707265,
-      "files": 1357
-     },
-     {
-      "rel": "PoRobotTrain/src/PoRobotTrain.Client/obj",
-      "category": "dotnet_build",
-      "safety": "regenerable",
-      "bytes": 199038503,
-      "files": 1590
+      "bytes": 4703050703,
+      "files": 23237
      },
      {
       "rel": "PoRobotTrain/dist",
       "category": "builds",
       "safety": "review",
-      "bytes": 182571918,
-      "files": 6
+      "bytes": 273890012,
+      "files": 7
+     },
+     {
+      "rel": "PoRobotTrain/tests/PoRobotTrain.E2EUI/bin",
+      "category": "dotnet_build",
+      "safety": "regenerable",
+      "bytes": 230073674,
+      "files": 416
+     },
+     {
+      "rel": "PoRobotTrain/src/PoRobotTrain.Client/obj",
+      "category": "dotnet_build",
+      "safety": "regenerable",
+      "bytes": 227672828,
+      "files": 1685
+     },
+     {
+      "rel": "PoRobotTrain/src/PoRobotTrain.Client/bin",
+      "category": "dotnet_build",
+      "safety": "regenerable",
+      "bytes": 217823993,
+      "files": 1357
      },
      {
       "rel": "PoRobotTrain/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 156369032,
-      "files": 2574
+      "bytes": 157043818,
+      "files": 2798
      },
      {
       "rel": "PoRobotTrain/external/unitree_rl_mjlab/.git",
@@ -23547,21 +23313,21 @@
       "rel": "PoRobotTrain/tests/PoRobotTrain.Integration/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 93139007,
+      "bytes": 92842387,
       "files": 906
      },
      {
       "rel": "PoRobotTrain/tests/PoRobotTrain.Unit/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 68005560,
+      "bytes": 67659272,
       "files": 282
      },
      {
       "rel": "PoRobotTrain/src/PoRobotTrain.Api/bin",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 56971982,
+      "bytes": 56711580,
       "files": 110
      },
      {
@@ -23616,7 +23382,7 @@
     "last_commit_iso": "2026-12-01T12:08:58-05:00",
     "last_commit_msg": "AGENTS: UNITE is for Unreal apps and the robot repo only; this repo uses its own pipeline",
     "last_commit_hash": "12cd458",
-    "days_since_commit": 1.8,
+    "days_since_commit": 2.8,
     "commits_7d": 4,
     "commits_30d": 45,
     "commits_total": 221,
@@ -23669,22 +23435,7 @@
     "workflows": [
      "deploy.yml"
     ],
-    "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-11-24T07:33:04Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoSeeReview/actions/runs/45348852897",
-     "workflowName": "Build & Deploy",
-     "recent": [
-      "success",
-      "success",
-      "success",
-      "success",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -23822,16 +23573,26 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-12-03T00:33:48-05:00",
-    "last_commit_msg": "Update documentation and comments to reflect the retirement of the PoSlapUnreal task trainer and its associated components",
-    "last_commit_hash": "59f77bf",
+    "last_commit_iso": "2026-12-03T23:22:51-05:00",
+    "last_commit_msg": "Add unite.app.json configuration file for project setup",
+    "last_commit_hash": "b079e7b",
     "days_since_commit": 0.3,
-    "commits_7d": 27,
-    "commits_30d": 148,
-    "commits_total": 363,
+    "commits_7d": 22,
+    "commits_30d": 124,
+    "commits_total": 365,
     "remote": "https://github.com/punkouter27/PoSlapUnreal.git",
     "slug": "punkouter27/PoSlapUnreal",
     "recent_commits": [
+     {
+      "iso": "2026-12-03T23:22:51-05:00",
+      "hash": "b079e7b",
+      "msg": "Add unite.app.json configuration file for project setup"
+     },
+     {
+      "iso": "2026-12-03T15:34:35-05:00",
+      "hash": "40f1fdf",
+      "msg": "AGENTS.md: all training starts and ends in PoPunkouterSoftware (owner rule 2026-12-03)"
+     },
      {
       "iso": "2026-12-03T00:33:48-05:00",
       "hash": "59f77bf",
@@ -23861,16 +23622,6 @@
       "iso": "2026-12-01T13:30:46-05:00",
       "hash": "8074db9",
       "msg": "Run Python through uv (no .venv in the repo); drop the training leftovers ignore"
-     },
-     {
-      "iso": "2026-12-01T13:21:58-05:00",
-      "hash": "9e6e428",
-      "msg": "Remove the in-repo training pipeline: runtime data in data/, kept checks in tools/, training moved to PoPunkouterSoftware docs/unite/tasks/poslapunreal"
-     },
-     {
-      "iso": "2026-11-30T19:47:17-05:00",
-      "hash": "6f31cff",
-      "msg": "Keep UNITE guidance in sync"
      }
     ]
    },
@@ -23878,22 +23629,7 @@
     "workflows": [
      "deploy.yml"
     ],
-    "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-12-03T05:34:06Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoSlapUnreal/actions/runs/47043525735",
-     "workflowName": "Build & Deploy",
-     "recent": [
-      "success",
-      "success",
-      "success",
-      "success",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -28998,9 +28734,9 @@
     }
    ],
    "disk": {
-    "total_bytes": 9445181449,
+    "total_bytes": 9445198211,
     "categories": {
-     "git": 2384160547,
+     "git": 2384175992,
      "unreal_binaries": 87201752,
      "unreal_cache": 2903939107,
      "unreal_saved": 29394444,
@@ -29008,7 +28744,7 @@
      "builds": 325708317,
      "node": 187025535,
      "training_output": 3228561,
-     "source_other": 3481830461
+     "source_other": 3481831778
     },
     "heavy_dirs": [
      {
@@ -29022,8 +28758,8 @@
       "rel": "PoSlapUnreal/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 1701716242,
-      "files": 3330
+      "bytes": 1701731687,
+      "files": 3336
      },
      {
       "rel": "PoSlapUnreal/Plugins/UnrealRoboticsLab/.git",
@@ -29133,8 +28869,8 @@
     "last_commit_iso": "2026-12-02T19:39:35-05:00",
     "last_commit_msg": "Merge origin/master; r1_guest reads UNITE's morphology_desc (interface baa53c0e)",
     "last_commit_hash": "e277d82",
-    "days_since_commit": 0.5,
-    "commits_7d": 15,
+    "days_since_commit": 1.5,
+    "commits_7d": 8,
     "commits_30d": 74,
     "commits_total": 281,
     "remote": "https://github.com/punkouter27/PoSoccer.git",
@@ -29186,22 +28922,7 @@
     "workflows": [
      "webgl.yml"
     ],
-    "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-12-03T00:39:42Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoSoccer/actions/runs/47005099955",
-     "workflowName": "PoSoccer",
-     "recent": [
-      "success",
-      "success",
-      "success",
-      "success",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -30160,9 +29881,9 @@
     "last_commit_iso": "2026-12-02T19:39:38-05:00",
     "last_commit_msg": "Merge origin/master; r1_guest reads UNITE's morphology_desc (interface baa53c0e)",
     "last_commit_hash": "20f06b2",
-    "days_since_commit": 0.5,
-    "commits_7d": 17,
-    "commits_30d": 73,
+    "days_since_commit": 1.5,
+    "commits_7d": 10,
+    "commits_30d": 72,
     "commits_total": 245,
     "remote": "https://github.com/punkouter27/PoSumo.git",
     "slug": "punkouter27/PoSumo",
@@ -30213,22 +29934,7 @@
     "workflows": [
      "webgl.yml"
     ],
-    "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-12-03T00:39:44Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoSumo/actions/runs/47005104573",
-     "workflowName": "PoSumo CI and WebGL deploy",
-     "recent": [
-      "success",
-      "success",
-      "success",
-      "success",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -31285,7 +30991,7 @@
     "last_commit_iso": "2026-12-01T12:09:01-05:00",
     "last_commit_msg": "AGENTS: UNITE is for Unreal apps and the robot repo only; this repo uses its own pipeline",
     "last_commit_hash": "e991fca",
-    "days_since_commit": 1.8,
+    "days_since_commit": 2.8,
     "commits_7d": 5,
     "commits_30d": 41,
     "commits_total": 236,
@@ -31338,22 +31044,7 @@
     "workflows": [
      "deploy.yml"
     ],
-    "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-11-27T16:10:10Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoTraffic/actions/runs/46031272703",
-     "workflowName": "Build & Deploy",
-     "recent": [
-      "success",
-      "success",
-      "success",
-      "success",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
@@ -31524,55 +31215,55 @@
     "dirty_files": [],
     "ahead": 0,
     "behind": 0,
-    "last_commit_iso": "2026-12-02T23:51:31-05:00",
-    "last_commit_msg": "Journal session: fix duplicate-key crash; index scrolls so the board stays in view",
-    "last_commit_hash": "f0e6ef6",
-    "days_since_commit": 0.3,
-    "commits_7d": 27,
-    "commits_30d": 112,
-    "commits_total": 331,
+    "last_commit_iso": "2026-12-03T19:07:13-05:00",
+    "last_commit_msg": "Fix Live panel drag-and-drop and harden /api/people loading",
+    "last_commit_hash": "46e2a60",
+    "days_since_commit": 0.5,
+    "commits_7d": 29,
+    "commits_30d": 119,
+    "commits_total": 338,
     "remote": "https://github.com/punkouter27/PoWatch.git",
     "slug": "punkouter27/PoWatch",
     "recent_commits": [
      {
+      "iso": "2026-12-03T19:07:13-05:00",
+      "hash": "46e2a60",
+      "msg": "Fix Live panel drag-and-drop and harden /api/people loading"
+     },
+     {
+      "iso": "2026-12-03T18:26:51-05:00",
+      "hash": "df87a9a",
+      "msg": "..."
+     },
+     {
+      "iso": "2026-12-03T16:07:49-05:00",
+      "hash": "49c8206",
+      "msg": "Fix camera start, AI menu, and Live space fit; polish person profile"
+     },
+     {
+      "iso": "2026-12-03T14:29:27-05:00",
+      "hash": "2a9b79a",
+      "msg": "People: per-person daily history, profile page, and duplicate suggestions"
+     },
+     {
+      "iso": "2026-12-03T13:07:28-05:00",
+      "hash": "88308a7",
+      "msg": "..."
+     },
+     {
+      "iso": "2026-12-03T12:25:05-05:00",
+      "hash": "2457183",
+      "msg": "..."
+     },
+     {
+      "iso": "2026-12-03T10:09:02-05:00",
+      "hash": "623d919",
+      "msg": "Update README and development documentation; enhance Journal and Live features for better user experience"
+     },
+     {
       "iso": "2026-12-02T23:51:31-05:00",
       "hash": "f0e6ef6",
       "msg": "Journal session: fix duplicate-key crash; index scrolls so the board stays in view"
-     },
-     {
-      "iso": "2026-12-02T22:44:50-05:00",
-      "hash": "8422e63",
-      "msg": "..."
-     },
-     {
-      "iso": "2026-12-02T22:22:57-05:00",
-      "hash": "7e342e8",
-      "msg": "Journal session: scrolling columns, readable captions and clearer numbers"
-     },
-     {
-      "iso": "2026-12-02T22:22:56-05:00",
-      "hash": "95c08ea",
-      "msg": "Live: panels scroll instead of clipping, consistent names and status colours"
-     },
-     {
-      "iso": "2026-12-01T13:12:46-05:00",
-      "hash": "fa35c63",
-      "msg": "AGENTS: UNITE comes from PoPunkouterSoftware (all training there); Unreal apps use it, Unity apps do not; not used here"
-     },
-     {
-      "iso": "2026-12-01T12:09:03-05:00",
-      "hash": "9770389",
-      "msg": "AGENTS: UNITE is for Unreal apps and the robot repo only; this repo uses its own pipeline"
-     },
-     {
-      "iso": "2026-11-30T22:48:02-05:00",
-      "hash": "ca1aa8a",
-      "msg": "..."
-     },
-     {
-      "iso": "2026-11-30T19:47:52-05:00",
-      "hash": "6a8a45b",
-      "msg": "Keep UNITE guidance in sync"
      }
     ]
    },
@@ -31580,27 +31271,12 @@
     "workflows": [
      "deploy.yml"
     ],
-    "latest_run": {
-     "conclusion": "success",
-     "createdAt": "2026-12-03T04:51:42Z",
-     "event": "push",
-     "headBranch": "master",
-     "status": "completed",
-     "url": "https://github.com/punkouter27/PoWatch/actions/runs/47038335146",
-     "workflowName": "Build & Deploy",
-     "recent": [
-      "success",
-      "success",
-      "success",
-      "success",
-      "success"
-     ]
-    }
+    "latest_run": null
    },
    "docs": {
     "files": {
      "README.md": true,
-     "CLAUDE.md": true,
+     "CLAUDE.md": false,
      "AGENTS.md": true,
      "tasks.md": false
     },
@@ -31674,19 +31350,19 @@
     ]
    },
    "disk": {
-    "total_bytes": 3655545758,
+    "total_bytes": 3655595026,
     "categories": {
-     "git": 39961806,
+     "git": 40030367,
      "media": 4825214,
-     "dotnet_build": 2653502946,
-     "source_other": 957255792
+     "dotnet_build": 2653425449,
+     "source_other": 957313996
     },
     "heavy_dirs": [
      {
       "rel": "PoWatch/src/PoWatch.Mobile/obj",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 627853340,
+      "bytes": 627852721,
       "files": 5745
      },
      {
@@ -31735,7 +31411,7 @@
       "rel": "PoWatch/src/PoWatch.Client/obj",
       "category": "dotnet_build",
       "safety": "regenerable",
-      "bytes": 137919837,
+      "bytes": 137920046,
       "files": 1400
      },
      {
@@ -31749,8 +31425,8 @@
       "rel": "PoWatch/.git",
       "category": "git",
       "safety": "never",
-      "bytes": 39961806,
-      "files": 132
+      "bytes": 40030367,
+      "files": 111
      }
     ],
     "scan_errors": 0,

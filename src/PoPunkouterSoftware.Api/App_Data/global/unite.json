@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T21:17:36-05:00",
+ "generated": "2026-12-04T07:00:53-05:00",
  "contract": {
   "major": 3,
   "minor": 2,
@@ -100,6 +100,11 @@
    "path": "docs/unite/RULES.md",
    "name": "RULES.md",
    "bytes": 51633
+  },
+  {
+   "path": "docs/unite/skills/README.md",
+   "name": "README.md",
+   "bytes": 5971
   },
   {
    "path": "docs/unite/tools/.venv/Lib/site-packages/mujoco/doc/skills/accelerated/SKILL.md",

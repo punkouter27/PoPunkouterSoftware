@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T07:03:32-05:00",
+ "generated": "2026-12-04T07:01:37-05:00",
  "ledger": "docs/unite/speed/runs.jsonl",
  "cloudUsdPerHour": 0.08,
  "places": [
@@ -13,14 +13,14 @@
    "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
    "cloudMachineType": null,
    "zone": null,
-   "runs": 14,
-   "envSteps": 358416384,
-   "hours": 3.7,
-   "medianStepsPerS": 34553.6,
+   "runs": 17,
+   "envSteps": 466747392,
+   "hours": 4.72,
+   "medianStepsPerS": 38134.3,
    "bestStepsPerS": 176808.0,
-   "hoursPer10M": 0.08,
+   "hoursPer10M": 0.07,
    "usdPer10M": 0.0,
-   "lastUsed": "2026-12-03T11:26:59+00:00",
+   "lastUsed": "2026-12-03T20:04:03+00:00",
    "derivedRuns": 6
   },
   {
@@ -210,6 +210,34 @@
    "source": "docs/unite/tasks/poboxunreal/runs/footwork_r1_gpu10/train_log.csv"
   },
   {
+   "runId": "r1_stand_v4",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "warp",
+   "creature": "unitree_r1_a5",
+   "skill": "stand",
+   "numEnvs": 4096,
+   "envSteps": 49152000,
+   "wallS": 1211.9,
+   "stepsPerS": 40556.8,
+   "started": "2026-12-03T16:59:39+00:00",
+   "derived": false,
+   "source": "docs/unite/behaviour_runs/r1_stand_v4/speed.json"
+  },
+  {
+   "runId": "r1_stand_v5",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "warp",
+   "creature": "unitree_r1_a5",
+   "skill": "stand",
+   "numEnvs": 4096,
+   "envSteps": 49152000,
+   "wallS": 1232.2,
+   "stepsPerS": 39889.2,
+   "started": "2026-12-03T18:08:43+00:00",
+   "derived": false,
+   "source": "docs/unite/behaviour_runs/r1_stand_v5/speed.json"
+  },
+  {
    "runId": "r1_walk_v3",
    "place": "WIN-C2ANEVBHN6Q",
    "backend": "warp",
@@ -362,6 +390,20 @@
    "started": "2026-12-02T21:08:58+00:00",
    "derived": false,
    "source": "docs/unite/behaviour_runs/worm4_crawl_v1/speed.json"
+  },
+  {
+   "runId": "r1_stand_20261203_194334",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "warp",
+   "creature": "unitree_r1_a5",
+   "skill": "stand",
+   "numEnvs": 4096,
+   "envSteps": 10027008,
+   "wallS": 1210.9,
+   "stepsPerS": 8280.9,
+   "started": "2026-12-03T19:43:52+00:00",
+   "derived": false,
+   "source": "docs/unite/behaviour_runs/r1_stand_20261203_194334/speed.json"
   },
   {
    "runId": "worm2_crawl",

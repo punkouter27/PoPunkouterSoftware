@@ -551,8 +551,8 @@
         }
       ]
     },
-    "onnx_total_found": 39,
-    "onnx_shipped_count": 34,
+    "onnx_total_found": 33,
+    "onnx_shipped_count": 28,
     "onnx_samples": [
       {
         "rel": "PoBox/Assets/_Project/RL_Models/zero_policy.onnx",
@@ -922,7 +922,7 @@
           [
             "obs",
             [
-              "batch",
+              1,
               103
             ]
           ]
@@ -931,14 +931,14 @@
           [
             "actions",
             [
-              "batch",
+              1,
               21
             ]
           ],
           [
             "value",
             [
-              "batch",
+              1,
               1
             ]
           ]
@@ -3341,58 +3341,7 @@
     ]
   },
   "PoRobotTrain": {
-    "benchmark": {
-      "when": "2026-11-26T12:04:42-05:00",
-      "ok": true,
-      "machine_gpu": "NVIDIA RTX 2000 Ada Generation Laptop GPU",
-      "trainer": "PoRobotTrain PPO (RobotControl/training/ppo.py), torch 2.11.0+cu128",
-      "script": "RobotControl/training/train_level0.py",
-      "num_envs": 512,
-      "horizon": 24,
-      "net": [
-        256,
-        128,
-        64
-      ],
-      "step_time_ms": 14.632,
-      "sim_ms": 9.936,
-      "learn_ms": 4.695,
-      "env_steps_per_s": 34993,
-      "versions": {
-        "python": "3.11.18",
-        "torch": "2.11.0+cu128",
-        "mujoco": "4.0.0",
-        "device": "cuda",
-        "mujoco_threads": 27
-      },
-      "total_benchmark_runs": 4,
-      "by_machine": [
-        {
-          "hostname": "C4T4V44",
-          "gpu": "NVIDIA RTX 2000 Ada Generation Laptop GPU",
-          "cpu": "13th Gen Intel(R) Core(TM) i7-13850HX (28 threads)",
-          "runs": 2,
-          "failed_runs": 0,
-          "best_env_steps_per_s": 34993,
-          "best_num_envs": 512,
-          "best_when": "2026-11-26T12:04:42-05:00",
-          "last_env_steps_per_s": 34993,
-          "last_when": "2026-11-26T12:04:42-05:00"
-        },
-        {
-          "hostname": "WIN-C2ANEVBHN6Q",
-          "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
-          "cpu": "Intel(R) Core(TM) Ultra 9 275HX (24 threads)",
-          "runs": 2,
-          "failed_runs": 0,
-          "best_env_steps_per_s": 30757,
-          "best_num_envs": 512,
-          "best_when": "2026-11-26T12:02:40-05:00",
-          "last_env_steps_per_s": 30757,
-          "last_when": "2026-11-26T12:02:40-05:00"
-        }
-      ]
-    },
+    "benchmark": null,
     "onnx_total_found": 18,
     "onnx_shipped_count": 17,
     "onnx_samples": [
@@ -3849,9 +3798,7 @@
       "PoRobotTrain/RobotControl/models/head_skills/shake_no/deploy.yaml",
       "PoRobotTrain/RobotControl/models/r1_level0_upperbody/deploy.yaml"
     ],
-    "reward_configs": [
-      "PoRobotTrain/RobotControl/configs/reward_config.json"
-    ],
+    "reward_configs": [],
     "visuals": []
   },
   "PoSlapUnreal": {

@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T15:25:52+00:00",
+ "generated": "2026-12-04T12:00:55+00:00",
  "jobs": [
   {
    "id": "r1_stand_pipeline",
@@ -52,6 +52,91 @@
    "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
    "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature worm --skill crawl --app UNITE --iters 2500 --num-envs 64 --steps 64 --workers 8 --cpu --out ../cloud_runs/{run_id}/worm_crawl > ../cloud_runs/{run_id}/worm_crawl.log 2>&1",
    "hours": 4,
+   "timeout_grace_minutes": 30,
+   "self_limiting": true,
+   "artifacts": [
+    "docs/unite/cloud_runs"
+   ]
+  },
+  {
+   "id": "unite_r1_walk_push_cpu",
+   "label": "UNITE R1 walk, push fine-tune from r1_walk_v3 (release tier, CPU, 8 workers)",
+   "repo": "PoPunkouterSoftware",
+   "source": "PoPunkouterSoftware",
+   "extra_repos": [],
+   "device": "cpu",
+   "cwd": "docs/unite/tools",
+   "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu && mkdir -p ../seeds && gcloud storage cp --quiet gs://po-rl-training-7106-jobs/seeds/r1_walk_v3/latest.pt ../seeds/r1_walk_v3_latest.pt",
+   "command": "mkdir -p ../cloud_runs/{run_id} && OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill walk --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 2500 --resume-from ../seeds/r1_walk_v3_latest.pt --curriculum full --push-on-prob 0.9 --out ../cloud_runs/{run_id}/walk > ../cloud_runs/{run_id}/walk.log 2>&1",
+   "hours": 8,
+   "timeout_grace_minutes": 30,
+   "self_limiting": true,
+   "artifacts": [
+    "docs/unite/cloud_runs"
+   ]
+  },
+  {
+   "id": "unite_r1_walk_backstep_cpu",
+   "label": "UNITE R1 walk, backward-push fine-tune from r1_walk_push_cloud (release tier, CPU, 8 workers)",
+   "repo": "PoPunkouterSoftware",
+   "source": "PoPunkouterSoftware",
+   "extra_repos": [],
+   "device": "cpu",
+   "cwd": "docs/unite/tools",
+   "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu && mkdir -p ../seeds && gcloud storage cp --quiet gs://po-rl-training-7106-jobs/jobs/r1_walk_push_cloud/docs/unite/cloud_runs/r1_walk_push_cloud/walk/latest.pt ../seeds/r1_walk_push_cloud_latest.pt",
+   "command": "mkdir -p ../cloud_runs/{run_id} && OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill walk --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 2500 --resume-from ../seeds/r1_walk_push_cloud_latest.pt --curriculum full --push-on-prob 0.9 --push-back-frac 0.6 --out ../cloud_runs/{run_id}/walk > ../cloud_runs/{run_id}/walk.log 2>&1",
+   "hours": 8,
+   "timeout_grace_minutes": 30,
+   "self_limiting": true,
+   "artifacts": [
+    "docs/unite/cloud_runs"
+   ]
+  },
+  {
+   "id": "unite_r1_supine_hold_cpu",
+   "label": "UNITE R1 lying on its back, hold still (posture skill, UNITE v3.2), release tier (reference trainer, CPU)",
+   "repo": "PoPunkouterSoftware",
+   "source": "PoPunkouterSoftware",
+   "extra_repos": [],
+   "device": "cpu",
+   "cwd": "docs/unite/tools",
+   "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
+   "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill supine_hold --app UNITE --curriculum full --iters 2500 --num-envs 64 --steps 64 --workers 8 --cpu --out ../cloud_runs/{run_id}/r1_supine_hold > ../cloud_runs/{run_id}/r1_supine_hold.log 2>&1",
+   "hours": 9,
+   "timeout_grace_minutes": 30,
+   "self_limiting": true,
+   "artifacts": [
+    "docs/unite/cloud_runs"
+   ]
+  },
+  {
+   "id": "unite_r1_batch_a_cpu",
+   "label": "UNITE R1 batch A: gentle-push walk + stand, gantry postures, supine hold (CPU, 8 vCPU)",
+   "repo": "PoPunkouterSoftware",
+   "source": "PoPunkouterSoftware",
+   "extra_repos": [],
+   "device": "cpu",
+   "cwd": "docs/unite/tools",
+   "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu && mkdir -p ../seeds && gcloud storage cp --quiet gs://po-rl-training-7106-jobs/seeds/r1_walk_v3/latest.pt ../seeds/r1_walk_v3_latest.pt",
+   "command": "mkdir -p ../cloud_runs/{run_id}; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill walk --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 5000 --curriculum full --resume-from ../seeds/r1_walk_v3_latest.pt --push-on-prob 0.9 --push-back-frac 0.6 --reward-scale torque_l2=3,joint_limit=5 --out ../cloud_runs/{run_id}/r1_walk_gentle > ../cloud_runs/{run_id}/r1_walk_gentle.log 2>&1; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill stand --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 5000 --curriculum full --resume-from ../seeds/r1_walk_v3_latest.pt --push-on-prob 0.9 --push-back-frac 0.6 --reward-scale torque_l2=3,joint_limit=5 --out ../cloud_runs/{run_id}/r1_stand_gentle > ../cloud_runs/{run_id}/r1_stand_gentle.log 2>&1; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill air_step --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 7500 --curriculum full --out ../cloud_runs/{run_id}/r1_air_step > ../cloud_runs/{run_id}/r1_air_step.log 2>&1; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill leg_swing --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 7500 --curriculum full --out ../cloud_runs/{run_id}/r1_leg_swing > ../cloud_runs/{run_id}/r1_leg_swing.log 2>&1; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill arm_wave --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 7500 --curriculum full --out ../cloud_runs/{run_id}/r1_arm_wave > ../cloud_runs/{run_id}/r1_arm_wave.log 2>&1; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill supine_hold --app UNITE --cpu --workers 8 --num-envs 64 --steps 64 --iters 7500 --curriculum full --out ../cloud_runs/{run_id}/r1_supine_hold > ../cloud_runs/{run_id}/r1_supine_hold.log 2>&1",
+   "hours": 20,
+   "timeout_grace_minutes": 30,
+   "self_limiting": true,
+   "artifacts": [
+    "docs/unite/cloud_runs"
+   ]
+  },
+  {
+   "id": "unite_r1_batch_b_cpu",
+   "label": "UNITE R1 batch B: supine leg cycle + arm raise (CPU, 4 vCPU)",
+   "repo": "PoPunkouterSoftware",
+   "source": "PoPunkouterSoftware",
+   "extra_repos": [],
+   "device": "cpu",
+   "cwd": "docs/unite/tools",
+   "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
+   "command": "mkdir -p ../cloud_runs/{run_id}; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill supine_leg_cycle --app UNITE --cpu --workers 4 --num-envs 64 --steps 64 --iters 7500 --curriculum full --out ../cloud_runs/{run_id}/r1_supine_leg_cycle > ../cloud_runs/{run_id}/r1_supine_leg_cycle.log 2>&1; OMP_NUM_THREADS=1 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill supine_arm_raise --app UNITE --cpu --workers 4 --num-envs 64 --steps 64 --iters 7500 --curriculum full --out ../cloud_runs/{run_id}/r1_supine_arm_raise > ../cloud_runs/{run_id}/r1_supine_arm_raise.log 2>&1",
+   "hours": 18,
    "timeout_grace_minutes": 30,
    "self_limiting": true,
    "artifacts": [
@@ -195,13 +280,6 @@
    "job_ids": []
   },
   {
-   "repo": "PoDrunk",
-   "path": "ml/gaitcnn/train.py",
-   "kind": "trainer",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
    "repo": "PoFootball",
    "path": "Tools/run_unattended.py",
    "kind": "queue runner",
@@ -209,44 +287,44 @@
    "job_ids": []
   },
   {
-   "repo": "PoOlympic",
-   "path": "Training/tools/train_queue.ps1",
+   "repo": "PoHillKing",
+   "path": "Training/scripts/queue_hill.py",
    "kind": "queue runner",
    "in_catalog": false,
    "job_ids": []
   },
   {
-   "repo": "PoRobotTrain",
-   "path": "RobotControl/training/ppo.py",
+   "repo": "PoHillKing",
+   "path": "Training/scripts/queue_hill4.py",
+   "kind": "queue runner",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoHillKing",
+   "path": "Training/scripts/queue_human_fixes.py",
+   "kind": "queue runner",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
+   "repo": "PoHillKing",
+   "path": "Training/scripts/train.py",
    "kind": "trainer",
    "in_catalog": false,
    "job_ids": []
   },
   {
-   "repo": "PoRobotTrain",
-   "path": "RobotControl/training/train_head_skill.py",
-   "kind": "trainer",
+   "repo": "PoHillKing",
+   "path": "scripts/cloud-train.ps1",
+   "kind": "cloud launcher",
    "in_catalog": false,
    "job_ids": []
   },
   {
-   "repo": "PoRobotTrain",
-   "path": "RobotControl/training/train_level0.py",
-   "kind": "trainer",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoRobotTrain",
-   "path": "RobotControl/training/unite/ppo.py",
-   "kind": "trainer",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoRobotTrain",
-   "path": "RobotControl/training/unite/train.py",
-   "kind": "trainer",
+   "repo": "PoOlympic",
+   "path": "Training/tools/train_queue.ps1",
+   "kind": "queue runner",
    "in_catalog": false,
    "job_ids": []
   },
