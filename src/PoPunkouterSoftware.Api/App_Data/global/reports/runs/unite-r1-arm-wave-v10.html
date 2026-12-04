@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Training report</title>
+<style>
+:root { --bg:#f7f8fa; --panel:#fff; --text:#1b2330; --muted:#5d6b7e; --line:#dde3ea; --accent:#2f6fde;
+  --ok:#1f8a4c; --okbg:#e3f4ea; --no:#b3401f; --nobg:#fbe9e3; --mid:#946200; --midbg:#fbf1d9; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0f141b; --panel:#171e27; --text:#e5ebf2; --muted:#9aa8ba;
+  --line:#2a3542; --accent:#6ea2ff; --ok:#5fd38d; --okbg:#173326; --no:#ff8b6b; --nobg:#3a1f17; --mid:#f0c14b;
+  --midbg:#3a2f12; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:15px/1.6 "Segoe UI",system-ui,sans-serif; }
+.wrap { max-width:980px; margin:0 auto; padding:24px 16px 64px; }
+h1 { font-size:24px; margin:0 0 4px; } h2 { font-size:18px; margin:32px 0 10px; }
+.muted { color:var(--muted); font-size:13.5px; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+.verdict { border-left:6px solid var(--line); margin-top:18px; }
+.verdict.ok { border-left-color:var(--ok); background:var(--okbg); }
+.verdict.no { border-left-color:var(--no); background:var(--nobg); }
+.verdict.mid { border-left-color:var(--mid); background:var(--midbg); }
+.verdict strong { font-size:17px; }
+.unite { font-size:14px; }
+svg { width:100%; height:auto; } .line { fill:none; stroke:var(--accent); stroke-width:2.5; }
+.grid { stroke:var(--line); } .tick { fill:var(--muted); font-size:11px; }
+.mark { stroke:var(--mid); stroke-dasharray:4 4; }
+.tablewrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; min-width:640px; }
+th, td { text-align:left; vertical-align:top; padding:9px 8px; border-bottom:1px solid var(--line); }
+th { font-size:12.5px; color:var(--muted); font-weight:600; }
+td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.pill { display:inline-block; padding:1px 9px; border-radius:999px; font-size:12px; font-weight:600; }
+.pill.ok { color:var(--ok); background:var(--okbg); } .pill.no { color:var(--no); background:var(--nobg); }
+ul.checks { list-style:none; padding:0; margin:0; display:grid; gap:10px; }
+ul.checks li { display:flex; gap:10px; align-items:flex-start; }
+ul.checks .tick { font-size:18px; width:22px; flex:none; }
+ul.checks li.ok .tick { color:var(--ok); } ul.checks li.no .tick { color:var(--no); }
+pre { white-space:pre-wrap; word-break:break-word; font-size:12px; }
+code { font-size:13px; }
+</style></head><body><div class="wrap">
+<p class="muted">Training report &middot; 2026-12-04</p>
+<h1>UNITE: arm_wave on unitree_r1_a5</h1>
+<p class="muted">Brain <code>r1_arm_wave_v10</code></p>
+
+<div class="card verdict ok"><strong>Meets UNITE v3.2 (gantry posture): ready for gantry runners, no retraining.</strong><br>It passed every test condition and is in the shared brain store.</div>
+
+<h2>What UNITE means</h2>
+<div class="card unite">Every Po app shares the same robot models and the same brain format. <strong>The UNITE framework
+means training a model and its brain once, so both can be used in every app without retraining.</strong> A brain counts
+only when it passes all 10 test conditions below and is in the shared brain store; then any app can load it as it is.
+All training follows it.</div>
+
+<h2>What happened in training</h2>
+<div class="card"><p>The goal was to teach the unitree_r1_a5 robot to do 'arm_wave'. A brain is a small neural network: it reads the robot's senses 50 times a second and decides how to move every joint.</p><p>In 4 minutes on the training computer, 2,048 copies of the robot practised at the same time, in a physics simulator. Together they lived through 12.3 million moments, about 68 hours of practice for a single robot.</p><p>Each copy got points for staying upright and steady, and lost points for falling, jerking or straining its motors. After every round the brain was nudged towards whatever earned more points.</p><p>From the start every copy faced the full mix of conditions: slippery and grippy floors, ramps, bumps, shoves, extra weight, tired motors, slow reactions and fuzzy senses.</p><p>Then the finished brain was tested, without any practice randomness, on each of the 5 conditions below. The goal for every posture condition: zero terminations, within speed, torque and tracking caps.</p>
+<p class="muted">How long a practising robot stayed up before falling or its round ended (longer is better):</p>
+<svg viewBox='0 0 720 260' role='img' aria-label='How long the robot stayed up in practice, over the run'><line x1='48' x2='708' y1='226.0' y2='226.0' class='grid'/><line x1='48' x2='708' y1='173.0' y2='173.0' class='grid'/><line x1='48' x2='708' y1='120.0' y2='120.0' class='grid'/><line x1='48' x2='708' y1='67.0' y2='67.0' class='grid'/><line x1='48' x2='708' y1='14.0' y2='14.0' class='grid'/><text x='42' y='230.0' class='tick' text-anchor='end'>0s</text><text x='42' y='177.0' class='tick' text-anchor='end'>1s</text><text x='42' y='124.0' class='tick' text-anchor='end'>2s</text><text x='42' y='71.0' class='tick' text-anchor='end'>3s</text><text x='42' y='18.0' class='tick' text-anchor='end'>4s</text><text x='48.0' y='248' class='tick' text-anchor='middle'>0 min</text><text x='213.0' y='248' class='tick' text-anchor='middle'>1 min</text><text x='378.0' y='248' class='tick' text-anchor='middle'>2 min</text><text x='543.0' y='248' class='tick' text-anchor='middle'>2 min</text><text x='708.0' y='248' class='tick' text-anchor='middle'>3 min</text><path d='M62.6,198.7 L65.0,198.7 L67.4,198.7 L69.9,198.7 L72.1,198.7 L74.3,198.7 L76.8,198.7 L79.2,198.7 L81.5,198.7 L84.0,198.7 L86.3,198.7 L88.8,198.7 L91.1,198.7 L93.5,198.7 L96.0,198.7 L98.6,198.7 L101.2,198.7 L103.7,198.7 L106.2,198.7 L108.5,198.7 L110.9,198.7 L113.3,198.7 L115.7,198.7 L118.2,198.7 L120.5,198.7 L123.0,198.7 L125.6,198.7 L128.1,106.8 L130.5,106.8 L133.0,106.8 L135.3,106.8 L137.7,106.8 L140.1,106.8 L142.5,106.8 L145.0,106.8 L147.4,106.8 L150.3,198.7 L152.9,198.7 L155.9,198.7 L158.8,198.7 L162.0,198.7 L164.7,198.7 L167.4,198.7 L170.1,198.7 L172.9,198.7 L175.7,198.7 L178.5,198.7 L181.3,198.7 L184.0,198.7 L187.0,198.7 L189.7,198.7 L192.7,198.7 L195.5,198.7 L198.2,198.7 L200.9,198.7 L203.7,198.7 L206.5,198.7 L209.3,198.7 L212.2,106.8 L215.0,106.8 L217.8,106.8 L220.5,106.8 L223.3,106.8 L226.0,106.8 L228.7,106.8 L231.5,106.8 L234.2,106.8 L236.9,198.7 L239.6,198.7 L242.3,198.7 L245.1,198.7 L247.9,198.7 L250.8,198.7 L253.6,198.7 L256.3,198.7 L259.2,198.7 L262.0,198.7 L264.9,198.7 L267.7,198.7 L270.5,198.7 L273.3,198.7 L276.2,198.7 L279.0,198.7 L281.8,198.7 L284.5,198.7 L287.3,198.7 L290.2,198.7 L293.0,198.7 L295.9,198.7 L298.8,106.8 L301.7,106.8 L304.3,106.8 L306.9,106.8 L309.5,106.8 L311.9,106.8 L314.5,106.8 L317.0,106.8 L319.6,106.8 L322.1,198.7 L324.5,198.7 L327.1,198.7 L329.7,198.7 L332.3,198.7 L334.9,198.7 L337.5,198.7 L339.9,198.7 L342.5,198.7 L345.0,198.7 L347.6,198.7 L350.1,198.7 L352.5,198.7 L355.1,198.7 L357.6,198.7 L360.1,198.7 L362.6,198.7 L365.2,198.7 L367.8,198.7 L370.4,198.7 L373.0,198.7 L375.5,198.7 L378.1,106.8 L380.7,106.8 L383.2,106.8 L385.7,106.8 L388.4,106.8 L390.9,106.8 L393.3,106.8 L395.9,106.8 L398.4,106.8 L401.0,198.7 L403.5,198.7 L406.1,198.7 L408.5,198.7 L411.1,198.7 L413.6,198.7 L416.2,198.7 L418.8,198.7 L421.3,198.7 L423.9,198.7 L426.4,198.7 L429.0,198.7 L431.5,198.7 L434.0,198.7 L436.6,198.7 L439.3,198.7 L441.9,198.7 L444.6,198.7 L447.2,198.7 L449.6,198.7 L452.2,198.7 L454.8,198.7 L457.4,198.7 L460.0,106.8 L462.6,106.8 L465.1,106.8 L467.6,106.8 L470.1,106.8 L472.6,106.8 L475.0,106.8 L477.5,106.8 L480.0,106.8 L482.5,198.7 L485.1,198.7 L487.7,198.7 L490.1,198.7 L492.8,198.7 L495.3,198.7 L497.8,198.7 L500.4,198.7 L503.0,198.7 L505.6,198.7 L508.1,198.7 L510.7,198.7 L513.3,198.7 L515.9,198.7 L518.4,198.7 L521.0,198.7 L523.6,198.7 L526.1,198.7 L528.6,198.7 L531.2,198.7 L533.8,198.7 L536.3,198.7 L538.8,106.8 L541.3,106.8 L544.0,106.8 L546.5,106.8 L548.9,106.8 L551.4,106.8 L554.0,106.8 L556.5,106.8 L559.2,106.8 L562.0,198.7 L564.5,198.7 L567.0,198.7 L569.5,198.7 L572.0,198.7 L574.5,198.7 L577.2,198.7 L579.8,198.7 L582.5,198.7 L585.2,198.7 L587.7,198.7 L590.3,198.7 L592.9,198.7 L595.4,198.7 L598.0,198.7 L600.5,198.7 L603.0,198.7 L605.6,198.7 L608.2,198.7 L610.9,198.7 L613.5,198.7 L616.1,198.7 L618.6,106.8 L621.2,106.8 L623.7,106.8 L626.3,106.8 L628.9,106.8 L631.3,106.8 L633.9,106.8 L636.4,106.8 L638.9,106.8 L641.4,198.7 L643.9,198.7 L646.5,198.7 L649.1,198.7 L651.5,198.7 L654.0,198.7 L656.6,198.7 L659.1,198.7 L661.7,198.7 L664.2,198.7 L666.8,198.7 L669.4,198.7 L672.0,198.7 L674.5,198.7 L677.1,198.7 L679.7,198.7 L682.2,198.7 L684.7,198.7 L687.3,198.7 L689.8,198.7 L692.4,198.7 L695.0,198.7 L697.6,106.8 L700.3,95.3 L702.8,80.5 L705.4,60.8 L708.0,33.3' class='line'/></svg></div>
+
+<h2>Before and after, on the 10 test conditions</h2>
+<p class="muted">There is no earlier brain to compare with, so only the new results are shown. Numbers are falls per minute; the goal is at most 1.</p>
+<div class="card tablewrap"><table>
+<thead><tr><th>Condition</th><th class="num">Before</th><th class="num">After</th><th>Result</th>
+<th>In plain words</th></tr></thead>
+<tbody><tr><td><strong>Flat floor, healthy robot</strong><br><span class='muted'>the easy case everything else is compared with</span></td><td class='num'>&ndash;</td><td class='num'>0.0</td><td><span class='pill ok'>pass</span></td><td>Now it falls never.</td></tr><tr><td><strong>Carrying extra weight</strong><br><span class='muted'>3 kg strapped to its back</span></td><td class='num'>&ndash;</td><td class='num'>0.0</td><td><span class='pill ok'>pass</span></td><td>Now it falls never.</td></tr><tr><td><strong>Tired motors</strong><br><span class='muted'>every motor at 80% of its strength</span></td><td class='num'>&ndash;</td><td class='num'>0.0</td><td><span class='pill ok'>pass</span></td><td>Now it falls never.</td></tr><tr><td><strong>Slow reactions</strong><br><span class='muted'>every command arrives 25 ms late</span></td><td class='num'>&ndash;</td><td class='num'>0.0</td><td><span class='pill ok'>pass</span></td><td>Now it falls never.</td></tr><tr><td><strong>Fuzzy senses</strong><br><span class='muted'>noisy joint and balance sensors, plus a drifting gyro</span></td><td class='num'>&ndash;</td><td class='num'>0.0</td><td><span class='pill ok'>pass</span></td><td>Now it falls never.</td></tr></tbody></table></div>
+
+<h2>The six UNITE checks</h2>
+<div class="card"><ul class="checks"><li class='ok'><span class='tick'>&#10003;</span><div><strong>The robot model comes from UNITE</strong><br><span class='muted'>unitree_r1_a5, the shared model every app loads</span></div></li><li class='ok'><span class='tick'>&#10003;</span><div><strong>The brain speaks the shared language</strong><br><span class='muted'>131 numbers in, 28 out, in the same order in every app</span></div></li><li class='ok'><span class='tick'>&#10003;</span><div><strong>It carries its proof</strong><br><span class='muted'>a sidecar and a training card describe exactly what it is</span></div></li><li class='ok'><span class='tick'>&#10003;</span><div><strong>It passed all 5 test conditions</strong><br><span class='muted'>5 of 5 passed; tier release</span></div></li><li class='ok'><span class='tick'>&#10003;</span><div><strong>It is in the shared brain store</strong><br><span class='muted'>where other apps fetch it by hash</span></div></li><li class='ok'><span class='tick'>&#10003;</span><div><strong>Other apps can load it (gantry posture)</strong><br><span class='muted'>they check &#x27;posture_portable&#x27; for gantry and refuse anything else</span></div></li></ul></div>
+
+<h2>Technical details</h2>
+<details class="card"><summary>Show the numbers</summary><pre>{
+  &quot;brain&quot;: &quot;r1_arm_wave_v10&quot;,
+  &quot;policy_sha256&quot;: &quot;59afff1c55e47cc3e70b6675054ce5a77096b6b4e49dacdf37c815d582a84c4f&quot;,
+  &quot;app&quot;: &quot;UNITE&quot;,
+  &quot;creature&quot;: &quot;unitree_r1_a5&quot;,
+  &quot;skill&quot;: &quot;arm_wave&quot;,
+  &quot;tier&quot;: &quot;release&quot;,
+  &quot;portable&quot;: true,
+  &quot;env_steps&quot;: 12288000,
+  &quot;wall_s&quot;: 228.21,
+  &quot;num_envs&quot;: 2048,
+  &quot;hyperparameters&quot;: {
+    &quot;lr&quot;: 0.0003,
+    &quot;critic_lr&quot;: 0.001,
+    &quot;steps_per_env&quot;: 24,
+    &quot;iters&quot;: 250,
+    &quot;epochs&quot;: 5,
+    &quot;minibatches&quot;: 4,
+    &quot;desired_kl&quot;: 0.01,
+    &quot;init_std&quot;: 0.8,
+    &quot;entropy_coef&quot;: 0.005,
+    &quot;gamma&quot;: 0.99,
+    &quot;lam&quot;: 0.95,
+    &quot;clip&quot;: 0.2,
+    &quot;curriculum&quot;: &quot;full&quot;,
+    &quot;push_on_prob&quot;: 0.6,
+    &quot;push_back_frac&quot;: null,
+    &quot;reward_scale&quot;: {
+      &quot;torque_l2&quot;: 1.5,
+      &quot;action_l2&quot;: 0.05,
+      &quot;action_rate&quot;: 2.5
+    }
+  },
+  &quot;hardware&quot;: &quot;the training computer&quot;,
+  &quot;envelope_version&quot;: 3,
+  &quot;before&quot;: null
+}</pre></details>
+</div></body></html>

@@ -66,6 +66,104 @@ export function conditionsFromCorner(spec) {
 // every creature body and geom keeps its id. Without the terrain files the model is the bare scene and rough
 // ground falls back to the old drop onto the flat floor.
 export const TERRAIN_NAME = "unite_terrain";
+export const GANTRY_BODY = "unite_gantry";
+
+// UNITE v3.2 posture physics constants (docs/unite/postures.json, posture_version 1).
+const POSTURE_DEFAULTS = Object.freeze({
+  gantry: { hangClearanceM: 0.18, weldSolref: [0.03, 1.0], anchorDriftMaxM: 0.05 },
+  supine: { dropClearanceM: 0.02, settleS: 1.5, upMin: 0.5 },
+});
+
+/** Default commands and live-player presets for UNITE v3.2 posture skills (docs/unite/postures.json). */
+export const POSTURE_COMMANDS = Object.freeze({
+  arm_wave: {
+    default: [0.225, 0.5, 0.0],
+    presets: [
+      { label: "Right arm", cmd: [0.225, 0.5, 0.0] },
+      { label: "Left arm", cmd: [0.225, -0.5, 0.0] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  leg_swing: {
+    default: [0.425, 0.7, 0.0],
+    presets: [
+      { label: "Hip pitch", cmd: [0.425, 0.7, 0.0] },
+      { label: "Hip roll", cmd: [0.425, 0.7, 0.8] },
+      { label: "Hip yaw", cmd: [0.425, 0.7, -0.8] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  air_step: {
+    default: [0.45, 0.0, 0.0],
+    presets: [
+      { label: "Step", cmd: [0.45, 0.0, 0.0] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  supine_leg_cycle: {
+    default: [0.275, 0.75, 0.0],
+    presets: [
+      { label: "Pedal", cmd: [0.275, 0.75, 0.0] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  supine_arm_raise: {
+    default: [0.275, 0.5, 0.0],
+    presets: [
+      { label: "Right arm", cmd: [0.275, 0.5, 0.0] },
+      { label: "Left arm", cmd: [0.275, -0.5, 0.0] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  supine_hold: {
+    default: [0.0, 0.0, 0.0],
+    presets: [{ label: "Hold still", cmd: [0.0, 0.0, 0.0] }],
+  },
+});
+
+/** scene.xml with a gantry mocap anchor and pelvis weld equality appended (unite_posture.add_to_spec). */
+export function sceneWithGantry(sceneXml, rootBody, solref = POSTURE_DEFAULTS.gantry.weldSolref) {
+  const add =
+    `<worldbody><body name="${GANTRY_BODY}" mocap="true" pos="0 0 1"/></worldbody>` +
+    `<equality><weld name="unite_gantry_weld" body1="${GANTRY_BODY}" body2="${rootBody}" ` +
+    `relpose="0 0 0 1 0 0 0" solref="${solref[0]} ${solref[1]}"/></equality>`;
+  const end = sceneXml.lastIndexOf("</mujoco>");
+  if (end < 0) throw new Error("scene.xml has no </mujoco>");
+  return sceneXml.slice(0, end) + add + sceneXml.slice(end);
+}
+
+function firstBodyName(creatureXml) {
+  const m = creatureXml.match(/<worldbody\b[^>]*>[\s\S]*?<body\b[^>]*\bname=["']([^"']+)["']/);
+  return m ? m[1] : null;
+}
+
+function quatMul(a, b) {
+  const [w1, x1, y1, z1] = a, [w2, x2, y2, z2] = b;
+  return [
+    w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2,
+    w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
+    w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
+    w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2,
+  ];
+}
+
+function lowestCollisionZ(model, data) {
+  let low = Infinity;
+  const body = model.geom_bodyid, mocap = model.body_mocapid;
+  const contype = model.geom_contype, conaff = model.geom_conaffinity;
+  const aabb = model.geom_aabb, xpos = data.geom_xpos, xmat = data.geom_xmat;
+  for (let g = 0; g < model.ngeom; g++) {
+    const b = body[g];
+    if (b === 0 || mocap[b] >= 0 || (contype[g] === 0 && conaff[g] === 0)) continue;
+    const g6 = g * 6, g3 = g * 3, g9 = g * 9;
+    const cx = aabb[g6], cy = aabb[g6 + 1], cz = aabb[g6 + 2];
+    const hx = aabb[g6 + 3], hy = aabb[g6 + 4], hz = aabb[g6 + 5];
+    const zCentre = xpos[g3 + 2] + xmat[g9 + 6] * cx + xmat[g9 + 7] * cy + xmat[g9 + 8] * cz;
+    const zHalf = Math.abs(xmat[g9 + 6]) * hx + Math.abs(xmat[g9 + 7]) * hy + Math.abs(xmat[g9 + 8]) * hz;
+    if (zCentre - zHalf < low) low = zCentre - zHalf;
+  }
+  return low;
+}
 
 /** scene.xml with the terrain's hfield asset and parked mocap body appended (unite_terrain.add_to_spec). */
 export function sceneWithTerrain(sceneXml, meta) {
@@ -100,8 +198,9 @@ function fillTerrain(mujoco, model, meta, heights) {
 /**
  * Write the creature's files into the WASM file system under /unite/<id>/ and load scene.xml.
  * terrain = { meta: terrain.json, heights: Uint16Array } adds the rocky ground (see TERRAIN_NAME); null = bare scene.
+ * posture = "standing" | "gantry" | "supine" (UNITE v3.2): gantry appends the mocap anchor + pelvis weld.
  */
-export function loadModel(mujoco, creatureId, files, terrain = null) {
+export function loadModel(mujoco, creatureId, files, terrain = null, posture = "standing") {
   const root = `/unite/${creatureId}`;
   const fs = mujoco.FS;
   const mkdirs = (dir) => {
@@ -116,11 +215,21 @@ export function loadModel(mujoco, creatureId, files, terrain = null) {
     mkdirs(full.slice(0, full.lastIndexOf("/")));
     fs.writeFile(full, body);
   }
-  if (!terrain) return mujoco.MjModel.from_xml_path(`${root}/scene.xml`);
-  const scene = typeof files["scene.xml"] === "string" ? files["scene.xml"] : new TextDecoder().decode(files["scene.xml"]);
-  fs.writeFile(`${root}/scene_terrain.xml`, sceneWithTerrain(scene, terrain.meta));
-  const model = mujoco.MjModel.from_xml_path(`${root}/scene_terrain.xml`);
-  fillTerrain(mujoco, model, terrain.meta, terrain.heights);
+  const needGantry = posture === "gantry";
+  if (!terrain && !needGantry) return mujoco.MjModel.from_xml_path(`${root}/scene.xml`);
+  let scene = typeof files["scene.xml"] === "string" ? files["scene.xml"] : new TextDecoder().decode(files["scene.xml"]);
+  if (terrain) scene = sceneWithTerrain(scene, terrain.meta);
+  if (needGantry) {
+    const cxml = files["creature.xml"]
+      ? (typeof files["creature.xml"] === "string" ? files["creature.xml"] : new TextDecoder().decode(files["creature.xml"]))
+      : "";
+    const rootBody = firstBodyName(cxml) ?? firstBodyName(scene);
+    if (!rootBody) throw new Error("gantry posture: could not find root body name in creature.xml");
+    scene = sceneWithGantry(scene, rootBody);
+  }
+  fs.writeFile(`${root}/scene_runtime.xml`, scene);
+  const model = mujoco.MjModel.from_xml_path(`${root}/scene_runtime.xml`);
+  if (terrain) fillTerrain(mujoco, model, terrain.meta, terrain.heights);
   return model;
 }
 
@@ -217,12 +326,13 @@ export class UniteSim {
    * @param {{fallHeightFrac:number, fallUprightMin:number}} [o.termination]
    */
   constructor({ mujoco, model, contract, runtime, policy = null, command = [0, 0, 0], termination = FALL_DEFAULTS,
-    noiseStd = NOISE_DEFAULTS }) {
+    noiseStd = NOISE_DEFAULTS, posture = "standing" }) {
     this.mujoco = mujoco;
     this.model = model;
     this.contract = contract;
     this.runtime = runtime;
     this.policy = policy;
+    this.posture = posture || "standing";
     this.command = Float64Array.from(command);
     const locoTerm = contract.locomotion?.termination;
     this.term = locoTerm
@@ -275,11 +385,43 @@ export class UniteSim {
       const len = this.terrain.nrow * this.terrain.ncol;
       this.baseHeights = Float32Array.from(model.hfield_data.subarray(this.terrain.adr, this.terrain.adr + len));
     }
+    const gb = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY.value, GANTRY_BODY);
+    this.gantryMocap = gb >= 0 ? model.body_mocapid[gb] : -1;
+    this.supineState = this.posture === "supine" ? this._computeSupineState() : null;
     this.cond = { ...NOMINAL };
     this.gyroBias = [0, 0, 0];
     this.queue = [];
     this.reset();
     this.homeZ = model.nq >= 3 ? this.data.qpos[2] : 0.7;
+  }
+
+  /** Settle the standing keyframe rotated onto its back, matching unite_posture.key_state(..., "supine"). */
+  _computeSupineState() {
+    const { mujoco, model, data, maps } = this;
+    mujoco.mj_resetData(model, data);
+    if (model.nkey > 0) mujoco.mj_resetDataKeyframe(model, data, 0);
+    if (this.terrain) {
+      const i3 = this.terrain.mocap * 3;
+      data.mocap_pos[i3] = 0; data.mocap_pos[i3 + 1] = 0; data.mocap_pos[i3 + 2] = this.terrain.offZ;
+    }
+    mujoco.mj_forward(model, data);
+    const half = -0.25 * Math.PI;
+    const q = data.qpos;
+    const rotQ = quatMul([q[3], q[4], q[5], q[6]], [Math.cos(half), 0, Math.sin(half), 0]);
+    q[3] = rotQ[0]; q[4] = rotQ[1]; q[5] = rotQ[2]; q[6] = rotQ[3];
+    mujoco.mj_forward(model, data);
+    const low = lowestCollisionZ(model, data);
+    if (Number.isFinite(low)) q[2] -= low - POSTURE_DEFAULTS.supine.dropClearanceM;
+    mujoco.mj_forward(model, data);
+    for (let i = 0; i < maps.n; i++) if (maps.act[i] >= 0) data.ctrl[maps.act[i]] = maps.def[i];
+    const settleSteps = Math.round(POSTURE_DEFAULTS.supine.settleS / model.opt.timestep);
+    for (let s = 0; s < settleSteps; s++) mujoco.mj_step(model, data);
+    data.qvel.fill(0);
+    // Body 1 rotation matrix R (row-major 3x3): up_body = R^T [0, 0, 1] = third row of R.
+    const xmat = data.xmat;
+    const ux = xmat[9 + 6], uy = xmat[9 + 7], uz = xmat[9 + 8];
+    const un = Math.max(1e-9, Math.hypot(ux, uy, uz));
+    return { qpos: Float64Array.from(data.qpos), upBody: [ux / un, uy / un, uz / un] };
   }
 
   /**
@@ -288,6 +430,13 @@ export class UniteSim {
    */
   setConditions(c) {
     const cond = { ...NOMINAL, ...c };
+    if (this.posture !== "standing") {
+      // postures.json not_applicable: no push, slope, or rough ground for gantry or supine; gantry also ignores floor friction
+      cond.pushMps = 0;
+      cond.slopeDeg = 0;
+      cond.roughM = 0;
+      if (this.posture === "gantry") cond.friction = null;
+    }
     const m = this.model, b = this.base;
     const fr = m.geom_friction, mass = m.body_mass, frange = m.actuator_forcerange, g = m.opt.gravity;
     fr.set(b.friction);
@@ -308,15 +457,22 @@ export class UniteSim {
 
   get conditions() { return { ...this.cond }; }
 
-  /** Home keyframe, role joints at their defaults, no noise: the reset render_brain.py uses. */
+  /** Home keyframe (or posture reset pose), role joints at their defaults, no noise. */
   reset() {
     const { mujoco, model, data, maps } = this;
     mujoco.mj_resetData(model, data);
-    if (model.nkey > 0) mujoco.mj_resetDataKeyframe(model, data, 0);
+    if (this.posture === "supine" && this.supineState) {
+      data.qpos.set(this.supineState.qpos);
+    } else if (model.nkey > 0) {
+      mujoco.mj_resetDataKeyframe(model, data, 0);
+    }
     const qpos = data.qpos;
+    if (this.posture === "gantry" && model.nq >= 3) {
+      qpos[2] += POSTURE_DEFAULTS.gantry.hangClearanceM;
+    }
     for (let i = 0; i < maps.n; i++) if (maps.qpos[i] >= 0) qpos[maps.qpos[i]] = maps.def[i];
     data.qvel.fill(0);
-    const rough = this.cond.roughM * this.sizeScale;
+    const rough = this.posture === "standing" ? this.cond.roughM * this.sizeScale : 0;
     if (this.terrain) {
       // unite_eval's rough corner: the field risen `rough` through the floor at a random shift, the body lifted clear
       const t = this.terrain, mp = data.mocap_pos, i3 = t.mocap * 3;
@@ -334,6 +490,12 @@ export class UniteSim {
       }
     } else if (rough > 0 && model.nq >= 3) {
       qpos[2] += Math.random() * rough; // no terrain files: the pre-2026-12-02 drop onto the flat floor
+    }
+    if (this.gantryMocap >= 0 && model.nq >= 7) {
+      const m3 = this.gantryMocap * 3, m4 = this.gantryMocap * 4;
+      data.mocap_pos[m3] = qpos[0]; data.mocap_pos[m3 + 1] = qpos[1]; data.mocap_pos[m3 + 2] = qpos[2];
+      data.mocap_quat[m4] = qpos[3]; data.mocap_quat[m4 + 1] = qpos[4];
+      data.mocap_quat[m4 + 2] = qpos[5]; data.mocap_quat[m4 + 3] = qpos[6];
     }
     mujoco.mj_forward(model, data);
     this.prevAction.fill(0);
@@ -457,20 +619,43 @@ export class UniteSim {
       mujoco.mj_step(model, data);
     }
     this.steps += 1;
-    this.gaitPhase = (this.gaitPhase + this.controlDt / 0.8) % 1.0;
+    if (this.posture !== "standing") {
+      // unite_posture.advance_phase: advances at cmd[0] Hz while active (norm >= 0.1), sits at 0 while still
+      if (Math.hypot(this.command[0], this.command[1], this.command[2]) >= 0.1) {
+        const next = this.gaitPhase + this.controlDt * this.command[0];
+        this.gaitPhase = next >= 1.0 ? next - 1.0 : next;
+      } else {
+        this.gaitPhase = 0;
+      }
+    } else {
+      this.gaitPhase = (this.gaitPhase + this.controlDt / 0.8) % 1.0;
+    }
     if (this.fellAtStep === null && this.fallen()) this.fellAtStep = this.steps;
   }
 
-  /** R36 termination test (reported, not acted on). */
+  /** R36 / R49 termination test (reported, not acted on). */
   fallen() {
     const q = this.data.qpos;
     if (this.model.nq < 7) return false;
+    if (!Number.isFinite(q[2])) return true;
+    if (this.posture === "gantry") {
+      if (this.gantryMocap < 0) return false;
+      const m3 = this.gantryMocap * 3, mp = this.data.mocap_pos;
+      const drift = Math.hypot(q[0] - mp[m3], q[1] - mp[m3 + 1], q[2] - mp[m3 + 2]);
+      return drift > POSTURE_DEFAULTS.gantry.anchorDriftMaxM;
+    }
+    if (this.posture === "supine") {
+      const gb = gravityInBody(q[3], q[4], q[5], q[6], this.model.opt.gravity);
+      const ub = this.supineState?.upBody ?? [1, 0, 0];
+      const up = -(gb[0] * ub[0] + gb[1] * ub[1] + gb[2] * ub[2]);
+      return up < POSTURE_DEFAULTS.supine.upMin;
+    }
     const gz = this.cond.slopeDeg > 0
       ? gravityInBody(q[3], q[4], q[5], q[6], this.model.opt.gravity)[2]
       : projectedGravityZ(q[3], q[4], q[5], q[6]);
     const tooLow = this.term.fallHeightFrac > 0 && q[2] < this.term.fallHeightFrac * this.homeZ;
     const tilted = this.term.fallUprightMin > 0 && Math.abs(gz) < this.term.fallUprightMin;
-    return tooLow || tilted || !Number.isFinite(q[2]);
+    return tooLow || tilted;
   }
 
   /** A shove: add a horizontal velocity to the root, as the trainer's push does. */
@@ -499,11 +684,17 @@ export class UniteSim {
     this.safeStopActive = false;
   }
 
-  /** Update the UNITE contract's velocity_commands slot ([vx, vy, wz]) from waypoint/mission autonomy. */
+  /** Update the UNITE contract's velocity_commands slot ([vx, vy, wz]) from autonomy or posture presets. */
   setCommand(vx, vy, wz) {
+    if (Array.isArray(vx) || ArrayBuffer.isView(vx)) {
+      [vx, vy, wz] = vx;
+    }
     this.command[0] = Math.max(-1.5, Math.min(1.5, Number(vx) || 0));
     this.command[1] = Math.max(-1.0, Math.min(1.0, Number(vy) || 0));
     this.command[2] = Math.max(-1.5, Math.min(1.5, Number(wz) || 0));
+    if (this.posture !== "standing" && Math.hypot(this.command[0], this.command[1], this.command[2]) < 0.1) {
+      this.gaitPhase = 0;
+    }
   }
 
   /** Switch PCG arena surface/heightfield preset ("lab", "court", "track", "stairs", "soft_mat", "night_glare"). */

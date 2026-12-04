@@ -490,6 +490,9 @@ class WarpEnvPool:
             return
         t = E.skill_task(self.skill)  # the skill's task, as RealEarthEnv (unite_eval.SKILL_TASKS)
         cmd = torch.stack([self._u(*t["vx"], k), self._u(*t["vy"], k), self._u(*t["wz"], k)], -1)
+        if self.skill == "arm_wave":  # oversample near the vy=0 left/right arm boundary (strictly inside [-1, 1])
+            near = torch_rand(self, k) < 0.25
+            cmd[:, 1] = torch.where(near, self._u(-0.04, 0.04, k), cmd[:, 1])
         if t["still_prob"] > 0.0:
             still = torch_rand(self, k) < float(t["still_prob"])
             cmd = torch.where(still[:, None], torch.zeros_like(cmd), cmd)

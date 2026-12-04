@@ -185,6 +185,7 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
     tr = card.get("trainer", {})
     hp = tr.get("hyperparameters", {})
     cur = hp.get("curriculum") or None
+    cur_min = float(cur["minutes"]) if isinstance(cur, dict) and cur.get("minutes") is not None else None
     steps = int(tr.get("env_steps", 0))
     wall_min = tr.get("wall_s", 0) / 60.0
     practice_h = steps * CONTROL_DT / 3600.0
@@ -192,7 +193,10 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
     bcorners = (before or {}).get("eval", {}).get("corners", {})
     bname = before_path.name.replace(".training.json", "") if before_path else None
     passed = [k for k, v in corners.items() if v.get("pass")]
-    portable = bool(sc.get("portable"))
+    posture = sc.get("posture") or (card.get("posture") or {}).get("name")
+    is_posture = bool(posture and posture != "standing")
+    n_corners = len(corners) if is_posture and corners else len(CORNERS)
+    portable = bool(sc.get("posture_portable")) if is_posture else bool(sc.get("portable"))
     h = contract_hashes(creature)
 
     checks = [
@@ -208,18 +212,28 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
         ),
         ("It carries its proof", bool(sc) and bool(card), "a sidecar and a training card describe exactly what it is"),
         (
-            "It passed all 10 test conditions",
-            len(passed) == len(CORNERS) and card.get("tier") in ("release", "robot"),
-            f"{len(passed)} of {len(CORNERS)} passed; tier {card.get('tier')}",
+            f"It passed all {n_corners} test conditions",
+            len(passed) == n_corners and card.get("tier") in ("release", "robot"),
+            f"{len(passed)} of {n_corners} passed; tier {card.get('tier')}",
         ),
         ("It is in the shared brain store", published(sc.get("policy_sha256")), "where other apps fetch it by hash"),
-        ("Other apps can load it as it is", portable, "they check 'portable' and refuse anything else"),
+        (
+            f"Other apps can load it ({posture} posture)" if is_posture else "Other apps can load it as it is",
+            portable,
+            f"they check 'posture_portable' for {posture} and refuse anything else"
+            if is_posture
+            else "they check 'portable' and refuse anything else",
+        ),
     ]
     unite_ok = all(c[1] for c in checks)
 
     skill_words = SKILLS.get(skill, f"do '{skill}'")
     if unite_ok:
-        verdict = "Meets the UNITE framework: ready for every app, no retraining."
+        verdict = (
+            f"Meets UNITE v3.2 ({posture} posture): ready for {posture} runners, no retraining."
+            if is_posture
+            else "Meets the UNITE framework: ready for every app, no retraining."
+        )
         verdict_detail = "It passed every test condition and is in the shared brain store."
     elif portable:
         verdict = "Passes every test condition, but not shared yet."
@@ -229,7 +243,7 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
         names = " and ".join(CORNERS.get(k, (k, ""))[0].lower() for k, _ in worst)
         verdict = "Not UNITE-ready yet: only this app can use it."
         verdict_detail = (
-            f"It passed {len(passed)} of {len(CORNERS)} test conditions. It struggles most with {names}. "
+            f"It passed {len(passed)} of {n_corners} test conditions. It struggles most with {names}. "
             "Another app would have to retrain it, so it does not meet the UNITE framework yet."
         )
 
@@ -243,11 +257,15 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
         "Each copy got points for staying upright and steady, and lost points for falling, jerking or straining its "
         "motors. After every round the brain was nudged towards whatever earned more points.",
     ]
-    if cur:
+    if cur_min is not None:
         story.append(
-            f"It started on easy ground with a healthy robot. Over the first {cur['minutes']:g} minutes the "
+            f"It started on easy ground with a healthy robot. Over the first {cur_min:g} minutes the "
             "conditions got harder until every copy faced the full mix: slippery and grippy floors, ramps, bumps, "
             "shoves, extra weight, tired motors, slow reactions and fuzzy senses."
+        )
+    elif cur == "staged":
+        story.append(
+            "It used a staged curriculum, starting on nominal conditions before ramping up to the full real-Earth mix."
         )
     else:
         story.append(
@@ -255,8 +273,9 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
             "shoves, extra weight, tired motors, slow reactions and fuzzy senses."
         )
     story.append(
-        "Then the finished brain was tested, without any practice randomness, on each of the 10 conditions below. "
-        "The goal for every condition: at most one fall a minute."
+        f"Then the finished brain was tested, without any practice randomness, on each of the {n_corners} conditions below. "
+        + ("The goal for every posture condition: zero terminations, within speed, torque and tracking caps."
+           if is_posture else "The goal for every condition: at most one fall a minute.")
     )
 
     rows_html = []
@@ -311,7 +330,7 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
         verdict_detail=esc(verdict_detail),
         vclass="ok" if unite_ok else ("mid" if portable else "no"),
         story="".join(f"<p>{s}</p>" for s in story),
-        curve=curve_svg(rows, cur["minutes"] if cur else None),
+        curve=curve_svg(rows, cur_min),
         before_note=before_note,
         rows="".join(rows_html),
         checks=checks_html,

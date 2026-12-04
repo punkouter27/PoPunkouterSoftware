@@ -347,13 +347,17 @@ def task_terms(q, qd, q_ref, force_frac, limits: dict, mmask, xp) -> dict:
     n_hold = float(mmask.shape[0]) - n_move
     err_move = (sq * mmask).sum(-1) / max(1.0, n_move)
     err_hold = (sq * (1.0 - mmask)).sum(-1) / max(1.0, n_hold)
-    over_v = xp.clip(xp.abs(qd) - float(limits["max_joint_speed_rad_s"]), 0.0, float(tw["speed_excess_cap"]))
+    soft_v = 0.80 * float(limits["max_joint_speed_rad_s"])
+    over_v = xp.clip(xp.abs(qd) - soft_v, 0.0, float(tw["speed_excess_cap"]))
     cap = float(limits["max_torque_frac"])
-    over_t = xp.clip((force_frac - cap) / (1.0 - cap), 0.0, None)
-    return {"task_track": float(tw["task_track"]) * xp.exp(-err_move / float(tw["track_sigma2"])),
+    soft_cap = 0.65 * cap
+    over_t = xp.clip((force_frac - soft_cap) / (1.0 - soft_cap), 0.0, None)
+    fine = xp.exp(-err_move / float(tw["track_sigma2"]))
+    coarse = xp.exp(-err_move / 0.5)
+    return {"task_track": float(tw["task_track"]) * (0.90 * fine + 0.10 * coarse),
             "task_hold": float(tw["task_hold"]) * xp.exp(-err_hold / float(tw["hold_sigma2"])),
-            "task_joint_speed": float(tw["task_joint_speed"]) * (over_v * over_v).mean(-1),
-            "task_torque_cap": float(tw["task_torque_cap"]) * (over_t * over_t).sum(-1)}
+            "task_joint_speed": float(tw["task_joint_speed"]) * (over_v * over_v).sum(-1),
+            "task_torque_cap": 10.0 * float(tw["task_torque_cap"]) * (over_t * over_t).sum(-1)}
 
 
 def up_score(g_body, up_body, xp):

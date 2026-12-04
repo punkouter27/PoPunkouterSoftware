@@ -42,7 +42,8 @@
                                 t = @_time.ToString("0.00", CultureInfo.InvariantCulture) s
                                 @if (_fellAtStep is { } fell && _controlDt > 0)
                                 {
-                                    <SeverityBadge Tone="StatusTone.Warn" Text="@($"fell {fell * _controlDt:0.00}s")" />
+                                    var verb = _posture == "standing" ? "fell" : "ended";
+                                    <SeverityBadge Tone="StatusTone.Warn" Text="@($"{verb} {fell * _controlDt:0.00}s")" />
                                 }
                             </span>
                         </div>
@@ -56,8 +57,21 @@
                 <div class="global-actions ul-controls" role="toolbar" aria-label="Simulation playback controls">
                     <FilterChip Disabled="@(!_ready)" On="@_playing" Click="TogglePlay">@(_playing ? "Pause" : "Play")</FilterChip>
                     <FilterChip Disabled="@(!_ready)" Click="Restart">Restart</FilterChip>
-                    <FilterChip Disabled="@(!_ready || !_playing)" Click="() => Push(0.5)" Title="0.5 m/s sideways, like the trainer's push">Push</FilterChip>
-                    <FilterChip Disabled="@(!_ready || !_playing)" Click="() => Push(1.5)" Title="1.5 m/s, the strongest push in the envelope">Shove</FilterChip>
+                    @if (_posture == "standing")
+                    {
+                        <FilterChip Disabled="@(!_ready || !_playing)" Click="() => Push(0.5)" Title="0.5 m/s sideways, like the trainer's push">Push</FilterChip>
+                        <FilterChip Disabled="@(!_ready || !_playing)" Click="() => Push(1.5)" Title="1.5 m/s, the strongest push in the envelope">Shove</FilterChip>
+                    }
+                    else
+                    {
+                        <SeverityBadge Tone="StatusTone.Info" Text="@(_posture == "gantry" ? "Gantry stand" : "Supine (lying flat)")" />
+                        @for (var i = 0; i < _presets.Count; i++)
+                        {
+                            var idx = i;
+                            var preset = _presets[idx];
+                            <FilterChip Disabled="@(!_ready)" On="@(_activePreset == idx)" Click="() => SelectPreset(idx)">@preset.Label</FilterChip>
+                        }
+                    }
                     <FilterChip Disabled="@(_skinLoaded != true)" On="@(_skinLoaded == true && _showSkin)" Click="ToggleSkin"
                                 Title="The model's rigged skinned mesh (skin.glb), moved by the simulated bodies">Skin</FilterChip>
                     <FilterChip Disabled="@(_skinLoaded != true)" On="@(_skinLoaded != true || _showPhysics)" Click="TogglePhysics"
@@ -143,9 +157,9 @@
                     <div class="ul-tab-panel" role="tabpanel">
                         @if (!_labTools || _activeTab == 0)
                         {
-                            @if (_gallery.Corners.Count > 0)
+                            @if (ApplicableCorners.Count > 0)
                             {
-                                <UniteConditionsPanel Corners="@_gallery.Corners" Value="@_conditions" ValueChanged="OnConditionsChanged" Disabled="@(!_ready)" />
+                                <UniteConditionsPanel Corners="@ApplicableCorners" Value="@_conditions" ValueChanged="OnConditionsChanged" Disabled="@(!_ready)" />
                             }
                         }
                         else if (_activeTab == 1)

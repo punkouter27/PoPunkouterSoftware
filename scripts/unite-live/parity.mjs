@@ -54,7 +54,8 @@ for (const c of index.creatures) {
     const [inName] = session.inputNames, [outName] = session.outputNames;
     const policy = async (obs) => (await session.run({ [inName]: new ort.Tensor("float32", obs, [1, obs.length]) }))[outName].data;
     const ref = JSON.parse(fs.readFileSync(path.join(gallery, b.ref), "utf8"));
-    const sim = new UniteSim({ mujoco, model: loadModel(mujoco, c.id, files), contract, runtime, policy, command: ref.command, termination: c.termination });
+    const posture = ref.posture ?? "standing";
+    const sim = new UniteSim({ mujoco, model: loadModel(mujoco, c.id, files, null, posture), contract, runtime, policy, command: ref.command, termination: c.termination, posture });
     const r = await parity(sim, ref, ref.steps);
     const ok = r.worstDeg <= tol && r.simFellAtStep === r.refFellAtStep;
     checked += 1;

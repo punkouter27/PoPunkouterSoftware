@@ -476,9 +476,9 @@ internal static class GlobalBehaviourEndpoints
             .WithName("ImproveGlobalBehaviour")
             .RequireSameOrigin();
 
-        // ── Watch (slice 5): a candidate's brain for the live player, straight from its run (not in the store yet) ──
+        // ── Watch (slice 5): a candidate's brain for the live player, straight from its run (or shared brain store fallback) ──
         behaviours.MapGet("/{id}/candidates/{sha}/{kind}", async (string id, string sha, string kind, UniteBehaviourStore store,
-                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, CancellationToken ct) =>
+                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, UniteBrainStore brains, CancellationToken ct) =>
             {
                 if (kind is not ("onnx" or "sidecar") || sha.Length != 64 || !sha.All(char.IsAsciiHexDigitLower))
                     return Results.NotFound();
@@ -489,6 +489,12 @@ internal static class GlobalBehaviourEndpoints
                 var bytes = candidate.Target == TrainingTargets.Cloud
                     ? await cloud.ReadRunBytesAsync(candidate.RunId, file, ct)
                     : laptop.ReadRunBytes(candidate.RunId, file);
+                if (bytes is null)
+                {
+                    var (_, record, _) = await store.GetAsync(id, ct);
+                    var creature = record is { Creature.Length: > 0 } ? record.Creature : UniteBehaviourCatalog.R1;
+                    bytes = await brains.GetAsync($"{creature}/{sha}/{file}", ct);
+                }
                 if (bytes is null)
                 {
                     return Results.Problem(candidate.Target == TrainingTargets.Laptop

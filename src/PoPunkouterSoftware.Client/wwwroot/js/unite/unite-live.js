@@ -76,7 +76,7 @@ function applyFloorPreset(p) {
   p.audio.setWetness(wet);
 }
 
-function buildScene(p, geoms, homeZ) {
+function buildScene(p, geoms, homeZ, posture = "standing") {
   const { world } = p;
   for (const obj of p.objects.values()) world.remove(obj);
   p.objects.clear();
@@ -107,8 +107,16 @@ function buildScene(p, geoms, homeZ) {
   }
   p.ghost.buildFromObjects(p.objects);
   p.homeZ = homeZ || 0.8;
-  p.camera.position.set(2.2 * p.homeZ + 1, -2.6 * p.homeZ - 1, 1.2 * p.homeZ + 0.3);
-  p.controls.target.set(0, 0, 0.7 * p.homeZ);
+  if (posture === "supine") {
+    p.camera.position.set(1.25, -1.65, 1.15);
+    p.controls.target.set(0, 0, 0.16);
+  } else if (posture === "gantry") {
+    p.camera.position.set(2.15, -0.75, 1.15);
+    p.controls.target.set(0, 0, 0.85);
+  } else {
+    p.camera.position.set(2.2 * p.homeZ + 1, -2.6 * p.homeZ - 1, 1.2 * p.homeZ + 0.3);
+    p.controls.target.set(0, 0, 0.7 * p.homeZ);
+  }
   p.controls.update();
   applyView(p);
 }
@@ -453,13 +461,14 @@ export function start(canvas, opts, dotnet) {
         p.terrain.key = "";
       }
     } else if (m.type === "ready") {
-      buildScene(p, m.geoms, m.homeZ);
+      buildScene(p, m.geoms, m.homeZ, m.posture ?? "standing");
       if (p.terrain) { p.world.remove(p.terrain.mesh); p.terrain.mesh.geometry.dispose(); p.terrain = null; }
       if (m.terrain) makeTerrain(p, m.terrain);
       bindSkin(m.bodies ?? []);
       dotnet.invokeMethodAsync("OnReady", JSON.stringify({
         parity: m.parity, controlDt: m.controlDt, ortProvider: m.ortProvider ?? "wasm",
-        webGpuSupported: rig.webGpuSupported,
+        webGpuSupported: rig.webGpuSupported, posture: m.posture ?? "standing",
+        skill: m.skill ?? "stand", command: m.command ?? [0, 0, 0], presets: m.presets ?? [],
       }));
     } else if (m.type === "frame") {
       p.last = p.latest = m;
@@ -702,6 +711,11 @@ export function triageLocally(id, cornersJson, logText = "") {
     logText,
   });
   return JSON.stringify(report);
+}
+
+/** Update the posture/skill command live in the browser worker without resetting. */
+export function setCommand(id, command) {
+  players.get(id)?.worker.postMessage({ type: "command", command });
 }
 
 export function dispose(id) {

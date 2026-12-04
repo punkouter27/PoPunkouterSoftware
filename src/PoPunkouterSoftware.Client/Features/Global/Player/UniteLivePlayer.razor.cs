@@ -50,7 +50,19 @@ public partial class UniteLivePlayer
     private double _time;
     private int? _fellAtStep;
     private double _controlDt;
+    private string _posture = "standing";
+    private List<(string Label, double[] Cmd)> _presets = [];
+    private int _activePreset;
     private UniteConditions _conditions = UniteConditions.Nominal;
+
+    private static readonly HashSet<string> GantryCorners = ["nominal", "payload_hi", "motor_weak", "latency_max", "sensor_noise"];
+    private static readonly HashSet<string> SupineCorners = ["nominal", "friction_lo", "friction_hi", "payload_hi", "motor_weak", "latency_max", "sensor_noise"];
+
+    private IReadOnlyDictionary<string, Dictionary<string, JsonElement>> ApplicableCorners =>
+        _gallery is null ? new Dictionary<string, Dictionary<string, JsonElement>>()
+        : _posture == "gantry" ? _gallery.Corners.Where(kv => GantryCorners.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value)
+        : _posture == "supine" ? _gallery.Corners.Where(kv => SupineCorners.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value)
+        : _gallery.Corners;
 
     private bool? _skinLoaded;
     private string? _skinNote;
@@ -554,13 +566,34 @@ public partial class UniteLivePlayer
         StateHasChanged();
     }
 
+    private async Task SelectPreset(int idx)
+    {
+        if (idx < 0 || idx >= _presets.Count || _module is null || _player is not { } id)
+            return;
+        _activePreset = idx;
+        await SafeJsInterop.TryInvokeVoidAsync(_module, "setCommand", id, _presets[idx].Cmd);
+    }
+
     [JSInvokable]
     public void OnReady(string json)
     {
         using var doc = JsonDocument.Parse(json);
-        _controlDt = doc.RootElement.GetProperty("controlDt").GetDouble();
-        if (doc.RootElement.TryGetProperty("ortProvider", out var ep) && ep.ValueKind == JsonValueKind.String)
+        var root = doc.RootElement;
+        _controlDt = root.GetProperty("controlDt").GetDouble();
+        if (root.TryGetProperty("ortProvider", out var ep) && ep.ValueKind == JsonValueKind.String)
             _ortProvider = ep.GetString() ?? "wasm";
+        _posture = root.TryGetProperty("posture", out var pEl) && pEl.GetString() is { Length: > 0 } ps ? ps : "standing";
+        _presets = [];
+        _activePreset = 0;
+        if (root.TryGetProperty("presets", out var prEl) && prEl.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in prEl.EnumerateArray())
+            {
+                var lbl = item.GetProperty("label").GetString() ?? "";
+                var cmd = item.GetProperty("cmd").EnumerateArray().Select(x => x.GetDouble()).ToArray();
+                _presets.Add((lbl, cmd));
+            }
+        }
         _ready = true;
         if (!_conditions.IsNominal && _module is not null && _player is { } id)
             _ = SafeJsInterop.TryInvokeVoidAsync(_module, "setConditions", id, _conditions.ToJs());

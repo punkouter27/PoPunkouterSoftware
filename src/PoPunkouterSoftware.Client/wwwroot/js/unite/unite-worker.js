@@ -18,7 +18,7 @@
 
 import loadMujoco from "../../lib/unite/mujoco/mujoco.js";
 import * as ort from "../../lib/unite/ort/ort.wasm.min.mjs";
-import { loadModel, UniteSim, parity, TERRAIN_NAME, conditionsFromCorner } from "./unite-sim.js";
+import { loadModel, UniteSim, parity, TERRAIN_NAME, GANTRY_BODY, POSTURE_COMMANDS, conditionsFromCorner } from "./unite-sim.js";
 
 const API = "/api/global/unite";
 const TERRAIN = new URL("../../data/unite/", import.meta.url).href;
@@ -110,10 +110,10 @@ function describeGeoms(model) {
 /** Body names by body id (0 is the world), to match the skin's bones, which are named after the bodies. */
 function bodyNames(model) {
   const body = mujoco.mjtObj.mjOBJ_BODY.value;
-  // the terrain is a host body, not part of the creature: blank, so the skin does not look for a bone for it
+  // host bodies (terrain, gantry anchor) are not part of the creature: blank, so the skin does not look for bones
   return Array.from({ length: model.nbody }, (_, b) => {
     const name = mujoco.mj_id2name(model, body, b) ?? "";
-    return name === TERRAIN_NAME ? "" : name;
+    return name === TERRAIN_NAME || name === GANTRY_BODY ? "" : name;
   });
 }
 
@@ -165,10 +165,14 @@ async function init({ creature, gallery, brain, noiseStd, skipParity = false, ea
 
   let policy = null;
   let ref = null;
+  let posture = "standing";
+  let skill = brain?.skill ?? "stand";
   if (brain) {
     // A behaviour's candidate carries its own URLs (served from its run); a store brain is fetched by hash.
     progress(`Loading brain ${brain.name}${brain.onnxUrl ? "" : " from the brain store"}…`);
     const sidecar = await fetchOk(brain.sidecarUrl ?? `${API}/brains/${brain.policySha256}/sidecar`);
+    if (sidecar.posture) posture = sidecar.posture;
+    if (sidecar.skill) skill = sidecar.skill;
     // R46: a brain loads only under the contract major it was built for. Say so before the hash check, which would
     // refuse it anyway (every major changes physics_sha256) but cannot say why.
     const want = Number.isInteger(contract.contract_version) ? contract.contract_version : 1;
@@ -207,14 +211,18 @@ async function init({ creature, gallery, brain, noiseStd, skipParity = false, ea
       return out;
     };
     if (brain.ref && !skipParity) ref = await fetchOk(`${API}/gallery/${brain.ref}`);
+    if (ref?.posture && posture === "standing") posture = ref.posture;
   }
 
   sim?.dispose();
   const terrain = await terrainP;
-  initCtx = { creature, files, contract, runtime, policy, command: ref?.command ?? [0, 0, 0], termination: gallery.termination, noiseStd };
-  const model = loadModel(mujoco, creature, files, terrain);
+  const presetInfo = POSTURE_COMMANDS[skill] ?? null;
+  const initialCommand = ref?.command ?? presetInfo?.default ?? (skill === "walk" ? [0.5, 0, 0] : [0, 0, 0]);
+  initCtx = { creature, files, contract, runtime, policy, posture, command: initialCommand, termination: gallery.termination, noiseStd };
+  const model = loadModel(mujoco, creature, files, terrain, posture);
   sim = new UniteSim({
     mujoco, model, contract, runtime, policy,
+    posture,
     command: initCtx.command,
     termination: initCtx.termination,
     ...(noiseStd ? { noiseStd } : {}),
@@ -230,7 +238,8 @@ async function init({ creature, gallery, brain, noiseStd, skipParity = false, ea
     : null;
   post({
     type: "ready", geoms: describeGeoms(model), bodies: bodyNames(model), parity: par, controlDt: sim.controlDt,
-    homeZ: sim.homeZ, terrain: terrainInfo, ortProvider,
+    homeZ: sim.homeZ, terrain: terrainInfo, ortProvider, posture, skill, command: Array.from(sim.command),
+    presets: presetInfo?.presets ?? [],
   }, terrainInfo ? [terrainInfo.heights.buffer] : []);
   frame();
 }
@@ -244,9 +253,10 @@ async function ensureTerrain() {
   const prevHw = sim.hardwareFidelity;
   const prevSling = sim.safetySling;
   sim.dispose();
-  const model = loadModel(mujoco, initCtx.creature, initCtx.files, terrain);
+  const model = loadModel(mujoco, initCtx.creature, initCtx.files, terrain, initCtx.posture ?? "standing");
   sim = new UniteSim({
     mujoco, model, contract: initCtx.contract, runtime: initCtx.runtime, policy: initCtx.policy,
+    posture: initCtx.posture ?? "standing",
     command: initCtx.command, termination: initCtx.termination,
     ...(initCtx.noiseStd ? { noiseStd: initCtx.noiseStd } : {}),
   });
@@ -306,7 +316,8 @@ self.onmessage = async (e) => {
         sim?.setAutonomyGuard(!!msg.enabled);
         break;
       case "command":
-        sim?.setCommand(msg.vx, msg.vy, msg.wz);
+        if (Array.isArray(msg.command)) sim?.setCommand(msg.command);
+        else sim?.setCommand(msg.vx, msg.vy, msg.wz);
         break;
       case "timeScale":
         timeScale = Math.max(0.1, Math.min(2.0, Number(msg.scale) || 1.0));

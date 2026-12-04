@@ -45,6 +45,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pocontract_lib as L  # noqa: E402
+import unite_posture as P  # noqa: E402
 import unite_train as U  # noqa: E402
 
 REF_VERSION = 1
@@ -58,13 +59,22 @@ def _sha256(p: Path) -> str:
     return h.hexdigest()
 
 
-def _camera(mujoco, distance: float):
+def _camera(mujoco, distance: float, posture: str = P.STANDING):
     cam = mujoco.MjvCamera()
     cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
     cam.trackbodyid = 1
-    cam.distance = distance
-    cam.elevation = -12.0
-    cam.azimuth = 135.0
+    if posture == "supine":
+        cam.distance = min(distance, 1.85)
+        cam.elevation = -28.0
+        cam.azimuth = 125.0
+    elif posture == "gantry":
+        cam.distance = min(distance, 2.2)
+        cam.elevation = -10.0
+        cam.azimuth = 165.0
+    else:
+        cam.distance = distance
+        cam.elevation = -12.0
+        cam.azimuth = 135.0
     return cam
 
 
@@ -104,21 +114,28 @@ def _deterministic_reset(env) -> np.ndarray:
     import mujoco
 
     env.reset(0.0)
+    if getattr(env, "posture", P.STANDING) != P.STANDING and getattr(env, "key_state", None) is not None:
+        env.d.qpos[:] = env.key_state["qpos"]
     for ri, qp in env.jm["qpos"].items():
         env.d.qpos[qp] = env.jm["default"][ri]
     env.d.qvel[:] = 0.0
+    if getattr(env, "anchor", -1) >= 0:
+        P.place_anchor(env.m, env.d, env.anchor)
     mujoco.mj_forward(env.m, env.d)
+    env.gait_phase = 0.0
     env.push_timer = 1 << 30  # no pushes on nominal Earth
     return env._obs()
 
 
 def rollout(creature: str, onnx: Path | None, seconds: float, cmd: tuple[float, float, float],
-            width: int, height: int, fps: int, distance: float, render: bool = True):
+            width: int, height: int, fps: int, distance: float, render: bool = True,
+            skill: str | None = None):
     """Roll the brain out; return (frames, ref dict)."""
     import mujoco
 
-    skill = "stand" if not any(cmd) else "walk"
-    env = U.RealEarthEnv(creature, skill, seed=0)
+    sk = skill or ("stand" if not any(cmd) else "walk")
+    posture = P.posture_of(sk)
+    env = U.RealEarthEnv(creature, sk, seed=0)
     cmd_arr = np.asarray(cmd, dtype=np.float64)
 
     def fixed_cmd():
@@ -138,7 +155,7 @@ def rollout(creature: str, onnx: Path | None, seconds: float, cmd: tuple[float, 
     if render:
         show_bare_bodies(env.m)
     renderer = mujoco.Renderer(env.m, height, width) if render else None
-    cam = _camera(mujoco, distance)
+    cam = _camera(mujoco, distance, posture=posture)
     steps = int(round(seconds / env.control_dt))
     every = max(1, int(round(1.0 / (fps * env.control_dt))))
     frames: list[np.ndarray] = []
@@ -164,6 +181,8 @@ def rollout(creature: str, onnx: Path | None, seconds: float, cmd: tuple[float, 
     ref = {
         "ref_version": REF_VERSION,
         "creature": creature,
+        "skill": sk,
+        "posture": posture,
         "policy_sha256": _sha256(onnx) if onnx is not None else None,
         "interface_sha256": env.c["hashes"]["interface_sha256"],
         "physics_sha256": env.c["hashes"]["physics_sha256"],
@@ -173,7 +192,7 @@ def rollout(creature: str, onnx: Path | None, seconds: float, cmd: tuple[float, 
         "command": list(cmd),
         "steps": steps,
         "fell_at_step": fell_at,
-        "reset": "home keyframe, every role joint at contract default, qvel 0, no noise",
+        "reset": f"{posture} keyframe, every role joint at contract default, qvel 0, no noise",
         "qpos": qpos_log,
     }
     return frames, ref
@@ -366,6 +385,7 @@ def main() -> int:
     ap.add_argument("--ref", type=Path, help="write the reference trajectory (brain mode only)")
     ap.add_argument("--mesh-gif", type=Path, help="write a turntable of skin.glb, from the front")
     ap.add_argument("--seconds", type=float, default=6.0)
+    ap.add_argument("--skill", help="skill name (sets posture physics for UNITE v3.2 gantry/supine skills)")
     ap.add_argument("--cmd", type=float, nargs=3, default=(0.0, 0.0, 0.0), metavar=("VX", "VY", "WZ"))
     ap.add_argument("--width", type=int, default=320)
     ap.add_argument("--height", type=int, default=240)
@@ -401,7 +421,7 @@ def main() -> int:
         return 0
 
     frames, ref = rollout(a.creature, a.onnx, a.seconds, tuple(a.cmd), a.width, a.height, a.fps, dist,
-                          render=a.gif is not None)
+                          render=a.gif is not None, skill=a.skill)
     if a.gif:
         _save_gif(frames, a.gif, a.fps)
         print(f"WROTE {a.gif} ({len(frames)} frames)")

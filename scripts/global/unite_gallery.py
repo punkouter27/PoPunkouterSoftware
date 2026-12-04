@@ -124,6 +124,22 @@ def _corner_results(py: str, brain: dict, creature: str, onnx: Path) -> tuple[di
     return _corner_summary(corners), "unite_eval"
 
 
+_POSTURE_DEFAULT_CMD = {
+    "arm_wave": ["0.225", "0.5", "0"],
+    "leg_swing": ["0.425", "0.7", "0"],
+    "air_step": ["0.45", "0", "0"],
+    "supine_leg_cycle": ["0.275", "0.75", "0"],
+    "supine_arm_raise": ["0.275", "0.5", "0"],
+    "supine_hold": ["0", "0", "0"],
+}
+
+
+def _default_cmd(skill: str | None) -> list[str]:
+    if skill in _POSTURE_DEFAULT_CMD:
+        return _POSTURE_DEFAULT_CMD[skill]
+    return ["0", "0", "0"] if skill in (None, "stand") else ["0.5", "0", "0"]
+
+
 def _contract(creature: str) -> dict:
     return json.loads((UNITE / "creatures" / creature / "contract.json").read_text(encoding="utf-8"))
 
@@ -208,10 +224,12 @@ def main() -> int:
                 if onnx is None:
                     entry["problem"] = "could not fetch from the brain store (az login?)"
                 else:
-                    cmd = ["0", "0", "0"] if (b.get("skill") in (None, "stand")) else ["0.5", "0", "0"]
+                    sk = b.get("skill")
+                    cmd = _default_cmd(sk)
+                    extra = ["--skill", sk] if sk else []
                     r = _run(py, "render_brain.py", "--creature", cid, "--onnx", str(onnx), "--gif", str(bgif),
                              "--ref", str(bref), "--seconds", "6", "--fps", "15", "--width", "240",
-                             "--height", "180", "--cmd", *cmd)
+                             "--height", "180", "--cmd", *cmd, *extra)
                     if r.returncode != 0:
                         entry["problem"] = "render failed: " + (r.stderr or r.stdout).strip()[-200:]
                     print(f"  {b['name']}:", (r.stdout or r.stderr).strip().splitlines()[-1:])

@@ -60,7 +60,10 @@ public static class CandidateEvaluator
         var steps = card?["trainer"]?["env_steps"]?.GetValue<long>() ?? 0;
         var parity = card?["trainer"]?["ort_vs_torch_max_abs_diff"]?.GetValue<double>();
         var portable = Bool(sc, "portable");
-        var notPortable = Strings(sc?["not_portable_reasons"]);
+        var posture = Str(sc, "posture") ?? "standing";
+        var isPosture = !string.Equals(posture, "standing", StringComparison.OrdinalIgnoreCase);
+        var posturePortable = Bool(sc, "posture_portable");
+        var notPortable = Strings(sc?[isPosture ? "not_posture_portable_reasons" : "not_portable_reasons"]);
         var conforming = Str(sc, "status") == "conforming";
 
         var checks = new List<ContractCheckDto>();
@@ -83,11 +86,14 @@ public static class CandidateEvaluator
             (notPortable.FirstOrDefault(r => r.Contains("training standard", StringComparison.OrdinalIgnoreCase)) is { } std ? $": {std}" : ""));
         Add("U7", card is not null && Str(sc, "training_card") is not null, "no training card (policy.training.json)");
         var failed = corners.Where(c => !c.Value).Select(c => c.Key).ToList();
-        Add("U8", corners.Count >= 10 && failed.Count == 0 && minEpisodes >= MinEpisodes,
-            corners.Count < 10 ? $"only {corners.Count} of 10 environments were checked"
-            : failed.Count > 0 ? $"fell in {string.Join(", ", failed)}"
+        var needCorners = posture switch { "gantry" => 5, "supine" => 7, _ => 10 };
+        Add("U8", corners.Count >= needCorners && failed.Count == 0 && minEpisodes >= MinEpisodes,
+            corners.Count < needCorners ? $"only {corners.Count} of {needCorners} environments were checked"
+            : failed.Count > 0 ? $"failed in {string.Join(", ", failed)}"
             : $"only {minEpisodes} episode(s) per environment; R40 needs at least {MinEpisodes}");
-        Add("U9", portable, notPortable.Count > 0 ? string.Join("; ", notPortable.Take(3)) : "the sidecar does not say portable");
+        Add("U9", isPosture ? posturePortable : portable,
+            notPortable.Count > 0 ? string.Join("; ", notPortable.Take(3))
+            : isPosture ? $"the sidecar does not say posture_portable ({posture})" : "the sidecar does not say portable");
         checks.Add(Check("U10", ContractChecks.AtComplete, "Mark Complete publishes it (brains.py publish)."));
         checks.Add(Check("U11", ContractChecks.AtComplete, "Mark Complete writes it (run_report.py)."));
 
