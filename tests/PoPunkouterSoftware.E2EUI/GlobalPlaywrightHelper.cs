@@ -28,6 +28,25 @@ internal static class GlobalPlaywrightHelper
         }));
     }
 
+    /// <summary>
+    /// Answers <c>/api/global/host</c> as a developer PC does. Export to repos needs the UNITE trainer next to the app,
+    /// which a temp publish never has, so without this the stepper locks Step 6 as localhost-only. The rest of the
+    /// answer is the app's own.
+    /// </summary>
+    internal static async Task StubExportAvailableAsync(IPage page, string baseUrl, string user = "browser-test")
+    {
+        await page.RouteAsync($"{baseUrl}/api/global/host", async route =>
+        {
+            var response = await route.FetchAsync(new()
+            {
+                Headers = new Dictionary<string, string>(route.Request.Headers) { ["X-Fake-User"] = user },
+            });
+            var host = System.Text.Json.Nodes.JsonNode.Parse(await response.TextAsync())!.AsObject();
+            host["canExportToRepos"] = true;
+            await route.FulfillAsync(new() { Response = response, Body = host.ToJsonString() });
+        });
+    }
+
     internal static async Task StubLocalHelperAsync(
         IPage page,
         string helperToken,

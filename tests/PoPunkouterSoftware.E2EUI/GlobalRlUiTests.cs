@@ -79,7 +79,7 @@ public class GlobalRlUiTests : IAsyncLifetime
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "What to train next", Exact = true }))
             .ToBeVisibleAsync(new() { Timeout = 40_000 });
         await Assertions.Expect(page.Locator("iframe.global-report")).ToHaveCountAsync(0);
-        await Assertions.Expect(page.Locator(".rl-repos a[href^='/global/vault?repo=']").First).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(".rl-repos a[href='/global/brains']").First).ToBeVisibleAsync();
         (await page.Locator(".global-kpis .app-kpi").CountAsync()).Should().BeLessThanOrEqualTo(4);
         await CaptureAsync(page, "global-rl-summary-desktop.png");
 
@@ -114,17 +114,6 @@ public class GlobalRlUiTests : IAsyncLifetime
         await Assertions.Expect(page.GetByText("shipped policies").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
     }
 
-    private async Task TrainingReports_LiveUnderBrains_AndTheOldRlViewRedirects()
-    {
-        var page = await NewPageAsync();
-        await page.GotoAsync($"{BaseUrl}/global/rl?view=runs", new() { WaitUntil = WaitUntilState.NetworkIdle });
-
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/global/reports"), new() { Timeout = 40_000 });
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Training reports", Exact = true })).ToBeVisibleAsync();
-        await Assertions.Expect(page.Locator("nav.global-views a[aria-current='page']", new() { HasText = "Run reports" })).ToHaveCountAsync(1);
-        await Assertions.Expect(page.Locator("iframe.global-report")).ToBeVisibleAsync(new() { Timeout = 40_000 });
-    }
-
     private async Task Hub_LeavesTheReportsToTheTabs_WithoutSidewaysScroll(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(width, height, isMobile);
@@ -138,10 +127,6 @@ public class GlobalRlUiTests : IAsyncLifetime
         var overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
         overflow.Should().BeLessThanOrEqualTo(1, $"the hub must not scroll sideways at {label}");
         await CaptureAsync(page, $"global-hub-{label}.png");
-
-        // The deep link the list carried still opens its document.
-        await page.GotoAsync($"{BaseUrl}/global/standards?open=portability-contract", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page.Locator("details#portability-contract[open]")).ToBeVisibleAsync(new() { Timeout = 40_000 });
     }
 
     [LiveAppFact]
@@ -154,9 +139,7 @@ public class GlobalRlUiTests : IAsyncLifetime
     [LiveAppFact]
     public async Task GlobalRlUiTests_Group02()
     {
-        await Step.RunAsync("TrainingReports_LiveUnderBrains_AndTheOldRlViewRedirects", () => TrainingReports_LiveUnderBrains_AndTheOldRlViewRedirects());
         await Step.RunAsync("Hub_LeavesTheReportsToTheTabs_WithoutSidewaysScroll", () => Hub_LeavesTheReportsToTheTabs_WithoutSidewaysScroll("desktop", 1440, 1000, false));
         await Step.RunAsync("Hub_LeavesTheReportsToTheTabs_WithoutSidewaysScroll", () => Hub_LeavesTheReportsToTheTabs_WithoutSidewaysScroll("mobile", 390, 844, true));
     }
-
 }

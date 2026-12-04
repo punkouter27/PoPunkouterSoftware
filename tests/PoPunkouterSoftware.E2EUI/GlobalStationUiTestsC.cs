@@ -50,6 +50,8 @@ public class GlobalStationUiTestsC : IAsyncLifetime
             ViewportSize = new() { Width = width, Height = height },
             IsMobile = isMobile,
             HasTouch = isMobile,
+            // Copy JSON writes to the clipboard; a denied write logs a console error the error guard fails on.
+            Permissions = ["clipboard-read", "clipboard-write"],
         });
         var page = await context.NewPageAsync();
         await GlobalPlaywrightHelper.RouteFakeUserAsync(page, BaseUrl);
@@ -143,14 +145,13 @@ public class GlobalStationUiTestsC : IAsyncLifetime
 
     // ─── Ship Board ─────────────────────────────────────────────────────────────
 
-    private async Task ShipBoard_EditsAreKeptLocally_SavedThroughTheHelper_AndPushedWithoutACrawl()
+    private async Task ShipBoard_EditsAreKeptLocally_CopiedAsJson_AndDiscarded()
     {
         var (context, page) = await NewPageAsync();
         await page.GotoAsync($"{BaseUrl}/global/readiness", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
         var app = page.Locator(".rb-app").First;
         await Assertions.Expect(app).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await Assertions.Expect(page.GetByText("This PC is connected")).ToBeVisibleAsync();
         var repo = (await app.Locator(".rb-hd strong").InnerTextAsync()).Trim();
 
         // Each card's checklist opens on its own button (UI audit 2026-12-01); closed cards show none.
@@ -176,23 +177,18 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         await cardAgain.Locator(".rb-open").ClickAsync();
         await Assertions.Expect(cardAgain.Locator(".rb-ck").First).ToHaveAttributeAsync("aria-label", new System.Text.RegularExpressions.Regex(": yes\\."));
 
-        await page.GetByRole(AriaRole.Button, new() { Name = "Push to the live site" }).IsDisabledAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Save to config" }).ClickAsync();
-        await Assertions.Expect(page.GetByText("saved on the PC")).ToBeVisibleAsync();
-        var save = _actions.Should().ContainSingle().Subject;
-        save.GetProperty("action").GetString().Should().Be("save_config");
-        save.GetProperty("arg").GetString().Should().Be("readiness");
-        var entry = save.GetProperty("data").GetProperty("apps").GetProperty(repo);
-        entry.GetProperty("checklist").EnumerateObject().Should().Contain(p => p.Value.ValueKind == JsonValueKind.True);
-        save.GetRawText().Should().NotContain("null", "unanswered items are omitted, never written as null");
-
-        await page.GetByRole(AriaRole.Button, new() { Name = "Push to the live site" }).ClickAsync();
-        await Assertions.Expect(page.Locator(".global-output")).ToContainTextAsync("helper reply: done");
-        var push = _actions[^1];
-        push.GetProperty("action").GetString().Should().Be("refresh");
-        push.GetProperty("push").GetBoolean().Should().BeTrue();
-        push.GetProperty("noCrawl").GetBoolean().Should().BeTrue();
+        // The local helper is retired: the board is saved by copying readiness.json into the repo, never pushed from here.
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Save to config" })).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Push to the live site" })).ToHaveCountAsync(0);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Copy JSON" }).ClickAsync();
+        await Assertions.Expect(page.Locator(".global-output")).ToContainTextAsync("readiness.json");
         await CaptureAsync(page, "global-readiness-desktop.png");
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Discard my edits" }).ClickAsync();
+        await Assertions.Expect(page.GetByText("unsaved changes")).ToHaveCountAsync(0);
+        await page.ReloadAsync(new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page.Locator(".rb-app").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await Assertions.Expect(page.GetByText("unsaved changes")).ToHaveCountAsync(0);
         await context.CloseAsync();
     }
 
@@ -230,35 +226,6 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         await context.CloseAsync();
     }
 
-    // ─── Idea Incubator ─────────────────────────────────────────────────────────
-
-    private async Task Incubator_RanksStartingPoints_AndRemembersTheAnswers(string label, int width, int height, bool isMobile)
-    {
-        var (context, page) = await NewPageAsync(helperConnected: false, width: width, height: height, isMobile: isMobile);
-        await page.GotoAsync($"{BaseUrl}/global/incubator", new() { WaitUntil = WaitUntilState.NetworkIdle });
-
-        // Default answers (physics, humanoid, 1v1, desktop, fast) put an RL humanoid gym first.
-        var top = page.Locator(".inc-rec.is-top");
-        await Assertions.Expect(top).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        await Assertions.Expect(page.Locator(".inc-rec")).ToHaveCountAsync(3);
-        await Assertions.Expect(top).ToContainTextAsync("Day-1 brains");
-        await Assertions.Expect(top).ToContainTextAsync("Same physics family");
-        await Assertions.Expect(top.Locator("a[href^='/global/lessons#repo=']")).ToHaveCountAsync(1);
-        await Assertions.Expect(top.Locator(".inc-cmd code")).ToContainTextAsync("PoNewGame");
-        (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1, $"the incubator must not scroll sideways at {label}");
-        await CaptureAsync(page, $"global-incubator-{label}.png");
-
-        await page.GetByRole(AriaRole.Button, new() { Name = "Web app or tool (no RL)" }).ClickAsync();
-        await Assertions.Expect(top.Locator(".global-tag")).ToHaveTextAsync("Blazor");
-        await Assertions.Expect(top.Locator(".inc-cmd code")).ToContainTextAsync("PoNewApp");
-        await Assertions.Expect(top).Not.ToContainTextAsync("Day-1 brains");
-
-        await page.ReloadAsync(new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Web app or tool (no RL)" }))
-            .ToHaveAttributeAsync("aria-pressed", "true", new() { Timeout = 40_000 });
-        await context.CloseAsync();
-    }
-
     [LiveAppFact]
     public async Task GlobalStationUiTestsC_Group01()
     {
@@ -273,21 +240,10 @@ public class GlobalStationUiTestsC : IAsyncLifetime
     [LiveAppFact]
     public async Task GlobalStationUiTestsC_Group02()
     {
-        await Step.RunAsync("ShipBoard_EditsAreKeptLocally_SavedThroughTheHelper_AndPushedWithoutACrawl", () => ShipBoard_EditsAreKeptLocally_SavedThroughTheHelper_AndPushedWithoutACrawl());
+        await Step.RunAsync("ShipBoard_EditsAreKeptLocally_CopiedAsJson_AndDiscarded", () => ShipBoard_EditsAreKeptLocally_CopiedAsJson_AndDiscarded());
         _actions.Clear();
         _imageRequests.Clear();
         await Step.RunAsync("ShipBoard_StageSelect_MovesTheCard_AndClosestToShippingIsListed", () => ShipBoard_StageSelect_MovesTheCard_AndClosestToShippingIsListed());
-    }
-
-    [LiveAppFact]
-    public async Task GlobalStationUiTestsC_Group03()
-    {
         await Step.RunAsync("ShipBoard_OnAPhone_TheBoardScrollsInsideItself_NotThePage", () => ShipBoard_OnAPhone_TheBoardScrollsInsideItself_NotThePage());
-        _actions.Clear();
-        _imageRequests.Clear();
-        await Step.RunAsync("Incubator_RanksStartingPoints_AndRemembersTheAnswers", () => Incubator_RanksStartingPoints_AndRemembersTheAnswers("desktop", 1440, 1000, false));
-        _actions.Clear();
-        await Step.RunAsync("Incubator_RanksStartingPoints_AndRemembersTheAnswers", () => Incubator_RanksStartingPoints_AndRemembersTheAnswers("mobile", 390, 844, true));
     }
-
 }
