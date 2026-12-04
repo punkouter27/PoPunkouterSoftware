@@ -1,5 +1,6 @@
 @page "/signin"
 @attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@inject NavigationManager Nav
 
 @* The app's own sign-in page (Po rule: the title and one button). The session cookie's LoginPath points here,
    so an anonymous visit to an owner-only page (/azure, /users, /global) lands on this page instead of
@@ -16,6 +17,18 @@
 </main>
 
 @code {
+    [CascadingParameter] private Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>? Auth { get; set; }
+
+    /// <summary>
+    /// Already signed in (or on localhost, which needs no sign-in): there is nothing to do here, so go where the visit
+    /// was headed (or home) instead of showing a sign-in button to someone who is in.
+    /// </summary>
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth is not null && (await Auth).User.Identity?.IsAuthenticated == true)
+            Nav.NavigateTo(AuthEndpoints.SafeLocalUrl(ReturnUrl));
+    }
+
     /// <summary>Where the cookie middleware wanted to go (its default query name). Only local paths survive.</summary>
     [SupplyParameterFromQuery(Name = "ReturnUrl")]
     public string? ReturnUrl { get; set; }

@@ -71,6 +71,21 @@ public static class UniteStepper
         return query.Count == 0 ? path : $"{path}?{string.Join('&', query)}";
     }
 
+    /// <summary>
+    /// <paramref name="href"/> plus <c>from=&lt;step&gt;</c>: a step opened without its pick sends you to the step that picks
+    /// it, and the page shell says why (<see cref="RedirectReason"/>) instead of switching pages without a word.
+    /// </summary>
+    public static string From(string href, int step) => $"{href}{(href.Contains('?') ? '&' : '?')}from={step}";
+
+    /// <summary>Why a redirected visit landed here (<c>?from=</c>), or null for a normal visit.</summary>
+    public static string? RedirectReason(string? from) => from switch
+    {
+        "2" => "Step 2 · Pick behaviour lists one model's behaviours, so pick a model here first.",
+        "3" => "Step 3 · Start training trains one behaviour of one model, so pick those first.",
+        "5" => "Step 5 · View finished behaviour shows one finished run: pick it below with View in 3D.",
+        _ => null,
+    };
+
     /// <summary>A model's display name: the known Unitree names, else the id in words.</summary>
     public static string ModelName(string id) => id switch
     {

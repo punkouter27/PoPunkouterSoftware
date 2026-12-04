@@ -24,7 +24,7 @@ else if (_detail is { } d)
     <div class="training-panel">
         <div class="brains-row">
             <SeverityBadge Tone="@GlobalBrainStore.BehaviourTone(d.Behaviour.Status)" Text="@BehaviourStatuses.Label(d.Behaviour.Status)" />
-            <SeverityBadge Tone="@GlobalBrainStore.SkillTone(d.Behaviour.Tier)" Text="@($"UNITE: {GlobalBrainStore.SkillLabel(d.Behaviour.Tier)}")" />
+            <SeverityBadge Tone="@GlobalBrainStore.SkillTone(d.Behaviour.Tier)" Text="@($"Brain: {GlobalBrainStore.SkillLabel(d.Behaviour.Tier)}")" title="@GlobalBrainStore.SkillHint(d.Behaviour.Tier)" />
             <span class="global-note">skill <code>@d.Behaviour.Skill</code></span>
         </div>
         @if (d.Behaviour.Requirements.Length > 0)

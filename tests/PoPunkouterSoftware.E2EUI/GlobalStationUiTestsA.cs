@@ -77,8 +77,19 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         await Assertions.Expect(page.GetByText("repos with unpushed commits")).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await Assertions.Expect(page.Locator(".global-kpis .app-kpi")).ToHaveCountAsync(4);
         await Assertions.Expect(page.GetByText("on disk (all folders)")).ToHaveCountAsync(0);
-        foreach (var header in new[] { "Alerts", "Branch", "Dirty", "Commits 7d/30d", "CI (latest)", "Tests" })
+        // Branch, uncommitted count and commit activity share the Git column; on a phone Git, Last commit and Tests hide
+        // (is-secondary) so Repo, Alerts and CI fit without sideways scrolling.
+        var secondary = new[] { "Git", "Last commit", "Tests" };
+        foreach (var header in new[] { "Alerts", "CI (latest)" })
             await Assertions.Expect(page.GetByRole(AriaRole.Columnheader, new() { Name = header, Exact = true })).ToBeVisibleAsync();
+        foreach (var header in secondary)
+        {
+            var cell = page.GetByRole(AriaRole.Columnheader, new() { Name = header, Exact = true });
+            if (isMobile)
+                await Assertions.Expect(cell).ToBeHiddenAsync();
+            else
+                await Assertions.Expect(cell).ToBeVisibleAsync();
+        }
         await Assertions.Expect(page.GetByRole(AriaRole.Columnheader, new() { Name = "Disk", Exact = true })).ToHaveCountAsync(0);
 
         // The commit feed is What changed's job; Fleet links there.
@@ -87,7 +98,12 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Uncommitted files" })).ToBeVisibleAsync();
 
         // Without the helper each row offers a copyable "code <path>" instead of the PC buttons.
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Copy VS Code command" }).First).ToBeVisibleAsync();
+        // (a desktop action: on a phone there is no VS Code to open it in)
+        var copy = page.GetByRole(AriaRole.Button, new() { Name = "Copy VS Code command" }).First;
+        if (isMobile)
+            await Assertions.Expect(copy).ToBeHiddenAsync();
+        else
+            await Assertions.Expect(copy).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Code", Exact = true })).ToHaveCountAsync(0);
 
         var all = await page.Locator(".fleet-table tbody tr").CountAsync();

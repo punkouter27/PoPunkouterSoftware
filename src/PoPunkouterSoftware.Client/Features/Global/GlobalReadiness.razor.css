@@ -13,8 +13,8 @@
 }
 
 .rb-col.is-empty {
+    /* No opacity: faded muted text failed contrast; the empty-column note already says there is nothing here. */
     min-height: 72px;
-    opacity: 0.78;
 }
 
 .rb-empty-note {

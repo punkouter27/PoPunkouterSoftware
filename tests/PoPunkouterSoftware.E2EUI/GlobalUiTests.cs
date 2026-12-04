@@ -130,11 +130,13 @@ public class GlobalUiTests : IAsyncLifetime
         }
         await Assertions.Expect(page.Locator("nav.global-steps span.global-step.is-locked")).ToHaveCountAsync(3);
         await page.GotoAsync($"{BaseUrl}/global/results?model=g1&behaviour=g1_walk", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/training\?model=g1&behaviour=g1_walk$"), new() { Timeout = 40_000 });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/training\?model=g1&behaviour=g1_walk&from=5$"), new() { Timeout = 40_000 });
+        // A redirected visit says why it landed here (?from=<step>), instead of switching pages without a word.
+        await Assertions.Expect(page.Locator("p.global-step-prompt", new() { HasText = "Step 5" })).ToBeVisibleAsync();
         await page.GotoAsync($"{BaseUrl}/global/start", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/global/discover$"), new() { Timeout = 40_000 });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/discover\?from=3$"), new() { Timeout = 40_000 });
         await page.GotoAsync($"{BaseUrl}/global/start?model=g1", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/behaviours\?model=g1$"), new() { Timeout = 40_000 });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/behaviours\?model=g1&from=3$"), new() { Timeout = 40_000 });
 
         // The picks ride in the URL: every step link keeps ?model= and ?behaviour=.
         await page.GotoAsync($"{BaseUrl}/global/training?model=g1&behaviour=g1_walk", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -143,7 +145,7 @@ public class GlobalUiTests : IAsyncLifetime
 
         // The 3D player is part of Step 5 (one page): the old viewer URL is Step 5, and without a run picked it goes to Step 4.
         await page.GotoAsync($"{BaseUrl}/global/unite/live?model=g1", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/training\?model=g1$"), new() { Timeout = 40_000 });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/training\?model=g1&from=5$"), new() { Timeout = 40_000 });
         // Brain store is one page whose old URLs open its views.
         await page.GotoAsync($"{BaseUrl}/global/unite/gallery", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global/brains']")).ToHaveAttributeAsync("aria-current", "page", new() { Timeout = 40_000 });

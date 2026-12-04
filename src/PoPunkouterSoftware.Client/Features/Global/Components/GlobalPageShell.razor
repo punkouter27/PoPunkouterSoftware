@@ -1,6 +1,7 @@
 @namespace PoPunkouterSoftware.Client
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
+@inject NavigationManager Nav
 
 @* Shared chrome for /global pages: sets the document title, renders the tabs, host-environment capabilities strip
    (Local PC vs Azure), optional header and optional error banner, and cascades Host capabilities to every child page. *@
@@ -17,23 +18,41 @@
         <GlobalTabs />
         @if (_host is { } host)
         {
-            <aside class="global-hostbar" data-env="@(host.IsLocalPc ? "local" : "azure")" aria-label="Host environment capabilities">
-                @if (host.IsLocalPc)
-                {
-                    <SeverityBadge Tone="StatusTone.Good" Text="Local PC" />
-                    <span class="global-hostbar__text">
-                        Full workshop enabled (@(host.HasLaptopGpu ? "GPU" : "CPU")@(host.CanTrainCloud ? " + Google Cloud" : ""), import, Mark Complete &amp; repo export).
-                    </span>
-                }
-                else
-                {
-                    <SeverityBadge Tone="StatusTone.Warn" Text="Cloud view" />
-                    <span class="global-hostbar__text">
-                        Browse models, @(host.CanTrainCloud ? "train on Google Cloud, " : "")and watch brains in 3D.
-                        <span class="global-hostbar__muted">Model import, laptop training, Mark Complete &amp; export require running locally on your PC.</span>
-                    </span>
-                }
-            </aside>
+            @* One line on every /global page (it was a three-line box at the top of each, a quarter of a phone screen):
+               where you are and whether anything is missing; the full lists open on demand. *@
+            <details class="global-hostbar" data-env="@(host.IsLocalPc ? "local" : "azure")" aria-label="What this host can do">
+                <summary>
+                    @if (host.IsLocalPc)
+                    {
+                        <SeverityBadge Tone="StatusTone.Good" Text="Local PC" />
+                        <span class="global-hostbar__text">Every action is available here.</span>
+                    }
+                    else
+                    {
+                        <SeverityBadge Tone="StatusTone.Warn" Text="Azure · Cloud mode" />
+                        <span class="global-hostbar__text">A few actions need your PC.</span>
+                    }
+                    <span class="global-hostbar__more">What's where?</span>
+                </summary>
+                <div class="global-hostbar__body">
+                    @if (host.IsLocalPc)
+                    {
+                        <p>
+                            Import FBX/GLB models, train on @(host.HasLaptopGpu ? "the NVIDIA GPU on this laptop" : "this laptop's CPU")@(host.CanTrainCloud ? " or Google Cloud" : ""),
+                            Mark Complete, and copy brains into the other repos on this PC.
+                        </p>
+                    }
+                    else
+                    {
+                        <p><strong>Here:</strong> browse models, edit or AI-generate behaviours, @(host.CanTrainCloud ? "start and watch Google Cloud training, " : "watch training, ")and view cloud brains in 3D.</p>
+                        <p><strong>On your PC only</strong> (open <code>localhost:8000</code> there): add a model, train on the laptop, Mark Complete, and Export to repos.</p>
+                    }
+                </div>
+            </details>
+        }
+        @if (UniteStepper.RedirectReason(FromQuery) is { } why)
+        {
+            <p class="global-note global-step-prompt" role="status">@why</p>
         }
         @if (Header is not null)
         {
@@ -51,6 +70,9 @@
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>The step a redirected visit came from (<c>?from=</c>, see <see cref="UniteStepper.From"/>).</summary>
+    private string? FromQuery => System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query)["from"];
     [Parameter] public string? CssClass { get; set; }
     [Parameter] public string? HeaderClass { get; set; }
     [Parameter] public string? Error { get; set; }

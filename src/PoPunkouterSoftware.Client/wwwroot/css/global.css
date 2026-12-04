@@ -109,6 +109,9 @@
     font-size: var(--po-text-xs);
 }
 
+/* File paths and hashes in a tile are one long word: they wrap inside the card instead of running past its edge. */
+.global-tile { min-width: 0; overflow-wrap: anywhere; }
+
 .global-toolbar {
     display: flex;
     align-items: center;
@@ -526,10 +529,28 @@
 .global-step.is-active .global-step__n { background: var(--po-accent); border-color: var(--po-accent); color: var(--po-surface); }
 
 /* UNITE Contract and More: small links beside the steps, outside the numbering. */
-.global-extras { display: flex; align-items: center; gap: var(--po-space-3); margin-left: auto; flex: 0 0 auto; }
-.global-extra { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 2px; color: var(--po-text-muted); font-size: var(--po-text-xs); white-space: nowrap; }
-.global-extra:hover { color: var(--po-text); }
-.global-extra.is-active { color: var(--po-text); font-weight: 600; }
+.global-extras { display: flex; gap: var(--po-space-3); margin-left: auto; flex: 0 0 auto; }
+.global-extras { align-items: center; gap: var(--po-space-2); }
+/* UNITE Contract and More look like the buttons they are (they were small grey underlined words that people missed). */
+.global-extra {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 3px 10px;
+    border: 1px solid var(--po-border);
+    border-radius: 999px;
+    background: var(--po-surface);
+    color: var(--po-text);
+    font-size: var(--po-text-xs);
+    text-decoration: none;
+    white-space: nowrap;
+}
+.global-extra:hover { border-color: var(--po-accent); }
+.global-extra.is-active { border-color: var(--po-accent); color: var(--po-accent); font-weight: 600; }
+
+/* A page's own view switch (Brain store: UNITE store / Gallery; RL dashboard: Summary / Full report / …): a gap before
+   the heading under it, which it touched. */
+.global-subviews { margin-bottom: var(--po-space-3); }
 
 /* A step opened without the pick it needs: a short pointer back to the step that picks it. */
 .global-step-prompt { margin: var(--po-space-3) 0; }
@@ -697,24 +718,49 @@ button.corner.is-on,
 .results-checks > summary { cursor: pointer; font-size: var(--po-text-sm); }
 .results-foot { margin-top: var(--po-space-4); overflow-wrap: anywhere; }
 
-/* Phones: the steps (always) and the view chips are one row each that scrolls sideways inside itself, instead of
-   wrapping a lone chip onto a second line (UX review 2026-12-01); the Contract / More links sit on their own line. */
-@media (max-width: 520px) {
-    .global-steps { flex-basis: 100%; }
-    .global-extras { margin-left: 0; }
-    .global-views {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        scrollbar-width: thin;
+/* Phones: all six steps fit on one line. Every step but the current one shows only its number (its label stays in
+   the accessibility tree, visually hidden, and in the title), so steps 4-6 are no longer scrolled off the right edge
+   mid-word. The view chips wrap onto a second line rather than hiding past the edge; Contract / More get their own line. */
+@media (max-width: 640px) {
+    .global-steps { flex-basis: 100%; overflow-x: visible; }
+    .global-steps ol { justify-content: space-between; }
+    .global-steps li + li::before { padding: 0; }
+    .global-step { padding: 6px 4px; }
+    .global-step:not(.is-active) .global-step__label,
+    .global-step:not(.is-active) .global-step__pick,
+    .global-step .global-step__pc-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
     }
-    .global-views .global-chip { flex: 0 0 auto; }
+    .global-step.is-active .global-step__pick { display: none; }
+    .global-extras { margin-left: 0; }
+    .global-views { flex-wrap: wrap; }
 }
 .discover-contract { text-decoration: none; display: inline-flex; }
 
 /* Step 4 · Training status: a run with a brain opens it in the 3D viewer on click (GlobalTrainingProgress). */
 .training-progress-grid .training-row-watchable { cursor: pointer; }
-.training-progress-grid .tp-main { font-weight: 700; font-size: 1rem; }
+.training-progress-grid .tp-main { display: block; font-weight: 700; font-size: 1rem; }
+.training-progress-grid .tp-model { display: block; color: var(--po-text-muted); font-size: var(--po-text-xs); }
 .training-progress-grid .tp-result { margin-left: .4rem; color: var(--po-text-muted); }
+/* A laptop run seen from Azure: readable text (not faded), so it passes contrast and still says where it is. */
+.training-progress-grid .tp-pc-only {
+    display: inline-block;
+    padding: 1px 8px;
+    border: 1px dashed var(--po-border-strong, var(--po-border));
+    border-radius: 999px;
+    color: var(--po-text-muted);
+    font-size: var(--po-text-xs);
+    white-space: nowrap;
+}
+@media (max-width: 640px) {
+    .training-progress-grid td.tp-detail, .training-progress-grid th.tp-detail { display: none; }
+    .training-progress-grid .tp-result { display: block; margin: 2px 0 0; font-size: var(--po-text-xs); }
+}
 .training-progress-grid td.tp-detail, .training-progress-grid th.tp-detail { color: var(--po-text-muted); font-size: .85rem; }
 .training-progress-grid .training-row-watchable:hover td { background: var(--po-accent-soft); }
 .tp-mobile-list { display: none; }
@@ -778,8 +824,21 @@ button.corner.is-on,
 }
 .global-hostbar[data-env="local"] { border-left-color: var(--po-success); }
 .global-hostbar[data-env="azure"] { border-left-color: var(--po-warning); }
-.global-hostbar__text { flex: 1 1 280px; }
-.global-hostbar__muted { color: var(--po-text-muted); margin-left: 4px; }
+.global-hostbar { display: block; padding: 6px 12px; }
+.global-hostbar > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    cursor: pointer;
+    list-style: none;
+}
+.global-hostbar > summary::-webkit-details-marker { display: none; }
+.global-hostbar__text { flex: 1 1 auto; }
+.global-hostbar__more { color: var(--po-accent); text-decoration: underline; white-space: nowrap; }
+.global-hostbar[open] .global-hostbar__more { display: none; }
+.global-hostbar__body { padding-top: 6px; }
+.global-hostbar__body p { margin: 0 0 4px; }
 .global-step__pc-only {
     font-size: 0.7rem;
     padding: 1px 6px;
@@ -801,4 +860,18 @@ button.corner.is-on,
     background: var(--po-surface);
     font-size: var(--po-text-sm);
 }
-.training-row-local-only { opacity: 0.72; cursor: not-allowed; }
+.training-row-local-only { cursor: default; }
+.training-row-local-only td { background: var(--po-surface-2); }
+
+/* Grids that hide secondary columns on a phone say so, once, above the grid (never on wider screens). */
+.global-phone-hint { display: none; }
+@media (max-width: 640px) {
+    .global-phone-hint {
+        display: block;
+        margin: 0 0 var(--po-space-2);
+        color: var(--po-text-muted);
+        font-size: var(--po-text-xs);
+    }
+    .global-datagrid td.is-secondary, .global-datagrid th.is-secondary { display: none; }
+    .global-datagrid .is-desktop-only { display: none; }
+}

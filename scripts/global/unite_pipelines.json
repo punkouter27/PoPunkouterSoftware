@@ -3,7 +3,7 @@
   "jobs": [
     {
       "id": "r1_stand",
-      "label": "Unitree R1 stand (balance, zero command) - UNITE trainer unite_train.py on the GPU (MuJoCo Warp 4.1.0). Warm-started from r1_stand_v3_portable (9/10, push 2.4 falls/min) or certified r1_walk, with --curriculum full, --push-on-prob 0.95, --push-back-frac 0.7, and fall=20/upright=2/torque_l2=2/joint_limit=3 so backward pushes trigger recovery steps without hitting limits.",
+      "label": "Unitree R1 stand (balance, zero command) - UNITE trainer unite_train.py on the GPU (MuJoCo Warp 4.1.0). Warm-started from r1_stand_v4_portable, with --curriculum full, --push-on-prob 0.98, --push-back-frac 0.65, fall=80/track_lin_vel_xy=0.5/upright=2/action_l2=0.25/action_rate=0.25/torque_l2=3/joint_limit=10, lr 0.0002, desired-kl 0.015 and entropy 0.002, so backward pushes trigger recovery steps without hitting joint limits.",
       "creature": "unitree_r1_a5",
       "skill": "stand",
       "repo": "PoPunkouterSoftware",
@@ -152,7 +152,7 @@
     },
     {
       "id": "r1_walk",
-      "label": "Unitree R1 walk (stand, walk, turn on command: vx -0.4..0.8, vy +-0.3, wz +-0.5) - shared brain for PoBasketballUnreal, PoHillKingUnreal, PoBoxUnreal, PoOlympicUnreal and PoRobotTrain. Warm-started from r1_walk_v9_portable it300 (0.0 joint limit hits across all 10 corners, 5 rear-push falls because frozen backward gait + low fall weight). Cuts action_l2/action_rate to 0.5, raises track_lin_vel_xy=2.5 + fall=30 + entropy 0.015 to unlock backward recovery stepping.",
+      "label": "Unitree R1 walk (stand, walk, turn on command: vx -0.4..0.8, vy +-0.3, wz +-0.5) - shared brain for PoBasketballUnreal, PoHillKingUnreal, PoBoxUnreal, PoOlympicUnreal and PoRobotTrain. Warm-started from r1_walk_v11_portable, with --curriculum full, --push-on-prob 0.95, --push-back-frac 0.75, fall=40/track_lin_vel_xy=2.5/upright=2/action_l2=0.5/action_rate=0.5/torque_l2=3/joint_limit=10, lr 0.00015, desired-kl 0.012 and entropy 0.001, for backward recovery stepping.",
       "creature": "unitree_r1_a5",
       "skill": "walk",
       "repo": "PoPunkouterSoftware",

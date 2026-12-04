@@ -315,6 +315,12 @@
         _ => corner.Length > 0 ? char.ToUpperInvariant(corner[0]) + corner[1..].Replace('_', ' ') : corner,
     };
 
+    /// <summary>
+    /// Set once the bare-visit redirect has started: the redirect's own ?from= changes the query, which sets this page's
+    /// parameters again before the router swaps it out, and a second NavigateTo aborted the first one's fetch.
+    /// </summary>
+    private bool _redirected;
+
     /// <summary>The picked run's brain: its candidate and, once marked, its Complete version.</summary>
     private IEnumerable<BehaviourResultDto> Visible =>
         (_data?.Results ?? []).Where(r => r.Result.RunId == RunQuery);
@@ -357,7 +363,11 @@
         {
             // Step 5 needs a finished behaviour picked on Step 4 (owner, 2026-12-03): a bare visit goes there.
             _loading = false;
-            Nav.NavigateTo(UniteStepper.Href(UniteStepper.StatusPath, ModelQuery, BehaviourQuery), replace: true);
+            if (!_redirected)
+            {
+                _redirected = true;
+                Nav.NavigateTo(UniteStepper.From(UniteStepper.Href(UniteStepper.StatusPath, ModelQuery, BehaviourQuery), 5), replace: true);
+            }
             return;
         }
         if (_data is null)

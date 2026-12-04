@@ -31,7 +31,7 @@
     }
     else if (_data is { } data)
     {
-        @if (data.Note is { } note && !note.Contains("no curve", StringComparison.OrdinalIgnoreCase))
+        @if (data.Note is { } note && !note.Contains("no curve", StringComparison.OrdinalIgnoreCase) && (data.Results.Count == 0 || Visible.Count > 0))
         {
             <p class="global-note" role="status">@note</p>
         }

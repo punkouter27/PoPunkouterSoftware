@@ -67,6 +67,9 @@
     private UniteBehaviourDto? _behaviour;
     private bool _loading = true;
 
+    /// <summary>The bare-visit redirect runs once (its ?from= sets the parameters again; see GlobalResults).</summary>
+    private bool _redirected;
+
     private static string Model(UniteBehaviourDto b) => b.Creature.Length > 0 ? b.Creature : GlobalBrainStore.DefaultCreature;
 
     private string? ModelOrQuery => _behaviour is { } b ? Model(b) : ModelQuery;
@@ -78,9 +81,13 @@
         {
             // Step 3 needs Step 1 and Step 2 picked (owner, 2026-12-02): send a bare visit back to the missing step.
             _loading = false;
-            Nav.NavigateTo(string.IsNullOrEmpty(ModelQuery)
-                ? UniteStepper.ModelPath
-                : UniteStepper.Href(UniteStepper.BehaviourPath, ModelQuery, null), replace: true);
+            if (!_redirected)
+            {
+                _redirected = true;
+                Nav.NavigateTo(UniteStepper.From(string.IsNullOrEmpty(ModelQuery)
+                    ? UniteStepper.ModelPath
+                    : UniteStepper.Href(UniteStepper.BehaviourPath, ModelQuery, null), 3), replace: true);
+            }
             return;
         }
 

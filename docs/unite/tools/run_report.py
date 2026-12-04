@@ -273,7 +273,8 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
             "shoves, extra weight, tired motors, slow reactions and fuzzy senses."
         )
     story.append(
-        f"Then the finished brain was tested, without any practice randomness, on each of the {n_corners} conditions below. "
+        f"Then the finished brain was tested, without any practice randomness, "
+        f"on each of the {n_corners} conditions below. "
         + ("The goal for every posture condition: zero terminations, within speed, torque and tracking caps."
            if is_posture else "The goal for every condition: at most one fall a minute.")
     )

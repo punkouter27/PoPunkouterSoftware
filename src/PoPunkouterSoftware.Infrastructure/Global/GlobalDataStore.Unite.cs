@@ -27,6 +27,26 @@ public sealed partial class GlobalDataStore
         foreach (var creature in unite.Creatures)
             creature.Files ??= [];
 
+        // The brain list comes from the store index (brains.json, rewritten on every publish) rather than unite.json's
+        // copy, which only the 07:00 crawl refreshes: otherwise /global/unite said "0 brains in the store" all day
+        // after a publish while /global/brains listed them. The crawl's copy stays the fallback when the index is empty.
+        var store = LoadBrains().Brains;
+        if (store.Count > 0)
+        {
+            unite.Brains = store.Select(b => new GlobalUniteBrainDto
+            {
+                Name = b.Name,
+                App = b.App,
+                Creature = b.Creature,
+                Skill = b.Skill,
+                Status = b.Status,
+                Portable = b.Portable,
+                Published = b.Published,
+                File = b.Files.FirstOrDefault(f => f.EndsWith(".onnx", StringComparison.OrdinalIgnoreCase)),
+                ContractMajor = b.ContractMajor,
+            }).ToList();
+        }
+
         return unite;
     }
 

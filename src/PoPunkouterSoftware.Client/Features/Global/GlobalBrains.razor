@@ -25,7 +25,7 @@
     </Header>
     <ChildContent>
 
-    <div class="global-actions brains-views" role="group" aria-label="Which brains to show">
+    <div class="global-actions global-subviews brains-views" role="group" aria-label="Which brains to show">
         <FilterChip On="@(_view == StoreView)" Click="@(() => Nav.NavigateTo(StoreView))">UNITE store</FilterChip>
         <FilterChip On="@(_view == GalleryView)" Click="@(() => Nav.NavigateTo(GalleryView))">Gallery</FilterChip>
     </div>
@@ -138,7 +138,7 @@
                                 @if (UniteContractMajors.Plays(brain.ContractMajor, brain.CurrentContractMajor))
                                 {
                                     <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.ViewPath, brain.Creature, null, brain.Name)"
-                                       aria-label="@($"Watch {brain.Name} in 3D")">Watch in 3D ›</a>
+                                       aria-label="@($"Watch in 3D: {brain.Name}")">Watch in 3D ›</a>
                                 }
                                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => OpenCopy(sha)"
                                               AriaLabel="@($"Copy {brain.Name} into a repo")">Copy into repo…</RadzenButton>

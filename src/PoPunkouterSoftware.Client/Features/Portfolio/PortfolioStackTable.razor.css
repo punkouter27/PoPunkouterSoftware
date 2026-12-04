@@ -57,14 +57,17 @@
 .portfolio-stack__row:hover { background: var(--app-hover-wash); }
 
 .portfolio-stack__table td { color: var(--app-text); white-space: nowrap; }
+/* Ships via and Unique tech are the last two columns: letting them wrap (each item is short) is what brings the table
+   inside a 1050px desktop card, so Unique tech is no longer cut off at the right edge at 1280px. */
+.portfolio-stack__table td.is-wrap { white-space: normal; min-width: 7rem; max-width: 11rem; }
 .portfolio-stack__table td.is-empty { color: var(--app-text-soft); }
 
 /* ── App cell: thumbnail beside name, description and status ─────────────────
    position: relative so the name's stretched link covers the thumbnail too. */
 .portfolio-stack__app {
     position: relative;
-    width: 17.5rem;
-    min-width: 17.5rem;
+    width: 15rem;
+    min-width: 15rem;
     font-weight: 400;
 }
 

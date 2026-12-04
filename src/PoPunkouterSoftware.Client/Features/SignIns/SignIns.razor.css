@@ -355,7 +355,43 @@
     }
 
     .signins-page ::deep .app-disclosure .rz-chart {
-        height: 210px;
+        height: 230px;
+    }
+
+    /* Radzen reserves one legend row under the plot. At 390px seven app names wrapped onto three
+       rows and the first ran over the date labels; one row that scrolls sideways keeps them apart. */
+    .signins-page ::deep .app-disclosure .rz-legend-bottom .rz-legend-items {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        max-width: 100%;
+        scrollbar-width: thin;
+    }
+
+    .signins-page ::deep .app-disclosure .rz-legend-bottom .rz-legend-item {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    /* Recent sign-ins: the masked address wraps instead of running past the card, and the
+       provider column (always "Microsoft" or "GitHub") gives its width to the person. */
+    .signins-page ::deep .signin-feed-provider {
+        display: none;
+    }
+
+    .signins-page ::deep .signin-person__email {
+        overflow-wrap: anywhere;
+    }
+
+    /* Measured at 390px: the feed was 357px in a 338px box because "PoPunkouterSoftware" in the App chip would not
+       break. The chip may wrap inside itself, so the whole table fits without sideways scrolling. */
+    .signins-page ::deep .app-table td {
+        white-space: normal;
+    }
+
+    .signins-page ::deep .app-table td .signin-chip {
+        overflow-wrap: anywhere;
     }
 }
 

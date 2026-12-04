@@ -137,7 +137,7 @@
                     @foreach (var column in _columns)
                     {
                         var value = column.Value(app.Stack);
-                        <td role="cell" data-label="@column.Label" class="@(value is null ? "is-empty" : null) @(column.Key is "ai" or "techstack" ? "is-wide" : null)">
+                        <td role="cell" data-label="@column.Label" class="@(value is null ? "is-empty" : null) @(column.Key is "ai" or "techstack" ? "is-wide" : null) @(column.Key is "extras" or "delivery" ? "is-wrap" : null)">
                             @if (column.Key == "ai" && app.Stack.AiServices.Count > 0)
                             {
                                 @* The AI column lists every model, grouped by where it runs:

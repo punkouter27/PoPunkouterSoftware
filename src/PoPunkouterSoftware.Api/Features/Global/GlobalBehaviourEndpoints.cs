@@ -491,9 +491,18 @@ internal static class GlobalBehaviourEndpoints
                     : laptop.ReadRunBytes(candidate.RunId, file);
                 if (bytes is null)
                 {
-                    var (_, record, _) = await store.GetAsync(id, ct);
-                    var creature = record is { Creature.Length: > 0 } ? record.Creature : UniteBehaviourCatalog.R1;
-                    bytes = await brains.GetAsync($"{creature}/{sha}/{file}", ct);
+                    // Best effort: a host without brain-store access (403, no credential) falls through to the
+                    // "watch it from the laptop" answer below instead of a 500.
+                    try
+                    {
+                        var (_, record, _) = await store.GetAsync(id, ct);
+                        var creature = record is { Creature.Length: > 0 } ? record.Creature : UniteBehaviourCatalog.R1;
+                        bytes = await brains.GetAsync($"{creature}/{sha}/{file}", ct);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        bytes = null;
+                    }
                 }
                 if (bytes is null)
                 {

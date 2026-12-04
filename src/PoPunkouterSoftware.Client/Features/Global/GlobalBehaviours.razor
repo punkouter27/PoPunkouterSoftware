@@ -113,9 +113,8 @@
                                 {
                                     <span class="global-tag">v@(v)</span>
                                 }
-                                <SeverityBadge Tone="@GlobalBrainStore.SkillTone(b.Tier)" Text="@($"UNITE: {GlobalBrainStore.SkillLabel(b.Tier)}")"
-                                               title="@(b.Status == BehaviourStatuses.InProgress && b.Tier == "portable" ? "Has a 10/10 portable brain in the store — watch it on Step 5 and Mark Complete when satisfied." : null)" />
-                                <span class="global-note">priority @b.Importance/10</span>
+                                <SeverityBadge Tone="@GlobalBrainStore.SkillTone(b.Tier)" Text="@($"Brain: {GlobalBrainStore.SkillLabel(b.Tier)}")" title="@GlobalBrainStore.SkillHint(b.Tier)" />
+                                <span class="global-note" title="How much the apps need this behaviour, 1 (nice to have) to 10 (everything depends on it)">priority @b.Importance/10</span>
                                 <span class="behaviours-buttons">
                                     @if (b.NeedsCode)
                                     {
@@ -159,6 +158,16 @@
                                     }
                                 </div>
                             }
+                            @if (b.Status == BehaviourStatuses.InProgress && b.Best is not null)
+                            {
+                                @* "In progress" here is the owner's status, not the run's: a run can be Finished on Step 4 while the
+                                   behaviour waits for review. Say what is left so the two pages do not read as a contradiction. *@
+                                <div class="global-note behaviours-next">
+                                    Training has a result. Next: watch it on
+                                    <a href="@UniteStepper.Href(UniteStepper.StatusPath, CreatureOf(b), b.Id)">Step 4 · Training status</a>
+                                    and Mark Complete on Step 5 when it is good enough.
+                                </div>
+                            }
                             <div class="meta">
                                 @if (b.Best is { } best)
                                 {
@@ -193,7 +202,7 @@
                 {
                     <li class="global-item behaviours-item" data-tone="muted">
                         <div class="brains-row">
-                            <strong>@s.Id</strong>
+                            <strong title="@s.Id">@GlobalBrainStore.SkillName(s.Id)</strong>
                             <span class="global-note">@s.Label</span>
                             @if (s.Generated)
                             {
@@ -205,7 +214,7 @@
                             }
                             <span class="behaviours-buttons">
                                 <RadzenButton Text="Add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => OpenAsync(null, s))"
-                                              Disabled="@(!_data.Saved)" AriaLabel="@($"Add {s.Id}")" class="behaviours-add-skill" />
+                                              Disabled="@(!_data.Saved)" AriaLabel="@($"Add {GlobalBrainStore.SkillName(s.Id)}")" class="behaviours-add-skill" />
                             </span>
                         </div>
                     </li>
@@ -351,6 +360,7 @@
     [SupplyParameterFromQuery(Name = "train")] public string? TrainQuery { get; set; }
 
     private string? _loadedModel;
+    private bool _redirected;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -358,7 +368,13 @@
         // ?model= (and without the old ?train= link, which names its behaviour) it sends you back to Step 1.
         if (string.IsNullOrEmpty(ModelQuery) && string.IsNullOrEmpty(TrainQuery))
         {
-            Nav.NavigateTo(UniteStepper.ModelPath, replace: true);
+            // Once: the redirect's own query change re-runs this before the page unloads, and a second NavigateTo
+            // aborts the first one's fetch.
+            if (!_redirected)
+            {
+                _redirected = true;
+                Nav.NavigateTo(UniteStepper.From(UniteStepper.ModelPath, 2), replace: true);
+            }
             return;
         }
 

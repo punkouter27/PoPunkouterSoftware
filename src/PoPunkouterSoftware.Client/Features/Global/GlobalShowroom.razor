@@ -51,7 +51,7 @@
                     @if (card.Media.Count > 0)
                     {
                         var first = card.Media[0];
-                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain sr-hero" AriaLabel="@($"Open {card.Name}'s reel ({card.Media.Count} captures)")" Click="() => Open(current, 0)">
+                        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain sr-hero" aria-label="@($"Open {card.Name}'s reel ({card.Media.Count} captures)")" Click="() => Open(current, 0)">
                             <ShowroomImage Url="@(first.Hero ?? first.Url)" FallbackUrl="@(first.Hero is null ? first.FallbackUrl : null)" Alt="@($"{card.Name}: {first.File}")" />
                         </RadzenButton>
                     }
@@ -88,7 +88,7 @@
                             {
                                 var index = i;
                                 var item = card.Media[i];
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain sr-thumb" AriaLabel="@($"Open {item.File}")" Click="() => Open(current, index)">
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain sr-thumb" aria-label="@($"Open {item.File}")" Click="() => Open(current, index)">
                                     <ShowroomImage Url="@(item.Thumb ?? item.Url)" FallbackUrl="@(item.Thumb is null ? item.FallbackUrl : null)" Alt="" />
                                 </RadzenButton>
                             }

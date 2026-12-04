@@ -30,7 +30,7 @@
     </Header>
     <ChildContent>
 
-    <nav class="global-actions" aria-label="RL views">
+    <nav class="global-actions global-subviews" aria-label="RL views">
         @foreach (var view in Views)
         {
             <a class="global-chip @(_view == view.Key ? "is-on" : null)" href="@Href(view.Key)"

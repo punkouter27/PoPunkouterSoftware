@@ -44,11 +44,19 @@
         <section aria-labelledby="discover-model">
             <div class="discover-models-head">
                 <h2 id="discover-model">Models <span class="global-count">@Models.Count</span></h2>
-                <div class="behaviour-actions">
-                    <RadzenButton Text="@(CanImport ? "Add a model" : "Add a model (PC only)")" Icon="upload_file" Size="ButtonSize.Small"
-                                  Click="OpenImportAsync" Disabled="@(!CanImport)" class="discover-add-model"
-                                  title="@(CanImport ? "Upload a rigged .fbx or .glb mesh" : (_host?.ImportUnavailableReason ?? "Adding a model runs on your PC only (needs Blender, Python and the local git repo)."))" />
-                </div>
+                @* Where it can run, a button; elsewhere one quiet line instead of a greyed-out button plus a sentence
+                   squeezed beside the heading (the host bar above already lists what needs the PC). *@
+                @if (CanImport)
+                {
+                    <RadzenButton Text="Add a model" Icon="upload_file" Size="ButtonSize.Small" Click="OpenImportAsync"
+                                  class="discover-add-model" title="Upload a rigged .fbx or .glb mesh" />
+                }
+                else
+                {
+                    <span class="global-note discover-add-note" title="@(_host?.ImportUnavailableReason ?? "Adding a model runs on localhost only (needs Blender, Python and the local git repo).")">
+                        To add a model, open <code>localhost:8000</code> on your PC.
+                    </span>
+                }
             </div>
             @if (Models.Count == 0)
             {

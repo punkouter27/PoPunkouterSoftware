@@ -60,6 +60,7 @@
             <span class="global-count">@_visible.Count of @_rows.Count</span>
         </div>
 
+        <p class="global-phone-hint">Showing repo, alerts and CI. Git, last commit and tests show on a wider screen.</p>
         <RadzenDataGrid TItem="Row" Data="@_visible" class="global-datagrid fleet-table" Density="Density.Compact"
                         AriaLabel="Fleet health per repository, failing and uncommitted first">
             <Columns>
@@ -81,7 +82,7 @@
                                 <span> · </span><a href="@repo.Docs.LiveUrl" target="_blank" rel="noopener noreferrer">live ↗</a>
                             }
                         </div>
-                        <div class="global-actions fleet-row-actions">
+                        <div class="global-actions fleet-row-actions is-desktop-only">
                             <FilterChip Click="() => CopyOpen(name)" Title="Copies a command that opens this repo in VS Code">Copy VS Code command</FilterChip>
                         </div>
                     </Template>
@@ -107,15 +108,18 @@
                         }
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="Branch" Width="5.2rem">
+                @* Branch, uncommitted count and commit activity share one column (it was four), so CI and Tests fit at desktop
+                   width; on a phone this column and Tests hide (is-secondary) and Repo, Alerts and CI stay. *@
+                <RadzenDataGridColumn Title="Git" CssClass="is-secondary" HeaderCssClass="is-secondary">
                     <Template Context="row">
                         <code class="is-nowrap">@(row.Repo.Git.Branch ?? "—")</code>
+                        <div class="global-count is-nowrap">
+                            @(row.Repo.Git.DirtyCount == 0 ? "clean" : $"{row.Repo.Git.DirtyCount} uncommitted")
+                            · <span title="Commits in the last 7 / 30 days">@row.Repo.Git.Commits7d / @row.Repo.Git.Commits30d commits</span>
+                        </div>
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="Dirty" Width="3.8rem" TextAlign="TextAlign.Right">
-                    <Template Context="row">@row.Repo.Git.DirtyCount</Template>
-                </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="Last commit">
+                <RadzenDataGridColumn Title="Last commit" CssClass="is-secondary" HeaderCssClass="is-secondary">
                     <Template Context="row">
                         @if (row.Repo.Git.LastCommitIso is { } when)
                         {
@@ -128,10 +132,7 @@
                         }
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="7d / 30d" Width="5.5rem" TextAlign="TextAlign.Right">
-                    <Template Context="row">@row.Repo.Git.Commits7d <span class="global-count">/ @row.Repo.Git.Commits30d</span></Template>
-                </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="CI" Width="6rem">
+                <RadzenDataGridColumn Title="CI (latest)" MinWidth="8em">
                     <Template Context="row">
                         @{
                             var run = row.Repo.Ci.LatestRun;
@@ -166,7 +167,7 @@
                         </div>
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="Tests" Width="4.5rem">
+                <RadzenDataGridColumn Title="Tests" CssClass="is-secondary" HeaderCssClass="is-secondary">
                     <Template Context="row">
                         @if (row.Repo.Docs.Tests.Count > 0)
                         {

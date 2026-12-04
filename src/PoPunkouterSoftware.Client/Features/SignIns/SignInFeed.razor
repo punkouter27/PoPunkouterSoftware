@@ -32,7 +32,7 @@
                         <th scope="col">When</th>
                         <th scope="col">App</th>
                         <th scope="col">Person</th>
-                        <th scope="col">Provider</th>
+                        <th scope="col" class="signin-feed-provider">Provider</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -53,7 +53,7 @@
                                     <span class="signin-person__email">@subtitle</span>
                                 }
                             </th>
-                            <td>@(string.IsNullOrWhiteSpace(e.Provider) ? "—" : e.Provider)</td>
+                            <td class="signin-feed-provider">@(string.IsNullOrWhiteSpace(e.Provider) ? "—" : e.Provider)</td>
                         </tr>
                     }
                 </tbody>
