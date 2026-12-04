@@ -192,7 +192,8 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         results.Note.Should().Contain("cannot be reached");
         results.CanExport.Should().BeFalse();
         results.CanComplete.Should().BeFalse();
-        results.Targets.Select(t => t.Repo).Should().Equal("PoBoxUnreal", "PoRaceUnreal", "PoSlapUnreal", "PoRobotTrain");
+        results.Targets.Select(t => t.Repo).Should().BeEquivalentTo(
+            "PoBoxUnreal", "PoHillKingUnreal", "PoBasketballUnreal", "PoRaceUnreal", "PoSlapUnreal", "PoRobotTrain");
 
         async Task<(HttpStatusCode Status, string Body)> Export(string brain, string repo)
         {

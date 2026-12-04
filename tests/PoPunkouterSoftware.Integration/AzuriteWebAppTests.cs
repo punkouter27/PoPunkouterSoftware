@@ -373,6 +373,7 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
             RunId = standRun,
             BehaviourTitle = detail.StartFrom[0].BehaviourTitle,
             Skill = "stand",
+            Creature = "unitree_r1_a5",
             CornersHeld = 9,
             Corners = 10,
             Checkpoint = $"gs://po-rl-training-7106-jobs/jobs/{standRun}/docs/unite/cloud_runs/{standRun}/stand/latest.pt",
