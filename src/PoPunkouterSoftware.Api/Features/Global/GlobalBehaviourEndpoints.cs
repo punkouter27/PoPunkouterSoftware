@@ -17,6 +17,30 @@ internal static class GlobalBehaviourEndpoints
 {
     internal static WebApplication MapGlobalBehaviourEndpoints(this WebApplication app)
     {
+        app.MapGet("/api/global/host", (IWebHostEnvironment env, LocalTrainingService local, ModelImporter importer,
+                BehaviourLaptopTrainer laptop, GcpTrainingService cloud, BehaviourPublisher publisher,
+                BrainRepoExporter exporter, BehaviourSkillGenerator generator) =>
+            {
+                var isLocal = env.IsDevelopment() && local.RepoRoot is not null;
+                return Results.Ok(new GlobalHostCapabilitiesDto
+                {
+                    IsLocalPc = isLocal,
+                    EnvironmentLabel = isLocal ? "Local PC" : "Azure",
+                    CanImportModels = importer.Unavailable is null,
+                    ImportUnavailableReason = importer.Unavailable,
+                    CanTrainLaptop = laptop.IsAvailable,
+                    HasLaptopGpu = laptop.HasGpu,
+                    CanTrainCloud = cloud.Mode != "unconfigured",
+                    CloudMode = cloud.Mode,
+                    CanPublish = publisher.IsAvailable,
+                    CanExportToRepos = exporter.IsAvailable,
+                    CanGenerateSkills = generator.IsAvailable,
+                });
+            })
+            .WithTags("Global")
+            .WithName("GetGlobalHostCapabilities")
+            .RequireAuthorization();
+
         var behaviours = app.MapGroup("/api/global/behaviours").WithTags("Global").RequireAuthorization();
 
         behaviours.MapGet("/", async (GlobalDataStore data, UniteBehaviourStore store, BehaviourSkillGenerator generator,
@@ -181,9 +205,10 @@ internal static class GlobalBehaviourEndpoints
                 var resume = newest is null ? null : BehaviourTrainingPlan.ContinueSource(sessions, newest.Target);
                 var versions = await store.ListVersionsAsync(id, ct) ?? [];
                 var basis = record.BasedOnVersion is { } basedOn ? versions.FirstOrDefault(v => v.Version == basedOn) : null;
-                var brains = await SeedBrainsAsync(record, candidates, sessions, store, ct);
+                var bodyType = BodyType(record.Creature, data, env);
+                var brains = await SeedBrainsAsync(record, candidates, sessions, store, data, env, bodyType, ct);
                 var startFrom = new[] { TrainingTargets.Cloud, TrainingTargets.Laptop }
-                    .Select(t => BehaviourTrainingPlan.Seed(record, t, basis, brains, cloud.BucketRoot, laptop.HasLatestCheckpoint))
+                    .Select(t => BehaviourTrainingPlan.Seed(record, t, basis, brains, cloud.BucketRoot, laptop.HasLatestCheckpoint, bodyType))
                     .OfType<BehaviourSeedDto>()
                     .ToList();
                 return Results.Ok(new UniteBehaviourDetailDto
@@ -207,8 +232,8 @@ internal static class GlobalBehaviourEndpoints
             .WithName("GetGlobalBehaviour");
 
         behaviours.MapPost("/{id}/train", async (string id, BehaviourTrainRequest request, UniteBehaviourStore store,
-                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, TimeProvider clock, GlobalDataStore data,
-                IWebHostEnvironment env, CancellationToken ct) =>
+                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, LocalTrainingService local, TimeProvider clock,
+                GlobalDataStore data, IWebHostEnvironment env, CancellationToken ct) =>
             {
                 var (found, record, etag) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -224,6 +249,14 @@ internal static class GlobalBehaviourEndpoints
                 var sessions = await RefreshAsync(stored, store, cloud, laptop, clock, ct);
                 if (BehaviourTrainingPlan.StartProblem(record, sessions, request, BodyType(record.Creature, data, env), dynamicSkills) is { } problem)
                     return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+
+                // Cloud VMs clone the git repo: refuse to launch a Spot VM if a newly imported creature has uncommitted files locally.
+                if (request.Target == TrainingTargets.Cloud && !request.Dry && local.RepoRoot is { } repoRoot)
+                {
+                    var creatureId = record.Creature.Length > 0 ? record.Creature : UniteBehaviourCatalog.R1;
+                    if (UncommittedCreatureProblem(repoRoot, creatureId) is { } dirty)
+                        return Results.Problem(dirty, statusCode: StatusCodes.Status409Conflict);
+                }
 
                 var from = request.Continue ? BehaviourTrainingPlan.ContinueSource(sessions, request.Target) : null;
                 var now = clock.GetUtcNow();
@@ -245,8 +278,9 @@ internal static class GlobalBehaviourEndpoints
                 BehaviourSeedDto? seed = null;
                 if (from is null && !request.Scratch)
                 {
-                    var brains = await SeedBrainsAsync(record, await store.ListCandidatesAsync(id, ct) ?? [], sessions, store, ct);
-                    seed = BehaviourTrainingPlan.Seed(record, request.Target, basis, brains, cloud.BucketRoot, laptop.HasLatestCheckpoint);
+                    var bodyType = BodyType(record.Creature, data, env);
+                    var brains = await SeedBrainsAsync(record, await store.ListCandidatesAsync(id, ct) ?? [], sessions, store, data, env, bodyType, ct);
+                    seed = BehaviourTrainingPlan.Seed(record, request.Target, basis, brains, cloud.BucketRoot, laptop.HasLatestCheckpoint, bodyType);
                 }
 
                 // A Continue keeps its checkpoint's schedule and curriculum (unite_train.py takes the iterations from the checkpoint).
@@ -266,7 +300,7 @@ internal static class GlobalBehaviourEndpoints
                 else
                 {
                     planned = TrainingSchedule.PlannedIterations(laptop.UsesGpu(record.Skill, dynamicSkills), quick);
-                    launched = laptop.Start(record, BehaviourTrainingPlan.RunId(record.Id, now), from, request.Dry, seed?.Checkpoint, quick, fullCurriculum, generatedSkill);
+                    launched = laptop.Start(record, BehaviourTrainingPlan.RunId(record.Id, now), from, request.Dry, seed?.Checkpoint, quick, fullCurriculum, generatedSkill, request.Pipeline);
                     if (launched is { Ok: true, RunId: { } run })
                         checkpoint = $"{BehaviourTrainingPlan.LaptopRunFolder(run)}/checkpoint.pt";
                 }
@@ -562,7 +596,7 @@ internal static class GlobalBehaviourEndpoints
                     CurrentUniteVersion = data.LoadUnite().Contract.Label,
                     CanComplete = publisher.IsAvailable,
                     CanExport = exporter.IsAvailable,
-                    Targets = [.. BrainExportTargets.All.Select(t => new BrainExportTargetDto { Repo = t.Repo, Folder = t.Folder })],
+                    Targets = [.. exporter.Targets.Select(t => new BrainExportTargetDto { Repo = t.Repo, Folder = t.Folder, HasAcceptScript = !string.IsNullOrEmpty(t.AcceptScript) })],
                 };
                 var records = await store.ListAsync(ct);
                 if (records is null)
@@ -603,10 +637,11 @@ internal static class GlobalBehaviourEndpoints
         app.MapPost("/api/global/brains/{name}/export-to-repo", async (string name, BrainExportRequest request,
                 BrainRepoExporter exporter, CancellationToken ct) =>
             {
-                if (BrainExportTargets.Find(request.Repo) is not { } target)
+                var targets = exporter.Targets;
+                if (BrainExportTargets.Find(request.Repo, targets) is not { } target)
                 {
                     return Results.Problem(
-                        $"'{request.Repo}' is not a repo Export to repo can write to. Choose one of: {string.Join(", ", BrainExportTargets.All.Select(t => t.Repo))}.",
+                        $"'{request.Repo}' is not a repo Export to repo can write to. Choose one of: {string.Join(", ", targets.Select(t => t.Repo))}.",
                         statusCode: StatusCodes.Status400BadRequest);
                 }
 
@@ -617,7 +652,7 @@ internal static class GlobalBehaviourEndpoints
                     return Results.Problem(BrainRepoExporter.NotOnPc, statusCode: StatusCodes.Status409Conflict);
 
                 var brain = BrainStoreIndex.Find(index, name)!;
-                return Results.Ok(await exporter.ExportAsync(brain, target, ct));
+                return Results.Ok(await exporter.ExportAsync(brain, target, request.AdoptCreature, request.RunAccept, ct));
             })
             .WithTags("Global")
             .WithName("ExportGlobalBrainToRepo")
@@ -718,23 +753,30 @@ internal static class GlobalBehaviourEndpoints
     }
 
     /// <summary>
-    /// The finished brains a new run of <paramref name="record"/> could start from: its own candidates and those of every
-    /// other behaviour of the same model, each with the session that trained it (for its checkpoint's place).
+    /// The finished brains a new run of <paramref name="record"/> could start from: its own candidates, those of every
+    /// other behaviour of the same model, and (when <paramref name="bodyType"/> is a shared archetype) those of other
+    /// models sharing the same UNITE archetype socket.
     /// </summary>
     private static async Task<List<BehaviourTrainingPlan.SeedBrain>> SeedBrainsAsync(UniteBehaviourRecord record,
-        List<BehaviourCandidateDto> ownCandidates, List<UniteBehaviourSession> ownSessions, UniteBehaviourStore store, CancellationToken ct)
+        List<BehaviourCandidateDto> ownCandidates, List<UniteBehaviourSession> ownSessions, UniteBehaviourStore store,
+        GlobalDataStore data, IWebHostEnvironment env, string? bodyType, CancellationToken ct)
     {
-        var brains = ownCandidates.Select(c => new BehaviourTrainingPlan.SeedBrain(record, c, ownSessions.FirstOrDefault(s => s.RunId == c.RunId))).ToList();
+        var brains = ownCandidates.Select(c => new BehaviourTrainingPlan.SeedBrain(record, c, ownSessions.FirstOrDefault(s => s.RunId == c.RunId), bodyType)).ToList();
         var creature = record.Creature.Length > 0 ? record.Creature : UniteBehaviourCatalog.R1;
+        var allowArchetype = !string.IsNullOrEmpty(bodyType) && !string.Equals(bodyType, "free", StringComparison.OrdinalIgnoreCase);
         foreach (var other in await store.ListAsync(ct) ?? [])
         {
-            if (other.Id == record.Id || other.Retired || (other.Creature.Length > 0 ? other.Creature : UniteBehaviourCatalog.R1) != creature)
+            if (other.Id == record.Id || other.Retired)
+                continue;
+            var otherCreature = other.Creature.Length > 0 ? other.Creature : UniteBehaviourCatalog.R1;
+            var otherType = otherCreature == creature ? bodyType : BodyType(otherCreature, data, env);
+            if (otherCreature != creature && (!allowArchetype || !string.Equals(otherType, bodyType, StringComparison.OrdinalIgnoreCase)))
                 continue;
             var candidates = await store.ListCandidatesAsync(other.Id, ct) ?? [];
             if (candidates.Count == 0)
                 continue;
             var sessions = await store.ListSessionsAsync(other.Id, ct) ?? [];
-            brains.AddRange(candidates.Select(c => new BehaviourTrainingPlan.SeedBrain(other, c, sessions.FirstOrDefault(s => s.RunId == c.RunId))));
+            brains.AddRange(candidates.Select(c => new BehaviourTrainingPlan.SeedBrain(other, c, sessions.FirstOrDefault(s => s.RunId == c.RunId), otherType)));
         }
 
         return brains;
@@ -800,4 +842,47 @@ internal static class GlobalBehaviourEndpoints
     private static IResult Unavailable() =>
         Results.Problem("The behaviour table cannot be reached right now, so nothing was saved. Try again in a minute.",
             statusCode: StatusCodes.Status503ServiceUnavailable);
+
+    /// <summary>
+    /// Refuses launching a Google Cloud VM when a newly imported/edited creature has uncommitted local changes in
+    /// <c>docs/unite/creatures/&lt;id&gt;/</c> (cloud VMs clone git and would fail without those files).
+    /// </summary>
+    private static string? UncommittedCreatureProblem(string repoRoot, string creature)
+    {
+        if (!BehaviourIds.IsValid(creature))
+            return null;
+        var relPath = $"docs/unite/creatures/{creature}";
+        if (!Directory.Exists(Path.Combine(repoRoot, "docs", "unite", "creatures", creature)))
+            return null;
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo("git")
+            {
+                WorkingDirectory = repoRoot,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            psi.ArgumentList.Add("status");
+            psi.ArgumentList.Add("--porcelain");
+            psi.ArgumentList.Add("--");
+            psi.ArgumentList.Add(relPath);
+            using var proc = System.Diagnostics.Process.Start(psi);
+            if (proc is null)
+                return null;
+            var output = proc.StandardOutput.ReadToEnd();
+            proc.WaitForExit(5000);
+            if (proc.ExitCode == 0 && !string.IsNullOrWhiteSpace(output))
+            {
+                return $"Model '{creature}' has uncommitted local changes in {relPath}/. " +
+                       "Commit and push it first before training on Google Cloud (cloud VMs clone the git repo), or train on This laptop instead.";
+            }
+        }
+        catch (Exception)
+        {
+            // Best-effort preflight: never block cloud training if git is absent.
+        }
+        return null;
+    }
 }

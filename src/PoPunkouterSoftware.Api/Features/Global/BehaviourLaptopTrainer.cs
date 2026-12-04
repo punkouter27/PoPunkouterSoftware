@@ -67,7 +67,8 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
 
     /// <summary>Starts the trainer window (or, dry, says what it would run). <paramref name="continueFrom"/> is the stopped run.</summary>
     public TrainActionResponse Start(UniteBehaviourRecord behaviour, string runId, UniteBehaviourSession? continueFrom, bool dry,
-        string? improveFrom = null, bool quick = false, bool fullCurriculum = false, UniteGeneratedSkillRecord? generatedSkill = null)
+        string? improveFrom = null, bool quick = false, bool fullCurriculum = false, UniteGeneratedSkillRecord? generatedSkill = null,
+        bool pipeline = false)
     {
         if (!IsAvailable)
             return new TrainActionResponse { Ok = false, Mode = "laptop", Output = "Laptop training works only when this app runs on the laptop (http://localhost:8000)." };
@@ -75,9 +76,13 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         var checkpoint = continueFrom is null ? null : $"../behaviour_runs/{continueFrom.RunId}/checkpoint.pt";
         var skillSpecArg = generatedSkill is null ? null : $"../behaviour_runs/{runId}/skill_spec.json";
         var dynamicSkills = generatedSkill is null ? null : new[] { generatedSkill.ToSkillDto() };
-        var command = BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint, improveFrom, BehaviourTrainingPlan.LaptopPython(), quick,
-            gpu: continueFrom is not null ? WasGpuRun(continueFrom.RunId) : UsesGpu(behaviour.Skill, dynamicSkills),
-            fullCurriculum: fullCurriculum, skillSpecPath: skillSpecArg);
+        var useGpu = continueFrom is not null ? WasGpuRun(continueFrom.RunId) : UsesGpu(behaviour.Skill, dynamicSkills);
+        var usePipeline = pipeline && continueFrom is null && !quick;
+        var command = usePipeline
+            ? BehaviourTrainingPlan.LaptopPipelineCommand(behaviour, runId, improveFrom, useGpu, fullCurriculum, skillSpecArg)
+            : BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint, improveFrom, BehaviourTrainingPlan.LaptopPython(), quick,
+                gpu: useGpu, fullCurriculum: fullCurriculum, skillSpecPath: skillSpecArg);
+        var workingDir = usePipeline ? local.RepoRoot! : TrainerDir!;
         if (dry)
         {
             return new TrainActionResponse
@@ -85,7 +90,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
                 Ok = true,
                 Mode = "laptop",
                 RunId = runId,
-                Output = $"DRY RUN: nothing started.\nIn {TrainerDir} a new PowerShell window would run:\n{command}",
+                Output = $"DRY RUN: nothing started.\nIn {workingDir} a new PowerShell window would run:\n{command}",
             };
         }
 
@@ -100,7 +105,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         File.WriteAllText(Path.Combine(folder, "launch.txt"), command + Environment.NewLine);
         try
         {
-            using var process = Process.Start(PowerShellWindow(command, TrainerDir!))
+            using var process = Process.Start(PowerShellWindow(command, workingDir))
                 ?? throw new InvalidOperationException("PowerShell did not start.");
         }
         catch (Exception ex)
@@ -109,14 +114,17 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             return new TrainActionResponse { Ok = false, Mode = "laptop", Output = $"Could not start PowerShell: {ex.Message}" };
         }
 
-        logger.LogInformation("Laptop training {RunId} started for {Behaviour}", runId, behaviour.Id);
+        logger.LogInformation("Laptop training {RunId} started for {Behaviour} (pipeline={Pipeline})", runId, behaviour.Id, usePipeline);
         return new TrainActionResponse
         {
             Ok = true,
             Mode = "laptop",
             RunId = runId,
-            Output = $"Training started in a new PowerShell window ({runId}).\nRun folder: {BehaviourTrainingPlan.LaptopRunFolder(runId)}" +
-                     (continueFrom is null ? "" : $"\nContinuing {continueFrom.RunId}."),
+            Output = (usePipeline
+                         ? $"Chunked pipeline started in a new PowerShell window ({runId}): trains in chunks with GPU cooldown until portable (10/10) or plateau.\n"
+                         : $"Training started in a new PowerShell window ({runId}).\n")
+                     + $"Run folder: {BehaviourTrainingPlan.LaptopRunFolder(runId)}"
+                     + (continueFrom is null ? "" : $"\nContinuing {continueFrom.RunId}."),
         };
     }
 

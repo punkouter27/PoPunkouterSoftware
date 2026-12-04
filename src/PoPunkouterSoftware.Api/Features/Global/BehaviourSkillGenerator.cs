@@ -302,9 +302,9 @@ public sealed class BehaviourSkillGenerator(
         }
 
         Strict rules for `code`:
-        1. ONLY import `numpy`, `math`, or `mujoco` (and optional `from __future__ import annotations`). NEVER import os, sys, pathlib, subprocess, or anything else.
+        1. ONLY import `numpy`, `math`, `mujoco`, or `torch` (and optional `from __future__ import annotations`). NEVER import os, sys, pathlib, subprocess, or anything else.
         2. NEVER use eval, exec, open, getattr, setattr, globals, locals, or any `.__` dunder attribute. No mutable module-level globals. No top-level function calls.
-        3. Define a single top-level `def reward(env) -> dict[str, float]:` (optional pure helper functions allowed).
+        3. Always define top-level `def reward(env) -> dict[str, float]:` (for CPU/eval) AND also define top-level `def reward_torch(state) -> dict[str, "torch.Tensor"]:` (for MuJoCo Warp GPU training at 40k steps/s, using `state["qpos"]`, `state["qvel"]`, `state["cmd"]`, `state["gait_phase"]`, `state["home_z"]`, `state["jm"]`, `state["torch"]`, returning `(N,)` tensors clamped to `[-2.0, 2.0]`).
         4. `env` attributes available:
            - `env.m`, `env.d`: MuJoCo MjModel and MjData (`qpos`, `qvel`, `xpos`, `xquat`, `sensordata`).
            - `env.c`: creature contract dict.

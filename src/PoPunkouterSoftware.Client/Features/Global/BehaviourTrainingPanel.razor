@@ -104,10 +104,17 @@ else if (_detail is { } d)
                 <p class="global-note">
                     Follow all runs in the training monitor below; finished ones are listed on <a href="@UniteStepper.Href(UniteStepper.StatusPath, Model, BehaviourId)">Step 4 · Training status</a>. Start, Preview and Export come back once this run stops or finishes.
                 </p>
+                @{ var canStop = running.Target != TrainingTargets.Laptop || d.LaptopAvailable; }
                 <div class="behaviour-actions">
-                    <RadzenButton Text="Stop (keeps a checkpoint)" ButtonStyle="ButtonStyle.Warning" Click="StopAsync" Disabled="@_busy" IsBusy="@_busy" />
+                    <RadzenButton Text="@(canStop ? "Stop (keeps a checkpoint)" : "Stop (PC only)")" ButtonStyle="ButtonStyle.Warning"
+                                  Click="StopAsync" Disabled="@(_busy || !canStop)" IsBusy="@_busy"
+                                  title="@(canStop ? null : "This run is on your laptop: open localhost:8000 on your PC to stop it.")" />
                     <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Click="RefreshNowAsync" Disabled="@_busy" />
                 </div>
+                @if (!canStop)
+                {
+                    <p class="global-note">This run is training on your laptop — open <code>localhost:8000</code> on your PC to stop it.</p>
+                }
             </section>
         }
         else if (d.StartProblem is { } problem)
@@ -212,6 +219,13 @@ else if (_detail is { } d)
                         <RadzenCheckBox TValue="bool" @bind-Value="_request.Quick" AriaLabel="Quick test" />
                         <span><strong>Quick test</strong> (a few minutes, to check the setup: too short to learn)</span>
                     </label>
+                    @if (_request.Target == TrainingTargets.Laptop && !_request.Quick)
+                    {
+                        <label class="tp-quick">
+                            <RadzenCheckBox TValue="bool" @bind-Value="_request.Pipeline" AriaLabel="Train until portable" />
+                            <span><strong>Train until portable</strong> (chunked pipeline with GPU thermal cooldown, best-chunk snapshots &amp; early stop at 10/10)</span>
+                        </label>
+                    }
                 </div>
                 <p class="global-note">
                     The UNITE reference trainer: the real-Earth envelope, then the 10-environment check.
@@ -222,20 +236,20 @@ else if (_detail is { } d)
                 </p>
                 <div class="behaviour-actions">
                     <RadzenButton Text="@(seed is null ? "Start from scratch" : $"Start from {(seed.Version is { } v ? $"v{v}" : seed.RunId)}")"
-                                  Click="@(() => TrainAsync(continueRun: false, dry: false))" Disabled="@_busy" IsBusy="@_busy" />
+                                  Click="@(() => TrainAsync(continueRun: false, dry: false))" Disabled="@(_busy || TargetUnavailable)" IsBusy="@_busy" />
                     @if (resume is not null && resume.Target == _request.Target)
                     {
                         <RadzenButton Text="@($"Continue {resume.RunId}")" ButtonStyle="ButtonStyle.Secondary"
-                                      Click="@(() => TrainAsync(continueRun: true, dry: false))" Disabled="@_busy" />
+                                      Click="@(() => TrainAsync(continueRun: true, dry: false))" Disabled="@(_busy || TargetUnavailable)" />
                     }
                     <RadzenButton Text="Preview" Icon="visibility" ButtonStyle="ButtonStyle.Light"
-                                  Click="@(() => TrainAsync(continueRun: resume is not null && resume.Target == _request.Target, dry: true))" Disabled="@_busy" />
+                                  Click="@(() => TrainAsync(continueRun: resume is not null && resume.Target == _request.Target, dry: true))" Disabled="@(_busy || TargetUnavailable)" />
                 </div>
                 @if (seed is not null)
                 {
                     <div class="behaviour-actions training-scratch">
                         <RadzenButton Text="Start from scratch" ButtonStyle="ButtonStyle.Light"
-                                      Click="@(() => TrainAsync(continueRun: false, dry: false, scratch: true))" Disabled="@_busy" />
+                                      Click="@(() => TrainAsync(continueRun: false, dry: false, scratch: true))" Disabled="@(_busy || TargetUnavailable)" />
                         <span class="global-note">@ScratchWarning</span>
                     </div>
                 }
@@ -336,6 +350,11 @@ else if (_detail is { } d)
                             {
                                 <SeverityBadge Tone="StatusTone.Warn" Text="@retrain" />
                             }
+                            else if (c.Target == TrainingTargets.Laptop && !d.LaptopAvailable)
+                            {
+                                <RadzenButton Text="Watch in 3D (PC only)" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" Disabled="true"
+                                              title="This brain lives on your laptop disk — open localhost:8000 on your PC to watch it in 3D." />
+                            }
                             else
                             {
                                 <a class="po-link-btn small" href="@WatchUrl(c, null)">Watch in 3D</a>
@@ -346,7 +365,9 @@ else if (_detail is { } d)
                             <div class="behaviour-actions">
                                 @if (!d.CanComplete)
                                 {
-                                    <span class="global-note">Mark Complete runs on the PC (this app on localhost): it publishes to the shared brain store.</span>
+                                    <RadzenButton Text="Mark Complete (PC only)" ButtonStyle="ButtonStyle.Success" Disabled="true"
+                                                  title="Mark Complete publishes from localhost to stpobrains and updates brains.json." />
+                                    <span class="global-note">Disabled in Azure — open <code>localhost:8000</code> on your PC to Mark Complete.</span>
                                 }
                                 else if (_confirmSha == c.PolicySha256)
                                 {
@@ -459,6 +480,7 @@ else if (_detail is { } d)
         {
             "version" => $"v{seed.Version} (run {seed.RunId}), the Complete version this improves",
             "own" => $"{seed.RunId}, this behaviour's best brain",
+            "archetype" => $"{seed.RunId}, cross-model transfer from {UniteStepper.ModelName(seed.Creature ?? "")} ({seed.BehaviourTitle}, skill {seed.Skill})",
             _ => $"{seed.RunId}, the best brain of the same model ({seed.BehaviourTitle}, skill {seed.Skill})",
         }) + (seed.CornersHeld is { } held && seed.Corners is { } of ? $", {held}/{of} environments held" : "");
 
@@ -494,6 +516,11 @@ else if (_detail is { } d)
 
     /// <summary>True when Start would train on the laptop GPU (the server decides per behaviour: GPU present, skill supported).</summary>
     private bool OnGpu => _request.Target == TrainingTargets.Laptop && _detail is { LaptopGpu: true };
+
+    /// <summary>True when the chosen training target is unavailable on this host (e.g. Laptop on Azure, or unconfigured Cloud).</summary>
+    private bool TargetUnavailable =>
+        (_request.Target == TrainingTargets.Laptop && _detail is not { LaptopAvailable: true })
+        || (_request.Target == TrainingTargets.Cloud && _detail?.CloudMode == "unconfigured");
 
     private string ScheduleText => OnGpu
         ? (_request.Quick ? TrainingSchedule.GpuQuickSummary : TrainingSchedule.GpuSummary)
@@ -548,6 +575,8 @@ else if (_detail is { } d)
             _detail = await Api.GetBehaviourAsync(BehaviourId, cts.Token);
             if (_detail is { LaptopAvailable: true } d && d.Sessions.FirstOrDefault() is { Target: TrainingTargets.Laptop })
                 _request.Target = TrainingTargets.Laptop;
+            else if (_detail is { LaptopAvailable: false })
+                _request.Target = TrainingTargets.Cloud;
             try
             {
                 _speed = await Api.GetGlobalSpeedAsync(cts.Token);  // optional: the hint just hides without it
@@ -651,6 +680,7 @@ else if (_detail is { } d)
                 Dry = dry,
                 Quick = _request.Quick && !continueRun,
                 Scratch = scratch && !continueRun,
+                Pipeline = _request.Pipeline && _request.Target == TrainingTargets.Laptop && !continueRun && !_request.Quick,
             });
             _output = result.Output;
             if (result.Ok && !dry)

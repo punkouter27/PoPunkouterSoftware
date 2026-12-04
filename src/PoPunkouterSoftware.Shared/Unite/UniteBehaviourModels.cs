@@ -136,6 +136,9 @@ public sealed class UniteSkillDto
     /// <summary>SHA-256 of the generated Python reward code, when <see cref="Generated"/> is true.</summary>
     public string? CodeSha256 { get; set; }
 
+    /// <summary>True when this plug-in defines a vectorized <c>reward_torch(state)</c> function for Warp GPU training.</summary>
+    public bool SupportsGpu { get; set; }
+
     public bool IsPlugin => !string.IsNullOrEmpty(Reward) || Generated;
 }
 

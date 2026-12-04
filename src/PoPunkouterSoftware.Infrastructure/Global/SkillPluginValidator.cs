@@ -16,7 +16,7 @@ public static partial class SkillPluginValidator
 {
     public const int MaxCodeBytes = 16384;
     private static readonly HashSet<string> AllowedKinds = ["humanoid", "quadruped", "worm", "free"];
-    private static readonly HashSet<string> AllowedImports = ["numpy", "math", "mujoco", "__future__"];
+    private static readonly HashSet<string> AllowedImports = ["numpy", "math", "mujoco", "torch", "__future__"];
     private static readonly string[] ForbiddenCalls =
     [
         "__import__", "breakpoint", "bytearray", "compile", "delattr", "dir",
@@ -133,7 +133,7 @@ public static partial class SkillPluginValidator
             {
                 var mod = t.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0].Split('.')[0];
                 if (!AllowedImports.Contains(mod))
-                    return $"Import '{mod}' is not allowed in a reward plug-in (only numpy, math and mujoco).";
+                    return $"Import '{mod}' is not allowed in a reward plug-in (only numpy, math, mujoco and torch).";
             }
         }
 
@@ -141,7 +141,7 @@ public static partial class SkillPluginValidator
         {
             var mod = m.Groups["mod"].Value.Split('.')[0];
             if (!AllowedImports.Contains(mod))
-                return $"Import from '{mod}' is not allowed in a reward plug-in (only numpy, math and mujoco).";
+                return $"Import from '{mod}' is not allowed in a reward plug-in (only numpy, math, mujoco and torch).";
         }
 
         if (DunderAttrPattern().IsMatch(code))
@@ -253,8 +253,15 @@ public static partial class SkillPluginValidator
         return list;
     }
 
+    /// <summary>True when the plug-in defines a vectorized <c>reward_torch(state)</c> hook for MuJoCo Warp GPU training.</summary>
+    public static bool SupportsGpu(string? code) =>
+        !string.IsNullOrWhiteSpace(code) && RewardTorchDefPattern().IsMatch(code);
+
     [GeneratedRegex(@"^def\s+reward\s*\(\s*[a-zA-Z_][a-zA-Z0-9_]*", RegexOptions.Multiline)]
     private static partial Regex RewardDefPattern();
+
+    [GeneratedRegex(@"^def\s+reward_torch\s*\(\s*[a-zA-Z_][a-zA-Z0-9_]*", RegexOptions.Multiline)]
+    private static partial Regex RewardTorchDefPattern();
 
     [GeneratedRegex(@"^\s*import\s+(?<mods>[^\n#]+)", RegexOptions.Multiline)]
     private static partial Regex ImportLinePattern();

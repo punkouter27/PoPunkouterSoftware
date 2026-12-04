@@ -321,11 +321,21 @@ def read_glb(path) -> Rig:
 
 # ---------------------------------------------------------------- FBX -> GLB through Blender
 
+def _blender_install_candidates() -> list[Path]:
+    """Installed Blender executables under Program Files, newest version first."""
+    base = Path("C:/Program Files/Blender Foundation")
+    if not base.is_dir():
+        return []
+    found = [p / "blender.exe" for p in base.glob("Blender *") if (p / "blender.exe").is_file()]
+    return sorted(found, key=lambda p: p.parent.name, reverse=True)
+
+
 def find_blender(explicit: str | None = None) -> str:
-    for cand in (explicit, os.environ.get("BLENDER"), BLENDER_DEFAULT, shutil.which("blender")):
+    cands = [explicit, os.environ.get("BLENDER"), shutil.which("blender"), *_blender_install_candidates(), BLENDER_DEFAULT]
+    for cand in cands:
         if cand and Path(cand).exists():
             return str(cand)
-    raise BadInput("an .fbx needs Blender to convert it to .glb: pass --blender <blender.exe> or set BLENDER")
+    raise BadInput("an .fbx needs Blender to convert it to .glb: install Blender, pass --blender <blender.exe>, or set BLENDER")
 
 
 def fbx_to_glb(fbx: Path, out_glb: Path, blender: str | None = None, textures: bool = False) -> Path:

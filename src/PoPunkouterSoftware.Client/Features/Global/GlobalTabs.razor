@@ -1,4 +1,5 @@
 @namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
 @implements IDisposable
 @inject NavigationManager Nav
 
@@ -16,10 +17,20 @@
             {
                 var active = step.Paths.Any(IsPath);
                 var pick = step.Number switch { 1 => _model, 2 => _behaviour, _ => null };
+                var pcOnlyLocked = !active && step.Path == UniteStepper.ExportPath && Host is { CanExportToRepos: false };
                 <li>
-                    @* Step 2 needs a model, Step 3 a model and a behaviour, Step 5 a finished run from Step 4: locked until
-                       they are picked (never the page you are on: the 3D viewer, part of Step 5, also opens on its own) *@
-                    @if (!active && UniteStepper.LockReason(step, _model, _behaviour, _run) is { } locked)
+                    @* Step 2 needs a model, Step 3 a model and a behaviour, Step 5 a finished run from Step 4, and Step 6
+                       requires localhost (PC only): locked when prerequisites or host capabilities are missing. *@
+                    @if (pcOnlyLocked)
+                    {
+                        <span class="global-step is-locked is-pc-only" aria-disabled="true"
+                              title="Export to repos runs on localhost only (needs sibling repos on your PC)">
+                            <span class="global-step__n" aria-hidden="true">@step.Number</span>
+                            <span class="global-step__label">@step.Label</span>
+                            <span class="global-step__pc-only">PC only</span>
+                        </span>
+                    }
+                    else if (!active && UniteStepper.LockReason(step, _model, _behaviour, _run) is { } locked)
                     {
                         <span class="global-step is-locked" aria-disabled="true" title="@locked">
                             <span class="global-step__n" aria-hidden="true">@step.Number</span>
@@ -84,6 +95,8 @@
             new("/global/readiness", "Ship board"),
         ]),
     ];
+
+    [CascadingParameter] public GlobalHostCapabilitiesDto? Host { get; set; }
 
     private string? _model;
     private string? _behaviour;

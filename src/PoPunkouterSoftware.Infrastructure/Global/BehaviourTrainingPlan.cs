@@ -57,21 +57,18 @@ public static class BehaviourTrainingPlan
         + (continueFrom is not null ? $" --continue-from {continueFrom}" : improveFrom is not null ? $" --resume-from {improveFrom}" : "")
         + (fullCurriculum || (continueFrom is null && improveFrom is not null) ? " --curriculum full" : "");
 
-    /// <summary>A finished brain a new run could start from: its behaviour, its candidate and the session that trained it.</summary>
-    public sealed record SeedBrain(UniteBehaviourRecord Behaviour, BehaviourCandidateDto Candidate, UniteBehaviourSession? Session);
+    /// <summary>A finished brain a new run could start from: its behaviour, its candidate, session and optional body type (archetype).</summary>
+    public sealed record SeedBrain(UniteBehaviourRecord Behaviour, BehaviourCandidateDto Candidate, UniteBehaviourSession? Session, string? BodyType = null);
 
     /// <summary>
     /// What a new run of <paramref name="b"/> on <paramref name="target"/> starts from when the owner does not pick
-    /// "from scratch" (owner, 2026-12-03: a 10M-step R1 stand from scratch barely balanced): the Complete version
-    /// Improve trains from (<paramref name="basis"/>), else the behaviour's own best brain, else the best brain of another
-    /// behaviour of the same model, since unite_train.py --resume-from loads any checkpoint of the same creature (same
-    /// contract: observation and action sizes) whatever its skill. Best = most of the 10 environments held, then meets the
-    /// contract, then newest. Only brains of the creature's current contract major, and only where the checkpoint is
-    /// (a laptop run on the laptop, a cloud run in the bucket; <paramref name="laptopCheckpointExists"/> checks a laptop
-    /// run folder). Null: nothing to start from, the run starts from scratch.
+    /// "from scratch": the Complete version Improve trains from (<paramref name="basis"/>), else the behaviour's own best
+    /// brain, else the best brain of another behaviour of the same model, else (when <paramref name="bodyType"/> is a
+    /// shared UNITE archetype like humanoid/quadruped/arachnid/worm) the best brain of another model sharing that
+    /// archetype socket so newly imported FBXs do not have to train from random weights.
     /// </summary>
     public static BehaviourSeedDto? Seed(UniteBehaviourRecord b, string target, BehaviourVersionDto? basis, IEnumerable<SeedBrain> brains,
-        string bucketRoot, Func<string, bool>? laptopCheckpointExists = null)
+        string bucketRoot, Func<string, bool>? laptopCheckpointExists = null, string? bodyType = null)
     {
         if (basis is not null)
         {
@@ -84,6 +81,7 @@ public static class BehaviourTrainingPlan
                     RunId = basis.RunId,
                     BehaviourTitle = b.Title,
                     Skill = b.Skill,
+                    Creature = CreatureOf(b),
                     Version = basis.Version,
                     CornersHeld = basis.Result.Corners.Count > 0 ? basis.Result.Corners.Count(c => c.Value) : null,
                     Corners = basis.Result.Corners.Count > 0 ? basis.Result.Corners.Count : null,
@@ -92,25 +90,32 @@ public static class BehaviourTrainingPlan
         }
 
         var creature = CreatureOf(b);
+        var sharedArchetype = !string.IsNullOrEmpty(bodyType) && !string.Equals(bodyType, "free", StringComparison.OrdinalIgnoreCase);
         var best = brains
-            .Where(x => !x.Behaviour.Retired && CreatureOf(x.Behaviour) == creature && x.Candidate.Target == target)
+            .Where(x => !x.Behaviour.Retired && x.Candidate.Target == target)
+            .Where(x => CreatureOf(x.Behaviour) == creature
+                        || (sharedArchetype && string.Equals(x.BodyType, bodyType, StringComparison.OrdinalIgnoreCase)))
             .Where(x => UniteContractMajors.Problem(x.Candidate.ContractMajor, x.Candidate.CurrentContractMajor) is null)
             .Select(x => (Brain: x, Checkpoint: SeedCheckpoint(x, bucketRoot)))
             .Where(x => target != TrainingTargets.Laptop || laptopCheckpointExists is null || laptopCheckpointExists(x.Brain.Candidate.RunId))
             .OrderByDescending(x => x.Brain.Behaviour.Id == b.Id)
+            .ThenByDescending(x => CreatureOf(x.Brain.Behaviour) == creature)
+            .ThenByDescending(x => string.Equals(x.Brain.Behaviour.Skill, b.Skill, StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(x => x.Brain.Candidate.Corners.Count(c => c.Value))
             .ThenByDescending(x => x.Brain.Candidate.MeetsContract)
             .ThenByDescending(x => x.Brain.Candidate.ProducedAt)
             .FirstOrDefault();
         if (best.Brain is not { } brain)
             return null;
+        var brainCreature = CreatureOf(brain.Behaviour);
         return new BehaviourSeedDto
         {
             Target = target,
-            Kind = brain.Behaviour.Id == b.Id ? "own" : "model",
+            Kind = brain.Behaviour.Id == b.Id ? "own" : brainCreature == creature ? "model" : "archetype",
             RunId = brain.Candidate.RunId,
             BehaviourTitle = brain.Behaviour.Title,
             Skill = brain.Behaviour.Skill,
+            Creature = brainCreature,
             CornersHeld = brain.Candidate.Corners.Count > 0 ? brain.Candidate.Corners.Count(c => c.Value) : null,
             Corners = brain.Candidate.Corners.Count > 0 ? brain.Candidate.Corners.Count : null,
             Checkpoint = best.Checkpoint,
@@ -206,6 +211,25 @@ public static class BehaviourTrainingPlan
         var spec = skillSpecPath is null ? null : Quote(skillSpecPath);
         return $"uv run --no-project --python {python} {with} python -u unite_train.py " +
                TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve, quick, gpu, fullCurriculum, spec);
+    }
+
+    /// <summary>
+    /// The PowerShell line that runs <c>scripts/global/unite_pipeline.py</c> from the repo root for any creature/skill
+    /// (chunked training with GPU thermal cooldown, best-chunk snapshots, early stop at 10/10 portable, plateau stop).
+    /// </summary>
+    public static string LaptopPipelineCommand(UniteBehaviourRecord b, string runId, string? improveCheckpointPath = null,
+        bool gpu = true, bool fullCurriculum = false, string? skillSpecPath = null)
+    {
+        var device = gpu ? "gpu" : "cpu";
+        var resume = improveCheckpointPath is null
+            ? ""
+            : $" --resume-from {Quote(improveCheckpointPath.Replace("../behaviour_runs/", "docs/unite/behaviour_runs/", StringComparison.Ordinal))}";
+        var curr = fullCurriculum || improveCheckpointPath is not null ? " --curriculum full" : "";
+        var spec = skillSpecPath is null
+            ? ""
+            : $" --skill-spec {Quote(skillSpecPath.Replace("../behaviour_runs/", "docs/unite/behaviour_runs/", StringComparison.Ordinal))}";
+        return $"python -u scripts/global/unite_pipeline.py run --creature {b.Creature} --skill {b.Skill} " +
+               $"--run {Quote(runId)} --device {device} --cool-temp 80 --no-publish --no-accept{resume}{curr}{spec}";
     }
 
     /// <summary>Written to a laptop run folder when Export now starts; its presence marks the folder as exporting.</summary>

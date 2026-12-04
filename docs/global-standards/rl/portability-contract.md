@@ -1,3 +1,8 @@
+> [!WARNING]
+> **ARCHIVED / SUPERSEDED BY UNITE v3 ([`docs/unite/RULES.md`](../../unite/RULES.md)).**
+> This document describes the legacy pre-UNITE Unity Sentis ↔ Unreal contract (which baked normalization into ONNX graphs).
+> For all current UNITE RL work (Unreal apps + `PoRobotTrain`), follow [`docs/unite/RULES.md`](../../unite/RULES.md) (R9 forbids baking normalization into ONNX, and Unity apps do not use UNITE).
+
 # Cross-Platform RL Training Standards (Unity ↔ Unreal)
 
 This folder defines the **shared contract** that allows trained `.onnx` agents and MuJoCo bodies to move between **Unity 6 (`org.mujoco` + Sentis)** and **Unreal 5.8 (URLab + NNE ORT)** projects in `_CODEMATT`.

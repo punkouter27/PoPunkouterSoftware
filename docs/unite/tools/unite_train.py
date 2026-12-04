@@ -164,10 +164,10 @@ def declared_randomisation(env_def: dict, warp: bool, posture: str = P.STANDING)
 gravity_in_body = E.gravity_in_body  # real-IMU gravity on the tilted-gravity slope (shared with the eval)
 
 
-def _load_task_reward(spec: str | None):
-    """'module:fn' (importable) or '<path>.py:fn' (a plug-in skill's file in skills/ or dynamic spec)."""
+def _load_task_reward_module(spec: str | None):
+    """Load the module referenced by 'module:fn' or '<path>.py:fn' (with AST validation for .py files)."""
     if not spec:
-        return None
+        return None, None
     mod_name, fn_name = spec.rsplit(":", 1)
     if mod_name.endswith(".py"):
         import validate_skill_plugin as VSP
@@ -183,7 +183,19 @@ def _load_task_reward(spec: str | None):
         mod_spec.loader.exec_module(mod)
     else:
         mod = importlib.import_module(mod_name)
-    return getattr(mod, fn_name)
+    return mod, fn_name
+
+
+def _load_task_reward(spec: str | None):
+    """'module:fn' (importable) or '<path>.py:fn' (a plug-in skill's file in skills/ or dynamic spec)."""
+    mod, fn_name = _load_task_reward_module(spec)
+    return getattr(mod, fn_name) if mod is not None else None
+
+
+def _load_task_reward_torch(spec: str | None):
+    """Optional vectorized GPU reward function `reward_torch(state)` from a task-reward plugin module."""
+    mod, _ = _load_task_reward_module(spec)
+    return getattr(mod, "reward_torch", None) if mod is not None else None
 
 
 def _plugin_card(args) -> dict:
@@ -860,13 +872,27 @@ def train(args) -> int:
     if args.resume_from:
         ckpt = torch.load(str(args.resume_from), map_location=device, weights_only=False)
         sd = ckpt["model"]
-        if tuple(sd["critic.0.weight"].shape) != tuple(model.critic[0].weight.shape):
+        if (tuple(sd["actor.0.weight"].shape) != tuple(model.actor[0].weight.shape)
+                or tuple(sd["log_std"].shape) != tuple(model.log_std.shape)):
+            raise SystemExit(
+                f"--resume-from checkpoint ({ckpt.get('creature', '?')}) has incompatible actor shape "
+                f"{tuple(sd['actor.0.weight'].shape)}/{tuple(sd['log_std'].shape)} for {args.creature} "
+                f"({tuple(model.actor[0].weight.shape)}/{tuple(model.log_std.shape)})"
+            )
+        cross_creature = bool(ckpt.get("creature") and ckpt.get("creature") != args.creature)
+        if cross_creature:
+            # Cross-creature warm-start within the same UNITE archetype socket: transfer the role-ordered policy,
+            # start a fresh critic and fresh optimisers so value estimates adapt to the new body's dynamics.
+            sd = {k: v for k, v in sd.items() if not k.startswith("critic.")}
+            print(f"[UNITE] cross-creature warm-start ({ckpt.get('creature')} -> {args.creature}): "
+                  "policy loaded, critic and optimisers start fresh", flush=True)
+        elif tuple(sd["critic.0.weight"].shape) != tuple(model.critic[0].weight.shape):
             # older checkpoint (critic without the privileged extras): keep its policy, start a fresh critic
             sd = {k: v for k, v in sd.items() if not k.startswith("critic.")}
             print("[UNITE] checkpoint critic has no privileged inputs: policy loaded, critic starts fresh", flush=True)
         model.load_state_dict(sd, strict=False)
         # (older checkpoints had one shared optimiser, or a critic of another shape: their optimisers start fresh)
-        if "optimizer_v" in ckpt and not args.reset_optimizer and len(sd) == len(ckpt["model"]):
+        if not cross_creature and "optimizer_v" in ckpt and not args.reset_optimizer and len(sd) == len(ckpt["model"]):
             opt.load_state_dict(ckpt["optimizer"])
             opt_v.load_state_dict(ckpt["optimizer_v"])
             lr = float(opt.param_groups[0]["lr"])
@@ -922,8 +948,9 @@ def train(args) -> int:
         # postures (R49): the same unite_posture code on both backends; the per-episode draws must agree too
         assert W.P is P
         assert (W.TORQUE_SOFT_FRAC, W.STOP_MARGIN_RAD) == (TORQUE_SOFT_FRAC, STOP_MARGIN_RAD)
+        task_reward_torch = _load_task_reward_torch(args.task_reward) if args.task_reward else None
         pool = W.WarpEnvPool(args.creature, args.skill, args.seed, args.num_envs, task_reward=args.task_reward,
-                             nconmax=args.warp_nconmax, njmax=args.warp_njmax)
+                             nconmax=args.warp_nconmax, njmax=args.warp_njmax, task_reward_fn=task_reward_torch)
         pool.push_on_prob = _push_on_prob(args)
         pool.push_back_frac = _push_back_frac(args)
         args.backend_info = pool.info()

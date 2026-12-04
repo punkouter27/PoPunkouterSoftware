@@ -26,8 +26,11 @@ internal static class ModelImportEndpoints
                     return Results.Problem("Choose a .glb or .fbx file.", statusCode: StatusCodes.Status400BadRequest);
                 var id = form[ModelImportFields.Id].ToString().Trim();
                 var convention = form[ModelImportFields.Convention].ToString() is { Length: > 0 } c ? c : "auto";
+                var forward = form[ModelImportFields.Forward].ToString() is { Length: > 0 } f ? f : "auto";
+                var force = string.Equals(form[ModelImportFields.Force].ToString(), "true", StringComparison.OrdinalIgnoreCase);
+                var neutralPose = string.Equals(form[ModelImportFields.NeutralPose].ToString(), "true", StringComparison.OrdinalIgnoreCase);
                 var (job, problem) = await importer.StartAsync(file, id, Number(form[ModelImportFields.HeightM]),
-                    Number(form[ModelImportFields.MassKg]), convention, ct);
+                    Number(form[ModelImportFields.MassKg]), convention, forward, force, neutralPose, ct);
                 return job is not null
                     ? Results.Accepted($"/api/global/models/import/{job.Id}", job)
                     : Results.Problem(problem, statusCode: importer.Unavailable is null ? StatusCodes.Status400BadRequest : StatusCodes.Status409Conflict);

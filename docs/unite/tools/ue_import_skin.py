@@ -1,0 +1,101 @@
+"""Unreal Engine 5 Editor helper: import a UNITE creature's skin.glb directly as SK_<id>_Proxy + PHYS_<id>_Query.
+
+Per RULES.md R29, R33 and R47, every UNITE creature ships `creatures/<id>/skin.glb` with one bone per MuJoCo body,
+named and parented identically to `creature.xml`. Running this script inside any UE5 consumer project turns that
+skin into the app's exact sim-proxy skeletal mesh and query-only physics asset with zero manual bone wiring:
+
+    UnrealEditor-Cmd.exe <Project>.uproject -run=pythonscript -script="PoPunkouterSoftware/docs/unite/tools/ue_import_skin.py --creature kim"
+
+Or inside the UE5 Python console:
+    import sys; sys.path.insert(0, r"<workspace>/PoPunkouterSoftware/docs/unite/tools")
+    import ue_import_skin; ue_import_skin.import_creature("kim")
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+UNITE = Path(__file__).resolve().parent.parent
+CREATURES = UNITE / "creatures"
+
+
+def resolve_creature(cid: str) -> tuple[Path, dict]:
+    cdir = CREATURES / cid
+    skin = cdir / "skin.glb"
+    contract_path = cdir / "contract.json"
+    if not contract_path.is_file():
+        raise FileNotFoundError(f"No UNITE contract at {contract_path}")
+    if not skin.is_file():
+        raise FileNotFoundError(f"No skin.glb at {skin} (run build_skin.py {cid} or unite_import.py)")
+    return skin, json.loads(contract_path.read_text(encoding="utf-8"))
+
+
+def import_creature(cid: str, dest_root: str = "/Game/Creatures") -> dict:
+    """Import creatures/<id>/skin.glb into UE5 as SK_<id>_Proxy and enforce R33 query-only Physics Asset."""
+    import unreal  # type: ignore[import-not-found]
+
+    skin, contract = resolve_creature(cid)
+    dest_path = f"{dest_root.rstrip('/')}/{cid}"
+    mesh_name = f"SK_{cid}_Proxy"
+
+    task = unreal.AssetImportTask()
+    task.filename = str(skin)
+    task.destination_path = dest_path
+    task.destination_name = mesh_name
+    task.replace_existing = True
+    task.automated = True
+    task.save = True
+
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+
+    asset_path = f"{dest_path}/{mesh_name}.{mesh_name}"
+    mesh = unreal.EditorAssetLibrary.load_asset(asset_path)
+    if mesh is None:
+        return {"ok": False, "creature": cid, "error": f"UE5 did not produce {asset_path}"}
+
+    # Verify R33: ensure any attached PhysicsAsset is query-only (no Chaos simulation).
+    phys = mesh.get_editor_property("physics_asset")
+    bodies_cleared = 0
+    if phys is not None:
+        for setup in phys.get_editor_property("skeletal_body_setups") or []:
+            setup.set_editor_property("physics_type", unreal.PhysicsType.PHYS_TYPE_KINEMATIC)
+            bodies_cleared += 1
+        unreal.EditorAssetLibrary.save_loaded_asset(phys)
+
+    unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+    return {
+        "ok": True,
+        "creature": cid,
+        "skin_glb": str(skin),
+        "asset": asset_path,
+        "morphology_sha256": contract["hashes"]["morphology_sha256"],
+        "physics_bodies_set_kinematic": bodies_cleared,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Import a UNITE creature's skin.glb into UE5 as SK_<id>_Proxy.")
+    ap.add_argument("--creature", required=True, help="UNITE creature id (under docs/unite/creatures/<id>)")
+    ap.add_argument("--dest", default="/Game/Creatures", help="UE5 content destination root (default /Game/Creatures)")
+    ap.add_argument("--check-only", action="store_true", help="Verify skin.glb and contract.json exist without UE5")
+    a = ap.parse_args(argv)
+    if a.check_only:
+        skin, contract = resolve_creature(a.creature)
+        print(json.dumps({
+            "ok": True,
+            "creature": a.creature,
+            "skin_glb": str(skin),
+            "dest": f"{a.dest.rstrip('/')}/{a.creature}/SK_{a.creature}_Proxy",
+            "morphology_sha256": contract["hashes"]["morphology_sha256"],
+        }))
+        return 0
+    result = import_creature(a.creature, a.dest)
+    print(json.dumps(result))
+    return 0 if result.get("ok") else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

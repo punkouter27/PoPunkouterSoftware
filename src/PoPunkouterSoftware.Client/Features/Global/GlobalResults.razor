@@ -131,7 +131,7 @@
                             }
                         </div>
 
-                        @{ var plays = Plays(r); var player = plays && r == PlayerRow; }
+                        @{ var localOnly = IsLocalOnlyOnAzure(r); var plays = !localOnly && Plays(r); var player = plays && r == PlayerRow; }
                         @if (c.Corners.Count > 0)
                         {
                             <div class="corner-grid" role="list" aria-label="@($"10 environments: {c.Corners.Count(x => x.Value)} of {c.Corners.Count} held up")">
@@ -154,7 +154,13 @@
                         }
 
                         <div class="behaviour-actions results-actions">
-                            @if (player)
+                            @if (localOnly)
+                            {
+                                <RadzenButton Text="Watch in 3D (PC only)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Disabled="true"
+                                              title="This laptop brain lives on your PC disk — open localhost:8000 to watch it in 3D." />
+                                <span class="global-note">Disabled in Azure — this brain was trained on your laptop disk.</span>
+                            }
+                            else if (player)
                             {
                                 <button type="button" class="po-link-btn small" aria-expanded="@(_watching ? "true" : "false")"
                                         aria-label="@($"{(_watching ? "Hide the 3D player" : "Watch in 3D")}: {r.BrainName ?? r.BehaviourTitle}")"
@@ -177,7 +183,9 @@
                             <div class="behaviour-actions" aria-label="Mark Complete">
                                 @if (!data.CanComplete)
                                 {
-                                    <span class="global-note">Mark Complete runs on the PC (this app on localhost): it publishes to the shared brain store.</span>
+                                    <RadzenButton Text="Mark Complete (PC only)" ButtonStyle="ButtonStyle.Success" Disabled="true"
+                                                  title="Mark Complete publishes to stpobrains and updates brains.json from localhost." />
+                                    <span class="global-note">Disabled in Azure — open <code>localhost:8000</code> on your PC to Mark Complete.</span>
                                 }
                                 else if (_confirm == key)
                                 {
@@ -197,8 +205,16 @@
                         @if (r.Version is not null)
                         {
                             <div class="behaviour-actions">
-                                <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.ExportPath, Model(r), r.BehaviourId)"
-                                   aria-label="@($"Export {r.BrainName ?? r.BehaviourTitle} to repos")">Export to repos ›</a>
+                                @if (data.CanExport)
+                                {
+                                    <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.ExportPath, Model(r), r.BehaviourId)"
+                                       aria-label="@($"Export {r.BrainName ?? r.BehaviourTitle} to repos")">Export to repos ›</a>
+                                }
+                                else
+                                {
+                                    <RadzenButton Text="Export to repos (PC only)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Disabled="true"
+                                                  title="Export to repos writes directly into sibling repos on your PC (localhost:8000)." />
+                                }
                             </div>
                         }
 
@@ -272,10 +288,13 @@
     private IEnumerable<BehaviourResultDto> Visible =>
         (_data?.Results ?? []).Where(r => r.Result.RunId == RunQuery);
 
+    private bool IsLocalOnlyOnAzure(BehaviourResultDto r) =>
+        _data is { CanComplete: false } && string.Equals(r.Result.Target, TrainingTargets.Laptop, StringComparison.OrdinalIgnoreCase);
+
     private static bool Plays(BehaviourResultDto r) => UniteContractMajors.Plays(r.Result.ContractMajor, r.Result.CurrentContractMajor);
 
-    /// <summary>The row that carries the 3D player: the first that plays (the candidate and its version are the same brain).</summary>
-    private BehaviourResultDto? PlayerRow => Visible.FirstOrDefault(Plays);
+    /// <summary>The row that carries the 3D player: the first that plays on this host.</summary>
+    private BehaviourResultDto? PlayerRow => Visible.FirstOrDefault(r => !IsLocalOnlyOnAzure(r) && Plays(r));
 
     private void ToggleWatch()
     {

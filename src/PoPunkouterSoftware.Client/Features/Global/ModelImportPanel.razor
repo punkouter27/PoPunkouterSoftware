@@ -57,6 +57,21 @@
                     <RadzenLabel Component="mi-mass" Text="Weight (kg, optional)" />
                     <RadzenNumeric TValue="double?" Name="mi-mass" @bind-Value="_massKg" Min="1m" Max="500m" Step="1" Format="0.#" class="global-num" AriaLabel="Weight in kilograms" />
                 </div>
+                <div class="behaviour-field">
+                    <RadzenLabel Component="mi-forward" Text="Facing axis" />
+                    <RadzenDropDown TValue="string" Name="mi-forward" Data="@Forwards" TextProperty="Text" ValueProperty="Value"
+                                    @bind-Value="_forward" class="global-select" AriaLabel="Model forward axis" />
+                </div>
+            </div>
+            <div class="behaviour-row">
+                <label class="tp-quick">
+                    <RadzenCheckBox TValue="bool" @bind-Value="_neutralPose" AriaLabel="Relax T-pose into neutral A-pose" />
+                    <span>Relax T-pose into neutral A-pose (recommended for T-pose humanoids)</span>
+                </label>
+                <label class="tp-quick">
+                    <RadzenCheckBox TValue="bool" @bind-Value="_force" AriaLabel="Replace existing imported model" />
+                    <span>Replace existing imported model with the same id</span>
+                </label>
             </div>
             <p class="global-note">Leave height and weight empty to keep the mesh's own size and a human-like body density.</p>
             @if (_problem is not null)
@@ -89,7 +104,11 @@
             <section class="model-import__done" role="status">
                 <strong>@job.ModelId is ready to train.</strong>
                 <span>
-                    @(r.Convention ?? "rig") skeleton · @r.Bodies bodies · @r.Joints joints · @r.RolesMapped of @(r.RolesTotal > 0 ? r.RolesTotal : 28) roles mapped
+                    @(r.Convention ?? "rig") @(r.Kind ?? "model") · @r.Bodies bodies · @r.Joints joints · @r.RolesMapped of @(r.RolesTotal > 0 ? r.RolesTotal : 28) roles mapped
+                    @if (r.HeightM is { } hm and > 0)
+                    {
+                        <span> · @hm.ToString("0.00") m</span>
+                    }
                     @if (r.MassKg is { } kg)
                     {
                         <span> · @kg.ToString("0.#") kg</span>
@@ -147,11 +166,25 @@
         new("auto", "Detect automatically"),
     ];
 
+    private static readonly Choice[] Forwards =
+    [
+        new("auto", "Auto-detect"),
+        new("+z", "glTF +Z (standard)"),
+        new("-z", "glTF -Z"),
+        new("+x", "glTF +X"),
+        new("-x", "glTF -X"),
+        new("+y", "glTF +Y"),
+        new("-y", "glTF -Y"),
+    ];
+
     private ModelImportStatusDto? _status;
     private ModelImportJobDto? _job;
     private IBrowserFile? _file;
     private string _id = "";
     private string _convention = "ue5";
+    private string _forward = "auto";
+    private bool _force;
+    private bool _neutralPose;
     private double? _heightM;
     private double? _massKg;
     private bool _busy;
@@ -221,7 +254,7 @@
         try
         {
             await using var stream = _file.OpenReadStream(max, _stop.Token);
-            var (job, problem) = await Api.StartModelImportAsync(stream, _file.Name, _id, _heightM, _massKg, _convention, _stop.Token);
+            var (job, problem) = await Api.StartModelImportAsync(stream, _file.Name, _id, _heightM, _massKg, _convention, _forward, _force, _neutralPose, _stop.Token);
             if (job is null)
             {
                 _problem = problem;

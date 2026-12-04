@@ -16,7 +16,8 @@ public sealed class BrainExportTests
 
     private static void Targets_AreOnlyTheUniteConsumerRepos_MatchedExactly()
     {
-        BrainExportTargets.All.Select(t => t.Repo).Should().Equal("PoBoxUnreal", "PoRaceUnreal", "PoSlapUnreal", "PoRobotTrain");
+        BrainExportTargets.All.Select(t => t.Repo).Should().Equal(
+            "PoBoxUnreal", "PoHillKingUnreal", "PoBasketballUnreal", "PoRaceUnreal", "PoSlapUnreal", "PoRobotTrain");
         BrainExportTargets.All.Where(t => t.Repo.EndsWith("Unreal", StringComparison.Ordinal)).Should().OnlyContain(t => t.Folder == "data/models");
         BrainExportTargets.Find("PoRobotTrain")!.Folder.Should().Be("logs/unite");
 
@@ -183,6 +184,59 @@ public sealed class BrainExportTests
         BehaviourProgress.Curve(null).Should().BeEmpty();
     }
 
+    private static void ManifestDiscovery_And_CrossCreatureSeeding_And_GpuPlugins_Work()
+    {
+        // Manifest discovery adds custom UNITE consumer repos via unite.app.json without editing C#
+        var tmp = Path.Combine(Path.GetTempPath(), "po-manifest-test-" + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            var appDir = Directory.CreateDirectory(Path.Combine(tmp, "PoCustomSimUnreal")).FullName;
+            File.WriteAllText(Path.Combine(appDir, BrainExportTargets.ManifestFile),
+                """{"repo":"PoCustomSimUnreal","brains_dir":"data/models","runtime_lang":"cpp","out_dir":"Source/Unite","accept_script":"Scripts/accept_brain.ps1"}""");
+            var discovered = BrainExportTargets.Discover(tmp);
+            var custom = BrainExportTargets.Find("PoCustomSimUnreal", discovered);
+            custom.Should().NotBeNull();
+            custom!.Folder.Should().Be("data/models");
+            custom.AcceptScript.Should().Be("Scripts/accept_brain.ps1");
+            BrainExportTargets.ResolveAcceptScript(tmp, "PoCustomSimUnreal", discovered)
+                .Should().Be(Path.GetFullPath(Path.Combine(tmp, "PoCustomSimUnreal", "Scripts", "accept_brain.ps1")));
+        }
+        finally
+        {
+            if (Directory.Exists(tmp)) Directory.Delete(tmp, recursive: true);
+        }
+
+        // Cross-creature warm-start: a newly imported humanoid FBX seeds from an R1 humanoid brain
+        var r1Walk = new UniteBehaviourRecord { Id = "r1_walk", Title = "Walk", Creature = "unitree_r1_a5", Skill = "walk" };
+        var kimWalk = new UniteBehaviourRecord { Id = "kim_walk", Title = "Kim Walk", Creature = "kim", Skill = "walk" };
+        var cand = new BehaviourCandidateDto
+        {
+            RunId = "r1_walk_v3", Target = TrainingTargets.Laptop, PolicySha256 = new string('a', 64),
+            ContractMajor = 3, CurrentContractMajor = 3, MeetsContract = true,
+            Corners = new Dictionary<string, bool> { ["nominal"] = true, ["push"] = true },
+        };
+        var seed = BehaviourTrainingPlan.Seed(kimWalk, TrainingTargets.Laptop, null,
+            [new BehaviourTrainingPlan.SeedBrain(r1Walk, cand, null, "humanoid")], "gs://b", _ => true, bodyType: "humanoid");
+        seed.Should().NotBeNull();
+        seed!.Kind.Should().Be("archetype");
+        seed.Creature.Should().Be("unitree_r1_a5");
+        seed.Checkpoint.Should().Be("../behaviour_runs/r1_walk_v3/latest.pt");
+
+        // Dynamic laptop pipeline command works for any custom creature/skill
+        var pipeCmd = BehaviourTrainingPlan.LaptopPipelineCommand(kimWalk, "kim_walk_run1", seed.Checkpoint, gpu: true);
+        pipeCmd.Should().Contain("scripts/global/unite_pipeline.py run --creature kim --skill walk")
+            .And.Contain("--device gpu").And.Contain("--resume-from 'docs/unite/behaviour_runs/r1_walk_v3/latest.pt'");
+
+        // GPU support for reward plugins declaring reward_torch(state)
+        const string gpuCode = "import torch\ndef reward(env):\n    return {'x': 0.0}\ndef reward_torch(state):\n    return {'x': state['qpos'][:, 2] * 0.0}\n";
+        SkillPluginValidator.ValidateCode(gpuCode).Should().BeNull();
+        SkillPluginValidator.SupportsGpu(gpuCode).Should().BeTrue();
+        var gpuSkill = new UniteSkillDto { Id = "high_kick", Generated = true, SupportsGpu = true };
+        TrainingSchedule.GpuSupports("high_kick", [gpuSkill]).Should().BeTrue();
+        var cpuSkill = new UniteSkillDto { Id = "cpu_only", Generated = true, SupportsGpu = false };
+        TrainingSchedule.GpuSupports("cpu_only", [cpuSkill]).Should().BeFalse();
+    }
+
     [Fact]
     public void BrainExportTests_Group01()
     {
@@ -192,5 +246,6 @@ public sealed class BrainExportTests
         Step.Run(nameof(Results_ListVersionsAndUnversionedCandidates_AndAddTheTraining), Results_ListVersionsAndUnversionedCandidates_AndAddTheTraining);
         Step.Run(nameof(Registry_AddsOnce_UpdatesInPlace_AndKeepsTheFileFormat), Registry_AddsOnce_UpdatesInPlace_AndKeepsTheFileFormat);
         Step.Run(nameof(Curve_KeepsAtMostThePointsAsked_FirstAndLastIncluded), Curve_KeepsAtMostThePointsAsked_FirstAndLastIncluded);
+        Step.Run(nameof(ManifestDiscovery_And_CrossCreatureSeeding_And_GpuPlugins_Work), ManifestDiscovery_And_CrossCreatureSeeding_And_GpuPlugins_Work);
     }
 }

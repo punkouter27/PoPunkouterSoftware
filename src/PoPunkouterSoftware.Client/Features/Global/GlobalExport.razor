@@ -31,6 +31,16 @@
     }
     else if (_data is { } data)
     {
+        @if (!data.CanExport)
+        {
+            <div class="global-azure-block" role="status">
+                <SeverityBadge Tone="StatusTone.Warn" Text="Disabled in Azure · PC only" />
+                <span>
+                    <strong>Adopt &amp; Export</strong> writes directly into sibling repos on your PC (<code>PoBoxUnreal</code>, <code>PoHillKingUnreal</code>, etc.).
+                    Open this page on <code>http://localhost:8000</code> to export Complete brains.
+                </span>
+            </div>
+        }
         @if (data.Note is { } note)
         {
             <p class="global-note" role="status">@note</p>
@@ -84,16 +94,32 @@
                             {
                                 @if (data.CanExport)
                                 {
+                                    var selectedTarget = data.Targets.FirstOrDefault(t => t.Repo == Target(key));
                                     <RadzenDropDown TValue="string" Data="@data.Targets" TextProperty="Repo" ValueProperty="Repo" Value="@Target(key)"
                                                     Change="@(v => _targets[key] = v as string ?? "")" Placeholder="Target repo…"
                                                     class="global-select results-target" aria-label="@($"Target repo for {brain}")" />
-                                    <RadzenButton Text="Export to repo" Icon="download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                                    <label class="tp-quick">
+                                        <RadzenCheckBox TValue="bool" @bind-Value="_adoptCreature" AriaLabel="Auto-adopt creature contract" />
+                                        <span>Auto-adopt model contract if missing</span>
+                                    </label>
+                                    @if (selectedTarget is { HasAcceptScript: true })
+                                    {
+                                        <label class="tp-quick">
+                                            <RadzenCheckBox TValue="bool" @bind-Value="_runAccept" AriaLabel="Run app acceptance check" />
+                                            <span>Run app acceptance test</span>
+                                        </label>
+                                    }
+                                    <RadzenButton Text="Adopt &amp; Export" Icon="download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
                                                   Click="@(() => ExportAsync(r, brain))" Disabled="@(_busy || Target(key).Length == 0)" IsBusy="@(_busy && _exporting == key)"
                                                   aria-label="@($"Export {brain} to the chosen repo")" />
                                 }
                                 else
                                 {
-                                    <span class="global-note">Export to repo runs on the PC (this app on localhost): it writes into the repos beside this one.</span>
+                                    <RadzenDropDown TValue="string" Data="@data.Targets" TextProperty="Repo" ValueProperty="Repo" Value="@Target(key)"
+                                                    Placeholder="Target repo (PC only)…" Disabled="true"
+                                                    class="global-select results-target" aria-label="@($"Target repo for {brain} (disabled in Azure)")" />
+                                    <RadzenButton Text="Adopt &amp; Export (PC only)" Icon="download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                                                  Disabled="true" title="Export to repos runs on localhost only (needs sibling repos beside PoPunkouterSoftware)." />
                                 }
                             }
                             else
@@ -134,6 +160,8 @@
     private bool _busy;
     private string? _error;
     private string? _exporting;
+    private bool _adoptCreature = true;
+    private bool _runAccept;
     private readonly Dictionary<string, string> _targets = [];
     private readonly Dictionary<string, string> _outputs = [];
 
@@ -179,7 +207,8 @@
         _outputs[key] = $"Fetching {brain} into {repo}…";
         try
         {
-            _outputs[key] = (await Api.ExportBrainToRepoAsync(brain, repo)).Output;
+            var hasAccept = _data?.Targets.FirstOrDefault(t => t.Repo == repo)?.HasAcceptScript == true;
+            _outputs[key] = (await Api.ExportBrainToRepoAsync(brain, repo, adoptCreature: _adoptCreature, runAccept: _runAccept && hasAccept)).Output;
         }
         catch (Exception ex)
         {

@@ -53,9 +53,15 @@ public static class TrainingSchedule
     /// <summary>Env steps of one iteration on that backend.</summary>
     public static long StepsPerIteration(bool gpu) => gpu ? (long)GpuNumEnvs * GpuStepsPerEnv : (long)NumEnvs * StepsPerEnv;
 
-    /// <summary>Skills the GPU trainer cannot run yet (unite_train.py: hold_centre's centre-hold term and reward plug-ins are CPU only).</summary>
-    public static bool GpuSupports(string? skill, IEnumerable<UniteSkillDto>? extra = null) =>
-        skill != "hold_centre" && !BehaviourSkills.IsPlugin(skill, extra);
+    /// <summary>Skills the GPU trainer supports: built-ins except hold_centre, plus any plug-in that defines <c>reward_torch(state)</c>.</summary>
+    public static bool GpuSupports(string? skill, IEnumerable<UniteSkillDto>? extra = null)
+    {
+        if (skill == "hold_centre")
+            return false;
+        if (!BehaviourSkills.IsPlugin(skill, extra))
+            return true;
+        return extra?.FirstOrDefault(s => string.Equals(s.Id, skill, StringComparison.Ordinal))?.SupportsGpu == true;
+    }
 
     public const string QuickSummary = "200 iterations × 40 envs × 64 steps = 0.5M steps (quick test, dev tier: about 2 min of training)";
 }
@@ -106,6 +112,12 @@ public sealed class BehaviourTrainRequest
     /// <see cref="UniteBehaviourDetailDto.StartFrom"/>) on the full envelope, because a short run from scratch does not learn.
     /// </summary>
     public bool Scratch { get; set; }
+
+    /// <summary>
+    /// Laptop only: run through <c>scripts/global/unite_pipeline.py</c> in chunks until portable (10/10 corners),
+    /// with GPU thermal cooldown (<c>--cool-temp 80</c>), best-chunk snapshotting, plateau stop and toast alerts.
+    /// </summary>
+    public bool Pipeline { get; set; }
 }
 
 /// <summary>One training session as the drawer shows it.</summary>
@@ -145,13 +157,15 @@ public sealed class BehaviourSeedDto
 {
     public string Target { get; set; } = TrainingTargets.Cloud;
 
-    /// <summary><c>version</c> (the Complete version Improve trains from), <c>own</c> (this behaviour's best brain) or
-    /// <c>model</c> (another behaviour's brain of the same model).</summary>
+    /// <summary><c>version</c> (the Complete version Improve trains from), <c>own</c> (this behaviour's best brain),
+    /// <c>model</c> (another behaviour's brain of the same model) or <c>archetype</c> (cross-model transfer from another
+    /// model sharing the same UNITE archetype socket, e.g. humanoid 131→28).</summary>
     public string Kind { get; set; } = "own";
 
     public string RunId { get; set; } = "";
     public string BehaviourTitle { get; set; } = "";
     public string Skill { get; set; } = "";
+    public string? Creature { get; set; }
     public int? Version { get; set; }
 
     /// <summary>Environments held of the 10 (its eval), when known.</summary>

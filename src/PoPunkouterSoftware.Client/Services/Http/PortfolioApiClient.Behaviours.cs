@@ -47,10 +47,16 @@ public sealed partial class PortfolioApiClient
     public Task<BehaviourResultsDto?> GetResultsAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/results", GlobalJsonContext.Default.BehaviourResultsDto, ct);
 
-    /// <summary>Export to repo: <c>brains.py fetch</c> the stored brain into a UNITE consumer repo; refusals come back as Ok = false.</summary>
-    public async Task<TrainActionResponse> ExportBrainToRepoAsync(string brainName, string repo, CancellationToken ct = default)
+    /// <summary>Export to repo: adopt creature (if missing) + <c>brains.py fetch</c> + optional accept check.</summary>
+    public async Task<TrainActionResponse> ExportBrainToRepoAsync(string brainName, string repo,
+        bool adoptCreature = true, bool runAccept = false, CancellationToken ct = default)
     {
-        var payload = JsonSerializer.Serialize(new BrainExportRequest { Repo = repo }, GlobalJsonContext.Default.BrainExportRequest);
+        var payload = JsonSerializer.Serialize(new BrainExportRequest
+        {
+            Repo = repo,
+            AdoptCreature = adoptCreature,
+            RunAccept = runAccept,
+        }, GlobalJsonContext.Default.BrainExportRequest);
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var resp = await _http.PostAsync($"/api/global/brains/{Uri.EscapeDataString(brainName)}/export-to-repo", content, ct);
         return await ReadTrainingResponseAsync(resp, "Export to repo", ct);

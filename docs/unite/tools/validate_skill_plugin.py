@@ -18,7 +18,7 @@ import os
 import sys
 from pathlib import Path
 
-ALLOWED_IMPORTS = {"numpy", "math", "mujoco"}
+ALLOWED_IMPORTS = {"numpy", "math", "mujoco", "torch"}
 FORBIDDEN_NAMES = {
     "__import__",
     "breakpoint",
@@ -63,6 +63,8 @@ def validate_source(code: str) -> list[str]:
                 has_reward = True
                 if len(node.args.args) < 1:
                     errors.append("reward(env) must accept at least one argument (env).")
+            elif node.name == "reward_torch" and len(node.args.args) < 1:
+                errors.append("reward_torch(state) must accept at least one argument (state).")
         elif isinstance(node, ast.Import | ast.ImportFrom):
             continue
         elif isinstance(node, ast.Assign | ast.AnnAssign):
@@ -85,7 +87,7 @@ def validate_source(code: str) -> list[str]:
                 root = alias.name.split(".", 1)[0]
                 if root not in ALLOWED_IMPORTS:
                     errors.append(
-                        f"Line {node.lineno}: import '{alias.name}' is not allowed (only numpy, math, mujoco)."
+                        f"Line {node.lineno}: import '{alias.name}' is not allowed (only numpy, math, mujoco, torch)."
                     )
         elif isinstance(node, ast.ImportFrom):
             mod = node.module or ""
@@ -95,7 +97,7 @@ def validate_source(code: str) -> list[str]:
                     errors.append(f"Line {node.lineno}: only 'from __future__ import annotations' is allowed.")
             elif root not in ALLOWED_IMPORTS or node.level:
                 errors.append(
-                    f"Line {node.lineno}: import from '{mod}' is not allowed (only numpy, math, mujoco)."
+                    f"Line {node.lineno}: import from '{mod}' is not allowed (only numpy, math, mujoco, torch)."
                 )
         elif isinstance(node, ast.Name) and node.id in FORBIDDEN_NAMES:
             errors.append(f"Line {node.lineno}: '{node.id}' is not allowed in a reward plug-in.")
@@ -130,11 +132,12 @@ def smoke_test(creature: str, skill: str, spec_path: Path, steps: int = 20) -> d
     env.reset()
     rng = np.random.default_rng(0)
     last_terms: dict[str, float] = {}
+    n_act = len(env.jm["roles"])
     for step in range(steps):
         if step < steps // 2:
-            act = np.zeros(28, dtype=np.float32)
+            act = np.zeros(n_act, dtype=np.float32)
         else:
-            act = rng.uniform(-0.3, 0.3, size=28).astype(np.float32)
+            act = rng.uniform(-0.3, 0.3, size=n_act).astype(np.float32)
         _, reward, term, trunc, info = env.step(act)
         if not math.isfinite(float(reward)):
             return {"ok": False, "error": f"Non-finite total reward ({reward}) at step {step}."}

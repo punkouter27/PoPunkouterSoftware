@@ -46,37 +46,66 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
 
     public ModelImportJobDto? Get(string id) => _jobs.TryGetValue(id, out var job) ? job.Snapshot() : null;
 
-    /// <summary>The model id rule (lowercase, starts with a letter) plus: never the R1, never an existing model.</summary>
-    public string? ValidateId(string? id)
+    /// <summary>The model id rule (lowercase, starts with a letter) plus: never the R1, never a built-in model, and existing only when <paramref name="force"/> is set.</summary>
+    public string? ValidateId(string? id, bool force = false)
     {
         if (!BehaviourIds.IsValid(id))
             return "Use a short lowercase id like kim or my_robot: letters, digits, _ or -, starting with a letter.";
         if (id == UniteBehaviourCatalogR1)
             return "The Unitree R1 keeps its measured physics; it is never imported from a mesh.";
-        if (local.RepoRoot is { } root && Directory.Exists(Path.Combine(root, "docs", "unite", "creatures", id!)))
-            return $"A model called '{id}' already exists. Pick another id.";
+        if (local.RepoRoot is { } root)
+        {
+            var cdir = Path.Combine(root, "docs", "unite", "creatures", id!);
+            if (Directory.Exists(cdir))
+            {
+                var isImported = File.Exists(Path.Combine(cdir, "import", "import.json"));
+                if (!isImported)
+                    return $"'{id}' is a built-in model and cannot be replaced by mesh import. Pick another id.";
+                if (!force)
+                    return $"A model called '{id}' already exists. Pick another id or check 'Replace existing imported model'.";
+            }
+        }
         return null;
     }
 
     private const string UniteBehaviourCatalogR1 = "unitree_r1_a5";
 
+    /// <summary>Checks whether Blender is available on this PC (required for .fbx conversion).</summary>
+    public static bool HasBlender()
+    {
+        if (Environment.GetEnvironmentVariable("BLENDER") is { Length: > 0 } envPath && File.Exists(envPath))
+            return true;
+        var programFiles = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Blender Foundation");
+        if (Directory.Exists(programFiles)
+            && Directory.EnumerateDirectories(programFiles, "Blender *").Any(d => File.Exists(Path.Combine(d, "blender.exe"))))
+            return true;
+        var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
+        var exeName = OperatingSystem.IsWindows() ? "blender.exe" : "blender";
+        return pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Any(dir => File.Exists(Path.Combine(dir.Trim(), exeName)));
+    }
+
     /// <summary>Saves the upload and starts the pipeline in the background; the page polls <see cref="Get"/>.</summary>
     public async Task<(ModelImportJobDto? Job, string? Problem)> StartAsync(IFormFile file, string id, double? heightM, double? massKg,
-        string convention, CancellationToken ct)
+        string convention, string forward = "auto", bool force = false, bool neutralPose = false, CancellationToken ct = default)
     {
         if (Unavailable is { } why)
             return (null, why);
-        if (ValidateId(id) is { } bad)
+        if (ValidateId(id, force) is { } bad)
             return (null, bad);
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (!ModelImportFields.Extensions.Contains(ext))
             return (null, "Upload a rigged mesh as .glb or .fbx.");
+        if (ext == ".fbx" && !HasBlender())
+            return (null, "Importing an .fbx requires Blender on this PC (not found in Program Files, PATH or BLENDER env var). Install Blender or export as .glb.");
         if (file.Length <= 0 || file.Length > MaxMegabytes * 1024L * 1024L)
             return (null, $"The file must be between 1 byte and {MaxMegabytes} MB.");
         if (!await HasExpectedMagicHeaderAsync(file, ext, ct))
             return (null, $"The uploaded file does not have a valid {ext} header.");
         if (!ModelImportFields.Conventions.Contains(convention))
             return (null, "Skeleton must be auto, mixamo, ue5 or generic.");
+        if (!ModelImportFields.Forwards.Contains(forward))
+            return (null, "Facing direction must be auto, +x, -x, +y, -y, +z or -z.");
         if (!await _one.WaitAsync(0, ct))
             return (null, "Another model is being imported. Wait for it to finish.");
 
@@ -91,7 +120,7 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
             job.Finish(ModelImportSteps.Upload, ok: true);
             _jobs[job.Id] = job;
             // the import outlives the upload request on purpose: the page polls the job
-            _ = Task.Run(() => RunAsync(job, path, heightM, massKg, convention), CancellationToken.None);
+            _ = Task.Run(() => RunAsync(job, path, heightM, massKg, convention, forward, force, neutralPose), CancellationToken.None);
             return (job.Snapshot(), null);
         }
         catch (Exception ex)
@@ -102,7 +131,7 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
         }
     }
 
-    private async Task RunAsync(Job job, string path, double? heightM, double? massKg, string convention)
+    private async Task RunAsync(Job job, string path, double? heightM, double? massKg, string convention, string forward, bool force, bool neutralPose)
     {
         try
         {
@@ -111,11 +140,15 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
             foreach (var p in ToolPackages)
                 args.AddRange(["--with", p]);
             // --keep-textures: the uploaded mesh keeps its colour (unite_import caps the texture at 1024 px)
-            args.AddRange(["python", "unite_import.py", path, "--id", job.ModelId, "--convention", convention, "--keep-textures", "--json"]);
+            args.AddRange(["python", "unite_import.py", path, "--id", job.ModelId, "--convention", convention, "--forward", forward, "--keep-textures", "--json"]);
             if (heightM is { } h)
                 args.AddRange(["--height-m", h.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
             if (massKg is { } m)
                 args.AddRange(["--mass-kg", m.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+            if (force)
+                args.Add("--force");
+            if (neutralPose)
+                args.Add("--neutral-pose");
             job.Begin(ModelImportSteps.Convert);
             var (code, lastJson) = await RunProcessAsync(job, Uv, args, ToolsDir!, onStep: s => job.Begin(s));
             if (lastJson is { } json)
@@ -128,12 +161,12 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
             foreach (var s in new[] { ModelImportSteps.Convert, ModelImportSteps.Physics, ModelImportSteps.Skin })
                 job.Finish(s, ok: true);
 
-            // 2. The UNITE checks for every model (R4, R47), so the new one is held to the same bar as the rest.
+            // 2. Targeted UNITE checks for the newly imported model (R4, R47), so it is held to the same bar without re-checking the whole fleet.
             job.Begin(ModelImportSteps.Checks);
             var checkArgs = new List<string> { "run", "--no-project", "--python", "3.12" };
             foreach (var p in ToolPackages)
                 checkArgs.AddRange(["--with", p]);
-            if ((await RunProcessAsync(job, Uv, [.. checkArgs, "python", "check_creatures.py"], ToolsDir!)).Code != 0
+            if ((await RunProcessAsync(job, Uv, [.. checkArgs, "python", "check_creatures.py", job.ModelId], ToolsDir!)).Code != 0
                 || (await RunProcessAsync(job, Uv, [.. checkArgs, "python", "build_skin.py", "--check", job.ModelId], ToolsDir!)).Code != 0)
             {
                 job.Fail("The new model did not pass the UNITE checks. See the log.");
@@ -141,8 +174,15 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
             }
             job.Finish(ModelImportSteps.Checks, ok: true);
 
-            // 3. Refresh the catalogue (unite.json) so Step 1 lists it.
+            // 3. Best-effort turntable preview (unite_gallery.py) + refresh the catalogue (unite.json) so Step 1 lists it with a picture.
             job.Begin(ModelImportSteps.Catalogue);
+            var gallery = Path.Combine(local.RepoRoot!, "scripts", "global", "unite_gallery.py");
+            if (File.Exists(gallery))
+            {
+                var (galCode, _) = await RunProcessAsync(job, Uv, [.. checkArgs, "python", gallery, "--creature", job.ModelId], local.RepoRoot!);
+                if (galCode != 0)
+                    job.AddLog($"note: preview turntable skipped (unite_gallery.py exited {galCode}); the model itself is ready.");
+            }
             var crawl = Path.Combine(local.RepoRoot!, "scripts", "global", "build_global_data.py");
             if ((await RunProcessAsync(job, "python", ["-X", "utf8", crawl, "--only", "unite"], local.RepoRoot!)).Code != 0)
             {

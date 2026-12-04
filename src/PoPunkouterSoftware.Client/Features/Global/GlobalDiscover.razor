@@ -32,7 +32,15 @@
         <section aria-labelledby="discover-model">
             <div class="discover-models-head">
                 <h2 id="discover-model">Models <span class="global-count">@Models.Count</span></h2>
-                <RadzenButton Text="Add a model" Icon="upload" Size="ButtonSize.Small" Click="OpenImportAsync" class="discover-add-model" />
+                <div class="behaviour-actions">
+                    <RadzenButton Text="@(CanImport ? "Add a model" : "Add a model (PC only)")" Icon="upload" Size="ButtonSize.Small"
+                                  Click="OpenImportAsync" Disabled="@(!CanImport)" class="discover-add-model"
+                                  title="@(CanImport ? "Upload a rigged .fbx or .glb mesh" : (_host?.ImportUnavailableReason ?? "Adding a model runs on localhost only (needs Blender, Python and the local git repo)."))" />
+                    @if (!CanImport)
+                    {
+                        <span class="global-note">Disabled in Azure — open <code>localhost:8000</code> on your PC to upload rigged .fbx/.glb models.</span>
+                    }
+                </div>
             </div>
             @if (Models.Count == 0)
             {
@@ -113,7 +121,10 @@
     private GlobalUniteDto? _unite;
     private UniteBehaviourListDto? _behaviours;
     private GlobalUniteGalleryDto? _gallery;
+    private GlobalHostCapabilitiesDto? _host;
     private bool _loading = true;
+
+    private bool CanImport => _host is null || _host.CanImportModels;
 
     /// <summary>The model's gallery entry with its front-facing stills (unite_gallery.py), or null when none is baked yet.</summary>
     private GlobalUniteGalleryCreatureDto? Stills(string id) => _gallery?.Creatures.FirstOrDefault(c => c.Id == id);
@@ -152,13 +163,15 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && AddQuery == "model")
+        if (firstRender && AddQuery == "model" && CanImport)
             await OpenImportAsync();
     }
 
     /// <summary>Step 1 · Add a model: a fresh upload panel in the side drawer (RULES.md C1).</summary>
     private async Task OpenImportAsync()
     {
+        if (!CanImport)
+            return;
         _importKey++;
         StateHasChanged();
         await Task.Yield(); // let the panel render before the drawer slides in
@@ -188,6 +201,18 @@
         }
     }
 
+    private async Task<GlobalHostCapabilitiesDto?> LoadHostAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await Api.GetGlobalHostAsync(ct);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
     private async Task LoadAsync()
     {
         _loading = true;
@@ -197,9 +222,11 @@
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var behaviours = Api.GetGlobalBehavioursAsync(cts.Token);
             var gallery = LoadGalleryAsync(cts.Token);
+            var host = LoadHostAsync(cts.Token);
             _unite = await Api.GetGlobalUniteAsync(cts.Token);
             _behaviours = await behaviours;
             _gallery = await gallery;
+            _host = await host;
         }
         catch (Exception ex)
         {

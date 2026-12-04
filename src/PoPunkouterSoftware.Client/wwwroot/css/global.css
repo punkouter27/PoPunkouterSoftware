@@ -673,3 +673,45 @@ button.corner.is-on { outline: 2px solid var(--po-focus, currentColor); outline-
     border-left: 4px solid var(--po-success); border-radius: var(--po-radius-sm); background: var(--po-surface); }
 .model-import__log pre { max-height: 18rem; overflow: auto; }
 .tp-quick { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+
+/* Host environment capabilities strip (Local PC vs Azure cloud mode) */
+.global-hostbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 8px 12px;
+    margin-bottom: var(--po-space-3);
+    border: 1px solid var(--po-border);
+    border-left: 4px solid var(--po-info);
+    border-radius: var(--po-radius-sm);
+    background: var(--po-surface);
+    font-size: var(--po-text-xs);
+    line-height: 1.45;
+}
+.global-hostbar[data-env="local"] { border-left-color: var(--po-success); }
+.global-hostbar[data-env="azure"] { border-left-color: var(--po-warning); }
+.global-hostbar__text { flex: 1 1 280px; }
+.global-hostbar__muted { color: var(--po-text-muted); margin-left: 4px; }
+.global-step__pc-only {
+    font-size: 0.7rem;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1px solid var(--po-border);
+    color: var(--po-text-muted);
+    margin-left: 4px;
+}
+.global-azure-block {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 14px;
+    margin: var(--po-space-3) 0;
+    border: 1px solid var(--po-border);
+    border-left: 4px solid var(--po-warning);
+    border-radius: var(--po-radius-sm);
+    background: var(--po-surface);
+    font-size: var(--po-text-sm);
+}
+.training-row-local-only { opacity: 0.72; cursor: not-allowed; }

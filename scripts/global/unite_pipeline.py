@@ -225,14 +225,26 @@ def repo_dir(job: dict) -> Path:
     return REPO if job["repo"] == "PoPunkouterSoftware" else WORKSPACE / job["repo"]
 
 
-def train_argv(job: dict, py: Path, run: str, it: int, target: int) -> list:
+def train_argv(job: dict, py: Path | list[str], run: str, it: int, target: int) -> list:
     """The trainer command for the chunk from iteration `it` to `target`."""
     out_rel = job["out"].format(run=run)
     chunk = job.get("iters_mode", "target") == "chunk"
-    argv = [py, *job["train"], job["out_flag"], out_rel, job["iters_flag"], str(target - it if chunk else target)]
+    prefix = list(py) if isinstance(py, (list, tuple)) else [py]
+    argv = [*prefix, *job["train"], job["out_flag"], out_rel, job["iters_flag"], str(target - it if chunk else target)]
     if it > 0:
         if "resume" in job:
-            argv += [str(x).format(out=out_rel, run=run) for x in job["resume"]]
+            # Drop any initial --resume-from / --continue-from from job["train"] so later chunks resume from {out}/latest.pt
+            cleaned = []
+            skip_next = False
+            for tok in argv:
+                if skip_next:
+                    skip_next = False
+                    continue
+                if str(tok) in ("--resume-from", "--continue-from"):
+                    skip_next = True
+                    continue
+                cleaned.append(tok)
+            argv = cleaned + [str(x).format(out=out_rel, run=run) for x in job["resume"]]
         else:
             argv.append(job["resume_flag"])
     return argv
@@ -253,12 +265,77 @@ def chunk_iters(job: dict, it: int, max_iters: int) -> int:
     return max(0, min(max_iters, it + (job["first_iters"] if it == 0 else job["chunk_iters"])) - it)
 
 
+def dynamic_job(creature: str, skill: str, device: str = "gpu", resume_from: str | None = None,
+                curriculum: str | None = None, skill_spec: str | None = None,
+                first_iters: int | None = None, chunk_iters_n: int | None = None,
+                max_iters: int | None = None, patience: int = 3,
+                consumers: list[str] | None = None, python_override: str | None = None) -> dict:
+    """Build a chunked UNITE job on the fly for any creature (including custom imported FBXs) and any skill."""
+    gpu = device == "gpu"
+    train = ["-u", "docs/unite/tools/unite_train.py", "--creature", creature, "--skill", skill, "--app", "UNITE"]
+    if gpu:
+        train += ["--backend", "warp"]
+    else:
+        train += ["--cpu", "--workers", "8"]
+    if resume_from:
+        train += ["--resume-from", resume_from]
+    if curriculum:
+        train += ["--curriculum", curriculum]
+    if skill_spec:
+        train += ["--skill-spec", skill_spec]
+
+    local_venv = REPO / "scripts" / "global" / ".local" / "envs" / "robottrain" / "Scripts" / "python.exe"
+    if python_override:
+        py_spec: str | list[str] = python_override
+    elif local_venv.is_file():
+        py_spec = "scripts/global/.local/envs/robottrain/Scripts/python.exe"
+    else:
+        pkgs = (
+            ["mujoco==4.1.0", "mujoco-warp==4.1.0", "warp-lang==1.19.0", "numpy==2.5.5",
+             "onnx==1.23.2", "onnxruntime==1.32.0", "torch==2.14.1+cu130"]
+            if gpu else
+            ["mujoco==4.1.0", "numpy==2.5.5", "onnx==1.23.2", "onnxruntime==1.32.0", "torch==2.14.1"]
+        )
+        uv_cmd = ["uv", "run", "--no-project", "--python", "3.12"]
+        for p in pkgs:
+            uv_cmd += ["--with", p]
+        if gpu:
+            uv_cmd += ["--extra-index-url", "https://download.pytorch.org/whl/cu130", "--index-strategy", "unsafe-best-match"]
+        uv_cmd.append("python")
+        py_spec = uv_cmd
+
+    return {
+        "id": f"{creature}_{skill}",
+        "label": f"Dynamic UNITE pipeline: {creature} {skill} ({device})",
+        "creature": creature,
+        "skill": skill,
+        "repo": "PoPunkouterSoftware",
+        "cwd": ".",
+        "python": py_spec,
+        "train": train,
+        "out_flag": "--out",
+        "iters_flag": "--iters",
+        "iters_mode": "chunk",
+        "resume": ["--resume-from", "{out}/latest.pt", "--curriculum", "full"],
+        "out": "docs/unite/behaviour_runs/{run}",
+        "first_iters": first_iters or (500 if gpu else 1000),
+        "chunk_iters": chunk_iters_n or (500 if gpu else 1000),
+        "max_iters": max_iters or (3000 if gpu else 4000),
+        "patience": patience,
+        "device": device,
+        "app": "UNITE",
+        "files": {"onnx": "policy.onnx", "sidecar": "policy.json", "card": "policy.training.json", "eval": "eval.json"},
+        "consumers": list(consumers or []),
+    }
+
+
 def pipeline(job: dict, run: str, a) -> int:
     repo = repo_dir(job)
     cwd = repo / job.get("cwd", ".")
     out = repo / job["out"].format(run=run)
     files = job["files"]
-    py = repo / job["python"]
+    py_cfg = job["python"]
+    py = list(py_cfg) if isinstance(py_cfg, list) else (Path(py_cfg) if Path(py_cfg).is_absolute() else repo / py_cfg)
     max_iters = a.max_iters or job["max_iters"]
     st = Status(job, run)
     log = STATE / run / "train.log"
@@ -285,6 +362,9 @@ def pipeline(job: dict, run: str, a) -> int:
     tell_site(job, run, "running", st, chunk_iters(job, it, max_iters))
     verdict = None
     while verdict is None:
+        if (out / "STOP").exists():
+            verdict = "stopped"
+            break
         target = min(max_iters, it + (job["first_iters"] if it == 0 else job["chunk_iters"]))
         if job.get("device") == "gpu":
             wait_cool(a.cool_temp)
@@ -390,7 +470,18 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list")
     r = sub.add_parser("run")
-    r.add_argument("job")
+    r.add_argument("job", nargs="?", help="job id from unite_pipelines.json (omit when passing --creature and --skill)")
+    r.add_argument("--creature", help="dynamic run: any UNITE creature id (including custom imported FBXs)")
+    r.add_argument("--skill", help="dynamic run: built-in or plugin skill id")
+    r.add_argument("--device", choices=["gpu", "cpu"], default="gpu", help="dynamic run device (default gpu)")
+    r.add_argument("--resume-from", help="dynamic run: initial checkpoint (.pt) for warm-start / cross-creature transfer")
+    r.add_argument("--curriculum", choices=["staged", "full"], help="dynamic run: initial curriculum mode")
+    r.add_argument("--skill-spec", help="dynamic run: path to dynamic skill_spec.json")
+    r.add_argument("--first-iters", type=int, help="dynamic run: iterations in the first chunk")
+    r.add_argument("--chunk-iters", type=int, help="dynamic run: iterations in each subsequent chunk")
+    r.add_argument("--patience", type=int, default=3, help="dynamic run: stale chunks before plateau stop")
+    r.add_argument("--consumers", nargs="*", help="dynamic run: consumer repos to run accept_brain.ps1 in")
+    r.add_argument("--python", dest="python_override", help="dynamic run: explicit python executable")
     r.add_argument("--run", help="run name (default <job>_<yymmdd_hhmm>); an existing run continues")
     r.add_argument("--max-iters", type=int)
     r.add_argument("--cool-temp", type=float, default=80.0, help="wait for the GPU to cool below this (C)")
@@ -407,8 +498,18 @@ def main(argv=None) -> int:
         return 0
     if a.cmd == "status":
         return cmd_status(a.run)
-    if a.job not in jobs:
-        print(f"unknown job {a.job!r}; known: {', '.join(jobs)}", file=sys.stderr)
+    if a.creature and a.skill:
+        job = dynamic_job(
+            a.creature, a.skill, device=a.device, resume_from=a.resume_from,
+            curriculum=a.curriculum, skill_spec=a.skill_spec,
+            first_iters=a.first_iters, chunk_iters_n=a.chunk_iters,
+            max_iters=a.max_iters, patience=a.patience,
+            consumers=a.consumers, python_override=a.python_override,
+        )
+        run = a.run or f"{job['id']}_{dt.datetime.now():%y%m%d_%H%M}"
+        return pipeline(job, run, a)
+    if not a.job or a.job not in jobs:
+        print(f"unknown job {a.job!r}; known: {', '.join(jobs)} (or pass --creature <id> --skill <skill>)", file=sys.stderr)
         return 2
     run = a.run or f"{a.job}_{dt.datetime.now():%y%m%d_%H%M}"
     return pipeline(jobs[a.job], run, a)

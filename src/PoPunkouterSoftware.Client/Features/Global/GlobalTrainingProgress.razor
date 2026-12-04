@@ -93,7 +93,12 @@
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn Title="" Sortable="false" Width="12rem">
                             <Template Context="r">
-                                @if (BrainRun(r) is not null)
+                                @if (IsLocalOnlyOnAzure(r))
+                                {
+                                    <RadzenButton Text="PC only" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" Disabled="true"
+                                                  title="This laptop run lives on your PC disk — open localhost:8000 to view its 3D replay and logs." />
+                                }
+                                else if (BrainRun(r) is not null)
                                 {
                                     <a class="po-link-btn small" href="@ViewUrl(r)" aria-label="@($"View in 3D: {r.RunId}")">View in 3D</a>
                                 }
@@ -165,6 +170,10 @@
 
     private readonly CancellationTokenSource _stop = new();
     private BehaviourProgressDto? _data;
+    private GlobalHostCapabilitiesDto? _host;
+
+    private bool IsLocalOnlyOnAzure(BehaviourRunProgressDto r) =>
+        _host is { IsLocalPc: false } && string.Equals(r.Target, TrainingTargets.Laptop, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Run id -> its brain's behaviour, from the Results data (brains that play only); null until loaded.</summary>
     private Dictionary<string, string>? _results;
@@ -188,12 +197,18 @@
 
     private void OnRowClick(DataGridRowMouseEventArgs<BehaviourRunProgressDto> args)
     {
-        if (args.Data is { } run)
+        if (args.Data is { } run && !IsLocalOnlyOnAzure(run))
             Nav.NavigateTo(ViewUrl(run));
     }
 
     private void OnRowRender(RowRenderEventArgs<BehaviourRunProgressDto> args)
     {
+        if (args.Data is { } localRow && IsLocalOnlyOnAzure(localRow))
+        {
+            args.Attributes["class"] = "training-row-local-only";
+            args.Attributes["title"] = "Laptop run: brain and logs live on your PC — open localhost:8000 to view in 3D";
+            return;
+        }
         args.Attributes["class"] = "training-row-watchable";
         args.Attributes["title"] = args.Data is not { } row || BrainRun(row) is null
             ? "No brain yet: Step 5 shows it in 3D once training saves one"
@@ -222,6 +237,18 @@
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
     }
 
+    private async Task<GlobalHostCapabilitiesDto?> LoadHostAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await Api.GetGlobalHostAsync(ct);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
     private async Task RefreshAsync()
     {
         if (_refreshing)
@@ -231,6 +258,7 @@
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(60));
+            _host ??= await LoadHostAsync(timeout.Token);
             _data = await Api.GetTrainingProgressAsync(timeout.Token)
                 ?? throw new InvalidOperationException("The training progress response was empty.");
             _error = null;

@@ -85,11 +85,13 @@ public sealed class ModelImportResultDto
     public bool Ok { get; set; }
     public string Id { get; set; } = "";
     public string? Convention { get; set; }
+    public string? Kind { get; set; }
     public int Bodies { get; set; }
     public int Joints { get; set; }
     public int RolesMapped { get; set; }
     public int RolesTotal { get; set; }
     public double? MassKg { get; set; }
+    public double? HeightM { get; set; }
     public string? OutDir { get; set; }
     public List<string> Warnings { get; set; } = [];
     public string? Error { get; set; }
@@ -103,9 +105,50 @@ public static class ModelImportFields
     public const string HeightM = "heightM";
     public const string MassKg = "massKg";
     public const string Convention = "convention";
+    public const string Forward = "forward";
+    public const string Force = "force";
+    public const string NeutralPose = "neutralPose";
 
     /// <summary>auto, mixamo, ue5 or generic (unite_import.py --convention).</summary>
     public static readonly string[] Conventions = ["auto", "mixamo", "ue5", "generic"];
 
+    /// <summary>auto or explicit glTF facing axis (unite_import.py --forward).</summary>
+    public static readonly string[] Forwards = ["auto", "+x", "-x", "+y", "-y", "+z", "-z"];
+
     public static readonly string[] Extensions = [".glb", ".fbx"];
+}
+
+/// <summary>
+/// What the current host can do (<c>GET /api/global/host</c>): differentiates running locally on the owner's PC
+/// (full UNITE workshop: FBX import, laptop/GPU training, Mark Complete publishing, Adopt &amp; Export to sibling repos)
+/// from running in Azure (cloud mode: browse, edit/AI-generate behaviours, Google Cloud training, watch cloud brains).
+/// </summary>
+public sealed class GlobalHostCapabilitiesDto
+{
+    /// <summary>True when running locally in Development with the PoPunkouterSoftware git checkout beside it.</summary>
+    public bool IsLocalPc { get; set; }
+
+    /// <summary>Short label for the host badge: <c>Local PC</c> or <c>Azure</c>.</summary>
+    public string EnvironmentLabel { get; set; } = "Azure";
+
+    /// <summary>Step 1 · Add a model (FBX/GLB upload through Blender + MuJoCo).</summary>
+    public bool CanImportModels { get; set; }
+    public string? ImportUnavailableReason { get; set; }
+
+    /// <summary>Step 3 · Laptop training (local PowerShell trainer / chunked pipeline).</summary>
+    public bool CanTrainLaptop { get; set; }
+    public bool HasLaptopGpu { get; set; }
+
+    /// <summary>Step 3 · Google Cloud Spot VM training.</summary>
+    public bool CanTrainCloud { get; set; }
+    public string CloudMode { get; set; } = "unconfigured";
+
+    /// <summary>Step 5 · Mark Complete (publish to stpobrains + write brains.json and run report).</summary>
+    public bool CanPublish { get; set; }
+
+    /// <summary>Step 6 · Adopt &amp; Export into local sibling repos.</summary>
+    public bool CanExportToRepos { get; set; }
+
+    /// <summary>Step 2 · AI skill reward plug-in generation (Azure AI Foundry).</summary>
+    public bool CanGenerateSkills { get; set; }
 }

@@ -37,6 +37,7 @@ public sealed record UniteGeneratedSkillRecord
         Generated = true,
         SmokeVerified = SmokeVerified,
         CodeSha256 = CodeSha256,
+        SupportsGpu = SkillPluginValidator.SupportsGpu(Code),
     };
 
     public GeneratedSkillSummaryDto ToSummaryDto() => new()

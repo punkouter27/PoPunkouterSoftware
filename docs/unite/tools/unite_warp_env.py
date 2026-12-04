@@ -133,14 +133,18 @@ class WarpEnvPool:
     push_back_frac = None  # == RealEarthEnv.push_back_frac; the trainer sets it from --push-back-frac
 
     def __init__(self, creature: str, skill: str, seed: int, num_envs: int, task_reward=None, device: str = "cuda:0",
-                 nconmax: int = NCONMAX_PER_WORLD, njmax: int = NJMAX_PER_WORLD):
+                 nconmax: int = NCONMAX_PER_WORLD, njmax: int = NJMAX_PER_WORLD, task_reward_fn=None):
         import mujoco
         import mujoco_warp as mjw
         import torch
         import warp as wp
 
-        if task_reward:
-            raise SystemExit("--task-reward plugins take a CPU RealEarthEnv and are not supported with --backend warp")
+        if task_reward and task_reward_fn is None:
+            raise SystemExit(
+                "--task-reward plugins need a vectorized 'def reward_torch(state)' function to run on --backend warp "
+                "(otherwise use --backend cpu)"
+            )
+        self.task_reward_fn = task_reward_fn
         if not torch.cuda.is_available():
             raise SystemExit("--backend warp needs a CUDA GPU and the CUDA build of torch (see unite_warp_env.py)")
         wp.config.log_level = wp.LOG_WARNING  # no per-kernel module load lines in the training log
@@ -670,6 +674,19 @@ class WarpEnvPool:
                                 self.soft_lo[t_ri], self.soft_hi[t_ri])
             terms.update(P.task_terms(qpos[:, self.t_adr], qvel[:, self.t_vadr], q_ref, frac, self.limits, self.t_move,
                                       torch))
+        if self.task_reward_fn is not None:
+            state = {
+                "qpos": qpos, "qvel": qvel, "cmd": self.cmd.double(), "gait_phase": self.gait_phase.double(),
+                "step_count": self.step_count, "home_z": self.home_z, "control_dt": self.control_dt,
+                "act": actd, "prev_act": prevd, "jm": self.jm, "default": self.default,
+                "torch": torch, "device": self.dev,
+            }
+            for tk, tv in (self.task_reward_fn(state) or {}).items():
+                key = tk if tk.startswith("task_") else f"task_{tk}"
+                tval = torch.as_tensor(tv, dtype=torch.float64, device=self.dev)
+                if tval.ndim == 0:
+                    tval = tval.expand(self.N)
+                terms[key] = torch.nan_to_num(tval, nan=0.0, posinf=0.0, neginf=0.0)
         # A world whose state went non-finite ends as a fall; its other terms count 0 (the CPU env would return NaN
         # and poison the batch; on the GPU one world must not).
         for name in terms:

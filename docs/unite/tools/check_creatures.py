@@ -176,9 +176,15 @@ def check(cid, spec):
     return errs, standalone, mapped, len(contract["roles"]["canonical_order"])
 
 
-def main():
+def main(argv=None):
+    wanted = [a for a in (argv if argv is not None else sys.argv[1:]) if not a.startswith("-")]
+    ids = wanted or sorted(REGISTRY)
     failed = 0
-    for cid in sorted(REGISTRY):
+    for cid in ids:
+        if cid not in REGISTRY:
+            print(f"FAIL {cid:20s} unknown creature")
+            failed += 1
+            continue
         spec = REGISTRY[cid]
         errs, m, mapped, n_roles = check(cid, spec)
         tag = "OK  " if not errs else "FAIL"

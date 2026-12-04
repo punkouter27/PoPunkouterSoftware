@@ -8,11 +8,10 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// </summary>
 public static class BrainStoreIndex
 {
-    /// <summary>One index entry: its name, tier (<c>dev</c>, <c>release</c>, <c>robot</c>, <c>legacy</c>…), hash and the repo
-    /// (or <c>UNITE</c>) that trained it.</summary>
-    public sealed record Entry(string Name, string Status, string PolicySha256, string App = "");
+    /// <summary>One index entry: its name, tier (<c>dev</c>, <c>release</c>, <c>robot</c>, <c>legacy</c>…), hash, training repo and creature.</summary>
+    public sealed record Entry(string Name, string Status, string PolicySha256, string App = "", string Creature = "");
 
-    /// <summary>The entries of a <c>brains.json</c> index (<c>{"brains": [{"name", "status", "policy_sha256"}, …]}</c>).</summary>
+    /// <summary>The entries of a <c>brains.json</c> index (<c>{"brains": [{"name", "status", "policy_sha256", "creature"}, …]}</c>).</summary>
     public static List<Entry> Parse(string json)
     {
         using var doc = JsonDocument.Parse(json);
@@ -23,7 +22,7 @@ public static class BrainStoreIndex
         static string Text(JsonElement e, string name) =>
             e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
 
-        return [.. brains.EnumerateArray().Select(b => new Entry(Text(b, "name"), Text(b, "status"), Text(b, "policy_sha256"), Text(b, "app")))
+        return [.. brains.EnumerateArray().Select(b => new Entry(Text(b, "name"), Text(b, "status"), Text(b, "policy_sha256"), Text(b, "app"), Text(b, "creature")))
             .Where(b => b.Name.Length > 0)];
     }
 

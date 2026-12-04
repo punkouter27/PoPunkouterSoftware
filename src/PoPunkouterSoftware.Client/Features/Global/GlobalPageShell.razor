@@ -1,7 +1,9 @@
 @namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
 
-@* Shared chrome for /global pages: sets the document title, renders the tabs, optional header
-   and optional error banner so each page focuses on its own data. *@
+@* Shared chrome for /global pages: sets the document title, renders the tabs, host-environment capabilities strip
+   (Local PC vs Azure), optional header and optional error banner, and cascades Host capabilities to every child page. *@
 @if (Embedded)
 {
     @* Inside another /global page (Brains shows the gallery and the vault): that page owns the title, tabs and header. *@
@@ -10,20 +12,46 @@
 }
 <PageTitle>@Title · PoPunkouterSoftware</PageTitle>
 
-<main id="main-content" class="app-page global-page @CssClass" tabindex="-1">
-    <GlobalTabs />
-    @if (Header is not null)
-    {
-        <header class="global-head @HeaderClass">
-            @Header
-        </header>
-    }
-    @if (!string.IsNullOrWhiteSpace(Error))
-    {
-        <ErrorRetryBanner Title="@ErrorTitle" Message="@Error" OnRetry="OnRetry" />
-    }
-    @ChildContent
-</main>
+<CascadingValue Value="_host">
+    <main id="main-content" class="app-page global-page @CssClass" tabindex="-1">
+        <GlobalTabs />
+        @if (_host is { } host)
+        {
+            <aside class="global-hostbar" data-env="@(host.IsLocalPc ? "local" : "azure")" aria-label="Host environment capabilities">
+                @if (host.IsLocalPc)
+                {
+                    <SeverityBadge Tone="StatusTone.Good" Text="Local PC" />
+                    <span class="global-hostbar__text">
+                        <strong>Full workshop enabled:</strong>
+                        import FBX/GLB models, train on @(host.HasLaptopGpu ? "NVIDIA GPU / laptop" : "laptop CPU")@(host.CanTrainCloud ? " or Google Cloud" : ""),
+                        Mark Complete, and Adopt &amp; Export to sibling repos.
+                    </span>
+                }
+                else
+                {
+                    <SeverityBadge Tone="StatusTone.Warn" Text="Azure · Cloud mode" />
+                    <span class="global-hostbar__text">
+                        <strong>Available here:</strong> browse models, edit/AI-generate behaviours, @(host.CanTrainCloud ? "start & monitor Google Cloud training, " : "monitor training, ")watch cloud brains in 3D.
+                        <span class="global-hostbar__muted">
+                            <strong>Disabled here (PC only — open <code>localhost:8000</code>):</strong> Add a model, Laptop training, Mark Complete, Export to repos.
+                        </span>
+                    </span>
+                }
+            </aside>
+        }
+        @if (Header is not null)
+        {
+            <header class="global-head @HeaderClass">
+                @Header
+            </header>
+        }
+        @if (!string.IsNullOrWhiteSpace(Error))
+        {
+            <ErrorRetryBanner Title="@ErrorTitle" Message="@Error" OnRetry="OnRetry" />
+        }
+        @ChildContent
+    </main>
+</CascadingValue>
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
@@ -37,4 +65,21 @@
 
     /// <summary>True when a host page renders this page inside its own (see GlobalBrains).</summary>
     [CascadingParameter(Name = "GlobalEmbedded")] public bool Embedded { get; set; }
+
+    private GlobalHostCapabilitiesDto? _host;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Embedded)
+            return;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            _host = await Api.GetGlobalHostAsync(cts.Token);
+        }
+        catch (Exception)
+        {
+            // Non-fatal: pages still enforce their own endpoint capability flags.
+        }
+    }
 }
