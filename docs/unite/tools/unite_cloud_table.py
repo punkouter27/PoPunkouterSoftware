@@ -42,10 +42,14 @@ def validate_cloud_endpoint(endpoint: str) -> str:
         raise ValueError("Cloud Table Storage endpoint cannot be empty.")
     if any(m in low for m in EMULATOR_MARKERS):
         raise ValueError(
-            f"Refusing local Azurite/emulator endpoint '{ep}': UNITE training must use cloud Azure Table Storage ({DEFAULT_ENDPOINT})."
+            f"Refusing local Azurite/emulator endpoint '{ep}': "
+            f"UNITE training must use cloud Azure Table Storage ({DEFAULT_ENDPOINT})."
         )
     if not low.startswith("https://") or ".table.core.windows.net" not in low:
-        raise ValueError(f"Invalid Azure Table Storage cloud endpoint '{ep}' (expected https://<account>.table.core.windows.net).")
+        raise ValueError(
+            f"Invalid Azure Table Storage cloud endpoint '{ep}' "
+            "(expected https://<account>.table.core.windows.net)."
+        )
     return ep
 
 
@@ -143,12 +147,15 @@ def sync_run(run_dir: Path, *, endpoint: str = DEFAULT_ENDPOINT, table_name: str
     print(
         f"[UNITE CLOUD TABLE] synced {entity['PartitionKey']}/{entity['RowKey']} -> "
         f"{validate_cloud_endpoint(endpoint)}/{table_name} "
-        f"(tier={entity['Tier']}, corners={entity['PassedCorners']}/{entity['TotalCorners']}, portable={entity['Portable']})"
+        f"(tier={entity['Tier']}, corners={entity['PassedCorners']}/{entity['TotalCorners']}, "
+        f"portable={entity['Portable']})"
     )
     return entity
 
 
-def list_runs(*, creature: str | None = None, endpoint: str = DEFAULT_ENDPOINT, table_name: str = DEFAULT_TABLE) -> list[dict]:
+def list_runs(
+    *, creature: str | None = None, endpoint: str = DEFAULT_ENDPOINT, table_name: str = DEFAULT_TABLE
+) -> list[dict]:
     tc = _table_client(endpoint, table_name)
     rows = []
     for ent in tc.query_entities("Kind eq 'unite_training_run'"):
