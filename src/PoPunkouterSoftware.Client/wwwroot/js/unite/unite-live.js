@@ -1,37 +1,30 @@
 // UNITE live player, page side: draws what unite-worker.js simulates. three.js only; no physics here.
-// GlobalUniteLive.razor imports this module and calls start / play / pause / reset / push / dispose.
-// Coordinates stay MuJoCo's (Z up): the camera's up vector is +Z. Everything MuJoCo draws sits in one `world` group.
-// Rough ground is the trainer's rocky heightfield (unite-sim.js): the worker sends its heights once, its pose comes
-// with every frame, and the page draws the 8 x 8 m of it around the creature while it is raised through the floor.
-// A slope condition is gravity tilted under a flat floor (as unite_eval.py models it); the page shows the same physics
-// the natural way round by turning that group until gravity points straight down, so the floor looks sloped.
-// The model is drawn as its rigged skinned mesh, creatures/<id>/skin.glb (UNITE R47: one bone per MuJoCo body, named
-// after it), each bone set to its body's world transform every frame; the physics geoms are the fallback and a toggle.
+// Integrates arena lighting rigs (MegaLights-style clustered lights + procedural IBL + contact AO),
+// Ghost Compare (PRD D5), biomechanical GRF/CoM/ZMP gizmos, interactive drag-push & virtual sling,
+// opt-in Web Audio AudioWorklet granular/modal spatial sound, MCAP flight recorder + DVR scrubbing,
+// parallel 10-corner browser evaluator, WebM capture, and offline local rollout triage.
 
 import * as THREE from "../../lib/unite/three/three.module.min.js";
 import { OrbitControls } from "../../lib/unite/three/OrbitControls.js";
 import { GLTFLoader } from "../../lib/unite/three/GLTFLoader.js";
+import {
+  ARENA_PRESETS, ArenaLightingRig, BiomechanicsOverlay, GhostOverlay,
+} from "./unite-render-fx.js";
+import {
+  createAnalyticalFloorMaterial, FluidFloorSystem, GlassRefractionProps, ParticleAndVolumetricFx,
+} from "./unite-shaders.js";
+import { UniteSpatialAudio } from "./unite-audio.js";
+import { FlightRecorder, encodeMcap, decodeMcap, computeSimRealDiffDeg } from "./unite-mcap.js";
+import { CanvasRecorder, triggerBlobDownload } from "./unite-capture.js";
+import { runParallelCornerEval } from "./unite-eval-pool.js";
+import { triageRolloutLocally } from "./unite-local-triage.js";
+import { AutonomySupervisor } from "./unite-autonomy.js";
 
 const API = "/api/global/unite";
 const players = new Map();
 let nextId = 1;
 
 const GEOM = { PLANE: 0, SPHERE: 2, CAPSULE: 3, ELLIPSOID: 4, CYLINDER: 5, BOX: 6, MESH: 7 };
-
-function checkerTexture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 128;
-  const g = c.getContext("2d");
-  for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
-    g.fillStyle = (x + y) % 2 ? "#2a2e35" : "#3a3f48";
-    g.fillRect(x * 64, y * 64, 64, 64);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(40, 40);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 function geometryFor(d) {
   const [a, b, c] = d.size;
@@ -44,7 +37,7 @@ function geometryFor(d) {
     }
     case GEOM.CAPSULE: {
       const s = new THREE.CapsuleGeometry(a, 2 * b, 8, 16);
-      s.rotateX(Math.PI / 2); // three's capsule runs along Y, MuJoCo's along Z
+      s.rotateX(Math.PI / 2);
       return s;
     }
     case GEOM.CYLINDER: {
@@ -65,6 +58,24 @@ function geometryFor(d) {
   }
 }
 
+function applyFloorPreset(p) {
+  if (!p.floorMat) return;
+  const preset = ARENA_PRESETS[p.arena] ?? ARENA_PRESETS.lab;
+  p.floorMat.uniforms.uColorA.value.set(preset.floorA);
+  p.floorMat.uniforms.uColorB.value.set(preset.floorB);
+  const mode = p.arena === "court" ? 1 : p.arena === "track" ? 2 : p.arena === "soft_mat" ? 3 : 0;
+  p.floorMat.uniforms.uArenaMode.value = mode;
+  p.floorMat.uniforms.uLineColor.value.setHex(
+    mode === 1 ? 0xfff3e0 : mode === 2 ? 0xffffff : mode === 3 ? 0x7dd3fc : 0x5d6575,
+  );
+  const wet = p.wetness;
+  p.floorMat.uniforms.uWetness.value = wet;
+  p.fluid.active = wet > 0.05;
+  p.glass.setArena(p.arena, p.follow);
+  p.fx.setArena(p.arena, p.follow);
+  p.audio.setWetness(wet);
+}
+
 function buildScene(p, geoms, homeZ) {
   const { world } = p;
   for (const obj of p.objects.values()) world.remove(obj);
@@ -72,15 +83,18 @@ function buildScene(p, geoms, homeZ) {
   for (const d of geoms) {
     let obj;
     if (d.type === GEOM.PLANE) {
-      obj = new THREE.Mesh(new THREE.PlaneGeometry(80, 80),
-        new THREE.MeshStandardMaterial({ map: checkerTexture(), roughness: 0.95 }));
+      p.floorMat ??= createAnalyticalFloorMaterial();
+      p.floorMat.uniforms.uFluidTex.value = p.fluid.texture;
+      obj = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), p.floorMat);
       obj.receiveShadow = true;
+      p.floorMesh = obj;
+      applyFloorPreset(p);
     } else {
       const geo = geometryFor(d);
       if (!geo) continue;
       const [r, g, b, alpha] = d.rgba;
       obj = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-        color: new THREE.Color(r, g, b), roughness: 0.55, metalness: 0.1,
+        color: new THREE.Color(r, g, b), roughness: 0.52, metalness: 0.14,
         transparent: alpha < 1, opacity: alpha,
       }));
       obj.castShadow = true;
@@ -91,6 +105,7 @@ function buildScene(p, geoms, homeZ) {
     world.add(obj);
     p.objects.set(d.id, obj);
   }
+  p.ghost.buildFromObjects(p.objects);
   p.homeZ = homeZ || 0.8;
   p.camera.position.set(2.2 * p.homeZ + 1, -2.6 * p.homeZ - 1, 1.2 * p.homeZ + 0.3);
   p.controls.target.set(0, 0, 0.7 * p.homeZ);
@@ -98,15 +113,14 @@ function buildScene(p, geoms, homeZ) {
   applyView(p);
 }
 
-const PATCH_CELLS = 200; // 8 m at the field's 4 cm cells
+const PATCH_CELLS = 200;
 
-/** The mesh the rocky ground is drawn with: one fixed-size grid, refilled from the field when it has to move. */
 function makeTerrain(p, info) {
   const k = PATCH_CELLS + 1;
   const geo = new THREE.PlaneGeometry(1, 1, PATCH_CELLS, PATCH_CELLS);
   geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(k * k * 3), 3));
   const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: 1, metalness: 0, flatShading: true, polygonOffset: true, polygonOffsetFactor: -1,
+    vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true, polygonOffset: true, polygonOffsetFactor: -1,
   }));
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.visible = false;
@@ -117,7 +131,6 @@ function makeTerrain(p, info) {
 
 const LOW = new THREE.Color(0.20, 0.18, 0.16), HIGH = new THREE.Color(0.72, 0.68, 0.60), tmpC = new THREE.Color();
 
-/** Show the rocky ground under the creature when it is raised (parked = hidden), refilling the patch as needed. */
 function updateTerrain(p, bxpos) {
   const t = p.terrain;
   if (!t || !bxpos) return;
@@ -126,11 +139,10 @@ function updateTerrain(p, bxpos) {
   t.mesh.visible = raised;
   if (!raised) return;
   const { n, half_size_m: half, cell_m: cell, top_m: top } = t.meta;
-  // the patch's corner cell: the creature's root in field coordinates, snapped to 1 m so it is refilled rarely
   const rx = bxpos[3] - ox, ry = bxpos[4] - oy;
   const c0 = Math.max(0, Math.min(n - 1 - PATCH_CELLS, Math.round((Math.round(rx) + half) / cell) - PATCH_CELLS / 2));
   const r0 = Math.max(0, Math.min(n - 1 - PATCH_CELLS, Math.round((Math.round(ry) + half) / cell) - PATCH_CELLS / 2));
-  const key = `${c0},${r0},${ox.toFixed(4)},${oy.toFixed(4)},${oz.toFixed(5)}`;
+  const key = `${c0},${r0},${ox.toFixed(4)},${oy.toFixed(4)},${oz.toFixed(5)},${t.rev ?? 0}`;
   if (key === t.key) return;
   t.key = key;
   const pos = t.mesh.geometry.attributes.position, col = t.mesh.geometry.attributes.color, k = PATCH_CELLS + 1;
@@ -148,9 +160,9 @@ function updateTerrain(p, bxpos) {
 
 const tmpM = new THREE.Matrix4();
 const tmpV = new THREE.Vector3();
+const camDir = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, 0, -1);
 
-/** Turn the drawn world so the condition's gravity points straight down (a flat world when there is no slope). */
 function tiltWorld(p, slopeDeg, headingDeg) {
   const r = (slopeDeg || 0) * Math.PI / 180, h = (headingDeg || 0) * Math.PI / 180;
   const g = new THREE.Vector3(Math.sin(r) * Math.cos(h), Math.sin(r) * Math.sin(h), -Math.cos(r));
@@ -158,22 +170,16 @@ function tiltWorld(p, slopeDeg, headingDeg) {
   p.world.updateMatrixWorld(true);
 }
 
-/** Object i's world transform (row-major 3x3 xmat + xpos, MuJoCo Z-up) into `out`. */
 function worldMatrix(out, xpos, xmat, i) {
   const i3 = i * 3, i9 = i * 9;
   return out.set(
     xmat[i9], xmat[i9 + 1], xmat[i9 + 2], xpos[i3],
     xmat[i9 + 3], xmat[i9 + 4], xmat[i9 + 5], xpos[i3 + 1],
     xmat[i9 + 6], xmat[i9 + 7], xmat[i9 + 8], xpos[i3 + 2],
-    0, 0, 0, 1);
+    0, 0, 0, 1,
+  );
 }
 
-/**
- * Pose the skin: every matched bone's world matrix is its body's MuJoCo world transform inside the tilted `world`
- * group. three skins with boneWorld x boneInverse, and the GLB's inverse bind matrices are inv(Y-up x home body
- * transform), so a vertex lands at body transform x (its offset from the body at home): where the geom it was made
- * from is. The GLB's own Y-up root rotation drops out.
- */
 function applySkin(p, bxpos, bxmat) {
   if (!p.skin || !bxpos) return;
   for (const [b, bone] of p.skin.bones) {
@@ -181,15 +187,10 @@ function applySkin(p, bxpos, bxmat) {
   }
 }
 
-/**
- * Bind a loaded skin.glb to the bodies of the running model; null when it has no skinned mesh or none of its bones
- * is a body. Bones driven from the physics stop deriving their world matrix from the hierarchy.
- */
 function attachSkin(p, gltf, bodies) {
   const root = gltf.scene;
-  root.rotation.x = Math.PI / 2; // glTF is Y-up (unite_root turns MuJoCo -90 deg about X); undo it for anything undriven
+  root.rotation.x = Math.PI / 2;
   const byName = new Map();
-  // GLTFLoader names nodes through sanitizeNodeName (no spaces, dots, colons...): match the bodies the same way
   bodies.forEach((name, b) => { if (b > 0 && name) byName.set(THREE.PropertyBinding.sanitizeNodeName(name), b); });
   const named = bodies.filter((name, b) => b > 0 && name).length;
   const bones = [];
@@ -202,7 +203,7 @@ function attachSkin(p, gltf, bodies) {
     }
     if (o.isMesh) {
       o.castShadow = true;
-      o.frustumCulled = false; // its bind-pose bounds do not follow the bones
+      o.frustumCulled = false;
       if (o.isSkinnedMesh) skinned += 1;
     }
   });
@@ -211,7 +212,6 @@ function attachSkin(p, gltf, bodies) {
   return { root, bones, matched: bones.length, total: named };
 }
 
-/** Skin and/or physics geoms; with both, the geoms are wireframes over the skin. The floor always shows. */
 function applyView(p) {
   const skinOn = !!p.skin && p.view.skin;
   const geomsOn = !skinOn || p.view.physics;
@@ -224,16 +224,15 @@ function applyView(p) {
   }
 }
 
-function applyFrame(p, xpos, xmat) {
+function applyFrameData(p, f) {
   let rootSet = false;
   for (const [id, obj] of p.objects) {
     const i3 = id * 3;
-    // geom_xmat is row-major 3x3; Matrix4.set takes row-major arguments too.
-    obj.matrix.copy(worldMatrix(tmpM, xpos, xmat, id));
+    obj.matrix.copy(worldMatrix(tmpM, f.xpos, f.xmat, id));
     obj.matrixWorldNeedsUpdate = true;
     if (!rootSet && obj.userData.body === 1) {
-      // follow the root body sideways so a walking brain stays in view; keep the user's orbit
-      tmpV.set(xpos[i3], xpos[i3 + 1], xpos[i3 + 2]).applyQuaternion(p.world.quaternion);
+      p.rootPos.set(f.xpos[i3], f.xpos[i3 + 1], f.xpos[i3 + 2]);
+      tmpV.copy(p.rootPos).applyQuaternion(p.world.quaternion);
       const dx = tmpV.x - p.follow.x, dy = tmpV.y - p.follow.y;
       p.follow.set(tmpV.x, tmpV.y, 0);
       p.camera.position.x += dx; p.camera.position.y += dy;
@@ -241,46 +240,175 @@ function applyFrame(p, xpos, xmat) {
       rootSet = true;
     }
   }
+  applySkin(p, f.bxpos, f.bxmat);
+  updateTerrain(p, f.bxpos);
+  p.rig.updateFollow(p.follow);
+  p.bio.update(f.telemetry, p.skin, p.rootPos);
+  p.ghost.applyStep(p.scrubbing ? p.scrubIndex : Math.max(0, p.recorder.length - 1));
+  if (p.floorMat) {
+    if (f.telemetry?.com) p.floorMat.uniforms.uComPos.value.set(f.telemetry.com[0], f.telemetry.com[1]);
+    p.floorMat.uniforms.uBioOn.value = p.bio.enabled ? 1.0 : 0.0;
+    p.floorMat.uniforms.uFluidCenter.value.set(p.follow.x, p.follow.y);
+  }
+  p.fx.updateFollow(p.follow);
+  p.fx.emitFromTelemetry(f.telemetry, p.rootPos, p.wetness);
+  if (p.bio.slingEnabled && p.rootPos.z < 0.87 * p.homeZ && performance.now() - p.lastSlingAudio > 650) {
+    p.lastSlingAudio = performance.now();
+    p.audio.triggerSlingCatch();
+  }
+  // Tick bounded autonomy supervisor (FSM + Waypoint/Mission BT, < 250 us main-thread)
+  if (!p.scrubbing && f.telemetry) {
+    const dt = Math.max(0.01, Math.min(0.1, (f.time - p.lastSupTime) || 0.02));
+    p.lastSupTime = f.time;
+    const sup = p.supervisor.tick({
+      time: f.time,
+      dt,
+      rootPos: p.rootPos,
+      rootYaw: f.telemetry.rootYaw ?? 0,
+      com: f.telemetry.com,
+      marginM: f.telemetry.marginM ?? 0,
+      fallRisk: f.telemetry.fallRisk ?? 0,
+      peakTorqueRatio: f.telemetry.peakTorqueRatio ?? 0,
+      staleSteps: f.telemetry.asyncStats?.staleSteps ?? 0,
+      safeStop: !!f.telemetry.safeStop,
+    });
+    p.fsmState = sup.fsmState;
+    p.missionLabel = sup.missionLabel;
+    if (p.supervisor.missionActive || p.supervisor.waypoint) {
+      p.worker.postMessage({ type: "command", vx: sup.command[0], vy: sup.command[1], wz: sup.command[2] });
+      if (sup.triggerPushMps > 0) push(p.id, sup.triggerPushMps);
+    }
+  }
+  if (p.audio.enabled) {
+    p.camera.getWorldDirection(camDir);
+    p.audio.update(f.telemetry, p.camera.position, camDir, p.rootPos, f.fellAtStep != null && f.fellAtStep >= 0);
+  }
 }
 
-/**
- * Start a player on `canvas`.
- * opts: { creature, gallery (creature entry), brain (entry or null), view: {skin, physics} }
- * dotnet: DotNetObjectReference with [JSInvokable] OnProgress(string), OnReady(json), OnFrame(time, fellAtStep),
- *         OnError(string), OnSkin(loaded, note)
- */
+/** Interactive click-and-drag 3D perturbation pointer handlers (when Drag-Push mode is enabled). */
+function attachDragPush(p, canvas) {
+  const ray = new THREE.Raycaster();
+  const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+  const hit = new THREE.Vector3();
+  const startPt = new THREE.Vector3();
+  const dir = new THREE.Vector3();
+  let dragging = false;
+
+  const toWorldPoint = (ev, out) => {
+    const rect = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((ev.clientX - rect.left) / rect.width) * 2 - 1,
+      -((ev.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    plane.constant = -(p.rootPos.z || p.homeZ);
+    ray.setFromCamera(ndc, p.camera);
+    return ray.ray.intersectPlane(plane, out);
+  };
+
+  const onDown = (ev) => {
+    if (!p.dragPushMode || ev.button !== 0) return;
+    if (toWorldPoint(ev, startPt)) {
+      dragging = true;
+      p.controls.enabled = false;
+      canvas.setPointerCapture?.(ev.pointerId);
+    }
+  };
+  const onMove = (ev) => {
+    if (!dragging) return;
+    if (toWorldPoint(ev, hit)) {
+      dir.subVectors(hit, startPt);
+      const len = dir.length();
+      if (len > 0.05) {
+        p.bio.setDragVector(p.rootPos, dir.clone().normalize(), len);
+        p.audio.setDragTension(Math.min(1, len / 1.8));
+      }
+    }
+  };
+  const onUp = (ev) => {
+    if (!dragging) return;
+    dragging = false;
+    p.controls.enabled = true;
+    p.bio.setDragVector(null, null, 0);
+    p.audio.setDragTension(0);
+    if (toWorldPoint(ev, hit)) {
+      dir.subVectors(hit, startPt);
+      const mag = Math.min(2.2, dir.length() * 1.15);
+      if (mag > 0.08) {
+        dir.normalize().multiplyScalar(mag);
+        p.worker.postMessage({ type: "push", vx: dir.x, vy: dir.y, vz: 0 });
+        p.audio.triggerVocal(Math.min(1, mag / 1.5));
+        if (p.floorMat) {
+          p.floorMat.uniforms.uPulseCenter.value.set(p.rootPos.x, p.rootPos.y);
+          p.floorMat.uniforms.uPulseAge.value = 0;
+        }
+      }
+    }
+  };
+  canvas.addEventListener("pointerdown", onDown);
+  canvas.addEventListener("pointermove", onMove);
+  canvas.addEventListener("pointerup", onUp);
+  return () => {
+    canvas.removeEventListener("pointerdown", onDown);
+    canvas.removeEventListener("pointermove", onMove);
+    canvas.removeEventListener("pointerup", onUp);
+  };
+}
+
 export function start(canvas, opts, dotnet) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x1b1e24);
-  scene.fog = new THREE.Fog(0x1b1e24, 12, 40);
   const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 200);
   camera.up.set(0, 0, 1);
-  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3020, 1.0));
+
+  const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x3a3020, 1.0);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.position.set(3, -2, 6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 20 });
+  Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 22 });
   scene.add(sun, sun.target);
+
   const world = new THREE.Group();
   scene.add(world);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
 
+  const rig = new ArenaLightingRig(scene, renderer, hemi, sun);
+  const bio = new BiomechanicsOverlay(world);
+  const ghost = new GhostOverlay(world);
+  const fluid = new FluidFloorSystem();
+  const glass = new GlassRefractionProps(world);
+  const fx = new ParticleAndVolumetricFx(world);
+  const audio = new UniteSpatialAudio();
+  audio.setCreature(opts.creature);
+  const recorder = new FlightRecorder(1800);
+  const capture = new CanvasRecorder(canvas);
+  const supervisor = new AutonomySupervisor();
+
   const worker = new Worker(new URL("./unite-worker.js", import.meta.url), { type: "module" });
   const id = nextId++;
   const p = {
-    renderer, scene, world, camera, controls, worker, sun, objects: new Map(), follow: new THREE.Vector3(),
+    id, renderer, scene, world, camera, controls, worker, rig, bio, ghost, fluid, glass, fx, audio, recorder, capture,
+    supervisor, opts, floorMesh: null, floorMat: null, arena: "lab", wetness: 0, dragPushMode: false, scrubbing: false,
+    scrubIndex: 0, viewW: 640, viewH: 360, lastLoopMs: performance.now(), lastSlingAudio: 0, lastSupTime: 0,
+    fsmState: "IdleStand", missionLabel: "",
+    objects: new Map(), follow: new THREE.Vector3(), rootPos: new THREE.Vector3(0, 0, 0.8),
     raf: 0, last: null, latest: null, dotnet, lastReport: 0, homeZ: 0.8, disposed: false,
     skin: null, view: { skin: opts.view?.skin ?? true, physics: opts.view?.physics ?? false },
   };
+  p.detachDrag = attachDragPush(p, canvas);
   players.set(id, p);
 
   const resize = () => {
     const w = canvas.clientWidth || 640, h = canvas.clientHeight || 400;
+    p.viewW = w;
+    p.viewH = h;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -289,13 +417,11 @@ export function start(canvas, opts, dotnet) {
   p.resizeObserver.observe(canvas);
   resize();
 
-  // The skin downloads while the worker loads MuJoCo, and is bound to the bodies once the model is ready. Any
-  // failure leaves the physics geoms on screen and tells the page why.
   const skinFile = opts.gallery?.skin;
   const skinLoad = skinFile
     ? new GLTFLoader().loadAsync(`${API}/creatures/${encodeURIComponent(opts.creature)}/${skinFile}`)
     : Promise.reject(new Error("no skin"));
-  skinLoad.catch(() => { }); // reported by bindSkin
+  skinLoad.catch(() => { });
   const bindSkin = async (bodies) => {
     let note = "";
     try {
@@ -317,18 +443,45 @@ export function start(canvas, opts, dotnet) {
     const m = e.data;
     if (m.type === "progress") dotnet.invokeMethodAsync("OnProgress", m.text);
     else if (m.type === "error") dotnet.invokeMethodAsync("OnError", m.text);
-    else if (m.type === "ready") {
+    else if (m.type === "terrainReady") {
+      if (p.terrain) { p.world.remove(p.terrain.mesh); p.terrain.mesh.geometry.dispose(); p.terrain = null; }
+      if (m.terrain) makeTerrain(p, m.terrain);
+    } else if (m.type === "terrainHeights") {
+      if (p.terrain) {
+        p.terrain.heights = m.heights;
+        p.terrain.rev = (p.terrain.rev ?? 0) + 1;
+        p.terrain.key = "";
+      }
+    } else if (m.type === "ready") {
       buildScene(p, m.geoms, m.homeZ);
       if (p.terrain) { p.world.remove(p.terrain.mesh); p.terrain.mesh.geometry.dispose(); p.terrain = null; }
       if (m.terrain) makeTerrain(p, m.terrain);
       bindSkin(m.bodies ?? []);
-      dotnet.invokeMethodAsync("OnReady", JSON.stringify({ parity: m.parity, controlDt: m.controlDt }));
+      dotnet.invokeMethodAsync("OnReady", JSON.stringify({
+        parity: m.parity, controlDt: m.controlDt, ortProvider: m.ortProvider ?? "wasm",
+        webGpuSupported: rig.webGpuSupported,
+      }));
     } else if (m.type === "frame") {
       p.last = p.latest = m;
+      if (!p.scrubbing) p.recorder.push(m);
       const now = performance.now();
-      if (now - p.lastReport > 200) { // the status line does not need 60 Hz
+      if (now - p.lastReport > 200) {
         p.lastReport = now;
         dotnet.invokeMethodAsync("OnFrame", m.time, m.fellAtStep ?? -1);
+        if (dotnet.invokeMethodAsync) {
+          dotnet.invokeMethodAsync("OnTelemetry", JSON.stringify({
+            frames: p.recorder.length,
+            peakTorqueRatio: m.telemetry?.peakTorqueRatio ?? 0,
+            jitter: m.telemetry?.jitter ?? 0,
+            contacts: m.telemetry?.contacts?.length ?? 0,
+            marginMm: Math.round((m.telemetry?.marginM ?? 0) * 1000),
+            fallRisk: m.telemetry?.fallRisk ?? 0,
+            fsmState: p.fsmState,
+            missionLabel: p.missionLabel,
+            deadlineMissPct: m.telemetry?.asyncStats?.deadlineMissPct ?? 0,
+            ort: m.ortStats ?? null,
+          })).catch(() => { });
+        }
       }
     }
   };
@@ -336,15 +489,21 @@ export function start(canvas, opts, dotnet) {
 
   const loop = () => {
     p.raf = requestAnimationFrame(loop);
-    if (p.last) {
-      applyFrame(p, p.last.xpos, p.last.xmat);
-      applySkin(p, p.last.bxpos, p.last.bxmat);
-      updateTerrain(p, p.last.bxpos);
-      sun.position.set(p.follow.x + 3, p.follow.y - 2, 6);
-      sun.target.position.set(p.follow.x, p.follow.y, 0);
+    const now = performance.now();
+    const dt = Math.min(0.05, Math.max(0.001, (now - p.lastLoopMs) / 1000));
+    p.lastLoopMs = now;
+    if (p.last && !p.scrubbing) {
+      applyFrameData(p, p.last);
       p.last = null;
     }
+    if (p.floorMat) {
+      p.floorMat.uniforms.uTime.value += dt;
+      if (p.floorMat.uniforms.uPulseAge.value < 1.5) p.floorMat.uniforms.uPulseAge.value += dt;
+    }
+    p.fluid.step(renderer, p.follow, p.latest?.telemetry?.contacts);
+    p.fx.step(dt);
     controls.update();
+    p.glass.captureAndPrepare(renderer, scene, camera, p.viewW, p.viewH);
     renderer.render(scene, camera);
   };
   loop();
@@ -355,7 +514,6 @@ export function start(canvas, opts, dotnet) {
   return id;
 }
 
-/** Show the skin, the physics geoms, or both. Without a skin (or with neither asked for) the geoms show. */
 export function setView(id, view) {
   const p = players.get(id);
   if (!p) return;
@@ -363,22 +521,187 @@ export function setView(id, view) {
   applyView(p);
 }
 
-export function play(id) { players.get(id)?.worker.postMessage({ type: "play" }); }
-export function pause(id) { players.get(id)?.worker.postMessage({ type: "pause" }); }
-export function reset(id) { players.get(id)?.worker.postMessage({ type: "reset" }); }
+export function play(id) {
+  const p = players.get(id);
+  if (!p) return;
+  p.scrubbing = false;
+  p.worker.postMessage({ type: "play" });
+}
 
-/** Envelope conditions (unite-sim.js setConditions fields) from the page's sliders; the episode restarts. */
+export function pause(id) { players.get(id)?.worker.postMessage({ type: "pause" }); }
+
+export function reset(id) {
+  const p = players.get(id);
+  if (!p) return;
+  p.scrubbing = false;
+  p.recorder.clear();
+  p.worker.postMessage({ type: "reset" });
+}
+
 export function setConditions(id, conditions) {
   const p = players.get(id);
   if (!p) return;
+  p.scrubbing = false;
+  p.recorder.clear();
+  // Wet-floor advection & splash audio engage automatically on low-friction / slippery conditions
+  const fric = conditions?.friction;
+  p.wetness = (fric != null && fric < 0.5) ? Math.min(1, (0.55 - fric) / 0.35) : (p.arena === "night_glare" ? 0.65 : 0);
+  applyFloorPreset(p);
   tiltWorld(p, conditions?.slopeDeg, conditions?.slopeHeadingDeg);
   p.worker.postMessage({ type: "conditions", conditions });
 }
 
-/** Shove the creature sideways at `speed` m/s in a random direction, like the trainer's push. */
 export function push(id, speed) {
+  const p = players.get(id);
+  if (!p) return;
   const a = Math.random() * 2 * Math.PI;
-  players.get(id)?.worker.postMessage({ type: "push", vx: speed * Math.cos(a), vy: speed * Math.sin(a) });
+  p.worker.postMessage({ type: "push", vx: speed * Math.cos(a), vy: speed * Math.sin(a) });
+  p.audio.triggerVocal(Math.min(1, speed / 1.5));
+  if (p.floorMat) {
+    p.floorMat.uniforms.uPulseCenter.value.set(p.rootPos.x, p.rootPos.y);
+    p.floorMat.uniforms.uPulseAge.value = 0;
+  }
+}
+
+export function setArena(id, preset) {
+  const p = players.get(id);
+  if (!p) return;
+  p.arena = preset in ARENA_PRESETS ? preset : "lab";
+  p.rig.applyPreset(p.arena, p.follow);
+  if (p.arena === "night_glare") p.wetness = Math.max(p.wetness, 0.65);
+  else if (p.wetness === 0.65) p.wetness = 0;
+  applyFloorPreset(p);
+  p.audio.setArena(p.arena);
+  p.recorder.clear();
+  p.worker.postMessage({ type: "arena", preset: p.arena });
+}
+
+export function setBiomechanics(id, enabled) { players.get(id)?.bio.setVisible(!!enabled); }
+
+export function setSling(id, enabled) {
+  const p = players.get(id);
+  if (!p) return;
+  p.bio.setSlingVisible(!!enabled);
+  p.worker.postMessage({ type: "sling", enabled: !!enabled });
+}
+
+export function setHardwareFidelity(id, enabled) {
+  players.get(id)?.worker.postMessage({ type: "hardwareFidelity", enabled: !!enabled });
+}
+
+export function setAutonomyGuard(id, enabled) {
+  players.get(id)?.worker.postMessage({ type: "autonomyGuard", enabled: !!enabled });
+}
+
+export function setMission(id, enabled) {
+  const p = players.get(id);
+  if (!p) return;
+  if (enabled) {
+    p.supervisor.startMission(p.rootPos.x, p.rootPos.y);
+  } else {
+    p.supervisor.stopMission();
+    p.worker.postMessage({ type: "command", vx: 0, vy: 0, wz: 0 });
+  }
+}
+
+export function setDragPush(id, enabled) {
+  const p = players.get(id);
+  if (p) p.dragPushMode = !!enabled;
+}
+
+export async function setSimAudio(id, enabled) {
+  const p = players.get(id);
+  if (!p) return false;
+  if (enabled) {
+    await p.audio.enable(p.arena, p.opts.creature);
+    p.audio.setWetness(p.wetness);
+    return true;
+  }
+  p.audio.disable();
+  return false;
+}
+
+export function setTimeScale(id, scale) {
+  const p = players.get(id);
+  if (!p) return;
+  const s = Number(scale) || 1.0;
+  p.audio.setTimeScale(s);
+  p.worker.postMessage({ type: "timeScale", scale: s });
+}
+
+export function snapshotGhost(id) {
+  const p = players.get(id);
+  if (!p || p.recorder.length === 0) return 0;
+  p.ghost.recordBaseline(p.recorder.frames.slice());
+  p.ghost.setEnabled(true);
+  return p.recorder.length;
+}
+
+export function setGhost(id, enabled) { players.get(id)?.ghost.setEnabled(!!enabled); }
+
+export function scrubFrame(id, index) {
+  const p = players.get(id);
+  if (!p || p.recorder.length === 0) return -1;
+  p.worker.postMessage({ type: "pause" });
+  p.scrubbing = true;
+  p.scrubIndex = Math.max(0, Math.min(p.recorder.length - 1, Math.floor(index)));
+  p.audio.triggerScrubTick();
+  const f = p.recorder.at(p.scrubIndex);
+  if (f) applyFrameData(p, f);
+  return f?.time ?? 0;
+}
+
+export function downloadMcap(id, filename) {
+  const p = players.get(id);
+  if (!p || p.recorder.length === 0) return false;
+  const bytes = encodeMcap(p.opts.creature, p.opts.brain?.name ?? "policy", p.recorder.frames);
+  triggerBlobDownload(new Blob([bytes], { type: "application/octet-stream" }), filename || `${p.opts.creature}.mcap`);
+  return true;
+}
+
+export function compareRealMcap(id, base64Bytes) {
+  const p = players.get(id);
+  if (!p) return JSON.stringify({ error: "Player not ready." });
+  const raw = atob(base64Bytes);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  const realFrames = decodeMcap(bytes);
+  const diff = computeSimRealDiffDeg(p.recorder.frames, realFrames);
+  return JSON.stringify({ realFrameCount: realFrames.length, ...diff });
+}
+
+export function startRecording(id) { return !!players.get(id)?.capture.start(60); }
+
+export async function stopRecording(id, filename) {
+  const p = players.get(id);
+  if (!p) return false;
+  return await p.capture.stopAndDownload(filename || `${p.opts.creature}-rollout.webm`);
+}
+
+export function captureKeyframe(id) { return players.get(id)?.capture.captureKeyframeDataUrl(640) ?? ""; }
+
+export async function runAllCorners(id, cornersJson) {
+  const p = players.get(id);
+  if (!p) return JSON.stringify({ results: [], worstCorner: null });
+  const corners = JSON.parse(cornersJson || "{}");
+  const out = await runParallelCornerEval(p.opts, corners, (res, done, total) => {
+    p.dotnet.invokeMethodAsync("OnCornerProgress", JSON.stringify({ ...res, done, total })).catch(() => { });
+  });
+  return JSON.stringify(out);
+}
+
+export function triageLocally(id, cornersJson, logText = "") {
+  const p = players.get(id);
+  const corners = JSON.parse(cornersJson || "{}");
+  const last = p?.latest;
+  const report = triageRolloutLocally({
+    corners,
+    peakTorqueRatio: last?.telemetry?.peakTorqueRatio ?? 0,
+    jitter: last?.telemetry?.jitter ?? 0,
+    fellAtSec: last?.fellAtStep != null && last.fellAtStep >= 0 ? last.fellAtStep * 0.02 : null,
+    logText,
+  });
+  return JSON.stringify(report);
 }
 
 export function dispose(id) {
@@ -386,7 +709,16 @@ export function dispose(id) {
   if (!p) return;
   p.disposed = true;
   cancelAnimationFrame(p.raf);
+  p.detachDrag?.();
   p.resizeObserver.disconnect();
+  p.audio.dispose();
+  p.rig.dispose();
+  p.bio.dispose();
+  p.ghost.dispose();
+  p.fluid.dispose();
+  p.glass.dispose();
+  p.fx.dispose();
+  p.floorMat?.dispose();
   p.worker.postMessage({ type: "dispose" });
   p.controls.dispose();
   p.renderer.dispose();

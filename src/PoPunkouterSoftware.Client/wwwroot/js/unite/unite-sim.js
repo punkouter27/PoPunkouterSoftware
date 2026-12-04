@@ -21,6 +21,10 @@
 // check measures; the eval draws random headings and noise, so a corner here is one sample of it.
 
 // training-envelope.json env.termination (v3); overridden per creature by contract.locomotion.termination.
+import {
+  AsyncActionBuffer, computeSupportMarginM, evaluateJointLimitProximity, predictFallImminence,
+} from "./unite-autonomy.js";
+
 const FALL_DEFAULTS = { fallHeightFrac: 0.55, fallUprightMin: 0.3 };
 
 /** Nominal Earth: every condition off. */
@@ -242,7 +246,17 @@ export class UniteSim {
       mass: Float64Array.from(model.body_mass),
       forcerange: Float64Array.from(model.actuator_forcerange),
       gravity: Float64Array.from(model.opt.gravity),
+      solref: Float64Array.from(model.geom_solref),
     };
+    this.safetySling = false;
+    this.hardwareFidelity = false;
+    this.autonomyGuard = false;
+    this.arenaPreset = "lab";
+    this.baseHeights = null;
+    this.lastAction = new Float32Array(n);
+    this.jitterEma = 0;
+    this.actionBuf = new AsyncActionBuffer(n, this.maps.def, 16.0);
+    this.safeStopActive = false;
     let tm = 0;
     for (let i = 1; i < this.base.mass.length; i++) tm += this.base.mass[i];
     this.totalMass = tm > 0 ? tm : 1;
@@ -251,8 +265,16 @@ export class UniteSim {
     const tb = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY.value, TERRAIN_NAME);
     const th = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_HFIELD.value, TERRAIN_NAME);
     this.terrain = tb >= 0 && th >= 0 && model.body_mocapid[tb] >= 0
-      ? { body: tb, mocap: model.body_mocapid[tb], top: model.hfield_size[th * 4 + 2], offZ: model.body_pos[tb * 3 + 2], shiftMax: 8.0 }
+      ? {
+        body: tb, mocap: model.body_mocapid[tb], hfield: th,
+        adr: model.hfield_adr[th], nrow: model.hfield_nrow[th], ncol: model.hfield_ncol[th],
+        top: model.hfield_size[th * 4 + 2], offZ: model.body_pos[tb * 3 + 2], shiftMax: 8.0,
+      }
       : null;
+    if (this.terrain) {
+      const len = this.terrain.nrow * this.terrain.ncol;
+      this.baseHeights = Float32Array.from(model.hfield_data.subarray(this.terrain.adr, this.terrain.adr + len));
+    }
     this.cond = { ...NOMINAL };
     this.gyroBias = [0, 0, 0];
     this.queue = [];
@@ -298,7 +320,10 @@ export class UniteSim {
     if (this.terrain) {
       // unite_eval's rough corner: the field risen `rough` through the floor at a random shift, the body lifted clear
       const t = this.terrain, mp = data.mocap_pos, i3 = t.mocap * 3;
-      if (rough > 0) {
+      if (this.arenaPreset === "stairs") {
+        mp[i3] = 0; mp[i3 + 1] = 0; mp[i3 + 2] = 0;
+        if (model.nq >= 3) qpos[2] += 0.02;
+      } else if (rough > 0) {
         const s = Math.min(1, rough / t.top);
         mp[i3] = (2 * Math.random() - 1) * t.shiftMax;
         mp[i3 + 1] = (2 * Math.random() - 1) * t.shiftMax;
@@ -312,6 +337,10 @@ export class UniteSim {
     }
     mujoco.mj_forward(model, data);
     this.prevAction.fill(0);
+    this.lastAction.fill(0);
+    this.jitterEma = 0;
+    this.actionBuf.reset();
+    this.safeStopActive = false;
     const delay = Math.round(this.cond.latencyMs / (this.controlDt * 1000));
     this.queue = Array.from({ length: delay }, () => new Float32Array(maps.n));
     this.pushIn = Math.max(1, Math.round(5.0 / this.controlDt));
@@ -351,7 +380,23 @@ export class UniteSim {
   async step() {
     const { mujoco, model, data, maps } = this;
     const obs = this.observe();
-    const act = this.policy ? await this.policy(obs) : new Float32Array(maps.n);
+    let act;
+    if (this.policy) {
+      if (this.autonomyGuard) {
+        const seq = this.actionBuf.nextDispatchSeq();
+        const t0 = typeof performance !== "undefined" ? performance.now() : 0;
+        const raw = await this.policy(obs);
+        const dtMs = typeof performance !== "undefined" ? performance.now() - t0 : 0;
+        const fresh = this.actionBuf.ingest(seq, raw, dtMs);
+        const res = this.actionBuf.consume(fresh);
+        act = res.action;
+        this.safeStopActive = res.safeStop;
+      } else {
+        act = await this.policy(obs);
+      }
+    } else {
+      act = new Float32Array(maps.n);
+    }
     // Latency: the eval's deque of delay + 1 actions, oldest applied. With no delay it is the action itself.
     let applied = act;
     if (this.queue.length > 0) {
@@ -359,17 +404,37 @@ export class UniteSim {
       applied = this.queue.shift();
     }
     const ctrl = data.ctrl;
+    let deltaSq = 0;
     for (let i = 0; i < maps.n; i++) {
       const ai = maps.act[i];
       if (ai < 0) continue;
       if (maps.mask[i] === 0) {
         ctrl[ai] = maps.def[i];
       } else {
-        const a = Math.min(maps.clipHi, Math.max(maps.clipLo, applied[i]));
+        let a = Math.min(maps.clipHi, Math.max(maps.clipLo, applied[i]));
+        // Optional #1 deterministic action slew-rate safety filter (strictly off during parity())
+        if (this.autonomyGuard) {
+          const maxDelta = 0.45;
+          const diff = a - this.lastAction[i];
+          if (diff > maxDelta) a = this.lastAction[i] + maxDelta;
+          else if (diff < -maxDelta) a = this.lastAction[i] - maxDelta;
+        }
+        // Optional R1 hardware fidelity: gearbox backlash deadband & high-speed BEMF torque roll-off
+        if (this.hardwareFidelity) {
+          if (Math.abs(a - this.lastAction[i]) < 0.015) a = this.lastAction[i];
+          const jv = maps.qvel[i] >= 0 ? Math.abs(data.qvel[maps.qvel[i]]) : 0;
+          const bemf = Math.max(0.35, 1.0 - 0.045 * jv);
+          a *= bemf;
+        }
+        const d = a - this.lastAction[i];
+        deltaSq += d * d;
+        this.lastAction[i] = a;
         const q = maps.def[i] + a * maps.scale[i];
         ctrl[ai] = Math.min(maps.softHi[i], Math.max(maps.softLo[i], q));
       }
     }
+    const rmsDelta = Math.sqrt(deltaSq / Math.max(1, maps.n));
+    this.jitterEma = 0.85 * this.jitterEma + 0.15 * rmsDelta;
     this.prevAction.set(act.subarray ? act.subarray(0, maps.n) : act);
     if (this.cond.pushMps > 0 && --this.pushIn <= 0) {
       const ang = Math.random() * 2 * Math.PI;
@@ -377,7 +442,20 @@ export class UniteSim {
       this.push(spd * Math.cos(ang), spd * Math.sin(ang));
       this.pushIn = Math.max(1, Math.round(5.0 / this.controlDt));
     }
-    for (let k = 0; k < this.decimation; k++) mujoco.mj_step(model, data);
+    for (let k = 0; k < this.decimation; k++) {
+      if (this.safetySling && model.nq >= 3 && model.nv >= 3) {
+        const minZ = 0.86 * this.homeZ;
+        if (data.qpos[2] < minZ) {
+          const pull = (minZ - data.qpos[2]) * this.totalMass * 120 - data.qvel[2] * this.totalMass * 16;
+          data.qfrc_applied[2] = Math.max(0, pull);
+        } else {
+          data.qfrc_applied[2] = 0;
+        }
+      } else if (data.qfrc_applied && data.qfrc_applied.length >= 3 && data.qfrc_applied[2] !== 0) {
+        data.qfrc_applied[2] = 0;
+      }
+      mujoco.mj_step(model, data);
+    }
     this.steps += 1;
     this.gaitPhase = (this.gaitPhase + this.controlDt / 0.8) % 1.0;
     if (this.fellAtStep === null && this.fallen()) this.fellAtStep = this.steps;
@@ -396,10 +474,159 @@ export class UniteSim {
   }
 
   /** A shove: add a horizontal velocity to the root, as the trainer's push does. */
-  push(vx, vy) {
-    if (this.model.nv < 2) return;
+  push(vx, vy, vz = 0) {
+    if (this.model.nv < 3) return;
     this.data.qvel[0] += vx;
     this.data.qvel[1] += vy;
+    if (vz) this.data.qvel[2] += vz;
+  }
+
+  /** Toggle virtual overhead gantry safety sling (prevents hard slams during R1 testing). */
+  setSafetySling(enabled) {
+    this.safetySling = !!enabled;
+    if (!this.safetySling && this.data?.qfrc_applied?.length >= 3) this.data.qfrc_applied[2] = 0;
+  }
+
+  /** Toggle Unitree R1 actuator BEMF / backlash hardware fidelity layer. */
+  setHardwareFidelity(enabled) {
+    this.hardwareFidelity = !!enabled;
+  }
+
+  /** Toggle bounded autonomy safety guard (slew-rate limiter + async deadline watchdog + 3-tier stale fallback). */
+  setAutonomyGuard(enabled) {
+    this.autonomyGuard = !!enabled;
+    this.actionBuf.reset();
+    this.safeStopActive = false;
+  }
+
+  /** Update the UNITE contract's velocity_commands slot ([vx, vy, wz]) from waypoint/mission autonomy. */
+  setCommand(vx, vy, wz) {
+    this.command[0] = Math.max(-1.5, Math.min(1.5, Number(vx) || 0));
+    this.command[1] = Math.max(-1.0, Math.min(1.0, Number(vy) || 0));
+    this.command[2] = Math.max(-1.5, Math.min(1.5, Number(wz) || 0));
+  }
+
+  /** Switch PCG arena surface/heightfield preset ("lab", "court", "track", "stairs", "soft_mat", "night_glare"). */
+  setArena(preset) {
+    this.arenaPreset = preset || "lab";
+    const m = this.model;
+    m.geom_solref.set(this.base.solref);
+    if (this.arenaPreset === "soft_mat") {
+      // Soft compliant mat: longer contact time constant (0.048 s) & lower damping for springy ground response
+      for (let g = 0; g < m.ngeom; g++) {
+        m.geom_solref[g * 2] = 0.048;
+        m.geom_solref[g * 2 + 1] = 0.72;
+      }
+    }
+    if (this.terrain && this.baseHeights) {
+      const { adr, nrow, ncol } = this.terrain;
+      const hd = m.hfield_data;
+      if (this.arenaPreset === "stairs") {
+        // Deterministic PCG stepped curb & stair field (matches docs/unite/tools/unite_pcg.py)
+        for (let r = 0; r < nrow; r++) {
+          for (let c = 0; c < ncol; c++) {
+            const dx = Math.abs(c - ncol / 2) * 0.04;
+            const dy = Math.abs(r - nrow / 2) * 0.04;
+            const dist = Math.max(dx, dy);
+            const h = dist < 0.8 ? 0.0 : Math.min(1.0, Math.floor((dist - 0.8) / 0.45) * 0.34);
+            hd[adr + r * ncol + c] = h;
+          }
+        }
+      } else {
+        hd.set(this.baseHeights, adr);
+      }
+    }
+    return this.terrain
+      ? Uint16Array.from(m.hfield_data.subarray(this.terrain.adr, this.terrain.adr + this.terrain.nrow * this.terrain.ncol),
+        (v) => Math.max(0, Math.min(65535, Math.round(v * 65535))))
+      : null;
+  }
+
+  /** Extract live biomechanical diagnostics: CoM, ZMP, contacts/GRF, torque saturation, joint vel & chatter. */
+  readTelemetry() {
+    const { model, data, maps } = this;
+    // Center of mass from mass-weighted body positions
+    let mx = 0, my = 0, mz = 0, mt = 0;
+    const xpos = data.xpos, bmass = model.body_mass;
+    for (let b = 1; b < model.nbody; b++) {
+      const w = bmass[b];
+      if (w <= 0) continue;
+      mx += xpos[b * 3] * w;
+      my += xpos[b * 3 + 1] * w;
+      mz += xpos[b * 3 + 2] * w;
+      mt += w;
+    }
+    const com = mt > 0 ? [mx / mt, my / mt, mz / mt] : [0, 0, this.homeZ];
+
+    // Actuator torque saturation & mean joint angular velocity
+    let peakTorqueRatio = 0;
+    let velSum = 0;
+    let velCount = 0;
+    const fr = model.actuator_forcerange;
+    const af = data.actuator_force;
+    for (let a = 0; a < model.nu; a++) {
+      const hi = Math.max(Math.abs(fr[a * 2]), Math.abs(fr[a * 2 + 1]));
+      if (hi > 1e-6 && af) {
+        const r = Math.min(1.5, Math.abs(af[a]) / hi);
+        if (r > peakTorqueRatio) peakTorqueRatio = r;
+      }
+    }
+    for (let i = 0; i < maps.n; i++) {
+      if (maps.qvel[i] >= 0) {
+        velSum += Math.abs(data.qvel[maps.qvel[i]]);
+        velCount += 1;
+      }
+    }
+    const meanJointVel = velCount > 0 ? velSum / velCount : 0;
+
+    // Ground contacts & approximate GRF / ZMP
+    const contacts = [];
+    const ncon = Math.min(data.ncon ?? 0, 12);
+    let zmpX = 0, zmpY = 0, zmpW = 0, maxSlip = 0;
+    for (let i = 0; i < ncon; i++) {
+      try {
+        const con = data.contact.get(i);
+        const p = con.pos;
+        const f = con.frame;
+        const g1 = con.geom1, g2 = con.geom2;
+        const b = model.geom_bodyid[g1] === 0 ? model.geom_bodyid[g2] : model.geom_bodyid[g1];
+        const dist = con.dist;
+        const fn = Math.max(25, Math.min(900, Math.abs(Math.min(0, dist)) * 18000 + (this.totalMass * 9.81) / Math.max(1, ncon)));
+        const vx = b > 0 && data.cvel ? data.cvel[b * 6 + 3] : 0;
+        const vy = b > 0 && data.cvel ? data.cvel[b * 6 + 4] : 0;
+        const slip = Math.hypot(vx, vy);
+        if (slip > maxSlip) maxSlip = slip;
+        const nx = f[0], ny = f[1], nz = Math.abs(f[2]) > 0.2 ? Math.abs(f[2]) : 1;
+        contacts.push({
+          px: p[0], py: p[1], pz: p[2],
+          fx: nx * fn - vx * 12, fy: ny * fn - vy * 12, fz: nz * fn,
+          fn, slip,
+        });
+        zmpX += p[0] * fn;
+        zmpY += p[1] * fn;
+        zmpW += fn;
+      } catch {
+        break;
+      }
+    }
+    const zmp = zmpW > 1e-3 ? [zmpX / zmpW, zmpY / zmpW] : null;
+    const marginM = computeSupportMarginM(com, contacts);
+    const rootVel = model.nv >= 3 ? [data.qvel[0], data.qvel[1], data.qvel[2]] : [0, 0, 0];
+    const pred = predictFallImminence(com, rootVel, this.homeZ, marginM, this.cond.slopeDeg);
+    const lim = evaluateJointLimitProximity(data.qpos, maps);
+    // Root yaw from pelvis quaternion (qpos[3..6] = w,x,y,z)
+    let rootYaw = 0;
+    if (model.nq >= 7) {
+      const qw = data.qpos[3], qx = data.qpos[4], qy = data.qpos[5], qz = data.qpos[6];
+      rootYaw = Math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz));
+    }
+    return {
+      com, zmp, contacts, peakTorqueRatio, meanJointVel, maxSlip, jitter: this.jitterEma,
+      marginM, fallRisk: pred.fallRisk, imminentFall: pred.imminentFall,
+      worstLimitProx: lim.worstLimitProx, rootYaw,
+      safeStop: this.safeStopActive,
+      asyncStats: this.actionBuf.stats(),
+    };
   }
 
   get time() { return this.steps * this.controlDt; }
@@ -419,6 +646,12 @@ export class UniteSim {
  */
 export async function parity(sim, ref, steps = Math.min(ref.steps, 100)) {
   const held = sim.conditions;
+  const heldGuard = sim.autonomyGuard;
+  const heldHw = sim.hardwareFidelity;
+  const heldSling = sim.safetySling;
+  sim.autonomyGuard = false;
+  sim.hardwareFidelity = false;
+  sim.safetySling = false;
   sim.setConditions(NOMINAL); // the reference is nominal Earth
   sim.reset();
   const { maps } = sim;
@@ -438,6 +671,9 @@ export async function parity(sim, ref, steps = Math.min(ref.steps, 100)) {
     check(t);
   }
   const fell = sim.fellAtStep;
+  sim.autonomyGuard = heldGuard;
+  sim.hardwareFidelity = heldHw;
+  sim.safetySling = heldSling;
   sim.setConditions(held);
   sim.reset();
   return { steps, worstDeg, worstStep, worstRole, simFellAtStep: fell, refFellAtStep: ref.fell_at_step };

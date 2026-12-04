@@ -20,5 +20,5 @@ Hosts all RL/MuJoCo work. **UNITE comes from this repo; all UNITE training start
 - `master` only. `git fetch origin && git rebase --autostash origin/master` before commit. Push only when asked (`pwsh ./scripts/sync.ps1`). Never `git stash`; use your scratchpad.
 - One workflow: `.github/workflows/deploy.yml`. No `dotnet user-secrets` (use `appsettings*.json` or `kv-poshared2`).
 - Shell: `.po-header` (title left, email right), `.po-version` `vYYMMDD` bottom-right, in-flow on phones. Radzen-only controls (read-only tables excepted), FluentValidation by type, no `alert()`/`confirm()`, nav hidden when signed out.
-- Owner exceptions: Entra owner-only auth (`f1c45f3`, `3fb4b98`, `15fd1bb`, `5e3a052`) on `/azure`, `/users`, `/global` (`/` and `/diag` public; localhost exempt: `ad1797d`); local PC helper (`127.0.0.1:5050`); UNITE live player (`7424e1c`, `ed02827`).
+- Owner exceptions: Entra owner-only auth (`f1c45f3`, `3fb4b98`, `15fd1bb`, `5e3a052`) on `/azure`, `/users`, `/global` (`/` and `/diag` public; localhost exempt: `ad1797d`); UNITE live player (`7424e1c`, `ed02827`).
 - Iterate on changed tests; full suite before push. UI changes ship `SCREENSHOTS/YYMMDD-<name>.html` + `.png` via `scripts/screenshots.ps1`.

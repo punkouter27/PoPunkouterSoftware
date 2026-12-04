@@ -121,6 +121,9 @@ public sealed class BrainExportRequest
 
     /// <summary>When true and the target declares an <c>accept_script</c>, runs the in-app acceptance check after fetching.</summary>
     public bool RunAccept { get; set; }
+
+    /// <summary>When true (default) and exporting to an Unreal repo, bundles UE5 Lumen Lite/MegaLights, MetaSounds, and PCG presets.</summary>
+    public bool IncludeUe5Presets { get; set; } = true;
 }
 
 /// <summary>A repo "Export to repo" can write to, as the Results page lists it.</summary>

@@ -592,15 +592,21 @@ a.global-card h3 { color: var(--po-accent); }
    contract checks. */
 .candidate[data-tone="good"] { border-left-color: var(--po-success); }
 .candidate[data-tone="warn"] { border-left-color: var(--po-warning); }
-.corner-grid { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
-.corner { font-size: 0.8em; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--po-border); }
+.corner-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--po-space-1); margin: var(--po-space-2) 0; }
+.corner-grid > span[role="listitem"] { display: flex; min-width: 0; }
+.corner { width: 100%; text-align: center; font-size: var(--app-step--2); padding: var(--po-space-1) var(--po-space-2); border-radius: var(--po-radius-sm); border: 1px solid var(--po-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: transform 120ms ease, opacity 120ms ease; }
 .corner.held { border-color: var(--po-success); }
 .corner.fell { border-color: var(--po-danger); color: var(--po-danger); }
 /* Step 5: an environment chip is a button that opens the 3D player there */
-button.corner { font: inherit; font-size: 0.8em; background: transparent; color: inherit; cursor: pointer; }
+button.corner { font: inherit; font-size: var(--app-step--2); background: transparent; color: inherit; cursor: pointer; min-height: 32px; }
+button.corner:active { transform: scale(0.97); }
 button.corner.fell { color: var(--po-danger); }
-button.corner:hover, button.corner.is-on { background: var(--po-surface-2, rgba(0,0,0,0.06)); }
+button.corner:hover, button.corner.is-on { background: var(--po-surface-2); }
 button.corner.is-on { outline: 2px solid var(--po-focus, currentColor); outline-offset: 1px; }
+@media (max-width: 640px) {
+    .corner-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--po-space-2); }
+    button.corner { min-height: 44px; }
+}
 .contract-checks { list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.85em; }
 .contract-checks li { overflow-wrap: anywhere; }
 .contract-checks li.fail { color: var(--po-danger); }
@@ -626,14 +632,19 @@ button.corner.is-on { outline: 2px solid var(--po-focus, currentColor); outline-
 .results-item[data-tone="info"] { border-left-color: var(--po-info); }
 .results-item[data-tone="warn"] { border-left-color: var(--po-warning); }
 .results-item .meta { overflow-wrap: anywhere; }
-.results-training { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.results-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
+.results-training { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--po-space-2) var(--po-space-4); }
+.results-facts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--po-space-2); margin: 0; }
 .results-facts > div { display: flex; flex-direction: column; min-width: 0; }
 .results-facts dt { font-size: var(--po-text-xs); color: var(--po-text-muted); }
-.results-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
-.results-curve { width: 160px; max-width: 100%; height: 40px; color: var(--po-accent); flex: 0 1 auto; }
-.results-item .behaviour-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.results-export { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.results-facts dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+.results-curve { width: 160px; max-width: 100%; height: 40px; color: var(--po-accent); }
+.results-item .behaviour-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--po-space-2); }
+.results-export { display: flex; flex-wrap: wrap; align-items: center; gap: var(--po-space-2) var(--po-space-3); }
+@media (max-width: 640px) {
+    .results-training { grid-template-columns: minmax(0, 1fr); }
+    .results-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .results-curve { width: 100%; }
+}
 .results-target { flex: 0 1 200px; min-width: 0; }
 .results-checks > summary { cursor: pointer; font-size: var(--po-text-sm); }
 .results-foot { margin-top: var(--po-space-4); overflow-wrap: anywhere; }

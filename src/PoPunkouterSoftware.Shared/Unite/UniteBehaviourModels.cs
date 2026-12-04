@@ -164,6 +164,12 @@ public sealed class GenerateSkillRequest
 {
     /// <summary>Optional tuning notes when regenerating an existing AI-generated skill.</summary>
     public string? Feedback { get; set; }
+
+    /// <summary>Optional live rollout diagnostics (peak torque, jitter, failed corners, fall time) from Step 5.</summary>
+    public string? TelemetrySummary { get; set; }
+
+    /// <summary>Optional compact JPEG data URL captured from the Step 5 3D canvas for multimodal rollout critique.</summary>
+    public string? KeyframeDataUrl { get; set; }
 }
 
 /// <summary>Response of <c>POST /api/global/behaviours/{id}/generate-skill</c>.</summary>

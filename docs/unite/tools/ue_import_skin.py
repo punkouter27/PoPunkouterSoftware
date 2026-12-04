@@ -19,6 +19,8 @@ import json
 import sys
 from pathlib import Path
 
+from unite_ue_export import build_ue5_metasounds_preset, build_ue5_rendering_preset
+
 UNITE = Path(__file__).resolve().parent.parent
 CREATURES = UNITE / "creatures"
 
@@ -91,6 +93,8 @@ def main(argv: list[str] | None = None) -> int:
             "skin_glb": str(skin),
             "dest": f"{a.dest.rstrip('/')}/{a.creature}/SK_{a.creature}_Proxy",
             "morphology_sha256": contract["hashes"]["morphology_sha256"],
+            "rendering_preset": build_ue5_rendering_preset(a.creature, contract),
+            "metasounds_preset": build_ue5_metasounds_preset(a.creature, contract),
         }))
         return 0
     result = import_creature(a.creature, a.dest)

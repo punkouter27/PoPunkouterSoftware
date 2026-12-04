@@ -37,14 +37,16 @@ public sealed class BehaviourSkillGenerator(
         UniteGeneratedSkillRecord? existing,
         string? creatureKind,
         string? feedback,
-        CancellationToken ct)
+        string? telemetrySummary = null,
+        string? keyframeDataUrl = null,
+        CancellationToken ct = default)
     {
         if (!IsAvailable)
             return (null, "AI skill generation is disabled (FeatureFlags:EnableAiSummary is false).");
 
         var creature = string.IsNullOrEmpty(behaviour.Creature) ? UniteBehaviourCatalog.R1 : behaviour.Creature;
         var contractSummary = ReadContractSummary(creature, creatureKind);
-        var promptText = BuildUserPrompt(behaviour, existing, creature, creatureKind, contractSummary, feedback);
+        var promptText = BuildUserPrompt(behaviour, existing, creature, creatureKind, contractSummary, feedback, telemetrySummary, keyframeDataUrl);
 
         string? lastError = null;
         string? lastOutput = null;
@@ -147,13 +149,15 @@ public sealed class BehaviourSkillGenerator(
         }
     }
 
-    private static string BuildUserPrompt(
+    internal static string BuildUserPrompt(
         UniteBehaviourRecord behaviour,
         UniteGeneratedSkillRecord? existing,
         string creature,
         string? creatureKind,
         string contractSummary,
-        string? feedback)
+        string? feedback,
+        string? telemetrySummary = null,
+        string? keyframeDataUrl = null)
     {
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
@@ -173,6 +177,15 @@ public sealed class BehaviourSkillGenerator(
             sb.AppendLine();
             sb.AppendLine("Existing reward code being refined:");
             sb.AppendLine(existing.Code);
+        }
+
+        if (!string.IsNullOrWhiteSpace(telemetrySummary))
+        {
+            sb.AppendLine();
+            sb.AppendLine("Live Step 5 3D rollout telemetry & biomechanics critique context:");
+            sb.AppendLine(Truncate(telemetrySummary.Trim(), 1200));
+            if (!string.IsNullOrWhiteSpace(keyframeDataUrl))
+                sb.AppendLine(inv, $"(Keyframe visual snapshot attached: {keyframeDataUrl.Length} chars; address posture, stability, and torque headroom.)");
         }
 
         if (!string.IsNullOrWhiteSpace(feedback))

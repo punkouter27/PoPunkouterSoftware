@@ -239,6 +239,26 @@ public sealed class BrainExportTests
         TrainingSchedule.GpuSupports("high_kick", [gpuSkill]).Should().BeTrue();
         var cpuSkill = new UniteSkillDto { Id = "cpu_only", Generated = true, SupportsGpu = false };
         TrainingSchedule.GpuSupports("cpu_only", [cpuSkill]).Should().BeFalse();
+
+        // UE5 preset bundling flag and Step 5 VLM rollout critique fields round-trip cleanly via source-generated JSON
+        var exportReq = new BrainExportRequest { Repo = "PoBasketballUnreal" };
+        exportReq.IncludeUe5Presets.Should().BeTrue();
+        var exportRoundTrip = System.Text.Json.JsonSerializer.Deserialize(
+            System.Text.Json.JsonSerializer.Serialize(exportReq, GlobalJsonContext.Default.BrainExportRequest),
+            GlobalJsonContext.Default.BrainExportRequest);
+        exportRoundTrip!.IncludeUe5Presets.Should().BeTrue();
+
+        var skillReq = new GenerateSkillRequest
+        {
+            Feedback = "Reduce knee locking",
+            TelemetrySummary = "PeakTorque=0.92, FailedCorners=[rough]",
+            KeyframeDataUrl = "data:image/jpeg;base64,AAAA",
+        };
+        var skillRoundTrip = System.Text.Json.JsonSerializer.Deserialize(
+            System.Text.Json.JsonSerializer.Serialize(skillReq, GlobalJsonContext.Default.GenerateSkillRequest),
+            GlobalJsonContext.Default.GenerateSkillRequest);
+        skillRoundTrip!.TelemetrySummary.Should().Contain("PeakTorque=0.92");
+        skillRoundTrip.KeyframeDataUrl.Should().StartWith("data:image/jpeg");
     }
 
     [Fact]

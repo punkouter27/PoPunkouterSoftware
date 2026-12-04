@@ -16,7 +16,7 @@ name: Build & Deploy
 on:
   push:
     branches: [master]
-    paths-ignore: ['*.md', 'docs/**/*.md', 'docs/unite/tasks/**', 'docs/unite/reports/**', 'SCREENSHOTS/**']
+    paths-ignore: ['*.md', 'docs/**/*.md', 'docs/unite/tasks/**', 'docs/unite/reports/**', 'docs/unite/runs/**', 'docs/unite/prompts/**', 'SCREENSHOTS/**']
   workflow_dispatch:
 
 concurrency:
@@ -59,6 +59,11 @@ jobs:
           path: ~/.cache/uv
           key: uv-${{ runner.os }}-${{ hashFiles('docs/unite/tools/pyproject.toml', 'docs/unite/tools/uv.lock') }}
           restore-keys: uv-${{ runner.os }}-
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
+        with:
+          path: scripts/unite-live/node_modules
+          key: npm-unite-live-${{ runner.os }}-${{ hashFiles('scripts/unite-live/package-lock.json') }}
 
       - name: Restore
         run: dotnet restore *.slnx

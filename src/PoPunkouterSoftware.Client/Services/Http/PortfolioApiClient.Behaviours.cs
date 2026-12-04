@@ -47,15 +47,16 @@ public sealed partial class PortfolioApiClient
     public Task<BehaviourResultsDto?> GetResultsAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/results", GlobalJsonContext.Default.BehaviourResultsDto, ct);
 
-    /// <summary>Export to repo: adopt creature (if missing) + <c>brains.py fetch</c> + optional accept check.</summary>
+    /// <summary>Export to repo: adopt creature (if missing) + <c>brains.py fetch</c> + UE5 presets + optional accept check.</summary>
     public async Task<TrainActionResponse> ExportBrainToRepoAsync(string brainName, string repo,
-        bool adoptCreature = true, bool runAccept = false, CancellationToken ct = default)
+        bool adoptCreature = true, bool runAccept = false, bool includeUe5Presets = true, CancellationToken ct = default)
     {
         var payload = JsonSerializer.Serialize(new BrainExportRequest
         {
             Repo = repo,
             AdoptCreature = adoptCreature,
             RunAccept = runAccept,
+            IncludeUe5Presets = includeUe5Presets,
         }, GlobalJsonContext.Default.BrainExportRequest);
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var resp = await _http.PostAsync($"/api/global/brains/{Uri.EscapeDataString(brainName)}/export-to-repo", content, ct);
@@ -92,10 +93,17 @@ public sealed partial class PortfolioApiClient
         return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.UniteBehaviourDto, ct), null);
     }
 
-    /// <summary>Generates (or tunes with <paramref name="feedback"/>) an AI reward plug-in for a custom behaviour.</summary>
-    public async Task<GenerateSkillResponse> GenerateBehaviourSkillAsync(string id, string? feedback = null, CancellationToken ct = default)
+    /// <summary>Generates (or tunes with <paramref name="feedback"/> and optional Step 5 rollout diagnostics) an AI reward plug-in.</summary>
+    public async Task<GenerateSkillResponse> GenerateBehaviourSkillAsync(
+        string id, string? feedback = null, string? telemetrySummary = null, string? keyframeDataUrl = null,
+        CancellationToken ct = default)
     {
-        var payload = JsonSerializer.Serialize(new GenerateSkillRequest { Feedback = feedback }, GlobalJsonContext.Default.GenerateSkillRequest);
+        var payload = JsonSerializer.Serialize(new GenerateSkillRequest
+        {
+            Feedback = feedback,
+            TelemetrySummary = telemetrySummary,
+            KeyframeDataUrl = keyframeDataUrl,
+        }, GlobalJsonContext.Default.GenerateSkillRequest);
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var resp = await _http.PostAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}/generate-skill", content, ct);
         if (!resp.IsSuccessStatusCode)

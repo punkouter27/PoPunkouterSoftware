@@ -18,7 +18,7 @@
 
 import loadMujoco from "../../lib/unite/mujoco/mujoco.js";
 import * as ort from "../../lib/unite/ort/ort.wasm.min.mjs";
-import { loadModel, UniteSim, parity, TERRAIN_NAME } from "./unite-sim.js";
+import { loadModel, UniteSim, parity, TERRAIN_NAME, conditionsFromCorner } from "./unite-sim.js";
 
 const API = "/api/global/unite";
 const TERRAIN = new URL("../../data/unite/", import.meta.url).href;
@@ -40,10 +40,28 @@ function loadTerrain() {
 }
 let mujoco = null;
 let sim = null;
+let initCtx = null;
 let playing = false;
 let timer = 0;
 let lastWall = 0;
 let budget = 0;
+let timeScale = 1.0;
+let ortProvider = "wasm";
+const ortTimes = [];
+
+function recordOrtMs(ms) {
+  ortTimes.push(ms);
+  if (ortTimes.length > 60) ortTimes.shift();
+}
+
+function getOrtStats() {
+  if (ortTimes.length === 0) return { provider: ortProvider, p50Ms: 0, p95Ms: 0, budgetPct: 0 };
+  const s = ortTimes.slice().sort((a, b) => a - b);
+  const p50Ms = s[Math.floor(s.length * 0.5)];
+  const p95Ms = s[Math.min(s.length - 1, Math.floor(s.length * 0.95))];
+  const dtMs = (sim?.controlDt ?? 0.02) * 1000;
+  return { provider: ortProvider, p50Ms, p95Ms, budgetPct: Math.min(100, (p95Ms / dtMs) * 100) };
+}
 
 // The UNITE contract major (RULES.md R46) each MuJoCo pin belongs to. Sidecars written before v2 carry no
 // contract_version, so their MuJoCo pin says which major they are; a sidecar with neither is v1.
@@ -105,15 +123,19 @@ function frame() {
   const xmat = Float32Array.from(d.geom_xmat);
   const bxpos = Float32Array.from(d.xpos);
   const bxmat = Float32Array.from(d.xmat);
-  post({ type: "frame", time: sim.time, fellAtStep: sim.fellAtStep, xpos, xmat, bxpos, bxmat },
-    [xpos.buffer, xmat.buffer, bxpos.buffer, bxmat.buffer]);
+  const qpos = Float32Array.from(d.qpos);
+  const telemetry = sim.readTelemetry();
+  post({
+    type: "frame", time: sim.time, step: sim.steps, fellAtStep: sim.fellAtStep,
+    xpos, xmat, bxpos, bxmat, qpos, telemetry, ortStats: getOrtStats(),
+  }, [xpos.buffer, xmat.buffer, bxpos.buffer, bxmat.buffer, qpos.buffer]);
 }
 
 /** Real-time loop: run however many control steps the wall clock owes, then post one frame. */
 async function tick() {
   if (!playing || !sim) return;
   const now = performance.now();
-  budget += Math.min(0.25, (now - lastWall) / 1000); // never try to catch up more than 1/4 s
+  budget += Math.min(0.25, (now - lastWall) / 1000) * timeScale;
   lastWall = now;
   let n = 0;
   while (budget >= sim.controlDt && n < 25) {
@@ -125,9 +147,10 @@ async function tick() {
   timer = setTimeout(tick, 1000 / 60);
 }
 
-async function init({ creature, gallery, brain, noiseStd }) {
+async function init({ creature, gallery, brain, noiseStd, skipParity = false, eagerTerrain = false }) {
   progress("Loading MuJoCo 4.1.0 (WASM)…");
-  const terrainP = loadTerrain();
+  // Lazy terrain loading: skip fetching 1.22 MB terrain-v1.bin on nominal flat loads unless requested.
+  const terrainP = eagerTerrain ? loadTerrain() : Promise.resolve(null);
   mujoco ??= await loadMujoco();
 
   progress(`Loading ${creature}: contract, scene and runtime…`);
@@ -163,34 +186,78 @@ async function init({ creature, gallery, brain, noiseStd }) {
     ort.env.wasm.numThreads = 1;
     ort.env.logLevel = "error"; // its "Unknown CPU vendor" notice is noise in a browser
     ort.env.wasm.wasmPaths = new URL("../../lib/unite/ort/", import.meta.url).href;
-    const session = await ort.InferenceSession.create(onnx);
+    let session;
+    ortProvider = "wasm";
+    if (typeof navigator !== "undefined" && navigator.gpu) {
+      try {
+        session = await ort.InferenceSession.create(onnx, { executionProviders: ["webgpu", "wasm"] });
+        ortProvider = "webgpu";
+      } catch {
+        session = await ort.InferenceSession.create(onnx, { executionProviders: ["wasm"] });
+      }
+    } else {
+      session = await ort.InferenceSession.create(onnx, { executionProviders: ["wasm"] });
+    }
     const inName = session.inputNames[0], outName = session.outputNames[0];
-    policy = async (obs) =>
-      (await session.run({ [inName]: new ort.Tensor("float32", obs, [1, obs.length]) }))[outName].data;
-    if (brain.ref) ref = await fetchOk(`${API}/gallery/${brain.ref}`);
+    ortTimes.length = 0;
+    policy = async (obs) => {
+      const t0 = performance.now();
+      const out = (await session.run({ [inName]: new ort.Tensor("float32", obs, [1, obs.length]) }))[outName].data;
+      recordOrtMs(performance.now() - t0);
+      return out;
+    };
+    if (brain.ref && !skipParity) ref = await fetchOk(`${API}/gallery/${brain.ref}`);
   }
 
   sim?.dispose();
   const terrain = await terrainP;
+  initCtx = { creature, files, contract, runtime, policy, command: ref?.command ?? [0, 0, 0], termination: gallery.termination, noiseStd };
   const model = loadModel(mujoco, creature, files, terrain);
   sim = new UniteSim({
     mujoco, model, contract, runtime, policy,
-    command: ref?.command ?? [0, 0, 0],
-    termination: gallery.termination,
+    command: initCtx.command,
+    termination: initCtx.termination,
     ...(noiseStd ? { noiseStd } : {}),
   });
 
   let par = null;
-  if (ref) {
+  if (ref && !skipParity) {
     progress("Checking the browser physics against the trainer's trajectory…");
     par = await parity(sim, ref, ref.steps);
   }
   const terrainInfo = terrain && sim.terrain
     ? { meta: terrain.meta, heights: Uint16Array.from(terrain.heights), body: sim.terrain.body }
     : null;
-  post({ type: "ready", geoms: describeGeoms(model), bodies: bodyNames(model), parity: par, controlDt: sim.controlDt,
-    homeZ: sim.homeZ, terrain: terrainInfo }, terrainInfo ? [terrainInfo.heights.buffer] : []);
+  post({
+    type: "ready", geoms: describeGeoms(model), bodies: bodyNames(model), parity: par, controlDt: sim.controlDt,
+    homeZ: sim.homeZ, terrain: terrainInfo, ortProvider,
+  }, terrainInfo ? [terrainInfo.heights.buffer] : []);
   frame();
+}
+
+async function ensureTerrain() {
+  if (!sim || sim.terrain || !initCtx) return;
+  const terrain = await loadTerrain();
+  if (!terrain) return;
+  const prevCond = sim.conditions;
+  const prevGuard = sim.autonomyGuard;
+  const prevHw = sim.hardwareFidelity;
+  const prevSling = sim.safetySling;
+  sim.dispose();
+  const model = loadModel(mujoco, initCtx.creature, initCtx.files, terrain);
+  sim = new UniteSim({
+    mujoco, model, contract: initCtx.contract, runtime: initCtx.runtime, policy: initCtx.policy,
+    command: initCtx.command, termination: initCtx.termination,
+    ...(initCtx.noiseStd ? { noiseStd: initCtx.noiseStd } : {}),
+  });
+  sim.setAutonomyGuard(prevGuard);
+  sim.setHardwareFidelity(prevHw);
+  sim.setSafetySling(prevSling);
+  sim.setConditions(prevCond);
+  if (sim.terrain) {
+    const tInfo = { meta: terrain.meta, heights: Uint16Array.from(terrain.heights), body: sim.terrain.body };
+    post({ type: "terrainReady", terrain: tInfo }, [tInfo.heights.buffer]);
+  }
 }
 
 self.onmessage = async (e) => {
@@ -218,10 +285,57 @@ self.onmessage = async (e) => {
         if (sim) frame();
         break;
       case "push":
-        sim?.push(Number(msg.vx) || 0, Number(msg.vy) || 0);
+        sim?.push(Number(msg.vx) || 0, Number(msg.vy) || 0, Number(msg.vz) || 0);
         break;
+      case "arena": {
+        if (!sim) break;
+        if (msg.preset === "stairs") await ensureTerrain();
+        const heights = sim.setArena(msg.preset);
+        sim.reset();
+        if (heights) post({ type: "terrainHeights", heights }, [heights.buffer]);
+        frame();
+        break;
+      }
+      case "sling":
+        sim?.setSafetySling(!!msg.enabled);
+        break;
+      case "hardwareFidelity":
+        sim?.setHardwareFidelity(!!msg.enabled);
+        break;
+      case "autonomyGuard":
+        sim?.setAutonomyGuard(!!msg.enabled);
+        break;
+      case "command":
+        sim?.setCommand(msg.vx, msg.vy, msg.wz);
+        break;
+      case "timeScale":
+        timeScale = Math.max(0.1, Math.min(2.0, Number(msg.scale) || 1.0));
+        break;
+      case "evalCorner": {
+        if (!sim) break;
+        const cond = conditionsFromCorner(msg.spec);
+        sim.setConditions(cond);
+        sim.reset();
+        const totalSteps = Math.max(1, Math.round((Number(msg.seconds) || 6.0) / sim.controlDt));
+        let peakTorqueRatio = 0;
+        for (let s = 0; s < totalSteps; s++) {
+          await sim.step();
+          const t = sim.readTelemetry();
+          if (t.peakTorqueRatio > peakTorqueRatio) peakTorqueRatio = t.peakTorqueRatio;
+          if (sim.fellAtStep !== null) break;
+        }
+        post({
+          type: "cornerResult",
+          cornerName: msg.cornerName,
+          held: sim.fellAtStep === null,
+          fellAtSec: sim.fellAtStep !== null ? sim.fellAtStep * sim.controlDt : null,
+          peakTorqueRatio,
+        });
+        break;
+      }
       case "conditions": // an envelope condition from the page's sliders; restarts the episode
         if (!sim) break;
+        if ((msg.conditions?.roughM ?? 0) > 0) await ensureTerrain();
         sim.setConditions(msg.conditions ?? {});
         sim.reset();
         frame();

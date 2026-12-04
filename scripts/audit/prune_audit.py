@@ -39,6 +39,7 @@ CANDIDATE_RULES: list[dict[str, Any]] = [
     {"id": "gcp-tarballs", "glob": "scripts/gcp/runs/*/*.tar.gz", "category": "staged-tarball"},
     {"id": "duplicate-tools-venv", "path": "docs/unite/tools/.venv", "category": "duplicate-venv"},
     {"id": "legacy-task-trainers", "glob": "docs/unite/tasks/*", "category": "legacy-task-trainer"},
+    {"id": "committed-unite-runs", "glob": "docs/unite/runs/*", "category": "obsolete-checkpoints"},
     {"id": "legacy-slap-runs", "path": "docs/unite/tasks/poslapunreal/runs", "category": "obsolete-checkpoints"},
     {
         "id": "legacy-race-final-models",

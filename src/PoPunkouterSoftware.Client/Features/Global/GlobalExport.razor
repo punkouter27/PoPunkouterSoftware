@@ -109,6 +109,13 @@
                                             <span>Run app acceptance test</span>
                                         </label>
                                     }
+                                    @if (Target(key).EndsWith("Unreal", StringComparison.Ordinal))
+                                    {
+                                        <label class="tp-quick">
+                                            <RadzenCheckBox TValue="bool" @bind-Value="_includeUe5Presets" AriaLabel="Include UE5 Lumen Lite, MetaSounds and PCG presets" />
+                                            <span>Bundle UE5 Lumen/MetaSounds/PCG presets</span>
+                                        </label>
+                                    }
                                     <RadzenButton Text="Adopt &amp; Export" Icon="download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
                                                   Click="@(() => ExportAsync(r, brain))" Disabled="@(_busy || Target(key).Length == 0)" IsBusy="@(_busy && _exporting == key)"
                                                   aria-label="@($"Export {brain} to the chosen repo")" />
@@ -162,6 +169,7 @@
     private string? _exporting;
     private bool _adoptCreature = true;
     private bool _runAccept;
+    private bool _includeUe5Presets = true;
     private readonly Dictionary<string, string> _targets = [];
     private readonly Dictionary<string, string> _outputs = [];
 
@@ -208,7 +216,7 @@
         try
         {
             var hasAccept = _data?.Targets.FirstOrDefault(t => t.Repo == repo)?.HasAcceptScript == true;
-            _outputs[key] = (await Api.ExportBrainToRepoAsync(brain, repo, adoptCreature: _adoptCreature, runAccept: _runAccept && hasAccept)).Output;
+            _outputs[key] = (await Api.ExportBrainToRepoAsync(brain, repo, adoptCreature: _adoptCreature, runAccept: _runAccept && hasAccept, includeUe5Presets: _includeUe5Presets)).Output;
         }
         catch (Exception ex)
         {

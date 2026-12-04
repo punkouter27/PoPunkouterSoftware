@@ -161,6 +161,16 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
             foreach (var s in new[] { ModelImportSteps.Convert, ModelImportSteps.Physics, ModelImportSteps.Skin })
                 job.Finish(s, ok: true);
 
+            // 1b. Best-effort GLB optimization (unite_asset_opt.py: compact JSON/BIN + optional gltf-transform Meshopt, R47-safe).
+            var skinGlb = Path.Combine(local.RepoRoot!, "docs", "unite", "creatures", job.ModelId, "skin.glb");
+            var assetOpt = Path.Combine(ToolsDir!, "unite_asset_opt.py");
+            if (File.Exists(skinGlb) && File.Exists(assetOpt))
+            {
+                var (optCode, _) = await RunProcessAsync(job, "python", ["-X", "utf8", assetOpt, skinGlb], ToolsDir!);
+                if (optCode != 0)
+                    job.AddLog($"note: skin.glb optimization skipped (unite_asset_opt.py exited {optCode}).");
+            }
+
             // 2. Targeted UNITE checks for the newly imported model (R4, R47), so it is held to the same bar without re-checking the whole fleet.
             job.Begin(ModelImportSteps.Checks);
             var checkArgs = new List<string> { "run", "--no-project", "--python", "3.12" };

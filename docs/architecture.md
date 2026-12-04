@@ -431,6 +431,17 @@ counts), and readiness suggests a stage from the crawl unless `config/readiness.
   `parity.mjs --corners` plays every corner headless.
 - **Adopting a creature elsewhere** is not a copy (R27): `docs/unite/tools/adopt_creature.py`, run inside the
   app repo, writes its `contracts.lock.json` entry and generated runtime; the gallery shows the command.
+- **Step 5 Inspection Deck & UNITE Plug-in Modules (2026-12-04):** Browser modules under `wwwroot/js/unite/` add
+  arena lighting & procedural IBL/contact AO (`unite-render-fx.js`), opt-in spatial `AudioWorklet` physics sound
+  (`unite-audio.js`, `unite-audio-worklet.js`, strictly off by default), Foxglove MCAP v0 DVR & R43 sim-to-real
+  diffing (`unite-mcap.js`), 60 FPS WebM & keyframe capture (`unite-capture.js`), parallel 10-corner browser
+  evaluation (`unite-eval-pool.js`), and offline zero-cost triage (`unite-local-triage.js`). Matching Python modules
+  under `docs/unite/tools/` add PCG arenas & `<flexcomp>` softbody/cloth (`unite_pcg.py`), Warp adaptive curriculum
+  (`unite_curriculum.py`), Unitree R1 hardware actuator/thermal biomechanics (`unite_r1_hardware.py`), UE5 Lumen
+  Lite/MegaLights/MetaSounds/PCG export presets (`unite_ue_export.py`, bundled by `BrainRepoExporter`), ONNX
+  latency/quantization profiling (`unite_onnx_bench.py`), R47-safe GLB optimization (`unite_asset_opt.py`, wired
+  into `ModelImporter`), MCAP binary diffing (`unite_mcap.py`), and on-demand local portfolio screenshot refresh
+  (`scripts/global/refresh_screenshots.py`).
 
 ### R1 behaviour workshop (`/global/behaviours`, 2026-11-30)
 

@@ -1,0 +1,242 @@
+@namespace PoPunkouterSoftware.Client
+@implements IAsyncDisposable
+@using PoPunkouterSoftware.Shared
+@using System.Globalization
+
+@* Step 5 · View finished behaviour 3D Player: clean default watch view (Play, Restart, Push, Skin/Physics,
+   Environments, opt-in Sim Audio) with an optional "Lab tools" toggle revealing live biomechanics telemetry,
+   arenas/VFX, Safety Guard, Arena Mission BT, Ghost compare, DVR scrubber, MCAP diff, parallel 10-corner bench,
+   offline triage, and AI reward tuning. Code-behind lives in UniteLivePlayer.razor.cs. *@
+<section class="ul-player" aria-label="@($"{Title}: watch in 3D")">
+    @if (_error is not null && _gallery is null)
+    {
+        <ErrorRetryBanner Title="The 3D player could not load" Message="@_error" OnRetry="LoadAsync" />
+    }
+    else if (_gallery is null)
+    {
+        <LoadingSkeleton Variant="cards" TileCount="1" AriaLabel="Loading the 3D player" />
+    }
+    else if (_refused is not null)
+    {
+        <p class="global-note ul-error" role="alert">@_refused</p>
+    }
+    else
+    {
+        <div class="ul-workspace">
+            <div class="ul-stage-col">
+                <div class="ul-stage">
+                    <canvas @ref="_canvas" class="ul-canvas" aria-label="@($"{Title} on {UniteStepper.ModelName(_creatureId)}, simulated live")"></canvas>
+
+                    @if (_ready)
+                    {
+                        <div class="ul-hud-top">
+                            @if (_dragPush || _sling)
+                            {
+                                <span class="ul-hud-pill ul-hud-mode" role="status">
+                                    @(_dragPush && _sling ? "Drag-Push & Safety Sling active"
+                                        : _dragPush ? "Drag on creature to apply impulse"
+                                        : "Safety gantry sling active")
+                                </span>
+                            }
+                            <span class="ul-hud-pill ul-hud-clock global-mono" role="status" aria-live="off">
+                                t = @_time.ToString("0.00", CultureInfo.InvariantCulture) s
+                                @if (_fellAtStep is { } fell && _controlDt > 0)
+                                {
+                                    <SeverityBadge Tone="StatusTone.Warn" Text="@($"fell {fell * _controlDt:0.00}s")" />
+                                }
+                            </span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="ul-overlay" role="status">@(_error ?? _progress)</div>
+                    }
+                </div>
+
+                <div class="global-actions ul-controls" role="toolbar" aria-label="Simulation playback controls">
+                    <FilterChip Disabled="@(!_ready)" On="@_playing" Click="TogglePlay">@(_playing ? "Pause" : "Play")</FilterChip>
+                    <FilterChip Disabled="@(!_ready)" Click="Restart">Restart</FilterChip>
+                    <FilterChip Disabled="@(!_ready || !_playing)" Click="() => Push(0.5)" Title="0.5 m/s sideways, like the trainer's push">Push</FilterChip>
+                    <FilterChip Disabled="@(!_ready || !_playing)" Click="() => Push(1.5)" Title="1.5 m/s, the strongest push in the envelope">Shove</FilterChip>
+                    <FilterChip Disabled="@(_skinLoaded != true)" On="@(_skinLoaded == true && _showSkin)" Click="ToggleSkin"
+                                Title="The model's rigged skinned mesh (skin.glb), moved by the simulated bodies">Skin</FilterChip>
+                    <FilterChip Disabled="@(_skinLoaded != true)" On="@(_skinLoaded != true || _showPhysics)" Click="TogglePhysics"
+                                Title="The MuJoCo geoms the physics collides with; wireframes over the skin">Physics</FilterChip>
+                    <FilterChip Disabled="@(!_ready)" On="@_simAudio" Click="ToggleSimAudio"
+                                Title="Opt-in spatial 3D procedural creature &amp; physics audio (off by default)">Sim Audio</FilterChip>
+                    <FilterChip Disabled="@(!_ready)" On="@_labTools" Click="ToggleLabTools"
+                                Title="Show advanced biomechanics telemetry, arenas, DVR/MCAP, 10-corner bench, and autonomy controls">Lab tools</FilterChip>
+                </div>
+
+                @if (_ready && _labTools)
+                {
+                    <div class="ul-kpi-grid" aria-label="Live biomechanics and inference telemetry">
+                        <div class="ul-kpi" data-tone="@(_peakTorqueRatio >= 0.85 ? "danger" : _peakTorqueRatio >= 0.65 ? "warn" : "good")">
+                            <span class="ul-kpi-label">Peak torque</span>
+                            <span class="ul-kpi-val global-mono">@($"{Math.Round(_peakTorqueRatio * 100)}%")</span>
+                            <span class="ul-kpi-track" aria-hidden="true">
+                                <span class="ul-kpi-fill" style="@ScaleXStyle(Math.Clamp(_peakTorqueRatio, 0, 1))"></span>
+                            </span>
+                        </div>
+                        <div class="ul-kpi" data-tone="@(_jitter >= 0.55 ? "warn" : "good")">
+                            <span class="ul-kpi-label">Joint jitter</span>
+                            <span class="ul-kpi-val global-mono">@_jitter.ToString("0.00", CultureInfo.InvariantCulture)</span>
+                            <span class="ul-kpi-track" aria-hidden="true">
+                                <span class="ul-kpi-fill" style="@ScaleXStyle(Math.Clamp(_jitter, 0, 1))"></span>
+                            </span>
+                        </div>
+                        <div class="ul-kpi" data-tone="info">
+                            <span class="ul-kpi-label">Contacts</span>
+                            <span class="ul-kpi-val global-mono">@_contacts</span>
+                            <span class="ul-kpi-track" aria-hidden="true">
+                                <span class="ul-kpi-fill" style="@ScaleXStyle(Math.Clamp(_contacts / 8.0, 0, 1))"></span>
+                            </span>
+                        </div>
+                        <div class="ul-kpi" data-tone="@(_ortP95Ms > 10 ? "warn" : "good")">
+                            <span class="ul-kpi-label">ORT (@_ortProvider)</span>
+                            <span class="ul-kpi-val global-mono">@_ortP95Ms.ToString("0.0", CultureInfo.InvariantCulture) ms</span>
+                            <span class="ul-kpi-track" aria-hidden="true">
+                                <span class="ul-kpi-fill" style="@ScaleXStyle(Math.Clamp(_ortP95Ms / 20.0, 0, 1))"></span>
+                            </span>
+                        </div>
+                    </div>
+                }
+
+                @if (_skinLoaded == false)
+                {
+                    <p class="global-note ul-skin-note" role="status">Showing the physics geoms: @_skinNote.</p>
+                }
+                else if (_skinLoaded == true && !string.IsNullOrEmpty(_skinNote))
+                {
+                    <p class="global-note ul-skin-note" role="status">Skin: @_skinNote.</p>
+                }
+                @if (_ready && _error is not null)
+                {
+                    <p class="global-note ul-error" role="alert">@_error</p>
+                }
+            </div>
+
+            @if (_ready)
+            {
+                <aside class="ul-inspector" aria-label="Simulation inspector">
+                    @if (_labTools)
+                    {
+                        <div class="ul-tabs" role="tablist" aria-label="Inspector sections" style="@($"--tab-index:{_activeTab}")">
+                            <span class="ul-tab-indicator" aria-hidden="true"></span>
+                            <button type="button" role="tab" class="ul-tab @(_activeTab == 0 ? "is-active" : null)"
+                                    aria-selected="@(_activeTab == 0 ? "true" : "false")" @onclick="() => _activeTab = 0">Environments</button>
+                            <button type="button" role="tab" class="ul-tab @(_activeTab == 1 ? "is-active" : null)"
+                                    aria-selected="@(_activeTab == 1 ? "true" : "false")" @onclick="() => _activeTab = 1">Physics &amp; FX</button>
+                            <button type="button" role="tab" class="ul-tab @(_activeTab == 2 ? "is-active" : null)"
+                                    aria-selected="@(_activeTab == 2 ? "true" : "false")" @onclick="() => _activeTab = 2">DVR &amp; Eval</button>
+                        </div>
+                    }
+
+                    @if (_statusBanner is not null)
+                    {
+                        <div class="ul-banner" data-tone="@_statusTone" role="status" aria-live="polite">
+                            <span>@_statusBanner</span>
+                            <button type="button" class="ul-banner-close" aria-label="Dismiss status message" @onclick="() => _statusBanner = null">×</button>
+                        </div>
+                    }
+
+                    <div class="ul-tab-panel" role="tabpanel">
+                        @if (!_labTools || _activeTab == 0)
+                        {
+                            @if (_gallery.Corners.Count > 0)
+                            {
+                                <UniteConditionsPanel Corners="@_gallery.Corners" Value="@_conditions" ValueChanged="OnConditionsChanged" Disabled="@(!_ready)" />
+                            }
+                        }
+                        else if (_activeTab == 1)
+                        {
+                            <div class="ul-panel-stack">
+                                <div class="ul-field-block">
+                                    <span class="ul-label">Arena, lighting &amp; shaders</span>
+                                    <RadzenDropDown TValue="string" Data="@ArenaOptions" TextProperty="Text" ValueProperty="Value"
+                                                    Value="@_arena" Change="@OnArenaChanged" class="global-select ul-full"
+                                                    AriaLabel="Select 3D arena and lighting preset" />
+                                </div>
+                                <div class="ul-chip-grid">
+                                    <FilterChip On="@_showBio" Click="ToggleBiomechanics" Title="Ground Reaction Force arrows, CoM/ZMP floor projection, and torque stress heatmap">GRF / CoM</FilterChip>
+                                    <FilterChip On="@_sling" Click="ToggleSling" Title="Virtual overhead gantry safety sling preventing hard floor slams">Safety Sling</FilterChip>
+                                    <FilterChip On="@_dragPush" Click="ToggleDragPush" Title="Click and drag on the 3D canvas to apply a directional perturbation impulse">Drag-Push</FilterChip>
+                                    <FilterChip On="@_r1Hardware" Click="ToggleR1Hardware" Title="Model Unitree R1 gearbox backlash and high-speed BEMF torque roll-off">R1 Hardware</FilterChip>
+                                    <FilterChip On="@_autonomyGuard" Click="ToggleAutonomyGuard" Title="Enable slew-rate safety filter, 16 ms async deadline watchdog, and 3-tier stale-action fallback">Safety Guard</FilterChip>
+                                    <FilterChip On="@_missionActive" Click="ToggleMission" Title="Run repeatable 4-stage Arena Mission BT (Stand → Walk → Brace Push → Return)">
+                                        @(_missionActive ? "Stop Mission" : "Arena Mission")
+                                    </FilterChip>
+                                    <FilterChip On="@_ghostOn" Disabled="@(_recordedFrames == 0 && !_ghostSaved)" Click="ToggleGhost"
+                                                Title="Capture the current rollout as a holographic cyan ghost baseline (PRD D5)">
+                                        @(_ghostSaved ? (_ghostOn ? "Ghost: On" : "Ghost: Off") : "Save Ghost")
+                                    </FilterChip>
+                                </div>
+                                <p class="global-note global-mono">
+                                    FSM: @_fsmState · Margin: @(_marginMm) mm · Fall risk: @($"{Math.Round(_fallRisk * 100)}%") · Late: @_deadlineMissPct.ToString("0.0", CultureInfo.InvariantCulture)%
+                                </p>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="ul-panel-stack">
+                                <div class="ul-speed-row">
+                                    <span class="ul-label">Playback speed</span>
+                                    <div class="ul-speed-group" role="group" aria-label="Playback speed">
+                                        <FilterChip On="@(_timeScale == 0.25)" Click="() => SetTimeScale(0.25)">0.25×</FilterChip>
+                                        <FilterChip On="@(_timeScale == 0.5)" Click="() => SetTimeScale(0.5)">0.5×</FilterChip>
+                                        <FilterChip On="@(_timeScale == 1.0)" Click="() => SetTimeScale(1.0)">1×</FilterChip>
+                                    </div>
+                                </div>
+
+                                @if (_recordedFrames > 1)
+                                {
+                                    <div class="ul-scrubber-box">
+                                        <div class="ul-scrubber-head">
+                                            <span class="ul-label">DVR timeline (@_recordedFrames frames)</span>
+                                            <span class="global-mono ul-label">@_time.ToString("0.00", CultureInfo.InvariantCulture) s</span>
+                                        </div>
+                                        <div class="ul-scrubber-track">
+                                            <RadzenSlider TValue="int" Min="0m" Max="@((decimal)Math.Max(1, _recordedFrames - 1))" Step="1"
+                                                          Value="@_scrubFrame" Change="@OnScrubChanged" class="ul-full"
+                                                          aria-label="Scrub recorded simulation timeline" />
+                                            @if (FallTickPercent is { } pct)
+                                            {
+                                                <span class="ul-fall-tick" style="@($"left:{pct.ToString("0.#", CultureInfo.InvariantCulture)}%")"
+                                                      title="Recorded fall moment" aria-hidden="true"></span>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+
+                                <div class="ul-chip-grid">
+                                    <FilterChip Disabled="@(_evalBusy || _gallery.Corners.Count == 0)" Click="RunAllCornersAsync"
+                                                Title="Evaluate all 10 real-Earth envelope corners concurrently across Web Workers">
+                                        @(_evalBusy ? $"Eval ({_evalDone}/{_evalTotal})…" : "Run 10 corners")
+                                    </FilterChip>
+                                    <FilterChip Click="RunLocalTriageAsync" Title="Run offline zero-cost biomechanics and log triage">Offline Triage</FilterChip>
+                                    <FilterChip Disabled="@(_recordedFrames == 0)" Click="DownloadMcap" Title="Download Foxglove MCAP v0 flight recording">Save .mcap</FilterChip>
+                                    <FilterChip On="@_recording" Click="ToggleRecording" Title="Record 60 FPS WebM video clip from the 3D canvas">
+                                        @(_recording ? "Stop WebM" : "Record WebM")
+                                    </FilterChip>
+                                </div>
+
+                                @if (_canTuneReward)
+                                {
+                                    <FilterChip Disabled="@_tuneBusy" Click="TuneRewardWithAiAsync"
+                                                Title="Capture 3D keyframe + live telemetry and ask Azure AI Foundry to tune the reward plug-in">
+                                        @(_tuneBusy ? "Tuning reward…" : "Diagnose & Tune Reward (AI)")
+                                    </FilterChip>
+                                }
+
+                                <label class="ul-mcap-upload">
+                                    <span class="ul-label">Compare R1 .mcap (R43 &lt; 5°)</span>
+                                    <InputFile OnChange="OnRealMcapSelected" accept=".mcap" aria-label="Upload physical Unitree R1 MCAP log for sim-to-real diff" />
+                                </label>
+                            </div>
+                        }
+                    </div>
+                </aside>
+            }
+        </div>
+    }
+</section>

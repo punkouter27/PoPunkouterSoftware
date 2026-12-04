@@ -1,0 +1,563 @@
+// UNITE Real-Time Shaders & Bounded VFX (Items #11-#16):
+//   #11 Physically plausible glass/refraction (Schlick Fresnel IOR=1.52 + 3-tap dispersion, half-res scene RT)
+//   #12 Interactive fluid wet-floor & slippery-corner wave advection (128x128 ping-pong RT stamped by foot contacts)
+//   #13 Instanced soft-particle foot-impact dust & slip-spray (single InstancedMesh, cap 128 particles)
+//   #14 Analytical volumetric arena spotlight cones + billowed thermal actuator smoke wisps (0 raymarch passes, cap 48)
+//   #15 Analytical anti-aliased fwidth() arena floor shader with live CoM/ZMP stability glow & impact pulse
+//   #16 Holographic Fresnel rim-lit ghost silhouette shader (PRD D5)
+//
+// Strict budgets: <= 2 offscreen passes total (1 half-res scene copy + 1 128x128 fluid step, only when active),
+// <= 38 fragment ALU ops per shader, zero dynamic branching loops, DPR clamped <= 2.
+
+import * as THREE from "../../lib/unite/three/three.module.min.js";
+
+/** #16: Crisp Fresnel rim-lit holographic ghost shader (zero texture taps, <= 18 ALU ops). */
+export function createHologramGhostMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uColor: { value: new THREE.Color(0x38bdf8) },
+      uOpacity: { value: 0.58 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormalV = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      void main() {
+        float ndv = clamp(abs(dot(normalize(vNormalV), normalize(vViewDir))), 0.0, 1.0);
+        float rim = pow(1.0 - ndv, 2.25);
+        float alpha = (0.06 + rim * 0.94) * uOpacity;
+        gl_FragColor = vec4(uColor * (0.65 + rim * 0.9), alpha);
+      }
+    `,
+  });
+}
+
+/** #15 + #12 (surface): Analytical fwidth() anti-aliased floor with arena patterns, wet-film Fresnel & ripples. */
+export function createAnalyticalFloorMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColorA: { value: new THREE.Color(0x2a2e35) },
+      uColorB: { value: new THREE.Color(0x3a3f48) },
+      uLineColor: { value: new THREE.Color(0x636b7a) },
+      uArenaMode: { value: 0 }, // 0=lab, 1=court, 2=track, 3=soft_mat
+      uWetness: { value: 0.0 },
+      uTime: { value: 0.0 },
+      uComPos: { value: new THREE.Vector2(0, 0) },
+      uBioOn: { value: 0.0 },
+      uPulseCenter: { value: new THREE.Vector2(0, 0) },
+      uPulseAge: { value: 10.0 },
+      uFluidTex: { value: null },
+      uFluidCenter: { value: new THREE.Vector2(0, 0) },
+      uFluidSpan: { value: 6.0 },
+      uSunDir: { value: new THREE.Vector3(0.42, -0.30, 0.85).normalize() },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorld;
+      varying vec3 vViewPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        vec4 mv = viewMatrix * wp;
+        vViewPos = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColorA;
+      uniform vec3 uColorB;
+      uniform vec3 uLineColor;
+      uniform int uArenaMode;
+      uniform float uWetness;
+      uniform float uTime;
+      uniform vec2 uComPos;
+      uniform float uBioOn;
+      uniform vec2 uPulseCenter;
+      uniform float uPulseAge;
+      uniform sampler2D uFluidTex;
+      uniform vec2 uFluidCenter;
+      uniform float uFluidSpan;
+      uniform vec3 uSunDir;
+      varying vec3 vWorld;
+      varying vec3 vViewPos;
+
+      void main() {
+        vec2 p = vWorld.xy;
+        vec2 fw = max(fwidth(p), vec2(0.0005));
+
+        // Anti-aliased 1 m metric tile check
+        vec2 grid = abs(fract(p - 0.5) - 0.5) / fw;
+        float line = 1.0 - min(min(grid.x, grid.y), 1.0);
+        vec2 tile = floor(p);
+        float chk = mod(tile.x + tile.y, 2.0);
+        vec3 base = mix(uColorA, uColorB, chk);
+
+        // Arena-specific architectural markings (pure analytical, 0 texture taps)
+        if (uArenaMode == 1) {
+          float plank = 0.5 + 0.5 * sin(p.y * 18.0 + sin(p.x * 2.0) * 0.4);
+          base = mix(uColorA, uColorB, plank * 0.45);
+          float keyBox = step(abs(p.x), 2.4) * step(abs(p.y), 3.2);
+          float border = abs(max(abs(p.x) - 2.4, abs(p.y) - 3.2));
+          float paint = 1.0 - smoothstep(0.0, max(0.04, fw.x * 2.0), border);
+          base = mix(base, uLineColor, paint * 0.65 + keyBox * 0.04);
+        } else if (uArenaMode == 2) {
+          float lane = abs(fract(p.y * 0.85) - 0.5);
+          float stripe = 1.0 - smoothstep(0.0, max(0.03, fw.y * 2.0), lane);
+          base = mix(base, uLineColor, stripe * 0.55);
+        } else if (uArenaMode == 3) {
+          base = mix(base, uLineColor, line * 0.14);
+        } else {
+          base = mix(base, uLineColor, line * 0.22);
+        }
+
+        // #12 Wet-floor fluid advection ripples & Schlick Fresnel specular sheen
+        vec3 N = vec3(0.0, 0.0, 1.0);
+        if (uWetness > 0.02) {
+          vec2 fuv = (p - uFluidCenter) / uFluidSpan + 0.5;
+          if (all(greaterThan(fuv, vec2(0.01))) && all(lessThan(fuv, vec2(0.99)))) {
+            float texel = 1.0 / 128.0;
+            float hL = texture2D(uFluidTex, fuv - vec2(texel, 0.0)).r;
+            float hR = texture2D(uFluidTex, fuv + vec2(texel, 0.0)).r;
+            float hD = texture2D(uFluidTex, fuv - vec2(0.0, texel)).r;
+            float hU = texture2D(uFluidTex, fuv + vec2(0.0, texel)).r;
+            N = normalize(vec3((hL - hR) * 2.6, (hD - hU) * 2.6, 1.0));
+          }
+          vec3 V = normalize(cameraPosition - vWorld);
+          float fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);
+          vec3 H = normalize(uSunDir + V);
+          float spec = pow(max(dot(N, H), 0.0), 64.0);
+          vec3 skyRefl = vec3(0.46, 0.64, 0.88);
+          base = mix(base * 0.78, skyRefl, fres * 0.55 * uWetness) + vec3(0.85, 0.93, 1.0) * spec * 0.55 * uWetness;
+        }
+
+        // Live CoM stability halo when GRF/CoM diagnostics are enabled
+        if (uBioOn > 0.5) {
+          float dCom = length(p - uComPos);
+          float ring = smoothstep(0.28, 0.24, dCom) * smoothstep(0.18, 0.23, dCom);
+          base += vec3(0.14, 0.58, 0.92) * ring * 0.55;
+        }
+
+        // Push / impact expanding floor pulse ring
+        if (uPulseAge < 1.2) {
+          float rad = 0.2 + uPulseAge * 2.4;
+          float dP = abs(length(p - uPulseCenter) - rad);
+          float band = (1.0 - smoothstep(0.0, 0.14, dP)) * (1.0 - uPulseAge / 1.2);
+          base += vec3(0.95, 0.35, 0.45) * band * 0.65;
+        }
+
+        // Soft distance horizon fade matching scene fog
+        float dist = length(vViewPos);
+        float fogF = smoothstep(14.0, 44.0, dist);
+        base = mix(base, uColorA * 0.58, fogF * 0.85);
+        gl_FragColor = vec4(base, 1.0);
+      }
+    `,
+  });
+}
+
+/** #12: 128x128 GPU ping-pong wave/advection heightfield stamped by live MuJoCo foot contacts. */
+export class FluidFloorSystem {
+  constructor() {
+    const opts = {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+      type: THREE.HalfFloatType,
+      depthBuffer: false,
+      stencilBuffer: false,
+    };
+    this.rtA = new THREE.WebGLRenderTarget(128, 128, opts);
+    this.rtB = new THREE.WebGLRenderTarget(128, 128, opts);
+    this.scene = new THREE.Scene();
+    this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.span = 6.0;
+    this.center = new THREE.Vector2();
+    this.active = false;
+
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uPrev: { value: this.rtA.texture },
+        uStamps: { value: [new THREE.Vector4(99, 99, 0, 0), new THREE.Vector4(99, 99, 0, 0), new THREE.Vector4(99, 99, 0, 0), new THREE.Vector4(99, 99, 0, 0)] },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uPrev;
+        uniform vec4 uStamps[4];
+        varying vec2 vUv;
+        void main() {
+          float t = 1.0 / 128.0;
+          vec2 cur = texture2D(uPrev, vUv).rg;
+          float h = cur.r;
+          float v = cur.g;
+          float lap = (
+            texture2D(uPrev, vUv + vec2(t, 0.0)).r +
+            texture2D(uPrev, vUv - vec2(t, 0.0)).r +
+            texture2D(uPrev, vUv + vec2(0.0, t)).r +
+            texture2D(uPrev, vUv - vec2(0.0, t)).r
+          ) * 0.25 - h;
+          v = (v + lap * 0.42) * 0.965;
+          h = (h + v) * 0.992;
+          for (int i = 0; i < 4; i++) {
+            vec4 s = uStamps[i];
+            if (s.z > 0.001) {
+              float d = length(vUv - s.xy);
+              h += exp(-d * d * 420.0) * s.z;
+            }
+          }
+          gl_FragColor = vec4(clamp(h, -1.0, 1.0), clamp(v, -1.0, 1.0), 0.0, 1.0);
+        }
+      `,
+    });
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat);
+    this.scene.add(this.quad);
+  }
+
+  get texture() { return this.rtA.texture; }
+
+  step(renderer, followPos, contacts) {
+    if (!this.active) return;
+    this.center.set(followPos.x, followPos.y);
+    const stamps = this.mat.uniforms.uStamps.value;
+    for (let i = 0; i < 4; i++) {
+      const c = contacts?.[i];
+      if (c && (c.fn > 40 || c.slip > 0.08)) {
+        const u = (c.px - this.center.x) / this.span + 0.5;
+        const v = (c.py - this.center.y) / this.span + 0.5;
+        stamps[i].set(u, v, Math.min(0.45, (c.fn / 900) * 0.25 + (c.slip || 0) * 0.35), 0);
+      } else {
+        stamps[i].set(99, 99, 0, 0);
+      }
+    }
+    this.mat.uniforms.uPrev.value = this.rtA.texture;
+    const prevTarget = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.rtB);
+    renderer.render(this.scene, this.cam);
+    renderer.setRenderTarget(prevTarget);
+    const tmp = this.rtA;
+    this.rtA = this.rtB;
+    this.rtB = tmp;
+  }
+
+  dispose() {
+    this.rtA.dispose();
+    this.rtB.dispose();
+    this.quad.geometry.dispose();
+    this.mat.dispose();
+  }
+}
+
+/** #11: Physically plausible glass/refraction barrier & backboard props (Schlick Fresnel + chromatic dispersion). */
+export class GlassRefractionProps {
+  constructor(world) {
+    this.world = world;
+    this.group = new THREE.Group();
+    this.group.visible = false;
+    world.add(this.group);
+
+    this.sceneRt = new THREE.WebGLRenderTarget(320, 180, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+    });
+
+    this.mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uSceneTex: { value: this.sceneRt.texture },
+        uTint: { value: new THREE.Color(0xc8e8ff) },
+        uResolution: { value: new THREE.Vector2(640, 360) },
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vNormalV;
+        varying vec3 vViewDir;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vNormalV = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uSceneTex;
+        uniform vec3 uTint;
+        uniform vec2 uResolution;
+        varying vec3 vNormalV;
+        varying vec3 vViewDir;
+        varying vec2 vUv;
+        void main() {
+          vec3 N = normalize(vNormalV);
+          vec3 V = normalize(vViewDir);
+          float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+          float fres = 0.042 + 0.958 * pow(1.0 - ndv, 5.0);
+          vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
+          vec2 refr = N.xy * 0.022;
+          float r = texture2D(uSceneTex, clamp(screenUv + refr * 0.92, 0.01, 0.99)).r;
+          float g = texture2D(uSceneTex, clamp(screenUv + refr, 0.01, 0.99)).g;
+          float b = texture2D(uSceneTex, clamp(screenUv + refr * 1.08, 0.01, 0.99)).b;
+          vec3 refrCol = vec3(r, g, b) * mix(vec3(1.0), uTint, 0.22);
+          float edgeFrame = step(0.955, max(abs(vUv.x - 0.5) * 2.0, abs(vUv.y - 0.5) * 2.0));
+          vec3 col = mix(refrCol, vec3(0.88, 0.94, 1.0), clamp(fres * 0.85 + edgeFrame * 0.55, 0.0, 1.0));
+          gl_FragColor = vec4(col, clamp(0.28 + fres * 0.65 + edgeFrame * 0.45, 0.0, 0.94));
+        }
+      `,
+    });
+
+    // Court glass backboard / lab dielectric observation glass panel (positioned behind the arena origin)
+    this.panel = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 1.35), this.mat);
+    this.panel.position.set(0, 3.6, 1.65);
+    this.group.add(this.panel);
+  }
+
+  setArena(presetId, followPos) {
+    const show = presetId === "court" || presetId === "night_glare";
+    this.group.visible = show;
+    if (show && followPos) {
+      this.panel.position.set(followPos.x, followPos.y + 3.6, presetId === "court" ? 2.15 : 1.1);
+    }
+  }
+
+  /** Capture a single half-res opaque scene pass for true glass refraction (skipped when hidden). */
+  captureAndPrepare(renderer, scene, camera, width, height) {
+    if (!this.group.visible) return;
+    const hw = Math.max(160, Math.floor(width * 0.5));
+    const hh = Math.max(90, Math.floor(height * 0.5));
+    if (this.sceneRt.width !== hw || this.sceneRt.height !== hh) {
+      this.sceneRt.setSize(hw, hh);
+    }
+    const dpr = renderer.getPixelRatio();
+    this.mat.uniforms.uResolution.value.set(width * dpr, height * dpr);
+    this.group.visible = false;
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.sceneRt);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(prev);
+    this.group.visible = true;
+  }
+
+  dispose() {
+    this.sceneRt.dispose();
+    this.panel.geometry.dispose();
+    this.mat.dispose();
+    this.world.remove(this.group);
+  }
+}
+
+/** #13 + #14: Instanced foot-impact dust/spray particles (cap 128) + volumetric light cones & thermal smoke (cap 48). */
+export class ParticleAndVolumetricFx {
+  constructor(world) {
+    this.world = world;
+    this.maxParticles = 128;
+    this.particles = Array.from({ length: this.maxParticles }, () => ({
+      alive: false, age: 0, life: 1,
+      x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, size: 0.1,
+    }));
+    this.cursor = 0;
+
+    // Soft radial puff shader (0 texture taps, <= 16 ALU ops)
+    this.pMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: { uColor: { value: new THREE.Color(0xc8beb0) } },
+      vertexShader: /* glsl */ `
+        attribute float aAlpha;
+        varying vec2 vUv;
+        varying float vAlpha;
+        void main() {
+          vUv = uv;
+          vAlpha = aAlpha;
+          vec4 mv = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          float scale = length(vec3(instanceMatrix[0][0], instanceMatrix[0][1], instanceMatrix[0][2]));
+          mv.xy += position.xy * scale;
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor;
+        varying vec2 vUv;
+        varying float vAlpha;
+        void main() {
+          float r = length(vUv - 0.5) * 2.0;
+          float soft = exp(-r * r * 3.2) * (1.0 - smoothstep(0.75, 1.0, r));
+          gl_FragColor = vec4(uColor, soft * vAlpha);
+        }
+      `,
+    });
+
+    const pGeo = new THREE.PlaneGeometry(1, 1);
+    this.alphas = new Float32Array(this.maxParticles);
+    pGeo.setAttribute("aAlpha", new THREE.InstancedBufferAttribute(this.alphas, 1));
+    this.mesh = new THREE.InstancedMesh(pGeo, this.pMat, this.maxParticles);
+    this.mesh.frustumCulled = false;
+    world.add(this.mesh);
+
+    // #14 Analytical volumetric spotlight cones (zero raymarch passes)
+    this.coneGroup = new THREE.Group();
+    this.coneGroup.visible = false;
+    world.add(this.coneGroup);
+    this.coneMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: { uColor: { value: new THREE.Color(0x9ec5ff) }, uOpacity: { value: 0.14 } },
+      vertexShader: /* glsl */ `
+        varying vec3 vNormalV;
+        varying vec3 vViewDir;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vNormalV = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        varying vec3 vNormalV;
+        varying vec3 vViewDir;
+        varying vec2 vUv;
+        void main() {
+          float edge = pow(clamp(abs(dot(normalize(vNormalV), normalize(vViewDir))), 0.0, 1.0), 1.6);
+          float vertical = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.15, vUv.y);
+          gl_FragColor = vec4(uColor, edge * vertical * uOpacity);
+        }
+      `,
+    });
+    const coneGeo = new THREE.ConeGeometry(2.2, 5.5, 24, 1, true);
+    coneGeo.rotateX(Math.PI / 2); // align cone axis along MuJoCo Z
+    this.cones = [[-3.8, -3.0, 3.2], [3.8, -3.0, 3.2]].map(([x, y, z]) => {
+      const m = new THREE.Mesh(coneGeo, this.coneMat);
+      m.position.set(x, y, z);
+      this.coneGroup.add(m);
+      return { mesh: m, base: [x, y, z] };
+    });
+
+    this.tmpMat = new THREE.Matrix4();
+    this.tmpPos = new THREE.Vector3();
+    this.tmpScale = new THREE.Vector3();
+    this.tmpQuat = new THREE.Quaternion();
+    this.reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  setArena(presetId, followPos) {
+    const showCones = !this.reducedMotion && (presetId === "court" || presetId === "night_glare");
+    this.coneGroup.visible = showCones;
+    this.coneMat.uniforms.uColor.value.setHex(presetId === "night_glare" ? 0x60a5fa : 0xffeacc);
+    this.coneMat.uniforms.uOpacity.value = presetId === "night_glare" ? 0.18 : 0.10;
+    this.pMat.uniforms.uColor.value.setHex(presetId === "soft_mat" ? 0x93c5fd : 0xc8beb0);
+    if (followPos) this.updateFollow(followPos);
+  }
+
+  updateFollow(followPos) {
+    for (const c of this.cones) {
+      c.mesh.position.set(followPos.x + c.base[0], followPos.y + c.base[1], c.base[2]);
+    }
+  }
+
+  spawn(x, y, z, vx, vy, vz, size, life) {
+    if (this.reducedMotion) return;
+    const p = this.particles[this.cursor];
+    this.cursor = (this.cursor + 1) % this.maxParticles;
+    p.alive = true;
+    p.age = 0;
+    p.life = life;
+    p.x = x; p.y = y; p.z = z;
+    p.vx = vx; p.vy = vy; p.vz = vz;
+    p.size = size;
+  }
+
+  emitFromTelemetry(telemetry, rootPos, wetness) {
+    if (this.reducedMotion || !telemetry) return;
+    this.pMat.uniforms.uColor.value.setHex(wetness > 0.2 ? 0xdbeafe : 0xc8beb0);
+    // #13 Foot-impact dust / wet slip spray
+    for (const c of telemetry.contacts ?? []) {
+      if (c.fn > 150 || c.slip > 0.18) {
+        this.spawn(
+          c.px + (Math.random() - 0.5) * 0.08,
+          c.py + (Math.random() - 0.5) * 0.08,
+          c.pz + 0.04,
+          (Math.random() - 0.5) * 0.45,
+          (Math.random() - 0.5) * 0.45,
+          0.35 + Math.random() * 0.45,
+          0.16 + Math.min(0.24, c.fn / 1400),
+          0.45 + Math.random() * 0.3,
+        );
+      }
+    }
+    // #14 Thermal actuator steam/smoke wisps when peakTorqueRatio > 0.80
+    if ((telemetry.peakTorqueRatio ?? 0) > 0.80 && rootPos) {
+      this.spawn(
+        rootPos.x + (Math.random() - 0.5) * 0.22,
+        rootPos.y + (Math.random() - 0.5) * 0.22,
+        rootPos.z + 0.1,
+        (Math.random() - 0.5) * 0.18,
+        (Math.random() - 0.5) * 0.18,
+        0.75 + Math.random() * 0.35,
+        0.24,
+        0.95,
+      );
+    }
+  }
+
+  step(dt) {
+    const stepDt = Math.min(0.05, Math.max(0.001, dt));
+    for (let i = 0; i < this.maxParticles; i++) {
+      const p = this.particles[i];
+      if (!p.alive) {
+        this.alphas[i] = 0;
+        this.tmpScale.set(0, 0, 0);
+        this.tmpMat.compose(this.tmpPos.set(0, 0, -100), this.tmpQuat, this.tmpScale);
+        this.mesh.setMatrixAt(i, this.tmpMat);
+        continue;
+      }
+      p.age += stepDt;
+      if (p.age >= p.life) {
+        p.alive = false;
+        this.alphas[i] = 0;
+        continue;
+      }
+      p.x += p.vx * stepDt;
+      p.y += p.vy * stepDt;
+      p.z += p.vz * stepDt;
+      p.vx *= 0.94;
+      p.vy *= 0.94;
+      const frac = p.age / p.life;
+      const s = p.size * (1.0 + frac * 1.45);
+      this.alphas[i] = (1.0 - frac) * 0.42;
+      this.tmpMat.compose(this.tmpPos.set(p.x, p.y, p.z), this.tmpQuat, this.tmpScale.set(s, s, s));
+      this.mesh.setMatrixAt(i, this.tmpMat);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.geometry.attributes.aAlpha.needsUpdate = true;
+  }
+
+  dispose() {
+    this.mesh.geometry.dispose();
+    this.pMat.dispose();
+    this.coneMat.dispose();
+    this.world.remove(this.mesh, this.coneGroup);
+  }
+}

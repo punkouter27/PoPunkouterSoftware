@@ -52,9 +52,9 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         return [.. data.LoadBrains().Brains.Select(b => new BrainStoreIndex.Entry(b.Name, b.Status, b.PolicySha256, b.App, b.Creature))];
     }
 
-    /// <summary>Runs Adopt (if needed) + <c>brains.py fetch</c> + registry upsert + optional acceptance test.</summary>
+    /// <summary>Runs Adopt (if needed) + <c>brains.py fetch</c> + UE5 preset bundle + registry upsert + optional acceptance test.</summary>
     public async Task<TrainActionResponse> ExportAsync(BrainStoreIndex.Entry brain, BrainExportTargets.Target target,
-        bool adoptCreature = true, bool runAccept = false, CancellationToken ct = default)
+        bool adoptCreature = true, bool runAccept = false, bool includeUe5Presets = true, CancellationToken ct = default)
     {
         if (!IsAvailable || local.RepoRoot is not { } root || WorkspaceRoot is not { } workspace)
             return Fail(NotOnPc);
@@ -121,6 +121,18 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
 
         var brainDir = Path.Combine(folder, brain.Name);
         log.AppendLine(inv, $"Copied into {where} (hash and sidecar checked). {ListInIndex(brain, target, workspace, brainDir, targets)}");
+
+        // 2b. Optional UE5 Lumen Lite / MegaLights, MetaSounds Grain Player, and PCG arena presets for Unreal targets.
+        if (includeUe5Presets && target.Repo.EndsWith("Unreal", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(brain.Creature))
+        {
+            var arena = target.Repo.Contains("Race", StringComparison.OrdinalIgnoreCase) ? "track" : "court";
+            string[] ueArgs = ["unite_ue_export.py", "--creature", brain.Creature, "--out", brainDir, "--arena", arena];
+            var (ueOk, ueOut) = await UniteToolRunner.RunAsync(tools, UvPython, ueArgs, logger, ct);
+            log.AppendLine();
+            log.AppendLine(inv, $"[UE5 Presets: Lumen Lite / MegaLights / MetaSounds / PCG ({arena})] {(ueOk ? "OK" : "SKIPPED")}");
+            if (!string.IsNullOrWhiteSpace(ueOut))
+                log.AppendLine(ueOut.Trim());
+        }
 
         // 3. Optional in-app acceptance check (e.g. Scripts/accept_brain.ps1).
         if (runAccept && BrainExportTargets.ResolveAcceptScript(workspace, target.Repo, targets) is { } acceptScript && File.Exists(acceptScript))

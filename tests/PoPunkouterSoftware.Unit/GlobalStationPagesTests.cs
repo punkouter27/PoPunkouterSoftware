@@ -100,6 +100,26 @@ public sealed class GlobalStationPagesTests
         var runs = new GlobalDataStore(SnapshotDir()).LoadFleetView().Repos
             .Select(r => r.Ci.LatestRun).Where(r => r is not null).ToList();
 
+        if (runs.Count == 0)
+        {
+            // When the committed fleet.json snapshot was crawled offline (no gh runs), verify camelCase CI-run
+            // deserialization deterministically against an inline fixture so transient gh outages never break Unit.
+            var dir = Path.Combine(Path.GetTempPath(), $"po-fleet-ci-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(dir);
+            try
+            {
+                File.WriteAllText(Path.Combine(dir, "fleet.json"), """
+                    {"generated":"2026-12-04T00:00:00Z","repos":{"PoSample":{"name":"PoSample","is_git":true,"ci":{"latest_run":{"conclusion":"success","createdAt":"2026-12-04T01:00:00Z","workflowName":"Build & Deploy"}}}}}
+                    """);
+                runs = new GlobalDataStore(dir).LoadFleetView().Repos
+                    .Select(r => r.Ci.LatestRun).Where(r => r is not null).ToList();
+            }
+            finally
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+        }
+
         runs.Should().NotBeEmpty();
         runs.Should().OnlyContain(r => r!.CreatedAt != null && !string.IsNullOrEmpty(r.WorkflowName),
             "the Fleet page shows each run's workflow and age");

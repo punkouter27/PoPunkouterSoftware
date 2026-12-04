@@ -157,7 +157,9 @@ internal static class GlobalBehaviourEndpoints
 
                 var (_, existingSkill) = await store.GetSkillAsync(record.Skill, ct);
                 var bodyType = BodyType(record.Creature, data, env);
-                var (generated, message) = await generator.GenerateAsync(record, existingSkill, bodyType, request?.Feedback, ct);
+                var (generated, message) = await generator.GenerateAsync(
+                    record, existingSkill, bodyType, request?.Feedback,
+                    request?.TelemetrySummary, request?.KeyframeDataUrl, ct);
                 if (generated is null)
                 {
                     return Results.Ok(new GenerateSkillResponse
@@ -652,7 +654,7 @@ internal static class GlobalBehaviourEndpoints
                     return Results.Problem(BrainRepoExporter.NotOnPc, statusCode: StatusCodes.Status409Conflict);
 
                 var brain = BrainStoreIndex.Find(index, name)!;
-                return Results.Ok(await exporter.ExportAsync(brain, target, request.AdoptCreature, request.RunAccept, ct));
+                return Results.Ok(await exporter.ExportAsync(brain, target, request.AdoptCreature, request.RunAccept, request.IncludeUe5Presets, ct));
             })
             .WithTags("Global")
             .WithName("ExportGlobalBrainToRepo")
