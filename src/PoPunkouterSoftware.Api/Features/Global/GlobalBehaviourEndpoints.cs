@@ -19,7 +19,8 @@ internal static class GlobalBehaviourEndpoints
     {
         var behaviours = app.MapGroup("/api/global/behaviours").WithTags("Global").RequireAuthorization();
 
-        behaviours.MapGet("/", async (GlobalDataStore data, UniteBehaviourStore store, TimeProvider clock, CancellationToken ct) =>
+        behaviours.MapGet("/", async (GlobalDataStore data, UniteBehaviourStore store, BehaviourSkillGenerator generator,
+                TimeProvider clock, CancellationToken ct) =>
             {
                 var crawl = data.LoadBrains();
                 var records = await store.ListAsync(ct);
@@ -32,11 +33,14 @@ internal static class GlobalBehaviourEndpoints
                 }
 
                 records ??= UniteBehaviourCatalog.Seed(crawl.Skills, clock.GetUtcNow());
+                var dynamicSkills = await LoadDynamicSkillsAsync(store, ct);
                 return Results.Ok(new UniteBehaviourListDto
                 {
-                    Behaviours = UniteBehaviourCatalog.Project(records, crawl.Skills),
+                    Behaviours = UniteBehaviourCatalog.Project(records, crawl.Skills, dynamicSkills),
                     Saved = saved,
                     Crawled = crawl.Generated,
+                    Skills = [.. BehaviourSkills.All(dynamicSkills)],
+                    CanGenerateSkills = generator.IsAvailable,
                 });
             })
             .WithName("GetGlobalBehaviours");
@@ -59,13 +63,14 @@ internal static class GlobalBehaviourEndpoints
                     });
                 }
 
-                if (SkillMismatch(request.Skill, BodyType(creature, data, env)) is { } mismatch)
+                var dynamicSkills = await LoadDynamicSkillsAsync(store, ct);
+                if (SkillMismatch(request.Skill, BodyType(creature, data, env), dynamicSkills) is { } mismatch)
                     return mismatch;
 
                 var record = UniteBehaviourCatalog.Create(request, clock.GetUtcNow());
                 return await store.AddAsync(record, ct) switch
                 {
-                    UniteBehaviourWrite.Ok => Results.Created($"/api/global/behaviours/{record.Id}", Project(record, data)),
+                    UniteBehaviourWrite.Ok => Results.Created($"/api/global/behaviours/{record.Id}", Project(record, data, dynamicSkills)),
                     UniteBehaviourWrite.Conflict => Results.Problem($"A behaviour with the id '{record.Id}' already exists.", statusCode: StatusCodes.Status409Conflict),
                     _ => Unavailable(),
                 };
@@ -89,7 +94,8 @@ internal static class GlobalBehaviourEndpoints
                 if (current is null)
                     return Unavailable();
 
-                if (request.Skill != current.Skill && SkillMismatch(request.Skill, BodyType(current.Creature, data, env)) is { } mismatch)
+                var dynamicSkills = await LoadDynamicSkillsAsync(store, ct);
+                if (request.Skill != current.Skill && SkillMismatch(request.Skill, BodyType(current.Creature, data, env), dynamicSkills) is { } mismatch)
                     return mismatch;
 
                 var (edited, problem) = UniteBehaviourCatalog.Edit(current, request, clock.GetUtcNow());
@@ -98,7 +104,7 @@ internal static class GlobalBehaviourEndpoints
 
                 return await store.ReplaceAsync(edited, etag, ct) switch
                 {
-                    UniteBehaviourWrite.Ok => Results.Ok(Project(edited, data)),
+                    UniteBehaviourWrite.Ok => Results.Ok(Project(edited, data, dynamicSkills)),
                     UniteBehaviourWrite.Conflict => Results.Problem($"{current.Title} changed while you were editing it. Reload and try again.", statusCode: StatusCodes.Status409Conflict),
                     UniteBehaviourWrite.Missing => Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound),
                     _ => Unavailable(),
@@ -108,11 +114,57 @@ internal static class GlobalBehaviourEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
+        // ── AI skill generation (Step 2 / Step 3): turn a plain-English behaviour into a validated reward plug-in ──
+        behaviours.MapPost("/{id}/generate-skill", async (string id, GenerateSkillRequest request, GlobalDataStore data,
+                UniteBehaviourStore store, BehaviourSkillGenerator generator, GcpTrainingService cloud,
+                BehaviourLaptopTrainer laptop, TimeProvider clock, IWebHostEnvironment env, CancellationToken ct) =>
+            {
+                var (found, record, _) = await store.GetAsync(id, ct);
+                if (found == UniteBehaviourWrite.Missing)
+                    return Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound);
+                if (record is null)
+                    return Unavailable();
+                if (!BehaviourSkills.NeedsCode(record.Skill))
+                    return Results.Problem($"'{record.Skill}' is a built-in catalog skill and cannot be overwritten by AI.", statusCode: StatusCodes.Status409Conflict);
+
+                var sessions = await RefreshAsync(await store.ListSessionsAsync(id, ct) ?? [], store, cloud, laptop, clock, ct);
+                if (sessions.Any(s => s.State == SessionStates.Running))
+                    return Results.Problem("Stop the running training session before regenerating this behaviour's reward.", statusCode: StatusCodes.Status409Conflict);
+
+                var (_, existingSkill) = await store.GetSkillAsync(record.Skill, ct);
+                var bodyType = BodyType(record.Creature, data, env);
+                var (generated, message) = await generator.GenerateAsync(record, existingSkill, bodyType, request?.Feedback, ct);
+                if (generated is null)
+                {
+                    return Results.Ok(new GenerateSkillResponse
+                    {
+                        Ok = false,
+                        Message = message ?? "Could not generate the reward.",
+                    });
+                }
+
+                var write = await store.SaveSkillAsync(generated, ct);
+                if (write != UniteBehaviourWrite.Ok)
+                    return Unavailable();
+
+                var skillDto = generated.ToSkillDto();
+                return Results.Ok(new GenerateSkillResponse
+                {
+                    Ok = true,
+                    Message = message,
+                    Skill = generated.ToSummaryDto(),
+                    Behaviour = Project(record, data, [skillDto]),
+                });
+            })
+            .WithName("GenerateBehaviourSkill")
+            .RequireSameOrigin()
+            .RequireRateLimiting(RateLimits.AiRewrite);
+
         // ── Training (slice 3): one session per run of the trainer; running sessions are re-checked on every read ──
 
         behaviours.MapGet("/{id}", async (string id, GlobalDataStore data, UniteBehaviourStore store,
-                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, BehaviourPublisher publisher, TimeProvider clock,
-                IWebHostEnvironment env, CancellationToken ct) =>
+                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, BehaviourPublisher publisher,
+                BehaviourSkillGenerator generator, TimeProvider clock, IWebHostEnvironment env, CancellationToken ct) =>
             {
                 var (found, record, _) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -120,6 +172,8 @@ internal static class GlobalBehaviourEndpoints
                 if (record is null)
                     return Unavailable();
 
+                var (_, generatedSkill) = await store.GetSkillAsync(record.Skill, ct);
+                var dynamicSkills = generatedSkill is null ? null : new[] { generatedSkill.ToSkillDto() };
                 var sessions = await RefreshAsync(await store.ListSessionsAsync(id, ct) ?? [], store, cloud, laptop, clock, ct);
                 var candidates = await store.ListCandidatesAsync(id, ct) ?? [];
                 candidates = await IngestAsync(record, sessions, candidates, store, cloud, laptop, clock, env, ct);
@@ -134,18 +188,20 @@ internal static class GlobalBehaviourEndpoints
                     .ToList();
                 return Results.Ok(new UniteBehaviourDetailDto
                 {
-                    Behaviour = Project(record, data),
+                    Behaviour = Project(record, data, dynamicSkills),
                     Sessions = [.. sessions.OrderByDescending(s => s.StartedAt).Select(s => s.ToDto())],
                     Candidates = candidates,
                     Versions = versions,
                     CanComplete = publisher.IsAvailable,
                     LaptopAvailable = laptop.IsAvailable,
-                    LaptopGpu = laptop.UsesGpu(record.Skill),
+                    LaptopGpu = laptop.UsesGpu(record.Skill, dynamicSkills),
                     CloudMode = cloud.Mode,
-                    StartProblem = BehaviourTrainingPlan.StartProblem(record, sessions, new BehaviourTrainRequest(), BodyType(record.Creature, data, env)),
+                    StartProblem = BehaviourTrainingPlan.StartProblem(record, sessions, new BehaviourTrainRequest(), BodyType(record.Creature, data, env), dynamicSkills),
                     ContinueRunId = resume?.RunId,
                     ExportRunId = laptop.IsAvailable ? BehaviourTrainingPlan.ExportSource(sessions)?.RunId : null,
                     StartFrom = startFrom,
+                    GeneratedSkill = generatedSkill?.ToSummaryDto(),
+                    CanGenerateSkill = generator.IsAvailable,
                 });
             })
             .WithName("GetGlobalBehaviour");
@@ -163,8 +219,10 @@ internal static class GlobalBehaviourEndpoints
                 if (stored is null)
                     return Unavailable();
 
+                var (_, generatedSkill) = await store.GetSkillAsync(record.Skill, ct);
+                var dynamicSkills = generatedSkill is null ? null : new[] { generatedSkill.ToSkillDto() };
                 var sessions = await RefreshAsync(stored, store, cloud, laptop, clock, ct);
-                if (BehaviourTrainingPlan.StartProblem(record, sessions, request, BodyType(record.Creature, data, env)) is { } problem)
+                if (BehaviourTrainingPlan.StartProblem(record, sessions, request, BodyType(record.Creature, data, env), dynamicSkills) is { } problem)
                     return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
 
                 var from = request.Continue ? BehaviourTrainingPlan.ContinueSource(sessions, request.Target) : null;
@@ -199,7 +257,7 @@ internal static class GlobalBehaviourEndpoints
                 int planned;
                 if (request.Target == TrainingTargets.Cloud)
                 {
-                    var job = BehaviourTrainingPlan.CloudJob(record, from?.Checkpoint, request.Hours, seed?.Checkpoint, quick, fullCurriculum);
+                    var job = BehaviourTrainingPlan.CloudJob(record, from?.Checkpoint, request.Hours, seed?.Checkpoint, quick, fullCurriculum, generatedSkill);
                     planned = TrainingSchedule.PlannedIterations(false, quick);
                     launched = await cloud.LaunchBehaviourAsync(job, request.Dry, ct);
                     if (launched is { Ok: true, RunId: { } run })
@@ -207,8 +265,8 @@ internal static class GlobalBehaviourEndpoints
                 }
                 else
                 {
-                    planned = TrainingSchedule.PlannedIterations(laptop.UsesGpu(record.Skill), quick);
-                    launched = laptop.Start(record, BehaviourTrainingPlan.RunId(record.Id, now), from, request.Dry, seed?.Checkpoint, quick, fullCurriculum);
+                    planned = TrainingSchedule.PlannedIterations(laptop.UsesGpu(record.Skill, dynamicSkills), quick);
+                    launched = laptop.Start(record, BehaviourTrainingPlan.RunId(record.Id, now), from, request.Dry, seed?.Checkpoint, quick, fullCurriculum, generatedSkill);
                     if (launched is { Ok: true, RunId: { } run })
                         checkpoint = $"{BehaviourTrainingPlan.LaptopRunFolder(run)}/checkpoint.pt";
                 }
@@ -712,16 +770,19 @@ internal static class GlobalBehaviourEndpoints
         }
     }
 
+    private static async Task<List<UniteSkillDto>> LoadDynamicSkillsAsync(UniteBehaviourStore store, CancellationToken ct) =>
+        (await store.ListSkillsAsync(ct) ?? []).Select(s => s.ToSkillDto()).ToList();
+
     /// <summary>
-    /// A 400 when a catalog skill does not suit the model's body type. A skill not in the catalog is a new behaviour
-    /// that needs code (docs/unite/tasks/README.md): allowed, it just cannot train until its plug-in exists.
+    /// A 400 when a known skill does not suit the model's body type. A brand-new skill not yet in the catalog or
+    /// generated store is allowed so it can be saved and then generated by AI.
     /// </summary>
-    private static IResult? SkillMismatch(string skill, string? bodyType) =>
-        BehaviourSkills.NeedsCode(skill) || BehaviourSkills.Fits(skill, bodyType)
+    private static IResult? SkillMismatch(string skill, string? bodyType, IEnumerable<UniteSkillDto>? dynamicSkills = null) =>
+        BehaviourSkills.NeedsCode(skill, dynamicSkills) || BehaviourSkills.Fits(skill, bodyType, dynamicSkills)
             ? null
             : Results.ValidationProblem(new Dictionary<string, string[]>
             {
-                [nameof(UniteBehaviourEditRequest.Skill)] = [$"'{skill}' ({BehaviourSkills.Label(skill)}) is not a skill for a {bodyType}."],
+                [nameof(UniteBehaviourEditRequest.Skill)] = [$"'{skill}' ({BehaviourSkills.Label(skill, dynamicSkills)}) is not a skill for a {bodyType}."],
             });
 
     private static bool IsKnownCreature(string creature, GlobalDataStore data, IWebHostEnvironment env)
@@ -733,8 +794,8 @@ internal static class GlobalBehaviourEndpoints
             && File.Exists(Path.Combine(root, creature, "contract.json"));
     }
 
-    private static UniteBehaviourDto Project(UniteBehaviourRecord record, GlobalDataStore data) =>
-        UniteBehaviourCatalog.Project([record], data.LoadBrains().Skills).Single();
+    private static UniteBehaviourDto Project(UniteBehaviourRecord record, GlobalDataStore data, IEnumerable<UniteSkillDto>? dynamicSkills = null) =>
+        UniteBehaviourCatalog.Project([record], data.LoadBrains().Skills, dynamicSkills).Single();
 
     private static IResult Unavailable() =>
         Results.Problem("The behaviour table cannot be reached right now, so nothing was saved. Try again in a minute.",

@@ -1,21 +1,24 @@
-# UNITE tasks: the trainable skills, and how a requested behaviour gets its code
+# UNITE skills: the trainable skills, and how new behaviours get their reward plug-in
 
-Owner decision (2026-12-03): the site never calls an LLM. Step 2 (`/global/behaviours`) shows the skills in
-[catalog.json](catalog.json) that fit the picked model's body type, and lets the owner **describe a new behaviour**
-in plain English. That request is saved as a behaviour whose skill is not in the catalog, so it shows
-**Needs code** and Step 3 refuses to train it. The code is written later in a Claude Code session (this guide),
-reviewed in git, and deployed on push; the behaviour then trains with no change on the site.
+Step 2 (`/global/behaviours`) shows the built-in skills in [catalog.json](catalog.json) plus any AI-generated skills
+stored in `UniteBehaviours` (`_skills` partition) that fit the picked model's body type, and lets the owner
+**describe a new behaviour** in plain English. On save, the site calls Azure AI (`POST /api/global/behaviours/{id}/generate-skill`)
+to write a bounded MuJoCo reward plug-in, runs static safety checks (`SkillPluginValidator` + `validate_skill_plugin.py`)
+and a 20-step MuJoCo smoke test on the PC, and saves it immediately so Step 3 can train it on Laptop or Google Cloud
+(`--skill-spec`) without leaving the site or redeploying.
+
+If Azure AI is off/unavailable, the behaviour saves as **Needs code** (and can be generated later with the **Generate
+skill** button or coded by hand in `docs/unite/skills/` following the manual guide below).
 
 ## The owner's flow, end to end
 
 1. **Model.** Rig the mesh (humanoids: AccuRig, exported as the UE5 Mannequin; see the rig convention policy) and
    import it on Step 1 (`tools/unite_import.py`): `creatures/<id>/`, whose contract `kind` is its body type.
-2. **Behaviour.** If a catalog skill already does it, nothing to write: Step 2 lists every skill that fits the
-   body type under **Ready to add**. Otherwise describe it on Step 2 (it shows Needs code) or ask Claude Code
-   directly; Claude Code writes the plug-in (below).
-3. **Push.** The catalog is compiled into the site, so a new skill appears after deploy (locally, after
-   `run-dev.ps1` restarts).
-4. **Train** on Steps 3-4, **review** on Step 5, **export** to the app on Step 6.
+2. **Behaviour.** Pick a matching skill from **Ready to add**, or **Describe a behaviour** and select
+   *"Something new: generate reward with AI"*. The site generates, safety-checks, and (on PC) MuJoCo smoke-tests the
+   reward plug-in automatically, storing it in `UniteBehaviours` so it is immediately pickable.
+3. **Train & tune** on Steps 3–4 (Step 3 also lets you inspect and iteratively tune an AI-generated reward with
+   plain-English feedback), **review** on Step 5, **export** to the app on Step 6.
 
 Behaviour definitions are shared by body type: a plug-in written for one humanoid (via UNITE roles, not bone
 names) is offered for every humanoid. Brains are not: each model trains its own brain per behaviour (its
@@ -46,7 +49,7 @@ Built-in skills (no `reward`) are the five hand-written tasks and the posture sk
    skill id and the owner's description.
 2. **Read the model.** `creatures/<model>/contract.json`: `kind`, the joints (name, role, range, default) and
    `root_body`. Decide the base skill (what the body does the rest of the time) and the command ranges.
-3. **Write `tasks/<skill>.py`** with `def reward(env) -> dict[str, float]`. It is called once per control step
+3. **Write `skills/<skill>.py`** with `def reward(env) -> dict[str, float]`. It is called once per control step
    of the CPU trainer's `RealEarthEnv` (`tools/unite_train.py`) after the core and base terms. Return a few
    named terms (each gets a `task_` prefix and is logged separately); positive pays, negative costs. Keep each
    term's per-step size about that of the core terms (0.01 to 1) and bounded (use `exp(-err/scale)` or clip).

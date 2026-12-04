@@ -4,12 +4,10 @@
 @inject IValidator<UniteBehaviourEditRequest> Validator
 @inject PortfolioApiClient Api
 
-@* Add / edit one behaviour (owner, 2026-12-02: "all I should have to do is give the behaviour a name and describe what I
-   want it to learn"; 2026-12-03: offer the skills that fit the model, or describe a new one). The model is the one
-   picked in Step 1 (?model=), the id is made from the model and the name, importance stays 5. "Trains with" lists the
-   catalog skills for the model's body type (BehaviourSkills, docs/unite/tasks/catalog.json), pre-selected from the
-   words, plus "Something new": that saves the behaviour with a new skill id, so it Needs code until Claude Code writes
-   its reward plug-in (docs/unite/tasks/README.md). The site never generates code. *@
+@* Add / edit one behaviour: give it a name and describe what it should learn. "Trains with" lists the built-in and
+   AI-generated skills for the model's body type, pre-selected from the words, plus "Something new": when saved, the
+   site calls Azure AI to generate, AST-check and (on PC) MuJoCo smoke-test a reward plug-in immediately so it is ready
+   for Step 3 training with no manual coding. *@
 <form class="behaviour-form" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
     <div class="behaviour-field">
         <RadzenLabel Component="bf-title" Text="Name" />
@@ -37,7 +35,7 @@
         @if (SkillLocked)
         {
             <span class="global-note">
-                The <strong>@Request.Skill</strong> skill (@BehaviourSkills.Label(Request.Skill)), fixed once it has training results.
+                The <strong>@Request.Skill</strong> skill (@BehaviourSkills.Label(Request.Skill, Skills)), fixed once it has training results.
             </span>
         }
         else
@@ -48,8 +46,14 @@
             <span class="global-note behaviour-skill-note" role="status">
                 @if (IsNewSkill)
                 {
-                    <text><strong>Needs code.</strong> No trainer skill does this yet. It is saved as a request; Claude Code writes its reward
-                        later (docs/unite/tasks/README.md), and once that is pushed it can train.</text>
+                    @if (CanGenerateSkills)
+                    {
+                        <text><strong>AI-generated skill.</strong> Saving will automatically write, safety-check, and (on PC) MuJoCo smoke-test a new reward plug-in so you can train it right away on Step 3 (CPU trainer).</text>
+                    }
+                    else
+                    {
+                        <text><strong>Needs code.</strong> AI generation is off on this host, so this saves as a request until generated.</text>
+                    }
                 }
                 else if (BodyType is { Length: > 0 })
                 {
@@ -59,6 +63,11 @@
         }
         <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Skill)" />
     </div>
+
+    @if (_progressNote is not null)
+    {
+        <p class="global-note" role="status" aria-live="polite">@_progressNote</p>
+    }
 
     @if (_problem is not null)
     {
@@ -81,9 +90,16 @@
     [Parameter] public bool SkillLocked { get; set; }
     [Parameter] public bool RequirementsLocked { get; set; }
 
-    /// <summary>The model's contract kind (humanoid, quadruped, worm); empty while unknown, then every skill is listed.</summary>
+    /// <summary>The model's contract kind (humanoid, quadruped, worm, free); empty while unknown, then every skill is listed.</summary>
     [Parameter] public string? BodyType { get; set; }
-    [Parameter] public EventCallback<UniteBehaviourDto> OnSaved { get; set; }
+
+    /// <summary>Merged catalog + AI-generated skills from the server.</summary>
+    [Parameter] public IReadOnlyList<UniteSkillDto>? Skills { get; set; }
+
+    /// <summary>True when the host can call Azure AI to generate a new reward plug-in on save.</summary>
+    [Parameter] public bool CanGenerateSkills { get; set; }
+
+    [Parameter] public EventCallback<(UniteBehaviourDto Behaviour, string? Note)> OnSaved { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
 
     private Dictionary<string, string> _errors = [];
@@ -94,6 +110,7 @@
     private bool _new;
 
     private string? _problem;
+    private string? _progressNote;
     private bool _saving;
 
     protected override void OnInitialized()
@@ -104,7 +121,7 @@
         {
             // An edit, or a preset added from the list: keep its skill.
             _picked = true;
-            _new = BehaviourSkills.NeedsCode(Request.Skill);
+            _new = BehaviourSkills.NeedsCode(Request.Skill, Skills);
         }
         else
         {
@@ -116,24 +133,32 @@
 
     private IEnumerable<Choice> Choices =>
     [
-        .. BehaviourSkills.For(BodyType).Select(s => new Choice(s.Id, $"{s.Id}: {s.Label}")),
+        .. BehaviourSkills.For(BodyType, Skills).Select(s => new Choice(s.Id, $"{s.Id}: {s.Label}{(s.Generated ? " (AI)" : "")}")),
         // The current skill stays listed even when it does not suit (an older record), so the dropdown shows the truth.
-        .. !_new && !string.IsNullOrEmpty(Request.Skill) && !BehaviourSkills.Fits(Request.Skill, BodyType)
-            ? [new Choice(Request.Skill, $"{Request.Skill}: {BehaviourSkills.Label(Request.Skill)} (not for a {BodyType})")]
+        .. !_new && !string.IsNullOrEmpty(Request.Skill) && !BehaviourSkills.Fits(Request.Skill, BodyType, Skills)
+            ? [new Choice(Request.Skill, $"{Request.Skill}: {BehaviourSkills.Label(Request.Skill, Skills)} (not for a {BodyType})")]
             : Array.Empty<Choice>(),
-        new(NewChoice, "Something new: describe it, Claude Code writes the code"),
+        new(NewChoice, CanGenerateSkills
+            ? "Something new: generate reward with AI"
+            : "Something new: save request (AI off here)"),
     ];
 
     private string SelectedChoice => _new ? NewChoice : Request.Skill;
 
-    private string SubmitText => !IsNew ? "Save changes" : _new ? "Request behaviour" : "Add behaviour";
+    private string SubmitText => !IsNew
+        ? "Save changes"
+        : _new && CanGenerateSkills
+            ? "Add & generate with AI"
+            : _new
+                ? "Request behaviour"
+                : "Add behaviour";
 
     /// <summary>Until the owner picks by hand, the words pick the first matching skill for this body type, else "new".</summary>
     private void OnDescribed()
     {
         if (_picked || SkillLocked)
             return;
-        var inferred = BehaviourSkills.Infer($"{Request.Title} {Request.Requirements}", BodyType);
+        var inferred = BehaviourSkills.Infer($"{Request.Title} {Request.Requirements}", BodyType, Skills);
         _new = inferred is null;
         Request.Skill = inferred ?? "";
     }
@@ -142,7 +167,7 @@
     {
         _picked = true;
         _new = value == NewChoice;
-        Request.Skill = _new ? (BehaviourSkills.NeedsCode(Request.Skill) ? Request.Skill : "") : value;
+        Request.Skill = _new ? (BehaviourSkills.NeedsCode(Request.Skill, Skills) ? Request.Skill : "") : value;
     }
 
     private async Task SaveAsync()
@@ -158,10 +183,10 @@
                 OnDescribed();
             if (_new)
             {
-                // A new skill is named after the behaviour (the plug-in Claude Code writes takes this id); an edit keeps its own.
+                // A new skill is named after the behaviour; an edit keeps its own.
                 if (string.IsNullOrEmpty(Request.Skill) || IsNew)
                     Request.Skill = BehaviourSkills.NewSkillId(Request.Title);
-                if (!BehaviourSkills.NeedsCode(Request.Skill))
+                if (!BehaviourSkills.NeedsCode(Request.Skill, Skills))
                 {
                     _errors = new() { [nameof(UniteBehaviourEditRequest.Skill)] = $"'{Request.Skill}' is already a trainer skill: pick it from the list instead." };
                     return;
@@ -176,6 +201,7 @@
             .GroupBy(e => e.PropertyName)
             .ToDictionary(g => g.Key, g => g.First().ErrorMessage);
         _problem = null;
+        _progressNote = null;
         if (!validation.IsValid)
             return;
 
@@ -189,7 +215,22 @@
                 return;
             }
 
-            await OnSaved.InvokeAsync(saved);
+            if (_new && CanGenerateSkills && saved.NeedsCode)
+            {
+                _progressNote = $"Generating and checking the '{saved.Skill}' reward with AI…";
+                StateHasChanged();
+                var gen = await Api.GenerateBehaviourSkillAsync(saved.Id);
+                if (gen.Ok && gen.Behaviour is not null)
+                {
+                    await OnSaved.InvokeAsync((gen.Behaviour, gen.Message));
+                    return;
+                }
+
+                await OnSaved.InvokeAsync((saved, $"Saved {saved.Title}, but AI reward generation did not finish: {gen.Message ?? "try again with Generate skill."}"));
+                return;
+            }
+
+            await OnSaved.InvokeAsync((saved, null));
         }
         catch (Exception ex)
         {
@@ -198,6 +239,7 @@
         finally
         {
             _saving = false;
+            _progressNote = null;
         }
     }
 }

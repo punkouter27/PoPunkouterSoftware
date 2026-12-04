@@ -32,6 +32,31 @@ else if (_detail is { } d)
             <p class="text"><strong>Must:</strong> @d.Behaviour.Requirements</p>
         }
 
+        @if (d.GeneratedSkill is { } gs)
+        {
+            <details class="training-ai-skill">
+                <summary>
+                    <strong>AI-generated reward</strong> · base <code>@gs.Base</code> · @(gs.SmokeVerified ? "MuJoCo verified" : "AST checked") · <code>@gs.CodeSha256[..Math.Min(10, gs.CodeSha256.Length)]</code>
+                </summary>
+                <p class="global-note">
+                    Generated with <code>@gs.Model</code>@if (gs.SmokeTerms.Count > 0) { <span> · terms: <code>@string.Join(", ", gs.SmokeTerms)</code></span> }.
+                </p>
+                <pre class="global-code" tabindex="0"><code>@gs.Code</code></pre>
+                @if (running is null && d.CanGenerateSkill)
+                {
+                    <div class="behaviour-field">
+                        <RadzenLabel Component="tp-tune" Text="Tune this reward with AI" />
+                        <RadzenTextArea Name="tp-tune" @bind-Value="_tuneFeedback" Rows="2" MaxLength="1000"
+                                        Placeholder="e.g. Lift the knee higher and keep the arms closer to the sides" class="global-search" />
+                    </div>
+                    <div class="behaviour-actions">
+                        <RadzenButton Text="Regenerate reward" Icon="auto_awesome" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                                      Click="TuneSkillAsync" Disabled="@(_busy || string.IsNullOrWhiteSpace(_tuneFeedback))" IsBusy="@_busy" />
+                    </div>
+                }
+            </details>
+        }
+
         @if (running is not null)
         {
             <section class="training-now" aria-label="Training now">
@@ -109,9 +134,11 @@ else if (_detail is { } d)
                         {
                             <span class="global-note">@(d.LaptopGpu
                                 ? "Trains on the laptop's NVIDIA GPU (MuJoCo Warp)."
-                                : TrainingSchedule.GpuSupports(d.Behaviour.Skill)
-                                    ? "Trains on the laptop's CPU (no NVIDIA GPU found)."
-                                    : $"Trains on the laptop's CPU: the {d.Behaviour.Skill} task does not run on the GPU yet.")</span>
+                                : d.GeneratedSkill is not null
+                                    ? "Trains on the laptop's CPU: AI-generated reward plug-ins run on the CPU trainer."
+                                    : TrainingSchedule.GpuSupports(d.Behaviour.Skill)
+                                        ? "Trains on the laptop's CPU (no NVIDIA GPU found)."
+                                        : $"Trains on the laptop's CPU: the {d.Behaviour.Skill} task does not run on the GPU yet.")</span>
                         }
                         else if (d.CloudMode == "unconfigured" && _request.Target == TrainingTargets.Cloud)
                         {
@@ -698,6 +725,32 @@ else if (_detail is { } d)
 
     private string? _confirmSha;
     private string? _improve;
+    private string? _tuneFeedback;
+
+    private async Task TuneSkillAsync()
+    {
+        if (_busy || string.IsNullOrWhiteSpace(_tuneFeedback))
+            return;
+        _busy = true;
+        _output = "Tuning and checking the reward with AI…";
+        try
+        {
+            var res = await Api.GenerateBehaviourSkillAsync(BehaviourId, _tuneFeedback);
+            _output = res.Message ?? (res.Ok ? "Updated the reward plug-in." : "Could not update the reward plug-in.");
+            if (res.Ok)
+                _tuneFeedback = null;
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            _output = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
 
     private async Task CompleteAsync(string sha)
     {

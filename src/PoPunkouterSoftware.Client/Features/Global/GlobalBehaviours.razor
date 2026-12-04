@@ -12,9 +12,9 @@
    Complete) comes from the UniteBehaviours table; the UNITE tier badge, corner counts and brain counts are the crawl's
    evidence for the same skill. Pick opens Step 3 (Start training) with ?model&behaviour; the old ?train=<id> link
    lands there too. Describe / Edit open BehaviourEditForm in the side drawer. "Ready to add" lists the trainer skills
-   (docs/unite/tasks/catalog.json) that fit the model's body type and it has no behaviour for yet (owner, 2026-12-03).
+   (docs/unite/skills/catalog.json) that fit the model's body type and it has no behaviour for yet (owner, 2026-12-03).
    A behaviour described as something new Needs code: it cannot be picked until Claude Code writes its reward
-   (docs/unite/tasks/README.md). The buttons are off while the table cannot be reached, since nothing could be saved. *@
+   (docs/unite/skills/README.md). The buttons are off while the table cannot be reached, since nothing could be saved. *@
 <GlobalPageShell Title="Pick behaviour">
     <Header>
         <div>
@@ -111,6 +111,10 @@
                                 {
                                     <SeverityBadge Tone="StatusTone.Bad" Text="@($"Not for a {kind}")" />
                                 }
+                                @if (b.IsGeneratedSkill)
+                                {
+                                    <span class="global-tag" title="Generated in-site by Azure AI (CPU trainer)">@(b.SkillVerified ? "AI · verified" : "AI skill")</span>
+                                }
                                 @if (b.LatestVersion is { } v)
                                 {
                                     <span class="global-tag">v@(v)</span>
@@ -120,7 +124,18 @@
                                 <span class="behaviours-buttons">
                                     @if (b.NeedsCode)
                                     {
-                                        <span class="global-note behaviours-needs-code" title="Claude Code writes its reward first (docs/unite/tasks/README.md)">Waiting for code</span>
+                                        @if (_data.CanGenerateSkills)
+                                        {
+                                            <RadzenButton Text="Generate skill" Icon="auto_awesome" Size="ButtonSize.Small"
+                                                          Click="@(() => GenerateSkillAsync(b))"
+                                                          Disabled="@(!_data.Saved || _generatingId is not null)"
+                                                          IsBusy="@(_generatingId == b.Id)"
+                                                          AriaLabel="@($"Generate reward skill for {b.Title}")" class="behaviours-generate" />
+                                        }
+                                        else
+                                        {
+                                            <span class="global-note behaviours-needs-code" title="Generate its reward plug-in (docs/unite/skills/README.md)">Needs code</span>
+                                        }
                                     }
                                     else
                                     {
@@ -128,7 +143,7 @@
                                            aria-label="@($"Pick: {b.Title}")">Pick ›</a>
                                     }
                                     <RadzenButton Text="Edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => OpenAsync(b))"
-                                                  Disabled="@(!_data.Saved)" aria-label="@($"Edit {b.Title}")" class="behaviours-edit" />
+                                                  Disabled="@(!_data.Saved || _generatingId is not null)" aria-label="@($"Edit {b.Title}")" class="behaviours-edit" />
                                 </span>
                             </div>
                             @if (b.Requirements.Length > 0)
@@ -138,8 +153,15 @@
                             @if (b.NeedsCode)
                             {
                                 <div class="global-note">
-                                    Requested as the new skill <span class="global-mono">@b.Skill</span>. Ask Claude Code to "build the requested
-                                    behaviours"; once its reward is pushed, this behaviour can be picked.
+                                    New skill <span class="global-mono">@b.Skill</span> has no reward code yet.
+                                    @if (_data.CanGenerateSkills)
+                                    {
+                                        <text>Click <strong>Generate skill</strong> to have Azure AI write and safety-check it now.</text>
+                                    }
+                                    else
+                                    {
+                                        <text>Enable Azure AI or add its plug-in per <code>docs/unite/skills/README.md</code>.</text>
+                                    }
                                 </div>
                             }
                             <div class="meta">
@@ -178,9 +200,13 @@
                         <div class="brains-row">
                             <strong>@s.Id</strong>
                             <span class="global-note">@s.Label</span>
-                            @if (s.IsPlugin)
+                            @if (s.Generated)
                             {
-                                <span class="global-tag" title="A reward plug-in written for an earlier request (CPU training)">plug-in</span>
+                                <span class="global-tag" title="Generated in-site by Azure AI (CPU training)">AI</span>
+                            }
+                            else if (s.IsPlugin)
+                            {
+                                <span class="global-tag" title="A reward plug-in (CPU training)">plug-in</span>
                             }
                             <span class="behaviours-buttons">
                                 <RadzenButton Text="Add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => OpenAsync(null, s))"
@@ -198,6 +224,7 @@
         {
             <div class="app-page global-page app-drawer__body">
                 <BehaviourEditForm @key="_formKey" Request="_form" IsNew="@(_editing is null)" BodyType="@BodyType"
+                                   Skills="@_data?.Skills" CanGenerateSkills="@(_data?.CanGenerateSkills == true)"
                                    SkillLocked="@(_editing is { Status: not BehaviourStatuses.NotTrained })"
                                    RequirementsLocked="@(_editing is { Status: BehaviourStatuses.Complete })"
                                    OnSaved="OnSavedAsync" OnCancel="Close" />
@@ -222,6 +249,7 @@
     private string? _error;
     private string _status = "";
     private string? _saved;
+    private string? _generatingId;
 
     private AppDrawer? _drawer;
     private UniteBehaviourDto? _editing;
@@ -276,12 +304,36 @@
 
     private void Close() => Dialogs.CloseSide();
 
-    private async Task OnSavedAsync(UniteBehaviourDto saved)
+    private async Task OnSavedAsync((UniteBehaviourDto Behaviour, string? Note) result)
     {
         var isNew = _editing is null;
         Close();
         await LoadAsync();
-        _saved = isNew ? $"Added {saved.Title} as Not trained." : $"Saved {saved.Title}.";
+        _saved = result.Note ?? (isNew ? $"Added {result.Behaviour.Title} as Not trained." : $"Saved {result.Behaviour.Title}.");
+    }
+
+    private async Task GenerateSkillAsync(UniteBehaviourDto behaviour)
+    {
+        if (_generatingId is not null)
+            return;
+        _generatingId = behaviour.Id;
+        _saved = $"Generating and checking the '{behaviour.Skill}' reward with AI…";
+        try
+        {
+            var res = await Api.GenerateBehaviourSkillAsync(behaviour.Id);
+            await LoadAsync();
+            _saved = res.Ok
+                ? (res.Message ?? $"Generated '{behaviour.Skill}'. It is ready to pick and train.")
+                : $"Could not generate '{behaviour.Skill}': {res.Message ?? "unknown error"}";
+        }
+        catch (Exception ex)
+        {
+            _saved = $"Could not generate '{behaviour.Skill}': {FriendlyError.Describe(ex)}";
+        }
+        finally
+        {
+            _generatingId = null;
+        }
     }
 
     /// <summary>A new behaviour's id starts with the model's short name: r1_ for the R1, else the model id.</summary>
@@ -290,13 +342,13 @@
     private IEnumerable<UniteBehaviourDto> ForModel =>
         (_data?.Behaviours ?? []).Where(b => string.IsNullOrEmpty(ModelQuery) || CreatureOf(b) == ModelQuery);
 
-    /// <summary>Catalog skills for the model's body type that none of its behaviours trains yet.</summary>
+    /// <summary>Catalog + AI skills for the model's body type that none of its behaviours trains yet.</summary>
     private IEnumerable<UniteSkillDto> ReadyToAdd =>
-        BehaviourSkills.For(BodyType).Where(s => ForModel.All(b => b.Skill != s.Id));
+        BehaviourSkills.For(BodyType, _data?.Skills).Where(s => ForModel.All(b => b.Skill != s.Id));
 
     /// <summary>The body type a behaviour's skill does not suit (a record from before the catalog), else null.</summary>
     private string? Misfit(UniteBehaviourDto b) =>
-        string.IsNullOrEmpty(ModelQuery) || BodyType is null || BehaviourSkills.Fits(b.Skill, BodyType) ? null : BodyType;
+        string.IsNullOrEmpty(ModelQuery) || BodyType is null || BehaviourSkills.Fits(b.Skill, BodyType, _data?.Skills) ? null : BodyType;
 
     private IEnumerable<UniteBehaviourDto> Visible => ForModel.Where(b => _status.Length == 0 || b.Status == _status);
 

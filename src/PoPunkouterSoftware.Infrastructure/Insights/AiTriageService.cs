@@ -120,12 +120,24 @@ public sealed class AiTriageService
         SummarizeAsync(StatusFacts.FromAttentionItems(req.AttentionItems), ct);
 
     /// <summary>Generates the narrative from the full fact set. Never throws for an upstream failure.</summary>
-    public async Task<AiTriageResult> SummarizeAsync(StatusFacts facts, CancellationToken ct)
+    public Task<AiTriageResult> SummarizeAsync(StatusFacts facts, CancellationToken ct) =>
+        CompleteAsync(SystemPrompt, facts.ToPrompt(), maxCompletionTokens: 900, deploymentOverride: null, ct);
+
+    /// <summary>
+    /// General chat-completion call sharing the single Azure AI Foundry client, endpoint, auth and
+    /// non-cascading error handling. Used by both the Azure status narrator and the UNITE skill generator.
+    /// </summary>
+    public async Task<AiTriageResult> CompleteAsync(
+        string systemPrompt,
+        string userPrompt,
+        int maxCompletionTokens,
+        string? deploymentOverride = null,
+        CancellationToken ct = default)
     {
         if (!IsEnabled)
             return new AiTriageResult(Available: false, Summary: null, Model: null, Reason: "disabled");
 
-        var deployment = Deployment;
+        var deployment = Coalesce(deploymentOverride, Deployment);
         try
         {
             var client = _httpClientFactory.CreateClient(HttpClientName);
@@ -136,10 +148,10 @@ public sealed class AiTriageService
                 Content = JsonContent.Create(new ChatRequest(
                     Messages:
                     [
-                        new ChatMessage("system", SystemPrompt),
-                        new ChatMessage("user", facts.ToPrompt()),
+                        new ChatMessage("system", systemPrompt),
+                        new ChatMessage("user", userPrompt),
                     ],
-                    MaxCompletionTokens: 900)),
+                    MaxCompletionTokens: maxCompletionTokens)),
             };
             msg.Headers.Accept.ParseAdd("application/json");
 
@@ -180,7 +192,7 @@ public sealed class AiTriageService
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Azure AI narrative generation failed; falling back to the rule-based paragraph");
+            _log.LogWarning(ex, "Azure AI completion failed for deployment {Deployment}", deployment);
             return new AiTriageResult(Available: false, Summary: null, Model: deployment, Reason: "exception");
         }
     }

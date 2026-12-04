@@ -27,7 +27,8 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
     public bool HasGpu => IsAvailable && _gpu.Value;
 
     /// <summary>Whether a fresh laptop run of <paramref name="skill"/> trains on the GPU.</summary>
-    public bool UsesGpu(string? skill) => HasGpu && TrainingSchedule.GpuSupports(skill);
+    public bool UsesGpu(string? skill, IEnumerable<UniteSkillDto>? dynamicSkills = null) =>
+        HasGpu && TrainingSchedule.GpuSupports(skill, dynamicSkills);
 
     private static bool DetectNvidiaGpu()
     {
@@ -66,14 +67,17 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
 
     /// <summary>Starts the trainer window (or, dry, says what it would run). <paramref name="continueFrom"/> is the stopped run.</summary>
     public TrainActionResponse Start(UniteBehaviourRecord behaviour, string runId, UniteBehaviourSession? continueFrom, bool dry,
-        string? improveFrom = null, bool quick = false, bool fullCurriculum = false)
+        string? improveFrom = null, bool quick = false, bool fullCurriculum = false, UniteGeneratedSkillRecord? generatedSkill = null)
     {
         if (!IsAvailable)
             return new TrainActionResponse { Ok = false, Mode = "laptop", Output = "Laptop training works only when this app runs on the laptop (http://localhost:8000)." };
 
         var checkpoint = continueFrom is null ? null : $"../behaviour_runs/{continueFrom.RunId}/checkpoint.pt";
+        var skillSpecArg = generatedSkill is null ? null : $"../behaviour_runs/{runId}/skill_spec.json";
+        var dynamicSkills = generatedSkill is null ? null : new[] { generatedSkill.ToSkillDto() };
         var command = BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint, improveFrom, BehaviourTrainingPlan.LaptopPython(), quick,
-            gpu: continueFrom is not null ? WasGpuRun(continueFrom.RunId) : UsesGpu(behaviour.Skill), fullCurriculum: fullCurriculum);
+            gpu: continueFrom is not null ? WasGpuRun(continueFrom.RunId) : UsesGpu(behaviour.Skill, dynamicSkills),
+            fullCurriculum: fullCurriculum, skillSpecPath: skillSpecArg);
         if (dry)
         {
             return new TrainActionResponse
@@ -87,6 +91,12 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
 
         var folder = RunFolder(runId);
         Directory.CreateDirectory(folder);
+        if (generatedSkill is not null)
+        {
+            var pyFile = $"{generatedSkill.SkillId}.py";
+            File.WriteAllText(Path.Combine(folder, pyFile), generatedSkill.Code);
+            File.WriteAllText(Path.Combine(folder, "skill_spec.json"), generatedSkill.ToTrainerSpecJson(pyFile));
+        }
         File.WriteAllText(Path.Combine(folder, "launch.txt"), command + Environment.NewLine);
         try
         {
@@ -126,7 +136,8 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         if (!File.Exists(Path.Combine(folder, "checkpoint.pt")))
             return new TrainActionResponse { Ok = false, Mode = "export", Output = $"{BehaviourTrainingPlan.LaptopRunFolder(stopped.RunId)} has no checkpoint.pt to export." };
 
-        var command = BehaviourTrainingPlan.LaptopExportCommand(behaviour, stopped.RunId, BehaviourTrainingPlan.LaptopPython());
+        var skillSpecArg = File.Exists(Path.Combine(folder, "skill_spec.json")) ? $"../behaviour_runs/{stopped.RunId}/skill_spec.json" : null;
+        var command = BehaviourTrainingPlan.LaptopExportCommand(behaviour, stopped.RunId, BehaviourTrainingPlan.LaptopPython(), skillSpecArg);
         if (dry)
         {
             return new TrainActionResponse

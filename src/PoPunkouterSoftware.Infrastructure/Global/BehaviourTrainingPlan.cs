@@ -46,13 +46,14 @@ public static class BehaviourTrainingPlan
     /// does the Continue of one (<paramref name="fullCurriculum"/>): the staged curriculum would restart it at nominal.
     /// </summary>
     public static string TrainerArgs(UniteBehaviourRecord b, string outDir, string? continueFrom, string? improveFrom = null, bool quick = false,
-        bool gpu = false, bool fullCurriculum = false) =>
+        bool gpu = false, bool fullCurriculum = false, string? skillSpecPath = null) =>
         (gpu
             ? $"--backend warp --creature {b.Creature} --skill {b.Skill} --app UNITE " +
               $"--iters {TrainingSchedule.PlannedIterations(true, quick)} " +
               $"--num-envs {TrainingSchedule.GpuNumEnvs} --steps {TrainingSchedule.GpuStepsPerEnv} --out {outDir}"
             : $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters {TrainingSchedule.PlannedIterations(false, quick)} --num-envs {NumEnvs} --steps {StepsPerEnv} " +
               $"--cpu --workers {Workers} --out {outDir}")
+        + (skillSpecPath is not null ? $" --skill-spec {skillSpecPath}" : "")
         + (continueFrom is not null ? $" --continue-from {continueFrom}" : improveFrom is not null ? $" --resume-from {improveFrom}" : "")
         + (fullCurriculum || (continueFrom is null && improveFrom is not null) ? " --curriculum full" : "");
 
@@ -140,16 +141,29 @@ public static class BehaviourTrainingPlan
     public static string LaptopRunFolder(string runId) => $"{LaptopRunsDir}/{runId}";
 
     /// <summary>
-    /// The one-off cloud job for this behaviour: clone this repo, set up the pinned packages, (for a Continue) fetch
-    /// the stopped run's checkpoint from the bucket, then train. <c>{run_id}</c> is filled in at launch.
+    /// The one-off cloud job for this behaviour: clone this repo, set up the pinned packages, (for an AI-generated skill)
+    /// materialize its validated plug-in and spec JSON, (for a Continue) fetch the stopped run's checkpoint from the
+    /// bucket, then train. <c>{run_id}</c> is filled in at launch.
     /// </summary>
     public static GlobalCloudJobDto CloudJob(UniteBehaviourRecord b, string? continueCheckpointUri, double hours, string? improveCheckpointUri = null,
-        bool quick = false, bool fullCurriculum = false)
+        bool quick = false, bool fullCurriculum = false, UniteGeneratedSkillRecord? generatedSkill = null)
     {
         var source = continueCheckpointUri ?? improveCheckpointUri;
         var fetch = source is null
             ? ""
             : $"gcloud storage cp --quiet {Quote(source)} ../cloud_runs/{{run_id}}.from.pt && ";
+        var skillSetup = "";
+        string? skillSpecArg = null;
+        if (generatedSkill is not null)
+        {
+            var pyFile = $"{generatedSkill.SkillId}.py";
+            var codeB64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(generatedSkill.Code));
+            var specB64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(generatedSkill.ToTrainerSpecJson(pyFile)));
+            var skillDir = "../cloud_runs/{run_id}_skill";
+            skillSetup = $"mkdir -p {skillDir} && printf '%s' '{codeB64}' | base64 -d > {skillDir}/{pyFile} && " +
+                         $"printf '%s' '{specB64}' | base64 -d > {skillDir}/skill.json && ";
+            skillSpecArg = $"{skillDir}/skill.json";
+        }
         var resume = continueCheckpointUri is null ? null : "../cloud_runs/{run_id}.from.pt";
         var improve = continueCheckpointUri is null && improveCheckpointUri is not null ? "../cloud_runs/{run_id}.from.pt" : null;
         return new GlobalCloudJobDto
@@ -161,7 +175,7 @@ public static class BehaviourTrainingPlan
             Device = "cpu",
             Cwd = TrainerDir,
             Setup = $"uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python {Packages} --torch-backend=cpu",
-            Command = $"mkdir -p ../cloud_runs && {fetch}.venv/bin/python -u unite_train.py {TrainerArgs(b, "../cloud_runs/{run_id}", resume, improve, quick, fullCurriculum: fullCurriculum)}",
+            Command = $"mkdir -p ../cloud_runs && {skillSetup}{fetch}.venv/bin/python -u unite_train.py {TrainerArgs(b, "../cloud_runs/{run_id}", resume, improve, quick, fullCurriculum: fullCurriculum, skillSpecPath: skillSpecArg)}",
             Hours = quick ? MinHours : ClampHours(hours),
             TimeoutGraceMinutes = 10,
             SelfLimiting = true,
@@ -184,13 +198,14 @@ public static class BehaviourTrainingPlan
 
     /// <summary>The PowerShell line the laptop window runs from <see cref="TrainerDir"/> (uv brings the pinned packages).</summary>
     public static string LaptopCommand(UniteBehaviourRecord b, string runId, string? continueCheckpointPath, string? improveCheckpointPath = null,
-        string python = DefaultPython, bool quick = false, bool gpu = false, bool fullCurriculum = false)
+        string python = DefaultPython, bool quick = false, bool gpu = false, bool fullCurriculum = false, string? skillSpecPath = null)
     {
         var with = string.Join(' ', (gpu ? GpuPackages : Packages).Split(' ').Select(p => $"--with {p}")) + (gpu ? $" {GpuIndex}" : "");
         var resume = continueCheckpointPath is null ? null : Quote(continueCheckpointPath);
         var improve = improveCheckpointPath is null ? null : Quote(improveCheckpointPath);
+        var spec = skillSpecPath is null ? null : Quote(skillSpecPath);
         return $"uv run --no-project --python {python} {with} python -u unite_train.py " +
-               TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve, quick, gpu, fullCurriculum);
+               TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve, quick, gpu, fullCurriculum, spec);
     }
 
     /// <summary>Written to a laptop run folder when Export now starts; its presence marks the folder as exporting.</summary>
@@ -200,12 +215,13 @@ public static class BehaviourTrainingPlan
     /// The PowerShell line that turns a stopped laptop run's checkpoint into a brain in the same folder: the trainer's
     /// <c>--export-from</c> (ONNX, 10-environment results, card and sidecar), with no more training.
     /// </summary>
-    public static string LaptopExportCommand(UniteBehaviourRecord b, string runId, string python = DefaultPython)
+    public static string LaptopExportCommand(UniteBehaviourRecord b, string runId, string python = DefaultPython, string? skillSpecPath = null)
     {
         var with = string.Join(' ', Packages.Split(' ').Select(p => $"--with {p}"));
         var folder = $"../behaviour_runs/{runId}";
+        var spec = skillSpecPath is null ? "" : $" --skill-spec {Quote(skillSpecPath)}";
         return $"uv run --no-project --python {python} {with} python -u unite_train.py " +
-               $"--creature {b.Creature} --skill {b.Skill} --app UNITE --cpu " +
+               $"--creature {b.Creature} --skill {b.Skill} --app UNITE --cpu{spec} " +
                $"--export-from {Quote($"{folder}/checkpoint.pt")} --out {Quote(folder)}";
     }
 
@@ -237,16 +253,16 @@ public static class BehaviourTrainingPlan
     /// model's contract kind when known: a skill that does not fit it is refused.
     /// </summary>
     public static string? StartProblem(UniteBehaviourRecord b, IReadOnlyCollection<UniteBehaviourSession> sessions,
-        BehaviourTrainRequest request, string? bodyType = null)
+        BehaviourTrainRequest request, string? bodyType = null, IEnumerable<UniteSkillDto>? dynamicSkills = null)
     {
         if (b.Retired)
             return $"{b.Title} is retired.";
         if (b.Status == BehaviourStatuses.Complete)
             return $"{b.Title} is Complete (v{b.LatestVersion}). Improve it to train a new version.";
-        if (BehaviourSkills.NeedsCode(b.Skill))
-            return $"{b.Title} needs code first: no trainer reward exists for '{b.Skill}' yet. Ask Claude Code to build the requested behaviours (docs/unite/tasks/README.md); once that is pushed it can train.";
-        if (!BehaviourSkills.Fits(b.Skill, bodyType))
-            return $"{b.Title} trains '{b.Skill}' ({BehaviourSkills.Label(b.Skill)}), which is not a skill for a {bodyType}.";
+        if (BehaviourSkills.NeedsCode(b.Skill, dynamicSkills))
+            return $"{b.Title} needs code first: no trainer reward exists for '{b.Skill}' yet. Generate its reward with AI on Step 2 (or add its plug-in per docs/unite/skills/README.md).";
+        if (!BehaviourSkills.Fits(b.Skill, bodyType, dynamicSkills))
+            return $"{b.Title} trains '{b.Skill}' ({BehaviourSkills.Label(b.Skill, dynamicSkills)}), which is not a skill for a {bodyType}.";
         if (!TrainingTargets.IsKnown(request.Target))
             return $"Unknown training target '{request.Target}'.";
         if (sessions.FirstOrDefault(s => s.State == SessionStates.Running) is { } running)

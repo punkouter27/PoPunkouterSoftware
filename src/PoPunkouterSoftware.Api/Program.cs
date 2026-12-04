@@ -117,6 +117,7 @@ try
     builder.Services.AddSingleton<LocalTrainingService>();
     builder.Services.AddSingleton<GcpTrainingService>();
     builder.Services.AddSingleton<BehaviourLaptopTrainer>();
+    builder.Services.AddSingleton<BehaviourSkillGenerator>();
     builder.Services.AddSingleton<TrainingRunRegistry>();
     builder.Services.AddSingleton<ModelImporter>();
     builder.Services.AddSingleton<BehaviourPublisher>();

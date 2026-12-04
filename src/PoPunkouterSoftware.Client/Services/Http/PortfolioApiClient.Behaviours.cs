@@ -85,4 +85,19 @@ public sealed partial class PortfolioApiClient
             return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Saving failed ({(int)resp.StatusCode}).");
         return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.UniteBehaviourDto, ct), null);
     }
+
+    /// <summary>Generates (or tunes with <paramref name="feedback"/>) an AI reward plug-in for a custom behaviour.</summary>
+    public async Task<GenerateSkillResponse> GenerateBehaviourSkillAsync(string id, string? feedback = null, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(new GenerateSkillRequest { Feedback = feedback }, GlobalJsonContext.Default.GenerateSkillRequest);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}/generate-skill", content, ct);
+        if (!resp.IsSuccessStatusCode)
+        {
+            var detail = await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Skill generation failed ({(int)resp.StatusCode}).";
+            return new GenerateSkillResponse { Ok = false, Message = detail };
+        }
+        return await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.GenerateSkillResponse, ct)
+            ?? new GenerateSkillResponse { Ok = false, Message = "Empty response from skill generator." };
+    }
 }

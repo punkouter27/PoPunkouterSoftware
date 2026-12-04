@@ -659,5 +659,46 @@ public sealed class TrainingServicesTests
         var projected = UniteBehaviourCatalog.Project([juggle, juggle with { Id = "r1_walk2", Skill = "walk" }], []);
         projected.Single(b => b.Id == "r1_juggle").NeedsCode.Should().BeTrue();
         projected.Single(b => b.Id == "r1_walk2").NeedsCode.Should().BeFalse();
+
+        // AI-generated dynamic skill: validated, merges into BehaviourSkills, unblocks StartProblem, forces CPU, and injects --skill-spec.
+        var rawJson = """
+            ```json
+            {
+              "label": "juggle in place",
+              "base": "stand",
+              "body_types": ["humanoid"],
+              "words": ["juggle"],
+              "command": { "vx": [0.0, 0.0], "still_prob": 1.0 },
+              "code": "import math\n\ndef reward(env):\n    return {'rhythm': math.exp(-0.1)}\n"
+            }
+            ```
+            """;
+        var (gen, err) = SkillPluginValidator.ParseAndValidate(
+            rawJson, "juggle_3_balls", "Juggle", "humanoid", "juggle three balls", "gpt-5.4-nano", DateTimeOffset.UtcNow);
+        err.Should().BeNull();
+        gen.Should().NotBeNull();
+        gen!.CodeSha256.Should().HaveLength(64);
+        var dyn = new[] { gen.ToSkillDto() };
+
+        BehaviourSkills.NeedsCode("juggle_3_balls", dyn).Should().BeFalse();
+        BehaviourSkills.IsPlugin("juggle_3_balls", dyn).Should().BeTrue();
+        TrainingSchedule.GpuSupports("juggle_3_balls", dyn).Should().BeFalse("AI-generated plug-ins run on CPU");
+        BehaviourTrainingPlan.StartProblem(juggle, [], cloud, "humanoid", dyn).Should().BeNull();
+        BehaviourTrainingPlan.StartProblem(juggle, [], cloud, "worm", dyn).Should().Contain("not a skill for a worm");
+
+        var dynProjected = UniteBehaviourCatalog.Project([juggle], [], dyn).Single();
+        dynProjected.NeedsCode.Should().BeFalse();
+        dynProjected.IsGeneratedSkill.Should().BeTrue();
+
+        var cloudJob = BehaviourTrainingPlan.CloudJob(juggle, null, 2.0, generatedSkill: gen);
+        cloudJob.Command.Should().Contain("--skill-spec ../cloud_runs/{run_id}_skill/skill.json").And.Contain("base64 -d");
+        var laptopCmd = BehaviourTrainingPlan.LaptopCommand(juggle, "r1_juggle_run", null, skillSpecPath: "../behaviour_runs/r1_juggle_run/skill_spec.json");
+        laptopCmd.Should().Contain("--skill-spec '../behaviour_runs/r1_juggle_run/skill_spec.json'");
+
+        // Safety gate rejects dangerous imports / calls / dunders.
+        SkillPluginValidator.ValidateCode("import os\ndef reward(env):\n    return {'x': 1.0}\n").Should().Contain("os");
+        SkillPluginValidator.ValidateCode("def reward(env):\n    return {'x': eval('1')}\n").Should().Contain("eval");
+        SkillPluginValidator.ValidateCode("def reward(env):\n    return {'x': env.__class__}\n").Should().Contain("Dunder");
+        SkillPluginValidator.ValidateCode("def other(env):\n    return {'x': 1.0}\n").Should().Contain("def reward");
     }
 }

@@ -44,14 +44,17 @@ public static class UniteBehaviourCatalog
     /// The list the page shows: live (not retired) records joined to the crawl's skill evidence by id, grouped
     /// Complete → In progress → Not trained, most important first within a group.
     /// </summary>
-    public static List<UniteBehaviourDto> Project(IEnumerable<UniteBehaviourRecord> records, IEnumerable<GlobalUniteSkillDto> skills)
+    public static List<UniteBehaviourDto> Project(IEnumerable<UniteBehaviourRecord> records, IEnumerable<GlobalUniteSkillDto> skills,
+        IEnumerable<UniteSkillDto>? dynamicSkills = null)
     {
         var evidence = skills.Where(s => s.Id.Length > 0).DistinctBy(s => s.Id).ToDictionary(s => s.Id, StringComparer.Ordinal);
+        var extra = dynamicSkills?.ToList();
         return records
             .Where(r => !r.Retired)
             .Select(r =>
             {
                 evidence.TryGetValue(r.Id, out var skill);
+                var found = BehaviourSkills.Find(r.Skill, extra);
                 return new UniteBehaviourDto
                 {
                     Id = r.Id,
@@ -62,7 +65,9 @@ public static class UniteBehaviourCatalog
                     Importance = r.Importance,
                     Status = Normalise(r.Status),
                     Requirements = r.Requirements,
-                    NeedsCode = BehaviourSkills.NeedsCode(r.Skill),
+                    NeedsCode = found is null,
+                    IsGeneratedSkill = found?.Generated == true,
+                    SkillVerified = found?.SmokeVerified == true,
                     LatestVersion = r.LatestVersion,
                     UpdatedAt = r.UpdatedAt,
                     Tier = skill?.Status is { Length: > 0 } tier ? tier : "none",

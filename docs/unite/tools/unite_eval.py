@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import subprocess
 import sys
 from collections import deque
@@ -80,38 +81,68 @@ def _posture_skill_tasks() -> dict:
 
 SKILL_TASKS.update(_posture_skill_tasks())
 
-TASKS_DIR = L.UNITE / "tasks"
+SKILLS_DIR = L.UNITE / "skills"
+SKILL_SPEC_ENV = "UNITE_SKILL_SPEC"
+_DYNAMIC_SPECS: dict[str, dict] = {}
 
 
 def skill_catalog() -> list[dict]:
-    """Every trainable skill (tasks/catalog.json, owner 2026-12-03): the list the site's Step 2 offers, by body type."""
-    p = TASKS_DIR / "catalog.json"
+    """Every trainable skill (skills/catalog.json, owner 2026-12-03): what the site's Step 2 offers, by body type."""
+    p = SKILLS_DIR / "catalog.json"
     return json.loads(p.read_text(encoding="utf-8"))["skills"] if p.is_file() else []
 
 
+def _register_plugin_entry(entry: dict, base_dir: Path) -> dict:
+    sid = entry["id"]
+    base = entry.get("base") or "stand"
+    if base not in SKILL_TASKS or SKILL_TASKS[base]["kind"] == "posture":
+        raise SystemExit(f"skill spec {sid}: plug-in needs a standing base skill, not '{base}'")
+    task = {**SKILL_TASKS[base], **(entry.get("command") or {}), "base": base}
+    SKILL_TASKS[sid] = task
+    reward = entry.get("reward")
+    if reward:
+        file_part, _, fn = reward.partition(":")
+        path = Path(file_part)
+        if not path.is_absolute():
+            path = (base_dir / path).resolve()
+        _DYNAMIC_SPECS[sid] = {**entry, "_reward_spec": f"{path.as_posix()}:{fn or 'reward'}"}
+    return task
+
+
+def register_skill_spec(spec_path: Path | str) -> dict:
+    """Register one dynamic/AI-generated skill spec JSON at runtime (used by --skill-spec and worker envs)."""
+    p = Path(spec_path).resolve()
+    entry = json.loads(p.read_text(encoding="utf-8"))
+    return _register_plugin_entry(entry, p.parent)
+
+
 def _plugin_skill_tasks() -> dict:
-    """The plug-in skills of the catalog (behaviours requested on Step 2, coded later): the base skill's task with the
-    entry's 'command' overrides. Their extra reward comes from plugin_reward_spec, loaded by unite_train.py."""
+    """The plug-in skills of the catalog: the base skill's task with the entry's 'command' overrides."""
     out = {}
     for s in skill_catalog():
         if not s.get("reward"):
             continue
         base = s.get("base") or "stand"
         if base not in SKILL_TASKS or SKILL_TASKS[base]["kind"] == "posture":
-            raise SystemExit(f"tasks/catalog.json: plug-in {s['id']} needs a standing base skill, not '{base}'")
+            raise SystemExit(f"skills/catalog.json: plug-in {s['id']} needs a standing base skill, not '{base}'")
         out[s["id"]] = {**SKILL_TASKS[base], **(s.get("command") or {}), "base": base}
     return out
 
 
 SKILL_TASKS.update(_plugin_skill_tasks())
+if _env_spec := os.environ.get(SKILL_SPEC_ENV):
+    if Path(_env_spec).is_file():
+        register_skill_spec(_env_spec)
 
 
 def plugin_reward_spec(skill: str) -> str | None:
-    """'<file>.py:<fn>' for a plug-in skill (its reward file in tasks/), else None."""
+    """'<file>.py:<fn>' for a plug-in skill (dynamic spec or skills/catalog.json), else None."""
+    if skill in _DYNAMIC_SPECS and _DYNAMIC_SPECS[skill].get("_reward_spec"):
+        return _DYNAMIC_SPECS[skill]["_reward_spec"]
     for s in skill_catalog():
         if s["id"] == skill and s.get("reward"):
             file, _, fn = s["reward"].partition(":")
-            return f"{(TASKS_DIR / file).as_posix()}:{fn or 'reward'}"
+            return f"{(SKILLS_DIR / file).as_posix()}:{fn or 'reward'}"
     return None
 
 

@@ -165,12 +165,17 @@ gravity_in_body = E.gravity_in_body  # real-IMU gravity on the tilted-gravity sl
 
 
 def _load_task_reward(spec: str | None):
-    """'module:fn' (importable) or '<path>.py:fn' (a plug-in skill's file in tasks/, see tasks/README.md)."""
+    """'module:fn' (importable) or '<path>.py:fn' (a plug-in skill's file in skills/ or dynamic spec)."""
     if not spec:
         return None
     mod_name, fn_name = spec.rsplit(":", 1)
     if mod_name.endswith(".py"):
+        import validate_skill_plugin as VSP
+
         path = Path(mod_name)
+        errs = VSP.validate_source(path.read_text(encoding="utf-8"))
+        if errs:
+            raise SystemExit(f"--task-reward: {path} failed safety validation: {'; '.join(errs)}")
         mod_spec = importlib.util.spec_from_file_location(f"unite_task_{path.stem}", path)
         if mod_spec is None or mod_spec.loader is None:
             raise SystemExit(f"--task-reward: cannot load {path}")
@@ -1517,6 +1522,7 @@ def main() -> int:
                          "free, signs fixed; the envelope is unchanged; recorded in the card)")
     ap.add_argument("--ckpt-every", type=int, default=25, help="write checkpoint.pt every N iterations")
     ap.add_argument("--task-reward", help="optional plugin module:fn returning dict of task_* rewards")
+    ap.add_argument("--skill-spec", type=Path, help="optional dynamic skill spec JSON (AI-generated plug-in)")
     ap.add_argument("--eval-episodes", type=int, default=20)
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--cpu", action="store_true")
@@ -1533,10 +1539,13 @@ def main() -> int:
         os.environ[T.REWARD_SCALE_ENV] = a.reward_scale
         T.reward_weights(T.load_envelope())  # validate now, before any env starts
     gpu = a.backend == "warp"
-    if a.task_reward is None:  # a plug-in skill (tasks/catalog.json 'reward') brings its own reward
+    if a.skill_spec is not None:
+        os.environ[E.SKILL_SPEC_ENV] = str(a.skill_spec.resolve())
+        E.register_skill_spec(a.skill_spec)
+    if a.task_reward is None:  # a plug-in skill (dynamic spec or skills/catalog.json 'reward') brings its own reward
         a.task_reward = E.plugin_reward_spec(a.skill)
     if a.skill not in E.SKILL_TASKS:
-        print(f"[UNITE] warning: skill '{a.skill}' is not in tasks/catalog.json; it trains as walk", flush=True)
+        print(f"[UNITE] warning: skill '{a.skill}' is not in skills/catalog.json; it trains as walk", flush=True)
     a.num_envs = a.num_envs if a.num_envs is not None else (4096 if gpu else 40)
     a.steps = a.steps if a.steps is not None else (24 if gpu else 64)
 

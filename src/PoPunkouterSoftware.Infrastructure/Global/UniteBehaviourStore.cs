@@ -24,6 +24,8 @@ public sealed class UniteBehaviourStore : IDisposable
     public const string SessionPrefix = "session-";
     public const string CandidatePrefix = "cand-";
     public const string VersionPrefix = "v-";
+    public const string SkillsPartition = "_skills";
+    public const string SkillPrefix = "skill-";
 
     private readonly ILogger<UniteBehaviourStore> _logger;
     private readonly TableClientProvider _tables;
@@ -309,6 +311,98 @@ public sealed class UniteBehaviourStore : IDisposable
     /// <summary>Writes a version once (Add, never Upsert): Conflict when that number exists, so a version is never rewritten.</summary>
     public Task<UniteBehaviourWrite> AddVersionAsync(string behaviourId, BehaviourVersionDto version, CancellationToken ct = default) =>
         WriteAsync(table => table.AddEntityAsync(VersionToEntity(behaviourId, version), ct), behaviourId, ct);
+
+    /// <summary>Every AI-generated skill stored in the table, or null when the table cannot be reached.</summary>
+    public async Task<List<UniteGeneratedSkillRecord>?> ListSkillsAsync(CancellationToken ct = default)
+    {
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return null;
+
+        try
+        {
+            var filter = TableClient.CreateQueryFilter(
+                $"PartitionKey eq {SkillsPartition} and RowKey ge {SkillPrefix} and RowKey lt {"skill."}");
+            var skills = new List<UniteGeneratedSkillRecord>();
+            await foreach (var entity in table.QueryAsync<TableEntity>(filter: filter, cancellationToken: ct))
+            {
+                if (SkillFromEntity(entity) is { } skill)
+                    skills.Add(skill);
+            }
+
+            return [.. skills.OrderBy(s => s.SkillId, StringComparer.Ordinal)];
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not read AI-generated skills");
+            return null;
+        }
+    }
+
+    /// <summary>Reads one AI-generated skill by id; Missing when none exists.</summary>
+    public async Task<(UniteBehaviourWrite Outcome, UniteGeneratedSkillRecord? Skill)> GetSkillAsync(string skillId, CancellationToken ct = default)
+    {
+        if (!BehaviourIds.IsValid(skillId))
+            return (UniteBehaviourWrite.Missing, null);
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return (UniteBehaviourWrite.Unavailable, null);
+
+        try
+        {
+            var row = await table.GetEntityIfExistsAsync<TableEntity>(SkillsPartition, SkillPrefix + skillId, cancellationToken: ct);
+            return row.HasValue && SkillFromEntity(row.Value!) is { } skill
+                ? (UniteBehaviourWrite.Ok, skill)
+                : (UniteBehaviourWrite.Missing, null);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not read AI-generated skill {SkillId}", skillId);
+            return (UniteBehaviourWrite.Unavailable, null);
+        }
+    }
+
+    /// <summary>Saves or updates an AI-generated skill plug-in in <c>_skills</c>.</summary>
+    public Task<UniteBehaviourWrite> SaveSkillAsync(UniteGeneratedSkillRecord skill, CancellationToken ct = default) =>
+        WriteAsync(table => table.UpsertEntityAsync(SkillToEntity(skill), TableUpdateMode.Replace, ct), skill.SkillId, ct);
+
+    public static TableEntity SkillToEntity(UniteGeneratedSkillRecord s) => new(SkillsPartition, SkillPrefix + s.SkillId)
+    {
+        ["Prompt"] = s.Prompt,
+        ["Json"] = System.Text.Json.JsonSerializer.Serialize(s.ToSummaryDto(), GlobalJsonContext.Default.GeneratedSkillSummaryDto),
+    };
+
+    public static UniteGeneratedSkillRecord? SkillFromEntity(TableEntity e)
+    {
+        try
+        {
+            if (e.GetString("Json") is not { Length: > 0 } json)
+                return null;
+            var dto = System.Text.Json.JsonSerializer.Deserialize(json, GlobalJsonContext.Default.GeneratedSkillSummaryDto);
+            if (dto is null || !BehaviourIds.IsValid(dto.SkillId) || string.IsNullOrWhiteSpace(dto.Code))
+                return null;
+            return new UniteGeneratedSkillRecord
+            {
+                SkillId = dto.SkillId,
+                Label = dto.Label,
+                Base = dto.Base,
+                BodyTypes = dto.BodyTypes,
+                Words = dto.Words,
+                Command = dto.Command,
+                Code = dto.Code,
+                CodeSha256 = dto.CodeSha256,
+                Prompt = e.GetString("Prompt") ?? "",
+                Model = dto.Model,
+                SmokeVerified = dto.SmokeVerified,
+                SmokeTerms = dto.SmokeTerms,
+                UpdatedAt = dto.UpdatedAt,
+            };
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
 
     /// <summary><c>v-00001</c>: zero-padded so versions sort by number.</summary>
     public static TableEntity VersionToEntity(string behaviourId, BehaviourVersionDto v) =>

@@ -1,4 +1,4 @@
-"""The skill catalog (tasks/catalog.json) and every reward plug-in it names (tasks/README.md).
+"""The skill catalog (skills/catalog.json) and every reward plug-in it names (skills/README.md).
 
     python docs/unite/tools/test_task_plugins.py
 
@@ -69,6 +69,51 @@ class PluginLoadTests(unittest.TestCase):
             f.write_text("def reward(env):\n    return {'demo': 1.0}\n", encoding="utf-8")
             fn = UT._load_task_reward(f"{f.as_posix()}:reward")
             self.assertEqual(fn(None), {"demo": 1.0})
+
+    def test_validator_rejects_unsafe_code_and_accepts_safe_code(self):
+        import unite_train as UT
+        import validate_skill_plugin as VSP
+
+        good = "import math\nimport numpy as np\n\ndef reward(env):\n    return {'up': math.exp(-0.1)}\n"
+        self.assertEqual(VSP.validate_source(good), [])
+
+        for bad in (
+            "import os\ndef reward(env):\n    return {'x': 1.0}\n",
+            "def reward(env):\n    return {'x': eval('1')}\n",
+            "def reward(env):\n    return {'x': env.__class__}\n",
+            "def other(env):\n    return {'x': 1.0}\n",
+        ):
+            self.assertTrue(VSP.validate_source(bad), f"expected validation error for: {bad!r}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_file = Path(tmp) / "bad_task.py"
+            bad_file.write_text("import os\ndef reward(env):\n    return {'x': 1.0}\n", encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                UT._load_task_reward(f"{bad_file.as_posix()}:reward")
+
+    def test_register_skill_spec_registers_task_and_reward(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            py = Path(tmp) / "dyn_hop.py"
+            py.write_text("def reward(env):\n    return {'hop': 0.5}\n", encoding="utf-8")
+            spec = Path(tmp) / "dyn_hop.json"
+            spec.write_text(
+                json.dumps({
+                    "id": "dyn_hop_test",
+                    "label": "hop on the spot",
+                    "base": "stand",
+                    "command": {"vx": [0.0, 0.2], "still_prob": 0.5},
+                    "reward": "dyn_hop.py:reward",
+                }),
+                encoding="utf-8",
+            )
+            try:
+                task = E.register_skill_spec(spec)
+                self.assertEqual(task["base"], "stand")
+                self.assertEqual(task["vx"], [0.0, 0.2])
+                self.assertEqual(E.plugin_reward_spec("dyn_hop_test"), f"{py.resolve().as_posix()}:reward")
+            finally:
+                E.SKILL_TASKS.pop("dyn_hop_test", None)
+                E._DYNAMIC_SPECS.pop("dyn_hop_test", None)
 
 
 @unittest.skipUnless(HAS_MUJOCO, "mujoco not installed (use docs/unite/tools/.venv)")

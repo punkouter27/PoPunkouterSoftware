@@ -54,7 +54,8 @@ public static class TrainingSchedule
     public static long StepsPerIteration(bool gpu) => gpu ? (long)GpuNumEnvs * GpuStepsPerEnv : (long)NumEnvs * StepsPerEnv;
 
     /// <summary>Skills the GPU trainer cannot run yet (unite_train.py: hold_centre's centre-hold term and reward plug-ins are CPU only).</summary>
-    public static bool GpuSupports(string? skill) => skill != "hold_centre" && !BehaviourSkills.IsPlugin(skill);
+    public static bool GpuSupports(string? skill, IEnumerable<UniteSkillDto>? extra = null) =>
+        skill != "hold_centre" && !BehaviourSkills.IsPlugin(skill, extra);
 
     public const string QuickSummary = "200 iterations × 40 envs × 64 steps = 0.5M steps (quick test, dev tier: about 2 min of training)";
 }
@@ -201,6 +202,12 @@ public sealed class UniteBehaviourDetailDto
 
     /// <summary>What a new run starts from, per target that has a brain to start from; a target missing here starts from scratch.</summary>
     public List<BehaviourSeedDto> StartFrom { get; set; } = [];
+
+    /// <summary>The AI-generated skill behind this behaviour, when it uses one.</summary>
+    public GeneratedSkillSummaryDto? GeneratedSkill { get; set; }
+
+    /// <summary>True when Azure AI is configured on this host to generate or tune reward plug-ins.</summary>
+    public bool CanGenerateSkill { get; set; }
 }
 
 /// <summary>Export now: turn the stopped laptop run's checkpoint into a brain without more training.</summary>

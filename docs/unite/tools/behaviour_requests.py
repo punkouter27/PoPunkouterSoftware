@@ -1,7 +1,7 @@
-"""List the behaviours requested on Step 2 that still need code (tasks/README.md, owner 2026-12-03).
+"""List the behaviours requested on Step 2 that still need code (skills/README.md, owner 2026-12-03).
 
 Reads the running dev site (pwsh ./scripts/run-dev.ps1; localhost skips sign-in) and prints, for every behaviour
-whose skill is not in tasks/catalog.json, what Claude Code needs to write its reward plug-in.
+whose skill is not in skills/catalog.json, what Claude Code needs to write its reward plug-in.
 
     python docs/unite/tools/behaviour_requests.py [--url http://localhost:8000]
 """
@@ -28,7 +28,7 @@ def main() -> int:
     a = ap.parse_args()
     with urllib.request.urlopen(f"{a.url.rstrip('/')}/api/global/behaviours", timeout=30) as r:  # noqa: S310 (localhost)
         data = json.load(r)
-    known = {s["id"] for s in json.loads((UNITE / "tasks" / "catalog.json").read_text(encoding="utf-8"))["skills"]}
+    known = {s["id"] for s in json.loads((UNITE / "skills" / "catalog.json").read_text(encoding="utf-8"))["skills"]}
     todo = [b for b in data["behaviours"] if b.get("needsCode") or b["skill"] not in known]
     if not todo:
         print("No behaviour needs code.")

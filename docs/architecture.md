@@ -448,14 +448,18 @@ Product: [docs/prd.md](prd.md). The contract checks, owner decisions and risks a
   never `Upsert`, so a seed cannot overwrite the owner's status. Table unreachable → the same seed with
   `saved: false`, shown read-only. Only `unitree_r1_a5` is in the workshop.
 - **Brains are not copied here** (public repo): versions point at `stpobrains` by `policy_sha256`.
-- **Skills come from one catalog** (owner, 2026-12-03): `docs/unite/tasks/catalog.json`, read by the trainer and
-  embedded in `PoPunkouterSoftware.Shared` (`BehaviourSkills`). Step 2 offers the skills whose `body_types` include
-  the model's contract `kind` ("Ready to add", and "Trains with" in the form). A behaviour described as something new
-  gets a skill id outside the catalog, so it **Needs code** (`UniteBehaviourDto.NeedsCode`) and `StartProblem` refuses
-  it; the site never calls an LLM. Claude Code writes the reward plug-in (`tasks/<skill>.py`, `--task-reward`, CPU
-  only, so `TrainingSchedule.GpuSupports` is false for it) and the catalog entry, per `docs/unite/tasks/README.md`;
-  after deploy the behaviour trains unchanged. Create/edit/train also refuse a catalog skill that does not fit the
-  model's body type.
+- **Skills come from one catalog plus AI-generated plug-ins** (updated 2026-12-03): built-in skills come from
+  `docs/unite/skills/catalog.json` (read by the trainer and embedded in `PoPunkouterSoftware.Shared` via
+  `BehaviourSkills`), merged at runtime with AI-generated reward plug-ins stored in `UniteBehaviours` under
+  `_skills / skill-<id>`. Step 2 offers the skills whose `body_types` include the model's contract `kind` ("Ready to
+  add" and "Trains with"). Describing a new behaviour saves it and calls `POST /api/global/behaviours/{id}/generate-skill`
+  (reusing `AiTriageService`'s single Azure AI client, rate-limited by `RateLimits.AiRewrite`) to generate a reward
+  plug-in, validate its safety via `SkillPluginValidator` + `validate_skill_plugin.py` (including a 20-step MuJoCo
+  smoke test on the PC with one automatic repair attempt), and store it so Step 3 can train it immediately on CPU
+  (Laptop or Google Cloud via `--skill-spec`). Step 3 also displays the generated reward code and supports iterative
+  AI tuning. If AI is off or unreachable, the behaviour stays saved as `NeedsCode` with a retry button (or can still
+  be coded by hand per `docs/unite/skills/README.md`). Create/edit/train refuse a skill that does not fit the model's
+  body type.
 - **Training sessions** (slice 3) are rows `session-<reverse ticks>` in the behaviour's partition. A run is built per
   behaviour by `BehaviourTrainingPlan` (never from the hand-edited catalog): the UNITE reference trainer on the R1,
   one schedule (`TrainingSchedule`, 10.0M steps = release tier) on both targets. Cloud: `GcpTrainingService.LaunchBehaviourAsync`

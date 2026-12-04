@@ -38,6 +38,12 @@ public sealed class UniteBehaviourListDto
 
     /// <summary>When the crawl that supplied the evidence (badges, corners, brain counts) ran.</summary>
     public DateTimeOffset? Crawled { get; set; }
+
+    /// <summary>Every trainable skill right now: the built-in catalog plus any AI-generated skills in storage.</summary>
+    public List<UniteSkillDto> Skills { get; set; } = [];
+
+    /// <summary>True when this host has Azure AI configured to generate new skill reward plug-ins on demand.</summary>
+    public bool CanGenerateSkills { get; set; }
 }
 
 /// <summary>One behaviour: the owner's record (status, requirements, versions) joined to the crawl's evidence.</summary>
@@ -57,10 +63,15 @@ public sealed class UniteBehaviourDto
     public string Requirements { get; set; } = "";
 
     /// <summary>
-    /// Described on Step 2 but its skill is not in the trainer's catalog yet: it cannot train until Claude Code writes
-    /// its reward plug-in (docs/unite/tasks/README.md).
+    /// Described on Step 2 with a skill that does not exist in the catalog or generated skill store yet.
     /// </summary>
     public bool NeedsCode { get; set; }
+
+    /// <summary>True when this behaviour's skill was generated in-site by the LLM skill builder.</summary>
+    public bool IsGeneratedSkill { get; set; }
+
+    /// <summary>True when the generated skill passed a local MuJoCo smoke check.</summary>
+    public bool SkillVerified { get; set; }
 
     /// <summary>The newest Complete version number, or null when none has been approved yet.</summary>
     public int? LatestVersion { get; set; }
@@ -88,23 +99,77 @@ public static class BehaviourIds
         && id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c is '_' or '-');
 }
 
-/// <summary>One trainable skill of <c>docs/unite/tasks/catalog.json</c>.</summary>
+/// <summary>Optional command-range overrides for a plug-in skill.</summary>
+public sealed class UniteSkillCommandDto
+{
+    public double[]? Vx { get; set; }
+    public double[]? Vy { get; set; }
+    public double[]? Wz { get; set; }
+    public double? StillProb { get; set; }
+}
+
+/// <summary>One trainable skill (from <c>docs/unite/skills/catalog.json</c> or generated in-site by the LLM).</summary>
 public sealed class UniteSkillDto
 {
     public string Id { get; set; } = "";
     public string Label { get; set; } = "";
 
-    /// <summary>The contract.json <c>kind</c> values it fits: humanoid, quadruped, worm.</summary>
+    /// <summary>The contract.json <c>kind</c> values it fits: humanoid, quadruped, worm, free.</summary>
     public List<string> BodyTypes { get; set; } = [];
     public List<string> Words { get; set; } = [];
 
     /// <summary>Plug-ins only: the built-in skill whose task it extends.</summary>
     public string? Base { get; set; }
 
-    /// <summary>Plug-ins only: <c>&lt;file&gt;.py:&lt;fn&gt;</c>, the reward Claude Code wrote for a requested behaviour.</summary>
+    /// <summary>Plug-ins only: optional command-range overrides.</summary>
+    public UniteSkillCommandDto? Command { get; set; }
+
+    /// <summary>Plug-ins only: <c>&lt;file&gt;.py:&lt;fn&gt;</c>, the reward plug-in.</summary>
     public string? Reward { get; set; }
 
-    public bool IsPlugin => !string.IsNullOrEmpty(Reward);
+    /// <summary>True when generated on demand by the site's LLM and stored in <c>UniteBehaviours</c>.</summary>
+    public bool Generated { get; set; }
+
+    /// <summary>True when the generated plug-in passed a MuJoCo smoke test on the PC.</summary>
+    public bool SmokeVerified { get; set; }
+
+    /// <summary>SHA-256 of the generated Python reward code, when <see cref="Generated"/> is true.</summary>
+    public string? CodeSha256 { get; set; }
+
+    public bool IsPlugin => !string.IsNullOrEmpty(Reward) || Generated;
+}
+
+/// <summary>Full details of an AI-generated skill stored in <c>UniteBehaviours</c>, shown on Steps 2 and 3.</summary>
+public sealed class GeneratedSkillSummaryDto
+{
+    public string SkillId { get; set; } = "";
+    public string Label { get; set; } = "";
+    public string Base { get; set; } = BehaviourSkills.Stand;
+    public List<string> BodyTypes { get; set; } = [];
+    public List<string> Words { get; set; } = [];
+    public UniteSkillCommandDto? Command { get; set; }
+    public string Code { get; set; } = "";
+    public string CodeSha256 { get; set; } = "";
+    public string Model { get; set; } = "";
+    public bool SmokeVerified { get; set; }
+    public List<string> SmokeTerms { get; set; } = [];
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>Body of <c>POST /api/global/behaviours/{id}/generate-skill</c>.</summary>
+public sealed class GenerateSkillRequest
+{
+    /// <summary>Optional tuning notes when regenerating an existing AI-generated skill.</summary>
+    public string? Feedback { get; set; }
+}
+
+/// <summary>Response of <c>POST /api/global/behaviours/{id}/generate-skill</c>.</summary>
+public sealed class GenerateSkillResponse
+{
+    public bool Ok { get; set; }
+    public string? Message { get; set; }
+    public GeneratedSkillSummaryDto? Skill { get; set; }
+    public UniteBehaviourDto? Behaviour { get; set; }
 }
 
 public sealed class UniteSkillCatalogFile
@@ -117,52 +182,70 @@ public sealed class UniteSkillCatalogFile
 internal sealed partial class UniteSkillCatalogJsonContext : JsonSerializerContext;
 
 /// <summary>
-/// The trainer's skills (owner, 2026-12-03): <c>docs/unite/tasks/catalog.json</c>, compiled into this assembly, is the one
-/// list the trainer runs and Step 2 offers. A behaviour picks a skill that fits its model's body type, or describes a
-/// new one: its skill is then not in the catalog, it <see cref="NeedsCode"/>, and Claude Code writes the reward plug-in
-/// later (docs/unite/tasks/README.md). The site never generates code.
+/// The trainer's skills: <c>docs/unite/skills/catalog.json</c> (compiled into this assembly) merged with any
+/// AI-generated skills stored at runtime in <c>UniteBehaviours</c>. A behaviour picks a skill that fits its model's
+/// body type, or describes a new one that the site's LLM generates and validates into a trainable reward plug-in.
 /// </summary>
 public static class BehaviourSkills
 {
     public const string Stand = "stand";
 
+    /// <summary>Built-in standing base skills that a plug-in reward may extend.</summary>
+    public static readonly IReadOnlyList<string> StandingBases = ["stand", "walk", "footwork", "crawl", "hold_centre"];
+
     private static readonly Lazy<IReadOnlyList<UniteSkillDto>> CatalogValue = new(Load);
 
-    /// <summary>Every trainable skill, in catalog order.</summary>
+    /// <summary>Built-in trainable skills, in catalog order.</summary>
     public static IReadOnlyList<UniteSkillDto> Catalog => CatalogValue.Value;
+
+    /// <summary>Built-in catalog merged with optional runtime/AI-generated skills (built-ins win on id collision).</summary>
+    public static IReadOnlyList<UniteSkillDto> All(IEnumerable<UniteSkillDto>? extra = null)
+    {
+        if (extra is null)
+            return Catalog;
+        var seen = new HashSet<string>(Catalog.Select(s => s.Id), StringComparer.Ordinal);
+        var merged = new List<UniteSkillDto>(Catalog);
+        foreach (var s in extra)
+        {
+            if (BehaviourIds.IsValid(s.Id) && seen.Add(s.Id))
+                merged.Add(s);
+        }
+        return merged;
+    }
 
     private static IReadOnlyList<UniteSkillDto> Load()
     {
         using var stream = typeof(BehaviourSkills).Assembly.GetManifestResourceStream("UniteSkillCatalog.json")
-            ?? throw new InvalidOperationException("The UNITE skill catalog (docs/unite/tasks/catalog.json) is not embedded.");
+            ?? throw new InvalidOperationException("The UNITE skill catalog (docs/unite/skills/catalog.json) is not embedded.");
         var file = JsonSerializer.Deserialize(stream, UniteSkillCatalogJsonContext.Default.UniteSkillCatalogFile);
         return file?.Skills ?? [];
     }
 
-    public static UniteSkillDto? Find(string? skill) =>
-        string.IsNullOrEmpty(skill) ? null : Catalog.FirstOrDefault(s => s.Id == skill);
+    public static UniteSkillDto? Find(string? skill, IEnumerable<UniteSkillDto>? extra = null) =>
+        string.IsNullOrEmpty(skill) ? null : All(extra).FirstOrDefault(s => s.Id == skill);
 
-    /// <summary>True when no trainer code exists for this skill yet: a behaviour described on Step 2, waiting for Claude Code.</summary>
-    public static bool NeedsCode(string? skill) => Find(skill) is null;
+    /// <summary>True when no built-in or generated trainer code exists for this skill yet.</summary>
+    public static bool NeedsCode(string? skill, IEnumerable<UniteSkillDto>? extra = null) => Find(skill, extra) is null;
 
     /// <summary>A reward plug-in (CPU trainer only).</summary>
-    public static bool IsPlugin(string? skill) => Find(skill)?.IsPlugin == true;
+    public static bool IsPlugin(string? skill, IEnumerable<UniteSkillDto>? extra = null) => Find(skill, extra)?.IsPlugin == true;
 
     /// <summary>Whether the skill suits that body type; an unknown body type (not loaded yet) is not held against it.</summary>
-    public static bool Fits(string? skill, string? bodyType) =>
-        Find(skill) is { } s && (string.IsNullOrEmpty(bodyType) || s.BodyTypes.Contains(bodyType, StringComparer.Ordinal));
+    public static bool Fits(string? skill, string? bodyType, IEnumerable<UniteSkillDto>? extra = null) =>
+        Find(skill, extra) is { } s && (string.IsNullOrEmpty(bodyType) || s.BodyTypes.Contains(bodyType, StringComparer.Ordinal));
 
-    /// <summary>The catalog skills a model of this body type can train.</summary>
-    public static IEnumerable<UniteSkillDto> For(string? bodyType) => Catalog.Where(s => Fits(s.Id, bodyType));
+    /// <summary>The catalog (and generated) skills a model of this body type can train.</summary>
+    public static IEnumerable<UniteSkillDto> For(string? bodyType, IEnumerable<UniteSkillDto>? extra = null) =>
+        All(extra).Where(s => Fits(s.Id, bodyType, extra));
 
     /// <summary>The first skill for this body type whose words the description contains, or null (then it is new).</summary>
-    public static string? Infer(string? text, string? bodyType = null)
+    public static string? Infer(string? text, string? bodyType = null, IEnumerable<UniteSkillDto>? extra = null)
     {
         var t = (text ?? "").ToLowerInvariant();
-        return For(bodyType).FirstOrDefault(s => s.Words.Any(w => t.Contains(w, StringComparison.Ordinal)))?.Id;
+        return For(bodyType, extra).FirstOrDefault(s => s.Words.Any(w => t.Contains(w, StringComparison.Ordinal)))?.Id;
     }
 
-    public static string Label(string skill) => Find(skill)?.Label ?? skill;
+    public static string Label(string skill, IEnumerable<UniteSkillDto>? extra = null) => Find(skill, extra)?.Label ?? skill;
 
     /// <summary>The skill id of a new behaviour described on Step 2: its name as a slug (the plug-in will use it).</summary>
     public static string NewSkillId(string? name) => MakeId(null, name);
