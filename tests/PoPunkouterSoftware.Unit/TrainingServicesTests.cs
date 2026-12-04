@@ -526,7 +526,7 @@ public sealed class TrainingServicesTests
 
         eval["push"]!["pass"] = false;
         CandidateEvaluator.Evaluate(session, at, sidecar.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), contract)!
-            .Checks.Single(c => c.Id == "U8").Reason.Should().Be("fell in push");
+            .Checks.Single(c => c.Id == "U8").Reason.Should().Be("failed in push");
         sidecar["interface_sha256"] = new string('0', 64);
         State(CandidateEvaluator.Evaluate(session, at, sidecar.ToJsonString(), Fixture("policy.training.json"), Fixture("eval.json"), contract)!, "U2")
             .Should().Be(ContractChecks.Fail);

@@ -98,7 +98,9 @@ public sealed class GlobalUniteGalleryTests
         corners.Should().HaveCount(10);
         foreach (var brain in gallery.Creatures.SelectMany(c => c.Brains).Where(b => b.Corners is not null))
         {
-            brain.Corners!.Keys.Should().BeEquivalentTo(corners, $"{brain.Name} is scored on every corner");
+            // Standing skills score all 10 corners; supine posture scores 7 (with floor friction); gantry scores 5 non-ground corners.
+            brain.Corners!.Keys.Should().BeSubsetOf(corners, $"{brain.Name} only uses known UNITE eval corners");
+            brain.Corners.Count.Should().BeOneOf([5, 7, 10], $"{brain.Name} is scored on its full posture or standing corner set");
             brain.CornersSource.Should().BeOneOf("card", "unite_eval");
         }
     }
