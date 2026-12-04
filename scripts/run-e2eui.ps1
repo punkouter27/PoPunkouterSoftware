@@ -60,6 +60,7 @@ if (-not (Test-NetConnection 127.0.0.1 -Port 10002 -WarningAction SilentlyContin
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 # Tests write throwaway rows: keep them in Azurite, never in the cloud tables Development now uses.
 $env:AzureTableStorage__ConnectionString = 'UseDevelopmentStorage=true'
+$env:UniteBehaviours__AllowEmulatorForTests = 'true'
 $env:ASPNETCORE_URLS = $baseUrl
 # Tests never reach the live Po apps (F1 quotas) or outside services: no background pinger sweep of the other
 # apps' /health/live, and /diag shows its outside-service rows as Off ("Not checked in this environment.").

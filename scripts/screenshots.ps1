@@ -114,6 +114,7 @@ try {
         $env:ASPNETCORE_ENVIRONMENT = 'Development'
         # Screenshots write throwaway rows: keep them in Azurite, never in the cloud tables Development now uses.
         $env:AzureTableStorage__ConnectionString = 'UseDevelopmentStorage=true'
+        $env:UniteBehaviours__AllowEmulatorForTests = 'true'
         $env:ASPNETCORE_URLS = "http://localhost:$Port"
         $env:Pinger__Enabled = 'false'
         $env:Diag__ProbeServices = 'false'
