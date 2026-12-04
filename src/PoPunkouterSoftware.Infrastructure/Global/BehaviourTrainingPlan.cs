@@ -232,14 +232,21 @@ public static class BehaviourTrainingPlan
             ? newest
             : null;
 
-    /// <summary>Why this behaviour cannot start (or continue) training now, or null when it can.</summary>
+    /// <summary>
+    /// Why this behaviour cannot start (or continue) training now, or null when it can. <paramref name="bodyType"/> is the
+    /// model's contract kind when known: a skill that does not fit it is refused.
+    /// </summary>
     public static string? StartProblem(UniteBehaviourRecord b, IReadOnlyCollection<UniteBehaviourSession> sessions,
-        BehaviourTrainRequest request)
+        BehaviourTrainRequest request, string? bodyType = null)
     {
         if (b.Retired)
             return $"{b.Title} is retired.";
         if (b.Status == BehaviourStatuses.Complete)
             return $"{b.Title} is Complete (v{b.LatestVersion}). Improve it to train a new version.";
+        if (BehaviourSkills.NeedsCode(b.Skill))
+            return $"{b.Title} needs code first: no trainer reward exists for '{b.Skill}' yet. Ask Claude Code to build the requested behaviours (docs/unite/tasks/README.md); once that is pushed it can train.";
+        if (!BehaviourSkills.Fits(b.Skill, bodyType))
+            return $"{b.Title} trains '{b.Skill}' ({BehaviourSkills.Label(b.Skill)}), which is not a skill for a {bodyType}.";
         if (!TrainingTargets.IsKnown(request.Target))
             return $"Unknown training target '{request.Target}'.";
         if (sessions.FirstOrDefault(s => s.State == SessionStates.Running) is { } running)

@@ -5,14 +5,15 @@
 @inject PortfolioApiClient Api
 
 @* Add / edit one behaviour (owner, 2026-12-02: "all I should have to do is give the behaviour a name and describe what I
-   want it to learn"). Two fields only: the model is the one picked in Step 1 (?model=), the id is made from the model and
-   the name, the trainer task is picked from the words (BehaviourSkills), importance stays 5. The same FluentValidation
-   rules as the endpoint run first; the server's refusals (id taken, skill locked after training, requirements frozen
-   in a Complete version) come back as one message above the buttons. *@
+   want it to learn"; 2026-12-03: offer the skills that fit the model, or describe a new one). The model is the one
+   picked in Step 1 (?model=), the id is made from the model and the name, importance stays 5. "Trains with" lists the
+   catalog skills for the model's body type (BehaviourSkills, docs/unite/tasks/catalog.json), pre-selected from the
+   words, plus "Something new": that saves the behaviour with a new skill id, so it Needs code until Claude Code writes
+   its reward plug-in (docs/unite/tasks/README.md). The site never generates code. *@
 <form class="behaviour-form" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
     <div class="behaviour-field">
         <RadzenLabel Component="bf-title" Text="Name" />
-        <RadzenTextBox Name="bf-title" @bind-Value="Request.Title" MaxLength="@UniteBehaviourEditRequestValidator.MaxTitle"
+        <RadzenTextBox Name="bf-title" @bind-Value="Request.Title" @bind-Value:after="OnDescribed" MaxLength="@UniteBehaviourEditRequestValidator.MaxTitle"
                        Placeholder="Walk across the room" class="global-search" />
         <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Title)" />
         <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Id)" />
@@ -21,7 +22,7 @@
     <div class="behaviour-field">
         <RadzenLabel Component="bf-requirements" Text="What should it learn?" />
         <textarea id="bf-requirements" name="bf-requirements" class="rz-textarea global-search" rows="4"
-                  @bind="Request.Requirements" @bind:event="oninput" disabled="@RequirementsLocked"
+                  @bind="Request.Requirements" @bind:after="OnDescribed" @bind:event="oninput" disabled="@RequirementsLocked"
                   maxlength="@UniteBehaviourEditRequestValidator.MaxRequirements"
                   placeholder="Stand up and walk forward without falling over"></textarea>
         @if (RequirementsLocked)
@@ -29,16 +30,34 @@
             <span class="global-note">Frozen in the Complete version.</span>
         }
         <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Requirements)" />
-        <span class="global-note">
-            @if (SkillLocked)
-            {
-                <text>Trains with the <strong>@Request.Skill</strong> task (fixed once it has training results).</text>
-            }
-            else
-            {
-                <text>Trains with the <strong>@Inferred</strong> task: @BehaviourSkills.Label(Inferred).</text>
-            }
-        </span>
+    </div>
+
+    <div class="behaviour-field">
+        <RadzenLabel Component="bf-skill" Text="Trains with" />
+        @if (SkillLocked)
+        {
+            <span class="global-note">
+                The <strong>@Request.Skill</strong> skill (@BehaviourSkills.Label(Request.Skill)), fixed once it has training results.
+            </span>
+        }
+        else
+        {
+            <RadzenDropDown TValue="string" Name="bf-skill" Data="@Choices" TextProperty="Text" ValueProperty="Value"
+                            Value="@SelectedChoice" ValueChanged="@((string v) => PickSkill(v))"
+                            class="global-select behaviour-skill" AriaLabel="Trains with" />
+            <span class="global-note behaviour-skill-note" role="status">
+                @if (IsNewSkill)
+                {
+                    <text><strong>Needs code.</strong> No trainer skill does this yet. It is saved as a request; Claude Code writes its reward
+                        later (docs/unite/tasks/README.md), and once that is pushed it can train.</text>
+                }
+                else if (BodyType is { Length: > 0 })
+                {
+                    <text>Only the skills a @BodyType can train are listed.</text>
+                }
+            </span>
+        }
+        <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Skill)" />
     </div>
 
     @if (_problem is not null)
@@ -47,45 +66,108 @@
     }
 
     <div class="behaviour-actions">
-        <RadzenButton ButtonType="ButtonType.Submit" Text="@(IsNew ? "Add behaviour" : "Save changes")" Disabled="@_saving" IsBusy="@_saving" />
+        <RadzenButton ButtonType="ButtonType.Submit" Text="@SubmitText" Disabled="@_saving" IsBusy="@_saving" />
         <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Light" Text="Cancel" Click="@(() => OnCancel.InvokeAsync())" Disabled="@_saving" />
     </div>
 </form>
 
 @code {
+    /// <summary>The dropdown value that means "something new" (not a skill id: ids start with a letter).</summary>
+    private const string NewChoice = "+new";
+
     /// <summary>A copy the form may change; the caller's list is untouched until the save succeeds.</summary>
     [Parameter, EditorRequired] public UniteBehaviourEditRequest Request { get; set; } = new();
     [Parameter] public bool IsNew { get; set; }
     [Parameter] public bool SkillLocked { get; set; }
     [Parameter] public bool RequirementsLocked { get; set; }
+
+    /// <summary>The model's contract kind (humanoid, quadruped, worm); empty while unknown, then every skill is listed.</summary>
+    [Parameter] public string? BodyType { get; set; }
     [Parameter] public EventCallback<UniteBehaviourDto> OnSaved { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
 
     private Dictionary<string, string> _errors = [];
     private string Model => string.IsNullOrEmpty(Request.Creature) ? GlobalBrainStore.DefaultCreature : Request.Creature;
 
-    protected override void OnInitialized()
-    {
-        if (string.IsNullOrEmpty(Request.Creature))
-            Request.Creature = GlobalBrainStore.DefaultCreature;
-    }
+    /// <summary>The owner chose a skill (or "something new") by hand: the description no longer re-picks it.</summary>
+    private bool _picked;
+    private bool _new;
 
     private string? _problem;
     private bool _saving;
 
-    /// <summary>The trainer task the name and description point at (updates as the owner types).</summary>
-    private string Inferred => BehaviourSkills.Infer($"{Request.Title} {Request.Requirements}");
+    protected override void OnInitialized()
+    {
+        if (string.IsNullOrEmpty(Request.Creature))
+            Request.Creature = GlobalBrainStore.DefaultCreature;
+        if (!string.IsNullOrEmpty(Request.Skill))
+        {
+            // An edit, or a preset added from the list: keep its skill.
+            _picked = true;
+            _new = BehaviourSkills.NeedsCode(Request.Skill);
+        }
+        else
+        {
+            OnDescribed();
+        }
+    }
+
+    private bool IsNewSkill => _new;
+
+    private IEnumerable<Choice> Choices =>
+    [
+        .. BehaviourSkills.For(BodyType).Select(s => new Choice(s.Id, $"{s.Id}: {s.Label}")),
+        // The current skill stays listed even when it does not suit (an older record), so the dropdown shows the truth.
+        .. !_new && !string.IsNullOrEmpty(Request.Skill) && !BehaviourSkills.Fits(Request.Skill, BodyType)
+            ? [new Choice(Request.Skill, $"{Request.Skill}: {BehaviourSkills.Label(Request.Skill)} (not for a {BodyType})")]
+            : Array.Empty<Choice>(),
+        new(NewChoice, "Something new: describe it, Claude Code writes the code"),
+    ];
+
+    private string SelectedChoice => _new ? NewChoice : Request.Skill;
+
+    private string SubmitText => !IsNew ? "Save changes" : _new ? "Request behaviour" : "Add behaviour";
+
+    /// <summary>Until the owner picks by hand, the words pick the first matching skill for this body type, else "new".</summary>
+    private void OnDescribed()
+    {
+        if (_picked || SkillLocked)
+            return;
+        var inferred = BehaviourSkills.Infer($"{Request.Title} {Request.Requirements}", BodyType);
+        _new = inferred is null;
+        Request.Skill = inferred ?? "";
+    }
+
+    private void PickSkill(string value)
+    {
+        _picked = true;
+        _new = value == NewChoice;
+        Request.Skill = _new ? (BehaviourSkills.NeedsCode(Request.Skill) ? Request.Skill : "") : value;
+    }
 
     private async Task SaveAsync()
     {
         if (_saving)
             return;
 
-        // Only a name and a description are asked for; the rest follows from them.
         if (IsNew)
             Request.Id = BehaviourSkills.MakeId(Model, Request.Title);
         if (!SkillLocked)
-            Request.Skill = Inferred;
+        {
+            if (!_picked)
+                OnDescribed();
+            if (_new)
+            {
+                // A new skill is named after the behaviour (the plug-in Claude Code writes takes this id); an edit keeps its own.
+                if (string.IsNullOrEmpty(Request.Skill) || IsNew)
+                    Request.Skill = BehaviourSkills.NewSkillId(Request.Title);
+                if (!BehaviourSkills.NeedsCode(Request.Skill))
+                {
+                    _errors = new() { [nameof(UniteBehaviourEditRequest.Skill)] = $"'{Request.Skill}' is already a trainer skill: pick it from the list instead." };
+                    return;
+                }
+            }
+        }
         if (Request.Importance is < 1 or > 10)
             Request.Importance = 5;
 

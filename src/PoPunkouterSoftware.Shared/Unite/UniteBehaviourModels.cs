@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using FluentValidation;
 
 namespace PoPunkouterSoftware.Shared;
@@ -54,6 +56,12 @@ public sealed class UniteBehaviourDto
     /// <summary>What the version being trained must do; frozen into each version when it is marked Complete.</summary>
     public string Requirements { get; set; } = "";
 
+    /// <summary>
+    /// Described on Step 2 but its skill is not in the trainer's catalog yet: it cannot train until Claude Code writes
+    /// its reward plug-in (docs/unite/tasks/README.md).
+    /// </summary>
+    public bool NeedsCode { get; set; }
+
     /// <summary>The newest Complete version number, or null when none has been approved yet.</summary>
     public int? LatestVersion { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
@@ -80,36 +88,84 @@ public static class BehaviourIds
         && id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c is '_' or '-');
 }
 
+/// <summary>One trainable skill of <c>docs/unite/tasks/catalog.json</c>.</summary>
+public sealed class UniteSkillDto
+{
+    public string Id { get; set; } = "";
+    public string Label { get; set; } = "";
+
+    /// <summary>The contract.json <c>kind</c> values it fits: humanoid, quadruped, worm.</summary>
+    public List<string> BodyTypes { get; set; } = [];
+    public List<string> Words { get; set; } = [];
+
+    /// <summary>Plug-ins only: the built-in skill whose task it extends.</summary>
+    public string? Base { get; set; }
+
+    /// <summary>Plug-ins only: <c>&lt;file&gt;.py:&lt;fn&gt;</c>, the reward Claude Code wrote for a requested behaviour.</summary>
+    public string? Reward { get; set; }
+
+    public bool IsPlugin => !string.IsNullOrEmpty(Reward);
+}
+
+public sealed class UniteSkillCatalogFile
+{
+    public List<UniteSkillDto> Skills { get; set; } = [];
+}
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower, ReadCommentHandling = JsonCommentHandling.Skip)]
+[JsonSerializable(typeof(UniteSkillCatalogFile))]
+internal sealed partial class UniteSkillCatalogJsonContext : JsonSerializerContext;
+
 /// <summary>
-/// The simple Add behaviour form asks only for a name and what it should learn; this fills in the rest.
-/// The trainer has a fixed set of reward tasks (<c>docs/unite/tools/unite_eval.py</c> SKILL_TASKS), so the
-/// description picks the closest one rather than defining a new reward.
+/// The trainer's skills (owner, 2026-12-03): <c>docs/unite/tasks/catalog.json</c>, compiled into this assembly, is the one
+/// list the trainer runs and Step 2 offers. A behaviour picks a skill that fits its model's body type, or describes a
+/// new one: its skill is then not in the catalog, it <see cref="NeedsCode"/>, and Claude Code writes the reward plug-in
+/// later (docs/unite/tasks/README.md). The site never generates code.
 /// </summary>
 public static class BehaviourSkills
 {
     public const string Stand = "stand";
 
-    /// <summary>Trainer skills, each with the words that select it, checked in this order (first hit wins).</summary>
-    public static readonly IReadOnlyList<(string Skill, string Label, string[] Words)> Known =
-    [
-        ("crawl", "crawl slowly forward", ["crawl", "creep", "inch forward"]),
-        ("footwork", "step around in place", ["footwork", "step", "shuffle", "dance", "turn", "spin", "sidestep", "side step", "pivot"]),
-        ("walk", "walk to commanded speeds", ["walk", "move", "go forward", "forward", "backward", "stroll", "run", "jog", "travel", "follow", "locomot"]),
-        ("hold_centre", "stay balanced on the spot", ["centre", "center", "spot", "push", "shove", "recover", "balance", "steady"]),
-        (Stand, "stand up and stay upright", ["stand", "upright", "still", "idle", "pose", "hold"]),
-    ];
+    private static readonly Lazy<IReadOnlyList<UniteSkillDto>> CatalogValue = new(Load);
 
-    /// <summary>The trainer skill a free-text description asks for; <see cref="Stand"/> when nothing matches.</summary>
-    public static string Infer(string? text)
+    /// <summary>Every trainable skill, in catalog order.</summary>
+    public static IReadOnlyList<UniteSkillDto> Catalog => CatalogValue.Value;
+
+    private static IReadOnlyList<UniteSkillDto> Load()
     {
-        var t = (text ?? "").ToLowerInvariant();
-        foreach (var (skill, _, words) in Known)
-            if (words.Any(w => t.Contains(w, StringComparison.Ordinal)))
-                return skill;
-        return Stand;
+        using var stream = typeof(BehaviourSkills).Assembly.GetManifestResourceStream("UniteSkillCatalog.json")
+            ?? throw new InvalidOperationException("The UNITE skill catalog (docs/unite/tasks/catalog.json) is not embedded.");
+        var file = JsonSerializer.Deserialize(stream, UniteSkillCatalogJsonContext.Default.UniteSkillCatalogFile);
+        return file?.Skills ?? [];
     }
 
-    public static string Label(string skill) => Known.FirstOrDefault(k => k.Skill == skill).Label ?? skill;
+    public static UniteSkillDto? Find(string? skill) =>
+        string.IsNullOrEmpty(skill) ? null : Catalog.FirstOrDefault(s => s.Id == skill);
+
+    /// <summary>True when no trainer code exists for this skill yet: a behaviour described on Step 2, waiting for Claude Code.</summary>
+    public static bool NeedsCode(string? skill) => Find(skill) is null;
+
+    /// <summary>A reward plug-in (CPU trainer only).</summary>
+    public static bool IsPlugin(string? skill) => Find(skill)?.IsPlugin == true;
+
+    /// <summary>Whether the skill suits that body type; an unknown body type (not loaded yet) is not held against it.</summary>
+    public static bool Fits(string? skill, string? bodyType) =>
+        Find(skill) is { } s && (string.IsNullOrEmpty(bodyType) || s.BodyTypes.Contains(bodyType, StringComparer.Ordinal));
+
+    /// <summary>The catalog skills a model of this body type can train.</summary>
+    public static IEnumerable<UniteSkillDto> For(string? bodyType) => Catalog.Where(s => Fits(s.Id, bodyType));
+
+    /// <summary>The first skill for this body type whose words the description contains, or null (then it is new).</summary>
+    public static string? Infer(string? text, string? bodyType = null)
+    {
+        var t = (text ?? "").ToLowerInvariant();
+        return For(bodyType).FirstOrDefault(s => s.Words.Any(w => t.Contains(w, StringComparison.Ordinal)))?.Id;
+    }
+
+    public static string Label(string skill) => Find(skill)?.Label ?? skill;
+
+    /// <summary>The skill id of a new behaviour described on Step 2: its name as a slug (the plug-in will use it).</summary>
+    public static string NewSkillId(string? name) => MakeId(null, name);
 
     /// <summary>A behaviour id from the model and the name: <c>rigged_grandma_walk_slowly</c>.</summary>
     public static string MakeId(string? creature, string? name)

@@ -62,6 +62,7 @@ import argparse
 import csv
 import hashlib
 import importlib
+import importlib.util
 import json
 import math
 import os
@@ -164,11 +165,35 @@ gravity_in_body = E.gravity_in_body  # real-IMU gravity on the tilted-gravity sl
 
 
 def _load_task_reward(spec: str | None):
+    """'module:fn' (importable) or '<path>.py:fn' (a plug-in skill's file in tasks/, see tasks/README.md)."""
     if not spec:
         return None
-    mod_name, fn_name = spec.split(":", 1)
-    mod = importlib.import_module(mod_name)
+    mod_name, fn_name = spec.rsplit(":", 1)
+    if mod_name.endswith(".py"):
+        path = Path(mod_name)
+        mod_spec = importlib.util.spec_from_file_location(f"unite_task_{path.stem}", path)
+        if mod_spec is None or mod_spec.loader is None:
+            raise SystemExit(f"--task-reward: cannot load {path}")
+        mod = importlib.util.module_from_spec(mod_spec)
+        mod_spec.loader.exec_module(mod)
+    else:
+        mod = importlib.import_module(mod_name)
     return getattr(mod, fn_name)
+
+
+def _plugin_card(args) -> dict:
+    """The task-reward plug-in a run used, for the card: its spec and the sha256 of its file (which code trained it)."""
+    spec = getattr(args, "task_reward", None)
+    if not spec:
+        return {}
+    block = {"task_reward": spec}
+    file = spec.rsplit(":", 1)[0]
+    if file.endswith(".py") and Path(file).is_file():
+        block["task_reward"] = f"{Path(file).name}:{spec.rsplit(':', 1)[1]}"
+        block["task_reward_sha256"] = hashlib.sha256(Path(file).read_bytes()).hexdigest()
+    if "base" in E.skill_task(args.skill):
+        block["base"] = E.skill_task(args.skill)["base"]
+    return block
 
 
 class RealEarthEnv:
@@ -1211,6 +1236,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
             "app": args.app,
             "kind": E.skill_task(args.skill)["kind"],
             "command_ranges": {k: list(E.skill_task(args.skill)[k]) for k in ("vx", "vy", "wz")},
+            **_plugin_card(args),
         },
         "tier": tier,
         "lineage": {
@@ -1507,6 +1533,10 @@ def main() -> int:
         os.environ[T.REWARD_SCALE_ENV] = a.reward_scale
         T.reward_weights(T.load_envelope())  # validate now, before any env starts
     gpu = a.backend == "warp"
+    if a.task_reward is None:  # a plug-in skill (tasks/catalog.json 'reward') brings its own reward
+        a.task_reward = E.plugin_reward_spec(a.skill)
+    if a.skill not in E.SKILL_TASKS:
+        print(f"[UNITE] warning: skill '{a.skill}' is not in tasks/catalog.json; it trains as walk", flush=True)
     a.num_envs = a.num_envs if a.num_envs is not None else (4096 if gpu else 40)
     a.steps = a.steps if a.steps is not None else (24 if gpu else 64)
 

@@ -53,8 +53,8 @@ public static class TrainingSchedule
     /// <summary>Env steps of one iteration on that backend.</summary>
     public static long StepsPerIteration(bool gpu) => gpu ? (long)GpuNumEnvs * GpuStepsPerEnv : (long)NumEnvs * StepsPerEnv;
 
-    /// <summary>Skills the GPU trainer cannot run yet (unite_train.py: hold_centre's centre-hold term is CPU only).</summary>
-    public static bool GpuSupports(string? skill) => skill != "hold_centre";
+    /// <summary>Skills the GPU trainer cannot run yet (unite_train.py: hold_centre's centre-hold term and reward plug-ins are CPU only).</summary>
+    public static bool GpuSupports(string? skill) => skill != "hold_centre" && !BehaviourSkills.IsPlugin(skill);
 
     public const string QuickSummary = "200 iterations × 40 envs × 64 steps = 0.5M steps (quick test, dev tier: about 2 min of training)";
 }

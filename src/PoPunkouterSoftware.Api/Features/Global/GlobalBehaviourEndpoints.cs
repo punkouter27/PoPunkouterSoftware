@@ -59,6 +59,9 @@ internal static class GlobalBehaviourEndpoints
                     });
                 }
 
+                if (SkillMismatch(request.Skill, BodyType(creature, data, env)) is { } mismatch)
+                    return mismatch;
+
                 var record = UniteBehaviourCatalog.Create(request, clock.GetUtcNow());
                 return await store.AddAsync(record, ct) switch
                 {
@@ -72,7 +75,7 @@ internal static class GlobalBehaviourEndpoints
             .ProducesValidationProblem();
 
         behaviours.MapPut("/{id}", async (string id, UniteBehaviourEditRequest request, IValidator<UniteBehaviourEditRequest> validator,
-                GlobalDataStore data, UniteBehaviourStore store, TimeProvider clock, CancellationToken ct) =>
+                GlobalDataStore data, UniteBehaviourStore store, TimeProvider clock, IWebHostEnvironment env, CancellationToken ct) =>
             {
                 // The route names the behaviour; an id in the body cannot redirect the edit to another one.
                 request.Id = id;
@@ -85,6 +88,9 @@ internal static class GlobalBehaviourEndpoints
                     return Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound);
                 if (current is null)
                     return Unavailable();
+
+                if (request.Skill != current.Skill && SkillMismatch(request.Skill, BodyType(current.Creature, data, env)) is { } mismatch)
+                    return mismatch;
 
                 var (edited, problem) = UniteBehaviourCatalog.Edit(current, request, clock.GetUtcNow());
                 if (edited is null)
@@ -136,7 +142,7 @@ internal static class GlobalBehaviourEndpoints
                     LaptopAvailable = laptop.IsAvailable,
                     LaptopGpu = laptop.UsesGpu(record.Skill),
                     CloudMode = cloud.Mode,
-                    StartProblem = BehaviourTrainingPlan.StartProblem(record, sessions, new BehaviourTrainRequest()),
+                    StartProblem = BehaviourTrainingPlan.StartProblem(record, sessions, new BehaviourTrainRequest(), BodyType(record.Creature, data, env)),
                     ContinueRunId = resume?.RunId,
                     ExportRunId = laptop.IsAvailable ? BehaviourTrainingPlan.ExportSource(sessions)?.RunId : null,
                     StartFrom = startFrom,
@@ -145,7 +151,8 @@ internal static class GlobalBehaviourEndpoints
             .WithName("GetGlobalBehaviour");
 
         behaviours.MapPost("/{id}/train", async (string id, BehaviourTrainRequest request, UniteBehaviourStore store,
-                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, TimeProvider clock, CancellationToken ct) =>
+                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, TimeProvider clock, GlobalDataStore data,
+                IWebHostEnvironment env, CancellationToken ct) =>
             {
                 var (found, record, etag) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -157,7 +164,7 @@ internal static class GlobalBehaviourEndpoints
                     return Unavailable();
 
                 var sessions = await RefreshAsync(stored, store, cloud, laptop, clock, ct);
-                if (BehaviourTrainingPlan.StartProblem(record, sessions, request) is { } problem)
+                if (BehaviourTrainingPlan.StartProblem(record, sessions, request, BodyType(record.Creature, data, env)) is { } problem)
                     return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
 
                 var from = request.Continue ? BehaviourTrainingPlan.ContinueSource(sessions, request.Target) : null;
@@ -680,6 +687,43 @@ internal static class GlobalBehaviourEndpoints
         (seed.CornersHeld is { } held && seed.Corners is { } of ? $", {held}/{of} environments)" : ")");
 
     /// <summary>A creature UNITE knows: the R1, one in the catalogue (unite.json), or one with a contract.json in the creatures folder.</summary>
+    /// <summary>
+    /// A model's body type (its contract.json <c>kind</c>: humanoid, quadruped, worm), from the crawl's catalogue or
+    /// the creatures folder; null when neither knows it.
+    /// </summary>
+    private static string? BodyType(string creature, GlobalDataStore data, IWebHostEnvironment env)
+    {
+        var id = string.IsNullOrEmpty(creature) ? UniteBehaviourCatalog.R1 : creature;
+        if (data.LoadUnite().Creatures.FirstOrDefault(c => c.Id == id) is { Kind.Length: > 0 } known)
+            return known.Kind;
+        if (!BehaviourIds.IsValid(id) || GlobalUniteGalleryEndpoints.CreaturesRoot(env.ContentRootPath) is not { } root)
+            return null;
+        var contract = Path.Combine(root, id, "contract.json");
+        if (!File.Exists(contract))
+            return null;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(contract));
+            return doc.RootElement.TryGetProperty("kind", out var kind) && kind.ValueKind == System.Text.Json.JsonValueKind.String ? kind.GetString() : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// A 400 when a catalog skill does not suit the model's body type. A skill not in the catalog is a new behaviour
+    /// that needs code (docs/unite/tasks/README.md): allowed, it just cannot train until its plug-in exists.
+    /// </summary>
+    private static IResult? SkillMismatch(string skill, string? bodyType) =>
+        BehaviourSkills.NeedsCode(skill) || BehaviourSkills.Fits(skill, bodyType)
+            ? null
+            : Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                [nameof(UniteBehaviourEditRequest.Skill)] = [$"'{skill}' ({BehaviourSkills.Label(skill)}) is not a skill for a {bodyType}."],
+            });
+
     private static bool IsKnownCreature(string creature, GlobalDataStore data, IWebHostEnvironment env)
     {
         if (creature == UniteBehaviourCatalog.R1 || data.LoadUnite().Creatures.Any(c => c.Id == creature))

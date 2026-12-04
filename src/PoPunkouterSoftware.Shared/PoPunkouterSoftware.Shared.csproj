@@ -24,4 +24,10 @@
     <PackageReference Include="FluentValidation" />
   </ItemGroup>
 
+  <!-- The trainer's skill catalog (owner, 2026-12-03): the one list of trainable skills, read by the UNITE trainer and
+       compiled in here so the server and the WASM client offer exactly those (BehaviourSkills). -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\docs\unite\tasks\catalog.json" LogicalName="UniteSkillCatalog.json" />
+  </ItemGroup>
+
 </Project>

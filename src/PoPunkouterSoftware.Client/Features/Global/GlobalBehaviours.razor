@@ -11,8 +11,10 @@
    picked on Step 1 (?model=), or every model's when none is picked yet. The owner's status (Not trained / In progress /
    Complete) comes from the UniteBehaviours table; the UNITE tier badge, corner counts and brain counts are the crawl's
    evidence for the same skill. Pick opens Step 3 (Start training) with ?model&behaviour; the old ?train=<id> link
-   lands there too. Add / Edit open BehaviourEditForm in the side drawer, Add preset to the picked model. Both are off
-   while the table cannot be reached, since nothing could be saved. *@
+   lands there too. Describe / Edit open BehaviourEditForm in the side drawer. "Ready to add" lists the trainer skills
+   (docs/unite/tasks/catalog.json) that fit the model's body type and it has no behaviour for yet (owner, 2026-12-03).
+   A behaviour described as something new Needs code: it cannot be picked until Claude Code writes its reward
+   (docs/unite/tasks/README.md). The buttons are off while the table cannot be reached, since nothing could be saved. *@
 <GlobalPageShell Title="Pick behaviour">
     <Header>
         <div>
@@ -66,7 +68,7 @@
             <RadzenDropDown TValue="string" Data="@StatusChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_status"
                             class="global-select behaviours-select" aria-label="Filter by status" />
             <span class="global-count">@Visible.Count() of @ForModel.Count() shown</span>
-            <RadzenButton Text="Add behaviour" Icon="add" Size="ButtonSize.Small" Click="@(() => OpenAsync(null))"
+            <RadzenButton Text="Describe a behaviour" Icon="add" Size="ButtonSize.Small" Click="@(() => OpenAsync(null))"
                           Disabled="@(!_data.Saved)" class="behaviours-add" />
         </div>
 
@@ -77,7 +79,7 @@
 
         @if (!ForModel.Any())
         {
-            <EmptyState>No behaviours for the @UniteStepper.ModelName(ModelQuery ?? "") yet. Add one with <strong>Add behaviour</strong>.</EmptyState>
+            <EmptyState>No behaviours for the @UniteStepper.ModelName(ModelQuery ?? "") yet. Add one from <strong>Ready to add</strong> below, or <strong>Describe a behaviour</strong>.</EmptyState>
         }
 
         @foreach (var status in BehaviourStatuses.All)
@@ -101,6 +103,14 @@
                                     <span class="global-tag" title="@CreatureOf(b)">@UniteStepper.ModelName(CreatureOf(b))</span>
                                 }
                                 <SeverityBadge Tone="@GlobalBrainStore.BehaviourTone(b.Status)" Text="@BehaviourStatuses.Label(b.Status)" />
+                                @if (b.NeedsCode)
+                                {
+                                    <SeverityBadge Tone="StatusTone.Warn" Text="Needs code" />
+                                }
+                                else if (Misfit(b) is { } kind)
+                                {
+                                    <SeverityBadge Tone="StatusTone.Bad" Text="@($"Not for a {kind}")" />
+                                }
                                 @if (b.LatestVersion is { } v)
                                 {
                                     <span class="global-tag">v@(v)</span>
@@ -108,8 +118,15 @@
                                 <SeverityBadge Tone="@GlobalBrainStore.SkillTone(b.Tier)" Text="@($"UNITE: {GlobalBrainStore.SkillLabel(b.Tier)}")" />
                                 <span class="global-note">importance @b.Importance/10</span>
                                 <span class="behaviours-buttons">
-                                    <a class="po-link-btn small behaviours-pick" href="@UniteStepper.Href(UniteStepper.StartPath, CreatureOf(b), b.Id)"
-                                       aria-label="@($"Pick: {b.Title}")">Pick ›</a>
+                                    @if (b.NeedsCode)
+                                    {
+                                        <span class="global-note behaviours-needs-code" title="Claude Code writes its reward first (docs/unite/tasks/README.md)">Waiting for code</span>
+                                    }
+                                    else
+                                    {
+                                        <a class="po-link-btn small behaviours-pick" href="@UniteStepper.Href(UniteStepper.StartPath, CreatureOf(b), b.Id)"
+                                           aria-label="@($"Pick: {b.Title}")">Pick ›</a>
+                                    }
                                     <RadzenButton Text="Edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => OpenAsync(b))"
                                                   Disabled="@(!_data.Saved)" aria-label="@($"Edit {b.Title}")" class="behaviours-edit" />
                                 </span>
@@ -117,6 +134,13 @@
                             @if (b.Requirements.Length > 0)
                             {
                                 <div class="text"><strong>Must:</strong> @b.Requirements</div>
+                            }
+                            @if (b.NeedsCode)
+                            {
+                                <div class="global-note">
+                                    Requested as the new skill <span class="global-mono">@b.Skill</span>. Ask Claude Code to "build the requested
+                                    behaviours"; once its reward is pushed, this behaviour can be picked.
+                                </div>
                             }
                             <div class="meta">
                                 @if (b.Best is { } best)
@@ -140,11 +164,40 @@
         }
     }
 
+    @if (!string.IsNullOrEmpty(ModelQuery) && _data is not null && ReadyToAdd.Any())
+    {
+        <section aria-labelledby="group-ready" class="behaviours-ready">
+            <h2 id="group-ready">Ready to add <span class="global-count">@ReadyToAdd.Count()</span></h2>
+            <p class="global-note">
+                Trainer skills a @(BodyType ?? "model") can learn that the @UniteStepper.ModelName(ModelQuery) has no behaviour for yet.
+            </p>
+            <ul class="global-list behaviours-list">
+                @foreach (var s in ReadyToAdd)
+                {
+                    <li class="global-item behaviours-item" data-tone="muted">
+                        <div class="brains-row">
+                            <strong>@s.Id</strong>
+                            <span class="global-note">@s.Label</span>
+                            @if (s.IsPlugin)
+                            {
+                                <span class="global-tag" title="A reward plug-in written for an earlier request (CPU training)">plug-in</span>
+                            }
+                            <span class="behaviours-buttons">
+                                <RadzenButton Text="Add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => OpenAsync(null, s))"
+                                              Disabled="@(!_data.Saved)" AriaLabel="@($"Add {s.Id}")" class="behaviours-add-skill" />
+                            </span>
+                        </div>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
     <AppDrawer @ref="_drawer" Title="@DrawerTitle">
         @if (_form is not null)
         {
             <div class="app-page global-page app-drawer__body">
-                <BehaviourEditForm @key="_formKey" Request="_form" IsNew="@(_editing is null)"
+                <BehaviourEditForm @key="_formKey" Request="_form" IsNew="@(_editing is null)" BodyType="@BodyType"
                                    SkillLocked="@(_editing is { Status: not BehaviourStatuses.NotTrained })"
                                    RequirementsLocked="@(_editing is { Status: BehaviourStatuses.Complete })"
                                    OnSaved="OnSavedAsync" OnCancel="Close" />
@@ -162,6 +215,9 @@
     ];
 
     private UniteBehaviourListDto? _data;
+
+    /// <summary>The picked model's body type (contract kind) from the UNITE catalogue; null until known.</summary>
+    private string? BodyType { get; set; }
     private bool _loading = true;
     private string? _error;
     private string _status = "";
@@ -182,13 +238,24 @@
     /// <summary>A behaviour's model; a record from before models were stored reads as the R1.</summary>
     private static string CreatureOf(UniteBehaviourDto b) => b.Creature.Length > 0 ? b.Creature : GlobalBrainStore.DefaultCreature;
 
-    /// <summary>Opens the drawer on a fresh copy: a new behaviour (<paramref name="behaviour"/> null) or an edit.</summary>
-    private async Task OpenAsync(UniteBehaviourDto? behaviour)
+    /// <summary>
+    /// Opens the drawer on a fresh copy: a new behaviour (<paramref name="behaviour"/> null; from a ready skill
+    /// <paramref name="preset"/>, its name and description filled in) or an edit.
+    /// </summary>
+    private async Task OpenAsync(UniteBehaviourDto? behaviour, UniteSkillDto? preset = null)
     {
         _editing = behaviour;
         var model = string.IsNullOrEmpty(ModelQuery) ? GlobalBrainStore.DefaultCreature : ModelQuery;
         _form = behaviour is null
-            ? new UniteBehaviourEditRequest { Id = IdPrefix(model), Creature = model, Importance = 5 }
+            ? new UniteBehaviourEditRequest
+            {
+                Id = IdPrefix(model),
+                Creature = model,
+                Importance = 5,
+                Skill = preset?.Id ?? "",
+                Title = preset is null ? "" : char.ToUpperInvariant(preset.Id[0]) + preset.Id[1..].Replace('_', ' '),
+                Requirements = preset is null ? "" : char.ToUpperInvariant(preset.Label[0]) + preset.Label[1..] + ".",
+            }
             : new UniteBehaviourEditRequest
             {
                 Id = behaviour.Id,
@@ -223,6 +290,14 @@
     private IEnumerable<UniteBehaviourDto> ForModel =>
         (_data?.Behaviours ?? []).Where(b => string.IsNullOrEmpty(ModelQuery) || CreatureOf(b) == ModelQuery);
 
+    /// <summary>Catalog skills for the model's body type that none of its behaviours trains yet.</summary>
+    private IEnumerable<UniteSkillDto> ReadyToAdd =>
+        BehaviourSkills.For(BodyType).Where(s => ForModel.All(b => b.Skill != s.Id));
+
+    /// <summary>The body type a behaviour's skill does not suit (a record from before the catalog), else null.</summary>
+    private string? Misfit(UniteBehaviourDto b) =>
+        string.IsNullOrEmpty(ModelQuery) || BodyType is null || BehaviourSkills.Fits(b.Skill, BodyType) ? null : BodyType;
+
     private IEnumerable<UniteBehaviourDto> Visible => ForModel.Where(b => _status.Length == 0 || b.Status == _status);
 
     /// <summary>The old Train link (<c>?train=&lt;id&gt;</c>): Start training is Step 3 now, so it goes there.</summary>
@@ -246,6 +321,22 @@
         }
     }
 
+    /// <summary>The picked model's body type; null (every skill offered) when it or the catalogue cannot be read.</summary>
+    private async Task<string?> LoadBodyTypeAsync(CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(ModelQuery))
+            return null;
+        try
+        {
+            var unite = await Api.GetGlobalUniteAsync(ct);
+            return unite?.Creatures.FirstOrDefault(c => c.Id == ModelQuery)?.Kind is { Length: > 0 } kind ? kind : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Loads the list; the error banner's Retry calls it again.</summary>
     private async Task LoadAsync()
     {
@@ -254,7 +345,9 @@
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var unite = LoadBodyTypeAsync(cts.Token);
             _data = await Api.GetGlobalBehavioursAsync(cts.Token);
+            BodyType = await unite;
         }
         catch (Exception ex)
         {

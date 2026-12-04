@@ -80,6 +80,40 @@ def _posture_skill_tasks() -> dict:
 
 SKILL_TASKS.update(_posture_skill_tasks())
 
+TASKS_DIR = L.UNITE / "tasks"
+
+
+def skill_catalog() -> list[dict]:
+    """Every trainable skill (tasks/catalog.json, owner 2026-12-03): the list the site's Step 2 offers, by body type."""
+    p = TASKS_DIR / "catalog.json"
+    return json.loads(p.read_text(encoding="utf-8"))["skills"] if p.is_file() else []
+
+
+def _plugin_skill_tasks() -> dict:
+    """The plug-in skills of the catalog (behaviours requested on Step 2, coded later): the base skill's task with the
+    entry's 'command' overrides. Their extra reward comes from plugin_reward_spec, loaded by unite_train.py."""
+    out = {}
+    for s in skill_catalog():
+        if not s.get("reward"):
+            continue
+        base = s.get("base") or "stand"
+        if base not in SKILL_TASKS or SKILL_TASKS[base]["kind"] == "posture":
+            raise SystemExit(f"tasks/catalog.json: plug-in {s['id']} needs a standing base skill, not '{base}'")
+        out[s["id"]] = {**SKILL_TASKS[base], **(s.get("command") or {}), "base": base}
+    return out
+
+
+SKILL_TASKS.update(_plugin_skill_tasks())
+
+
+def plugin_reward_spec(skill: str) -> str | None:
+    """'<file>.py:<fn>' for a plug-in skill (its reward file in tasks/), else None."""
+    for s in skill_catalog():
+        if s["id"] == skill and s.get("reward"):
+            file, _, fn = s["reward"].partition(":")
+            return f"{(TASKS_DIR / file).as_posix()}:{fn or 'reward'}"
+    return None
+
 
 def skill_task(skill: str) -> dict:
     """The task for a skill name; an unknown skill is treated as walk (the old behaviour)."""

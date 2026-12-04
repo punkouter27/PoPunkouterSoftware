@@ -623,4 +623,41 @@ public sealed class TrainingServicesTests
         (await store.ListAsync()).Should().BeNull("Azurite must be refused for UNITE training storage");
     }
 
+    /// <summary>
+    /// The trainer's skill catalog (docs/unite/tasks/catalog.json, embedded): Step 2 offers the skills that fit the model's
+    /// body type; a behaviour described as something new Needs code and cannot start until its plug-in exists.
+    /// </summary>
+    [Fact]
+    public void BehaviourSkills_catalog_fit_and_needs_code()
+    {
+        BehaviourSkills.Catalog.Select(s => s.Id).Should().Contain(["stand", "walk", "hold_centre", "footwork", "crawl", "arm_wave"])
+            .And.OnlyHaveUniqueItems();
+        BehaviourSkills.Catalog.Should().OnlyContain(s => BehaviourIds.IsValid(s.Id) && s.BodyTypes.Count > 0 && s.Label.Length > 0);
+
+        BehaviourSkills.For("worm").Select(s => s.Id).Should().Equal("crawl");
+        BehaviourSkills.For("humanoid").Select(s => s.Id).Should().Contain("footwork").And.NotContain("crawl");
+        BehaviourSkills.Fits("walk", "quadruped").Should().BeTrue();
+        BehaviourSkills.Fits("footwork", "quadruped").Should().BeFalse();
+        BehaviourSkills.Fits("walk", null).Should().BeTrue("an unknown body type is not held against a skill");
+
+        BehaviourSkills.Infer("Walk across the room", "humanoid").Should().Be("walk");
+        BehaviourSkills.Infer("creep along the floor", "worm").Should().Be("crawl");
+        BehaviourSkills.Infer("creep along the floor", "humanoid").Should().BeNull("crawl is not a humanoid skill");
+        BehaviourSkills.Infer("juggle three balls", "humanoid").Should().BeNull("nothing matches: it is new and needs code");
+        BehaviourSkills.NewSkillId("Juggle 3 balls!").Should().Be("juggle_3_balls");
+
+        BehaviourSkills.NeedsCode("walk").Should().BeFalse();
+        BehaviourSkills.NeedsCode("juggle_3_balls").Should().BeTrue();
+        TrainingSchedule.GpuSupports("juggle_3_balls").Should().BeTrue("only a plug-in that exists is CPU-only");
+
+        var cloud = new BehaviourTrainRequest { Target = TrainingTargets.Cloud };
+        var juggle = new UniteBehaviourRecord { Id = "r1_juggle", Title = "Juggle", Creature = UniteBehaviourCatalog.R1, Skill = "juggle_3_balls" };
+        BehaviourTrainingPlan.StartProblem(juggle, [], cloud).Should().Contain("needs code");
+        BehaviourTrainingPlan.StartProblem(juggle with { Skill = "footwork" }, [], cloud, "humanoid").Should().BeNull();
+        BehaviourTrainingPlan.StartProblem(juggle with { Skill = "footwork" }, [], cloud, "worm").Should().Contain("not a skill for a worm");
+
+        var projected = UniteBehaviourCatalog.Project([juggle, juggle with { Id = "r1_walk2", Skill = "walk" }], []);
+        projected.Single(b => b.Id == "r1_juggle").NeedsCode.Should().BeTrue();
+        projected.Single(b => b.Id == "r1_walk2").NeedsCode.Should().BeFalse();
+    }
 }

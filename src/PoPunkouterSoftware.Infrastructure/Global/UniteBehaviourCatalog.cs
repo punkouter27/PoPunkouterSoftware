@@ -62,6 +62,7 @@ public static class UniteBehaviourCatalog
                     Importance = r.Importance,
                     Status = Normalise(r.Status),
                     Requirements = r.Requirements,
+                    NeedsCode = BehaviourSkills.NeedsCode(r.Skill),
                     LatestVersion = r.LatestVersion,
                     UpdatedAt = r.UpdatedAt,
                     Tier = skill?.Status is { Length: > 0 } tier ? tier : "none",

@@ -1,0 +1,71 @@
+{
+ "_readme": "Every skill the UNITE trainer can train (owner, 2026-12-03). One file, read by the trainer (tools/unite_eval.py, tools/unite_train.py) and compiled into the site (PoPunkouterSoftware.Shared, embedded resource), so Step 2 offers exactly what the trainer runs. body_types are the contract.json 'kind' values the skill fits. words pre-select the skill in the Add form. A skill with 'reward' is a plug-in written for a behaviour requested on Step 2: its task is the 'base' skill's (command ranges, built-in terms) with 'command' overrides, plus the reward function in this folder (CPU trainer only). A behaviour whose skill is not listed here 'needs code': see README.md.",
+ "skills": [
+  {
+   "id": "stand",
+   "label": "stand up and stay upright",
+   "body_types": ["humanoid", "quadruped"],
+   "words": ["stand", "upright", "still", "idle", "pose"]
+  },
+  {
+   "id": "hold_centre",
+   "label": "stay balanced on the spot when pushed",
+   "body_types": ["humanoid", "quadruped"],
+   "words": ["centre", "center", "on the spot", "push", "shove", "recover", "balance", "steady"]
+  },
+  {
+   "id": "walk",
+   "label": "walk to commanded speeds",
+   "body_types": ["humanoid", "quadruped"],
+   "words": ["walk", "go forward", "backward", "stroll", "run", "jog", "travel", "follow", "locomot"]
+  },
+  {
+   "id": "footwork",
+   "label": "step around in place",
+   "body_types": ["humanoid"],
+   "words": ["footwork", "shuffle", "sidestep", "side step", "pivot", "boxing"]
+  },
+  {
+   "id": "crawl",
+   "label": "crawl slowly forward",
+   "body_types": ["worm"],
+   "words": ["crawl", "creep", "inch forward", "slither"]
+  },
+  {
+   "id": "air_step",
+   "label": "step in the air on the stand, knee by knee",
+   "body_types": ["humanoid"],
+   "words": ["air step", "step in the air", "march on the stand"]
+  },
+  {
+   "id": "leg_swing",
+   "label": "swing the legs on the stand",
+   "body_types": ["humanoid"],
+   "words": ["leg swing", "swing the legs", "swing legs"]
+  },
+  {
+   "id": "arm_wave",
+   "label": "raise one arm on the stand and wave",
+   "body_types": ["humanoid"],
+   "words": ["wave"]
+  },
+  {
+   "id": "supine_leg_cycle",
+   "label": "lying on the back, pedal the legs",
+   "body_types": ["humanoid"],
+   "words": ["pedal", "cycle the legs", "bicycle"]
+  },
+  {
+   "id": "supine_arm_raise",
+   "label": "lying on the back, raise an arm and lower it",
+   "body_types": ["humanoid"],
+   "words": ["raise an arm", "raise the arm", "arm raise"]
+  },
+  {
+   "id": "supine_hold",
+   "label": "lying on the back, hold the rest pose",
+   "body_types": ["humanoid"],
+   "words": ["lie down", "lying", "on its back", "on the back"]
+  }
+ ]
+}
