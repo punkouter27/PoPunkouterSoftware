@@ -22,19 +22,15 @@
                 {
                     <SeverityBadge Tone="StatusTone.Good" Text="Local PC" />
                     <span class="global-hostbar__text">
-                        <strong>Full workshop enabled:</strong>
-                        import FBX/GLB models, train on @(host.HasLaptopGpu ? "NVIDIA GPU / laptop" : "laptop CPU")@(host.CanTrainCloud ? " or Google Cloud" : ""),
-                        Mark Complete, and Adopt &amp; Export to sibling repos.
+                        Full workshop enabled (@(host.HasLaptopGpu ? "GPU" : "CPU")@(host.CanTrainCloud ? " + Google Cloud" : ""), import, Mark Complete &amp; repo export).
                     </span>
                 }
                 else
                 {
-                    <SeverityBadge Tone="StatusTone.Warn" Text="Azure · Cloud mode" />
+                    <SeverityBadge Tone="StatusTone.Warn" Text="Cloud view" />
                     <span class="global-hostbar__text">
-                        <strong>Available here:</strong> browse models, edit/AI-generate behaviours, @(host.CanTrainCloud ? "start & monitor Google Cloud training, " : "monitor training, ")watch cloud brains in 3D.
-                        <span class="global-hostbar__muted">
-                            <strong>Disabled here (PC only — open <code>localhost:8000</code>):</strong> Add a model, Laptop training, Mark Complete, Export to repos.
-                        </span>
+                        Browse models, @(host.CanTrainCloud ? "train on Google Cloud, " : "")and watch brains in 3D.
+                        <span class="global-hostbar__muted">Model import, laptop training, Mark Complete &amp; export require running locally on your PC.</span>
                     </span>
                 }
             </aside>

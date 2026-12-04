@@ -30,6 +30,7 @@
     else if (_monitor?.Runs.Count > 0)
     {
         var cloudRuns = _monitor.Runs.Where(r => string.Equals(r.Location, "Google Cloud", StringComparison.OrdinalIgnoreCase)).ToList();
+        var otherRuns = _monitor.Runs.Where(r => !string.Equals(r.Location, "Google Cloud", StringComparison.OrdinalIgnoreCase)).ToList();
         @if (cloudRuns.Count > 0)
         {
             <div class="training-monitor__cloud-grid" aria-label="Active Google Cloud training VMs">
@@ -62,21 +63,24 @@
                 }
             </div>
         }
-        <div class="training-monitor__scroll">
-            <table>
-                <thead><tr><th>Where</th><th>Job</th><th>Status</th><th>Started</th><th>Progress</th></tr></thead>
-                <tbody>
-                    @foreach (var run in _monitor.Runs)
-                    {
-                        <tr>
-                            <td>@run.Location</td><td>@run.Job</td><td>@run.Status</td>
-                            <td>@FormatTime(run.StartedUtc)</td>
-                            <td><RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain po-link-btn small" Text="View progress" Click="@(() => OpenProgress(run.Id))" /></td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+        @if (otherRuns.Count > 0)
+        {
+            <div class="training-monitor__scroll" tabindex="0" role="group" aria-label="Local training queue runs">
+                <table>
+                    <thead><tr><th>Where</th><th>Job</th><th>Status</th><th>Started</th><th>Progress</th></tr></thead>
+                    <tbody>
+                        @foreach (var run in otherRuns)
+                        {
+                            <tr>
+                                <td>@run.Location</td><td>@run.Job</td><td>@run.Status</td>
+                                <td>@FormatTime(run.StartedUtc)</td>
+                                <td><RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain po-link-btn small" Text="View progress" Click="@(() => OpenProgress(run.Id))" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
     }
     else if (_monitor is not null)
     {

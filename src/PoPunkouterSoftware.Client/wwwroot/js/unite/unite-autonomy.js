@@ -57,7 +57,7 @@ export class AsyncActionBuffer {
     this.activeSlot = writeSlot;
     this.seqCompleted = seq;
     if (elapsedMs > this.deadlineMs) {
-      this.deadlineMisses += 1;
+      // consume(false) accounts for the missed deadline once per physics tick.
       return false;
     }
     this.lastValid.set(dst);
@@ -173,7 +173,14 @@ export function computeSupportMarginM(com, contacts) {
   upper.pop();
   lower.pop();
   const hull = lower.concat(upper);
-  if (hull.length < 3) return 0.06 - Math.hypot(cx - pts[0][0], cy - pts[0][1]);
+  if (hull.length < 3) {
+    // Collinear contacts: measure distance to the segment connecting extreme sorted points
+    const p0 = pts[0], p1 = pts[pts.length - 1];
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1];
+    const l2 = dx * dx + dy * dy;
+    const t = l2 > 1e-8 ? Math.max(0, Math.min(1, ((cx - p0[0]) * dx + (cy - p0[1]) * dy) / l2)) : 0;
+    return 0.06 - Math.hypot(cx - (p0[0] + t * dx), cy - (p0[1] + t * dy));
+  }
 
   let minSigned = Infinity;
   for (let i = 0; i < hull.length; i++) {
@@ -245,6 +252,7 @@ export class AutonomySupervisor {
     this.missionActive = false;
     this.missionStage = 0;
     this.missionTimer = 0;
+    this.missionDoneUntil = -1;
     this.command = [0, 0, 0];
     this.ring = new TelemetryRingBuffer(2048);
   }
@@ -252,8 +260,11 @@ export class AutonomySupervisor {
   reset() {
     this.fsmState = "IdleStand";
     this.stateEnteredAt = 0;
+    this.waypoint = null;
+    this.missionActive = false;
     this.missionStage = 0;
     this.missionTimer = 0;
+    this.missionDoneUntil = -1;
     this.command = [0, 0, 0];
     this.ring.clear();
   }
@@ -295,12 +306,15 @@ export class AutonomySupervisor {
     );
 
     let triggerPushMps = 0;
-    let missionLabel = "";
+    let missionLabel = (this.missionDoneUntil >= 0 && time <= this.missionDoneUntil) ? "Mission complete" : "";
+    let stopCommand = false;
+    const hadActiveNav = this.missionActive || this.waypoint !== null;
 
-    // #8 Repeatable Arena Mission BT: Stand 1.5s -> Walk +2.2m -> Brace under 0.6 m/s Shove -> Return to origin
+    // #8 Repeatable Arena Mission BT: Stand 1.5s -> Walk +2.2m -> Brace under 0.65 m/s Shove -> Return to origin
     if (this.missionActive) {
       this.missionTimer += dt;
       const ox = this.missionOrigin?.x ?? 0, oy = this.missionOrigin?.y ?? 0;
+      const rx = rootPos?.x ?? ox, ry = rootPos?.y ?? oy;
       if (this.missionStage === 0) {
         this.waypoint = null;
         missionLabel = "Mission 1/4: Nominal stand";
@@ -311,11 +325,12 @@ export class AutonomySupervisor {
         }
       } else if (this.missionStage === 1) {
         missionLabel = "Mission 2/4: Walk to waypoint";
-        const dist = Math.hypot((ox + 2.2) - rootPos.x, oy - rootPos.y);
+        const dist = Math.hypot((ox + 2.2) - rx, oy - ry);
         if (dist < 0.35 || this.missionTimer >= 6.0) {
           this.missionStage = 2;
           this.missionTimer = 0;
           this.waypoint = null;
+          stopCommand = true;
           triggerPushMps = 0.65;
         }
       } else if (this.missionStage === 2) {
@@ -327,11 +342,13 @@ export class AutonomySupervisor {
         }
       } else {
         missionLabel = "Mission 4/4: Return to start";
-        const dist = Math.hypot(ox - rootPos.x, oy - rootPos.y);
+        const dist = Math.hypot(ox - rx, oy - ry);
         if (dist < 0.35 || this.missionTimer >= 6.5) {
           this.missionActive = false;
           this.waypoint = null;
+          this.missionDoneUntil = time + 2.0;
           missionLabel = "Mission complete";
+          stopCommand = true;
         }
       }
     }
@@ -344,6 +361,7 @@ export class AutonomySupervisor {
       const dist = Math.hypot(dx, dy);
       if (dist < 0.25) {
         this.waypoint = null;
+        stopCommand = true;
       } else {
         const targetYaw = Math.atan2(dy, dx);
         let err = targetYaw - (rootYaw || 0);
@@ -353,6 +371,8 @@ export class AutonomySupervisor {
         const align = Math.max(0.15, Math.cos(err));
         vx = Math.min(0.85, dist * 0.55) * align;
       }
+    } else if (hadActiveNav && !this.missionActive && !this.waypoint) {
+      stopCommand = true;
     }
 
     // #4 + #6 Utility-scored Hierarchical FSM with sticky hysteresis
@@ -363,7 +383,13 @@ export class AutonomySupervisor {
     } else if (fallRisk >= 0.72) {
       nextState = "BraceImpact";
       vx *= 0.35; wz *= 0.35;
+    } else if (this.fsmState === "BraceImpact" && fallRisk >= 0.45) {
+      // Hysteresis band [0.45, 0.72): remain in BraceImpact until stability recovers.
+      nextState = "BraceImpact";
+      vx *= 0.35; wz *= 0.35;
     } else if (this.fsmState === "BraceImpact" && fallRisk < 0.45) {
+      nextState = "Recover";
+    } else if (this.fsmState === "Recover" && (time - this.stateEnteredAt) < 0.6) {
       nextState = "Recover";
     } else if (Math.hypot(vx, vy) > 0.08 || Math.abs(wz) > 0.1) {
       nextState = "CruiseWalk";
@@ -376,6 +402,6 @@ export class AutonomySupervisor {
       this.stateEnteredAt = time;
     }
     this.command = [vx, vy, wz];
-    return { fsmState: this.fsmState, command: this.command, triggerPushMps, missionLabel };
+    return { fsmState: this.fsmState, command: this.command, triggerPushMps, missionLabel, stopCommand };
   }
 }

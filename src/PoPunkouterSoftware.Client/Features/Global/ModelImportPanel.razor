@@ -64,14 +64,14 @@
                 </div>
             </div>
             <div class="behaviour-row">
-                <label class="tp-quick">
-                    <RadzenCheckBox TValue="bool" @bind-Value="_neutralPose" AriaLabel="Relax T-pose into neutral A-pose" />
-                    <span>Relax T-pose into neutral A-pose (recommended for T-pose humanoids)</span>
-                </label>
-                <label class="tp-quick">
-                    <RadzenCheckBox TValue="bool" @bind-Value="_force" AriaLabel="Replace existing imported model" />
-                    <span>Replace existing imported model with the same id</span>
-                </label>
+                <div class="tp-quick">
+                    <RadzenCheckBox TValue="bool" Name="mi-neutral" @bind-Value="_neutralPose" AriaLabel="Relax T-pose into neutral A-pose" />
+                    <RadzenLabel Component="mi-neutral" Text="Relax T-pose into neutral A-pose (recommended for T-pose humanoids)" />
+                </div>
+                <div class="tp-quick">
+                    <RadzenCheckBox TValue="bool" Name="mi-force" @bind-Value="_force" AriaLabel="Replace existing imported model" />
+                    <RadzenLabel Component="mi-force" Text="Replace existing imported model with the same id" />
+                </div>
             </div>
             <p class="global-note">Leave height and weight empty to keep the mesh's own size and a human-like body density.</p>
             @if (_problem is not null)

@@ -203,7 +203,7 @@
     pointer-events: none;
 }
 
-.ul-tab {
+.ul-tabs ::deep .ul-tab {
     position: relative;
     z-index: 1;
     appearance: none;
@@ -215,19 +215,22 @@
     font-weight: 600;
     padding: var(--po-space-2) var(--po-space-1);
     min-height: 36px;
+    width: 100%;
+    text-transform: none;
+    box-shadow: none;
     cursor: pointer;
     transition: color 140ms ease, transform 120ms ease;
 }
 
-.ul-tab:active {
+.ul-tabs ::deep .ul-tab:active {
     transform: scale(0.97);
 }
 
-.ul-tab.is-active {
+.ul-tabs ::deep .ul-tab.is-active {
     color: var(--po-text);
 }
 
-.ul-tab:focus-visible {
+.ul-tabs ::deep .ul-tab:focus-visible {
     outline: 2px solid var(--po-focus);
     outline-offset: 1px;
     border-radius: var(--po-radius-sm);
@@ -250,13 +253,16 @@
 .ul-banner[data-tone="good"] { background: var(--po-success-soft); }
 .ul-banner[data-tone="warn"] { background: var(--po-warning-soft); }
 
-.ul-banner-close {
+.ul-banner ::deep .ul-banner-close {
     appearance: none;
     border: 0;
     background: transparent;
     color: inherit;
     font-size: var(--po-text-md);
     line-height: 1;
+    box-shadow: none;
+    min-width: 32px;
+    min-height: 32px;
     cursor: pointer;
     padding: 0 var(--po-space-1);
 }
@@ -282,6 +288,15 @@
     display: flex;
     flex-direction: column;
     gap: var(--po-space-1);
+}
+
+/* Override global.css .global-select { flex: 0 1 220px } inside this vertical flex column
+   so RadzenDropDown never stretches to 220px tall. */
+.ul-field-block ::deep .ul-full {
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    min-width: 0;
 }
 
 .ul-full {
@@ -340,6 +355,11 @@
     flex-direction: column;
     gap: var(--po-space-1);
     font-size: var(--app-step--2);
+    min-width: 0;
+}
+
+.ul-mcap-upload input {
+    max-width: 100%;
 }
 
 .ul-label {
@@ -356,7 +376,7 @@
 }
 
 @media (max-width: 640px) {
-    .ul-tab {
+    .ul-tabs ::deep .ul-tab {
         min-height: 44px;
     }
 }
@@ -378,7 +398,7 @@
     .ul-tab-panel,
     .ul-tab-indicator,
     .ul-kpi-fill,
-    .ul-tab {
+    .ul-tabs ::deep .ul-tab {
         animation: none;
         transition: none;
     }

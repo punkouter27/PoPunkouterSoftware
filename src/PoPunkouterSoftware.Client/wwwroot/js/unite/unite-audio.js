@@ -18,41 +18,71 @@ export class UniteSpatialAudio {
     this.wetness = 0.0;
     this.prevContactCount = 0;
     this.prevFell = false;
+    this._enabling = null;
   }
 
   async enable(arena = "lab", creature = "unitree_r1_a5") {
     this.arena = arena || "lab";
     this.creature = creature || "unitree_r1_a5";
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) throw new Error("Web Audio API is unavailable in this browser.");
-      this.ctx = new AudioCtx({ latencyHint: "interactive" });
-      await this.ctx.audioWorklet.addModule(new URL("./unite-audio-worklet.js", import.meta.url));
-      this.node = new AudioWorkletNode(this.ctx, "unite-physics-synth");
-
-      this.panner = this.ctx.createPanner();
-      this.panner.panningModel = "HRTF";
-      this.panner.distanceModel = "inverse";
-      this.panner.refDistance = 1.2;
-      this.panner.maxDistance = 30;
-      this.panner.rolloffFactor = 1.0;
-
-      this.convolver = this.ctx.createConvolver();
-      this.wetGain = this.ctx.createGain();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = 0.65;
-
-      this.node.connect(this.panner);
-      this.panner.connect(this.master);
-      this.panner.connect(this.convolver);
-      this.convolver.connect(this.wetGain);
-      this.wetGain.connect(this.master);
-      this.master.connect(this.ctx.destination);
-      this.setArena(this.arena);
+    if (this._enabling) {
+      await this._enabling;
+      return;
     }
-    if (this.ctx.state === "suspended") await this.ctx.resume();
-    this.enabled = true;
-    this.syncConfig();
+    this._enabling = (async () => {
+      if (!this.ctx || !this.node) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) throw new Error("Web Audio API is unavailable in this browser.");
+        const ctx = new AudioCtx({ latencyHint: "interactive" });
+        if (!ctx.audioWorklet) {
+          ctx.close().catch(() => { });
+          throw new Error("AudioWorklet requires a secure context (HTTPS or localhost).");
+        }
+        try {
+          await ctx.audioWorklet.addModule(new URL("./unite-audio-worklet.js", import.meta.url));
+          const node = new AudioWorkletNode(ctx, "unite-physics-synth");
+
+          const panner = ctx.createPanner();
+          panner.panningModel = "HRTF";
+          panner.distanceModel = "inverse";
+          panner.refDistance = 1.2;
+          panner.maxDistance = 30;
+          panner.rolloffFactor = 1.0;
+
+          const convolver = ctx.createConvolver();
+          const wetGain = ctx.createGain();
+          const master = ctx.createGain();
+          master.gain.value = 0.65;
+
+          node.connect(panner);
+          panner.connect(master);
+          panner.connect(convolver);
+          convolver.connect(wetGain);
+          wetGain.connect(master);
+          master.connect(ctx.destination);
+
+          this.ctx = ctx;
+          this.node = node;
+          this.panner = panner;
+          this.convolver = convolver;
+          this.wetGain = wetGain;
+          this.master = master;
+          this.setArena(this.arena);
+        } catch (err) {
+          ctx.close().catch(() => { });
+          this.ctx = null;
+          this.node = null;
+          throw err;
+        }
+      }
+      if (this.ctx.state === "suspended") await this.ctx.resume();
+      this.enabled = true;
+      this.syncConfig();
+    })();
+    try {
+      await this._enabling;
+    } finally {
+      this._enabling = null;
+    }
   }
 
   disable() {

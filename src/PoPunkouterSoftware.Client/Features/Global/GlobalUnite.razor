@@ -42,9 +42,9 @@
     else
     {
         <section class="global-kpis" aria-label="UNITE totals">
-            <KpiTile Value="@($"{_unite.Creatures.Count}")" Label="verified creatures" />
-            <KpiTile Value="@($"{_unite.Brains.Count}")" Label="brains in the store" Href="/global/brains" />
-            <KpiTile Value="@($"{Counting.Count}")" Label="brains that count (portable)" />
+            <KpiTile Value="@($"{_unite.Creatures.Count}")" Label="verified robot models" />
+            <KpiTile Value="@($"{AllBrains.Count}")" Label="brains in the store" Href="/global/brains" />
+            <KpiTile Value="@($"{Counting.Count}")" Label="portable brains ready to use" Href="/global/brains" />
         </section>
 
         <section aria-labelledby="adoption-head" class="adopt">
@@ -62,8 +62,8 @@
                     <span class="global-note">· @GlobalAdoptionView.Breakdown(_adoption.Summary) · @GlobalFormat.Crawled(_adoption.Generated)</span>
                 </p>
                 <p class="global-note">
-                    The checks are RULES.md section 5 (Parts 1–5) and section 8, read from each repo's tracked files. Hover a tick (or open
-                    "Evidence") for the file it found. ML-Agents repos are consumers only: they are judged on the lock, the loader, the refusal and
+                    The checks are RULES.md section 5 (Parts 1–5) and section 8, read from each repo's tracked files. Open
+                    "Evidence" (or hover a badge on desktop) to see the file found. ML-Agents repos are consumers only: they are judged on the lock, the loader, the refusal and
                     the registry.
                 </p>
                 <ul class="global-list adopt-list" aria-label="UNITE adoption per RL repo">
@@ -122,7 +122,7 @@
             @if (Counting.Count == 0)
             {
                 <p class="global-note">
-                    None yet. The store holds @_unite.Brains.Count brain(s), none portable under UNITE v@(_unite.Contract.Major)@(OldMajor > 0 ? $" ({OldMajor} built for an older major — retrain to play)" : "").
+                    None yet. The store holds @AllBrains.Count brain(s), none portable under UNITE v@(_unite.Contract.Major)@(OldMajor > 0 ? $" ({OldMajor} built for an older major — retrain to play)" : "").
                     Each finished run is listed on <a href="@UniteStepper.StatusPath">Step 4 · Training status</a>; pick one to view it on Step 5.
                 </p>
             }
@@ -132,12 +132,13 @@
                     @foreach (var brain in Counting)
                     {
                         <li class="global-item">
-                            <div class="text">
+                            <div class="brains-row">
                                 <strong>@brain.Name</strong> <UniteTag Status="@GlobalUniteStatus.Portable" />
                                 <span class="global-note">
-                                    · @brain.Creature@(brain.Skill is { Length: > 0 } skill ? $" · {skill}" : "") · from @brain.App
+                                    · @UniteStepper.ModelName(brain.Creature ?? "")@(brain.Skill is { Length: > 0 } skill ? $" · {skill}" : "") · from @brain.App
                                     @(brain.Published is { Length: > 0 } published ? $" · published {published}" : "")
                                 </span>
+                                <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.ViewPath, brain.Creature, null, brain.Name)">Watch in 3D ›</a>
                             </div>
                         </li>
                     }
@@ -164,7 +165,7 @@
             @foreach (var creature in _unite.Creatures)
             {
                 <article class="global-tile">
-                    <h3>@creature.Id</h3>
+                    <h3>@UniteStepper.ModelName(creature.Id) <span class="global-mono global-note">@creature.Id</span></h3>
                     <span class="v">@creature.Kind · @creature.Joints joints</span>
                     <span class="n">
                         @creature.RolesMapped of @creature.RolesTotal roles mapped ·
@@ -212,24 +213,45 @@
 
 @code {
     private GlobalUniteDto? _unite;
+    private GlobalBrainsDto? _brains;
     private GlobalAdoptionDto? _adoption;
     private string? _adoptionError;
     private bool _loading = true;
     private string? _error;
 
+    private IReadOnlyList<GlobalUniteBrainDto> AllBrains =>
+        _brains is { Brains.Count: > 0 }
+            ? _brains.Brains.Select(b => new GlobalUniteBrainDto
+            {
+                Name = b.Name,
+                Creature = b.Creature,
+                Skill = b.Skill,
+                App = b.App,
+                Published = b.Published,
+                Portable = b.Portable,
+                ContractMajor = b.ContractMajor,
+            }).ToList()
+            : _unite?.Brains ?? [];
+
     /// <summary>Brains that count: portable and in the store (docs/unite/brains.json).</summary>
     private List<GlobalUniteBrainDto> Counting =>
-        _unite?.Brains.Where(b => b.Portable && UniteContractMajors.Plays(b.ContractMajor, CurrentMajor)).ToList() ?? [];
+        AllBrains.Where(b => b.Portable && UniteContractMajors.Plays(b.ContractMajor, CurrentMajor)).ToList();
 
     /// <summary>The current UNITE major (R46), or null in a snapshot crawled before it was recorded.</summary>
     private int? CurrentMajor => _unite?.Contract.Major is > 0 and var major ? major : null;
 
     /// <summary>Store brains built for another UNITE major: they count nowhere until retrained (R46).</summary>
-    private int OldMajor => _unite?.Brains.Count(b => !UniteContractMajors.Plays(b.ContractMajor, CurrentMajor)) ?? 0;
+    private int OldMajor => AllBrains.Count(b => !UniteContractMajors.Plays(b.ContractMajor, CurrentMajor));
 
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
+    }
+
+    private async Task<GlobalBrainsDto?> LoadBrainsAsync(CancellationToken ct)
+    {
+        try { return await Api.GetGlobalBrainsAsync(ct); }
+        catch (Exception) when (!ct.IsCancellationRequested) { return null; }
     }
 
     /// <summary>The adoption section is optional: its failure shows a note in the section, not the page's error banner.</summary>
@@ -256,7 +278,9 @@
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var adoption = LoadAdoptionAsync(cts.Token);
+            var brains = LoadBrainsAsync(cts.Token);
             _unite = await Api.GetGlobalUniteAsync(cts.Token);
+            _brains = await brains;
             await adoption;
         }
         catch (Exception ex)

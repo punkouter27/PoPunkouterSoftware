@@ -581,12 +581,14 @@ export class UniteSim {
           if (diff > maxDelta) a = this.lastAction[i] + maxDelta;
           else if (diff < -maxDelta) a = this.lastAction[i] - maxDelta;
         }
-        // Optional R1 hardware fidelity: gearbox backlash deadband & high-speed BEMF torque roll-off
+        // Optional R1 hardware fidelity: gearbox backlash deadband + BEMF actuator_forcerange roll-off
         if (this.hardwareFidelity) {
           if (Math.abs(a - this.lastAction[i]) < 0.015) a = this.lastAction[i];
           const jv = maps.qvel[i] >= 0 ? Math.abs(data.qvel[maps.qvel[i]]) : 0;
-          const bemf = Math.max(0.35, 1.0 - 0.045 * jv);
-          a *= bemf;
+          const bemf = jv <= 6.5 ? 1.0 : Math.max(0.1, 1.0 - (jv - 6.5) / 9.5);
+          const motorScale = this.cond.motorScale ?? 1.0;
+          model.actuator_forcerange[ai * 2] = this.base.forcerange[ai * 2] * motorScale * bemf;
+          model.actuator_forcerange[ai * 2 + 1] = this.base.forcerange[ai * 2 + 1] * motorScale * bemf;
         }
         const d = a - this.lastAction[i];
         deltaSq += d * d;
@@ -675,6 +677,12 @@ export class UniteSim {
   /** Toggle Unitree R1 actuator BEMF / backlash hardware fidelity layer. */
   setHardwareFidelity(enabled) {
     this.hardwareFidelity = !!enabled;
+    if (!this.hardwareFidelity && this.model && this.base?.forcerange) {
+      const motorScale = this.cond.motorScale ?? 1.0;
+      for (let i = 0; i < this.base.forcerange.length; i++) {
+        this.model.actuator_forcerange[i] = this.base.forcerange[i] * motorScale;
+      }
+    }
   }
 
   /** Toggle bounded autonomy safety guard (slew-rate limiter + async deadline watchdog + 3-tier stale fallback). */
@@ -773,21 +781,26 @@ export class UniteSim {
     // Ground contacts & approximate GRF / ZMP
     const contacts = [];
     const ncon = Math.min(data.ncon ?? 0, 12);
+    const terrainBody = this.terrain?.body ?? -1;
     let zmpX = 0, zmpY = 0, zmpW = 0, maxSlip = 0;
     for (let i = 0; i < ncon; i++) {
+      let con = null;
       try {
-        const con = data.contact.get(i);
+        con = data.contact.get(i);
         const p = con.pos;
         const f = con.frame;
         const g1 = con.geom1, g2 = con.geom2;
-        const b = model.geom_bodyid[g1] === 0 ? model.geom_bodyid[g2] : model.geom_bodyid[g1];
+        const b1 = model.geom_bodyid[g1], b2 = model.geom_bodyid[g2];
+        const b = (b1 === 0 || b1 === terrainBody) ? b2 : b1;
         const dist = con.dist;
         const fn = Math.max(25, Math.min(900, Math.abs(Math.min(0, dist)) * 18000 + (this.totalMass * 9.81) / Math.max(1, ncon)));
-        const vx = b > 0 && data.cvel ? data.cvel[b * 6 + 3] : 0;
-        const vy = b > 0 && data.cvel ? data.cvel[b * 6 + 4] : 0;
+        const vx = b > 0 && b !== terrainBody && data.cvel ? data.cvel[b * 6 + 3] : 0;
+        const vy = b > 0 && b !== terrainBody && data.cvel ? data.cvel[b * 6 + 4] : 0;
         const slip = Math.hypot(vx, vy);
         if (slip > maxSlip) maxSlip = slip;
-        const nx = f[0], ny = f[1], nz = Math.abs(f[2]) > 0.2 ? Math.abs(f[2]) : 1;
+        const flip = f[2] < 0 ? -1 : 1;
+        let nx = f[0] * flip, ny = f[1] * flip, nz = f[2] * flip;
+        if (nz <= 0.2) { nx = 0; ny = 0; nz = 1; }
         contacts.push({
           px: p[0], py: p[1], pz: p[2],
           fx: nx * fn - vx * 12, fy: ny * fn - vy * 12, fz: nz * fn,
@@ -798,6 +811,8 @@ export class UniteSim {
         zmpW += fn;
       } catch {
         break;
+      } finally {
+        con?.delete?.();
       }
     }
     const zmp = zmpW > 1e-3 ? [zmpX / zmpW, zmpY / zmpW] : null;

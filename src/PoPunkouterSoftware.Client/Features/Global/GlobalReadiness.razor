@@ -78,8 +78,12 @@
             @foreach (var stage in GlobalReadinessRules.Stages)
             {
                 var apps = _columns.GetValueOrDefault(stage) ?? [];
-                <section class="rb-col" aria-label="@GlobalReadinessRules.Label(stage)">
+                <section class="rb-col @(apps.Count == 0 ? "is-empty" : null)" aria-label="@GlobalReadinessRules.Label(stage)">
                     <h2>@GlobalReadinessRules.Label(stage) <span>@apps.Count</span></h2>
+                    @if (apps.Count == 0)
+                    {
+                        <p class="global-note rb-empty-note">None yet</p>
+                    }
                     @foreach (var app in apps)
                     {
                         var name = app.Name;
@@ -112,7 +116,7 @@
                                     var value = edit.Checklist.GetValueOrDefault(key);
                                     <li>
                                         <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain rb-ck {(value == true ? "is-yes" : value == false ? "is-no" : null)}")"
-                                                aria-label="@($"{item.Label}: {Word(value)}. Activate to change.")"
+                                                AriaLabel="@($"{item.Label}: {Word(value)}. Activate to change.")"
                                                 Click="() => Cycle(name, key)">
                                             <i aria-hidden="true">@(value == true ? "✓" : value == false ? "✕" : "")</i>@item.Label
                                         </RadzenButton>

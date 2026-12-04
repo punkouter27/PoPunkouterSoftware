@@ -1,10 +1,12 @@
 """UNITE Creature GLB Asset Optimizer & R47 Bone-Binding Verifier.
 
-Inspects and optimizes rigged `skin.glb` assets while strictly preserving UNITE R47 body-to-bone naming:
-  1. Parses GLB v2 binary container (JSON + BIN chunks) and verifies all required MuJoCo body bone names survive,
-  2. Strips redundant JSON whitespace / empty extras / unused metadata and aligns BIN chunks cleanly,
-  3. Optionally invokes `gltf-transform optimize` (Meshopt + KTX2/WebP) when available on PATH,
-  4. Reports exact byte savings and R47 bone coverage.
+Inspects and optimizes rigged `skin.glb` assets while strictly preserving UNITE R47 body-to-bone naming
+and `asset.extras.unite` contract metadata:
+  1. Parses GLB v2 binary container (JSON + BIN chunks) with strict bounds validation,
+  2. Strips non-UNITE top-level/node extras & redundant JSON whitespace, re-packing 4-byte aligned chunks atomically,
+  3. Optionally invokes `gltf-transform optimize` ONLY when explicitly enabled (disabled by default because
+     Meshopt/KHR_mesh_quantization encodes integer WEIGHTS_0 / compressed buffers incompatible with `build_skin.py`),
+  4. Reports exact byte savings, UNITE extras preservation, and R47 bone coverage.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import json
 import shutil
 import struct
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -26,18 +29,20 @@ def parse_glb(data: bytes) -> tuple[dict[str, Any], bytes]:
     if len(data) < 20 or data[:4] != GLB_MAGIC:
         raise ValueError("Not a valid binary glTF (.glb) file.")
     version, total_len = struct.unpack_from("<II", data, 4)
-    if version != 2 or total_len > len(data):
+    if version != 2 or total_len < 20 or total_len > len(data):
         raise ValueError(f"Unsupported GLB header (version={version}, length={total_len}).")
 
     offset = 12
     gltf_json: dict[str, Any] | None = None
     bin_chunk = b""
-    while offset + 8 <= total_len:
+    while offset < total_len:
+        if offset + 8 > total_len:
+            raise ValueError(f"Truncated GLB chunk header at offset {offset}.")
         chunk_len, chunk_type = struct.unpack_from("<II", data, offset)
         start = offset + 8
         end = start + chunk_len
         if end > total_len:
-            break
+            raise ValueError(f"Truncated GLB chunk payload (type=0x{chunk_type:08x}, len={chunk_len}).")
         payload = data[start:end]
         if chunk_type == CHUNK_JSON:
             gltf_json = json.loads(payload.decode("utf-8").rstrip(" \x00"))
@@ -83,64 +88,96 @@ def extract_bone_names(gltf_json: dict[str, Any]) -> set[str]:
     return names
 
 
+def _unite_extras(gltf_json: dict[str, Any]) -> Any:
+    asset = gltf_json.get("asset")
+    if isinstance(asset, dict) and isinstance(asset.get("extras"), dict):
+        return asset["extras"].get("unite")
+    return None
+
+
 def optimize_skin_glb(
     src_path: Path,
     dst_path: Path | None = None,
-    use_external_gltf_transform: bool = True,
+    use_external_gltf_transform: bool = False,
+    required_bones: set[str] | None = None,
 ) -> dict[str, Any]:
-    """Optimize a creature `skin.glb` while guaranteeing every R47 skinned bone name is preserved."""
-    if not src_path.is_file():
-        raise FileNotFoundError(f"GLB not found: {src_path}")
-    raw = src_path.read_bytes()
+    """Optimize a creature `skin.glb` atomically while preserving every R47 skinned bone name & UNITE metadata.
+
+    `use_external_gltf_transform` defaults to False so Meshopt/quantized WEIGHTS_0 never break `build_skin.py --check`.
+    """
+    src_resolved = src_path.resolve()
+    if not src_resolved.is_file():
+        raise FileNotFoundError(f"GLB not found: {src_resolved}")
+    raw = src_resolved.read_bytes()
     orig_bytes = len(raw)
     gltf, bin_chunk = parse_glb(raw)
     bones_before = extract_bone_names(gltf)
+    unite_meta_before = _unite_extras(gltf)
 
-    out_path = dst_path or src_path
+    out_path = (dst_path or src_resolved).resolve()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     tool_used = "builtin-compact"
 
-    # Strip non-essential editor extras while preserving all bone names, skins, meshes, and materials.
+    # Strip top-level and node editor extras while preserving asset.extras.unite, bones, skins, meshes, and materials.
     gltf.pop("extras", None)
     for node in gltf.get("nodes", []):
-        node.pop("extras", None)
+        if isinstance(node, dict):
+            node.pop("extras", None)
     compact = pack_glb(gltf, bin_chunk)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_bytes(compact)
 
-    # Optionally run gltf-transform (Meshopt + KTX2) when installed on PATH
-    cli = shutil.which("gltf-transform") if use_external_gltf_transform else None
-    if cli:
-        tmp = out_path.with_suffix(".opt.glb")
-        proc = subprocess.run(
-            [cli, "optimize", str(out_path), str(tmp), "--compress", "meshopt", "--prune", "false"],
-            capture_output=True,
-            text=True,
-        )
-        if proc.returncode == 0 and tmp.is_file():
-            try:
-                opt_json, _ = parse_glb(tmp.read_bytes())
-                bones_after_cli = extract_bone_names(opt_json)
-                if bones_before.issubset(bones_after_cli):
-                    tmp.replace(out_path)
-                    tool_used = "gltf-transform-meshopt"
-                else:
-                    tmp.unlink(missing_ok=True)
-            except Exception:
-                tmp.unlink(missing_ok=True)
+    with tempfile.TemporaryDirectory(dir=out_path.parent) as tmp_dir:
+        stage = Path(tmp_dir) / "stage.glb"
+        stage.write_bytes(compact)
 
-    final_bytes = out_path.stat().st_size
-    final_json, _ = parse_glb(out_path.read_bytes())
-    bones_after = extract_bone_names(final_json)
-    missing_bones = sorted(bones_before - bones_after)
+        cli = shutil.which("gltf-transform") if use_external_gltf_transform else None
+        if cli:
+            opt_tmp = Path(tmp_dir) / "opt.glb"
+            proc = subprocess.run(
+                [cli, "optimize", str(stage), str(opt_tmp), "--compress", "false", "--prune", "false"],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            if proc.returncode == 0 and opt_tmp.is_file():
+                try:
+                    opt_json, _ = parse_glb(opt_tmp.read_bytes())
+                    bones_after_cli = extract_bone_names(opt_json)
+                    exts = set(opt_json.get("extensionsRequired", [])) | set(opt_json.get("extensionsUsed", []))
+                    r47_safe = (
+                        bones_before.issubset(bones_after_cli)
+                        and _unite_extras(opt_json) == unite_meta_before
+                        and "EXT_meshopt_compression" not in exts
+                        and "KHR_mesh_quantization" not in exts
+                    )
+                    if r47_safe:
+                        opt_tmp.replace(stage)
+                        tool_used = "gltf-transform-r47-safe"
+                except (ValueError, json.JSONDecodeError, OSError):
+                    pass
+
+        final_bytes_raw = stage.read_bytes()
+        final_json, _ = parse_glb(final_bytes_raw)
+        bones_after = extract_bone_names(final_json)
+        expected_bones = bones_before | (required_bones or set())
+        missing_bones = sorted(expected_bones - bones_after)
+        meta_preserved = _unite_extras(final_json) == unite_meta_before
+        ok = len(missing_bones) == 0 and len(bones_after) > 0 and meta_preserved
+        if ok:
+            stage.replace(out_path)
+            final_size = out_path.stat().st_size
+        else:
+            final_size = orig_bytes
+
     return {
-        "ok": len(missing_bones) == 0,
+        "ok": ok,
         "path": str(out_path),
         "tool": tool_used,
         "bytes_before": orig_bytes,
-        "bytes_after": final_bytes,
-        "bytes_saved": orig_bytes - final_bytes,
+        "bytes_after": final_size,
+        "bytes_saved": orig_bytes - final_size,
         "bones_count": len(bones_after),
         "missing_bones": missing_bones,
+        "unite_extras_preserved": meta_preserved,
     }
 
 
@@ -148,9 +185,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Optimize UNITE skin.glb assets while preserving R47 bone names.")
     ap.add_argument("glb", type=Path)
     ap.add_argument("--out", type=Path, default=None)
-    ap.add_argument("--no-cli", action="store_true", help="Skip external gltf-transform CLI even if installed")
+    ap.add_argument("--no-cli", action="store_true", help="Skip external gltf-transform CLI (default)")
+    ap.add_argument("--use-cli", action="store_true", help="Invoke external gltf-transform (R47-safe flags only)")
     args = ap.parse_args(argv)
-    res = optimize_skin_glb(args.glb, args.out, use_external_gltf_transform=not args.no_cli)
+    use_cli = bool(args.use_cli and not args.no_cli)
+    res = optimize_skin_glb(args.glb, args.out, use_external_gltf_transform=use_cli)
     print(json.dumps(res, indent=2))
     return 0 if res["ok"] else 1
 

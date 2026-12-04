@@ -19,14 +19,19 @@ import json
 import sys
 from pathlib import Path
 
-from unite_ue_export import build_ue5_metasounds_preset, build_ue5_rendering_preset
+TOOLS_DIR = Path(__file__).resolve().parent
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
 
-UNITE = Path(__file__).resolve().parent.parent
-CREATURES = UNITE / "creatures"
+from unite_ue_export import (  # noqa: E402
+    build_ue5_metasounds_preset,
+    build_ue5_rendering_preset,
+    resolve_creature_dir,
+)
 
 
 def resolve_creature(cid: str) -> tuple[Path, dict]:
-    cdir = CREATURES / cid
+    cdir = resolve_creature_dir(cid)
     skin = cdir / "skin.glb"
     contract_path = cdir / "contract.json"
     if not contract_path.is_file():
@@ -60,13 +65,19 @@ def import_creature(cid: str, dest_root: str = "/Game/Creatures") -> dict:
         return {"ok": False, "creature": cid, "error": f"UE5 did not produce {asset_path}"}
 
     # Verify R33: ensure any attached PhysicsAsset is query-only (no Chaos simulation).
+    # Note: UE 5.8 Python does not always expose `skeletal_body_setups`; guard cleanly.
     phys = mesh.get_editor_property("physics_asset")
     bodies_cleared = 0
     if phys is not None:
-        for setup in phys.get_editor_property("skeletal_body_setups") or []:
+        try:
+            setups = phys.get_editor_property("skeletal_body_setups") or []
+        except Exception:
+            setups = []
+        for setup in setups:
             setup.set_editor_property("physics_type", unreal.PhysicsType.PHYS_TYPE_KINEMATIC)
             bodies_cleared += 1
-        unreal.EditorAssetLibrary.save_loaded_asset(phys)
+        if bodies_cleared > 0:
+            unreal.EditorAssetLibrary.save_loaded_asset(phys)
 
     unreal.EditorAssetLibrary.save_loaded_asset(mesh)
     return {
@@ -76,6 +87,8 @@ def import_creature(cid: str, dest_root: str = "/Game/Creatures") -> dict:
         "asset": asset_path,
         "morphology_sha256": contract["hashes"]["morphology_sha256"],
         "physics_bodies_set_kinematic": bodies_cleared,
+        "rendering_preset": build_ue5_rendering_preset(cid, contract),
+        "metasounds_preset": build_ue5_metasounds_preset(cid, contract),
     }
 
 

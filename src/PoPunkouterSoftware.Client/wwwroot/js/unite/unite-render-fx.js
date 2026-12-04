@@ -141,14 +141,17 @@ export function buildProceduralIbl(renderer) {
     { pos: [-6, 0, 2], rot: [0, Math.PI / 2, 0], color: 0xffe4c4, intensity: 1.2 },
     { pos: [0, 0, -4], rot: [0, 0, 0], color: 0x3b352d, intensity: 0.7 },
   ];
+  const mats = [];
   for (const spec of panels) {
     const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(spec.color).multiplyScalar(spec.intensity) });
+    mats.push(mat);
     const mesh = new THREE.Mesh(panelGeo, mat);
     mesh.position.set(...spec.pos);
     mesh.rotation.set(...spec.rot);
     envScene.add(mesh);
   }
   const rt = pmrem.fromScene(envScene, 0.04);
+  for (const m of mats) m.dispose();
   panelGeo.dispose();
   pmrem.dispose();
   return rt;
@@ -197,7 +200,10 @@ export class ArenaLightingRig {
     this.sun.color.setHex(preset.sunColor);
     this.sun.intensity = preset.sunIntensity;
 
-    for (const item of this.clusterLights) this.clusterGroup.remove(item.light);
+    for (const item of this.clusterLights) {
+      this.clusterGroup.remove(item.light);
+      item.light.dispose?.();
+    }
     this.clusterLights = [];
     for (const spec of preset.lights) {
       const light = new THREE.PointLight(spec.color, spec.intensity, spec.distance, 1.8);
@@ -219,6 +225,12 @@ export class ArenaLightingRig {
   }
 
   dispose() {
+    for (const item of this.clusterLights) {
+      this.clusterGroup.remove(item.light);
+      item.light.dispose?.();
+    }
+    this.clusterLights = [];
+    this.scene.environment = null;
     this.ibl?.dispose();
     this.scene.remove(this.clusterGroup);
   }
@@ -241,16 +253,17 @@ export class BiomechanicsOverlay {
 
     this.aoGroup = new THREE.Group();
     world.add(this.aoGroup);
-    const aoMat = new THREE.MeshBasicMaterial({
-      map: makeContactAoTexture(),
+    this.aoTex = makeContactAoTexture();
+    this.aoMat = new THREE.MeshBasicMaterial({
+      map: this.aoTex,
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -2,
     });
-    const aoGeo = new THREE.PlaneGeometry(0.42, 0.42);
+    this.aoGeo = new THREE.PlaneGeometry(0.42, 0.42);
     this.aoDecals = Array.from({ length: 8 }, () => {
-      const m = new THREE.Mesh(aoGeo, aoMat);
+      const m = new THREE.Mesh(this.aoGeo, this.aoMat);
       m.visible = false;
       this.aoGroup.add(m);
       return m;
@@ -298,6 +311,8 @@ export class BiomechanicsOverlay {
 
     this.enabled = false;
     this.slingEnabled = false;
+    this._emissiveDirty = false;
+    this._tmpDir = new THREE.Vector3();
   }
 
   setVisible(on) {
@@ -346,13 +361,14 @@ export class BiomechanicsOverlay {
     }
 
     // Smooth indigo -> amber -> crimson torque stress ramp on skin.glb when GRF/CoM is on
-    if (skin?.root) {
+    if (skin?.root && (this.enabled || this._emissiveDirty)) {
       const peakTorque = telemetry?.peakTorqueRatio ?? 0;
       const r = this.enabled && peakTorque > 0.55 ? Math.min(1, (peakTorque - 0.55) / 0.45) : 0;
       skin.root.traverse((o) => {
         if (o.isMesh && o.material && "emissive" in o.material) {
+          if (!o.userData._origEmissive) o.userData._origEmissive = o.material.emissive.clone();
           if (r <= 0.01) {
-            o.material.emissive.setRGB(0, 0, 0);
+            o.material.emissive.copy(o.userData._origEmissive);
           } else if (r < 0.5) {
             const t = r * 2;
             o.material.emissive.setRGB(0.18 + t * 0.25, 0.14 + t * 0.12, 0.28 * (1 - t));
@@ -362,6 +378,7 @@ export class BiomechanicsOverlay {
           }
         }
       });
+      this._emissiveDirty = r > 0.01;
     }
 
     if (!this.enabled || !telemetry) return;
@@ -383,7 +400,7 @@ export class BiomechanicsOverlay {
       this.zmpRing.visible = false;
     }
 
-    const tmpDir = new THREE.Vector3();
+    const tmpDir = this._tmpDir;
     for (let i = 0; i < this.grfArrows.length; i++) {
       const arrow = this.grfArrows[i];
       if (i < contacts.length) {
@@ -407,6 +424,16 @@ export class BiomechanicsOverlay {
   }
 
   dispose() {
+    this.aoTex?.dispose();
+    this.aoMat?.dispose();
+    this.aoGeo?.dispose();
+    for (const mesh of [this.comMesh, this.comRing, this.zmpRing, this.plumbLine, this.slingLine]) {
+      mesh?.geometry?.dispose();
+      mesh?.material?.dispose();
+    }
+    for (const arrow of [...this.grfArrows, this.dragArrow]) {
+      arrow?.dispose?.();
+    }
     this.world.remove(this.group, this.aoGroup, this.slingLine, this.dragArrow);
   }
 }
@@ -425,6 +452,7 @@ export class GhostOverlay {
     this.frames = [];
     this.enabled = false;
     this.mat = createHologramGhostMaterial();
+    this._tmpMat = new THREE.Matrix4();
   }
 
   buildFromObjects(objectsMap) {
@@ -457,7 +485,7 @@ export class GhostOverlay {
     this.group.visible = true;
     const f = this.frames[Math.min(stepIndex, this.frames.length - 1)];
     if (!f?.xpos || !f?.xmat) return;
-    const m = new THREE.Matrix4();
+    const m = this._tmpMat;
     for (const [id, mesh] of this.meshes.entries()) {
       const i3 = id * 3, i9 = id * 9;
       if (i9 + 8 >= f.xmat.length) continue;

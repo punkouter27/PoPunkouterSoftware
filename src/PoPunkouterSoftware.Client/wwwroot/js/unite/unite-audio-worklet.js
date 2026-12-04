@@ -58,8 +58,11 @@ class UnitePhysicsSynthProcessor extends AudioWorkletProcessor {
     this.f1 = new BiquadBand();
     this.f2 = new BiquadBand();
     this.f3 = new BiquadBand();
+    this.pantFilter = new BiquadBand();
+    this.splashFilter = new BiquadBand();
     this.whooshBand = new BiquadBand();
     this.lpState = 0;
+    this.shimmerPhase = 0;
 
     // Sling pluck & DVR scrub tick
     this.slingEnv = 0;
@@ -123,6 +126,8 @@ class UnitePhysicsSynthProcessor extends AudioWorkletProcessor {
     const out = outputs[0]?.[0];
     if (!out) return true;
     const sr = sampleRate || 48000;
+    const rateScale = 48000 / sr;
+    const decay = (d48) => Math.pow(d48, rateScale);
     const ts = this.timeScale;
     const isGo2 = this.creature.includes("go2");
     const isSpider = this.creature.includes("spider");
@@ -153,12 +158,12 @@ class UnitePhysicsSynthProcessor extends AudioWorkletProcessor {
         loco = (noise - this.lpState) * win * this.servoGain;
       }
 
-      // Go2 rhythmic canine panting locked to velocity
+      // Go2 rhythmic canine panting locked to velocity (dedicated filter avoids state clash with vocal f2)
       let pant = 0;
       if (isGo2 && this.meanVel > 0.8) {
         this.pantPhase = (this.pantPhase + (3.2 * ts) / sr) % 1;
         const pEnv = Math.pow(Math.max(0, Math.sin(Math.PI * this.pantPhase)), 2.5);
-        pant = this.f2.process(noise, 1250 * ts, 2.4, sr) * pEnv * Math.min(0.08, this.meanVel * 0.012);
+        pant = this.pantFilter.process(noise, 1250 * ts, 2.4, sr) * pEnv * Math.min(0.08, this.meanVel * 0.012);
       }
 
       // 2. Creature-specific procedural animal vocalization (#17)
@@ -173,7 +178,7 @@ class UnitePhysicsSynthProcessor extends AudioWorkletProcessor {
             + this.f2.process(glottal, 1180 * ts, 4.0, sr) * 0.35
             + this.f3.process(glottal, 2400 * ts, 5.0, sr) * 0.15;
           vocal = v * this.vocalEnv * 0.55;
-          this.vocalEnv *= 0.99935;
+          this.vocalEnv *= decay(0.99935);
         } else if (isSpider) {
           // Arachnid FM chitin stridulation clicks
           this.vocalModPhase = (this.vocalModPhase + (260 * ts) / sr) % 1;
@@ -181,12 +186,12 @@ class UnitePhysicsSynthProcessor extends AudioWorkletProcessor {
           this.vocalPhase = (this.vocalPhase + Math.max(200, pitch + fm) / sr) % 1;
           const clickGate = (this.grainPhase < 0.25 || (this.grainPhase > 0.5 && this.grainPhase < 0.7)) ? 1 : 0.15;
           vocal = Math.sin(2 * Math.PI * this.vocalPhase) * clickGate * this.vocalEnv * 0.26;
-          this.vocalEnv *= 0.9991;
+          this.vocalEnv *= decay(0.9991);
         } else if (isWorm) {
           // Wet resonant suction squelch
           const squelch = this.f2.process(noise, (300 + this.vocalEnv * 900) * ts, 6.5, sr);
           vocal = squelch * this.vocalEnv * 0.45;
-          this.vocalEnv *= 0.9992;
+          this.vocalEnv *= decay(0.9992);
         } else if (isZombie) {
           // Guttural groan: sub-harmonic pulse + breath through low/mid formants
           this.vocalPhase = (this.vocalPhase + pitch / sr) % 1;
@@ -194,11 +199,11 @@ class UnitePhysicsSynthProcessor extends AudioWorkletProcessor {
           const v = this.f1.process(pulse, 340 * ts, 4.2, sr) * 0.65
             + this.f2.process(pulse, 920 * ts, 3.8, sr) * 0.35;
           vocal = v * this.vocalEnv * 0.42;
-          this.vocalEnv *= 0.99965;
+          this.vocalEnv *= decay(0.99965);
         } else {
           // Humanoid / R1 pneumatic recovery puff
           vocal = this.f2.process(noise, 780 * ts, 2.5, sr) * this.vocalEnv * 0.22;
-          this.vocalEnv *= 0.9992;
+          this.vocalEnv *= decay(0.9992);
         }
       }
 
@@ -211,12 +216,12 @@ class UnitePhysicsSynthProcessor extends AudioWorkletProcessor {
           impact += Math.sin(2 * Math.PI * this.modalPhases[m]) * weights[m];
         }
         impact *= this.modalEnv * 0.42;
-        this.modalEnv *= 0.9983;
+        this.modalEnv *= decay(0.9983);
       }
       let splash = 0;
       if (this.splashEnv > 0.0008) {
-        splash = this.f3.process(noise, (1600 + this.splashEnv * 1900) * ts, 1.8, sr) * this.splashEnv * 0.32;
-        this.splashEnv *= 0.9988;
+        splash = this.splashFilter.process(noise, (1600 + this.splashEnv * 1900) * ts, 1.8, sr) * this.splashEnv * 0.32;
+        this.splashEnv *= decay(0.9988);
       }
 
       // 4. Slip scrape, drag-push tension whoosh, sling creak, instability shimmer, DVR tick (#19-#20)
@@ -228,16 +233,17 @@ class UnitePhysicsSynthProcessor extends AudioWorkletProcessor {
       if (this.slingEnv > 0.001) {
         this.slingPhase = (this.slingPhase + (190 * ts) / sr) % 1;
         sling = Math.sin(2 * Math.PI * this.slingPhase + Math.sin(4 * Math.PI * this.slingPhase) * 1.4) * this.slingEnv * 0.18;
-        this.slingEnv *= 0.9994;
+        this.slingEnv *= decay(0.9994);
       }
+      this.shimmerPhase = (this.shimmerPhase + (880 * ts) / sr) % 1;
       const shimmer = this.instability > 0.05
-        ? Math.sin(2 * Math.PI * (880 * ts) * (i / sr)) * win * this.instability * 0.08
+        ? Math.sin(2 * Math.PI * this.shimmerPhase) * win * this.instability * 0.08
         : 0;
       let tick = 0;
       if (this.tickEnv > 0.001) {
         this.tickPhase = (this.tickPhase + 1850 / sr) % 1;
         tick = Math.sin(2 * Math.PI * this.tickPhase) * this.tickEnv;
-        this.tickEnv *= 0.985;
+        this.tickEnv *= decay(0.985);
       }
 
       const mix = loco + pant + vocal + impact + splash + scrape + dragWhoosh + sling + shimmer + tick;

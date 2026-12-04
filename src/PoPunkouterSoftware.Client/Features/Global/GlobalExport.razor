@@ -31,17 +31,7 @@
     }
     else if (_data is { } data)
     {
-        @if (!data.CanExport)
-        {
-            <div class="global-azure-block" role="status">
-                <SeverityBadge Tone="StatusTone.Warn" Text="Disabled in Azure · PC only" />
-                <span>
-                    <strong>Adopt &amp; Export</strong> writes directly into sibling repos on your PC (<code>PoBoxUnreal</code>, <code>PoHillKingUnreal</code>, etc.).
-                    Open this page on <code>http://localhost:8000</code> to export Complete brains.
-                </span>
-            </div>
-        }
-        @if (data.Note is { } note)
+        @if (data.Note is { } note && !note.Contains("no curve", StringComparison.OrdinalIgnoreCase))
         {
             <p class="global-note" role="status">@note</p>
         }
@@ -95,38 +85,42 @@
                                 @if (data.CanExport)
                                 {
                                     var selectedTarget = data.Targets.FirstOrDefault(t => t.Repo == Target(key));
-                                    <RadzenDropDown TValue="string" Data="@data.Targets" TextProperty="Repo" ValueProperty="Repo" Value="@Target(key)"
+                                    var safeId = $"exp-{Math.Abs(key.GetHashCode())}";
+                                    <RadzenDropDown TValue="string" Name="@($"{safeId}-repo")" Data="@data.Targets" TextProperty="Repo" ValueProperty="Repo" Value="@Target(key)"
                                                     Change="@(v => _targets[key] = v as string ?? "")" Placeholder="Target repo…"
-                                                    class="global-select results-target" aria-label="@($"Target repo for {brain}")" />
-                                    <label class="tp-quick">
-                                        <RadzenCheckBox TValue="bool" @bind-Value="_adoptCreature" AriaLabel="Auto-adopt creature contract" />
-                                        <span>Auto-adopt model contract if missing</span>
-                                    </label>
+                                                    class="global-select results-target" AriaLabel="@($"Target repo for {brain}")" />
+                                    <div class="tp-quick">
+                                        <RadzenCheckBox TValue="bool" Name="@($"{safeId}-adopt")" Value="@AdoptCreature(key)"
+                                                        Change="@(v => _adoptCreatures[key] = v)" AriaLabel="Auto-adopt model contract" />
+                                        <RadzenLabel Component="@($"{safeId}-adopt")" Text="Auto-adopt model contract if missing" />
+                                    </div>
                                     @if (selectedTarget is { HasAcceptScript: true })
                                     {
-                                        <label class="tp-quick">
-                                            <RadzenCheckBox TValue="bool" @bind-Value="_runAccept" AriaLabel="Run app acceptance check" />
-                                            <span>Run app acceptance test</span>
-                                        </label>
+                                        <div class="tp-quick">
+                                            <RadzenCheckBox TValue="bool" Name="@($"{safeId}-accept")" Value="@RunAccept(key)"
+                                                            Change="@(v => _runAccepts[key] = v)" AriaLabel="Run app acceptance check" />
+                                            <RadzenLabel Component="@($"{safeId}-accept")" Text="Run app acceptance test" />
+                                        </div>
                                     }
                                     @if (Target(key).EndsWith("Unreal", StringComparison.Ordinal))
                                     {
-                                        <label class="tp-quick">
-                                            <RadzenCheckBox TValue="bool" @bind-Value="_includeUe5Presets" AriaLabel="Include UE5 Lumen Lite, MetaSounds and PCG presets" />
-                                            <span>Bundle UE5 Lumen/MetaSounds/PCG presets</span>
-                                        </label>
+                                        <div class="tp-quick">
+                                            <RadzenCheckBox TValue="bool" Name="@($"{safeId}-ue5")" Value="@IncludeUe5Presets(key)"
+                                                            Change="@(v => _ue5Presets[key] = v)" AriaLabel="Include UE5 Lumen Lite, MetaSounds and PCG presets" />
+                                            <RadzenLabel Component="@($"{safeId}-ue5")" Text="Bundle UE5 Lumen/MetaSounds/PCG presets" />
+                                        </div>
                                     }
                                     <RadzenButton Text="Adopt &amp; Export" Icon="download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
                                                   Click="@(() => ExportAsync(r, brain))" Disabled="@(_busy || Target(key).Length == 0)" IsBusy="@(_busy && _exporting == key)"
-                                                  aria-label="@($"Export {brain} to the chosen repo")" />
+                                                  AriaLabel="@($"Export {brain} to the chosen repo")" />
                                 }
                                 else
                                 {
                                     <RadzenDropDown TValue="string" Data="@data.Targets" TextProperty="Repo" ValueProperty="Repo" Value="@Target(key)"
                                                     Placeholder="Target repo (PC only)…" Disabled="true"
-                                                    class="global-select results-target" aria-label="@($"Target repo for {brain} (disabled in Azure)")" />
+                                                    class="global-select results-target" AriaLabel="@($"Target repo for {brain} (disabled in Cloud view)")" />
                                     <RadzenButton Text="Adopt &amp; Export (PC only)" Icon="download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
-                                                  Disabled="true" title="Export to repos runs on localhost only (needs sibling repos beside PoPunkouterSoftware)." />
+                                                  Disabled="true" title="Export to repos runs on your PC only (needs sibling repos beside PoPunkouterSoftware)." />
                                 }
                             }
                             else
@@ -167,11 +161,15 @@
     private bool _busy;
     private string? _error;
     private string? _exporting;
-    private bool _adoptCreature = true;
-    private bool _runAccept;
-    private bool _includeUe5Presets = true;
+    private readonly Dictionary<string, bool> _adoptCreatures = [];
+    private readonly Dictionary<string, bool> _runAccepts = [];
+    private readonly Dictionary<string, bool> _ue5Presets = [];
     private readonly Dictionary<string, string> _targets = [];
     private readonly Dictionary<string, string> _outputs = [];
+
+    private bool AdoptCreature(string key) => _adoptCreatures.GetValueOrDefault(key, true);
+    private bool RunAccept(string key) => _runAccepts.GetValueOrDefault(key, false);
+    private bool IncludeUe5Presets(string key) => _ue5Presets.GetValueOrDefault(key, true);
 
     /// <summary>The Complete versions (only those can be in the shared brain store) of the picked model / behaviour.</summary>
     private List<BehaviourResultDto> Visible => (_data?.Results ?? [])
@@ -216,7 +214,11 @@
         try
         {
             var hasAccept = _data?.Targets.FirstOrDefault(t => t.Repo == repo)?.HasAcceptScript == true;
-            _outputs[key] = (await Api.ExportBrainToRepoAsync(brain, repo, adoptCreature: _adoptCreature, runAccept: _runAccept && hasAccept, includeUe5Presets: _includeUe5Presets)).Output;
+            var isUnreal = repo.EndsWith("Unreal", StringComparison.Ordinal);
+            _outputs[key] = (await Api.ExportBrainToRepoAsync(brain, repo,
+                adoptCreature: AdoptCreature(key),
+                runAccept: RunAccept(key) && hasAccept,
+                includeUe5Presets: isUnreal && IncludeUe5Presets(key))).Output;
         }
         catch (Exception ex)
         {

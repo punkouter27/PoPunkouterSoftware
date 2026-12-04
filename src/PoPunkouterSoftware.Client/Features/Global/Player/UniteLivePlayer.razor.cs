@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using PoPunkouterSoftware.Shared;
 
@@ -44,11 +45,14 @@ public partial class UniteLivePlayer
     private bool _ready;
     private bool _playing;
     private bool _startPending;
+    private bool _disposed;
+    private CancellationTokenSource? _loadCts;
     private string _progress = "Loading…";
     private string? _error;
     private string? _refused;
     private double _time;
     private int? _fellAtStep;
+    private int _fallFrameIndex = -1;
     private double _controlDt;
     private string _posture = "standing";
     private List<(string Label, double[] Cmd)> _presets = [];
@@ -103,11 +107,12 @@ public partial class UniteLivePlayer
     private string? _statusBanner;
     private string _statusTone = "info";
     private Dictionary<string, bool> _candidateCorners = new(StringComparer.Ordinal);
+    private Dictionary<string, bool> _browserEvalCorners = new(StringComparer.Ordinal);
 
     private GlobalUniteGalleryCreatureDto? Creature => _gallery?.Creatures.FirstOrDefault(c => c.Id == _creatureId);
 
-    private double? FallTickPercent => _fellAtStep is { } f && _recordedFrames > 1
-        ? Math.Clamp((double)f / (_recordedFrames - 1) * 100.0, 2.0, 98.0)
+    private double? FallTickPercent => _fallFrameIndex >= 0 && _recordedFrames > 1
+        ? Math.Clamp((double)_fallFrameIndex / (_recordedFrames - 1) * 100.0, 2.0, 98.0)
         : null;
 
     private static string ScaleXStyle(double ratio) =>
@@ -123,6 +128,27 @@ public partial class UniteLivePlayer
     {
         _labTools = !_labTools;
         if (!_labTools) _activeTab = 0;
+    }
+
+    private async Task OnTabKeyDown(KeyboardEventArgs e)
+    {
+        var next = e.Key switch
+        {
+            "ArrowRight" => (_activeTab + 1) % 3,
+            "ArrowLeft" => (_activeTab + 2) % 3,
+            "Home" => 0,
+            "End" => 2,
+            _ => _activeTab,
+        };
+        if (next == _activeTab)
+            return;
+        _activeTab = next;
+        StateHasChanged();
+        try
+        {
+            await JS.InvokeVoidAsync("appFocusSelector", $"#ul-tab-{_activeTab}");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
     }
 
     protected override async Task OnParametersSetAsync()
@@ -148,19 +174,26 @@ public partial class UniteLivePlayer
 
     private async Task LoadAsync()
     {
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        _loadCts = cts;
+        var ct = cts.Token;
+
         _error = null;
         _refused = null;
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            var gallery = await Api.GetGlobalUniteGalleryAsync(cts.Token);
+            var gallery = await Api.GetGlobalUniteGalleryAsync(ct);
+            if (ct.IsCancellationRequested || _disposed) return;
             if (gallery is null || gallery.Creatures.Count == 0)
             {
                 _error = "No 3D models yet: run scripts/global/build_global_data.py --only gallery.";
                 return;
             }
 
-            var detail = await Api.GetBehaviourAsync(BehaviourId, cts.Token);
+            var detail = await Api.GetBehaviourAsync(BehaviourId, ct);
+            if (ct.IsCancellationRequested || _disposed) return;
             if (detail?.Candidates.FirstOrDefault(c => c.PolicySha256 == PolicySha256) is not { } c)
             {
                 _error = $"The brain {PolicySha256[..Math.Min(12, PolicySha256.Length)]} of this behaviour could not be found.";
@@ -170,10 +203,12 @@ public partial class UniteLivePlayer
             _creatureId = detail.Behaviour.Creature is { Length: > 0 } creature ? creature : GlobalBrainStore.DefaultCreature;
             _canTuneReward = detail.CanGenerateSkill && BehaviourSkills.NeedsCode(detail.Behaviour.Skill);
             _candidateCorners = new Dictionary<string, bool>(c.Corners, StringComparer.Ordinal);
-            var files = $"/api/global/behaviours/{Uri.EscapeDataString(BehaviourId)}/candidates/{c.PolicySha256}";
+            _browserEvalCorners.Clear();
+            var shortSha = c.PolicySha256[..Math.Min(12, c.PolicySha256.Length)];
+            var files = $"/api/global/behaviours/{Uri.EscapeDataString(BehaviourId)}/candidates/{Uri.EscapeDataString(c.PolicySha256)}";
             _brain = new GlobalUniteGalleryBrainDto
             {
-                Name = $"{detail.Behaviour.Title} · {c.PolicySha256[..12]} ({c.Tier})",
+                Name = $"{detail.Behaviour.Title} · {shortSha} ({c.Tier})",
                 App = "UNITE",
                 Skill = detail.Behaviour.Skill,
                 Status = c.Tier,
@@ -197,9 +232,13 @@ public partial class UniteLivePlayer
             }
             _startPending = true;
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Superseded by a newer parameter change or component disposal.
+        }
         catch (Exception ex)
         {
-            _error = FriendlyError.Describe(ex);
+            if (!_disposed) _error = FriendlyError.Describe(ex);
         }
     }
 
@@ -214,17 +253,37 @@ public partial class UniteLivePlayer
 
     private async Task StartPlayerAsync()
     {
-        if (Creature is not { } creature)
+        if (_disposed || Creature is not { } creature)
             return;
         await StopPlayerAsync();
+        if (_disposed) return;
         _ready = false;
         _playing = false;
         _error = null;
         _time = 0;
         _fellAtStep = null;
+        _fallFrameIndex = -1;
         _skinLoaded = null;
         _skinNote = null;
+        _arena = "lab";
+        _showBio = false;
+        _sling = false;
+        _dragPush = false;
+        _r1Hardware = false;
+        _autonomyGuard = false;
+        _missionActive = false;
+        _recording = false;
+        _timeScale = 1.0;
         _recordedFrames = 0;
+        _scrubFrame = 0;
+        _peakTorqueRatio = 0;
+        _jitter = 0;
+        _contacts = 0;
+        _marginMm = 0;
+        _fallRisk = 0;
+        _deadlineMissPct = 0;
+        _fsmState = "IdleStand";
+        _evalBusy = false;
         _ghostSaved = false;
         _ghostOn = false;
         _simAudio = false;
@@ -234,8 +293,9 @@ public partial class UniteLivePlayer
         try
         {
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/unite/unite-live.js");
+            if (_disposed) return;
             _self ??= DotNetObjectReference.Create(this);
-            _player = await _module.InvokeAsync<int>("start", _canvas,
+            var id = await _module.InvokeAsync<int>("start", _canvas,
                 new
                 {
                     creature = creature.Id,
@@ -244,10 +304,17 @@ public partial class UniteLivePlayer
                     noiseStd = _gallery?.NoiseStd,
                     view = new { skin = _showSkin, physics = _showPhysics },
                 }, _self);
+            if (_disposed)
+            {
+                try { await _module.InvokeVoidAsync("dispose", id); }
+                catch (JSDisconnectedException) { }
+                return;
+            }
+            _player = id;
         }
         catch (JSException ex)
         {
-            _error = $"The 3D player could not start: {ex.Message}";
+            if (!_disposed) _error = $"The 3D player could not start: {ex.Message}";
         }
     }
 
@@ -272,7 +339,10 @@ public partial class UniteLivePlayer
     {
         if (_module is null || _player is not { } id) return;
         _fellAtStep = null;
+        _fallFrameIndex = -1;
         _recordedFrames = 0;
+        _scrubFrame = 0;
+        _missionActive = false;
         await SafeJsInterop.TryInvokeVoidAsync(_module, "reset", id);
     }
 
@@ -280,7 +350,10 @@ public partial class UniteLivePlayer
     {
         _conditions = next;
         _fellAtStep = null;
+        _fallFrameIndex = -1;
         _recordedFrames = 0;
+        _scrubFrame = 0;
+        _missionActive = false;
         if (_module is not null && _player is { } id)
             await SafeJsInterop.TryInvokeVoidAsync(_module, "setConditions", id, next.ToJs());
     }
@@ -314,6 +387,11 @@ public partial class UniteLivePlayer
     private async Task OnArenaChanged(object? value)
     {
         _arena = value as string ?? "lab";
+        _fellAtStep = null;
+        _fallFrameIndex = -1;
+        _recordedFrames = 0;
+        _scrubFrame = 0;
+        _missionActive = false;
         if (_module is not null && _player is { } id)
             await SafeJsInterop.TryInvokeVoidAsync(_module, "setArena", id, _arena);
     }
@@ -333,6 +411,8 @@ public partial class UniteLivePlayer
             _simAudio = await _module.InvokeAsync<bool>("setSimAudio", id, !_simAudio);
             if (_simAudio)
                 SetStatus($"Spatial procedural audio active for {UniteStepper.ModelName(_creatureId)}.", "info");
+            else if (_statusBanner?.StartsWith("Spatial procedural audio", StringComparison.Ordinal) == true)
+                _statusBanner = null;
         }
         catch (JSException ex)
         {
@@ -388,20 +468,27 @@ public partial class UniteLivePlayer
     private async Task ToggleGhost()
     {
         if (_module is null || _player is not { } id) return;
-        if (!_ghostSaved)
+        try
         {
-            var count = await _module.InvokeAsync<int>("snapshotGhost", id);
-            if (count > 0)
+            if (!_ghostSaved)
             {
-                _ghostSaved = true;
-                _ghostOn = true;
-                SetStatus($"Saved {count}-frame holographic ghost baseline.", "good");
+                var count = await _module.InvokeAsync<int>("snapshotGhost", id);
+                if (count > 0)
+                {
+                    _ghostSaved = true;
+                    _ghostOn = true;
+                    SetStatus($"Saved {count}-frame holographic ghost baseline.", "good");
+                }
+            }
+            else
+            {
+                _ghostOn = !_ghostOn;
+                await SafeJsInterop.TryInvokeVoidAsync(_module, "setGhost", id, _ghostOn);
             }
         }
-        else
+        catch (JSException ex)
         {
-            _ghostOn = !_ghostOn;
-            await SafeJsInterop.TryInvokeVoidAsync(_module, "setGhost", id, _ghostOn);
+            SetStatus($"Ghost toggle failed: {ex.Message}", "warn");
         }
     }
 
@@ -418,15 +505,26 @@ public partial class UniteLivePlayer
             return;
         _playing = false;
         _scrubFrame = idx;
-        var t = await _module.InvokeAsync<double>("scrubFrame", id, idx);
-        if (t >= 0) _time = t;
+        try
+        {
+            var t = await _module.InvokeAsync<double>("scrubFrame", id, idx);
+            if (t >= 0) _time = t;
+        }
+        catch (JSException) { }
     }
 
     private async Task DownloadMcap()
     {
         if (_module is null || _player is not { } id) return;
-        await SafeJsInterop.TryInvokeVoidAsync(_module, "downloadMcap", id, $"{_creatureId}-{PolicySha256[..Math.Min(8, PolicySha256.Length)]}.mcap");
-        SetStatus("Downloaded Foxglove MCAP v0 flight log.", "good");
+        try
+        {
+            var ok = await _module.InvokeAsync<bool>("downloadMcap", id, $"{_creatureId}-{PolicySha256[..Math.Min(8, PolicySha256.Length)]}.mcap");
+            SetStatus(ok ? "Downloaded Foxglove MCAP v0 flight log." : "No recorded frames to export.", ok ? "good" : "warn");
+        }
+        catch (JSException ex)
+        {
+            SetStatus($"MCAP download failed: {ex.Message}", "warn");
+        }
     }
 
     private async Task OnRealMcapSelected(InputFileChangeEventArgs e)
@@ -437,7 +535,7 @@ public partial class UniteLivePlayer
             await using var stream = e.File.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
             using var ms = new MemoryStream();
             await stream.CopyToAsync(ms);
-            var json = await _module.InvokeAsync<string>("compareRealMcap", id, Convert.ToBase64String(ms.ToArray()));
+            var json = await _module.InvokeAsync<string>("compareRealMcap", id, ms.ToArray());
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
             if (r.TryGetProperty("error", out var err))
@@ -447,8 +545,11 @@ public partial class UniteLivePlayer
             }
             var maxDeg = r.GetProperty("maxDeg").GetDouble();
             var meanDeg = r.GetProperty("meanDeg").GetDouble();
+            var steps = r.TryGetProperty("steps", out var st) ? st.GetInt32() : 0;
             var pass = r.GetProperty("passR43").GetBoolean();
-            SetStatus($"MCAP R43 diff: max {maxDeg:0.00}°, mean {meanDeg:0.00}° ({(pass ? "PASS < 5°" : "FAIL ≥ 5°")}).", pass ? "good" : "warn");
+            var reason = r.TryGetProperty("reason", out var rs) && rs.ValueKind == JsonValueKind.String ? rs.GetString() : null;
+            var detail = pass ? "PASS < 5°" : (string.IsNullOrEmpty(reason) ? "FAIL ≥ 5°" : $"FAIL ({reason})");
+            SetStatus($"MCAP R43 diff ({steps} frames): max {maxDeg:0.00}°, mean {meanDeg:0.00}° — {detail}.", pass ? "good" : "warn");
         }
         catch (Exception ex)
         {
@@ -469,8 +570,8 @@ public partial class UniteLivePlayer
             else
             {
                 _recording = false;
-                await _module.InvokeAsync<bool>("stopRecording", id, $"{_creatureId}-{PolicySha256[..Math.Min(8, PolicySha256.Length)]}.webm");
-                SetStatus("Saved WebM rollout clip.", "good");
+                var saved = await _module.InvokeAsync<bool>("stopRecording", id, $"{_creatureId}-{PolicySha256[..Math.Min(8, PolicySha256.Length)]}.webm");
+                SetStatus(saved ? "Saved WebM rollout clip." : "No WebM video frames were recorded.", saved ? "good" : "warn");
             }
         }
         catch (JSException ex)
@@ -486,30 +587,40 @@ public partial class UniteLivePlayer
         _evalBusy = true;
         _evalDone = 0;
         _evalTotal = _gallery.Corners.Count;
-        SetStatus("Running parallel 10-corner browser evaluation…", "info");
+        SetStatus("Running parallel 10-corner browser quick-check…", "info");
         StateHasChanged();
         try
         {
             var cornersJson = JsonWriteHelpers.SerializeNestedJsonMap(_gallery.Corners);
             var outJson = await _module.InvokeAsync<string>("runAllCorners", id, cornersJson);
+            if (_disposed) return;
             using var doc = JsonDocument.Parse(outJson);
             var results = doc.RootElement.GetProperty("results");
             var held = 0;
             var total = results.GetArrayLength();
+            _browserEvalCorners.Clear();
             foreach (var item in results.EnumerateArray())
             {
                 var ok = item.GetProperty("held").GetBoolean();
                 if (ok) held++;
-                _candidateCorners[item.GetProperty("cornerName").GetString() ?? ""] = ok;
+                _browserEvalCorners[item.GetProperty("cornerName").GetString() ?? ""] = ok;
             }
             var worst = doc.RootElement.TryGetProperty("worstCorner", out var w) && w.ValueKind == JsonValueKind.String ? w.GetString() : null;
-            SetStatus($"Parallel eval: {held}/{total} held" + (worst is not null ? $" · loaded worst: {worst}." : "."), held == total ? "good" : "warn");
-            if (worst is not null && _gallery.Corners.TryGetValue(worst, out var spec))
-                await OnConditionsChanged(UniteConditions.FromCorner(spec));
+            if (total == 0)
+            {
+                SetStatus("Browser quick-check returned 0 corners (workers failed to initialize).", "warn");
+            }
+            else
+            {
+                var allHeld = held == total;
+                SetStatus($"Browser quick-check: {held}/{total} held (server R40 record preserved)" + (worst is not null ? $" · loaded worst: {worst}." : "."), allHeld ? "good" : "warn");
+                if (worst is not null && _gallery.Corners.TryGetValue(worst, out var spec))
+                    await OnConditionsChanged(UniteConditions.FromCorner(spec));
+            }
         }
         catch (Exception ex)
         {
-            SetStatus($"Parallel check failed: {FriendlyError.Describe(ex)}", "warn");
+            if (!_disposed) SetStatus($"Parallel check failed: {FriendlyError.Describe(ex)}", "warn");
         }
         finally
         {
@@ -520,14 +631,22 @@ public partial class UniteLivePlayer
     private async Task RunLocalTriageAsync()
     {
         if (_module is null || _player is not { } id) return;
-        var json = await _module.InvokeAsync<string>("triageLocally", id, JsonWriteHelpers.SerializeBoolMap(_candidateCorners), "");
-        using var doc = JsonDocument.Parse(json);
-        var r = doc.RootElement;
-        var engine = r.GetProperty("engine").GetString();
-        var findings = string.Join(" ", r.GetProperty("findings").EnumerateArray().Select(x => x.GetString()));
-        var next = string.Join(" ", r.GetProperty("suggestions").EnumerateArray().Select(x => x.GetString()));
-        var sev = r.GetProperty("severity").GetString();
-        SetStatus($"[{engine}] {findings} Next: {next}", sev == "low" ? "good" : "warn");
+        try
+        {
+            var cornersForTriage = _candidateCorners.Count > 0 ? _candidateCorners : _browserEvalCorners;
+            var json = await _module.InvokeAsync<string>("triageLocally", id, JsonWriteHelpers.SerializeBoolMap(cornersForTriage), "");
+            using var doc = JsonDocument.Parse(json);
+            var r = doc.RootElement;
+            var engine = r.GetProperty("engine").GetString();
+            var findings = string.Join(" ", r.GetProperty("findings").EnumerateArray().Select(x => x.GetString()));
+            var next = string.Join(" ", r.GetProperty("suggestions").EnumerateArray().Select(x => x.GetString()));
+            var sev = r.GetProperty("severity").GetString();
+            SetStatus($"[{engine}] {findings} Next: {next}", sev == "low" ? "good" : "warn");
+        }
+        catch (JSException ex)
+        {
+            SetStatus($"Offline triage failed: {ex.Message}", "warn");
+        }
     }
 
     private async Task TuneRewardWithAiAsync()
@@ -562,6 +681,7 @@ public partial class UniteLivePlayer
     [JSInvokable]
     public void OnProgress(string text)
     {
+        if (_disposed) return;
         _progress = text;
         StateHasChanged();
     }
@@ -577,6 +697,7 @@ public partial class UniteLivePlayer
     [JSInvokable]
     public void OnReady(string json)
     {
+        if (_disposed) return;
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         _controlDt = root.GetProperty("controlDt").GetDouble();
@@ -603,6 +724,7 @@ public partial class UniteLivePlayer
     [JSInvokable]
     public void OnFrame(double time, int fellAtStep)
     {
+        if (_disposed) return;
         _time = time;
         _fellAtStep = fellAtStep >= 0 ? fellAtStep : null;
         StateHasChanged();
@@ -611,9 +733,11 @@ public partial class UniteLivePlayer
     [JSInvokable]
     public void OnTelemetry(string json)
     {
+        if (_disposed) return;
         using var doc = JsonDocument.Parse(json);
         var r = doc.RootElement;
         _recordedFrames = r.GetProperty("frames").GetInt32();
+        if (r.TryGetProperty("fallFrameIndex", out var ffi)) _fallFrameIndex = ffi.GetInt32();
         if (_playing) _scrubFrame = Math.Max(0, _recordedFrames - 1);
         _peakTorqueRatio = r.GetProperty("peakTorqueRatio").GetDouble();
         _jitter = r.GetProperty("jitter").GetDouble();
@@ -641,6 +765,7 @@ public partial class UniteLivePlayer
     [JSInvokable]
     public void OnCornerProgress(string json)
     {
+        if (_disposed) return;
         using var doc = JsonDocument.Parse(json);
         _evalDone = doc.RootElement.GetProperty("done").GetInt32();
         _evalTotal = doc.RootElement.GetProperty("total").GetInt32();
@@ -650,6 +775,7 @@ public partial class UniteLivePlayer
     [JSInvokable]
     public void OnSkin(bool loaded, string? note)
     {
+        if (_disposed) return;
         _skinLoaded = loaded;
         _skinNote = note;
         StateHasChanged();
@@ -658,12 +784,17 @@ public partial class UniteLivePlayer
     [JSInvokable]
     public void OnError(string text)
     {
+        if (_disposed) return;
         _error = text;
         StateHasChanged();
     }
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        _loadCts = null;
         await StopPlayerAsync();
         if (_module is not null)
         {

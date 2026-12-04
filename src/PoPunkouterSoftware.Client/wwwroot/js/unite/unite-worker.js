@@ -40,6 +40,7 @@ function loadTerrain() {
 }
 let mujoco = null;
 let sim = null;
+let ortSession = null;
 let initCtx = null;
 let playing = false;
 let timer = 0;
@@ -47,6 +48,8 @@ let lastWall = 0;
 let budget = 0;
 let timeScale = 1.0;
 let ortProvider = "wasm";
+let stepInFlight = Promise.resolve();
+let msgQueue = Promise.resolve();
 const ortTimes = [];
 
 function recordOrtMs(ms) {
@@ -134,17 +137,31 @@ function frame() {
 /** Real-time loop: run however many control steps the wall clock owes, then post one frame. */
 async function tick() {
   if (!playing || !sim) return;
-  const now = performance.now();
-  budget += Math.min(0.25, (now - lastWall) / 1000) * timeScale;
-  lastWall = now;
-  let n = 0;
-  while (budget >= sim.controlDt && n < 25) {
-    await sim.step();
-    budget -= sim.controlDt;
-    n += 1;
+  let resolveStep;
+  const currentStep = new Promise((r) => { resolveStep = r; });
+  stepInFlight = currentStep;
+  try {
+    const now = performance.now();
+    budget += Math.min(0.25, (now - lastWall) / 1000) * timeScale;
+    lastWall = now;
+    let n = 0;
+    while (playing && sim && budget >= sim.controlDt && n < 25) {
+      await sim.step();
+      if (!playing || !sim) break;
+      budget -= sim.controlDt;
+      n += 1;
+    }
+    if (playing && sim) {
+      frame();
+      timer = setTimeout(tick, 1000 / 60);
+    }
+  } catch (err) {
+    playing = false;
+    clearTimeout(timer);
+    post({ type: "error", text: String(err?.message ?? err) });
+  } finally {
+    resolveStep();
   }
-  frame();
-  timer = setTimeout(tick, 1000 / 60);
 }
 
 async function init({ creature, gallery, brain, noiseStd, skipParity = false, eagerTerrain = false }) {
@@ -190,18 +207,14 @@ async function init({ creature, gallery, brain, noiseStd, skipParity = false, ea
     ort.env.wasm.numThreads = 1;
     ort.env.logLevel = "error"; // its "Unknown CPU vendor" notice is noise in a browser
     ort.env.wasm.wasmPaths = new URL("../../lib/unite/ort/", import.meta.url).href;
-    let session;
-    ortProvider = "wasm";
-    if (typeof navigator !== "undefined" && navigator.gpu) {
-      try {
-        session = await ort.InferenceSession.create(onnx, { executionProviders: ["webgpu", "wasm"] });
-        ortProvider = "webgpu";
-      } catch {
-        session = await ort.InferenceSession.create(onnx, { executionProviders: ["wasm"] });
-      }
-    } else {
-      session = await ort.InferenceSession.create(onnx, { executionProviders: ["wasm"] });
+    // Vendored bundle (ort.wasm.min.mjs) registers WASM/CPU only; report actual provider truthfully.
+    if (ortSession) {
+      try { await ortSession.release?.(); } catch { /* ignore */ }
+      ortSession = null;
     }
+    ortProvider = "wasm";
+    const session = await ort.InferenceSession.create(onnx, { executionProviders: ["wasm"] });
+    ortSession = session;
     const inName = session.inputNames[0], outName = session.outputNames[0];
     ortTimes.length = 0;
     policy = async (obs) => {
@@ -247,119 +260,170 @@ async function init({ creature, gallery, brain, noiseStd, skipParity = false, ea
 async function ensureTerrain() {
   if (!sim || sim.terrain || !initCtx) return;
   const terrain = await loadTerrain();
-  if (!terrain) return;
+  if (!terrain || !sim) return;
+  const prevPlaying = playing;
+  playing = false;
+  clearTimeout(timer);
+  await stepInFlight;
+  if (!sim) return;
   const prevCond = sim.conditions;
   const prevGuard = sim.autonomyGuard;
   const prevHw = sim.hardwareFidelity;
   const prevSling = sim.safetySling;
+  const prevArena = sim.arenaPreset;
+  const prevCmd = sim.command ? sim.command.slice() : initCtx.command;
   sim.dispose();
   const model = loadModel(mujoco, initCtx.creature, initCtx.files, terrain, initCtx.posture ?? "standing");
   sim = new UniteSim({
     mujoco, model, contract: initCtx.contract, runtime: initCtx.runtime, policy: initCtx.policy,
     posture: initCtx.posture ?? "standing",
-    command: initCtx.command, termination: initCtx.termination,
+    command: prevCmd, termination: initCtx.termination,
     ...(initCtx.noiseStd ? { noiseStd: initCtx.noiseStd } : {}),
   });
   sim.setAutonomyGuard(prevGuard);
   sim.setHardwareFidelity(prevHw);
   sim.setSafetySling(prevSling);
   sim.setConditions(prevCond);
+  if (prevArena && prevArena !== "lab") sim.setArena(prevArena);
   if (sim.terrain) {
     const tInfo = { meta: terrain.meta, heights: Uint16Array.from(terrain.heights), body: sim.terrain.body };
     post({ type: "terrainReady", terrain: tInfo }, [tInfo.heights.buffer]);
   }
+  if (prevPlaying) {
+    playing = true;
+    lastWall = performance.now();
+    budget = 0;
+    timer = setTimeout(tick, 1000 / 60);
+  }
 }
 
-self.onmessage = async (e) => {
-  const msg = e.data;
-  try {
-    switch (msg.type) {
-      case "init":
-        playing = false;
-        clearTimeout(timer);
-        await init(msg);
-        break;
-      case "play":
-        if (!sim || playing) break;
+async function handleMessage(msg) {
+  switch (msg.type) {
+    case "init":
+      playing = false;
+      clearTimeout(timer);
+      await stepInFlight;
+      await init(msg);
+      break;
+    case "play":
+      if (!sim || playing) break;
+      playing = true;
+      lastWall = performance.now();
+      budget = 0;
+      tick();
+      break;
+    case "pause":
+      playing = false;
+      clearTimeout(timer);
+      await stepInFlight;
+      break;
+    case "reset":
+      await stepInFlight;
+      sim?.reset();
+      if (sim) frame();
+      break;
+    case "push":
+      sim?.push(Number(msg.vx) || 0, Number(msg.vy) || 0, Number(msg.vz) || 0);
+      break;
+    case "arena": {
+      if (!sim) break;
+      const wasPlaying = playing;
+      playing = false;
+      clearTimeout(timer);
+      await stepInFlight;
+      if (!sim) break;
+      if (msg.preset === "stairs") await ensureTerrain();
+      const heights = sim.setArena(msg.preset);
+      sim.reset();
+      if (heights) post({ type: "terrainHeights", heights }, [heights.buffer]);
+      frame();
+      if (wasPlaying) {
         playing = true;
         lastWall = performance.now();
         budget = 0;
-        tick();
-        break;
-      case "pause":
-        playing = false;
-        clearTimeout(timer);
-        break;
-      case "reset":
-        sim?.reset();
-        if (sim) frame();
-        break;
-      case "push":
-        sim?.push(Number(msg.vx) || 0, Number(msg.vy) || 0, Number(msg.vz) || 0);
-        break;
-      case "arena": {
-        if (!sim) break;
-        if (msg.preset === "stairs") await ensureTerrain();
-        const heights = sim.setArena(msg.preset);
-        sim.reset();
-        if (heights) post({ type: "terrainHeights", heights }, [heights.buffer]);
-        frame();
-        break;
+        timer = setTimeout(tick, 1000 / 60);
       }
-      case "sling":
-        sim?.setSafetySling(!!msg.enabled);
-        break;
-      case "hardwareFidelity":
-        sim?.setHardwareFidelity(!!msg.enabled);
-        break;
-      case "autonomyGuard":
-        sim?.setAutonomyGuard(!!msg.enabled);
-        break;
-      case "command":
-        if (Array.isArray(msg.command)) sim?.setCommand(msg.command);
-        else sim?.setCommand(msg.vx, msg.vy, msg.wz);
-        break;
-      case "timeScale":
-        timeScale = Math.max(0.1, Math.min(2.0, Number(msg.scale) || 1.0));
-        break;
-      case "evalCorner": {
-        if (!sim) break;
-        const cond = conditionsFromCorner(msg.spec);
-        sim.setConditions(cond);
-        sim.reset();
-        const totalSteps = Math.max(1, Math.round((Number(msg.seconds) || 6.0) / sim.controlDt));
-        let peakTorqueRatio = 0;
-        for (let s = 0; s < totalSteps; s++) {
-          await sim.step();
-          const t = sim.readTelemetry();
-          if (t.peakTorqueRatio > peakTorqueRatio) peakTorqueRatio = t.peakTorqueRatio;
-          if (sim.fellAtStep !== null) break;
-        }
-        post({
-          type: "cornerResult",
-          cornerName: msg.cornerName,
-          held: sim.fellAtStep === null,
-          fellAtSec: sim.fellAtStep !== null ? sim.fellAtStep * sim.controlDt : null,
-          peakTorqueRatio,
-        });
-        break;
-      }
-      case "conditions": // an envelope condition from the page's sliders; restarts the episode
-        if (!sim) break;
-        if ((msg.conditions?.roughM ?? 0) > 0) await ensureTerrain();
-        sim.setConditions(msg.conditions ?? {});
-        sim.reset();
-        frame();
-        break;
-      case "dispose":
-        playing = false;
-        clearTimeout(timer);
-        sim?.dispose();
-        sim = null;
-        self.close();
-        break;
+      break;
     }
-  } catch (err) {
-    post({ type: "error", text: String(err?.message ?? err) });
+    case "sling":
+      sim?.setSafetySling(!!msg.enabled);
+      break;
+    case "hardwareFidelity":
+      sim?.setHardwareFidelity(!!msg.enabled);
+      break;
+    case "autonomyGuard":
+      sim?.setAutonomyGuard(!!msg.enabled);
+      break;
+    case "command":
+      if (Array.isArray(msg.command)) sim?.setCommand(msg.command);
+      else sim?.setCommand(msg.vx, msg.vy, msg.wz);
+      break;
+    case "timeScale":
+      timeScale = Math.max(0.1, Math.min(2.0, Number(msg.scale) || 1.0));
+      break;
+    case "evalCorner": {
+      if (!sim) break;
+      playing = false;
+      clearTimeout(timer);
+      await stepInFlight;
+      if (!sim) break;
+      const cond = conditionsFromCorner(msg.spec);
+      sim.setConditions(cond);
+      sim.reset();
+      const totalSteps = Math.max(1, Math.round((Number(msg.seconds) || 6.0) / sim.controlDt));
+      let peakTorqueRatio = 0;
+      for (let s = 0; s < totalSteps; s++) {
+        await sim.step();
+        const t = sim.readTelemetry();
+        if (t.peakTorqueRatio > peakTorqueRatio) peakTorqueRatio = t.peakTorqueRatio;
+        if (sim.fellAtStep !== null) break;
+      }
+      post({
+        type: "cornerResult",
+        cornerName: msg.cornerName,
+        held: sim.fellAtStep === null && peakTorqueRatio <= 0.9,
+        fellAtSec: sim.fellAtStep !== null ? sim.fellAtStep * sim.controlDt : null,
+        peakTorqueRatio,
+      });
+      break;
+    }
+    case "conditions": { // an envelope condition from the page's sliders; restarts the episode
+      if (!sim) break;
+      const wasPlaying = playing;
+      playing = false;
+      clearTimeout(timer);
+      await stepInFlight;
+      if (!sim) break;
+      if ((msg.conditions?.roughM ?? 0) > 0) await ensureTerrain();
+      sim.setConditions(msg.conditions ?? {});
+      sim.reset();
+      frame();
+      if (wasPlaying) {
+        playing = true;
+        lastWall = performance.now();
+        budget = 0;
+        timer = setTimeout(tick, 1000 / 60);
+      }
+      break;
+    }
+    case "dispose":
+      playing = false;
+      clearTimeout(timer);
+      await stepInFlight;
+      sim?.dispose();
+      sim = null;
+      if (ortSession) {
+        try { await ortSession.release?.(); } catch { /* ignore */ }
+        ortSession = null;
+      }
+      self.close();
+      break;
   }
+}
+
+self.onmessage = (e) => {
+  const msg = e.data;
+  msgQueue = msgQueue
+    .then(() => handleMessage(msg))
+    .catch((err) => { post({ type: "error", text: String(err?.message ?? err) }); });
 };

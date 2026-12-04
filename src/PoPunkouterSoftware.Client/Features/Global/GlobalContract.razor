@@ -1,8 +1,10 @@
 @page "/global/contract"
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
+@using Microsoft.JSInterop
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
+@inject IJSRuntime JS
 
 
 @* UNITE Contract (owner, 2026-12-01): the contract version (RULES.md R46: MAJOR.MINOR, majors are not compatible)
@@ -51,7 +53,7 @@
                     apps work together only within one major. A new major may be incompatible with every earlier one, and its brains are retrained.</li>
                 <li><strong>Minor</strong> (v1.1, v1.2, …): a compatible change. Same archetype interface and hashes, so
                     every brain of that major still loads.</li>
-                <li>Trainer and test fixes that change neither leave the version as it is (<a href="#R46">R46</a>).</li>
+                <li>Trainer and test fixes that change neither leave the version as it is (<a href="/global/contract#R46" @onclick="@(() => JumpToRuleAsync("R46"))" @onclick:preventDefault>R46</a>).</li>
             </ul>
         </section>
 
@@ -62,7 +64,7 @@
                 @foreach (var rule in _core)
                 {
                     <li id="@rule.Id" class="contract-rule">
-                        <a class="contract-rule-id" href="#@rule.Id" aria-label="@($"Rule {rule.Id}")">@rule.Id</a>
+                        <a class="contract-rule-id" href="/global/contract#@rule.Id" @onclick="@(() => JumpToRuleAsync(rule.Id))" @onclick:preventDefault aria-label="@($"Rule {rule.Id}")">@rule.Id</a>
                         <div class="contract-rule-text">
                             <div class="global-doc">@((MarkupString)GlobalMarkdown.ToHtml(rule.Markdown))</div>
                             @if (rule.Checks.Count > 0)
@@ -71,7 +73,8 @@
                                     <span class="global-note">Checked by</span>
                                     @foreach (var n in rule.Checks)
                                     {
-                                        <a class="global-chip" href="#R@(n)">R@(n)</a>
+                                        var rid = $"R{n}";
+                                        <a class="global-chip" href="/global/contract#@rid" @onclick="@(() => JumpToRuleAsync(rid))" @onclick:preventDefault>@rid</a>
                                     }
                                 </span>
                             }
@@ -82,7 +85,7 @@
         </section>
 
         <details class="contract-more" open="@(_core.Count == 0)">
-            <summary><strong>How they are checked</strong> · @Checks.Sum(g => g.Rules.Count) automatic checks (R1–R47)</summary>
+            <summary><strong>How they are checked</strong> · @Checks.Sum(g => g.Rules.Count) automatic checks@(ChecksRange is { Length: > 0 } range ? $" ({range})" : "")</summary>
             @foreach (var group in Checks)
             {
                 @Group(group)
@@ -130,7 +133,7 @@
                 @foreach (var rule in group.Rules)
                 {
                     <li id="@rule.Id" class="contract-rule">
-                        <a class="contract-rule-id" href="#@rule.Id" aria-label="@($"Rule {rule.Id}")">@rule.Id</a>
+                        <a class="contract-rule-id" href="/global/contract#@rule.Id" @onclick="@(() => JumpToRuleAsync(rule.Id))" @onclick:preventDefault aria-label="@($"Rule {rule.Id}")">@rule.Id</a>
                         <div class="global-doc contract-rule-text">@((MarkupString)GlobalMarkdown.ToHtml(rule.Markdown))</div>
                     </li>
                 }
@@ -141,6 +144,24 @@
     private string? _error;
 
     private int RuleCount => _groups.Sum(g => g.Rules.Count);
+
+    private string ChecksRange
+    {
+        get
+        {
+            var all = Checks.SelectMany(g => g.Rules).ToList();
+            return all.Count == 0 ? "" : all.Count == 1 ? all[0].Id : $"{all[0].Id}–{all[^1].Id}";
+        }
+    }
+
+    private async Task JumpToRuleAsync(string id)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("appScrollToRule", id);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+    }
 
     private static string GroupId(UniteRules.Group group) =>
         "group-" + new string(group.Title.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');

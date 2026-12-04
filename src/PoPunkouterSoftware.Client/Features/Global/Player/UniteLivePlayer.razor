@@ -85,29 +85,32 @@
                 @if (_ready && _labTools)
                 {
                     <div class="ul-kpi-grid" aria-label="Live biomechanics and inference telemetry">
-                        <div class="ul-kpi" data-tone="@(_peakTorqueRatio >= 0.85 ? "danger" : _peakTorqueRatio >= 0.65 ? "warn" : "good")">
+                        <div class="ul-kpi" data-tone="@(_peakTorqueRatio >= 0.85 ? "danger" : _peakTorqueRatio >= 0.65 ? "warn" : "good")"
+                             title="Highest motor effort across all joints as a share of maximum torque">
                             <span class="ul-kpi-label">Peak torque</span>
                             <span class="ul-kpi-val global-mono">@($"{Math.Round(_peakTorqueRatio * 100)}%")</span>
                             <span class="ul-kpi-track" aria-hidden="true">
                                 <span class="ul-kpi-fill" style="@ScaleXStyle(Math.Clamp(_peakTorqueRatio, 0, 1))"></span>
                             </span>
                         </div>
-                        <div class="ul-kpi" data-tone="@(_jitter >= 0.55 ? "warn" : "good")">
+                        <div class="ul-kpi" data-tone="@(_jitter >= 0.55 ? "warn" : "good")"
+                             title="How rapidly motor commands are oscillating (lower is smoother)">
                             <span class="ul-kpi-label">Joint jitter</span>
                             <span class="ul-kpi-val global-mono">@_jitter.ToString("0.00", CultureInfo.InvariantCulture)</span>
                             <span class="ul-kpi-track" aria-hidden="true">
                                 <span class="ul-kpi-fill" style="@ScaleXStyle(Math.Clamp(_jitter, 0, 1))"></span>
                             </span>
                         </div>
-                        <div class="ul-kpi" data-tone="info">
+                        <div class="ul-kpi" data-tone="info" title="Active foot and body contact points with the floor">
                             <span class="ul-kpi-label">Contacts</span>
                             <span class="ul-kpi-val global-mono">@_contacts</span>
                             <span class="ul-kpi-track" aria-hidden="true">
                                 <span class="ul-kpi-fill" style="@ScaleXStyle(Math.Clamp(_contacts / 8.0, 0, 1))"></span>
                             </span>
                         </div>
-                        <div class="ul-kpi" data-tone="@(_ortP95Ms > 10 ? "warn" : "good")">
-                            <span class="ul-kpi-label">ORT (@_ortProvider)</span>
+                        <div class="ul-kpi" data-tone="@(_ortP95Ms > 10 ? "warn" : "good")"
+                             title="95th-percentile neural-network step time in ONNX Runtime (budget is 20 ms)">
+                            <span class="ul-kpi-label">Brain step (@_ortProvider)</span>
                             <span class="ul-kpi-val global-mono">@_ortP95Ms.ToString("0.0", CultureInfo.InvariantCulture) ms</span>
                             <span class="ul-kpi-track" aria-hidden="true">
                                 <span class="ul-kpi-fill" style="@ScaleXStyle(Math.Clamp(_ortP95Ms / 20.0, 0, 1))"></span>
@@ -135,14 +138,23 @@
                 <aside class="ul-inspector" aria-label="Simulation inspector">
                     @if (_labTools)
                     {
-                        <div class="ul-tabs" role="tablist" aria-label="Inspector sections" style="@($"--tab-index:{_activeTab}")">
+                        <div class="ul-tabs" role="tablist" aria-label="Inspector sections" style="@($"--tab-index:{_activeTab}")" @onkeydown="OnTabKeyDown">
                             <span class="ul-tab-indicator" aria-hidden="true"></span>
-                            <button type="button" role="tab" class="ul-tab @(_activeTab == 0 ? "is-active" : null)"
-                                    aria-selected="@(_activeTab == 0 ? "true" : "false")" @onclick="() => _activeTab = 0">Environments</button>
-                            <button type="button" role="tab" class="ul-tab @(_activeTab == 1 ? "is-active" : null)"
-                                    aria-selected="@(_activeTab == 1 ? "true" : "false")" @onclick="() => _activeTab = 1">Physics &amp; FX</button>
-                            <button type="button" role="tab" class="ul-tab @(_activeTab == 2 ? "is-active" : null)"
-                                    aria-selected="@(_activeTab == 2 ? "true" : "false")" @onclick="() => _activeTab = 2">DVR &amp; Eval</button>
+                            <RadzenButton ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Size="ButtonSize.Small"
+                                          class="@($"ppk-plain ul-tab {(_activeTab == 0 ? "is-active" : "")}")"
+                                          id="ul-tab-0" role="tab" aria-controls="ul-tabpanel"
+                                          tabindex="@(_activeTab == 0 ? 0 : -1)" aria-selected="@(_activeTab == 0 ? "true" : "false")"
+                                          Text="Environments" Click="() => _activeTab = 0" />
+                            <RadzenButton ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Size="ButtonSize.Small"
+                                          class="@($"ppk-plain ul-tab {(_activeTab == 1 ? "is-active" : "")}")"
+                                          id="ul-tab-1" role="tab" aria-controls="ul-tabpanel"
+                                          tabindex="@(_activeTab == 1 ? 0 : -1)" aria-selected="@(_activeTab == 1 ? "true" : "false")"
+                                          Text="Physics &amp; FX" Click="() => _activeTab = 1" />
+                            <RadzenButton ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Size="ButtonSize.Small"
+                                          class="@($"ppk-plain ul-tab {(_activeTab == 2 ? "is-active" : "")}")"
+                                          id="ul-tab-2" role="tab" aria-controls="ul-tabpanel"
+                                          tabindex="@(_activeTab == 2 ? 0 : -1)" aria-selected="@(_activeTab == 2 ? "true" : "false")"
+                                          Text="DVR &amp; Eval" Click="() => _activeTab = 2" />
                         </div>
                     }
 
@@ -150,11 +162,13 @@
                     {
                         <div class="ul-banner" data-tone="@_statusTone" role="status" aria-live="polite">
                             <span>@_statusBanner</span>
-                            <button type="button" class="ul-banner-close" aria-label="Dismiss status message" @onclick="() => _statusBanner = null">×</button>
+                            <RadzenButton ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                          class="ppk-plain ul-banner-close" AriaLabel="Dismiss status message"
+                                          Text="×" Click="() => _statusBanner = null" />
                         </div>
                     }
 
-                    <div class="ul-tab-panel" role="tabpanel">
+                    <div id="ul-tabpanel" class="ul-tab-panel" role="tabpanel" aria-labelledby="@(_labTools ? $"ul-tab-{_activeTab}" : null)">
                         @if (!_labTools || _activeTab == 0)
                         {
                             @if (ApplicableCorners.Count > 0)
@@ -166,8 +180,8 @@
                         {
                             <div class="ul-panel-stack">
                                 <div class="ul-field-block">
-                                    <span class="ul-label">Arena, lighting &amp; shaders</span>
-                                    <RadzenDropDown TValue="string" Data="@ArenaOptions" TextProperty="Text" ValueProperty="Value"
+                                    <RadzenLabel Component="ul-arena" Text="Arena, lighting &amp; shaders" class="ul-label" />
+                                    <RadzenDropDown TValue="string" Name="ul-arena" Data="@ArenaOptions" TextProperty="Text" ValueProperty="Value"
                                                     Value="@_arena" Change="@OnArenaChanged" class="global-select ul-full"
                                                     AriaLabel="Select 3D arena and lighting preset" />
                                 </div>
@@ -210,7 +224,7 @@
                                             <span class="global-mono ul-label">@_time.ToString("0.00", CultureInfo.InvariantCulture) s</span>
                                         </div>
                                         <div class="ul-scrubber-track">
-                                            <RadzenSlider TValue="int" Min="0m" Max="@((decimal)Math.Max(1, _recordedFrames - 1))" Step="1"
+                                            <RadzenSlider TValue="int" Name="ul-scrub" Min="0m" Max="@((decimal)Math.Max(1, _recordedFrames - 1))" Step="1"
                                                           Value="@_scrubFrame" Change="@OnScrubChanged" class="ul-full"
                                                           aria-label="Scrub recorded simulation timeline" />
                                             @if (FallTickPercent is { } pct)
@@ -242,9 +256,9 @@
                                     </FilterChip>
                                 }
 
-                                <label class="ul-mcap-upload">
-                                    <span class="ul-label">Compare R1 .mcap (R43 &lt; 5°)</span>
-                                    <InputFile OnChange="OnRealMcapSelected" accept=".mcap" aria-label="Upload physical Unitree R1 MCAP log for sim-to-real diff" />
+                                <label class="ul-mcap-upload" for="ul-mcap-file">
+                                    <span class="ul-label">Compare real robot log (.mcap, R43 &lt; 5°)</span>
+                                    <InputFile id="ul-mcap-file" OnChange="OnRealMcapSelected" accept=".mcap" aria-label="Upload physical Unitree R1 MCAP log for sim-to-real diff" />
                                 </label>
                             </div>
                         }

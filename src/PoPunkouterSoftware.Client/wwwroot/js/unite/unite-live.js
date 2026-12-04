@@ -76,9 +76,32 @@ function applyFloorPreset(p) {
   p.audio.setWetness(wet);
 }
 
+function disposeMaterial(mat) {
+  if (!mat) return;
+  for (const key of ["map", "normalMap", "roughnessMap", "metalnessMap", "emissiveMap", "aoMap"]) {
+    mat[key]?.dispose?.();
+  }
+  mat.dispose?.();
+}
+
+function disposeObjectTree(root, keepMat = null) {
+  if (!root) return;
+  root.traverse((o) => {
+    o.geometry?.dispose?.();
+    if (Array.isArray(o.material)) {
+      for (const m of o.material) if (m !== keepMat) disposeMaterial(m);
+    } else if (o.material && o.material !== keepMat) {
+      disposeMaterial(o.material);
+    }
+  });
+}
+
 function buildScene(p, geoms, homeZ, posture = "standing") {
   const { world } = p;
-  for (const obj of p.objects.values()) world.remove(obj);
+  for (const obj of p.objects.values()) {
+    world.remove(obj);
+    disposeObjectTree(obj, p.floorMat);
+  }
   p.objects.clear();
   for (const d of geoms) {
     let obj;
@@ -86,7 +109,6 @@ function buildScene(p, geoms, homeZ, posture = "standing") {
       p.floorMat ??= createAnalyticalFloorMaterial();
       p.floorMat.uniforms.uFluidTex.value = p.fluid.texture;
       obj = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), p.floorMat);
-      obj.receiveShadow = true;
       p.floorMesh = obj;
       applyFloorPreset(p);
     } else {
@@ -251,23 +273,30 @@ function applyFrameData(p, f) {
   applySkin(p, f.bxpos, f.bxmat);
   updateTerrain(p, f.bxpos);
   p.rig.updateFollow(p.follow);
+  p.glass.updateFollow(p.follow);
   p.bio.update(f.telemetry, p.skin, p.rootPos);
   p.ghost.applyStep(p.scrubbing ? p.scrubIndex : Math.max(0, p.recorder.length - 1));
   if (p.floorMat) {
-    if (f.telemetry?.com) p.floorMat.uniforms.uComPos.value.set(f.telemetry.com[0], f.telemetry.com[1]);
+    if (f.telemetry?.com) {
+      tmpV.set(f.telemetry.com[0], f.telemetry.com[1], 0).applyQuaternion(p.world.quaternion);
+      p.floorMat.uniforms.uComPos.value.set(tmpV.x, tmpV.y);
+    }
     p.floorMat.uniforms.uBioOn.value = p.bio.enabled ? 1.0 : 0.0;
     p.floorMat.uniforms.uFluidCenter.value.set(p.follow.x, p.follow.y);
   }
   p.fx.updateFollow(p.follow);
-  p.fx.emitFromTelemetry(f.telemetry, p.rootPos, p.wetness);
-  if (p.bio.slingEnabled && p.rootPos.z < 0.87 * p.homeZ && performance.now() - p.lastSlingAudio > 650) {
-    p.lastSlingAudio = performance.now();
-    p.audio.triggerSlingCatch();
+  if (!p.scrubbing) {
+    p.fx.emitFromTelemetry(f.telemetry, p.rootPos, p.wetness);
+    if (p.bio.slingEnabled && p.rootPos.z < 0.87 * p.homeZ && performance.now() - p.lastSlingAudio > 650) {
+      p.lastSlingAudio = performance.now();
+      p.audio.triggerSlingCatch();
+    }
   }
   // Tick bounded autonomy supervisor (FSM + Waypoint/Mission BT, < 250 us main-thread)
   if (!p.scrubbing && f.telemetry) {
-    const dt = Math.max(0.01, Math.min(0.1, (f.time - p.lastSupTime) || 0.02));
+    const dt = Math.max(0.01, Math.min(0.1, (f.time - p.lastSupTime) || p.controlDt));
     p.lastSupTime = f.time;
+    const prevMissionLabel = p.missionLabel;
     const sup = p.supervisor.tick({
       time: f.time,
       dt,
@@ -285,9 +314,14 @@ function applyFrameData(p, f) {
     if (p.supervisor.missionActive || p.supervisor.waypoint) {
       p.worker.postMessage({ type: "command", vx: sup.command[0], vy: sup.command[1], wz: sup.command[2] });
       if (sup.triggerPushMps > 0) push(p.id, sup.triggerPushMps);
+    } else if (sup.stopCommand) {
+      p.worker.postMessage({ type: "command", vx: 0, vy: 0, wz: 0 });
+    }
+    if (sup.missionLabel !== prevMissionLabel && sup.missionLabel === "Mission complete") {
+      p.lastReport = 0; // force immediate telemetry push so Blazor never drops Mission complete
     }
   }
-  if (p.audio.enabled) {
+  if (!p.scrubbing && p.audio.enabled) {
     p.camera.getWorldDirection(camDir);
     p.audio.update(f.telemetry, p.camera.position, camDir, p.rootPos, f.fellAtStep != null && f.fellAtStep >= 0);
   }
@@ -300,11 +334,16 @@ function attachDragPush(p, canvas) {
   const hit = new THREE.Vector3();
   const startPt = new THREE.Vector3();
   const dir = new THREE.Vector3();
+  const normDir = new THREE.Vector3();
+  const ndc = new THREE.Vector2();
+  const invWorldQ = new THREE.Quaternion();
   let dragging = false;
+  let activePointerId = null;
 
   const toWorldPoint = (ev, out) => {
     const rect = canvas.getBoundingClientRect();
-    const ndc = new THREE.Vector2(
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    ndc.set(
       ((ev.clientX - rect.left) / rect.width) * 2 - 1,
       -((ev.clientY - rect.top) / rect.height) * 2 + 1,
     );
@@ -313,12 +352,26 @@ function attachDragPush(p, canvas) {
     return ray.ray.intersectPlane(plane, out);
   };
 
+  const cancelDrag = (pointerId = activePointerId) => {
+    if (!dragging) return;
+    dragging = false;
+    activePointerId = null;
+    p.controls.enabled = true;
+    p.bio.setDragVector(null, null, 0);
+    p.audio.setDragTension(0);
+    if (pointerId != null) {
+      try { canvas.releasePointerCapture?.(pointerId); } catch { /* ignore */ }
+    }
+  };
+  p.abortDrag = () => cancelDrag();
+
   const onDown = (ev) => {
     if (!p.dragPushMode || ev.button !== 0) return;
     if (toWorldPoint(ev, startPt)) {
       dragging = true;
+      activePointerId = ev.pointerId;
       p.controls.enabled = false;
-      canvas.setPointerCapture?.(ev.pointerId);
+      try { canvas.setPointerCapture?.(ev.pointerId); } catch { /* ignore */ }
     }
   };
   const onMove = (ev) => {
@@ -327,38 +380,44 @@ function attachDragPush(p, canvas) {
       dir.subVectors(hit, startPt);
       const len = dir.length();
       if (len > 0.05) {
-        p.bio.setDragVector(p.rootPos, dir.clone().normalize(), len);
+        normDir.copy(dir).divideScalar(len);
+        p.bio.setDragVector(p.rootPos, normDir, len);
         p.audio.setDragTension(Math.min(1, len / 1.8));
       }
     }
   };
   const onUp = (ev) => {
     if (!dragging) return;
-    dragging = false;
-    p.controls.enabled = true;
-    p.bio.setDragVector(null, null, 0);
-    p.audio.setDragTension(0);
+    cancelDrag(ev.pointerId);
     if (toWorldPoint(ev, hit)) {
       dir.subVectors(hit, startPt);
       const mag = Math.min(2.2, dir.length() * 1.15);
       if (mag > 0.08) {
         dir.normalize().multiplyScalar(mag);
+        // Transform push vector from tilted scene space back into MuJoCo local space on slopes
+        invWorldQ.copy(p.world.quaternion).invert();
+        dir.applyQuaternion(invWorldQ);
         p.worker.postMessage({ type: "push", vx: dir.x, vy: dir.y, vz: 0 });
         p.audio.triggerVocal(Math.min(1, mag / 1.5));
         if (p.floorMat) {
-          p.floorMat.uniforms.uPulseCenter.value.set(p.rootPos.x, p.rootPos.y);
+          tmpV.copy(p.rootPos).applyQuaternion(p.world.quaternion);
+          p.floorMat.uniforms.uPulseCenter.value.set(tmpV.x, tmpV.y);
           p.floorMat.uniforms.uPulseAge.value = 0;
         }
       }
     }
   };
+  const onCancel = (ev) => cancelDrag(ev.pointerId);
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerup", onUp);
+  canvas.addEventListener("pointercancel", onCancel);
   return () => {
+    cancelDrag();
     canvas.removeEventListener("pointerdown", onDown);
     canvas.removeEventListener("pointermove", onMove);
     canvas.removeEventListener("pointerup", onUp);
+    canvas.removeEventListener("pointercancel", onCancel);
   };
 }
 
@@ -390,7 +449,7 @@ export function start(canvas, opts, dotnet) {
   const rig = new ArenaLightingRig(scene, renderer, hemi, sun);
   const bio = new BiomechanicsOverlay(world);
   const ghost = new GhostOverlay(world);
-  const fluid = new FluidFloorSystem();
+  const fluid = new FluidFloorSystem(renderer);
   const glass = new GlassRefractionProps(world);
   const fx = new ParticleAndVolumetricFx(world);
   const audio = new UniteSpatialAudio();
@@ -403,12 +462,16 @@ export function start(canvas, opts, dotnet) {
   const id = nextId++;
   const p = {
     id, renderer, scene, world, camera, controls, worker, rig, bio, ghost, fluid, glass, fx, audio, recorder, capture,
-    supervisor, opts, floorMesh: null, floorMat: null, arena: "lab", wetness: 0, dragPushMode: false, scrubbing: false,
-    scrubIndex: 0, viewW: 640, viewH: 360, lastLoopMs: performance.now(), lastSlingAudio: 0, lastSupTime: 0,
-    fsmState: "IdleStand", missionLabel: "",
+    supervisor, opts, floorMesh: null, floorMat: null, arena: "lab", wetness: 0, condWetness: 0, dragPushMode: false,
+    scrubbing: false, scrubIndex: 0, viewW: 640, viewH: 360, lastLoopMs: performance.now(), lastSlingAudio: 0,
+    lastSupTime: 0, controlDt: 0.02, fsmState: "IdleStand", missionLabel: "", evalAbort: null,
     objects: new Map(), follow: new THREE.Vector3(), rootPos: new THREE.Vector3(0, 0, 0.8),
     raf: 0, last: null, latest: null, dotnet, lastReport: 0, homeZ: 0.8, disposed: false,
     skin: null, view: { skin: opts.view?.skin ?? true, physics: opts.view?.physics ?? false },
+  };
+  const safeInvoke = (method, ...args) => {
+    if (p.disposed) return;
+    try { p.dotnet?.invokeMethodAsync?.(method, ...args)?.catch?.(() => { }); } catch { /* ignore */ }
   };
   p.detachDrag = attachDragPush(p, canvas);
   players.set(id, p);
@@ -434,25 +497,42 @@ export function start(canvas, opts, dotnet) {
     let note = "";
     try {
       const gltf = await skinLoad;
-      if (p.disposed) return;
+      if (p.disposed) {
+        disposeObjectTree(gltf?.scene);
+        return;
+      }
+      if (p.skin) {
+        p.world.remove(p.skin.root);
+        disposeObjectTree(p.skin.root);
+        p.skin = null;
+      }
       p.skin = attachSkin(p, gltf, bodies);
-      if (!p.skin) note = "its skin.glb has no bone named after a body of this model";
-      else if (p.skin.matched < p.skin.total) note = `${p.skin.total - p.skin.matched} of its bodies have no bone in skin.glb`;
+      if (!p.skin) {
+        disposeObjectTree(gltf?.scene);
+        note = "its skin.glb has no bone named after a body of this model";
+      } else if (p.skin.matched < p.skin.total) {
+        note = `${p.skin.total - p.skin.matched} of its bodies have no bone in skin.glb`;
+      }
       applyView(p);
       applySkin(p, p.latest?.bxpos, p.latest?.bxmat);
     } catch (err) {
       if (p.disposed) return;
       note = skinFile ? `its skin.glb could not be loaded (${err?.message ?? err})` : "it has no skin.glb";
     }
-    dotnet.invokeMethodAsync("OnSkin", !!p.skin, note);
+    safeInvoke("OnSkin", !!p.skin, note);
   };
 
   worker.onmessage = (e) => {
+    if (p.disposed) return;
     const m = e.data;
-    if (m.type === "progress") dotnet.invokeMethodAsync("OnProgress", m.text);
-    else if (m.type === "error") dotnet.invokeMethodAsync("OnError", m.text);
+    if (m.type === "progress") safeInvoke("OnProgress", m.text);
+    else if (m.type === "error") safeInvoke("OnError", m.text);
     else if (m.type === "terrainReady") {
-      if (p.terrain) { p.world.remove(p.terrain.mesh); p.terrain.mesh.geometry.dispose(); p.terrain = null; }
+      if (p.terrain) {
+        p.world.remove(p.terrain.mesh);
+        disposeObjectTree(p.terrain.mesh);
+        p.terrain = null;
+      }
       if (m.terrain) makeTerrain(p, m.terrain);
     } else if (m.type === "terrainHeights") {
       if (p.terrain) {
@@ -461,12 +541,17 @@ export function start(canvas, opts, dotnet) {
         p.terrain.key = "";
       }
     } else if (m.type === "ready") {
+      p.controlDt = Number(m.controlDt) || 0.02;
       buildScene(p, m.geoms, m.homeZ, m.posture ?? "standing");
-      if (p.terrain) { p.world.remove(p.terrain.mesh); p.terrain.mesh.geometry.dispose(); p.terrain = null; }
+      if (p.terrain) {
+        p.world.remove(p.terrain.mesh);
+        disposeObjectTree(p.terrain.mesh);
+        p.terrain = null;
+      }
       if (m.terrain) makeTerrain(p, m.terrain);
       bindSkin(m.bodies ?? []);
-      dotnet.invokeMethodAsync("OnReady", JSON.stringify({
-        parity: m.parity, controlDt: m.controlDt, ortProvider: m.ortProvider ?? "wasm",
+      safeInvoke("OnReady", JSON.stringify({
+        parity: m.parity, controlDt: p.controlDt, ortProvider: m.ortProvider ?? "wasm",
         webGpuSupported: rig.webGpuSupported, posture: m.posture ?? "standing",
         skill: m.skill ?? "stand", command: m.command ?? [0, 0, 0], presets: m.presets ?? [],
       }));
@@ -476,27 +561,35 @@ export function start(canvas, opts, dotnet) {
       const now = performance.now();
       if (now - p.lastReport > 200) {
         p.lastReport = now;
-        dotnet.invokeMethodAsync("OnFrame", m.time, m.fellAtStep ?? -1);
-        if (dotnet.invokeMethodAsync) {
-          dotnet.invokeMethodAsync("OnTelemetry", JSON.stringify({
-            frames: p.recorder.length,
-            peakTorqueRatio: m.telemetry?.peakTorqueRatio ?? 0,
-            jitter: m.telemetry?.jitter ?? 0,
-            contacts: m.telemetry?.contacts?.length ?? 0,
-            marginMm: Math.round((m.telemetry?.marginM ?? 0) * 1000),
-            fallRisk: m.telemetry?.fallRisk ?? 0,
-            fsmState: p.fsmState,
-            missionLabel: p.missionLabel,
-            deadlineMissPct: m.telemetry?.asyncStats?.deadlineMissPct ?? 0,
-            ort: m.ortStats ?? null,
-          })).catch(() => { });
+        safeInvoke("OnFrame", m.time, m.fellAtStep ?? -1);
+        let fallFrameIndex = -1;
+        if (m.fellAtStep != null && m.fellAtStep >= 0 && p.recorder.length > 0) {
+          const fallT = m.fellAtStep * p.controlDt;
+          for (let i = 0; i < p.recorder.frames.length; i++) {
+            if (p.recorder.frames[i].time >= fallT) { fallFrameIndex = i; break; }
+          }
+          if (fallFrameIndex < 0) fallFrameIndex = p.recorder.length - 1;
         }
+        safeInvoke("OnTelemetry", JSON.stringify({
+          frames: p.recorder.length,
+          fallFrameIndex,
+          peakTorqueRatio: m.telemetry?.peakTorqueRatio ?? 0,
+          jitter: m.telemetry?.jitter ?? 0,
+          contacts: m.telemetry?.contacts?.length ?? 0,
+          marginMm: Math.round((m.telemetry?.marginM ?? 0) * 1000),
+          fallRisk: m.telemetry?.fallRisk ?? 0,
+          fsmState: p.fsmState,
+          missionLabel: p.missionLabel,
+          deadlineMissPct: m.telemetry?.asyncStats?.deadlineMissPct ?? 0,
+          ort: m.ortStats ?? null,
+        }));
       }
     }
   };
-  worker.onerror = (e) => dotnet.invokeMethodAsync("OnError", e.message || "The physics worker failed to start.");
+  worker.onerror = (e) => safeInvoke("OnError", e.message || "The physics worker failed to start.");
 
   const loop = () => {
+    if (p.disposed) return;
     p.raf = requestAnimationFrame(loop);
     const now = performance.now();
     const dt = Math.min(0.05, Math.max(0.001, (now - p.lastLoopMs) / 1000));
@@ -510,6 +603,7 @@ export function start(canvas, opts, dotnet) {
       if (p.floorMat.uniforms.uPulseAge.value < 1.5) p.floorMat.uniforms.uPulseAge.value += dt;
     }
     p.fluid.step(renderer, p.follow, p.latest?.telemetry?.contacts);
+    if (p.floorMat) p.floorMat.uniforms.uFluidTex.value = p.fluid.texture;
     p.fx.step(dt);
     controls.update();
     p.glass.captureAndPrepare(renderer, scene, camera, p.viewW, p.viewH);
@@ -544,6 +638,11 @@ export function reset(id) {
   if (!p) return;
   p.scrubbing = false;
   p.recorder.clear();
+  p.supervisor.reset();
+  p.lastSupTime = 0;
+  p.fsmState = "IdleStand";
+  p.missionLabel = "";
+  p.worker.postMessage({ type: "command", vx: 0, vy: 0, wz: 0 });
   p.worker.postMessage({ type: "reset" });
 }
 
@@ -552,9 +651,14 @@ export function setConditions(id, conditions) {
   if (!p) return;
   p.scrubbing = false;
   p.recorder.clear();
+  p.supervisor.reset();
+  p.lastSupTime = 0;
+  p.fsmState = "IdleStand";
+  p.missionLabel = "";
   // Wet-floor advection & splash audio engage automatically on low-friction / slippery conditions
   const fric = conditions?.friction;
-  p.wetness = (fric != null && fric < 0.5) ? Math.min(1, (0.55 - fric) / 0.35) : (p.arena === "night_glare" ? 0.65 : 0);
+  p.condWetness = (fric != null && fric < 0.5) ? Math.min(1, (0.55 - fric) / 0.35) : 0;
+  p.wetness = Math.max(p.condWetness, p.arena === "night_glare" ? 0.65 : 0);
   applyFloorPreset(p);
   tiltWorld(p, conditions?.slopeDeg, conditions?.slopeHeadingDeg);
   p.worker.postMessage({ type: "conditions", conditions });
@@ -567,7 +671,8 @@ export function push(id, speed) {
   p.worker.postMessage({ type: "push", vx: speed * Math.cos(a), vy: speed * Math.sin(a) });
   p.audio.triggerVocal(Math.min(1, speed / 1.5));
   if (p.floorMat) {
-    p.floorMat.uniforms.uPulseCenter.value.set(p.rootPos.x, p.rootPos.y);
+    tmpV.copy(p.rootPos).applyQuaternion(p.world.quaternion);
+    p.floorMat.uniforms.uPulseCenter.value.set(tmpV.x, tmpV.y);
     p.floorMat.uniforms.uPulseAge.value = 0;
   }
 }
@@ -577,11 +682,14 @@ export function setArena(id, preset) {
   if (!p) return;
   p.arena = preset in ARENA_PRESETS ? preset : "lab";
   p.rig.applyPreset(p.arena, p.follow);
-  if (p.arena === "night_glare") p.wetness = Math.max(p.wetness, 0.65);
-  else if (p.wetness === 0.65) p.wetness = 0;
+  p.wetness = Math.max(p.condWetness, p.arena === "night_glare" ? 0.65 : 0);
   applyFloorPreset(p);
   p.audio.setArena(p.arena);
   p.recorder.clear();
+  p.supervisor.reset();
+  p.lastSupTime = 0;
+  p.fsmState = "IdleStand";
+  p.missionLabel = "";
   p.worker.postMessage({ type: "arena", preset: p.arena });
 }
 
@@ -615,7 +723,9 @@ export function setMission(id, enabled) {
 
 export function setDragPush(id, enabled) {
   const p = players.get(id);
-  if (p) p.dragPushMode = !!enabled;
+  if (!p) return;
+  p.dragPushMode = !!enabled;
+  if (!p.dragPushMode) p.abortDrag?.();
 }
 
 export async function setSimAudio(id, enabled) {
@@ -668,14 +778,20 @@ export function downloadMcap(id, filename) {
   return true;
 }
 
-export function compareRealMcap(id, base64Bytes) {
+export function compareRealMcap(id, inputBytesOrBase64) {
   const p = players.get(id);
   if (!p) return JSON.stringify({ error: "Player not ready." });
-  const raw = atob(base64Bytes);
-  const bytes = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  let bytes;
+  if (inputBytesOrBase64 instanceof Uint8Array) {
+    bytes = inputBytesOrBase64;
+  } else {
+    const raw = atob(String(inputBytesOrBase64 || ""));
+    bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  }
   const realFrames = decodeMcap(bytes);
-  const diff = computeSimRealDiffDeg(p.recorder.frames, realFrames);
+  // Recorded sim buffer is downsampled to 20 Hz; allow matching R43 ticks cleanly
+  const diff = computeSimRealDiffDeg(p.recorder.frames, realFrames, 200);
   return JSON.stringify({ realFrameCount: realFrames.length, ...diff });
 }
 
@@ -691,23 +807,33 @@ export function captureKeyframe(id) { return players.get(id)?.capture.captureKey
 
 export async function runAllCorners(id, cornersJson) {
   const p = players.get(id);
-  if (!p) return JSON.stringify({ results: [], worstCorner: null });
+  if (!p || p.disposed) return JSON.stringify({ results: [], worstCorner: null, cancelled: true });
+  p.evalAbort?.abort();
+  const ac = new AbortController();
+  p.evalAbort = ac;
   const corners = JSON.parse(cornersJson || "{}");
-  const out = await runParallelCornerEval(p.opts, corners, (res, done, total) => {
-    p.dotnet.invokeMethodAsync("OnCornerProgress", JSON.stringify({ ...res, done, total })).catch(() => { });
-  });
-  return JSON.stringify(out);
+  try {
+    const out = await runParallelCornerEval(p.opts, corners, (res, done, total) => {
+      if (!p.disposed) {
+        p.dotnet.invokeMethodAsync("OnCornerProgress", JSON.stringify({ ...res, done, total })).catch(() => { });
+      }
+    }, ac.signal);
+    return JSON.stringify(out);
+  } finally {
+    if (p.evalAbort === ac) p.evalAbort = null;
+  }
 }
 
 export function triageLocally(id, cornersJson, logText = "") {
   const p = players.get(id);
   const corners = JSON.parse(cornersJson || "{}");
   const last = p?.latest;
+  const dt = p?.controlDt || 0.02;
   const report = triageRolloutLocally({
     corners,
     peakTorqueRatio: last?.telemetry?.peakTorqueRatio ?? 0,
     jitter: last?.telemetry?.jitter ?? 0,
-    fellAtSec: last?.fellAtStep != null && last.fellAtStep >= 0 ? last.fellAtStep * 0.02 : null,
+    fellAtSec: last?.fellAtStep != null && last.fellAtStep >= 0 ? last.fellAtStep * dt : null,
     logText,
   });
   return JSON.stringify(report);
@@ -723,8 +849,11 @@ export function dispose(id) {
   if (!p) return;
   p.disposed = true;
   cancelAnimationFrame(p.raf);
+  p.evalAbort?.abort();
+  p.evalAbort = null;
   p.detachDrag?.();
   p.resizeObserver.disconnect();
+  p.capture.dispose();
   p.audio.dispose();
   p.rig.dispose();
   p.bio.dispose();
@@ -732,6 +861,21 @@ export function dispose(id) {
   p.fluid.dispose();
   p.glass.dispose();
   p.fx.dispose();
+  for (const obj of p.objects.values()) {
+    p.world.remove(obj);
+    disposeObjectTree(obj, p.floorMat);
+  }
+  p.objects.clear();
+  if (p.terrain) {
+    p.world.remove(p.terrain.mesh);
+    disposeObjectTree(p.terrain.mesh);
+    p.terrain = null;
+  }
+  if (p.skin) {
+    p.world.remove(p.skin.root);
+    disposeObjectTree(p.skin.root);
+    p.skin = null;
+  }
   p.floorMat?.dispose();
   p.worker.postMessage({ type: "dispose" });
   p.controls.dispose();

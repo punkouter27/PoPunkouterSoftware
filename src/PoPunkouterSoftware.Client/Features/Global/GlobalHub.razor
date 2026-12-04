@@ -4,10 +4,11 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-<GlobalPageShell Title="Unite">
+<GlobalPageShell Title="Fleet hub">
     <Header>
         <div>
-            <h1>Unite</h1>
+            <h1>Fleet hub</h1>
+            <p class="app-note">Workspace-wide Git, CI, and shipped brain overview. To train or test a robot, start on <a href="@UniteStepper.ModelPath">Step 1 · Pick model</a>.</p>
             @if (_home is not null && _summary is not null)
             {
                 <p class="global-fresh-line" aria-label="Data freshness">

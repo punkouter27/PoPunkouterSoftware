@@ -163,11 +163,11 @@ try
         .AddCheck<AzureInventoryHealthCheck>("AzureInventory", failureStatus: degraded, tags: dataTags, timeout: checkTimeout)
         .AddCheck<AppInsightsHealthCheck>("ApplicationInsights", failureStatus: degraded, tags: externalTelemetryTags, timeout: checkTimeout);
 
-    var dynamicCompressionMimeTypes = new[] { "application/json", "model/gltf-binary", "application/octet-stream" };
+    var jsonCompressionMimeTypes = new[] { "application/json" };
     builder.Services.AddResponseCompression(o =>
     {
         o.EnableForHttps = true;
-        o.MimeTypes = dynamicCompressionMimeTypes;
+        o.MimeTypes = jsonCompressionMimeTypes;
     });
 
     var app = builder.Build();

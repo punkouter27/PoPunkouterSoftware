@@ -50,8 +50,8 @@
         </section>
 
         <div class="global-toolbar">
-            <RadzenTextBox type="search" class="global-search" Placeholder="Filter repos, branches or commit messages…" Immediate="true"
-                           @bind-Value="_search" @bind-Value:after="Refilter" aria-label="Filter repos" />
+            <RadzenTextBox Name="fleet-search" type="search" class="global-search" Placeholder="Filter repos, branches or commit messages…" Immediate="true"
+                           @bind-Value="_search" @bind-Value:after="Refilter" AriaLabel="Filter repos" />
             @foreach (var (key, label) in Filters)
             {
                 var k = key;
@@ -63,7 +63,7 @@
         <RadzenDataGrid TItem="Row" Data="@_visible" class="global-datagrid fleet-table" Density="Density.Compact"
                         AriaLabel="Fleet health per repository, failing and uncommitted first">
             <Columns>
-                <RadzenDataGridColumn Title="Repo" MinWidth="11em">
+                <RadzenDataGridColumn Title="Repo" Width="13rem">
                     <Template Context="row">
                         @{
                             var repo = row.Repo;
@@ -86,7 +86,7 @@
                         </div>
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="Alerts">
+                <RadzenDataGridColumn Title="Alerts" Width="7.5rem">
                     <Template Context="row">
                         @if (row.Alerts.Count > 0)
                         {
@@ -107,12 +107,12 @@
                         }
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="Branch">
+                <RadzenDataGridColumn Title="Branch" Width="5.2rem">
                     <Template Context="row">
                         <code class="is-nowrap">@(row.Repo.Git.Branch ?? "—")</code>
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="Dirty" TextAlign="TextAlign.Right">
+                <RadzenDataGridColumn Title="Dirty" Width="3.8rem" TextAlign="TextAlign.Right">
                     <Template Context="row">@row.Repo.Git.DirtyCount</Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn Title="Last commit">
@@ -128,10 +128,10 @@
                         }
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="Commits 7d/30d" TextAlign="TextAlign.Right">
+                <RadzenDataGridColumn Title="7d / 30d" Width="5.5rem" TextAlign="TextAlign.Right">
                     <Template Context="row">@row.Repo.Git.Commits7d <span class="global-count">/ @row.Repo.Git.Commits30d</span></Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="CI (latest)" MinWidth="8em">
+                <RadzenDataGridColumn Title="CI" Width="6rem">
                     <Template Context="row">
                         @{
                             var run = row.Repo.Ci.LatestRun;
@@ -166,7 +166,7 @@
                         </div>
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="Tests">
+                <RadzenDataGridColumn Title="Tests" Width="4.5rem">
                     <Template Context="row">
                         @if (row.Repo.Docs.Tests.Count > 0)
                         {
@@ -330,14 +330,22 @@
             : $"Could not copy. Run this yourself: {command}";
     }
 
-    protected override async Task OnInitializedAsync()
-    {
-        // ?filter=ci|dirty|alerts|rl|apps opens the table already filtered (the hub's numbers link here).
-        var match = System.Text.RegularExpressions.Regex.Match(new Uri(Nav.Uri).Query, @"[?&]filter=([a-z]+)");
-        if (match.Success && Filters.Any(f => f.Key == match.Groups[1].Value))
-            _filter = match.Groups[1].Value;
+    [SupplyParameterFromQuery(Name = "filter")] public string? FilterQuery { get; set; }
 
-        await LoadAsync();
+    private string? _appliedFilterQuery;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!string.Equals(_appliedFilterQuery, FilterQuery, StringComparison.Ordinal))
+        {
+            _appliedFilterQuery = FilterQuery;
+            if (!string.IsNullOrEmpty(FilterQuery) && Filters.Any(f => f.Key == FilterQuery))
+                _filter = FilterQuery;
+            if (_fleet is not null)
+                Refilter();
+        }
+        if (_fleet is null && _loading)
+            await LoadAsync();
     }
 
     /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>

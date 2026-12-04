@@ -14,7 +14,7 @@
     <Header>
         <div>
             <h1>Step 1 · Pick model</h1>
-            <p class="app-note">The UNITE robot models. Pick one to see and train its behaviours.</p>
+            <p class="app-note">Choose a robot model to see its behaviours, train new skills, and watch finished brains in 3D.</p>
         </div>
     </Header>
     <ChildContent>
@@ -29,17 +29,25 @@
     }
     else
     {
+        <details class="discover-guide">
+            <summary>How UNITE works (6 steps)</summary>
+            <ol>
+                <li><strong>Pick model</strong> — choose a robot body below (or upload a rigged 3D mesh on your PC).</li>
+                <li><strong>Pick behaviour</strong> — choose an existing skill like Stand or Walk, or describe a new one in plain English.</li>
+                <li><strong>Start training</strong> — launch training on your PC or Google Cloud.</li>
+                <li><strong>Training status</strong> — follow running and finished training runs in one list.</li>
+                <li><strong>View finished behaviour</strong> — watch the trained robot in live 3D across 10 test conditions and approve it.</li>
+                <li><strong>Export to repos</strong> — copy an approved brain into your Unreal or Unity apps.</li>
+            </ol>
+        </details>
+
         <section aria-labelledby="discover-model">
             <div class="discover-models-head">
                 <h2 id="discover-model">Models <span class="global-count">@Models.Count</span></h2>
                 <div class="behaviour-actions">
                     <RadzenButton Text="@(CanImport ? "Add a model" : "Add a model (PC only)")" Icon="upload_file" Size="ButtonSize.Small"
                                   Click="OpenImportAsync" Disabled="@(!CanImport)" class="discover-add-model"
-                                  title="@(CanImport ? "Upload a rigged .fbx or .glb mesh" : (_host?.ImportUnavailableReason ?? "Adding a model runs on localhost only (needs Blender, Python and the local git repo)."))" />
-                    @if (!CanImport)
-                    {
-                        <span class="global-note">Disabled in Azure — open <code>localhost:8000</code> on your PC to upload rigged .fbx/.glb models.</span>
-                    }
+                                  title="@(CanImport ? "Upload a rigged .fbx or .glb mesh" : (_host?.ImportUnavailableReason ?? "Adding a model runs on your PC only (needs Blender, Python and the local git repo)."))" />
                 </div>
             </div>
             @if (Models.Count == 0)
@@ -56,32 +64,33 @@
                         <article class="global-tile discover-model @(picked ? "is-picked" : null)" aria-label="@($"Robot model {m.Id}")">
                             @{ var stills = Stills(m.Id); var name = UniteStepper.ModelName(m.Id); }
                             @* one picture: the mesh turning around from the front; the physics turntable when the model has no mesh *@
-                            @if ((stills?.MeshGif ?? stills?.Gif) is { } spin)
+                            @if ((stills?.MeshGif ?? stills?.Gif) is { } spin && !_brokenImages.Contains(m.Id))
                             {
                                 <img class="discover-model-still" src="@GlobalUniteGallery.GalleryUrl(spin)" loading="lazy" width="320" height="240"
+                                     @onerror="@(() => _brokenImages.Add(m.Id))"
                                      alt="@($"{name}: the {(stills?.MeshGif is null ? "MuJoCo physics bodies" : "rig + skinned mesh")} turning around, starting from the front")" />
                             }
                             else
                             {
                                 <div class="discover-model-still is-missing" role="img" aria-label="@($"No picture of {name} yet")">
-                                    <span class="global-note">No picture yet: run <code>python scripts/global/unite_gallery.py --creature @m.Id</code></span>
+                                    <span class="global-note">Preview image unavailable.</span>
                                 </div>
                             }
                             <h3>@UniteStepper.ModelName(m.Id) <span class="global-mono global-note">@m.Id</span></h3>
-                            <span class="v">@m.Kind · @m.Joints joints · @(m.Obs ?? 0) inputs → @(m.Action ?? 0) outputs</span>
+                            <span class="v">@m.Kind · @m.Joints joints · @(m.Obs ?? 0) sensors → @(m.Action ?? 0) motors</span>
                             <span class="n discover-badges">
                                 <a href="/global/contract" class="discover-contract" title="@ContractTitle(m)">
                                     <SeverityBadge Tone="@(Compatible(m) ? StatusTone.Info : StatusTone.Bad)" Text="@ContractText(m)" />
                                 </a>
-                                <SeverityBadge Tone="@(m.Hardware ? StatusTone.Good : StatusTone.Muted)" Text="@(m.Hardware ? "matches the physical robot" : "sim only")" />
+                                <SeverityBadge Tone="@(m.Hardware ? StatusTone.Good : StatusTone.Muted)" Text="@(m.Hardware ? "Physical robot twin" : "Simulation only")" />
                                 <SeverityBadge Tone="@(m.Skinned.Count > 0 ? StatusTone.Good : StatusTone.Warn)"
-                                               Text="@(m.Skinned.Count > 0 ? "rig + skinned mesh" : "no rig + skinned mesh")"
+                                               Text="@(m.Skinned.Count > 0 ? "3D skinned mesh" : "Physics shapes only")"
                                                title="@(m.Skinned.Count > 0 ? string.Join(", ", m.Skinned) : "No .fbx / .glb in the model's UNITE folder yet")" />
                                 <SeverityBadge Tone="@(trainable ? StatusTone.Good : StatusTone.Muted)"
-                                               Text="@(trainable ? "train here" : "not trainable here yet")"
-                                               title="@(trainable ? "It has a UNITE contract: the trainer runs on it (--creature)" : "No contract.json in the model's UNITE folder yet")" />
+                                               Text="@(trainable ? "Ready to train" : "Not trainable yet")"
+                                               title="@(trainable ? "This model has a UNITE contract and can be trained here" : "No contract.json in the model's UNITE folder yet")" />
                             </span>
-                            <span class="global-note">@m.RolesMapped of @m.RolesTotal roles mapped · @(m.Meshes > 0 ? $"{m.Meshes} part meshes" : "no part meshes") · from <span class="global-mono">@m.Source</span></span>
+                            <span class="global-note" title="@m.Source">@m.RolesMapped of @m.RolesTotal joint roles mapped · @(m.Meshes > 0 ? $"{m.Meshes} part meshes" : "no part meshes")</span>
                             <span class="n discover-counts">
                                 <span><strong>@Count(m.Id, BehaviourStatuses.Complete)</strong> learned</span>
                                 <span><strong>@Count(m.Id, BehaviourStatuses.InProgress)</strong> learning</span>
@@ -122,9 +131,11 @@
     private UniteBehaviourListDto? _behaviours;
     private GlobalUniteGalleryDto? _gallery;
     private GlobalHostCapabilitiesDto? _host;
+    private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
     private bool _loading = true;
+    private bool _autoOpenedImport;
 
-    private bool CanImport => _host is null || _host.CanImportModels;
+    private bool CanImport => _host is { CanImportModels: true };
 
     /// <summary>The model's gallery entry with its front-facing stills (unite_gallery.py), or null when none is baked yet.</summary>
     private GlobalUniteGalleryCreatureDto? Stills(string id) => _gallery?.Creatures.FirstOrDefault(c => c.Id == id);
@@ -163,8 +174,12 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && AddQuery == "model" && CanImport)
-            await OpenImportAsync();
+        if (!_autoOpenedImport && AddQuery == "model" && _host is not null)
+        {
+            _autoOpenedImport = true;
+            if (CanImport)
+                await OpenImportAsync();
+        }
     }
 
     /// <summary>Step 1 · Add a model: a fresh upload panel in the side drawer (RULES.md C1).</summary>

@@ -46,7 +46,8 @@ public sealed class BehaviourSkillGenerator(
 
         var creature = string.IsNullOrEmpty(behaviour.Creature) ? UniteBehaviourCatalog.R1 : behaviour.Creature;
         var contractSummary = ReadContractSummary(creature, creatureKind);
-        var promptText = BuildUserPrompt(behaviour, existing, creature, creatureKind, contractSummary, feedback, telemetrySummary, keyframeDataUrl);
+        var validKeyframe = AiTriageService.IsValidImageDataUrl(keyframeDataUrl) ? keyframeDataUrl : null;
+        var promptText = BuildUserPrompt(behaviour, existing, creature, creatureKind, contractSummary, feedback, telemetrySummary, validKeyframe);
 
         string? lastError = null;
         string? lastOutput = null;
@@ -58,7 +59,7 @@ public sealed class BehaviourSkillGenerator(
                 : $"{promptText}\n\nPREVIOUS ATTEMPT FAILED VALIDATION/SMOKE TEST:\n{lastError}\n\n" +
                   $"Previous output (fix the issue and return the full corrected JSON):\n{Truncate(lastOutput ?? "", 2500)}";
 
-            var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: 2000, DeploymentOverride, ct);
+            var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: 2000, DeploymentOverride, validKeyframe, ct);
             if (!completion.Available || string.IsNullOrWhiteSpace(completion.Summary))
             {
                 return (null, completion.Reason switch
@@ -184,8 +185,8 @@ public sealed class BehaviourSkillGenerator(
             sb.AppendLine();
             sb.AppendLine("Live Step 5 3D rollout telemetry & biomechanics critique context:");
             sb.AppendLine(Truncate(telemetrySummary.Trim(), 1200));
-            if (!string.IsNullOrWhiteSpace(keyframeDataUrl))
-                sb.AppendLine(inv, $"(Keyframe visual snapshot attached: {keyframeDataUrl.Length} chars; address posture, stability, and torque headroom.)");
+            if (AiTriageService.IsValidImageDataUrl(keyframeDataUrl))
+                sb.AppendLine("A rollout keyframe image is attached in this message; use it alongside the telemetry to address posture, stability, and torque headroom.");
         }
 
         if (!string.IsNullOrWhiteSpace(feedback))

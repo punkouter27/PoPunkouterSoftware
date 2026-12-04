@@ -367,7 +367,14 @@ a {
     width: min(100%, var(--app-content-width));
     margin: 0 auto;
     padding: 0 0 var(--app-space-xl);
-    animation: app-fade-in var(--app-dur-slow) var(--app-ease-spring) both;
+    animation: app-fade-in var(--app-dur-slow) var(--app-ease-spring) backwards;
+}
+
+/* This app has no RadzenSidebar; Radzen's residual transform: translateX(0) on .rz-body
+   creates a containing block that traps position:fixed overlays (e.g. Showroom lightbox)
+   thousands of pixels down the document instead of centering them in the viewport. */
+.rz-body {
+    transform: none !important;
 }
 
 .app-shell-body {
@@ -426,7 +433,10 @@ a {
 .po-header__link:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 2px; }
 
 /* Phones reach the same pages from the bottom nav. */
-@media (max-width: 768px) { .po-header__link { display: none; } }
+@media (max-width: 768px) {
+    .po-header__link { display: none; }
+    .app-topbar .po-header__email { padding-left: 0; border-left: 0; }
+}
 
 .app-topbar .po-header__actions form {
     flex-shrink: 0;
@@ -1319,7 +1329,7 @@ a.app-kpi.is-link:focus-visible {
 
     to {
         opacity: 1;
-        transform: translateY(0);
+        transform: none;
     }
 }
 

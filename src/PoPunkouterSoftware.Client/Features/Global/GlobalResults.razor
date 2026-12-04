@@ -42,13 +42,13 @@
     }
     else if (_data is { } data)
     {
-        @if (data.Note is { } note)
+        @if (data.Note is { } note && (!note.Contains("no curve", StringComparison.OrdinalIgnoreCase) || Visible.Any(r => r.Curve.Count < 2)))
         {
             <p class="global-note" role="status">@note</p>
         }
 
         <div class="global-toolbar">
-            <span class="global-count">@UniteStepper.ModelName(ModelQuery ?? "") · run <span class="global-mono">@RunQuery</span></span>
+            <span class="global-count">@(ModelLabel is { Length: > 0 } ml ? $"{ml} · " : "")run <span class="global-mono">@RunQuery</span></span>
             <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="LoadAsync" Disabled="@(_loading || _busy)" />
         </div>
 
@@ -118,7 +118,7 @@
                             <dl class="results-facts" aria-label="Training summary">
                                 <div><dt>Steps</dt><dd>@c.EnvSteps.ToString("N0", CultureInfo.InvariantCulture)</dd></div>
                                 <div><dt>Time</dt><dd>@Duration(r.DurationMinutes)</dd></div>
-                                <div><dt>Last return</dt><dd>@Number(r.FinalReturn, "0.0")</dd></div>
+                                <div><dt title="Average reinforcement-learning reward score at the end of training">Last return</dt><dd>@Number(r.FinalReturn, "0.0")</dd></div>
                                 <div><dt>Falls/min</dt><dd>@Number(r.FallsPerMinute, "0.00")</dd></div>
                                 <div><dt>Stays up</dt><dd>@(r.EpisodeSeconds is { } s ? $"{s.ToString("0.0", CultureInfo.InvariantCulture)} s" : "—")</dd></div>
                             </dl>
@@ -137,17 +137,20 @@
                             <div class="corner-grid" role="list" aria-label="@($"10 environments: {c.Corners.Count(x => x.Value)} of {c.Corners.Count} held up")">
                                 @foreach (var (corner, held) in c.Corners)
                                 {
+                                    var label = CornerLabel(corner);
                                     @if (player)
                                     {
                                         <span role="listitem">
-                                            <button type="button" class="corner @(held ? "held" : "fell") @(_watching && _corner == corner ? "is-on" : null)"
-                                                    aria-pressed="@(_watching && _corner == corner ? "true" : "false")" @onclick="() => Watch(corner)"
-                                                    title="@($"{(held ? "Held up" : "Fell")} in {corner}: watch it there in 3D")">@corner @(held ? "✓" : "✗")</button>
+                                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat"
+                                                          class="@($"ppk-plain corner {(held ? "held" : "fell")} {(_watching && _corner == corner ? "is-on" : null)}")"
+                                                          aria-pressed="@(_watching && _corner == corner ? "true" : "false")" Click="@(() => Watch(corner))"
+                                                          title="@($"{(held ? "Held up" : "Fell")} in {label} ({corner}): click to watch in 3D")"
+                                                          Text="@($"{label} {(held ? "✓" : "✗")}")" />
                                         </span>
                                     }
                                     else
                                     {
-                                        <span role="listitem" class="corner @(held ? "held" : "fell")">@corner @(held ? "✓" : "✗")</span>
+                                        <span role="listitem" class="corner @(held ? "held" : "fell")" title="@corner">@label @(held ? "✓" : "✗")</span>
                                     }
                                 }
                             </div>
@@ -162,9 +165,10 @@
                             }
                             else if (player)
                             {
-                                <button type="button" class="po-link-btn small" aria-expanded="@(_watching ? "true" : "false")"
-                                        aria-label="@($"{(_watching ? "Hide the 3D player" : "Watch in 3D")}: {r.BrainName ?? r.BehaviourTitle}")"
-                                        @onclick="ToggleWatch">@(_watching ? "Hide 3D" : "Watch in 3D")</button>
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain po-link-btn small"
+                                              aria-expanded="@(_watching ? "true" : "false")"
+                                              AriaLabel="@($"{(_watching ? "Hide the 3D player" : "Watch in 3D")}: {r.BrainName ?? r.BehaviourTitle}")"
+                                              Click="ToggleWatch" Text="@(_watching ? "Hide 3D" : "Watch in 3D")" />
                             }
                             @if (r.ReportPath is { } report)
                             {
@@ -196,7 +200,7 @@
                                 else
                                 {
                                     <RadzenButton Text="Mark Complete" ButtonStyle="ButtonStyle.Success" Click="@(() => _confirm = key)" Disabled="@_busy"
-                                                  aria-label="@($"Mark {r.BehaviourTitle} {c.PolicySha256[..Math.Min(12, c.PolicySha256.Length)]} Complete")" />
+                                                  AriaLabel="@($"Mark {r.BehaviourTitle} {c.PolicySha256[..Math.Min(12, c.PolicySha256.Length)]} Complete")" />
                                     <span class="global-note">You watched it and it does what it must: this freezes it as the next version.</span>
                                 }
                             </div>
@@ -225,8 +229,12 @@
 
                         @if (c.Checks.Count > 0)
                         {
+                            var passCount = c.Checks.Count(x => x.State == ContractChecks.Pass);
+                            var atCompleteCount = c.Checks.Count(x => x.State == "at-complete");
                             <details class="results-checks">
-                                <summary>Contract checks (@c.Checks.Count(x => x.State == ContractChecks.Pass) of @c.Checks.Count pass)</summary>
+                                <summary>
+                                    Contract checks (@passCount of @c.Checks.Count pass@(atCompleteCount > 0 ? $"; {atCompleteCount} finalized when Marked Complete" : ""))
+                                </summary>
                                 <ul class="contract-checks">
                                     @foreach (var check in c.Checks)
                                     {
@@ -282,7 +290,30 @@
 
     private bool _watching;
     private string? _corner;
-    private bool _arrived;
+    private string? _lastRun;
+    private string? _lastCorner;
+    private string? _lastCandidate;
+
+    private string ModelLabel => !string.IsNullOrEmpty(ModelQuery)
+        ? UniteStepper.ModelName(ModelQuery)
+        : Visible.FirstOrDefault() is { } first
+            ? UniteStepper.ModelName(Model(first))
+            : "";
+
+    private static string CornerLabel(string corner) => corner switch
+    {
+        "nominal" => "Calm",
+        "friction_lo" => "Slippery",
+        "friction_hi" => "High grip",
+        "payload_hi" => "Heavy load",
+        "motor_weak" => "Weak motors",
+        "latency_max" => "Delayed",
+        "slope" => "8° slope",
+        "push" => "Side push",
+        "rough" => "Rough floor",
+        "obs_noise" or "sensor_noise" => "Sensor noise",
+        _ => corner.Length > 0 ? char.ToUpperInvariant(corner[0]) + corner[1..].Replace('_', ' ') : corner,
+    };
 
     /// <summary>The picked run's brain: its candidate and, once marked, its Complete version.</summary>
     private IEnumerable<BehaviourResultDto> Visible =>
@@ -311,9 +342,14 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (!_arrived)
+        var queryChanged = !string.Equals(_lastRun, RunQuery, StringComparison.Ordinal)
+            || !string.Equals(_lastCorner, CornerQuery, StringComparison.Ordinal)
+            || !string.Equals(_lastCandidate, CandidateQuery, StringComparison.Ordinal);
+        if (queryChanged)
         {
-            _arrived = true;
+            _lastRun = RunQuery;
+            _lastCorner = CornerQuery;
+            _lastCandidate = CandidateQuery;
             _corner = string.IsNullOrEmpty(CornerQuery) ? null : CornerQuery;
             _watching = _corner is not null || !string.IsNullOrEmpty(CandidateQuery);
         }

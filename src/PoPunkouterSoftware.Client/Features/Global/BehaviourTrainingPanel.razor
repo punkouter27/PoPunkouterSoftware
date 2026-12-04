@@ -200,31 +200,35 @@ else if (_detail is { } d)
                 }
                 <div class="training-plan" aria-label="What the run starts from">
                     <p>
-                        <strong>Starts from:</strong>
+                        <strong>Starts from: </strong>
                         @if (seed is not null)
                         {
-                            <span>@SeedText(seed): fine-tuned on the full real-Earth envelope from its first iteration (<code>--resume-from</code> its <code>latest.pt</code>, <code>--curriculum full</code>).</span>
+                            <span title="Resumes from latest.pt with --curriculum full">@SeedText(seed) — fine-tuned across all 10 test conditions from the start.</span>
                         }
                         else
                         {
-                            <span>scratch (random weights): no finished brain of the @UniteStepper.ModelName(Model ?? "") on @TrainingTargets.Label(_request.Target) to start from.</span>
+                            <span>scratch (new random brain) — no finished brain of the @UniteStepper.ModelName(Model ?? "") on @TrainingTargets.Label(_request.Target) to build on yet.</span>
                         }
                     </p>
                     <p>
-                        <strong>Length:</strong> @ScheduleText@(estimate is { } e ? $", ≈ {SpeedFormat.Duration(e.Hours)} at {e.Basis}" : "").
+                        <strong>Length: </strong>@ScheduleText@(estimate is { } e ? $", ≈ {SpeedFormat.Duration(e.Hours)} at {e.Basis}" : "").
                     </p>
                 </div>
                 <div class="behaviour-field">
-                    <label class="tp-quick">
-                        <RadzenCheckBox TValue="bool" @bind-Value="_request.Quick" AriaLabel="Quick test" />
-                        <span><strong>Quick test</strong> (a few minutes, to check the setup: too short to learn)</span>
-                    </label>
+                    <div class="tp-quick">
+                        <RadzenCheckBox TValue="bool" Name="tp-quick" @bind-Value="_request.Quick" AriaLabel="Quick test" />
+                        <RadzenLabel Component="tp-quick">
+                            <strong>Quick test</strong> (a few minutes to verify setup — too short to learn)
+                        </RadzenLabel>
+                    </div>
                     @if (_request.Target == TrainingTargets.Laptop && !_request.Quick)
                     {
-                        <label class="tp-quick">
-                            <RadzenCheckBox TValue="bool" @bind-Value="_request.Pipeline" AriaLabel="Train until portable" />
-                            <span><strong>Train until portable</strong> (chunked pipeline with GPU thermal cooldown, best-chunk snapshots &amp; early stop at 10/10)</span>
-                        </label>
+                        <div class="tp-quick">
+                            <RadzenCheckBox TValue="bool" Name="tp-pipeline" @bind-Value="_request.Pipeline" AriaLabel="Train until portable" />
+                            <RadzenLabel Component="tp-pipeline">
+                                <strong>Train until portable</strong> (auto-chunked with GPU cooldown, best snapshots &amp; early stop at 10/10)
+                            </RadzenLabel>
+                        </div>
                     }
                 </div>
                 <p class="global-note">
@@ -325,7 +329,8 @@ else if (_detail is { } d)
 
         @if (d.Candidates.Count > 0)
         {
-            <h3 class="training-head">Finished brains</h3>
+            <details class="training-history">
+                <summary class="training-head">Finished brains (@d.Candidates.Count) <span class="global-note">— click to expand or review on Step 4 &amp; Step 5</span></summary>
             <p class="global-note">
                 Each finished run's brain, checked against the UNITE contract. You decide whether it is good; the contract decides
                 whether it may be marked Complete (every check before "at Complete" must pass). Pick one on
@@ -408,9 +413,11 @@ else if (_detail is { } d)
                     </li>
                 }
             </ul>
+            </details>
         }
 
-        <h3 class="training-head">Sessions</h3>
+        <details class="training-history">
+            <summary class="training-head">Past training sessions (@d.Sessions.Count)</summary>
         @if (d.Sessions.Count == 0)
         {
             <p class="global-note">No training yet.</p>
@@ -449,6 +456,7 @@ else if (_detail is { } d)
                 }
             </ul>
         }
+        </details>
     </div>
 }
 

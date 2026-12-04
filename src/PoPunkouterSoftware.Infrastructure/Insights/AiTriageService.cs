@@ -121,7 +121,7 @@ public sealed class AiTriageService
 
     /// <summary>Generates the narrative from the full fact set. Never throws for an upstream failure.</summary>
     public Task<AiTriageResult> SummarizeAsync(StatusFacts facts, CancellationToken ct) =>
-        CompleteAsync(SystemPrompt, facts.ToPrompt(), maxCompletionTokens: 900, deploymentOverride: null, ct);
+        CompleteAsync(SystemPrompt, facts.ToPrompt(), maxCompletionTokens: 900, deploymentOverride: null, imageDataUrl: null, ct: ct);
 
     /// <summary>
     /// General chat-completion call sharing the single Azure AI Foundry client, endpoint, auth and
@@ -132,6 +132,7 @@ public sealed class AiTriageService
         string userPrompt,
         int maxCompletionTokens,
         string? deploymentOverride = null,
+        string? imageDataUrl = null,
         CancellationToken ct = default)
     {
         if (!IsEnabled)
@@ -143,13 +144,21 @@ public sealed class AiTriageService
             var client = _httpClientFactory.CreateClient(HttpClientName);
             var url = $"{Endpoint}/openai/deployments/{deployment}/chat/completions?api-version={ApiVersion}";
 
+            object userContent = IsValidImageDataUrl(imageDataUrl)
+                ? new object[]
+                {
+                    new TextContentPart("text", userPrompt),
+                    new ImageContentPart("image_url", new ImageUrlRef(imageDataUrl!, "low")),
+                }
+                : userPrompt;
+
             using var msg = new HttpRequestMessage(HttpMethod.Post, url)
             {
                 Content = JsonContent.Create(new ChatRequest(
                     Messages:
                     [
-                        new ChatMessage("system", systemPrompt),
-                        new ChatMessage("user", userPrompt),
+                        new ChatRequestMessage("system", systemPrompt),
+                        new ChatRequestMessage("user", userContent),
                     ],
                     MaxCompletionTokens: maxCompletionTokens)),
             };
@@ -423,11 +432,34 @@ public sealed class AiTriageService
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
+    public static bool IsValidImageDataUrl(string? dataUrl) =>
+        !string.IsNullOrWhiteSpace(dataUrl)
+        && dataUrl.Length <= 250_000
+        && (dataUrl.StartsWith("data:image/jpeg;base64,", StringComparison.OrdinalIgnoreCase)
+            || dataUrl.StartsWith("data:image/png;base64,", StringComparison.OrdinalIgnoreCase)
+            || dataUrl.StartsWith("data:image/webp;base64,", StringComparison.OrdinalIgnoreCase));
+
     // ─── Azure OpenAI wire shapes ────────────────────────────────────────────
 
     private sealed record ChatRequest(
-        [property: JsonPropertyName("messages")] IReadOnlyList<ChatMessage> Messages,
+        [property: JsonPropertyName("messages")] IReadOnlyList<ChatRequestMessage> Messages,
         [property: JsonPropertyName("max_completion_tokens")] int MaxCompletionTokens);
+
+    private sealed record ChatRequestMessage(
+        [property: JsonPropertyName("role")] string Role,
+        [property: JsonPropertyName("content")] object Content);
+
+    private sealed record TextContentPart(
+        [property: JsonPropertyName("type")] string Type,
+        [property: JsonPropertyName("text")] string Text);
+
+    private sealed record ImageContentPart(
+        [property: JsonPropertyName("type")] string Type,
+        [property: JsonPropertyName("image_url")] ImageUrlRef ImageUrl);
+
+    private sealed record ImageUrlRef(
+        [property: JsonPropertyName("url")] string Url,
+        [property: JsonPropertyName("detail")] string Detail);
 
     private sealed record ChatMessage(
         [property: JsonPropertyName("role")] string Role,

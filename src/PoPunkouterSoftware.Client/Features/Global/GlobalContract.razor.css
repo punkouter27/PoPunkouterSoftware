@@ -42,7 +42,7 @@
 
 .contract-group { margin-bottom: var(--po-space-5); }
 
-.contract-group h2 { scroll-margin-top: 4rem; }
+.contract-group h3 { scroll-margin-top: 4rem; }
 
 .contract-rules {
     list-style: none;
@@ -63,7 +63,8 @@
     scroll-margin-top: 4rem;
 }
 
-.contract-rule:target { border-color: var(--po-accent); box-shadow: 0 0 0 2px var(--po-accent-soft); }
+.contract-rule:target,
+.contract-rule:focus { border-color: var(--po-accent); box-shadow: 0 0 0 2px var(--po-accent-soft); outline: none; }
 
 .contract-rule-id {
     align-self: start;

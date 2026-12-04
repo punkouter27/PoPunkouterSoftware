@@ -171,12 +171,17 @@ export function createAnalyticalFloorMaterial() {
 
 /** #12: 128x128 GPU ping-pong wave/advection heightfield stamped by live MuJoCo foot contacts. */
 export class FluidFloorSystem {
-  constructor() {
+  constructor(renderer = null) {
+    const canHalfFloat = !renderer
+      || renderer.capabilities?.isWebGL2
+      || renderer.extensions?.has?.("EXT_color_buffer_half_float")
+      || renderer.extensions?.has?.("EXT_color_buffer_float");
+    this.supported = !!canHalfFloat;
     const opts = {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
-      type: THREE.HalfFloatType,
+      type: canHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
       depthBuffer: false,
       stencilBuffer: false,
     };
@@ -186,11 +191,13 @@ export class FluidFloorSystem {
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.span = 6.0;
     this.center = new THREE.Vector2();
+    this.hasCenter = false;
     this.active = false;
 
     this.mat = new THREE.ShaderMaterial({
       uniforms: {
         uPrev: { value: this.rtA.texture },
+        uShift: { value: new THREE.Vector2(0, 0) },
         uStamps: { value: [new THREE.Vector4(99, 99, 0, 0), new THREE.Vector4(99, 99, 0, 0), new THREE.Vector4(99, 99, 0, 0), new THREE.Vector4(99, 99, 0, 0)] },
       },
       vertexShader: /* glsl */ `
@@ -199,19 +206,22 @@ export class FluidFloorSystem {
       `,
       fragmentShader: /* glsl */ `
         uniform sampler2D uPrev;
+        uniform vec2 uShift;
         uniform vec4 uStamps[4];
         varying vec2 vUv;
         void main() {
           float t = 1.0 / 128.0;
-          vec2 cur = texture2D(uPrev, vUv).rg;
+          vec2 uvPrev = vUv + uShift;
+          float inside = step(0.0, uvPrev.x) * step(uvPrev.x, 1.0) * step(0.0, uvPrev.y) * step(uvPrev.y, 1.0);
+          vec2 cur = texture2D(uPrev, clamp(uvPrev, 0.0, 1.0)).rg * inside;
           float h = cur.r;
           float v = cur.g;
           float lap = (
-            texture2D(uPrev, vUv + vec2(t, 0.0)).r +
-            texture2D(uPrev, vUv - vec2(t, 0.0)).r +
-            texture2D(uPrev, vUv + vec2(0.0, t)).r +
-            texture2D(uPrev, vUv - vec2(0.0, t)).r
-          ) * 0.25 - h;
+            texture2D(uPrev, clamp(uvPrev + vec2(t, 0.0), 0.0, 1.0)).r +
+            texture2D(uPrev, clamp(uvPrev - vec2(t, 0.0), 0.0, 1.0)).r +
+            texture2D(uPrev, clamp(uvPrev + vec2(0.0, t), 0.0, 1.0)).r +
+            texture2D(uPrev, clamp(uvPrev - vec2(0.0, t), 0.0, 1.0)).r
+          ) * 0.25 * inside - h;
           v = (v + lap * 0.42) * 0.965;
           h = (h + v) * 0.992;
           for (int i = 0; i < 4; i++) {
@@ -232,7 +242,16 @@ export class FluidFloorSystem {
   get texture() { return this.rtA.texture; }
 
   step(renderer, followPos, contacts) {
-    if (!this.active) return;
+    if (!this.active || !this.supported) return;
+    if (this.hasCenter) {
+      this.mat.uniforms.uShift.value.set(
+        (followPos.x - this.center.x) / this.span,
+        (followPos.y - this.center.y) / this.span,
+      );
+    } else {
+      this.mat.uniforms.uShift.value.set(0, 0);
+      this.hasCenter = true;
+    }
     this.center.set(followPos.x, followPos.y);
     const stamps = this.mat.uniforms.uStamps.value;
     for (let i = 0; i < 4; i++) {
@@ -329,11 +348,15 @@ export class GlassRefractionProps {
   }
 
   setArena(presetId, followPos) {
+    this.presetId = presetId;
     const show = presetId === "court" || presetId === "night_glare";
     this.group.visible = show;
-    if (show && followPos) {
-      this.panel.position.set(followPos.x, followPos.y + 3.6, presetId === "court" ? 2.15 : 1.1);
-    }
+    if (show && followPos) this.updateFollow(followPos);
+  }
+
+  updateFollow(followPos) {
+    if (!this.group.visible || !followPos) return;
+    this.panel.position.set(followPos.x, followPos.y + 3.6, this.presetId === "court" ? 2.15 : 1.1);
   }
 
   /** Capture a single half-res opaque scene pass for true glass refraction (skipped when hidden). */
@@ -347,10 +370,13 @@ export class GlassRefractionProps {
     const dpr = renderer.getPixelRatio();
     this.mat.uniforms.uResolution.value.set(width * dpr, height * dpr);
     this.group.visible = false;
-    const prev = renderer.getRenderTarget();
+    const prevTarget = renderer.getRenderTarget();
+    const prevAutoShadow = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(this.sceneRt);
     renderer.render(scene, camera);
-    renderer.setRenderTarget(prev);
+    renderer.setRenderTarget(prevTarget);
+    renderer.shadowMap.autoUpdate = prevAutoShadow;
     this.group.visible = true;
   }
 
@@ -446,15 +472,17 @@ export class ParticleAndVolumetricFx {
         }
       `,
     });
-    const coneGeo = new THREE.ConeGeometry(2.2, 5.5, 24, 1, true);
-    coneGeo.rotateX(Math.PI / 2); // align cone axis along MuJoCo Z
+    this.coneGeo = new THREE.ConeGeometry(2.2, 5.5, 24, 1, true);
+    this.coneGeo.rotateX(Math.PI / 2); // align cone axis along MuJoCo Z
     this.cones = [[-3.8, -3.0, 3.2], [3.8, -3.0, 3.2]].map(([x, y, z]) => {
-      const m = new THREE.Mesh(coneGeo, this.coneMat);
+      const m = new THREE.Mesh(this.coneGeo, this.coneMat);
       m.position.set(x, y, z);
       this.coneGroup.add(m);
       return { mesh: m, base: [x, y, z] };
     });
 
+    this.baseColorHex = 0xc8beb0;
+    this.hasAlive = false;
     this.tmpMat = new THREE.Matrix4();
     this.tmpPos = new THREE.Vector3();
     this.tmpScale = new THREE.Vector3();
@@ -467,7 +495,8 @@ export class ParticleAndVolumetricFx {
     this.coneGroup.visible = showCones;
     this.coneMat.uniforms.uColor.value.setHex(presetId === "night_glare" ? 0x60a5fa : 0xffeacc);
     this.coneMat.uniforms.uOpacity.value = presetId === "night_glare" ? 0.18 : 0.10;
-    this.pMat.uniforms.uColor.value.setHex(presetId === "soft_mat" ? 0x93c5fd : 0xc8beb0);
+    this.baseColorHex = presetId === "soft_mat" ? 0x93c5fd : 0xc8beb0;
+    this.pMat.uniforms.uColor.value.setHex(this.baseColorHex);
     if (followPos) this.updateFollow(followPos);
   }
 
@@ -487,11 +516,12 @@ export class ParticleAndVolumetricFx {
     p.x = x; p.y = y; p.z = z;
     p.vx = vx; p.vy = vy; p.vz = vz;
     p.size = size;
+    this.hasAlive = true;
   }
 
   emitFromTelemetry(telemetry, rootPos, wetness) {
     if (this.reducedMotion || !telemetry) return;
-    this.pMat.uniforms.uColor.value.setHex(wetness > 0.2 ? 0xdbeafe : 0xc8beb0);
+    this.pMat.uniforms.uColor.value.setHex(wetness > 0.2 ? 0xdbeafe : this.baseColorHex);
     // #13 Foot-impact dust / wet slip spray
     for (const c of telemetry.contacts ?? []) {
       if (c.fn > 150 || c.slip > 0.18) {
@@ -523,7 +553,9 @@ export class ParticleAndVolumetricFx {
   }
 
   step(dt) {
+    if (this.reducedMotion || !this.hasAlive) return;
     const stepDt = Math.min(0.05, Math.max(0.001, dt));
+    let anyAlive = false;
     for (let i = 0; i < this.maxParticles; i++) {
       const p = this.particles[i];
       if (!p.alive) {
@@ -537,8 +569,12 @@ export class ParticleAndVolumetricFx {
       if (p.age >= p.life) {
         p.alive = false;
         this.alphas[i] = 0;
+        this.tmpScale.set(0, 0, 0);
+        this.tmpMat.compose(this.tmpPos.set(0, 0, -100), this.tmpQuat, this.tmpScale);
+        this.mesh.setMatrixAt(i, this.tmpMat);
         continue;
       }
+      anyAlive = true;
       p.x += p.vx * stepDt;
       p.y += p.vy * stepDt;
       p.z += p.vz * stepDt;
@@ -550,6 +586,7 @@ export class ParticleAndVolumetricFx {
       this.tmpMat.compose(this.tmpPos.set(p.x, p.y, p.z), this.tmpQuat, this.tmpScale.set(s, s, s));
       this.mesh.setMatrixAt(i, this.tmpMat);
     }
+    this.hasAlive = anyAlive;
     this.mesh.instanceMatrix.needsUpdate = true;
     this.mesh.geometry.attributes.aAlpha.needsUpdate = true;
   }
@@ -557,6 +594,7 @@ export class ParticleAndVolumetricFx {
   dispose() {
     this.mesh.geometry.dispose();
     this.pMat.dispose();
+    this.coneGeo?.dispose();
     this.coneMat.dispose();
     this.world.remove(this.mesh, this.coneGroup);
   }

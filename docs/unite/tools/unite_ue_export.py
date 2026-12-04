@@ -3,7 +3,7 @@
 Generates declarative UE5 integration presets from any UNITE creature's `contract.json` so Step 6
 (`BrainRepoExporter`) and `ue_import_skin.py` automatically configure:
   1. `ue_rendering_preset.json`: Lumen Lite GI + MegaLights shadow/material instance defaults,
-  2. `ue_metasounds_preset.json`: MetaSounds Grain Player patch parameters wired to foot contact bones & joint speed,
+  2. `ue_metasounds_preset.json`: MetaSounds Grain Player parameters wired to foot contact sites/bodies & joint speed,
   3. `ue_pcg_arena.json`: Matched PCG arena descriptor (from `unite_pcg.py`).
 """
 
@@ -11,19 +11,43 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+import sys
 from pathlib import Path
 from typing import Any
 
-from unite_pcg import build_arena_spec, build_ue5_pcg_descriptor
+TOOLS_DIR = Path(__file__).resolve().parent
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
 
-UNITE = Path(__file__).resolve().parent.parent
+from unite_pcg import ARENA_PRESETS, build_arena_spec, build_ue5_pcg_descriptor  # noqa: E402
+
+UNITE = TOOLS_DIR.parent
 CREATURES = UNITE / "creatures"
+_VALID_CREATURE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+
+
+def resolve_creature_dir(creature_id: str) -> Path:
+    """Safely resolve a UNITE creature folder under `CREATURES` (prevents path traversal)."""
+    if not _VALID_CREATURE_ID.fullmatch(creature_id or ""):
+        raise ValueError(f"Invalid UNITE creature id: {creature_id!r}")
+    root = CREATURES.resolve()
+    target = (root / creature_id).resolve()
+    if not target.is_relative_to(root) or target == root:
+        raise ValueError(f"Creature path escapes UNITE creatures root: {creature_id!r}")
+    return target
+
+
+def _is_hardware_creature(contract: dict[str, Any]) -> bool:
+    """Detect physical robot hardware from the contract (R21: never sniff creature names)."""
+    hw = contract.get("hardware")
+    return isinstance(hw, dict) and bool(hw)
 
 
 def build_ue5_rendering_preset(creature_id: str, contract: dict[str, Any]) -> dict[str, Any]:
     """Lumen Lite + MegaLights material/lighting parity profile for Unreal consumer repos."""
     kind = contract.get("kind", "humanoid")
-    is_hardware = bool(contract.get("hardware", False)) or "r1" in creature_id.lower()
+    is_hardware = _is_hardware_creature(contract)
     return {
         "schema": "unite.ue5.rendering.v1",
         "creature": creature_id,
@@ -53,10 +77,22 @@ def build_ue5_rendering_preset(creature_id: str, contract: dict[str, Any]) -> di
 
 def build_ue5_metasounds_preset(creature_id: str, contract: dict[str, Any]) -> dict[str, Any]:
     """MetaSounds Grain Player & procedural footstep/servo contact telemetry mapping."""
-    joints = contract.get("morphology", {}).get("joints", [])
-    roles = [j.get("role") for j in joints if j.get("role")]
-    foot_roles = [r for r in roles if any(k in r for k in ("ankle", "foot", "calf"))]
-    is_robot = "r1" in creature_id.lower() or "go2" in creature_id.lower()
+    morph = contract.get("morphology") or {}
+    sites = morph.get("sites") or {}
+    if isinstance(sites, dict):
+        site_names = [str(k) for k in sites]
+    else:
+        site_names = [str(s.get("name", "")) for s in sites if isinstance(s, dict) and s.get("name")]
+    foot_sites = [s for s in site_names if any(k in s.lower() for k in ("foot", "toe", "paw", "calf"))]
+
+    joints = morph.get("joints") or []
+    roles = [str(j.get("role")) for j in joints if isinstance(j, dict) and j.get("role")]
+    foot_roles = [r for r in roles if any(k in r.lower() for k in ("ankle", "foot", "calf"))]
+    contact_targets = foot_sites or foot_roles
+    if not contact_targets and contract.get("kind") != "worm":
+        contact_targets = roles[:4]
+
+    is_robot = _is_hardware_creature(contract) or contract.get("kind") == "quadruped"
     return {
         "schema": "unite.ue5.metasounds.v1",
         "creature": creature_id,
@@ -70,7 +106,8 @@ def build_ue5_metasounds_preset(creature_id: str, contract: dict[str, Any]) -> d
             "gain_from_torque_ratio": {"threshold": 0.15, "max_db": -8.0},
         },
         "footsteps": {
-            "contact_roles": foot_roles or roles[:4],
+            "contact_sites": foot_sites,
+            "contact_roles": contact_targets,
             "impact_impulse_threshold_n": 35.0,
             "surface_switch_param": "SurfaceType",
             "surfaces": ["lab", "court", "track", "rocky", "soft_mat"],
@@ -80,7 +117,8 @@ def build_ue5_metasounds_preset(creature_id: str, contract: dict[str, Any]) -> d
 
 
 def export_ue5_presets(creature_id: str, out_dir: Path, arena_preset: str = "court") -> dict[str, Any]:
-    contract_path = CREATURES / creature_id / "contract.json"
+    cdir = resolve_creature_dir(creature_id)
+    contract_path = cdir / "contract.json"
     if not contract_path.is_file():
         raise FileNotFoundError(f"No UNITE contract at {contract_path}")
     contract = json.loads(contract_path.read_text(encoding="utf-8"))
@@ -112,7 +150,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Export UE5 Lumen Lite/MegaLights, MetaSounds, and PCG presets.")
     ap.add_argument("--creature", required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--arena", default="court")
+    ap.add_argument("--arena", choices=ARENA_PRESETS, default="court")
     args = ap.parse_args(argv)
     print(json.dumps(export_ue5_presets(args.creature, args.out, args.arena)))
     return 0

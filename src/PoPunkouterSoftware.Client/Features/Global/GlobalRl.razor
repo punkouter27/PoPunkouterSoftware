@@ -113,7 +113,7 @@
                 <RadzenDataGridColumn Title="Stack">
                     <Template Context="repo">@(repo.Stack is { Length: > 0 } stack ? stack : "—")</Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="Brains" TextAlign="TextAlign.Right">
+                <RadzenDataGridColumn Title="Brains" Width="6.5rem" TextAlign="TextAlign.Right">
                     <HeaderTemplate><span title="@ShippedRule">Brains</span></HeaderTemplate>
                     <Template Context="repo">
                         @if (repo.VaultBrains > 0)
@@ -161,7 +161,7 @@
 
         <section class="global-kpis" aria-label="RL totals">
             <KpiTile Value="@(GlobalFormat.Number(_rl.Repos.Sum(r => r.VaultBrains)))" Label="shipped policies" Href="/global/brains" title="@ShippedRule" />
-            <KpiTile Value="@(GlobalFormat.Number(TrainNow))" Label="behaviours to train now" Href="@UniteStepper.Href(UniteStepper.BehaviourPath, GlobalBrainStore.DefaultCreature, null)"
+            <KpiTile Value="@(GlobalFormat.Number(TrainNow))" Label="@(TrainNow == 1 ? "behaviour to train now" : "behaviours to train now")" Href="@UniteStepper.Href(UniteStepper.BehaviourPath, GlobalBrainStore.DefaultCreature, null)"
                      title="Importance 7/10 or more and quality under 55%" />
             <KpiTile Value="@(GlobalFormat.Number(_rl.Updated7d))" Label="brain files updated in 7 days" Href="@Href("history")" />
             <KpiTile Value="@(GlobalFormat.Number(_rl.EstHours))" Label="estimated training hours" Href="@Href("history")" />
@@ -220,7 +220,7 @@
         var key = match.Success ? match.Groups[1].Value : "summary";
         if (key == "runs")
         {
-            Nav.NavigateTo("/global/results", replace: true);
+            Nav.NavigateTo(UniteStepper.StatusPath, replace: true);
             return false;
         }
 

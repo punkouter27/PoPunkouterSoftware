@@ -32,7 +32,7 @@
         </div>
         @if (_data?.Crawled is { } crawled)
         {
-            <span class="global-stamp">Evidence crawled @GlobalFormat.Ago(crawled)</span>
+            <span class="global-stamp">Updated @GlobalFormat.Ago(crawled)</span>
         }
     </Header>
     <ChildContent>
@@ -51,12 +51,6 @@
     }
     else
     {
-        @if (string.IsNullOrEmpty(ModelQuery))
-        {
-            <p class="global-note global-step-prompt" role="status">
-                No model picked yet, so this shows every model's behaviours. <a href="@UniteStepper.ModelPath">Pick a model on Step 1</a> to narrow it.
-            </p>
-        }
         @if (!_data.Saved)
         {
             <p class="global-note behaviours-unsaved" role="status">
@@ -65,8 +59,8 @@
         }
 
         <div class="global-toolbar">
-            <RadzenDropDown TValue="string" Data="@StatusChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_status"
-                            class="global-select behaviours-select" aria-label="Filter by status" />
+            <RadzenDropDown TValue="string" Name="behaviours-status" Data="@StatusChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_status"
+                            class="global-select behaviours-select" AriaLabel="Filter by status" />
             <span class="global-count">@Visible.Count() of @ForModel.Count() shown</span>
             <RadzenButton Text="Describe a behaviour" Icon="add" Size="ButtonSize.Small" Click="@(() => OpenAsync(null))"
                           Disabled="@(!_data.Saved)" class="behaviours-add" />
@@ -119,8 +113,9 @@
                                 {
                                     <span class="global-tag">v@(v)</span>
                                 }
-                                <SeverityBadge Tone="@GlobalBrainStore.SkillTone(b.Tier)" Text="@($"UNITE: {GlobalBrainStore.SkillLabel(b.Tier)}")" />
-                                <span class="global-note">importance @b.Importance/10</span>
+                                <SeverityBadge Tone="@GlobalBrainStore.SkillTone(b.Tier)" Text="@($"UNITE: {GlobalBrainStore.SkillLabel(b.Tier)}")"
+                                               title="@(b.Status == BehaviourStatuses.InProgress && b.Tier == "portable" ? "Has a 10/10 portable brain in the store — watch it on Step 5 and Mark Complete when satisfied." : null)" />
+                                <span class="global-note">priority @b.Importance/10</span>
                                 <span class="behaviours-buttons">
                                     @if (b.NeedsCode)
                                     {
@@ -143,7 +138,7 @@
                                            aria-label="@($"Pick: {b.Title}")">Pick ›</a>
                                     }
                                     <RadzenButton Text="Edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => OpenAsync(b))"
-                                                  Disabled="@(!_data.Saved || _generatingId is not null)" aria-label="@($"Edit {b.Title}")" class="behaviours-edit" />
+                                                  Disabled="@(!_data.Saved || _generatingId is not null)" AriaLabel="@($"Edit {b.Title}")" class="behaviours-edit" />
                                 </span>
                             </div>
                             @if (b.Requirements.Length > 0)
@@ -355,7 +350,9 @@
     /// <summary>The old Train link (<c>?train=&lt;id&gt;</c>): Start training is Step 3 now, so it goes there.</summary>
     [SupplyParameterFromQuery(Name = "train")] public string? TrainQuery { get; set; }
 
-    protected override async Task OnInitializedAsync()
+    private string? _loadedModel;
+
+    protected override async Task OnParametersSetAsync()
     {
         // Step 2 lists one model's behaviours, so it needs the model picked on Step 1 (owner, 2026-12-02): without
         // ?model= (and without the old ?train= link, which names its behaviour) it sends you back to Step 1.
@@ -365,6 +362,10 @@
             return;
         }
 
+        if (_data is not null && string.Equals(_loadedModel, ModelQuery, StringComparison.Ordinal) && string.IsNullOrEmpty(TrainQuery))
+            return;
+
+        _loadedModel = ModelQuery;
         await LoadAsync();
         if (!string.IsNullOrEmpty(TrainQuery))
         {

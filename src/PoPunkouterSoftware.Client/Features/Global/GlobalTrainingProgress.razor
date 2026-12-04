@@ -17,9 +17,8 @@
         <div>
             <h1>Step 4 · Training status</h1>
             <p class="app-note">
-                Every behaviour that has started training, laptop and Google Cloud: running, finished, stopped or failed,
-                newest first. Pick one to see it in 3D in the 10 environments on Step 5. Start or stop training on
-                <a href="@UniteStepper.Href(UniteStepper.StartPath, ModelQuery, BehaviourQuery)">Step 3</a>.
+                Every behaviour that has started training (laptop and Google Cloud), newest first. Pick one to watch it in 3D across 10 test conditions on Step 5.
+                Start or stop training on <a href="@StartTrainingHref">@StartTrainingLinkLabel</a>.
             </p>
         </div>
         @if (_data is { } d)
@@ -69,29 +68,64 @@
             @if (Runs.Count == 0)
             {
                 <EmptyState>
-                    No training started yet. Start training on <a href="@UniteStepper.Href(UniteStepper.StartPath, ModelQuery, BehaviourQuery)">Step 3 · Start training</a>;
+                    No training started yet. Start training on <a href="@StartTrainingHref">@StartTrainingLinkLabel</a>;
                     the run shows here as soon as it starts.
                 </EmptyState>
             }
             else
             {
+                <ul class="global-list tp-mobile-list" aria-label="Behaviours in training and finished">
+                    @foreach (var r in Runs)
+                    {
+                        <li class="global-item tp-mobile-card" data-tone="@Tone(r.State).Slug()">
+                            <div class="brains-row">
+                                <strong>@Model(r) · @r.BehaviourTitle</strong>
+                                <SeverityBadge Tone="@Tone(r.State)" Text="@SessionStates.Label(r.State)" title="@r.Note" />
+                            </div>
+                            <div class="meta">
+                                @ResultText(r)
+                                @if (r.Percent is { } pct)
+                                {
+                                    <span> · @($"{pct:0}%")@(r.EnvSteps is { } s ? $" ({s / 1e6:0.0}M steps)" : "")</span>
+                                }
+                                <span> · @TrainingTargets.Label(r.Target) · @GlobalFormat.Stamp(r.StartedAt)</span>
+                            </div>
+                            <div class="behaviour-actions">
+                                @if (IsLocalOnlyOnAzure(r))
+                                {
+                                    <RadzenButton Text="PC only" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Disabled="true"
+                                                  title="This laptop run lives on your PC disk — open localhost:8000 to view its 3D replay and logs." />
+                                }
+                                else if (BrainRun(r) is not null)
+                                {
+                                    <a class="po-link-btn small" href="@ViewUrl(r)" aria-label="@($"View in 3D: {r.RunId}")">View in 3D ›</a>
+                                }
+                                else
+                                {
+                                    <span class="global-note">3D available once a brain is saved</span>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+
                 <RadzenDataGrid TItem="BehaviourRunProgressDto" Data="@Runs" class="global-datagrid training-progress-grid" Density="Density.Compact"
                                 AllowSorting="true" AriaLabel="Behaviours in training and finished" RowClick="@OnRowClick" RowRender="@OnRowRender">
                     <Columns>
                         @* The three things a row answers first: which model, which behaviour, and is it done. *@
-                        <RadzenDataGridColumn Property="Creature" Title="Model" Width="10rem">
+                        <RadzenDataGridColumn Property="Creature" Title="Model" Width="8.5rem">
                             <Template Context="r"><span class="tp-main">@Model(r)</span></Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Property="BehaviourTitle" Title="Behaviour" Width="11rem">
+                        <RadzenDataGridColumn Property="BehaviourTitle" Title="Behaviour" Width="9.5rem">
                             <Template Context="r"><span class="tp-main">@r.BehaviourTitle</span></Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Property="State" Title="Result" Width="15rem">
+                        <RadzenDataGridColumn Property="State" Title="Result" Width="11.5rem">
                             <Template Context="r">
                                 <SeverityBadge Tone="@Tone(r.State)" Text="@SessionStates.Label(r.State)" title="@r.Note" />
                                 <span class="tp-result">@ResultText(r)</span>
                             </Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Title="" Sortable="false" Width="12rem">
+                        <RadzenDataGridColumn Title="3D" Sortable="false" Width="8.5rem">
                             <Template Context="r">
                                 @if (IsLocalOnlyOnAzure(r))
                                 {
@@ -104,18 +138,18 @@
                                 }
                                 else
                                 {
-                                    <span class="tp-result">3D when it has a brain</span>
+                                    <span class="tp-result">No brain yet</span>
                                 }
                             </Template>
                         </RadzenDataGridColumn>
 
                         @* Details, quieter: how far and how well it trained. *@
-                        <RadzenDataGridColumn Property="Percent" Title="Progress" Width="9rem" CssClass="tp-detail" HeaderCssClass="tp-detail">
+                        <RadzenDataGridColumn Property="Percent" Title="Progress" Width="8rem" CssClass="tp-detail" HeaderCssClass="tp-detail">
                             <Template Context="r">
                                 @if (r.Percent is { } pct)
                                 {
                                     <RadzenProgressBar Value="@pct" ShowValue="false" Style="height:6px" AriaLabel="@($"{r.RunId} {pct:0.#}% done")" />
-                                    <span title="@($"iteration {r.Iteration} / {r.Iterations}")">@($"{pct:0}%") · @(r.EnvSteps is { } s ? $"{s / 1e6:0.0}M steps" : "")</span>
+                                    <span title="@($"iteration {r.Iteration} / {r.Iterations}")">@($"{pct:0}%")@(r.EnvSteps is { } s ? $" · {s / 1e6:0.0}M" : "")</span>
                                 }
                                 else
                                 {
@@ -123,16 +157,16 @@
                                 }
                             </Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Property="EpisodeSeconds" Title="Stays up" TextAlign="TextAlign.Right" CssClass="tp-detail" HeaderCssClass="tp-detail">
+                        <RadzenDataGridColumn Property="EpisodeSeconds" Title="Stays up" Width="5.5rem" TextAlign="TextAlign.Right" CssClass="tp-detail" HeaderCssClass="tp-detail">
                             <Template Context="r"><span title="Mean episode length out of 15 s">@(r.EpisodeSeconds is { } e ? $"{e:0.0} s" : "—")</span></Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Property="FallsPerMinute" Title="Falls/min" TextAlign="TextAlign.Right" CssClass="tp-detail" HeaderCssClass="tp-detail">
+                        <RadzenDataGridColumn Property="FallsPerMinute" Title="Falls/min" Width="5.5rem" TextAlign="TextAlign.Right" CssClass="tp-detail" HeaderCssClass="tp-detail">
                             <Template Context="r">@(r.FallsPerMinute is { } f ? f.ToString("0.0") : "—")</Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Property="Target" Title="Where" CssClass="tp-detail" HeaderCssClass="tp-detail">
+                        <RadzenDataGridColumn Property="Target" Title="Where" Width="6rem" CssClass="tp-detail" HeaderCssClass="tp-detail">
                             <Template Context="r">@TrainingTargets.Label(r.Target)</Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Property="StartedAt" Title="Started" CssClass="tp-detail" HeaderCssClass="tp-detail">
+                        <RadzenDataGridColumn Property="StartedAt" Title="Started" Width="8.5rem" CssClass="tp-detail" HeaderCssClass="tp-detail">
                             <Template Context="r"><span title="@r.RunId">@GlobalFormat.Stamp(r.StartedAt)</span></Template>
                         </RadzenDataGridColumn>
                     </Columns>
@@ -147,6 +181,18 @@
     [SupplyParameterFromQuery(Name = "behaviour")] public string? BehaviourQuery { get; set; }
 
     private bool Filtered => !string.IsNullOrEmpty(ModelQuery) || !string.IsNullOrEmpty(BehaviourQuery);
+
+    private string StartTrainingHref => !string.IsNullOrEmpty(ModelQuery) && !string.IsNullOrEmpty(BehaviourQuery)
+        ? UniteStepper.Href(UniteStepper.StartPath, ModelQuery, BehaviourQuery)
+        : !string.IsNullOrEmpty(ModelQuery)
+            ? UniteStepper.Href(UniteStepper.BehaviourPath, ModelQuery, null)
+            : UniteStepper.ModelPath;
+
+    private string StartTrainingLinkLabel => !string.IsNullOrEmpty(ModelQuery) && !string.IsNullOrEmpty(BehaviourQuery)
+        ? "Step 3 · Start training"
+        : !string.IsNullOrEmpty(ModelQuery)
+            ? "Step 2 · Pick behaviour"
+            : "Step 1 · Pick model";
 
     private string FilterLabel => string.IsNullOrEmpty(BehaviourQuery)
         ? $"the {UniteStepper.ModelName(ModelQuery ?? "")}"
@@ -197,7 +243,7 @@
 
     private void OnRowClick(DataGridRowMouseEventArgs<BehaviourRunProgressDto> args)
     {
-        if (args.Data is { } run && !IsLocalOnlyOnAzure(run))
+        if (args.Data is { } run && !IsLocalOnlyOnAzure(run) && BrainRun(run) is not null)
             Nav.NavigateTo(ViewUrl(run));
     }
 
@@ -209,10 +255,13 @@
             args.Attributes["title"] = "Laptop run: brain and logs live on your PC — open localhost:8000 to view in 3D";
             return;
         }
-        args.Attributes["class"] = "training-row-watchable";
-        args.Attributes["title"] = args.Data is not { } row || BrainRun(row) is null
-            ? "No brain yet: Step 5 shows it in 3D once training saves one"
-            : "View this behaviour in 3D in the 10 environments (Step 5)";
+        if (args.Data is { } row && BrainRun(row) is not null)
+        {
+            args.Attributes["class"] = "training-row-watchable";
+            args.Attributes["title"] = "View this behaviour in 3D across 10 test conditions (Step 5)";
+            return;
+        }
+        args.Attributes["title"] = "No brain yet: Step 5 shows it in 3D once training saves one";
     }
     private string? _error;
     private bool _refreshing;

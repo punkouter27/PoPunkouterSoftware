@@ -23,9 +23,9 @@
         </p>
         @if (run.Status == "running" && run.PlannedHours is > 0 and { } planned)
         {
-            <label>Elapsed time against planned duration (not training completion)
-                <progress value="@Math.Clamp(elapsed.TotalHours / planned * 100, 0, 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" max="100"></progress>
-            </label>
+            var elapsedPct = Math.Clamp(elapsed.TotalHours / planned * 100, 0, 100);
+            <p class="global-note">Elapsed time against planned duration (not training completion)</p>
+            <RadzenProgressBar Value="@elapsedPct" ShowValue="true" Unit="%" AriaLabel="Elapsed time against planned duration" />
         }
     }
     <h3>Latest log</h3>

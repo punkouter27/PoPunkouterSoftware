@@ -23,7 +23,8 @@
             cmds.push(
                 { id: 'nav-azure', title: 'Go to Azure Ops Dashboard', icon: 'monitor_heart', category: 'Navigation', action: function () { navigate('/azure'); } },
                 { id: 'nav-users', title: 'Go to User Sign-Ins', icon: 'group', category: 'Navigation', action: function () { navigate('/users'); } },
-                { id: 'nav-global', title: 'Go to Fleet & Training', icon: 'speed', category: 'Navigation', action: function () { navigate('/global'); } }
+                { id: 'nav-unite', title: 'Go to UNITE (Pick model)', icon: 'speed', category: 'Navigation', action: function () { navigate('/global/discover'); } },
+                { id: 'nav-global', title: 'Go to Fleet hub', icon: 'hub', category: 'Navigation', action: function () { navigate('/global'); } }
             );
         }
         cmds.push(

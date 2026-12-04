@@ -1,4 +1,4 @@
-// UNITE & Azure Ops Local Zero-Cost Triage Engine (In-Browser Offline / WebGPU-ready Analyzer).
+// UNITE & Azure Ops Local Zero-Cost Triage Engine (Client-Side Rule & Pattern Analyzer).
 // Provides instant structured diagnostics of training logs, rollout telemetry, and Azure exception summaries
 // with zero cloud token spend when Azure AI is disabled or rate-limited.
 
@@ -6,7 +6,7 @@ export function getLocalAiCapabilities() {
   const hasWebGpu = typeof navigator !== "undefined" && !!navigator.gpu;
   return {
     webGpuAvailable: hasWebGpu,
-    mode: hasWebGpu ? "WebGPU-ready local analyzer" : "Client-side rule & pattern analyzer",
+    mode: "Client-side rule & pattern analyzer",
   };
 }
 
@@ -21,7 +21,11 @@ export function triageRolloutLocally(input) {
   const fellAt = input?.fellAtSec;
   const logText = String(input?.logText ?? "");
 
-  if (/\b(nan|inf)\b/i.test(logText) || /explod/i.test(logText)) {
+  const hasNanOrInf = /\b(nan|inf)\b/i.test(logText) || /explod/i.test(logText);
+  const earlyFall = fellAt != null && fellAt >= 0 && fellAt < 2.0;
+  const highJitter = jitter >= 0.55;
+
+  if (hasNanOrInf) {
     findings.push("Numerical instability (NaN/Inf) detected in training log.");
     suggestions.push("Clamp reward terms to [-2, 2], lower learning rate by 2x, and inspect observation scaling.");
   }
@@ -33,14 +37,14 @@ export function triageRolloutLocally(input) {
     findings.push(`Actuator saturation detected (${Math.round(torque * 100)}% peak torque).`);
     suggestions.push("Increase torque/action-rate penalty weight to protect physical Unitree R1 servos (R43).");
   }
-  if (jitter >= 0.55) {
+  if (highJitter) {
     findings.push(`High-frequency joint chatter detected (jitter index ${jitter.toFixed(2)}).`);
     suggestions.push("Add an action-smoothness penalty on (a_t - a_{t-1})^2 and verify action latency DR.");
   }
   if (failedCorners.length > 0) {
     findings.push(`Failed ${failedCorners.length} envelope corner(s): ${failedCorners.join(", ")}.`);
     if (failedCorners.some((c) => /rough|slope/i.test(c))) {
-      suggestions.push("Enable adaptive terrain curriculum (--adaptive-curriculum) and raise foot-clearance reward.");
+      suggestions.push("Widen slope/roughness domain randomization and raise foot-clearance reward.");
     }
     if (failedCorners.some((c) => /push|payload/i.test(c))) {
       suggestions.push("Increase torso uprightness margin and widen push/payload domain randomization.");
@@ -49,7 +53,7 @@ export function triageRolloutLocally(input) {
       suggestions.push("Penalize tangential foot slip velocity during stance phase.");
     }
   }
-  if (fellAt != null && fellAt >= 0 && fellAt < 2.0) {
+  if (earlyFall) {
     findings.push(`Early fall at t = ${fellAt.toFixed(2)} s indicates unstable initial stand/transition.`);
     suggestions.push("Check default joint pose offsets and increase initial upright survival bonus.");
   }
@@ -58,9 +62,15 @@ export function triageRolloutLocally(input) {
     suggestions.push("Run the parallel 10-corner check and verify sim-to-real MCAP diff (< 5 deg) before Mark Complete.");
   }
 
+  const severity = (hasNanOrInf || failedCorners.length > 3 || torque >= 0.95 || earlyFall)
+    ? "high"
+    : (failedCorners.length > 0 || torque >= 0.85 || highJitter)
+      ? "medium"
+      : "low";
+
   return {
     engine: getLocalAiCapabilities().mode,
-    severity: failedCorners.length > 3 || torque >= 0.95 ? "high" : failedCorners.length > 0 || torque >= 0.85 ? "medium" : "low",
+    severity,
     findings,
     suggestions,
     recommendedPrompt: suggestions.join(" "),

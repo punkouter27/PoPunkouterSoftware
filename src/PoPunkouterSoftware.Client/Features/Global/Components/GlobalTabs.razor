@@ -1,7 +1,9 @@
 @namespace PoPunkouterSoftware.Client
+@using Microsoft.JSInterop
 @using PoPunkouterSoftware.Shared
 @implements IDisposable
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 @* The numbered stepper across the top of every /global page (owner, 2026-12-01): 1 Pick model › 2 Pick behaviour ›
    3 Start training › 4 Training status › 5 View finished behaviour › 6 Export to repos, one page per step
@@ -101,6 +103,7 @@
     private string? _model;
     private string? _behaviour;
     private string? _run;
+    private bool _scrollPending = true;
 
     private Group? Current => Groups.FirstOrDefault(g => g.Views.Any(v => v.Paths.Any(IsPath)));
 
@@ -110,10 +113,26 @@
         Nav.LocationChanged += OnLocationChanged;
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_scrollPending)
+            return;
+        _scrollPending = false;
+        try
+        {
+            await JS.InvokeVoidAsync("appScrollActiveNav");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            // SSR or disconnected circuit: non-fatal.
+        }
+    }
+
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
         InvokeAsync(() =>
         {
             ReadPicks();
+            _scrollPending = true;
             StateHasChanged();
         });
 

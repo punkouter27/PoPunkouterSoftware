@@ -113,6 +113,47 @@ window.appRevealFocus = function (selector) {
 };
 
 /**
+ * Scroll active step and view chips into view inside horizontally scrollable mobile nav strips.
+ */
+window.appScrollActiveNav = function () {
+    const items = document.querySelectorAll('.global-steps .global-step.is-active, .global-views .global-chip.is-on');
+    for (let i = 0; i < items.length; i++) {
+        const el = items[i];
+        const scroller = el.closest('.global-steps, .global-views');
+        if (scroller && scroller.scrollWidth > scroller.clientWidth + 2) {
+            el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
+        }
+    }
+};
+
+/**
+ * Expand any ancestor <details> (e.g. collapsed contract checks) and scroll to the target rule id.
+ */
+window.appScrollToRule = function (id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    let parent = el.parentElement;
+    while (parent) {
+        if (parent.tagName === 'DETAILS' && !parent.open) parent.open = true;
+        parent = parent.parentElement;
+    }
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => {
+        el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+        if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+        el.focus({ preventScroll: true });
+    });
+};
+
+/**
+ * Move keyboard focus to the first element matching a CSS selector (e.g. ARIA tablist arrow keys).
+ */
+window.appFocusSelector = function (selector) {
+    const el = document.querySelector(selector);
+    if (el && typeof el.focus === 'function') el.focus();
+};
+
+/**
  * Force a cache-busting reload when the server BuildId no longer matches the loaded
  * WASM bundle. Replaces a JS `eval` string that was assembled in C#.
  */

@@ -1,12 +1,10 @@
-/* The board scrolls sideways inside itself on a phone; the page never does. */
+/* Responsive columns on desktop; stacked cleanly on phones so cards are never clipped mid-word. */
 .rb-board {
     display: grid;
-    grid-template-columns: repeat(5, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: var(--po-space-2);
     max-width: 100%;
-    overflow-x: auto;
     padding-bottom: var(--po-space-2);
-    overscroll-behavior-x: contain;
 }
 
 .rb-board:focus-visible {
@@ -14,8 +12,20 @@
     outline-offset: 2px;
 }
 
-@media (max-width: 900px) {
-    .rb-board { grid-template-columns: repeat(5, 240px); }
+.rb-col.is-empty {
+    min-height: 72px;
+    opacity: 0.78;
+}
+
+.rb-empty-note {
+    margin: 4px 2px;
+    font-size: var(--po-text-xs);
+}
+
+@media (max-width: 768px) {
+    .rb-board { grid-template-columns: minmax(0, 1fr); }
+    .rb-col { min-height: auto; }
+    .rb-actions { padding-left: 0; border-left: 0; }
 }
 
 /* Filters on the left, the save actions on the right with a rule between them, so a filter chip is
@@ -87,11 +97,12 @@
 
 ::deep .rz-button.rb-ck {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 6px;
     width: 100%;
+    min-height: 32px;
     margin: 1px 0;
-    padding: 2px 0;
+    padding: 5px 0;
     background: none;
     border: 0;
     color: var(--po-text-muted);

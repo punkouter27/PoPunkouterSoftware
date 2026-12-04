@@ -39,20 +39,23 @@
     }
     else
     {
-        @foreach (var creature in _gallery.Creatures)
+        @foreach (var creature in OrderedCreatures)
         {
+            var storeBrains = StoreBrainsFor(creature.Id);
+            var totalBrains = Math.Max(creature.Brains.Count, storeBrains.Count);
             <section class="ug-creature" aria-labelledby="@($"ug-{creature.Id}")">
                 <div class="ug-body">
-                    @if (creature.Gif is { } gif)
+                    @if (creature.Gif is { } gif && !_brokenImages.Contains(creature.Id))
                     {
-                        <img class="ug-gif" src="@GalleryUrl(gif)" alt="@($"{creature.Id} turning on its home pose")" loading="lazy" width="240" height="180" />
+                        <img class="ug-gif" src="@GalleryUrl(gif)" alt="@($"{UniteStepper.ModelName(creature.Id)} turning on its home pose")"
+                             loading="lazy" width="240" height="180" @onerror="@(() => _brokenImages.Add(creature.Id))" />
                     }
                     <div class="ug-meta">
-                        <h2 id="@($"ug-{creature.Id}")">@creature.Id</h2>
-                        <span class="global-note">@creature.Kind · MuJoCo @creature.MujocoVersion · @creature.Brains.Count brain(s)</span>
-                        <span class="global-mono ug-hash">interface @creature.Interface16 · body @creature.Morphology16</span>
+                        <h2 id="@($"ug-{creature.Id}")">@UniteStepper.ModelName(creature.Id) <span class="global-mono global-note">@creature.Id</span></h2>
+                        <span class="global-note">@creature.Kind · MuJoCo @creature.MujocoVersion · @totalBrains brain@(totalBrains == 1 ? "" : "s")</span>
                         <details class="ug-adopt">
-                            <summary>Use in another repo</summary>
+                            <summary>Developer &amp; repo adoption details</summary>
+                            <p class="global-mono ug-hash">interface @creature.Interface16 · body @creature.Morphology16</p>
                             <p class="global-note">
                                 Run this inside the app repo. It adds <strong>@creature.Id</strong> to that repo's
                                 <code>contracts.lock.json</code> and generates the runtime; it copies no UNITE files
@@ -67,19 +70,46 @@
                     </div>
                 </div>
 
-                @if (creature.Brains.Count == 0)
+                @if (creature.Brains.Count == 0 && storeBrains.Count == 0)
                 {
-                    <p class="global-note">No brain for this body in the store yet.</p>
+                    <p class="global-note">No brain for this model in the store yet.</p>
+                }
+                else if (creature.Brains.Count == 0 && storeBrains.Count > 0)
+                {
+                    <ul class="ug-brains" aria-label="@($"Brains for {UniteStepper.ModelName(creature.Id)}")">
+                        @foreach (var sb in storeBrains)
+                        {
+                            <li class="ug-brain">
+                                <div class="ug-brain-text">
+                                    <strong>@sb.Name</strong>
+                                    <span class="ug-tags">
+                                        <SeverityBadge Tone="@(sb.Portable ? StatusTone.Good : StatusTone.Muted)" Text="@(sb.Portable ? "portable" : sb.Status)" />
+                                        @if (GlobalBrainStore.Corners(sb.CornersPassed, sb.CornersTotal) is { } sc)
+                                        {
+                                            <SeverityBadge Tone="@GlobalBrainStore.CornersTone(sb.CornersPassed, sb.CornersTotal)" Text="@($"{sc} conditions")" />
+                                        }
+                                    </span>
+                                    <span class="global-note">@(sb.Skill ?? "skill") · @sb.App@(sb.Published is { Length: > 0 } pub ? $" · {pub}" : "")</span>
+                                    @if (UniteContractMajors.Plays(sb.ContractMajor, sb.CurrentContractMajor))
+                                    {
+                                        <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.ViewPath, sb.Creature, null, sb.Name)">Watch in 3D ›</a>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
                 }
                 else
                 {
-                    <ul class="ug-brains" aria-label="@($"Brains for {creature.Id}")">
+                    <ul class="ug-brains" aria-label="@($"Brains for {UniteStepper.ModelName(creature.Id)}")">
                         @foreach (var brain in creature.Brains)
                         {
+                            var bkey = $"{creature.Id}:{brain.Name}";
                             <li class="ug-brain">
-                                @if (brain.Gif is { } bgif)
+                                @if (brain.Gif is { } bgif && !_brokenImages.Contains(bkey))
                                 {
-                                    <img class="ug-gif" src="@GalleryUrl(bgif)" alt="@($"{brain.Name} running for 6 seconds")" loading="lazy" width="240" height="180" />
+                                    <img class="ug-gif" src="@GalleryUrl(bgif)" alt="@($"{brain.Name} running for 6 seconds")"
+                                         loading="lazy" width="240" height="180" @onerror="@(() => _brokenImages.Add(bkey))" />
                                 }
                                 else
                                 {
@@ -118,8 +148,18 @@
 
 @code {
     private GlobalUniteGalleryDto? _gallery;
+    private GlobalBrainsDto? _brains;
+    private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
     private bool _loading = true;
     private string? _error;
+
+    private List<GlobalStoreBrainDto> StoreBrainsFor(string creatureId) =>
+        (_brains?.Brains ?? []).Where(b => string.Equals(b.Creature, creatureId, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    private IEnumerable<GlobalUniteGalleryCreatureDto> OrderedCreatures => (_gallery?.Creatures ?? [])
+        .OrderByDescending(c => Math.Max(c.Brains.Count, StoreBrainsFor(c.Id).Count) > 0)
+        .ThenBy(c => c.Id == GlobalBrainStore.DefaultCreature ? 0 : 1)
+        .ThenBy(c => c.Id, StringComparer.Ordinal);
 
     internal static string GalleryUrl(string relative) => $"/api/global/unite/gallery/{relative}";
 
@@ -133,7 +173,10 @@
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            _gallery = await Api.GetGlobalUniteGalleryAsync(cts.Token);
+            var galleryTask = Api.GetGlobalUniteGalleryAsync(cts.Token);
+            var brainsTask = LoadBrainsAsync(cts.Token);
+            _gallery = await galleryTask;
+            _brains = await brainsTask;
         }
         catch (Exception ex)
         {
@@ -143,5 +186,11 @@
         {
             _loading = false;
         }
+    }
+
+    private async Task<GlobalBrainsDto?> LoadBrainsAsync(CancellationToken ct)
+    {
+        try { return await Api.GetGlobalBrainsAsync(ct); }
+        catch (Exception) when (!ct.IsCancellationRequested) { return null; }
     }
 }

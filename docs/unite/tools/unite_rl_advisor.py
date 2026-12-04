@@ -2,9 +2,9 @@
 
 Zero-dependency Python utilities that enhance UNITE training and workshop workflows without touching
 UNITE contract hashes or plain-MLP ONNX exports:
-  - FailureReplayBank: persists failed eval-corner initial states/disturbances for prioritized replay resets.
-  - predict_convergence: analyzes `train_log.csv` return & fall-rate curves to predict remaining iters / early stop.
-  - UcbTuner: Upper-Confidence-Bound bandit recommending PPO learning rate, entropy coef, and reward presets.
+  - FailureReplayBank: persists failed eval-corner initial states/disturbances with per-corner diversity.
+  - predict_convergence: analyzes `train_log.csv` return, fall-rate & env_steps curves (R41-aware).
+  - UcbTuner: Upper-Confidence-Bound bandit recommending PPO learning rate, entropy coef, and `action_rate` scale.
 """
 
 from __future__ import annotations
@@ -14,9 +14,11 @@ import csv
 import json
 import math
 import random
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any
+
+R41_RELEASE_ENV_STEPS = 10_000_000
 
 
 @dataclass(frozen=True)
@@ -31,25 +33,54 @@ class FailureEpisode:
     seed: int = 0
 
 
+_FAILURE_FIELDS = {f.name for f in fields(FailureEpisode)}
+
+
 class FailureReplayBank:
-    """Bounded prioritized episodic bank of hard eval failures (#16) sampled during training resets."""
+    """Bounded prioritized episodic bank of hard eval failures (#16) with per-corner diversity."""
 
     def __init__(self, max_entries: int = 256) -> None:
         self.max_entries = max(1, max_entries)
         self.entries: list[FailureEpisode] = []
 
     def record(self, ep: FailureEpisode) -> None:
-        self.entries.append(ep)
-        # Keep the earliest-falling (hardest) episodes if capacity is exceeded
+        # Deduplicate exact (corner, creature, seed) replays, keeping the harder (earlier-falling) record.
+        key = (ep.corner, ep.creature, ep.seed)
+        replaced = False
+        for idx, existing in enumerate(self.entries):
+            if (existing.corner, existing.creature, existing.seed) == key:
+                if ep.fell_at_sec < existing.fell_at_sec:
+                    self.entries[idx] = ep
+                replaced = True
+                break
+        if not replaced:
+            self.entries.append(ep)
+
+        # Preserve per-corner diversity when capping capacity: round-robin hardest episodes per corner.
         if len(self.entries) > self.max_entries:
-            self.entries.sort(key=lambda e: e.fell_at_sec)
-            self.entries = self.entries[: self.max_entries]
+            by_corner: dict[str, list[FailureEpisode]] = {}
+            for e in sorted(self.entries, key=lambda x: x.fell_at_sec):
+                by_corner.setdefault(e.corner, []).append(e)
+            corners = sorted(by_corner.keys(), key=lambda c: by_corner[c][0].fell_at_sec)
+            kept: list[FailureEpisode] = []
+            depth = 0
+            while len(kept) < self.max_entries:
+                added = False
+                for c in corners:
+                    if depth < len(by_corner[c]):
+                        kept.append(by_corner[c][depth])
+                        added = True
+                        if len(kept) >= self.max_entries:
+                            break
+                if not added:
+                    break
+                depth += 1
+            self.entries = sorted(kept, key=lambda x: x.fell_at_sec)
 
     def sample(self, k: int = 1, seed: int | None = None) -> list[FailureEpisode]:
         if not self.entries or k <= 0:
             return []
         rng = random.Random(seed)
-        # Weight inversely by survival time so early catastrophic failures replay more often
         weights = [1.0 / max(0.25, e.fell_at_sec) for e in self.entries]
         return rng.choices(self.entries, weights=weights, k=k)
 
@@ -61,26 +92,40 @@ class FailureReplayBank:
     def load(cls, path: Path, max_entries: int = 256) -> FailureReplayBank:
         bank = cls(max_entries=max_entries)
         if path.is_file():
-            for row in json.loads(path.read_text(encoding="utf-8")):
-                bank.record(FailureEpisode(**row))
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                for row in data:
+                    if not isinstance(row, dict):
+                        continue
+                    filtered = {k: v for k, v in row.items() if k in _FAILURE_FIELDS}
+                    if {"corner", "creature", "fell_at_sec"}.issubset(filtered.keys()):
+                        bank.record(FailureEpisode(**filtered))
         return bank
 
 
-def predict_convergence(train_log_csv: str, target_falls_per_min: float = 1.0) -> dict[str, Any]:
+def predict_convergence(
+    train_log_csv: str,
+    target_falls_per_min: float = 1.0,
+    min_env_steps: int = R41_RELEASE_ENV_STEPS,
+) -> dict[str, Any]:
     """Analyze `train_log.csv` to estimate convergence velocity, plateau risk, and remaining iterations (#10)."""
-    rows: list[tuple[int, float, float]] = []
+    rows: list[tuple[int, float, float, int | None]] = []
     reader = csv.DictReader(train_log_csv.strip().splitlines())
     for r in reader:
         try:
             it = int(float(r["iter"]))
             ret = float(r["mean_return"])
             falls = float(r["fall_rate"])
-            rows.append((it, ret, falls))
+            steps_raw = r.get("env_steps")
+            env_steps = int(float(steps_raw)) if steps_raw not in (None, "") else None
+            if not (math.isfinite(ret) and math.isfinite(falls)):
+                continue
+            rows.append((it, ret, falls, env_steps))
         except (KeyError, ValueError, TypeError):
             continue
 
     if len(rows) < 4:
-        return {"ok": False, "status": "insufficient_data", "points": len(rows)}
+        return {"ok": False, "status": "insufficient_data", "points": len(rows), "recommend_early_stop": False}
 
     half = len(rows) // 2
     early_ret = sum(r[1] for r in rows[:half]) / half
@@ -88,18 +133,23 @@ def predict_convergence(train_log_csv: str, target_falls_per_min: float = 1.0) -
     early_falls = sum(r[2] for r in rows[:half]) / half
     late_falls = sum(r[2] for r in rows[half:]) / (len(rows) - half)
 
-    cur_iter, cur_ret, cur_falls = rows[-1]
+    cur_iter, cur_ret, cur_falls, cur_steps = rows[-1]
     span_iters = max(1, rows[-1][0] - rows[0][0])
     fall_slope = (late_falls - early_falls) / max(1.0, span_iters * 0.5)
     ret_gain = late_ret - early_ret
+    r41_steps_met = cur_steps is None or cur_steps >= min_env_steps
 
-    if cur_falls <= target_falls_per_min and ret_gain >= 0:
+    # Require the entire late half (not just one noisy tick) to sit below target_falls_per_min,
+    # and require R41 release env_steps when logged so early warmup ticks never trigger false early-stop.
+    if cur_falls <= target_falls_per_min and late_falls <= target_falls_per_min and ret_gain >= 0 and r41_steps_met:
         status = "converged"
-        est_remaining = 0
-    elif fall_slope < -1e-5:
+        est_remaining: int | None = 0
+    elif fall_slope < -1e-5 or (not r41_steps_met and ret_gain > 0):
         status = "improving"
         needed = max(0.0, cur_falls - target_falls_per_min)
-        est_remaining = int(min(50_000, math.ceil(needed / abs(fall_slope))))
+        est_remaining = (
+            int(min(50_000, math.ceil(needed / abs(fall_slope)))) if abs(fall_slope) > 1e-5 and needed > 0 else None
+        )
     elif ret_gain < -0.5 and late_falls > early_falls + 1.0:
         status = "diverging"
         est_remaining = None
@@ -111,6 +161,8 @@ def predict_convergence(train_log_csv: str, target_falls_per_min: float = 1.0) -
         "ok": True,
         "status": status,
         "current_iter": cur_iter,
+        "current_env_steps": cur_steps,
+        "r41_steps_met": r41_steps_met,
         "current_return": round(cur_ret, 3),
         "current_falls_per_min": round(cur_falls, 3),
         "return_gain": round(ret_gain, 3),
@@ -124,21 +176,26 @@ class HyperparamArm:
     name: str
     lr: float
     entropy_coef: float
-    action_smooth_weight: float
+    action_rate_scale: float
 
 
 DEFAULT_ARMS: tuple[HyperparamArm, ...] = (
-    HyperparamArm("balanced_default", 3e-4, 0.005, 0.02),
-    HyperparamArm("cautious_r1", 1.5e-4, 0.003, 0.06),
-    HyperparamArm("exploratory_loco", 5e-4, 0.012, 0.015),
-    HyperparamArm("high_stiffness_refine", 1e-4, 0.001, 0.08),
+    HyperparamArm("balanced_default", 3e-4, 0.005, 1.0),
+    HyperparamArm("cautious_r1", 1.5e-4, 0.002, 0.5),
+    HyperparamArm("exploratory_loco", 5e-4, 0.010, 0.5),
+    HyperparamArm("high_stiffness_refine", 1e-4, 0.001, 1.5),
 )
 
 
 class UcbTuner:
-    """Upper-Confidence-Bound (UCB1) bandit selecting PPO & reward-smoothing presets from run outcomes (#20)."""
+    """Upper-Confidence-Bound (UCB1) bandit selecting PPO & reward-scale presets from run outcomes (#20)."""
 
     def __init__(self, arms: tuple[HyperparamArm, ...] = DEFAULT_ARMS, explore_c: float = 1.25) -> None:
+        if not arms:
+            raise ValueError("UcbTuner requires at least one HyperparamArm.")
+        names = [a.name for a in arms]
+        if len(set(names)) != len(names):
+            raise ValueError("UcbTuner arm names must be unique.")
         self.arms = arms
         self.explore_c = explore_c
         self.counts: dict[str, int] = {a.name: 0 for a in arms}
@@ -173,8 +230,10 @@ class UcbTuner:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Analyze a UNITE train_log.csv for convergence & early-stop advice.")
     ap.add_argument("train_log", type=Path)
+    ap.add_argument("--min-env-steps", type=int, default=R41_RELEASE_ENV_STEPS)
     args = ap.parse_args(argv)
-    print(json.dumps(predict_convergence(args.train_log.read_text(encoding="utf-8")), indent=2))
+    res = predict_convergence(args.train_log.read_text(encoding="utf-8"), min_env_steps=args.min_env_steps)
+    print(json.dumps(res, indent=2))
     return 0
 
 

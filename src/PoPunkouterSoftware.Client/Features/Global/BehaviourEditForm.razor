@@ -19,10 +19,9 @@
 
     <div class="behaviour-field">
         <RadzenLabel Component="bf-requirements" Text="What should it learn?" />
-        <textarea id="bf-requirements" name="bf-requirements" class="rz-textarea global-search" rows="4"
-                  @bind="Request.Requirements" @bind:after="OnDescribed" @bind:event="oninput" disabled="@RequirementsLocked"
-                  maxlength="@UniteBehaviourEditRequestValidator.MaxRequirements"
-                  placeholder="Stand up and walk forward without falling over"></textarea>
+        <RadzenTextArea Name="bf-requirements" @bind-Value="Request.Requirements" @bind-Value:after="OnDescribed"
+                        Rows="4" Disabled="@RequirementsLocked" MaxLength="@UniteBehaviourEditRequestValidator.MaxRequirements"
+                        Placeholder="Stand up and walk forward without falling over" class="global-search" />
         @if (RequirementsLocked)
         {
             <span class="global-note">Frozen in the Complete version.</span>
