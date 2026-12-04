@@ -211,8 +211,12 @@ public sealed class BrainExportTests
         var kimWalk = new UniteBehaviourRecord { Id = "kim_walk", Title = "Kim Walk", Creature = "kim", Skill = "walk" };
         var cand = new BehaviourCandidateDto
         {
-            RunId = "r1_walk_v3", Target = TrainingTargets.Laptop, PolicySha256 = new string('a', 64),
-            ContractMajor = 3, CurrentContractMajor = 3, MeetsContract = true,
+            RunId = "r1_walk_v3",
+            Target = TrainingTargets.Laptop,
+            PolicySha256 = new string('a', 64),
+            ContractMajor = 3,
+            CurrentContractMajor = 3,
+            MeetsContract = true,
             Corners = new Dictionary<string, bool> { ["nominal"] = true, ["push"] = true },
         };
         var seed = BehaviourTrainingPlan.Seed(kimWalk, TrainingTargets.Laptop, null,

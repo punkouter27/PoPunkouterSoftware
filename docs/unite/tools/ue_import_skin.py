@@ -4,7 +4,8 @@ Per RULES.md R29, R33 and R47, every UNITE creature ships `creatures/<id>/skin.g
 named and parented identically to `creature.xml`. Running this script inside any UE5 consumer project turns that
 skin into the app's exact sim-proxy skeletal mesh and query-only physics asset with zero manual bone wiring:
 
-    UnrealEditor-Cmd.exe <Project>.uproject -run=pythonscript -script="PoPunkouterSoftware/docs/unite/tools/ue_import_skin.py --creature kim"
+    UnrealEditor-Cmd.exe <Project>.uproject -run=pythonscript \
+        -script="PoPunkouterSoftware/docs/unite/tools/ue_import_skin.py --creature kim"
 
 Or inside the UE5 Python console:
     import sys; sys.path.insert(0, r"<workspace>/PoPunkouterSoftware/docs/unite/tools")

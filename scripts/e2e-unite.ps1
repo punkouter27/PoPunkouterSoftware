@@ -30,6 +30,10 @@ try {
     & uv run --project docs\unite\tools python docs\unite\tools\test_worm_e2e.py
     if ($LASTEXITCODE -ne 0) { throw "test_worm_e2e.py failed ($LASTEXITCODE)" }
 
+    Write-Host "== Running UNITE v3 custom model lifecycle E2E pipeline ==" -ForegroundColor Cyan
+    & uv run --project docs\unite\tools python docs\unite\tools\test_custom_model_e2e.py
+    if ($LASTEXITCODE -ne 0) { throw "test_custom_model_e2e.py failed ($LASTEXITCODE)" }
+
     if (-not $SkipBrowser) {
         $up = $false
         try {

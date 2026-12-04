@@ -233,7 +233,7 @@ def train_argv(job: dict, py: Path | list[str], run: str, it: int, target: int) 
     argv = [*prefix, *job["train"], job["out_flag"], out_rel, job["iters_flag"], str(target - it if chunk else target)]
     if it > 0:
         if "resume" in job:
-            # Drop any initial --resume-from / --continue-from from job["train"] so later chunks resume from {out}/latest.pt
+            # Drop any initial --resume-from / --continue-from so later chunks resume from {out}/latest.pt
             cleaned = []
             skip_next = False
             for tok in argv:
@@ -300,7 +300,10 @@ def dynamic_job(creature: str, skill: str, device: str = "gpu", resume_from: str
         for p in pkgs:
             uv_cmd += ["--with", p]
         if gpu:
-            uv_cmd += ["--extra-index-url", "https://download.pytorch.org/whl/cu130", "--index-strategy", "unsafe-best-match"]
+            uv_cmd += [
+                "--extra-index-url", "https://download.pytorch.org/whl/cu130",
+                "--index-strategy", "unsafe-best-match",
+            ]
         uv_cmd.append("python")
         py_spec = uv_cmd
 
@@ -474,7 +477,7 @@ def main(argv=None) -> int:
     r.add_argument("--creature", help="dynamic run: any UNITE creature id (including custom imported FBXs)")
     r.add_argument("--skill", help="dynamic run: built-in or plugin skill id")
     r.add_argument("--device", choices=["gpu", "cpu"], default="gpu", help="dynamic run device (default gpu)")
-    r.add_argument("--resume-from", help="dynamic run: initial checkpoint (.pt) for warm-start / cross-creature transfer")
+    r.add_argument("--resume-from", help="dynamic run: initial checkpoint (.pt) for warm-start / cross-model transfer")
     r.add_argument("--curriculum", choices=["staged", "full"], help="dynamic run: initial curriculum mode")
     r.add_argument("--skill-spec", help="dynamic run: path to dynamic skill_spec.json")
     r.add_argument("--first-iters", type=int, help="dynamic run: iterations in the first chunk")
@@ -509,7 +512,10 @@ def main(argv=None) -> int:
         run = a.run or f"{job['id']}_{dt.datetime.now():%y%m%d_%H%M}"
         return pipeline(job, run, a)
     if not a.job or a.job not in jobs:
-        print(f"unknown job {a.job!r}; known: {', '.join(jobs)} (or pass --creature <id> --skill <skill>)", file=sys.stderr)
+        print(
+            f"unknown job {a.job!r}; known: {', '.join(jobs)} (or pass --creature <id> --skill <skill>)",
+            file=sys.stderr,
+        )
         return 2
     run = a.run or f"{a.job}_{dt.datetime.now():%y%m%d_%H%M}"
     return pipeline(jobs[a.job], run, a)

@@ -54,6 +54,12 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ hashFiles('docs/unite/tools/pyproject.toml', 'docs/unite/tools/uv.lock') }}
+          restore-keys: uv-${{ runner.os }}-
+
       - name: Restore
         run: dotnet restore *.slnx
 
@@ -74,6 +80,16 @@ jobs:
       - name: Audit JS dependencies (unite-live)
         working-directory: scripts/unite-live
         run: npm audit --omit=dev --audit-level=high
+
+      - name: Custom model UNITE E2E (import, train, 3D WASM, adopt & rollout)
+        env:
+          MUJOCO_GL: osmesa
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libosmesa6
+          npm ci --prefix scripts/unite-live --no-audit --no-fund
+          command -v uv >/dev/null 2>&1 || pipx install uv
+          uv run --project docs/unite/tools python docs/unite/tools/test_custom_model_e2e.py
 
       - name: Build
         run: dotnet build *.slnx -c Release --no-restore

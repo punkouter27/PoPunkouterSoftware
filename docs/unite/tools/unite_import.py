@@ -1182,9 +1182,14 @@ def import_rig(path: Path, cid: str, mass_kg=None, height_m=None, convention="au
 
     if kind == "humanoid":
         if H < 1.3 or H > 2.3:
-            notes.append(f"WARNING: unusual humanoid height {H:.2f} m (expected ~1.3-2.3 m); check units or pass --height-m")
+            notes.append(
+                f"WARNING: unusual humanoid height {H:.2f} m (expected ~1.3-2.3 m); check units or pass --height-m"
+            )
         if model["mass"] < 35.0 or model["mass"] > 140.0:
-            notes.append(f"WARNING: unusual humanoid mass {model['mass']:.1f} kg (expected ~35-140 kg); pass --mass-kg or --height-m")
+            notes.append(
+                f"WARNING: unusual humanoid mass {model['mass']:.1f} kg (expected ~35-140 kg); "
+                "pass --mass-kg or --height-m"
+            )
 
     home_joints = _neutral_joint_angles(model) if neutral_pose else {}
     if home_joints:
@@ -1281,8 +1286,8 @@ def _step(name):
 
 def _print_report(r, contract):
     print(f"  {r['id']}: {r['convention']} {r['kind']}, {r['bodies']} bodies, {r['joints']} joints, roles "
-          f"{r['roles_mapped']}/{r.get('roles_total', L.N_ROLES)}, {r['mass_kg']} kg, {r['height_m']} m, morphology_id {r['morphology_id']}, "
-          f"skin {r['skin_mb']} MB")
+          f"{r['roles_mapped']}/{r.get('roles_total', L.N_ROLES)}, {r['mass_kg']} kg, {r['height_m']} m, "
+          f"morphology_id {r['morphology_id']}, skin {r['skin_mb']} MB")
     for n in r["notes"]:
         print(f"    - {n}")
     za = r["zero_action"]
@@ -1415,7 +1420,8 @@ def main(argv=None) -> int:
         result["error"] = f"{type(e).__name__}: {e}"
         print(f"  FAILED {result['error']}", file=sys.stderr)
         return finish(1)
-    result.update({k: r[k] for k in ("convention", "kind", "bodies", "joints", "roles_mapped", "roles_total", "mass_kg", "height_m")})
+    _summary_keys = ("convention", "kind", "bodies", "joints", "roles_mapped", "roles_total", "mass_kg", "height_m")
+    result.update({k: r[k] for k in _summary_keys})
     za = r["zero_action"]
     result["warnings"] = list(r["notes"])
     if za["fell_at_s"] is not None:

@@ -17,11 +17,12 @@ Proves the entire pipeline from scratch in under 2 minutes without leaving dirty
   2. Verify the new creature passes all UNITE creature/skin/golden/UE-skin checks.
   3. Train it on a simple behaviour (`stand`) via `unite_train.py --smoke` and confirm training finishes cleanly.
   4. Verify all UNITE policy requirements: ONNX export, sidecar hashes, training card, 10 eval corners, ORT inference.
-  5. Verify it can be viewed in 3D: reference rollout + preview GIF (`render_brain.py`), JS runtime (`emit_contract.py`),
-     and headless MuJoCo 4.1.0 WASM + onnxruntime-web parity check (`scripts/unite-live/verify_run.mjs`, if Node is present).
+  5. Verify it can be viewed in 3D: reference rollout + preview GIF (`render_brain.py`), JS runtime
+     (`emit_contract.py`), and headless MuJoCo 4.1.0 WASM + onnxruntime-web parity check
+     (`scripts/unite-live/verify_run.mjs`, if Node is present).
   6. Package & export it to a fresh consumer app: `adopt_creature.py` (`contracts.lock.json` v2 + py/cpp/js runtimes +
      `--check` drift guard), packaged brain bundle with SHA-256 verification, and a live 1-second consumer-app rollout
-     using the generated runtime's `verify_sidecar` (accept + tamper refusal), `build_obs`, ONNX inference, and `map_action`.
+     using the generated runtime's `verify_sidecar` (accept + tamper refusal), `build_obs`, ONNX, and `map_action`.
 
 Usage (from PoPunkouterSoftware repo root):
     uv run docs/unite/tools/test_custom_model_e2e.py
@@ -96,7 +97,7 @@ def verify_consumer_app_runs_model(app_dir: Path, creature: str, brain_dir: Path
     tampered = {**sidecar, "interface_sha256": "0" * 64}
     assert rt.verify_sidecar(tampered, require_portable=False), "consumer runtime failed to refuse tampered hash (R14)"
 
-    # Load creature by path (R26/R27) and step 50 control ticks (1.0 s) using ONLY the generated runtime + exported ONNX.
+    # Load creature by path (R26/R27) and step 50 control ticks (1.0 s) using only the generated runtime + ONNX.
     scene_xml = UNITE / "creatures" / creature / "scene.xml"
     m = mujoco.MjModel.from_xml_path(str(scene_xml))
     d = mujoco.MjData(m)
@@ -158,7 +159,10 @@ def main(argv: list[str] | None = None) -> int:
     page_path = REPO.parent / "creatures.html"
     orig_index = index_path.read_bytes() if index_path.is_file() else None
     orig_page = page_path.read_bytes() if page_path.is_file() else None
-    runtime_js_gallery = REPO / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "unite_gallery" / "runtime" / f"{CREATURE}.gen.js"
+    runtime_js_gallery = (
+        REPO / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global"
+        / "unite_gallery" / "runtime" / f"{CREATURE}.gen.js"
+    )
 
     tmp_ctx = None if args.keep else tempfile.TemporaryDirectory(prefix="unite_custom_e2e_")
     work = Path(tempfile.mkdtemp(prefix="unite_custom_e2e_")) if args.keep else Path(tmp_ctx.name)
@@ -181,10 +185,31 @@ def main(argv: list[str] | None = None) -> int:
         assert (creature_dir / "skin.glb").is_file()
 
         # 2. Verify all creature-side UNITE requirements
-        timings.append(("2a. check creature", run_step("2a. Verify creature portability & split", [py, str(TOOLS / "check_creatures.py"), CREATURE])))
-        timings.append(("2b. check skin", run_step("2b. Verify skin.glb bone tree & hash (R47)", [py, str(TOOLS / "build_skin.py"), "--check", CREATURE])))
-        timings.append(("2c. check golden", run_step("2c. Verify golden observations (R12)", [py, str(TOOLS / "role_obs.py"), "--verify", CREATURE])))
-        timings.append(("2d. check UE skin", run_step("2d. Verify UE5 skin proxy readiness", [py, str(TOOLS / "ue_import_skin.py"), "--creature", CREATURE, "--check-only"])))
+        timings.append((
+            "2a. check creature",
+            run_step("2a. Verify creature portability & split", [py, str(TOOLS / "check_creatures.py"), CREATURE]),
+        ))
+        timings.append((
+            "2b. check skin",
+            run_step(
+                "2b. Verify skin.glb bone tree & hash (R47)",
+                [py, str(TOOLS / "build_skin.py"), "--check", CREATURE],
+            ),
+        ))
+        timings.append((
+            "2c. check golden",
+            run_step(
+                "2c. Verify golden observations (R12)",
+                [py, str(TOOLS / "role_obs.py"), "--verify", CREATURE],
+            ),
+        ))
+        timings.append((
+            "2d. check UE skin",
+            run_step(
+                "2d. Verify UE5 skin proxy readiness",
+                [py, str(TOOLS / "ue_import_skin.py"), "--creature", CREATURE, "--check-only"],
+            ),
+        ))
 
         # 3. Train on a simple behaviour (`stand`, smoke budget) and confirm training finishes
         run_dir = work / "run"
@@ -217,7 +242,10 @@ def main(argv: list[str] | None = None) -> int:
             "4a. verify policy",
             run_step(
                 "4a. Verify ONNX, sidecar hashes & training card (R9-R14, R39)",
-                [py, str(TOOLS / "verify_policy.py"), str(onnx_path), "--creature", CREATURE, "--verify-sidecar", "--require-card"],
+                [
+                    py, str(TOOLS / "verify_policy.py"), str(onnx_path),
+                    "--creature", CREATURE, "--verify-sidecar", "--require-card",
+                ],
             ),
         ))
         timings.append((
@@ -262,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
         ))
 
         verify_mjs = REPO / "scripts" / "unite-live" / "verify_run.mjs"
-        if shutil.which("node") and verify_mjs.is_file():
+        if shutil.which("node") and verify_mjs.is_file() and (verify_mjs.parent / "node_modules").is_dir():
             timings.append((
                 "5c. WASM 3D view",
                 run_step(
@@ -296,7 +324,10 @@ def main(argv: list[str] | None = None) -> int:
             "6a. adopt app",
             run_step(
                 "6a. Adopt new model into consumer app (lock v2 + py/cpp/js runtimes)",
-                [py, str(TOOLS / "adopt_creature.py"), CREATURE, "--repo", str(fake_app), "--lang", "py", "cpp", "js", "--out-dir", "unite"],
+                [
+                    py, str(TOOLS / "adopt_creature.py"), CREATURE,
+                    "--repo", str(fake_app), "--lang", "py", "cpp", "js", "--out-dir", "unite",
+                ],
             ),
         ))
         timings.append((
@@ -319,7 +350,10 @@ def main(argv: list[str] | None = None) -> int:
         # Verify packaged brain directly inside the consumer app
         verify_consumer_app_runs_model(fake_app, CREATURE, packaged_dir)
         timings.append(("6c. app rollout", time.perf_counter() - t0))
-        print(f"PASS [6c. Package brain bundle into consumer app & run live sim rollout] ({timings[-1][1]:.1f}s)", flush=True)
+        print(
+            f"PASS [6c. Package brain bundle into consumer app & run live sim rollout] ({timings[-1][1]:.1f}s)",
+            flush=True,
+        )
 
         total = time.perf_counter() - start
         print("\n=== CUSTOM MODEL E2E SUMMARY ===")

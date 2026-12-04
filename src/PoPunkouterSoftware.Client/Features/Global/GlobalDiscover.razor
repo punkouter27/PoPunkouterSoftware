@@ -33,7 +33,7 @@
             <div class="discover-models-head">
                 <h2 id="discover-model">Models <span class="global-count">@Models.Count</span></h2>
                 <div class="behaviour-actions">
-                    <RadzenButton Text="@(CanImport ? "Add a model" : "Add a model (PC only)")" Icon="upload" Size="ButtonSize.Small"
+                    <RadzenButton Text="@(CanImport ? "Add a model" : "Add a model (PC only)")" Icon="upload_file" Size="ButtonSize.Small"
                                   Click="OpenImportAsync" Disabled="@(!CanImport)" class="discover-add-model"
                                   title="@(CanImport ? "Upload a rigged .fbx or .glb mesh" : (_host?.ImportUnavailableReason ?? "Adding a model runs on localhost only (needs Blender, Python and the local git repo)."))" />
                     @if (!CanImport)

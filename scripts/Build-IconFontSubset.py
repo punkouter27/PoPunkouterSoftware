@@ -52,7 +52,7 @@ APP_ICONS = [
     "auto_awesome", "check_circle", "cloud_sync", "content_copy",
     "data_object", "delete_sweep", "download", "open_in_new",
     "history", "refresh", "speed", "sync",
-    "timeline",
+    "timeline", "upload", "upload_file",
     # PortfolioAppCard's "Preview pending" placeholder.
     "image",
     # The Advanced diagnostics button.

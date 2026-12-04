@@ -79,7 +79,7 @@
                 <p class="behaviour-problem" role="alert">@_problem</p>
             }
             <div class="behaviour-actions">
-                <RadzenButton ButtonType="ButtonType.Submit" Text="Upload and build the model" Icon="upload" Disabled="@(_busy || _file is null)" IsBusy="@_busy" />
+                <RadzenButton ButtonType="ButtonType.Submit" Text="Upload and build the model" Icon="upload_file" Disabled="@(_busy || _file is null)" IsBusy="@_busy" />
                 <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())" Disabled="@_busy" />
             </div>
         </form>

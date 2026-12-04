@@ -331,11 +331,17 @@ def _blender_install_candidates() -> list[Path]:
 
 
 def find_blender(explicit: str | None = None) -> str:
-    cands = [explicit, os.environ.get("BLENDER"), shutil.which("blender"), *_blender_install_candidates(), BLENDER_DEFAULT]
+    cands = [
+        explicit, os.environ.get("BLENDER"), shutil.which("blender"),
+        *_blender_install_candidates(), BLENDER_DEFAULT,
+    ]
     for cand in cands:
         if cand and Path(cand).exists():
             return str(cand)
-    raise BadInput("an .fbx needs Blender to convert it to .glb: install Blender, pass --blender <blender.exe>, or set BLENDER")
+    raise BadInput(
+        "an .fbx needs Blender to convert it to .glb: "
+        "install Blender, pass --blender <blender.exe>, or set BLENDER"
+    )
 
 
 def fbx_to_glb(fbx: Path, out_glb: Path, blender: str | None = None, textures: bool = False) -> Path:
