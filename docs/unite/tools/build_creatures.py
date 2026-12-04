@@ -118,6 +118,16 @@ REGISTRY = {
 # creature must never shift them (that would change every existing contract and brain).
 BUILTIN = frozenset(REGISTRY)
 
+REGISTRY["spider4"] = dict(
+    source=L.UNITE / "sources" / "spider4.xml",
+    kind="quadruped",
+    root_body="cephalothorax",
+    morphology_id=3,
+    label="PoPunkouterSoftware/docs/unite/sources/spider4.xml",
+    notes="UNITE v3 4-legged spider creature: cephalothorax + abdomen + 4 sprawling 3-DoF legs on the native "
+          "quadruped archetype socket (12 DoF, 67 obs / 12 act).",
+)
+
 
 def import_spec(cid):
     """A creature made by tools/unite_import.py: its source MJCF and provenance live in creatures/<id>/import/.

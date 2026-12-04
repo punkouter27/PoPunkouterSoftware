@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T14:05:02-05:00",
+ "generated": "2026-12-03T21:17:36-05:00",
  "contract": {
   "major": 3,
   "minor": 2,
@@ -24,7 +24,7 @@
   {
    "path": "docs/unite/creatures/INDEX.md",
    "name": "INDEX.md",
-   "bytes": 3470
+   "bytes": 3743
   },
   {
    "path": "docs/unite/creatures/unitree_r1_a5/README.md",
@@ -354,6 +354,67 @@
     "role_map.json": 1386,
     "scene.xml": 1069,
     "skin.glb": 568180
+   }
+  },
+  {
+   "id": "matt",
+   "contractVersion": 3,
+   "kind": "humanoid",
+   "morphologyId": 0,
+   "joints": 29,
+   "rolesTotal": 28,
+   "rolesMapped": 28,
+   "heldOutside": [],
+   "obs": 131,
+   "action": 28,
+   "timestep": 0.005,
+   "controlDt": 0.02,
+   "hardware": false,
+   "source": "PoPunkouterSoftware/docs/unite/creatures/matt/import/source.xml",
+   "generatedAt": "2026-12-03T17:36:39Z",
+   "notes": "Imported by tools/unite_import.py from the rigged mesh test_MATT_Avaturn.glb (mixamo convention, humanoid). Generated physics, not measured: collision capsules/boxes fitted to the skin, masses from volume scaled to 75.9 kg, joint ranges from a human range-of-motion table, servo gains from the load each joint carries. Home = the rig's bind pose. skin.glb is the input mesh re-bound to one bone per body (R47).",
+   "interfaceSha": "baa53c0e2ab34bc8",
+   "meshes": 0,
+   "skinned": [
+    "skin.glb"
+   ],
+   "files": {
+    "contract.json": 49307,
+    "creature.xml": 15132,
+    "golden_role_obs.npz": 147764,
+    "role_map.json": 1386,
+    "scene.xml": 1071,
+    "skin.glb": 1014580
+   }
+  },
+  {
+   "id": "spider4",
+   "contractVersion": 3,
+   "kind": "quadruped",
+   "morphologyId": 3,
+   "joints": 12,
+   "rolesTotal": 12,
+   "rolesMapped": 12,
+   "heldOutside": [],
+   "obs": 67,
+   "action": 12,
+   "timestep": 0.005,
+   "controlDt": 0.02,
+   "hardware": false,
+   "source": "PoPunkouterSoftware/docs/unite/sources/spider4.xml",
+   "generatedAt": "2026-12-04T02:16:26Z",
+   "notes": "UNITE v3 4-legged spider creature: cephalothorax + abdomen + 4 sprawling 3-DoF legs on the native quadruped archetype socket (12 DoF, 67 obs / 12 act).",
+   "interfaceSha": "111b08c0e30dc933",
+   "meshes": 0,
+   "skinned": [
+    "skin.glb"
+   ],
+   "files": {
+    "contract.json": 23747,
+    "creature.xml": 8753,
+    "role_map.json": 578,
+    "scene.xml": 1025,
+    "skin.glb": 311916
    }
   },
   {

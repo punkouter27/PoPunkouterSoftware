@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-03T14:05:04-05:00",
+ "generated": "2026-12-03T21:17:43-05:00",
  "creatures": [
   {
    "id": "go2",
@@ -73,6 +73,52 @@
    "gif": "kim.gif",
    "meshGif": "kim.mesh.gif",
    "runtime": "runtime/kim.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": "skin.glb",
+   "brains": [],
+   "contractMajor": 3
+  },
+  {
+   "id": "matt",
+   "kind": "humanoid",
+   "morphology16": "43421435a9877888",
+   "interface16": "baa53c0e2ab34bc8",
+   "mujocoVersion": "4.1.0",
+   "gif": "matt.gif",
+   "meshGif": "matt.mesh.gif",
+   "runtime": "runtime/matt.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.55,
+    "fallUprightMin": 0.3
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": "skin.glb",
+   "brains": [],
+   "contractMajor": 3
+  },
+  {
+   "id": "spider4",
+   "kind": "quadruped",
+   "morphology16": "c3b1e12584284a8d",
+   "interface16": "111b08c0e30dc933",
+   "mujocoVersion": "4.1.0",
+   "gif": "spider4.gif",
+   "meshGif": "spider4.mesh.gif",
+   "runtime": "runtime/spider4.gen.js",
    "controlDt": 0.02,
    "termination": {
     "fallHeightFrac": 0.55,
