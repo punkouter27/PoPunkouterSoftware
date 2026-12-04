@@ -35,13 +35,13 @@
         "aiServices": [
           {
             "cloud": "Azure",
-            "name": "GPT-4.1 nano",
-            "use": "Judges every duel unless a person votes within 10 seconds, reading the pages in both orders"
+            "name": "GPT-5.4 mini",
+            "use": "Judges every duel unless a person votes within 10 seconds, reading a screenshot and the source of both pages in both orders, and gets the re-ask when the two orderings disagree"
           },
           {
             "cloud": "Azure",
-            "name": "GPT-5.4 mini",
-            "use": "Gets the first re-ask when the two orderings of a duel disagree"
+            "name": "GPT-4.1 nano",
+            "use": "Writes each duel's judging rubric, and judges from the page source alone when screenshots are off"
           },
           {
             "cloud": "Azure",
@@ -51,22 +51,12 @@
           {
             "cloud": "Azure",
             "name": "AI Foundry contestants",
-            "use": "Sixteen cloud models to pit against each other or the browser models: GPT-5.5, GPT-5.4, the GPT-5 family, GPT-4.1 mini, GPT-OSS, Phi-4, Llama 3.3, DeepSeek, Grok, Codestral and Kimi"
-          },
-          {
-            "cloud": "Google",
-            "name": "Gemini 3.5 Flash-Lite",
-            "use": "Reads the second ordering so a verdict must survive a different model family, and also competes"
-          },
-          {
-            "cloud": "Google",
-            "name": "Gemini 2.5 Flash-Lite",
-            "use": "A contestant model from Google"
+            "use": "Twenty cloud models to pit against each other or the browser models: GPT-5.5, GPT-6.1 Sol, GPT-5.4, the GPT-5 family, GPT-4.1 mini, GPT-OSS, Phi-4, Llama 3.3, DeepSeek, Grok, Codestral and Kimi"
           },
           {
             "cloud": "In-app",
             "name": "WebLLM browser models",
-            "use": "Nine small open models (Qwen, Llama, Gemma, SmolLM) that run in your browser on WebGPU"
+            "use": "Seven small open models (Qwen, Llama, SmolLM, OLMo) that run in your browser on WebGPU"
           }
         ]
       }
@@ -90,14 +80,14 @@
         "backend": "ASP.NET Core",
         "data": "Azure Table Storage + Azure Blob Storage",
         "delivery": "GitHub Actions",
-        "realtime": "SignalR + Web Push",
+        "realtime": "SignalR",
         "extras": "three.js + cannon-es + SharpGLTF + QRCoder",
         "details": {
           "frontend": "The C# shell hosts 14 games; most game loops and 3D scenes run in JavaScript modules it loads on demand",
           "backend": "Minimal APIs serve scores, leaderboards, match history and invites, while server-side game loops run the multiplayer lobbies, races and matches",
           "data": "Azure Table Storage holds high scores, ladders, Elo ratings, match history and verified results; Azure Blob Storage holds saved PoEcosystem worlds and the keys that sign anti-cheat score tokens",
           "delivery": "GitHub Actions builds, tests and deploys every push to Azure",
-          "realtime": "18 SignalR hubs run lobbies, server-ticked races (up to 50 Hz), lockstep and rollback matches, live quizzes and board games; Web Push delivers game invites",
+          "realtime": "18 SignalR hubs run lobbies, server-ticked races (up to 50 Hz), lockstep and rollback matches, live quizzes and board games; invite QR codes bring a second device straight into the lobby",
           "extras": "three.js draws the 3D games, cannon-es gives them physics, SharpGLTF turns 3D models into destructible voxels on the server and QRCoder makes invite QR codes"
         }
       }
@@ -290,7 +280,7 @@
       "name": "PoSeeReview",
       "description": "Turns the strangest Google Maps restaurant reviews into AI-drawn comic strips, reads them aloud, and ranks them on a Hall of Fame leaderboard.",
       "category": "productivity",
-      "status": "disabled",
+      "status": "active",
       "technologies": [
         "Azure App Service",
         "Blazor"
@@ -298,6 +288,7 @@
       "url": "https://app-poseereview2.azurewebsites.net",
       "healthUrl": "https://app-poseereview2.azurewebsites.net/health/live",
       "githubRepo": "punkouter27/PoSeeReview",
+      "expect": "<title>PoSeeReview</title>",
       "stack": {
         "frontend": "Blazor WASM",
         "backend": "ASP.NET Core",
@@ -367,13 +358,13 @@
       "stack": {
         "frontend": "Unreal Engine 5.8",
         "ai": "RL agents",
-        "physics": "MuJoCo 4.0",
+        "physics": "MuJoCo 4.1",
         "training": "MuJoCo Warp + PPO (PyTorch)",
         "trainingPath": "sim",
         "extras": "NNE (ONNX Runtime) + three.js",
         "details": {
           "frontend": "The full showcase runs in Unreal Engine 5.8 with Chaos disabled on gameplay actors; the website is a three.js replay viewer baked from golden simulation frames",
-          "physics": "MuJoCo 4.0 steps the 29-joint mannequin, basketball, court and rims at 500 Hz in both the trainer and Unreal's MuJoCoRuntime plugin",
+          "physics": "MuJoCo 4.1 steps the 29-joint mannequin, basketball, court and rims at 500 Hz in both the trainer and Unreal's MuJoCoRuntime plugin",
           "training": "Trained on GPU with MuJoCo Warp and PyTorch PPO across five stages (balance, court traversal, stationary and moving dribble, loose-ball scramble, plus a jump-shot stage still in training), reading 125 observations and driving 29 joints",
           "extras": "Unreal's NNE (ONNX Runtime) runs the 50 Hz ONNX skill policies on CPU in the gym, while three.js renders the baked replay trajectories in the browser"
         },
@@ -404,14 +395,14 @@
       "stack": {
         "frontend": "Unity 6.6 (WebGL)",
         "ai": "RL agents",
-        "physics": "MuJoCo 3.15",
+        "physics": "MuJoCo 4.1",
         "training": "MuJoCo Warp + PPO (PyTorch)",
         "trainingPath": "Training",
         "extras": "Cinemachine + glTFast",
         "details": {
           "frontend": "Built on Unity 6000.6 for the browser in a portrait broadcast layout, with URP renderers tuned separately for phone and PC",
-          "physics": "MuJoCo 3.15, compiled to WebAssembly for the browser, simulates both boxers' bodies at 200 steps a second; the ring has no Unity physics objects at all",
-          "training": "Each boxer learns in stages (footwork, sparring, getting up off the canvas) with the repo's own PPO trainer in PyTorch while MuJoCo Warp runs 4,096 copies of the fight at once on the GPU; every brain is then re-checked in the same MuJoCo 3.15 the game uses",
+          "physics": "MuJoCo 4.1, compiled to WebAssembly for the browser, simulates both boxers' bodies at 200 steps a second; the ring has no Unity physics objects at all",
+          "training": "Each boxer learns in stages (footwork, sparring, getting up off the canvas) with the repo's own PPO trainer in PyTorch while MuJoCo Warp runs 4,096 copies of the fight at once on the GPU; every brain is then re-checked in the same MuJoCo 4.1 the game uses",
           "extras": "Eleven Cinemachine cameras are cut like a TV broadcast, jumping to a close-up just before a heavy punch lands and going overhead for a knockdown count; glTFast imports the eight boxers' 3D models in the editor"
         },
         "aiServices": [
@@ -560,7 +551,7 @@
           "frontend": "A side-on 2D arena drawn with URP's 2D Renderer and built for WebGL, so bouts play in the browser",
           "physics": "Each wrestler is a 14-part 2D ragdoll held together by motorised hinge joints whose strength drops with speed like real muscle, so every shove, grip and stumble is simulated",
           "training": "Each wrestler has its own PPO brain trained by self-play against past versions of itself, with the ring width, starting gap and shrinking ring randomised between rounds",
-          "extras": "ML-Agents is built from a patched copy of its source kept in the repo; Timeline sequences the opening and promotion ceremonies"
+          "extras": "ML-Agents is built from a patched copy of its source kept in the repo; Timeline sequences the opening face-off ceremony"
         },
         "aiServices": [
           {
@@ -589,14 +580,13 @@
       "stack": {
         "frontend": "Unreal Engine 5.8",
         "ai": "RL agents",
-        "physics": "MuJoCo 3.10",
+        "physics": "MuJoCo 4.1",
         "training": "MuJoCo Warp + PyTorch",
-        "trainingPath": "training",
         "extras": "Unreal Robotics Lab + NNE (ONNX Runtime) + three.js + Pixel Streaming 2",
         "details": {
           "frontend": "The full game is Unreal Engine 5.8, which only draws the slappers while its Chaos physics is switched off on everything; the website is a separate three.js version of the same match that runs MuJoCo's WebAssembly build in the browser",
-          "physics": "MuJoCo 3.10 steps both fighters' bodies, the arena and every slap contact 200 times a second, with the same physics in the trainer, the Unreal game and the browser",
-          "training": "Each character climbs a ladder of levels on the GPU (walk in, stand, hold guard, land a slap, absorb one, then a self-play duel and a full-match exam) while PyTorch PPO learns a policy that reads about 140 numbers and moves 30 joints",
+          "physics": "MuJoCo 4.1 steps both fighters' bodies, the arena and every slap contact 200 times a second, with the same physics in the trainer, the Unreal game and the browser",
+          "training": "Each character climbed a ladder of levels on the GPU (walk in, stand, hold guard, land a slap, absorb one, then a self-play duel and a full-match exam) while PyTorch PPO learned a policy that reads about 140 numbers and moves 30 joints; new brains come from the UNITE trainer in PoPunkouterSoftware",
           "extras": "Unreal Robotics Lab runs MuJoCo inside Unreal and NNE runs each fighter's ONNX brain on the CPU 50 times a second; the browser runs the same brains with ONNX Runtime Web and draws them with three.js; Pixel Streaming 2 is only a local script that streams an Unreal match to phones on the same network"
         },
         "aiServices": [
@@ -620,7 +610,9 @@
         "Blazor"
       ],
       "url": "https://app-pofightjudge2.azurewebsites.net",
+      "healthUrl": "https://app-pofightjudge2.azurewebsites.net/health/live",
       "githubRepo": "punkouter27/PoFightJudge",
+      "expect": "<title>PoFightJudge</title>",
       "stack": {
         "frontend": "Blazor WASM",
         "backend": "ASP.NET Core",
@@ -698,6 +690,7 @@
         "Blazor"
       ],
       "url": "https://app-poredomedia2.azurewebsites.net",
+      "healthUrl": "https://app-poredomedia2.azurewebsites.net/health/live",
       "githubRepo": "punkouter27/PoRedoMedia",
       "stack": {
         "frontend": "Blazor WASM",
@@ -751,7 +744,7 @@
           {
             "cloud": "Google",
             "name": "Gemini Flash-Lite",
-            "use": "Looks at pictures and watches whole clips with their sound first, with Azure as the fallback"
+            "use": "Looks at pictures first, with Azure as the fallback; full Gemini Flash watches whole clips with their sound"
           },
           {
             "cloud": "Google",
@@ -794,13 +787,12 @@
       "stack": {
         "frontend": "Unreal Engine 5.8",
         "ai": "RL agents",
-        "physics": "MuJoCo 4.0",
-        "training": "MuJoCo Playground + Brax PPO (JAX)",
-        "trainingPath": "training",
+        "physics": "MuJoCo 4.1",
+        "training": "Brax PPO (JAX), now UNITE PyTorch PPO",
         "details": {
           "frontend": "Unreal Engine 5.8 renders and presents the race; the website is a lighter static spectator version",
-          "physics": "MuJoCo is the only physics authority: MuJoCo Warp 3.15 in the trainer, MuJoCo 4.0 in Unreal through the pinned, patched URLab plugin",
-          "training": "Racer brains are trained with Brax PPO on MuJoCo Playground (JAX) and exported to ONNX"
+          "physics": "MuJoCo is the only physics authority: MuJoCo 4.1 in the UNITE trainer and in Unreal through the pinned, patched URLab plugin",
+          "training": "The shipped racer brains were trained with Brax PPO on MuJoCo Playground (JAX) and exported to ONNX; new brains come from the UNITE trainer in PoPunkouterSoftware (PyTorch PPO)"
         },
         "aiServices": [
           {
@@ -814,27 +806,26 @@
     {
       "id": "porobottrain",
       "name": "PoRobotTrain",
-      "description": "A digital twin of a Unitree R1 humanoid: behaviours trained in MuJoCo, rehearsed in an Unreal Engine twin, then run unchanged on the real robot.",
+      "description": "A digital twin of a Unitree R1 humanoid: behaviours trained in MuJoCo, rehearsed in a MuJoCo twin, then run unchanged on the real robot.",
       "category": "rl-training",
       "status": "active",
       "technologies": [
         "Azure Static Web Apps",
-        "Unreal Engine",
+        "MuJoCo",
         "Reinforcement learning"
       ],
       "url": "https://blue-sand-08c93620f.5.azurestaticapps.net",
       "githubRepo": "punkouter27/PoRobotTrain",
       "expect": "<title>PoRobotTrain</title>",
       "stack": {
-        "frontend": "Unreal Engine 5.8",
+        "frontend": "MuJoCo twin + WebGPU viewer",
         "ai": "RL agents",
-        "physics": "MuJoCo 4.0",
-        "training": "MuJoCo + PPO (PyTorch)",
-        "trainingPath": "RobotControl/training",
+        "physics": "MuJoCo 4.1",
+        "training": "UNITE PyTorch PPO",
         "details": {
-          "frontend": "An Unreal Engine 5.8 twin (URLab plugin, embedded MuJoCo) rehearses each behaviour before it runs on the robot",
-          "physics": "MuJoCo 4.0 trains the upper-body skills and runs inside the Unreal twin; walking trains on mjlab with MuJoCo 3.5",
-          "training": "Upper-body skills are trained level by level with PPO (PyTorch) and exported as ONNX, and the same file drives sim, twin and the real robot; walking policies stay in simulation"
+          "frontend": "A headless MuJoCo twin of the R1, shown in a WebGPU 3D viewer, rehearses each behaviour before it runs on the robot",
+          "physics": "MuJoCo 4.1 runs the headless R1 twin that every policy is rehearsed on before the robot",
+          "training": "Brains are trained level by level with PPO (PyTorch) by the UNITE trainer in PoPunkouterSoftware and exported as ONNX; the same file drives sim, twin and the real robot"
         },
         "aiServices": [
           {

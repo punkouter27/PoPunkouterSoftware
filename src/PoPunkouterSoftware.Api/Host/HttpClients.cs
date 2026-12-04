@@ -35,7 +35,11 @@ internal static class HttpClients
             .ConfigureHttpClient(c =>
             {
                 c.Timeout = TimeSpan.FromSeconds(15);
-                c.DefaultRequestHeaders.UserAgent.ParseAdd("PoPunkouterSoftware-Audit/3.0");
+                // The conventional monitor form ("Mozilla/5.0 (compatible; bot/x)"): PoSeeReview's
+                // anti-scraping filter answers 400 to any agent without a browser token, which put
+                // a serving app on the home page as Down. The bare name stays in it for the filter
+                // in Observability.cs.
+                c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (compatible; PoPunkouterSoftware-Audit/3.0)");
             });
 
         // GitHub: transient-failure-prone and wanted, so retry + circuit breaker + timeout.

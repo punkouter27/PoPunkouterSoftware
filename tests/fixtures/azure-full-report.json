@@ -936,46 +936,6 @@
         "packages": null
       },
       {
-        "name": "pobasketball",
-        "friendlyName": "PoBasketball",
-        "resourceGroup": "PoBasketball",
-        "resourceType": "Microsoft.Web/staticSites",
-        "kind": null,
-        "url": "https://lively-flower-0ec39e30f.8.azurestaticapps.net",
-        "httpStatus": "active",
-        "platformState": "Running",
-        "description": null,
-        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoBasketball/providers/Microsoft.Web/staticSites/pobasketball",
-        "appServicePlan": null,
-        "appServicePlanSku": null,
-        "connectivity": {
-          "success": true,
-          "responseTime": 1050,
-          "error": null,
-          "isAzureErrorPage": false
-        },
-        "metrics7Days": null,
-        "freeTierCheck": {
-          "isOnFreeTier": true,
-          "isOnPaidTier": false,
-          "canGoFree": false
-        },
-        "lastDeploy": {
-          "completedAt": "2026-11-23T02:49:37Z",
-          "conclusion": "success",
-          "sha": "7b1ff739d37505ce0f39ed279b166cea91504b53",
-          "url": "https://github.com/name-005/PoBasketball/actions/runs/45102257386"
-        },
-        "openSecurityAlerts": null,
-        "region": "eastus2",
-        "contentCheck": {
-          "expect": "<title>PoBasketball Replays</title>",
-          "found": false,
-          "error": null
-        },
-        "packages": null
-      },
-      {
         "name": "name-018",
         "friendlyName": "PoRaceunreal",
         "resourceGroup": "name-017",
@@ -1090,46 +1050,6 @@
         "region": "eastus2",
         "contentCheck": {
           "expect": "<title>PoSumo</title>",
-          "found": true,
-          "error": null
-        },
-        "packages": null
-      },
-      {
-        "name": "pohillking",
-        "friendlyName": "PoHillKing",
-        "resourceGroup": "PoHillKing",
-        "resourceType": "Microsoft.Web/staticSites",
-        "kind": null,
-        "url": "https://white-bush-08dbace0f.4.azurestaticapps.net",
-        "httpStatus": "active",
-        "platformState": "Running",
-        "description": null,
-        "resourceId": "/subscriptions/88f5e354-0d86-845d-5c85-41d45709a527/resourceGroups/PoHillKing/providers/Microsoft.Web/staticSites/pohillking",
-        "appServicePlan": null,
-        "appServicePlanSku": null,
-        "connectivity": {
-          "success": true,
-          "responseTime": 616,
-          "error": null,
-          "isAzureErrorPage": false
-        },
-        "metrics7Days": null,
-        "freeTierCheck": {
-          "isOnFreeTier": true,
-          "isOnPaidTier": false,
-          "canGoFree": false
-        },
-        "lastDeploy": {
-          "completedAt": "2026-11-23T17:33:23Z",
-          "conclusion": "success",
-          "sha": "cf6767ed256c931ad235e045b565142cc485394d",
-          "url": "https://github.com/name-005/PoHillKing/actions/runs/45228768486"
-        },
-        "openSecurityAlerts": null,
-        "region": "eastus2",
-        "contentCheck": {
-          "expect": "<title>PoHillKing</title>",
           "found": true,
           "error": null
         },
