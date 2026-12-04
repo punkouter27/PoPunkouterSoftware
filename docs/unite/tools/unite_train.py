@@ -957,8 +957,11 @@ def train(args) -> int:
     with open(log_path, "w", newline="", encoding="utf-8") as fh:
         writer = None
         for it in range(start_iter + 1, iters + 1):
-            if getattr(args, "curriculum", "staged") == "full":
+            start_stage = getattr(args, "start_stage", "nominal") or "nominal"
+            if getattr(args, "curriculum", "staged") == "full" or start_stage == "full_earth":
                 stage, dr_scale = "full_earth", 1.0  # a fine-tune / resumed chunk: the whole envelope from iter 1
+            elif start_stage == "mild_dr":
+                stage, dr_scale = _stage_for_progress(0.45 + 0.55 * (it / max(1, iters)))
             else:
                 stage, dr_scale = _stage_for_progress(it / max(1, iters))
             last_stage = stage
@@ -1270,6 +1273,19 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
         print(r.stderr.strip(), file=sys.stderr)
         return r.returncode
 
+    # Sync non-smoke training runs to shared cloud Azure Table Storage (stpopunkoutersoftware2, never Azurite)
+    if not args.smoke:
+        ct_tool = L.UNITE / "tools" / "unite_cloud_table.py"
+        if ct_tool.is_file():
+            sr = subprocess.run(
+                ["uv", "run", str(ct_tool), "sync", str(out)],
+                capture_output=True, text=True,
+            )
+            if sr.stdout.strip():
+                print(sr.stdout.strip())
+            if sr.returncode != 0:
+                print(f"[UNITE CLOUD TABLE] warning: sync skipped ({sr.stderr.strip()})", file=sys.stderr)
+
     print(f"DONE: {onnx_path} (tier={tier}, ort_diff={max_diff:.2e}, ckpt={ckpt_path.name})")
     return 0
 
@@ -1452,6 +1468,8 @@ def main() -> int:
     ap.add_argument("--entropy-coef", type=float, default=0.005)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--resume-from", type=Path, help="warm-start from a saved .pt checkpoint")
+    ap.add_argument("--start-stage", choices=["nominal", "mild_dr", "full_earth"], default="nominal",
+                    help="curriculum starting stage (use full_earth when polishing an already-trained checkpoint)")
     ap.add_argument("--parent-sha", help="override parent policy_sha256 if checkpoint has none")
     ap.add_argument("--reset-optimizer", action="store_true")
     ap.add_argument("--continue-from", type=Path,
