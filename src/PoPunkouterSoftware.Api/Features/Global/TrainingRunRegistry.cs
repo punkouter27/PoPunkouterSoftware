@@ -119,7 +119,8 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
             if (Pick(records, identity, why, runId, result) is not { } record)
                 continue;
             var session = NewSession(record, runId, TrainingTargets.Laptop, started ?? clock.GetUtcNow(), BehaviourRunAdoption.LaptopCheckpoint(runId),
-                "unite_pipeline.py or by hand") with { PlannedIterations = planned };
+                "unite_pipeline.py or by hand") with
+            { PlannedIterations = planned };
             found.Add((session, laptop.Probe(session)));
         }
 
@@ -134,7 +135,8 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
             if (Pick(records, identity, why, runId, result) is not { } record)
                 continue;
             var session = NewSession(record, runId, TrainingTargets.Cloud, started,
-                BehaviourRunAdoption.CloudCheckpoint(cloud.BucketRoot, runId, subfolder), "gcp_queue.py") with { PlannedIterations = planned };
+                BehaviourRunAdoption.CloudCheckpoint(cloud.BucketRoot, runId, subfolder), "gcp_queue.py") with
+            { PlannedIterations = planned };
             found.Add((session, await cloud.ProbeRunAsync(runId, ct)));
         }
 

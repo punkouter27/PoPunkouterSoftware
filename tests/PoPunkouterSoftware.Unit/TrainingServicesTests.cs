@@ -353,7 +353,11 @@ public sealed class TrainingServicesTests
         };
         UniteBehaviourSession S(string behaviour, string run, string checkpoint) => new()
         {
-            BehaviourId = behaviour, RunId = run, Target = TrainingTargets.Cloud, State = SessionStates.Finished, Checkpoint = checkpoint,
+            BehaviourId = behaviour,
+            RunId = run,
+            Target = TrainingTargets.Cloud,
+            State = SessionStates.Finished,
+            Checkpoint = checkpoint,
         };
         var brains = new List<BehaviourTrainingPlan.SeedBrain>
         {
