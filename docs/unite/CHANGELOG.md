@@ -19,6 +19,16 @@ Safe hardware postures and measured values for the R1 ([RULES.md R49–R51](RULE
   (`unite_eval.SKILL_TASKS`) now sets `track_sigma_mps: 0.06` (both trainers) and `progress_frac_min: 0.5`: each eval
   corner reports `progress_frac` (distance covered along the command / distance commanded) and a crawl corner passes
   only at 0.5 or more; `check_training.py card` applies the same rule. Every other skill is unchanged.
+- **Rules fingerprint and re-check (2026-12-05, no contract change):** a card's `eval.rules_sha256` records the rules
+  its corners were graded under (`unite_eval.rules_sha256`: `EVAL_RULES_VERSION`, the skill's task, the envelope's eval
+  block; written by `unite_train.py` and `unite_eval.py --stamp-card`). `tools/recheck_brains.py` grades every stored
+  brain whose fingerprint is not today's again, exactly as its trainer did, and marks brains of models no longer in
+  UNITE not portable. The site's Step 4 has a Re-check button; the 07:00 refresh runs it too (at most 45 minutes).
+- **App acceptance for any creature (2026-12-05, no contract change):** `tools/accept_app.py` checks an exported
+  brain with the app's own files: its `contracts.lock.json` lists the creature with the brain's hashes, its generated
+  runtimes match the contract, and the brain, its observation built by the generated runtime, does its skill in the
+  contract physics (a crawl covers `progress_frac_min`), filmed to `clip.gif`. Step 6 runs it on every export; an
+  app's in-engine self-test (PoBoxUnreal's `accept_brain.ps1`) still runs too, for the creatures it plays.
 
 - **Postures (R49):** a skill is trained and certified in a posture. `standing` is every earlier skill, unchanged
   (same env, same 10 corners, bit-identical rollouts). New: `gantry` (the pelvis welded to a mocap anchor 0.15 m above
