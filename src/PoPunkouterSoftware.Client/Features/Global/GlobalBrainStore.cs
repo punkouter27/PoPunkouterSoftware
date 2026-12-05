@@ -79,7 +79,7 @@ public static class GlobalBrainStore
         "portable" => "works in every app",
         "release" => "only in the app that trained it",
         "dev" => "test version only",
-        _ => "none yet",
+        _ => "none in the store yet",
     };
 
     /// <summary>The badge's tooltip: what that reach means (RULES.md R41, portable brains).</summary>
@@ -89,7 +89,7 @@ public static class GlobalBrainStore
         "portable" => "Its best brain passed all 10 test environments, so every UNITE app can load it unchanged (portable).",
         "release" => "Its best brain is released but did not pass every test environment, so only the app that trained it loads it.",
         "dev" => "Only a development brain so far: no app loads it yet.",
-        _ => "No brain has been trained for it yet.",
+        _ => "No brain for it is in the shared brain store yet. A run that is training or waiting for review is on Step 4.",
     };
 
     /// <summary>A trainer skill id in words: <c>supine_leg_cycle</c> becomes "Supine leg cycle".</summary>

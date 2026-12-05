@@ -22,7 +22,7 @@
             <h1>Step 5 · View finished behaviour</h1>
             <p class="app-note">
                 The behaviour you picked on <a href="@UniteStepper.Href(UniteStepper.StatusPath, ModelQuery, BehaviourQuery)">Step 4</a>:
-                how it trained, how it did in each of the 10 environments (pick one to watch it there in 3D), Watch in 3D and Mark Complete.
+                how it trained and how it did in each test environment. Choose <strong>Watch in 3D</strong> (or an environment) to see it move, then <strong>Mark Complete</strong> when it is good enough.
             </p>
         </div>
         @if (_data is { } d)
@@ -426,6 +426,7 @@
     private static string Duration(double? minutes) => minutes switch
     {
         null => "—",
+        < 0.5 => "under 1 min",
         < 60 => $"{minutes.Value.ToString("0", CultureInfo.InvariantCulture)} min",
         _ => $"{(minutes.Value / 60).ToString("0.0", CultureInfo.InvariantCulture)} h",
     };

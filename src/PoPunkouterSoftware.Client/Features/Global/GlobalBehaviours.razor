@@ -158,12 +158,12 @@
                                     }
                                 </div>
                             }
-                            @if (b.Status == BehaviourStatuses.InProgress && b.Best is not null)
+                            @if (b.Status == BehaviourStatuses.InProgress)
                             {
                                 @* "In progress" here is the owner's status, not the run's: a run can be Finished on Step 4 while the
                                    behaviour waits for review. Say what is left so the two pages do not read as a contradiction. *@
                                 <div class="global-note behaviours-next">
-                                    Training has a result. Next: watch it on
+                                    @(b.Best is null ? "Training has started. Next: follow it on" : "Training has a result. Next: watch it on")
                                     <a href="@UniteStepper.Href(UniteStepper.StatusPath, CreatureOf(b), b.Id)">Step 4 · Training status</a>
                                     and Mark Complete on Step 5 when it is good enough.
                                 </div>
@@ -179,7 +179,7 @@
                                 }
                                 else
                                 {
-                                    <span>No training result yet.</span>
+                                    <span>No brain in the store yet.</span>
                                 }
                                 <span> · @b.StoreBrains in the brain store, @b.LocalRuns run folders on the PC</span>
                             </div>

@@ -17,8 +17,8 @@
         <div>
             <h1>Step 4 · Training status</h1>
             <p class="app-note">
-                Every behaviour that has started training (laptop and Google Cloud), newest first. Pick one to watch it in 3D across 10 test conditions on Step 5.
-                Start or stop training on <a href="@StartTrainingHref">@StartTrainingLinkLabel</a>.
+                Every behaviour that has started training (laptop and Google Cloud), newest first. Choose <strong>View in 3D</strong> to watch one in its test environments on Step 5.
+                @StartTrainingLead <a href="@StartTrainingHref">@StartTrainingLinkLabel</a>.
             </p>
         </div>
         @if (_data is { } d)
@@ -113,19 +113,19 @@
                                 AllowSorting="true" AriaLabel="Behaviours in training and finished" RowClick="@OnRowClick" RowRender="@OnRowRender">
                     <Columns>
                         @* The three things a row answers first: which model, which behaviour, and is it done. *@
-                        <RadzenDataGridColumn Property="Creature" Title="Model" Width="8.5rem">
+                        <RadzenDataGridColumn Property="Creature" Title="Model" Width="6.5rem">
                             <Template Context="r"><span class="tp-main">@Model(r)</span></Template>
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn Property="BehaviourTitle" Title="Behaviour" Width="9.5rem">
                             <Template Context="r"><span class="tp-main">@r.BehaviourTitle</span></Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Property="State" Title="Result" Width="11.5rem">
+                        <RadzenDataGridColumn Property="State" Title="Result" Width="8rem">
                             <Template Context="r">
                                 <SeverityBadge Tone="@Tone(r.State)" Text="@SessionStates.Label(r.State)" title="@r.Note" />
                                 <span class="tp-result">@ResultText(r)</span>
                             </Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Title="3D" Sortable="false" Width="8.5rem">
+                        <RadzenDataGridColumn Title="3D" Sortable="false" Width="7.5rem">
                             <Template Context="r">
                                 @if (IsLocalOnlyOnAzure(r))
                                 {
@@ -144,7 +144,7 @@
                         </RadzenDataGridColumn>
 
                         @* Details, quieter: how far and how well it trained. *@
-                        <RadzenDataGridColumn Property="Percent" Title="Progress" Width="8rem" CssClass="tp-detail" HeaderCssClass="tp-detail">
+                        <RadzenDataGridColumn Property="Percent" Title="Progress" Width="7.5rem" CssClass="tp-detail" HeaderCssClass="tp-detail">
                             <Template Context="r">
                                 @if (r.Percent is { } pct)
                                 {
@@ -157,13 +157,13 @@
                                 }
                             </Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Property="EpisodeSeconds" Title="Stays up" Width="5.5rem" TextAlign="TextAlign.Right" CssClass="tp-detail" HeaderCssClass="tp-detail">
+                        <RadzenDataGridColumn Property="EpisodeSeconds" Title="Stays up" Width="5rem" TextAlign="TextAlign.Right" CssClass="tp-detail" HeaderCssClass="tp-detail">
                             <Template Context="r"><span title="Mean episode length out of 15 s">@(r.EpisodeSeconds is { } e ? $"{e:0.0} s" : "—")</span></Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Property="FallsPerMinute" Title="Falls/min" Width="5.5rem" TextAlign="TextAlign.Right" CssClass="tp-detail" HeaderCssClass="tp-detail">
+                        <RadzenDataGridColumn Property="FallsPerMinute" Title="Falls/min" Width="5rem" TextAlign="TextAlign.Right" CssClass="tp-detail" HeaderCssClass="tp-detail">
                             <Template Context="r">@(r.FallsPerMinute is { } f ? f.ToString("0.0") : "—")</Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Property="Target" Title="Where" Width="6rem" CssClass="tp-detail" HeaderCssClass="tp-detail">
+                        <RadzenDataGridColumn Property="Target" Title="Where" Width="6.5rem" CssClass="tp-detail" HeaderCssClass="tp-detail">
                             <Template Context="r">@TrainingTargets.Label(r.Target)</Template>
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn Property="StartedAt" Title="Started" Width="8.5rem" CssClass="tp-detail" HeaderCssClass="tp-detail">
@@ -193,6 +193,11 @@
         : !string.IsNullOrEmpty(ModelQuery)
             ? "Step 2 · Pick behaviour"
             : "Step 1 · Pick model";
+
+    /// <summary>The words before the link that starts training: the picked behaviour's Step 3, else where the picking starts.</summary>
+    private string StartTrainingLead => !string.IsNullOrEmpty(ModelQuery) && !string.IsNullOrEmpty(BehaviourQuery)
+        ? "Start, continue or stop this behaviour's training on"
+        : "To train something new, begin at";
 
     private string FilterLabel => string.IsNullOrEmpty(BehaviourQuery)
         ? $"the {UniteStepper.ModelName(ModelQuery ?? "")}"

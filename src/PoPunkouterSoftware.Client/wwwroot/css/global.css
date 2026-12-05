@@ -521,6 +521,18 @@
     font-size: var(--po-text-xs);
 }
 
+/* A step that has its pick shows the pick in place of its label once you have moved on ("① Unitree R1 › ② r1_walk ›
+   ③ Start training"): the row reads as a trail and fits a laptop without its own scrollbar. The label stays for
+   screen readers and in the title. */
+.global-step.is-picked:not(.is-active) .global-step__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
 .global-step:hover { color: var(--po-text); background: var(--po-surface-2); }
 .global-step:focus-visible, .global-extra:focus-visible { outline: 2px solid var(--po-accent); outline-offset: -2px; }
 .global-step.is-locked, .global-step.is-locked:hover { opacity: 0.45; cursor: not-allowed; background: none; color: var(--po-text-muted); }
@@ -633,6 +645,19 @@ a.global-chip { text-decoration: none; color: inherit; }
 .global-title-row { display: flex; align-items: center; gap: var(--po-space-2); min-width: 0; }
 .global-title-row > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
+/* A Radzen button that should look like the outlined link buttons beside it (Watch in 3D / Hide 3D, View progress):
+   the ppk-plain reset wiped .po-link-btn's border, padding and colour, leaving bare text in a box. */
+.rz-button.rz-base.ppk-plain.po-link-btn {
+    min-height: 32px;
+    padding: 0 var(--po-space-3);
+    border: 1px solid var(--po-accent);
+    border-radius: var(--po-radius-pill);
+    color: var(--po-accent);
+    font: 600 var(--po-text-xs)/1 var(--po-font);
+    cursor: pointer;
+}
+.rz-button.rz-base.ppk-plain.po-link-btn:hover { background: var(--po-accent-soft); }
+
 /* Keyboard focus ring for chips and plain buttons, once instead of per page */
 .rz-button.ppk-plain:focus-visible { outline: 2px solid var(--po-accent); outline-offset: 2px; }
 
@@ -668,6 +693,7 @@ button.corner.is-on,
 .rz-button.ppk-plain.corner.is-on { outline: 2px solid var(--po-focus, currentColor); outline-offset: 1px; }
 @media (max-width: 640px) {
     .corner-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--po-space-2); }
+    a.corner { display: flex; align-items: center; justify-content: center; min-height: 40px; }
     button.corner,
     .rz-button.ppk-plain.corner { min-height: 44px; }
 }
@@ -677,7 +703,7 @@ button.corner.is-on,
 .contract-checks li.at-complete { color: var(--po-text-muted, inherit); }
 
 /* Step 1 · Discover (/global/discover) */
-.discover-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--po-space-3); margin-bottom: var(--po-space-2); }
+.discover-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--po-space-3); margin-bottom: var(--po-space-2); }
 .discover-model { min-width: 0; overflow-wrap: anywhere; }
 .discover-model h3 { font-size: var(--po-text-lg); }
 .discover-model .v { font-size: var(--po-text-sm); font-weight: 500; color: var(--po-text-muted); }
@@ -746,7 +772,7 @@ button.corner.is-on,
 .training-progress-grid .training-row-watchable { cursor: pointer; }
 .training-progress-grid .tp-main { display: block; font-weight: 700; font-size: 1rem; }
 .training-progress-grid .tp-model { display: block; color: var(--po-text-muted); font-size: var(--po-text-xs); }
-.training-progress-grid .tp-result { margin-left: .4rem; color: var(--po-text-muted); }
+.training-progress-grid .tp-result { display: block; margin-top: 2px; color: var(--po-text-muted); font-size: var(--po-text-xs); }
 /* A laptop run seen from Azure: readable text (not faded), so it passes contrast and still says where it is. */
 .training-progress-grid .tp-pc-only {
     display: inline-block;
@@ -779,7 +805,19 @@ button.corner.is-on,
 
 /* Step 1 · Add a model (ModelImportPanel) */
 .discover-models-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--po-space-2); }
-.model-import__file { max-width: 100%; }
+.model-import__file { max-width: 100%; width: fit-content; font: inherit; font-size: var(--po-text-sm); color: var(--po-text-muted); }
+.model-import__file::file-selector-button {
+    margin-right: var(--po-space-2);
+    min-height: 36px;
+    padding: 0 var(--po-space-3);
+    border: 1px solid var(--po-accent);
+    border-radius: var(--po-radius-pill);
+    background: transparent;
+    color: var(--po-accent);
+    font: 600 var(--po-text-sm)/1 var(--po-font);
+    cursor: pointer;
+}
+.model-import__file::file-selector-button:hover { background: var(--po-accent-soft); }
 .model-import__steps { list-style: none; margin: var(--po-space-2) 0; padding: 0; display: grid; gap: 6px; }
 .model-import__steps li { display: flex; gap: 8px; align-items: baseline; color: var(--po-text-muted); }
 .model-import__steps li[data-state="running"] { color: var(--po-text); font-weight: 600; }

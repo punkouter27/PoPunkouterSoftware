@@ -71,3 +71,23 @@
     padding: var(--po-space-2);
     border-bottom: 1px solid var(--po-border);
 }
+
+/* Phones: the five-column table ran off the right edge and hid the View progress button. Each run becomes a
+   two-line block instead: job and status, then where/when and the button. */
+@media (max-width: 640px) {
+    .training-monitor thead { display: none; }
+    .training-monitor tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 4px var(--po-space-2);
+        padding: var(--po-space-2) 0;
+        border-bottom: 1px solid var(--po-border);
+    }
+    .training-monitor td { padding: 0; border-bottom: 0; min-width: 0; overflow-wrap: anywhere; }
+    .training-monitor td:nth-child(1) { grid-area: 2 / 1; color: var(--po-text-muted); font-size: var(--po-text-xs); }
+    .training-monitor td:nth-child(2) { grid-area: 1 / 1; font-weight: 600; }
+    .training-monitor td:nth-child(3) { grid-area: 1 / 2; text-align: right; }
+    .training-monitor td:nth-child(4) { grid-area: 3 / 1; color: var(--po-text-muted); font-size: var(--po-text-xs); }
+    .training-monitor td:nth-child(5) { grid-area: 2 / 2 / span 2; text-align: right; }
+}

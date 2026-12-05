@@ -1286,6 +1286,25 @@ a.app-kpi.is-link:focus-visible {
     touch-action: manipulation;
 }
 
+/* The up/down buttons inside a RadzenNumeric are .rz-button too: the 38px floor above made each one taller than
+   the field, so they overlapped into one teal block showing a single arrow. Half the field each, quiet colours. */
+.rz-numeric .rz-numeric-button.rz-button {
+    min-height: 0;
+    height: 50%;
+    background: transparent;
+    color: var(--po-text-muted);
+    box-shadow: none;
+}
+
+/* Radzen's up caret is the "expand_less" ligature, which the icon font subset does not carry (it drew stray
+   letters); "keyboard_arrow_up" is the same chevron and is in the subset. */
+.rzi.rzi-caret-up:before { content: "keyboard_arrow_up"; }
+
+.rz-numeric .rz-numeric-button.rz-button:hover {
+    background: var(--po-surface-2);
+    color: var(--po-text);
+}
+
 @media (max-width: 640px) {
     .rz-button.ppk-plain.app-segmented__btn {
         min-height: 44px;
