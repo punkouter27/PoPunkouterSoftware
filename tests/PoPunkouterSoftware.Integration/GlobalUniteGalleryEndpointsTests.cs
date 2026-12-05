@@ -33,7 +33,7 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
         var gallery = await client.GetFromJsonAsync("/api/global/unite/gallery", GlobalJsonContext.Default.GlobalUniteGalleryDto);
 
         gallery.Should().NotBeNull();
-        gallery!.Creatures.Should().Contain(c => c.Id == "kim");
+        gallery!.Creatures.Should().Contain(c => c.Id == "unitree_r1_a5");
         gallery.Creatures.Should().OnlyContain(c => c.Runtime != null && c.Files.Contains("scene.xml"));
     }
 
@@ -41,8 +41,8 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
     {
         using var client = SignedIn();
 
-        var gif = await client.GetAsync("/api/global/unite/gallery/kim.gif");
-        var runtime = await client.GetAsync("/api/global/unite/gallery/runtime/kim.gen.js");
+        var gif = await client.GetAsync("/api/global/unite/gallery/unitree_r1_a5.gif");
+        var runtime = await client.GetAsync("/api/global/unite/gallery/runtime/unitree_r1_a5.gen.js");
 
         gif.StatusCode.Should().Be(HttpStatusCode.OK);
         gif.Content.Headers.ContentType!.MediaType.Should().Be("image/gif");
@@ -55,8 +55,8 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
     {
         using var client = SignedIn();
 
-        var scene = await client.GetAsync("/api/global/unite/creatures/kim/scene.xml");
-        var contract = await client.GetAsync("/api/global/unite/creatures/kim/contract.json");
+        var scene = await client.GetAsync("/api/global/unite/creatures/unitree_r1_a5/scene.xml");
+        var contract = await client.GetAsync("/api/global/unite/creatures/unitree_r1_a5/contract.json");
 
         scene.StatusCode.Should().Be(HttpStatusCode.OK);
         (await scene.Content.ReadAsStringAsync()).Should().Contain("<include file=\"creature.xml\"/>");
@@ -67,7 +67,7 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
     {
         using var client = SignedIn();
 
-        var skin = await client.GetAsync("/api/global/unite/creatures/kim/skin.glb");
+        var skin = await client.GetAsync("/api/global/unite/creatures/unitree_r1_a5/skin.glb");
 
         skin.StatusCode.Should().Be(HttpStatusCode.OK);
         skin.Content.Headers.ContentType!.MediaType.Should().Be("model/gltf-binary");
@@ -100,8 +100,8 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
     public async Task GlobalUniteGalleryEndpointsTests_Group01()
     {
         await Step.RunAsync("EveryRoute_RejectsAnonymousRequests", () => EveryRoute_RejectsAnonymousRequests("/api/global/unite/gallery"));
-        await Step.RunAsync("EveryRoute_RejectsAnonymousRequests", () => EveryRoute_RejectsAnonymousRequests("/api/global/unite/gallery/kim.gif"));
-        await Step.RunAsync("EveryRoute_RejectsAnonymousRequests", () => EveryRoute_RejectsAnonymousRequests("/api/global/unite/creatures/kim/scene.xml"));
+        await Step.RunAsync("EveryRoute_RejectsAnonymousRequests", () => EveryRoute_RejectsAnonymousRequests("/api/global/unite/gallery/unitree_r1_a5.gif"));
+        await Step.RunAsync("EveryRoute_RejectsAnonymousRequests", () => EveryRoute_RejectsAnonymousRequests("/api/global/unite/creatures/unitree_r1_a5/scene.xml"));
         await Step.RunAsync("EveryRoute_RejectsAnonymousRequests", () => EveryRoute_RejectsAnonymousRequests("/api/global/unite/brains/0000000000000000000000000000000000000000000000000000000000000000/onnx"));
         await Step.RunAsync("Gallery_ListsTheCreatures", () => Gallery_ListsTheCreatures());
     }
@@ -117,15 +117,15 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
     {
         await Step.RunAsync("CreatureFiles_AreServedFromTheUniteFolder", () => CreatureFiles_AreServedFromTheUniteFolder());
         await Step.RunAsync("CreatureSkin_IsServedAsGltfBinary", () => CreatureSkin_IsServedAsGltfBinary());
-        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/kim/other.glb"));
-        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/kim/import/source.xml"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/unitree_r1_a5/other.glb"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/unitree_r1_a5/import/source.xml"));
         await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/..%2Funite.json"));
         await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/gallery.json"));
-        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/kim/notahash.gif"));
-        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/kim/role_map.json"));
-        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/kim/golden_role_obs.npz"));
-        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/..%2Fkim/scene.xml"));
-        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/Kim/scene.xml"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/gallery/unitree_r1_a5/notahash.gif"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/unitree_r1_a5/role_map.json"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/unitree_r1_a5/golden_role_obs.npz"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/..%2Funitree_r1_a5/scene.xml"));
+        await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/Unitree_R1_A5/scene.xml"));
         await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/creatures/no_such_creature/scene.xml"));
         await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/brains/not-a-sha/onnx"));
         await Step.RunAsync("UnlistedOrMalformedPaths_AreNotFound", () => UnlistedOrMalformedPaths_AreNotFound("/api/global/unite/brains/0000000000000000000000000000000000000000000000000000000000000000/onnx"));

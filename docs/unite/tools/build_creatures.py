@@ -9,7 +9,7 @@
 """Build PoPunkouterSoftware/docs/unite/creatures from the repos' existing MJCFs.
 
     python tools/build_creatures.py            # build every creature + INDEX.md
-    python tools/build_creatures.py go2 r1     # build a subset
+    python tools/build_creatures.py unitree_r1_a5   # build a subset
     python tools/build_creatures.py --check    # read-only: 0 OK, 1 STALE/FAIL, 2 source drift only
     python tools/build_creatures.py --page-only          # just _CODEMATT/creatures.html from the contracts
 
@@ -80,6 +80,9 @@ REGISTRY = {
             {"name": "r1_level2_velocity", "n_obs": 83, "n_action": 24,
              "source": "PoRobotTrain/docs/level2_walk.md (mjlab sandbox, MuJoCo 3.5.0)", "status": "bridge"},
         ],
+        # Pinned: the id R1 was built with when go2/worm/spider4 were also registered (removed 2026-12-04).
+        # Every R1 brain carries it in its observation, so it must never change.
+        morphology_id=5,
         mass_target_kg=29.0,
         mass_source="Unitree R1 / R1 EDU official spec (26 DoF, 2-DoF head): 'Weight (With Battery) About 29kg', "
         "https://www.unitree.com/R1, read 2026-11-28; the owner chose the manufacturer figure (robot not weighed)",
@@ -96,38 +99,12 @@ REGISTRY = {
               "so the actuator chain has never been identified against the robot; the twin applies no domain "
               "randomisation. Do not treat this contract alone as proof of sim-to-real fidelity.",
     ),
-    "go2": dict(
-        source=RACE / "go2" / "go2_porace.xml",
-        scene_source=RACE / "go2" / "scene_porace.xml",
-        kind="quadruped", root_body="base",
-        label="PoRaceUnreal/data/assets/go2/go2_porace.xml",
-        notes="Unitree Go2 quadruped using the native UNITE v3 quadruped archetype socket (12 DoF, 67 obs / 12 act).",
-    ),
-    "worm": dict(
-        source=L.UNITE / "sources" / "worm.xml",
-        kind="worm", root_body="seg0",
-        label="PoPunkouterSoftware/docs/unite/sources/worm.xml",
-        notes="UNITE v3 limbless crawler starter creature: 5 capsule segments, 8 pitch/yaw DoF on the native "
-              "worm archetype socket (67 obs / 12 act), trained with the limbless_crawler profile (no fall-height "
-              "termination, body-relative payload scaling).",
-    ),
 }
 
 # The hand-registered creatures above keep their morphology_id = their index in this sorted set, forever (a later
 # one that would sort before them pins its id explicitly, morphology_id=N): an imported
 # creature must never shift them (that would change every existing contract and brain).
 BUILTIN = frozenset(REGISTRY)
-
-REGISTRY["spider4"] = dict(
-    source=L.UNITE / "sources" / "spider4.xml",
-    kind="quadruped",
-    root_body="cephalothorax",
-    morphology_id=3,
-    label="PoPunkouterSoftware/docs/unite/sources/spider4.xml",
-    notes="UNITE v3 4-legged spider creature: cephalothorax + abdomen + 4 sprawling 3-DoF legs on the native "
-          "quadruped archetype socket (12 DoF, 67 obs / 12 act).",
-)
-
 
 def import_spec(cid):
     """A creature made by tools/unite_import.py: its source MJCF and provenance live in creatures/<id>/import/.
@@ -730,7 +707,7 @@ def index_text(contracts):
         "```xml",
         '<mujoco model="my game">',
         '  <compiler angle="radian" autolimits="true"/>   <!-- required: it wins over the included file -->',
-        '  <include file="../../PoPunkouterSoftware/docs/unite/creatures/go2/creature.xml"/>',
+        '  <include file="../../PoPunkouterSoftware/docs/unite/creatures/unitree_r1_a5/creature.xml"/>',
         "  <worldbody>",
         '    <geom name="floor" type="plane" size="0 0 0.05"/>   <!-- required: creatures assume a "floor" -->',
         "  </worldbody>",

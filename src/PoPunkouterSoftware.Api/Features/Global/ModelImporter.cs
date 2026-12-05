@@ -50,7 +50,7 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
     public string? ValidateId(string? id, bool force = false)
     {
         if (!BehaviourIds.IsValid(id))
-            return "Use a short lowercase id like kim or my_robot: letters, digits, _ or -, starting with a letter.";
+            return "Use a short lowercase id like my_robot: letters, digits, _ or -, starting with a letter.";
         if (id == UniteBehaviourCatalogR1)
             return "The Unitree R1 keeps its measured physics; it is never imported from a mesh.";
         if (local.RepoRoot is { } root)

@@ -25,22 +25,31 @@
    "jobs": null
   },
   {
-   "id": "r1_head_hold_centre",
+   "id": "r1_arm_wave",
    "creature": "unitree_r1_a5",
-   "skill": "hold_centre",
-   "title": "Head: hold centre",
-   "description": "Keep the head pointed straight ahead while the body moves and gets pushed.",
-   "importance": 6,
-   "jobs": null
+   "skill": "arm_wave",
+   "title": "Arm wave (gantry)",
+   "description": "Raise one arm sideways on the stand, wave twice with the elbow, lower it (UNITE v3.2 gantry posture).",
+   "importance": 9,
+   "jobs": ["unite_r1_batch_a_cpu"]
   },
   {
-   "id": "r1_footwork",
+   "id": "r1_leg_swing",
    "creature": "unitree_r1_a5",
-   "skill": "footwork",
-   "title": "Footwork",
-   "description": "Boxing footwork: small steps in every direction while staying balanced (PoBoxUnreal's fighters).",
-   "importance": 7,
-   "jobs": null
+   "skill": "leg_swing",
+   "title": "Leg swing (gantry)",
+   "description": "Single-axis sweeps of the three hip joints on the stand with feet in the air (UNITE v3.2 gantry posture).",
+   "importance": 9,
+   "jobs": ["unite_r1_batch_a_cpu"]
+  },
+  {
+   "id": "r1_supine_leg_cycle",
+   "creature": "unitree_r1_a5",
+   "skill": "supine_leg_cycle",
+   "title": "Supine leg cycle",
+   "description": "Lying flat on the back: pedal left leg then right leg against gravity (UNITE v3.2 supine posture).",
+   "importance": 8,
+   "jobs": ["unite_r1_batch_b_cpu"]
   }
  ]
 }

@@ -337,16 +337,41 @@ def move_mask(motion: Motion, tracked_roles) -> list[float]:
     return mask if any(mask) else [1.0] * len(mask)
 
 
+def command_move_mask(motion: Motion, tracked_roles, cmd, static, xp):
+    """move_mask per row (B, J): 1.0 for the tracked roles THIS command moves. A skill with several variants (arm_wave:
+    right or left arm; leg_swing: pitch, roll or yaw) moves only one variant's joints at a time; scoring task_track
+    over every variant's joints let the idle ones (error 0) halve the error of the moving ones, so a brain that
+    raised the arm and never waved the elbow kept most of the reward (found 2026-12-05: every r1_arm_wave brain
+    v1-v10 had an elbow error of 0.18-0.20 rad on a 0.35 rad wave). The idle joints are scored by task_hold instead.
+    A still command, or one no variant selects, keeps the static mask (static = move_mask(...) as an xp array)."""
+    zero = cmd[:, 0] * 0.0
+    cols = {}
+    for when, terms in motion.variants:
+        if when is None:
+            sel = zero + 1.0
+        else:
+            c = cmd[:, int(when["cmd"])]
+            sel = xp.where((c >= float(when["min"])) & (c < float(when["max"])), zero + 1.0, zero)
+        for ri in {t[0] for t in terms}:
+            cols[ri] = xp.maximum(cols[ri], sel) if ri in cols else sel
+    mask = xp.stack([cols.get(int(ri), zero) for ri in tracked_roles], -1)
+    full = mask * 0.0 + static
+    use = (mask.sum(-1) > 0) & cmd_active(cmd, xp)
+    return xp.where(use[:, None], mask, full)
+
+
 def task_terms(q, qd, q_ref, force_frac, limits: dict, mmask, xp) -> dict:
     """The posture task_* terms (postures.json task_weights) for tracked joints q (B, J), joint speeds qd (B, J),
-    reference q_ref (B, J), |actuator force| / limit (B, U) and mmask (J,) = move_mask. task_track scores the joints
-    the skill moves (a mean over every joint would hide them), task_hold the others (stay at rest)."""
+    reference q_ref (B, J), |actuator force| / limit (B, U) and mmask = move_mask (J,) or command_move_mask (B, J).
+    task_track scores the joints the skill moves (a mean over every joint would hide them), task_hold the others
+    (stay at rest)."""
     tw = load()["task_weights"]
     sq = (q - q_ref) ** 2
-    n_move = float(mmask.sum())
-    n_hold = float(mmask.shape[0]) - n_move
-    err_move = (sq * mmask).sum(-1) / max(1.0, n_move)
-    err_hold = (sq * (1.0 - mmask)).sum(-1) / max(1.0, n_hold)
+    mm = mmask if len(mmask.shape) == 2 else mmask[None, :]  # (J,) for every row, or (B, J) from command_move_mask
+    n_move = mm.sum(-1)
+    n_hold = float(mm.shape[-1]) - n_move
+    err_move = (sq * mm).sum(-1) / xp.clip(n_move, 1.0, None)
+    err_hold = (sq * (1.0 - mm)).sum(-1) / xp.clip(n_hold, 1.0, None)
     soft_v = 0.80 * float(limits["max_joint_speed_rad_s"])
     over_v = xp.clip(xp.abs(qd) - soft_v, 0.0, float(tw["speed_excess_cap"]))
     cap = float(limits["max_torque_frac"])
@@ -627,6 +652,15 @@ def selftest() -> int:
             t1 = task_terms(q, qd, qr, ff, lim, mm, np)
             tq, tqd, tqr, tff, tmm = (torch.as_tensor(x) for x in (q, qd, qr, ff, mm))
             t2 = task_terms(tq, tqd, tqr, tff, lim, tmm, torch)
+            cm1 = command_move_mask(mo, range(1, 25), cmd, mm, np)
+            cm2 = command_move_mask(mo, range(1, 25), torch.as_tensor(cmd), tmm, torch)
+            t3 = task_terms(q, qd, qr, ff, lim, cm1, np)
+            t4 = task_terms(tq, tqd, tqr, tff, lim, cm2, torch)
+            cm_diff = max(float(np.abs(cm1 - cm2.numpy()).max()),
+                          max(float(np.abs(t3[k] - t4[k].numpy()).max()) for k in t3))
+            check(f"{sid}: per-command move mask, numpy == torch, never wider than the skill's own",
+                  cm_diff < 1e-9 and bool((cm1 <= mm[None, :] + 1e-12).all()) and bool((cm1.sum(-1) > 0).all()),
+                  f"(max diff {cm_diff:.1e}, {cm1.sum(-1).min():.0f}-{cm1.sum(-1).max():.0f} of {mm.sum():.0f} joints)")
             diff = max(float(np.abs(a - b).max()), float(np.abs(p1 - p2.numpy()).max()),
                        float(np.abs(w1 ^ w2.numpy()).max()),
                        max(float(np.abs(t1[k] - t2[k].numpy()).max()) for k in t1))

@@ -21,7 +21,7 @@ so the numbers measure the exact artifact other apps will load.
     # Fast smoke check (2 episodes x 2 s per corner) for CI / dev iteration
     python unite_eval.py path/to/policy.onnx --creature unitree_r1_a5 --smoke
 
-    # Self-test (a zero-action go2 policy built from the current contract)
+    # Self-test (a zero-action R1 policy built from the current contract)
     python unite_eval.py --selftest
 
 Exit codes: 0 = all corners pass (or --selftest OK), 1 = one or more corners failed, 2 = error.
@@ -586,8 +586,8 @@ def selftest() -> int:
     import tempfile
 
     with tempfile.TemporaryDirectory() as tmp:
-        pol = _zero_policy("go2", Path(tmp) / "zero_go2.onnx")
-        res = evaluate_policy(pol, "go2", episodes=1, episode_s=0.5, smoke=True)
+        pol = _zero_policy("unitree_r1_a5", Path(tmp) / "zero_r1.onnx")
+        res = evaluate_policy(pol, "unitree_r1_a5", episodes=1, episode_s=0.5, smoke=True)
     assert len(res) == 10, f"expected 10 corners, got {len(res)}"
     for name, r in res.items():
         for k in (

@@ -451,17 +451,16 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
         (await client.PostAsJsonAsync("/api/global/behaviours", wave, GlobalJsonContext.Default.UniteBehaviourEditRequest))
             .StatusCode.Should().Be(HttpStatusCode.Conflict);
 
-        // Every UNITE model can be trained, but only a model UNITE knows; the model is fixed once created.
-        var kim = new UniteBehaviourEditRequest { Id = "kim_wave", Creature = "kim", Skill = "wave", Title = "Wave", Importance = 4, Requirements = "Wave." };
-        var kimCreated = await client.PostAsJsonAsync("/api/global/behaviours", kim, GlobalJsonContext.Default.UniteBehaviourEditRequest);
-        kimCreated.StatusCode.Should().Be(HttpStatusCode.Created);
-        (await kimCreated.Content.ReadFromJsonAsync(GlobalJsonContext.Default.UniteBehaviourDto))!.Creature.Should().Be("kim");
-        kim.Id = "nope_wave";
-        kim.Creature = "no_such_robot";
-        (await client.PostAsJsonAsync("/api/global/behaviours", kim, GlobalJsonContext.Default.UniteBehaviourEditRequest))
+        // A behaviour can name its model, but only a model UNITE knows; the model is fixed once created.
+        var named = new UniteBehaviourEditRequest { Id = "r1_wave_named", Creature = "unitree_r1_a5", Skill = "wave", Title = "Wave", Importance = 4, Requirements = "Wave." };
+        var namedCreated = await client.PostAsJsonAsync("/api/global/behaviours", named, GlobalJsonContext.Default.UniteBehaviourEditRequest);
+        namedCreated.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await namedCreated.Content.ReadFromJsonAsync(GlobalJsonContext.Default.UniteBehaviourDto))!.Creature.Should().Be("unitree_r1_a5");
+        named.Id = "nope_wave";
+        named.Creature = "no_such_robot";
+        (await client.PostAsJsonAsync("/api/global/behaviours", named, GlobalJsonContext.Default.UniteBehaviourEditRequest))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        kim.Creature = "go2";
-        (await client.PutAsJsonAsync("/api/global/behaviours/kim_wave", kim, GlobalJsonContext.Default.UniteBehaviourEditRequest))
+        (await client.PutAsJsonAsync("/api/global/behaviours/r1_wave_named", named, GlobalJsonContext.Default.UniteBehaviourEditRequest))
             .StatusCode.Should().Be(HttpStatusCode.Conflict);
 
         wave.Id = "r1_stand"; // ignored: the route names the behaviour

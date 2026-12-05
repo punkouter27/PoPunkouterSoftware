@@ -109,48 +109,6 @@
       ]
     },
     {
-      "id": "worm_crawl",
-      "label": "Worm crawl (limbless forward locomotion) - UNITE v3 trainer unite_train.py on the GPU (MuJoCo Warp 4.1.0)",
-      "creature": "worm",
-      "skill": "crawl",
-      "repo": "PoPunkouterSoftware",
-      "cwd": ".",
-      "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
-      "train": [
-        "-u",
-        "docs/unite/tools/unite_train.py",
-        "--creature",
-        "worm",
-        "--skill",
-        "crawl",
-        "--app",
-        "UNITE",
-        "--backend",
-        "warp"
-      ],
-      "out_flag": "--out",
-      "iters_flag": "--iters",
-      "iters_mode": "chunk",
-      "resume": [
-        "--resume-from",
-        "{out}/latest.pt"
-      ],
-      "out": "docs/unite/behaviour_runs/{run}",
-      "first_iters": 300,
-      "chunk_iters": 200,
-      "max_iters": 1200,
-      "patience": 2,
-      "device": "gpu",
-      "app": "UNITE",
-      "files": {
-        "onnx": "policy.onnx",
-        "sidecar": "policy.json",
-        "card": "policy.training.json",
-        "eval": "eval.json"
-      },
-      "consumers": []
-    },
-    {
       "id": "r1_walk",
       "label": "Unitree R1 walk (stand, walk, turn on command: vx -0.4..0.8, vy +-0.3, wz +-0.5) - shared brain for PoBasketballUnreal, PoHillKingUnreal, PoBoxUnreal, PoOlympicUnreal and PoRobotTrain. Warm-started from r1_walk_v11_portable, with --curriculum full, --push-on-prob 0.95, --push-back-frac 0.75, fall=40/track_lin_vel_xy=2.5/upright=2/action_l2=0.5/action_rate=0.5/torque_l2=3/joint_limit=10, lr 0.00015, desired-kl 0.012 and entropy 0.001, for backward recovery stepping.",
       "creature": "unitree_r1_a5",

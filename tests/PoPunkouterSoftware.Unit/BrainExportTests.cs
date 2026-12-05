@@ -169,6 +169,49 @@ public sealed class BrainExportTests
         BrainRegistry.Upsert("not json", brain).Json.Should().BeNull();
     }
 
+    // An older trainer logged the rollout's own length (1.28 s) when no episode ended in an iteration; Step 4 must
+    // show the last real episode (15 s), not the filler the log happens to end on.
+    private static void Log_SkipsFillerRowsWhereNoEpisodeEnded()
+    {
+        const string header = "iter,env_steps,wall_s,mean_return,mean_ep_len_s,fall_rate\n";
+        var old = header + "1,100,1,366,1.28,0\n2,200,2,4276,15.0,0\n3,300,3,367,1.28,0\n4,400,4,368,1.28,0\n";
+
+        var row = BehaviourProgress.LastEpisodeRow(old)!;
+        row["mean_ep_len_s"].Should().Be(15.0);
+        row["mean_return"].Should().Be(4276);
+        BehaviourProgress.Curve(old).Should().Equal([366, 4276, 4276, 4276], "a filler row repeats the last real return");
+
+        var falling = header + "1,100,1,50,1.0,30\n2,200,2,55,1.1,28\n3,300,3,60,1.2,25\n";
+        BehaviourProgress.LastEpisodeRow(falling)!["mean_ep_len_s"].Should().Be(1.2, "a log with no repeated filler is read as it is");
+        var steady = header + "1,100,1,50,9.0,0\n2,200,2,4000,15.0,0\n3,300,3,4000,15.0,0\n4,400,4,4100,15.0,0\n";
+        BehaviourProgress.LastEpisodeRow(steady)!["mean_return"].Should().Be(4100, "a repeated full-length episode is not a filler");
+        BehaviourProgress.LastEpisodeRow(null).Should().BeNull();
+
+        var result = new BehaviourResultDto();
+        BehaviourResults.AddTraining(result, null, old);
+        result.EpisodeSeconds.Should().Be(15.0);
+        result.FinalReturn.Should().Be(4276);
+    }
+
+    private static void Accuracy_IsTheWorstEnvironment()
+    {
+        var posture = new BehaviourResultDto();
+        BehaviourResults.AddAccuracy(posture, """{"nominal":{"track_rms_rad":0.0876,"lin_vel_err_mps":0.0,"pass":true},"motor_weak":{"track_rms_rad":0.05,"pass":true}}""");
+        posture.TrackErrorDegrees.Should().Be(5.0);
+        posture.SpeedErrorMps.Should().BeNull("a posture skill is judged on tracking");
+
+        var walk = new BehaviourResultDto();
+        BehaviourResults.AddAccuracy(walk, """{"corners":{"nominal":{"lin_vel_err_mps":0.188,"pass":true},"push":{"lin_vel_err_mps":0.213,"pass":false}}}""");
+        walk.SpeedErrorMps.Should().Be(0.21);
+        walk.TrackErrorDegrees.Should().BeNull();
+
+        var none = new BehaviourResultDto();
+        BehaviourResults.AddAccuracy(none, "not json");
+        BehaviourResults.AddAccuracy(none, null);
+        none.TrackErrorDegrees.Should().BeNull();
+        none.SpeedErrorMps.Should().BeNull();
+    }
+
     private static void Curve_KeepsAtMostThePointsAsked_FirstAndLastIncluded()
     {
         var rows = string.Join('\n', Enumerable.Range(0, 1000).Select(i => string.Create(CultureInfo.InvariantCulture, $"{i},{i * 2560},{i},{i * 0.5},1,1")));
@@ -270,6 +313,8 @@ public sealed class BrainExportTests
         Step.Run(nameof(Results_ListVersionsAndUnversionedCandidates_AndAddTheTraining), Results_ListVersionsAndUnversionedCandidates_AndAddTheTraining);
         Step.Run(nameof(Registry_AddsOnce_UpdatesInPlace_AndKeepsTheFileFormat), Registry_AddsOnce_UpdatesInPlace_AndKeepsTheFileFormat);
         Step.Run(nameof(Curve_KeepsAtMostThePointsAsked_FirstAndLastIncluded), Curve_KeepsAtMostThePointsAsked_FirstAndLastIncluded);
+        Step.Run(nameof(Log_SkipsFillerRowsWhereNoEpisodeEnded), Log_SkipsFillerRowsWhereNoEpisodeEnded);
+        Step.Run(nameof(Accuracy_IsTheWorstEnvironment), Accuracy_IsTheWorstEnvironment);
         Step.Run(nameof(ManifestDiscovery_And_CrossCreatureSeeding_And_GpuPlugins_Work), ManifestDiscovery_And_CrossCreatureSeeding_And_GpuPlugins_Work);
     }
 }

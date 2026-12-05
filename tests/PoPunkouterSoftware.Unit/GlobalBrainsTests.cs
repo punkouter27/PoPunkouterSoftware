@@ -52,7 +52,7 @@ public sealed class GlobalBrainsTests : IDisposable
         brains.Generated.Should().NotBeNull();
         // the store may be empty (UNITE v3, 2026-12-02: every v1/v2 brain was removed); when it has brains, they parse
         brains.Brains.Should().OnlyContain(b => b.PolicySha256.Length == 64, "policy_sha256 is a snake_case key ending in digits");
-        brains.Skills.Select(s => s.Skill).Should().Contain(["stand", "walk", "hold_centre", "footwork"]);
+        brains.Skills.Select(s => s.Skill).Should().Contain(["stand", "walk", "arm_wave", "leg_swing", "supine_leg_cycle"]);
         brains.Skills.Should().OnlyContain(s => s.NextAction.Length > 0);
         brains.Skills.Should().OnlyContain(s => new[] { "none", "dev", "release", "portable", "robot-ready" }.Contains(s.Status));
         brains.TargetRepos.Should().Contain("PoBoxUnreal").And.OnlyContain(r => r.StartsWith("Po", StringComparison.Ordinal));
@@ -178,7 +178,7 @@ public sealed class GlobalBrainsTests : IDisposable
 
         var seed = UniteBehaviourCatalog.Seed([.. skills, other, badId], now);
 
-        seed.Select(r => r.Skill).Should().Contain(["stand", "walk", "hold_centre", "footwork"]);
+        seed.Select(r => r.Skill).Should().Contain(["stand", "walk", "arm_wave", "leg_swing", "supine_leg_cycle"]);
         seed.Should().OnlyContain(r => r.Creature == UniteBehaviourCatalog.R1 && r.Status != BehaviourStatuses.Complete,
             "only the R1 is in the workshop, and only the owner marks Complete");
         seed.Should().NotContain(r => r.Id == "go2_walk" || r.Id == "R1 Walk!");

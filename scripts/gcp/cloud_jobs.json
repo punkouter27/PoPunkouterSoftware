@@ -100,34 +100,6 @@
       "notes": "The cross-app UNITE test (stand on the R1): UNITE reference trainer docs/unite/tools/unite_train.py on CPU. 4 seeds in parallel (~475 env steps/s): 4900 iters x 16 envs x 128 steps = 10.04M steps each (release tier), then 10-corner eval, card and sidecar. mujoco 4.1.0 = the UNITE v3 contract pin (RULES.md R46)."
     },
     {
-      "id": "unite_worm_crawl_cpu",
-      "label": "UNITE 5-segment worm crawl forward, release tier (reference trainer, CPU)",
-      "repo": "PoPunkouterSoftware",
-      "source": "PoPunkouterSoftware",
-      "extra_repos": [],
-      "device": "cpu",
-      "cwd": "docs/unite/tools",
-      "python": "3.12",
-      "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
-      "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature worm --skill crawl --app UNITE --iters 2500 --num-envs 64 --steps 64 --workers 8 --cpu --out ../cloud_runs/{run_id}/worm_crawl > ../cloud_runs/{run_id}/worm_crawl.log 2>&1",
-      "hours": 4,
-      "timeout_grace_minutes": 30,
-      "self_limiting": true,
-      "artifacts": [
-        "docs/unite/cloud_runs"
-      ],
-      "excludes": [
-        "src",
-        "tests",
-        "infra",
-        "SCREENSHOTS",
-        "bin",
-        "obj",
-        "node_modules"
-      ],
-      "notes": "5-segment worm (creature worm, 8 DoF, worm archetype 67/12) on the UNITE v3 reference trainer, CPU: 2500 iters x 64 envs x 64 steps = 10.24M env steps (release tier), then 10-corner eval, card and sidecar."
-    },
-    {
       "id": "unite_r1_walk_push_cpu",
       "label": "UNITE R1 walk, push fine-tune from r1_walk_v3 (release tier, CPU, 8 workers)",
       "repo": "PoPunkouterSoftware",

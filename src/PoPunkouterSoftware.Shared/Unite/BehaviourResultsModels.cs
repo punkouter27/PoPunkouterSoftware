@@ -188,6 +188,18 @@ public sealed class BehaviourResultDto
     public double? FallsPerMinute { get; set; }
     public double? EpisodeSeconds { get; set; }
 
+    /// <summary>
+    /// How far the joints stray from the planned motion in the worst test environment, in degrees (posture skills:
+    /// the evaluator's <c>track_rms_rad</c>). Lower is better; null when the run has no such number readable here.
+    /// </summary>
+    public double? TrackErrorDegrees { get; set; }
+
+    /// <summary>
+    /// How far the speed strays from the commanded speed in the worst test environment, in m/s (walk, stand: the
+    /// evaluator's <c>lin_vel_err_mps</c>). Lower is better; null for posture skills or when not readable here.
+    /// </summary>
+    public double? SpeedErrorMps { get; set; }
+
     /// <summary>Mean return over training, at most <c>BehaviourProgress.CurvePoints</c> points; empty when the log is not readable here.</summary>
     public List<double> Curve { get; set; } = [];
 

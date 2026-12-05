@@ -160,9 +160,9 @@ class EnvFileTest(unittest.TestCase):
     def test_job_env_replaces_hours_and_quotes(self):
         cfg = json.loads(gcp_queue.JOBS_FILE.read_text(encoding="utf-8"))
         settings = gcp_queue.Settings(_args(), cfg)
-        job = settings.job("unite_worm_crawl_cpu")
-        env = gcp_queue.job_env(settings, job, 4, "worm_crawl_test", self_stop=True)
-        self.assertIn("cloud_runs/worm_crawl_test/worm_crawl", env["COMMAND"])
+        job = settings.job("unite_r1_supine_hold_cpu")
+        env = gcp_queue.job_env(settings, job, 4, "supine_hold_test", self_stop=True)
+        self.assertIn("cloud_runs/supine_hold_test/r1_supine_hold", env["COMMAND"])
         self.assertEqual(env["SELF_STOP"], "1")
         self.assertEqual(env["TIMEOUT_SECONDS"], str(4 * 3600 + 30 * 60))
         text = gcp_queue.env_file_text({"SETUP": "uv sync --group train"})
@@ -215,7 +215,7 @@ class DryRunTest(unittest.TestCase):
         gcp_queue.DRY_RUN = True
         try:
             self.assertEqual(
-                gcp_queue.main(["--project", "demo-project", "--dry-run", "run", "--job", "unite_worm_crawl_cpu"]),
+                gcp_queue.main(["--project", "demo-project", "--dry-run", "run", "--job", "unite_r1_supine_hold_cpu"]),
                 0,
             )
         finally:

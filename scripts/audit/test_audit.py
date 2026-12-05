@@ -20,8 +20,8 @@ REPO = prune_audit.REPO
 class PruneAndAllowlistTest(unittest.TestCase):
     def test_allowlist_protects_active_runs_and_security_pins(self):
         al = prune_audit.load_allowlist()
-        self.assertTrue(prune_audit.is_allowlisted("docs/unite/behaviour_runs/worm_crawl_v3/latest.pt", al))
-        self.assertTrue(prune_audit.is_allowlisted("docs/unite/behaviour_runs/worm_crawl_v3/checkpoint.pt", al))
+        self.assertTrue(prune_audit.is_allowlisted("docs/unite/behaviour_runs/r1_arm_wave_v10/latest.pt", al))
+        self.assertTrue(prune_audit.is_allowlisted("docs/unite/behaviour_runs/r1_arm_wave_v10/checkpoint.pt", al))
         self.assertTrue(prune_audit.is_allowlisted("docs/unite/creatures/unitree_r1_a5/contract.json", al))
         self.assertTrue(prune_audit.is_allowlisted("docs/unite/tools/unite_train.py", al))
         self.assertFalse(prune_audit.is_allowlisted("docs/unite/behaviour_runs/old_smoke_run", al))

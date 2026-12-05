@@ -571,8 +571,9 @@ class RealEarthEnv:
             q_ref = np.clip(jm["default"][t_ri] + self.motion.delta(np.array([self.gait_phase]), self.cmd[None, :],
                                                                     np)[0, t_ri], jm["soft_lo"][t_ri],
                             jm["soft_hi"][t_ri])
+            moved = P.command_move_mask(self.motion, t_ri, self.cmd[None, :], self._t_move, np)
             pt = P.task_terms(self.d.qpos[self._t_adr][None, :], self.d.qvel[self._t_vadr][None, :], q_ref[None, :],
-                              frac[None, :], self.limits, self._t_move, np)
+                              frac[None, :], self.limits, moved, np)
             for k, v in pt.items():
                 terms[k] = float(v[0])
         if self.task_reward_fn is not None:
@@ -1013,6 +1014,9 @@ def train(args) -> int:
 
     with open(log_path, "w", newline="", encoding="utf-8") as fh:
         writer = None
+        # The last finished episodes' mean (return, length): logged again in an iteration where no episode ended, so
+        # the log never dips to a rollout-sized filler (a 15 s episode once read "stays up 1.3 s" on Step 4).
+        last_ep = None
         for it in range(start_iter + 1, iters + 1):
             start_stage = getattr(args, "start_stage", "nominal") or "nominal"
             if getattr(args, "curriculum", "staged") == "full" or start_stage == "full_earth":
@@ -1136,14 +1140,16 @@ def train(args) -> int:
             wall_s = time.time() - t0
             denom = max(1, steps_per_env * args.num_envs)
             sim_min = max(1e-6, denom * control_dt / 60.0)
+            if ep_rets_done:
+                last_ep = (float(np.mean(ep_rets_done)), float(np.mean(ep_lens_done)))
+            # Before the first episode ends there is nothing to repeat: the rollout's own return and length stand in.
+            ep_now = last_ep or (float(np.mean(b_rew)) * steps_per_env, steps_per_env * control_dt)
             row = {
                 "iter": it,
                 "env_steps": total_env_steps,
                 "wall_s": round(wall_s, 2),
-                "mean_return": round(
-                    float(np.mean(ep_rets_done)) if ep_rets_done else float(np.mean(b_rew)) * steps_per_env, 4),
-                "mean_ep_len_s": round(
-                    float(np.mean(ep_lens_done)) if ep_lens_done else steps_per_env * control_dt, 3),
+                "mean_return": round(ep_now[0], 4),
+                "mean_ep_len_s": round(ep_now[1], 3),
                 "fall_rate": round(falls / sim_min, 4),
             }
             for k, v in term_sums.items():

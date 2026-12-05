@@ -1,7 +1,7 @@
 // Rough-ground parity for the UNITE live player: the browser sim core (unite-sim.js) with the rocky terrain from
 // wwwroot/data/unite (unite_terrain.py --web) against unite_eval's own terrain model, on one fixed rocky drop.
 //
-//   cd scripts/unite-live && npm install && node terrain_check.mjs [--creature kim]
+//   cd scripts/unite-live && npm install && node terrain_check.mjs [--creature unitree_r1_a5]
 //
 // Prints the root position after 300 physics steps with zero control, the field risen fully at shift (0.37, 0.71), and
 // checks the parked terrain is never touched. The same drop on unite_eval's model (docs/unite/tools, its .venv):
@@ -18,7 +18,7 @@ import loadMujoco from "@mujoco/mujoco";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "../..");
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
-const creature = arg("creature", "kim");
+const creature = arg("creature", "unitree_r1_a5");
 const web = path.join(repo, "src/PoPunkouterSoftware.Client/wwwroot/data/unite");
 const meta = JSON.parse(fs.readFileSync(path.join(web, "terrain.json"), "utf8"));
 const raw = fs.readFileSync(path.join(web, meta.file));

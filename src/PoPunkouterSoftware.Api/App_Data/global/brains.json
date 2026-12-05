@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T12:01:08+00:00",
+ "generated": "2026-12-05T16:09:06+00:00",
  "brains": [
   {
    "name": "r1_arm_wave_v1",
@@ -896,6 +896,70 @@
    "local_runs": 5
   },
   {
+   "id": "r1_arm_wave",
+   "creature": "unitree_r1_a5",
+   "skill": "arm_wave",
+   "title": "Arm wave (gantry)",
+   "description": "Raise one arm sideways on the stand, wave twice with the elbow, lower it (UNITE v3.2 gantry posture).",
+   "importance": 9,
+   "jobs": [
+    {
+     "id": "unite_r1_batch_a_cpu",
+     "catalog": "cloud"
+    }
+   ],
+   "status": "release",
+   "best": {
+    "name": "r1_arm_wave_v1",
+    "policy_sha256": "59afff1c55e47cc3e70b6675054ce5a77096b6b4e49dacdf37c815d582a84c4f",
+    "source": "store",
+    "tier": "release",
+    "portable": false,
+    "robot_ready": false,
+    "in_store": true,
+    "corners_passed": 5,
+    "corners_total": 5,
+    "failing_corners": [],
+    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_arm_wave_v10/policy.json",
+    "date": "2026-12-04"
+   },
+   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain with unite_r1_batch_a_cpu until all pass; then it is portable.",
+   "store_brains": 1,
+   "local_runs": 14
+  },
+  {
+   "id": "r1_leg_swing",
+   "creature": "unitree_r1_a5",
+   "skill": "leg_swing",
+   "title": "Leg swing (gantry)",
+   "description": "Single-axis sweeps of the three hip joints on the stand with feet in the air (UNITE v3.2 gantry posture).",
+   "importance": 9,
+   "jobs": [
+    {
+     "id": "unite_r1_batch_a_cpu",
+     "catalog": "cloud"
+    }
+   ],
+   "status": "release",
+   "best": {
+    "name": "r1_leg_swing_v1",
+    "policy_sha256": "c6e1731cc2b37bc732febeb90d26ea80cfa9389b95c19ca57ae10fda73f5e7cf",
+    "source": "store",
+    "tier": "release",
+    "portable": false,
+    "robot_ready": false,
+    "in_store": true,
+    "corners_passed": 5,
+    "corners_total": 5,
+    "failing_corners": [],
+    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_leg_swing_v1/policy.json",
+    "date": "2026-12-04"
+   },
+   "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain with unite_r1_batch_a_cpu until all pass; then it is portable.",
+   "store_brains": 1,
+   "local_runs": 1
+  },
+  {
    "id": "r1_walk",
    "creature": "unitree_r1_a5",
    "skill": "walk",
@@ -923,31 +987,35 @@
    "local_runs": 3
   },
   {
-   "id": "r1_footwork",
+   "id": "r1_supine_leg_cycle",
    "creature": "unitree_r1_a5",
-   "skill": "footwork",
-   "title": "Footwork",
-   "description": "Boxing footwork: small steps in every direction while staying balanced (PoBoxUnreal's fighters).",
-   "importance": 7,
-   "jobs": [],
-   "status": "none",
-   "best": null,
-   "next_action": "No trainer yet: add a UNITE job for it to config/train_jobs.json or scripts/gcp/cloud_jobs.json.",
-   "store_brains": 0,
-   "local_runs": 0
-  },
-  {
-   "id": "r1_head_hold_centre",
-   "creature": "unitree_r1_a5",
-   "skill": "hold_centre",
-   "title": "Head: hold centre",
-   "description": "Keep the head pointed straight ahead while the body moves and gets pushed.",
-   "importance": 6,
-   "jobs": [],
-   "status": "none",
-   "best": null,
-   "next_action": "No trainer yet: add a UNITE job for it to config/train_jobs.json or scripts/gcp/cloud_jobs.json.",
-   "store_brains": 0,
+   "skill": "supine_leg_cycle",
+   "title": "Supine leg cycle",
+   "description": "Lying flat on the back: pedal left leg then right leg against gravity (UNITE v3.2 supine posture).",
+   "importance": 8,
+   "jobs": [
+    {
+     "id": "unite_r1_batch_b_cpu",
+     "catalog": "cloud"
+    }
+   ],
+   "status": "release",
+   "best": {
+    "name": "r1_supine_leg_cycle_v1",
+    "policy_sha256": "821da724446d939b84834f9d7de824955a55fe2cffc588bb738fdbd8ac3fdd77",
+    "source": "store",
+    "tier": "release",
+    "portable": false,
+    "robot_ready": false,
+    "in_store": true,
+    "corners_passed": 7,
+    "corners_total": 7,
+    "failing_corners": [],
+    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_supine_leg_cycle_v1/policy.json",
+    "date": "2026-12-04"
+   },
+   "next_action": "Close the envelope: 7/7 corners pass (failing: none recorded). Retrain with unite_r1_batch_b_cpu until all pass; then it is portable.",
+   "store_brains": 1,
    "local_runs": 0
   }
  ]

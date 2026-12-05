@@ -637,8 +637,14 @@ internal static class GlobalBehaviourEndpoints
                 var logs = await Task.WhenAll(newest.Select(r => r.Row.Result.Target == TrainingTargets.Cloud
                     ? cloud.ReadRunFileAsync(r.Row.Result.RunId, "train_log.csv", ct)
                     : Task.FromResult(laptop.ReadRunFile(r.Row.Result.RunId, "train_log.csv"))));
+                var evals = await Task.WhenAll(newest.Select(r => r.Row.Result.Target == TrainingTargets.Cloud
+                    ? cloud.ReadRunFileAsync(r.Row.Result.RunId, "eval.json", ct)
+                    : Task.FromResult(laptop.ReadRunFile(r.Row.Result.RunId, "eval.json"))));
                 for (var i = 0; i < newest.Count; i++)
+                {
                     BehaviourResults.AddTraining(newest[i].Row, newest[i].Session, logs[i]);
+                    BehaviourResults.AddAccuracy(newest[i].Row, evals[i]);
+                }
 
                 dto.Results = [.. newest.Select(r => r.Row)];
                 if (logs.Any(l => l is null) && dto.Results.Count > 0)

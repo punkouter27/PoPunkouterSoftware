@@ -258,6 +258,7 @@ class WarpEnvPool:
             q_sorted = np.array(sorted(jm["qpos"]), dtype=np.int64)
             t_ri = q_sorted[jm["mask"][q_sorted] != 0]
             self.t_ri = i64(t_ri)
+            self.t_roles = [int(ri) for ri in t_ri]
             self.t_adr = i64([jm["qpos"][ri] for ri in t_ri])
             self.t_vadr = i64([jm["qvel"][ri] for ri in t_ri])
             self.t_move = f64(P.move_mask(self.motion, t_ri))
@@ -675,7 +676,8 @@ class WarpEnvPool:
             t_ri = self.t_ri
             q_ref = torch.clamp(self.default[t_ri] + self.motion.delta(self.gait_phase, self.cmd, torch)[:, t_ri],
                                 self.soft_lo[t_ri], self.soft_hi[t_ri])
-            terms.update(P.task_terms(qpos[:, self.t_adr], qvel[:, self.t_vadr], q_ref, frac, self.limits, self.t_move,
+            moved = P.command_move_mask(self.motion, self.t_roles, self.cmd.double(), self.t_move, torch)
+            terms.update(P.task_terms(qpos[:, self.t_adr], qvel[:, self.t_vadr], q_ref, frac, self.limits, moved,
                                       torch))
         if self.task_reward_fn is not None:
             state = {

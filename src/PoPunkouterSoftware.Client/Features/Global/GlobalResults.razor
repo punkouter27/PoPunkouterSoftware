@@ -120,6 +120,7 @@
                                 <div><dt>Time</dt><dd>@Duration(r.DurationMinutes)</dd></div>
                                 <div><dt title="Average reinforcement-learning reward score at the end of training">Last return</dt><dd>@Number(r.FinalReturn, "0.0")</dd></div>
                                 <div><dt>Falls/min</dt><dd>@Number(r.FallsPerMinute, "0.00")</dd></div>
+                                <div><dt title="How far it strays from what it was asked to do, in its hardest test environment. Lower is better; use it to compare two runs that both pass.">Accuracy</dt><dd>@Accuracy(r)</dd></div>
                                 <div><dt>Stays up</dt><dd>@(r.EpisodeSeconds is { } s ? $"{s.ToString("0.0", CultureInfo.InvariantCulture)} s" : "—")</dd></div>
                             </dl>
                             @if (r.Curve.Count >= 2)
@@ -420,6 +421,13 @@
             _busy = false;
         }
     }
+
+    private static string Accuracy(BehaviourResultDto r) => r switch
+    {
+        { TrackErrorDegrees: { } deg } => $"off by {deg.ToString("0.0", CultureInfo.InvariantCulture)}°",
+        { SpeedErrorMps: { } mps } => $"off by {mps.ToString("0.00", CultureInfo.InvariantCulture)} m/s",
+        _ => "—",
+    };
 
     private static string Number(double? v, string format) => v?.ToString(format, CultureInfo.InvariantCulture) ?? "—";
 

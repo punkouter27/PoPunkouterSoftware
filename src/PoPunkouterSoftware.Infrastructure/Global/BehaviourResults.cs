@@ -50,12 +50,49 @@ public static class BehaviourResults
 
         if (BehaviourProgress.ReadLog(log) is { } read)
         {
-            row.FinalReturn = Value(read.Last, "mean_return");
+            var episode = BehaviourProgress.LastEpisodeRow(log) ?? read.Last;
+            row.FinalReturn = Value(episode, "mean_return");
             row.FallsPerMinute = Value(read.Last, "fall_rate");
-            row.EpisodeSeconds = Value(read.Last, "mean_ep_len_s");
+            row.EpisodeSeconds = Value(episode, "mean_ep_len_s");
         }
 
         row.Curve = BehaviourProgress.Curve(log);
+    }
+
+    /// <summary>
+    /// Adds the accuracy number from the run's <c>eval.json</c> (<c>{environment: {track_rms_rad, lin_vel_err_mps, ...}}</c>):
+    /// the worst environment's tracking error for a posture skill, else the worst speed error. Every run of a behaviour
+    /// "passes" once it is good enough, so this is the one number that tells two passing runs apart.
+    /// </summary>
+    public static void AddAccuracy(BehaviourResultDto row, string? evalJson)
+    {
+        if (string.IsNullOrWhiteSpace(evalJson))
+            return;
+
+        System.Text.Json.Nodes.JsonObject? root;
+        try
+        {
+            root = System.Text.Json.Nodes.JsonNode.Parse(evalJson) as System.Text.Json.Nodes.JsonObject;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return;
+        }
+
+        var corners = (root?["corners"] as System.Text.Json.Nodes.JsonObject ?? root)?
+            .Select(kv => kv.Value).OfType<System.Text.Json.Nodes.JsonObject>().ToList() ?? [];
+        double? Worst(string key)
+        {
+            var values = corners
+                .Select(c => c[key] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<double>(out var d) && double.IsFinite(d) ? d : (double?)null)
+                .Where(d => d is not null).Select(d => d!.Value).ToList();
+            return values.Count > 0 ? values.Max() : null;
+        }
+
+        if (Worst("track_rms_rad") is { } rad)
+            row.TrackErrorDegrees = Math.Round(rad * 180.0 / Math.PI, 1);
+        else if (Worst("lin_vel_err_mps") is { } mps)
+            row.SpeedErrorMps = Math.Round(mps, 2);
     }
 
     private static double? Value(Dictionary<string, double> row, string key) => row.TryGetValue(key, out var v) ? v : null;

@@ -11,11 +11,6 @@
   "per_ray": ["distance / range_m (1 when nothing is hit)", "one-hot class (5)"],
   "floats": 162,
   "creatures": {
-    "unitree_r1_a5": { "site": "head_camera", "range_m": 10.0 },
-    "grandma": { "body": "neck_01", "range_m": 10.0 },
-    "kim": { "body": "Neck", "range_m": 10.0 },
-    "zombie": { "body": "CC_Base_Head", "range_m": 10.0 },
-    "go2": { "body": "base", "at": "front", "range_m": 8.0 },
-    "worm": { "body": "seg0", "range_m": 2.0 }
+    "unitree_r1_a5": { "site": "head_camera", "range_m": 10.0 }
   }
 }

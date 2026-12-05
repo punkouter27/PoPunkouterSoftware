@@ -499,12 +499,13 @@ def selftest():
     c = example_card(env, contract, tier="robot")
     c["robot"]["bringup"] = {"free": {"passed": True}}
     run("robot_skipped_bringup", c, True, True, expect_robot=False)
-    go2 = json.loads((L.CREATURES / "go2" / "contract.json").read_text(encoding="utf-8"))
+    # A simulation-only creature: the R1 contract without its hardware block (R1 is the only creature kept, 2026-12-04).
+    sim_only = {k: v for k, v in contract.items() if k != "hardware"}
     d = tmp / "robot_no_hardware"
     d.mkdir()
-    c = example_card(env, go2, tier="robot")
+    c = example_card(env, sim_only, tier="robot")
     write_example_log(d, env, c["reward"]["terms"])
-    e, _n, _r = validate_card(c, d, env, go2)
+    e, _n, _r = validate_card(c, d, env, sim_only)
     good = any("hardware block" in x for x in e)
     print(f"{'robot_no_hardware':22s} {'PASS' if good else 'FAIL'}  ({(e or ['-'])[0]})")
     ok &= good

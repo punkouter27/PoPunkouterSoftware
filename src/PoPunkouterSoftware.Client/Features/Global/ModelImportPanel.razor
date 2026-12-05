@@ -39,7 +39,7 @@
             <div class="behaviour-row">
                 <div class="behaviour-field">
                     <RadzenLabel Component="mi-id" Text="Model id" />
-                    <RadzenTextBox Name="mi-id" @bind-Value="_id" MaxLength="@BehaviourIds.MaxLength" Placeholder="kim" class="global-search" aria-label="Model id" />
+                    <RadzenTextBox Name="mi-id" @bind-Value="_id" MaxLength="@BehaviourIds.MaxLength" Placeholder="my_robot" class="global-search" aria-label="Model id" />
                     <span class="global-note">Lowercase; becomes docs/unite/creatures/@(string.IsNullOrEmpty(_id) ? "<id>" : _id)</span>
                 </div>
                 <div class="behaviour-field">
@@ -241,7 +241,7 @@
         }
         if (!BehaviourIds.IsValid(_id))
         {
-            _problem = "Use a short lowercase id like kim or my_robot: letters, digits, _ or -, starting with a letter.";
+            _problem = "Use a short lowercase id like my_robot: letters, digits, _ or -, starting with a letter.";
             return;
         }
         var max = (_status?.MaxMegabytes ?? 200) * 1024L * 1024L;

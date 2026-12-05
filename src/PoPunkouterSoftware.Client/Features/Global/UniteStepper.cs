@@ -90,7 +90,6 @@ public static class UniteStepper
     public static string ModelName(string id) => id switch
     {
         GlobalBrainStore.DefaultCreature => "Unitree R1",
-        "go2" => "Unitree Go2",
         { Length: > 0 } => char.ToUpperInvariant(id[0]) + id[1..].Replace('_', ' '),
         _ => id,
     };

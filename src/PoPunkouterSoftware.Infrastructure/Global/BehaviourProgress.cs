@@ -46,8 +46,9 @@ public static class BehaviourProgress
         row.Percent = session.State == SessionStates.Finished
             ? 100
             : Math.Round(Math.Clamp(100.0 * row.Iteration.Value / row.Iterations, 0, 100), 1);
-        row.MeanReturn = last.GetValueOrDefault("mean_return");
-        row.EpisodeSeconds = last.GetValueOrDefault("mean_ep_len_s");
+        var episode = LastEpisodeRow(log) ?? last;
+        row.MeanReturn = episode.GetValueOrDefault("mean_return");
+        row.EpisodeSeconds = episode.GetValueOrDefault("mean_ep_len_s");
         row.FallsPerMinute = last.GetValueOrDefault("fall_rate");
 
         var done = row.Iteration.Value - (int)first["iter"] + 1;
@@ -83,6 +84,51 @@ public static class BehaviourProgress
         return first is null || last is null ? null : (first, last);
     }
 
+    /// <summary>
+    /// The newest row in which an episode really ended, or null when the log has none. Older trainers wrote a filler row
+    /// when no episode ended inside an iteration: the rollout's own length as <c>mean_ep_len_s</c> (1.28 s, 0.48 s) and a
+    /// return scaled to it, so a robot that stays up the full 15 s read "stays up 1.3 s" whenever the log happened to end
+    /// on one. The filler is the same number every time and shorter than any full episode, so it is the most frequent
+    /// episode length and also the smallest; those rows are skipped.
+    /// </summary>
+    public static Dictionary<string, double>? LastEpisodeRow(string? log)
+    {
+        var rows = Rows(log);
+        if (rows.Count == 0)
+            return null;
+        var filler = FillerEpisodeLength(rows);
+        for (var i = rows.Count - 1; i >= 0; i--)
+        {
+            if (filler is null || !rows[i].TryGetValue(EpisodeLength, out var len) || len != filler)
+                return rows[i];
+        }
+
+        return rows[^1];
+    }
+
+    private const string EpisodeLength = "mean_ep_len_s";
+
+    private static List<Dictionary<string, double>> Rows(string? log)
+    {
+        if (string.IsNullOrWhiteSpace(log))
+            return [];
+        var lines = log.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (lines.Length < 2)
+            return [];
+        var header = lines[0].Split(',');
+        return [.. lines.Skip(1).Select(l => Parse(header, l)).Where(r => r is not null).Select(r => r!)];
+    }
+
+    /// <summary>The filler episode length of an older log (see <see cref="LastEpisodeRow"/>), or null when it has none.</summary>
+    private static double? FillerEpisodeLength(List<Dictionary<string, double>> rows)
+    {
+        var lengths = rows.Where(r => r.ContainsKey(EpisodeLength)).Select(r => r[EpisodeLength]).ToList();
+        if (lengths.Count < 3)
+            return null;
+        var mode = lengths.GroupBy(v => v).OrderByDescending(g => g.Count()).First();
+        return mode.Count() >= 2 && mode.Count() < lengths.Count && mode.Key <= lengths.Min() ? mode.Key : null;
+    }
+
     /// <summary>The Results page's small curve has at most this many points.</summary>
     public const int CurvePoints = 48;
 
@@ -95,17 +141,21 @@ public static class BehaviourProgress
         if (string.IsNullOrWhiteSpace(log) || points < 2)
             return [];
 
-        var lines = log.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (lines.Length < 2)
-            return [];
+        // A filler row (no episode ended, see LastEpisodeRow) repeats the last real return instead of dipping to its own.
+        var rows = Rows(log).Where(r => r.ContainsKey("mean_return")).ToList();
+        var filler = FillerEpisodeLength(rows);
+        var values = new List<double>(rows.Count);
+        double? real = null;
+        foreach (var r in rows)
+        {
+            var isFiller = filler is not null && r.TryGetValue(EpisodeLength, out var len) && len == filler;
+            if (!isFiller)
+                real = r["mean_return"];
+            var v = isFiller && real is { } kept ? kept : r["mean_return"];
+            if (double.IsFinite(v))
+                values.Add(v);
+        }
 
-        var header = lines[0].Split(',');
-        var values = lines.Skip(1)
-            .Select(l => Parse(header, l))
-            .Where(r => r is not null && r.ContainsKey("mean_return"))
-            .Select(r => r!["mean_return"])
-            .Where(double.IsFinite)
-            .ToList();
         if (values.Count <= points)
             return [.. values.Select(v => Math.Round(v, 2))];
 

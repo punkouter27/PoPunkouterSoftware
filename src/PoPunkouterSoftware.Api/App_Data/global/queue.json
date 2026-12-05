@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T12:01:07+00:00",
+ "generated": "2026-12-05T16:15:51+00:00",
  "jobs": [
   {
    "id": "r1_stand_pipeline",
@@ -596,52 +596,6 @@
   }
  ],
  "past_runs": [
-  {
-   "stamp": "20261202_155802_e78704aa",
-   "queue": "worm2_compare.json",
-   "has_summary": true,
-   "jobs": [
-    {
-     "id": "worm2_queue_gpu",
-     "repo": "PoPunkouterSoftware",
-     "outcome": "finished",
-     "minutes": 2,
-     "hours": 0.25,
-     "new_onnx": [
-      "PoPunkouterSoftware/docs/unite/behaviour_runs/worm2_m4_queue/policy.onnx",
-      "PoPunkouterSoftware/docs/unite/behaviour_runs/worm4_crawl_v1/policy.onnx",
-      "PoPunkouterSoftware/docs/unite/behaviour_runs/worm4_crawl_v1/chunks/it2500/policy.onnx"
-     ]
-    }
-   ],
-   "log": [
-    "[15:58:03] Queue 20261202_155802_e78704aa - 1 job(s), cool to 85C, gap 0 min",
-    "[15:58:03] START worm2_queue_gpu (0.25 h) in PoPunkouterSoftware: scripts/global/.local/envs/robottrain/Scripts/python.exe -u docs/unite/tools/unite_train.py --creature worm2 --skill crawl --app UNITE --backend warp --iters 105 --out docs/unite/behaviour_runs/worm2_m4_queue",
-    "[15:59:58] END worm2_queue_gpu: finished after 2 min, 3 new .onnx",
-    "[15:59:58] Done. Report: C:\\Users\\punko\\Downloads\\_CODEMATT\\PoPunkouterSoftware\\scripts\\global\\.local\\runs\\20261202_155802_e78704aa\\summary.md"
-   ]
-  },
-  {
-   "stamp": "20261202_154944_9024142a",
-   "queue": "worm2_compare.json",
-   "has_summary": true,
-   "jobs": [
-    {
-     "id": "worm2_queue_gpu",
-     "repo": "PoPunkouterSoftware",
-     "outcome": "exited with code 1",
-     "minutes": 0,
-     "hours": 0.25,
-     "new_onnx": []
-    }
-   ],
-   "log": [
-    "[15:49:44] Queue 20261202_154944_9024142a - 1 job(s), cool to 85C, gap 0 min",
-    "[15:49:44] START worm2_queue_gpu (0.25 h) in PoPunkouterSoftware: scripts/global/.local/envs/robottrain/Scripts/python.exe -u docs/unite/tools/unite_train.py --creature worm2 --skill crawl --app UNITE --backend warp --iters 105 --out docs/unite/behaviour_runs/worm2_m4_queue",
-    "[15:49:57] END worm2_queue_gpu: exited with code 1 after 0 min, 0 new .onnx",
-    "[15:49:57] Done. Report: C:\\Users\\punko\\Downloads\\_CODEMATT\\PoPunkouterSoftware\\scripts\\global\\.local\\runs\\20261202_154944_9024142a\\summary.md"
-   ]
-  },
   {
    "stamp": "20261127_062210",
    "queue": null,
