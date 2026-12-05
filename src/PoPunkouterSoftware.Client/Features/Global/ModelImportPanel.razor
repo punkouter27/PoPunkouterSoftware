@@ -39,13 +39,13 @@
             <div class="behaviour-row">
                 <div class="behaviour-field">
                     <RadzenLabel Component="mi-id" Text="Model id" />
-                    <RadzenTextBox Name="mi-id" @bind-Value="_id" MaxLength="@BehaviourIds.MaxLength" Placeholder="kim" class="global-search" AriaLabel="Model id" />
+                    <RadzenTextBox Name="mi-id" @bind-Value="_id" MaxLength="@BehaviourIds.MaxLength" Placeholder="kim" class="global-search" aria-label="Model id" />
                     <span class="global-note">Lowercase; becomes docs/unite/creatures/@(string.IsNullOrEmpty(_id) ? "<id>" : _id)</span>
                 </div>
                 <div class="behaviour-field">
                     <RadzenLabel Component="mi-skeleton" Text="Skeleton" />
                     <RadzenDropDown TValue="string" Name="mi-skeleton" Data="@Skeletons" TextProperty="Text" ValueProperty="Value"
-                                    @bind-Value="_convention" class="global-select" AriaLabel="Skeleton naming" />
+                                    @bind-Value="_convention" class="global-select" aria-label="Skeleton naming" />
                 </div>
             </div>
             <div class="behaviour-row">
@@ -60,7 +60,7 @@
                 <div class="behaviour-field">
                     <RadzenLabel Component="mi-forward" Text="Facing axis" />
                     <RadzenDropDown TValue="string" Name="mi-forward" Data="@Forwards" TextProperty="Text" ValueProperty="Value"
-                                    @bind-Value="_forward" class="global-select" AriaLabel="Model forward axis" />
+                                    @bind-Value="_forward" class="global-select" aria-label="Model forward axis" />
                 </div>
             </div>
             <div class="behaviour-row">

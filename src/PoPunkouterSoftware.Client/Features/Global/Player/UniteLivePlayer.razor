@@ -183,7 +183,7 @@
                                     <RadzenLabel Component="ul-arena" Text="Arena, lighting &amp; shaders" class="ul-label" />
                                     <RadzenDropDown TValue="string" Name="ul-arena" Data="@ArenaOptions" TextProperty="Text" ValueProperty="Value"
                                                     Value="@_arena" Change="@OnArenaChanged" class="global-select ul-full"
-                                                    AriaLabel="Select 3D arena and lighting preset" />
+                                                    aria-label="Select 3D arena and lighting preset" />
                                 </div>
                                 <div class="ul-chip-grid">
                                     <FilterChip On="@_showBio" Click="ToggleBiomechanics" Title="Ground Reaction Force arrows, CoM/ZMP floor projection, and torque stress heatmap">GRF / CoM</FilterChip>

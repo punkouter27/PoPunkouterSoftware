@@ -88,7 +88,7 @@
                                     var safeId = $"exp-{Math.Abs(key.GetHashCode())}";
                                     <RadzenDropDown TValue="string" Name="@($"{safeId}-repo")" Data="@data.Targets" TextProperty="Repo" ValueProperty="Repo" Value="@Target(key)"
                                                     Change="@(v => _targets[key] = v as string ?? "")" Placeholder="Target repo…"
-                                                    class="global-select results-target" AriaLabel="@($"Target repo for {brain}")" />
+                                                    class="global-select results-target" aria-label="@($"Target repo for {brain}")" />
                                     <div class="tp-quick">
                                         <RadzenCheckBox TValue="bool" Name="@($"{safeId}-adopt")" Value="@AdoptCreature(key)"
                                                         Change="@(v => _adoptCreatures[key] = v)" AriaLabel="Auto-adopt model contract" />
@@ -112,13 +112,13 @@
                                     }
                                     <RadzenButton Text="Adopt &amp; Export" Icon="download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
                                                   Click="@(() => ExportAsync(r, brain))" Disabled="@(_busy || Target(key).Length == 0)" IsBusy="@(_busy && _exporting == key)"
-                                                  AriaLabel="@($"Export {brain} to the chosen repo")" />
+                                                  aria-label="@($"Export {brain} to the chosen repo")" />
                                 }
                                 else
                                 {
                                     <RadzenDropDown TValue="string" Data="@data.Targets" TextProperty="Repo" ValueProperty="Repo" Value="@Target(key)"
                                                     Placeholder="Target repo (PC only)…" Disabled="true"
-                                                    class="global-select results-target" AriaLabel="@($"Target repo for {brain} (disabled in Cloud view)")" />
+                                                    class="global-select results-target" aria-label="@($"Target repo for {brain} (disabled in Cloud view)")" />
                                     <RadzenButton Text="Adopt &amp; Export (PC only)" Icon="download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
                                                   Disabled="true" title="Export to repos runs on your PC only (needs sibling repos beside PoPunkouterSoftware)." />
                                 }

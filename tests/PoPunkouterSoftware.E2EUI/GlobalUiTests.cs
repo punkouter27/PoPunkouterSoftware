@@ -243,7 +243,8 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(pick).ToHaveAttributeAsync("aria-label", "View in 3D: r1_walk_a");
         // Step 4 lists every behaviour that started (owner, 2026-12-03): Stand's newest run is still training, so its row
         // shows the progress and no 3D link (its only finished brain is for an older UNITE major and does not play).
-        await Assertions.Expect(page.GetByText("training · 10%")).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        // The page draws the table on a wide screen and a card list on a phone; only one is shown.
+        await Assertions.Expect(page.GetByText("training · 10%").Filter(new() { Visible = true }).First).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await pick.ClickAsync();
         await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/results\?model=unitree_r1_a5&behaviour=r1_walk&run=r1_walk_a$"), new() { Timeout = 40_000 });
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Step 5 · View finished behaviour", new() { Timeout = 40_000 });

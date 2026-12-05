@@ -59,7 +59,7 @@
 
         <div class="global-toolbar">
             <RadzenDropDown TValue="string" Name="brains-creature" Data="@_creatureChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_creature"
-                            class="global-select brains-select" AriaLabel="Filter by robot model" />
+                            class="global-select brains-select" aria-label="Filter by robot model" />
             <span class="global-field">
                 <RadzenCheckBox TValue="bool" Name="brains-portable" @bind-Value="_portableOnly" AriaLabel="Portable brains only" />
                 <RadzenLabel Component="brains-portable" Text="Portable only" />
@@ -121,7 +121,7 @@
                         {
                             <div class="global-actions brains-copy" aria-label="@($"Copy {brain.Name} into a repo")">
                                 <RadzenDropDown TValue="string" Name="brains-target" Data="@_data.TargetRepos" Placeholder="Target repo…" class="global-select brains-target"
-                                                AriaLabel="Target repo" Value="@_target"
+                                                aria-label="Target repo" Value="@_target"
                                                 Change="@(v => _target = v as string ?? "")" />
                                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyCommand(sha)">Copy command</RadzenButton>
                                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="CloseCopy">Close</RadzenButton>
@@ -141,9 +141,9 @@
                                        aria-label="@($"Watch in 3D: {brain.Name}")">Watch in 3D ›</a>
                                 }
                                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => OpenCopy(sha)"
-                                              AriaLabel="@($"Copy {brain.Name} into a repo")">Copy into repo…</RadzenButton>
+                                              aria-label="@($"Copy {brain.Name} into a repo")">Copy into repo…</RadzenButton>
                                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyCommand(sha)"
-                                              AriaLabel="@($"Copy the fetch command for {brain.Name}")">Copy command</RadzenButton>
+                                              aria-label="@($"Copy the fetch command for {brain.Name}")">Copy command</RadzenButton>
                             </div>
                         }
                         else

@@ -60,7 +60,7 @@
 
         <div class="global-toolbar">
             <RadzenDropDown TValue="string" Name="behaviours-status" Data="@StatusChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_status"
-                            class="global-select behaviours-select" AriaLabel="Filter by status" />
+                            class="global-select behaviours-select" aria-label="Filter by status" />
             <span class="global-count">@Visible.Count() of @ForModel.Count() shown</span>
             <RadzenButton Text="Describe a behaviour" Icon="add" Size="ButtonSize.Small" Click="@(() => OpenAsync(null))"
                           Disabled="@(!_data.Saved)" class="behaviours-add" />
@@ -124,7 +124,7 @@
                                                           Click="@(() => GenerateSkillAsync(b))"
                                                           Disabled="@(!_data.Saved || _generatingId is not null)"
                                                           IsBusy="@(_generatingId == b.Id)"
-                                                          AriaLabel="@($"Generate reward skill for {b.Title}")" class="behaviours-generate" />
+                                                          aria-label="@($"Generate reward skill for {b.Title}")" class="behaviours-generate" />
                                         }
                                         else
                                         {
@@ -137,7 +137,7 @@
                                            aria-label="@($"Pick: {b.Title}")">Pick ›</a>
                                     }
                                     <RadzenButton Text="Edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => OpenAsync(b))"
-                                                  Disabled="@(!_data.Saved || _generatingId is not null)" AriaLabel="@($"Edit {b.Title}")" class="behaviours-edit" />
+                                                  Disabled="@(!_data.Saved || _generatingId is not null)" aria-label="@($"Edit {b.Title}")" class="behaviours-edit" />
                                 </span>
                             </div>
                             @if (b.Requirements.Length > 0)
@@ -214,7 +214,7 @@
                             }
                             <span class="behaviours-buttons">
                                 <RadzenButton Text="Add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => OpenAsync(null, s))"
-                                              Disabled="@(!_data.Saved)" AriaLabel="@($"Add {GlobalBrainStore.SkillName(s.Id)}")" class="behaviours-add-skill" />
+                                              Disabled="@(!_data.Saved)" aria-label="@($"Add {GlobalBrainStore.SkillName(s.Id)}")" class="behaviours-add-skill" />
                             </span>
                         </div>
                     </li>

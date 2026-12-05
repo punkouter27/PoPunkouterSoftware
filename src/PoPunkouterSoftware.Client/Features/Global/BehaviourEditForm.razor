@@ -41,7 +41,7 @@
         {
             <RadzenDropDown TValue="string" Name="bf-skill" Data="@Choices" TextProperty="Text" ValueProperty="Value"
                             Value="@SelectedChoice" ValueChanged="@((string v) => PickSkill(v))"
-                            class="global-select behaviour-skill" AriaLabel="Trains with" />
+                            class="global-select behaviour-skill" aria-label="Trains with" />
             <span class="global-note behaviour-skill-note" role="status">
                 @if (IsNewSkill)
                 {

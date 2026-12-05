@@ -167,7 +167,7 @@
                             {
                                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain po-link-btn small"
                                               aria-expanded="@(_watching ? "true" : "false")"
-                                              AriaLabel="@($"{(_watching ? "Hide the 3D player" : "Watch in 3D")}: {r.BrainName ?? r.BehaviourTitle}")"
+                                              aria-label="@($"{(_watching ? "Hide the 3D player" : "Watch in 3D")}: {r.BrainName ?? r.BehaviourTitle}")"
                                               Click="ToggleWatch" Text="@(_watching ? "Hide 3D" : "Watch in 3D")" />
                             }
                             @if (r.ReportPath is { } report)
@@ -200,7 +200,7 @@
                                 else
                                 {
                                     <RadzenButton Text="Mark Complete" ButtonStyle="ButtonStyle.Success" Click="@(() => _confirm = key)" Disabled="@_busy"
-                                                  AriaLabel="@($"Mark {r.BehaviourTitle} {c.PolicySha256[..Math.Min(12, c.PolicySha256.Length)]} Complete")" />
+                                                  aria-label="@($"Mark {r.BehaviourTitle} {c.PolicySha256[..Math.Min(12, c.PolicySha256.Length)]} Complete")" />
                                     <span class="global-note">You watched it and it does what it must: this freezes it as the next version.</span>
                                 }
                             </div>

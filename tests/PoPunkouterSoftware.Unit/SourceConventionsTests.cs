@@ -26,6 +26,7 @@ public partial class SourceConventionsTests
     {
         Step.Run(nameof(EveryPageIsInTheRouteTable), EveryPageIsInTheRouteTable);
         Step.Run(nameof(RadzenControlsThatDropAriaLabel_UseAriaLabelParameter), RadzenControlsThatDropAriaLabel_UseAriaLabelParameter);
+        Step.Run(nameof(RadzenControlsWithoutAnAriaLabelParameter_UseTheAttribute), RadzenControlsWithoutAnAriaLabelParameter_UseTheAttribute);
     }
 
     // tests/routes.json drives the axe gates, the screenshot script and the UI audit: a page left out is never checked.
@@ -46,6 +47,19 @@ public partial class SourceConventionsTests
             .SelectMany(f => DroppedAria().Matches(File.ReadAllText(f)).Select(m => $"{Path.GetFileName(f)}: {m.Value[..Math.Min(80, m.Value.Length)]}"));
         offenders.Should().BeEmpty("RadzenCheckBox/RadzenProgressBar need AriaLabel=, not aria-label=");
     }
+
+    // The reverse trap: RadzenButton, RadzenDropDown and RadzenTextBox have no AriaLabel parameter in Radzen 12, so
+    // AriaLabel= is passed through as a meaningless "arialabel" attribute and the control loses its accessible name
+    // (2026-12-04: the ship board's checklist buttons and the brain store's buttons). They take aria-label=.
+    private static void RadzenControlsWithoutAnAriaLabelParameter_UseTheAttribute()
+    {
+        var offenders = RazorFiles()
+            .SelectMany(f => IgnoredAriaParameter().Matches(File.ReadAllText(f)).Select(m => $"{Path.GetFileName(f)}: {m.Value[..Math.Min(80, m.Value.Length)]}"));
+        offenders.Should().BeEmpty("RadzenButton/RadzenDropDown/RadzenTextBox need aria-label=, not AriaLabel=");
+    }
+
+    [GeneratedRegex(@"<Radzen(Button|DropDown|TextBox)\b(?:[^>]|=>)*?\sAriaLabel=", RegexOptions.Singleline)]
+    private static partial Regex IgnoredAriaParameter();
 
     [GeneratedRegex(@"^@page\s+""([^""]+)""", RegexOptions.Multiline)]
     private static partial Regex PageDirective();

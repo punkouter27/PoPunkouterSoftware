@@ -51,7 +51,7 @@
 
         <div class="global-toolbar">
             <RadzenTextBox Name="fleet-search" type="search" class="global-search" Placeholder="Filter repos, branches or commit messages…" Immediate="true"
-                           @bind-Value="_search" @bind-Value:after="Refilter" AriaLabel="Filter repos" />
+                           @bind-Value="_search" @bind-Value:after="Refilter" aria-label="Filter repos" />
             @foreach (var (key, label) in Filters)
             {
                 var k = key;

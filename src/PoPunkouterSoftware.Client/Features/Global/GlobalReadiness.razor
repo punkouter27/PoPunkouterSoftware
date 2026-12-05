@@ -116,7 +116,7 @@
                                     var value = edit.Checklist.GetValueOrDefault(key);
                                     <li>
                                         <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="@($"ppk-plain rb-ck {(value == true ? "is-yes" : value == false ? "is-no" : null)}")"
-                                                AriaLabel="@($"{item.Label}: {Word(value)}. Activate to change.")"
+                                                aria-label="@($"{item.Label}: {Word(value)}. Activate to change.")"
                                                 Click="() => Cycle(name, key)">
                                             <i aria-hidden="true">@(value == true ? "✓" : value == false ? "✕" : "")</i>@item.Label
                                         </RadzenButton>

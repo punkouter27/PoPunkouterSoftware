@@ -12,6 +12,8 @@
     outline-offset: 2px;
 }
 
+/* No opacity on an empty column: it dimmed the stage heading below WCAG AA contrast (axe, 2026-12-04).
+   The "None yet" note already says the column is empty. */
 .rb-col.is-empty {
     /* No opacity: faded muted text failed contrast; the empty-column note already says there is nothing here. */
     min-height: 72px;

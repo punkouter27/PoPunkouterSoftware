@@ -213,15 +213,18 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         await context.CloseAsync();
     }
 
-    private async Task ShipBoard_OnAPhone_TheBoardScrollsInsideItself_NotThePage()
+    private async Task ShipBoard_OnAPhone_TheColumnsStack_AndNothingScrollsSideways()
     {
         var (context, page) = await NewPageAsync(helperConnected: false, width: 390, height: 844, isMobile: true);
         await page.GotoAsync($"{BaseUrl}/global/readiness", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
         await Assertions.Expect(page.Locator(".rb-app").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
         (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1);
+        // On a phone the five stage columns stack in one column, so the board never scrolls sideways either.
         var inner = await page.Locator(".rb-board").EvaluateAsync<int>("b => b.scrollWidth - b.clientWidth");
-        inner.Should().BeGreaterThan(0, "five columns are wider than a phone, so the board scrolls inside itself");
+        inner.Should().BeLessThanOrEqualTo(1, "the stage columns stack on a phone");
+        var columnLefts = await page.Locator(".rb-col").EvaluateAllAsync<double[]>("cols => cols.map(c => Math.round(c.getBoundingClientRect().left))");
+        columnLefts.Distinct().Should().ContainSingle("every stage column starts at the same left edge when stacked");
         await CaptureAsync(page, "global-readiness-mobile.png");
         await context.CloseAsync();
     }
@@ -244,6 +247,6 @@ public class GlobalStationUiTestsC : IAsyncLifetime
         _actions.Clear();
         _imageRequests.Clear();
         await Step.RunAsync("ShipBoard_StageSelect_MovesTheCard_AndClosestToShippingIsListed", () => ShipBoard_StageSelect_MovesTheCard_AndClosestToShippingIsListed());
-        await Step.RunAsync("ShipBoard_OnAPhone_TheBoardScrollsInsideItself_NotThePage", () => ShipBoard_OnAPhone_TheBoardScrollsInsideItself_NotThePage());
+        await Step.RunAsync("ShipBoard_OnAPhone_TheColumnsStack_AndNothingScrollsSideways", () => ShipBoard_OnAPhone_TheColumnsStack_AndNothingScrollsSideways());
     }
 }
