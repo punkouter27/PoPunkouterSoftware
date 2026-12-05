@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T22:12:04+00:00",
+ "generated": "2026-12-05T12:01:08+00:00",
  "brains": [
   {
    "name": "r1_arm_wave_v1",
@@ -161,6 +161,70 @@
   }
  ],
  "runs": [
+  {
+   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_arm_wave_20261205_044851/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "r1_arm_wave_20261205_044851",
+   "creature": "unitree_r1_a5",
+   "skill": "arm_wave",
+   "tier": "release",
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "e238c9955f9f9c0dfe539a8ab331da26edeeb9901ca65fd677a6395dab519f3d",
+   "corners_passed": 5,
+   "corners_total": 5,
+   "failing_corners": [],
+   "in_store": false,
+   "modified": "2026-12-05"
+  },
+  {
+   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_arm_wave_20261205_043658/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "r1_arm_wave_20261205_043658",
+   "creature": "unitree_r1_a5",
+   "skill": "arm_wave",
+   "tier": "release",
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "901e7ac78f79bd265e1d6f27f46c775e1d0409ca00efac4309c2da6862c90c36",
+   "corners_passed": 5,
+   "corners_total": 5,
+   "failing_corners": [],
+   "in_store": false,
+   "modified": "2026-12-05"
+  },
+  {
+   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_arm_wave_20261205_042446/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "r1_arm_wave_20261205_042446",
+   "creature": "unitree_r1_a5",
+   "skill": "arm_wave",
+   "tier": "release",
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "9600af775b0c6c12c2a442a81bc530e27a414b995171c4aa9b31d86c673a2e6d",
+   "corners_passed": 5,
+   "corners_total": 5,
+   "failing_corners": [],
+   "in_store": false,
+   "modified": "2026-12-05"
+  },
+  {
+   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_arm_wave_20261205_040713/policy.json",
+   "repo": "PoPunkouterSoftware",
+   "name": "r1_arm_wave_20261205_040713",
+   "creature": "unitree_r1_a5",
+   "skill": "arm_wave",
+   "tier": "release",
+   "portable": false,
+   "robot_ready": false,
+   "policy_sha256": "05d19b8c35fe1b0eaf70af321268bbb6e43d070ae102a65968910a0f334ac363",
+   "corners_passed": 5,
+   "corners_total": 5,
+   "failing_corners": [],
+   "in_store": false,
+   "modified": "2026-12-05"
+  },
   {
    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_arm_wave_v10/policy.json",
    "repo": "PoPunkouterSoftware",
@@ -857,38 +921,6 @@
    "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
    "store_brains": 1,
    "local_runs": 3
-  },
-  {
-   "id": "worm_crawl",
-   "creature": "worm",
-   "skill": "crawl",
-   "title": "Worm: crawl forward",
-   "description": "Move forward cleanly across the UNITE v3 body-relative real-Earth envelope using the limbless crawler profile.",
-   "importance": 8,
-   "jobs": [
-    {
-     "id": "worm_crawl",
-     "catalog": "missing"
-    }
-   ],
-   "status": "portable",
-   "best": {
-    "name": "worm_crawl_v3",
-    "policy_sha256": "6963d028ab8a071119bf6938bc2706658f0fb82c39b636e88eec3e25cd3450b4",
-    "source": "run",
-    "tier": "release",
-    "portable": true,
-    "robot_ready": false,
-    "in_store": false,
-    "corners_passed": 10,
-    "corners_total": 10,
-    "failing_corners": [],
-    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/worm_crawl_v3/policy.json",
-    "date": "2026-12-03"
-   },
-   "next_action": "Publish it to the brain store (brains.py publish) so other apps can fetch it.",
-   "store_brains": 0,
-   "local_runs": 2
   },
   {
    "id": "r1_footwork",

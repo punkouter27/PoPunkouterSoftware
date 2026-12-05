@@ -41,15 +41,6 @@
    "description": "Boxing footwork: small steps in every direction while staying balanced (PoBoxUnreal's fighters).",
    "importance": 7,
    "jobs": null
-  },
-  {
-   "id": "worm_crawl",
-   "creature": "worm",
-   "skill": "crawl",
-   "title": "Worm: crawl forward",
-   "description": "Move forward cleanly across the UNITE v3 body-relative real-Earth envelope using the limbless crawler profile.",
-   "importance": 8,
-   "jobs": ["worm_crawl"]
   }
  ]
 }

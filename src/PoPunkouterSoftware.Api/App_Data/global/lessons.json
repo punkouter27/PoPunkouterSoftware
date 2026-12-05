@@ -1695,7 +1695,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1022,
+"line": 1033,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**Client JSON is source-generated.** Every type the WASM client (de)serialises needs a `[JsonSerializable]` entry in [AppJsonContext.cs](../src/PoPunkouterSoftware.Client/AppJsonContext.cs). `PublishTrimmed` + `EnableTrimAnalyzer` are on for `.Client` with no `WarningsNotAsErrors` escape hatch, so reflection-based JSON fails the build.",
@@ -1707,7 +1707,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1022
+"line": 1033
 }
 ],
 "tags": []
@@ -1715,7 +1715,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1026,
+"line": 1037,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**The icon font is a SUBSET, and adding an icon means rebuilding it.** Radzen.Blazor ships the Material Symbols variable font (~3,600 glyphs, 1,068,920 bytes) and self-hosts it as family `\"Material Symbols\"`. This app draws about thirty of those glyphs, so [scripts/Build-IconFontSubset.py](../scripts/Build-IconFontSubset.py) builds `wwwroot/fonts/material-symbols-subset.woff2` (16,744 bytes, from the Radzen version pinned in `Directory.Packages.props` \u2014 the script used to take the \"newest\" cache folder by string sort, which picked 8.7.3) and `modern-ui.css` declares the family against that. **Material Symbols renders through LIGATURES** \u2014 the element's text is the icon's name \u2014 so a name mis",
@@ -1727,7 +1727,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1026
+"line": 1037
 }
 ],
 "tags": []
@@ -1735,7 +1735,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1044,
+"line": 1055,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**A `RadzenChart` over time needs a DATE category, not a formatted label.** Bound to strings, `RadzenCategoryAxis` draws one tick per category and honours neither `Step` nor `TickDistance` \u2014 30 day-labels on `/users` ran into each other and 90 were a solid grey band, through two attempts at thinning them from the markup. Give the axis `DateTime` values and a `FormatString`, and it thins its own ticks to the available width at every viewport with no breakpoint. `SignInTrendPoint.Day` is a `DateTime` for exactly this reason.",
@@ -1747,7 +1747,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1044
+"line": 1055
 }
 ],
 "tags": []
@@ -1755,7 +1755,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1050,
+"line": 1061,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**A page root that is `display: grid` needs `grid-template-columns: minmax(0, 1fr)`.** The default `auto` track is floored at the min-content width of its widest item, so one child with an intrinsic minimum \u2014 a `RadzenChart` with a legend \u2014 pushed `/users` to 441px inside a 390px viewport and every sibling stretched with it. **It does not show up as a horizontal scrollbar**: the overflow is clipped, `document.scrollWidth` stays exactly `clientWidth`, and the header, KPI tiles and card borders are simply cropped off the right. An E2E test that measures `scrollWidth` passes throughout. `Users_RostersRender_AndNothingOverflowsTheBody` therefore measures **element bounds**, excluding anything in",
@@ -1767,7 +1767,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1050
+"line": 1061
 }
 ],
 "tags": [
@@ -1778,7 +1778,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1059,
+"line": 1070,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**One application stylesheet.** `wwwroot/css/modern-ui.css` is the whole thing (plus `boot.css` for the pre-Blazor splash). It was a four-line aggregator over `modern-ui.base/.components/.responsive`; CSS `@import` is serial, so the split cost three extra round trips on the critical path and bought nothing a section comment does not. Order inside the file is load-bearing: tokens, then components that consume them, then breakpoint overrides.",
@@ -1790,7 +1790,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1059
+"line": 1070
 }
 ],
 "tags": [
@@ -1800,7 +1800,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1064,
+"line": 1075,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**Scoped CSS does not cross component boundaries.** Blazor stamps the scope attribute only on the owning component's own elements, so moving markup from a page into a child component silently kills every scoped rule that styled it. `AzureDashboard.razor.css` is written as `.azure-ops-page ::deep \u2026` for exactly that reason \u2014 keep **every** rule in that form, media-query overrides included. `::deep` also moves the scope attribute leftward, so mixing forms breaks specificity: `.azure-ops-page ::deep .x` compiles to `.azure-ops-page[b-id] .x` (0,3,0) while a bare `.x` compiles to `.x[b-id]` (0,2,0). Media queries add no specificity, so a bare override loses to its own base rule** and the layout ",
@@ -1812,7 +1812,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1064
+"line": 1075
 }
 ],
 "tags": [
@@ -1822,7 +1822,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1074,
+"line": 1085,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**A global rule that must beat a page-root scoped rule needs (0,2,1), not (0,2,0).** A page root such as `.azure-ops-page` carries a scoped rule compiling to `.azure-ops-page[b-hash]` \u2014 (0,2,0) \u2014 and `App.razor` loads `PoPunkouterSoftware.Client.styles.css` **after** `modern-ui.css`, so a global selector that merely ties loses the tie on document order. Prefix it with `html`. The removed phone pager learned this the hard way: its `display: block` lost to the scoped `display: grid`, the panes became grid rows a sixth of a screen tall painting over one another, and every E2E assertion that measured CONTENT still passed. Measure the rendered box.",
@@ -1834,7 +1834,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1074
+"line": 1085
 }
 ],
 "tags": [
@@ -1845,7 +1845,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1081,
+"line": 1092,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**The Integration fixture must hand back a developer's local report.** `TestWebApp` sets `App_Data/azure-full-report.json` aside, seeds its own, and restores on dispose. Its `Dispose(true)` runs TWICE (`WebApplicationFactory` reaches it from `DisposeAsync` and `Dispose`), and until 2026-11-03 the second pass deleted the real report the first had just put back \u2014 every test run wiped the local cache. It clears its fields before touching a file, and it never moves aside a seed it finds in place.",
@@ -1857,7 +1857,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1081
+"line": 1092
 }
 ],
 "tags": [
@@ -1868,7 +1868,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1087,
+"line": 1098,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**`Testing` is the hermetic switch.** It skips Key Vault entirely. Integration tests boot the real entry point via `WebApplicationFactory`, and collections run sequentially (`AssemblyInfo.cs`) because concurrent entry-point boots race.",
@@ -1880,7 +1880,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1087
+"line": 1098
 }
 ],
 "tags": [
@@ -1890,7 +1890,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1090,
+"line": 1101,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**UI tests must cover both viewports.** `PortfolioUiTests` drives every test at mobile-portrait (390\u00d7844) and desktop-landscape (1440\u00d71000) through the shared `Viewports` theory data. Visual parity is a hard rule, not a preference.",
@@ -1902,7 +1902,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1090
+"line": 1101
 }
 ],
 "tags": [
@@ -1912,7 +1912,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1093,
+"line": 1104,
 "heading": "Architecture \u2014 PoPunkouterSoftware \u203a Things that will bite you",
 "kind": "trap",
 "text": "**Screenshots are no longer captured; the app shows the last ones.** `screenshots.yml` was the only writer of the `app-screenshots` blob container (one PNG per host, plus PageSpeed scores) and was dropped on 2026-11-20 by the owner's choice, together with the PageSpeed score chips it fed (production never held a score: anonymous PageSpeed calls answered 429). `AppScreenshotStore` still reads the stored PNGs, so cards show the last captured picture and the home page says the pictures are no longer updated; a new app shows its placeholder. In-process capture (Playwright) was removed on 2026-11-07 and must not come back: the F1 sandbox has no Chromium (an install once filled the worker disk and",
@@ -1924,7 +1924,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/architecture.md",
-"line": 1093
+"line": 1104
 }
 ],
 "tags": []
@@ -10370,8 +10370,8 @@
 "line": 23,
 "heading": "AGENTS.md \u2014 PoPunkouterSoftware \u203a Rules",
 "kind": "rule",
-"text": "Owner exceptions: Entra owner-only auth (`f1c45f3`, `3fb4b98`, `15fd1bb`, `5e3a052`) on `/azure`, `/users`, `/global` (`/` and `/diag` public; localhost exempt: `ad1797d`); local PC helper (`127.0.0.1:5050`); UNITE live player (`7424e1c`, `ed02827`).",
-"id": "0423acf57906c6",
+"text": "Owner exceptions: Entra owner-only auth (`f1c45f3`, `3fb4b98`, `15fd1bb`, `5e3a052`) on `/azure`, `/users`, `/global` (`/` and `/diag` public; localhost exempt: `ad1797d`); UNITE live player (`7424e1c`, `ed02827`).",
+"id": "612dbcbd45b666",
 "repos": [
 "PoPunkouterSoftware"
 ],

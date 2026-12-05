@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T12:00:55+00:00",
+ "generated": "2026-12-05T12:01:07+00:00",
  "jobs": [
   {
    "id": "r1_stand_pipeline",
@@ -35,23 +35,6 @@
    "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
    "command": "mkdir -p ../cloud_runs/{run_id} && for s in 0 1 2 3; do OMP_NUM_THREADS=2 .venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill stand --app UNITE --iters 4900 --num-envs 16 --steps 128 --seed $s --cpu --out ../cloud_runs/{run_id}/seed$s > ../cloud_runs/{run_id}/seed$s.log 2>&1 & done; wait",
    "hours": 11,
-   "timeout_grace_minutes": 30,
-   "self_limiting": true,
-   "artifacts": [
-    "docs/unite/cloud_runs"
-   ]
-  },
-  {
-   "id": "unite_worm_crawl_cpu",
-   "label": "UNITE 5-segment worm crawl forward, release tier (reference trainer, CPU)",
-   "repo": "PoPunkouterSoftware",
-   "source": "PoPunkouterSoftware",
-   "extra_repos": [],
-   "device": "cpu",
-   "cwd": "docs/unite/tools",
-   "setup": "uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 torch==2.14.1 --torch-backend=cpu",
-   "command": "mkdir -p ../cloud_runs/{run_id} && .venv/bin/python -u unite_train.py --creature worm --skill crawl --app UNITE --iters 2500 --num-envs 64 --steps 64 --workers 8 --cpu --out ../cloud_runs/{run_id}/worm_crawl > ../cloud_runs/{run_id}/worm_crawl.log 2>&1",
-   "hours": 4,
    "timeout_grace_minutes": 30,
    "self_limiting": true,
    "artifacts": [

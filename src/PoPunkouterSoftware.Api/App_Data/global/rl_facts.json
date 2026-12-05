@@ -52,8 +52,8 @@
         }
       ]
     },
-    "onnx_total_found": 31,
-    "onnx_shipped_count": 23,
+    "onnx_total_found": 33,
+    "onnx_shipped_count": 25,
     "onnx_samples": [
       {
         "rel": "PoBasketballUnreal/shared/dummy_policy.onnx",
@@ -3342,8 +3342,8 @@
   },
   "PoRobotTrain": {
     "benchmark": null,
-    "onnx_total_found": 18,
-    "onnx_shipped_count": 17,
+    "onnx_total_found": 21,
+    "onnx_shipped_count": 20,
     "onnx_samples": [
       {
         "rel": "PoRobotTrain/logs/head_skills/staging/hold_centre_ndfcejs_/policy.onnx",
@@ -3410,6 +3410,75 @@
             [
               1,
               24
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/logs/unite/r1_arm_wave_v1/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 532.5,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              131
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              28
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/logs/unite/r1_leg_swing_v1/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 532.5,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              131
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              28
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/logs/unite/r1_supine_leg_cycle_v1/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 532.5,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              131
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              28
             ]
           ]
         ]
@@ -3600,75 +3669,6 @@
       },
       {
         "rel": "PoRobotTrain/RobotControl/models/head_skills/nod_yes/versions/v2/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 106.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              131
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              28
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/RobotControl/models/head_skills/shake_no/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 37.4,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              6
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              1
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/RobotControl/models/head_skills/shake_no/versions/v1/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 37.4,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              6
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              1
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/RobotControl/models/head_skills/shake_no/versions/v2/policy.onnx",
         "name": "policy.onnx",
         "kb": 106.5,
         "inputs": [
