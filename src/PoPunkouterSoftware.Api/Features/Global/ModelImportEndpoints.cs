@@ -1,3 +1,4 @@
+using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using PoPunkouterSoftware.Shared;
 
@@ -40,6 +41,22 @@ internal static class ModelImportEndpoints
             .WithMetadata(new RequestSizeLimitAttribute((ModelImporter.MaxMegabytes + 1) * 1024L * 1024L))
             .WithMetadata(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = (ModelImporter.MaxMegabytes + 1) * 1024L * 1024L })
             .RequireSameOrigin();
+
+        // A simple creature made from code (owner, 2026-12-05): no file, no rig, no skin; its shapes are its visuals.
+        models.MapPost("/primitive", async (ModelPrimitiveRequest request, IValidator<ModelPrimitiveRequest> validator,
+                ModelImporter importer, CancellationToken ct) =>
+            {
+                var validation = await validator.ValidateAsync(request, ct);
+                if (!validation.IsValid)
+                    return Results.ValidationProblem(validation.ToDictionary());
+                var (job, problem) = await importer.StartPrimitiveAsync(request, ct);
+                return job is not null
+                    ? Results.Accepted($"/api/global/models/import/{job.Id}", job)
+                    : Results.Problem(problem, statusCode: importer.Unavailable is null ? StatusCodes.Status400BadRequest : StatusCodes.Status409Conflict);
+            })
+            .WithName("StartModelPrimitive")
+            .RequireSameOrigin()
+            .ProducesValidationProblem();
 
         return app;
     }

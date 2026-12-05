@@ -81,7 +81,8 @@
         {
             // Step 3 needs Step 1 and Step 2 picked (owner, 2026-12-02): send a bare visit back to the missing step.
             _loading = false;
-            if (!_redirected)
+            // only while this page is still the one shown (a link away clears the picks on its way out; see GlobalResults)
+            if (!_redirected && new Uri(Nav.Uri).AbsolutePath.Equals(UniteStepper.StartPath, StringComparison.OrdinalIgnoreCase))
             {
                 _redirected = true;
                 Nav.NavigateTo(UniteStepper.From(string.IsNullOrEmpty(ModelQuery)

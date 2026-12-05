@@ -205,6 +205,10 @@ public sealed class UniteBehaviourDetailDto
     /// <summary>How cloud training would run from this host: gcp-api, gcloud-login or unconfigured.</summary>
     public string CloudMode { get; set; } = "unconfigured";
 
+    /// <summary>Why a Google Cloud run would be refused right now (the model has uncommitted files: cloud VMs clone the
+    /// git repo), else null. Step 3 then starts on "This laptop" and says why.</summary>
+    public string? CloudProblem { get; set; }
+
     /// <summary>Why Start or Continue is off right now, or null when it is allowed.</summary>
     public string? StartProblem { get; set; }
 

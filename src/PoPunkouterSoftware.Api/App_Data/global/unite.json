@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T07:01:06-05:00",
+ "generated": "2026-12-05T11:58:53-05:00",
  "contract": {
   "major": 3,
   "minor": 2,
@@ -24,7 +24,7 @@
   {
    "path": "docs/unite/creatures/INDEX.md",
    "name": "INDEX.md",
-   "bytes": 2813
+   "bytes": 2949
   },
   {
    "path": "docs/unite/creatures/unitree_r1_a5/README.md",
@@ -299,6 +299,34 @@
     "role_map.json": 1302,
     "scene.xml": 1365,
     "skin.glb": 4459820
+   }
+  },
+  {
+   "id": "worm3",
+   "contractVersion": 3,
+   "kind": "worm",
+   "morphologyId": 0,
+   "joints": 4,
+   "rolesTotal": 12,
+   "rolesMapped": 4,
+   "heldOutside": [],
+   "obs": 67,
+   "action": 12,
+   "timestep": 0.005,
+   "controlDt": 0.02,
+   "hardware": false,
+   "source": "PoPunkouterSoftware/docs/unite/creatures/worm3/import/source.xml",
+   "generatedAt": "2026-12-05T16:58:46Z",
+   "notes": "Made by tools/unite_primitive.py: a 3-segment worm of MuJoCo capsules, 4 pitch/yaw joints on the worm archetype socket, 0.36 kg, 0.42 m long. Generated physics, not measured. No skin.glb: its shapes are its only visuals.",
+   "interfaceSha": "63fc6fb1e7f0545b",
+   "meshes": 0,
+   "skinned": [],
+   "files": {
+    "contract.json": 10836,
+    "creature.xml": 2673,
+    "golden_role_obs.npz": 38182,
+    "role_map.json": 309,
+    "scene.xml": 1006
    }
   }
  ],

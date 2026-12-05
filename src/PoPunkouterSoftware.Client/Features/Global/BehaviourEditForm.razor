@@ -12,7 +12,7 @@
     <div class="behaviour-field">
         <RadzenLabel Component="bf-title" Text="Name" />
         <RadzenTextBox Name="bf-title" @bind-Value="Request.Title" @bind-Value:after="OnDescribed" MaxLength="@UniteBehaviourEditRequestValidator.MaxTitle"
-                       Placeholder="Walk across the room" class="global-search" />
+                       Placeholder="@Example.Name" class="global-search" />
         <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Title)" />
         <FieldError Errors="_errors" Field="@nameof(UniteBehaviourEditRequest.Id)" />
     </div>
@@ -21,7 +21,7 @@
         <RadzenLabel Component="bf-requirements" Text="What should it learn?" />
         <RadzenTextArea Name="bf-requirements" @bind-Value="Request.Requirements" @bind-Value:after="OnDescribed"
                         Rows="4" Disabled="@RequirementsLocked" MaxLength="@UniteBehaviourEditRequestValidator.MaxRequirements"
-                        Placeholder="Stand up and walk forward without falling over" class="global-search" />
+                        Placeholder="@Example.Learn" class="global-search" />
         @if (RequirementsLocked)
         {
             <span class="global-note">Frozen in the Complete version.</span>
@@ -77,6 +77,28 @@
         <RadzenButton ButtonType="ButtonType.Submit" Text="@SubmitText" Disabled="@_saving" IsBusy="@_saving" />
         <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Light" Text="Cancel" Click="@(() => OnCancel.InvokeAsync())" Disabled="@_saving" />
     </div>
+
+    @if (!IsNew)
+    {
+        @* Remove asks once more in place: a never-trained behaviour is deleted, one with runs or versions is hidden. *@
+        <div class="behaviour-actions behaviour-remove">
+            @if (_confirmRemove)
+            {
+                <span class="global-note" role="status">
+                    Remove @Request.Title from the list? Its runs and published brains are kept; one that was never trained is deleted.
+                </span>
+                <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Yes, remove"
+                              Click="RemoveAsync" Disabled="@_saving" IsBusy="@_saving" />
+                <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Keep"
+                              Click="@(() => _confirmRemove = false)" Disabled="@_saving" />
+            }
+            else
+            {
+                <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Remove behaviour"
+                              Icon="delete" Click="@(() => _confirmRemove = true)" Disabled="@_saving" />
+            }
+        </div>
+    }
 </form>
 
 @code {
@@ -100,6 +122,47 @@
 
     [Parameter] public EventCallback<(UniteBehaviourDto Behaviour, string? Note)> OnSaved { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
+
+    /// <summary>The behaviour was removed (its title): the list reloads.</summary>
+    [Parameter] public EventCallback<string> OnRemoved { get; set; }
+
+    private bool _confirmRemove;
+
+    /// <summary>Example words for the model's body type: a worm does not walk across a room.</summary>
+    private (string Name, string Learn) Example => BodyType switch
+    {
+        "worm" => ("Crawl forward", "Crawl slowly forward in a straight line"),
+        "quadruped" => ("Trot across the room", "Trot forward on four legs without falling over"),
+        "arachnid" => ("Scuttle forward", "Walk forward on all legs without tipping over"),
+        _ => ("Walk across the room", "Stand up and walk forward without falling over"),
+    };
+
+    private async Task RemoveAsync()
+    {
+        if (_saving)
+            return;
+        _saving = true;
+        _problem = null;
+        try
+        {
+            if (await Api.RemoveBehaviourAsync(Request.Id) is { } problem)
+            {
+                _problem = problem;
+                _confirmRemove = false;
+                return;
+            }
+
+            await OnRemoved.InvokeAsync(Request.Title);
+        }
+        catch (Exception ex)
+        {
+            _problem = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
 
     private Dictionary<string, string> _errors = [];
     private string Model => string.IsNullOrEmpty(Request.Creature) ? GlobalBrainStore.DefaultCreature : Request.Creature;

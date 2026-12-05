@@ -133,6 +133,32 @@
       "checkpoint_sha256": "e4cba3bef220e876c0a462a20379f2afb45180371cdb55f46cb4e7a28778edf8",
       "curriculum_stage": "full_earth",
       "note": "10/10 portable R1 walk (push 0.90 falls/min, 0.72 torque, 0.00 limit hits)"
+    },
+    {
+      "name": "worm3_crawl_v1",
+      "app": "UNITE",
+      "creature": "worm3",
+      "skill": "crawl",
+      "status": "release",
+      "portable": true,
+      "robot_ready": false,
+      "policy_sha256": "ed58c3056bc6364727617296aac22dbac54b33725cb049917fa8280feb7af1a4",
+      "interface_sha256_16": "63fc6fb1e7f0545b",
+      "morphology_sha256_16": "d2e37e9836d3c4cf",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "envelope_version": 3,
+      "blob": "stpobrains/brains/worm3/ed58c3056bc6364727617296aac22dbac54b33725cb049917fa8280feb7af1a4/",
+      "files": [
+        "policy.onnx",
+        "policy.json",
+        "policy.training.json",
+        "train_log.csv",
+        "latest.pt"
+      ],
+      "published": "2026-12-05",
+      "checkpoint": "latest.pt",
+      "checkpoint_sha256": "2b8a0fa345a2f7224e9146b4b020b29eabf33a0aa96a74dd3eecd07eb8a5cbd5",
+      "note": "Crawl v1 (behaviour worm3_crawl, run worm3_crawl_20261205_172717)"
     }
   ]
 }

@@ -300,6 +300,17 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
         using var resp = await client.PostAsync("/api/global/models/import", form);
         resp.StatusCode.Should().Be(System.Net.HttpStatusCode.Conflict);
         (await resp.Content.ReadAsStringAsync()).Should().Contain("PC");
+
+        // A simple creature made from code (no file) is refused the same way off the PC, and a size the generator
+        // cannot build is turned away by validation before anything runs.
+        using var made = await client.PostAsJsonAsync("/api/global/models/primitive",
+            new ModelPrimitiveRequest { Id = "worm3", Segments = 3 }, GlobalJsonContext.Default.ModelPrimitiveRequest);
+        made.StatusCode.Should().Be(System.Net.HttpStatusCode.Conflict);
+        (await made.Content.ReadAsStringAsync()).Should().Contain("PC");
+        using var tooLong = await client.PostAsJsonAsync("/api/global/models/primitive",
+            new ModelPrimitiveRequest { Id = "worm9", Segments = ModelPrimitives.MaxSegments + 1 }, GlobalJsonContext.Default.ModelPrimitiveRequest);
+        tooLong.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+        (await tooLong.Content.ReadAsStringAsync()).Should().Contain("segments");
     }
 
     // Slice 3 against a real table. The test host has no GCP credentials and is not the laptop, so only previews run:
@@ -408,6 +419,30 @@ public class AzuriteWebAppTests : IClassFixture<AzuriteWebApp>
 
         var noRun = await client.PostAsync("/api/global/behaviours/r1_walk/stop", JsonContent.Create(new { }));
         noRun.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        // Remove (2026-12-05): a behaviour that was never trained is deleted, so its id is free again; one with a run is
+        // retired (kept in the table, off the list); an unknown id is 404.
+        var typo = new UniteBehaviourRecord { Id = "r1_typo", Title = "Typo", Creature = UniteBehaviourCatalog.R1, Skill = "stand", Status = BehaviourStatuses.NotTrained, UpdatedAt = t0 };
+        (await store.AddAsync(typo)).Should().Be(UniteBehaviourWrite.Ok);
+        (await client.DeleteAsync("/api/global/behaviours/r1_typo")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await store.GetAsync("r1_typo")).Outcome.Should().Be(UniteBehaviourWrite.Missing);
+        (await store.AddAsync(typo)).Should().Be(UniteBehaviourWrite.Ok, "the id is free again");
+        (await store.SaveSessionAsync(new UniteBehaviourSession
+        {
+            BehaviourId = "r1_typo",
+            RunId = "r1_typo_run",
+            Target = TrainingTargets.Cloud,
+            Checkpoint = checkpoint.Replace("r1_walk_old", "r1_typo_run", StringComparison.Ordinal),
+            State = SessionStates.Stopped,
+            StartedAt = t0,
+            EndedAt = t0.AddMinutes(5),
+        })).Should().Be(UniteBehaviourWrite.Ok);
+        (await client.DeleteAsync("/api/global/behaviours/r1_typo")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await store.GetAsync("r1_typo")).Record!.Retired.Should().BeTrue("its run is kept");
+        (await client.GetFromJsonAsync("/api/global/behaviours", GlobalJsonContext.Default.UniteBehaviourListDto))!
+            .Behaviours.Should().NotContain(b => b.Id == "r1_typo");
+        (await client.DeleteAsync("/api/global/behaviours/r1_typo")).StatusCode.Should().Be(HttpStatusCode.Conflict, "already removed");
+        (await client.DeleteAsync("/api/global/behaviours/r1_nothing")).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         await store.SaveSessionAsync(new UniteBehaviourSession
         {

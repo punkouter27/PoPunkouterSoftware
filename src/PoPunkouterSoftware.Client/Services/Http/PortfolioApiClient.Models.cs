@@ -41,4 +41,13 @@ public sealed partial class PortfolioApiClient
             return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.ModelImportJobDto, ct), null);
         return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"The upload failed ({(int)resp.StatusCode}).");
     }
+
+    /// <summary>Makes a simple creature from code (no file, no rig, no skin); a refusal comes back as (null, reason).</summary>
+    public async Task<(ModelImportJobDto? Job, string? Problem)> StartModelPrimitiveAsync(ModelPrimitiveRequest request, CancellationToken ct = default)
+    {
+        using var resp = await _http.PostAsJsonAsync("/api/global/models/primitive", request, GlobalJsonContext.Default.ModelPrimitiveRequest, ct);
+        if (resp.IsSuccessStatusCode)
+            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.ModelImportJobDto, ct), null);
+        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"The model could not be made ({(int)resp.StatusCode}).");
+    }
 }

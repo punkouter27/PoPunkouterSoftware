@@ -116,6 +116,15 @@ public static class CandidateEvaluator
         };
     }
 
+    /// <summary>
+    /// True when two readings of one brain say the same thing: tier, portable, robot-ready, contract verdict and every
+    /// environment. A stored candidate is rewritten only when its run folder now says otherwise (evaluated again).
+    /// </summary>
+    public static bool SameVerdict(BehaviourCandidateDto a, BehaviourCandidateDto b) =>
+        a.Tier == b.Tier && a.Portable == b.Portable && a.RobotReady == b.RobotReady && a.MeetsContract == b.MeetsContract
+        && a.Corners.Count == b.Corners.Count
+        && a.Corners.All(kv => b.Corners.TryGetValue(kv.Key, out var held) && held == kv.Value);
+
     /// <summary>eval.json / card.eval.corners: <c>{corner: {pass: bool, ...}}</c> → <c>{corner: held up}</c>.</summary>
     private static Dictionary<string, bool> ReadCorners(JsonNode? node) =>
         node is JsonObject o

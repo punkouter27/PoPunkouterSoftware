@@ -85,6 +85,13 @@ public sealed class GlobalUniteSkillDto
     public string Description { get; set; } = "";
     public int Importance { get; set; }
 
+    /// <summary>
+    /// True for a skill of the hand-edited backlog (<c>config/unite_skills.json</c>); false for a creature + skill the
+    /// crawl found a brain or run for that the backlog does not list (any non-R1 model). Only backlog skills are seeded
+    /// as behaviours; both give a behaviour its brain evidence. A snapshot from before the field reads as backlog.
+    /// </summary>
+    public bool Backlog { get; set; } = true;
+
     /// <summary>Trainer jobs, each marked <c>local</c> (train_jobs.json), <c>cloud</c> (cloud_jobs.json) or <c>missing</c>.</summary>
     public List<GlobalUniteSkillJobDto> Jobs { get; set; } = [];
 

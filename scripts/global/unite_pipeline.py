@@ -220,6 +220,18 @@ def snapshot(out: Path, files: dict, it: int) -> Path:
     return dest
 
 
+def restore_best(out: Path, files: dict, best_dir: Path) -> None:
+    """A run that stops without passing (plateau, budget, stopped): its result is the best round, not the last one, so
+    the best chunk's brain, card, eval and log go back to the run folder the site reads. latest.pt stays the last
+    round's:
+    Continue goes on from where training actually stopped."""
+    if DRY or not best_dir.is_dir():
+        return
+    for name in [*files.values(), "train_log.csv"]:
+        if (best_dir / name).exists():
+            shutil.copy2(best_dir / name, out / name)
+
+
 def repo_dir(job: dict) -> Path:
     """The job's repo: this checkout for PoPunkouterSoftware (whatever its folder is called), else a sibling."""
     return REPO if job["repo"] == "PoPunkouterSoftware" else WORKSPACE / job["repo"]
@@ -362,6 +374,9 @@ def pipeline(job: dict, run: str, a) -> int:
                     "portable": is_portable(sc0)}
         print(f"continuing the existing run at iteration {it} (best {best_score})", flush=True)
         st.save(iter=it, best=best)
+    # the limits, so the site can say "round 2 of up to 6" and why it stopped (Step 3 "Train until it passes")
+    st.save(max_iters=max_iters, first_iters=job["first_iters"], chunk_iters=job["chunk_iters"],
+            patience=job["patience"])
     tell_site(job, run, "running", st, chunk_iters(job, it, max_iters))
     verdict = None
     while verdict is None:
@@ -415,6 +430,10 @@ def pipeline(job: dict, run: str, a) -> int:
         elif it >= max_iters:
             verdict = "budget"
 
+    if verdict != "portable" and best and best["iter"] != it:
+        restore_best(out, files, Path(best["dir"]))
+        print(f"[best] the run folder now holds round it{best['iter']}'s brain (the best), not the last round's",
+              flush=True)
     st.save(state=verdict, finished=now())
     if verdict != "portable":
         notify(f"UNITE {run}: {verdict}", f"best {best_score[0] if best_score else 0}/10 corners at iter "

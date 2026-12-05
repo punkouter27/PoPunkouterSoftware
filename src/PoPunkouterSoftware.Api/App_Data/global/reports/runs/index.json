@@ -2,6 +2,21 @@
   "_comment": "Written by docs/unite/tools/run_report.py (R45).",
   "reports": [
     {
+      "slug": "unite-worm3-crawl-20261205-172717",
+      "title": "UNITE: crawl on worm3",
+      "brain": "worm3_crawl_20261205_172717",
+      "app": "UNITE",
+      "creature": "worm3",
+      "skill": "crawl",
+      "date": "2026-12-05",
+      "unite": true,
+      "portable": true,
+      "passed": 10,
+      "conditions": 10,
+      "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
+      "before": null
+    },
+    {
       "slug": "unite-r1-supine-leg-cycle",
       "title": "UNITE: supine_leg_cycle on unitree_r1_a5",
       "brain": "r1_supine_leg_cycle",

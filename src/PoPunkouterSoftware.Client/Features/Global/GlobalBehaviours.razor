@@ -231,7 +231,7 @@
                                    Skills="@_data?.Skills" CanGenerateSkills="@(_data?.CanGenerateSkills == true)"
                                    SkillLocked="@(_editing is { Status: not BehaviourStatuses.NotTrained })"
                                    RequirementsLocked="@(_editing is { Status: BehaviourStatuses.Complete })"
-                                   OnSaved="OnSavedAsync" OnCancel="Close" />
+                                   OnSaved="OnSavedAsync" OnCancel="Close" OnRemoved="OnRemovedAsync" />
             </div>
         }
     </AppDrawer>
@@ -316,6 +316,13 @@
         _saved = result.Note ?? (isNew ? $"Added {result.Behaviour.Title} as Not trained." : $"Saved {result.Behaviour.Title}.");
     }
 
+    private async Task OnRemovedAsync(string title)
+    {
+        Close();
+        await LoadAsync();
+        _saved = $"Removed {title}.";
+    }
+
     private async Task GenerateSkillAsync(UniteBehaviourDto behaviour)
     {
         if (_generatingId is not null)
@@ -370,7 +377,7 @@
         {
             // Once: the redirect's own query change re-runs this before the page unloads, and a second NavigateTo
             // aborts the first one's fetch.
-            if (!_redirected)
+            if (!_redirected && new Uri(Nav.Uri).AbsolutePath.Equals(UniteStepper.BehaviourPath, StringComparison.OrdinalIgnoreCase))
             {
                 _redirected = true;
                 Nav.NavigateTo(UniteStepper.From(UniteStepper.ModelPath, 2), replace: true);

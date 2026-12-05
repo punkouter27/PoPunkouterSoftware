@@ -24,7 +24,7 @@ public static class UniteBehaviourCatalog
     /// </summary>
     public static List<UniteBehaviourRecord> Seed(IEnumerable<GlobalUniteSkillDto> skills, DateTimeOffset now) =>
         skills
-            .Where(s => s.Creature == R1 && IsValidId(s.Id))
+            .Where(s => s.Backlog && s.Creature == R1 && IsValidId(s.Id))
             .DistinctBy(s => s.Id)
             .Select(s => new UniteBehaviourRecord
             {
@@ -41,19 +41,25 @@ public static class UniteBehaviourCatalog
             .ToList();
 
     /// <summary>
-    /// The list the page shows: live (not retired) records joined to the crawl's skill evidence by id, grouped
-    /// Complete → In progress → Not trained, most important first within a group.
+    /// The list the page shows: live (not retired) records joined to the crawl's skill evidence by id, else by model +
+    /// skill (a behaviour the R1 backlog does not list, such as worm3 crawl), grouped Complete → In progress → Not trained,
+    /// most important first within a group.
     /// </summary>
     public static List<UniteBehaviourDto> Project(IEnumerable<UniteBehaviourRecord> records, IEnumerable<GlobalUniteSkillDto> skills,
         IEnumerable<UniteSkillDto>? dynamicSkills = null)
     {
-        var evidence = skills.Where(s => s.Id.Length > 0).DistinctBy(s => s.Id).ToDictionary(s => s.Id, StringComparer.Ordinal);
+        var all = skills.Where(s => s.Id.Length > 0).ToList();
+        var evidence = all.DistinctBy(s => s.Id).ToDictionary(s => s.Id, StringComparer.Ordinal);
+        var byPair = all.Where(s => s.Creature.Length > 0 && s.Skill.Length > 0)
+            .DistinctBy(s => (s.Creature, s.Skill))
+            .ToDictionary(s => (s.Creature, s.Skill));
         var extra = dynamicSkills?.ToList();
         return records
             .Where(r => !r.Retired)
             .Select(r =>
             {
-                evidence.TryGetValue(r.Id, out var skill);
+                if (!evidence.TryGetValue(r.Id, out var skill))
+                    byPair.TryGetValue((r.Creature.Length > 0 ? r.Creature : R1, r.Skill), out skill);
                 var found = BehaviourSkills.Find(r.Skill, extra);
                 return new UniteBehaviourDto
                 {
@@ -130,6 +136,20 @@ public static class UniteBehaviourCatalog
             Requirements = requirements,
             UpdatedAt = now,
         }, null);
+    }
+
+    /// <summary>
+    /// How Remove takes a behaviour off the list (owner, 2026-12-05), or the reason it is refused. One that was never
+    /// trained (no session, candidate or version) is deleted, so its id is free again: the mistyped-add case. One with
+    /// history is retired instead: hidden everywhere, its runs and published brains kept. Never while it is training.
+    /// </summary>
+    public static (bool Delete, string? Problem) Removal(UniteBehaviourRecord current, bool hasHistory, bool training)
+    {
+        if (current.Retired)
+            return (false, $"{current.Title} is already removed.");
+        if (training)
+            return (false, $"{current.Title} is training now. Stop it on Step 3 first.");
+        return (!hasHistory && Normalise(current.Status) == BehaviourStatuses.NotTrained, null);
     }
 
     /// <summary>An unknown stored status reads as Not trained, never as Complete.</summary>

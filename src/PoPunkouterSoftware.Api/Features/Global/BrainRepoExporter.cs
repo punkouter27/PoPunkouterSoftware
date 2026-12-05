@@ -89,7 +89,9 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
                     Output = log.AppendLine(inv, $"Stopped before fetching brain: could not adopt creature '{brain.Creature}' into {target.Repo}.").ToString(),
                 };
             }
-            if (target.Repo.EndsWith("Unreal", StringComparison.Ordinal))
+            // a creature made from code (unite_primitive.py) has no skin.glb to import
+            if (target.Repo.EndsWith("Unreal", StringComparison.Ordinal)
+                && File.Exists(Path.Combine(tools, "..", "creatures", brain.Creature, "skin.glb")))
             {
                 log.AppendLine(inv, $"Hint: to import {brain.Creature}'s skin.glb as SK_{brain.Creature}_Proxy in UE5 Editor, run:");
                 log.AppendLine(inv, $"  UnrealEditor-Cmd <project>.uproject -ExecutePythonScript=\"PoPunkouterSoftware/docs/unite/tools/ue_import_skin.py --creature {brain.Creature}\"");
@@ -98,7 +100,11 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         }
         else if (!string.IsNullOrWhiteSpace(brain.Creature))
         {
-            log.AppendLine(inv, $"[Contract] '{brain.Creature}' is already locked in {target.Repo}/contracts.lock.json.");
+            // Not adopting is not the same as locked: the app refuses a brain whose creature its lock does not list.
+            var contractNote = IsCreatureLocked(repoDir, brain.Creature)
+                ? $"[Contract] '{brain.Creature}' is already locked in {target.Repo}/contracts.lock.json."
+                : $"[Contract] WARNING: '{brain.Creature}' is NOT in {target.Repo}/contracts.lock.json and was not adopted, so the app has no runtime for this brain's model. Tick 'Auto-adopt model contract if missing' and export again.";
+            log.AppendLine(contractNote);
         }
 
         // 2. Fetch brain + verify hash and sidecar.
@@ -134,26 +140,93 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
                 log.AppendLine(ueOut.Trim());
         }
 
-        // 3. Optional in-app acceptance check (e.g. Scripts/accept_brain.ps1).
-        if (runAccept && BrainExportTargets.ResolveAcceptScript(workspace, target.Repo, targets) is { } acceptScript && File.Exists(acceptScript))
-        {
-            var onnx = Directory.EnumerateFiles(brainDir, "*.onnx").Order(StringComparer.Ordinal).FirstOrDefault();
-            if (onnx is not null)
-            {
-                var (acceptOk, acceptOut) = await RunAcceptScriptAsync(repoDir, acceptScript, onnx, ct);
-                log.AppendLine();
-                log.AppendLine(inv, $"[Accept {target.Repo}] {(acceptOk ? "ACCEPTED" : "REFUSED / FAILED")}");
-                log.AppendLine(acceptOut.Trim());
-                ok = acceptOk;
-            }
-        }
-
+        // 3. Acceptance (owner, 2026-12-05: "prove it works inside the game"): accept_app.py for every app and creature (the
+        //    app's lock and generated runtime drive the brain in the contract physics, filmed), then the app's own in-engine
+        //    self-test when it plays this creature (PoBoxUnreal's ring has two R1s: a worm gets the first check only).
+        if (runAccept)
+            ok &= await AcceptAsync(brain, target, workspace, repoDir, brainDir, tools, root, log, ct);
         return new TrainActionResponse
         {
             Ok = ok,
             Mode = "export-to-repo",
             Output = log.ToString().TrimEnd(),
         };
+    }
+
+    private static readonly List<string> AcceptPython =
+        UniteToolRunner.UvArgs("mujoco==4.1.0", "onnx==1.23.2", "numpy==2.5.5", "onnxruntime==1.32.0", "pillow==13.0.0");
+
+    private async Task<bool> AcceptAsync(BrainStoreIndex.Entry brain, BrainExportTargets.Target target, string workspace, string repoDir,
+        string brainDir, string tools, string root, StringBuilder log, CancellationToken ct)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var outDir = AcceptanceFolder(root, target.Repo, brain.Name);
+        if (Directory.Exists(outDir))
+            Directory.Delete(outDir, recursive: true); // never show an older run's clip or verdict as this one's
+        var runtimeDir = target.OutDir is { Length: > 0 } o
+            ? BrainExportTargets.ResolveInside(workspace, target.Repo, o) ?? Path.Combine(repoDir, "unite")
+            : Path.Combine(repoDir, "unite");
+        string[] args = ["accept_app.py", "--repo", repoDir, "--brain-dir", brainDir, "--runtime-dir", runtimeDir, "--out", outDir];
+        var (accepted, output) = await UniteToolRunner.RunAsync(tools, AcceptPython, args, logger, ct);
+        log.AppendLine();
+        log.AppendLine(inv, $"[Acceptance: {target.Repo}'s own contract files drive the brain] {(accepted ? "ACCEPTED" : "NOT ACCEPTED")}");
+        log.AppendLine(string.Join(Environment.NewLine, output.Split('\n')
+            .Select(l => l.TrimEnd()).Where(l => l.Length > 0 && !l.StartsWith("{\"app\"", StringComparison.Ordinal)
+                && !l.StartsWith("Installed ", StringComparison.Ordinal))));
+
+        bool? engine = null;
+        var script = BrainExportTargets.ResolveAcceptScript(workspace, target.Repo, Targets);
+        if (script is not null && File.Exists(script) && BrainExportTargets.EngineTestCovers(target, brain.Creature))
+        {
+            var onnx = Directory.EnumerateFiles(brainDir, "*.onnx").Order(StringComparer.Ordinal).FirstOrDefault();
+            if (onnx is not null)
+            {
+                var (engineOk, engineOut) = await RunAcceptScriptAsync(repoDir, script, onnx, ct);
+                engine = engineOk;
+                log.AppendLine();
+                log.AppendLine(inv, $"[In-game self-test: {target.Repo}] {(engineOk ? "ACCEPTED" : "REFUSED / FAILED")}");
+                log.AppendLine(engineOut.Trim());
+            }
+        }
+        else if (script is not null)
+        {
+            log.AppendLine(inv, $"[In-game self-test: {target.Repo}] not run: it plays {string.Join(", ", target.AcceptCreatures ?? [])}, not {brain.Creature}.");
+        }
+
+        if (engine is { } e && Directory.Exists(outDir))
+            await File.WriteAllTextAsync(Path.Combine(outDir, "engine.json"), e ? "{\"accepted\":true}" : "{\"accepted\":false}", ct);
+        return accepted && engine != false;
+    }
+
+    /// <summary>Where the acceptance check of <paramref name="brain"/> for <paramref name="repo"/> writes (git-ignored).</summary>
+    private static string AcceptanceFolder(string root, string repo, string brain) =>
+        Path.Combine(root, "docs", "unite", "accept_runs", repo, brain);
+
+    /// <summary>
+    /// The last acceptance check of a brain for a target, or null when none ran (or off the PC). The brain must be in the
+    /// store index and the repo a known target: both come from those lists, never from the request as a path.
+    /// </summary>
+    public BrainAcceptanceDto? ReadAcceptance(string brainName, string repo)
+    {
+        if (AcceptanceFiles(brainName, repo) is not { } folder || !File.Exists(Path.Combine(folder, "verdict.json")))
+            return null;
+        var verdict = Path.Combine(folder, "verdict.json");
+        bool? engine = null;
+        var enginePath = Path.Combine(folder, "engine.json");
+        if (File.Exists(enginePath))
+            engine = File.ReadAllText(enginePath).Contains("true", StringComparison.Ordinal);
+        return BrainAcceptance.Parse(File.ReadAllText(verdict), repo, File.GetLastWriteTimeUtc(verdict), engine);
+    }
+
+    /// <summary>The filmed rollout of the last acceptance check, or null.</summary>
+    public string? AcceptanceClip(string brainName, string repo) =>
+        AcceptanceFiles(brainName, repo) is { } folder && Path.Combine(folder, "clip.gif") is var clip && File.Exists(clip) ? clip : null;
+
+    private string? AcceptanceFiles(string brainName, string repo)
+    {
+        if (local.RepoRoot is not { } root || BrainExportTargets.Find(repo, Targets) is not { } target)
+            return null;
+        return BrainStoreIndex.Find(ReadIndex(), brainName) is { } brain ? AcceptanceFolder(root, target.Repo, brain.Name) : null;
     }
 
     private static bool IsCreatureLocked(string repoDir, string creature)

@@ -257,7 +257,10 @@ def restamp(cid: str) -> Path:
     return path
 
 
-def build(cid: str, cell: float = 0.004) -> Path:
+def build(cid: str, cell: float = 0.004) -> Path | None:
+    if L.is_primitive(cid):
+        print(f"  {cid}: primitive creature (tools/unite_primitive.py), its MuJoCo shapes are its visuals: no {SKIN}")
+        return None
     if _imported_skin(L.CREATURES / cid / SKIN):
         return restamp(cid)
     m, d = _load(cid)
@@ -388,6 +391,10 @@ def _rot_err_deg(A: np.ndarray, B: np.ndarray) -> float:
 
 def check(cid: str) -> list[str]:
     path = L.CREATURES / cid / SKIN
+    if L.is_primitive(cid):
+        # made from code, shapes only (owner, 2026-12-05): no skin is right, a leftover one would never be drawn
+        return [f"{SKIN} present on a primitive creature (delete it: its MuJoCo shapes are its visuals)"] \
+            if path.exists() else []
     if not path.exists():
         return [f"{SKIN} missing (run tools/build_skin.py {cid})"]
     errs = []

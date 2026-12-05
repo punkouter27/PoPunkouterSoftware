@@ -158,6 +158,11 @@ public sealed class UniteBehaviourStore : IDisposable
     public Task<UniteBehaviourWrite> ReplaceAsync(UniteBehaviourRecord record, ETag etag, CancellationToken ct = default) =>
         WriteAsync(table => table.UpdateEntityAsync(ToEntity(record), etag, TableUpdateMode.Replace, ct), record.Id, ct);
 
+    /// <summary>Deletes a behaviour's own row only if it is unchanged since <paramref name="etag"/> was read (Remove of a
+    /// behaviour that was never trained, so it has no other rows).</summary>
+    public Task<UniteBehaviourWrite> DeleteAsync(string id, ETag etag, CancellationToken ct = default) =>
+        WriteAsync(table => table.DeleteEntityAsync(id, MetaRow, etag, ct), id, ct);
+
     private async Task<UniteBehaviourWrite> WriteAsync(Func<TableClient, Task<Response>> write, string id, CancellationToken ct)
     {
         var table = await _tables.GetAsync(ct);

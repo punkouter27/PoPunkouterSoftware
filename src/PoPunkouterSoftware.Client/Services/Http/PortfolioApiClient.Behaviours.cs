@@ -49,7 +49,7 @@ public sealed partial class PortfolioApiClient
 
     /// <summary>Export to repo: adopt creature (if missing) + <c>brains.py fetch</c> + UE5 presets + optional accept check.</summary>
     public async Task<TrainActionResponse> ExportBrainToRepoAsync(string brainName, string repo,
-        bool adoptCreature = true, bool runAccept = false, bool includeUe5Presets = true, CancellationToken ct = default)
+        bool adoptCreature = true, bool runAccept = true, bool includeUe5Presets = true, CancellationToken ct = default)
     {
         var payload = JsonSerializer.Serialize(new BrainExportRequest
         {
@@ -61,6 +61,27 @@ public sealed partial class PortfolioApiClient
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var resp = await _http.PostAsync($"/api/global/brains/{Uri.EscapeDataString(brainName)}/export-to-repo", content, ct);
         return await ReadTrainingResponseAsync(resp, "Export to repo", ct);
+    }
+
+    /// <summary>The last acceptance check of <paramref name="brainName"/> for <paramref name="repo"/>, or null when none ran.</summary>
+    public async Task<BrainAcceptanceDto?> GetBrainAcceptanceAsync(string brainName, string repo, CancellationToken ct = default)
+    {
+        using var resp = await _http.GetAsync($"/api/global/brains/{Uri.EscapeDataString(brainName)}/acceptance?repo={Uri.EscapeDataString(repo)}", ct);
+        return resp.IsSuccessStatusCode ? await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.BrainAcceptanceDto, ct) : null;
+    }
+
+    /// <summary>The URL of the filmed acceptance rollout (an &lt;img&gt; source; <paramref name="stamp"/> busts the cache).</summary>
+    public static string BrainAcceptanceClipUrl(string brainName, string repo, DateTimeOffset stamp) =>
+        $"/api/global/brains/{Uri.EscapeDataString(brainName)}/acceptance/clip?repo={Uri.EscapeDataString(repo)}&v={stamp.ToUnixTimeSeconds()}";
+
+    public Task<BrainRecheckDto?> GetBrainRecheckAsync(CancellationToken ct = default) =>
+        _http.GetFromJsonAsync("/api/global/recheck", GlobalJsonContext.Default.BrainRecheckDto, ct);
+
+    public async Task<TrainActionResponse> StartBrainRecheckAsync(CancellationToken ct = default)
+    {
+        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync("/api/global/recheck", content, ct);
+        return await ReadTrainingResponseAsync(resp, "Re-check", ct);
     }
 
     /// <summary>Export now: the stopped laptop run's checkpoint becomes a brain; refusals come back as Ok = false.</summary>
@@ -91,6 +112,15 @@ public sealed partial class PortfolioApiClient
         if (!resp.IsSuccessStatusCode)
             return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Saving failed ({(int)resp.StatusCode}).");
         return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.UniteBehaviourDto, ct), null);
+    }
+
+    /// <summary>Removes a behaviour (deleted when never trained, else retired): null, or the server's reason it was refused.</summary>
+    public async Task<string?> RemoveBehaviourAsync(string id, CancellationToken ct = default)
+    {
+        using var resp = await _http.DeleteAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}", ct);
+        return resp.IsSuccessStatusCode
+            ? null
+            : await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Removing failed ({(int)resp.StatusCode}).";
     }
 
     /// <summary>Generates (or tunes with <paramref name="feedback"/> and optional Step 5 rollout diagnostics) an AI reward plug-in.</summary>

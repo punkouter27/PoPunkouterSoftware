@@ -101,6 +101,10 @@ else if (_detail is { } d)
                         <p class="global-note">@_liveCloudMessage</p>
                     }
                 }
+                @if (running.Note is { Length: > 0 } runningNote)
+                {
+                    <p class="training-rounds" role="status"><strong>@runningNote</strong></p>
+                }
                 <p class="global-note">
                     Follow all runs in the training monitor below; finished ones are listed on <a href="@UniteStepper.Href(UniteStepper.StatusPath, Model, BehaviourId)">Step 4 · Training status</a>. Start, Preview and Export come back once this run stops or finishes.
                 </p>
@@ -150,6 +154,10 @@ else if (_detail is { } d)
                         else if (d.CloudMode == "unconfigured" && _request.Target == TrainingTargets.Cloud)
                         {
                             <span class="global-note">Google Cloud is not configured on this host.</span>
+                        }
+                        else if (d.CloudProblem is { } cloudProblem && _request.Target == TrainingTargets.Cloud)
+                        {
+                            <span class="global-note" role="status">@cloudProblem</span>
                         }
                     </div>
                     @if (_request.Target == TrainingTargets.Cloud)
@@ -224,9 +232,10 @@ else if (_detail is { } d)
                     @if (_request.Target == TrainingTargets.Laptop && !_request.Quick)
                     {
                         <div class="tp-quick">
-                            <RadzenCheckBox TValue="bool" Name="tp-pipeline" @bind-Value="_request.Pipeline" AriaLabel="Train until portable" />
+                            <RadzenCheckBox TValue="bool" Name="tp-pipeline" @bind-Value="_request.Pipeline" AriaLabel="Train until it passes" />
                             <RadzenLabel Component="tp-pipeline">
-                                <strong>Train until portable</strong> (auto-chunked with GPU cooldown, best snapshots &amp; early stop at 10/10)
+                                <strong>Train until it passes</strong> (trains in rounds and checks all 10 test conditions after each one; stops
+                                as soon as the brain passes, or after 3 rounds in a row without improvement, and keeps the best round)
                             </RadzenLabel>
                         </div>
                     }
@@ -470,7 +479,7 @@ else if (_detail is { } d)
 
     /// <summary>The behaviour's model, for the stepper links (?model=); the R1 for a record from before models were stored.</summary>
     private string? Model => _detail?.Behaviour.Creature is { Length: > 0 } c ? c : _detail is null ? null : GlobalBrainStore.DefaultCreature;
-    private BehaviourTrainRequest _request = new();
+    private BehaviourTrainRequest _request = new() { Pipeline = true };
     private GlobalSpeedDto? _speed;
 
     private int ScheduleIterations => TrainingSchedule.PlannedIterations(OnGpu, _request.Quick);
@@ -581,7 +590,9 @@ else if (_detail is { } d)
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             _detail = await Api.GetBehaviourAsync(BehaviourId, cts.Token);
-            if (_detail is { LaptopAvailable: true } d && d.Sessions.FirstOrDefault() is { Target: TrainingTargets.Laptop })
+            // The laptop when the last run was there, or when Google Cloud would refuse this model (uncommitted files).
+            if (_detail is { LaptopAvailable: true } d
+                && (d.Sessions.FirstOrDefault() is { Target: TrainingTargets.Laptop } || d.CloudProblem is not null))
                 _request.Target = TrainingTargets.Laptop;
             else if (_detail is { LaptopAvailable: false })
                 _request.Target = TrainingTargets.Cloud;

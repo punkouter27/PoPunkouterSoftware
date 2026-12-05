@@ -67,6 +67,16 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
             return new Result(false, log.AppendLine("Not Complete: the brain is in the store, but the run report (R45) failed.").ToString(), null);
 
         var report = reportOut.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.EndsWith(".html", StringComparison.OrdinalIgnoreCase));
+
+        // Refresh the brains snapshot (App_Data/global/brains.json) now, not at the next crawl: Step 2 reads each
+        // behaviour's "Brain:" badge from it, and said "none in the store yet" for a brain just published (2026-12-05).
+        // Best effort: the brain is published either way.
+        var (refreshed, refreshOut) = await RunPythonAsync(Path.Combine(root, "scripts", "global"),
+            ["-X", "utf8", "build_global_data.py", "--only", "brains"], ct);
+        log.AppendLine(refreshed
+            ? "Brain list refreshed: Step 2 shows the new brain."
+            : $"note: the brain list could not be refreshed ({refreshOut.Trim().Split('\n').LastOrDefault()?.Trim()}); it updates at the next crawl, or run: python scripts/global/build_global_data.py --only brains");
+
         log.AppendLine("docs/unite/brains.json changed: commit it from the PC (git sync) so the site and other apps see the brain.");
         return new Result(true, log.ToString(), report is null ? null : Path.GetFileName(report));
     }

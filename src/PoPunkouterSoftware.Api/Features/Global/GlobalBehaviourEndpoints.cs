@@ -138,6 +138,44 @@ internal static class GlobalBehaviourEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
+        // Remove (Step 2 Edit drawer; owner, 2026-12-05): a behaviour that was never trained is deleted, one with runs or
+        // versions is retired (hidden, history and published brains kept). See UniteBehaviourCatalog.Removal.
+        behaviours.MapDelete("/{id}", async (string id, UniteBehaviourStore store, GcpTrainingService cloud,
+                BehaviourLaptopTrainer laptop, TimeProvider clock, CancellationToken ct) =>
+            {
+                var (found, current, etag) = await store.GetAsync(id, ct);
+                if (found == UniteBehaviourWrite.Missing)
+                    return Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound);
+                if (current is null)
+                    return Unavailable();
+
+                var stored = await store.ListSessionsAsync(id, ct);
+                var candidates = await store.ListCandidatesAsync(id, ct);
+                var versions = await store.ListVersionsAsync(id, ct);
+                if (stored is null || candidates is null || versions is null)
+                    return Unavailable();
+
+                var sessions = await RefreshAsync(stored, store, cloud, laptop, clock, ct);
+                var (delete, problem) = UniteBehaviourCatalog.Removal(current,
+                    hasHistory: sessions.Count + candidates.Count + versions.Count > 0,
+                    training: sessions.Any(s => s.State == SessionStates.Running));
+                if (problem is not null)
+                    return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+
+                var write = delete
+                    ? await store.DeleteAsync(id, etag, ct)
+                    : await store.ReplaceAsync(current with { Retired = true, UpdatedAt = clock.GetUtcNow() }, etag, ct);
+                return write switch
+                {
+                    UniteBehaviourWrite.Ok => Results.NoContent(),
+                    UniteBehaviourWrite.Conflict => Results.Problem($"{current.Title} changed while you were removing it. Reload and try again.", statusCode: StatusCodes.Status409Conflict),
+                    UniteBehaviourWrite.Missing => Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound),
+                    _ => Unavailable(),
+                };
+            })
+            .WithName("RemoveGlobalBehaviour")
+            .RequireSameOrigin();
+
         // ── AI skill generation (Step 2 / Step 3): turn a plain-English behaviour into a validated reward plug-in ──
         behaviours.MapPost("/{id}/generate-skill", async (string id, GenerateSkillRequest request, GlobalDataStore data,
                 UniteBehaviourStore store, BehaviourSkillGenerator generator, GcpTrainingService cloud,
@@ -190,7 +228,8 @@ internal static class GlobalBehaviourEndpoints
 
         behaviours.MapGet("/{id}", async (string id, GlobalDataStore data, UniteBehaviourStore store,
                 GcpTrainingService cloud, BehaviourLaptopTrainer laptop, BehaviourPublisher publisher,
-                BehaviourSkillGenerator generator, TimeProvider clock, IWebHostEnvironment env, CancellationToken ct) =>
+                BehaviourSkillGenerator generator, LocalTrainingService local, TimeProvider clock, IWebHostEnvironment env,
+                CancellationToken ct) =>
             {
                 var (found, record, _) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -223,6 +262,9 @@ internal static class GlobalBehaviourEndpoints
                     LaptopAvailable = laptop.IsAvailable,
                     LaptopGpu = laptop.UsesGpu(record.Skill, dynamicSkills),
                     CloudMode = cloud.Mode,
+                    CloudProblem = local.RepoRoot is { } repoRoot
+                        ? UncommittedCreatureProblem(repoRoot, record.Creature.Length > 0 ? record.Creature : UniteBehaviourCatalog.R1)
+                        : null,
                     StartProblem = BehaviourTrainingPlan.StartProblem(record, sessions, new BehaviourTrainRequest(), BodyType(record.Creature, data, env), dynamicSkills),
                     ContinueRunId = resume?.RunId,
                     ExportRunId = laptop.IsAvailable ? BehaviourTrainingPlan.ExportSource(sessions)?.RunId : null,
@@ -613,7 +655,11 @@ internal static class GlobalBehaviourEndpoints
                     CurrentUniteVersion = data.LoadUnite().Contract.Label,
                     CanComplete = publisher.IsAvailable,
                     CanExport = exporter.IsAvailable,
-                    Targets = [.. exporter.Targets.Select(t => new BrainExportTargetDto { Repo = t.Repo, Folder = t.Folder, HasAcceptScript = !string.IsNullOrEmpty(t.AcceptScript) })],
+                    Targets = [.. exporter.Targets.Select(t => new BrainExportTargetDto
+                    {
+                        Repo = t.Repo, Folder = t.Folder, HasAcceptScript = !string.IsNullOrEmpty(t.AcceptScript),
+                        EngineTestCreatures = string.IsNullOrEmpty(t.AcceptScript) ? [] : t.AcceptCreatures?.ToList(),
+                    })],
                 };
                 var records = await store.ListAsync(ct);
                 if (records is null)
@@ -682,6 +728,32 @@ internal static class GlobalBehaviourEndpoints
             .RequireAuthorization()
             .RequireSameOrigin();
 
+        // The last acceptance check of a brain for one app (Step 6): accept_app.py's verdict, and its filmed rollout. PC only;
+        // the brain and repo are looked up in the store index and the target list, never used as paths.
+        app.MapGet("/api/global/brains/{name}/acceptance", (string name, string? repo, BrainRepoExporter exporter) =>
+                exporter.ReadAcceptance(name, repo ?? "") is { } verdict ? Results.Ok(verdict) : Results.NotFound())
+            .WithTags("Global")
+            .WithName("GetGlobalBrainAcceptance")
+            .RequireAuthorization();
+
+        // Re-check every brain (Step 5): grade the stored brains again when the pass rules changed (recheck_brains.py, PC only).
+        app.MapGet("/api/global/recheck", (BrainRechecker rechecker) => Results.Ok(rechecker.Read()))
+            .WithTags("Global")
+            .WithName("GetGlobalBrainRecheck")
+            .RequireAuthorization();
+
+        app.MapPost("/api/global/recheck", (BrainRechecker rechecker) => Results.Ok(rechecker.Start()))
+            .WithTags("Global")
+            .WithName("StartGlobalBrainRecheck")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
+        app.MapGet("/api/global/brains/{name}/acceptance/clip", (string name, string? repo, BrainRepoExporter exporter) =>
+                exporter.AcceptanceClip(name, repo ?? "") is { } clip ? Results.File(clip, "image/gif") : Results.NotFound())
+            .WithTags("Global")
+            .WithName("GetGlobalBrainAcceptanceClip")
+            .RequireAuthorization();
+
         return app;
     }
 
@@ -712,7 +784,9 @@ internal static class GlobalBehaviourEndpoints
             var probe = session.Target == TrainingTargets.Cloud
                 ? await cloud.ProbeRunAsync(session.RunId, ct)
                 : laptop.Probe(session);
-            if (probe is null || (probe.State == session.State && probe.HasCheckpoint == session.HasCheckpoint))
+            // A changed note counts too: "Train until it passes" reports each round in it while the state stays Running.
+            if (probe is null || (probe.State == session.State && probe.HasCheckpoint == session.HasCheckpoint
+                    && (probe.Note is null || probe.Note == session.Note)))
             {
                 result.Add(session);
                 continue;
@@ -742,7 +816,11 @@ internal static class GlobalBehaviourEndpoints
         List<BehaviourCandidateDto> candidates, UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
         TimeProvider clock, IWebHostEnvironment env, CancellationToken ct)
     {
-        var pending = sessions.Where(s => s.State == SessionStates.Finished && candidates.All(c => c.RunId != s.RunId)).ToList();
+        // New finished runs, plus the laptop runs already ingested: their files are on this disk, so a brain evaluated again
+        // (unite_eval.py --stamp-card, a changed pass rule) shows its verdict now, not the one stored when it finished
+        // (2026-12-05: a worm brain that never moved stayed "10/10" and Step 3 kept offering it as the best to start from).
+        var pending = sessions.Where(s => s.State == SessionStates.Finished
+            && (candidates.All(c => c.RunId != s.RunId) || (s.Target == TrainingTargets.Laptop && laptop.IsAvailable))).ToList();
         if (pending.Count == 0)
             return candidates;
 
@@ -768,8 +846,21 @@ internal static class GlobalBehaviourEndpoints
             if (candidate is null)
                 continue;
 
+            var known = result.FindIndex(c => c.RunId == session.RunId);
+            if (known >= 0)
+            {
+                // Same brain, same verdict: nothing to write. A different brain in the folder is not this candidate.
+                if (result[known].PolicySha256 != candidate.PolicySha256 || CandidateEvaluator.SameVerdict(result[known], candidate))
+                    continue;
+                candidate.ProducedAt = result[known].ProducedAt;
+                result[known] = candidate;
+            }
+            else
+            {
+                result.Add(candidate);
+            }
+
             await store.SaveCandidateAsync(record.Id, candidate, ct);
-            result.Add(candidate);
         }
 
         return [.. result.OrderByDescending(c => c.ProducedAt)];

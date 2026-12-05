@@ -656,7 +656,7 @@ class WarpEnvPool:
         actd, prevd = act.double(), prev.double()
         terms = {
             "alive": w["alive"] * (1.0 - term_f),
-            "track_lin_vel_xy": w["track_lin_vel_xy"] * torch.exp(-lin_err2 / 0.25),
+            "track_lin_vel_xy": w["track_lin_vel_xy"] * torch.exp(-lin_err2 / E.track_sigma_sq(self.skill)),
             "track_ang_vel_z": w["track_ang_vel_z"] * torch.exp(-ang_err2 / 0.25),
             "upright": w["upright"] * self.upright_scale * (-gz).clamp(0.0, 1.0),
             "ang_vel_xy": w["ang_vel_xy"] * (wx * wx + wy * wy),

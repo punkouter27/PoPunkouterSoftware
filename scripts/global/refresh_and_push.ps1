@@ -4,6 +4,7 @@
   pushes it so the live site shows it.
 
 .DESCRIPTION
+  0. uv run --script docs/unite/tools/recheck_brains.py run   (brains graded under older pass rules, at most 45 min)
   1. python scripts/global/build_global_data.py   (crawl of every repo, about 2 minutes)
   2. commits ONLY src/PoPunkouterSoftware.Api/App_Data/global when it changed
   3. git fetch, rebase onto origin/master, push   (the push deploys; about 5 minutes)
@@ -41,6 +42,17 @@ if (-not (Test-Path $python)) { $python = 'python' }
 
 Log "Refresh started (push: $(-not $NoPush), crawl: $(-not $NoCrawl))"
 if (-not $NoCrawl) {
+    # Re-check every brain graded under older pass rules (docs/unite/tools/recheck_brains.py, owner 2026-12-05) before
+    # the crawl reads their verdicts. Nothing to do on most mornings; capped so a rule change cannot hold up the refresh.
+    # It writes only git-ignored run folders. Best effort: a failure here never stops the crawl.
+    if (Get-Command uv -ErrorAction SilentlyContinue) {
+        Push-Location $repo
+        & uv run --script docs/unite/tools/recheck_brains.py run --max-minutes 45 --status scripts/global/.local/recheck/status.json 2>&1 |
+            ForEach-Object { Add-Content -LiteralPath $log -Value "  $_" }
+        Pop-Location
+        Log "Brain re-check finished (exit $LASTEXITCODE)."
+    }
+
     & $python (Join-Path $PSScriptRoot 'build_global_data.py') 2>&1 | ForEach-Object { Add-Content -LiteralPath $log -Value "  $_" }
     if ($LASTEXITCODE -ne 0) { Log "Crawl failed with exit code $LASTEXITCODE - nothing committed."; exit 1 }
     Log 'Crawl finished.'

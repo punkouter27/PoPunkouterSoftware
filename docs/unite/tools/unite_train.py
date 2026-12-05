@@ -547,7 +547,7 @@ class RealEarthEnv:
 
         terms = {
             "alive": float(rw["alive"]) * (0.0 if terminated else 1.0),
-            "track_lin_vel_xy": float(rw["track_lin_vel_xy"]) * math.exp(-lin_err2 / 0.25),
+            "track_lin_vel_xy": float(rw["track_lin_vel_xy"]) * math.exp(-lin_err2 / E.track_sigma_sq(self.skill)),
             "track_ang_vel_z": float(rw["track_ang_vel_z"]) * math.exp(-ang_err2 / 0.25),
             "upright": float(rw["upright"]) * self.upright_scale * float(np.clip(-gz, 0.0, 1.0)),
             "ang_vel_xy": float(rw["ang_vel_xy"]) * (wx * wx + wy * wy),
@@ -1318,7 +1318,8 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
             "ort_vs_torch_max_abs_diff": max_diff,
         },
         "logs": {"file": "train_log.csv"},
-        "eval": {"episodes": eval_eps, "corners": eval_res},
+        "eval": {"episodes": eval_eps, "corners": eval_res,
+                 "rules_sha256": E.rules_sha256(args.skill if args.skill in E.SKILL_TASKS else "walk")},
         "benchmark": {"steps_per_s": round(total_env_steps / wall_total, 1)},
     }
     if posture != P.STANDING:  # R50: the posture, its definition hash, the skill's command meaning, limits, pass rule

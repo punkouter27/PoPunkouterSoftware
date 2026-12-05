@@ -18,6 +18,55 @@
     }
     else if (_job is null)
     {
+        <div class="behaviour-field">
+            <RadzenLabel Component="mi-mode" Text="How to add it" />
+            <RadzenDropDown TValue="string" Name="mi-mode" Data="@Modes" TextProperty="Text" ValueProperty="Value"
+                            @bind-Value="_mode" Disabled="@_busy" class="global-select" aria-label="How to add the model" />
+        </div>
+    }
+    @if (_status is { Available: true } && _job is null && _mode == ModePrimitive)
+    {
+        <p class="app-note">
+            UNITE builds a <strong>simple creature from code</strong>: MuJoCo capsules joined by motors. It has no rig and no skinned mesh;
+            its shapes are what you see in training, in the 3D player and in every app.
+        </p>
+        <form class="behaviour-form" @onsubmit="StartPrimitiveAsync" @onsubmit:preventDefault novalidate>
+            <div class="behaviour-row">
+                <div class="behaviour-field">
+                    <RadzenLabel Component="mp-kind" Text="Creature" />
+                    <RadzenDropDown TValue="string" Name="mp-kind" Data="@PrimitiveKinds" TextProperty="Text" ValueProperty="Value"
+                                    @bind-Value="_primitiveKind" class="global-select" aria-label="Kind of simple creature" />
+                </div>
+                <div class="behaviour-field">
+                    <RadzenLabel Component="mp-segments" Text="Segments" />
+                    <RadzenNumeric TValue="int" Name="mp-segments" @bind-Value="_segments" Min="@ModelPrimitives.MinSegments" Max="@ModelPrimitives.MaxSegments"
+                                   Step="1" class="global-num" AriaLabel="Number of segments" />
+                    <span class="global-note">@_segments segments, @ModelPrimitives.Motors(Math.Clamp(_segments, ModelPrimitives.MinSegments, ModelPrimitives.MaxSegments)) motors</span>
+                </div>
+            </div>
+            <div class="behaviour-row">
+                <div class="behaviour-field">
+                    <RadzenLabel Component="mp-id" Text="Model id" />
+                    <RadzenTextBox Name="mp-id" @bind-Value="_id" MaxLength="41" Placeholder="worm3" class="global-search" aria-label="Model id" />
+                    <span class="global-note">Lowercase; becomes docs/unite/creatures/@(string.IsNullOrEmpty(_id) ? "<id>" : _id)</span>
+                </div>
+            </div>
+            <div class="tp-quick">
+                <RadzenCheckBox TValue="bool" Name="mp-force" @bind-Value="_force" AriaLabel="Replace existing model with the same id" />
+                <RadzenLabel Component="mp-force" Text="Replace an existing imported or generated model with the same id" />
+            </div>
+            @if (_problem is not null)
+            {
+                <p class="behaviour-problem" role="alert">@_problem</p>
+            }
+            <div class="behaviour-actions">
+                <RadzenButton ButtonType="ButtonType.Submit" Text="Build the model" Icon="add" Disabled="@_busy" IsBusy="@_busy" />
+                <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())" Disabled="@_busy" />
+            </div>
+        </form>
+    }
+    else if (_status is { Available: true } && _job is null)
+    {
         <p class="app-note">
             Give UNITE a <strong>rigged</strong> mesh: a skeleton with skin weights. Rig humanoids to the <strong>UE5 Mannequin</strong>
             skeleton so they play Mannequin and MetaHuman animations in Unreal; give any other creature its own custom rig.
@@ -84,16 +133,15 @@
             </div>
         </form>
     }
-    else
+    else if (_job is { } job)
     {
-        var job = _job;
         <p class="app-note"><strong>@job.FileName</strong> → model <span class="global-mono">@job.ModelId</span></p>
         <ol class="model-import__steps" aria-label="UNITE pipeline">
             @foreach (var step in job.Steps)
             {
                 <li data-state="@step.State">
                     <span class="model-import__mark" aria-hidden="true">@Mark(step.State)</span>
-                    @ModelImportSteps.Label(step.Name)
+                    @ModelImportSteps.Label(step.Name, job.Primitive)
                     <span class="app-sr-only">: @step.State</span>
                 </li>
             }
@@ -104,7 +152,7 @@
             <section class="model-import__done" role="status">
                 <strong>@job.ModelId is ready to train.</strong>
                 <span>
-                    @(r.Convention ?? "rig") @(r.Kind ?? "model") · @r.Bodies bodies · @r.Joints joints · @r.RolesMapped of @(r.RolesTotal > 0 ? r.RolesTotal : 28) roles mapped
+                    @(job.Primitive ? "made from code:" : r.Convention ?? "rig") @(r.Kind ?? "model") · @r.Bodies bodies · @r.Joints joints · @r.RolesMapped of @(r.RolesTotal > 0 ? r.RolesTotal : 28) roles mapped
                     @if (r.HeightM is { } hm and > 0)
                     {
                         <span> · @hm.ToString("0.00") m</span>
@@ -132,7 +180,7 @@
         {
             <p class="behaviour-problem" role="alert">@(job.Error ?? "The import failed.")</p>
             <div class="behaviour-actions">
-                <RadzenButton Text="Try another file" ButtonStyle="ButtonStyle.Secondary" Click="Reset" />
+                <RadzenButton Text="@(job.Primitive ? "Try again" : "Try another file")" ButtonStyle="ButtonStyle.Secondary" Click="Reset" />
             </div>
         }
 
@@ -176,6 +224,21 @@
         new("+y", "glTF +Y"),
         new("-y", "glTF -Y"),
     ];
+
+    private const string ModeUpload = "upload";
+    private const string ModePrimitive = "primitive";
+
+    private static readonly Choice[] Modes =
+    [
+        new(ModeUpload, "Upload a rigged mesh (.glb or .fbx)"),
+        new(ModePrimitive, "Make a simple creature from code (no mesh)"),
+    ];
+
+    private static readonly Choice[] PrimitiveKinds = [new(ModelPrimitives.Worm, "Worm (capsule segments)")];
+
+    private string _mode = ModeUpload;
+    private string _primitiveKind = ModelPrimitives.Worm;
+    private int _segments = ModelPrimitives.DefaultSegments;
 
     private ModelImportStatusDto? _status;
     private ModelImportJobDto? _job;
@@ -266,6 +329,43 @@
         catch (Exception ex) when (ex is HttpRequestException or IOException or System.Text.Json.JsonException)
         {
             _problem = $"The upload failed: {FriendlyError.Describe(ex)}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>Make a simple creature from code: no file, so only the id and the size are checked here.</summary>
+    private async Task StartPrimitiveAsync()
+    {
+        _problem = null;
+        if (!BehaviourIds.IsValid(_id) || _id.Length < 2 || _id.Contains('-'))
+        {
+            _problem = "Use a short lowercase id like worm3: letters, digits or _, starting with a letter.";
+            return;
+        }
+        if (_segments is < ModelPrimitives.MinSegments or > ModelPrimitives.MaxSegments)
+        {
+            _problem = $"A worm has {ModelPrimitives.MinSegments} to {ModelPrimitives.MaxSegments} segments.";
+            return;
+        }
+        _busy = true;
+        try
+        {
+            var (job, problem) = await Api.StartModelPrimitiveAsync(
+                new ModelPrimitiveRequest { Id = _id, Kind = _primitiveKind, Segments = _segments, Force = _force }, _stop.Token);
+            if (job is null)
+            {
+                _problem = problem;
+                return;
+            }
+            _job = job;
+            _poll = PollAsync(job.Id);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            _problem = $"The model could not be made: {FriendlyError.Describe(ex)}";
         }
         finally
         {

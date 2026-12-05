@@ -117,6 +117,19 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(st["state"], "plateau")
         self.assertEqual(st["best"]["iter"], 100)
         self.assertEqual(len(st["chunks"]), 3)
+        # the run folder the site reads holds the best round's brain (8/10 at 100), not the last one (8/10 at 200)
+        ev = json.loads((self.repo / "runs" / "r1" / "eval.json").read_text())
+        self.assertEqual(sum(1 for c in ev.values() if c["pass"]), 8)
+        self.assertEqual(json.loads((self.repo / "runs" / "r1" / "chunks" / "it100" / "eval.json").read_text()), ev)
+        self.assertEqual((st["max_iters"], st["patience"], st["first_iters"], st["chunk_iters"]), (400, 2, 100, 50))
+
+    def test_budget_restores_a_better_earlier_round(self):
+        self.job["patience"] = 99
+        self.job["max_iters"] = 200
+        rc, st = self.run_with({"100": 6, "150": 4, "200": 3, "default": 0})
+        self.assertEqual((rc, st["state"], st["best"]["iter"]), (3, "budget", 100))
+        ev = json.loads((self.repo / "runs" / "r1" / "eval.json").read_text())
+        self.assertEqual(sum(1 for c in ev.values() if c["pass"]), 6, "the best round, not the last (3/10)")
 
     def test_continues_a_run_it_did_not_start(self):
         out = self.repo / "runs" / "r1"

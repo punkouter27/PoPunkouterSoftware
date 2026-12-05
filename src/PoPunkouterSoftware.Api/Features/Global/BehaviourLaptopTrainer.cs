@@ -318,17 +318,18 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         if (!File.Exists(statusPath))
             return null;
 
-        var (_, state, _) = BehaviourRunAdoption.ReadPipelineStatus(ReadShared(statusPath));
+        var statusText = ReadShared(statusPath);
+        var (_, state, _) = BehaviourRunAdoption.ReadPipelineStatus(statusText);
+        var progress = BehaviourRunAdoption.PipelineProgress(statusText);
         if (BehaviourRunAdoption.IsPipelineVerdict(state))
         {
             return File.Exists(card)
-                ? new CloudRunProbe(SessionStates.Finished, checkpoint, $"The pipeline finished ({state}): its last chunk's brain, card and 10-environment results are in the run folder.",
-                    WrittenAt(card))
+                ? new CloudRunProbe(SessionStates.Finished, checkpoint, progress ?? $"The pipeline finished ({state}).", WrittenAt(card))
                 : new CloudRunProbe(SessionStates.Failed, checkpoint, $"The pipeline ended ({state}) without a brain in the run folder.", WrittenAt(statusPath));
         }
 
         if (state == "failed")
-            return new CloudRunProbe(SessionStates.Failed, checkpoint, "The pipeline failed: see scripts/global/.local/unite_pipeline/" + session.RunId + "/train.log.",
+            return new CloudRunProbe(SessionStates.Failed, checkpoint, (progress ?? "The pipeline failed.") + " Log: scripts/global/.local/unite_pipeline/" + session.RunId + "/train.log.",
                 WrittenAt(statusPath));
 
         var activity = ActivityFiles.Select(f => Path.Combine(folder, f))
@@ -338,7 +339,8 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             .Select(WrittenAt)
             .Max();
         if (now - activity <= PipelineSilenceLimit)
-            return new CloudRunProbe(SessionStates.Running, checkpoint, "Training in chunks (unite_pipeline.py): each chunk ends with a brain and the 10-environment check.");
+            return new CloudRunProbe(SessionStates.Running, checkpoint,
+                progress ?? "Training in rounds (unite_pipeline.py): each round ends with a brain and the 10-environment check.");
 
         // The pipeline was closed between or during chunks: the last chunk's brain (if any) is the run's result.
         return File.Exists(card)

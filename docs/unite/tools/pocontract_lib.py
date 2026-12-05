@@ -57,6 +57,16 @@ CANONICAL_ROLES = ARCHETYPE_ROLES["humanoid"]
 N_ROLES = len(CANONICAL_ROLES)
 
 
+def is_primitive(cid: str) -> bool:
+    """True for a creature made from code by tools/unite_primitive.py (import.json "primitive": true): MuJoCo shapes
+    only, so it has no rig + skinned mesh and its missing skin.glb is intended (RULES.md R47)."""
+    meta = CREATURES / cid / "import" / "import.json"
+    try:
+        return bool(json.loads(meta.read_text(encoding="utf-8")).get("primitive"))
+    except (OSError, json.JSONDecodeError):
+        return False
+
+
 def archetype_for(kind: str) -> str:
     return kind if kind in ARCHETYPE_ROLES else "free"
 

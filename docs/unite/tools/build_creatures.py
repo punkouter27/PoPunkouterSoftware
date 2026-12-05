@@ -695,11 +695,16 @@ def index_text(contracts):
         "Rows whose source is `creatures/<id>/import/source.xml` were imported from a rigged skinned mesh by",
         "`tools/unite_import.py` (their `import/import.json` records the input file, the convention and every "
         "assumption;",
-        "their `skin.glb` is that mesh, re-bound to one bone per body). To import one:",
+        "their `skin.glb` is that mesh, re-bound to one bone per body), or made from code by "
+        "`tools/unite_primitive.py`",
+        "(a simple creature of MuJoCo shapes such as a worm: `\"primitive\": true` in `import/import.json`, no "
+        "`skin.glb`).",
+        "To add one:",
         "",
         "```powershell",
         "python tools/unite_import.py <file.glb|fbx> --id <id> [--mass-kg 70] [--height-m 1.7] "
         "[--convention auto|mixamo|ue5|generic]",
+        "python tools/unite_primitive.py worm --id <id> --segments 3",
         "```",
         "",
         "## Mounting a creature in any MuJoCo scene",

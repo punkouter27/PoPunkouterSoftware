@@ -1,6 +1,54 @@
+using FluentValidation;
+
 namespace PoPunkouterSoftware.Shared;
 
 // ─── Add a model (Step 1): upload a rigged skinned mesh, UNITE builds the rest (RULES.md C1) ─────────────────
+
+/// <summary>
+/// Body of <c>POST /api/global/models/primitive</c>: make a simple creature from code (owner, 2026-12-05). It has no rig
+/// and no skinned mesh; its MuJoCo shapes are its only visuals (<c>docs/unite/tools/unite_primitive.py</c>).
+/// </summary>
+public sealed class ModelPrimitiveRequest
+{
+    /// <summary>The model id it becomes (<c>docs/unite/creatures/&lt;id&gt;</c>).</summary>
+    public string Id { get; set; } = "";
+
+    /// <summary>One of <see cref="ModelPrimitives.Kinds"/>.</summary>
+    public string Kind { get; set; } = ModelPrimitives.Worm;
+
+    /// <summary>How many capsules the worm has, head included.</summary>
+    public int Segments { get; set; } = ModelPrimitives.DefaultSegments;
+
+    /// <summary>Replace an earlier imported or generated model with the same id.</summary>
+    public bool Force { get; set; }
+}
+
+/// <summary>The simple creatures the site can make from code, and their limits (the same as unite_primitive.py).</summary>
+public static class ModelPrimitives
+{
+    public const string Worm = "worm";
+    public const int MinSegments = 2;
+    public const int MaxSegments = 7;
+    public const int DefaultSegments = 3;
+
+    public static readonly string[] Kinds = [Worm];
+
+    /// <summary>Each segment behind the head has a pitch and a yaw motor.</summary>
+    public static int Motors(int segments) => 2 * (segments - 1);
+}
+
+public sealed class ModelPrimitiveRequestValidator : AbstractValidator<ModelPrimitiveRequest>
+{
+    public ModelPrimitiveRequestValidator()
+    {
+        RuleFor(x => x.Id)
+            .Must(id => BehaviourIds.IsValid(id) && id.Length is >= 2 and <= 41 && !id.Contains('-'))
+            .WithMessage("Use a short lowercase id like worm3: letters, digits or _, starting with a letter.");
+        RuleFor(x => x.Kind).Must(k => ModelPrimitives.Kinds.Contains(k)).WithMessage("The creature must be a worm.");
+        RuleFor(x => x.Segments).InclusiveBetween(ModelPrimitives.MinSegments, ModelPrimitives.MaxSegments)
+            .WithMessage($"A worm has {ModelPrimitives.MinSegments} to {ModelPrimitives.MaxSegments} segments.");
+    }
+}
 
 /// <summary><c>GET /api/global/models/import</c>: whether this host can import models, and the recent imports.</summary>
 public sealed class ModelImportStatusDto
@@ -29,6 +77,19 @@ public static class ModelImportSteps
     public const string Catalogue = "catalogue";
 
     public static readonly string[] All = [Upload, Convert, Physics, Skin, Checks, Catalogue];
+
+    /// <summary>A creature made from code has nothing to upload, convert or skin.</summary>
+    public static readonly string[] Primitive = [Physics, Checks, Catalogue];
+
+    /// <summary>The label for a step of a job; a creature made from code names its steps without a mesh.</summary>
+    public static string Label(string step, bool primitive) => primitive
+        ? step switch
+        {
+            Physics => "Build the bodies, joints and motors",
+            Checks => "UNITE checks",
+            _ => Label(step),
+        }
+        : Label(step);
 
     public static string Label(string step) => step switch
     {
@@ -59,6 +120,9 @@ public sealed class ModelImportJobDto
     public string ModelId { get; set; } = "";
     public string FileName { get; set; } = "";
     public long Bytes { get; set; }
+
+    /// <summary>True for a creature made from code (no upload, no skin): its steps are <see cref="ModelImportSteps.Primitive"/>.</summary>
+    public bool Primitive { get; set; }
     public string State { get; set; } = ModelImportStates.Running;
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? EndedAt { get; set; }

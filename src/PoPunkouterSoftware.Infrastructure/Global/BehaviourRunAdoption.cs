@@ -136,6 +136,50 @@ public static class BehaviourRunAdoption
     /// the seconds between Step 3 recording a session and writing launch.txt stay inside).</summary>
     public static readonly TimeSpan StartTolerance = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// "Train until it passes" in plain words (owner, 2026-12-05), from a pipeline run's <c>status.json</c>: which round it is
+    /// on, the best result so far, and, once it ended, why. Null when the text is not a pipeline status.
+    /// </summary>
+    public static string? PipelineProgress(string? json)
+    {
+        JsonNode? node;
+        try
+        {
+            node = string.IsNullOrWhiteSpace(json) ? null : JsonNode.Parse(json);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+
+        if (node is not JsonObject || Text(node["state"]) is not { } state)
+            return null;
+        static int? Int(JsonNode? n) => n is JsonValue v && v.TryGetValue<int>(out var i) ? i : null;
+        var chunks = (node["chunks"] as JsonArray ?? []).OfType<JsonObject>().ToList();
+        var bestIter = Int(node["best"]?["iter"]);
+        var bestAt = chunks.FindIndex(c => Int(c["iter"]) == bestIter);
+        string Score(JsonObject c) =>
+            Int(c["score"]?[0]) is { } passed ? $"{passed}/{passed + ((c["failed"] as JsonArray)?.Count ?? 0)} test conditions" : "no result";
+        var best = bestAt >= 0 ? $"{Score(chunks[bestAt])} (round {bestAt + 1})" : null;
+        var rounds = chunks.Count;
+        var patience = Int(node["patience"]);
+        var upTo = Int(node["max_iters"]) is { } max && Int(node["first_iters"]) is { } first && Int(node["chunk_iters"]) is { } step && step > 0
+            ? 1 + (int)Math.Ceiling(Math.Max(0, max - first) / (double)step)
+            : (int?)null;
+
+        return state switch
+        {
+            "portable" => $"Passed in round {rounds}: {(chunks.Count > 0 ? Score(chunks[^1]) : "all test conditions")}.",
+            "plateau" => $"Stopped after {rounds} rounds: the last {patience ?? 3} brought no improvement. The best round is the result{(best is null ? "" : $": {best}")}.",
+            "budget" => $"Stopped at the training limit after {rounds} rounds without passing. The best round is the result{(best is null ? "" : $": {best}")}.",
+            "stopped" => $"Stopped on request after {rounds} round(s){(best is null ? "" : $"; best {best}")}.",
+            "failed" => $"The trainer failed in round {rounds + 1}: see the pipeline's train.log.",
+            _ => $"Train until it passes: round {rounds + 1}{(upTo is { } n ? $" of up to {n}" : "")}"
+                 + (best is null ? ", training." : $", training. Best so far: {best}.")
+                 + $" It stops as soon as the brain passes, or after {patience ?? 3} rounds in a row without improvement.",
+        };
+    }
+
     /// <summary>Pipeline states (unite_pipeline.py) that end a run with a brain: its verdict.</summary>
     public static bool IsPipelineVerdict(string? state) => state is "portable" or "plateau" or "budget";
 

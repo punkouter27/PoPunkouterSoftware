@@ -161,6 +161,8 @@ docs/unite/cloud_runs/
 
 # Behaviour training runs on the laptop, started from /global/behaviours (brains never enter this public repo)
 docs/unite/behaviour_runs/
+# App acceptance checks of exported brains (accept_app.py: verdict + filmed clip), shown on Step 6
+docs/unite/accept_runs/
 docs/unite/runs/
 
 # Claude Code agent worktrees (local scratch, never committed)

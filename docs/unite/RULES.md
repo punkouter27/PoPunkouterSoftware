@@ -107,8 +107,10 @@ appendix for the apps that need them.
 
 - **C1.** **A model is one rigged skinned mesh.** Give UNITE a mesh with a skeleton and skin weights (Mixamo,
   UE5 Mannequin or a non-humanoid rig); `tools/unite_import.py` works out the MuJoCo bodies, joints, masses, motors
-  and roles, and writes `creatures/<id>/` with the mesh as its `skin.glb`. The one exception is the physical Unitree R1,
-  whose physics are measured and never guessed from a mesh. *Checked by R1–R5, R21, R28, R47.*
+  and roles, and writes `creatures/<id>/` with the mesh as its `skin.glb`. Two exceptions: the physical Unitree R1,
+  whose physics are measured and never guessed from a mesh, and a **simple creature made from code** (owner,
+  2026-12-05: worms and the like), which `tools/unite_primitive.py` builds from MuJoCo shapes with no mesh at all.
+  *Checked by R1–R5, R21, R28, R47.*
 - **C2.** **Every brain speaks one interface:** 131 inputs → 28 outputs, role-ordered by the contract, a plain MLP
   ONNX with a sidecar of hashes. *Checked by R6–R13.*
 - **C3.** **One physics per major version:** UNITE v3 is MuJoCo 4.1.0 on real Earth (gravity, SI units, fixed control
@@ -332,6 +334,11 @@ appendix for the apps that need them.
     weights folded onto their body); `build_skin.py` only restamps its hash, it never replaces it with capsules.
   - Unreal display meshes (R29–R34) may still retarget a Mannequin mesh for looks; `skin.glb` is the model's own
     skin, the one that travels with it.
+  - **Exception: a creature made from code** (owner, 2026-12-05). `tools/unite_primitive.py` (Step 1, "Make a simple
+    creature from code") builds a simple creature such as a worm from MuJoCo shapes only. It has no rig and no
+    `skin.glb`; its shapes are its only visuals in the trainer, the browser player and every app. Its
+    `import/import.json` says `"primitive": true`, which is what makes `build_skin.py --check` and
+    `check_creatures.py` accept the missing skin (and reject a leftover one).
 
 ### Eyes (app-level vision)
 

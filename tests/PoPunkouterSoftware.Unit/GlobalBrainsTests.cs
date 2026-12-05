@@ -194,6 +194,16 @@ public sealed class GlobalBrainsTests : IDisposable
         list.Should().NotContain(b => b.Id == "r1_old");
         list.Single(b => b.Id == "r1_stand").Tier.Should().Be(skills.Single(s => s.Id == "r1_stand").Status);
 
+        // A model the R1 backlog does not list (worm3, 2026-12-05): the crawl adds its creature + skill as backlog: false,
+        // the behaviour finds it by model + skill whatever its id, and it is never seeded as a behaviour.
+        var found = new GlobalUniteSkillDto { Id = "worm3_crawl", Creature = "worm3", Skill = "crawl", Status = "portable", StoreBrains = 1, Backlog = false };
+        var supine = new GlobalUniteSkillDto { Id = "unitree_r1_a5_supine_hold", Creature = UniteBehaviourCatalog.R1, Skill = "supine_hold", Backlog = false };
+        UniteBehaviourCatalog.Seed([found, supine], now).Should().BeEmpty("only the backlog is seeded");
+        var crawl = new UniteBehaviourRecord { Id = "worm3_my_crawl", Title = "Crawl", Creature = "worm3", Skill = "crawl", Status = BehaviourStatuses.Complete };
+        var projected = UniteBehaviourCatalog.Project([crawl], [.. skills, found]).Single();
+        projected.Tier.Should().Be("portable");
+        projected.StoreBrains.Should().Be(1);
+
         var row = UniteBehaviourStore.ToEntity(done);
         row.PartitionKey.Should().Be(done.Id);
         row.RowKey.Should().Be(UniteBehaviourStore.MetaRow);
@@ -236,6 +246,19 @@ public sealed class GlobalBrainsTests : IDisposable
             validator.Validate(request).Errors.Should().ContainSingle(e => e.PropertyName == field);
         }
 
+        // Step 1 · a simple creature made from code: the id rule of the UNITE tools (no '-') and the worm's size limits.
+        var primitive = new ModelPrimitiveRequestValidator();
+        primitive.Validate(new ModelPrimitiveRequest { Id = "worm3", Segments = 3 }).IsValid.Should().BeTrue();
+        foreach (var bad in new ModelPrimitiveRequest[]
+                 {
+                     new() { Id = "Worm 3" }, new() { Id = "w" }, new() { Id = "worm-3" }, new() { Id = "worm3", Kind = "spider" },
+                     new() { Id = "worm3", Segments = ModelPrimitives.MinSegments - 1 }, new() { Id = "worm3", Segments = ModelPrimitives.MaxSegments + 1 },
+                 })
+            primitive.Validate(bad).Errors.Should().ContainSingle();
+        ModelPrimitives.Motors(3).Should().Be(4);
+        ModelImportSteps.Label(ModelImportSteps.Physics, primitive: true).Should().NotBe(ModelImportSteps.Label(ModelImportSteps.Physics));
+        ModelImportSteps.Primitive.Should().NotContain(ModelImportSteps.Skin).And.NotContain(ModelImportSteps.Upload);
+
         var now = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
         var padded = Valid();
         padded.Title = "  Wave  ";
@@ -267,6 +290,13 @@ public sealed class GlobalBrainsTests : IDisposable
         sameRequirements.Importance = 9;
         UniteBehaviourCatalog.Edit(complete, sameRequirements, now).Record!.Importance.Should().Be(9, "importance can change any time");
         UniteBehaviourCatalog.Edit(complete with { Retired = true }, sameRequirements, now).Problem.Should().Contain("retired");
+
+        // Remove (2026-12-05): never trained = deleted (the id is free again); with history = retired; never while training.
+        UniteBehaviourCatalog.Removal(created, hasHistory: false, training: false).Should().Be((true, (string?)null));
+        UniteBehaviourCatalog.Removal(created, hasHistory: true, training: false).Should().Be((false, (string?)null), "its runs are kept");
+        UniteBehaviourCatalog.Removal(complete, hasHistory: false, training: false).Delete.Should().BeFalse("a Complete behaviour is only hidden");
+        UniteBehaviourCatalog.Removal(training, hasHistory: true, training: true).Problem.Should().Contain("Stop it");
+        UniteBehaviourCatalog.Removal(complete with { Retired = true }, hasHistory: true, training: false).Problem.Should().Contain("already removed");
     }
 
     // One record of training: a run started outside the site belongs to the behaviour with its creature and skill, read
@@ -309,6 +339,19 @@ public sealed class GlobalBrainsTests : IDisposable
         BehaviourRunAdoption.LaptopStart(null, null, null, null, null, null).Should().BeNull();
         BehaviourRunAdoption.IsPipelineVerdict("plateau").Should().BeTrue();
         BehaviourRunAdoption.IsPipelineVerdict("training").Should().BeFalse();
+        // "Train until it passes" (2026-12-05): the round, the best so far, and why it stopped, in plain words
+        const string limits = "\"max_iters\":3000,\"first_iters\":500,\"chunk_iters\":500,\"patience\":3";
+        BehaviourRunAdoption.PipelineProgress($$"""{"state":"training",{{limits}},"chunks":[]}""")
+            .Should().Be("Train until it passes: round 1 of up to 6, training. It stops as soon as the brain passes, or after 3 rounds in a row without improvement.");
+        const string twoRounds = """ "chunks":[{"iter":500,"score":[7,1.5],"failed":["a","b","c"]},{"iter":1000,"score":[6,2.0],"failed":["a","b","c","d"]}],"best":{"iter":500}""";
+        BehaviourRunAdoption.PipelineProgress($$"""{"state":"training",{{limits}},{{twoRounds}}}""")
+            .Should().Contain("round 3 of up to 6").And.Contain("Best so far: 7/10 test conditions (round 1)");
+        BehaviourRunAdoption.PipelineProgress($$"""{"state":"plateau",{{limits}},{{twoRounds}}}""")
+            .Should().Be("Stopped after 2 rounds: the last 3 brought no improvement. The best round is the result: 7/10 test conditions (round 1).");
+        BehaviourRunAdoption.PipelineProgress("""{"state":"portable","chunks":[{"iter":500,"score":[10,0.0],"failed":[]}],"best":{"iter":500}}""")
+            .Should().Be("Passed in round 1: 10/10 test conditions.");
+        BehaviourRunAdoption.PipelineProgress("not json").Should().BeNull();
+        BehaviourRunAdoption.PipelineProgress("""{"chunks":[]}""").Should().BeNull("no state: not a pipeline status");
 
         var env = BehaviourRunAdoption.ReadJobEnv("RUN_ID='r1_walk_backstep_cloud'\nCOMMAND='mkdir -p ../cloud_runs/r1_walk_backstep_cloud && " +
             ".venv/bin/python -u unite_train.py --creature unitree_r1_a5 --skill walk --cpu --out ../cloud_runs/r1_walk_backstep_cloud/walk > x.log'\n" +

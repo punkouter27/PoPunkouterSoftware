@@ -171,37 +171,8 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
                     job.AddLog($"note: skin.glb optimization skipped (unite_asset_opt.py exited {optCode}).");
             }
 
-            // 2. Targeted UNITE checks for the newly imported model (R4, R47), so it is held to the same bar without re-checking the whole fleet.
-            job.Begin(ModelImportSteps.Checks);
-            var checkArgs = new List<string> { "run", "--no-project", "--python", "3.12" };
-            foreach (var p in ToolPackages)
-                checkArgs.AddRange(["--with", p]);
-            if ((await RunProcessAsync(job, Uv, [.. checkArgs, "python", "check_creatures.py", job.ModelId], ToolsDir!)).Code != 0
-                || (await RunProcessAsync(job, Uv, [.. checkArgs, "python", "build_skin.py", "--check", job.ModelId], ToolsDir!)).Code != 0)
-            {
-                job.Fail("The new model did not pass the UNITE checks. See the log.");
-                return;
-            }
-            job.Finish(ModelImportSteps.Checks, ok: true);
-
-            // 3. Best-effort turntable preview (unite_gallery.py) + refresh the catalogue (unite.json) so Step 1 lists it with a picture.
-            job.Begin(ModelImportSteps.Catalogue);
-            var gallery = Path.Combine(local.RepoRoot!, "scripts", "global", "unite_gallery.py");
-            if (File.Exists(gallery))
-            {
-                var (galCode, _) = await RunProcessAsync(job, Uv, [.. checkArgs, "python", gallery, "--creature", job.ModelId], local.RepoRoot!);
-                if (galCode != 0)
-                    job.AddLog($"note: preview turntable skipped (unite_gallery.py exited {galCode}); the model itself is ready.");
-            }
-            var crawl = Path.Combine(local.RepoRoot!, "scripts", "global", "build_global_data.py");
-            if ((await RunProcessAsync(job, "python", ["-X", "utf8", crawl, "--only", "unite"], local.RepoRoot!)).Code != 0)
-            {
-                job.Fail("The model was built but the model list could not be refreshed. Run: python scripts/global/build_global_data.py --only unite");
-                return;
-            }
-            job.Finish(ModelImportSteps.Catalogue, ok: true);
-            job.Done(clock.GetUtcNow());
-            logger.LogInformation("Model {Id} imported from {File}", job.ModelId, job.FileName);
+            if (await CheckAndListAsync(job))
+                logger.LogInformation("Model {Id} imported from {File}", job.ModelId, job.FileName);
         }
         catch (Exception ex)
         {
@@ -212,6 +183,104 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
         {
             job.EndedAt ??= clock.GetUtcNow();
             TryDeleteTempUploadDir(path);
+            _one.Release();
+        }
+    }
+
+    /// <summary>
+    /// The end of every job, uploaded or made from code: the UNITE checks for the new model, then its turntable picture
+    /// and the catalogue, so Step 1 lists it. False (and the job failed) when a check or the catalogue did not pass.
+    /// </summary>
+    private async Task<bool> CheckAndListAsync(Job job)
+    {
+        // Targeted UNITE checks for the new model (R4, R47), so it is held to the same bar without re-checking the whole fleet.
+        job.Begin(ModelImportSteps.Checks);
+        var checkArgs = new List<string> { "run", "--no-project", "--python", "3.12" };
+        foreach (var p in ToolPackages)
+            checkArgs.AddRange(["--with", p]);
+        if ((await RunProcessAsync(job, Uv, [.. checkArgs, "python", "check_creatures.py", job.ModelId], ToolsDir!)).Code != 0
+            || (await RunProcessAsync(job, Uv, [.. checkArgs, "python", "build_skin.py", "--check", job.ModelId], ToolsDir!)).Code != 0)
+        {
+            job.Fail("The new model did not pass the UNITE checks. See the log.");
+            return false;
+        }
+        job.Finish(ModelImportSteps.Checks, ok: true);
+
+        // Best-effort turntable preview (unite_gallery.py) + refresh the catalogue (unite.json) so Step 1 lists it with a picture.
+        job.Begin(ModelImportSteps.Catalogue);
+        var gallery = Path.Combine(local.RepoRoot!, "scripts", "global", "unite_gallery.py");
+        if (File.Exists(gallery))
+        {
+            var (galCode, _) = await RunProcessAsync(job, Uv, [.. checkArgs, "python", gallery, "--creature", job.ModelId], local.RepoRoot!);
+            if (galCode != 0)
+                job.AddLog($"note: preview turntable skipped (unite_gallery.py exited {galCode}); the model itself is ready.");
+        }
+        var crawl = Path.Combine(local.RepoRoot!, "scripts", "global", "build_global_data.py");
+        if ((await RunProcessAsync(job, "python", ["-X", "utf8", crawl, "--only", "unite"], local.RepoRoot!)).Code != 0)
+        {
+            job.Fail("The model was built but the model list could not be refreshed. Run: python scripts/global/build_global_data.py --only unite");
+            return false;
+        }
+        job.Finish(ModelImportSteps.Catalogue, ok: true);
+        job.Done(clock.GetUtcNow());
+        return true;
+    }
+
+    /// <summary>
+    /// Makes a simple creature from code (owner, 2026-12-05): <c>unite_primitive.py</c> writes its MuJoCo shapes, joints
+    /// and motors, with no rig and no skin, then the same checks and catalogue step as an upload. The page polls <see cref="Get"/>.
+    /// </summary>
+    public async Task<(ModelImportJobDto? Job, string? Problem)> StartPrimitiveAsync(ModelPrimitiveRequest request, CancellationToken ct = default)
+    {
+        if (Unavailable is { } why)
+            return (null, why);
+        if (!File.Exists(Path.Combine(ToolsDir!, "unite_primitive.py")))
+            return (null, "The UNITE creature generator (docs/unite/tools/unite_primitive.py) is not in this copy of the repo yet: pull the latest master.");
+        if (ValidateId(request.Id, request.Force) is { } bad)
+            return (null, bad);
+        if (!await _one.WaitAsync(0, ct))
+            return (null, "Another model is being added. Wait for it to finish.");
+
+        var label = $"{request.Segments}-segment {request.Kind} (made from code)";
+        var job = new Job(Guid.NewGuid().ToString("N")[..12], request.Id, label, 0, clock.GetUtcNow(), ModelImportSteps.Primitive, primitive: true);
+        _jobs[job.Id] = job;
+        // the build outlives the request on purpose: the page polls the job
+        _ = Task.Run(() => RunPrimitiveAsync(job, request), CancellationToken.None);
+        return (job.Snapshot(), null);
+    }
+
+    private async Task RunPrimitiveAsync(Job job, ModelPrimitiveRequest request)
+    {
+        try
+        {
+            var args = new List<string> { "run", "--no-project", "--python", "3.12" };
+            foreach (var p in ToolPackages)
+                args.AddRange(["--with", p]);
+            args.AddRange(["python", "unite_primitive.py", request.Kind, "--id", job.ModelId, "--segments",
+                request.Segments.ToString(System.Globalization.CultureInfo.InvariantCulture), "--json"]);
+            if (request.Force)
+                args.Add("--force");
+            job.Begin(ModelImportSteps.Physics);
+            var (code, lastJson) = await RunProcessAsync(job, Uv, args, ToolsDir!, onStep: s => job.Begin(s));
+            if (lastJson is { } json)
+                job.Result = TryParse(json);
+            if (code != 0 || job.Result is not { Ok: true })
+            {
+                job.Fail(job.Result?.Error ?? $"The generator stopped (exit {code}). See the log.");
+                return;
+            }
+            job.Finish(ModelImportSteps.Physics, ok: true);
+            if (await CheckAndListAsync(job))
+                logger.LogInformation("Model {Id} made from code ({Segments}-segment {Kind})", job.ModelId, request.Segments, request.Kind);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Making model {Id} from code failed", job.ModelId);
+            job.Fail($"The model could not be made: {ex.Message}");
+        }
+        finally
+        {
+            job.EndedAt ??= clock.GetUtcNow();
             _one.Release();
         }
     }
@@ -310,10 +379,13 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
 
     public void Dispose() => _one.Dispose();
 
-    private sealed class Job(string id, string modelId, string fileName, long bytes, DateTimeOffset started)
+    private sealed class Job(string id, string modelId, string fileName, long bytes, DateTimeOffset started,
+        string[]? steps = null, bool primitive = false)
     {
+        /// <summary>This job's own steps: every one for an upload, fewer for a creature made from code.</summary>
+        private readonly string[] _order = steps ?? ModelImportSteps.All;
         private readonly Lock _lock = new();
-        private readonly Dictionary<string, string> _steps = ModelImportSteps.All.ToDictionary(s => s, _ => ModelImportStates.Pending);
+        private readonly Dictionary<string, string> _steps = (steps ?? ModelImportSteps.All).ToDictionary(s => s, _ => ModelImportStates.Pending);
         private readonly Queue<string> _log = new();
         private string _state = ModelImportStates.Running;
         private string? _error;
@@ -329,7 +401,10 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
         {
             lock (_lock)
             {
-                foreach (var s in ModelImportSteps.All.TakeWhile(s => s != step))
+                // a step the tool reports that this job does not show (an upload's "skin" on a creature made from code)
+                if (!_steps.ContainsKey(step))
+                    return;
+                foreach (var s in _order.TakeWhile(s => s != step))
                     if (_steps[s] is ModelImportStates.Pending or ModelImportStates.Running)
                         _steps[s] = ModelImportStates.Done;
                 _steps[step] = ModelImportStates.Running;
@@ -346,7 +421,7 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
         {
             lock (_lock)
             {
-                foreach (var s in ModelImportSteps.All.Where(s => _steps[s] == ModelImportStates.Running))
+                foreach (var s in _order.Where(s => _steps[s] == ModelImportStates.Running))
                     _steps[s] = ModelImportStates.Failed;
                 _state = ModelImportStates.Failed;
                 _error = error;
@@ -382,10 +457,11 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
                     ModelId = ModelId,
                     FileName = FileName,
                     Bytes = bytes,
+                    Primitive = primitive,
                     State = _state,
                     StartedAt = started,
                     EndedAt = EndedAt,
-                    Steps = ModelImportSteps.All.Select(s => new ModelImportStepDto { Name = s, State = _steps[s] }).ToList(),
+                    Steps = _order.Select(s => new ModelImportStepDto { Name = s, State = _steps[s] }).ToList(),
                     Log = [.. _log],
                     Result = Result,
                     Error = _error,

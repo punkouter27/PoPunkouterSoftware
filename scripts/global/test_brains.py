@@ -95,9 +95,21 @@ class CrawlerTests(Workspace):
         self.assertIn("No trainer yet", bb.next_action("none", None, []))
         self.assertIn("Retrain at release tier", skills["r1_stand"]["next_action"])
 
+    def test_a_skill_outside_the_backlog_still_gets_its_status(self):
+        # worm3 crawl, 2026-12-05: published and portable, but not in the R1 backlog, so Step 2 said "none".
+        side = self.run_sidecar("worm", "9" * 64, "crawl", "release", passing=10, portable=True)
+        side.write_text(side.read_text(encoding="utf-8").replace("unitree_r1_a5", "worm3"), encoding="utf-8")
+        skills = {s["id"]: s for s in self.build()["skills"]}
+        self.assertEqual(skills["worm3_crawl"]["status"], "portable")
+        self.assertFalse(skills["worm3_crawl"]["backlog"])
+        self.assertEqual(skills["worm3_crawl"]["local_runs"], 1)
+        self.assertTrue(skills["r1_stand"]["backlog"])
+        self.assertEqual(list(skills)[-1], "worm3_crawl", "the backlog comes first")
+        self.assertNotIn("unitree_r1_a5_stand", skills, "a pair the backlog covers is not listed twice")
+
     def test_skills_are_ordered_by_importance_and_jobs_are_checked(self):
         skills = self.build()["skills"]
-        self.assertEqual([s["id"] for s in skills], ["r1_stand", "r1_walk", "r1_footwork", "r1_head"])
+        self.assertEqual([s["id"] for s in skills if s["backlog"]], ["r1_stand", "r1_walk", "r1_footwork", "r1_head"])
         self.assertEqual(skills[0]["jobs"], [{"id": "stand_job", "catalog": "local"},
                                              {"id": "ghost_job", "catalog": "missing"}])
         self.assertEqual(skills[2]["jobs"], [{"id": "cloud_job", "catalog": "cloud"}])

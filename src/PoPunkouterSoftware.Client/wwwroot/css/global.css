@@ -176,8 +176,11 @@
     background: var(--po-surface);
 }
 
+/* Ticked: filled, so Radzen's white tick shows. The white box above also applied to a ticked box, and a white tick
+   on white read as unticked (Step 6: "Auto-adopt" looked off while it was on). */
 .global-page .rz-chkbox-box.rz-state-active {
     border-color: var(--po-accent);
+    background: var(--po-accent);
 }
 
 @media (max-width: 640px) {
@@ -913,3 +916,20 @@ button.corner.is-on,
     .global-datagrid td.is-secondary, .global-datagrid th.is-secondary { display: none; }
     .global-datagrid .is-desktop-only { display: none; }
 }
+
+/* Step 6: the acceptance check of an exported brain (accept_app.py): verdict, checks and the filmed rollout */
+.global-page .accept-panel { margin-top: 0.75rem; padding: 0.75rem 1rem; border: 1px solid var(--po-border); border-left: 4px solid var(--po-success); border-radius: 10px; background: var(--po-surface); }
+.global-page .accept-panel[data-tone="bad"] { border-left-color: var(--po-danger); }
+.global-page .accept-head { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.6rem; }
+.global-page .accept-body { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+.global-page .accept-clip { width: 320px; max-width: 100%; border-radius: 8px; border: 1px solid var(--po-border); }
+.global-page .accept-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; flex: 1 1 320px; font-size: 0.9rem; }
+.global-page .accept-checks li { color: var(--po-text-muted); }
+.global-page .accept-checks li b { color: var(--po-success); margin-right: 0.35rem; }
+.global-page .accept-checks li[data-ok="false"] b { color: var(--po-danger); }
+
+/* Step 4: Re-check every brain (recheck_brains.py) */
+.global-page .recheck-panel { margin-top: 1.5rem; padding: 0.9rem 1.1rem; border: 1px solid var(--po-border); border-radius: 10px; background: var(--po-surface); display: grid; gap: 0.5rem; }
+.global-page .recheck-panel p { margin: 0; }
+.global-page .recheck-changes { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; color: var(--po-text-muted); }
+.global-page .training-rounds { margin: 0.25rem 0; }

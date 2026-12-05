@@ -269,6 +269,15 @@ public sealed class BrainExportTests
         seed.Creature.Should().Be("unitree_r1_a5");
         seed.Checkpoint.Should().Be("../behaviour_runs/r1_walk_v3/latest.pt");
 
+        // A stored result is rewritten only when the run folder now says otherwise (a brain evaluated again, 2026-12-05).
+        var again = new BehaviourCandidateDto { MeetsContract = true, Corners = new Dictionary<string, bool> { ["push"] = true, ["nominal"] = true } };
+        CandidateEvaluator.SameVerdict(cand, again).Should().BeTrue("same tier, flags and environments, in any order");
+        again.Corners["push"] = false;
+        CandidateEvaluator.SameVerdict(cand, again).Should().BeFalse("an environment it no longer holds");
+        again.Corners["push"] = true;
+        again.Portable = true;
+        CandidateEvaluator.SameVerdict(cand, again).Should().BeFalse();
+
         // Dynamic laptop pipeline command works for any custom creature/skill
         var pipeCmd = BehaviourTrainingPlan.LaptopPipelineCommand(kimWalk, "kim_walk_run1", seed.Checkpoint, gpu: true);
         pipeCmd.Should().Contain("scripts/global/unite_pipeline.py run --creature kim --skill walk")
@@ -304,6 +313,48 @@ public sealed class BrainExportTests
         skillRoundTrip.KeyframeDataUrl.Should().StartWith("data:image/jpeg");
     }
 
+    private static void Acceptance_RunsForEveryApp_TheInGameTestOnlyForItsCreatures()
+    {
+        // PoBoxUnreal's in-game self-test plays two R1s: a worm brain gets only accept_app.py (owner, 2026-12-05)
+        var box = BrainExportTargets.Find("PoBoxUnreal")!;
+        BrainExportTargets.EngineTestCovers(box, "unitree_r1_a5").Should().BeTrue();
+        BrainExportTargets.EngineTestCovers(box, "worm3").Should().BeFalse();
+        BrainExportTargets.EngineTestCovers(box, "").Should().BeTrue("a brain naming no creature is an R1 one");
+        BrainExportTargets.EngineTestCovers(BrainExportTargets.Find("PoRaceUnreal")!, "unitree_r1_a5").Should().BeFalse("no in-game test");
+        BrainExportTargets.EngineTestCovers(box with { AcceptCreatures = null }, "worm3").Should().BeTrue("a manifest naming none plays any");
+        new BrainExportRequest().RunAccept.Should().BeTrue("proving it works is the default");
+
+        const string verdict = """
+            {"app":"PoBoxUnreal","mode":"runtime","brain":"worm3_crawl_v1","accepted":true,"refused":null,
+             "checks":[{"name":"lock","ok":true,"detail":"lists worm3"},{"name":"does its skill","ok":true,"detail":"69%"}],
+             "skill":"crawl","seconds":8.0,"moved_m":0.638,"progress_frac":0.694,"progress_frac_min":0.5,"clip":"clip.gif"}
+            """;
+        var at = new DateTimeOffset(2026, 12, 5, 18, 0, 0, TimeSpan.Zero);
+        var a = BrainAcceptance.Parse(verdict, "PoBoxUnreal", at)!;
+        a.Accepted.Should().BeTrue();
+        a.Checks.Select(c => c.Name).Should().Equal("lock", "does its skill");
+        (a.MovedMeters, a.ProgressFraction, a.ProgressNeeded, a.HasClip, a.EngineAccepted).Should().Be((0.638, 0.694, 0.5, true, (bool?)null));
+        BrainAcceptance.Parse(verdict, "PoBoxUnreal", at, engineAccepted: false)!.Accepted.Should().BeFalse("the in-game test failed it");
+        BrainAcceptance.Parse("""{"accepted":false,"refused":"not portable","checks":[]}""", "X", at)!.Refused.Should().Be("not portable");
+        BrainAcceptance.Parse("not json", "X", at).Should().BeNull();
+        BrainAcceptance.Parse("""{"checks":[]}""", "X", at).Should().BeNull("no verdict");
+
+        // Re-check every brain: recheck_brains.py's status, in the panel's words
+        var recheck = BrainRecheck.Parse("""
+            {"state":"done","started":"2026-12-05T18:00:00+00:00","finished":"2026-12-05T19:00:00+00:00","total":2,"done":2,
+             "counts":{"current":26,"stale":0,"removed":4},
+             "results":[{"run":"worm3_old","creature":"worm3","skill":"crawl","state":"stale",
+                         "before":{"passed":10,"total":10,"portable":true},"after":{"passed":0,"total":10,"portable":false},"changed":true},
+                        {"run":"r1_x","creature":"unitree_r1_a5","skill":"walk","state":"stale","before":{"passed":9,"total":10,"portable":false},
+                         "after":null,"changed":false,"error":"boom"}]}
+            """, canStart: true);
+        (recheck.State, recheck.Done, recheck.UpToDate, recheck.Removed, recheck.CanStart).Should().Be(("done", 2, 26, 4, true));
+        recheck.Results[0].Before.Should().Be("10/10 test conditions, portable");
+        (recheck.Results[0].After, recheck.Results[0].Changed).Should().Be(("0/10 test conditions", true));
+        (recheck.Results[1].After, recheck.Results[1].Error).Should().Be(((string?)null, "boom"));
+        BrainRecheck.Parse(null, canStart: false).State.Should().BeNull("never ran");
+    }
+
     [Fact]
     public void BrainExportTests_Group01()
     {
@@ -316,5 +367,6 @@ public sealed class BrainExportTests
         Step.Run(nameof(Log_SkipsFillerRowsWhereNoEpisodeEnded), Log_SkipsFillerRowsWhereNoEpisodeEnded);
         Step.Run(nameof(Accuracy_IsTheWorstEnvironment), Accuracy_IsTheWorstEnvironment);
         Step.Run(nameof(ManifestDiscovery_And_CrossCreatureSeeding_And_GpuPlugins_Work), ManifestDiscovery_And_CrossCreatureSeeding_And_GpuPlugins_Work);
+        Step.Run(nameof(Acceptance_RunsForEveryApp_TheInGameTestOnlyForItsCreatures), Acceptance_RunsForEveryApp_TheInGameTestOnlyForItsCreatures);
     }
 }

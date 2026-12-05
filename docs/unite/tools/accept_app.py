@@ -1,0 +1,295 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "mujoco==4.1.0",
+#   "onnx==1.23.2",
+#   "numpy==2.5.5",
+#   "onnxruntime==1.32.0",
+#   "pillow==13.0.0",
+# ]
+# ///
+"""App acceptance check for any UNITE brain, run outside the app's engine: does the app's own copy of the contract
+load this brain, and does the brain then do its skill? (owner, 2026-12-05: "prove it works inside the game")
+
+    python accept_app.py --repo ../PoBoxUnreal --brain-dir ../PoBoxUnreal/data/models/worm3_crawl_v1 \
+        --runtime-dir ../PoBoxUnreal/Source/PoBoxUnreal/Unite --out accept_runs/PoBoxUnreal/worm3_crawl_v1
+
+An app's in-engine self-test (PoBoxUnreal's Scripts/accept_brain.ps1) only knows the creatures that app plays. This
+check works for every creature, from what the export put in the app repo:
+
+  1. lock     the app's contracts.lock.json lists the brain's creature, with the sidecar's three hashes (R14), and
+              the brain is portable (R41): the same test the app's loader runs before it will load the brain.
+  2. runtime  every generated runtime for the creature in --runtime-dir (<creature>.gen.*) is what emit_contract.py
+              renders today: the app builds the brain's observation from exactly these numbers.
+  3. drive    the brain runs in the contract physics on nominal Earth for --seconds, its observation built by the
+              generated runtime (the Python rendering of the same contract), and compared with the trainer's own
+              observation every control step. Locomotion skills get the middle of the skill's command range and must
+              cover the eval's progress_frac_min share of the commanded distance; no skill may fall.
+
+Writes into --out: clip.gif (the rollout, filmed) and verdict.json. Prints the log lines, then ONE JSON line
+(the same shape as accept_brain.ps1's): {"app", "mode": "runtime", "accepted", "refused", "checks": [...], ...}.
+Exit code: 0 accepted, 1 refused / failed, 2 bad input.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import math
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import adopt_creature as AC  # noqa: E402
+import emit_contract as EC  # noqa: E402
+
+OBS_TOLERANCE = 1e-4  # float32 rounding between the two builders; a wrong slot or scale is far larger
+
+
+def _check(name: str, ok: bool, detail: str) -> dict:
+    print(f"  [{'OK' if ok else 'FAIL'}] {name}: {detail}")
+    return {"name": name, "ok": bool(ok), "detail": detail}
+
+
+def check_lock(repo: Path, sidecar: dict) -> dict:
+    """The app's loader test (R14, R41): its lock lists the creature with the brain's hashes, and the brain is
+    portable."""
+    creature = sidecar.get("creature", "")
+    lock_path = repo / AC.LOCK
+    if not lock_path.is_file():
+        return _check("lock", False, f"{AC.LOCK} is missing in {repo.name}: the app cannot load any UNITE brain")
+    lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    entry = next((c for c in lock.get("creatures", []) if c.get("id") == creature), None)
+    if entry is None:
+        return _check("lock", False, f"{repo.name}/{AC.LOCK} does not list '{creature}' (adopt the model first)")
+    hashes = entry.get("hashes", {})
+    wrong = [k for k in ("interface_sha256", "morphology_sha256", "physics_sha256") if hashes.get(k) != sidecar.get(k)]
+    if wrong:
+        return _check("lock", False, f"the brain was trained on another '{creature}': {', '.join(wrong)} differ")
+    if sidecar.get("portable") is not True:
+        return _check("lock", False, "the brain is not portable (R41), so an app other than its trainer refuses it")
+    return _check("lock", True, f"{repo.name} lists '{creature}' with this brain's three hashes; the brain is portable")
+
+
+def check_runtime(runtime_dir: Path | None, creature: str) -> tuple[dict, Path | None]:
+    """Every generated runtime for the creature is current; returns (check, the .py runtime to drive with or None)."""
+    if runtime_dir is None or not runtime_dir.is_dir():
+        return _check("runtime", False, f"no runtime folder ({runtime_dir}): adopt the model into the app"), None
+    contract = EC.load_contract(creature)
+    found, stale = [], []
+    for lang, render in AC.RENDER.items():
+        path = runtime_dir / AC._runtime_name(creature, lang)
+        if path.is_file():
+            found.append(path.name)
+            if path.read_text(encoding="utf-8") != render(contract):
+                stale.append(path.name)
+    if not found:
+        missing = f"no {creature}.gen.* in {runtime_dir.name}: adopt the model into the app"
+        return _check("runtime", False, missing), None
+    if stale:
+        return _check("runtime", False, f"{', '.join(stale)} differ from the contract: re-run adopt_creature.py"), None
+    py = runtime_dir / AC._runtime_name(creature, "py")
+    verb = 'matches' if len(found) == 1 else 'match'
+    return _check("runtime", True, f"{', '.join(found)} {verb} the contract"), py if py.is_file() else None
+
+
+def _load_runtime(creature: str, py: Path | None, tmp: Path):
+    """The generated Python runtime: the app's own when it has one, else the same contract rendered fresh."""
+    if py is None:
+        py = tmp / AC._runtime_name(creature, "py")
+        py.write_text(EC.render_py(EC.load_contract(creature)), encoding="utf-8")
+    spec = importlib.util.spec_from_file_location(f"unite_runtime_{creature}", py)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def drive(brain_dir: Path, sidecar: dict, card: dict, runtime, seconds: float, out: Path,
+          width: int = 480, height: int = 300, fps: float = 12.5) -> tuple[list[dict], dict]:
+    """Roll the brain out with the runtime's observation; (checks, numbers)."""
+    import mujoco
+    import onnxruntime as ort
+    import render_brain as RB
+    import unite_eval as E
+    import unite_posture as P
+    import unite_train as U
+
+    creature = sidecar["creature"]
+    skill = str((card.get("skill") or {}).get("name") or sidecar.get("skill") or "stand")
+    task = E.skill_task(skill)
+    posture = P.posture_of(skill)
+    mid = [0.5 * (task[k][0] + task[k][1]) for k in ("vx", "vy", "wz")]
+    cmd = np.array(mid if task.get("kind") == "locomotion" and posture == P.STANDING else [0.0, 0.0, 0.0])
+
+    env = U.RealEarthEnv(creature, skill, seed=0)
+
+    def fixed_cmd(latch: bool = False):
+        env.cmd = cmd.copy()
+        env.cmd_timer = 1 << 30
+
+    env._sample_cmd = fixed_cmd
+    obs = RB._deterministic_reset(env)  # also yaw 0: the creature starts facing +x
+
+    sess = ort.InferenceSession(str(brain_dir / "policy.onnx"), providers=["CPUExecutionProvider"])
+    in_name = sess.get_inputs()[0].name
+    jm = env.jm
+    names = {ri: jn for ri, jn in jm["jnt"].items()}
+
+    RB.show_bare_bodies(env.m)
+    renderer = mujoco.Renderer(env.m, height, width)
+    cam = RB._camera(mujoco, RB._auto_distance(creature), posture=posture)
+    every = max(1, int(round(1.0 / (fps * env.control_dt))))
+    frames = []
+
+    steps = int(round(seconds / env.control_dt))
+    worst_obs = 0.0
+    worst_ctrl = 0.0
+    fell_at = None
+    along_sum = cmd_sum = 0.0
+    speed = float(np.hypot(cmd[0], cmd[1]))
+    start = env.d.qpos[0:2].copy()
+    prev_act = None
+    for t in range(steps):
+        d = env.d
+        app_obs = np.asarray(runtime.build_obs(
+            joint_pos={jn: float(d.qpos[jm["qpos"][ri]]) for ri, jn in names.items()},
+            joint_vel={jn: float(d.qvel[jm["qvel"][ri]]) for ri, jn in names.items()},
+            pelvis_quat=d.qpos[3:7] if env.m.nq >= 7 else (1.0, 0.0, 0.0, 0.0),
+            pelvis_angvel=d.qvel[3:6] if env.m.nv >= 6 else (0.0, 0.0, 0.0),
+            prev_action=prev_act, command=env.cmd, gait_phase=env.gait_phase), dtype=np.float32)
+        worst_obs = max(worst_obs, float(np.max(np.abs(app_obs - obs))))
+        act = sess.run(None, {in_name: app_obs.reshape(1, -1)})[0].reshape(-1).astype(np.float32)
+        targets = runtime.map_action(act.tolist())
+        obs, _r, term, _trunc, _info = env.step(act)
+        for ri, ai in jm["act"].items():  # the app's joint targets are the ones the trainer's servos got
+            jn = names.get(ri)
+            if jn in targets:
+                worst_ctrl = max(worst_ctrl, abs(float(env.d.ctrl[ai]) - targets[jn]))
+        prev_act = act
+        if term and fell_at is None:
+            fell_at = round((t + 1) * env.control_dt, 2)
+        if speed > 0.0 and env.m.nq >= 7:
+            w, x, y, z = (float(v) for v in env.d.qpos[3:7])
+            yaw = math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+            vxw, vyw = float(env.d.qvel[0]), float(env.d.qvel[1])
+            vx, vy = math.cos(yaw) * vxw + math.sin(yaw) * vyw, -math.sin(yaw) * vxw + math.cos(yaw) * vyw
+            along_sum += (vx * cmd[0] + vy * cmd[1]) / speed
+            cmd_sum += speed
+        if t % every == 0:
+            renderer.update_scene(env.d, cam)
+            frames.append(renderer.render().copy())
+    renderer.close()
+    RB._save_gif(frames, out / "clip.gif", int(round(1.0 / (every * env.control_dt))))
+
+    moved = float(np.linalg.norm(env.d.qpos[0:2] - start))
+    progress = round(along_sum / cmd_sum, 3) if cmd_sum > 0.0 else None
+    need = task.get("progress_frac_min") if speed > 0.0 else None
+    checks = [
+        _check("observation", worst_obs <= OBS_TOLERANCE,
+               f"the app's runtime builds the observation the brain trained on (largest difference {worst_obs:.1e})"),
+        _check("actions", worst_ctrl <= OBS_TOLERANCE,
+               f"the app's runtime turns the brain's outputs into the trainer's joint targets ({worst_ctrl:.1e})"),
+        _check("stays up", fell_at is None,
+               "no fall in " + f"{seconds:g} s" if fell_at is None else f"fell after {fell_at} s"),
+    ]
+    if need is not None:
+        checks.append(_check("does its skill", progress is not None and progress >= need,
+                             f"covered {progress:.0%} of the commanded distance (needs {need:.0%}), {moved:.2f} m"
+                             if progress is not None else "no progress measured"))
+    numbers = {"skill": skill, "command": [round(float(v), 3) for v in cmd], "seconds": seconds,
+               "moved_m": round(moved, 3), "progress_frac": progress, "progress_frac_min": need, "fell_at_s": fell_at,
+               "obs_max_diff": worst_obs, "ctrl_max_diff": worst_ctrl}
+    return checks, numbers
+
+
+def accept(repo: Path, brain_dir: Path, runtime_dir: Path | None, out: Path, seconds: float) -> dict:
+    sidecar = json.loads((brain_dir / "policy.json").read_text(encoding="utf-8"))
+    card_path = brain_dir / str(sidecar.get("training_card") or "policy.training.json")
+    card = json.loads(card_path.read_text(encoding="utf-8")) if card_path.is_file() else {}
+    creature = str(sidecar.get("creature", ""))
+    out.mkdir(parents=True, exist_ok=True)
+    print(f"Acceptance check of {brain_dir.name} ({creature}) for {repo.name}, outside the app's engine:")
+
+    checks = [check_lock(repo, sidecar)]
+    runtime_check, py = check_runtime(runtime_dir, creature)
+    checks.append(runtime_check)
+    numbers: dict = {}
+    refused = next((c["detail"] for c in checks if not c["ok"]), None)
+    if refused is None:  # the app would load it: now does it do its job
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = _load_runtime(creature, py, Path(tmp))
+            more, numbers = drive(brain_dir, sidecar, card, runtime, seconds, out)
+        checks += more
+    accepted = refused is None and all(c["ok"] for c in checks)
+    verdict = {"app": repo.name, "mode": "runtime", "brain": brain_dir.name, "creature": creature,
+               "accepted": accepted, "refused": refused, "checks": checks, **numbers,
+               "clip": "clip.gif" if (out / "clip.gif").is_file() else None}
+    (out / "verdict.json").write_text(json.dumps(verdict, indent=2) + "\n", encoding="utf-8")
+    return verdict
+
+
+def selftest() -> int:
+    """A zero-action brain for the first creature with no hardware: lock + runtime pass, a lock without it refuses."""
+    import pocontract_lib as L
+    import unite_eval as E
+
+    creature = next(p.name for p in sorted(L.CREATURES.iterdir())
+                    if (p / "contract.json").is_file() and p.name.startswith("worm"))
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        repo, brain = root / "App", root / "App" / "data" / "models" / "zero"
+        brain.mkdir(parents=True)
+        E._zero_policy(creature, brain / "policy.onnx")
+        c = EC.load_contract(creature)
+        sidecar = {"creature": creature, "portable": True, **{k: c["hashes"][k] for k in
+                   ("interface_sha256", "morphology_sha256", "physics_sha256")}}
+        (brain / "policy.json").write_text(json.dumps(sidecar), encoding="utf-8")
+        (brain / "policy.training.json").write_text(json.dumps({"skill": {"name": "stand"}}), encoding="utf-8")
+
+        v = accept(repo, brain, repo / "unite", root / "out", 1.0)  # no lock yet: refused before driving
+        assert not v["accepted"] and "contracts.lock.json is missing" in v["refused"], v
+        assert AC.adopt(repo, [creature], ["py", "cpp"], repo / "unite", check=False) == 0
+        v = accept(repo, brain, repo / "unite", root / "out", 1.0)
+        assert [ch["name"] for ch in v["checks"]][:4] == ["lock", "runtime", "observation", "actions"], v
+        assert all(ch["ok"] for ch in v["checks"][:4]), v
+        assert (root / "out" / "clip.gif").is_file() and (root / "out" / "verdict.json").is_file()
+        (repo / "unite" / AC._runtime_name(creature, "cpp")).write_text("// edited\n", encoding="utf-8")
+        v = accept(repo, brain, repo / "unite", root / "out", 1.0)
+        assert not v["accepted"] and "differ from the contract" in v["refused"], v
+        sidecar["portable"] = False
+        (brain / "policy.json").write_text(json.dumps(sidecar), encoding="utf-8")
+        v = accept(repo, brain, repo / "unite", root / "out", 1.0)
+        assert not v["accepted"] and "not portable" in v["refused"], v
+    print("accept_app selftest: OK")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--repo", type=Path, help="the app repo (holds contracts.lock.json)")
+    ap.add_argument("--brain-dir", type=Path, help="the exported brain folder (policy.onnx, policy.json, card)")
+    ap.add_argument("--runtime-dir", type=Path, help="where the app's generated runtimes are (<creature>.gen.*)")
+    ap.add_argument("--out", type=Path, help="where clip.gif and verdict.json go")
+    ap.add_argument("--seconds", type=float, default=8.0)
+    ap.add_argument("--selftest", action="store_true")
+    a = ap.parse_args()
+    if a.selftest:
+        return selftest()
+    if not (a.repo and a.brain_dir and a.out):
+        ap.error("--repo, --brain-dir and --out are required")
+    if not (a.brain_dir / "policy.json").is_file() or not (a.brain_dir / "policy.onnx").is_file():
+        print(json.dumps({"app": a.repo.name, "mode": "runtime", "accepted": False,
+                          "refused": f"no policy.onnx + policy.json in {a.brain_dir}"}))
+        return 2
+    v = accept(a.repo.resolve(), a.brain_dir.resolve(), a.runtime_dir.resolve() if a.runtime_dir else None,
+               a.out.resolve(), a.seconds)
+    print(json.dumps(v, separators=(",", ":")))
+    return 0 if v["accepted"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

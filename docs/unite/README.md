@@ -110,18 +110,17 @@ role → that creature's joint (and, on hardware, role → `motor_slot`). Roles 
 does not have are zero-filled and flagged in a `role_mask`, and a `morphology_onehot`
 tells the policy which body it is driving.
 
-That yields one interface, 131 observations and 28 actions wide, for every creature:
+That yields one interface per archetype (since v3: `humanoid` 131 observations / 28 actions, `quadruped` 67 / 12,
+`arachnid` 115 / 24, `worm` 67 / 12), the same for every creature of that archetype. The creatures in the library today:
 
-| Creature | Mapped roles | Masked | Same policy? |
+| Creature | Archetype | Mapped roles | Masked |
 |---|---|---|---|
-| `unitree_r1_a5` (26 motors, **hardware**) | 26 | `toe_l`, `toe_r` | yes |
-| `streetball_humanoid` (29 DoF) | 26 | `head_pitch`, `head_yaw` | yes |
-| `matthew` / `grandma` / `g1` (29 DoF) | 24 | `toe_l`, `toe_r`, `head_pitch`, `head_yaw` | yes |
-| `go2` (12 DoF, quadruped) | 12 | 16 | yes |
-| `kim` (29 DoF, imported Mixamo rig) | 28 | none | yes |
-| `zombie` (27 DoF, imported AccuRig/CC rig) | 26 | `toe_l`, `toe_r` | yes |
+| `unitree_r1_a5` (26 motors, **hardware**) | humanoid | 26 of 28 | `toe_l`, `toe_r` |
+| `worm3` (3 segments, 4 motors, made from code) | worm | 4 of 12 | segments 3 to 6 |
 
-All of them live in [`creatures/`](./creatures/INDEX.md) as drop-in prefabs.
+Both live in [`creatures/`](./creatures/INDEX.md) as drop-in prefabs. The earlier prefabs (`streetball_humanoid`,
+`matthew`, `grandma`, `g1`, `go2`, `kim`, `zombie`) are no longer in the library; a humanoid with 29 DoF maps 24 to 28
+roles the same way, and a model is added again on Step 1 of the site.
 
 The legs are the important part: R1, Matt, the basketball humanoid and the Olympic
 athletes all share `hip pitch/roll/yaw, knee, ankle pitch/roll` in that axis order.
@@ -174,27 +173,25 @@ would cost an order of magnitude in throughput and buy nothing.
 
 ## 5. The creature library
 
-[`creatures/`](./creatures/INDEX.md) holds eight actual prefabs: six built from the MJCFs already in
-your repos and two imported from rigged meshes — not sketches. Each is `creature.xml` + `scene.xml` + `role_map.json` +
-`contract.json` (+ `meshes/`, and `hardware.json` for the R1).
+[`creatures/`](./creatures/INDEX.md) holds the actual prefabs, not sketches (the generated
+[`creatures/INDEX.md`](./creatures/INDEX.md) is the list of record). Each is `creature.xml` + `scene.xml` +
+`role_map.json` + `contract.json` (+ `meshes/`, `skin.glb` for a model with a skinned mesh, and `hardware.json` for
+the R1). Two today:
 
 | id | kind | joints | roles | hardware | source |
 |---|---|---|---|---|---|
 | `unitree_r1_a5` | humanoid | 26 | 26/28 | **yes** | PoRobotTrain twin |
-| `streetball_humanoid` | humanoid | 29 | 26/28 | no | PoBasketballUnreal |
-| `matthew` | humanoid | 29 | 24/28 | no | PoRaceUnreal (Matt) |
-| `grandma` | humanoid | 29 | 24/28 | no | PoRaceUnreal |
-| `g1` | humanoid | 29 | 24/28 | no | PoRaceUnreal |
-| `go2` | quadruped | 12 | 12/28 | no | PoRaceUnreal |
-| `kim` | humanoid | 29 | 28/28 | no | imported: PoSlapUnreal `Kim_mixamo.fbx` (Mixamo) |
-| `zombie` | humanoid | 27 | 26/28 | no | imported: PoOlympic `test_ZOMBIE_RiggedAccurig.fbx` (generic) |
+| `worm3` | worm | 4 | 4/12 | no | made from code: `tools/unite_primitive.py worm --segments 3` (no skinned mesh) |
+
+A model is added on Step 1 of the site: upload a rigged mesh (`tools/unite_import.py`) or make a simple creature
+from code (`tools/unite_primitive.py`; a worm of 2 to 7 segments so far).
 
 Mounting one in any scene:
 
 ```xml
 <mujoco model="my game">
   <compiler angle="radian" autolimits="true"/>          <!-- required -->
-  <include file="../../PoPunkouterSoftware/docs/unite/creatures/go2/creature.xml"/>
+  <include file="../../PoPunkouterSoftware/docs/unite/creatures/worm3/creature.xml"/>
   <worldbody>
     <geom name="floor" type="plane" size="0 0 0.05"/>    <!-- required -->
   </worldbody>
@@ -338,7 +335,7 @@ URLab or a MuJoCo version today.
 | [`RULES.md`](RULES.md) | **the universal RL training prompt — paste this at the start of a session inside one RL repo** |
 | [`pocontract.schema.json`](./pocontract.schema.json) | JSON Schema for `contract.json` v1 |
 | [`contract-adapter-example.json`](./contract-adapter-example.json) | one canonical role order, five creatures mapped onto it |
-| [`creatures/INDEX.md`](./creatures/INDEX.md) | the eight drop-in creatures (two imported from rigged meshes): mount snippet, roles, sources |
+| [`creatures/INDEX.md`](./creatures/INDEX.md) | the drop-in creatures (generated list): mount snippet, roles, sources |
 | **docs/** | why and how, no code |
 | [`docs/VISION.md`](./docs/VISION.md) | the goal, the two kinds of compatibility, and what this folder is not |
 | [`docs/EYES.md`](./docs/EYES.md) | eyes v1 (R48): the standard ray-cast vision for the app-level policy; numbers in [`eyes.json`](./eyes.json), reference [`tools/unite_eyes.py`](./tools/unite_eyes.py), answers in `eyes_golden/` |
@@ -357,6 +354,7 @@ URLab or a MuJoCo version today.
 | **tools/** | generators and verifiers |
 | [`tools/pocontract_lib.py`](./tools/pocontract_lib.py) | canonical roles, auto-mapper, contract builder (shared) |
 | [`tools/unite.py`](./tools/unite.py) | **one CLI** over the checks: `creatures`, `build`, `cross-app`, `training`, `validate`, `verify-policy`; exit 0 OK, 1 STALE/FAIL, 2 drift or contract gap only |
+| [`tools/unite_primitive.py`](./tools/unite_primitive.py) | **make a simple creature from code** (MuJoCo shapes only, no skinned mesh): a worm of 2 to 7 segments; `--json` for the site, `--selftest` |
 | [`tools/unite_import.py`](./tools/unite_import.py) + [`tools/unite_rig_io.py`](./tools/unite_rig_io.py) | **import a rigged skinned mesh** (GLB, or FBX via Blender) as a complete creature: Mixamo, UE5 Mannequin or generic geometry; `--json` for the site, `--selftest` |
 | [`tools/build_creatures.py`](./tools/build_creatures.py) | builds `creatures/*` from the repos' MJCFs (pinning each source as `generated.source_sha256`) plus `_CODEMATT/creatures.html`; `--check` is read-only (STALE, or DRIFT when a source is missing/changed), `--page-only` writes just the page |
 | [`tools/check_creatures.py`](./tools/check_creatures.py) | proves portability: foreign include, split fidelity, contract invariants |

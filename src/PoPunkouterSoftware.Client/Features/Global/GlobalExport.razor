@@ -87,21 +87,18 @@
                                     var selectedTarget = data.Targets.FirstOrDefault(t => t.Repo == Target(key));
                                     var safeId = $"exp-{Math.Abs(key.GetHashCode())}";
                                     <RadzenDropDown TValue="string" Name="@($"{safeId}-repo")" Data="@data.Targets" TextProperty="Repo" ValueProperty="Repo" Value="@Target(key)"
-                                                    Change="@(v => _targets[key] = v as string ?? "")" Placeholder="Target repo…"
+                                                    Change="@(v => ChooseTargetAsync(key, brain, v as string ?? ""))" Placeholder="Target repo…"
                                                     class="global-select results-target" aria-label="@($"Target repo for {brain}")" />
                                     <div class="tp-quick">
                                         <RadzenCheckBox TValue="bool" Name="@($"{safeId}-adopt")" Value="@AdoptCreature(key)"
                                                         Change="@(v => _adoptCreatures[key] = v)" AriaLabel="Auto-adopt model contract" />
                                         <RadzenLabel Component="@($"{safeId}-adopt")" Text="Auto-adopt model contract if missing" />
                                     </div>
-                                    @if (selectedTarget is { HasAcceptScript: true })
-                                    {
-                                        <div class="tp-quick">
-                                            <RadzenCheckBox TValue="bool" Name="@($"{safeId}-accept")" Value="@RunAccept(key)"
-                                                            Change="@(v => _runAccepts[key] = v)" AriaLabel="Run app acceptance check" />
-                                            <RadzenLabel Component="@($"{safeId}-accept")" Text="Run app acceptance test" />
-                                        </div>
-                                    }
+                                    <div class="tp-quick" title="@AcceptHint(selectedTarget, r.Creature)">
+                                        <RadzenCheckBox TValue="bool" Name="@($"{safeId}-accept")" Value="@RunAccept(key)"
+                                                        Change="@(v => _runAccepts[key] = v)" AriaLabel="Run app acceptance check" />
+                                        <RadzenLabel Component="@($"{safeId}-accept")" Text="Prove it works in the app" />
+                                    </div>
                                     @if (Target(key).EndsWith("Unreal", StringComparison.Ordinal))
                                     {
                                         <div class="tp-quick">
@@ -128,6 +125,39 @@
                                 <span class="global-note">@r.BrainName is not in the shared brain store index yet (commit docs/unite/brains.json from the PC).</span>
                             }
                         </div>
+
+                        @if (r.BrainName is { } shown && _acceptance.TryGetValue(key, out var a) && a is not null && a.Repo == Target(key))
+                        {
+                            <section class="accept-panel" data-tone="@(a.Accepted ? "good" : "bad")" aria-label="@($"Acceptance check of {shown} in {a.Repo}")">
+                                <div class="accept-head">
+                                    <SeverityBadge Tone="@(a.Accepted ? StatusTone.Good : StatusTone.Bad)"
+                                                   Text="@(a.Accepted ? $"Works in {a.Repo}" : $"Not accepted by {a.Repo}")" />
+                                    <span class="global-note">checked @GlobalFormat.Ago(a.CheckedAt)@(a.ProgressFraction is { } p && a.MovedMeters is { } m ? $" · moved {m:0.00} m in {a.Seconds:0} s, {p:P0} of what it was asked" : "")</span>
+                                </div>
+                                <div class="accept-body">
+                                    @if (a.HasClip)
+                                    {
+                                        <img class="accept-clip" src="@PortfolioApiClient.BrainAcceptanceClipUrl(shown, a.Repo, a.CheckedAt)"
+                                             alt="@($"{shown} driven by {a.Repo}'s contract files")" loading="lazy" />
+                                    }
+                                    <ul class="accept-checks" aria-label="Acceptance checks">
+                                        @foreach (var check in a.Checks)
+                                        {
+                                            <li data-ok="@(check.Ok ? "true" : "false")"><b>@(check.Ok ? "✓" : "✗") @CheckTitle(check.Name)</b> @check.Detail</li>
+                                        }
+                                        <li data-ok="@(a.EngineAccepted == false ? "false" : "true")">
+                                            <b>@(a.EngineAccepted switch { true => "✓", false => "✗", _ => "–" }) In-game self-test</b>
+                                            @(a.EngineAccepted switch
+                                            {
+                                                true => $"{a.Repo} loaded and ran it in the game.",
+                                                false => $"{a.Repo}'s own test refused or failed it: see the export log.",
+                                                _ => $"{a.Repo}'s own test plays other creatures; the checks above use its contract files instead.",
+                                            })
+                                        </li>
+                                    </ul>
+                                </div>
+                            </section>
+                        }
 
                         @if (_outputs.TryGetValue(key, out var output))
                         {
@@ -166,9 +196,48 @@
     private readonly Dictionary<string, bool> _ue5Presets = [];
     private readonly Dictionary<string, string> _targets = [];
     private readonly Dictionary<string, string> _outputs = [];
+    private readonly Dictionary<string, BrainAcceptanceDto?> _acceptance = [];
 
     private bool AdoptCreature(string key) => _adoptCreatures.GetValueOrDefault(key, true);
-    private bool RunAccept(string key) => _runAccepts.GetValueOrDefault(key, false);
+    private bool RunAccept(string key) => _runAccepts.GetValueOrDefault(key, true);
+
+    private static string AcceptHint(BrainExportTargetDto? target, string creature) =>
+        target?.EngineTestCreatures is { Count: > 0 } plays && !plays.Contains(creature)
+            ? $"Drives the brain with {target.Repo}'s own contract files and films it ({target.Repo}'s in-game test plays {string.Join(", ", plays)} only)."
+            : "Drives the brain with the app's own contract files and films it, then runs the app's in-game test where it has one.";
+
+    private static string CheckTitle(string name) => name switch
+    {
+        "lock" => "The app accepts it",
+        "runtime" => "Its contract files are current",
+        "observation" => "It sees what it trained on",
+        "actions" => "Its moves reach the joints",
+        "stays up" => "It stays up",
+        "does its skill" => "It does its job",
+        _ => name,
+    };
+
+    /// <summary>Picks the target repo and shows that repo's last acceptance check of the brain, if one ran.</summary>
+    private async Task ChooseTargetAsync(string key, string brain, string repo)
+    {
+        _targets[key] = repo;
+        await LoadAcceptanceAsync(key, brain, repo);
+    }
+
+    private async Task LoadAcceptanceAsync(string key, string brain, string repo)
+    {
+        if (repo.Length == 0)
+            return;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            _acceptance[key] = await Api.GetBrainAcceptanceAsync(brain, repo, cts.Token);
+        }
+        catch (Exception)
+        {
+            _acceptance[key] = null; // the panel is extra: the export itself still works
+        }
+    }
     private bool IncludeUe5Presets(string key) => _ue5Presets.GetValueOrDefault(key, true);
 
     /// <summary>The Complete versions (only those can be in the shared brain store) of the picked model / behaviour.</summary>
@@ -213,12 +282,13 @@
         _outputs[key] = $"Fetching {brain} into {repo}…";
         try
         {
-            var hasAccept = _data?.Targets.FirstOrDefault(t => t.Repo == repo)?.HasAcceptScript == true;
             var isUnreal = repo.EndsWith("Unreal", StringComparison.Ordinal);
             _outputs[key] = (await Api.ExportBrainToRepoAsync(brain, repo,
                 adoptCreature: AdoptCreature(key),
-                runAccept: RunAccept(key) && hasAccept,
+                runAccept: RunAccept(key),
                 includeUe5Presets: isUnreal && IncludeUe5Presets(key))).Output;
+            if (RunAccept(key))
+                await LoadAcceptanceAsync(key, brain, repo);
         }
         catch (Exception ex)
         {

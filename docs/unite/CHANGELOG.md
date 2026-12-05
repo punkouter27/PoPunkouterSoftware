@@ -9,6 +9,17 @@ Every UNITE contract release (`MAJOR.MINOR`, [RULES.md R46](RULES.md)). Brains, 
 Safe hardware postures and measured values for the R1 ([RULES.md R49–R51](RULES.md), numbers in
 [`postures.json`](postures.json)).
 
+- **Creatures made from code (2026-12-05, no contract change):** `tools/unite_primitive.py` builds a simple creature
+  from MuJoCo shapes only, starting with a worm of 2 to 7 capsule segments on the `worm` socket (67 / 12). No rig, no
+  `skin.glb`: its shapes are its only visuals (RULES.md C1, R47). Step 1 of the site offers it as "Make a simple
+  creature from code"; `worm3` (3 segments, 4 motors) is the first one.
+- **Crawl must cover ground (2026-12-05, envelope unchanged):** a crawl brain that never moved passed all 10 corners
+  and was stamped portable (worm3: x = -0.008 m after 10 s), because the speed-tracking reward's tolerance (0.5 m/s) and
+  the eval's 0.25 m/s error limit are a walking humanoid's and a crawl is commanded 0.08 to 0.15 m/s. The crawl skill
+  (`unite_eval.SKILL_TASKS`) now sets `track_sigma_mps: 0.06` (both trainers) and `progress_frac_min: 0.5`: each eval
+  corner reports `progress_frac` (distance covered along the command / distance commanded) and a crawl corner passes
+  only at 0.5 or more; `check_training.py card` applies the same rule. Every other skill is unchanged.
+
 - **Postures (R49):** a skill is trained and certified in a posture. `standing` is every earlier skill, unchanged
   (same env, same 10 corners, bit-identical rollouts). New: `gantry` (the pelvis welded to a mocap anchor 0.15 m above
   the standing keyframe, compliance of PoRobotTrain's stand, feet in the air; no fall rule, an episode ends if the
