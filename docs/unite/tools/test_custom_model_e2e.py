@@ -313,7 +313,7 @@ def main(argv: list[str] | None = None) -> int:
         (fake_app / "unite.app.json").write_text(
             json.dumps({
                 "repo": "FakeRlSimApp",
-                "brains_dir": "data/models",
+                "brains_dir": "unite/brains",
                 "runtime_lang": "py",
                 "out_dir": "unite",
             }, indent=2) + "\n",
@@ -338,10 +338,10 @@ def main(argv: list[str] | None = None) -> int:
             ),
         ))
 
-        # Package brain bundle into the consumer app's data/models/<brain>/ folder & re-verify SHA + sidecar
+        # Package brain bundle into the consumer app's unite/brains/<brain>/ folder & re-verify SHA + sidecar
         t0 = time.perf_counter()
         print("\n=== 6c. Package brain bundle into consumer app & run live sim rollout ===", flush=True)
-        packaged_dir = fake_app / "data" / "models" / f"{CREATURE}_{SKILL}_v1"
+        packaged_dir = fake_app / "unite" / "brains" / f"{CREATURE}_{SKILL}_v1"
         packaged_dir.mkdir(parents=True, exist_ok=True)
         for fname in ("policy.onnx", "policy.json", "policy.training.json", "train_log.csv"):
             shutil.copy2(run_dir / fname, packaged_dir / fname)

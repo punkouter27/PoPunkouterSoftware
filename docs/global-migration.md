@@ -46,7 +46,7 @@ when it is added, then fixed; the server checks it is in `unite.json` or the cre
 | 3 Start training | `/global/start` | `BehaviourTrainingPanel` for `?behaviour=`: start, stop, continue (laptop or Google Cloud), Preview, Export now, Improve; below it the live training monitor (`TrainingStatus`: Google Cloud VMs and local queue runs) |
 | 4 Training status | `/global/training` | Only the finished behaviours: runs that ended with a brain that plays (2026-12-03), with their log's numbers, refreshed every 30 s, narrowed to the picked model / behaviour. Picking one opens Step 5 with `?run=` |
 | 5 View finished behaviour | `/global/results?run=` (the old viewer URL `/global/unite/live` lands here too) | The one finished run picked on Step 4 (a visit without `?run=` goes back to Step 4; locked in the stepper until then): its training (steps, time, last return, falls, mean-return curve), its 10 environments (each opens the 3D player there, on this page), Watch in 3D (the player, no model or brain picker) and Mark Complete |
-| 6 Export to repos | `/global/export` | The Complete brains with **Export to repo** (`POST /api/global/brains/{name}/export-to-repo`: `brains.py fetch` into PoBoxUnreal / PoRaceUnreal / PoSlapUnreal `data/models/` or PoRobotTrain `logs/unite/`; PC only, stored brains only, copies files only) |
+| 6 Export to repos | `/global/export` | The Complete brains with **Export to repo** (`POST /api/global/brains/{name}/export-to-repo`: `brains.py fetch` into the chosen repo's `unite/brains/<brain>/` (every UNITE consumer repo uses that one folder); PC only, stored brains only, copies files only) |
 
 ## More: fifteen pages
 

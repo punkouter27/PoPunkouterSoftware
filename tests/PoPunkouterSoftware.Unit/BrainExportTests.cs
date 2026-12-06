@@ -18,8 +18,7 @@ public sealed class BrainExportTests
     {
         BrainExportTargets.All.Select(t => t.Repo).Should().Equal(
             "PoBoxUnreal", "PoHillKingUnreal", "PoBasketballUnreal", "PoRaceUnreal", "PoSlapUnreal", "PoRobotTrain");
-        BrainExportTargets.All.Where(t => t.Repo.EndsWith("Unreal", StringComparison.Ordinal)).Should().OnlyContain(t => t.Folder == "data/models");
-        BrainExportTargets.Find("PoRobotTrain")!.Folder.Should().Be("logs/unite");
+        BrainExportTargets.All.Should().OnlyContain(t => t.Folder == "unite/brains");
 
         foreach (var bad in new[] { null, "", "poboxunreal", "PoBox", "PoPunkouterSoftware", "../PoBoxUnreal", "PoBoxUnreal/data", @"C:\PoBoxUnreal" })
             BrainExportTargets.Find(bad).Should().BeNull($"'{bad}' is not a target name");
@@ -28,9 +27,9 @@ public sealed class BrainExportTests
     private static void Targets_ResolveInsideTheirRepo_AndNothingElseResolves()
     {
         BrainExportTargets.ResolveFolder(Workspace, "PoBoxUnreal")
-            .Should().Be(Path.GetFullPath(Path.Combine(Workspace, "PoBoxUnreal", "data", "models")));
+            .Should().Be(Path.GetFullPath(Path.Combine(Workspace, "PoBoxUnreal", "unite", "brains")));
         BrainExportTargets.ResolveFolder(Workspace, "PoRobotTrain")
-            .Should().Be(Path.GetFullPath(Path.Combine(Workspace, "PoRobotTrain", "logs", "unite")));
+            .Should().Be(Path.GetFullPath(Path.Combine(Workspace, "PoRobotTrain", "unite", "brains")));
 
         BrainExportTargets.ResolveFolder(Workspace, "../Windows").Should().BeNull();
         BrainExportTargets.ResolveFolder(Workspace, "PoHillKing").Should().BeNull("only UNITE consumer repos are targets");
@@ -148,7 +147,7 @@ public sealed class BrainExportTests
             {"creature": "unitree_r1_a5", "skill": "stand", "tier": "release", "n_obs": 131, "n_action": 28, "portable": true,
              "interface_sha256": "94377ebae772ff6ce29d", "morphology_sha256": "b49bb36630232e25eebf"}
             """)!.AsObject();
-        var brain = new BrainRegistry.Brain("r1_stand_v1", "UNITE", "release", "bb", "data/models/r1_stand_v1/r1_stand_v1.onnx", sidecar);
+        var brain = new BrainRegistry.Brain("r1_stand_v1", "UNITE", "release", "bb", "unite/brains/r1_stand_v1/r1_stand_v1.onnx", sidecar);
 
         var added = BrainRegistry.Upsert(registry, brain);
         added.Outcome.Should().Be(BrainRegistry.Added);
@@ -234,12 +233,22 @@ public sealed class BrainExportTests
         try
         {
             var appDir = Directory.CreateDirectory(Path.Combine(tmp, "PoCustomSimUnreal")).FullName;
+            File.WriteAllText(Path.Combine(appDir, "PoCustomSimUnreal.uproject"), "{}");
             File.WriteAllText(Path.Combine(appDir, BrainExportTargets.ManifestFile),
-                """{"repo":"PoCustomSimUnreal","brains_dir":"data/models","runtime_lang":"cpp","out_dir":"Source/Unite","accept_script":"Scripts/accept_brain.ps1"}""");
+                """{"repo":"PoCustomSimUnreal","brains_dir":"unite/brains","runtime_lang":"cpp","out_dir":"Source/Unite","accept_script":"Scripts/accept_brain.ps1"}""");
+            // R52: only Unreal apps (with a .uproject) and PoRobotTrain receive brains, and only into unite/brains
+            const string Manifest = """{"brains_dir":"unite/brains"}""";
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(tmp, "PoSoccer")).FullName, BrainExportTargets.ManifestFile), Manifest);
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(tmp, "PoNoProjectUnreal")).FullName, BrainExportTargets.ManifestFile), Manifest);
+            var wrongDir = Directory.CreateDirectory(Path.Combine(tmp, "PoWrongDirUnreal")).FullName;
+            File.WriteAllText(Path.Combine(wrongDir, "PoWrongDirUnreal.uproject"), "{}");
+            File.WriteAllText(Path.Combine(wrongDir, BrainExportTargets.ManifestFile), """{"brains_dir":"data/models"}""");
             var discovered = BrainExportTargets.Discover(tmp);
+            discovered.Select(t => t.Repo).Should().NotContain(["PoSoccer", "PoNoProjectUnreal", "PoWrongDirUnreal"]);
+            discovered.Should().OnlyContain(t => t.Folder == BrainExportTargets.UniteBrains && BrainExportTargets.IsUniteApp(t.Repo, null));
             var custom = BrainExportTargets.Find("PoCustomSimUnreal", discovered);
             custom.Should().NotBeNull();
-            custom!.Folder.Should().Be("data/models");
+            custom!.Folder.Should().Be("unite/brains");
             custom.AcceptScript.Should().Be("Scripts/accept_brain.ps1");
             BrainExportTargets.ResolveAcceptScript(tmp, "PoCustomSimUnreal", discovered)
                 .Should().Be(Path.GetFullPath(Path.Combine(tmp, "PoCustomSimUnreal", "Scripts", "accept_brain.ps1")));

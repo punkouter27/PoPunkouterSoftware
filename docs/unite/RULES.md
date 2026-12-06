@@ -100,7 +100,7 @@ The R1 is compatible and not yet fidelity-verified (§9).
 
 ## 3a. Core rules — UNITE v3.0
 
-The eight rules you follow (owner, 2026-12-01: "simplify"). Everything in §4 (R1–R51) is how the tools check them:
+The eight rules you follow (owner, 2026-12-01: "simplify"). Everything in §4 (R1–R52) is how the tools check them:
 each core rule names the checks that enforce it, and those run automatically (the creature checks, the export guard,
 the loader, the eval, the brain store). The Unreal render rules (R29–R34) and the legacy rules (R22–R23) are an
 appendix for the apps that need them.
@@ -120,14 +120,15 @@ appendix for the apps that need them.
   *Checked by R24, R25, R35–R39, R42.*
 - **C5.** **A brain is done at release tier** (≥ 10M env steps) **when it passes all 10 test conditions.**
   *Checked by R40, R41.*
-- **C6.** **Finished brains go to the shared brain store** with a plain-language run report. *Checked by R44, R45.*
+- **C6.** **Finished brains go to the shared brain store** with a plain-language run report, and reach an app (an
+  Unreal app or PoRobotTrain only) as one package in its `unite/brains/<brain>/`. *Checked by R44, R45, R52.*
 - **C7.** **Apps load only brains that match:** same contract major, same hashes, portable; never patched to fit; no
   shared code between repos. *Checked by R13, R14, R16, R20, R26, R27.*
 - **C8.** **The real robot only through its deploy gate** (calibrated twin, staged bring-up). *Checked by R21, R43.*
 
 ---
 
-## 4. The rules — R1 to R51
+## 4. The rules — R1 to R52
 
 ### Creature
 
@@ -286,7 +287,6 @@ appendix for the apps that need them.
   `tools/run_report.py <brain>.training.json --before <previous best>.training.json`. It writes one page to the
   PoPunkouterSoftware site (Training reports, `/global/rl?view=runs`) for a non-technical reader: the UNITE verdict,
   what happened in training, before vs after on each of the 10 test conditions, and the six UNITE checks.
-
 ### Contract versions
 
 - **R46.** **Contract versions are MAJOR.MINOR; the current contract is UNITE v3.2** (2026-12-03; `CHANGELOG.md`).
@@ -400,6 +400,24 @@ appendix for the apps that need them.
     PoRobotTrain's calibration (its per-joint entries; `--include-groups` for the group values). Review it before
     rebuilding. Values are never typed in by hand without a source.
 
+### Brain packages in apps
+
+- **R52.** **A brain reaches an app as one package, in one folder, and only a UNITE app may receive it** (owner,
+  2026-12-06).
+  - **Who may receive:** only the Unreal apps (a repo whose name ends in `Unreal` and holds a `.uproject`) and
+    PoRobotTrain. Step 6 "Export to repo" lists and accepts no other repo, whatever `unite.app.json` a sibling repo
+    carries; Unity and other Po apps never get a UNITE brain.
+  - **Where:** every receiving repo keeps its UNITE brains in `unite/brains/<brain>/`, committed, and its
+    `unite.app.json` says `"brains_dir": "unite/brains"`. Its `.gitattributes` has `unite/brains/** -text` so git
+    never rewrites a byte the sidecar hashes. Generated runtimes stay where the build needs them (`out_dir`, e.g.
+    `Source/<App>/Unite`), and legacy brains stay where they are (R22).
+  - **The package:** `policy.onnx`, `policy.json` (sidecar, R10), `policy.training.json` (card, R39) and
+    `train_log.csv` (R39), byte for byte as the store holds them (R44). Step 6 may add `ue_*.json` presets for an
+    Unreal app. The trainer checkpoint (`latest.pt`) stays in the store.
+  - **How:** pick the brain and the repo in the dropdown on Step 6 (it adopts the creature into the repo's lock if
+    missing, fetches with `brains.py fetch`, lists the brain in the repo's index where it has one, and can prove it in
+    the app with `accept_app.py`). By hand: `brains.py fetch <name> --out <repo>/unite/brains`. Never copy a brain
+    out of a training run folder.
 ---
 
 ## 5. What to change in this repo

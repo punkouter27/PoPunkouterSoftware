@@ -11,7 +11,7 @@
 """App acceptance check for any UNITE brain, run outside the app's engine: does the app's own copy of the contract
 load this brain, and does the brain then do its skill? (owner, 2026-12-05: "prove it works inside the game")
 
-    python accept_app.py --repo ../PoBoxUnreal --brain-dir ../PoBoxUnreal/data/models/worm3_crawl_v1 \
+    python accept_app.py --repo ../PoBoxUnreal --brain-dir ../PoBoxUnreal/unite/brains/worm3_crawl_v1 \
         --runtime-dir ../PoBoxUnreal/Source/PoBoxUnreal/Unite --out accept_runs/PoBoxUnreal/worm3_crawl_v1
 
 An app's in-engine self-test (PoBoxUnreal's Scripts/accept_brain.ps1) only knows the creatures that app plays. This

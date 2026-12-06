@@ -9,6 +9,10 @@ Every UNITE contract release (`MAJOR.MINOR`, [RULES.md R46](RULES.md)). Brains, 
 Safe hardware postures and measured values for the R1 ([RULES.md R49–R51](RULES.md), numbers in
 [`postures.json`](postures.json)).
 
+- **One package folder, UNITE apps only (2026-12-06, no contract change; RULES.md R52):** every receiving repo keeps
+  its UNITE brains in `unite/brains/<brain>/` (`unite.app.json` `brains_dir`, `.gitattributes` `unite/brains/** -text`),
+  and Step 6 "Export to repo" offers only the Unreal apps and PoRobotTrain. PoBoxUnreal's `worm3_crawl_v1` and
+  PoRobotTrain's three R1 brains moved there (from `data/models/` and the git-ignored `logs/unite/`).
 - **Creatures made from code (2026-12-05, no contract change):** `tools/unite_primitive.py` builds a simple creature
   from MuJoCo shapes only, starting with a worm of 2 to 7 capsule segments on the `worm` socket (67 / 12). No rig, no
   `skin.glb`: its shapes are its only visuals (RULES.md C1, R47). Step 1 of the site offers it as "Make a simple

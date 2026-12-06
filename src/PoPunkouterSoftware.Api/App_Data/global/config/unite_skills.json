@@ -3,7 +3,8 @@
  "run_globs": [
   "PoPunkouterSoftware/docs/unite/behaviour_runs/*/policy.json",
   "PoPunkouterSoftware/scripts/gcp/runs/*/artifacts/docs/unite/cloud_runs/*/*/policy.json",
-  "PoBoxUnreal/data/models/*/*.json"
+  "PoBoxUnreal/unite/brains/*/*.json",
+  "PoRobotTrain/unite/brains/*/policy.json"
  ],
  "skills": [
   {

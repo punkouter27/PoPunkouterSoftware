@@ -67,7 +67,9 @@ public sealed partial class PortfolioApiClient
     public async Task<BrainAcceptanceDto?> GetBrainAcceptanceAsync(string brainName, string repo, CancellationToken ct = default)
     {
         using var resp = await _http.GetAsync($"/api/global/brains/{Uri.EscapeDataString(brainName)}/acceptance?repo={Uri.EscapeDataString(repo)}", ct);
-        return resp.IsSuccessStatusCode ? await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.BrainAcceptanceDto, ct) : null;
+        return resp.IsSuccessStatusCode && resp.StatusCode != System.Net.HttpStatusCode.NoContent
+            ? await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.BrainAcceptanceDto, ct)
+            : null; // 204: no acceptance check ran yet
     }
 
     /// <summary>The URL of the filmed acceptance rollout (an &lt;img&gt; source; <paramref name="stamp"/> busts the cache).</summary>

@@ -15,6 +15,12 @@ guidance exists.
 - A **model** is the shared creature body and contract in `creatures/<id>/`; a **brain** is an ONNX policy
   with its sidecar and training evidence. Use the shared creature by path and pin its contract in the app's
   lock. If the required creature has no UNITE contract, stop and report it rather than inventing a local one.
+- **Every consumer repo keeps its UNITE brains in one folder: `unite/brains/<brain>/`** (owner, 2026-12-06), committed.
+  A package is `policy.onnx` + `policy.json` (sidecar, R10) + `policy.training.json` (card, R39) + `train_log.csv`
+  (R39), byte for byte as the brain store holds it (`.gitattributes`: `unite/brains/** -text`). It arrives only through
+  the site's Step 6 "Export to repo" (pick the repo in its dropdown) or `brains.py fetch <name> --out unite/brains`;
+  the repo's `unite.app.json` says `"brains_dir": "unite/brains"`. Generated C++ runtime headers stay under `Source/`
+  (Unreal's build only compiles there); legacy brains stay where they are.
 - The current v1 interface is role-ordered: 131 observations and 28 actions. Get ordering, scales, timing,
   mappings and physics from the contract and the app's contract loader, not hand-written constants.
   Export a plain MLP without in-graph normalisation and verify the policy and sidecar.

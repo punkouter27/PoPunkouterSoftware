@@ -169,8 +169,8 @@ public class GlobalUiTests : IAsyncLifetime
             canExport = true,
             targets = new[]
             {
-                new { repo = "PoBoxUnreal", folder = "data/models" }, new { repo = "PoRaceUnreal", folder = "data/models" },
-                new { repo = "PoSlapUnreal", folder = "data/models" }, new { repo = "PoRobotTrain", folder = "logs/unite" },
+                new { repo = "PoBoxUnreal", folder = "unite/brains" }, new { repo = "PoRaceUnreal", folder = "unite/brains" },
+                new { repo = "PoSlapUnreal", folder = "unite/brains" }, new { repo = "PoRobotTrain", folder = "unite/brains" },
             },
             results = new object[]
             {
@@ -224,6 +224,7 @@ public class GlobalUiTests : IAsyncLifetime
             },
         });
         await page.RouteAsync("**/api/global/training/progress", route => route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = progress }));
+        await page.RouteAsync("**/api/global/brains/*/acceptance?*", route => route.FulfillAsync(new() { Status = 204 })); // none ran yet
         await page.RouteAsync("**/api/global/brains/*/export-to-repo", async route =>
         {
             _actions.Add(JsonDocument.Parse(route.Request.PostData ?? "{}").RootElement.Clone());
@@ -293,7 +294,7 @@ public class GlobalUiTests : IAsyncLifetime
         _actions[0].EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("repo", "adoptCreature", "runAccept", "includeUe5Presets");
         _actions[0].GetProperty("repo").GetString().Should().Be("PoRobotTrain");
         _actions[0].GetProperty("adoptCreature").GetBoolean().Should().BeTrue();
-        _actions[0].GetProperty("runAccept").GetBoolean().Should().BeFalse("the target offers no acceptance script");
+        _actions[0].GetProperty("runAccept").GetBoolean().Should().BeTrue("'Prove it works in the app' is on by default (accept_app.py runs for every target)");
         _actions[0].GetProperty("includeUe5Presets").ValueKind.Should().BeOneOf(System.Text.Json.JsonValueKind.True, System.Text.Json.JsonValueKind.False);
         _tokens.Single().Should().EndWith("/api/global/brains/r1_walk_v1/export-to-repo");
 

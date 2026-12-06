@@ -63,6 +63,8 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         var repoDir = Path.Combine(workspace, target.Repo);
         if (!Directory.Exists(repoDir))
             return Fail($"{target.Repo} is not beside PoPunkouterSoftware in {workspace}: clone it there first.");
+        if (!BrainExportTargets.IsUniteApp(target.Repo, repoDir))
+            return Fail($"{target.Repo} is not a UNITE app: only the Unreal apps (with a .uproject) and PoRobotTrain receive brains (RULES.md R52).");
         if (BrainExportTargets.ResolveFolder(workspace, target.Repo, targets) is not { } folder)
             return Fail($"{target.Repo} is not a target for Export to repo.");
 

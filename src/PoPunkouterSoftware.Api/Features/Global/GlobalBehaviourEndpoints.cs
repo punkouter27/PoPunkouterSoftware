@@ -729,9 +729,10 @@ internal static class GlobalBehaviourEndpoints
             .RequireSameOrigin();
 
         // The last acceptance check of a brain for one app (Step 6): accept_app.py's verdict, and its filmed rollout. PC only;
-        // the brain and repo are looked up in the store index and the target list, never used as paths.
+        // the brain and repo are looked up in the store index and the target list, never used as paths. No check yet is
+        // 204, not 404: picking a repo on Step 6 asks every time, and that is not an error.
         app.MapGet("/api/global/brains/{name}/acceptance", (string name, string? repo, BrainRepoExporter exporter) =>
-                exporter.ReadAcceptance(name, repo ?? "") is { } verdict ? Results.Ok(verdict) : Results.NotFound())
+                exporter.ReadAcceptance(name, repo ?? "") is { } verdict ? Results.Ok(verdict) : Results.NoContent())
             .WithTags("Global")
             .WithName("GetGlobalBrainAcceptance")
             .RequireAuthorization();
