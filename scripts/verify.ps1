@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
     The whole local gate, in the order deploy.yml runs it, plus the E2E tiers it does not: format, ruff,
-    Python tests, Release build (0 warnings), conventions, Unit, Integration (Docker/Azurite), E2E API + E2E UI.
+    Python tests, Release build (0 warnings), conventions, Unit, Integration, E2E API + E2E UI.
     Stops at the first red step. Nothing here touches the live site.
 
 .EXAMPLE

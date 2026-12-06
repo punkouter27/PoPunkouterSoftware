@@ -15,10 +15,8 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="FluentAssertions" />
-    <!-- Integration tier: in-process host + real Azurite via Testcontainers -->
+    <!-- Integration tier: in-process host via WebApplicationFactory (no Azurite) -->
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
-    <PackageReference Include="Testcontainers" />
-    <PackageReference Include="Testcontainers.Azurite" />
   </ItemGroup>
 
   <ItemGroup>

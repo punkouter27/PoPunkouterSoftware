@@ -11,6 +11,7 @@ public static class UniteStepper
     public const string StartPath = "/global/start";
     public const string StatusPath = "/global/training";
     public const string ViewPath = "/global/results";
+    public const string LegacyViewPath = "/global/unite/live";
     public const string ExportPath = "/global/export";
 
     /// <summary>One numbered step; <paramref name="Also"/> are other paths that light it (the 3D viewer is part of View).</summary>
@@ -25,7 +26,7 @@ public static class UniteStepper
         new(2, "Pick behaviour", BehaviourPath),
         new(3, "Start training", StartPath),
         new(4, "Training status", StatusPath),
-        new(5, "View finished behaviour", ViewPath, ["/global/unite/live"]),
+        new(5, "View finished behaviour", ViewPath, [LegacyViewPath]),
         new(6, "Export to repos", ExportPath),
     ];
 

@@ -23,10 +23,8 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         "/api/global/unite-adoption",
         "/api/global/lessons",
         "/api/global/readiness",
-        "/api/global/briefing",
         "/api/global/rl",
         "/api/global/queue",
-        "/api/global/standards",
         "/api/global/unite",
         "/api/global/run-reports",
         "/api/global/behaviours",
@@ -372,16 +370,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         resp.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
-    private async Task Standards_ReturnTheCommittedDocuments()
-    {
-        using var client = SignedIn(app);
-
-        var standards = await client.GetFromJsonAsync("/api/global/standards", GlobalJsonContext.Default.GlobalStandardsDto);
-
-        standards!.Documents.Should().NotBeEmpty();
-        standards.Documents.Should().OnlyContain(d => d.Title.Length > 0 && d.Markdown.Length > 0 && d.Group.Length > 0);
-    }
-
     private async Task OwnerPages_RedirectAnonymousVisitorsToSignIn(string path)
     {
         using var anonymous = app.CreateClient(new() { AllowAutoRedirect = false });
@@ -431,11 +419,9 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/unite-adoption"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/lessons"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/readiness"));
-        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/briefing"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/rl"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/queue"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/training/status"));
-        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/standards"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/unite"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/run-reports"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/behaviours"));
@@ -480,7 +466,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     [Fact]
     public async Task GlobalEndpointsTests_Group05()
     {
-        await Step.RunAsync("Standards_ReturnTheCommittedDocuments", () => Standards_ReturnTheCommittedDocuments());
         await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/behaviours"));
         await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/contract"));
         await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/brains"));

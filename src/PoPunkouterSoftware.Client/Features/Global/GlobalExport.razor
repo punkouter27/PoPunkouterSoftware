@@ -109,7 +109,7 @@
                                     }
                                     <RadzenButton Text="Adopt &amp; Export" Icon="download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
                                                   Click="@(() => ExportAsync(r, brain))" Disabled="@(_busy || Target(key).Length == 0)" IsBusy="@(_busy && _exporting == key)"
-                                                  aria-label="@($"Export {brain} to the chosen repo")" />
+                                                  aria-label="@($"Adopt & Export {brain} to the chosen repo")" />
                                 }
                                 else
                                 {

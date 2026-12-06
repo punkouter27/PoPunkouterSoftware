@@ -28,6 +28,16 @@ public sealed class GlobalLessonDto
     public List<GlobalLessonSourceDto> Sources { get; set; } = [];
 }
 
+/// <summary>Where a harvested lesson was found: one line in one repo's docs.</summary>
+public sealed class GlobalLessonSourceDto
+{
+    public string Repo { get; set; } = "";
+
+    /// <summary>Workspace-relative path (<c>PoBox/AGENTS.md</c>).</summary>
+    public string? File { get; set; }
+    public int Line { get; set; }
+}
+
 public sealed class GlobalReadinessFileDto
 {
     public Dictionary<string, GlobalReadinessEntryDto> Apps { get; set; } = [];
@@ -331,71 +341,10 @@ public sealed class LocalTrainingStateDto
     public bool Dry { get; set; }
 }
 
-/// <summary><c>/api/global/standards</c>: the prose under <c>docs/global-standards</c>.</summary>
-public sealed class GlobalStandardsDto
-{
-    public DateTimeOffset? Generated { get; set; }
-    public List<GlobalStandardDocDto> Documents { get; set; } = [];
-}
-
-public sealed class GlobalStandardDocDto
-{
-    public string Path { get; set; } = "";
-    public string Title { get; set; } = "";
-    public string Group { get; set; } = "";
-    public string Markdown { get; set; } = "";
-}
-
-/// <summary>
-/// One request from a /global page to the helper on the owner's PC
-/// (<c>scripts/global/local_helper.py</c>, <c>POST http://127.0.0.1:5050/api/action</c>).
-/// The page only names things (a repo, job ids, hours); the helper owns every command.
-/// </summary>
-public sealed class LocalHelperRequest
-{
-    public string Action { get; set; } = "";
-    public string? Repo { get; set; }
-    public string? Job { get; set; }
-    public string? Name { get; set; }
-    public string? Brain { get; set; }
-    public string? Target { get; set; }
-    public string? Dest { get; set; }
-    public string? Command { get; set; }
-    public string? Id { get; set; }
-    public double? Hours { get; set; }
-    public bool? Dry { get; set; }
-    public bool? Push { get; set; }
-
-    /// <summary>With <see cref="Push"/>: commit and push the snapshot as it is (config edits), without crawling.</summary>
-    public bool? NoCrawl { get; set; }
-
-    /// <summary><c>save_config</c>: <c>readiness</c> or <c>vault_gold</c>.</summary>
-    public string? Arg { get; set; }
-
-    /// <summary><c>save_config</c>: the whole file, as the page edited it.</summary>
-    public System.Text.Json.JsonElement? Data { get; set; }
-    public int? CoolTemp { get; set; }
-    public int? GapMin { get; set; }
-    public bool? RefreshAfter { get; set; }
-    public List<LocalHelperQueueItem>? Jobs { get; set; }
-    public List<string>? Repos { get; set; }
-}
-
 public sealed class LocalHelperQueueItem
 {
     public string Id { get; set; } = "";
     public double Hours { get; set; }
-}
-
-public sealed class LocalHelperResult
-{
-    public bool Ok { get; set; }
-    public bool Authorized { get; set; }
-    public string? Output { get; set; }
-
-    /// <summary>Id of a background job the helper started; poll it with <c>job_status</c>.</summary>
-    public string? Job { get; set; }
-    public bool? Done { get; set; }
 }
 
 /// <summary>One line of <c>history/station_timeline.jsonl</c>.</summary>

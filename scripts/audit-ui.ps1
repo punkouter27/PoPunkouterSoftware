@@ -45,15 +45,7 @@ $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopba
 $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
 $baseUrl = "http://localhost:$port"
 
-$startedAzurite = $false
-if (-not (Test-NetConnection 127.0.0.1 -Port 10002 -WarningAction SilentlyContinue).TcpTestSucceeded) {
-    docker compose -f (Join-Path $repoRoot 'docker-compose.yml') up -d azurite
-    $startedAzurite = $true
-}
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
-# Tests write throwaway rows: keep them in Azurite, never in the cloud tables Development now uses.
-$env:AzureTableStorage__ConnectionString = 'UseDevelopmentStorage=true'
-$env:UniteBehaviours__AllowEmulatorForTests = 'true'
 $env:ASPNETCORE_URLS = $baseUrl
 $env:Pinger__Enabled = 'false'
 $env:Diag__ProbeServices = 'false'
@@ -73,6 +65,5 @@ try {
 }
 finally {
     Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
-    if ($startedAzurite) { docker compose -f (Join-Path $repoRoot 'docker-compose.yml') rm --stop --force azurite | Out-Null }
 }
 exit $code

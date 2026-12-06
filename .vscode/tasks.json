@@ -93,21 +93,6 @@
 			}
 		},
 		{
-			"label": "start-azurite",
-			"type": "shell",
-			"command": "docker compose up azurite -d",
-			"options": { "cwd": "${workspaceFolder}" },
-			"group": "build",
-			"presentation": {
-				"echo": true,
-				"reveal": "silent",
-				"focus": false,
-				"panel": "shared",
-				"close": true
-			},
-			"problemMatcher": []
-		},
-		{
 			"label": "start-api-server",
 			"type": "shell",
 			"command": "dotnet watch run --project ${workspaceFolder}/src/PoPunkouterSoftware.Api/PoPunkouterSoftware.Api.csproj",

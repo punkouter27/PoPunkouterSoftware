@@ -20,26 +20,14 @@ public sealed partial class PortfolioApiClient
     public Task<GlobalFleetDto?> GetGlobalFleetAsync(CancellationToken ct = default) =>
         Cached("/api/global/fleet", GlobalJsonContext.Default.GlobalFleetDto, ct);
 
-    public Task<GlobalVaultDto?> GetGlobalVaultAsync(CancellationToken ct = default) =>
-        Cached("/api/global/vault", GlobalJsonContext.Default.GlobalVaultDto, ct);
-
     public Task<GlobalBrainsDto?> GetGlobalBrainsAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/brains", GlobalJsonContext.Default.GlobalBrainsDto, ct);
-
-    public Task<GlobalLessonsFileDto?> GetGlobalLessonsAsync(CancellationToken ct = default) =>
-        Cached("/api/global/lessons", GlobalJsonContext.Default.GlobalLessonsFileDto, ct);
 
     public Task<GlobalReadinessDto?> GetGlobalReadinessAsync(CancellationToken ct = default) =>
         Cached("/api/global/readiness", GlobalJsonContext.Default.GlobalReadinessDto, ct);
 
-    public Task<GlobalBriefingDto?> GetGlobalBriefingAsync(CancellationToken ct = default) =>
-        Cached("/api/global/briefing", GlobalJsonContext.Default.GlobalBriefingDto, ct);
-
     public Task<GlobalRlDto?> GetGlobalRlAsync(CancellationToken ct = default) =>
         Cached("/api/global/rl", GlobalJsonContext.Default.GlobalRlDto, ct);
-
-    public Task<GlobalQueueDto?> GetGlobalQueueAsync(CancellationToken ct = default) =>
-        Cached("/api/global/queue", GlobalJsonContext.Default.GlobalQueueDto, ct);
 
     public Task<TrainingMonitorDto?> GetTrainingStatusAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/training/status", GlobalJsonContext.Default.TrainingMonitorDto, ct);
@@ -60,9 +48,6 @@ public sealed partial class PortfolioApiClient
         return await ReadTrainingResponseAsync(resp, "Cloud", ct);
     }
 
-    public Task<GlobalStandardsDto?> GetGlobalStandardsAsync(CancellationToken ct = default) =>
-        Cached("/api/global/standards", GlobalJsonContext.Default.GlobalStandardsDto, ct);
-
     public Task<GlobalUniteDto?> GetGlobalUniteAsync(CancellationToken ct = default) =>
         Cached("/api/global/unite", GlobalJsonContext.Default.GlobalUniteDto, ct);
 
@@ -74,7 +59,4 @@ public sealed partial class PortfolioApiClient
 
     public Task<GlobalUniteGalleryDto?> GetGlobalUniteGalleryAsync(CancellationToken ct = default) =>
         Cached("/api/global/unite/gallery", GlobalJsonContext.Default.GlobalUniteGalleryDto, ct);
-
-    public Task<GlobalRunReportsDto?> GetGlobalRunReportsAsync(CancellationToken ct = default) =>
-        Cached("/api/global/run-reports", GlobalJsonContext.Default.GlobalRunReportsDto, ct);
 }

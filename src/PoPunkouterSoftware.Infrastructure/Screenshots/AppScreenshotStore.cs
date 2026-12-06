@@ -18,7 +18,7 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// demand when a card asked for a missing one. That was a second implementation of the same
 /// capture (a WebGL launch fix had to be made in both), it could not run in Production at all
 /// (the F1 sandbox has no Chromium, and an install once filled the worker disk), and it put a
-/// headless browser behind an anonymous endpoint. Locally, cards show what Azurite already
+/// headless browser behind an anonymous endpoint. Locally, cards show what Azure Blob Storage
 /// holds; a new app shows its placeholder.</para>
 ///
 /// Register as a singleton: it caches the container client.
@@ -99,12 +99,14 @@ public class AppScreenshotStore : IDisposable
         BlobServiceClient service;
         if (!string.IsNullOrWhiteSpace(connectionString))
         {
+            if (TableClientProvider.IsLocalEmulator(connectionString))
+                return null;
             service = new BlobServiceClient(connectionString);
         }
         else
         {
             var endpoint = config["AzureBlobStorage:Endpoint"];
-            if (string.IsNullOrWhiteSpace(endpoint))
+            if (string.IsNullOrWhiteSpace(endpoint) || TableClientProvider.IsLocalEmulator(endpoint))
                 return null;
             service = new BlobServiceClient(new Uri(endpoint), credential ?? new DefaultAzureCredential());
         }

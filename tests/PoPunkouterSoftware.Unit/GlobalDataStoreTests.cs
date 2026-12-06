@@ -126,16 +126,6 @@ public sealed class GlobalDataStoreTests
         readiness.Apps.Should().OnlyContain(a => a.Checklist.Count == 6);
     }
 
-    private static void Briefing_ComparesTheLastTwoCrawls()
-    {
-        var briefing = Store().LoadBriefing();
-
-        briefing.IsBaseline.Should().BeFalse("the committed timeline holds more than one crawl");
-        briefing.Since.Should().NotBeNull();
-        briefing.Generated.Should().BeAfter(briefing.Since!.Value);
-        briefing.Items.Should().NotBeEmpty();
-    }
-
     private static void Rl_ReadsFactsAndHistory()
     {
         var rl = Store().LoadRl();
@@ -272,40 +262,6 @@ public sealed class GlobalDataStoreTests
         queue.Behaviors.Should().OnlyContain(b => queue.Jobs.Any(j => j.BehaviorId == b.Id));
     }
 
-    private static void Standards_ReadTheCommittedDocuments()
-    {
-        var standards = Store().LoadStandards();
-
-        standards.Documents.Should().NotBeEmpty();
-        standards.Documents.Should().OnlyContain(d => d.Path.StartsWith("docs/global-standards/", StringComparison.Ordinal));
-        standards.Documents.Select(d => d.Group).Distinct().Should().BeEquivalentTo(["Blazor apps", "RL training"]);
-    }
-
-    private static void LocalHelperRequest_SerializesAsTheHelperExpects()
-    {
-        var json = JsonSerializer.Serialize(new LocalHelperRequest
-        {
-            Action = "launch_queue",
-            Dry = true,
-            CoolTemp = 65,
-            RefreshAfter = false,
-            Jobs = [new LocalHelperQueueItem { Id = "a", Hours = 2.5 }],
-        }, GlobalJsonContext.Default.LocalHelperRequest);
-
-        json.Should().Be("""{"action":"launch_queue","dry":true,"coolTemp":65,"refreshAfter":false,"jobs":[{"id":"a","hours":2.5}]}""");
-    }
-
-    private static void LocalHelperResult_ReadsTheHelperReply()
-    {
-        var reply = JsonSerializer.Deserialize("""{"ok": true, "output": "Started", "job": "refresh_1", "authorized": true, "ids": ["x"]}""",
-            GlobalJsonContext.Default.LocalHelperResult);
-
-        reply!.Ok.Should().BeTrue();
-        reply.Authorized.Should().BeTrue();
-        reply.Job.Should().Be("refresh_1");
-        reply.Done.Should().BeNull();
-    }
-
     private static void Queue_WithoutACrawl_FallsBackToTheJobListUnchecked()
     {
         var dir = Path.Combine(Path.GetTempPath(), "po-global-queue", Guid.NewGuid().ToString("N"));
@@ -343,7 +299,6 @@ public sealed class GlobalDataStoreTests
         store.LoadReadiness().Apps.Should().BeEmpty();
         store.LoadRl().Repos.Should().BeEmpty();
         store.LoadSummary().RepoCount.Should().Be(0);
-        store.LoadBriefing().IsBaseline.Should().BeTrue();
         store.LoadUnite().Creatures.Should().BeEmpty();
     }
 
@@ -358,35 +313,6 @@ public sealed class GlobalDataStoreTests
 
             store.LoadFleetView().Repos.Should().BeEmpty();
             store.LoadSummary().RepoCount.Should().Be(0);
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-    }
-
-    private static void Briefing_ComputesTheDeltaFromTwoCrawls()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "po-global-briefing", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(dir, "history"));
-        try
-        {
-            File.WriteAllText(Path.Combine(dir, "fleet.json"), """{"generated":"2026-01-02T00:00:00Z","repos":{}}""");
-            File.WriteAllLines(Path.Combine(dir, "history", "station_timeline.jsonl"),
-            [
-                """{"when":"2026-01-01T00:00:00Z","stamp":"a","repos":{"PoDemo":{"bytes":100,"dirty":0,"commits_total":10,"onnx_shas":["aa"],"ci":"success"}}}""",
-                """{"when":"2026-01-02T00:00:00Z","stamp":"b","repos":{"PoDemo":{"bytes":400000000,"dirty":2,"commits_total":13,"onnx_shas":["aa","bb","cc"],"ci":"failure"}}}""",
-            ]);
-
-            var briefing = new GlobalDataStore(dir).LoadBriefing();
-
-            briefing.IsBaseline.Should().BeFalse();
-            briefing.Commits.Should().Be(3);
-            briefing.NewBrains.Should().Be(2);
-            briefing.MovedBytes.Should().BePositive();
-            briefing.Items.Should().Contain(i => i.Kind == "ci" && i.Text.Contains("failure", StringComparison.Ordinal));
-            briefing.Items.Should().Contain(i => i.Kind == "dirty");
-            briefing.Items.Should().Contain(i => i.Kind == "disk");
         }
         finally
         {
@@ -490,7 +416,6 @@ public sealed class GlobalDataStoreTests
     {
         Step.Run("Vault_GroupsBrainsBySocket", () => Vault_GroupsBrainsBySocket());
         Step.Run("Readiness_SuggestsAStageForEveryGitRepo", () => Readiness_SuggestsAStageForEveryGitRepo());
-        Step.Run("Briefing_ComparesTheLastTwoCrawls", () => Briefing_ComparesTheLastTwoCrawls());
         Step.Run("Rl_ReadsFactsAndHistory", () => Rl_ReadsFactsAndHistory());
         Step.Run("Rl_LeadsWithWhatToTrainNext_AndEachRepoBrainsAsTheVaultCountsThem", () => Rl_LeadsWithWhatToTrainNext_AndEachRepoBrainsAsTheVaultCountsThem());
         Step.Run("Unite_CarriesTheBrainStoreIndex", () => Unite_CarriesTheBrainStoreIndex());
@@ -517,9 +442,6 @@ public sealed class GlobalDataStoreTests
     {
         Step.Run("Home_ComputesTheTrendFromTheTimeline", () => Home_ComputesTheTrendFromTheTimeline());
         Step.Run("Queue_CarriesTheCloudJobs", () => Queue_CarriesTheCloudJobs());
-        Step.Run("Standards_ReadTheCommittedDocuments", () => Standards_ReadTheCommittedDocuments());
-        Step.Run("LocalHelperRequest_SerializesAsTheHelperExpects", () => LocalHelperRequest_SerializesAsTheHelperExpects());
-        Step.Run("LocalHelperResult_ReadsTheHelperReply", () => LocalHelperResult_ReadsTheHelperReply());
         Step.Run("Queue_WithoutACrawl_FallsBackToTheJobListUnchecked", () => Queue_WithoutACrawl_FallsBackToTheJobListUnchecked());
     }
 
@@ -528,7 +450,6 @@ public sealed class GlobalDataStoreTests
     {
         Step.Run("MissingSnapshot_DegradesToEmptyInsteadOfThrowing", () => MissingSnapshot_DegradesToEmptyInsteadOfThrowing());
         Step.Run("CorruptSnapshot_DegradesToEmptyInsteadOfThrowing", () => CorruptSnapshot_DegradesToEmptyInsteadOfThrowing());
-        Step.Run("Briefing_ComputesTheDeltaFromTwoCrawls", () => Briefing_ComputesTheDeltaFromTwoCrawls());
         Step.Run("Vault_StarsBrainsListedInTheGoldFile", () => Vault_StarsBrainsListedInTheGoldFile());
         Step.Run("Readiness_PrefersASetStageOverTheSuggestion", () => Readiness_PrefersASetStageOverTheSuggestion());
     }

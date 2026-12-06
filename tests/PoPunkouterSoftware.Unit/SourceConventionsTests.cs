@@ -27,6 +27,7 @@ public partial class SourceConventionsTests
         Step.Run(nameof(EveryPageIsInTheRouteTable), EveryPageIsInTheRouteTable);
         Step.Run(nameof(RadzenControlsThatDropAriaLabel_UseAriaLabelParameter), RadzenControlsThatDropAriaLabel_UseAriaLabelParameter);
         Step.Run(nameof(RadzenControlsWithoutAnAriaLabelParameter_UseTheAttribute), RadzenControlsWithoutAnAriaLabelParameter_UseTheAttribute);
+        Step.Run(nameof(RazorPagesUseRadzenControlsOnly), RazorPagesUseRadzenControlsOnly);
     }
 
     // tests/routes.json drives the axe gates, the screenshot script and the UI audit: a page left out is never checked.
@@ -57,6 +58,17 @@ public partial class SourceConventionsTests
             .SelectMany(f => IgnoredAriaParameter().Matches(File.ReadAllText(f)).Select(m => $"{Path.GetFileName(f)}: {m.Value[..Math.Min(80, m.Value.Length)]}"));
         offenders.Should().BeEmpty("RadzenButton/RadzenDropDown/RadzenTextBox need aria-label=, not AriaLabel=");
     }
+
+    // Profile 1 standard: interactive controls in Razor use Radzen components only (no raw <button>/<input>/<select>/<textarea>).
+    private static void RazorPagesUseRadzenControlsOnly()
+    {
+        var offenders = RazorFiles()
+            .SelectMany(f => RawHtmlControl().Matches(File.ReadAllText(f)).Select(m => $"{Path.GetFileName(f)}: {m.Value}"));
+        offenders.Should().BeEmpty("interactive controls in Razor must use Radzen components, not raw HTML form elements");
+    }
+
+    [GeneratedRegex(@"<(button|input|select|textarea)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex RawHtmlControl();
 
     [GeneratedRegex(@"<Radzen(Button|DropDown|TextBox)\b(?:[^>]|=>)*?\sAriaLabel=", RegexOptions.Singleline)]
     private static partial Regex IgnoredAriaParameter();

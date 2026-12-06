@@ -1,16 +1,17 @@
 # Testing — PoPunkouterSoftware
 
-Four projects, one per tier. Each tier has a **cap** (AGENTS.md): Unit ≤100, Integration ≤50, E2E API ≤25, E2E UI ≤25,
+Four .NET projects (plus Python `unittest` suites). Each tier has a **cap**: Python ≤100, Unit ≤100, Integration ≤50, E2E API ≤25, E2E UI ≤25,
 enforced by `scripts/check-conventions.ps1` (part of `verify.ps1`). Stay under it by widening an existing test's assertions
 rather than adding a near-duplicate method (the tiers that had to be cut back were full of one-assertion Facts that each
-re-fetched the same document). The counts below are a snapshot (2026-12-02), not targets.
+re-fetched the same document).
 
-| Tier | Project | Cap | Tests | Runs in CI | Needs | Without it |
-| --- | --- | --- | --- | --- | --- | --- |
-| Unit | `tests/PoPunkouterSoftware.Unit` | 100 | 93 | yes | nothing | — |
-| Integration | `tests/PoPunkouterSoftware.Integration` | 50 | 48 | yes | Docker for the Testcontainers Azurite tests | those skip with "Docker is not running…"; the rest run |
-| E2E API | `tests/PoPunkouterSoftware.E2EAPI` | 25 | 22 | no | an app at `BASE_URL` (default http://localhost:8000) | every test skips with "No app is answering at …" |
-| E2E UI | `tests/PoPunkouterSoftware.E2EUI` | 25 | 21 | no | an app at `BASE_URL` with a stored Azure scan + Playwright Chromium | every test skips with the reason |
+| Tier | Project | Cap | Runs in CI | Needs | Without it |
+| --- | --- | --- | --- | --- | --- |
+| Python | `scripts/{global,gcp,audit}`, `docs/unite/tools` | 100 | yes | Python 3 | — |
+| Unit | `tests/PoPunkouterSoftware.Unit` | 100 | yes | nothing | — |
+| Integration | `tests/PoPunkouterSoftware.Integration` | 50 | yes | nothing (no Azurite) | — |
+| E2E API | `tests/PoPunkouterSoftware.E2EAPI` | 25 | no | an app at `BASE_URL` (default http://localhost:8000) | every test skips with "No app is answering at …" |
+| E2E UI | `tests/PoPunkouterSoftware.E2EUI` | 25 | no | an app at `BASE_URL` with a stored Azure scan + Playwright Chromium | every test skips with the reason |
 
 ```powershell
 pwsh ./scripts/verify.ps1            # the whole gate: format, ruff, Python, build, conventions, Unit, Integration, E2E
@@ -31,9 +32,8 @@ A tier that "passes" in a second skipped: read the skip reason.
 - **Integration** — `WebApplicationFactory` boots the real entry point; collections run sequentially
   (`AssemblyInfo.cs`) because concurrent boots race. `TestWebApp` seeds its own report cache into `App_Data`
   and **displaces** any developer report already there (restored on dispose), so the tier never runs against a
-  local report. The Azurite tests (`AzureReportStoreAzuriteTests`, `AzureReportStoreHistoryTests`,
-  `AzuriteWebAppTests`) start a throwaway Azurite through Testcontainers and are `[DockerFact]`s
-  (`DockerFactAttribute.cs`). `ProductionBootTests` boots under `Production` with every external dependency
+  local report. Local emulator / Azurite endpoints are unconditionally refused by `TableClientProvider`.
+  `ProductionBootTests` boots under `Production` with every external dependency
   blanked — the only coverage of that environment's pipeline — and asserts `/api/diag` leaks nothing.
 - **E2E API** — plain `HttpClient` against a live host; every assertion holds against both a fresh localhost
   instance and production, so `BASE_URL=https://app-popunkoutersoftware2.azurewebsites.net` is a post-deploy

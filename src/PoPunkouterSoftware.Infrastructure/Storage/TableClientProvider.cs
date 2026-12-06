@@ -8,9 +8,10 @@ using Microsoft.Extensions.Logging;
 namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
-/// The app's Table Storage client: connection string (Azurite, tests) or endpoint + managed identity
-/// (Azure), cached through <see cref="CachedStorageClient{T}"/>, with recovery when the table has been
-/// deleted underneath a running app. Used by <see cref="AzureReportStore"/>, <see cref="UptimeSampleStore"/>
+/// The app's Table Storage client: cloud Azure Table Storage connection string or endpoint + managed identity
+/// (local Development and Azure alike; local emulators/Azurite are unconditionally refused), cached through
+/// <see cref="CachedStorageClient{T}"/>, with recovery when the table has been deleted underneath a running app.
+/// Used by <see cref="AzureReportStore"/>, <see cref="UptimeSampleStore"/>, <see cref="UniteBehaviourStore"/>
 /// and the Table Storage health check.
 ///
 /// <para>Register as a singleton per logical owner — the cooldown and cached client are
@@ -26,14 +27,10 @@ public sealed class TableClientProvider : IDisposable
     private readonly TokenCredential? _credential;
     private readonly string? _tableName;
     private readonly string? _endpointOverride;
-    private readonly bool _forbidLocalEmulator;
     private readonly CachedStorageClient<TableClient> _client;
 
     /// <summary>
     /// Ceiling on the one-time CreateIfNotExists probe, shared by every storage bootstrap here.
-    /// Unbounded, the SDK's own retries against a refused port (local Azurite not running)
-    /// took ~14s per table and ~37s per blob container, and /api/portfolio took 70-90s to fall
-    /// back — past the client's 30s budget, so "degradation" rendered as a load failure.
     /// </summary>
     public static readonly TimeSpan BootstrapTimeout = TimeSpan.FromSeconds(10);
 
@@ -41,15 +38,13 @@ public sealed class TableClientProvider : IDisposable
     /// <param name="credential">The app's shared credential; a fresh DefaultAzureCredential when omitted.</param>
     /// <param name="tableName">A table of its own (same account); null uses <c>AzureTableStorage:TableName</c>.</param>
     /// <param name="endpointOverride">Optional cloud Table Storage endpoint URI overriding <c>AzureTableStorage</c>.</param>
-    /// <param name="forbidLocalEmulator">When true (UNITE training), refuses Azurite / localhost / UseDevelopmentStorage=true.</param>
     public TableClientProvider(
         IConfiguration config,
         ILogger logger,
         string owner,
         TokenCredential? credential = null,
         string? tableName = null,
-        string? endpointOverride = null,
-        bool forbidLocalEmulator = false)
+        string? endpointOverride = null)
     {
         _config = config;
         _logger = logger;
@@ -57,7 +52,6 @@ public sealed class TableClientProvider : IDisposable
         _credential = credential;
         _tableName = tableName;
         _endpointOverride = endpointOverride;
-        _forbidLocalEmulator = forbidLocalEmulator;
         _client = new CachedStorageClient<TableClient>(CreateAsync, logger, owner);
     }
 
@@ -94,54 +88,44 @@ public sealed class TableClientProvider : IDisposable
         var tableName = _tableName ?? _config["AzureTableStorage:TableName"] ?? DefaultTableName;
         TableServiceClient serviceClient;
 
-        if (_forbidLocalEmulator)
+        if (!string.IsNullOrWhiteSpace(_endpointOverride))
         {
-            var endpoint = !string.IsNullOrWhiteSpace(_endpointOverride)
-                ? _endpointOverride
-                : _config["AzureTableStorage:Endpoint"];
-
-            if (IsLocalEmulator(endpoint))
+            if (IsLocalEmulator(_endpointOverride))
             {
                 _logger.LogError(
-                    "Refusing local Azurite/emulator endpoint '{Endpoint}' for {Owner}: cloud Azure Table Storage is required.",
-                    endpoint, _owner);
+                    "Refusing local emulator endpoint '{Endpoint}' for {Owner}: cloud Azure Table Storage is required.",
+                    _endpointOverride, _owner);
                 return null;
             }
-
-            if (string.IsNullOrWhiteSpace(endpoint))
-            {
-                var conn = _config["AzureTableStorage:ConnectionString"];
-                if (IsLocalEmulator(conn))
-                {
-                    _logger.LogError(
-                        "Refusing local Azurite connection string for {Owner}: configure a cloud Table Storage endpoint.",
-                        _owner);
-                    return null;
-                }
-                if (string.IsNullOrWhiteSpace(conn))
-                    return null;
-                serviceClient = new TableServiceClient(conn);
-            }
-            else
-            {
-                serviceClient = new TableServiceClient(new Uri(endpoint), _credential ?? new DefaultAzureCredential());
-            }
+            serviceClient = new TableServiceClient(new Uri(_endpointOverride), _credential ?? new DefaultAzureCredential());
         }
         else
         {
             var connectionString = _config["AzureTableStorage:ConnectionString"];
-            if (!string.IsNullOrWhiteSpace(connectionString))
-            {
-                serviceClient = new TableServiceClient(connectionString);
-            }
-            else
-            {
-                var endpoint = _config["AzureTableStorage:Endpoint"];
-                if (string.IsNullOrWhiteSpace(endpoint))
-                    return null;
+            var endpoint = _config["AzureTableStorage:Endpoint"];
 
-                serviceClient = new TableServiceClient(new Uri(endpoint), _credential ?? new DefaultAzureCredential());
+            if (IsLocalEmulator(connectionString))
+            {
+                _logger.LogError(
+                    "Refusing local emulator connection string for {Owner}: configure cloud Azure Table Storage.",
+                    _owner);
+                return null;
             }
+
+            if (IsLocalEmulator(endpoint))
+            {
+                _logger.LogError(
+                    "Refusing local emulator endpoint '{Endpoint}' for {Owner}: cloud Azure Table Storage is required.",
+                    endpoint, _owner);
+                return null;
+            }
+
+            if (!string.IsNullOrWhiteSpace(connectionString))
+                serviceClient = new TableServiceClient(connectionString);
+            else if (!string.IsNullOrWhiteSpace(endpoint))
+                serviceClient = new TableServiceClient(new Uri(endpoint), _credential ?? new DefaultAzureCredential());
+            else
+                return null;
         }
 
         var tableClient = serviceClient.GetTableClient(tableName);

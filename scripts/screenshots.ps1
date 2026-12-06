@@ -15,7 +15,7 @@
     4. Writes SCREENSHOTS/<yyMMdd>-<Feature>.html (self-contained, images inlined; unchanged screens shown once,
        small) and SCREENSHOTS/<yyMMdd>-<Feature>.png (only the changed screens, before | after, with the notes).
 
-    Needs Docker (Azurite) unless something already answers on :10002, and Playwright Chromium
+    Needs Playwright Chromium (uses cloud Azure Table Storage from appsettings.Development.json; never Azurite)
     (`pwsh tests/PoPunkouterSoftware.E2EUI/bin/Release/net10.0/playwright.ps1 install chromium` once).
 
 .PARAMETER Screens
@@ -82,14 +82,9 @@ Add-Type -Path (Join-Path $pwDir 'Microsoft.Playwright.dll')
 function Wait-Task($task) { $task.GetAwaiter().GetResult() }
 
 New-Item -ItemType Directory -Force $work | Out-Null
-$startedAzurite = $false
 $worktrees = @()
 $pw = $null; $browser = $null
 try {
-    if (-not (Test-NetConnection 127.0.0.1 -Port 10002 -WarningAction SilentlyContinue).TcpTestSucceeded) {
-        docker compose -f (Join-Path $repoRoot 'docker-compose.yml') up -d azurite | Out-Null
-        $startedAzurite = $true
-    }
     $pw = Wait-Task ([Microsoft.Playwright.Playwright]::CreateAsync())
     $browser = Wait-Task ($pw.Chromium.LaunchAsync([Microsoft.Playwright.BrowserTypeLaunchOptions]@{ Headless = $true }))
 
@@ -112,9 +107,6 @@ try {
         if (Test-Path $scan) { New-Item -ItemType Directory -Force (Join-Path $pub 'App_Data') | Out-Null; Copy-Item $scan (Join-Path $pub 'App_Data') }
 
         $env:ASPNETCORE_ENVIRONMENT = 'Development'
-        # Screenshots write throwaway rows: keep them in Azurite, never in the cloud tables Development now uses.
-        $env:AzureTableStorage__ConnectionString = 'UseDevelopmentStorage=true'
-        $env:UniteBehaviours__AllowEmulatorForTests = 'true'
         $env:ASPNETCORE_URLS = "http://localhost:$Port"
         $env:Pinger__Enabled = 'false'
         $env:Diag__ProbeServices = 'false'
@@ -298,6 +290,5 @@ finally {
     if ($browser) { Wait-Task ($browser.CloseAsync()) | Out-Null }
     if ($pw) { $pw.Dispose() }
     foreach ($w in $worktrees) { git -C $repoRoot worktree remove --force $w 2>&1 | Out-Null }
-    if ($startedAzurite) { docker compose -f (Join-Path $repoRoot 'docker-compose.yml') rm --stop --force azurite 2>&1 | Out-Null }
     if (-not $KeepWork) { Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue }
 }

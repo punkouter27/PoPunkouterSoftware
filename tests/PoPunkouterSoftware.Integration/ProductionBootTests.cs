@@ -182,7 +182,8 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
         root.TryGetProperty("config", out _).Should().BeFalse();
         var checks = root.GetProperty("checks").EnumerateArray().ToList();
         checks.Select(c => c.GetProperty("name").GetString()).Should()
-            .Contain(["server", "KeyVault", "TableStorage", "AzureInventory", "ApplicationInsights", "ai", "screenshots", "alerts",
+            .Contain(["server", "KeyVault", "TableStorage", "AzureInventory", "ApplicationInsights", "ai", "screenshots",
+                "uniteBrains", "uniteBehaviours", "alerts", "gcpTraining",
                 "AzureResourceManager", "GitHub", "NuGet", "OSV", "AzurePrices", "RDAP"])
             .And.OnlyHaveUniqueItems();
         checks.Select(c => c.GetProperty("group").GetString()).Should().OnlyContain(g => g == "api" || g == "data" || g == "service");

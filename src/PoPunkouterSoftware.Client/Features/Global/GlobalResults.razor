@@ -366,7 +366,9 @@
             _loading = false;
             // Only while this page is still the one shown: a link away (Export to repos) clears ?run= on its way out, and a
             // redirect then overwrote that link's address with Step 4's while Step 6 rendered.
-            if (!_redirected && new Uri(Nav.Uri).AbsolutePath.Equals(UniteStepper.ViewPath, StringComparison.OrdinalIgnoreCase))
+            var currentPath = new Uri(Nav.Uri).AbsolutePath;
+            if (!_redirected && (currentPath.Equals(UniteStepper.ViewPath, StringComparison.OrdinalIgnoreCase)
+                || currentPath.Equals(UniteStepper.LegacyViewPath, StringComparison.OrdinalIgnoreCase)))
             {
                 _redirected = true;
                 Nav.NavigateTo(UniteStepper.From(UniteStepper.Href(UniteStepper.StatusPath, ModelQuery, BehaviourQuery), 5), replace: true);

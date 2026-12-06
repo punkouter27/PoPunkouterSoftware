@@ -140,49 +140,6 @@ public sealed class GlobalChecklistItemDto
     public bool? Value { get; set; }
 }
 
-public sealed class GlobalBriefingDto
-{
-    public DateTimeOffset? Generated { get; set; }
-    public DateTimeOffset? Since { get; set; }
-    public bool IsBaseline { get; set; }
-    public int Commits { get; set; }
-    public int NewBrains { get; set; }
-    public long MovedBytes { get; set; }
-    public List<string> CiFailing { get; set; } = [];
-    public List<GlobalBriefingItemDto> Items { get; set; } = [];
-    public List<GlobalBriefingRepoDto> Repos { get; set; } = [];
-}
-
-public sealed class GlobalBriefingItemDto
-{
-    public string Kind { get; set; } = "";   // commits | brains | disk | ci | dirty
-    public string Repo { get; set; } = "";
-    public string Text { get; set; } = "";
-    public string? Detail { get; set; }
-}
-
-public sealed class GlobalBriefingRepoDto
-{
-    public string Repo { get; set; } = "";
-    public int Commits { get; set; }
-    public int NewBrains { get; set; }
-    public long DiskDelta { get; set; }
-    public string? CiBefore { get; set; }
-    public string? CiAfter { get; set; }
-    public int DirtyBefore { get; set; }
-    public int DirtyAfter { get; set; }
-    public List<string> LatestCommitMessages { get; set; } = [];
-
-    /// <summary><c>owner/repo</c> on GitHub, for links to brains and commits.</summary>
-    public string? GitHubSlug { get; set; }
-
-    /// <summary>The commits of the period, newest first (the crawl keeps the newest few per repo).</summary>
-    public List<GlobalCommitDto> CommitList { get; set; } = [];
-
-    /// <summary>The new or changed brains of the period.</summary>
-    public List<GlobalBriefingBrainDto> BrainFiles { get; set; } = [];
-}
-
 public sealed class GlobalRlDto
 {
     public List<GlobalRlRepoViewDto> Repos { get; set; } = [];

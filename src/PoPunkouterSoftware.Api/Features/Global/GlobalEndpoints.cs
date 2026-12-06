@@ -4,8 +4,8 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Api;
 
 /// <summary>
-/// The read contract behind the <c>/global</c> pages: the fleet, brains, lessons, ship board,
-/// briefing, RL facts and the UNITE catalogue that used to be generated static HTML in GLOBAL.
+/// The read contract behind the <c>/global</c> pages: the fleet, brains, ship board,
+/// RL facts and the UNITE catalogue that used to be generated static HTML in GLOBAL.
 /// </summary>
 /// <remarks>
 /// Every route requires authorization; loopback Development requests may read and start local
@@ -62,9 +62,6 @@ internal static class GlobalEndpoints
 
         global.MapGet("/readiness", (GlobalDataStore store) => Results.Ok(store.LoadReadiness()))
             .WithName("GetGlobalReadiness");
-
-        global.MapGet("/briefing", (GlobalDataStore store) => Results.Ok(store.LoadBriefing()))
-            .WithName("GetGlobalBriefing");
 
         global.MapGet("/rl", (GlobalDataStore store) => Results.Ok(store.LoadRl()))
             .WithName("GetGlobalRl");
@@ -129,16 +126,7 @@ internal static class GlobalEndpoints
         // so this response gets its own CSP: no network except GitHub images, and a CSP sandbox
         // (opaque origin, no cookies, no access to the app) even if the URL is opened directly.
         global.MapGet("/reports/{name}", (string name, GlobalDataStore store, HttpContext http) =>
-            {
-                var path = store.ReportPath(name);
-                if (path is null)
-                    return Results.NotFound();
-
-                http.Response.Headers["Content-Security-Policy"] = ReportContentSecurityPolicy;
-                http.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
-                http.Response.Headers.CacheControl = ReportCacheControl;
-                return Results.File(path, "text/html; charset=utf-8");
-            })
+                ServeSandboxedReport(store.ReportPath(name), http))
             .WithName("GetGlobalReport");
 
         // The plain-language report of each training run (UNITE R45, docs/unite/tools/run_report.py):
@@ -147,20 +135,8 @@ internal static class GlobalEndpoints
             .WithName("GetGlobalRunReports");
 
         global.MapGet("/run-reports/{slug}", (string slug, GlobalDataStore store, HttpContext http) =>
-            {
-                var path = store.RunReportPath(slug);
-                if (path is null)
-                    return Results.NotFound();
-
-                http.Response.Headers["Content-Security-Policy"] = ReportContentSecurityPolicy;
-                http.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
-                http.Response.Headers.CacheControl = ReportCacheControl;
-                return Results.File(path, "text/html; charset=utf-8");
-            })
+                ServeSandboxedReport(store.RunReportPath(slug), http))
             .WithName("GetGlobalRunReport");
-
-        global.MapGet("/standards", (GlobalDataStore store) => Results.Ok(store.LoadStandards()))
-            .WithName("GetGlobalStandards");
 
         global.MapGet("/unite", (GlobalDataStore store) => Results.Ok(store.LoadUnite()))
             .WithName("GetGlobalUnite");
@@ -169,5 +145,16 @@ internal static class GlobalEndpoints
             .WithName("GetGlobalSpeed");
 
         return app;
+    }
+
+    private static IResult ServeSandboxedReport(string? path, HttpContext http)
+    {
+        if (path is null)
+            return Results.NotFound();
+
+        http.Response.Headers["Content-Security-Policy"] = ReportContentSecurityPolicy;
+        http.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+        http.Response.Headers.CacheControl = ReportCacheControl;
+        return Results.File(path, "text/html; charset=utf-8");
     }
 }

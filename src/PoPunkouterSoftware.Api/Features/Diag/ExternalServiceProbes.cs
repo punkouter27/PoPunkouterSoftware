@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using Azure;
 using Azure.Core;
+using Azure.Data.Tables;
 using Azure.Monitor.Query;
 using Azure.Storage.Blobs;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -100,6 +101,12 @@ internal sealed class ExternalServiceProbes(
         new("screenshots", "data", "Screenshot storage",
             "Blob container holding each app card's last captured screenshot (no longer updated since 2026-11-20).",
             ProbeScreenshotsAsync),
+        new("uniteBrains", "data", "UNITE brain store",
+            "Private blob container holding published UNITE .onnx brains and sidecars for the live player.",
+            ProbeUniteBrainsAsync),
+        new("uniteBehaviours", "data", "UNITE behaviours table",
+            "Cloud Azure Table Storage holding UNITE behaviour definitions, training sessions, candidates and versions.",
+            ProbeUniteBehavioursAsync),
         new("AzureResourceManager", "service", "Azure Resource Manager",
             "Where every scan reads the Azure estate: sites, costs, advisor tips, storage and security settings.",
             ProbeArmAsync),
@@ -131,6 +138,12 @@ internal sealed class ExternalServiceProbes(
             () => string.IsNullOrWhiteSpace(config["Alerts:NtfyTopic"])
                 ? "Off — no topic is set on this server, so outages are not pushed to a phone."
                 : null),
+        new("gcpTraining", "service", "GCP Spot training",
+            "Launches and monitors UNITE cloud training VMs on Google Cloud Compute Engine.",
+            ProbeGcpAsync,
+            () => string.IsNullOrWhiteSpace(config["Gcp:ServiceAccountJson"])
+                ? "Off — no GCP service account is set on this server, so cloud training runs are disabled."
+                : null),
     ];
 
     private async Task<Verdict> ProbeScreenshotsAsync(CancellationToken ct)
@@ -138,9 +151,9 @@ internal sealed class ExternalServiceProbes(
         var connectionString = config["AzureTableStorage:ConnectionString"];
         var endpoint = config["AzureBlobStorage:Endpoint"];
         BlobServiceClient service;
-        if (!string.IsNullOrWhiteSpace(connectionString))
+        if (!string.IsNullOrWhiteSpace(connectionString) && !TableClientProvider.IsLocalEmulator(connectionString))
             service = new BlobServiceClient(connectionString);
-        else if (Uri.TryCreate(endpoint, UriKind.Absolute, out var uri))
+        else if (Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) && !TableClientProvider.IsLocalEmulator(endpoint))
             service = new BlobServiceClient(uri, credential);
         else
             return NotSetUp("app cards show placeholders.");
@@ -149,6 +162,43 @@ internal sealed class ExternalServiceProbes(
         return exists.Value
             ? Ok("Working — the app read from it just now.")
             : Bad("Reachable, but the screenshot container is missing — app cards show placeholders.");
+    }
+
+    private async Task<Verdict> ProbeUniteBrainsAsync(CancellationToken ct)
+    {
+        var uriText = config["UniteBrains:BlobServiceUri"];
+        var resolved = string.IsNullOrWhiteSpace(uriText) ? UniteBrainStore.DefaultServiceUri : uriText;
+        if (!Uri.TryCreate(resolved, UriKind.Absolute, out var uri) || TableClientProvider.IsLocalEmulator(resolved))
+            return NotSetUp("the UNITE live player cannot download brains.");
+
+        var service = new BlobServiceClient(uri, credential);
+        var exists = await service.GetBlobContainerClient(UniteBrainStore.ContainerName).ExistsAsync(ct);
+        return exists.Value
+            ? Ok("Working — the app verified the brain container just now.")
+            : Bad("Reachable, but the UNITE brains container is missing.");
+    }
+
+    private async Task<Verdict> ProbeUniteBehavioursAsync(CancellationToken ct)
+    {
+        var endpoint = UniteBehaviourStore.ResolveCloudEndpoint(config);
+        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || TableClientProvider.IsLocalEmulator(endpoint))
+            return NotSetUp("UNITE behaviour records are unavailable.");
+
+        var tableName = config["UniteBehaviours:TableName"] ?? UniteBehaviourStore.DefaultTableName;
+        var table = new TableServiceClient(uri, credential).GetTableClient(tableName);
+        await foreach (var _ in table.QueryAsync<TableEntity>(maxPerPage: 1, cancellationToken: ct).AsPages())
+            break;
+
+        return Ok("Working — the app queried the UNITE behaviours table just now.");
+    }
+
+    private async Task<Verdict> ProbeGcpAsync(CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Head, "https://accounts.google.com/.well-known/openid-configuration");
+        using var resp = await httpFactory.CreateClient(GcpTrainingService.HttpClientName).SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        return resp.IsSuccessStatusCode
+            ? Ok("Working — Google Cloud APIs are reachable and a service account is configured.")
+            : Bad($"Answered with an error ({(int)resp.StatusCode}).");
     }
 
     private async Task<Verdict> ProbeArmAsync(CancellationToken ct)

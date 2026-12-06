@@ -15,7 +15,6 @@ PoPunkouterSoftware (Blazor, behind Microsoft sign-in), so this script produces 
   App_Data/global/brains.json                 UNITE brain store + R1 skills backlog (build_brains.py)
                                               (gallery.json, brains.json and unite.json also get each brain's
                                               contract major, R46: the `contracts` step, this file)
-  App_Data/global/standards.json              docs/global-standards prose (this file)
   App_Data/global/reports/rl-*.html           GLOBAL's RL reports (build_rl_reports.py)
   App_Data/global/unite_adoption.json         UNITE adoption per repo (build_unite_adoption.py)
 
@@ -395,30 +394,6 @@ def discover_trainers(workspace: Path, jobs: list[dict], cloud_jobs: list[dict])
     return found
 
 
-def build_standards() -> Path:
-    """Copy the standards prose (docs/global-standards/**/*.md) into standards.json."""
-    import json
-
-    root = sc.REPO / "docs" / "global-standards"
-    groups = {"blazor": "Blazor apps", "rl": "RL training"}
-    documents = []
-    for path in sorted(root.rglob("*.md")) if root.is_dir() else []:
-        text = path.read_text(encoding="utf-8")
-        heading = next((line[2:].strip() for line in text.splitlines() if line.startswith("# ")), path.stem)
-        documents.append({
-            "path": path.relative_to(sc.REPO).as_posix(),
-            "title": heading,
-            "group": groups.get(path.parent.name, path.parent.name),
-            "markdown": text,
-        })
-    out = sc.OUT / "standards.json"
-    generated = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-    payload = {"generated": generated, "documents": documents}
-    out.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")
-    print(f"standards: {len(documents)} documents -> {out}")
-    return out
-
-
 def build_benchmark() -> Path | None:
     """Copy the newest run_benchmarks.ps1 summary into benchmark_last.json (the hub's "Latest benchmark attempt")."""
     import json
@@ -510,7 +485,7 @@ def build_speed() -> Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Refresh the GLOBAL data snapshot the app serves.")
-    steps = ["fleet", "thumbs", "lessons", "rl", "unite", "gallery", "queue", "brains", "standards", "benchmark",
+    steps = ["fleet", "thumbs", "lessons", "rl", "unite", "gallery", "queue", "brains", "benchmark",
              "reports", "adoption", "speed", "contracts"]
     parser.add_argument("--only", choices=steps, help="run a single step")
     parser.add_argument("--no-gh", action="store_true", help="skip GitHub CI lookups (offline / rate limited)")
@@ -549,8 +524,6 @@ def main() -> int:
         build_queue()
     if only in (None, "brains"):
         build_brains.write()
-    if only in (None, "standards"):
-        build_standards()
     if only in (None, "benchmark"):
         build_benchmark()
     if only in (None, "reports"):

@@ -113,15 +113,6 @@ public sealed partial class GlobalDataStore
     }
 
 
-    /// <summary>The standards prose the crawl copied from <c>docs/global-standards</c>.</summary>
-    public GlobalStandardsDto LoadStandards()
-    {
-        var standards = Load("standards.json", GlobalCrawlerJsonContext.Default.GlobalStandardsDto,
-            static () => new GlobalStandardsDto());
-        standards.Documents ??= [];
-        return standards;
-    }
-
     public List<GlobalLessonDto> LoadLessons()
     {
         var harvested = Load("lessons.json", GlobalCrawlerJsonContext.Default.GlobalLessonsFileDto,
@@ -201,28 +192,8 @@ public sealed partial class GlobalDataStore
         ["PoSumo"] = "Unity ML-Agents",
     };
 
-    /// <summary><c>owner/repo</c> from the crawl's slug or its GitHub remote, or null.</summary>
-    private static string? SlugOf(GlobalRepoDto? repo)
-    {
-        if (repo is null)
-            return null;
-        if (repo.Git.Slug is { Length: > 0 } slug)
-            return slug;
-
-        var remote = repo.Git.Remote?.Trim().TrimEnd('/');
-        const string prefix = "https://github.com/";
-        if (remote is null || !remote.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        var path = remote[prefix.Length..];
-        return path.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? path[..^4] : path;
-    }
-
     private static string Socket(int? obs, int? act) =>
         obs is > 0 && act is > 0 ? $"{obs} → {act}" : "unknown";
-
-    private static string Truncate(string value, int length) =>
-        value.Length <= length ? value : string.Concat(value.AsSpan(0, length), "…");
 
     public static string FormatBytes(long bytes)
     {

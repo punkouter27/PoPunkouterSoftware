@@ -33,16 +33,13 @@ public sealed class UniteBehaviourStore : IDisposable
     public UniteBehaviourStore(ILogger<UniteBehaviourStore> logger, IConfiguration config, TokenCredential? credential = null)
     {
         _logger = logger;
-        var allowEmulator = string.Equals(config["UniteBehaviours:AllowEmulatorForTests"], "true", StringComparison.OrdinalIgnoreCase);
-        var endpointOverride = allowEmulator ? null : ResolveCloudEndpoint(config);
         _tables = new TableClientProvider(
             config,
             logger,
             "UNITE behaviours",
             credential,
             config["UniteBehaviours:TableName"] ?? DefaultTableName,
-            endpointOverride: endpointOverride,
-            forbidLocalEmulator: !allowEmulator);
+            endpointOverride: ResolveCloudEndpoint(config));
     }
 
     /// <summary>

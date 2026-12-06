@@ -1,8 +1,7 @@
 name: Build & Deploy
 
-# The only workflow in this repo: check formatting, build (Release, warnings are errors), run the Unit and Integration tiers
-# (Integration uses Testcontainers Azurite on the runner's Docker), publish, deploy to App Service, confirm the new
-# build is the one answering. A red check stops the deploy and the live site keeps its last good build. E2E tiers and
+# The only workflow in this repo: check formatting, build (Release, warnings are errors), run the Unit and Integration tiers,
+# publish, deploy to App Service, confirm the new build is the one answering. A red check stops the deploy and the live site keeps its last good build. E2E tiers and
 # Bicep run locally, not here.
 # The scheduled ops workflows (ci-watch, conventions, uptime-scan, weekly-digest, screenshots) were dropped on
 # 2026-11-20 by the owner's choice; see AGENTS.md.
@@ -16,7 +15,7 @@ name: Build & Deploy
 on:
   push:
     branches: [master]
-    paths-ignore: ['*.md', 'docs/**/*.md', 'docs/unite/tasks/**', 'docs/unite/reports/**', 'docs/unite/runs/**', 'docs/unite/prompts/**', 'SCREENSHOTS/**']
+    paths-ignore: ['*.md', 'docs/**/*.md', 'docs/global-standards/**', 'docs/unite/tasks/**', 'docs/unite/reports/**', 'docs/unite/runs/**', 'docs/unite/prompts/**', 'SCREENSHOTS/**']
   workflow_dispatch:
 
 concurrency:
@@ -99,7 +98,7 @@ jobs:
       - name: Build
         run: dotnet build *.slnx -c Release --no-restore
 
-      # AGENTS.md/CLAUDE.md under 300 words; tests within Unit 100 / Integration 50 / E2E API 25 / E2E UI 25.
+      # AGENTS.md under 300 words (no CLAUDE.md); tests within Python 100 / Unit 100 / Integration 50 / E2E API 25 / E2E UI 25.
       - name: Conventions
         shell: pwsh
         run: ./scripts/check-conventions.ps1

@@ -58,7 +58,9 @@ CANDIDATE_RULES: list[dict[str, Any]] = [
     },
     {"id": "tracked-report-gifs", "path": "docs/unite/reports/261202-r1-v21", "category": "tracked-report-gifs"},
     {"id": "legacy-screenshots-261201", "glob": "SCREENSHOTS/261201-*", "category": "obsolete-screenshots"},
+    {"id": "legacy-screenshots-261204", "glob": "SCREENSHOTS/261204-*", "category": "obsolete-screenshots"},
     {"id": "legacy-screenshots-v1", "glob": "SCREENSHOTS/261202-unite-v1-brains.*", "category": "obsolete-screenshots"},
+    {"id": "orphan-gcp-worm-runs", "glob": "scripts/gcp/runs/*worm*", "category": "obsolete-checkpoints"},
     {
         "id": "phantom-worm5-gif",
         "path": "SCREENSHOTS/261202-unite-v3-assets/worm5_turntable.gif",

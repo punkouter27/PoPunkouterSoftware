@@ -17,7 +17,7 @@ Azure estate behind them.
 - `src/PoPunkouterSoftware.Shared/`: contracts and models shared between the host and client.
 - `src/PoPunkouterSoftware.Infrastructure/`: Azure and integration adapters.
 - `tests/PoPunkouterSoftware.Unit/`: xUnit, strictly no-I/O.
-- `tests/PoPunkouterSoftware.Integration/`: `WebApplicationFactory` + Azurite Testcontainers.
+- `tests/PoPunkouterSoftware.Integration/`: `WebApplicationFactory` in-process host & contract tests.
 - `tests/PoPunkouterSoftware.E2EAPI/`: pure-HTTP contract tests against a live instance.
 - `tests/PoPunkouterSoftware.E2EUI/`: C# Playwright browser tests (run on demand against a live instance).
 - `scripts/`: setup and helper scripts (`run-dev.ps1`, `ensure-azure-access.ps1`, `post-deploy-smoke.ps1`, the icon-font subset builder) and the GLOBAL crawlers under `scripts/global/` (`build_global_data.py` refreshes the fleet snapshot the `/global` pages read).
@@ -29,8 +29,7 @@ Azure estate behind them.
 Prerequisites:
 
 - .NET SDK from `global.json`
-- Docker Desktop (Azurite for the test scripts and the Integration tier's Testcontainers; the local run uses the cloud tables)
-- `az login` as the owner (Storage Table Data Contributor on `stpopunkoutersoftware2`)
+- `az login` as the owner (Storage Table Data Contributor on `stpopunkoutersoftware2`; local and Azure both use Azure Table Storage, never Azurite)
 - PowerShell 7 (`scripts/run-dev.ps1`)
 
 Common commands (the full, tested list is "3. Verification" in [AGENTS.md](AGENTS.md)):
@@ -117,7 +116,7 @@ Vault `kv-poshared2` under the prefix `PoPunkouterSoftware--` and are never comm
 | Key | What it does |
 |---|---|
 | `UniteBrains:BlobServiceUri` | Blob endpoint of the UNITE brain store the live player reads (default `https://stpobrains.blob.core.windows.net`, container `brains`), with the shared `DefaultAzureCredential`. |
-| `AzureBlobStorage:Endpoint` | Public endpoint of the account holding the `app-screenshots` container (the last captured card pictures; nothing writes them since 2026-11-20), used on the managed-identity path. Without it stored screenshots never serve. Azurite wins in Development. |
+| `AzureBlobStorage:Endpoint` | Public endpoint of the account holding the `app-screenshots` container (the last captured card pictures; nothing writes them since 2026-11-20), used on the managed-identity path. Without it stored screenshots never serve. |
 | `ApplicationInsights:ConnectionString` | Left blank; supplied by the vault secret `ApplicationInsights--ConnectionString` or `APPLICATIONINSIGHTS_CONNECTION_STRING`. |
 | `FeatureFlags:EnableManagementActions` | Enables Azure controls for authenticated users. Mutations also require the same-origin `X-Management-Request: 1` header, sent by the client. `/api/config` reports whether this browser can use the controls. |
 | `FeatureFlags:EnableAutoInventoryRefresh` | A portfolio load with a report older than 12h starts a background rescan (30-min cooldown). Defaults on outside Development/Testing. |
@@ -146,13 +145,12 @@ Local tests may explicitly send `X-Fake-User`; those headers never authenticate 
 ## Testing Strategy
 
 - Unit tests (`PoPunkouterSoftware.Unit`) cover pure logic and API helpers, no I/O.
-- Integration tests (`PoPunkouterSoftware.Integration`) cover host configuration, diagnostics endpoints, and Azure Table Storage behavior via `WebApplicationFactory` + Testcontainers Azurite.
+- Integration tests (`PoPunkouterSoftware.Integration`) cover host configuration, diagnostics endpoints, and Table Storage guardrails via `WebApplicationFactory`.
 - E2E tests (`PoPunkouterSoftware.E2EAPI`, `PoPunkouterSoftware.E2EUI`) cover the HTTP contract and browser flows against a live instance; on demand, not in CI, and they skip with a clear message when no app answers at `BASE_URL`. E2EUI runs axe-core's WCAG 2.1 A/AA rules over every page (`Deque.AxeCore.Playwright`) and fails on serious or critical violations.
-- Integration runs in CI; locally its 6 Azurite tests skip with a clear message when Docker is not running.
-- Current counts: Unit 88, Integration 48, E2E API 22, E2E UI 21, checked in CI by `scripts/check-conventions.ps1` (see [docs/testing.md](docs/testing.md)).
+- Current caps (Python ≤100, Unit ≤100, Integration ≤50, E2E API ≤25, E2E UI ≤25) are enforced in CI by `scripts/check-conventions.ps1` (see [docs/testing.md](docs/testing.md)).
 
 ## Developer Guidance
 
-- Read [AGENTS.md](AGENTS.md) before changing anything (CLAUDE.md just points there); [docs/architecture.md](docs/architecture.md) is the context map.
+- Read [AGENTS.md](AGENTS.md) before changing anything; [docs/architecture.md](docs/architecture.md) is the context map.
 - Keep `/api/diag/*` available but do not link them from the UI — diagnostics surface only in the `/azure` Advanced diagnostics drawer.
 - Preserve Po-prefixed naming and strict build quality defaults from `Directory.Build.props`.

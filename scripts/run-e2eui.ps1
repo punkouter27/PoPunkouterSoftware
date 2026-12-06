@@ -5,9 +5,9 @@
 .DESCRIPTION
     1. dotnet publish the Api (and with it the trimmed WASM client) to a temp folder.
     2. Puts a stored Azure scan in the publish's App_Data (the local copy, else tests/fixtures/azure-full-report.json; -UseFixture forces the fixture, -AllowLiveScan fetches live).
-    3. Starts Azurite (docker compose) if :10002 is closed, then the published app on -Port (default 8000, or a free port if that is busy; Development, pinger
-       and outside-service probes off, so no test traffic reaches the live Po apps).
-    4. Runs the E2E tiers (-Tiers, default E2EUI) with BASE_URL, then stops the app and removes any Azurite it started.
+    3. Starts the published app on -Port (default 8000, or a free port if that is busy; Development, pinger
+       and outside-service probes off, so no test traffic reaches the live Po apps; uses Azure Table Storage — never Azurite).
+    4. Runs the E2E tiers (-Tiers, default E2EUI) with BASE_URL, then stops the app.
 
 .EXAMPLE
     pwsh ./scripts/run-e2eui.ps1
@@ -51,16 +51,7 @@ if ($AllowLiveScan) { Invoke-WebRequest 'https://app-popunkoutersoftware2.azurew
 elseif (-not $UseFixture -and (Test-Path $localScan)) { Copy-Item $localScan $scan }
 else { Copy-Item $fixture $scan; Write-Host 'Using the anonymised scan fixture.' -ForegroundColor Yellow }
 
-$startedAzurite = $false
-if (-not (Test-NetConnection 127.0.0.1 -Port 10002 -WarningAction SilentlyContinue).TcpTestSucceeded) {
-    docker compose -f (Join-Path $repoRoot 'docker-compose.yml') up -d azurite
-    $startedAzurite = $true
-}
-
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
-# Tests write throwaway rows: keep them in Azurite, never in the cloud tables Development now uses.
-$env:AzureTableStorage__ConnectionString = 'UseDevelopmentStorage=true'
-$env:UniteBehaviours__AllowEmulatorForTests = 'true'
 $env:ASPNETCORE_URLS = $baseUrl
 # Tests never reach the live Po apps (F1 quotas) or outside services: no background pinger sweep of the other
 # apps' /health/live, and /diag shows its outside-service rows as Off ("Not checked in this environment.").
@@ -87,7 +78,5 @@ try {
 }
 finally {
     Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
-    # Remove (not just stop) the Azurite container this run started; one someone else started is left alone.
-    if ($startedAzurite) { docker compose -f (Join-Path $repoRoot 'docker-compose.yml') rm --stop --force azurite | Out-Null }
 }
 exit $code

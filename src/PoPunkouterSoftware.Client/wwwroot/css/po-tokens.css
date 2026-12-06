@@ -87,6 +87,11 @@
   --rz-primary-lighter: var(--po-accent-soft);
   --rz-primary-dark: var(--po-accent-hover);
   --rz-on-primary: var(--po-on-accent);
+  --rz-secondary: var(--po-surface-2);
+  --rz-secondary-light: var(--po-accent-soft);
+  --rz-secondary-dark: var(--po-border);
+  --rz-on-secondary: var(--po-text);
+  --rz-input-placeholder-color: var(--po-text-muted);
   --rz-success: var(--po-success);
   --rz-warning: var(--po-warning);
   --rz-danger: var(--po-danger);
