@@ -15,7 +15,7 @@ name: Build & Deploy
 on:
   push:
     branches: [master]
-    paths-ignore: ['*.md', 'docs/**/*.md', 'docs/global-standards/**', 'docs/unite/tasks/**', 'docs/unite/reports/**', 'docs/unite/runs/**', 'docs/unite/prompts/**', 'SCREENSHOTS/**']
+    paths-ignore: ['*.md', 'docs/**/*.md', 'docs/global-standards/**', 'docs/unite/tasks/**', 'docs/unite/reports/**', 'docs/unite/runs/**', 'docs/unite/behaviour_runs/**', 'docs/unite/accept_runs/**', 'docs/unite/prompts/**', 'SCREENSHOTS/**']
   workflow_dispatch:
 
 concurrency:
@@ -40,8 +40,10 @@ jobs:
     env:
       BASE_URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
     steps:
-      # A shallow clone is enough: the build stamp reads only HEAD (git rev-list -1 HEAD).
+      # Depth 2 lets the UNITE path gate diff HEAD~1..HEAD while staying shallow.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+        with:
+          fetch-depth: 2
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73   # v6
         with:
@@ -59,7 +61,9 @@ jobs:
           key: uv-${{ runner.os }}-${{ hashFiles('docs/unite/tools/pyproject.toml', 'docs/unite/tools/uv.lock') }}
           restore-keys: uv-${{ runner.os }}-
 
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
+      - name: Cache unite-live node_modules
+        id: npm-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
         with:
           path: scripts/unite-live/node_modules
           key: npm-unite-live-${{ runner.os }}-${{ hashFiles('scripts/unite-live/package-lock.json') }}
@@ -85,13 +89,34 @@ jobs:
         working-directory: scripts/unite-live
         run: npm audit --omit=dev --audit-level=high
 
+      - name: Check if UNITE runtime/tools changed
+        id: unite-changed
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only HEAD~1 HEAD)
+          if echo "$changed" | grep -Eq '^(docs/unite/|scripts/unite-live/|src/PoPunkouterSoftware\.Client/wwwroot/js/unite/)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Custom model UNITE E2E (import, train, 3D WASM, adopt & rollout)
+        if: steps.unite-changed.outputs.run == 'true'
         env:
           MUJOCO_GL: osmesa
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libosmesa6
-          npm ci --prefix scripts/unite-live --no-audit --no-fund
+          if [ "${{ steps.npm-cache.outputs.cache-hit }}" != "true" ]; then
+            npm ci --prefix scripts/unite-live --no-audit --no-fund
+          fi
           command -v uv >/dev/null 2>&1 || pipx install uv
           uv run --project docs/unite/tools python docs/unite/tools/test_custom_model_e2e.py
 

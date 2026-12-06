@@ -63,23 +63,9 @@ internal static partial class GlobalUniteGalleryEndpoints
     }
 
     /// <summary>
-    /// Where the creature prefabs are: the published copy under the content root, else <c>docs/unite/creatures</c>
-    /// found by walking up from the content root (a local run from the source tree).
+    /// Where the creature prefabs are: delegates to <see cref="UnitePaths.CreaturesRoot"/>.
     /// </summary>
-    internal static string? CreaturesRoot(string contentRoot)
-    {
-        var published = Path.Combine(contentRoot, "App_Data", "unite", "creatures");
-        if (Directory.Exists(published))
-            return published;
-        for (var dir = new DirectoryInfo(contentRoot); dir is not null; dir = dir.Parent)
-        {
-            var candidate = Path.Combine(dir.FullName, "docs", "unite", "creatures");
-            if (Directory.Exists(candidate))
-                return candidate;
-        }
-
-        return null;
-    }
+    internal static string? CreaturesRoot(string contentRoot) => UnitePaths.CreaturesRoot(contentRoot);
 
     internal static WebApplication MapGlobalUniteGalleryEndpoints(this WebApplication app)
     {

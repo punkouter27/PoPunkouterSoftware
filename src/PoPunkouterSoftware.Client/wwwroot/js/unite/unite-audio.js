@@ -18,6 +18,8 @@ export class UniteSpatialAudio {
     this.wetness = 0.0;
     this.prevContactCount = 0;
     this.prevFell = false;
+    this.prevCamDist = null;
+    this.prevUpdateMs = 0;
     this._enabling = null;
   }
 
@@ -121,17 +123,32 @@ export class UniteSpatialAudio {
     this.arena = arena || "lab";
     this.syncConfig();
     if (!this.ctx || !this.convolver || !this.wetGain) return;
-    const decay = this.arena === "court" ? 1.15 : this.arena === "track" ? 0.35 : 0.6;
-    const len = Math.floor(this.ctx.sampleRate * decay);
-    const ir = this.ctx.createBuffer(2, Math.max(1, len), this.ctx.sampleRate);
+    // #19 Distinct procedural early-reflection + decaying tail IR per PCG arena
+    const profile = this.arena === "court"
+      ? { decay: 1.25, wet: 0.28, taps: [0.011, 0.023, 0.037, 0.058], damp: 2.2 }
+      : this.arena === "soft_mat"
+        ? { decay: 0.28, wet: 0.07, taps: [0.006, 0.014], damp: 4.2 }
+        : this.arena === "track"
+          ? { decay: 0.38, wet: 0.09, taps: [0.028, 0.062], damp: 3.4 }
+          : this.arena === "stairs"
+            ? { decay: 0.85, wet: 0.22, taps: [0.009, 0.019, 0.033, 0.049], damp: 2.5 }
+            : { decay: 0.58, wet: 0.15, taps: [0.008, 0.018, 0.031], damp: 2.9 };
+    const sr = this.ctx.sampleRate;
+    const len = Math.max(1, Math.floor(sr * profile.decay));
+    const ir = this.ctx.createBuffer(2, len, sr);
     for (let ch = 0; ch < 2; ch++) {
       const data = ir.getChannelData(ch);
       for (let i = 0; i < len; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, profile.damp);
+      }
+      // Inject crisp decorrelated early wall reflections per ear
+      for (let k = 0; k < profile.taps.length; k++) {
+        const idx = Math.min(len - 1, Math.floor((profile.taps[k] + ch * 0.0017) * sr));
+        data[idx] += (k % 2 === 0 ? 1 : -1) * (0.45 / (k + 1));
       }
     }
     this.convolver.buffer = ir;
-    this.wetGain.gain.value = this.arena === "court" ? 0.28 : this.arena === "track" ? 0.08 : 0.16;
+    this.wetGain.gain.value = profile.wet;
   }
 
   triggerVocal(strength = 0.8) {
@@ -150,7 +167,7 @@ export class UniteSpatialAudio {
     if (this.enabled) this.node?.port.postMessage({ type: "tick" });
   }
 
-  update(telemetry, cameraPos, cameraDir, rootPos, fellNow) {
+  update(telemetry, cameraPos, cameraDir, rootPos, fellNow, peakThermalC = 25) {
     if (!this.enabled || !this.node || !this.ctx) return;
 
     const l = this.ctx.listener;
@@ -167,10 +184,30 @@ export class UniteSpatialAudio {
       l.upY.value = 1;
       l.upZ.value = 0;
     }
+
+    // #19 Stereo contact centroid pan + radial velocity Doppler shift
+    let doppler = 1.0;
+    if (rootPos && cameraPos) {
+      const dist = Math.hypot(rootPos.x - cameraPos.x, rootPos.y - cameraPos.y, rootPos.z - cameraPos.z);
+      const now = performance.now();
+      if (this.prevCamDist !== null && now > this.prevUpdateMs) {
+        const dt = Math.max(0.01, (now - this.prevUpdateMs) / 1000);
+        const radialVel = (this.prevCamDist - dist) / dt; // + approaching camera
+        doppler = Math.max(0.90, Math.min(1.12, 1.0 + radialVel / 34.0));
+      }
+      this.prevCamDist = dist;
+      this.prevUpdateMs = now;
+    }
+
     if (rootPos && this.panner?.positionX) {
-      this.panner.positionX.value = rootPos.x;
-      this.panner.positionY.value = rootPos.z;
-      this.panner.positionZ.value = -rootPos.y;
+      // Shift source subtly toward the latest active foot contact for binaural L/R footfall localization
+      const c0 = telemetry?.contacts?.[0];
+      const sx = c0 ? rootPos.x * 0.65 + c0.px * 0.35 : rootPos.x;
+      const sy = c0 ? rootPos.y * 0.65 + c0.py * 0.35 : rootPos.y;
+      const sz = c0 ? rootPos.z * 0.75 + c0.pz * 0.25 : rootPos.z;
+      this.panner.positionX.value = sx;
+      this.panner.positionY.value = sz;
+      this.panner.positionZ.value = -sy;
     }
 
     if (telemetry) {
@@ -180,6 +217,9 @@ export class UniteSpatialAudio {
         peakTorqueRatio: telemetry.peakTorqueRatio ?? 0,
         maxSlip: telemetry.maxSlip ?? 0,
         jitter: telemetry.jitter ?? 0,
+        peakThermalC,
+        fallRisk: telemetry.fallRisk ?? 0,
+        doppler,
       });
       const count = telemetry.contacts?.length ?? 0;
       if (count > this.prevContactCount) {

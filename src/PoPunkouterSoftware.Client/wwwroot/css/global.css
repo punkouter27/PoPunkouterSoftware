@@ -183,6 +183,21 @@
     background: var(--po-accent);
 }
 
+.global-page .rz-radiobutton-box {
+    border: 1.5px solid var(--po-text-muted);
+    background: var(--po-surface);
+}
+
+.global-page .rz-radiobutton-box.rz-state-active {
+    border-color: var(--po-accent);
+    background: var(--po-accent);
+    box-shadow: inset 0 0 0 3px var(--po-surface);
+}
+
+.global-page .rz-radiobutton-box.rz-state-active .rz-radiobutton-icon {
+    display: none;
+}
+
 @media (max-width: 640px) {
     .global-chip,
     .rz-button.ppk-plain.global-chip {
@@ -664,9 +679,12 @@ main .rz-button.rz-base.ppk-plain.po-link-btn:hover { background: var(--po-accen
 /* Keyboard focus ring for chips and plain buttons, once instead of per page */
 .rz-button.ppk-plain:focus-visible { outline: 2px solid var(--po-accent); outline-offset: 2px; }
 
-/* A whole card that is a link (UNITE "See the behaviours"): reads as a card, lifts on hover. */
-a.global-card { color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
-a.global-card:hover { border-color: var(--po-accent); box-shadow: 0 2px 10px rgb(0 0 0 / 8%); }
+/* A whole card that is a link (UNITE "See the behaviours"): GPU-composited lift & shadow reveal on hover. */
+a.global-card { position: relative; color: inherit; text-decoration: none; transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+a.global-card::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; border: 1px solid var(--po-accent); box-shadow: 0 2px 10px rgb(0 0 0 / 8%); opacity: 0; pointer-events: none; transition: opacity 150ms ease; }
+a.global-card:hover { transform: translateY(-1px); }
+a.global-card:hover::after, a.global-card:focus-visible::after { opacity: 1; }
+a.global-card:active { transform: scale(0.99); }
 a.global-card h3 { color: var(--po-accent); }
 
 /* A finished brain (Train drawer and Results): its tone, its 10 environments (each a link into the 3D viewer) and its
@@ -756,6 +774,16 @@ a.global-card h3 { color: var(--po-accent); }
         white-space: nowrap;
     }
     .global-step.is-active .global-step__pick { display: none; }
+    /* When on a More / Contract page (no numbered step active), keep Step 1's label visible so the 1..6 trail is self-explanatory. */
+    .global-steps.no-active li:first-child .global-step__label {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip: auto;
+        white-space: nowrap;
+    }
+    .global-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
     .global-extras { margin-left: 0; }
     .global-views { flex-wrap: wrap; }
 }
@@ -896,6 +924,7 @@ a.global-card h3 { color: var(--po-accent); }
 
 /* Grids that hide secondary columns on a phone say so, once, above the grid (never on wider screens). */
 .global-phone-hint { display: none; }
+.is-phone-only { display: none; }
 @media (max-width: 640px) {
     .global-phone-hint {
         display: block;
@@ -903,6 +932,7 @@ a.global-card h3 { color: var(--po-accent); }
         color: var(--po-text-muted);
         font-size: var(--po-text-xs);
     }
+    .is-phone-only { display: inline-flex; align-items: center; gap: 4px; }
     .global-datagrid td.is-secondary, .global-datagrid th.is-secondary { display: none; }
     .global-datagrid .is-desktop-only { display: none; }
 }

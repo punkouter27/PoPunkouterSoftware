@@ -1,0 +1,23 @@
+/* Symmetrical 4-up desktop / 2x2 mobile portrait KPI grid for Training Speed & Benchmarks. */
+.bench-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--po-space-2);
+    margin: var(--po-space-3) 0;
+}
+
+.bench-kpi-sub {
+    display: block;
+    margin-top: var(--po-space-1);
+    font-size: var(--app-step--2);
+    color: var(--po-text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+    .bench-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

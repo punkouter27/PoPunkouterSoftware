@@ -17,7 +17,7 @@
             <h1>UNITE: train once, use in every app</h1>
             <p class="app-note">
                 The shared robot &amp; creature models and the brain standard every Po app trains to: per-archetype role sockets,
-                six checks, and rules R1–R47 on <a href="/global/contract">UNITE Contract</a>. Files live under <code>docs/unite</code>.
+                six checks, and the contract rules on <a href="/global/contract">UNITE Contract</a>. Files live under <code>docs/unite</code>.
             </p>
         </div>
         @if (_unite is not null)
@@ -74,7 +74,7 @@
                                 <strong>@repo.Name</strong>
                                 <SeverityBadge Tone="@GlobalAdoptionView.ClassTone(repo.Class)" Text="@repo.Class" title="@repo.Reason" />
                                 <span class="global-note">
-                                    @repo.Passed/@repo.Applicable checks@(repo.Brains.Total > 0 ? $" · {repo.Brains.Total} brain(s) in the store, {repo.Brains.Portable} portable" : "")
+                                    @repo.Passed/@repo.Applicable checks@(repo.Brains.Total > 0 ? $" · {repo.Brains.Total} {(repo.Brains.Total == 1 ? "brain" : "brains")} in the store, {repo.Brains.Portable} portable" : "")
                                 </span>
                             </div>
                             <ul class="adopt-checks" aria-label="@($"{repo.Name} checks")">
@@ -122,7 +122,7 @@
             @if (Counting.Count == 0)
             {
                 <p class="global-note">
-                    None yet. The store holds @AllBrains.Count brain(s), none portable under UNITE v@(_unite.Contract.Major)@(OldMajor > 0 ? $" ({OldMajor} built for an older major — retrain to play)" : "").
+                    None yet. The store holds @AllBrains.Count @(AllBrains.Count == 1 ? "brain" : "brains"), none portable under UNITE v@(_unite.Contract.Major)@(OldMajor > 0 ? $" ({OldMajor} built for an older major — retrain to play)" : "").
                     Each finished run is listed on <a href="@UniteStepper.StatusPath">Step 4 · Training status</a>; pick one to view it on Step 5.
                 </p>
             }

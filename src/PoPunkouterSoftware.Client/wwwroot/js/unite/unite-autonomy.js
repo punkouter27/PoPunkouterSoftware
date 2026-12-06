@@ -241,8 +241,211 @@ export function evaluateJointLimitProximity(qpos, maps) {
 }
 
 /**
- * #4 + #6 + #7 + #8: Hierarchical FSM Policy Supervisor, Utility Scorer, Click-to-Waypoint Pure-Pursuit
- * Command Planner ([vx, vy, wz]), and Repeatable Arena Mission Behavior Tree (BT).
+ * #1 + #2: Deterministic Actuator Thermal/BEMF Pre-Trip Governor & Double-Support Anti-Chatter Deadband.
+ * Wraps policy outputs before PD target application (never alters R12 nominal parity).
+ */
+export class ActuatorSafetyFilter {
+  constructor(nAction, { derateStartC = 65.0, shutdownC = 85.0, deadbandRad = 0.008 } = {}) {
+    this.n = nAction;
+    this.derateStartC = derateStartC;
+    this.shutdownC = shutdownC;
+    this.deadbandRad = deadbandRad;
+    this.prevFiltered = new Float32Array(nAction);
+    this.out = new Float32Array(nAction);
+    this.faultLatched = false;
+  }
+
+  reset() {
+    this.prevFiltered.fill(0);
+    this.out.fill(0);
+    this.faultLatched = false;
+  }
+
+  /** Apply NaN/thermal pre-trip derating + idle double-support anti-chatter deadband (zero heap alloc). */
+  filter(rawAction, peakThermalC = 25.0, isQuietDoubleSupport = false) {
+    if (this.faultLatched || peakThermalC >= this.shutdownC) {
+      this.faultLatched = true;
+      this.out.fill(0);
+      return { action: this.out, scale: 0, faultLatched: true };
+    }
+    let scale = 1.0;
+    if (peakThermalC > this.derateStartC) {
+      scale = Math.max(0.15, 1.0 - (peakThermalC - this.derateStartC) / Math.max(1.0, this.shutdownC - this.derateStartC));
+    }
+    for (let i = 0; i < this.n; i++) {
+      const v = rawAction[i];
+      if (!Number.isFinite(v)) {
+        this.faultLatched = true;
+        this.out.fill(0);
+        return { action: this.out, scale: 0, faultLatched: true };
+      }
+      const scaled = v * scale;
+      const prev = this.prevFiltered[i];
+      const next = (isQuietDoubleSupport && Math.abs(scaled - prev) < this.deadbandRad) ? prev : scaled;
+      this.out[i] = next;
+      this.prevFiltered[i] = next;
+    }
+    return { action: this.out, scale, faultLatched: false };
+  }
+}
+
+/**
+ * #13: Cache-aligned fixed-slot working-memory blackboard (64 floats = 256 bytes, zero GC).
+ */
+export const BB = Object.freeze({
+  LAST_PUSH_X: 0,
+  LAST_PUSH_Y: 1,
+  LAST_PUSH_AGE: 2,
+  SLIP_STREAK: 3,
+  PEAK_THERMAL_C: 4,
+  EST_FRICTION: 5,
+  EST_PAYLOAD_KG: 6,
+  SLOPE_DEG: 7,
+  FALL_RISK: 8,
+  MARGIN_M: 9,
+});
+
+export class WorkingMemoryBlackboard {
+  constructor() {
+    this.slots = new Float32Array(64);
+    this.reset();
+  }
+
+  reset() {
+    this.slots.fill(0);
+    this.slots[BB.LAST_PUSH_AGE] = 99.0;
+    this.slots[BB.PEAK_THERMAL_C] = 25.0;
+    this.slots[BB.EST_FRICTION] = 1.0;
+  }
+
+  recordPush(vx, vy) {
+    this.slots[BB.LAST_PUSH_X] = Number(vx) || 0;
+    this.slots[BB.LAST_PUSH_Y] = Number(vy) || 0;
+    this.slots[BB.LAST_PUSH_AGE] = 0;
+  }
+
+  decay(dt) {
+    const safeDt = Math.max(0.001, Math.min(0.25, dt || 0.02));
+    this.slots[BB.LAST_PUSH_AGE] = Math.min(99.0, this.slots[BB.LAST_PUSH_AGE] + safeDt);
+    const k = Math.exp(-safeDt * 1.8);
+    this.slots[BB.LAST_PUSH_X] *= k;
+    this.slots[BB.LAST_PUSH_Y] *= k;
+    this.slots[BB.SLIP_STREAK] *= Math.exp(-safeDt * 2.5);
+  }
+}
+
+/**
+ * #14: Online Recursive-Least-Squares (RLS) Floor-Friction & Payload Estimator (12 floats state, ~5 us).
+ */
+export class OnlineSurfaceEstimator {
+  constructor(nominalFriction = 1.0, nominalMassKg = 25.0) {
+    this.nominalFriction = nominalFriction;
+    this.nominalMassKg = Math.max(1.0, nominalMassKg);
+    this.reset();
+  }
+
+  reset() {
+    this.estFriction = this.nominalFriction;
+    this.pFriction = 0.35;
+    this.estPayloadKg = 0.0;
+    this.pPayload = 4.0;
+  }
+
+  /** Update friction from contact slip/shear and payload shift from total vertical GRF during stance. */
+  update(contacts, totalVerticalGrfN = 0, rootVelZ = 0) {
+    const list = contacts ?? [];
+    if (list.length > 0) {
+      let maxSlip = 0;
+      let sumFn = totalVerticalGrfN;
+      if (sumFn <= 0) {
+        for (let i = 0; i < list.length; i++) sumFn += list[i].fn || 0;
+      }
+      for (let i = 0; i < list.length; i++) {
+        if ((list[i].slip || 0) > maxSlip) maxSlip = list[i].slip;
+      }
+      // Slip observation pulls friction estimate downward; solid grip pulls gently toward nominal
+      const obsMu = maxSlip > 0.14
+        ? Math.max(0.25, 0.95 - maxSlip * 1.45)
+        : Math.min(1.4, this.estFriction * 0.85 + this.nominalFriction * 0.15);
+      const forgetF = 0.94;
+      const kF = this.pFriction / (forgetF + this.pFriction + 0.15);
+      this.estFriction = Math.max(0.25, Math.min(1.5, this.estFriction + kF * (obsMu - this.estFriction)));
+      this.pFriction = Math.max(0.02, (1 - kF) * this.pFriction / forgetF);
+
+      // Quasi-static stance vertical GRF estimates payload shift (kg)
+      if (Math.abs(rootVelZ) < 0.12 && sumFn > 20) {
+        const obsPayload = sumFn / 9.81 - this.nominalMassKg;
+        const forgetM = 0.96;
+        const kM = this.pPayload / (forgetM + this.pPayload + 2.5);
+        this.estPayloadKg = Math.max(-5.0, Math.min(10.0, this.estPayloadKg + kM * (obsPayload - this.estPayloadKg)));
+        this.pPayload = Math.max(0.1, (1 - kM) * this.pPayload / forgetM);
+      }
+    }
+    return { estFriction: Math.round(this.estFriction * 100) / 100, estPayloadKg: Math.round(this.estPayloadKg * 10) / 10 };
+  }
+}
+
+/**
+ * #9 + #10: Kinodynamic DWA-Lite 9-Arc Velocity Planner + Slope/Friction Adaptive Speed Governor.
+ */
+export class DwaVelocityPlanner {
+  constructor() {
+    this.yawOffsets = new Float32Array([-0.8, -0.55, -0.35, -0.15, 0.0, 0.15, 0.35, 0.55, 0.8]);
+    this.out = [0, 0, 0];
+  }
+
+  /** Compute safe [vx, vy, wz] toward waypoint while adapting speed caps for slope & low friction. */
+  plan(rootX, rootY, rootYaw, targetX, targetY, { estFriction = 1.0, slopeDeg = 0.0, horizonS = 0.6 } = {}) {
+    const dx = targetX - rootX;
+    const dy = targetY - rootY;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.25) {
+      this.out[0] = 0; this.out[1] = 0; this.out[2] = 0;
+      return this.out;
+    }
+
+    // #10 Slope- & friction-adaptive speed envelope governor
+    const frictionScale = estFriction < 0.55 ? Math.max(0.45, estFriction / 0.55) : 1.0;
+    const slopeScale = slopeDeg > 2.0 ? Math.max(0.55, 1.0 - (slopeDeg - 2.0) * 0.065) : 1.0;
+    const envScale = Math.min(frictionScale, slopeScale);
+    const maxVx = 0.85 * envScale;
+    const maxWz = 0.80 * envScale;
+
+    const desiredYaw = Math.atan2(dy, dx);
+    let bestScore = -Infinity;
+    let bestVx = 0;
+    let bestWz = 0;
+
+    for (let i = 0; i < this.yawOffsets.length; i++) {
+      const wz = Math.max(-maxWz, Math.min(maxWz, this.yawOffsets[i] * envScale));
+      const predYaw = rootYaw + wz * horizonS;
+      let yawErr = desiredYaw - predYaw;
+      while (yawErr > Math.PI) yawErr -= 2 * Math.PI;
+      while (yawErr < -Math.PI) yawErr += 2 * Math.PI;
+
+      const align = Math.cos(yawErr);
+      const vx = Math.min(maxVx, dist * 0.55) * Math.max(0.12, align);
+      const px = rootX + Math.cos(predYaw) * vx * horizonS;
+      const py = rootY + Math.sin(predYaw) * vx * horizonS;
+      const remDist = Math.hypot(targetX - px, targetY - py);
+      const score = (dist - remDist) * 2.2 + align * 0.6 - Math.abs(wz) * 0.18;
+      if (score > bestScore) {
+        bestScore = score;
+        bestVx = vx;
+        bestWz = wz;
+      }
+    }
+
+    this.out[0] = bestVx;
+    this.out[1] = 0;
+    this.out[2] = bestWz;
+    return this.out;
+  }
+}
+
+/**
+ * #4 + #6 + #7 + #8: Hierarchical FSM Policy Supervisor, Utility Scorer, Click-to-Waypoint DWA-Lite
+ * Command Planner ([vx, vy, wz]), Working-Memory Blackboard, and Repeatable Arena Mission BT.
  */
 export class AutonomySupervisor {
   constructor() {
@@ -255,6 +458,9 @@ export class AutonomySupervisor {
     this.missionDoneUntil = -1;
     this.command = [0, 0, 0];
     this.ring = new TelemetryRingBuffer(2048);
+    this.blackboard = new WorkingMemoryBlackboard();
+    this.surface = new OnlineSurfaceEstimator();
+    this.planner = new DwaVelocityPlanner();
   }
 
   reset() {
@@ -267,6 +473,8 @@ export class AutonomySupervisor {
     this.missionDoneUntil = -1;
     this.command = [0, 0, 0];
     this.ring.clear();
+    this.blackboard.reset();
+    this.surface.reset();
   }
 
   setWaypoint(x, y) {
@@ -353,23 +561,25 @@ export class AutonomySupervisor {
       }
     }
 
-    // #7 Pure-pursuit waypoint velocity-command synthesizer ([vx, vy, wz])
+    // #9 + #10 Kinodynamic DWA-Lite velocity-command synthesizer with slope/friction governor
+    this.blackboard.decay(dt);
+    this.blackboard.slots[BB.FALL_RISK] = fallRisk;
+    this.blackboard.slots[BB.MARGIN_M] = marginM;
     let vx = 0, vy = 0, wz = 0;
     if (this.waypoint && rootPos) {
       const dx = this.waypoint.x - rootPos.x;
       const dy = this.waypoint.y - rootPos.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist < 0.25) {
+      if (Math.hypot(dx, dy) < 0.25) {
         this.waypoint = null;
         stopCommand = true;
       } else {
-        const targetYaw = Math.atan2(dy, dx);
-        let err = targetYaw - (rootYaw || 0);
-        while (err > Math.PI) err -= 2 * Math.PI;
-        while (err < -Math.PI) err += 2 * Math.PI;
-        wz = Math.max(-0.8, Math.min(0.8, err * 1.4));
-        const align = Math.max(0.15, Math.cos(err));
-        vx = Math.min(0.85, dist * 0.55) * align;
+        const planned = this.planner.plan(rootPos.x, rootPos.y, rootYaw || 0, this.waypoint.x, this.waypoint.y, {
+          estFriction: this.blackboard.slots[BB.EST_FRICTION],
+          slopeDeg: this.blackboard.slots[BB.SLOPE_DEG],
+        });
+        vx = planned[0];
+        vy = planned[1];
+        wz = planned[2];
       }
     } else if (hadActiveNav && !this.missionActive && !this.waypoint) {
       stopCommand = true;

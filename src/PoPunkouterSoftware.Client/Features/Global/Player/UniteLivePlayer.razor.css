@@ -14,8 +14,13 @@
 
 @media (min-width: 1120px) {
     .ul-workspace {
-        grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+        grid-template-columns: minmax(0, 1.5fr) minmax(330px, 1fr);
         gap: var(--po-space-4);
+    }
+
+    .ul-stage-col {
+        position: sticky;
+        top: var(--po-space-3);
     }
 }
 
@@ -82,6 +87,13 @@
 
 .ul-hud-clock {
     margin-left: auto;
+}
+
+.ul-hud-cam {
+    position: absolute;
+    right: var(--po-space-2);
+    bottom: var(--po-space-2);
+    pointer-events: none;
 }
 
 .ul-controls {
@@ -373,6 +385,170 @@
     background: var(--po-danger-soft);
     padding: var(--po-space-2) var(--po-space-3);
     border-radius: var(--po-radius-sm);
+}
+
+/* Phase 1 inspection cards: 360° Polar Push Rose (#11) & 131-Obs Policy Saliency (#17), token-only colors */
+.ul-diag-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--po-space-2);
+    padding: var(--po-space-2);
+    background: var(--po-surface-2);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-sm);
+}
+
+.ul-diag-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--po-space-2);
+    flex-wrap: wrap;
+}
+
+.ul-polar-row {
+    display: flex;
+    align-items: center;
+    gap: var(--po-space-3);
+}
+
+.ul-polar-svg {
+    width: 112px;
+    height: 112px;
+    flex: 0 0 auto;
+    color: var(--po-text);
+}
+
+.ul-polar-ring {
+    fill: none;
+    stroke: var(--po-border);
+    stroke-width: 1;
+}
+
+.ul-polar-r37 {
+    fill: none;
+    stroke: var(--po-text-muted);
+    stroke-width: 1;
+    stroke-dasharray: 3 2;
+}
+
+.ul-polar-poly {
+    fill: var(--po-warning);
+    fill-opacity: 0.22;
+    stroke: var(--po-warning);
+    stroke-width: 2;
+}
+
+.ul-polar-poly[data-pass="true"] {
+    fill: var(--po-success);
+    stroke: var(--po-success);
+}
+
+.ul-polar-lbl {
+    fill: var(--po-text-muted);
+    font-size: 9px;
+    font-weight: 600;
+}
+
+.ul-polar-meta {
+    display: flex;
+    flex-direction: column;
+    gap: var(--po-space-2);
+    min-width: 0;
+}
+
+.ul-sal-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--po-space-1);
+}
+
+.ul-sal-row {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr) 2.9rem;
+    align-items: center;
+    gap: var(--po-space-2);
+    font-size: var(--app-step--2);
+}
+
+.ul-sal-name {
+    color: var(--po-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ul-sal-pct {
+    text-align: right;
+    color: var(--po-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Consolidated symmetrical 2x3 biomechanics micro-stat grid (#5) */
+.ul-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--po-space-2);
+}
+
+.ul-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--po-space-1) var(--po-space-2);
+    background: var(--po-surface-2);
+    border: 1px solid var(--po-border);
+    border-left: 3px solid var(--po-border);
+    border-radius: var(--po-radius-sm);
+    min-width: 0;
+}
+
+.ul-stat[data-tone="good"] { border-left-color: var(--po-success); }
+.ul-stat[data-tone="warn"] { border-left-color: var(--po-warning); }
+.ul-stat[data-tone="danger"] { border-left-color: var(--po-danger); }
+
+.ul-stat-k {
+    font-size: var(--app-step--2);
+    color: var(--po-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ul-stat-v {
+    font-size: var(--app-step--1);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+    .ul-stage {
+        aspect-ratio: 16 / 10;
+        max-height: 42vh;
+    }
+
+    .ul-controls {
+        flex-wrap: wrap;
+        gap: var(--po-space-1);
+        padding-bottom: var(--po-space-1);
+    }
+
+    .ul-controls ::deep .global-chip {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        min-height: 40px;
+    }
+
+    .ul-stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ul-chip-grid ::deep button {
+        min-height: 44px;
+    }
 }
 
 @media (max-width: 640px) {

@@ -226,6 +226,21 @@ public class AiTriageServiceTests
             .Should().NotBe(AiTriageService.ComputeAttentionHash(after.ToHashInputs()));
     }
 
+    private static async Task CompleteAsync_IdenticalPromptDigest_HitsCacheWithoutSecondHttpCall()
+    {
+        var handler = new FakeHandler();
+        var service = CreateService(handler, enabled: true);
+
+        var first = await service.CompleteAsync("sys", "user prompt", 128, ct: CancellationToken.None);
+        var second = await service.CompleteAsync("sys", "user prompt", 128, ct: CancellationToken.None);
+        var different = await service.CompleteAsync("sys", "other prompt", 128, ct: CancellationToken.None);
+
+        first.Available.Should().BeTrue();
+        second.Summary.Should().Be(first.Summary);
+        different.Available.Should().BeTrue();
+        handler.CallCount.Should().Be(2, "identical prompt digests reuse the cached completion without a second Azure AI call");
+    }
+
     [Fact]
     public void AiTriageServiceTests_Group01()
     {
@@ -250,6 +265,7 @@ public class AiTriageServiceTests
         await Step.RunAsync("GenerateSummaryAsync_Disabled_ReturnsNarrativeFallback_NeverCallsTheModel", () => GenerateSummaryAsync_Disabled_ReturnsNarrativeFallback_NeverCallsTheModel());
         Step.Run("NarrativeFallback_SaysAllClear_OrToRunARefreshWhenThereIsNoScan", () => NarrativeFallback_SaysAllClear_OrToRunARefreshWhenThereIsNoScan());
         Step.Run("FactHash_IgnoresSubDollarCostDrift_ButChangesWhenAServiceGoesDown", () => FactHash_IgnoresSubDollarCostDrift_ButChangesWhenAServiceGoesDown());
+        await Step.RunAsync("CompleteAsync_IdenticalPromptDigest_HitsCacheWithoutSecondHttpCall", () => CompleteAsync_IdenticalPromptDigest_HitsCacheWithoutSecondHttpCall());
     }
 
 }

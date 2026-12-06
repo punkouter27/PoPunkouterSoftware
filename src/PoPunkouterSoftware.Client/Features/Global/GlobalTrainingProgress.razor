@@ -17,7 +17,15 @@
         <div>
             <h1>Step 4 · Training status</h1>
             <p class="app-note">
-                Every behaviour that has started training (laptop and Google Cloud), newest first. Choose <strong>View in 3D</strong> to watch one in its test environments on Step 5.
+                Every behaviour that has started training (laptop and Google Cloud), newest first.
+                @if (_host is { IsLocalPc: false })
+                {
+                    <span>Published brains and cloud runs open directly in the live 3D viewer on Step 5, or browse all published brains in the <a href="/global/brains">Brain store</a>.</span>
+                }
+                else
+                {
+                    <span>Choose <strong>View in 3D</strong> to watch one in its test environments on Step 5.</span>
+                }
                 @StartTrainingLead <a href="@StartTrainingHref">@StartTrainingLinkLabel</a>.
             </p>
         </div>
@@ -54,7 +62,7 @@
             }
 
             <div class="global-toolbar">
-                <span class="global-count">@Runs.Count behaviour(s) · @Runs.Count(r => r.State == SessionStates.Running) training now</span>
+                <span class="global-count">@Runs.Count @(Runs.Count == 1 ? "behaviour" : "behaviours") · @Runs.Count(r => r.State == SessionStates.Running) training now</span>
                 <RadzenRadioButtonList TValue="string" Name="tp-target-filter" @bind-Value="_targetFilter" Orientation="Orientation.Horizontal">
                     <Items>
                         <RadzenRadioButtonListItem Text="All" Value="@("all")" />
@@ -98,7 +106,11 @@
                                 }
                                 else if (BrainRun(r) is not null)
                                 {
-                                    <a class="po-link-btn small" href="@ViewUrl(r)" aria-label="@($"View in 3D: {r.RunId}")">View in 3D ›</a>
+                                    var publishedCloud = _host is { IsLocalPc: false } && HasPublishedBrain(r);
+                                    <a class="po-link-btn small" href="@ViewUrl(r)" aria-label="@($"View in 3D: {r.RunId}")"
+                                       title="@(publishedCloud ? "Watch this published brain live in 3D (streamed from the shared Brain store)" : "View this behaviour in 3D on Step 5")">
+                                        @(publishedCloud ? "Watch 3D ›" : "View in 3D ›")
+                                    </a>
                                 }
                                 else
                                 {
@@ -134,7 +146,11 @@
                                 }
                                 else if (BrainRun(r) is not null)
                                 {
-                                    <a class="po-link-btn small" href="@ViewUrl(r)" aria-label="@($"View in 3D: {r.RunId}")">View in 3D</a>
+                                    var publishedCloud = _host is { IsLocalPc: false } && HasPublishedBrain(r);
+                                    <a class="po-link-btn small" href="@ViewUrl(r)" aria-label="@($"View in 3D: {r.RunId}")"
+                                       title="@(publishedCloud ? "Watch this published brain live in 3D (streamed from the shared Brain store)" : "View this behaviour in 3D on Step 5")">
+                                        @(publishedCloud ? "Watch 3D" : "View in 3D")
+                                    </a>
                                 }
                                 else
                                 {
@@ -224,11 +240,18 @@
     private BehaviourProgressDto? _data;
     private GlobalHostCapabilitiesDto? _host;
 
-    private bool IsLocalOnlyOnAzure(BehaviourRunProgressDto r) =>
-        _host is { IsLocalPc: false } && string.Equals(r.Target, TrainingTargets.Laptop, StringComparison.OrdinalIgnoreCase);
+    private sealed record ResultLink(string BehaviourId, bool InStore);
 
-    /// <summary>Run id -> its brain's behaviour, from the Results data (brains that play only); null until loaded.</summary>
-    private Dictionary<string, string>? _results;
+    private bool HasPublishedBrain(BehaviourRunProgressDto r) =>
+        BrainRun(r) is { } br && _results is not null && _results.TryGetValue(br.RunId, out var info) && info.InStore;
+
+    private bool IsLocalOnlyOnAzure(BehaviourRunProgressDto r) =>
+        _host is { IsLocalPc: false }
+        && string.Equals(r.Target, TrainingTargets.Laptop, StringComparison.OrdinalIgnoreCase)
+        && !HasPublishedBrain(r);
+
+    /// <summary>Run id -> its brain's behaviour and store status, from the Results data (brains that play only); null until loaded.</summary>
+    private Dictionary<string, ResultLink>? _results;
 
     /// <summary>
     /// The run whose brain Step 5 shows for this row: the row's own run when it has a brain, else (still training, or
@@ -243,7 +266,8 @@
     private string ViewUrl(BehaviourRunProgressDto r)
     {
         var run = BrainRun(r) ?? r;
-        var url = UniteStepper.Href(UniteStepper.ViewPath, CreatureId(run), _results?.GetValueOrDefault(run.RunId) ?? run.BehaviourId, run.RunId);
+        var behaviourId = _results is not null && _results.TryGetValue(run.RunId, out var info) ? info.BehaviourId : run.BehaviourId;
+        var url = UniteStepper.Href(UniteStepper.ViewPath, CreatureId(run), behaviourId, run.RunId);
         return run.RunId == r.RunId ? url : $"{url}&training={Uri.EscapeDataString(r.RunId)}";
     }
 
@@ -342,7 +366,7 @@
                 // a brain built for another UNITE major (R46) does not play in the viewer: not a finished behaviour here
                 .Where(x => UniteContractMajors.Plays(x.Result.ContractMajor, x.Result.CurrentContractMajor))
                 .GroupBy(x => x.Result.RunId)
-                .ToDictionary(g => g.Key, g => g.First().BehaviourId);
+                .ToDictionary(g => g.Key, g => new ResultLink(g.First().BehaviourId, g.Any(x => x.InStore)));
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
         {

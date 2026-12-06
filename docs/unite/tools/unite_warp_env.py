@@ -575,10 +575,14 @@ class WarpEnvPool:
         return self.torch.cat([obs, self.privileged()], -1)
 
     # ------------------------------------------------------------------------------------------------ pool API
-    def reset(self, dr_scale: float) -> np.ndarray:
+    def reset_tensor(self, dr_scale: float):
+        """Zero-copy GPU reset returning the (N, 131 + N_PRIV) float32 observation tensor on self.dev."""
         torch = self.torch
         self._reset(torch.arange(self.N, device=self.dev), dr_scale)
-        return self._full_obs().cpu().numpy()
+        return self._full_obs()
+
+    def reset(self, dr_scale: float) -> np.ndarray:
+        return self.reset_tensor(dr_scale).cpu().numpy()
 
     def physics(self) -> None:
         """One control step of physics: `decimation` captured MuJoCo Warp steps with the ctrl already set."""
@@ -699,9 +703,8 @@ class WarpEnvPool:
                 terms[name] = torch.where(finite, terms[name], torch.zeros_like(terms[name]))
         return terminated, truncated, terms
 
-    def step(self, acts, dr_scale: float):
-        """unite_train._step_envs for the whole batch: (next_obs, rewards, falls_flags, n_falls, term_sums,
-        finished_returns, finished_lengths_s, timeout_flags); next_obs rows = 131 obs + N_PRIV extras."""
+    def step_tensor(self, acts, dr_scale: float):
+        """Zero-copy GPU step keeping rollout tensors resident in VRAM (eliminates per-step PCIe sync stalls)."""
         torch = self.torch
         t0 = time.perf_counter()
         act, prev = self.apply_action(acts)
@@ -727,17 +730,30 @@ class WarpEnvPool:
         self.ep_len += 1
         done = terminated | truncated
         ids = done.nonzero().squeeze(-1)
-        done_rets = self.ep_ret[ids].cpu().tolist()
-        done_lens = (self.ep_len[ids].double() * self.control_dt).cpu().tolist()
+        done_rets_t = self.ep_ret[ids].detach().clone()
+        done_lens_t = (self.ep_len[ids].double() * self.control_dt).detach().clone()
         self._reset(ids, dr_scale)
         obs = self._full_obs()
-        sums = stacked.sum(0).cpu().tolist()
-        out = (obs.cpu().numpy(), rew.float().cpu().numpy(), terminated.float().cpu().numpy(),
-               int(terminated.sum()), dict(zip(names, sums, strict=True)), done_rets, done_lens,
-               truncated.float().cpu().numpy())
+        sums_t = stacked.sum(0)
         self.wall_physics += time.perf_counter() - t0
         self.env_steps += self.N
-        return out
+        return (obs, rew.float(), terminated.float(), truncated.float(),
+                terminated.sum(), names, sums_t, done_rets_t, done_lens_t)
+
+    def step(self, acts, dr_scale: float):
+        """unite_train._step_envs for the whole batch: (next_obs, rewards, falls_flags, n_falls, term_sums,
+        finished_returns, finished_lengths_s, timeout_flags); next_obs rows = 131 obs + N_PRIV extras."""
+        obs, rew, term_f, trunc_f, n_falls_t, names, sums_t, done_rets_t, done_lens_t = self.step_tensor(acts, dr_scale)
+        return (
+            obs.cpu().numpy(),
+            rew.cpu().numpy(),
+            term_f.cpu().numpy(),
+            int(n_falls_t.item()),
+            dict(zip(names, sums_t.cpu().tolist(), strict=True)),
+            done_rets_t.cpu().tolist(),
+            done_lens_t.cpu().tolist(),
+            trunc_f.cpu().numpy(),
+        )
 
     def close(self) -> None:
         pass

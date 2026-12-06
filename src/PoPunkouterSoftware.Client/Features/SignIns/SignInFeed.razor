@@ -40,7 +40,7 @@
                     {
                         <tr>
                             <td title="@e.Timestamp.ToString("u")">@RelativeTime.Format(e.Timestamp)</td>
-                            <td><span class="signin-chip">@e.App</span></td>
+                            <td><span class="signin-chip">@BreakCamelCase(e.App)</span></td>
                             <th scope="row">
                                 <span class="signin-person__name">@e.DisplayName</span>
                                 @{
@@ -67,6 +67,23 @@
     [Parameter, EditorRequired] public IReadOnlyList<SignInEvent> Events { get; set; } = [];
 
     private IReadOnlyList<SignInEvent>? _rendered;
+
+    /// <summary>Inserts &lt;wbr&gt; before internal uppercase transitions so long app names wrap on word boundaries on phones.</summary>
+    private static RenderFragment BreakCamelCase(string text) => builder =>
+    {
+        var start = 0;
+        var seq = 0;
+        for (var i = 1; i < text.Length; i++)
+        {
+            if (char.IsUpper(text[i]) && char.IsLower(text[i - 1]))
+            {
+                builder.AddContent(seq++, text[start..i]);
+                builder.AddMarkupContent(seq++, "<wbr>");
+                start = i;
+            }
+        }
+        builder.AddContent(seq, text[start..]);
+    };
 
     /// <summary>Reference identity on the replaced-not-mutated list — see SignInRoster.</summary>
     protected override bool ShouldRender()

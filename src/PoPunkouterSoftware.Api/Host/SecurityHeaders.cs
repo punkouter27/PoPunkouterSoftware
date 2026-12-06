@@ -81,6 +81,11 @@ internal static class SecurityHeaders
             headers["Cross-Origin-Resource-Policy"] = "same-origin";
             headers["X-Permitted-Cross-Domain-Policies"] = "none";
             headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+            if (ctx.Request.Path.StartsWithSegments("/lib/unite", StringComparison.OrdinalIgnoreCase))
+            {
+                // Version-pinned MuJoCo/ORT/Three WASM bundles (~17 MB): cache immutably so repeat visits transfer 0 B.
+                headers.TryAdd("Cache-Control", "public, max-age=31536000, immutable");
+            }
             // X-Powered-By is NOT removed here on purpose: on App Service (Windows) IIS
             // appends it downstream of this pipeline, so a middleware Remove() is a no-op
             // that reads like a fix. web.config strips it at the server level instead.

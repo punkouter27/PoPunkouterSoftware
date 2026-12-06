@@ -3,127 +3,262 @@
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-@* RL benchmarks: the latest benchmark attempt, speed per RL repo, and the data-quality flags that
-   say which numbers not to compare. The one home of benchmark numbers: the "Benchmarks" view of the
-   RL dashboard (the summary no longer repeats them). Its only read is /api/global/home, which holds
-   all three; the RL page does not fetch /api/global/rl for this view. One wording for results:
-   Passed / Failed / Timed out / Skipped. *@
+@* Training speed & RL benchmarks: compares measured UNITE training throughput across all local laptops/PCs
+   (GPU Warp + CPU) and Google Cloud Spot VMs (/api/global/speed), plus the latest per-repo benchmark run
+   and data-quality flags (/api/global/home). Hosted at both /global/benchmarks and /global/rl?view=benchmarks. *@
 @if (_loading)
 {
-    <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading benchmarks" />
+    <LoadingSkeleton Variant="summary" TileCount="4" AriaLabel="Loading training speed and benchmarks" />
 }
 else if (_error is not null)
 {
     <ErrorRetryBanner Title="The benchmarks could not be loaded" Message="@_error" OnRetry="LoadAsync" />
 }
-else if (_home is not null)
+else
 {
-    <section class="global-item" aria-labelledby="bench-latest">
-        <h2 id="bench-latest">
-            Latest benchmark attempt
-            @if (_home.Benchmark is { } bench)
-            {
-                <SeverityBadge Tone="@BenchTone(bench)" Text="@($"{BenchLabel(bench)}")" />
-            }
-        </h2>
-        @if (_home.Benchmark is { } run)
+    <section class="global-item" aria-labelledby="bench-machines">
+        <h2 id="bench-machines">Training speed — local laptops &amp; Google Cloud</h2>
+        @if (_speed is { Places.Count: > 0 } speed)
         {
+            var fastestLocal = speed.Places.FirstOrDefault(p => p.Kind is "laptop" or "pc");
+            var fastestCloud = speed.Places.FirstOrDefault(p => p.Kind == "cloud");
+            var speedup = fastestLocal is not null && fastestCloud is { MedianStepsPerS: > 0 }
+                ? fastestLocal.MedianStepsPerS / fastestCloud.MedianStepsPerS
+                : (double?)null;
+
             <p class="global-note">
-                @run.Stamp · @run.Results.Count project(s) · @run.Results.Count(r => ResultLabel(r.Result) == "Passed") passed ·
-                @run.Results.Count(r => ResultLabel(r.Result) == "Failed") failed ·
-                @run.Results.Count(r => ResultLabel(r.Result) == "Timed out") timed out · @run.Results.Count(r => ResultLabel(r.Result) == "Skipped") skipped
+                Compares how fast each local laptop/PC and Google Cloud Spot VM trains robot behaviours
+                (higher steps/s = faster; a full release brain needs 10 million steps).
+                @if (speed.Generated is { } gen)
+                {
+                    <span> Updated @GlobalFormat.Stamp(gen).</span>
+                }
             </p>
-            <RadzenDataGrid TItem="GlobalBenchmarkResultDto" Data="@run.Results" class="global-datagrid" Density="Density.Compact"
-                            AriaLabel="Benchmark result per project">
+
+            <div class="bench-kpis" aria-label="Training speed highlights">
+                <KpiTile Label="Fastest local laptop"
+                         Tone="StatusTone.Good"
+                         Value="@(fastestLocal is not null ? $"{GlobalFormat.Number((int)Math.Round(fastestLocal.MedianStepsPerS))}/s" : "—")">
+                    <span class="bench-kpi-sub">@(fastestLocal is not null ? $"{fastestLocal.Name} ({fastestLocal.Backend})" : "No local runs yet")</span>
+                </KpiTile>
+                <KpiTile Label="Fastest Google Cloud"
+                         Tone="StatusTone.Info"
+                         Value="@(fastestCloud is not null ? $"{GlobalFormat.Number((int)Math.Round(fastestCloud.MedianStepsPerS))}/s" : "—")">
+                    <span class="bench-kpi-sub">@(fastestCloud is not null ? $"{fastestCloud.CloudMachineType ?? fastestCloud.Name} ({fastestCloud.Backend})" : "No cloud runs yet")</span>
+                </KpiTile>
+                <KpiTile Label="Local vs Cloud"
+                         Value="@(speedup is { } x ? $"{x.ToString("0.0", CultureInfo.InvariantCulture)}×" : "—")">
+                    <span class="bench-kpi-sub">@(fastestLocal?.HoursPer10M is { } h ? $"{FormatDuration(h)} for 10M steps locally" : "Release tier = 10M steps")</span>
+                </KpiTile>
+                <KpiTile Label="Recorded sessions"
+                         Value="@GlobalFormat.Number(speed.Places.Sum(p => p.Runs))">
+                    <span class="bench-kpi-sub">@($"{speed.Places.Count} machine / backend pairs")</span>
+                </KpiTile>
+            </div>
+
+            <RadzenDataGrid TItem="GlobalSpeedPlaceDto" Data="@speed.Places" class="global-datagrid" Density="Density.Compact"
+                            AriaLabel="Training speed across all local laptops and Google Cloud machines">
                 <Columns>
-                    <RadzenDataGridColumn Property="Repo" Title="Project" />
-                    <RadzenDataGridColumn Title="Result">
-                        <Template Context="result">
-                            <SeverityBadge Tone="@ResultTone(result.Result)" Text="@ResultLabel(result.Result)" title="@result.Result" />
+                    <RadzenDataGridColumn Title="Machine" WhiteSpace="WhiteSpace.Wrap">
+                        <Template Context="p">
+                            <strong>@p.Name</strong>
+                            @if (!string.IsNullOrWhiteSpace(p.Zone) && !p.Name.Contains(p.Zone, StringComparison.OrdinalIgnoreCase))
+                            {
+                                <div class="global-note">@p.Zone</div>
+                            }
                         </Template>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Property="Seconds" Title="Seconds" TextAlign="TextAlign.Right" />
-                    <RadzenDataGridColumn Title="Detail">
-                        <Template Context="result">@(string.IsNullOrWhiteSpace(result.Detail) ? "No detail recorded." : result.Detail)</Template>
+                    <RadzenDataGridColumn Title="Median steps/s" TextAlign="TextAlign.Right">
+                        <Template Context="p">
+                            <strong class="global-mono">@GlobalFormat.Number((int)Math.Round(p.MedianStepsPerS))</strong>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="Where">
+                        <Template Context="p">
+                            <SeverityBadge Tone="@PlaceTone(p.Kind)" Text="@PlaceLabel(p.Kind)" />
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="Backend">
+                        <Template Context="p">
+                            <SeverityBadge Tone="@(p.Backend == "warp" ? StatusTone.Good : StatusTone.Info)" Text="@p.Backend" />
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="10M time" TextAlign="TextAlign.Right">
+                        <Template Context="p">
+                            <span class="global-mono is-nowrap">@(p.HoursPer10M is { } h ? FormatDuration(h) : "–")</span>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="10M cost" TextAlign="TextAlign.Right">
+                        <Template Context="p">
+                            <span class="global-mono">@(p.UsdPer10M is { } usd ? (usd <= 0 ? "$0" : $"${usd.ToString("0.00", CultureInfo.InvariantCulture)}") : "–")</span>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="Best steps/s" TextAlign="TextAlign.Right">
+                        <Template Context="p">
+                            <span class="global-mono">@GlobalFormat.Number((int)Math.Round(p.BestStepsPerS))</span>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="Hardware" WhiteSpace="WhiteSpace.Wrap">
+                        <Template Context="p">@FormatHardware(p)</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Property="Runs" Title="Runs" TextAlign="TextAlign.Right" />
+                    <RadzenDataGridColumn Title="Last run">
+                        <Template Context="p">
+                            <span class="is-nowrap">@FormatStamp(p.LastUsed)</span>
+                        </Template>
                     </RadzenDataGridColumn>
                 </Columns>
             </RadzenDataGrid>
+
+            @if (speed.Runs.Count > 0)
+            {
+                <details class="app-disclosure">
+                    <summary class="app-disclosure__heading">
+                        <span class="app-disclosure__title">Recorded training sessions (@speed.Runs.Count)</span>
+                    </summary>
+                    <div class="app-disclosure__body">
+                        <RadzenDataGrid TItem="GlobalSpeedRunDto" Data="@speed.Runs.Take(20)" class="global-datagrid" Density="Density.Compact"
+                                        AriaLabel="Recent UNITE training speed sessions">
+                            <Columns>
+                                <RadzenDataGridColumn Property="Place" Title="Machine" WhiteSpace="WhiteSpace.Wrap" />
+                                <RadzenDataGridColumn Property="Backend" Title="Backend" />
+                                <RadzenDataGridColumn Title="Creature · skill" WhiteSpace="WhiteSpace.Wrap">
+                                    <Template Context="r">@($"{r.Creature ?? "–"} · {r.Skill ?? "–"}")</Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Title="Steps/s" TextAlign="TextAlign.Right">
+                                    <Template Context="r"><span class="global-mono">@GlobalFormat.Number((int)Math.Round(r.StepsPerS))</span></Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Title="Env steps" TextAlign="TextAlign.Right">
+                                    <Template Context="r"><span class="global-mono">@FormatSteps(r.EnvSteps)</span></Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Title="Wall" TextAlign="TextAlign.Right">
+                                    <Template Context="r"><span class="global-mono">@FormatDuration(r.WallS / 3600.0)</span></Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Title="Started">
+                                    <Template Context="r"><span class="is-nowrap">@FormatStamp(r.Started)</span></Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </div>
+                </details>
+            }
         }
         else
         {
-            <p class="global-note">No benchmark attempt has been recorded yet. Run <code>scripts/global/run_benchmarks.ps1</code> on the PC.</p>
+            <p class="global-note">No speed measurements yet. Run <code>python scripts/global/build_global_data.py --only speed</code> on your PC.</p>
         }
     </section>
 
-    @if (_home.Benchmarks.Count > 0)
+    @if (_home is not null)
     {
-        <section class="global-item" aria-labelledby="bench-speed">
-            <h2 id="bench-speed">Speed per RL repo</h2>
-            <p class="global-note">
-                Only compare speed figures when environment count, hardware and training setup are similar. Rows show the latest
-                recorded benchmark, not necessarily today's run.
-            </p>
-            <RadzenDataGrid TItem="GlobalRlRepoViewDto" Data="@_home.Benchmarks" class="global-datagrid" Density="Density.Compact"
-                            AriaLabel="Environments, speed, hardware and trainer per RL repo">
-                <Columns>
-                    <RadzenDataGridColumn Property="Name" Title="Repo" />
-                    <RadzenDataGridColumn Title="Status">
-                        <Template Context="repo">
-                            @if (repo.Benchmark is not { } b)
-                            {
-                                <SeverityBadge Tone="StatusTone.Muted" Text="Not measured" />
-                            }
-                            else
-                            {
-                                <SeverityBadge Tone="@(b.Ok ? StatusTone.Good : StatusTone.Bad)" Text="@(b.Ok ? "Passed" : "Failed")" />
-                            }
-                        </Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Title="Envs" TextAlign="TextAlign.Right">
-                        <Template Context="repo">@(repo.Benchmark?.NumEnvs is { } envs ? GlobalFormat.Number(envs) : "–")</Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Title="Steps/s" TextAlign="TextAlign.Right">
-                        <Template Context="repo">@(repo.Benchmark?.EnvStepsPerS is { } sps ? GlobalFormat.Number((int)sps) : "–")</Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Title="GPU">
-                        <Template Context="repo">@(repo.Benchmark?.MachineGpu ?? "–")</Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Title="Trainer">
-                        <Template Context="repo">@(repo.Benchmark?.Trainer ?? "–")</Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Title="Horizon · network" WhiteSpace="WhiteSpace.Wrap">
-                        <Template Context="repo">
-                            @{
-                                var b = repo.Benchmark;
-                            }
-                            <span class="is-nowrap">@(b?.Horizon?.ToString(CultureInfo.InvariantCulture) ?? "–") · @(b is { Net.Count: > 0 } ? $"[{string.Join(", ", b.Net)}]" : "–")</span>
-                        </Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn Title="Recorded">
-                        <Template Context="repo"><span class="is-nowrap">@(repo.Benchmark?.When is { } when ? GlobalFormat.Stamp(when) : "–")</span></Template>
-                    </RadzenDataGridColumn>
-                </Columns>
-            </RadzenDataGrid>
+        <section class="global-item" aria-labelledby="bench-latest">
+            <h2 id="bench-latest">
+                Latest repo benchmark attempt
+                @if (_home.Benchmark is { } bench)
+                {
+                    <SeverityBadge Tone="@BenchTone(bench)" Text="@($"{BenchLabel(bench)}")" />
+                }
+            </h2>
+            @if (_home.Benchmark is { } run)
+            {
+                <p class="global-note">
+                    @run.Stamp · @run.Results.Count project(s) · @run.Results.Count(r => ResultLabel(r.Result) == "Passed") passed ·
+                    @run.Results.Count(r => ResultLabel(r.Result) == "Failed") failed ·
+                    @run.Results.Count(r => ResultLabel(r.Result) == "Timed out") timed out · @run.Results.Count(r => ResultLabel(r.Result) == "Skipped") skipped
+                </p>
+                <RadzenDataGrid TItem="GlobalBenchmarkResultDto" Data="@run.Results" class="global-datagrid" Density="Density.Compact"
+                                AriaLabel="Benchmark result per project">
+                    <Columns>
+                        <RadzenDataGridColumn Property="Repo" Title="Project" />
+                        <RadzenDataGridColumn Title="Result">
+                            <Template Context="result">
+                                <SeverityBadge Tone="@ResultTone(result.Result)" Text="@ResultLabel(result.Result)" title="@result.Result" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Seconds" Title="Seconds" TextAlign="TextAlign.Right" />
+                        <RadzenDataGridColumn Title="Detail">
+                            <Template Context="result">@(string.IsNullOrWhiteSpace(result.Detail) ? "No detail recorded." : result.Detail)</Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            }
+            else
+            {
+                <p class="global-note">No repo benchmark attempt recorded yet. Run <code>scripts/global/run_benchmarks.ps1</code> on the PC.</p>
+            }
         </section>
-    }
 
-    @if (_home.Flags.Count > 0)
-    {
-        <section class="global-item" aria-labelledby="flags">
-            <h2 id="flags">Data-quality flags <SeverityBadge Tone="StatusTone.Warn" Text="@($"{_home.Flags.Count}")" /></h2>
-            <p class="global-note">These RL numbers are real but should not be compared at face value. A dash means <em>not measured</em>, not zero.</p>
-            <RadzenDataGrid TItem="GlobalRlFlagDto" Data="@_home.Flags" class="global-datagrid" Density="Density.Compact"
-                            AriaLabel="RL data-quality flags">
-                <Columns>
-                    <RadzenDataGridColumn Property="Repo" Title="Repo" Width="12em" />
-                    <RadzenDataGridColumn Property="Why" Title="Why the numbers look odd" WhiteSpace="WhiteSpace.Wrap" />
-                </Columns>
-            </RadzenDataGrid>
-        </section>
+        @if (_home.Benchmarks.Count > 0)
+        {
+            <section class="global-item" aria-labelledby="bench-speed">
+                <h2 id="bench-speed">Speed per RL repo</h2>
+                <p class="global-note">
+                    Only compare speed figures when environment count, hardware and training setup are similar. Rows show the latest
+                    recorded benchmark, not necessarily today's run.
+                </p>
+                <RadzenDataGrid TItem="GlobalRlRepoViewDto" Data="@_home.Benchmarks" class="global-datagrid" Density="Density.Compact"
+                                AriaLabel="Environments, speed, hardware and trainer per RL repo">
+                    <Columns>
+                        <RadzenDataGridColumn Property="Name" Title="Repo" />
+                        <RadzenDataGridColumn Title="Status">
+                            <Template Context="repo">
+                                @if (repo.Benchmark is not { } b)
+                                {
+                                    <SeverityBadge Tone="StatusTone.Muted" Text="Not measured" />
+                                }
+                                else
+                                {
+                                    <SeverityBadge Tone="@(b.Ok ? StatusTone.Good : StatusTone.Bad)" Text="@(b.Ok ? "Passed" : "Failed")" />
+                                }
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Envs" TextAlign="TextAlign.Right">
+                            <Template Context="repo">@(repo.Benchmark?.NumEnvs is { } envs ? GlobalFormat.Number(envs) : "–")</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Steps/s" TextAlign="TextAlign.Right">
+                            <Template Context="repo">@(repo.Benchmark?.EnvStepsPerS is { } sps ? GlobalFormat.Number((int)sps) : "–")</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="GPU">
+                            <Template Context="repo">@(repo.Benchmark?.MachineGpu ?? "–")</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Trainer">
+                            <Template Context="repo">@(repo.Benchmark?.Trainer ?? "–")</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Horizon · network" WhiteSpace="WhiteSpace.Wrap">
+                            <Template Context="repo">
+                                @{
+                                    var b = repo.Benchmark;
+                                }
+                                <span class="is-nowrap">@(b?.Horizon?.ToString(CultureInfo.InvariantCulture) ?? "–") · @(b is { Net.Count: > 0 } ? $"[{string.Join(", ", b.Net)}]" : "–")</span>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Recorded">
+                            <Template Context="repo"><span class="is-nowrap">@(repo.Benchmark?.When is { } when ? GlobalFormat.Stamp(when) : "–")</span></Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </section>
+        }
+
+        @if (_home.Flags.Count > 0)
+        {
+            <section class="global-item" aria-labelledby="flags">
+                <h2 id="flags">Data-quality flags <SeverityBadge Tone="StatusTone.Warn" Text="@($"{_home.Flags.Count}")" /></h2>
+                <p class="global-note">These RL numbers are real but should not be compared at face value. A dash means <em>not measured</em>, not zero.</p>
+                <RadzenDataGrid TItem="GlobalRlFlagDto" Data="@_home.Flags" class="global-datagrid" Density="Density.Compact"
+                                AriaLabel="RL data-quality flags">
+                    <Columns>
+                        <RadzenDataGridColumn Property="Repo" Title="Repo" Width="12em" />
+                        <RadzenDataGridColumn Property="Why" Title="Why the numbers look odd" WhiteSpace="WhiteSpace.Wrap" />
+                    </Columns>
+                </RadzenDataGrid>
+            </section>
+        }
     }
 }
 
 @code {
+    private GlobalSpeedDto? _speed;
     private GlobalHomeDto? _home;
     private bool _loading = true;
     private string? _error;
@@ -133,7 +268,6 @@ else if (_home is not null)
         await LoadAsync();
     }
 
-    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
     private async Task LoadAsync()
     {
         _loading = true;
@@ -141,7 +275,11 @@ else if (_home is not null)
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            _home = await Api.GetGlobalHomeAsync(cts.Token);
+            var speedTask = Api.GetGlobalSpeedAsync(cts.Token);
+            var homeTask = Api.GetGlobalHomeAsync(cts.Token);
+            await Task.WhenAll(speedTask, homeTask);
+            _speed = await speedTask;
+            _home = await homeTask;
         }
         catch (Exception ex)
         {
@@ -153,7 +291,52 @@ else if (_home is not null)
         }
     }
 
-    /// <summary>The one wording for a benchmark result (the runner writes ok / FAILED… / TIMEOUT / skipped).</summary>
+    private static string PlaceLabel(string? kind) => kind switch
+    {
+        "cloud" => "Google Cloud",
+        "laptop" => "Local laptop",
+        "pc" => "Local laptop/PC",
+        _ => kind ?? "Unknown",
+    };
+
+    private static StatusTone PlaceTone(string? kind) => kind switch
+    {
+        "cloud" => StatusTone.Info,
+        "laptop" or "pc" => StatusTone.Good,
+        _ => StatusTone.Muted,
+    };
+
+    private static string FormatHardware(GlobalSpeedPlaceDto p)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(p.Gpu)) parts.Add(p.Gpu);
+        else if (!string.IsNullOrWhiteSpace(p.CloudMachineType)) parts.Add(p.CloudMachineType);
+        else if (!string.IsNullOrWhiteSpace(p.Cpu)) parts.Add(p.Cpu);
+        if (p.LogicalCores is > 0) parts.Add($"{p.LogicalCores} threads");
+        if (p.RamGb is > 0) parts.Add($"{p.RamGb.Value.ToString("0.#", CultureInfo.InvariantCulture)} GB RAM");
+        return parts.Count > 0 ? string.Join(" · ", parts) : "–";
+    }
+
+    private static string FormatDuration(double hours)
+    {
+        if (hours < 1.0 / 60.0) return $"{Math.Max(1, Math.Round(hours * 3600))}s";
+        if (hours < 1.0) return $"{Math.Round(hours * 60)}m";
+        return $"{hours.ToString("0.0", CultureInfo.InvariantCulture)}h";
+    }
+
+    private static string FormatStamp(string? raw) =>
+        string.IsNullOrWhiteSpace(raw) ? "–"
+        : DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dto)
+            ? GlobalFormat.Stamp(dto)
+            : raw;
+
+    private static string FormatSteps(long steps) => steps switch
+    {
+        >= 1_000_000 => $"{(steps / 1_000_000.0).ToString("0.0", CultureInfo.InvariantCulture)}M",
+        >= 1_000 => $"{(steps / 1_000.0).ToString("0.#", CultureInfo.InvariantCulture)}k",
+        _ => steps.ToString("N0", CultureInfo.InvariantCulture),
+    };
+
     private static string ResultLabel(string? result) => result switch
     {
         "ok" => "Passed",

@@ -5,7 +5,7 @@
 .app-skip-link {
     position: absolute;
     left: var(--app-space-xs);
-    top: -2.5rem;
+    top: 0;
     padding: var(--app-space-xs) var(--app-space-sm);
     background: var(--app-accent-strong);
     color: var(--app-on-accent);
@@ -13,12 +13,15 @@
     font-weight: 600;
     text-decoration: none;
     z-index: var(--app-z-skip);
-    transition: top var(--app-dur-base) var(--app-ease-out);
+    transform: translateY(-120%);
+    opacity: 0;
+    transition: transform var(--app-dur-base) var(--app-ease-out), opacity var(--app-dur-fast) ease;
 }
 
 .app-skip-link:focus,
 .app-skip-link:focus-visible {
-    top: 0;
+    transform: translateY(0);
+    opacity: 1;
     outline: 2px solid var(--app-accent);
     outline-offset: 2px;
 }

@@ -47,6 +47,14 @@
                                 }
                             </span>
                         </div>
+                        @if (_cameraMode != "orbit")
+                        {
+                            <span class="ul-hud-pill ul-hud-cam" aria-hidden="true">
+                                @(_cameraMode == "pip_feet" ? "PiP · Feet & Ground"
+                                    : _cameraMode == "pip_overhead" ? "PiP · Overhead ZMP"
+                                    : "Split · Side Profile")
+                            </span>
+                        }
                     }
                     else
                     {
@@ -185,23 +193,74 @@
                                                     Value="@_arena" Change="@OnArenaChanged" class="global-select ul-full"
                                                     aria-label="Select 3D arena and lighting preset" />
                                 </div>
+                                <div class="ul-field-block">
+                                    <RadzenLabel Component="ul-cam" Text="Camera director" class="ul-label" />
+                                    <RadzenDropDown TValue="string" Name="ul-cam" Data="@CameraOptions" TextProperty="Text" ValueProperty="Value"
+                                                    Value="@_cameraMode" Change="@OnCameraModeChanged" class="global-select ul-full"
+                                                    aria-label="Select 3D camera layout" />
+                                </div>
                                 <div class="ul-chip-grid">
-                                    <FilterChip On="@_showBio" Click="ToggleBiomechanics" Title="Ground Reaction Force arrows, CoM/ZMP floor projection, and torque stress heatmap">GRF / CoM</FilterChip>
-                                    <FilterChip On="@_sling" Click="ToggleSling" Title="Virtual overhead gantry safety sling preventing hard floor slams">Safety Sling</FilterChip>
+                                    <FilterChip On="@(_showBio && _strainOverlay)" Click="ToggleBiomechanicsBundleAsync"
+                                                Title="Toggle GRF/CoM/ZMP floor vectors together with per-joint torque/thermal strain halos and slip scuffs">
+                                        Biomechanics FX
+                                    </FilterChip>
+                                    <FilterChip On="@(_sling && _r1Hardware && _autonomyGuard)" Click="ToggleR1PreFlightAsync"
+                                                Title="Enable R1 Hardware BEMF/backlash, Autonomy Safety Guard, and overhead Safety Sling together">
+                                        R1 Pre-Flight
+                                    </FilterChip>
                                     <FilterChip On="@_dragPush" Click="ToggleDragPush" Title="Click and drag on the 3D canvas to apply a directional perturbation impulse">Drag-Push</FilterChip>
-                                    <FilterChip On="@_r1Hardware" Click="ToggleR1Hardware" Title="Model Unitree R1 gearbox backlash and high-speed BEMF torque roll-off">R1 Hardware</FilterChip>
-                                    <FilterChip On="@_autonomyGuard" Click="ToggleAutonomyGuard" Title="Enable slew-rate safety filter, 16 ms async deadline watchdog, and 3-tier stale-action fallback">Safety Guard</FilterChip>
                                     <FilterChip On="@_missionActive" Click="ToggleMission" Title="Run repeatable 4-stage Arena Mission BT (Stand → Walk → Brace Push → Return)">
                                         @(_missionActive ? "Stop Mission" : "Arena Mission")
                                     </FilterChip>
-                                    <FilterChip On="@_ghostOn" Disabled="@(_recordedFrames == 0 && !_ghostSaved)" Click="ToggleGhost"
-                                                Title="Capture the current rollout as a holographic cyan ghost baseline (PRD D5)">
-                                        @(_ghostSaved ? (_ghostOn ? "Ghost: On" : "Ghost: Off") : "Save Ghost")
-                                    </FilterChip>
                                 </div>
-                                <p class="global-note global-mono">
-                                    FSM: @_fsmState · Margin: @(_marginMm) mm · Fall risk: @($"{Math.Round(_fallRisk * 100)}%") · Late: @_deadlineMissPct.ToString("0.0", CultureInfo.InvariantCulture)%
-                                </p>
+                                <details class="app-disclosure">
+                                    <summary class="app-disclosure__heading">
+                                        <span class="app-disclosure__title">Overrides &amp; Ghost</span>
+                                    </summary>
+                                    <div class="app-disclosure__body">
+                                        <div class="ul-chip-grid">
+                                            <FilterChip On="@_showBio" Click="ToggleBiomechanics" Title="Ground Reaction Force arrows and CoM/ZMP floor projection">GRF / CoM</FilterChip>
+                                            <FilterChip On="@_strainOverlay" Click="ToggleStrainOverlay" Title="Per-joint torque/thermal halos and floor foot-slip scuff decals">Strain &amp; Scuffs</FilterChip>
+                                            <FilterChip On="@_sling" Click="ToggleSling" Title="Virtual overhead gantry safety sling preventing hard floor slams">Safety Sling</FilterChip>
+                                            <FilterChip On="@_r1Hardware" Click="ToggleR1Hardware" Title="Model Unitree R1 gearbox backlash and high-speed BEMF torque roll-off">R1 Hardware</FilterChip>
+                                            <FilterChip On="@_autonomyGuard" Click="ToggleAutonomyGuard" Title="Enable slew-rate safety filter, 16 ms async deadline watchdog, and 3-tier stale-action fallback">Safety Guard</FilterChip>
+                                            <FilterChip On="@_ghostOn" Disabled="@(_recordedFrames == 0 && !_ghostSaved)" Click="ToggleGhost"
+                                                        Title="Capture the current rollout as a holographic cyan ghost baseline (PRD D5)">
+                                                @(_ghostSaved ? (_ghostOn ? "Ghost: On" : "Ghost: Off") : "Save Ghost")
+                                            </FilterChip>
+                                        </div>
+                                    </div>
+                                </details>
+                                <div class="ul-stat-grid" aria-label="Biomechanics and autonomy summary">
+                                    <div class="ul-stat">
+                                        <span class="ul-stat-k">FSM</span>
+                                        <span class="ul-stat-v global-mono">@_fsmState</span>
+                                    </div>
+                                    <div class="ul-stat" data-tone="@(_marginMm < 15 ? "danger" : _marginMm < 40 ? "warn" : "good")">
+                                        <span class="ul-stat-k">ZMP margin</span>
+                                        <span class="ul-stat-v global-mono">@(_marginMm) mm</span>
+                                    </div>
+                                    <div class="ul-stat" data-tone="@(_fallRisk >= 0.7 ? "danger" : _fallRisk >= 0.4 ? "warn" : "good")">
+                                        <span class="ul-stat-k">Fall risk</span>
+                                        <span class="ul-stat-v global-mono">@($"{Math.Round(_fallRisk * 100)}%")</span>
+                                    </div>
+                                    <div class="ul-stat" data-tone="@(_cot is > 2.5 ? "warn" : "good")">
+                                        <span class="ul-stat-k">Cost of Transp.</span>
+                                        <span class="ul-stat-v global-mono">@(_cot is { } c ? c.ToString("0.00", CultureInfo.InvariantCulture) : "—")</span>
+                                    </div>
+                                    <div class="ul-stat" data-tone="@(_gaitSymmetryPct is > 25 ? "warn" : "good")">
+                                        <span class="ul-stat-k">Gait SI</span>
+                                        <span class="ul-stat-v global-mono">@(_gaitSymmetryPct is { } si ? $"{si:0.0}%" : "—")</span>
+                                    </div>
+                                    <div class="ul-stat" data-tone="@(_peakThermalC >= 70 ? "danger" : _peakThermalC >= 55 ? "warn" : "good")">
+                                        <span class="ul-stat-k">Peak motor</span>
+                                        <span class="ul-stat-v global-mono">@_peakThermalC.ToString("0.0", CultureInfo.InvariantCulture)°C</span>
+                                    </div>
+                                </div>
+                                @if (_deadlineMissPct > 0.1)
+                                {
+                                    <p class="global-note global-mono">Async deadline misses: @_deadlineMissPct.ToString("0.0", CultureInfo.InvariantCulture)%</p>
+                                }
                             </div>
                         }
                         else
@@ -238,15 +297,74 @@
 
                                 <div class="ul-chip-grid">
                                     <FilterChip Disabled="@(_evalBusy || _gallery.Corners.Count == 0)" Click="RunAllCornersAsync"
-                                                Title="Evaluate all 10 real-Earth envelope corners concurrently across Web Workers">
-                                        @(_evalBusy ? $"Eval ({_evalDone}/{_evalTotal})…" : "Run 10 corners")
+                                                Title="Evaluate all 10 real-Earth envelope corners concurrently across Web Workers (risk-ordered) with automatic offline triage">
+                                        @(_evalBusy ? $"Eval ({_evalDone}/{_evalTotal})…" : "Quick Check (10)")
+                                    </FilterChip>
+                                    <FilterChip Disabled="@(_pushBusy || _posture != "standing")" Click="RunPolarPushSweepAsync"
+                                                Title="Binary-search maximum survivable push impulse across 8 compass angles (360° polar rose)">
+                                        @(_pushBusy ? $"Push ({_pushDone}/{_pushTotal})…" : "Push Rose 360°")
+                                    </FilterChip>
+                                    <FilterChip Disabled="@_saliencyBusy" Click="RunSaliencyProbeAsync"
+                                                Title="Compute finite-difference Jacobian attribution over the 131 UNITE observation channels">
+                                        @(_saliencyBusy ? "Probing 131 obs…" : "131-Obs Saliency")
                                     </FilterChip>
                                     <FilterChip Click="RunLocalTriageAsync" Title="Run offline zero-cost biomechanics and log triage">Offline Triage</FilterChip>
-                                    <FilterChip Disabled="@(_recordedFrames == 0)" Click="DownloadMcap" Title="Download Foxglove MCAP v0 flight recording">Save .mcap</FilterChip>
-                                    <FilterChip On="@_recording" Click="ToggleRecording" Title="Record 60 FPS WebM video clip from the 3D canvas">
-                                        @(_recording ? "Stop WebM" : "Record WebM")
-                                    </FilterChip>
                                 </div>
+
+                                @if (_pushRays.Count > 0)
+                                {
+                                    <div class="ul-diag-card" aria-label="Polar push resistance envelope">
+                                        <div class="ul-diag-head">
+                                            <span class="ul-label">360° Push Envelope (@(_pushR37Pass ? "R37 PASS" : "R37 FAIL"))</span>
+                                            <span class="global-mono ul-label">min @_pushMinMps.ToString("0.00", CultureInfo.InvariantCulture) · mean @_pushMeanMps.ToString("0.00", CultureInfo.InvariantCulture) m/s</span>
+                                        </div>
+                                        <div class="ul-polar-row">
+                                            <svg class="ul-polar-svg" viewBox="0 0 140 140" role="img"
+                                                 aria-label="@($"Polar push rose: weakest {_pushWeakSector} at {_pushMinMps:0.00} m/s")">
+                                                <circle cx="70" cy="70" r="52" class="ul-polar-ring" />
+                                                <circle cx="70" cy="70" r="20.8" class="ul-polar-r37" />
+                                                <polygon points="@PolarPolygonPoints" class="ul-polar-poly" data-pass="@(_pushR37Pass ? "true" : "false")" />
+                                                <text x="70" y="13" text-anchor="middle" class="ul-polar-lbl">F</text>
+                                                <text x="70" y="136" text-anchor="middle" class="ul-polar-lbl">B</text>
+                                                <text x="9" y="73" text-anchor="middle" class="ul-polar-lbl">L</text>
+                                                <text x="131" y="73" text-anchor="middle" class="ul-polar-lbl">R</text>
+                                            </svg>
+                                            <div class="ul-polar-meta">
+                                                <span class="global-note">Weakest: <strong>@_pushWeakSector</strong> (@($"{_pushWeakAngleDeg:0}°"))</span>
+                                                <FilterChip Disabled="@(!_playing)" Click="TestWeakestPushAsync"
+                                                            Title="Apply a live push along the weakest discovered compass angle">
+                                                    Push @_pushWeakSector
+                                                </FilterChip>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+
+                                @if (_saliencySlots.Count > 0)
+                                {
+                                    <div class="ul-diag-card" aria-label="131-observation policy saliency">
+                                        <div class="ul-diag-head">
+                                            <span class="ul-label">131-Obs Policy Saliency</span>
+                                            <span class="global-mono ul-label">top channels</span>
+                                        </div>
+                                        <div class="ul-sal-list">
+                                            @foreach (var s in _saliencySlots.Take(5))
+                                            {
+                                                <div class="ul-sal-row">
+                                                    <span class="ul-sal-name">@s.Label</span>
+                                                    <span class="ul-kpi-track" aria-hidden="true">
+                                                        <span class="ul-kpi-fill" style="@ScaleXStyle(Math.Clamp(s.SharePct / 100.0, 0, 1))"></span>
+                                                    </span>
+                                                    <span class="global-mono ul-sal-pct">@s.SharePct.ToString("0.0", CultureInfo.InvariantCulture)%</span>
+                                                </div>
+                                            }
+                                        </div>
+                                        @if (!string.IsNullOrEmpty(_saliencyNote))
+                                        {
+                                            <p class="global-note">@_saliencyNote</p>
+                                        }
+                                    </div>
+                                }
 
                                 @if (_canTuneReward)
                                 {
@@ -256,10 +374,23 @@
                                     </FilterChip>
                                 }
 
-                                <label class="ul-mcap-upload" for="ul-mcap-file">
-                                    <span class="ul-label">Compare real robot log (.mcap, R43 &lt; 5°)</span>
-                                    <InputFile id="ul-mcap-file" OnChange="OnRealMcapSelected" accept=".mcap" aria-label="Upload physical Unitree R1 MCAP log for sim-to-real diff" />
-                                </label>
+                                <details class="app-disclosure">
+                                    <summary class="app-disclosure__heading">
+                                        <span class="app-disclosure__title">Export &amp; real-robot logs</span>
+                                    </summary>
+                                    <div class="app-disclosure__body ul-panel-stack">
+                                        <div class="ul-chip-grid">
+                                            <FilterChip Disabled="@(_recordedFrames == 0)" Click="DownloadMcap" Title="Download Foxglove MCAP v0 flight recording">Save .mcap</FilterChip>
+                                            <FilterChip On="@_recording" Click="ToggleRecording" Title="Record 60 FPS WebM video clip from the 3D canvas">
+                                                @(_recording ? "Stop WebM" : "Record WebM")
+                                            </FilterChip>
+                                        </div>
+                                        <label class="ul-mcap-upload" for="ul-mcap-file">
+                                            <span class="ul-label">Compare real robot log (.mcap, R43 &lt; 5°)</span>
+                                            <InputFile id="ul-mcap-file" OnChange="OnRealMcapSelected" accept=".mcap" aria-label="Upload physical Unitree R1 MCAP log for sim-to-real diff" />
+                                        </label>
+                                    </div>
+                                </details>
                             </div>
                         }
                     </div>

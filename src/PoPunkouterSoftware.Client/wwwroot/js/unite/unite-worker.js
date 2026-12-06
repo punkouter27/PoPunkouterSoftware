@@ -19,6 +19,7 @@
 import loadMujoco from "../../lib/unite/mujoco/mujoco.js";
 import * as ort from "../../lib/unite/ort/ort.wasm.min.mjs";
 import { loadModel, UniteSim, parity, TERRAIN_NAME, GANTRY_BODY, POSTURE_COMMANDS, conditionsFromCorner } from "./unite-sim.js";
+import { computePolicySaliency } from "./unite-saliency.js";
 
 const API = "/api/global/unite";
 const TERRAIN = new URL("../../data/unite/", import.meta.url).href;
@@ -385,6 +386,63 @@ async function handleMessage(msg) {
         fellAtSec: sim.fellAtStep !== null ? sim.fellAtStep * sim.controlDt : null,
         peakTorqueRatio,
       });
+      break;
+    }
+    case "sweepPushAngle": {
+      if (!sim) break;
+      playing = false;
+      clearTimeout(timer);
+      await stepInFlight;
+      if (!sim) break;
+      const angleDeg = Number(msg.angleDeg) || 0;
+      const rad = (angleDeg * Math.PI) / 180;
+      const cx = Math.cos(rad), cy = Math.sin(rad);
+      const maxMps = Math.max(0.5, Number(msg.maxPushMps) || 2.0);
+      const iters = Math.max(3, Math.min(8, Math.round(Number(msg.iterations) || 6)));
+      const settleSteps = Math.max(10, Math.round(0.6 / sim.controlDt));
+      const holdSteps = Math.max(25, Math.round(2.4 / sim.controlDt));
+      const probe = async (speed) => {
+        sim.setConditions({});
+        sim.reset();
+        for (let s = 0; s < settleSteps; s++) {
+          await sim.step();
+          if (sim.fellAtStep !== null) return false;
+        }
+        if (speed > 0) sim.push(speed * cx, speed * cy, 0);
+        for (let s = 0; s < holdSteps; s++) {
+          await sim.step();
+          if (sim.fellAtStep !== null) return false;
+        }
+        return true;
+      };
+      let lo = 0, hi = maxMps;
+      if (!(await probe(0))) {
+        hi = 0;
+      } else if (await probe(maxMps)) {
+        lo = maxMps;
+      } else {
+        for (let k = 0; k < iters; k++) {
+          const mid = 0.5 * (lo + hi);
+          if (await probe(mid)) lo = mid;
+          else hi = mid;
+        }
+      }
+      const mps = Math.round(lo * 1000) / 1000;
+      post({
+        type: "pushRayResult",
+        angleDeg,
+        maxSurvivableMps: mps,
+        passesR37: mps >= 0.8,
+      });
+      break;
+    }
+    case "computeSaliency": {
+      if (!sim) break;
+      await stepInFlight;
+      if (!sim) break;
+      const obsSnap = Float32Array.from(sim.observe());
+      const report = await computePolicySaliency(sim.policy, obsSnap, Number(msg.epsilon) || 0.02);
+      post({ type: "saliencyResult", report });
       break;
     }
     case "conditions": { // an envelope condition from the page's sliders; restarts the episode

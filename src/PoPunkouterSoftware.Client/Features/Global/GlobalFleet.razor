@@ -60,7 +60,7 @@
             <span class="global-count">@_visible.Count of @_rows.Count</span>
         </div>
 
-        <p class="global-phone-hint">Showing repo, alerts and CI. Git, last commit and tests show on a wider screen.</p>
+        <p class="global-phone-hint">Showing repo, CI and alerts. Git branch, last commit and tests show on a wider screen.</p>
         <RadzenDataGrid TItem="Row" Data="@_visible" class="global-datagrid fleet-table" Density="Density.Compact"
                         AriaLabel="Fleet health per repository, failing and uncommitted first">
             <Columns>
@@ -89,12 +89,42 @@
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn Title="Alerts" Width="7.5rem">
                     <Template Context="row">
-                        @if (row.Alerts.Count > 0)
+                        @{
+                            var hasPhoneBadge = row.CiFailing
+                                || string.Equals(row.Ci, "cancelled", StringComparison.OrdinalIgnoreCase)
+                                || row.Repo.Git.DirtyCount > 0;
+                        }
+                        @if (row.Alerts.Count > 0 || hasPhoneBadge)
                         {
                             <div class="fleet-alerts">
+                                @if (row.CiFailing || string.Equals(row.Ci, "cancelled", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <span class="is-phone-only">
+                                        @if (!string.IsNullOrEmpty(row.Repo.Ci.LatestRun?.Url))
+                                        {
+                                            <a href="@row.Repo.Ci.LatestRun!.Url" target="_blank" rel="noopener noreferrer" class="fleet-ci-link">
+                                                <CiBadge Conclusion="@row.Ci" />
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <CiBadge Conclusion="@row.Ci" />
+                                        }
+                                    </span>
+                                }
+                                @if (row.Repo.Git.DirtyCount > 0)
+                                {
+                                    <span class="is-phone-only">
+                                        <SeverityBadge Tone="StatusTone.Warn" Text="@($"{row.Repo.Git.DirtyCount} uncommitted")" />
+                                    </span>
+                                }
                                 @foreach (var alert in row.Alerts)
                                 {
                                     <SeverityBadge Tone="@alert.Tone" Text="@($"{alert.Text}")" />
+                                }
+                                @if (row.Alerts.Count == 0 && hasPhoneBadge)
+                                {
+                                    <span class="global-note is-desktop-only">—</span>
                                 }
                             </div>
                         }
@@ -132,7 +162,7 @@
                         }
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="CI (latest)" MinWidth="8em">
+                <RadzenDataGridColumn Title="CI (latest)" MinWidth="8em" CssClass="is-secondary" HeaderCssClass="is-secondary">
                     <Template Context="row">
                         @{
                             var run = row.Repo.Ci.LatestRun;
@@ -192,7 +222,7 @@
                 @foreach (var repo in _dirty)
                 {
                     <div class="global-item">
-                        <div class="text"><strong>@repo.Name</strong> <span class="global-count">@repo.Git.DirtyCount file(s)</span></div>
+                        <div class="text"><strong>@repo.Name</strong> <span class="global-count">@repo.Git.DirtyCount @(repo.Git.DirtyCount == 1 ? "file" : "files")</span></div>
                         <pre class="global-code fleet-dirty" tabindex="0" aria-label="Uncommitted files"><code>@string.Join("\n", repo.Git.DirtyFiles)</code></pre>
                     </div>
                 }

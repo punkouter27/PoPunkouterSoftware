@@ -367,6 +367,28 @@ export class UniteSim {
     this.jitterEma = 0;
     this.actionBuf = new AsyncActionBuffer(n, this.maps.def, 16.0);
     this.safeStopActive = false;
+    this._bioEnergyJ = 0;
+    this._bioDistM = 0;
+    this._bioPrevX = null;
+    this._bioPrevY = null;
+    this._bioLeftLoad = 0;
+    this._bioRightLoad = 0;
+    this._lrPairs = [];
+    const roleIndex = new Map();
+    this.maps.roles.forEach((r, idx) => roleIndex.set(String(r).toLowerCase(), idx));
+    const seenPairs = new Set();
+    for (const [rName, idx] of roleIndex) {
+      if (seenPairs.has(idx)) continue;
+      const mirror = rName.startsWith("left_") ? `right_${rName.slice(5)}`
+        : rName.startsWith("l_") ? `r_${rName.slice(2)}`
+          : rName.includes("_left_") ? rName.replace("_left_", "_right_") : null;
+      if (mirror && roleIndex.has(mirror) && roleIndex.get(mirror) !== idx) {
+        const j = roleIndex.get(mirror);
+        this._lrPairs.push([idx, j]);
+        seenPairs.add(idx);
+        seenPairs.add(j);
+      }
+    }
     let tm = 0;
     for (let i = 1; i < this.base.mass.length; i++) tm += this.base.mass[i];
     this.totalMass = tm > 0 ? tm : 1;
@@ -503,6 +525,12 @@ export class UniteSim {
     this.jitterEma = 0;
     this.actionBuf.reset();
     this.safeStopActive = false;
+    this._bioEnergyJ = 0;
+    this._bioDistM = 0;
+    this._bioPrevX = model.nq >= 2 ? data.qpos[0] : 0;
+    this._bioPrevY = model.nq >= 2 ? data.qpos[1] : 0;
+    this._bioLeftLoad = 0;
+    this._bioRightLoad = 0;
     const delay = Math.round(this.cond.latencyMs / (this.controlDt * 1000));
     this.queue = Array.from({ length: delay }, () => new Float32Array(maps.n));
     this.pushIn = Math.max(1, Math.round(5.0 / this.controlDt));
@@ -757,26 +785,56 @@ export class UniteSim {
     }
     const com = mt > 0 ? [mx / mt, my / mt, mz / mt] : [0, 0, this.homeZ];
 
-    // Actuator torque saturation & mean joint angular velocity
+    // Actuator torque saturation, per-joint ratios, mechanical power & L/R symmetry
     let peakTorqueRatio = 0;
     let velSum = 0;
     let velCount = 0;
+    let stepPowerW = 0;
     const fr = model.actuator_forcerange;
     const af = data.actuator_force;
+    const jointTorqueRatios = new Array(model.nu);
     for (let a = 0; a < model.nu; a++) {
       const hi = Math.max(Math.abs(fr[a * 2]), Math.abs(fr[a * 2 + 1]));
+      let r = 0;
       if (hi > 1e-6 && af) {
-        const r = Math.min(1.5, Math.abs(af[a]) / hi);
+        r = Math.min(1.5, Math.abs(af[a]) / hi);
         if (r > peakTorqueRatio) peakTorqueRatio = r;
       }
+      jointTorqueRatios[a] = Math.round(r * 1000) / 1000;
     }
     for (let i = 0; i < maps.n; i++) {
       if (maps.qvel[i] >= 0) {
-        velSum += Math.abs(data.qvel[maps.qvel[i]]);
+        const qv = Math.abs(data.qvel[maps.qvel[i]]);
+        velSum += qv;
         velCount += 1;
+        if (maps.act[i] >= 0 && af) {
+          stepPowerW += Math.abs(af[maps.act[i]]) * qv;
+        }
       }
     }
     const meanJointVel = velCount > 0 ? velSum / velCount : 0;
+    if (this.steps > 0) {
+      this._bioEnergyJ += stepPowerW * this.controlDt;
+      if (this._bioPrevX !== null && this._bioPrevY !== null) {
+        this._bioDistM += Math.hypot(com[0] - this._bioPrevX, com[1] - this._bioPrevY);
+      }
+      this._bioPrevX = com[0];
+      this._bioPrevY = com[1];
+      for (const [li, ri] of this._lrPairs) {
+        const la = maps.act[li], ra = maps.act[ri];
+        if (la >= 0 && ra >= 0 && la < jointTorqueRatios.length && ra < jointTorqueRatios.length) {
+          this._bioLeftLoad += jointTorqueRatios[la];
+          this._bioRightLoad += jointTorqueRatios[ra];
+        }
+      }
+    }
+    const cot = this._bioDistM >= 0.25 && this._bioEnergyJ > 0
+      ? Math.round((this._bioEnergyJ / (this.totalMass * 9.81 * this._bioDistM)) * 100) / 100
+      : null;
+    const lrDenom = 0.5 * (this._bioLeftLoad + this._bioRightLoad);
+    const gaitSymmetryPct = lrDenom > 1e-4
+      ? Math.round((Math.abs(this._bioLeftLoad - this._bioRightLoad) / lrDenom) * 1000) / 10
+      : null;
 
     // Ground contacts & approximate GRF / ZMP
     const contacts = [];
@@ -827,9 +885,10 @@ export class UniteSim {
       rootYaw = Math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz));
     }
     return {
-      com, zmp, contacts, peakTorqueRatio, meanJointVel, maxSlip, jitter: this.jitterEma,
+      com, zmp, contacts, peakTorqueRatio, jointTorqueRatios, meanJointVel, maxSlip, jitter: this.jitterEma,
       marginM, fallRisk: pred.fallRisk, imminentFall: pred.imminentFall,
       worstLimitProx: lim.worstLimitProx, rootYaw,
+      cot, gaitSymmetryPct, stepPowerW: Math.round(stepPowerW * 10) / 10,
       safeStop: this.safeStopActive,
       asyncStats: this.actionBuf.stats(),
     };

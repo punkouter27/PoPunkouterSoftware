@@ -115,7 +115,7 @@ public sealed class BehaviourSkillGenerator(
 
     private string ReadContractSummary(string creature, string? creatureKind)
     {
-        var root = GlobalUniteGalleryEndpoints.CreaturesRoot(env.ContentRootPath);
+        var root = UnitePaths.CreaturesRoot(env.ContentRootPath);
         var path = root is null || !BehaviourIds.IsValid(creature) ? null : Path.Combine(root, creature, "contract.json");
         if (path is null || !File.Exists(path))
             return $"creature={creature}, kind={creatureKind ?? "humanoid"} (contract file not on this host; use standard UNITE roles and always guard with 'if role in env.jm[\"roles\"]:' and 'if idx in env.jm[\"qpos\"]:').";

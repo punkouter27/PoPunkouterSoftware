@@ -47,7 +47,7 @@ export function createHologramGhostMaterial() {
   });
 }
 
-/** #15 + #12 (surface): Analytical fwidth() anti-aliased floor with arena patterns, wet-film Fresnel & ripples. */
+/** #15 + #12 + #16 (surface): Analytical fwidth() floor with contact GI shadow, wet ripples+foam & push wave. */
 export function createAnalyticalFloorMaterial() {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -59,7 +59,10 @@ export function createAnalyticalFloorMaterial() {
       uTime: { value: 0.0 },
       uComPos: { value: new THREE.Vector2(0, 0) },
       uBioOn: { value: 0.0 },
+      uMarginNorm: { value: 1.0 },
+      uPelvisPos: { value: new THREE.Vector3(0, 0, 0.8) },
       uPulseCenter: { value: new THREE.Vector2(0, 0) },
+      uPulseDir: { value: new THREE.Vector2(1, 0) },
       uPulseAge: { value: 10.0 },
       uFluidTex: { value: null },
       uFluidCenter: { value: new THREE.Vector2(0, 0) },
@@ -86,7 +89,10 @@ export function createAnalyticalFloorMaterial() {
       uniform float uTime;
       uniform vec2 uComPos;
       uniform float uBioOn;
+      uniform float uMarginNorm;
+      uniform vec3 uPelvisPos;
       uniform vec2 uPulseCenter;
+      uniform vec2 uPulseDir;
       uniform float uPulseAge;
       uniform sampler2D uFluidTex;
       uniform vec2 uFluidCenter;
@@ -124,8 +130,16 @@ export function createAnalyticalFloorMaterial() {
           base = mix(base, uLineColor, line * 0.22);
         }
 
-        // #12 Wet-floor fluid advection ripples & Schlick Fresnel specular sheen
+        // #15 Analytical soft pelvis contact-capsule AO + subtle ground-bounce GI
+        float dPelvis = length(p - uPelvisPos.xy);
+        float hFactor = clamp(uPelvisPos.z, 0.15, 1.4);
+        float softAo = exp(-(dPelvis * dPelvis) / (0.16 + hFactor * 0.22));
+        base *= (1.0 - softAo * (0.28 / (0.55 + hFactor * 0.6)));
+        base += vec3(0.03, 0.05, 0.08) * (1.0 - smoothstep(0.0, 4.5, dPelvis)) * 0.45;
+
+        // #12 Wet-floor fluid advection ripples, foam crests & Schlick Fresnel specular sheen
         vec3 N = vec3(0.0, 0.0, 1.0);
+        float foam = 0.0;
         if (uWetness > 0.02) {
           vec2 fuv = (p - uFluidCenter) / uFluidSpan + 0.5;
           if (all(greaterThan(fuv, vec2(0.01))) && all(lessThan(fuv, vec2(0.99)))) {
@@ -134,29 +148,40 @@ export function createAnalyticalFloorMaterial() {
             float hR = texture2D(uFluidTex, fuv + vec2(texel, 0.0)).r;
             float hD = texture2D(uFluidTex, fuv - vec2(0.0, texel)).r;
             float hU = texture2D(uFluidTex, fuv + vec2(0.0, texel)).r;
-            N = normalize(vec3((hL - hR) * 2.6, (hD - hU) * 2.6, 1.0));
+            vec2 grad = vec2(hL - hR, hD - hU);
+            N = normalize(vec3(grad * 2.8, 1.0));
+            foam = smoothstep(0.18, 0.55, length(grad) * 2.4) * uWetness;
           }
           vec3 V = normalize(cameraPosition - vWorld);
           float fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);
           vec3 H = normalize(uSunDir + V);
           float spec = pow(max(dot(N, H), 0.0), 64.0);
           vec3 skyRefl = vec3(0.46, 0.64, 0.88);
-          base = mix(base * 0.78, skyRefl, fres * 0.55 * uWetness) + vec3(0.85, 0.93, 1.0) * spec * 0.55 * uWetness;
+          base = mix(base * 0.78, skyRefl, fres * 0.55 * uWetness)
+            + vec3(0.85, 0.93, 1.0) * (spec * 0.55 * uWetness + foam * 0.42);
         }
 
-        // Live CoM stability halo when GRF/CoM diagnostics are enabled
+        // #16 Live CoM stability halo (emerald -> amber -> crimson as ZMP margin drops)
         if (uBioOn > 0.5) {
           float dCom = length(p - uComPos);
-          float ring = smoothstep(0.28, 0.24, dCom) * smoothstep(0.18, 0.23, dCom);
-          base += vec3(0.14, 0.58, 0.92) * ring * 0.55;
+          float ring = smoothstep(0.30, 0.25, dCom) * smoothstep(0.18, 0.23, dCom);
+          vec3 safeCol = vec3(0.20, 0.82, 0.52);
+          vec3 warnCol = vec3(0.96, 0.68, 0.18);
+          vec3 badCol = vec3(0.95, 0.26, 0.36);
+          vec3 stabCol = uMarginNorm < 0.45
+            ? mix(badCol, warnCol, clamp(uMarginNorm / 0.45, 0.0, 1.0))
+            : mix(warnCol, safeCol, clamp((uMarginNorm - 0.45) / 0.55, 0.0, 1.0));
+          base += stabCol * ring * 0.62;
         }
 
-        // Push / impact expanding floor pulse ring
+        // #16 Push / impact directional shockwave ring & forward impulse arc
         if (uPulseAge < 1.2) {
+          vec2 rel = p - uPulseCenter;
+          float distP = length(rel);
           float rad = 0.2 + uPulseAge * 2.4;
-          float dP = abs(length(p - uPulseCenter) - rad);
-          float band = (1.0 - smoothstep(0.0, 0.14, dP)) * (1.0 - uPulseAge / 1.2);
-          base += vec3(0.95, 0.35, 0.45) * band * 0.65;
+          float band = (1.0 - smoothstep(0.0, 0.14, abs(distP - rad))) * (1.0 - uPulseAge / 1.2);
+          float dirAlign = distP > 0.02 ? max(0.0, dot(rel / distP, normalize(uPulseDir))) : 0.5;
+          base += vec3(0.96, 0.36, 0.46) * band * (0.35 + 0.65 * pow(dirAlign, 2.0));
         }
 
         // Soft distance horizon fade matching scene fog
@@ -198,6 +223,7 @@ export class FluidFloorSystem {
       uniforms: {
         uPrev: { value: this.rtA.texture },
         uShift: { value: new THREE.Vector2(0, 0) },
+        uSlopeAdvect: { value: new THREE.Vector2(0, 0) },
         uStamps: { value: [new THREE.Vector4(99, 99, 0, 0), new THREE.Vector4(99, 99, 0, 0), new THREE.Vector4(99, 99, 0, 0), new THREE.Vector4(99, 99, 0, 0)] },
       },
       vertexShader: /* glsl */ `
@@ -207,11 +233,12 @@ export class FluidFloorSystem {
       fragmentShader: /* glsl */ `
         uniform sampler2D uPrev;
         uniform vec2 uShift;
+        uniform vec2 uSlopeAdvect;
         uniform vec4 uStamps[4];
         varying vec2 vUv;
         void main() {
           float t = 1.0 / 128.0;
-          vec2 uvPrev = vUv + uShift;
+          vec2 uvPrev = vUv + uShift - uSlopeAdvect;
           float inside = step(0.0, uvPrev.x) * step(uvPrev.x, 1.0) * step(0.0, uvPrev.y) * step(uvPrev.y, 1.0);
           vec2 cur = texture2D(uPrev, clamp(uvPrev, 0.0, 1.0)).rg * inside;
           float h = cur.r;
@@ -228,7 +255,8 @@ export class FluidFloorSystem {
             vec4 s = uStamps[i];
             if (s.z > 0.001) {
               float d = length(vUv - s.xy);
-              h += exp(-d * d * 420.0) * s.z;
+              float wake = exp(-d * d * (420.0 - s.w * 160.0));
+              h += wake * s.z;
             }
           }
           gl_FragColor = vec4(clamp(h, -1.0, 1.0), clamp(v, -1.0, 1.0), 0.0, 1.0);
@@ -240,6 +268,13 @@ export class FluidFloorSystem {
   }
 
   get texture() { return this.rtA.texture; }
+
+  setSlope(slopeDeg = 0, headingDeg = 0) {
+    const rad = ((Number(slopeDeg) || 0) * Math.PI) / 180;
+    const hdg = ((Number(headingDeg) || 0) * Math.PI) / 180;
+    const mag = Math.sin(rad) * 0.0045;
+    this.mat.uniforms.uSlopeAdvect.value.set(mag * Math.cos(hdg), mag * Math.sin(hdg));
+  }
 
   step(renderer, followPos, contacts) {
     if (!this.active || !this.supported) return;
@@ -259,7 +294,11 @@ export class FluidFloorSystem {
       if (c && (c.fn > 40 || c.slip > 0.08)) {
         const u = (c.px - this.center.x) / this.span + 0.5;
         const v = (c.py - this.center.y) / this.span + 0.5;
-        stamps[i].set(u, v, Math.min(0.45, (c.fn / 900) * 0.25 + (c.slip || 0) * 0.35), 0);
+        stamps[i].set(
+          u, v,
+          Math.min(0.48, (c.fn / 900) * 0.25 + (c.slip || 0) * 0.38),
+          Math.min(1.0, (c.slip || 0) * 1.1),
+        );
       } else {
         stamps[i].set(99, 99, 0, 0);
       }
@@ -303,6 +342,7 @@ export class GlassRefractionProps {
         uSceneTex: { value: this.sceneRt.texture },
         uTint: { value: new THREE.Color(0xc8e8ff) },
         uResolution: { value: new THREE.Vector2(640, 360) },
+        uRoughness: { value: 0.0045 },
       },
       vertexShader: /* glsl */ `
         varying vec3 vNormalV;
@@ -320,6 +360,7 @@ export class GlassRefractionProps {
         uniform sampler2D uSceneTex;
         uniform vec3 uTint;
         uniform vec2 uResolution;
+        uniform float uRoughness;
         varying vec3 vNormalV;
         varying vec3 vViewDir;
         varying vec2 vUv;
@@ -330,13 +371,19 @@ export class GlassRefractionProps {
           float fres = 0.042 + 0.958 * pow(1.0 - ndv, 5.0);
           vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
           vec2 refr = N.xy * 0.022;
-          float r = texture2D(uSceneTex, clamp(screenUv + refr * 0.92, 0.01, 0.99)).r;
-          float g = texture2D(uSceneTex, clamp(screenUv + refr, 0.01, 0.99)).g;
-          float b = texture2D(uSceneTex, clamp(screenUv + refr * 1.08, 0.01, 0.99)).b;
-          vec3 refrCol = vec3(r, g, b) * mix(vec3(1.0), uTint, 0.22);
+          // #11 4-tap frosted disk dispersion + Beer-Lambert grazing absorption (0 extra passes)
+          vec2 blur = vec2(uRoughness, uRoughness * 1.4);
+          vec3 s1 = texture2D(uSceneTex, clamp(screenUv + refr * 0.92 + blur, 0.01, 0.99)).rgb;
+          vec3 s2 = texture2D(uSceneTex, clamp(screenUv + refr - blur, 0.01, 0.99)).rgb;
+          vec3 s3 = texture2D(uSceneTex, clamp(screenUv + refr * 1.08 + vec2(blur.x, -blur.y), 0.01, 0.99)).rgb;
+          vec3 s4 = texture2D(uSceneTex, clamp(screenUv + refr + vec2(-blur.x, blur.y), 0.01, 0.99)).rgb;
+          vec3 refrCol = vec3((s1.r + s2.r) * 0.5, (s1.g + s2.g + s3.g + s4.g) * 0.25, (s3.b + s4.b) * 0.5);
+          float pathLen = 1.0 + (1.0 - ndv) * 2.2;
+          vec3 beerTint = exp(-vec3(0.24, 0.10, 0.04) * pathLen);
+          refrCol *= mix(vec3(1.0), uTint * beerTint, 0.34);
           float edgeFrame = step(0.955, max(abs(vUv.x - 0.5) * 2.0, abs(vUv.y - 0.5) * 2.0));
-          vec3 col = mix(refrCol, vec3(0.88, 0.94, 1.0), clamp(fres * 0.85 + edgeFrame * 0.55, 0.0, 1.0));
-          gl_FragColor = vec4(col, clamp(0.28 + fres * 0.65 + edgeFrame * 0.45, 0.0, 0.94));
+          vec3 col = mix(refrCol, vec3(0.90, 0.96, 1.0), clamp(fres * 0.85 + edgeFrame * 0.55, 0.0, 1.0));
+          gl_FragColor = vec4(col, clamp(0.30 + fres * 0.64 + edgeFrame * 0.45, 0.0, 0.95));
         }
       `,
     });
@@ -399,20 +446,29 @@ export class ParticleAndVolumetricFx {
     }));
     this.cursor = 0;
 
-    // Soft radial puff shader (0 texture taps, <= 16 ALU ops)
+    // #13 Soft-floor volumetric smoke & dust shader (procedural curl erosion + thermal ramp, <= 30 ALU)
     this.pMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      uniforms: { uColor: { value: new THREE.Color(0xc8beb0) } },
+      uniforms: {
+        uColor: { value: new THREE.Color(0xc8beb0) },
+        uTime: { value: 0.0 },
+      },
       vertexShader: /* glsl */ `
         attribute float aAlpha;
+        attribute float aHeat;
         varying vec2 vUv;
         varying float vAlpha;
+        varying float vHeat;
+        varying float vWorldZ;
         void main() {
           vUv = uv;
           vAlpha = aAlpha;
-          vec4 mv = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          vHeat = aHeat;
+          vec4 wp = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          vWorldZ = wp.z;
+          vec4 mv = viewMatrix * wp;
           float scale = length(vec3(instanceMatrix[0][0], instanceMatrix[0][1], instanceMatrix[0][2]));
           mv.xy += position.xy * scale;
           gl_Position = projectionMatrix * mv;
@@ -420,24 +476,33 @@ export class ParticleAndVolumetricFx {
       `,
       fragmentShader: /* glsl */ `
         uniform vec3 uColor;
+        uniform float uTime;
         varying vec2 vUv;
         varying float vAlpha;
+        varying float vHeat;
+        varying float vWorldZ;
         void main() {
-          float r = length(vUv - 0.5) * 2.0;
-          float soft = exp(-r * r * 3.2) * (1.0 - smoothstep(0.75, 1.0, r));
-          gl_FragColor = vec4(uColor, soft * vAlpha);
+          vec2 c = vUv - 0.5;
+          float r = length(c) * 2.0;
+          float curl = 0.78 + 0.22 * sin(c.x * 11.0 + uTime * 2.4) * cos(c.y * 11.0 - uTime * 1.9);
+          float softFloor = smoothstep(0.0, 0.10, max(0.02, vWorldZ));
+          float soft = exp(-r * r * 3.0) * (1.0 - smoothstep(0.72, 1.0, r)) * curl * softFloor;
+          vec3 thermalCol = mix(uColor, vec3(0.98, 0.56, 0.28), clamp(vHeat, 0.0, 1.0));
+          gl_FragColor = vec4(thermalCol, soft * vAlpha);
         }
       `,
     });
 
     const pGeo = new THREE.PlaneGeometry(1, 1);
     this.alphas = new Float32Array(this.maxParticles);
+    this.heats = new Float32Array(this.maxParticles);
     pGeo.setAttribute("aAlpha", new THREE.InstancedBufferAttribute(this.alphas, 1));
+    pGeo.setAttribute("aHeat", new THREE.InstancedBufferAttribute(this.heats, 1));
     this.mesh = new THREE.InstancedMesh(pGeo, this.pMat, this.maxParticles);
     this.mesh.frustumCulled = false;
     world.add(this.mesh);
 
-    // #14 Analytical volumetric spotlight cones (zero raymarch passes)
+    // #14 Analytical volumetric spotlight cones with dust-mote sparkle (0 raymarch passes, 0 texture taps)
     this.coneGroup = new THREE.Group();
     this.coneGroup.visible = false;
     world.add(this.coneGroup);
@@ -446,7 +511,11 @@ export class ParticleAndVolumetricFx {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
-      uniforms: { uColor: { value: new THREE.Color(0x9ec5ff) }, uOpacity: { value: 0.14 } },
+      uniforms: {
+        uColor: { value: new THREE.Color(0x9ec5ff) },
+        uOpacity: { value: 0.14 },
+        uTime: { value: 0.0 },
+      },
       vertexShader: /* glsl */ `
         varying vec3 vNormalV;
         varying vec3 vViewDir;
@@ -462,13 +531,15 @@ export class ParticleAndVolumetricFx {
       fragmentShader: /* glsl */ `
         uniform vec3 uColor;
         uniform float uOpacity;
+        uniform float uTime;
         varying vec3 vNormalV;
         varying vec3 vViewDir;
         varying vec2 vUv;
         void main() {
-          float edge = pow(clamp(abs(dot(normalize(vNormalV), normalize(vViewDir))), 0.0, 1.0), 1.6);
+          float edge = pow(clamp(abs(dot(normalize(vNormalV), normalize(vViewDir))), 0.0, 1.0), 1.8);
           float vertical = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.15, vUv.y);
-          gl_FragColor = vec4(uColor, edge * vertical * uOpacity);
+          float motes = 0.86 + 0.14 * sin(vUv.x * 38.0 + uTime * 1.1) * cos(vUv.y * 26.0 - uTime * 0.8);
+          gl_FragColor = vec4(uColor, edge * vertical * motes * uOpacity);
         }
       `,
     });
@@ -506,7 +577,7 @@ export class ParticleAndVolumetricFx {
     }
   }
 
-  spawn(x, y, z, vx, vy, vz, size, life) {
+  spawn(x, y, z, vx, vy, vz, size, life, heat = 0) {
     if (this.reducedMotion) return;
     const p = this.particles[this.cursor];
     this.cursor = (this.cursor + 1) % this.maxParticles;
@@ -516,10 +587,11 @@ export class ParticleAndVolumetricFx {
     p.x = x; p.y = y; p.z = z;
     p.vx = vx; p.vy = vy; p.vz = vz;
     p.size = size;
+    p.heat = heat;
     this.hasAlive = true;
   }
 
-  emitFromTelemetry(telemetry, rootPos, wetness) {
+  emitFromTelemetry(telemetry, rootPos, wetness, peakThermalC = 25) {
     if (this.reducedMotion || !telemetry) return;
     this.pMat.uniforms.uColor.value.setHex(wetness > 0.2 ? 0xdbeafe : this.baseColorHex);
     // #13 Foot-impact dust / wet slip spray
@@ -534,11 +606,13 @@ export class ParticleAndVolumetricFx {
           0.35 + Math.random() * 0.45,
           0.16 + Math.min(0.24, c.fn / 1400),
           0.45 + Math.random() * 0.3,
+          0,
         );
       }
     }
-    // #14 Thermal actuator steam/smoke wisps when peakTorqueRatio > 0.80
-    if ((telemetry.peakTorqueRatio ?? 0) > 0.80 && rootPos) {
+    // #13/#14 Thermal actuator steam/smoke plumes when peakTorqueRatio > 0.78 or peakThermalC > 55 C
+    const thermalHeat = Math.max(0, Math.min(1, (peakThermalC - 48) / 36));
+    if (((telemetry.peakTorqueRatio ?? 0) > 0.78 || thermalHeat > 0.2) && rootPos) {
       this.spawn(
         rootPos.x + (Math.random() - 0.5) * 0.22,
         rootPos.y + (Math.random() - 0.5) * 0.22,
@@ -548,18 +622,24 @@ export class ParticleAndVolumetricFx {
         0.75 + Math.random() * 0.35,
         0.24,
         0.95,
+        Math.max(0.35, thermalHeat),
       );
     }
   }
 
   step(dt) {
-    if (this.reducedMotion || !this.hasAlive) return;
     const stepDt = Math.min(0.05, Math.max(0.001, dt));
+    if (!this.reducedMotion) {
+      this.pMat.uniforms.uTime.value += stepDt;
+      if (this.coneGroup.visible) this.coneMat.uniforms.uTime.value += stepDt;
+    }
+    if (this.reducedMotion || !this.hasAlive) return;
     let anyAlive = false;
     for (let i = 0; i < this.maxParticles; i++) {
       const p = this.particles[i];
       if (!p.alive) {
         this.alphas[i] = 0;
+        this.heats[i] = 0;
         this.tmpScale.set(0, 0, 0);
         this.tmpMat.compose(this.tmpPos.set(0, 0, -100), this.tmpQuat, this.tmpScale);
         this.mesh.setMatrixAt(i, this.tmpMat);
@@ -569,6 +649,7 @@ export class ParticleAndVolumetricFx {
       if (p.age >= p.life) {
         p.alive = false;
         this.alphas[i] = 0;
+        this.heats[i] = 0;
         this.tmpScale.set(0, 0, 0);
         this.tmpMat.compose(this.tmpPos.set(0, 0, -100), this.tmpQuat, this.tmpScale);
         this.mesh.setMatrixAt(i, this.tmpMat);
@@ -583,12 +664,14 @@ export class ParticleAndVolumetricFx {
       const frac = p.age / p.life;
       const s = p.size * (1.0 + frac * 1.45);
       this.alphas[i] = (1.0 - frac) * 0.42;
+      this.heats[i] = (p.heat || 0) * (1.0 - frac * 0.75);
       this.tmpMat.compose(this.tmpPos.set(p.x, p.y, p.z), this.tmpQuat, this.tmpScale.set(s, s, s));
       this.mesh.setMatrixAt(i, this.tmpMat);
     }
     this.hasAlive = anyAlive;
     this.mesh.instanceMatrix.needsUpdate = true;
     this.mesh.geometry.attributes.aAlpha.needsUpdate = true;
+    this.mesh.geometry.attributes.aHeat.needsUpdate = true;
   }
 
   dispose() {

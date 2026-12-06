@@ -62,3 +62,9 @@
 }
 
 .fleet-ci { min-width: 8em; max-width: 12em; }
+
+@media (max-width: 640px) {
+    .fleet-alerts {
+        min-width: 0;
+    }
+}

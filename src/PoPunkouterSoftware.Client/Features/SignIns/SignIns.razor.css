@@ -391,7 +391,7 @@
     }
 
     .signins-page ::deep .app-table td .signin-chip {
-        overflow-wrap: anywhere;
+        overflow-wrap: break-word;
     }
 }
 

@@ -9,27 +9,30 @@
     position: fixed;
     top: 0;
     left: 0;
-    width: 0;
+    width: 100%;
     height: 2px;
     background: linear-gradient(90deg, var(--po-boot-accent-start), var(--po-boot-accent-end));
     z-index: 10000;
     opacity: 0;
+    transform-origin: left center;
+    transform: scaleX(0);
     pointer-events: none;
-    transition: width 0.2s, opacity 0.3s;
+    will-change: transform, opacity;
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease;
 }
 
 #app-nav-progress.is-active {
-    width: 40%;
+    transform: scaleX(0.4);
     opacity: 1;
 }
 
 #app-nav-progress.is-done {
-    width: 100%;
+    transform: scaleX(1);
     opacity: 1;
 }
 
 #app-nav-progress.is-hidden {
-    width: 100%;
+    transform: scaleX(1);
     opacity: 0;
 }
 

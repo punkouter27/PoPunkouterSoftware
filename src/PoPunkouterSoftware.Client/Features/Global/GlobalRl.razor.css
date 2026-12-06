@@ -1,7 +1,7 @@
 /* RL summary: the "what to train next" list (layout only; the card is .global-card) */
 .rl-next {
     margin: 0 0 var(--po-space-2);
-    padding: 0;
+    padding: var(--po-space-2) var(--po-space-3);
     list-style: none;
 }
 
@@ -16,7 +16,7 @@
 
 .rl-next-item:last-child { border-bottom: 0; }
 
-.rl-next-text { min-width: 0; font-size: var(--po-text-sm); }
+.rl-next-text { min-width: 0; font-size: var(--po-text-sm); overflow-wrap: break-word; }
 
 .rl-score {
     padding: 4px 0;

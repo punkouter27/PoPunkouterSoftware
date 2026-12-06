@@ -21,7 +21,7 @@
     <Header>
         <div>
             <h1>RL dashboard</h1>
-            <p class="app-note">The ten training repos: what to train next, where each repo's brains stand, and how training has progressed.</p>
+            <p class="app-note">The RL training repos: what to train next, where each repo's brains stand, and how training has progressed.</p>
         </div>
         @if (_view == "summary" && _rl is not null)
         {
@@ -106,6 +106,7 @@
         </section>
 
         <h2>Per repo</h2>
+        <p class="global-phone-hint">Showing repo, stack and brains. Latest brain and UNITE status show on a wider screen.</p>
         <RadzenDataGrid TItem="GlobalRlRepoViewDto" Data="@_rl.Repos" class="global-datagrid rl-repos" Density="Density.Compact"
                         AriaLabel="Brains per RL repository">
             <Columns>
@@ -113,7 +114,7 @@
                 <RadzenDataGridColumn Title="Stack">
                     <Template Context="repo">@(repo.Stack is { Length: > 0 } stack ? stack : "—")</Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="Brains" Width="6.5rem" TextAlign="TextAlign.Right">
+                <RadzenDataGridColumn Title="Brains" Width="4.75rem" TextAlign="TextAlign.Right">
                     <HeaderTemplate><span title="@ShippedRule">Brains</span></HeaderTemplate>
                     <Template Context="repo">
                         @if (repo.VaultBrains > 0)
@@ -127,7 +128,7 @@
                         }
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="Latest brain" WhiteSpace="WhiteSpace.Wrap">
+                <RadzenDataGridColumn Title="Latest brain" WhiteSpace="WhiteSpace.Wrap" CssClass="is-secondary" HeaderCssClass="is-secondary">
                     <Template Context="repo">
                         @if (repo.LatestBrain is { Length: > 0 } latest)
                         {
@@ -140,7 +141,7 @@
                         }
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn Title="UNITE">
+                <RadzenDataGridColumn Title="UNITE" CssClass="is-secondary" HeaderCssClass="is-secondary">
                     <Template Context="repo">
                         @if (repo.LatestBrain is { Length: > 0 })
                         {

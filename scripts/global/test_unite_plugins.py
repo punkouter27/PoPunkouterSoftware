@@ -22,12 +22,16 @@ for p in (str(TOOLS), str(SCRIPTS_GLOBAL)):
 import refresh_screenshots  # noqa: E402
 import ue_import_skin  # noqa: E402
 import unite_asset_opt  # noqa: E402
+import unite_biomech  # noqa: E402
 import unite_curriculum  # noqa: E402
 import unite_mcap  # noqa: E402
 import unite_onnx_bench  # noqa: E402
 import unite_pcg  # noqa: E402
+import unite_push_envelope  # noqa: E402
 import unite_r1_hardware  # noqa: E402
 import unite_rl_advisor  # noqa: E402
+import unite_saliency  # noqa: E402
+import unite_ue_autonomy  # noqa: E402
 import unite_ue_export  # noqa: E402
 
 
@@ -212,9 +216,25 @@ class UnitePluginsTests(unittest.TestCase):
         css = (player_dir / "UniteLivePlayer.razor.css").read_text(encoding="utf-8")
         self.assertIn("prefers-reduced-motion", css)
         self.assertIn("tabular-nums", css)
+        self.assertIn(".ul-stat-grid", css)
+        self.assertIn(".ul-hud-cam", css)
+        self.assertIn("scroll-snap-type", css)
         self.assertIn("scaleX", (player_dir / "UniteLivePlayer.razor.cs").read_text(encoding="utf-8"))
         # Zero raw hex literals anywhere in UniteLivePlayer.razor.css (uses po-tokens.css variables)
         self.assertIsNone(re.search(r"#[0-9a-fA-F]{3,8}\b", css))
+
+        # Verify layout-thrashing CSS transitions stay eliminated across core chrome
+        boot_css = (client / "wwwroot" / "css" / "boot.css").read_text(encoding="utf-8")
+        self.assertNotIn("transition: width", boot_css)
+        self.assertIn("scaleX(", boot_css)
+        layout_css = (client / "Layout" / "MainLayout.razor.css").read_text(encoding="utf-8")
+        self.assertNotIn("transition: top", layout_css)
+        self.assertIn("translateY(", layout_css)
+        skel_css = (client / "Features" / "Shared" / "LoadingSkeleton.razor.css").read_text(encoding="utf-8")
+        self.assertNotIn("background-position-x", skel_css)
+        self.assertIn("translateX(", skel_css)
+        bars_css = (client / "Features" / "Azure" / "MetricBars.razor.css").read_text(encoding="utf-8")
+        self.assertNotIn("transition: width", bars_css)
 
         shaders = (client / "wwwroot" / "js" / "unite" / "unite-shaders.js").read_text(encoding="utf-8")
         for sym in (
@@ -223,12 +243,19 @@ class UnitePluginsTests(unittest.TestCase):
             "FluidFloorSystem",
             "GlassRefractionProps",
             "ParticleAndVolumetricFx",
+            "uRoughness",
+            "uSlopeAdvect",
+            "uPelvisPos",
+            "uPulseDir",
+            "aHeat",
         ):
             self.assertIn(sym, shaders)
 
         worklet = (client / "wwwroot" / "js" / "unite" / "unite-audio-worklet.js").read_text(encoding="utf-8")
-        for creature_key in ("go2", "spider", "worm", "zombie"):
-            self.assertIn(creature_key, worklet)
+        for token in ("go2", "spider", "worm", "zombie", "avian", "primate", "this.grains", "bubbleEnv", "thermalNorm"):
+            self.assertIn(token, worklet)
+        audio = (client / "wwwroot" / "js" / "unite" / "unite-audio.js").read_text(encoding="utf-8")
+        self.assertIn("doppler", audio)
 
     def test_staged_curriculum_failure_replay_convergence_and_ucb(self) -> None:
         sc = unite_curriculum.StagedCurriculum(start_stage=0, include_r43_stage=True)
@@ -285,6 +312,125 @@ class UnitePluginsTests(unittest.TestCase):
             pick = tuner.recommend()
             tuner.observe(pick.name, corners_passed=10 if pick.name == "cautious_r1" else 4, falls_per_min=0.2)
         self.assertEqual(tuner.recommend().name, "cautious_r1")
+
+    def test_whole_body_biomechanics_cot_hull_and_symmetry(self) -> None:
+        square = [(0.0, 0.0), (0.2, 0.0), (0.2, 0.2), (0.0, 0.2), (0.1, 0.1)]
+        self.assertEqual(len(unite_biomech.convex_hull_2d(square)), 4)
+        self.assertAlmostEqual(unite_biomech.support_polygon_margin_m((0.1, 0.1), square), 0.1, places=4)
+        self.assertLess(unite_biomech.support_polygon_margin_m((0.25, 0.1), square), 0.0)
+        self.assertAlmostEqual(unite_biomech.robinson_symmetry_index(10.0, 10.0) or 0.0, 0.0, places=4)
+        self.assertGreater(unite_biomech.robinson_symmetry_index(15.0, 5.0) or 0.0, 90.0)
+
+        frames = [
+            {
+                "time": i * 0.02,
+                "com": [i * 0.02, 0.0, 0.78],
+                "contacts": [
+                    {"px": i * 0.02 - 0.08, "py": -0.10, "fn": 120.0},
+                    {"px": i * 0.02 + 0.08, "py": -0.10, "fn": 120.0},
+                    {"px": i * 0.02, "py": 0.10, "fn": 125.0},
+                ],
+                "joint_torques": [12.0, 4.0],
+                "joint_vels": [1.5, 1.5],
+                "joint_torque_ratios": [0.75, 0.25],
+            }
+            for i in range(40)
+        ]
+        summary = unite_biomech.analyze_rollout(
+            frames, total_mass_kg=25.0, role_names=["left_hip_pitch", "right_hip_pitch"]
+        )
+        self.assertIsNotNone(summary.cost_of_transport)
+        self.assertGreater(summary.min_support_margin_mm, 0.0)
+        self.assertGreater(summary.gait_symmetry_pct or 0.0, 25.0)
+        self.assertTrue(any("Asymmetric gait" in f for f in summary.flags))
+        self.assertEqual(unite_biomech.analyze_rollout([]).frames, 0)
+
+    def test_polar_push_envelope_sweep_and_svg(self) -> None:
+        # Stronger front/back (1.5 m/s) than lateral left/right (0.65 m/s -> fails R37 0.8 m/s)
+        def anisotropic(vx: float, vy: float) -> bool:
+            return (vx / 1.50) ** 2 + (vy / 0.65) ** 2 <= 1.0
+
+        rep = unite_push_envelope.sweep_push_envelope(anisotropic, num_angles=8, max_push_mps=2.0, iterations=7)
+        self.assertEqual(rep.angles, 8)
+        self.assertIn(rep.weakest_sector, ("left", "right"))
+        self.assertLess(rep.min_survivable_mps, 0.70)
+        self.assertGreater(rep.max_survivable_mps, 1.40)
+        self.assertFalse(rep.r37_envelope_pass)
+        svg = unite_push_envelope.render_polar_svg(rep)
+        self.assertIn("<svg", svg)
+        self.assertIn("FAIL", svg)
+        with self.assertRaises(ValueError):
+            unite_push_envelope.sweep_push_envelope(anisotropic, num_angles=2)
+
+    def test_policy_saliency_131_obs_attribution_and_warnings(self) -> None:
+        # Policy heavily driven by noisy joint_vel (indices 28..31) with zero projected_gravity sensitivity
+        def vel_heavy(obs: list[float]) -> list[float]:
+            return [3.0 * obs[28] - 2.5 * obs[29], 2.0 * obs[30] + 0.2 * obs[0]]
+
+        rep = unite_saliency.compute_policy_saliency(vel_heavy, [0.0] * unite_saliency.UNITE_V1_OBS_DIM)
+        self.assertEqual(rep.obs_dim, 131)
+        self.assertEqual(rep.slots[0].slot, "joint_vel")
+        self.assertGreater(rep.slots[0].share_pct, 80.0)
+        self.assertTrue(any("velocity-sensor" in w for w in rep.warnings))
+        self.assertTrue(any("projected_gravity" in w for w in rep.warnings))
+
+        # Constant saturated policy triggers zero-gradient warning
+        sat = unite_saliency.compute_policy_saliency(lambda _o: [0.0, 0.0], [0.0] * 16)
+        self.assertTrue(any("saturated" in w for w in sat.warnings))
+        with self.assertRaises(ValueError):
+            unite_saliency.compute_policy_saliency(vel_heavy, [0.0] * 10, epsilon=0.0)
+
+    def test_phase1_browser_modules_and_step5_wiring(self) -> None:
+        client = REPO / "src" / "PoPunkouterSoftware.Client"
+        unite_js = client / "wwwroot" / "js" / "unite"
+        for name, symbol in (
+            ("unite-camera-director.js", "CameraDirector"),
+            ("unite-strain-overlay.js", "StrainAndScuffOverlay"),
+            ("unite-saliency.js", "computePolicySaliency"),
+            ("unite-eval-pool.js", "runPolarPushSweep"),
+        ):
+            text = (unite_js / name).read_text(encoding="utf-8")
+            self.assertIn(symbol, text)
+        live = (unite_js / "unite-live.js").read_text(encoding="utf-8")
+        for fn in ("setCameraMode", "setStrainOverlay", "pushDirection", "runPolarPushEnvelope", "runSaliencyProbe"):
+            self.assertIn(f"export async function {fn}" if "run" in fn else f"export function {fn}", live)
+        css = (client / "Features" / "Global" / "Player" / "UniteLivePlayer.razor.css").read_text(encoding="utf-8")
+        self.assertIsNone(re.search(r"#[0-9a-fA-F]{3,8}\b", css))
+
+    def test_rl_gpu_rollout_risk_ordering_and_ue5_autonomy_header(self) -> None:
+        # Track 1: Zero-copy GPU rollout hooks & opt-in early-stop watchdog exist in trainer + Warp env
+        warp_src = (TOOLS / "unite_warp_env.py").read_text(encoding="utf-8")
+        self.assertIn("def reset_tensor(", warp_src)
+        self.assertIn("def step_tensor(", warp_src)
+        train_src = (TOOLS / "unite_train.py").read_text(encoding="utf-8")
+        self.assertIn("use_gpu_rollout", train_src)
+        self.assertIn("set_to_none=True", train_src)
+        self.assertIn("--early-stop", train_src)
+
+        # Track 2: Risk-ordered eval-corner scheduler in unite-eval-pool.js
+        pool_js = (
+            REPO / "src" / "PoPunkouterSoftware.Client" / "wwwroot" / "js" / "unite" / "unite-eval-pool.js"
+        ).read_text(encoding="utf-8")
+        self.assertIn("orderCornersByRisk", pool_js)
+        self.assertIn("failFast", pool_js)
+
+        # Track 3: Browser JS + UE 5.8 C++20 edge-autonomy twins stay in lockstep
+        auto_js = (
+            REPO / "src" / "PoPunkouterSoftware.Client" / "wwwroot" / "js" / "unite" / "unite-autonomy.js"
+        ).read_text(encoding="utf-8")
+        for sym in ("ActuatorSafetyFilter", "WorkingMemoryBlackboard", "OnlineSurfaceEstimator", "DwaVelocityPlanner"):
+            self.assertIn(sym, auto_js)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            hdr = unite_ue_autonomy.emit_header(Path(tmp) / "UniteAutonomy.h")
+            cpp = hdr.read_text(encoding="utf-8")
+            for sym in (
+                "alignas(64) FUniteBlackboard",
+                "FUniteActuatorGovernor",
+                "FUniteSurfaceEstimator",
+                "FUniteDwaPlanner",
+            ):
+                self.assertIn(sym, cpp)
 
 
 if __name__ == "__main__":

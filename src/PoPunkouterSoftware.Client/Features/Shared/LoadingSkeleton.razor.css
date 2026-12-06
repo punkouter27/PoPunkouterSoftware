@@ -9,16 +9,26 @@
 }
 
 .loading-skeleton.is-cards > div {
+    position: relative;
+    overflow: hidden;
     min-height: 320px;
     border: 1px solid var(--app-border);
     border-radius: var(--app-radius-lg);
-    background: linear-gradient(100deg, var(--app-surface) 20%, var(--app-surface-soft) 45%, var(--app-surface) 70%);
-    background-size: 200% 100%;
+    background: var(--app-surface);
+}
+
+.loading-skeleton.is-cards > div::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, var(--app-surface-soft) 50%, transparent 80%);
+    transform: translateX(-100%);
+    will-change: transform;
     animation: skeleton-shimmer 1.2s infinite linear;
 }
 
 @keyframes skeleton-shimmer {
-    to { background-position-x: -200%; }
+    to { transform: translateX(100%); }
 }
 
 /* "summary" — Azure status placeholder (moved from AzureDashboard.razor.css) */
@@ -45,5 +55,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .loading-skeleton.is-cards > div { animation: none; }
+    .loading-skeleton.is-cards > div::after { animation: none; opacity: 0; }
 }

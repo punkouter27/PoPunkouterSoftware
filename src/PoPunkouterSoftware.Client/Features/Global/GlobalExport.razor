@@ -44,7 +44,7 @@
         }
 
         <div class="global-toolbar">
-            <span class="global-count">@Visible.Count Complete brain(s)</span>
+            <span class="global-count">@Visible.Count @(Visible.Count == 1 ? "complete brain" : "complete brains")</span>
             <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="LoadAsync" Disabled="@(_loading || _busy)" />
         </div>
 
@@ -169,15 +169,20 @@
         }
 
         <p class="global-note results-foot">
-            Export to repo copies the brain: UNITE's <code>brains.py fetch</code> downloads it, re-checks its hash and sidecar, and
-            writes it to
-            @foreach (var (t, i) in data.Targets.Select((t, i) => (t, i)))
-            {
-                <code>@t.Repo/@t.Folder/</code>@(i < data.Targets.Count - 1 ? ", " : ".")
-            }
-            Where the repo keeps a brain index (PoBoxUnreal's <code>agents/registry.json</code>) the brain's entry is added or updated
-            there too; the other repos are copy only, and the result says which.
+            Exporting verifies the brain's signature, copies it into the selected game repo, and updates its brain index where supported.
         </p>
+        <details class="results-checks">
+            <summary>How export works &amp; target folders</summary>
+            <p class="global-note">
+                UNITE's <code>brains.py fetch</code> downloads the brain, re-checks its hash and sidecar, and writes it to
+                @foreach (var (t, i) in data.Targets.Select((t, i) => (t, i)))
+                {
+                    <code>@t.Repo/@t.Folder/</code>@(i < data.Targets.Count - 1 ? ", " : ".")
+                }
+                Where the repo keeps a brain index (PoBoxUnreal's <code>agents/registry.json</code>) the brain's entry is added or updated
+                there too; the other repos are copy only, and the result says which.
+            </p>
+        </details>
     }
     </ChildContent>
 </GlobalPageShell>

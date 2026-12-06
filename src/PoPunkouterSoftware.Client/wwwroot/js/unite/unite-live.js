@@ -16,9 +16,11 @@ import {
 import { UniteSpatialAudio } from "./unite-audio.js";
 import { FlightRecorder, encodeMcap, decodeMcap, computeSimRealDiffDeg } from "./unite-mcap.js";
 import { CanvasRecorder, triggerBlobDownload } from "./unite-capture.js";
-import { runParallelCornerEval } from "./unite-eval-pool.js";
+import { runParallelCornerEval, runPolarPushSweep } from "./unite-eval-pool.js";
 import { triageRolloutLocally } from "./unite-local-triage.js";
 import { AutonomySupervisor } from "./unite-autonomy.js";
+import { CameraDirector } from "./unite-camera-director.js";
+import { StrainAndScuffOverlay } from "./unite-strain-overlay.js";
 
 const API = "/api/global/unite";
 const players = new Map();
@@ -275,18 +277,25 @@ function applyFrameData(p, f) {
   p.rig.updateFollow(p.follow);
   p.glass.updateFollow(p.follow);
   p.bio.update(f.telemetry, p.skin, p.rootPos);
+  const frameDt = Math.max(0.01, Math.min(0.1, (f.time - p.lastStrainTime) || p.controlDt));
+  p.lastStrainTime = f.time;
+  p.strain.update(frameDt, f.telemetry, f.bxpos, p.skin, p.scrubbing);
   p.ghost.applyStep(p.scrubbing ? p.scrubIndex : Math.max(0, p.recorder.length - 1));
   if (p.floorMat) {
     if (f.telemetry?.com) {
       tmpV.set(f.telemetry.com[0], f.telemetry.com[1], 0).applyQuaternion(p.world.quaternion);
       p.floorMat.uniforms.uComPos.value.set(tmpV.x, tmpV.y);
     }
+    tmpV.copy(p.rootPos).applyQuaternion(p.world.quaternion);
+    p.floorMat.uniforms.uPelvisPos.value.set(tmpV.x, tmpV.y, Math.max(0.1, p.rootPos.z));
+    const marginNorm = Math.max(0, Math.min(1, ((f.telemetry?.marginM ?? 0.06) + 0.02) / 0.12));
+    p.floorMat.uniforms.uMarginNorm.value = marginNorm;
     p.floorMat.uniforms.uBioOn.value = p.bio.enabled ? 1.0 : 0.0;
     p.floorMat.uniforms.uFluidCenter.value.set(p.follow.x, p.follow.y);
   }
   p.fx.updateFollow(p.follow);
   if (!p.scrubbing) {
-    p.fx.emitFromTelemetry(f.telemetry, p.rootPos, p.wetness);
+    p.fx.emitFromTelemetry(f.telemetry, p.rootPos, p.wetness, p.strain.peakThermalC);
     if (p.bio.slingEnabled && p.rootPos.z < 0.87 * p.homeZ && performance.now() - p.lastSlingAudio > 650) {
       p.lastSlingAudio = performance.now();
       p.audio.triggerSlingCatch();
@@ -323,7 +332,7 @@ function applyFrameData(p, f) {
   }
   if (!p.scrubbing && p.audio.enabled) {
     p.camera.getWorldDirection(camDir);
-    p.audio.update(f.telemetry, p.camera.position, camDir, p.rootPos, f.fellAtStep != null && f.fellAtStep >= 0);
+    p.audio.update(f.telemetry, p.camera.position, camDir, p.rootPos, f.fellAtStep != null && f.fellAtStep >= 0, p.strain.peakThermalC);
   }
 }
 
@@ -448,6 +457,8 @@ export function start(canvas, opts, dotnet) {
 
   const rig = new ArenaLightingRig(scene, renderer, hemi, sun);
   const bio = new BiomechanicsOverlay(world);
+  const strain = new StrainAndScuffOverlay(world);
+  const director = new CameraDirector(camera);
   const ghost = new GhostOverlay(world);
   const fluid = new FluidFloorSystem(renderer);
   const glass = new GlassRefractionProps(world);
@@ -461,10 +472,11 @@ export function start(canvas, opts, dotnet) {
   const worker = new Worker(new URL("./unite-worker.js", import.meta.url), { type: "module" });
   const id = nextId++;
   const p = {
-    id, renderer, scene, world, camera, controls, worker, rig, bio, ghost, fluid, glass, fx, audio, recorder, capture,
-    supervisor, opts, floorMesh: null, floorMat: null, arena: "lab", wetness: 0, condWetness: 0, dragPushMode: false,
-    scrubbing: false, scrubIndex: 0, viewW: 640, viewH: 360, lastLoopMs: performance.now(), lastSlingAudio: 0,
-    lastSupTime: 0, controlDt: 0.02, fsmState: "IdleStand", missionLabel: "", evalAbort: null,
+    id, renderer, scene, world, camera, controls, worker, rig, bio, strain, director, ghost, fluid, glass, fx, audio,
+    recorder, capture, supervisor, opts, floorMesh: null, floorMat: null, arena: "lab", wetness: 0, condWetness: 0,
+    dragPushMode: false, scrubbing: false, scrubIndex: 0, viewW: 640, viewH: 360, lastLoopMs: performance.now(),
+    lastSlingAudio: 0, lastSupTime: 0, lastStrainTime: 0, controlDt: 0.02, fsmState: "IdleStand", missionLabel: "",
+    evalAbort: null, pushAbort: null, saliencyResolvers: [],
     objects: new Map(), follow: new THREE.Vector3(), rootPos: new THREE.Vector3(0, 0, 0.8),
     raf: 0, last: null, latest: null, dotnet, lastReport: 0, homeZ: 0.8, disposed: false,
     skin: null, view: { skin: opts.view?.skin ?? true, physics: opts.view?.physics ?? false },
@@ -527,7 +539,10 @@ export function start(canvas, opts, dotnet) {
     const m = e.data;
     if (m.type === "progress") safeInvoke("OnProgress", m.text);
     else if (m.type === "error") safeInvoke("OnError", m.text);
-    else if (m.type === "terrainReady") {
+    else if (m.type === "saliencyResult") {
+      const resolve = p.saliencyResolvers.shift();
+      resolve?.(m.report);
+    } else if (m.type === "terrainReady") {
       if (p.terrain) {
         p.world.remove(p.terrain.mesh);
         disposeObjectTree(p.terrain.mesh);
@@ -581,6 +596,9 @@ export function start(canvas, opts, dotnet) {
           fsmState: p.fsmState,
           missionLabel: p.missionLabel,
           deadlineMissPct: m.telemetry?.asyncStats?.deadlineMissPct ?? 0,
+          cot: m.telemetry?.cot ?? null,
+          gaitSymmetryPct: m.telemetry?.gaitSymmetryPct ?? null,
+          peakThermalC: Math.round((p.strain.peakThermalC ?? 25) * 10) / 10,
           ort: m.ortStats ?? null,
         }));
       }
@@ -607,7 +625,8 @@ export function start(canvas, opts, dotnet) {
     p.fx.step(dt);
     controls.update();
     p.glass.captureAndPrepare(renderer, scene, camera, p.viewW, p.viewH);
-    renderer.render(scene, camera);
+    p.director.update(dt, p.rootPos, p.world.quaternion, p.homeZ, p.latest?.telemetry?.fallRisk ?? 0, p.scrubbing);
+    p.director.render(renderer, scene, p.viewW, p.viewH);
   };
   loop();
 
@@ -638,6 +657,8 @@ export function reset(id) {
   if (!p) return;
   p.scrubbing = false;
   p.recorder.clear();
+  p.strain.reset();
+  p.lastStrainTime = 0;
   p.supervisor.reset();
   p.lastSupTime = 0;
   p.fsmState = "IdleStand";
@@ -651,6 +672,8 @@ export function setConditions(id, conditions) {
   if (!p) return;
   p.scrubbing = false;
   p.recorder.clear();
+  p.strain.reset();
+  p.lastStrainTime = 0;
   p.supervisor.reset();
   p.lastSupTime = 0;
   p.fsmState = "IdleStand";
@@ -659,6 +682,7 @@ export function setConditions(id, conditions) {
   const fric = conditions?.friction;
   p.condWetness = (fric != null && fric < 0.5) ? Math.min(1, (0.55 - fric) / 0.35) : 0;
   p.wetness = Math.max(p.condWetness, p.arena === "night_glare" ? 0.65 : 0);
+  p.fluid.setSlope(conditions?.slopeDeg ?? 0, conditions?.slopeHeadingDeg ?? 0);
   applyFloorPreset(p);
   tiltWorld(p, conditions?.slopeDeg, conditions?.slopeHeadingDeg);
   p.worker.postMessage({ type: "conditions", conditions });
@@ -668,11 +692,13 @@ export function push(id, speed) {
   const p = players.get(id);
   if (!p) return;
   const a = Math.random() * 2 * Math.PI;
-  p.worker.postMessage({ type: "push", vx: speed * Math.cos(a), vy: speed * Math.sin(a) });
+  const cx = Math.cos(a), cy = Math.sin(a);
+  p.worker.postMessage({ type: "push", vx: speed * cx, vy: speed * cy });
   p.audio.triggerVocal(Math.min(1, speed / 1.5));
   if (p.floorMat) {
     tmpV.copy(p.rootPos).applyQuaternion(p.world.quaternion);
     p.floorMat.uniforms.uPulseCenter.value.set(tmpV.x, tmpV.y);
+    p.floorMat.uniforms.uPulseDir.value.set(cx, cy);
     p.floorMat.uniforms.uPulseAge.value = 0;
   }
 }
@@ -683,9 +709,12 @@ export function setArena(id, preset) {
   p.arena = preset in ARENA_PRESETS ? preset : "lab";
   p.rig.applyPreset(p.arena, p.follow);
   p.wetness = Math.max(p.condWetness, p.arena === "night_glare" ? 0.65 : 0);
+  p.fluid.setSlope(conditions?.slopeDeg ?? 0, conditions?.slopeHeadingDeg ?? 0);
   applyFloorPreset(p);
   p.audio.setArena(p.arena);
   p.recorder.clear();
+  p.strain.reset();
+  p.lastStrainTime = 0;
   p.supervisor.reset();
   p.lastSupTime = 0;
   p.fsmState = "IdleStand";
@@ -694,6 +723,69 @@ export function setArena(id, preset) {
 }
 
 export function setBiomechanics(id, enabled) { players.get(id)?.bio.setVisible(!!enabled); }
+
+export function setCameraMode(id, mode) {
+  return players.get(id)?.director.setMode(mode) ?? "orbit";
+}
+
+export function setStrainOverlay(id, enabled) {
+  const p = players.get(id);
+  if (!p) return;
+  p.strain.setEnabled(!!enabled, p.skin);
+}
+
+export function pushDirection(id, angleDeg, speed) {
+  const p = players.get(id);
+  if (!p) return;
+  const rad = ((Number(angleDeg) || 0) * Math.PI) / 180;
+  const mag = Math.max(0.1, Math.min(2.5, Number(speed) || 0.8));
+  const cx = Math.cos(rad), cy = Math.sin(rad);
+  p.worker.postMessage({ type: "push", vx: mag * cx, vy: mag * cy });
+  p.audio.triggerVocal(Math.min(1, mag / 1.5));
+  if (p.floorMat) {
+    tmpV.copy(p.rootPos).applyQuaternion(p.world.quaternion);
+    p.floorMat.uniforms.uPulseCenter.value.set(tmpV.x, tmpV.y);
+    p.floorMat.uniforms.uPulseDir.value.set(cx, cy);
+    p.floorMat.uniforms.uPulseAge.value = 0;
+  }
+}
+
+export async function runPolarPushEnvelope(id, numAngles = 8) {
+  const p = players.get(id);
+  if (!p || p.disposed) return JSON.stringify({ rays: [], cancelled: true });
+  p.pushAbort?.abort();
+  const ac = new AbortController();
+  p.pushAbort = ac;
+  try {
+    const out = await runPolarPushSweep(p.opts, numAngles, (ray, done, total) => {
+      if (!p.disposed) {
+        p.dotnet.invokeMethodAsync("OnPushSweepProgress", JSON.stringify({ ...ray, done, total })).catch(() => { });
+      }
+    }, ac.signal);
+    return JSON.stringify(out);
+  } finally {
+    if (p.pushAbort === ac) p.pushAbort = null;
+  }
+}
+
+export async function runSaliencyProbe(id) {
+  const p = players.get(id);
+  if (!p || p.disposed) return JSON.stringify({ ok: false, error: "Player not ready.", slots: [], warnings: [] });
+  const report = await new Promise((resolve) => {
+    const timerId = setTimeout(() => {
+      const idx = p.saliencyResolvers.indexOf(onResult);
+      if (idx >= 0) p.saliencyResolvers.splice(idx, 1);
+      resolve({ ok: false, error: "Saliency probe timed out.", slots: [], warnings: [] });
+    }, 15000);
+    const onResult = (rep) => {
+      clearTimeout(timerId);
+      resolve(rep);
+    };
+    p.saliencyResolvers.push(onResult);
+    p.worker.postMessage({ type: "computeSaliency", epsilon: 0.02 });
+  });
+  return JSON.stringify(report);
+}
 
 export function setSling(id, enabled) {
   const p = players.get(id);
@@ -851,12 +943,19 @@ export function dispose(id) {
   cancelAnimationFrame(p.raf);
   p.evalAbort?.abort();
   p.evalAbort = null;
+  p.pushAbort?.abort();
+  p.pushAbort = null;
+  while (p.saliencyResolvers.length > 0) {
+    p.saliencyResolvers.shift()?.({ ok: false, error: "Player disposed.", slots: [], warnings: [] });
+  }
   p.detachDrag?.();
   p.resizeObserver.disconnect();
   p.capture.dispose();
   p.audio.dispose();
   p.rig.dispose();
   p.bio.dispose();
+  p.strain.dispose(p.skin);
+  p.director.dispose();
   p.ghost.dispose();
   p.fluid.dispose();
   p.glass.dispose();

@@ -44,7 +44,6 @@
     display: block;
     height: 100%;
     border-radius: var(--app-radius-pill);
-    transition: width var(--app-dur-slow) var(--app-ease-out);
 }
 
 /* The visible bar is the pseudo-element, so it can spring in (scaleX on a damped-spring

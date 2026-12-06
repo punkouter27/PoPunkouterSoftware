@@ -171,16 +171,30 @@
                                               aria-label="@($"{(_watching ? "Hide the 3D player" : "Watch in 3D")}: {r.BrainName ?? r.BehaviourTitle}")"
                                               Click="ToggleWatch" Text="@(_watching ? "Hide 3D" : "Watch in 3D")" />
                             }
+                            @if (r == PlayerRow && CompareCandidates(r).Count > 0)
+                            {
+                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain po-link-btn small"
+                                              aria-expanded="@(_comparing ? "true" : "false")"
+                                              aria-label="@($"{(_comparing ? "Hide brain comparison" : "Compare two brains")}: {r.BrainName ?? r.BehaviourTitle}")"
+                                              Click="ToggleCompare" Text="@(_comparing ? "Hide compare" : "Compare two brains")" />
+                            }
                             @if (r.ReportPath is { } report)
                             {
                                 <a class="po-link-btn small" href="@($"/api/global/run-reports/{Uri.EscapeDataString(Path.GetFileNameWithoutExtension(report))}")" target="_blank" rel="noopener noreferrer">Run report</a>
                             }
                         </div>
 
-                        @if (player && _watching)
+                        @if (player && _watching && !_comparing)
                         {
                             <UniteLivePlayer BehaviourId="@r.BehaviourId" PolicySha256="@c.PolicySha256" Corner="@_corner"
                                              Title="@(r.BrainName ?? r.BehaviourTitle)" />
+                        }
+
+                        @if (r == PlayerRow && _comparing && CompareCandidates(r) is { Count: > 0 } compareList)
+                        {
+                            <BrainComparePanel Current="@r" Candidates="@compareList"
+                                               CanWatchCurrent="@(!IsLocalOnlyOnAzure(r) && Plays(r))"
+                                               CanWatchBaseline="@(other => !IsLocalOnlyOnAzure(other) && Plays(other))" />
                         }
 
                         @if (r.CanMarkComplete)
@@ -290,6 +304,7 @@
     [SupplyParameterFromQuery(Name = "candidate")] public string? CandidateQuery { get; set; }
 
     private bool _watching;
+    private bool _comparing;
     private string? _corner;
     private string? _lastRun;
     private string? _lastCorner;
@@ -327,22 +342,44 @@
         (_data?.Results ?? []).Where(r => r.Result.RunId == RunQuery);
 
     private bool IsLocalOnlyOnAzure(BehaviourResultDto r) =>
-        _data is { CanComplete: false } && string.Equals(r.Result.Target, TrainingTargets.Laptop, StringComparison.OrdinalIgnoreCase);
+        _data is { CanComplete: false }
+        && !r.InStore
+        && string.Equals(r.Result.Target, TrainingTargets.Laptop, StringComparison.OrdinalIgnoreCase);
 
     private static bool Plays(BehaviourResultDto r) => UniteContractMajors.Plays(r.Result.ContractMajor, r.Result.CurrentContractMajor);
 
     /// <summary>The row that carries the 3D player: the first that plays on this host.</summary>
     private BehaviourResultDto? PlayerRow => Visible.FirstOrDefault(r => !IsLocalOnlyOnAzure(r) && Plays(r));
 
+    /// <summary>Other compatible brains of the same robot model for side-by-side comparison.</summary>
+    private List<BehaviourResultDto> CompareCandidates(BehaviourResultDto current) =>
+        (_data?.Results ?? [])
+            .Where(x => x.Result.PolicySha256 != current.Result.PolicySha256)
+            .Where(x => string.Equals(Model(x), Model(current), StringComparison.Ordinal))
+            .Where(Plays)
+            .GroupBy(x => x.Result.PolicySha256, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .ToList();
+
     private void ToggleWatch()
     {
         _watching = !_watching;
+        if (_watching)
+            _comparing = false;
         if (!_watching)
             _corner = null;
     }
 
+    private void ToggleCompare()
+    {
+        _comparing = !_comparing;
+        if (_comparing)
+            _watching = false;
+    }
+
     private void Watch(string corner)
     {
+        _comparing = false;
         _watching = true;
         _corner = corner;
     }

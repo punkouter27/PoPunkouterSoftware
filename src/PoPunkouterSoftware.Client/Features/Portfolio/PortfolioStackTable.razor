@@ -37,7 +37,7 @@
     {
         @* Outside the scroller, so it stays put when the columns scroll sideways. *@
         <div class="portfolio-stack__shared">
-            <span class="portfolio-stack__shared-title">Shared by all @Apps.Count</span>
+            <span class="portfolio-stack__shared-title">Shared by all @Apps.Count @GroupNoun</span>
             <dl>
                 @foreach (var shared in _shared)
                 {
@@ -221,6 +221,9 @@
 
     /// <summary>The table's accessible name, e.g. "Web applications".</summary>
     [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>Plural noun used in the "Shared by all N …" strip, e.g. "web apps" or "RL games".</summary>
+    [Parameter] public string GroupNoun { get; set; } = "apps";
 
     /// <summary>True for the table holding the page's LCP image — its first row loads eagerly.</summary>
     [Parameter] public bool FirstIsLcp { get; set; }

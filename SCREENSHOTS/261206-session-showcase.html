@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's New in PoPunkouterSoftware — Session Showcase</title>
+<style>
+  :root {
+    --ink: #16132d;
+    --muted: #555468;
+    --line: #d9d9e6;
+    --accent: #4338ca;
+    --accent-soft: #eef2ff;
+    --mark: #e11d48;
+    --ok: #15803d;
+    --ok-soft: #dcfce7;
+    --bg: #f4f4f8;
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 16px/1.6 system-ui, "Segoe UI", -apple-system, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 72px; }
+  .eyebrow {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  h1 { font-size: 34px; line-height: 1.18; margin: 0 0 10px; letter-spacing: -.02em; }
+  h2 {
+    font-size: 24px;
+    margin: 48px 0 10px;
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+    letter-spacing: -.01em;
+  }
+  h3 { font-size: 18px; margin: 0 0 8px; }
+  p { margin: 0 0 14px; }
+  .lead { color: var(--muted); font-size: 18px; max-width: 72ch; }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+    gap: 14px;
+    margin: 22px 0 10px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 18px;
+    box-shadow: 0 2px 8px rgba(22, 19, 45, .04);
+  }
+  .card b.big {
+    display: block;
+    font-size: 28px;
+    line-height: 1.1;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .card b.big.ok { color: var(--ok); }
+  figure {
+    margin: 18px 0 28px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 2px 10px rgba(22, 19, 45, .04);
+  }
+  figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  figcaption { margin-top: 12px; }
+  .row { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+  .row > .wide { flex: 1 1 600px; min-width: 0; }
+  .row > .phone { flex: 0 0 270px; }
+  ol.notes { list-style: none; padding: 0; margin: 10px 0 0; }
+  ol.notes li { position: relative; padding: 3px 0 10px 40px; }
+  ol.notes li::before {
+    content: attr(data-n);
+    position: absolute;
+    left: 0;
+    top: 2px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--mark);
+    color: #fff;
+    font: 700 14px/28px system-ui;
+    text-align: center;
+  }
+  .pill {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    background: var(--ok-soft);
+    color: var(--ok);
+  }
+  .behind {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 14px;
+    margin: 16px 0;
+  }
+  .behind .card h3 { color: var(--accent); font-size: 17px; }
+  .next { counter-reset: n; display: grid; gap: 14px; margin-top: 14px; }
+  .next .card { position: relative; padding-left: 68px; }
+  .next .card::before {
+    counter-increment: n;
+    content: counter(n);
+    position: absolute;
+    left: 18px;
+    top: 16px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font: 700 18px/36px system-ui;
+    text-align: center;
+  }
+  .muted { color: var(--muted); }
+  footer {
+    margin-top: 44px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 14px;
+  }
+  @media (max-width: 700px) {
+    .row > .phone { flex: 1 1 100%; max-width: 320px; margin: 0 auto; }
+    h1 { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <span class="eyebrow">Session Showcase · December 6, 2026</span>
+  <h1>What's New in PoPunkouterSoftware</h1>
+  <p class="lead">
+    Your app got a major visual, audio, speed, and usability upgrade. You can now watch robots walk in a sharper 3D studio
+    with multi-angle cameras and optional sound effects, compare training speeds across your laptops and Google Cloud on a
+    dedicated page, and browse every screen cleanly on both a laptop and a phone.
+  </p>
+
+  <div class="cards">
+    <div class="card">
+      <b class="big">11.9× faster</b>
+      The new <strong>Speed &amp; benchmarks</strong> page shows your local laptop trains nearly 12 times faster than Google Cloud (about 4 minutes vs. 46 minutes per full robot brain).
+    </div>
+    <div class="card">
+      <b class="big">52 / 52 clean</b>
+      Every single page in the app was checked on both laptop and phone screens — zero crashes, zero accessibility issues, and zero sideways page overflow.
+    </div>
+    <div class="card">
+      <b class="big ok">51+ MB leaner</b>
+      Old duplicate backups, unused temporary folders, and clutter were safely swept out (with a restore backup) so builds and deployments stay fast.
+    </div>
+    <div class="card">
+      <b class="big">Live 3D upgrade</b>
+      Upgraded lighting, glowing balance indicators, Picture-in-Picture &amp; Split-Screen cameras, cleaner controls, and opt-in creature sound effects.
+    </div>
+  </div>
+
+  <h2>1. Live 3D Robot Studio in Action</h2>
+  <p>
+    Here is the real Unitree R1 robot walking live inside your browser. Watch it recover from a sideways push, zoom in on its
+    feet with Picture-in-Picture, and switch to a Split-Screen side profile — all while live balance and motor gauges update in real time.
+  </p>
+
+  <figure>
+    <img src="261206-session-showcase-assets/live-3d-studio.gif" alt="Animated demo of the live 3D robot walking, recovering from a push, and switching camera angles">
+    <figcaption>
+      <strong>Live browser recording:</strong> The robot walks smoothly, absorbs a sideways shove without falling, and switches effortlessly between single-camera, Picture-in-Picture feet close-up, and Split-Screen side profile views.
+    </figcaption>
+  </figure>
+
+  <figure>
+    <h3>Closer look: Camera views, glowing balance effects, and cleaner controls</h3>
+    <img src="261206-session-showcase-assets/annotated-3d-studio-pip.png" alt="Annotated screenshot of the 3D robot studio with Picture-in-Picture camera and Physics and FX controls">
+    <figcaption>
+      <ol class="notes">
+        <li data-n="1"><strong>Easier-to-see balance &amp; ground effects:</strong> Soft foot glow, wet-floor lighting, and a color-shifting balance ring show at a glance how steady the robot is.</li>
+        <li data-n="2"><strong>Picture-in-Picture camera:</strong> Keeps a close-up of the robot's feet in the corner while you watch the whole body walk.</li>
+        <li data-n="3"><strong>Decluttered control panel:</strong> Only the four most useful switches sit up front, while advanced overrides stay neatly folded away until you need them.</li>
+        <li data-n="4"><strong>Balanced live gauges:</strong> Balance margin, fall risk, energy efficiency, and motor temperature sit in a clean 2×3 grid alongside live effort bars.</li>
+      </ol>
+    </figcaption>
+  </figure>
+
+  <div class="row">
+    <figure class="wide">
+      <h3>Split-Screen view &amp; instant robot checkups</h3>
+      <img src="261206-session-showcase-assets/annotated-3d-studio-dvr.png" alt="Annotated screenshot of Split-Screen camera mode and DVR evaluation tools">
+      <figcaption>
+        <ol class="notes">
+          <li data-n="1"><strong>Two camera angles at once:</strong> Split-Screen lets you inspect posture and stride from the back and side simultaneously.</li>
+          <li data-n="2"><strong>Rewind &amp; one-click checkups:</strong> Scrub back through the last 15 seconds in slow motion, or run a 10-environment Quick Check, 360° Push test, or Offline Triage with one tap.</li>
+          <li data-n="3"><strong>Live effort bars:</strong> See motor effort, smoothness, ground contacts, and how fast the robot's brain is thinking (0.3 ms per step).</li>
+        </ol>
+      </figcaption>
+    </figure>
+    <figure class="phone">
+      <h3>3D Studio on a phone</h3>
+      <img src="261206-session-showcase-assets/annotated-3d-mobile.png" alt="Annotated screenshot of the live 3D robot studio on a mobile phone">
+      <figcaption>
+        <ol class="notes">
+          <li data-n="1"><strong>Smooth mobile stage:</strong> The 3D robot runs right in a phone browser with clear time readouts.</li>
+          <li data-n="2"><strong>Clean tappable buttons:</strong> Playback controls wrap cleanly into full-size pills instead of squishing together.</li>
+        </ol>
+      </figcaption>
+    </figure>
+  </div>
+
+  <h2>2. Dedicated Training Speed &amp; Benchmarks Page</h2>
+  <p>
+    You asked to make sure there is always a clear place to compare training speed across all of your local laptops and Google Cloud.
+    The upgraded <strong>Speed &amp; benchmarks</strong> page (under <strong>More → Speed &amp; benchmarks</strong>) puts every machine side by side with clear time and cost estimates.
+  </p>
+
+  <figure>
+    <img src="261206-session-showcase-assets/annotated-benchmarks-desktop.png" alt="Annotated screenshot of the Training speed and benchmarks page">
+    <figcaption>
+      <ol class="notes">
+        <li data-n="1"><strong>Four balanced headline cards:</strong> Shows your fastest local laptop, fastest Google Cloud machine, total recorded runs, and the corrected <strong>11.9×</strong> speedup (a formatting bug previously displayed <code>121×</code>).</li>
+        <li data-n="2"><strong>Every machine side by side:</strong> Compares your RTX 5070 Ti laptop, Legion RTX 2060 laptop, and Google Cloud machines with median speed placed right next to the machine name so it's visible even on narrow screens.</li>
+        <li data-n="3"><strong>Real-world time &amp; cost:</strong> Translates raw step speeds into plain numbers anyone understands — how many minutes a full robot brain takes to train and what it costs.</li>
+      </ol>
+    </figcaption>
+  </figure>
+
+  <h2>3. Desktop &amp; Phone Walkthrough</h2>
+  <p>
+    Every screen across the app was reviewed on both desktop landscape and mobile portrait to make navigation effortless and remove confusing developer jargon.
+  </p>
+
+  <div class="row">
+    <figure class="wide">
+      <img src="261206-session-showcase-assets/desktop-tour.gif" alt="Animated walkthrough of the updated desktop screens">
+      <figcaption><strong>Desktop tour:</strong> Smooth navigation from the Web Apps showcase through robot selection, training status, the live 3D studio, and the Speed &amp; benchmarks dashboard.</figcaption>
+    </figure>
+    <figure class="phone">
+      <img src="261206-session-showcase-assets/mobile-tour.gif" alt="Animated walkthrough of the updated mobile screens">
+      <figcaption><strong>Phone tour:</strong> Every dashboard, table, and 3D viewer stacks cleanly for one-handed scrolling.</figcaption>
+    </figure>
+  </div>
+
+  <figure>
+    <h3>Step 4: Training status made clearer</h3>
+    <img src="261206-session-showcase-assets/annotated-training-status.png" alt="Annotated screenshot of Step 4 Training status with clear filter buttons">
+    <figcaption>
+      <ol class="notes">
+        <li data-n="1"><strong>Helpful cloud guidance:</strong> When browsing from the cloud website, a clear note points you straight to the Brain store where published robots can still be watched in 3D anytime.</li>
+        <li data-n="2"><strong>Clearly visible filter buttons:</strong> The selected filter (<em>All</em>, <em>Google Cloud</em>, or <em>Laptop</em>) now lights up with a clear accent dot instead of blending into the background.</li>
+      </ol>
+    </figcaption>
+  </figure>
+
+  <figure>
+    <h3>Before &amp; After on a Phone: Four Big Usability Wins</h3>
+    <img src="261206-session-showcase-assets/annotated-mobile-before-after.png" alt="Side by side before and after screenshots of four mobile pages">
+    <figcaption>
+      <ol class="notes">
+        <li data-n="1"><strong>Fleet health:</strong> Before, all 8 failing projects showed blank dashes (<code>—</code>) on a phone because the status column scrolled out of sight. Now red <strong>CI failure</strong> and amber <strong>uncommitted</strong> badges appear right away.</li>
+        <li data-n="2"><strong>RL dashboard:</strong> Before, recommendation cards touched the right border and cut off table columns. Now cards have clean breathing room and the table fits comfortably.</li>
+        <li data-n="3"><strong>Fleet hub &amp; step bar:</strong> Before, the third summary tile sat lopsided on its own row and the top bar only showed mysterious numbers (<code>1 › 2 › 3</code>). Now the third tile spans cleanly across and step 1 clearly says <strong>1 Pick model</strong>.</li>
+        <li data-n="4"><strong>Step 6 Export:</strong> Replaced a dense wall of folder paths with one plain-English sentence, tucking technical details into an expandable panel.</li>
+      </ol>
+    </figcaption>
+  </figure>
+
+  <h2>4. Upgrades Working Quietly Behind the Scenes</h2>
+  <div class="behind">
+    <div class="card">
+      <h3>Faster training &amp; lower cloud bills</h3>
+      <p class="muted">
+        Robot training now keeps more work directly on your laptop's graphics card with less waiting, remembers recent AI helper answers for 30 minutes so you don't pay twice for the same question, and tests the trickiest balance scenarios first.
+      </p>
+    </div>
+    <div class="card">
+      <h3>Optional 3D creature &amp; footstep audio</h3>
+      <p class="muted">
+        Tapping <strong>Sim Audio</strong> in the 3D viewer turns on realistic footsteps, motor hum, and distinct synthesized animal/creature sounds (humanoid, quadruped, spider, worm, bird, and more) that react live to speed and surface grip — always silent until you turn it on.
+      </p>
+    </div>
+    <div class="card">
+      <h3>Cleaner workspace &amp; smoother animations</h3>
+      <p class="muted">
+        Over 51 MB of leftover backups and scratch logs were safely cleared out, animations across the site now run smoothly on the graphics chip without jitter, and the app starts faster on both desktop and phone.
+      </p>
+    </div>
+  </div>
+
+  <h2>Top 3 Follow-Up Suggestions</h2>
+  <p>Here are the three highest-impact improvements to tackle next:</p>
+  <div class="next">
+    <div class="card">
+      <h3>1. Bring the 8 failing game builds back to green</h3>
+      <p class="muted">
+        Your Fleet health screen currently flags 8 game repositories with failing automated checks. Fixing those build errors will ensure every game stays healthy and ready to accept newly trained UNITE robot brains automatically.
+      </p>
+    </div>
+    <div class="card">
+      <h3>2. Let cloud visitors watch published brains directly from Step 4</h3>
+      <p class="muted">
+        Right now, Step 4 marks laptop-trained runs as <em>PC only</em> when viewed on the public Azure site, even if a finished brain is already published in the Brain store. Adding a direct <strong>Watch published 3D</strong> link on those rows lets anyone preview finished robots in one click from any phone or browser.
+      </p>
+    </div>
+    <div class="card">
+      <h3>3. Add a side-by-side "Compare Two Brains" view in Step 5</h3>
+      <p class="muted">
+        When you train a new version of a skill, watching the old brain and new brain walk, balance, and absorb pushes side by side — with a simple scorecard comparing falls, speed, and smoothness — will make deciding when to click <strong>Mark Complete</strong> effortless.
+      </p>
+    </div>
+  </div>
+
+  <footer>
+    <span class="pill">All checks passing</span>
+    &nbsp; Verified with Release build (0 warnings), 93 unit tests, 46 integration tests, 68 Python tests, convention &amp; prune checks, and 52/52 clean desktop &amp; mobile page audits.
+  </footer>
+</main>
+</body>
+</html>

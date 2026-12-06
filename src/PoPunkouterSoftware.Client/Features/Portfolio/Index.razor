@@ -82,7 +82,7 @@
         </div>
         @if (Built)
         {
-            <PortfolioStackTable Apps="_webApps" Label="Web applications: how each one is built" FirstIsLcp="true" />
+            <PortfolioStackTable Apps="_webApps" Label="Web applications: how each one is built" GroupNoun="web apps" FirstIsLcp="true" />
         }
         else
         {
@@ -98,7 +98,7 @@
             </header>
             @if (Built)
             {
-                <PortfolioStackTable Apps="_rlApps" Label="RL training games: how each one is built" />
+                <PortfolioStackTable Apps="_rlApps" Label="RL training games: how each one is built" GroupNoun="RL games" />
             }
             else
             {

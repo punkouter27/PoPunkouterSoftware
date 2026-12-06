@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
@@ -61,7 +62,12 @@ public sealed class AiTriageService
 
     /// <summary>Entra scope for the Cognitive Services data plane.</summary>
     private const string TokenScope = "https://cognitiveservices.azure.com/.default";
+    private const int MaxDigestCacheEntries = 64;
+    private static readonly TimeSpan DigestCacheTtl = TimeSpan.FromMinutes(30);
 
+    private sealed record CachedCompletion(AiTriageResult Result, DateTimeOffset ExpiresAtUtc);
+
+    private readonly ConcurrentDictionary<string, CachedCompletion> _digestCache = new(StringComparer.Ordinal);
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _config;
     private readonly ILogger<AiTriageService> _log;
@@ -139,16 +145,22 @@ public sealed class AiTriageService
             return new AiTriageResult(Available: false, Summary: null, Model: null, Reason: "disabled");
 
         var deployment = Coalesce(deploymentOverride, Deployment);
+        var validImage = IsValidImageDataUrl(imageDataUrl) ? imageDataUrl : null;
+        var digestKey = ComputePromptDigest(deployment, systemPrompt, userPrompt, validImage);
+        var now = DateTimeOffset.UtcNow;
+        if (_digestCache.TryGetValue(digestKey, out var cached) && cached.ExpiresAtUtc > now)
+            return cached.Result;
+
         try
         {
             var client = _httpClientFactory.CreateClient(HttpClientName);
             var url = $"{Endpoint}/openai/deployments/{deployment}/chat/completions?api-version={ApiVersion}";
 
-            object userContent = IsValidImageDataUrl(imageDataUrl)
+            object userContent = validImage is not null
                 ? new object[]
                 {
                     new TextContentPart("text", userPrompt),
-                    new ImageContentPart("image_url", new ImageUrlRef(imageDataUrl!, "low")),
+                    new ImageContentPart("image_url", new ImageUrlRef(validImage, "low")),
                 }
                 : userPrompt;
 
@@ -193,7 +205,9 @@ public sealed class AiTriageService
                     Available: false, Summary: null, Model: deployment, Reason: "empty-response");
             }
 
-            return new AiTriageResult(Available: true, Summary: text, Model: deployment, Reason: null);
+            var ok = new AiTriageResult(Available: true, Summary: text, Model: deployment, Reason: null);
+            CacheCompletion(digestKey, ok, now);
+            return ok;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -438,6 +452,27 @@ public sealed class AiTriageService
         && (dataUrl.StartsWith("data:image/jpeg;base64,", StringComparison.OrdinalIgnoreCase)
             || dataUrl.StartsWith("data:image/png;base64,", StringComparison.OrdinalIgnoreCase)
             || dataUrl.StartsWith("data:image/webp;base64,", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// SHA-256 semantic digest of a chat-completion request used to skip redundant Azure AI Foundry calls.
+    /// </summary>
+    public static string ComputePromptDigest(string deployment, string systemPrompt, string userPrompt, string? imageDataUrl = null) =>
+        ComputeAttentionHash([deployment, systemPrompt, userPrompt, imageDataUrl ?? ""]);
+
+    private void CacheCompletion(string key, AiTriageResult result, DateTimeOffset now)
+    {
+        if (_digestCache.Count >= MaxDigestCacheEntries)
+        {
+            foreach (var entry in _digestCache)
+            {
+                if (entry.Value.ExpiresAtUtc <= now)
+                    _digestCache.TryRemove(entry.Key, out _);
+            }
+            if (_digestCache.Count >= MaxDigestCacheEntries)
+                _digestCache.Clear();
+        }
+        _digestCache[key] = new CachedCompletion(result, now + DigestCacheTtl);
+    }
 
     // ─── Azure OpenAI wire shapes ────────────────────────────────────────────
 

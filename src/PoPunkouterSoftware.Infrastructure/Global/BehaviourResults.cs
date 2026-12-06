@@ -10,9 +10,10 @@ public static class BehaviourResults
 {
     public static List<(BehaviourResultDto Row, UniteBehaviourSession? Session)> Rows(UniteBehaviourRecord behaviour,
         IReadOnlyList<UniteBehaviourSession> sessions, IReadOnlyList<BehaviourCandidateDto> candidates,
-        IReadOnlyList<BehaviourVersionDto> versions, IEnumerable<string> storeNames)
+        IReadOnlyList<BehaviourVersionDto> versions, IEnumerable<string> storeNames, IEnumerable<string>? storeShas = null)
     {
         var inStore = storeNames.ToHashSet(StringComparer.Ordinal);
+        var inStoreShas = (storeShas ?? []).Where(s => !string.IsNullOrEmpty(s)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var rows = new List<(BehaviourResultDto, UniteBehaviourSession?)>();
 
         foreach (var v in versions)
@@ -20,7 +21,7 @@ public static class BehaviourResults
             var row = Base(behaviour, v.Result);
             row.Version = v.Version;
             row.BrainName = v.BrainName;
-            row.InStore = inStore.Contains(v.BrainName);
+            row.InStore = inStore.Contains(v.BrainName) || inStoreShas.Contains(v.PolicySha256);
             row.Requirements = v.Requirements;
             row.ReportPath = v.ReportPath;
             if (row.FinishedAt == default)
@@ -31,6 +32,7 @@ public static class BehaviourResults
         foreach (var c in candidates.Where(c => versions.All(v => v.PolicySha256 != c.PolicySha256)))
         {
             var row = Base(behaviour, c);
+            row.InStore = inStoreShas.Contains(c.PolicySha256);
             row.Requirements = behaviour.Requirements;
             row.CanMarkComplete = c.MeetsContract && behaviour.Status == BehaviourStatuses.InProgress;
             rows.Add((row, sessions.FirstOrDefault(s => s.RunId == c.RunId)));

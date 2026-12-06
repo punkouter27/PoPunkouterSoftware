@@ -676,7 +676,7 @@ internal static class GlobalBehaviourEndpoints
                     var candidates = await IngestAsync(record, sessions, await store.ListCandidatesAsync(record.Id, ct) ?? [],
                         store, cloud, laptop, clock, env, ct);
                     var versions = await store.ListVersionsAsync(record.Id, ct) ?? [];
-                    found.AddRange(BehaviourResults.Rows(record, sessions, candidates, versions, index.Select(b => b.Name)));
+                    found.AddRange(BehaviourResults.Rows(record, sessions, candidates, versions, index.Select(b => b.Name), index.Select(b => b.PolicySha256)));
                 }
 
                 var newest = found.OrderByDescending(r => r.Row.FinishedAt).Take(MaxResultRows).ToList();

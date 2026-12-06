@@ -22,6 +22,8 @@ public partial class UniteLivePlayer
     [Parameter] public string Title { get; set; } = "Finished behaviour";
 
     private sealed record ArenaOption(string Value, string Text);
+    private sealed record PushRayView(double AngleDeg, string Sector, double MaxMps, bool PassesR37);
+    private sealed record SaliencySlotView(string Label, double SharePct);
 
     private static readonly IReadOnlyList<ArenaOption> ArenaOptions =
     [
@@ -31,6 +33,14 @@ public partial class UniteLivePlayer
         new("stairs", "Stairs & Curbs (PCG)"),
         new("soft_mat", "Soft Gym Mat (Compliant)"),
         new("night_glare", "Night / Glare (Wet + Haze)"),
+    ];
+
+    private static readonly IReadOnlyList<ArenaOption> CameraOptions =
+    [
+        new("orbit", "Orbit (Single view)"),
+        new("pip_feet", "PiP: Feet & Ground"),
+        new("pip_overhead", "PiP: Overhead ZMP"),
+        new("split_side", "Split: Side Profile"),
     ];
 
     private GlobalUniteGalleryDto? _gallery;
@@ -76,7 +86,9 @@ public partial class UniteLivePlayer
     private bool _labTools;
     private int _activeTab;
     private string _arena = "lab";
+    private string _cameraMode = "orbit";
     private bool _showBio;
+    private bool _strainOverlay;
     private bool _simAudio;
     private bool _sling;
     private bool _dragPush;
@@ -87,6 +99,9 @@ public partial class UniteLivePlayer
     private int _marginMm;
     private double _fallRisk;
     private double _deadlineMissPct;
+    private double? _cot;
+    private double? _gaitSymmetryPct;
+    private double _peakThermalC = 25.0;
     private bool _ghostSaved;
     private bool _ghostOn;
     private bool _recording;
@@ -102,6 +117,18 @@ public partial class UniteLivePlayer
     private bool _evalBusy;
     private int _evalDone;
     private int _evalTotal;
+    private bool _pushBusy;
+    private int _pushDone;
+    private int _pushTotal;
+    private List<PushRayView> _pushRays = [];
+    private double _pushMinMps;
+    private double _pushMeanMps;
+    private double _pushWeakAngleDeg;
+    private string _pushWeakSector = "front";
+    private bool _pushR37Pass;
+    private bool _saliencyBusy;
+    private List<SaliencySlotView> _saliencySlots = [];
+    private string? _saliencyNote;
     private bool _canTuneReward;
     private bool _tuneBusy;
     private string? _statusBanner;
@@ -114,6 +141,23 @@ public partial class UniteLivePlayer
     private double? FallTickPercent => _fallFrameIndex >= 0 && _recordedFrames > 1
         ? Math.Clamp((double)_fallFrameIndex / (_recordedFrames - 1) * 100.0, 2.0, 98.0)
         : null;
+
+    private string PolarPolygonPoints
+    {
+        get
+        {
+            if (_pushRays.Count == 0) return "";
+            const double cx = 70.0, cy = 70.0, maxR = 52.0, maxMps = 2.0;
+            return string.Join(" ", _pushRays.Select(r =>
+            {
+                var rad = (r.AngleDeg - 90.0) * Math.PI / 180.0;
+                var rr = Math.Min(maxR, Math.Max(4.0, r.MaxMps / maxMps * maxR));
+                var x = cx + rr * Math.Cos(rad);
+                var y = cy + rr * Math.Sin(rad);
+                return $"{x.ToString("0.0", CultureInfo.InvariantCulture)},{y.ToString("0.0", CultureInfo.InvariantCulture)}";
+            }));
+        }
+    }
 
     private static string ScaleXStyle(double ratio) =>
         $"transform:scaleX({ratio.ToString("0.###", CultureInfo.InvariantCulture)})";
@@ -266,7 +310,9 @@ public partial class UniteLivePlayer
         _skinLoaded = null;
         _skinNote = null;
         _arena = "lab";
+        _cameraMode = "orbit";
         _showBio = false;
+        _strainOverlay = false;
         _sling = false;
         _dragPush = false;
         _r1Hardware = false;
@@ -282,8 +328,16 @@ public partial class UniteLivePlayer
         _marginMm = 0;
         _fallRisk = 0;
         _deadlineMissPct = 0;
+        _cot = null;
+        _gaitSymmetryPct = null;
+        _peakThermalC = 25.0;
         _fsmState = "IdleStand";
         _evalBusy = false;
+        _pushBusy = false;
+        _pushRays = [];
+        _saliencyBusy = false;
+        _saliencySlots = [];
+        _saliencyNote = null;
         _ghostSaved = false;
         _ghostOn = false;
         _simAudio = false;
@@ -396,11 +450,153 @@ public partial class UniteLivePlayer
             await SafeJsInterop.TryInvokeVoidAsync(_module, "setArena", id, _arena);
     }
 
+    private async Task ToggleBiomechanicsBundleAsync()
+    {
+        var next = !(_showBio && _strainOverlay);
+        _showBio = next;
+        _strainOverlay = next;
+        if (_module is not null && _player is { } id)
+        {
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "setBiomechanics", id, _showBio);
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "setStrainOverlay", id, _strainOverlay);
+        }
+    }
+
+    private async Task ToggleR1PreFlightAsync()
+    {
+        var next = !(_sling && _r1Hardware && _autonomyGuard);
+        _sling = next;
+        _r1Hardware = next;
+        _autonomyGuard = next;
+        if (_module is not null && _player is { } id)
+        {
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "setSling", id, _sling);
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "setHardwareFidelity", id, _r1Hardware);
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "setAutonomyGuard", id, _autonomyGuard);
+        }
+        SetStatus(next ? "R1 Pre-Flight active (Safety Sling + BEMF/backlash + Autonomy Safety Guard)." : "R1 Pre-Flight disabled.", "info");
+    }
+
     private async Task ToggleBiomechanics()
     {
         _showBio = !_showBio;
         if (_module is not null && _player is { } id)
             await SafeJsInterop.TryInvokeVoidAsync(_module, "setBiomechanics", id, _showBio);
+    }
+
+    private async Task OnCameraModeChanged(object? value)
+    {
+        _cameraMode = value as string ?? "orbit";
+        if (_module is not null && _player is { } id)
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "setCameraMode", id, _cameraMode);
+    }
+
+    private async Task ToggleStrainOverlay()
+    {
+        _strainOverlay = !_strainOverlay;
+        if (_module is not null && _player is { } id)
+            await SafeJsInterop.TryInvokeVoidAsync(_module, "setStrainOverlay", id, _strainOverlay);
+    }
+
+    private async Task RunPolarPushSweepAsync()
+    {
+        if (_module is null || _player is not { } id || _pushBusy) return;
+        _pushBusy = true;
+        _pushDone = 0;
+        _pushTotal = 8;
+        SetStatus("Running 360° parallel push-envelope sweep (8 angles)…", "info");
+        StateHasChanged();
+        try
+        {
+            var json = await _module.InvokeAsync<string>("runPolarPushEnvelope", id, 8);
+            if (_disposed) return;
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            _pushRays = [];
+            if (root.TryGetProperty("rays", out var raysEl) && raysEl.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in raysEl.EnumerateArray())
+                {
+                    _pushRays.Add(new PushRayView(
+                        item.GetProperty("angleDeg").GetDouble(),
+                        item.GetProperty("sector").GetString() ?? "front",
+                        item.GetProperty("maxSurvivableMps").GetDouble(),
+                        item.GetProperty("passesR37").GetBoolean()));
+                }
+            }
+            _pushMinMps = root.TryGetProperty("minMps", out var mn) ? mn.GetDouble() : 0;
+            _pushMeanMps = root.TryGetProperty("meanMps", out var avg) ? avg.GetDouble() : 0;
+            _pushWeakAngleDeg = root.TryGetProperty("weakestAngleDeg", out var wa) ? wa.GetDouble() : 0;
+            _pushWeakSector = root.TryGetProperty("weakestSector", out var ws) && ws.ValueKind == JsonValueKind.String
+                ? ws.GetString() ?? "front" : "front";
+            _pushR37Pass = root.TryGetProperty("r37Pass", out var rp) && rp.GetBoolean();
+            SetStatus(
+                $"360° Push Rose: min {_pushMinMps:0.00} m/s ({_pushWeakSector}), mean {_pushMeanMps:0.00} m/s — {(_pushR37Pass ? "R37 PASS (≥ 0.8 m/s)" : "below R37 0.8 m/s")}.",
+                _pushR37Pass ? "good" : "warn");
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed) SetStatus($"Push sweep failed: {FriendlyError.Describe(ex)}", "warn");
+        }
+        finally
+        {
+            _pushBusy = false;
+        }
+    }
+
+    private async Task TestWeakestPushAsync()
+    {
+        if (_module is null || _player is not { } id) return;
+        var speed = Math.Clamp(_pushMinMps + 0.15, 0.5, 1.8);
+        await SafeJsInterop.TryInvokeVoidAsync(_module, "pushDirection", id, _pushWeakAngleDeg, speed);
+    }
+
+    private async Task RunSaliencyProbeAsync()
+    {
+        if (_module is null || _player is not { } id || _saliencyBusy) return;
+        _saliencyBusy = true;
+        SetStatus("Probing 131-observation policy sensitivity…", "info");
+        StateHasChanged();
+        try
+        {
+            var json = await _module.InvokeAsync<string>("runSaliencyProbe", id);
+            if (_disposed) return;
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("ok", out var okEl) || !okEl.GetBoolean())
+            {
+                var err = root.TryGetProperty("error", out var errEl) ? errEl.GetString() : "Saliency probe failed.";
+                SetStatus(err ?? "Saliency probe failed.", "warn");
+                return;
+            }
+            _saliencySlots = [];
+            if (root.TryGetProperty("slots", out var slotsEl) && slotsEl.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var s in slotsEl.EnumerateArray())
+                {
+                    _saliencySlots.Add(new SaliencySlotView(
+                        s.GetProperty("label").GetString() ?? "",
+                        s.GetProperty("sharePct").GetDouble()));
+                }
+            }
+            _saliencyNote = root.TryGetProperty("warnings", out var warnEl) && warnEl.ValueKind == JsonValueKind.Array && warnEl.GetArrayLength() > 0
+                ? warnEl[0].GetString()
+                : null;
+            var top = _saliencySlots.FirstOrDefault();
+            SetStatus(
+                top is not null
+                    ? $"131-Obs Saliency: top driver {top.Label} ({top.SharePct:0.0}%). {_saliencyNote}"
+                    : "131-Obs Saliency completed.",
+                "info");
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed) SetStatus($"Saliency probe failed: {FriendlyError.Describe(ex)}", "warn");
+        }
+        finally
+        {
+            _saliencyBusy = false;
+        }
     }
 
     private async Task ToggleSimAudio()
@@ -613,7 +809,16 @@ public partial class UniteLivePlayer
             else
             {
                 var allHeld = held == total;
-                SetStatus($"Browser quick-check: {held}/{total} held (server R40 record preserved)" + (worst is not null ? $" · loaded worst: {worst}." : "."), allHeld ? "good" : "warn");
+                var triageSuffix = "";
+                try
+                {
+                    var triageJson = await _module.InvokeAsync<string>("triageLocally", id, JsonWriteHelpers.SerializeBoolMap(_browserEvalCorners), "");
+                    using var tDoc = JsonDocument.Parse(triageJson);
+                    var nextTip = string.Join(" ", tDoc.RootElement.GetProperty("suggestions").EnumerateArray().Select(x => x.GetString()));
+                    if (!string.IsNullOrWhiteSpace(nextTip)) triageSuffix = $" {nextTip}";
+                }
+                catch (JSException) { }
+                SetStatus($"Browser quick-check: {held}/{total} held (server R40 record preserved)" + (worst is not null ? $" · loaded worst: {worst}." : ".") + triageSuffix, allHeld ? "good" : "warn");
                 if (worst is not null && _gallery.Corners.TryGetValue(worst, out var spec))
                     await OnConditionsChanged(UniteConditions.FromCorner(spec));
             }
@@ -746,6 +951,9 @@ public partial class UniteLivePlayer
         if (r.TryGetProperty("fallRisk", out var fr)) _fallRisk = fr.GetDouble();
         if (r.TryGetProperty("fsmState", out var fsm) && fsm.ValueKind == JsonValueKind.String) _fsmState = fsm.GetString() ?? _fsmState;
         if (r.TryGetProperty("deadlineMissPct", out var dm)) _deadlineMissPct = dm.GetDouble();
+        if (r.TryGetProperty("cot", out var cotEl)) _cot = cotEl.ValueKind == JsonValueKind.Number ? cotEl.GetDouble() : null;
+        if (r.TryGetProperty("gaitSymmetryPct", out var symEl)) _gaitSymmetryPct = symEl.ValueKind == JsonValueKind.Number ? symEl.GetDouble() : null;
+        if (r.TryGetProperty("peakThermalC", out var thermEl) && thermEl.ValueKind == JsonValueKind.Number) _peakThermalC = thermEl.GetDouble();
         if (r.TryGetProperty("missionLabel", out var ml) && ml.ValueKind == JsonValueKind.String && ml.GetString() is { Length: > 0 } label)
         {
             if (label == "Mission complete" && _missionActive)
@@ -769,6 +977,16 @@ public partial class UniteLivePlayer
         using var doc = JsonDocument.Parse(json);
         _evalDone = doc.RootElement.GetProperty("done").GetInt32();
         _evalTotal = doc.RootElement.GetProperty("total").GetInt32();
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnPushSweepProgress(string json)
+    {
+        if (_disposed) return;
+        using var doc = JsonDocument.Parse(json);
+        _pushDone = doc.RootElement.GetProperty("done").GetInt32();
+        _pushTotal = doc.RootElement.GetProperty("total").GetInt32();
         StateHasChanged();
     }
 

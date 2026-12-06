@@ -1008,9 +1008,26 @@ def train(args) -> int:
         return path
 
     stopped_at = None
+    use_gpu_rollout = hasattr(pool, "step_tensor") and hasattr(pool, "reset_tensor")
+    actor_params = list(model.actor.parameters()) + [model.log_std]
+    critic_params = list(model.critic.parameters())
+    early_stop_on = bool(getattr(args, "early_stop", False))
+    early_hist_ret: deque[float] = deque(maxlen=12)
+    early_hist_fall: deque[float] = deque(maxlen=12)
 
     # Worker processes are daemons, so they end with this process even if training raises.
-    obs_buf = pool.reset(0.0)
+    if use_gpu_rollout:
+        obs_t_cur = pool.reset_tensor(0.0)
+        g_obs = torch.empty((steps_per_env, args.num_envs, n_obs + N_PRIV), dtype=torch.float32, device=device)
+        g_act = torch.empty((steps_per_env, args.num_envs, n_act), dtype=torch.float32, device=device)
+        g_logp = torch.empty((steps_per_env, args.num_envs), dtype=torch.float32, device=device)
+        g_rew = torch.empty((steps_per_env, args.num_envs), dtype=torch.float32, device=device)
+        g_done = torch.empty((steps_per_env, args.num_envs), dtype=torch.float32, device=device)
+        g_val = torch.empty((steps_per_env, args.num_envs), dtype=torch.float32, device=device)
+        g_mu = torch.empty((steps_per_env, args.num_envs, n_act), dtype=torch.float32, device=device)
+        g_adv = torch.empty((steps_per_env, args.num_envs), dtype=torch.float32, device=device)
+    else:
+        obs_buf = pool.reset(0.0)
 
     with open(log_path, "w", newline="", encoding="utf-8") as fh:
         writer = None
@@ -1027,74 +1044,128 @@ def train(args) -> int:
                 stage, dr_scale = _stage_for_progress(it / max(1, iters))
             last_stage = stage
 
-            b_obs, b_act, b_logp, b_rew, b_done, b_val, b_mu = [], [], [], [], [], [], []
             term_sums = {k: 0.0 for k in core_terms}
             ep_rets_done, ep_lens_done = [], []
             falls = 0
 
-            for _ in range(steps_per_env):
-                ot = torch.as_tensor(obs_buf, dtype=torch.float32, device=device)
-                with torch.no_grad():
-                    a, logp, val, mu = model.act(ot)
-                a_np = a.cpu().numpy()
-                val_np = val.cpu().numpy()
-                next_obs, rews, dones, n_falls, step_terms, done_rets, done_lens, truncs = pool.step(a_np, dr_scale)
-                next_obs = next_obs.astype(obs_buf.dtype, copy=False)
-                falls += n_falls
-                for k, v in step_terms.items():
-                    term_sums[k] = term_sums.get(k, 0.0) + v
-                ep_rets_done.extend(done_rets)
-                ep_lens_done.extend(done_lens)
+            if use_gpu_rollout:
+                # Zero-copy GPU-resident rollout + GPU GAE (eliminates per-step PCIe syncs)
+                falls_acc = torch.zeros((), dtype=torch.int64, device=device)
+                term_acc = None
+                term_names_gpu: list[str] = []
+                done_rets_gpu: list = []
+                done_lens_gpu: list = []
+                for step_i in range(steps_per_env):
+                    with torch.no_grad():
+                        a, logp, val, mu = model.act(obs_t_cur)
+                    next_obs, rews_t, dones_t, truncs_t, n_falls_t, t_names, t_sums, dr_t, dl_t = pool.step_tensor(
+                        a, dr_scale
+                    )
+                    falls_acc += n_falls_t
+                    if term_acc is None:
+                        term_acc = t_sums.clone()
+                        term_names_gpu = t_names
+                    else:
+                        term_acc += t_sums
+                    if dr_t.numel() > 0:
+                        done_rets_gpu.append(dr_t)
+                        done_lens_gpu.append(dl_t)
+                    g_obs[step_i].copy_(obs_t_cur)
+                    g_act[step_i].copy_(a)
+                    g_logp[step_i].copy_(logp)
+                    g_rew[step_i].copy_(rews_t + GAMMA * val * truncs_t)
+                    g_done[step_i].copy_(torch.maximum(dones_t, truncs_t))
+                    g_val[step_i].copy_(val)
+                    g_mu[step_i].copy_(mu)
+                    obs_t_cur = next_obs
+                    total_env_steps += args.num_envs
 
-                b_obs.append(obs_buf.copy())
-                b_act.append(a_np)
-                b_logp.append(logp.cpu().numpy())
-                # A timeout is truncation, not failure (R36): bootstrap through it with V(s_t) and cut the GAE chain
-                # there (the env has already been reset, so b_val[t + 1] belongs to the next episode).
-                b_rew.append(rews + GAMMA * val_np * truncs)
-                b_done.append(np.maximum(dones, truncs))
-                b_val.append(val_np)
-                b_mu.append(mu.cpu().numpy())
-                obs_buf = next_obs
-                total_env_steps += args.num_envs
-
-            if backend == "warp":
                 pool.check()  # MuJoCo Warp drops contacts/constraints that do not fit: stop rather than train on it
+                falls = int(falls_acc.item())
+                if term_acc is not None:
+                    for k, v in zip(term_names_gpu, term_acc.cpu().tolist(), strict=True):
+                        term_sums[k] = term_sums.get(k, 0.0) + v
+                if done_rets_gpu:
+                    ep_rets_done = torch.cat(done_rets_gpu).cpu().tolist()
+                    ep_lens_done = torch.cat(done_lens_gpu).cpu().tolist()
 
-            # GAE + PPO update
-            with torch.no_grad():
-                obs_t = torch.as_tensor(obs_buf, dtype=torch.float32, device=device)
-                last_v = model.value(obs_t).cpu().numpy()
-            T_len = len(b_rew)
-            adv = np.zeros((T_len, args.num_envs), dtype=np.float32)
-            gae = np.zeros(args.num_envs, dtype=np.float32)
-            for t in reversed(range(T_len)):
-                nv = last_v if t == T_len - 1 else b_val[t + 1]
-                mask = 1.0 - b_done[t]
-                delta = b_rew[t] + GAMMA * nv * mask - b_val[t]
-                gae = delta + GAMMA * LAM * mask * gae
-                adv[t] = gae
-            ret = adv + np.stack(b_val)
+                with torch.no_grad():
+                    last_v = model.value(obs_t_cur)
+                    gae = torch.zeros(args.num_envs, dtype=torch.float32, device=device)
+                    for t in reversed(range(steps_per_env)):
+                        nv = last_v if t == steps_per_env - 1 else g_val[t + 1]
+                        mask = 1.0 - g_done[t]
+                        delta = g_rew[t] + GAMMA * nv * mask - g_val[t]
+                        gae = delta + GAMMA * LAM * mask * gae
+                        g_adv[t] = gae
+                    g_ret = g_adv + g_val
+                f_obs = g_obs.reshape(-1, n_obs + N_PRIV)
+                f_act = g_act.reshape(-1, n_act)
+                f_mu = g_mu.reshape(-1, n_act)
+                f_logp = g_logp.reshape(-1)
+                f_adv = g_adv.reshape(-1)
+                f_adv = (f_adv - f_adv.mean()) / (f_adv.std() + 1e-8)
+                f_ret = g_ret.reshape(-1)
+                mean_step_rew = float(g_rew.mean().item())
+            else:
+                b_obs, b_act, b_logp, b_rew, b_done, b_val, b_mu = [], [], [], [], [], [], []
+                for _ in range(steps_per_env):
+                    ot = torch.as_tensor(obs_buf, dtype=torch.float32, device=device)
+                    with torch.no_grad():
+                        a, logp, val, mu = model.act(ot)
+                    a_np = a.cpu().numpy()
+                    val_np = val.cpu().numpy()
+                    next_obs, rews, dones, n_falls, step_terms, done_rets, done_lens, truncs = pool.step(a_np, dr_scale)
+                    next_obs = next_obs.astype(obs_buf.dtype, copy=False)
+                    falls += n_falls
+                    for k, v in step_terms.items():
+                        term_sums[k] = term_sums.get(k, 0.0) + v
+                    ep_rets_done.extend(done_rets)
+                    ep_lens_done.extend(done_lens)
 
-            def _flat(x, *shape):
-                return torch.as_tensor(np.stack(x).reshape(-1, *shape), dtype=torch.float32, device=device)
+                    b_obs.append(obs_buf.copy())
+                    b_act.append(a_np)
+                    b_logp.append(logp.cpu().numpy())
+                    # A timeout is truncation, not failure (R36): bootstrap through it with V(s_t) and cut the GAE chain
+                    # there (the env has already been reset, so b_val[t + 1] belongs to the next episode).
+                    b_rew.append(rews + GAMMA * val_np * truncs)
+                    b_done.append(np.maximum(dones, truncs))
+                    b_val.append(val_np)
+                    b_mu.append(mu.cpu().numpy())
+                    obs_buf = next_obs
+                    total_env_steps += args.num_envs
 
-            f_obs, f_act, f_mu = _flat(b_obs, n_obs + N_PRIV), _flat(b_act, n_act), _flat(b_mu, n_act)
-            f_logp = _flat(b_logp)
-            f_adv = torch.as_tensor(adv.reshape(-1), dtype=torch.float32, device=device)
-            f_adv = (f_adv - f_adv.mean()) / (f_adv.std() + 1e-8)
-            f_ret = torch.as_tensor(ret.reshape(-1), dtype=torch.float32, device=device)
+                # GAE + PPO update
+                with torch.no_grad():
+                    obs_t = torch.as_tensor(obs_buf, dtype=torch.float32, device=device)
+                    last_v = model.value(obs_t).cpu().numpy()
+                T_len = len(b_rew)
+                adv = np.zeros((T_len, args.num_envs), dtype=np.float32)
+                gae = np.zeros(args.num_envs, dtype=np.float32)
+                for t in reversed(range(T_len)):
+                    nv = last_v if t == T_len - 1 else b_val[t + 1]
+                    mask = 1.0 - b_done[t]
+                    delta = b_rew[t] + GAMMA * nv * mask - b_val[t]
+                    gae = delta + GAMMA * LAM * mask * gae
+                    adv[t] = gae
+                ret = adv + np.stack(b_val)
+
+                def _flat(x, *shape):
+                    return torch.as_tensor(np.stack(x).reshape(-1, *shape), dtype=torch.float32, device=device)
+
+                f_obs, f_act, f_mu = _flat(b_obs, n_obs + N_PRIV), _flat(b_act, n_act), _flat(b_mu, n_act)
+                f_logp = _flat(b_logp)
+                f_adv = torch.as_tensor(adv.reshape(-1), dtype=torch.float32, device=device)
+                f_adv = (f_adv - f_adv.mean()) / (f_adv.std() + 1e-8)
+                f_ret = torch.as_tensor(ret.reshape(-1), dtype=torch.float32, device=device)
+                mean_step_rew = float(np.mean(b_rew))
             f_sig = model.log_std.detach().exp().expand_as(f_mu)  # the rollout policy's std (unchanged since)
 
-            # Minibatch PPO. The rollout is small on a CPU, so every sample is used for several minibatch steps (the
-            # old trainer took 4 full-batch steps at a fixed 3e-4 per iteration: far too little to learn to balance).
-            # The policy step size is held at --desired-kl: policy steps stop for this rollout once the KL to the
-            # rollout policy passes 2x the target, and the policy lr adapts once per iteration. (Adapting it on every
-            # minibatch, as GPU trainers with 25k-sample minibatches do, collapses it to the floor here: Adam's
-            # momentum keeps raising the KL after each cut.) The critic trains every minibatch at its own fixed lr.
+            # Minibatch PPO. Pre-cached parameter lists + set_to_none=True + deferred scalar syncs cut overhead.
             n_b = f_obs.shape[0]
             mb = max(1, n_b // max(1, args.minibatches))
-            st = {"loss_v": 0.0, "entropy": 0.0}
+            loss_v_acc = torch.zeros((), dtype=torch.float32, device=device)
+            ent_acc = torch.zeros((), dtype=torch.float32, device=device)
             n_upd = 0
             kl = 0.0
             policy_on = True
@@ -1103,12 +1174,13 @@ def train(args) -> int:
                 for k in range(max(1, args.minibatches)):
                     idx = perm[k * mb:(k + 1) * mb]
                     nlp, ent, val, mean, std = model.evaluate(f_obs[idx], f_act[idx])
-                    with torch.no_grad():
-                        s0 = f_sig[idx]
-                        kl_t = torch.log(std / s0) + (s0 ** 2 + (f_mu[idx] - mean) ** 2) / (2 * std ** 2) - 0.5
-                        kl = float(kl_t.sum(-1).mean())
-                    if args.desired_kl > 0 and kl > 2.0 * args.desired_kl:
-                        policy_on = False
+                    if args.desired_kl > 0:
+                        with torch.no_grad():
+                            s0 = f_sig[idx]
+                            kl_t = torch.log(std / s0) + (s0 ** 2 + (f_mu[idx] - mean) ** 2) / (2 * std ** 2) - 0.5
+                            kl = float(kl_t.sum(-1).mean().item())
+                        if kl > 2.0 * args.desired_kl:
+                            policy_on = False
                     l_v = ((val - f_ret[idx]) ** 2).mean()
                     loss = VALUE_COEF * l_v
                     if policy_on:
@@ -1116,19 +1188,20 @@ def train(args) -> int:
                         a_mb = f_adv[idx]
                         l_pi = -torch.min(ratio * a_mb, torch.clamp(ratio, 1.0 - CLIP, 1.0 + CLIP) * a_mb).mean()
                         loss = loss + l_pi - args.entropy_coef * ent.mean()
-                    opt.zero_grad()
-                    opt_v.zero_grad()
+                    opt.zero_grad(set_to_none=True)
+                    opt_v.zero_grad(set_to_none=True)
                     loss.backward()
                     # Clip actor and critic separately: returns are O(100), so a shared norm would let the value
                     # gradient shrink every policy step to almost nothing.
-                    torch.nn.utils.clip_grad_norm_(list(model.actor.parameters()) + [model.log_std], 1.0)
-                    torch.nn.utils.clip_grad_norm_(model.critic.parameters(), 1.0)
+                    torch.nn.utils.clip_grad_norm_(actor_params, 1.0)
+                    torch.nn.utils.clip_grad_norm_(critic_params, 1.0)
                     if policy_on:
                         opt.step()
                     opt_v.step()
-                    st["loss_v"] += float(l_v.detach())
-                    st["entropy"] += float(ent.detach().mean())
+                    loss_v_acc += l_v.detach()
+                    ent_acc += ent.detach().mean()
                     n_upd += 1
+            st = {"loss_v": float(loss_v_acc.item()), "entropy": float(ent_acc.item())}
             if args.desired_kl > 0:
                 if kl > 2.0 * args.desired_kl:
                     lr = max(1e-5, lr / 1.5)
@@ -1143,7 +1216,7 @@ def train(args) -> int:
             if ep_rets_done:
                 last_ep = (float(np.mean(ep_rets_done)), float(np.mean(ep_lens_done)))
             # Before the first episode ends there is nothing to repeat: the rollout's own return and length stand in.
-            ep_now = last_ep or (float(np.mean(b_rew)) * steps_per_env, steps_per_env * control_dt)
+            ep_now = last_ep or (mean_step_rew * steps_per_env, steps_per_env * control_dt)
             row = {
                 "iter": it,
                 "env_steps": total_env_steps,
@@ -1173,6 +1246,18 @@ def train(args) -> int:
                 )
 
             lr_box["lr"] = lr
+            if early_stop_on:
+                early_hist_ret.append(float(row["mean_return"]))
+                early_hist_fall.append(float(row["fall_rate"]))
+                if not math.isfinite(row["mean_return"]) or not math.isfinite(row["loss_v"]):
+                    stop["why"] = "early-stop: non-finite loss/return"
+                elif (
+                    total_env_steps >= 10_000_000
+                    and len(early_hist_fall) == early_hist_fall.maxlen
+                    and max(early_hist_fall) <= 1.0
+                    and abs(early_hist_ret[-1] - early_hist_ret[0]) <= max(0.5, abs(early_hist_ret[0]) * 0.02)
+                ):
+                    stop["why"] = "early-stop: converged past R41 10M steps"
             if stop["why"] is None and stop_file.exists():
                 stop["why"] = "STOP file"
             if stop["why"] is not None and it < iters:
@@ -1568,6 +1653,8 @@ def main() -> int:
     ap.add_argument("--warp-nconmax", type=int, default=64, help="warp: contacts per world")
     ap.add_argument("--warp-njmax", type=int, default=1024,
                     help="warp: constraint rows per world (== unite_warp_env.NJMAX_PER_WORLD; rocks peak ~712)")
+    ap.add_argument("--early-stop", action="store_true",
+                    help="stop cleanly with checkpoint on non-finite collapse or stable post-R41 (10M-step) plateau")
     a = ap.parse_args()
     if a.reward_scale:  # in the environment, so spawned env workers and the GPU pool use the same weights
         os.environ[T.REWARD_SCALE_ENV] = a.reward_scale
