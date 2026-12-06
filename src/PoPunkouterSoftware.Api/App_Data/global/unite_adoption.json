@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T12:01:42+00:00",
+ "generated": "2026-12-06T12:10:37+00:00",
  "rules": "docs/unite/RULES.md sections 5 and 8",
  "checks": [
   {
@@ -154,7 +154,7 @@
      "ok": true,
      "evidence": "contracts.lock.json",
      "extra": [],
-     "detail": "unitree_r1_a5: matches"
+     "detail": "unitree_r1_a5: matches; worm3: matches"
     },
     {
      "id": "loader",
@@ -200,7 +200,7 @@
      "ok": true,
      "evidence": "agents/registry.json",
      "extra": [],
-     "detail": "0 policies registered"
+     "detail": "1 policy registered"
     },
     {
      "id": "r24_line",

@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-05T11:58:54-05:00",
+ "generated": "2026-12-06T07:09:40-05:00",
  "creatures": [
   {
    "id": "unitree_r1_a5",
@@ -65,6 +65,61 @@
    ],
    "skin": "skin.glb",
    "brains": [
+    {
+     "name": "r1_air_step_q261205",
+     "app": "UNITE",
+     "skill": "air_step",
+     "status": "release",
+     "portable": false,
+     "published": "2026-12-05",
+     "policySha256": "e11dd8004c63272d121d35966fc47548c6ef2676205b902afd1a0fb3f59eb7da",
+     "gif": "unitree_r1_a5/e11dd8004c63272d.gif",
+     "ref": "unitree_r1_a5/e11dd8004c63272d.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0001,
+       "peakTorqueFrac": 0.1795,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0001,
+       "peakTorqueFrac": 0.2413,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0001,
+       "peakTorqueFrac": 0.2376,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0001,
+       "peakTorqueFrac": 0.4548,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0005,
+       "peakTorqueFrac": 0.3882,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/unitree_r1_a5/e11dd8004c63272d121d35966fc47548c6ef2676205b902afd1a0fb3f59eb7da/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 3
+    },
     {
      "name": "r1_arm_wave_v1",
      "app": "UNITE",
@@ -447,7 +502,98 @@
     "contract.json"
    ],
    "skin": null,
-   "brains": [],
+   "brains": [
+    {
+     "name": "worm3_crawl_v1",
+     "app": "UNITE",
+     "skill": "crawl",
+     "status": "release",
+     "portable": true,
+     "published": "2026-12-05",
+     "policySha256": "ed58c3056bc6364727617296aac22dbac54b33725cb049917fa8280feb7af1a4",
+     "gif": "worm3/ed58c3056bc63647.gif",
+     "ref": "worm3/ed58c3056bc63647.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0493,
+       "peakTorqueFrac": 0.5204,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_lo": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0469,
+       "peakTorqueFrac": 0.5261,
+       "limitHitsPerMin": 0.0
+      },
+      "friction_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0443,
+       "peakTorqueFrac": 0.5344,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0466,
+       "peakTorqueFrac": 0.5422,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0447,
+       "peakTorqueFrac": 0.6784,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0576,
+       "peakTorqueFrac": 0.5473,
+       "limitHitsPerMin": 0.0
+      },
+      "push": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0441,
+       "peakTorqueFrac": 0.5158,
+       "limitHitsPerMin": 0.0
+      },
+      "slope": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0372,
+       "peakTorqueFrac": 0.5014,
+       "limitHitsPerMin": 0.0
+      },
+      "rough": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.046,
+       "peakTorqueFrac": 0.525,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0413,
+       "peakTorqueFrac": 0.5393,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/worm3/ed58c3056bc6364727617296aac22dbac54b33725cb049917fa8280feb7af1a4/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 3
+    }
+   ],
    "contractMajor": 3
   }
  ],

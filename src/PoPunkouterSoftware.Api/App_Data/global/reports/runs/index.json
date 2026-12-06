@@ -17,6 +17,21 @@
       "before": null
     },
     {
+      "slug": "unite-it300",
+      "title": "UNITE: air_step on unitree_r1_a5",
+      "brain": "it300",
+      "app": "UNITE",
+      "creature": "unitree_r1_a5",
+      "skill": "air_step",
+      "date": "2026-12-05",
+      "unite": true,
+      "portable": true,
+      "passed": 5,
+      "conditions": 10,
+      "verdict": "Meets UNITE v3.2 (gantry posture): ready for gantry runners, no retraining.",
+      "before": null
+    },
+    {
       "slug": "unite-r1-supine-leg-cycle",
       "title": "UNITE: supine_leg_cycle on unitree_r1_a5",
       "brain": "r1_supine_leg_cycle",

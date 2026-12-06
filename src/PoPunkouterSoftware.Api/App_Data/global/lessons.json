@@ -1,5 +1,5 @@
 {
-"count": 663,
+"count": 676,
 "lessons": [
 {
 "repo": "PoBasketballUnreal",
@@ -1932,154 +1932,11 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 500,
+"line": 507,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
 "text": "Invent a role, or extend/reorder `canonical_order`.",
 "id": "e6b1bc420b0991",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 500
-}
-],
-"tags": []
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 501,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
-"kind": "trap",
-"text": "Hand-edit a `contract.json`.",
-"id": "728738f5ffe7f9",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 501
-}
-],
-"tags": []
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 502,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
-"kind": "trap",
-"text": "Copy `PoPunkouterSoftware/docs/unite` files into a repo.",
-"id": "921bb7492cff77",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 502
-}
-],
-"tags": []
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 503,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
-"kind": "trap",
-"text": "Bake normalisation into a graph.",
-"id": "71bbdb8e60e497",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 503
-}
-],
-"tags": []
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 504,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
-"kind": "trap",
-"text": "\"Fix\" compatibility by reordering observations at load time.",
-"id": "1ea38268b5c3a0",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 504
-}
-],
-"tags": []
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 505,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
-"kind": "trap",
-"text": "Upgrade a MuJoCo pin to make a test pass.",
-"id": "b72dff6936de4e",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 505
-}
-],
-"tags": [
-"mujoco",
-"testing"
-]
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 506,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
-"kind": "trap",
-"text": "Train against joint order instead of roles.",
-"id": "8b9fe348a64b1c",
-"repos": [
-"PoPunkouterSoftware"
-],
-"sources": [
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 506
-}
-],
-"tags": []
-},
-{
-"repo": "PoPunkouterSoftware",
-"file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 507,
-"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
-"kind": "trap",
-"text": "Force apps onto identical worlds to fake compatibility.",
-"id": "0c1766464531fe",
 "repos": [
 "PoPunkouterSoftware"
 ],
@@ -2098,8 +1955,8 @@
 "line": 508,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
-"text": "Claim sim-to-real fidelity without `sim_real_diff`.",
-"id": "8bbd3c1ba87556",
+"text": "Hand-edit a `contract.json`.",
+"id": "728738f5ffe7f9",
 "repos": [
 "PoPunkouterSoftware"
 ],
@@ -2118,8 +1975,8 @@
 "line": 509,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
 "kind": "trap",
-"text": "Reformat untouched files or add a second workflow.",
-"id": "890747476433fc",
+"text": "Copy `PoPunkouterSoftware/docs/unite` files into a repo.",
+"id": "921bb7492cff77",
 "repos": [
 "PoPunkouterSoftware"
 ],
@@ -2130,6 +1987,149 @@
 "line": 509
 }
 ],
+"tags": []
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 510,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
+"kind": "trap",
+"text": "Bake normalisation into a graph.",
+"id": "71bbdb8e60e497",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 510
+}
+],
+"tags": []
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 511,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
+"kind": "trap",
+"text": "\"Fix\" compatibility by reordering observations at load time.",
+"id": "1ea38268b5c3a0",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 511
+}
+],
+"tags": []
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 512,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
+"kind": "trap",
+"text": "Upgrade a MuJoCo pin to make a test pass.",
+"id": "b72dff6936de4e",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 512
+}
+],
+"tags": [
+"mujoco",
+"testing"
+]
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 513,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
+"kind": "trap",
+"text": "Train against joint order instead of roles.",
+"id": "8b9fe348a64b1c",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 513
+}
+],
+"tags": []
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 514,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
+"kind": "trap",
+"text": "Force apps onto identical worlds to fake compatibility.",
+"id": "0c1766464531fe",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 514
+}
+],
+"tags": []
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 515,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
+"kind": "trap",
+"text": "Claim sim-to-real fidelity without `sim_real_diff`.",
+"id": "8bbd3c1ba87556",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 515
+}
+],
+"tags": []
+},
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 516,
+"heading": "RULES.md \u2014 the universal RL training prompt \u203a 7. Do not",
+"kind": "trap",
+"text": "Reformat untouched files or add a second workflow.",
+"id": "890747476433fc",
+"repos": [
+"PoPunkouterSoftware"
+],
+"sources": [
+{
+"repo": "PoPunkouterSoftware",
+"file": "PoPunkouterSoftware/docs/unite/RULES.md",
+"line": 516
+}
+],
 "tags": [
 "ci/deploy"
 ]
@@ -2137,7 +2137,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 524,
+"line": 531,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**R1 mass follows the manufacturer (2026-11-28).** The creature is **29.000 kg**: Unitree's published \"Weight (With Battery) About 29kg\" for the 26-DoF R1 / R1 EDU (unitree.com/R1), applied by `build_creatures.py` (`mass_target_kg`, one uniform factor 0.961852 on every body's mass and inertia, so the CoM is the source's). Before that, the twin was 30.150 kg**; mjlab's training model `r1.xml` is **28.932 kg**. The whole 1.218 kg is the twin's two head links (`head_pitch_link` 0.504 + `head_yaw_link` 0.714, from Unitree's `R1.urdf`), which mjlab's model omits; every other body mass is identical. The real A5 has head motors (bus slots 29/30), so 28.93 kg is the mjlab figure, **not** the robot's",
@@ -2149,7 +2149,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 524
+"line": 531
 }
 ],
 "tags": []
@@ -2157,7 +2157,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 534,
+"line": 541,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**Contacts.** Twin `condim 6` / foot friction 1.0 / floor 0.9 vs training `condim 3` / 0.6 randomised 0.3\u20131.6. The real floor is unmeasured.",
@@ -2169,7 +2169,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 534
+"line": 541
 }
 ],
 "tags": []
@@ -2177,7 +2177,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 536,
+"line": 543,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**Never calibrated.** `sim_calibration.yaml` has `last_calibrated_at: null`, `parity_rms_deg: null`. Every gain is an estimate.",
@@ -2189,7 +2189,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 536
+"line": 543
 }
 ],
 "tags": []
@@ -2197,7 +2197,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 538,
+"line": 545,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**No randomisation in the twin**, while training randomises encoder bias, CoM and pushes. The twin is the easier test.",
@@ -2209,7 +2209,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 538
+"line": 545
 }
 ],
 "tags": [
@@ -2220,7 +2220,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 540,
+"line": 547,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**mjlab training model.** mjlab's `r1.xml` (28.932 kg, no head links) is vendored at `PoRobotTrain/external/unitree_rl_mjlab/src/assets/robots/unitree_r1/xmls/r1.xml`. It is a different body from this contract (no head), so its policies are a `legacy_interfaces` bridge, not this creature.",
@@ -2232,7 +2232,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 540
+"line": 547
 }
 ],
 "tags": []
@@ -2240,7 +2240,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 544,
+"line": 551,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**Three contracts carry no `kd`.** `matthew`, `grandma` and `g1` have `\"kd\": null` on every joint, because their MJCF actuators are `biasprm=\"0 -kp\"` \u2014 the source models have no velocity damping. A runtime must read that as `0`, not as \"missing\". Writing `0.0` into the contracts would change `morphology_sha256` and invalidate every policy trained against them, so it is recorded here instead. `unitree_r1_a5` and `streetball_humanoid` carry real gains.",
@@ -2252,7 +2252,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 544
+"line": 551
 }
 ],
 "tags": [
@@ -2262,7 +2262,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 550,
+"line": 557,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**PoSlapUnreal has no creature to adopt.** Its five bodies (`grandpa`, `kim`, `matt`, `mom`, `tong`) use their own rig \u2014 `waist_twist` / `waist_flex` / `waist_side` / `neck_turn`, 30 joints \u2014 and share no joint name with the six creatures, so not even its `matt` is `matthew`. R28: this is reported, not invented. Giving it a portable brain means building contracts for those bodies through `tools/build_creatures.py` (a new creature per body, each needing a `role_map.json` and a golden), which is an owner decision. `PoRaceUnreal`'s stroller is the same kind of gap: 4 joints, no contract, named in its test.",
@@ -2274,7 +2274,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 550
+"line": 557
 }
 ],
 "tags": [
@@ -2284,7 +2284,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 557,
+"line": 564,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**No portable brain exists yet.** The training standard (R35\u2013R43) is new on 2026-11-28. Every policy in the fleet, including `runs/ppo-*`, is at most *conforming*. `tools/role_ppo.py` and `tools/role_env.py` are interface references only: they do not randomise friction, mass, gains, latency or terrain, and do not write a card, so their exports carry `portable: false`. The trainer that implements R36\u2013R40 is `tools/unite_train.py`, on the CPU or on the GPU (`--backend warp`, MuJoCo Warp 4.1.0); the first portable brain still needs a release-tier run of it that passes all 10 corners.",
@@ -2296,7 +2296,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 557
+"line": 564
 }
 ],
 "tags": [
@@ -2309,7 +2309,7 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 564,
+"line": 571,
 "heading": "RULES.md \u2014 the universal RL training prompt \u203a 9. Known gaps \u2014 state them, do not paper over them",
 "kind": "trap",
 "text": "**The R1 twin's world is outside the envelope.** It uses `condim 6`, and R37 allows only 3 (see gap 2). Until that changes, the PoRobotTrain twin can run portable brains, but its `world.json` fails `check_training.py world`.",
@@ -2321,10 +2321,94 @@
 {
 "repo": "PoPunkouterSoftware",
 "file": "PoPunkouterSoftware/docs/unite/RULES.md",
-"line": 564
+"line": 571
 }
 ],
 "tags": []
+},
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 33,
+"heading": "PoRedoMedia \u2014 agent guide \u203a Deliberate deviations",
+"kind": "trap",
+"text": "No Settings page or gear (owner, 2026-11-20).",
+"id": "c2417f1d87b304",
+"repos": [
+"PoRedoMedia"
+],
+"sources": [
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 33
+}
+],
+"tags": []
+},
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 34,
+"heading": "PoRedoMedia \u2014 agent guide \u203a Deliberate deviations",
+"kind": "trap",
+"text": "Hidden `InputFile`, `<details>` and native `<audio>`/`<video>` are not Radzen.",
+"id": "caac6f4980eda9",
+"repos": [
+"PoRedoMedia"
+],
+"sources": [
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 34
+}
+],
+"tags": []
+},
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 35,
+"heading": "PoRedoMedia \u2014 agent guide \u203a Deliberate deviations",
+"kind": "trap",
+"text": "Azure names keep the `2` suffix (`app-poredomedia2`, `stporedomedia2`).",
+"id": "47e4f9824d1124",
+"repos": [
+"PoRedoMedia"
+],
+"sources": [
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 35
+}
+],
+"tags": [
+"ci/deploy"
+]
+},
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 36,
+"heading": "PoRedoMedia \u2014 agent guide \u203a Deliberate deviations",
+"kind": "trap",
+"text": "F1 plan: never run test suites against the live site.",
+"id": "c2ea50c9236ddd",
+"repos": [
+"PoRedoMedia"
+],
+"sources": [
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 36
+}
+],
+"tags": [
+"testing"
+]
 },
 {
 "repo": "PoRepoLineTracker",
@@ -4577,7 +4661,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 43
+"line": 41
 },
 {
 "repo": "PoHillKing",
@@ -4637,7 +4721,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 46
+"line": 44
 },
 {
 "repo": "PoHillKing",
@@ -4697,7 +4781,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 47
+"line": 45
 },
 {
 "repo": "PoHillKing",
@@ -4757,7 +4841,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 83
+"line": 81
 },
 {
 "repo": "PoHillKing",
@@ -4820,7 +4904,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 87
+"line": 85
 },
 {
 "repo": "PoHillKing",
@@ -5719,7 +5803,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 158,
+"line": 156,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.3 Physics & Quality Checks",
 "kind": "rule",
 "text": "**Self-contact:** Never ends an episode. If the policy leans on it, add a small self-contact force penalty.",
@@ -5732,7 +5816,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 158
+"line": 156
 },
 {
 "repo": "PoSumo",
@@ -6979,11 +7063,34 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 115,
+"line": 113,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.1 Workflow, Tooling & Asset Pipeline",
 "kind": "rule",
 "text": "**Git & Docs:** Work on `master` only; other branches only when asked. Commit pending changes before any sync or pull. Check `/docs` first. Here: the top of `docs/README.md` (running history), `docs/tasks.md` (live plan), `docs/rl_optimization_log.md` (run log).*",
 "id": "9c1b63f9d83abc",
+"repos": [
+"PoBox"
+],
+"sources": [
+{
+"repo": "PoBox",
+"file": "PoBox/AGENTS.md",
+"line": 113
+}
+],
+"tags": [
+"ci/deploy",
+"git"
+]
+},
+{
+"repo": "PoBox",
+"file": "PoBox/AGENTS.md",
+"line": 115,
+"heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.1 Workflow, Tooling & Asset Pipeline",
+"kind": "rule",
+"text": "**Build version:** Show the build version `YYMMDD` (set by the build script from the build date or the git commit date) in the bottom-right corner of every screen.",
+"id": "746560ce7909bd",
 "repos": [
 "PoBox"
 ],
@@ -7002,30 +7109,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 117,
-"heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.1 Workflow, Tooling & Asset Pipeline",
-"kind": "rule",
-"text": "**Build version:** Show the build version `YYMMDD` (set by the build script from the build date or the git commit date) in the bottom-right corner of every screen.",
-"id": "746560ce7909bd",
-"repos": [
-"PoBox"
-],
-"sources": [
-{
-"repo": "PoBox",
-"file": "PoBox/AGENTS.md",
-"line": 117
-}
-],
-"tags": [
-"ci/deploy",
-"git"
-]
-},
-{
-"repo": "PoBox",
-"file": "PoBox/AGENTS.md",
-"line": 118,
+"line": 116,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.1 Workflow, Tooling & Asset Pipeline",
 "kind": "rule",
 "text": "**Automation:** Automate scene setup via CLI and headless Blender. Build prefabs and static objects in the scene through the CLI/MCP, not at runtime from code, so their positions can be adjusted in the scene. Here: the Unity CLI against the open editor (or [unity-mcp](https://github.com/CoplayDev/unity-mcp) / [Unity-MCP](https://github.com/IvanMurzak/Unity-MCP), whichever works best); scenes are edited through `eval`, never on disk while open (CLAUDE.md).*",
@@ -7037,7 +7121,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 118
+"line": 116
 }
 ],
 "tags": [
@@ -7048,7 +7132,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 120,
+"line": 118,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.1 Workflow, Tooling & Asset Pipeline",
 "kind": "rule",
 "text": "**Blender edits:** Before editing a Blender scene, archive the original `.blend` in the raw asset path and export a `.glb` copy to the export asset path (older sources stay in `BLENDER/<date>_<name>/`).",
@@ -7060,7 +7144,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 120
+"line": 118
 }
 ],
 "tags": [
@@ -7072,7 +7156,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 121,
+"line": 119,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.1 Workflow, Tooling & Asset Pipeline",
 "kind": "rule",
 "text": "**UI documentation:** Save every UI change as an HTML report with annotated before/after screenshots, changes marked, in `SCREENSHOTS/`. Here: one folder per pass, e.g. `SCREENSHOTS/2026-10-16-ui-integrity/`, written by one command (section 4, `scripts/screenshots.py`).*",
@@ -7084,7 +7168,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 121
+"line": 119
 }
 ],
 "tags": [
@@ -7094,7 +7178,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 139,
+"line": 137,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.2 Training & Resources",
 "kind": "rule",
 "text": "**Engine & model pipeline:** Train in MuJoCo/Newton. Ask for a skinned mesh before training; validate it, extract its rig hierarchy and import it into MuJoCo. Here: MuJoCo Warp in `Training/`; `glb_to_rig.py` \u2192 `rig_to_mjcf.py`, roster in `Training/roster.json`.*",
@@ -7106,7 +7190,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 139
+"line": 137
 }
 ],
 "tags": [
@@ -7116,7 +7200,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 141,
+"line": 139,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.2 Training & Resources",
 "kind": "rule",
 "text": "**Execution & cleanup:** Close the editor for pure RL runs or runs over 30 min when that speeds training up, and say when it can be reopened. Delete abandoned run folders, dummy checkpoints and TensorBoard logs under 5,000 steps. Here: Unity in play mode cuts Warp from ~60k to ~12k samples/s. One GPU job at a time (check `nvidia-smi`, `train_*.py` processes and `Training/logs/queue.log`).*",
@@ -7128,7 +7212,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 141
+"line": 139
 }
 ],
 "tags": [
@@ -7141,7 +7225,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 143,
+"line": 141,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.2 Training & Resources",
 "kind": "rule",
 "text": "**Simulation UI & TensorBoard:** Show the MuJoCo UI during and after training so the movement can be watched. Start TensorBoard as soon as training starts. Here: `Training/view_box.py`; `Training/tools/viewer_leash.ps1`.*",
@@ -7153,7 +7237,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 143
+"line": 141
 }
 ],
 "tags": [
@@ -7164,7 +7248,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 145,
+"line": 143,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.2 Training & Resources",
 "kind": "rule",
 "text": "**Tracking & logs:** Log training metrics, decisions and updates so later agents can track progress. Send data to Azure Table Storage when needed. Here: `docs/rl_optimization_log.md` (run by run) and the dated entries in `docs/README.md`.*",
@@ -7176,7 +7260,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 145
+"line": 143
 }
 ],
 "tags": [
@@ -7186,7 +7270,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 147,
+"line": 145,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.2 Training & Resources",
 "kind": "rule",
 "text": "**Telemetry:** Stream agent actions, win/loss stats and kinematics to local files (or Azure Tables) to analyse movement profiles and results over time. Here: `FightLog` writes every bout to `persistentDataPath/fightlog.ndjson`; `PerfTelemetry` for frame cost.*",
@@ -7198,7 +7282,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 147
+"line": 145
 }
 ],
 "tags": [
@@ -7210,7 +7294,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 149,
+"line": 147,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.2 Training & Resources",
 "kind": "rule",
 "text": "**Progress updates:** Estimate training time at startup, then send hourly updates with a status grid (run, iteration, key metrics), key improvements and a short summary. Here: `Training/tools/status.ps1 <run>` reads the status file the trainer writes every ten iterations.*",
@@ -7222,7 +7306,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 149
+"line": 147
 }
 ],
 "tags": [
@@ -7232,11 +7316,51 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 154,
+"line": 152,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.3 Physics & Quality Checks",
 "kind": "rule",
 "text": "**Physical fidelity:** Earth gravity (\u22129.81 m/s\u00b2), mass according to size, realistic joint ranges. Human joints move at human speed and force.",
 "id": "822392a39d9000",
+"repos": [
+"PoBox"
+],
+"sources": [
+{
+"repo": "PoBox",
+"file": "PoBox/AGENTS.md",
+"line": 152
+}
+],
+"tags": []
+},
+{
+"repo": "PoBox",
+"file": "PoBox/AGENTS.md",
+"line": 153,
+"heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.3 Physics & Quality Checks",
+"kind": "rule",
+"text": "**Muscle rules:** Every new creature trains from the start with a muscle-like speed limit (joint torque falls to nothing at the joint's speed limit) and fatigue (drives weaken as energy is spent and recover with rest). The game runs under the same rules.",
+"id": "1ee9f832601785",
+"repos": [
+"PoBox"
+],
+"sources": [
+{
+"repo": "PoBox",
+"file": "PoBox/AGENTS.md",
+"line": 153
+}
+],
+"tags": []
+},
+{
+"repo": "PoBox",
+"file": "PoBox/AGENTS.md",
+"line": 154,
+"heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.3 Physics & Quality Checks",
+"kind": "rule",
+"text": "**Collision:** Simple primitive shapes (capsules, boxes, spheres) fitted inside the skinned mesh; never the visual mesh or the bones. All parts collide with each other and the world except parent\u2013child pairs and pairs that overlap in the default stance (joint limits handle those). Clear mesh separation: before training, verify no pair touches in the T-pose, the default stance and a normal arm and leg swing. Here: `Training/tools/check_self_collision.py`.*",
+"id": "fe0debfec070d7",
 "repos": [
 "PoBox"
 ],
@@ -7252,11 +7376,11 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 155,
+"line": 157,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.3 Physics & Quality Checks",
 "kind": "rule",
-"text": "**Muscle rules:** Every new creature trains from the start with a muscle-like speed limit (joint torque falls to nothing at the joint's speed limit) and fatigue (drives weaken as energy is spent and recover with rest). The game runs under the same rules.",
-"id": "1ee9f832601785",
+"text": "**Action smoothing:** Promote human-like, fluid joint motion without jitter: torque/action-rate penalties, low-pass filtering of actions, or jerk minimisation in the reward. Here: every env charges the squared action change (`r[\"rate\"]` in `envs/footwork.py`, `getup.py`, `boxing.py`); `train_box.py --action-rate-w` adds more. Low-pass action smoothing (`--action-filter`, `action_filter` / `drive_filter`) and observation delay (`--obs-delay-max`, `obs_delay_steps`) live in `envs/boxing.py`, `MjBoxer.Drive`, and `tools/set_brain_rules.py`.*",
+"id": "5976f51b1d49f7",
 "repos": [
 "PoBox"
 ],
@@ -7264,30 +7388,12 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 155
+"line": 157
 }
 ],
-"tags": []
-},
-{
-"repo": "PoBox",
-"file": "PoBox/AGENTS.md",
-"line": 156,
-"heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.3 Physics & Quality Checks",
-"kind": "rule",
-"text": "**Collision:** Simple primitive shapes (capsules, boxes, spheres) fitted inside the skinned mesh; never the visual mesh or the bones. All parts collide with each other and the world except parent\u2013child pairs and pairs that overlap in the default stance (joint limits handle those). Clear mesh separation: before training, verify no pair touches in the T-pose, the default stance and a normal arm and leg swing. Here: `Training/tools/check_self_collision.py`.*",
-"id": "fe0debfec070d7",
-"repos": [
-"PoBox"
-],
-"sources": [
-{
-"repo": "PoBox",
-"file": "PoBox/AGENTS.md",
-"line": 156
-}
-],
-"tags": []
+"tags": [
+"training"
+]
 },
 {
 "repo": "PoBox",
@@ -7295,8 +7401,8 @@
 "line": 159,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.3 Physics & Quality Checks",
 "kind": "rule",
-"text": "**Action smoothing:** Promote human-like, fluid joint motion without jitter: torque/action-rate penalties, low-pass filtering of actions, or jerk minimisation in the reward. Here: every env charges the squared action change (`r[\"rate\"]` in `envs/footwork.py`, `getup.py`, `boxing.py`); `train_box.py --action-rate-w` adds more. Low-pass action smoothing (`--action-filter`, `action_filter` / `drive_filter`) and observation delay (`--obs-delay-max`, `obs_delay_steps`) live in `envs/boxing.py`, `MjBoxer.Drive`, and `tools/set_brain_rules.py`.*",
-"id": "5976f51b1d49f7",
+"text": "**Warm start:** Train a new skill from a warm start (a brain trained without self-collision, or the previous rung), not from scratch. Here: rebuild warm starts from shipped brains with `Training/tools/onnx_to_pt.py`.*",
+"id": "9771e159f53794",
 "repos": [
 "PoBox"
 ],
@@ -7317,28 +7423,6 @@
 "line": 161,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.3 Physics & Quality Checks",
 "kind": "rule",
-"text": "**Warm start:** Train a new skill from a warm start (a brain trained without self-collision, or the previous rung), not from scratch. Here: rebuild warm starts from shipped brains with `Training/tools/onnx_to_pt.py`.*",
-"id": "9771e159f53794",
-"repos": [
-"PoBox"
-],
-"sources": [
-{
-"repo": "PoBox",
-"file": "PoBox/AGENTS.md",
-"line": 161
-}
-],
-"tags": [
-"training"
-]
-},
-{
-"repo": "PoBox",
-"file": "PoBox/AGENTS.md",
-"line": 163,
-"heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.3 Physics & Quality Checks",
-"kind": "rule",
 "text": "**Export gate:** Export ONNX only after the policy reaches the target score for 100 consecutive episodes with zero NaN gradients or errors. Here: then the exams (`footwork_c.py --exam`, `exam_v2.py`) in C MuJoCo (the game's version, 4.1.0) and Unity parity (`MjParityTests`, `MjGateTests`) before `MjRetrofit.Promote`.*",
 "id": "6895c0fbb7db38",
 "repos": [
@@ -7348,7 +7432,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 163
+"line": 161
 }
 ],
 "tags": [
@@ -7361,7 +7445,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 165,
+"line": 163,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.3 Physics & Quality Checks",
 "kind": "rule",
 "text": "**Reports:** For runs over 30 min, write an HTML report with the 3 most consequential metric charts, a comparison to previous runs (better or worse, and why), and each chart explained at 3 levels: toddler, child, adult. Here: `Training/tools/day_charts.py`, `Training/tools/tb_shot.ps1`; reports in `docs/reports/`.*",
@@ -7373,7 +7457,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 165
+"line": 163
 }
 ],
 "tags": [
@@ -7383,11 +7467,51 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 170,
+"line": 168,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.4 Communication Rules",
 "kind": "rule",
 "text": "**Large code changes:** If a code change exceeds 100 lines, offer 3 follow-up roadmap/architecture questions.",
 "id": "c3d22b6c11e8cb",
+"repos": [
+"PoBox"
+],
+"sources": [
+{
+"repo": "PoBox",
+"file": "PoBox/AGENTS.md",
+"line": 168
+}
+],
+"tags": []
+},
+{
+"repo": "PoBox",
+"file": "PoBox/AGENTS.md",
+"line": 169,
+"heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.4 Communication Rules",
+"kind": "rule",
+"text": "**Summary:** End any response longer than 100 words with a ~20-word TL;DR.",
+"id": "a42289027683c6",
+"repos": [
+"PoBox"
+],
+"sources": [
+{
+"repo": "PoBox",
+"file": "PoBox/AGENTS.md",
+"line": 169
+}
+],
+"tags": []
+},
+{
+"repo": "PoBox",
+"file": "PoBox/AGENTS.md",
+"line": 170,
+"heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.4 Communication Rules",
+"kind": "rule",
+"text": "**Problem solving:** End each response with a proposed solution for the biggest problem in the app, and ask for confirmation before going ahead.",
+"id": "8cce006118f1e0",
 "repos": [
 "PoBox"
 ],
@@ -7403,47 +7527,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 171,
-"heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.4 Communication Rules",
-"kind": "rule",
-"text": "**Summary:** End any response longer than 100 words with a ~20-word TL;DR.",
-"id": "a42289027683c6",
-"repos": [
-"PoBox"
-],
-"sources": [
-{
-"repo": "PoBox",
-"file": "PoBox/AGENTS.md",
-"line": 171
-}
-],
-"tags": []
-},
-{
-"repo": "PoBox",
-"file": "PoBox/AGENTS.md",
-"line": 172,
-"heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a 2.4 Communication Rules",
-"kind": "rule",
-"text": "**Problem solving:** End each response with a proposed solution for the biggest problem in the app, and ask for confirmation before going ahead.",
-"id": "8cce006118f1e0",
-"repos": [
-"PoBox"
-],
-"sources": [
-{
-"repo": "PoBox",
-"file": "PoBox/AGENTS.md",
-"line": 172
-}
-],
-"tags": []
-},
-{
-"repo": "PoBox",
-"file": "PoBox/AGENTS.md",
-"line": 184,
+"line": 182,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Architecture (the parts that span files)",
 "kind": "rule",
 "text": "**Decision loop, every 0.02 s, red then blue** (`Assets/_Project/Core/Scripts/Mj`): `MjBoxer.Observe` reads `mjData` (103 numbers) -> `MjBoxer.Infer` (Inference Engine worker, CPU) -> `MjBoxer.Drive` writes 21 PD joint targets to `mjData.ctrl` -> the plugin's `MjScene` steps 4 x 0.005 s -> `MjRing.AfterPhysics` measures punches and falls.",
@@ -7455,7 +7539,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 184
+"line": 182
 }
 ],
 "tags": []
@@ -7463,7 +7547,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 187,
+"line": 185,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Architecture (the parts that span files)",
 "kind": "rule",
 "text": "**Game layer** (`Assets/_Project/Core/Scripts/Runtime`): `Sim/MjBrain.cs` sits between a `Fighter` (damage, daze, down) and its `MjBoxer` (drive strength, get-up brain swap, punch naming). `Fighter` publishes on `SimBus` (Hit, Knockdown, GotUp); `Bout` + judges run rounds and counts and place boxers; HUD, cameras (`Broadcast`), commentary, sound and effects (`Fx`) only listen to `SimBus`.",
@@ -7475,7 +7559,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 187
+"line": 185
 }
 ],
 "tags": []
@@ -7483,7 +7567,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 191,
+"line": 189,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Architecture (the parts that span files)",
 "kind": "rule",
 "text": "**Three brains per boxer** in `Assets/_Project/RL_Models/NAME/`: `policy.onnx` (footwork), `match.onnx`, `getup.onnx`; the body's own files are `config.json` and the C MuJoCo reference recordings beside it in `Assets/_Project/Agents/Boxers/NAME/`, used by the gate tests. `MjRetrofit.Promote(name, run)` copies a training run's policy and recordings there.",
@@ -7495,7 +7579,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 191
+"line": 189
 }
 ],
 "tags": [
@@ -7508,7 +7592,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 195,
+"line": 193,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Architecture (the parts that span files)",
 "kind": "rule",
 "text": "**One body file on both sides**: Unity's boxer prefabs compile to exactly the trainer's MJCF (`Training/models/v2`, rigs in `Training/rigs/v2`). Parity is the core invariant: if a boxer stands in C MuJoCo and falls in Unity, stop and fix the cause before training more. Check with menu `PoBox/Mj/Check Every Boxer Against Training` and the play-mode tests `MjParityTests` / `MjGateTests`.",
@@ -7520,7 +7604,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 195
+"line": 193
 }
 ],
 "tags": [
@@ -7533,10 +7617,10 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 199,
+"line": 197,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Architecture (the parts that span files)",
 "kind": "rule",
-"text": "**Scenes are authored from prefabs**, not generated at runtime: `Assets/_Project/Scenes/Menu.unity` (pick boxers), `Arena.unity` (every boxer as switched-off `NAME Red`/`NAME Blue` prefabs; `MatchSetup` enables the picked pair before MuJoCo compiles), `Melee.unity` (free-for-all, menu ALL: `FreeForAll` replaces `Bout` + `MatchSetup`, gives the eight boxers prefixes `a_`..`h_` before compile; `MjRing` handles more than two), `Testbed.unity` (one boxer, shoves, a pool of 8 cubes). Eight bodies: Matt, Zombie, Nick, Trump, Grandma, Grandpa, Kim, Sokol (Soldat and Timmy, added 2026-11-16, were taken off the roster on 2026-12-02, owner; their assets are in `../PoBox_quarantine_2026-12-02/`, their ",
+"text": "**Scenes are authored from prefabs**, not generated at runtime: `Assets/_Project/Scenes/Menu.unity` (pick boxers), `Arena.unity` (every boxer as switched-off `NAME Red`/`NAME Blue` prefabs; `MatchSetup` enables the picked pair before MuJoCo compiles), `Melee.unity` (free-for-all, menu ALL: `FreeForAll` replaces `Bout` + `MatchSetup`, gives the eight boxers prefixes `a_`..`h_` before compile; `MjRing` handles more than two), `Testbed.unity` (one boxer, shoves, a pool of 8 cubes), `WalkRace.unity` (behaviour test, menu TESTS: the eight boxers on their footwork brains go 50 m in lanes on a track, WALK, BACKWARD or SIDESTEP, with hazards if asked, or UP-DOWN, ten falls and get-ups on the start l",
 "id": "29b4c8f1643f59",
 "repos": [
 "PoBox"
@@ -7545,18 +7629,19 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 199
+"line": 197
 }
 ],
 "tags": [
 "unity",
-"mujoco"
+"mujoco",
+"testing"
 ]
 },
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 206,
+"line": 207,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Architecture (the parts that span files)",
 "kind": "rule",
 "text": "**Naming new assets** (from 2026-10-30; existing names stay, a rename breaks scene and trainer references): PascalCase with a type prefix: `PF_` prefab, `M_` material, `SM_` static mesh, `SK_` skinned mesh, `T_` texture, `A_` audio clip, `VP_` volume profile. Scripts are plain PascalCase, one class a file. Folders follow the layout in section 1 (moved 2026-11-22; before that the top-level `Assets/` folders were kept on purpose). The trainer, `MjRetrofit`, the tests and the build settings find `Assets/_Project/Agents/Boxers`, `Assets/_Project/RL_Models` and `Assets/_Project/Scenes` by path: change them together.",
@@ -7568,7 +7653,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 206
+"line": 207
 }
 ],
 "tags": [
@@ -7580,7 +7665,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 212,
+"line": 213,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Architecture (the parts that span files)",
 "kind": "rule",
 "text": "**Plugin quirks**: `Packages/org.mujoco` (MuJoCo 4.1.0, with its Windows `mujoco.dll`) is embedded with local changes marked `PoBox:` (listed in `Packages/org.mujoco/POBOX_PATCHES.md`); the Android library is `Assets/Plugins/MuJoCo/Android/arm64-v8a/libmujoco.so` and the browser's is `Assets/Plugins/WebGL/MuJoCo` (README beside it), all 4.1.0 (everywhere since 2026-12-02, owner decision; brains gated on older versions are legacy until re-gated on 4.1.0). Python pins the same version (`pyproject.toml`), and `tests/test_physics.py` replays every boxer's C MuJoCo recording with it. The plugin copies each `MjActuator.Control` over `mjData.ctrl` after every step, so targets are rewritten before e",
@@ -7592,7 +7677,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 212
+"line": 213
 }
 ],
 "tags": [
@@ -7607,7 +7692,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 221,
+"line": 222,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Architecture (the parts that span files)",
 "kind": "rule",
 "text": "**Training** (`Training/`): envs `envs/footwork.py` (stand/walk/turn, style reward from CMU clips via `style.py`), `envs/getup.py`, `envs/match.py`; PPO in `ppo.py`; entry point `train_box.py --stage {auto,getup,footwork,v2}`. Mesh to body: `glb_to_rig.py` -> `rig_to_mjcf.py` (roster in `roster.json`, `tools/build_roster.py`). A checkpoint folder holding `REJECTED.txt` is skipped by the exams and the importer.",
@@ -7619,7 +7704,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 221
+"line": 222
 }
 ],
 "tags": [
@@ -7630,7 +7715,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 237,
+"line": 238,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
 "text": "Run only this project's tests with the filter `PoBox.Tests` (fixtures `MjParityTests`, `MjGateTests`, `OneScreenTests` incl. the layout audit, `FreeForAllTests`, `StateFlowTests`). One fixture per `--filter`: a semicolon list matches nothing; the plugin's own tests fail when run after ours (a leftover scene).",
@@ -7642,7 +7727,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 237
+"line": 238
 }
 ],
 "tags": [
@@ -7653,7 +7738,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 241,
+"line": 242,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
 "text": "`unity command eval` has a 5 s main-thread limit; split long editor work. A test run can leave the editor in play mode, which silently blocks compiles: check `EditorApplication.isPlaying` and stop play first.",
@@ -7665,7 +7750,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 241
+"line": 242
 }
 ],
 "tags": [
@@ -7676,7 +7761,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 243,
+"line": 244,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
 "text": "Interrupted play runs can bake tilted gravity or zero timeScale into ProjectSettings; check the diff.",
@@ -7688,7 +7773,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 243
+"line": 244
 }
 ],
 "tags": []
@@ -7696,7 +7781,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 244,
+"line": 245,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
 "text": "Never edit a `.unity` file on disk while the editor has that scene open: Unity raises a modal (\"modified externally\") that blocks its main thread, and every CLI command times out until someone clicks Reload. Edit scenes through `eval`.",
@@ -7708,29 +7793,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 244
-}
-],
-"tags": [
-"unity"
-]
-},
-{
-"repo": "PoBox",
-"file": "PoBox/AGENTS.md",
-"line": 246,
-"heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
-"kind": "rule",
-"text": "Compile-check C# without touching the editor: `dotnet build PoBox.Mj.csproj -nologo -v q -o \"$TEMP/pobox_csbuild\"`.",
-"id": "2fbc5e4634efaf",
-"repos": [
-"PoBox"
-],
-"sources": [
-{
-"repo": "PoBox",
-"file": "PoBox/AGENTS.md",
-"line": 246
+"line": 245
 }
 ],
 "tags": [
@@ -7743,8 +7806,8 @@
 "line": 247,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
-"text": "Dev script commands (`play`, `stop`, `shot-begin 1080 1920` / `shot-end name`, `call MenuView Fight`, ...) are listed at the top of `Assets/_Project/Core/Scripts/Editor/DevTools.cs`.",
-"id": "192aab505dade0",
+"text": "Compile-check C# without touching the editor: `dotnet build PoBox.Mj.csproj -nologo -v q -o \"$TEMP/pobox_csbuild\"`.",
+"id": "2fbc5e4634efaf",
 "repos": [
 "PoBox"
 ],
@@ -7762,7 +7825,29 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 249,
+"line": 248,
+"heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
+"kind": "rule",
+"text": "Dev script commands (`play`, `stop`, `shot-begin 1080 1920` / `shot-end name`, `call MenuView Fight`, ...) are listed at the top of `Assets/_Project/Core/Scripts/Editor/DevTools.cs`.",
+"id": "192aab505dade0",
+"repos": [
+"PoBox"
+],
+"sources": [
+{
+"repo": "PoBox",
+"file": "PoBox/AGENTS.md",
+"line": 248
+}
+],
+"tags": [
+"unity"
+]
+},
+{
+"repo": "PoBox",
+"file": "PoBox/AGENTS.md",
+"line": 250,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
 "text": "Android: menu `PoBox/Android/Prepare`, then `PoBox/Android/Build APK` (arm64).",
@@ -7774,7 +7859,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 249
+"line": 250
 }
 ],
 "tags": []
@@ -7782,7 +7867,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 250,
+"line": 251,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
 "text": "Unity 6.6 writes two-line `.cs.meta` files (fileFormatVersion + guid); that is normal. A new script the compiler silently leaves out of its assembly (missing from `Library/Bee/artifacts/*/PoBox.Runtime.rsp`) was fixed once only by renaming the file.",
@@ -7794,7 +7879,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 250
+"line": 251
 }
 ],
 "tags": [
@@ -7804,7 +7889,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 253,
+"line": 254,
 "heading": "AGENTS.md \u2014 PoBox \u203a 2. PoBox house rules and notes \u203a Commands",
 "kind": "rule",
 "text": "An unfocused editor runs a few frames a second: `delayCall` may never fire, and play-mode intros take longer.",
@@ -7816,7 +7901,7 @@
 {
 "repo": "PoBox",
 "file": "PoBox/AGENTS.md",
-"line": 253
+"line": 254
 }
 ],
 "tags": [
@@ -10655,6 +10740,200 @@
 "repo": "PoRaceUnreal",
 "file": "PoRaceUnreal/AGENTS.md",
 "line": 91
+}
+],
+"tags": []
+},
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 7,
+"heading": "PoRedoMedia \u2014 agent guide \u203a Rules",
+"kind": "rule",
+"text": "This repo owns all its code; nothing is generated from or synced with another repo. Only Azure resources in `PoShared` are shared (Key Vault `kv-poshared2`, secrets `PoRedoMedia--*`).",
+"id": "5cb230db4c0668",
+"repos": [
+"PoRedoMedia"
+],
+"sources": [
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 7
+}
+],
+"tags": [
+"mujoco",
+"ci/deploy"
+]
+},
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 9,
+"heading": "PoRedoMedia \u2014 agent guide \u203a Rules",
+"kind": "rule",
+"text": "Not an Unreal app: no UNITE models, brains or training here.",
+"id": "f2c55dbaeda708",
+"repos": [
+"PoRedoMedia"
+],
+"sources": [
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 9
+}
+],
+"tags": [
+"unreal"
+]
+},
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 10,
+"heading": "PoRedoMedia \u2014 agent guide \u203a Rules",
+"kind": "rule",
+"text": "`master` is the only branch; no worktrees. Before committing: `git fetch origin && git rebase --autostash origin/master`, stage only your own files. Pushing `master` deploys production.",
+"id": "6eec59c66ebd05",
+"repos": [
+"PoRedoMedia"
+],
+"sources": [
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 10
+}
+],
+"tags": [
+"ci/deploy",
+"git"
+]
+},
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 12,
+"heading": "PoRedoMedia \u2014 agent guide \u203a Rules",
+"kind": "rule",
+"text": "Radzen components only (Radzen CSS first); feature-module endpoints under `Features/`; Serilog; health checks; warnings are errors.",
+"id": "31a5280405ecdd",
+"repos": [
+"PoRedoMedia"
+],
+"sources": [
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 12
+}
+],
+"tags": []
+},
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 14,
+"heading": "PoRedoMedia \u2014 agent guide \u203a Rules",
+"kind": "rule",
+"text": "Shell: title top-left, email top-right (Entra sign-in), `vYYMMDD` bottom-right in the page flow; no overlap or sideways scroll at 390px. `/login` shows only the title and one button.",
+"id": "b891061a9c5637",
+"repos": [
+"PoRedoMedia"
+],
+"sources": [
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 14
+}
+],
+"tags": []
+},
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 16,
+"heading": "PoRedoMedia \u2014 agent guide \u203a Rules",
+"kind": "rule",
+"text": "`/diag` probes every service the app calls, live.",
+"id": "fc041a6ea97cc2",
+"repos": [
+"PoRedoMedia"
+],
+"sources": [
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 16
+}
+],
+"tags": []
+},
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 17,
+"heading": "PoRedoMedia \u2014 agent guide \u203a Rules",
+"kind": "rule",
+"text": "Storage is the real Azure account everywhere, locally too (connection string from Key Vault via `az login`), never Azurite. Local runs neither resume runs nor sweep. Tests use the account `stporedomediatest`.",
+"id": "d964a23bde06aa",
+"repos": [
+"PoRedoMedia"
+],
+"sources": [
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 17
+}
+],
+"tags": [
+"training",
+"ci/deploy",
+"testing"
+]
+},
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 19,
+"heading": "PoRedoMedia \u2014 agent guide \u203a Rules",
+"kind": "rule",
+"text": "Test caps: Unit 100, Integration 50, E2E API 25, E2E UI 25 (today 86, 46, 13, 19).",
+"id": "e65d43197749da",
+"repos": [
+"PoRedoMedia"
+],
+"sources": [
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 19
+}
+],
+"tags": [
+"testing"
+]
+},
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 20,
+"heading": "PoRedoMedia \u2014 agent guide \u203a Rules",
+"kind": "rule",
+"text": "Keep this file under 300 words; no CLAUDE.md.",
+"id": "a9464d9c25cd3f",
+"repos": [
+"PoRedoMedia"
+],
+"sources": [
+{
+"repo": "PoRedoMedia",
+"file": "PoRedoMedia/AGENTS.md",
+"line": 20
 }
 ],
 "tags": []

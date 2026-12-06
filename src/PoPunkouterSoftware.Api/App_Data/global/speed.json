@@ -1,27 +1,27 @@
 {
- "generated": "2026-12-05T07:03:14-05:00",
+ "generated": "2026-12-06T07:17:19-05:00",
  "ledger": "docs/unite/speed/runs.jsonl",
  "cloudUsdPerHour": 0.08,
  "places": [
   {
    "name": "WIN-C2ANEVBHN6Q",
    "backend": "warp",
-   "kind": "laptop",
-   "cpu": "Intel(R) Core(TM) Ultra 9 275HX",
+   "kind": "pc",
+   "cpu": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
    "logicalCores": 24,
    "ramGb": 31.7,
    "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
    "cloudMachineType": null,
    "zone": null,
-   "runs": 30,
-   "envSteps": 869400576,
-   "hours": 6.55,
-   "medianStepsPerS": 53644.5,
+   "runs": 35,
+   "envSteps": 1014988800,
+   "hours": 7.99,
+   "medianStepsPerS": 42575.3,
    "bestStepsPerS": 176808.0,
-   "hoursPer10M": 0.05,
+   "hoursPer10M": 0.07,
    "usdPer10M": 0.0,
-   "lastUsed": "2026-12-05T04:57:15+00:00",
-   "derivedRuns": 7
+   "lastUsed": "2026-12-06T07:44:17+00:00",
+   "derivedRuns": 8
   },
   {
    "name": "legion",
@@ -66,8 +66,8 @@
   {
    "name": "WIN-C2ANEVBHN6Q",
    "backend": "cpu",
-   "kind": "laptop",
-   "cpu": "Intel(R) Core(TM) Ultra 9 275HX",
+   "kind": "pc",
+   "cpu": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
    "logicalCores": 24,
    "ramGb": 31.7,
    "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
@@ -256,6 +256,20 @@
    "started": "2026-12-05T04:17:33+00:00",
    "derived": true,
    "source": "docs/unite/behaviour_runs/r1_arm_wave_20261205_041715/train_log.csv"
+  },
+  {
+   "runId": "worm3_crawl_20261205_172717",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "warp",
+   "creature": "worm3",
+   "skill": "crawl",
+   "numEnvs": 4096,
+   "envSteps": 49152000,
+   "wallS": 535.6,
+   "stepsPerS": 91775.5,
+   "started": "2026-12-05T17:29:01+00:00",
+   "derived": false,
+   "source": "docs/unite/behaviour_runs/worm3_crawl_20261205_172717/speed.json"
   },
   {
    "runId": "r1_arm_wave_v5",
@@ -538,6 +552,20 @@
    "source": "docs/unite/tasks/poboxunreal/runs/stand_r1_gpu10/train_log.csv"
   },
   {
+   "runId": "r1_walk_v12_portable",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "warp",
+   "creature": "unitree_r1_a5",
+   "skill": "walk",
+   "numEnvs": 4096,
+   "envSteps": 24576000,
+   "wallS": 1001.0,
+   "stepsPerS": 24540.5,
+   "started": "2026-12-05T22:26:56+00:00",
+   "derived": true,
+   "source": "docs/unite/behaviour_runs/r1_walk_v12_portable/train_log.csv"
+  },
+  {
    "runId": "r1_stand_v2gpu_20261202_0021",
    "place": "WIN-C2ANEVBHN6Q",
    "backend": "warp",
@@ -564,6 +592,48 @@
    "started": "2026-11-29T16:17:52+00:00",
    "derived": true,
    "source": "docs/unite/tasks/poboxunreal/runs/stand_r1_gpu10c/train_log.csv"
+  },
+  {
+   "runId": "r1_supine_hold_q261205",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "warp",
+   "creature": "unitree_r1_a5",
+   "skill": "supine_hold",
+   "numEnvs": 4096,
+   "envSteps": 12877824,
+   "wallS": 614.2,
+   "stepsPerS": 20965.3,
+   "started": "2026-12-06T07:34:02+00:00",
+   "derived": false,
+   "source": "docs/unite/behaviour_runs/r1_supine_hold_q261205/speed.json"
+  },
+  {
+   "runId": "r1_air_step_q261205",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "warp",
+   "creature": "unitree_r1_a5",
+   "skill": "air_step",
+   "numEnvs": 4096,
+   "envSteps": 29491200,
+   "wallS": 1466.2,
+   "stepsPerS": 20113.7,
+   "started": "2026-12-05T22:44:27+00:00",
+   "derived": false,
+   "source": "docs/unite/behaviour_runs/r1_air_step_q261205/speed.json"
+  },
+  {
+   "runId": "r1_supine_arm_raise_q261205",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "warp",
+   "creature": "unitree_r1_a5",
+   "skill": "supine_arm_raise",
+   "numEnvs": 4096,
+   "envSteps": 29491200,
+   "wallS": 1586.4,
+   "stepsPerS": 18590.0,
+   "started": "2026-12-06T06:45:53+00:00",
+   "derived": false,
+   "source": "docs/unite/behaviour_runs/r1_supine_arm_raise_q261205/speed.json"
   },
   {
    "runId": "stand_r1_gpu10b",
