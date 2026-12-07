@@ -35,7 +35,7 @@ guidance exists.
   New UNITE work follows the shared rules. Unity apps do not use UNITE at all (owner rule): they are neither
   UNITE trainers nor UNITE consumers and keep their own ML-Agents training. Do not add UNITE loaders to them.
   Do not claim an Unreal consumer is implemented until its loader and refusal checks exist.
-- The richer command socket in [INTERFACE-V2.md](INTERFACE-V2.md) is a draft, not the current v1 contract.
+- The richer command socket in [INTERFACE-V2.md](INTERFACE-V2.md) is a superseded draft, not the current v3 contract.
 
 ## Optional repo-specific AGENTS.md section
 

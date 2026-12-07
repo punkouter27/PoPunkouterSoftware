@@ -50,15 +50,6 @@ public sealed class GlobalReadinessEntryDto
     public Dictionary<string, bool> Checklist { get; set; } = [];
 }
 
-public sealed class GlobalVaultGoldFileDto
-{
-    /// <summary>
-    /// Brain path → note. The old station wrote <c>true</c>; the vault page writes a note string
-    /// ("starred 2026-11-27"). <c>false</c> and <c>null</c> mean "not starred".
-    /// </summary>
-    public Dictionary<string, System.Text.Json.JsonElement> Gold { get; set; } = [];
-}
-
 public sealed class GlobalTrainJobsFileDto
 {
     public List<GlobalTrainJobDto> Jobs { get; set; } = [];

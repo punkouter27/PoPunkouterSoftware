@@ -17,7 +17,7 @@ public sealed class BrainExportTests
     private static void Targets_AreOnlyTheUniteConsumerRepos_MatchedExactly()
     {
         BrainExportTargets.All.Select(t => t.Repo).Should().Equal(
-            "PoBoxUnreal", "PoHillKingUnreal", "PoBasketballUnreal", "PoRaceUnreal", "PoSlapUnreal", "PoRobotTrain");
+            "PoBoxUnreal", "PoHillKingUnreal", "PoBasketballUnreal", "PoOlympicUnreal", "PoRaceUnreal", "PoSlapUnreal", "PoRobotTrain");
         BrainExportTargets.All.Should().OnlyContain(t => t.Folder == "unite/brains");
 
         foreach (var bad in new[] { null, "", "poboxunreal", "PoBox", "PoPunkouterSoftware", "../PoBoxUnreal", "PoBoxUnreal/data", @"C:\PoBoxUnreal" })

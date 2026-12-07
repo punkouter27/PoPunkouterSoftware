@@ -1,7 +1,7 @@
 // Browser-vs-trainer parity for the UNITE live player, run headless in Node.
 //
 // It loads the SAME sim core the /global/unite/live page runs (src/.../wwwroot/js/unite/unite-sim.js) with the
-// same MuJoCo WASM build (@mujoco/mujoco 4.1.0, the version every UNITE v2 contract pins), replays each brain in
+// same MuJoCo WASM build (@mujoco/mujoco 4.1.0, the version every UNITE v3 contract pins), replays each brain in
 // App_Data/global/unite_gallery/gallery.json from the deterministic reset, and compares every qpos with the
 // trainer-side reference docs/unite/tools/render_brain.py wrote. Exit 1 when any brain drifts more than
 // --tol degrees or falls at a different step.

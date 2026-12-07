@@ -19,15 +19,7 @@ public sealed class GlobalBrainsTests : IDisposable
             Directory.Delete(dir, recursive: true);
     }
 
-    private static string SnapshotDir()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
-            dir = dir.Parent;
-
-        return Path.Combine(dir?.FullName ?? throw new InvalidOperationException("Repo root not found"),
-            "src", "PoPunkouterSoftware.Api", "App_Data", "global");
-    }
+    private static string SnapshotDir() => RepoPaths.GlobalSnapshot;
 
     private GlobalDataStore StoreWith(string brainsJson, string? fleetJson = null)
     {
@@ -50,8 +42,8 @@ public sealed class GlobalBrainsTests : IDisposable
         var brains = new GlobalDataStore(SnapshotDir()).LoadBrains();
 
         brains.Generated.Should().NotBeNull();
-        // the store may be empty (UNITE v3, 2026-12-02: every v1/v2 brain was removed); when it has brains, they parse
-        brains.Brains.Should().OnlyContain(b => b.PolicySha256.Length == 64, "policy_sha256 is a snake_case key ending in digits");
+        // the committed store holds the published UNITE v3 brains, and every one parses
+        brains.Brains.Should().NotBeEmpty().And.OnlyContain(b => b.PolicySha256.Length == 64, "policy_sha256 is a snake_case key ending in digits");
         brains.Skills.Select(s => s.Skill).Should().Contain(["stand", "walk", "arm_wave", "leg_swing", "supine_leg_cycle"]);
         brains.Skills.Should().OnlyContain(s => s.NextAction.Length > 0);
         brains.Skills.Should().OnlyContain(s => new[] { "none", "dev", "release", "portable", "robot-ready" }.Contains(s.Status));

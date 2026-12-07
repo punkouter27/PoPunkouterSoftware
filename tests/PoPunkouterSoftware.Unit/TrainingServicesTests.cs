@@ -453,13 +453,7 @@ public sealed class TrainingServicesTests
         UniteBehaviourStore.SessionFromEntity(row)!.State.Should().Be(SessionStates.Failed);
     }
 
-    private static string RepoFile(params string[] parts)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
-            dir = dir.Parent;
-        return Path.Combine([dir?.FullName ?? throw new InvalidOperationException("Repo root not found"), .. parts]);
-    }
+    private static string RepoFile(params string[] parts) => RepoPaths.At(parts);
 
     // Slice 4: a finished run's files → a candidate with the UNITE checks, on a real R1 smoke run (Fixtures/r1_smoke_run,
     // made by unite_train.py --smoke) and the real R1 contract. A smoke run is conforming but can never be Complete.

@@ -12,6 +12,14 @@ namespace PoPunkouterSoftware.Api;
 /// </summary>
 public static class PoPlatform
 {
+    /// <summary>
+    /// The Key Vault the app binds: <c>KeyVault:Uri</c>, else the legacy <c>AzureKeyVaultUri</c>, else the shared
+    /// <c>kv-poshared2</c>. A blank value means "no vault" (the hermetic Testing config blanks it on purpose).
+    /// Program.cs and the Key Vault health check both read it here, so they always agree.
+    /// </summary>
+    public static string ResolveKeyVaultUri(IConfiguration configuration) =>
+        configuration["KeyVault:Uri"] ?? configuration["AzureKeyVaultUri"] ?? "https://kv-poshared2.vault.azure.net/";
+
     /// <summary>This app's name, used as the log property, the cookie stem and the liveness label.</summary>
     public const string AppName = "PoPunkouterSoftware";
 

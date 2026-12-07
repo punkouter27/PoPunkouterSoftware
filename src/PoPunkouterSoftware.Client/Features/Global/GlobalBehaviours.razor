@@ -268,7 +268,7 @@
         : $"Edit {_editing.Title}";
 
     /// <summary>A behaviour's model; a record from before models were stored reads as the R1.</summary>
-    private static string CreatureOf(UniteBehaviourDto b) => b.Creature.Length > 0 ? b.Creature : GlobalBrainStore.DefaultCreature;
+    private static string CreatureOf(UniteBehaviourDto b) => UniteCreatures.OrDefault(b.Creature);
 
     /// <summary>
     /// Opens the drawer on a fresh copy: a new behaviour (<paramref name="behaviour"/> null; from a ready skill

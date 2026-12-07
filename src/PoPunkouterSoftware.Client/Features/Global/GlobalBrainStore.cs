@@ -6,7 +6,7 @@ namespace PoPunkouterSoftware.Client;
 public static class GlobalBrainStore
 {
     /// <summary>The creature the page opens on: the owner's physical robot is a Unitree R1.</summary>
-    public const string DefaultCreature = "unitree_r1_a5";
+    public const string DefaultCreature = UniteCreatures.R1;
 
     /// <summary>Where the helper's <c>brain_fetch</c> puts a brain inside the target repo.</summary>
     public const string DestinationFolder = "unite_brains";
@@ -32,7 +32,35 @@ public static class GlobalBrainStore
             .ThenBy(c => c, StringComparer.Ordinal)
             .ToList();
 
-    public static string ShortSha(string? sha) => string.IsNullOrEmpty(sha) ? "–" : sha[..Math.Min(12, sha.Length)];
+    /// <summary>Plain-English name of an evaluation corner ("friction_lo" → "Slippery").</summary>
+    public static string CornerLabel(string corner) => corner switch
+    {
+        "nominal" => "Calm",
+        "friction_lo" => "Slippery",
+        "friction_hi" => "High grip",
+        "payload_hi" => "Heavy load",
+        "motor_weak" => "Weak motors",
+        "latency_max" => "Delayed",
+        "slope" => "8° slope",
+        "push" => "Side push",
+        "rough" => "Rough floor",
+        "obs_noise" or "sensor_noise" => "Sensor noise",
+        _ => corner.Length > 0 ? char.ToUpperInvariant(corner[0]) + corner[1..].Replace('_', ' ') : corner,
+    };
+
+    /// <summary>Badge tone of a training session state (running, finished, stopped, anything else failed).</summary>
+    public static StatusTone SessionTone(string state) => state switch
+    {
+        SessionStates.Running => StatusTone.Info,
+        SessionStates.Finished => StatusTone.Good,
+        SessionStates.Stopped => StatusTone.Warn,
+        _ => StatusTone.Bad,
+    };
+
+    /// <summary>One finished run's identity on Steps 5 and 6: behaviour, version and brain hash.</summary>
+    public static string ResultKey(BehaviourResultDto r) => $"{r.BehaviourId}:{r.Version}:{r.Result.PolicySha256}";
+
+    public static string ShortSha(string? sha) => TextFormat.ShortSha(sha);
 
     /// <summary>"7/10", or null when no eval was found on the PC.</summary>
     public static string? Corners(int? passed, int? total) =>

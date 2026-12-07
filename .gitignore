@@ -176,3 +176,21 @@ docs/unite/runs/
 
 # Safe-cleanup archival quarantine (scripts/audit/prune_audit.py --quarantine)
 .quarantine/
+
+# Model checkpoints and training artifacts: brains live in blob stpobrains (docs/unite/tools/brains.py), never in git
+*.pt
+*.pth
+*.ckpt
+*.pkl
+*.onnx
+*.mcap
+*.tar.gz
+*.tgz
+*.zip
+docs/unite/reports/
+docs/unite/tools/_smoke/
+
+# Python test/type caches and per-user Claude Code settings
+.pytest_cache/
+.mypy_cache/
+.claude/settings.local.json

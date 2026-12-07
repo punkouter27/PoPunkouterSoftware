@@ -44,7 +44,7 @@ public sealed class BehaviourSkillGenerator(
         if (!IsAvailable)
             return (null, "AI skill generation is disabled (FeatureFlags:EnableAiSummary is false).");
 
-        var creature = string.IsNullOrEmpty(behaviour.Creature) ? UniteBehaviourCatalog.R1 : behaviour.Creature;
+        var creature = UniteCreatures.OrDefault(behaviour.Creature);
         var contractSummary = ReadContractSummary(creature, creatureKind);
         var validKeyframe = AiTriageService.IsValidImageDataUrl(keyframeDataUrl) ? keyframeDataUrl : null;
         var promptText = BuildUserPrompt(behaviour, existing, creature, creatureKind, contractSummary, feedback, telemetrySummary, validKeyframe);
@@ -57,7 +57,7 @@ public sealed class BehaviourSkillGenerator(
             var attemptPrompt = lastError is null
                 ? promptText
                 : $"{promptText}\n\nPREVIOUS ATTEMPT FAILED VALIDATION/SMOKE TEST:\n{lastError}\n\n" +
-                  $"Previous output (fix the issue and return the full corrected JSON):\n{Truncate(lastOutput ?? "", 2500)}";
+                  $"Previous output (fix the issue and return the full corrected JSON):\n{TextFormat.Truncate(lastOutput ?? "", 2500)}";
 
             var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: 2000, DeploymentOverride, validKeyframe, ct);
             if (!completion.Available || string.IsNullOrWhiteSpace(completion.Summary))
@@ -184,7 +184,7 @@ public sealed class BehaviourSkillGenerator(
         {
             sb.AppendLine();
             sb.AppendLine("Live Step 5 3D rollout telemetry & biomechanics critique context:");
-            sb.AppendLine(Truncate(telemetrySummary.Trim(), 1200));
+            sb.AppendLine(TextFormat.Truncate(telemetrySummary.Trim(), 1200));
             if (AiTriageService.IsValidImageDataUrl(keyframeDataUrl))
                 sb.AppendLine("A rollout keyframe image is attached in this message; use it alongside the telemetry to address posture, stability, and torque headroom.");
         }
@@ -206,9 +206,9 @@ public sealed class BehaviourSkillGenerator(
         if (local.RepoRoot is not { } repoRoot)
             return (false, false, [], null);
 
-        var toolsDir = Path.Combine(repoRoot, "docs", "unite", "tools");
+        var toolsDir = UnitePaths.ToolsDir(repoRoot);
         var validator = Path.Combine(toolsDir, "validate_skill_plugin.py");
-        var creatureDir = Path.Combine(repoRoot, "docs", "unite", "creatures", creature);
+        var creatureDir = UnitePaths.CreatureDir(repoRoot, creature);
         if (!File.Exists(validator) || !File.Exists(Path.Combine(creatureDir, "contract.json")))
             return (false, false, [], null);
 
@@ -280,7 +280,7 @@ public sealed class BehaviourSkillGenerator(
                 return (true, false, [], err);
             }
 
-            return (true, false, [], $"Smoke check exited {process.ExitCode}: {Truncate(string.IsNullOrEmpty(stderr) ? stdout : stderr, 400)}");
+            return (true, false, [], $"Smoke check exited {process.ExitCode}: {TextFormat.Truncate(string.IsNullOrEmpty(stderr) ? stdout : stderr, 400)}");
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -296,9 +296,6 @@ public sealed class BehaviourSkillGenerator(
             try { Directory.Delete(tmpDir, recursive: true); } catch { /* best-effort cleanup */ }
         }
     }
-
-    private static string Truncate(string value, int max) =>
-        value.Length <= max ? value : value[..max] + "…";
 
     private const string SystemPrompt =
         """

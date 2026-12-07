@@ -60,43 +60,12 @@
     font-size: var(--po-text-md);
 }
 
-/* Hub: title and freshness on one band, three linked numbers, the rest folded. */
-.global-head-compact {
-    align-items: baseline;
-    gap: var(--po-space-2) var(--po-space-3);
-}
-
-.global-head-compact h1 {
-    font-size: var(--po-text-xl);
-}
-
-.global-head-compact .global-fresh-line {
-    margin: 0;
-}
-
 .global-fresh-line {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--po-space-2);
     margin: var(--po-space-2) 0 0;
-}
-
-.global-folds {
-    display: grid;
-    gap: var(--po-space-2);
-}
-
-.global-folds > details > summary {
-    cursor: pointer;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--po-space-2);
-}
-
-.global-folds > details[open] > summary {
-    margin-bottom: var(--po-space-3);
 }
 
 .global-tile .v {
@@ -300,107 +269,12 @@
     font-size: var(--po-text-xs);
 }
 
-.global-tags {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-left: 6px;
-}
-
 .global-tag {
     padding: 0 6px;
     border-radius: 999px;
     background: var(--po-surface-2);
     color: var(--po-text-muted);
     font-size: var(--po-text-xs);
-}
-
-/* Ship board */
-.global-board {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(200px, 1fr));
-    gap: var(--po-space-2);
-    overflow-x: auto;
-    padding-bottom: var(--po-space-2);
-}
-
-@media (max-width: 900px) {
-    .global-board { grid-template-columns: repeat(5, 220px); }
-}
-
-.global-col {
-    padding: var(--po-space-2);
-    background: var(--po-surface-2);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
-    min-height: 140px;
-}
-
-.global-col h2 {
-    display: flex;
-    justify-content: space-between;
-    margin: 2px 2px 8px;
-    font-size: var(--po-text-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--po-text-muted);
-}
-
-.global-app {
-    padding: 8px 9px;
-    margin-bottom: 8px;
-    background: var(--po-surface);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius-sm);
-    font-size: var(--po-text-xs);
-}
-
-.global-app .hd {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-}
-
-.global-app .why {
-    color: var(--po-text-muted);
-    margin: 3px 0;
-}
-
-.global-progress {
-    height: 5px;
-    margin: 5px 0;
-    background: var(--po-surface-2);
-    border-radius: 3px;
-    overflow: hidden;
-}
-
-.global-progress span {
-    display: block;
-    height: 100%;
-    background: var(--po-success);
-}
-
-.global-checks {
-    margin: 4px 0 0;
-    padding: 0;
-    list-style: none;
-}
-
-.global-checks li {
-    color: var(--po-text-muted);
-}
-
-.global-checks li.is-done {
-    color: var(--po-text);
-}
-
-.global-checks li::before {
-    content: "☐ ";
-}
-
-.global-checks li.is-done::before {
-    content: "☑ ";
 }
 
 .global-note {
@@ -438,28 +312,6 @@
     font-size: var(--po-text-xs);
 }
 
-/* Trend charts (RadzenChart): fleet over time, disk over time, RL brains. */
-.rz-chart.global-chart {
-    width: 100%;
-    height: 240px;
-    background: var(--po-surface);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
-}
-
-/* Local helper (This PC): status strip, action rows, and the reply console */
-.global-local {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--po-space-2);
-    margin-bottom: var(--po-space-3);
-    padding: var(--po-space-2) var(--po-space-3);
-    background: var(--po-surface);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius);
-}
-
 .global-actions {
     display: flex;
     flex-wrap: wrap;
@@ -476,15 +328,12 @@
     font-size: var(--po-text-xs);
 }
 
-.global-search.global-wide { flex: 1 1 28ch; min-width: 0; }
-
 .global-output {
     max-height: 22em;
     margin: 0 0 var(--po-space-3);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
-
 
 /* The station tabs: seven sections, wrapping rather than scrolling sideways, and a row of
    views under the tabs that group several pages. */
@@ -594,18 +443,6 @@
 
 .global-views .global-chip { text-decoration: none; color: inherit; }
 
-/* The UNITE rule under the tabs of every /global page */
-.global-unite-strip {
-    margin: 0 0 var(--po-space-3);
-    padding: var(--po-space-2) var(--po-space-3);
-    border-left: 4px solid var(--po-accent);
-    border-radius: var(--po-radius-sm);
-    background: var(--po-accent-soft);
-    font-size: var(--po-text-sm);
-}
-
-.global-unite-strip a { white-space: nowrap; }
-
 .global-tag.is-unite { background: var(--po-accent-soft); color: var(--po-accent); font-weight: 600; }
 .global-tag.is-not-unite { background: var(--po-surface-2); color: var(--po-text-muted); }
 
@@ -616,11 +453,6 @@
 /* Hub */
 .global-fresh { display: grid; gap: 4px; margin: 6px 0; font-size: var(--po-text-sm); }
 .global-item.is-attention { border-left-color: var(--po-warning); }
-.global-attention { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: var(--po-text-sm); }
-.global-attention li { display: flex; gap: 8px; align-items: baseline; }
-.global-attention li > a { min-width: 0; overflow-wrap: anywhere; }
-.global-attention-more { margin-top: var(--po-space-2); }
-.global-attention-more > summary { cursor: pointer; font-size: var(--po-text-sm); color: var(--po-text-muted); }
 .global-delta { margin-top: 2px; font-size: var(--po-text-xs); color: var(--po-text-muted); }
 .global-delta.is-bad, .global-delta.is-good { color: var(--po-text); font-weight: 600; }
 .global-delta.is-bad::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--po-danger); }
@@ -640,12 +472,6 @@ a.global-chip { text-decoration: none; color: inherit; }
 @media (max-width: 640px) {
     .global-report { min-height: 360px; height: 65vh; }
 }
-
-/* Glossary (Reference → Standards) */
-.global-glossary { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: var(--po-text-sm); }
-.global-glossary dt { font-weight: 600; }
-.global-glossary dd { margin: 0; color: var(--po-text-muted); }
-@media (max-width: 520px) { .global-glossary { grid-template-columns: 1fr; } .global-glossary dd { margin-bottom: 6px; } }
 
 /* The one card on the /global pages: surface + 1px border + radius. Pages used to rewrite this by hand
    (.rb-col, .rb-app, .rb-closest, .sr-card, .inc-panel, .inc-rec …); put class="global-card" on the
@@ -724,15 +550,13 @@ a.global-card h3 { color: var(--po-accent); }
 .discover-badges { display: flex; flex-wrap: wrap; gap: 4px; }
 .discover-counts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .discover-model.is-picked { border-color: var(--po-accent); box-shadow: inset 0 0 0 1px var(--po-accent); }
-.discover-row, .results-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.results-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .discover-actions { margin-top: auto; margin-left: auto; padding-top: var(--po-space-1); display: inline-flex; gap: 6px; }
 .discover-guide { margin: 0 0 var(--po-space-3); font-size: var(--po-text-sm); color: var(--po-text-muted); }
 .discover-guide summary { cursor: pointer; font-weight: 600; color: var(--po-text); }
 .discover-guide ol { margin: var(--po-space-2) 0 0; padding-left: 1.3em; display: grid; gap: 4px; }
-.discover-others > summary { cursor: pointer; font-weight: 600; margin-bottom: var(--po-space-2); }
 
-/* Step 4 · Results (/global/results) */
-.results-select { flex: 0 1 240px; min-width: 0; }
+/* Step 5 · Results (/global/results) */
 .results-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .results-item[data-tone="good"] { border-left-color: var(--po-success); }
 .results-item[data-tone="info"] { border-left-color: var(--po-info); }
@@ -792,18 +616,8 @@ a.global-card h3 { color: var(--po-accent); }
 /* Step 4 · Training status: a run with a brain opens it in the 3D viewer on click (GlobalTrainingProgress). */
 .training-progress-grid .training-row-watchable { cursor: pointer; }
 .training-progress-grid .tp-main { display: block; font-weight: 700; font-size: 1rem; }
-.training-progress-grid .tp-model { display: block; color: var(--po-text-muted); font-size: var(--po-text-xs); }
 .training-progress-grid .tp-result { display: block; margin-top: 2px; color: var(--po-text-muted); font-size: var(--po-text-xs); }
-/* A laptop run seen from Azure: readable text (not faded), so it passes contrast and still says where it is. */
-.training-progress-grid .tp-pc-only {
-    display: inline-block;
-    padding: 1px 8px;
-    border: 1px dashed var(--po-border-strong, var(--po-border));
-    border-radius: 999px;
-    color: var(--po-text-muted);
-    font-size: var(--po-text-xs);
-    white-space: nowrap;
-}
+
 @media (max-width: 640px) {
     .training-progress-grid td.tp-detail, .training-progress-grid th.tp-detail { display: none; }
     .training-progress-grid .tp-result { display: block; margin: 2px 0 0; font-size: var(--po-text-xs); }
@@ -905,19 +719,6 @@ a.global-card h3 { color: var(--po-accent); }
     border: 1px solid var(--po-border);
     color: var(--po-text-muted);
     margin-left: 4px;
-}
-.global-azure-block {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    padding: 10px 14px;
-    margin: var(--po-space-3) 0;
-    border: 1px solid var(--po-border);
-    border-left: 4px solid var(--po-warning);
-    border-radius: var(--po-radius-sm);
-    background: var(--po-surface);
-    font-size: var(--po-text-sm);
 }
 .training-row-local-only { cursor: default; }
 .training-row-local-only td { background: var(--po-surface-2); }

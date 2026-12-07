@@ -10,7 +10,7 @@
 """Run one conforming policy anywhere: every creature in MuJoCo, and the R1's motor bus.
 
     python role_agent.py runs/ppo-r1-edu                        # evaluate on the creature it was trained for
-    python role_agent.py runs/ppo-r1-edu --all-creatures        # same brain on all six bodies
+    python role_agent.py runs/ppo-r1-edu --all-creatures        # same brain on every body (r1 + worm3)
     python role_agent.py runs/ppo-r1-edu --hardware             # the 31-slot unitree_hg command vector
     python role_agent.py --selftest
 
@@ -326,9 +326,9 @@ def selftest():
                  for j in bus.by_role.values())
     check("a huge action is clipped to the soft limits", inside)
 
-    go2 = V.load_contract("go2")
+    worm3 = V.load_contract("worm3")
     try:
-        MotorBus(go2)
+        MotorBus(worm3)
         check("no hardware block on a sim-only creature", False)
     except SystemExit:
         check("no hardware block on a sim-only creature", True)

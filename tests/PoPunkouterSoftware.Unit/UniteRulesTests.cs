@@ -8,14 +8,7 @@ namespace PoPunkouterSoftware.Unit;
 /// </summary>
 public sealed class UniteRulesTests
 {
-    private static string RulesMarkdown()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
-            dir = dir.Parent;
-        var root = dir?.FullName ?? throw new InvalidOperationException("Repo root not found");
-        return File.ReadAllText(Path.Combine(root, "docs", "unite", "RULES.md"));
-    }
+    private static string RulesMarkdown() => File.ReadAllText(RepoPaths.At("docs", "unite", "RULES.md"));
 
     [Fact]
     public void RealRules_AreEveryRuleOnce_InOrder_GroupedBySubsection()

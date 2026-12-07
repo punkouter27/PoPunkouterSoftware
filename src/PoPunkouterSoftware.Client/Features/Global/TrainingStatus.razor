@@ -42,7 +42,6 @@
                             <strong>@run.Job</strong>
                             <span class="global-mono">@run.Id</span>
                             <span class="global-note">started @FormatTime(run.StartedUtc)@FormatElapsedSuffix(run.StartedUtc)</span>
-                            <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" Text="Details" Click="@(() => OpenProgress(run.Id))" />
                         </div>
                         @if (!string.IsNullOrWhiteSpace(run.Detail))
                         {
@@ -50,7 +49,7 @@
                         }
                         @if (!string.IsNullOrWhiteSpace(run.Log))
                         {
-                            <details class="training-monitor__log-wrap" open>
+                            <details class="training-monitor__log-wrap">
                                 <summary>Live Google Cloud log (progress.log)</summary>
                                 <pre class="training-monitor__log" tabindex="0"><code>@run.Log</code></pre>
                             </details>
@@ -153,19 +152,12 @@
     }
 
     private static string FormatTime(string? value) =>
-        DateTimeOffset.TryParse(value, out var date) ? date.ToLocalTime().ToString("g") : "—";
+        DateTimeOffset.TryParse(value, out var date) ? GlobalFormat.Stamp(date) : "—";
 
-    private static string FormatElapsedSuffix(string? value)
-    {
-        if (!DateTimeOffset.TryParse(value, out var date))
-            return "";
-        var elapsed = DateTimeOffset.UtcNow - date;
-        if (elapsed < TimeSpan.Zero)
-            return "";
-        return elapsed.TotalHours >= 1
-            ? $" · {(int)elapsed.TotalHours} h {elapsed.Minutes} min elapsed"
-            : $" · {Math.Max(1, (int)elapsed.TotalMinutes)} min elapsed";
-    }
+    private static string FormatElapsedSuffix(string? value) =>
+        DateTimeOffset.TryParse(value, out var date) && DateTimeOffset.UtcNow - date is { } elapsed && elapsed >= TimeSpan.Zero
+            ? $" · {GlobalFormat.Elapsed(elapsed)} elapsed"
+            : "";
 
     private static StatusTone CloudTone(string? status) => status?.ToUpperInvariant() switch
     {

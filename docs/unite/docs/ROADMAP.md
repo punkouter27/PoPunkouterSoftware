@@ -45,7 +45,7 @@ Goal: `pocontract`, a dependency-free-ish Python tool that writes every downstre
 | `contract.json` | every runtime | `obs_spec.json` + `<creature>_fingerprint.json` |
 | `Contract.gen.h` | UE modules | `RaceContract.gen.h`, `SlapShared.gen.h` |
 | `contract.py` | trainers | `training/constants.py` |
-| `Contract.g.cs` | Unity | `PoOlympic/Assets/_Project/Core` |
+| `Contract.g.cs` | C# runtimes | `PoOlympic/Assets/_Project/Core` |
 | `contract.gen.js` | browser twin | `PoSlapUnreal/Web/shared.gen.js` |
 | `golden_obs.npz` / `.bin` | every runtime's parity test | `shared/golden/obs_golden.*` |
 
@@ -151,15 +151,9 @@ Goal: no policy reaches the robot, UE or a showcase without the same proof.
 
 Do this **last**, contract by contract, not repo by repo.
 
-| From | To | Trigger |
-|---|---|---|
-| `PoFootball`, `PoSoccer`, `PoSumo` (Unity ML-Agents) | MuJoCo + contract + UE NNE | next time the env needs a change |
-| `PoOlympic` (Unity + mjlab/Sentis) | same | after its parity folder is expressed as goldens |
-| `PoBox` (MuJoCo in C#) | contract consumer, engine TBD | when their physics pin is next bumped |
-
-ML-Agents graphs are not portable as-is (§7 of the README). A Unity game moves when its
-brain is re-exported as a plain MLP with normalisation outside the graph — that is a
-retrain, so schedule it deliberately.
+UNITE's consumers are the Unreal apps and `PoRobotTrain` (owner, 2026-12-02). The Unity projects
+(`PoBox`, `PoOlympic`, `PoSumo`, `PoSoccer`, `PoFootball`) are out of scope and keep their own training;
+their Unreal successors (`PoBoxUnreal`, `PoOlympicUnreal`, …) adopt UNITE directly.
 
 ---
 

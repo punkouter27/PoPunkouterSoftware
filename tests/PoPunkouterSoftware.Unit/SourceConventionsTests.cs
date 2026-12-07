@@ -8,13 +8,7 @@ public partial class SourceConventionsTests
 {
     private static readonly string Root = FindRoot();
 
-    private static string FindRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
-            dir = dir.Parent;
-        return dir?.FullName ?? throw new InvalidOperationException("repo root not found");
-    }
+    private static string FindRoot() => RepoPaths.Root;
 
     private static IEnumerable<string> RazorFiles() =>
         Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.razor", SearchOption.AllDirectories)

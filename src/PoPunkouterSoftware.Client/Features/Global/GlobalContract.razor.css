@@ -31,15 +31,6 @@
     font-size: var(--po-text-sm);
 }
 
-.contract-jump {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--po-space-2);
-    margin-bottom: var(--po-space-4);
-}
-
-.contract-jump a { text-decoration: none; }
-
 .contract-group { margin-bottom: var(--po-space-5); }
 
 .contract-group h3 { scroll-margin-top: 4rem; }

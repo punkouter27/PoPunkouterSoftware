@@ -3,7 +3,6 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <!-- Suppress TreatWarningsAsErrors for test output attributes -->
   </PropertyGroup>
 
   <ItemGroup>
@@ -26,6 +25,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\Step.cs" Link="Shared\Step.cs" />
+    <Compile Include="..\Shared\RepoPaths.cs" Link="Shared\RepoPaths.cs" />
     <Using Include="PoPunkouterSoftware.Tests" />
   </ItemGroup>
 </Project>

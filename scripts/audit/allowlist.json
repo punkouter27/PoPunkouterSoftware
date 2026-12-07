@@ -1,12 +1,6 @@
 {
-  "_comment": "Explicit allowlist protecting active UNITE v3 training runs, active creatures, canonical tools, dynamic web assets, and transitive NuGet security pins from automated cleanup/quarantine.",
+  "_comment": "Explicit allowlist protecting active creatures, canonical tools, dynamic web assets, and transitive NuGet security pins from automated cleanup/quarantine.",
   "protectedPaths": [
-    "docs/unite/behaviour_runs/r1_arm_wave_v10",
-    "docs/unite/behaviour_runs/r1_leg_swing_v1",
-    "docs/unite/behaviour_runs/r1_supine_leg_cycle_v1",
-    "docs/unite/behaviour_runs/r1_stand_v5",
-    "docs/unite/behaviour_runs/r1_walk_v3",
-    "docs/unite/behaviour_runs/worm3_crawl_20261205_172717",
     "scripts/global/.local/envs/robottrain",
     "docs/unite/creatures/unitree_r1_a5",
     "docs/unite/creatures/worm3",
@@ -32,6 +26,7 @@
     "Microsoft.AspNetCore.SignalR.Common"
   ],
   "activeRunMaxAgeHours": 48,
+  "keepScreenshotDates": 1,
   "budgets": {
     "maxTarballMB": 25,
     "maxCssHexLiteralsOutsideTokens": 0,

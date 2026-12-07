@@ -18,10 +18,8 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         "/api/global/summary",
         "/api/global/home",
         "/api/global/fleet",
-        "/api/global/vault",
         "/api/global/brains",
         "/api/global/unite-adoption",
-        "/api/global/lessons",
         "/api/global/readiness",
         "/api/global/rl",
         "/api/global/queue",
@@ -93,18 +91,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         fleet.Repos.Should().OnlyContain(r => r.Name.Length > 0);
     }
 
-    private async Task Vault_GroupsBrainsBySocket()
-    {
-        using var client = SignedIn(app);
-
-        var vault = await client.GetFromJsonAsync("/api/global/vault", GlobalJsonContext.Default.GlobalVaultDto);
-
-        vault.Should().NotBeNull();
-        vault!.Sockets.Should().NotBeEmpty();
-        vault.Brains.Should().OnlyContain(b => b.Socket.Length > 0);
-        vault.Brains.Should().OnlyContain(b => b.Unite == GlobalUniteStatus.Portable || b.Unite == GlobalUniteStatus.Dev || b.Unite == GlobalUniteStatus.None);
-    }
-
     private async Task Rl_CarriesWhatToTrainNextAndEachRepoLatestBrain()
     {
         using var client = SignedIn(app);
@@ -124,8 +110,8 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
 
         brains.Should().NotBeNull();
         brains!.Generated.Should().NotBeNull();
-        // the store may be empty (UNITE v3, 2026-12-02: every v1/v2 brain was removed and no v3 brain exists yet)
-        brains.Brains.Should().OnlyContain(b => b.PolicySha256.Length == 64 && b.Name.Length > 0);
+        // the committed store holds the published UNITE v3 brains
+        brains.Brains.Should().NotBeEmpty().And.OnlyContain(b => b.PolicySha256.Length == 64 && b.Name.Length > 0);
         brains.Skills.Should().Contain(s => s.Creature == "unitree_r1_a5" && s.Skill == "stand");
         brains.Skills.Should().OnlyContain(s => s.NextAction.Length > 0);
         brains.TargetRepos.Should().NotBeEmpty().And.OnlyContain(r => r.StartsWith("Po", StringComparison.Ordinal));
@@ -252,10 +238,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         var unite = await client.GetFromJsonAsync("/api/global/unite", GlobalJsonContext.Default.GlobalUniteDto);
 
         // Every UNITE model folder (built-in and imported from a rigged mesh) is catalogued, so the count grows with them.
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
-            dir = dir.Parent;
-        var folders = Directory.GetDirectories(Path.Combine(dir!.FullName, "docs", "unite", "creatures"))
+        var folders = Directory.GetDirectories(RepoPaths.At("docs", "unite", "creatures"))
             .Count(d => File.Exists(Path.Combine(d, "contract.json")));
 
         unite.Should().NotBeNull();
@@ -414,10 +397,8 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/summary"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/home"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/fleet"));
-        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/vault"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/brains"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/unite-adoption"));
-        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/lessons"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/readiness"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/rl"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/queue"));
@@ -435,7 +416,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     [Fact]
     public async Task GlobalEndpointsTests_Group02()
     {
-        await Step.RunAsync("Vault_GroupsBrainsBySocket", () => Vault_GroupsBrainsBySocket());
         await Step.RunAsync("Rl_CarriesWhatToTrainNextAndEachRepoLatestBrain", () => Rl_CarriesWhatToTrainNextAndEachRepoLatestBrain());
         await Step.RunAsync("Brains_ListsTheStoreTheR1BacklogAndPoTargets", () => Brains_ListsTheStoreTheR1BacklogAndPoTargets());
         await Step.RunAsync("Brains_SendsCamelCaseOnTheWire", () => Brains_SendsCamelCaseOnTheWire());

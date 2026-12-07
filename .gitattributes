@@ -11,6 +11,10 @@
 *.woff2 binary
 *.gif binary
 *.wasm binary
-# r1_walk_hill_dev1 is fetched byte for byte by PoHillKingUnreal: its sidecar records the sha256 of the card, so keep exact bytes.
-docs/unite/runs/r1_walk_hill_dev1/** -text
-docs/unite/runs/r1_walk_v1/** -text
+*.webp binary
+*.glb binary
+*.stl binary
+*.STL binary
+*.npz binary
+*.bin binary
+*.onnx binary

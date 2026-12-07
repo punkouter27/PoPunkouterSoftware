@@ -40,11 +40,11 @@
 		},
 		{
 			"label": "deep-clean",
-			"detail": "Removes every bin/ and obj/ in the repo. `dotnet clean` leaves obj/ behind, so stale NuGet asset files and generated sources survive it — this is the task to run when a build misbehaves for no visible reason.",
+			"detail": "Removes bin/ and obj/ of each project under src/ and tests/ (only there: Python venvs carry their own bin/ folders). `dotnet clean` leaves obj/ behind, so stale NuGet asset files and generated sources survive it — this is the task to run when a build misbehaves for no visible reason.",
 			"type": "shell",
-			"command": "Get-ChildItem -Path '${workspaceFolder}' -Recurse -Directory -Include bin,obj -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; exit 0",
+			"command": "Get-ChildItem -Path '${workspaceFolder}/src','${workspaceFolder}/tests' -Directory | ForEach-Object { Join-Path $_.FullName 'bin'; Join-Path $_.FullName 'obj' } | Where-Object { Test-Path $_ } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; exit 0",
 			"windows": {
-				"command": "Get-ChildItem -Path '${workspaceFolder}' -Recurse -Directory -Include bin,obj -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; exit 0"
+				"command": "Get-ChildItem -Path '${workspaceFolder}/src','${workspaceFolder}/tests' -Directory | ForEach-Object { Join-Path $_.FullName 'bin'; Join-Path $_.FullName 'obj' } | Where-Object { Test-Path $_ } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; exit 0"
 			},
 			"presentation": {
 				"echo": true,

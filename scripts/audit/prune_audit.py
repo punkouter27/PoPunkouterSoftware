@@ -22,6 +22,7 @@ import fnmatch
 import hashlib
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -36,36 +37,10 @@ QUARANTINE_ROOT = REPO / ".quarantine"
 # Static candidate rules (relative to REPO). Allowlist always overrides these.
 # Order parent directories before nested globs so sizes are never double-counted.
 CANDIDATE_RULES: list[dict[str, Any]] = [
-    {"id": "gcp-tarballs", "glob": "scripts/gcp/runs/*/*.tar.gz", "category": "staged-tarball"},
+    {"id": "gcp-run-artifacts", "glob": "scripts/gcp/runs/*", "category": "cloud-run-artifacts"},
     {"id": "duplicate-tools-venv", "path": "docs/unite/tools/.venv", "category": "duplicate-venv"},
-    {"id": "legacy-task-trainers", "glob": "docs/unite/tasks/*", "category": "legacy-task-trainer"},
     {"id": "committed-unite-runs", "glob": "docs/unite/runs/*", "category": "obsolete-checkpoints"},
-    {"id": "legacy-slap-runs", "path": "docs/unite/tasks/poslapunreal/runs", "category": "obsolete-checkpoints"},
-    {
-        "id": "legacy-race-final-models",
-        "glob": "docs/unite/tasks/poraceunreal/final/*.pkl",
-        "category": "committed-legacy-models",
-    },
-    {
-        "id": "legacy-race-final-onnx",
-        "glob": "docs/unite/tasks/poraceunreal/final/*.onnx",
-        "category": "committed-legacy-models",
-    },
-    {
-        "id": "legacy-race-bench",
-        "path": "docs/unite/tasks/poraceunreal/runs/_benchmark_init",
-        "category": "obsolete-checkpoints",
-    },
-    {"id": "tracked-report-gifs", "path": "docs/unite/reports/261202-r1-v21", "category": "tracked-report-gifs"},
-    {"id": "legacy-screenshots-261201", "glob": "SCREENSHOTS/261201-*", "category": "obsolete-screenshots"},
-    {"id": "legacy-screenshots-261204", "glob": "SCREENSHOTS/261204-*", "category": "obsolete-screenshots"},
-    {"id": "legacy-screenshots-v1", "glob": "SCREENSHOTS/261202-unite-v1-brains.*", "category": "obsolete-screenshots"},
-    {"id": "orphan-gcp-worm-runs", "glob": "scripts/gcp/runs/*worm*", "category": "obsolete-checkpoints"},
-    {
-        "id": "phantom-worm5-gif",
-        "path": "SCREENSHOTS/261202-unite-v3-assets/worm5_turntable.gif",
-        "category": "obsolete-screenshots",
-    },
+    {"id": "unite-reports", "glob": "docs/unite/reports/*", "category": "tracked-report-gifs"},
     {"id": "api-logs", "path": "src/PoPunkouterSoftware.Api/logs", "category": "unrotated-logs"},
     {
         "id": "stale-history-snapshots",
@@ -76,6 +51,10 @@ CANDIDATE_RULES: list[dict[str, Any]] = [
     {"id": "stale-pytest-cache-root", "path": ".pytest_cache", "category": "runtime-cache"},
     {"id": "stale-pytest-cache-global", "path": "scripts/global/.pytest_cache", "category": "runtime-cache"},
 ]
+
+# A run name ends in its attempt tag: _q1206c, _v11, _20261205_172717 (optionally _portable).
+RUN_TAG = re.compile(r"(_portable)?(_q\w+|_v\d+|_\d{8}_\d{6})?(_portable)?$")
+SHOT_DATE = re.compile(r"^(\d{6})-")
 
 
 def load_allowlist(path: pathlib.Path = ALLOWLIST_PATH) -> dict[str, Any]:
@@ -162,13 +141,54 @@ def discover_candidates(repo: pathlib.Path = REPO, allowlist: dict[str, Any] | N
             for match in sorted(repo.glob(rule["glob"])):
                 add_candidate(match, rule["id"], rule["category"])
 
-    # 2. Local behaviour runs outside the allowlist
+    # 2. SCREENSHOTS: only the newest review set(s) stay (scripts/screenshots.ps1 writes YYMMDD-<name>.*).
+    shots = repo / "SCREENSHOTS"
+    if shots.is_dir():
+        dated = {m.group(1) for p in shots.iterdir() if (m := SHOT_DATE.match(p.name))}
+        keep = set(sorted(dated)[-int(al.get("keepScreenshotDates", 1)):]) if dated else set()
+        for p in sorted(shots.iterdir()):
+            m = SHOT_DATE.match(p.name)
+            if m and m.group(1) not in keep:
+                add_candidate(p, "superseded-screenshots", "obsolete-screenshots")
+
+    # 3. Local behaviour runs: keep published brains, the newest attempt of each skill and recent runs.
     runs_dir = repo / "docs" / "unite" / "behaviour_runs"
     if runs_dir.is_dir():
-        for run in sorted(p for p in runs_dir.iterdir() if p.is_dir()):
+        for run in superseded_runs(repo, runs_dir, al):
             add_candidate(run, "superseded-behaviour-run", "superseded-smoke-runs")
 
     return candidates
+
+
+def run_skill(run: pathlib.Path) -> tuple[str, str]:
+    """(creature, skill) from policy.json, else from the run name without its attempt tag."""
+    try:
+        pol = json.loads((run / "policy.json").read_text(encoding="utf-8"))
+        if pol.get("skill") and pol.get("creature"):
+            return pol["creature"], pol["skill"]
+    except (OSError, ValueError):
+        pass
+    return "", RUN_TAG.sub("", run.name)
+
+
+def published_brains(repo: pathlib.Path) -> set[str]:
+    try:
+        index = json.loads((repo / "docs" / "unite" / "brains.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    names = {m for m in re.findall(r'"name":\s*"([^"]+)"', json.dumps(index))}
+    return names | {n.removesuffix("_portable") for n in names}
+
+
+def superseded_runs(repo: pathlib.Path, runs_dir: pathlib.Path, al: dict[str, Any]) -> list[pathlib.Path]:
+    runs = sorted((p for p in runs_dir.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
+    published = published_brains(repo)
+    cutoff = time.time() - float(al.get("activeRunMaxAgeHours", 48)) * 3600
+    newest: dict[tuple[str, str], pathlib.Path] = {}
+    for run in runs:  # oldest first, so the last one written per skill wins
+        newest[run_skill(run)] = run
+    keep = set(newest.values())
+    return [r for r in runs if r not in keep and r.name not in published and r.stat().st_mtime < cutoff]
 
 
 def quarantine_candidates(

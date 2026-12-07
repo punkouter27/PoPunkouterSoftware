@@ -12,8 +12,8 @@
        Playwright (tests/PoPunkouterSoftware.E2EUI). Plain screens run with reduced motion so the animated backdrop
        cannot show up as a change; a screen with a click step runs with motion on (the click is usually an effect).
     3. Compares before and after pixel by pixel (in Chromium) and boxes the changed areas in red on the after shot.
-    4. Writes SCREENSHOTS/<yyMMdd>-<Feature>.html (self-contained, images inlined; unchanged screens shown once,
-       small) and SCREENSHOTS/<yyMMdd>-<Feature>.png (only the changed screens, before | after, with the notes).
+    4. Writes SCREENSHOTS/<yyMMdd>-<Feature>.html (images as WebP files in <yyMMdd>-<Feature>-assets/; unchanged
+       screens shown once, small) and SCREENSHOTS/<yyMMdd>-<Feature>.png (only the changed screens, before | after, with the notes).
 
     Needs Playwright Chromium (uses cloud Azure Table Storage from appsettings.Development.json; never Azurite)
     (`pwsh tests/PoPunkouterSoftware.E2EUI/bin/Release/net10.0/playwright.ps1 install chromium` once).
@@ -208,6 +208,14 @@ async ([src, x, y, w, h]) => {
   return c.toDataURL('image/png');
 }
 '@
+    $webpJs = @'
+async (src) => {
+  const i = await new Promise((ok, no) => { const m = new Image(); m.onload = () => ok(m); m.onerror = no; m.src = src; });
+  const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
+  c.getContext('2d').drawImage(i, 0, 0);
+  return c.toDataURL('image/webp', 0.9);
+}
+'@
     $enc = [Net.WebUtility]
     $rows = foreach ($s in $screenList) {
         foreach ($v in $viewports) {
@@ -237,15 +245,15 @@ async ([src, x, y, w, h]) => {
     $css = 'body{font:14px system-ui,sans-serif;margin:16px;background:#fff;color:#111}h1{font-size:20px}h2{font-size:16px;margin:20px 0 6px}' +
         '.pair{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}figure{margin:0}figcaption{font-weight:600;margin-bottom:4px}' +
         'img{border:1px solid #bbb;display:block}.same{color:#555}.chg{color:#b00;font-weight:600}'
-    function Format-Page([object[]]$items, [double]$deskScale, [double]$phoneScale, [bool]$all) {
+    function Format-Page([object[]]$items, [double]$deskScale, [double]$phoneScale, [bool]$all, [scriptblock]$img = { param($uri, $name) $uri }) {
         $sb = [Text.StringBuilder]::new()
         [void]$sb.Append("<!doctype html><html lang=`"en`"><head><meta charset=`"utf-8`"><title>$($enc::HtmlEncode($title))</title><style>$css</style></head><body>")
         [void]$sb.Append("<h1>$($enc::HtmlEncode($title)): before / after</h1><p>Before: $($enc::HtmlEncode($beforeLabel)). After: $($enc::HtmlEncode($afterLabel)). Local Release publish, 1366x768 and 390x844; red boxes mark changed pixels.</p>")
         if ($Notes) { [void]$sb.Append('<ul>' + (($Notes | ForEach-Object { "<li>$($enc::HtmlEncode($_))</li>" }) -join '') + '</ul>') }
         foreach ($c in $closeups) {
             [void]$sb.Append("<h2>Close-up: $($c.Key) at $($c.Box) (3x)</h2><div class=`"pair`">")
-            if ($c.Before) { [void]$sb.Append("<figure><figcaption>Before</figcaption><img alt=`"before close-up`" src=`"$($c.Before)`"></figure>") }
-            [void]$sb.Append("<figure><figcaption>After</figcaption><img alt=`"after close-up`" src=`"$($c.After)`"></figure></div>")
+            if ($c.Before) { [void]$sb.Append("<figure><figcaption>Before</figcaption><img alt=`"before close-up`" src=`"$(& $img $c.Before "closeup-$($c.Key)-before")`"></figure>") }
+            [void]$sb.Append("<figure><figcaption>After</figcaption><img alt=`"after close-up`" src=`"$(& $img $c.After "closeup-$($c.Key)-after")`"></figure></div>")
         }
         foreach ($r in $items) {
             $scale = if ($r.W -gt 768) { $deskScale } else { $phoneScale }
@@ -255,11 +263,11 @@ async ([src, x, y, w, h]) => {
                 else { '<span class="same">no visible change</span>' }
             [void]$sb.Append("<h2>$($r.Screen.Name) ($($enc::HtmlEncode($r.Screen.Route))$(if ($r.Screen.Click) { ', after clicking ' + $enc::HtmlEncode($r.Screen.Click) })) at $($r.W)x$($r.H): $what</h2><div class=`"pair`">")
             if ($r.Changed -or $all) {
-                if ($r.Before) { [void]$sb.Append("<figure><figcaption>Before</figcaption><img width=`"$wpx`" alt=`"before`" src=`"$($r.Before)`"></figure>") }
+                if ($r.Before) { [void]$sb.Append("<figure><figcaption>Before</figcaption><img width=`"$wpx`" alt=`"before`" src=`"$(& $img $r.Before "$($r.Screen.Name)_$($r.W)x$($r.H)-before")`"></figure>") }
                 $shown = if ($r.Diff) { $r.Diff.marked } else { $r.After }
-                [void]$sb.Append("<figure><figcaption>After</figcaption><img width=`"$wpx`" alt=`"after`" src=`"$shown`"></figure>")
+                [void]$sb.Append("<figure><figcaption>After</figcaption><img width=`"$wpx`" alt=`"after`" src=`"$(& $img $shown "$($r.Screen.Name)_$($r.W)x$($r.H)-after")`"></figure>")
             }
-            else { [void]$sb.Append("<figure><figcaption>Both</figcaption><img width=`"$([int]($wpx / 2))`" alt=`"unchanged`" src=`"$($r.After)`"></figure>") }
+            else { [void]$sb.Append("<figure><figcaption>Both</figcaption><img width=`"$([int]($wpx / 2))`" alt=`"unchanged`" src=`"$(& $img $r.After "$($r.Screen.Name)_$($r.W)x$($r.H)")`"></figure>") }
             [void]$sb.Append('</div>')
         }
         [void]$sb.Append('</body></html>')
@@ -269,7 +277,17 @@ async ([src, x, y, w, h]) => {
     New-Item -ItemType Directory -Force $outDir | Out-Null
     $html = Join-Path $outDir "$Date-$Feature.html"
     $png = Join-Path $outDir "$Date-$Feature.png"
-    [IO.File]::WriteAllText($html, (Format-Page $rows 0.5 0.6 $false), [Text.UTF8Encoding]::new($false))
+    # The page links its images from a sibling folder (WebP) instead of inlining megabytes of base64.
+    $assets = Join-Path $outDir "$Date-$Feature-assets"
+    Remove-Item -Recurse -Force $assets -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force $assets | Out-Null
+    $toFile = {
+        param($uri, $name)
+        $webp = Wait-Task ($tool.EvaluateAsync[string]($webpJs, $uri))
+        [IO.File]::WriteAllBytes((Join-Path $assets "$name.webp"), [Convert]::FromBase64String($webp.Substring($webp.IndexOf(',') + 1)))
+        "$Date-$Feature-assets/$name.webp"
+    }
+    [IO.File]::WriteAllText($html, (Format-Page $rows 0.5 0.6 $false $toFile), [Text.UTF8Encoding]::new($false))
 
     # The one PNG: changed screens only (or the first screen when nothing changed), shrunk until it is small.
     $pngRows = @($rows | Where-Object Changed)
@@ -282,7 +300,7 @@ async ([src, x, y, w, h]) => {
         if ((Get-Item $png).Length -le 300KB) { break }
     }
     Write-Host ''
-    Write-Host "Page: $html ($([int]((Get-Item $html).Length / 1KB)) KB)" -ForegroundColor Green
+    Write-Host "Page: $html ($([int]((Get-Item $html).Length / 1KB)) KB + $([int]((Get-ChildItem $assets | Measure-Object Length -Sum).Sum / 1KB)) KB of images)" -ForegroundColor Green
     Write-Host "PNG:  $png ($([int]((Get-Item $png).Length / 1KB)) KB)" -ForegroundColor Green
     $rows | ForEach-Object { "{0,-14} {1,4}x{2,-4} {3}" -f $_.Screen.Name, $_.W, $_.H, $(if (-not $_.Diff) { 'no before' } elseif ($_.Changed) { "changed $($_.Diff.pct)%" } else { 'same' }) }
 }

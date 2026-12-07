@@ -651,7 +651,7 @@ All under `PoPunkouterSoftware/docs/unite/` unless marked otherwise:
 | [`tools/run_report.py`](tools/run_report.py) | **the run report** (R45): a plain-language before/after page per exported brain, published on the site |
 | [`tools/brains.py`](tools/brains.py) + [`brains.json`](brains.json) | **the shared brain store** (R44): publish (with optional `--checkpoint`, `--parent`, `--curriculum-stage`), fetch (`--with-checkpoint`), lineage, list, check; blobs in `stpobrains/brains`, the index in git |
 | [`docs/EYES.md`](docs/EYES.md) + [`eyes.json`](eyes.json) + [`tools/unite_eyes.py`](tools/unite_eyes.py) + `eyes_golden/` | eyes v1 (R48): the standard ray-cast vision for the app-level policy, its reference implementation and goldens |
-| [`docs/INTERFACE-V2.md`](docs/INTERFACE-V2.md) + [`tools/morphology_descriptors.py`](tools/morphology_descriptors.py) | draft `interface_v2` spec (hierarchical command socket, continuous 8-float morphology descriptors, archetype sockets, optional recurrent profile) |
+| [`docs/INTERFACE-V2.md`](docs/INTERFACE-V2.md) + [`tools/morphology_descriptors.py`](tools/morphology_descriptors.py) | superseded `interface_v2` draft (background only; v3 uses per-archetype role sockets) |
 | [`docs/TRAINING-ENV.md`](docs/TRAINING-ENV.md) | the real-Earth training standard: envelope, env, reward, logs, eval, tiers, robot tier |
 | [`prompts/PROMPT-ProfileC.md`](prompts/PROMPT-ProfileC.md) | the *fleet-wide* CODECONSISTANT Profile C: scope gate (C0/C1/C2/N/A) + the fix pass (different job) |
 | [`../station/README.md`](../station/README.md) | the 10 cross-repo tools; `vault.html` lists every `.onnx` by socket |

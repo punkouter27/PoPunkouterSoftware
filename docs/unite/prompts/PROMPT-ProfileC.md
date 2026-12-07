@@ -22,14 +22,11 @@ ever disagree, RULES.md wins and this text is the bug.
 
 | Class | Repos | What Profile C does |
 |---|---|---|
-| **C0 full** | `PoRobotTrain`, `PoBasketballUnreal`, `PoRaceUnreal`, `PoSlapUnreal` | all six parts of RULES.md §5 |
-| **C1 partial** | `PoBox`, `PoOlympic` | Parts 1–2 only where a contract resolves for that repo's creature; otherwise record a **contract gap** and stop that repo |
-| **C2 consumer-only** | `PoFootball`, `PoSoccer`, `PoSumo` (Unity ML-Agents) | never attempt Part 2; N/A on interface, parity and portability; only the contract-driven loader if it is a small change |
-| **N/A** | every other repo | Profile C does not apply. Record one N/A row and move on |
+| **C0 full** | `PoRobotTrain` and the Unreal apps (`PoBasketballUnreal`, `PoBoxUnreal`, `PoHillKingUnreal`, `PoOlympicUnreal`, `PoRaceUnreal`, `PoSlapUnreal`) | all six parts of RULES.md §5 |
+| **N/A** | every other repo, the Unity projects included (out of UNITE scope, owner 2026-12-02) | Profile C does not apply. Record one N/A row and move on |
 
 An N/A row is not a FAIL. Never "fix" an N/A row by inventing a contract or hand-writing interface
-constants — that is R28. A C2 repo's own trainer output is always `legacy`; portable brains for that
-game must come from a MuJoCo trainer.
+constants — that is R28.
 
 **The fix, per C0 repo** — RULES.md §5, in order, no reordering, no skipping:
 
@@ -52,9 +49,6 @@ game must come from a MuJoCo trainer.
    promote.
 6. **Report** per the §5 Part 6 shape: rule → before → after → evidence, plus grandfathered, not-done and
    contract gaps.
-
-For **C1** repos: run Parts 1–2, stop at the first missing contract, and submit the gap list as the
-finding. For **C2** repos: run only step 3's loader check if it is a small change; everything else is N/A.
 
 **Profile C also keeps these existing checks** — unchanged, still PASS/FAIL:
 
@@ -87,7 +81,7 @@ the concept actually landed.
 
 | Row | PASS means |
 |---|---|
-| C-scope | the repo is classified C0 / C1 / C2 / N/A, with the reason |
+| C-scope | the repo is classified C0 / N/A, with the reason |
 | C-contract | `contracts.lock.json` exists and `build_creatures.py --check` → `OK` |
 | C-loader | one module is the only source of interface values — cite it, and cite a removed duplicate |
 | C-guard | the export entrypoint aborts on a layout-hash mismatch — show the abort output |
@@ -120,7 +114,7 @@ described. N/A needs a reason, not just the label.
 ## How to run it
 
 1. Paste CODECONSISTANT v4 with this Profile C in place of the old one.
-2. Do the **scope gate for the whole fleet first** and write the C0/C1/C2/N/A column before touching a
+2. Do the **scope gate for the whole fleet first** and write the C0/N/A column before touching a
    single repo. That is what keeps the matrix honest and stops N/A rows from looking like failures.
 3. Run C0 repos in this order: `PoRobotTrain` (hardware path), `PoBasketballUnreal` (second creature),
    `PoRaceUnreal` (in-engine rebuild path), `PoSlapUnreal`. One repo per pass, republish the report after

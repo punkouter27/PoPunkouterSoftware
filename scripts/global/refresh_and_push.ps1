@@ -11,8 +11,7 @@
 
   It never touches other files: anything else that is modified or staged in the repo stays
   exactly as it is. It does nothing unless the repo is on master. Used by the 07:00
-  scheduled task (register_daily_refresh.ps1), the local helper's Update button, the GPU
-  queue and the benchmark runner. Log: scripts/global/.local/logs/refresh.log
+  scheduled task (register_daily_refresh.ps1), the GPU queue and the benchmark runner. Log: scripts/global/.local/logs/refresh.log
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\global\refresh_and_push.ps1
@@ -25,7 +24,6 @@ param([switch]$NoPush, [switch]$NoCrawl)
 # the script; every step checks $LASTEXITCODE instead.
 $ErrorActionPreference = 'Continue'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$workspace = Split-Path $repo -Parent
 $snapshot = 'src/PoPunkouterSoftware.Api/App_Data/global'
 $logDir = Join-Path $PSScriptRoot '.local\logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
@@ -37,7 +35,8 @@ function Log($msg) {
     Add-Content -LiteralPath $log -Value $line
 }
 
-$python = Join-Path $workspace 'PoBox\.venv\Scripts\python.exe'
+# The UNITE robottrain env has mujoco, onnxruntime and Pillow, which the gallery step needs.
+$python = Join-Path $PSScriptRoot '.local\envs\robottrain\Scripts\python.exe'
 if (-not (Test-Path $python)) { $python = 'python' }
 
 Log "Refresh started (push: $(-not $NoPush), crawl: $(-not $NoCrawl))"

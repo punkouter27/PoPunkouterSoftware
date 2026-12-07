@@ -3,7 +3,7 @@ using System.Reflection;
 namespace PoPunkouterSoftware.Client;
 
 /// <summary>
-/// The build's YYMMDD stamp, from the <c>BuildVersion</c> assembly metadata the client csproj
+/// The build's YYMMDD stamp, from the <c>BuildVersion</c> assembly metadata that Directory.Build.props (PoBuildStamp)
 /// writes at build time. Read once: the assembly cannot change under a running tab.
 /// </summary>
 public static class BuildStamp

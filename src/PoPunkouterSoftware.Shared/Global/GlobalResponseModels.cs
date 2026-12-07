@@ -30,77 +30,6 @@ public sealed class GlobalSummaryDto
     public int MediaCount { get; set; }
 }
 
-public sealed class GlobalVaultDto
-{
-    public int BrainCount { get; set; }
-    public int GoldCount { get; set; }
-    public int ModelCount { get; set; }
-    public List<GlobalSocketDto> Sockets { get; set; } = [];
-    public List<GlobalVaultBrainDto> Brains { get; set; } = [];
-    public List<GlobalVaultModelDto> Models { get; set; } = [];
-}
-
-public sealed class GlobalSocketDto
-{
-    public string Socket { get; set; } = "";
-    public int Obs { get; set; }
-    public int Act { get; set; }
-    public int Count { get; set; }
-
-    /// <summary>Repos with a policy (not a critic) on this socket.</summary>
-    public List<string> Repos { get; set; } = [];
-}
-
-public sealed class GlobalVaultBrainDto
-{
-    public string Repo { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string Rel { get; set; } = "";
-    public double Kb { get; set; }
-    public bool Shipped { get; set; }
-    public bool Gold { get; set; }
-    public int? Obs { get; set; }
-    public int? Act { get; set; }
-    public string Socket { get; set; } = "";
-    public DateTimeOffset? Modified { get; set; }
-    public string? Sha1 { get; set; }
-    public int? Opset { get; set; }
-
-    /// <summary><c>policy</c>, or <c>critic</c> (a value head: name holds critic/value, or one action).</summary>
-    public string Role { get; set; } = "policy";
-    public string? Stack { get; set; }
-
-    /// <summary>How many .onnx files in the fleet have this exact content (same sha).</summary>
-    public int Copies { get; set; } = 1;
-
-    /// <summary>Other repos that run a policy with the same socket.</summary>
-    public List<string> Fits { get; set; } = [];
-
-    /// <summary>The graph's inputs → outputs, e.g. <c>obs [batch, 103] → actions [batch, 21], value [batch, 1]</c>.</summary>
-    public string? Io { get; set; }
-    public string? GoldNote { get; set; }
-
-    /// <summary>The file on GitHub, when the repo's remote is known.</summary>
-    public string? Url { get; set; }
-
-    /// <summary><see cref="GlobalUniteStatus"/>: <c>portable</c>, <c>dev</c> or <c>none</c>.</summary>
-    public string Unite { get; set; } = GlobalUniteStatus.None;
-}
-
-public sealed class GlobalVaultModelDto
-{
-    public string Repo { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string Rel { get; set; } = "";
-    public string? Model { get; set; }
-    public int? Bodies { get; set; }
-    public int? Joints { get; set; }
-    public int? Actuators { get; set; }
-    public string? Timestep { get; set; }
-    public int? FreeJoints { get; set; }
-    public string? Url { get; set; }
-}
-
 public sealed class GlobalReadinessDto
 {
     public List<GlobalReadinessAppDto> Apps { get; set; } = [];
@@ -241,5 +170,4 @@ public sealed class GlobalBenchmarkResultDto
     public int Seconds { get; set; }
     public string? Detail { get; set; }
 }
-
 

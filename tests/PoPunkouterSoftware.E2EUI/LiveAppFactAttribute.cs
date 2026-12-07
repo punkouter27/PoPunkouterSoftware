@@ -9,24 +9,16 @@ namespace PoPunkouterSoftware.E2EUI;
 /// </summary>
 public static class LiveApp
 {
-    public static string BaseUrl { get; } =
-        (Environment.GetEnvironmentVariable("BASE_URL") ?? "http://localhost:8000").TrimEnd('/');
+    public static string BaseUrl => LiveAppProbe.BaseUrl;
 
     private static readonly Lazy<string?> Probe = new(() =>
     {
-        using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(BaseUrl.Contains("localhost") ? 5 : 90) })
+        using (var http = LiveAppProbe.NewClient())
         {
             if (new Uri(BaseUrl).IsLoopback)
                 http.DefaultRequestHeaders.Add("X-Fake-User", "browser-test");
-            try
-            {
-                if (!http.GetAsync($"{BaseUrl}/health/live").GetAwaiter().GetResult().IsSuccessStatusCode)
-                    return NoApp;
-            }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-            {
+            if (!LiveAppProbe.IsLive(http))
                 return NoApp;
-            }
 
             // Every page here is drawn from a stored Azure scan. A fresh local app has none, and without
             // one the suite used to run for ~55 minutes and fail 21 tests on 40 s waits for cards that
@@ -54,9 +46,7 @@ public static class LiveApp
             : "Playwright's Chromium is not installed. Run once: pwsh tests/PoPunkouterSoftware.E2EUI/bin/Release/net10.0/playwright.ps1 install chromium";
     });
 
-    private static string NoApp =>
-        $"No app is answering at {BaseUrl}/health/live. Start it with ./scripts/run-dev.ps1 (or set BASE_URL "
-        + "to a running instance), then rerun. E2E tiers are local-only and never run in CI.";
+    private static string NoApp => LiveAppProbe.NoAppReason;
 
     private static string NoScan =>
         $"The app at {BaseUrl} has no stored Azure scan (/api/diag/summary is 404), so no page has data to draw. "

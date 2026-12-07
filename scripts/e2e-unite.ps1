@@ -20,7 +20,11 @@ try {
     }
 
     Write-Host "== Running UNITE v3 custom model lifecycle E2E pipeline ==" -ForegroundColor Cyan
-    & uv run --project docs\unite\tools python docs\unite\tools\test_custom_model_e2e.py
+    # Reuse the training env (same pins as docs/unite/tools/pyproject.toml) so a second 0.8 GB
+    # docs/unite/tools/.venv is not built on this PC; machines without it (CI) fall back to uv.
+    $py = Join-Path $Repo "scripts\global\.local\envs\robottrain\Scripts\python.exe"
+    if (Test-Path $py) { & $py docs\unite\tools\test_custom_model_e2e.py }
+    else { & uv run --project docs\unite\tools python docs\unite\tools\test_custom_model_e2e.py }
     if ($LASTEXITCODE -ne 0) { throw "test_custom_model_e2e.py failed ($LASTEXITCODE)" }
 
     Write-Host "UNITE E2E GATE OK" -ForegroundColor Green

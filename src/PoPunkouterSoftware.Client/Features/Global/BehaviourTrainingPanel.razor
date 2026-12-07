@@ -172,7 +172,7 @@ else if (_detail is { } d)
                 @if (SpeedRows.Count > 0)
                 {
                     <div class="training-speed" aria-label="Measured training speed">
-                        <span class="global-note">Measured speed so far (<a href="/global/rl?view=benchmarks">Benchmarks</a>, all models), for this run's @SpeedFormat.Steps(ScheduleSteps) steps:</span>
+                        <span class="global-note">Measured speed so far (<a href="/global/benchmarks">Benchmarks</a>, all models), for this run's @SpeedFormat.Steps(ScheduleSteps) steps:</span>
                         <ul>
                             @foreach (var (label, place, target) in SpeedRows)
                             {
@@ -351,7 +351,7 @@ else if (_detail is { } d)
                 {
                     <li class="global-item candidate" data-tone="@(c.MeetsContract ? "good" : "warn")">
                         <div class="brains-row">
-                            <span class="global-mono">@c.PolicySha256[..12]</span>
+                            <span class="global-mono">@TextFormat.ShortSha(c.PolicySha256)</span>
                             <SeverityBadge Tone="@(c.MeetsContract ? StatusTone.Good : StatusTone.Warn)"
                                            Text="@(c.MeetsContract ? "meets the contract" : "does not meet the contract yet")" />
                             <SeverityBadge Tone="@GlobalBrainStore.TierTone(c.Tier)" Text="@c.Tier" />
@@ -438,7 +438,7 @@ else if (_detail is { } d)
                 {
                     <li class="global-item">
                         <div class="brains-row">
-                            <SeverityBadge Tone="@SessionTone(s.State)" Text="@SessionStates.Label(s.State)" />
+                            <SeverityBadge Tone="@GlobalBrainStore.SessionTone(s.State)" Text="@SessionStates.Label(s.State)" />
                             <span>@TrainingTargets.Label(s.Target)</span>
                             <span class="global-mono">@s.RunId</span>
                         </div>
@@ -849,11 +849,4 @@ else if (_detail is { } d)
         }
     }
 
-    private static StatusTone SessionTone(string state) => state switch
-    {
-        SessionStates.Running => StatusTone.Info,
-        SessionStates.Finished => StatusTone.Good,
-        SessionStates.Stopped => StatusTone.Warn,
-        _ => StatusTone.Bad,
-    };
 }

@@ -52,7 +52,7 @@ and no submodules. Vendor third-party plugins the way PoRaceUnreal does.
     `golden_role_obs.npz` to 1e-5.
   - Actions use `clip(default + a*action_scale, soft_lo, hi)`. Masked roles are PD-held.
   - The ONNX is a plain MLP with no normalisation inside the graph.
-- **Earth and timing:** gravity `[0,0,-9.81]`, SI units, MuJoCo 4.1.0 (UNITE v2), `0.005 s × 4 = 0.02 s` (50 Hz),
+- **Earth and timing:** gravity `[0,0,-9.81]`, SI units, MuJoCo 4.1.0 (UNITE v3), `0.005 s × 4 = 0.02 s` (50 Hz),
   all from `contract.physics`.
 - **Real-Earth training (R35–R40).** The numbers are in `training-envelope.json`. Read them from there;
   never retype them.

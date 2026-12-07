@@ -8,7 +8,7 @@ hard rules, coding standard...). Every bullet under it (until the next heading o
 same or higher level) becomes one lesson. Identical bullets in several repos are merged
 ("shared by N repos"). Manual extras come from config/lessons_manual.json.
 
-Writes App_Data/global/lessons.json (served by /api/global/lessons)
+Writes App_Data/global/lessons.json (counted on the /global hub via GlobalDataStore.LoadLessons)
 """
 from __future__ import annotations
 

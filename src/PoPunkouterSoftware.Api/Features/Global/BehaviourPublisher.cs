@@ -40,7 +40,7 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
         if (!UniteBrainStore.HashMatches(await File.ReadAllBytesAsync(onnx, ct), candidate.PolicySha256))
             return new Result(false, log.AppendLine("REFUSED: the brain file does not match the result's hash.").ToString(), null);
 
-        var tools = Path.Combine(root, "docs", "unite", "tools");
+        var tools = UnitePaths.ToolsDir(root);
         var name = BehaviourVersioning.BrainName(behaviour.Id, version);
         var publishArgs = new List<string>
         {

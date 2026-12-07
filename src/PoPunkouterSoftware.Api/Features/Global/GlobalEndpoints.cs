@@ -44,21 +44,11 @@ internal static class GlobalEndpoints
         global.MapGet("/fleet", (GlobalDataStore store) => Results.Ok(store.LoadFleetView()))
             .WithName("GetGlobalFleet");
 
-        global.MapGet("/vault", (GlobalDataStore store) => Results.Ok(store.LoadVault()))
-            .WithName("GetGlobalVault");
-
         global.MapGet("/brains", (GlobalDataStore store) => Results.Ok(store.LoadBrains()))
             .WithName("GetGlobalBrains");
 
         global.MapGet("/unite-adoption", (GlobalDataStore store) => Results.Ok(store.LoadAdoption()))
             .WithName("GetGlobalUniteAdoption");
-
-        global.MapGet("/lessons", (GlobalDataStore store) =>
-            {
-                var lessons = store.LoadLessons();
-                return Results.Ok(new GlobalLessonsFileDto { Count = lessons.Count, Lessons = lessons });
-            })
-            .WithName("GetGlobalLessons");
 
         global.MapGet("/readiness", (GlobalDataStore store) => Results.Ok(store.LoadReadiness()))
             .WithName("GetGlobalReadiness");

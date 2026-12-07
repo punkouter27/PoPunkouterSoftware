@@ -36,11 +36,7 @@ try
     // ─── Azure Key Vault — default to shared PoShared vault unless overridden ───
     // Skipped under the "Testing" environment so integration/E2E runs are hermetic
     // and never bind to (or leak secrets from) the real shared vault.
-    var kvUriStr = builder.Configuration["KeyVault:Uri"] ?? builder.Configuration["AzureKeyVaultUri"];
-    if (kvUriStr is null)
-    {
-        kvUriStr = "https://kv-poshared2.vault.azure.net/";
-    }
+    var kvUriStr = PoPlatform.ResolveKeyVaultUri(builder.Configuration);
     if (!builder.Environment.IsTestRun() && !string.IsNullOrWhiteSpace(kvUriStr))
     {
         try

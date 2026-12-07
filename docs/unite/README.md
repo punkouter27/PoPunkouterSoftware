@@ -224,9 +224,10 @@ are the same index space. See [`creatures/unitree_r1_a5/README.md`](./creatures/
 
 ### The first agent in the library
 
-There is no v3 brain yet. The first example, `runs/ppo-r1-edu-stand`, was a UNITE v2 brain and was removed on
-2026-12-02 with every other v1/v2 artifact (R46: majors do not load across). The recipe below rebuilds the same
-example on the current contract: a **balance** policy (command `0,0,0`, ~200k steps) on the 131/28 role interface,
+Real v3 brains exist: 17 release brains (16 on `unitree_r1_a5`, 1 on `worm3`) sit in the shared brain store,
+trained with `tools/unite_train.py` through the site's Steps 3–6 ([`../training-rule.md`](../training-rule.md)); list
+them with `tools/brains.py list`. The v1/v2 examples (`runs/ppo-r1-edu-stand` and the rest) were removed on
+2026-12-02 (R46: majors do not load across). The recipe below is the minimal interface-only seed on the current contract: a **balance** policy (command `0,0,0`, ~200k steps) on the 131/28 role interface,
 with a sidecar written by the export guard and all 26 motors mapped onto their real `unitree_hg` slots. The contract
 chain is the point of the example, not locomotion quality.
 
@@ -369,7 +370,7 @@ URLab or a MuJoCo version today.
 | [`tools/recheck_brains.py`](./tools/recheck_brains.py) | **re-check every brain** when the pass rules change: `list` shows run folders graded under older rules (card `eval.rules_sha256`), `run` grades them again and refreshes their sidecars; `--selftest` |
 | [`tools/adopt_creature.py`](./tools/adopt_creature.py) | **adopt a creature into an app repo** (R26/R27): run inside that repo; merges the creature into its `contracts.lock.json` and generates the runtime (`--lang py js cs cpp`); copies no UNITE file; `--check` is the CI drift guard |
 | [`tools/render_brain.py`](./tools/render_brain.py) | **film a creature or a brain**: turntable GIF of the body, or 6 s of a brain on nominal Earth (deterministic reset) plus `--ref`, the qpos trajectory a live player must reproduce |
-| [`tools/morphology_descriptors.py`](./tools/morphology_descriptors.py) + [`docs/INTERFACE-V2.md`](./docs/INTERFACE-V2.md) | draft `interface_v2` spec (command socket + 8 continuous morphology descriptors + archetype sockets) |
+| [`tools/morphology_descriptors.py`](./tools/morphology_descriptors.py) + [`docs/INTERFACE-V2.md`](./docs/INTERFACE-V2.md) | superseded `interface_v2` draft (background only; v3 uses per-archetype sockets) |
 | [`tools/role_obs.py`](./tools/role_obs.py) | **the reference 131-float builder** and the per-creature `golden_role_obs.npz` every runtime must reproduce |
 | [`tools/role_env.py`](./tools/role_env.py) | one virtual env for every creature: 28 actions in, 131 observations out |
 | [`tools/role_ppo.py`](./tools/role_ppo.py) | minimal interface-only PPO seed (for real-Earth training, use `unite_train.py`) |
@@ -409,7 +410,7 @@ uv run --no-project --python 3.12 --with mujoco==4.1.0 --with mujoco-warp==4.1.0
 - **Slope means the same as on the CPU and in the eval:** gravity tilted per world over the flat floor, with the IMU
   (projected gravity), the upright reward and the fall check reading the true gravity.
 - **Parity** (`--selftest`): the GPU observation equals `RealEarthEnv`'s exactly on random states with tilted gravity,
-  and matches every golden to 2e-7 (all six creatures). One control step of physics, with per-world tilted gravity,
+  and matches every golden to 2e-7 (every creature in the library). One control step of physics, with per-world tilted gravity,
   friction, mass, payload and motor strength, matches CPU MuJoCo to under 1e-4 m in `qpos` for R1, go2 and the
   streetball humanoid. For g1, grandma and matthew, the contract caps the solver at 1–3 iterations, and the
   unconverged result differs by 1–10 mm. MuJoCo Warp runs in float32 with a solver tolerance of at least 1e-6, so

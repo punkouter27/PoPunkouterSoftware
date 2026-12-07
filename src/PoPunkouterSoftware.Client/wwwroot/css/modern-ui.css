@@ -225,7 +225,6 @@
     --rz-text-h6-color: var(--app-text);
 }
 
-
 /* ── Light scheme ────────────────────────────────────────────────────────────
    The theme follows the device only (owner's call, 2026-11-17). The palette itself flips in
    po-tokens.css; only the shadows need a light value here. */
@@ -246,8 +245,6 @@
         color: var(--app-accent-strong);
     }
 }
-
-
 
 html,
 body {
@@ -598,12 +595,6 @@ html .rz-tooltip .rz-tooltip-content { max-width: min(24rem, calc(100vw - 2rem))
     margin: 0;
     font-size: var(--app-step-1);
 }
-
-.app-card-copy {
-    color: var(--app-text-muted);
-    line-height: 1.65;
-}
-
 
 /* ── COMPONENTS: cards, topbar, badges, Radzen token bridge ─────────────── */
 /* ═══════════════════════════════════════════════════════════════════════════════
@@ -995,7 +986,6 @@ a.app-kpi.is-link:focus-visible {
     animation: none;
 }
 
-
 /* Inline code takes the main text colour: inherited from a muted note it read 4.26:1 on the wash
    (axe color-contrast, audit 2026-12-01, eight /global pages). */
 .app-page code {
@@ -1093,7 +1083,6 @@ a.app-kpi.is-link:focus-visible {
     }
 }
 
-
 /* ── RESPONSIVE: breakpoint overrides for both of the above ─────────────── */
 /* ═══════════════════════════════════════════════════════════════════════════════
    Theme flip, viewport adaptation, and the app's two keyframes.
@@ -1153,7 +1142,6 @@ a.app-kpi.is-link:focus-visible {
 .app-pane > * {
     min-width: 0;
 }
-
 
 /* ── Command Palette (Cmd+K) ─────────────────────────────────────────────── */
 .app-palette-backdrop {
@@ -1390,7 +1378,4 @@ a.app-kpi.is-link:focus-visible {
         animation: none;
     }
 }
-
-
-
 

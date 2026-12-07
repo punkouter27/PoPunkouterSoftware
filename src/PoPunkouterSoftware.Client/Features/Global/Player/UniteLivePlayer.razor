@@ -200,14 +200,6 @@
                                                     aria-label="Select 3D camera layout" />
                                 </div>
                                 <div class="ul-chip-grid">
-                                    <FilterChip On="@(_showBio && _strainOverlay)" Click="ToggleBiomechanicsBundleAsync"
-                                                Title="Toggle GRF/CoM/ZMP floor vectors together with per-joint torque/thermal strain halos and slip scuffs">
-                                        Biomechanics FX
-                                    </FilterChip>
-                                    <FilterChip On="@(_sling && _r1Hardware && _autonomyGuard)" Click="ToggleR1PreFlightAsync"
-                                                Title="Enable R1 Hardware BEMF/backlash, Autonomy Safety Guard, and overhead Safety Sling together">
-                                        R1 Pre-Flight
-                                    </FilterChip>
                                     <FilterChip On="@_dragPush" Click="ToggleDragPush" Title="Click and drag on the 3D canvas to apply a directional perturbation impulse">Drag-Push</FilterChip>
                                     <FilterChip On="@_missionActive" Click="ToggleMission" Title="Run repeatable 4-stage Arena Mission BT (Stand → Walk → Brace Push → Return)">
                                         @(_missionActive ? "Stop Mission" : "Arena Mission")

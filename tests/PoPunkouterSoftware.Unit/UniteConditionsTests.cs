@@ -11,13 +11,7 @@ namespace PoPunkouterSoftware.Unit;
 /// </summary>
 public sealed partial class UniteConditionsTests
 {
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
-            dir = dir.Parent;
-        return dir?.FullName ?? throw new InvalidOperationException("Repo root not found");
-    }
+    private static string RepoRoot() => RepoPaths.Root;
 
     private static Dictionary<string, Dictionary<string, JsonElement>> Corners() =>
         new GlobalDataStore(Path.Combine(RepoRoot(), "src", "PoPunkouterSoftware.Api", "App_Data", "global"))

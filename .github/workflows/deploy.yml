@@ -15,7 +15,8 @@ name: Build & Deploy
 on:
   push:
     branches: [master]
-    paths-ignore: ['*.md', 'docs/**/*.md', 'docs/global-standards/**', 'docs/unite/tasks/**', 'docs/unite/reports/**', 'docs/unite/runs/**', 'docs/unite/behaviour_runs/**', 'docs/unite/accept_runs/**', 'docs/unite/prompts/**', 'SCREENSHOTS/**']
+    # Not served or built: docs, prompts, the static privacy pages and review screenshots.
+    paths-ignore: ['**/*.md', 'docs/global-standards/**', 'docs/unite/prompts/**', 'docs/privacy/**', 'docs/assets/**', 'docs/index.html', 'docs/style.css', 'docs/.nojekyll', 'SCREENSHOTS/**']
   workflow_dispatch:
 
 concurrency:
@@ -40,40 +41,11 @@ jobs:
     env:
       BASE_URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
     steps:
-      # Depth 2 lets the UNITE path gate diff HEAD~1..HEAD while staying shallow.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
         with:
-          fetch-depth: 2
+          fetch-depth: 1
 
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73   # v6
-        with:
-          global-json-file: global.json
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', 'global.json') }}
-          restore-keys: nuget-${{ runner.os }}-
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
-        with:
-          path: ~/.cache/uv
-          key: uv-${{ runner.os }}-${{ hashFiles('docs/unite/tools/pyproject.toml', 'docs/unite/tools/uv.lock') }}
-          restore-keys: uv-${{ runner.os }}-
-
-      - name: Cache unite-live node_modules
-        id: npm-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
-        with:
-          path: scripts/unite-live/node_modules
-          key: npm-unite-live-${{ runner.os }}-${{ hashFiles('scripts/unite-live/package-lock.json') }}
-
-      - name: Restore
-        run: dotnet restore *.slnx
-
-      - name: Check formatting
-        run: dotnet format *.slnx --verify-no-changes --no-restore
-
+      # Cheap checks first: a lint or Python failure stops the run before the .NET restore.
       - name: Lint Python (ruff)
         run: pipx run ruff==0.17.6 check .
 
@@ -89,36 +61,65 @@ jobs:
         working-directory: scripts/unite-live
         run: npm audit --omit=dev --audit-level=high
 
+      # Compares the whole push (github.event.before..HEAD), not just its last commit.
       - name: Check if UNITE runtime/tools changed
         id: unite-changed
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" != "push" ] || [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]              || ! git fetch --quiet --depth=1 origin "$BEFORE"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if ! git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          changed=$(git diff --name-only HEAD~1 HEAD)
-          if echo "$changed" | grep -Eq '^(docs/unite/|scripts/unite-live/|src/PoPunkouterSoftware\.Client/wwwroot/js/unite/)'; then
+          if git diff --name-only "$BEFORE" HEAD | grep -Eq '^(docs/unite/|scripts/unite-live/|src/PoPunkouterSoftware\.Client/wwwroot/js/unite/)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
+        if: steps.unite-changed.outputs.run == 'true'
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ hashFiles('docs/unite/tools/pyproject.toml', 'docs/unite/tools/uv.lock') }}
+          restore-keys: uv-${{ runner.os }}-
+
+      - name: Cache unite-live node_modules
+        id: npm-cache
+        if: steps.unite-changed.outputs.run == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
+        with:
+          path: scripts/unite-live/node_modules
+          key: npm-unite-live-${{ runner.os }}-${{ hashFiles('scripts/unite-live/package-lock.json') }}
 
       - name: Custom model UNITE E2E (import, train, 3D WASM, adopt & rollout)
         if: steps.unite-changed.outputs.run == 'true'
         env:
           MUJOCO_GL: osmesa
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libosmesa6
+          dpkg -s libosmesa6 >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libosmesa6; }
           if [ "${{ steps.npm-cache.outputs.cache-hit }}" != "true" ]; then
             npm ci --prefix scripts/unite-live --no-audit --no-fund
           fi
           command -v uv >/dev/null 2>&1 || pipx install uv
           uv run --project docs/unite/tools python docs/unite/tools/test_custom_model_e2e.py
+          uv run --project docs/unite/tools python docs/unite/tools/test_task_plugins.py
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73   # v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: dotnet restore *.slnx
+
+      - name: Check formatting
+        run: dotnet format *.slnx --verify-no-changes --no-restore
 
       - name: Build
         run: dotnet build *.slnx -c Release --no-restore

@@ -1531,7 +1531,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
 def selftest() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         ns = argparse.Namespace(
-            creature="go2", skill="stand", app="UNITE", out=tmp,
+            creature="unitree_r1_a5", skill="stand", app="UNITE", out=tmp,
             iters=2, num_envs=2, steps=16, lr=1e-3, seed=0, workers=1, epochs=5, minibatches=4,
             desired_kl=0.01, init_std=0.8, entropy_coef=0.005, critic_lr=1e-3, torch_threads=4,
             resume_from=None, parent_sha=None, reset_optimizer=False,

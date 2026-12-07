@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import re
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -18,10 +20,8 @@ REPO = prune_audit.REPO
 
 
 class PruneAndAllowlistTest(unittest.TestCase):
-    def test_allowlist_protects_active_runs_and_security_pins(self):
+    def test_allowlist_protects_creatures_tools_and_security_pins(self):
         al = prune_audit.load_allowlist()
-        self.assertTrue(prune_audit.is_allowlisted("docs/unite/behaviour_runs/r1_arm_wave_v10/latest.pt", al))
-        self.assertTrue(prune_audit.is_allowlisted("docs/unite/behaviour_runs/r1_arm_wave_v10/checkpoint.pt", al))
         self.assertTrue(prune_audit.is_allowlisted("docs/unite/creatures/unitree_r1_a5/contract.json", al))
         self.assertTrue(prune_audit.is_allowlisted("docs/unite/tools/unite_train.py", al))
         self.assertFalse(prune_audit.is_allowlisted("docs/unite/behaviour_runs/old_smoke_run", al))
@@ -34,6 +34,7 @@ class PruneAndAllowlistTest(unittest.TestCase):
             dead = tmp / "SCREENSHOTS" / "261201-old.html"
             dead.parent.mkdir(parents=True, exist_ok=True)
             dead.write_text("<html>old</html>", encoding="utf-8")
+            (tmp / "SCREENSHOTS" / "261202-new.html").write_text("<html>new</html>", encoding="utf-8")
             al = {"protectedPaths": [], "protectedGlobs": []}
             candidates = prune_audit.discover_candidates(tmp, al)
             self.assertEqual(len(candidates), 1)
@@ -42,6 +43,24 @@ class PruneAndAllowlistTest(unittest.TestCase):
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             self.assertEqual(manifest["count"], 1)
             self.assertEqual(len(manifest["items"][0]["sha256"]), 64)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_behaviour_runs_keep_published_newest_per_skill_and_recent(self):
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="po-audit-test-"))
+        try:
+            runs = tmp / "docs" / "unite" / "behaviour_runs"
+            (tmp / "docs" / "unite" / "brains.json").parent.mkdir(parents=True, exist_ok=True)
+            (tmp / "docs" / "unite" / "brains.json").write_text('{"brains": [{"name": "r1_walk_v12_portable"}]}')
+            old = time.time() - 30 * 86400
+            names = ["r1_walk_v3", "r1_walk_v12", "r1_cheer_q1206", "r1_cheer_q1206b", "r1_walk_long_q1206c"]
+            for i, name in enumerate(names):
+                (runs / name).mkdir(parents=True)
+                (runs / name / "latest.pt").write_bytes(b"x")
+                os.utime(runs / name, (old + i, old + i))
+            (runs / "r1_walk_long_q1206c" / "policy.json").write_text('{"creature": "c", "skill": "walk"}')
+            gone = {r.name for r in prune_audit.superseded_runs(tmp, runs, {"activeRunMaxAgeHours": 48})}
+            self.assertEqual(gone, {"r1_walk_v3", "r1_cheer_q1206"})
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
@@ -89,7 +108,6 @@ class SecurityAndFootprintGuardrailsTest(unittest.TestCase):
         cfg = json.loads((REPO / "scripts/gcp/cloud_jobs.json").read_text(encoding="utf-8"))
         excludes = set(cfg["common_excludes"])
         required_excludes = (
-            "docs/unite/tasks",
             "docs/unite/reports",
             "docs/unite/behaviour_runs",
             "scripts/global/.local",

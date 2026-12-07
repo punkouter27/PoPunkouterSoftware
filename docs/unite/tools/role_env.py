@@ -7,8 +7,8 @@
 # ///
 """One virtual environment for every creature: 28 actions in, 131 observations out.
 
-    python role_env.py --smoke                 # step all six creatures, report stability
-    python role_env.py --smoke go2 --steps 500
+    python role_env.py --smoke                 # step every creature in creatures/, report stability
+    python role_env.py --smoke worm3 --steps 500
 
 This is the reference *driver*, not a task. It owns the parts that must be identical across every app --
 the action mapping, the masked-joint hold, the decimation and the observation -- and leaves the reward,
@@ -17,8 +17,8 @@ drive a humanoid and a quadruped without knowing which is which.
 
 Assumptions, stated because they are the ones that break first:
 
-* the model's actuators are **position servos** (ctrl = target joint angle), which is true for all six
-  creatures here: `go2`'s `general` actuators carry gainprm 35 / biasprm 0 -35 -0.5, i.e. affine PD;
+* the model's actuators are **position servos** (ctrl = target joint angle), which is true for every
+  creature here (`unitree_r1_a5`, `worm3`); `general` actuators with gainprm kp / biasprm 0 -kp -kd are affine PD;
 * the free joint is the creature's root (checked, not assumed);
 * the scene provides a `<geom name="floor">`, per the creature mount contract.
 

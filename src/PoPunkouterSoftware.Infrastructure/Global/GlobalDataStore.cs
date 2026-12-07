@@ -192,23 +192,6 @@ public sealed partial class GlobalDataStore
         ["PoSumo"] = "Unity ML-Agents",
     };
 
-    private static string Socket(int? obs, int? act) =>
-        obs is > 0 && act is > 0 ? $"{obs} → {act}" : "unknown";
-
-    public static string FormatBytes(long bytes)
-    {
-        double value = Math.Abs(bytes);
-        string[] units = ["B", "KB", "MB", "GB", "TB"];
-        var unit = 0;
-        while (value >= 1024 && unit < units.Length - 1)
-        {
-            value /= 1024;
-            unit++;
-        }
-
-        return unit <= 1 ? $"{value:0} {units[unit]}" : $"{value:0.0} {units[unit]}";
-    }
-
     private T Load<T>(string relativePath, JsonTypeInfo<T> typeInfo, Func<T> fallback)
     {
         var path = Path.Combine(_dir, relativePath);

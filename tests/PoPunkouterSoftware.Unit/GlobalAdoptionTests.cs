@@ -19,15 +19,7 @@ public sealed class GlobalAdoptionTests : IDisposable
             Directory.Delete(dir, recursive: true);
     }
 
-    private static string SnapshotDir()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
-            dir = dir.Parent;
-
-        return Path.Combine(dir?.FullName ?? throw new InvalidOperationException("Repo root not found"),
-            "src", "PoPunkouterSoftware.Api", "App_Data", "global");
-    }
+    private static string SnapshotDir() => RepoPaths.GlobalSnapshot;
 
     private GlobalDataStore StoreWith(string? adoptionJson)
     {

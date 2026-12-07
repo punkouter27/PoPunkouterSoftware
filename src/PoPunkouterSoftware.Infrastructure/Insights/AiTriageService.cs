@@ -188,7 +188,7 @@ public sealed class AiTriageService
                 var body = await resp.Content.ReadAsStringAsync(ct);
                 _log.LogWarning(
                     "Azure AI chat completions returned {Status} for deployment {Deployment} at {Endpoint} (auth: {AuthMode}): {Body}",
-                    (int)resp.StatusCode, deployment, Endpoint, _authMode, Truncate(body, 400));
+                    (int)resp.StatusCode, deployment, Endpoint, _authMode, TextFormat.Truncate(body, 400));
                 return new AiTriageResult(
                     Available: false, Summary: null, Model: deployment, Reason: $"http-{(int)resp.StatusCode}");
             }
@@ -264,9 +264,6 @@ public sealed class AiTriageService
         "Name specific apps when they are named in the data. Do not repeat numbers the tiles " +
         "already show, and never invent anything that is not in the data. No bullet points, " +
         "no headings, no markdown, no preamble - return only the text.";
-
-    private static string Truncate(string value, int max) =>
-        value.Length <= max ? value : value[..max] + "…";
 
     // ─── Scan-time orchestration ─────────────────────────────────────────────
 

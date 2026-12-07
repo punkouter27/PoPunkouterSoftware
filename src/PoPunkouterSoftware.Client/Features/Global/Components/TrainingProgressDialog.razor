@@ -11,10 +11,10 @@
     @if (run.JobStartedUtc is { } started && DateTimeOffset.TryParse(started, out var start))
     {
         var elapsed = DateTimeOffset.UtcNow - start;
-        <p>Job started @start.ToLocalTime().ToString("g")
+        <p>Job started @GlobalFormat.Stamp(start)
             @if (run.Status == "running")
             {
-                <span> · elapsed @FormatElapsed(elapsed)</span>
+                <span> · elapsed @GlobalFormat.Elapsed(elapsed)</span>
             }
             @if (run.PlannedHours is > 0 and { } hours)
             {
@@ -52,8 +52,6 @@ else
     [Parameter, EditorRequired] public string RunId { get; set; } = "";
 
     protected override void OnInitialized() => Monitor.Changed += OnChanged;
-    private static string FormatElapsed(TimeSpan elapsed) =>
-        elapsed < TimeSpan.Zero ? "0 min" : $"{(int)elapsed.TotalHours} h {elapsed.Minutes} min";
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
     public void Dispose() => Monitor.Changed -= OnChanged;
 }

@@ -32,8 +32,8 @@ load the same body, the same interface and the same slot map without copying the
 
 ## The first agent in the library
 
-No brain conforms to the current (v3) contract yet: the first one, `runs/ppo-r1-edu-stand` (v2), was removed on
-2026-12-02. Rebuild the example with the recipe in [`../../README.md`](../../README.md#the-first-agent-in-the-library)
+The real R1 brains (16 v3 releases) are trained with `tools/unite_train.py` and live in the shared brain store
+(`tools/brains.py list`). The first seed, `runs/ppo-r1-edu-stand` (v2), was removed on 2026-12-02. Rebuild that seed with the recipe in [`../../README.md`](../../README.md#the-first-agent-in-the-library)
 (it writes `runs/ppo-r1-stand`), then:
 
 ```powershell
@@ -76,7 +76,7 @@ Two facts that make this work and must not drift:
 1. **One action vector.** The role-vector is 28 wide and the slot map is on the joints, so the
    sim action and the hardware command are the same index space. 26 of 28 roles are populated;
    `toe_l` / `toe_r` are masked because the R1 has no toe joint.
-2. **One physics version per contract.** This contract records MuJoCo **4.1.0** (UNITE v2; the URLab/twin
+2. **One physics version per contract.** This contract records MuJoCo **4.1.0** (UNITE v3; the URLab/twin
    pin). The Level 2 walk sandbox trains on mjlab with MuJoCo **3.5.0** — that is a different
    contract, recorded as a `legacy_interfaces` bridge, and its policy must be re-gated against
    this contract before it is considered deployable here.

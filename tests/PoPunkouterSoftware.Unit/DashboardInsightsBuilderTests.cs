@@ -8,13 +8,17 @@ namespace PoPunkouterSoftware.Unit;
 // insights it derives (what-changed, cost forecast, uptime grid) are read straight onto the
 // dashboard, so a silent mistake here is a dashboard that lies confidently.
 
+/// <summary>The exclusion predicate the insight builders take, when nothing is excluded.</summary>
+internal static class ScanFilters
+{
+    public static bool NothingExcluded(string?[] _) => false;
+}
+
 public class ScanDeltaTests
 {
     private static readonly DateTime Now = new(2026, 8, 26, 12, 0, 0, DateTimeKind.Utc);
 
     /// <summary>No exclusions — the predicate the API supplies is tested separately.</summary>
-    private static bool NothingExcluded(string?[] _) => false;
-
     private static AzureReport ReportWith(
         DateTime at, params (string Name, string Status, int ResponseMs)[] services) => new()
         {
@@ -41,7 +45,7 @@ public class ScanDeltaTests
     private static void NoPriorScan_ReportsBaselineRatherThanNoChanges()
     {
         var delta = DashboardInsightsBuilder.BuildDelta(
-            ReportWith(Now, ("app-a", ServiceHealth.Active, 100)), [], NothingExcluded);
+            ReportWith(Now, ("app-a", ServiceHealth.Active, 100)), [], ScanFilters.NothingExcluded);
 
         delta.HasBaseline.Should().BeFalse(
             because: "an empty change list on a first scan would read as 'nothing changed', which is a different claim");
@@ -60,7 +64,7 @@ public class ScanDeltaTests
             HistoryWith(Now.AddHours(-6), ("app-a", ServiceHealth.Active)),    // the real baseline
         };
 
-        var delta = DashboardInsightsBuilder.BuildDelta(current, history, NothingExcluded);
+        var delta = DashboardInsightsBuilder.BuildDelta(current, history, ScanFilters.NothingExcluded);
 
         delta.PreviousScanAt.Should().Be(Now.AddHours(-6));
         delta.Changes.Should().ContainSingle()
@@ -93,7 +97,7 @@ public class ScanDeltaTests
             },
         };
 
-        var delta = DashboardInsightsBuilder.BuildDelta(current, history, NothingExcluded);
+        var delta = DashboardInsightsBuilder.BuildDelta(current, history, ScanFilters.NothingExcluded);
 
         delta.Changes.Should().Contain(c =>
             c.Kind == ScanChangeKinds.ServiceDown && c.Direction == ScanChangeDirection.Worse && c.Text.Contains("app-a"));
@@ -113,7 +117,7 @@ public class ScanDeltaTests
         var history = new List<HistorySummary> { new() { GeneratedAt = Now.AddHours(-1), TotalCost30Days = 12.00 } };
         var current = ReportWith(Now) with { Cost = new CostInfo { TotalCost30Days = 18.50 } };
 
-        var change = DashboardInsightsBuilder.BuildDelta(current, history, NothingExcluded)
+        var change = DashboardInsightsBuilder.BuildDelta(current, history, ScanFilters.NothingExcluded)
             .Changes.Should().ContainSingle(c => c.Kind == ScanChangeKinds.Cost).Subject;
 
         change.Direction.Should().Be(ScanChangeDirection.Worse);
@@ -238,8 +242,6 @@ public class UptimeHeatmapTests
 {
     private static readonly DateTime Today = new(2026, 8, 26, 12, 0, 0, DateTimeKind.Utc);
 
-    private static bool NothingExcluded(string?[] _) => false;
-
     private static HistorySummary Scan(DateTime at, params (string Name, string Status)[] services) => new()
     {
         GeneratedAt = at,
@@ -281,7 +283,7 @@ public class UptimeHeatmapTests
             ],
         };
 
-        var map = DashboardInsightsBuilder.BuildUptime([scan, old], Today, NothingExcluded, windowDays: 7, latest: latest);
+        var map = DashboardInsightsBuilder.BuildUptime([scan, old], Today, ScanFilters.NothingExcluded, windowDays: 7, latest: latest);
 
         map.Days.Should().HaveCount(7);
         map.Rows.Should().ContainSingle().Which.Cells.Should().HaveCount(7);
@@ -306,7 +308,7 @@ public class UptimeHeatmapTests
             Scan(Today.Date.AddHours(23), ("app-a", ServiceHealth.Active)),
         };
 
-        var map = DashboardInsightsBuilder.BuildUptime(history, Today, NothingExcluded, windowDays: 3);
+        var map = DashboardInsightsBuilder.BuildUptime(history, Today, ScanFilters.NothingExcluded, windowDays: 3);
 
         map.Rows[0].Cells[^1].Should().Be(UptimeState.Broken);
         map.Rows[0].CleanDays.Should().Be(0, "a bad day today ends the streak");
@@ -320,7 +322,7 @@ public class UptimeHeatmapTests
             Scan(Today.Date.AddDays(-1), ("app-a", ServiceHealth.Broken)),
         };
 
-        var row = DashboardInsightsBuilder.BuildUptime(history, Today, NothingExcluded, windowDays: 30).Rows[0];
+        var row = DashboardInsightsBuilder.BuildUptime(history, Today, ScanFilters.NothingExcluded, windowDays: 30).Rows[0];
 
         row.DaysWithData.Should().Be(2);
         row.ScansObserved.Should().Be(2);
@@ -340,7 +342,7 @@ public class UptimeHeatmapTests
             Scan(Today.Date.AddHours(3), ("app-a", ServiceHealth.Active)),
         };
 
-        var row = DashboardInsightsBuilder.BuildUptime(history, Today, NothingExcluded, windowDays: 30).Rows[0];
+        var row = DashboardInsightsBuilder.BuildUptime(history, Today, ScanFilters.NothingExcluded, windowDays: 30).Rows[0];
 
         row.Cells[^1].Should().Be(UptimeState.Broken, because: "the day contained a real outage");
         row.ScansObserved.Should().Be(3);
@@ -354,7 +356,7 @@ public class UptimeHeatmapTests
             Scan(Today.Date, ("healthy-app", ServiceHealth.Active), ("broken-app", ServiceHealth.Broken)),
         };
 
-        var map = DashboardInsightsBuilder.BuildUptime(history, Today, NothingExcluded, windowDays: 3);
+        var map = DashboardInsightsBuilder.BuildUptime(history, Today, ScanFilters.NothingExcluded, windowDays: 3);
 
         map.Rows[0].Name.Should().Be("broken-app",
             because: "the grid exists to surface problems, not to be alphabetical");
@@ -389,7 +391,7 @@ public class UptimeHeatmapTests
         var pings = new List<UptimeDaySample> { Ping(pingOnlyDay, "app-a", healthy: 144, total: 144) };
 
         var row = DashboardInsightsBuilder.BuildUptime(
-            history, Today, NothingExcluded, windowDays: 3, pingSamples: pings).Rows[0];
+            history, Today, ScanFilters.NothingExcluded, windowDays: 3, pingSamples: pings).Rows[0];
 
         row.Cells[^1].Should().Be(UptimeState.Healthy, because: "the scan covered today");
         row.Cells[^2].Should().Be(UptimeState.Healthy, because: "the pinger covered yesterday");
@@ -402,7 +404,7 @@ public class UptimeHeatmapTests
         var pings = new List<UptimeDaySample> { Ping(Today.Date, "app-a", healthy: 100, total: 100) };
 
         var row = DashboardInsightsBuilder.BuildUptime(
-            history, Today, NothingExcluded, windowDays: 3, pingSamples: pings).Rows[0];
+            history, Today, ScanFilters.NothingExcluded, windowDays: 3, pingSamples: pings).Rows[0];
 
         row.Cells[^1].Should().Be(UptimeState.Broken, because: "cells stay worst-wins across both sources");
         row.ScansObserved.Should().Be(101, because: "both sources count toward the denominator");

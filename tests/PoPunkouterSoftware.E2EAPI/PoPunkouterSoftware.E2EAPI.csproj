@@ -15,6 +15,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="FluentAssertions" />
+    <Compile Include="..\Shared\LiveAppProbe.cs" Link="Shared\LiveAppProbe.cs" />
   </ItemGroup>
 
 </Project>

@@ -32,22 +32,6 @@ public sealed partial class PortfolioApiClient
     public Task<TrainingMonitorDto?> GetTrainingStatusAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/training/status", GlobalJsonContext.Default.TrainingMonitorDto, ct);
 
-    public async Task<TrainActionResponse> TrainLocalAsync(LocalTrainRequest request, CancellationToken ct = default)
-    {
-        var payload = JsonSerializer.Serialize(request, GlobalJsonContext.Default.LocalTrainRequest);
-        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
-        using var resp = await _http.PostAsync("/api/global/train/local", content, ct);
-        return await ReadTrainingResponseAsync(resp, "Local", ct);
-    }
-
-    public async Task<TrainActionResponse> TrainCloudAsync(CloudTrainRequest request, CancellationToken ct = default)
-    {
-        var payload = JsonSerializer.Serialize(request, GlobalJsonContext.Default.CloudTrainRequest);
-        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
-        using var resp = await _http.PostAsync("/api/global/train/cloud", content, ct);
-        return await ReadTrainingResponseAsync(resp, "Cloud", ct);
-    }
-
     public Task<GlobalUniteDto?> GetGlobalUniteAsync(CancellationToken ct = default) =>
         Cached("/api/global/unite", GlobalJsonContext.Default.GlobalUniteDto, ct);
 

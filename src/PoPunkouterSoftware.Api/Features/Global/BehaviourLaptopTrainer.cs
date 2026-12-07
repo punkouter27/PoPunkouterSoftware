@@ -51,7 +51,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         File.Exists(Path.Combine(RunFolder(runId), "launch.txt"))
         && File.ReadAllText(Path.Combine(RunFolder(runId), "launch.txt")).Contains("--backend warp", StringComparison.Ordinal);
 
-    private string? TrainerDir => local.RepoRoot is { } root ? Path.Combine(root, "docs", "unite", "tools") : null;
+    private string? TrainerDir => local.RepoRoot is { } root ? UnitePaths.ToolsDir(root) : null;
 
     /// <summary>True only when this app runs on the laptop with the repo's trainer beside it.</summary>
     public bool IsAvailable => env.IsDevelopment() && TrainerDir is { } dir && File.Exists(Path.Combine(dir, "unite_train.py"));

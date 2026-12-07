@@ -118,22 +118,7 @@
                             <div class="meta">@note</div>
                         }
 
-                        @if (_copySha == sha)
-                        {
-                            <div class="global-actions brains-copy" aria-label="@($"Copy {brain.Name} into a repo")">
-                                <RadzenDropDown TValue="string" Name="brains-target" Data="@_data.TargetRepos" Placeholder="Target repo…" class="global-select brains-target"
-                                                aria-label="Target repo" Value="@_target"
-                                                Change="@(v => _target = v as string ?? "")" />
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyCommand(sha)">Copy command</RadzenButton>
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="CloseCopy">Close</RadzenButton>
-                            </div>
-                            @if (!brain.Portable)
-                            {
-                                <p class="global-note">Not portable: another app will refuse it (R41). Copy it only into the app that trained it, @brain.App.</p>
-                            }
-                            <p class="global-note">Run the copied command from the PoPunkouterSoftware folder, or export Complete brains directly from <a href="/global/export">Step 6 · Export to repos</a>.</p>
-                        }
-                        else if (GlobalBrainStore.CanCopy(brain))
+                        @if (GlobalBrainStore.CanCopy(brain))
                         {
                             <div class="global-actions">
                                 @if (UniteContractMajors.Plays(brain.ContractMajor, brain.CurrentContractMajor))
@@ -141,8 +126,8 @@
                                     <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.ViewPath, brain.Creature, null, brain.Name)"
                                        aria-label="@($"Watch in 3D: {brain.Name}")">Watch in 3D ›</a>
                                 }
-                                <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => OpenCopy(sha)"
-                                              aria-label="@($"Copy {brain.Name} into a repo")">Copy into repo…</RadzenButton>
+                                <a class="po-link-btn small" href="@UniteStepper.ExportPath"
+                                   aria-label="@($"Export to repo: {brain.Name} (Step 6)")">Export to repo ›</a>
                                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyCommand(sha)"
                                               aria-label="@($"Copy the fetch command for {brain.Name}")">Copy command</RadzenButton>
                             </div>
@@ -178,9 +163,6 @@
     private bool _portableOnly;
     private List<Choice> _creatureChoices = [];
 
-    private string? _copySha;
-    private string _target = "";
-
     private GlobalUniteGalleryDto? _gallery;
     private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
 
@@ -203,23 +185,9 @@
 
     private List<GlobalStoreBrainDto> Visible => GlobalBrainStore.Filter(_data?.Brains ?? [], _creature, _portableOnly);
 
-    private void OpenCopy(string sha)
-    {
-        _copySha = sha;
-        _output = null;
-        if (_target.Length > 0 && !(_data?.TargetRepos.Contains(_target) ?? false))
-            _target = "";
-    }
-
-    private void CloseCopy()
-    {
-        _copySha = null;
-    }
-
     private async Task CopyCommand(string sha)
     {
-        var target = _copySha == sha && _target.Length > 0 ? _target : null;
-        var command = GlobalBrainStore.FetchCommand(sha, target);
+        var command = GlobalBrainStore.FetchCommand(sha, null);
         var copied = await Clipboard.CopyAsync(command);
         _output = copied
             ? $"Copied. Run it from the PoPunkouterSoftware folder (needs az signed in, Storage Blob Data Reader on stpobrains):\n{command}"

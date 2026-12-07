@@ -65,14 +65,13 @@ public class GlobalStationUiTestsB : IAsyncLifetime
     }
 
     private static readonly string[] StubBrainFiles = ["policy.onnx"];
-    private static readonly string[] StubTargetRepos = ["PoRobotTrain", "PoSlapUnreal"];
 
     private static async Task<int> SidewaysOverflowAsync(IPage page) =>
         await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
 
     // ─── Brain store ───────────────────────────────────────────────────────────
 
-    private async Task Brains_Phone_Store_CopyBuildsTheFetchCommandForTheChosenRepo()
+    private async Task Brains_Phone_Store_CopiesTheFetchCommand_AndSendsExportToStep6()
     {
         var (context, page) = await NewPageAsync(connected: false, 390, 844, isMobile: true);
         // The committed store snapshot can be empty, so the store is stood in for with one portable R1 brain.
@@ -92,7 +91,6 @@ public class GlobalStationUiTestsB : IAsyncLifetime
                 },
                 runs = Array.Empty<object>(),
                 skills = Array.Empty<object>(),
-                targetRepos = StubTargetRepos,
             }),
         }));
         await page.GotoAsync($"{BaseUrl}/global/brains", new() { WaitUntil = WaitUntilState.NetworkIdle });
@@ -102,21 +100,19 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await Assertions.Expect(page.Locator(".brains-skill")).ToHaveCountAsync(0);
         await Assertions.Expect(RadzenUi.Label(page.Locator(".brains-select"))).ToContainTextAsync("unitree_r1_a5");
 
-        var brain = page.Locator(".brains-brain").Filter(new() { Has = page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Copy .+ into a repo$") }) }).First;
+        var brain = page.Locator(".brains-brain").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { NameRegex = new("^Export .+ to a repo on Step 6$") }) }).First;
         var sha = await brain.Locator(".global-mono[title]").GetAttributeAsync("title");
         sha.Should().MatchRegex("^[0-9a-f]{64}$");
-        await brain.GetByRole(AriaRole.Button, new() { NameRegex = new("^Copy .+ into a repo$") }).ClickAsync();
-        await RadzenUi.PickAsync(page, page.Locator(".brains-target"), 0);
-        var targetRepo = (await RadzenUi.Label(page.Locator(".brains-target")).InnerTextAsync()).Trim();
+        // Export to a repo has one home, Step 6; the store only links there.
+        await Assertions.Expect(brain.GetByRole(AriaRole.Link, new() { NameRegex = new("^Export .+ to a repo on Step 6$") }))
+            .ToHaveAttributeAsync("href", "/global/export");
         (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1, "/global/brains must not scroll sideways on a phone");
         await CaptureAsync(page, "global-brains-mobile.png");
 
-        // The local helper is retired: the page hands over a fetch command naming the brain's hash and the chosen
-        // repo, and runs nothing itself.
-        await page.Locator(".brains-copy").GetByRole(AriaRole.Button, new() { Name = "Copy command", Exact = true }).ClickAsync();
+        // The local helper is retired: the page hands over a fetch command naming the brain's hash, and runs nothing itself.
+        await brain.GetByRole(AriaRole.Button, new() { NameRegex = new("^Copy the fetch command for ") }).ClickAsync();
         var output = page.Locator(".global-output");
         await Assertions.Expect(output).ToContainTextAsync($"brains.py fetch {sha}");
-        await Assertions.Expect(output).ToContainTextAsync($@"..\{targetRepo}\");
         _actions.Should().BeEmpty("nothing is sent to a helper");
         await context.CloseAsync();
     }
@@ -126,6 +122,6 @@ public class GlobalStationUiTestsB : IAsyncLifetime
     [LiveAppFact]
     public async Task GlobalStationUiTestsB_Group01()
     {
-        await Step.RunAsync("Brains_Phone_Store_CopyBuildsTheFetchCommandForTheChosenRepo", () => Brains_Phone_Store_CopyBuildsTheFetchCommandForTheChosenRepo());
+        await Step.RunAsync("Brains_Phone_Store_CopiesTheFetchCommand_AndSendsExportToStep6", () => Brains_Phone_Store_CopiesTheFetchCommand_AndSendsExportToStep6());
     }
 }

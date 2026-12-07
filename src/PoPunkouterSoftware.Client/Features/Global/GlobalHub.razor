@@ -49,32 +49,17 @@
             </KpiTile>
         </section>
 
-        <section class="global-item is-attention" aria-label="Needs attention">
-            <div class="text"><strong>Needs attention</strong></div>
+        <p class="global-item is-attention">
             @if (_home.Attention.Count == 0)
             {
-                <p><SeverityBadge Tone="StatusTone.Good" Text="all clear" /> No failing CI and nothing uncommitted.</p>
+                <SeverityBadge Tone="StatusTone.Good" Text="all clear" /> <span>No failing CI and nothing uncommitted.</span>
             }
             else
             {
-                // Broken things stay on screen; the "check" and "info" notes fold into one line.
-                @if (_broken.Count > 0)
-                {
-                    @AttentionList(_broken)
-                }
-                else
-                {
-                    <p><SeverityBadge Tone="StatusTone.Good" Text="nothing broken" /> No failing CI.</p>
-                }
-                @if (_rest.Count > 0)
-                {
-                    <details class="global-attention-more">
-                        <summary>@_rest.Count more to look at (uncommitted work, sync, notes)</summary>
-                        @AttentionList(_rest)
-                    </details>
-                }
+                <SeverityBadge Tone="@(_broken > 0 ? StatusTone.Bad : StatusTone.Warn)" Text="@($"{_home.Attention.Count} to look at")" />
+                <a href="/global/fleet?filter=alerts">@(_broken > 0 ? $"{_broken} broken, " : "")see them on Fleet ›</a>
             }
-        </section>
+        </p>
     }
     </ChildContent>
 </GlobalPageShell>
@@ -82,23 +67,9 @@
 @code {
     private GlobalSummaryDto? _summary;
     private GlobalHomeDto? _home;
-    private List<GlobalAttentionDto> _broken = [];
-    private List<GlobalAttentionDto> _rest = [];
+    private int _broken;
     private bool _loading = true;
     private string? _error;
-
-    private static RenderFragment AttentionList(IEnumerable<GlobalAttentionDto> items) => __builder =>
-    {
-        <ul class="global-attention">
-            @foreach (var item in items)
-            {
-                <li>
-                    <SeverityBadge Tone="@SeverityTone(item.Severity)" Text="@($"{item.Severity}")" />
-                    <a href="@item.Href">@item.Text</a>
-                </li>
-            }
-        </ul>
-    };
 
     private static StatusTone AgeTone(DateTimeOffset? when) => when switch
     {
@@ -106,13 +77,6 @@
         { } value when DateTimeOffset.UtcNow - value < TimeSpan.FromHours(26) => StatusTone.Good,
         { } value when DateTimeOffset.UtcNow - value < TimeSpan.FromDays(3) => StatusTone.Warn,
         _ => StatusTone.Bad,
-    };
-
-    private static StatusTone SeverityTone(string severity) => severity switch
-    {
-        "fix" => StatusTone.Bad,
-        "check" => StatusTone.Warn,
-        _ => StatusTone.Info,
     };
 
     private static RenderFragment Delta(double now, double? before, bool badWhenUp) => builder =>
@@ -143,8 +107,7 @@
             var home = Api.GetGlobalHomeAsync(cts.Token);
             _summary = await summary;
             _home = await home;
-            _broken = _home?.Attention.Where(a => a.Severity == "fix").ToList() ?? [];
-            _rest = _home?.Attention.Where(a => a.Severity != "fix").ToList() ?? [];
+            _broken = _home?.Attention.Count(a => a.Severity == "fix") ?? 0;
         }
         catch (Exception ex)
         {

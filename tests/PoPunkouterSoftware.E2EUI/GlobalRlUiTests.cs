@@ -101,8 +101,11 @@ public class GlobalRlUiTests : IAsyncLifetime
     private async Task History_And_Summary_ViewsSwitchFromTheChips()
     {
         var page = await NewPageAsync();
+        // The old Benchmarks tab URL redirects to the one Benchmarks page.
         await page.GotoAsync($"{BaseUrl}/global/rl?view=benchmarks", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/global/benchmarks$"));
 
+        await page.GotoAsync($"{BaseUrl}/global/rl", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await page.GetByRole(AriaRole.Link, new() { Name = "History", Exact = true }).ClickAsync();
         await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("view=history"));
         var report = page.FrameLocator("iframe.global-report");

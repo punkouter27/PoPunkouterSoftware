@@ -160,5 +160,5 @@ public static class CandidateEvaluator
     private static List<string> Strings(JsonNode? n) =>
         n is JsonArray a ? a.Select(x => x is JsonValue v && v.TryGetValue<string>(out var s) ? s : null).OfType<string>().ToList() : [];
 
-    private static string Short(string? sha) => sha is { Length: >= 12 } ? sha[..12] : sha ?? "none";
+    private static string Short(string? sha) => TextFormat.ShortSha(sha, "none");
 }

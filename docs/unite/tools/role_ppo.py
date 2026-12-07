@@ -9,9 +9,9 @@
 # ///
 """PPO on the universal interface -- the first trainer that does not care which creature it drives.
 
-    python role_ppo.py --creature go2 --iters 60 --out runs/ppo-go2
     python role_ppo.py --creature unitree_r1_a5 --iters 60 --out runs/ppo-r1
-    python role_ppo.py --smoke                    # 2 iterations on go2, exits 0, proves the loop
+    python role_ppo.py --creature worm3 --iters 60 --out runs/ppo-worm3
+    python role_ppo.py --smoke                    # 2 iterations on unitree_r1_a5, exits 0, proves the loop
 
 It trains one thing only: keep the body upright and follow a velocity command. That is the smallest
 task that needs the whole interface -- legs, base velocity, gravity, commands, mask -- and it is the
@@ -258,7 +258,7 @@ def export(net, creature, out_dir, meta):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--creature", default="go2")
+    ap.add_argument("--creature", default="unitree_r1_a5")
     ap.add_argument("--iters", type=int, default=60)
     ap.add_argument("--steps", type=int, default=64)
     ap.add_argument("--envs", type=int, default=8)
@@ -278,7 +278,7 @@ def main():
     if a.smoke:
         a.iters, a.steps, a.envs = 2, 16, 2
         a.out = a.out or Path(__file__).resolve().parent / "_smoke"
-        a.creature = a.creature or "go2"
+        a.creature = a.creature or "unitree_r1_a5"
 
     command_range = tuple(float(x) for x in a.command_range.split(","))
     if len(command_range) != 3:

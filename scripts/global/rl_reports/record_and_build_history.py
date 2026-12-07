@@ -30,16 +30,12 @@ HIST_DIR = sc.OUT / "rl"
 SNAP_DIR = HIST_DIR / "snapshots"
 TIMELINE_PATH = HIST_DIR / "rl_timeline.jsonl"
 
+# UNITE consumers only; keep in step with scripts/global/record_rl_history.py.
 REPOS = [
     ("PoBasketballUnreal", "unreal_mujoco", 18, 2.0),
-    ("PoBox",        "unity_mujoco",  30, 3.0),
-    ("PoFootball",   "unity_mlagents", 20, 0.1),
-    ("PoOlympic",    "unity_mujoco",  40, 4.0),
-    ("PoRaceUnreal", "unreal_mujoco", 12, 0.5),
-    ("PoRobotTrain", "unreal_mujoco",  5, 0.2),
-    ("PoSlapUnreal", "unreal_mujoco", 18, 1.5),
-    ("PoSoccer",     "unity_mlagents", 14, 0.05),
-    ("PoSumo",       "unity_mlagents", 10, 0.05),
+    ("PoRaceUnreal",       "unreal_mujoco", 12, 0.5),
+    ("PoRobotTrain",       "unreal_mujoco",  5, 0.2),
+    ("PoSlapUnreal",       "unreal_mujoco", 18, 1.5),
 ]
 REPO_STACK = {r: s for r, s, _, _ in REPOS}
 REPO_EST_HOURS = {r: h for r, _, h, _ in REPOS}

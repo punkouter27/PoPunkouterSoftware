@@ -1,11 +1,11 @@
 <#
- Runs each RL project's own benchmark (<repo>\benchmark.ps1 -Run), one after another, so the
+ Runs each UNITE consumer's own benchmark (<repo>\benchmark.ps1 -Run), one after another, so the
  site's /global/rl page gets fresh speed numbers. Each result is recorded by the repo in
  <repo>\benchmark\history.json and picked up by the next crawl (refresh_and_push.ps1).
 
-   run_benchmarks.ps1                         all 10 RL projects
-   run_benchmarks.ps1 -Repos PoBox,PoSoccer   only those
-   run_benchmarks.ps1 -TimeoutMin 30          allow longer per project (default 20; first Unity run builds a player)
+   run_benchmarks.ps1                         every UNITE consumer (repos without benchmark.ps1 are skipped)
+   run_benchmarks.ps1 -Repos PoOlympicUnreal  only those
+   run_benchmarks.ps1 -TimeoutMin 30          allow longer per project (default 20)
    run_benchmarks.ps1 -NoRefresh              skip the crawl and push at the end
 #>
 param(
@@ -17,7 +17,8 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $root = Split-Path $repo -Parent          # the workspace that holds every Po repo
 # -File passes "A,B" as one string; split it so both -Repos A,B and -Repos A B work.
 if ($Repos) { $Repos = @($Repos | ForEach-Object { $_ -split ',' } | Where-Object { $_ }) }
-$all = 'PoBasketballUnreal','PoBox','PoFootball','PoOlympic','PoRaceUnreal','PoRobotTrain','PoSlapUnreal','PoSoccer','PoSumo'
+# UNITE consumers (owner, 2026-12-02): the Unreal apps and PoRobotTrain. Unity projects are out of scope.
+$all = 'PoBasketballUnreal','PoBoxUnreal','PoHillKingUnreal','PoOlympicUnreal','PoRaceUnreal','PoRobotTrain','PoSlapUnreal'
 if (-not $Repos) { $Repos = $all }
 $stamp = Get-Date -Format 'yyyy-MM-dd_HHmm'
 $logDir = Join-Path $PSScriptRoot ".local\benchmarks\$stamp"
@@ -26,7 +27,7 @@ $results = @()
 
 Write-Host ""
 Write-Host "=== Benchmarking $($Repos.Count) project(s), one at a time ===" -ForegroundColor Yellow
-Write-Host "Tip: close Unity/Unreal editors and games first - they use the GPU and skew the numbers." -ForegroundColor DarkGray
+Write-Host "Tip: close Unreal editors and games first - they use the GPU and skew the numbers." -ForegroundColor DarkGray
 
 $i = 0
 foreach ($r in $Repos) {

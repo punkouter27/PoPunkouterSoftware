@@ -119,12 +119,12 @@
                                           class="@($"ppk-plain bc-corner {stateClass} {(_compareCorner == cornerKey ? "is-on" : null)}")"
                                           aria-pressed="@(_compareCorner == cornerKey ? "true" : "false")"
                                           Click="@(() => _compareCorner = cornerKey)"
-                                          Text="@($"{CornerLabel(cornerKey)} · {badge}")" />
+                                          Text="@($"{GlobalBrainStore.CornerLabel(cornerKey)} · {badge}")" />
                         </span>
                     }
                     else
                     {
-                        <span role="listitem" class="bc-corner @stateClass">@CornerLabel(cornerKey) · @badge</span>
+                        <span role="listitem" class="bc-corner @stateClass">@GlobalBrainStore.CornerLabel(cornerKey) · @badge</span>
                     }
                 }
             </div>
@@ -444,18 +444,4 @@
 
     private static string FormatSeconds(double? v) => v is { } s ? $"{s.ToString("0.0", CultureInfo.InvariantCulture)} s" : "—";
 
-    private static string CornerLabel(string corner) => corner switch
-    {
-        "nominal" => "Calm",
-        "friction_lo" => "Slippery",
-        "friction_hi" => "High grip",
-        "payload_hi" => "Heavy load",
-        "motor_weak" => "Weak motors",
-        "latency_max" => "Delayed",
-        "slope" => "8° slope",
-        "push" => "Side push",
-        "rough" => "Rough floor",
-        "obs_noise" or "sensor_noise" => "Sensor noise",
-        _ => corner.Length > 0 ? char.ToUpperInvariant(corner[0]) + corner[1..].Replace('_', ' ') : corner,
-    };
 }

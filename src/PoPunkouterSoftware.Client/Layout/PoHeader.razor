@@ -47,7 +47,7 @@
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
         InvokeAsync(StateHasChanged);
 
-    // Same rule as BottomNav: a section stays lit on its sub-pages (/global/queue lights Fleet).
+    // Same rule as BottomNav: a section stays lit on its sub-pages (/global/fleet lights the hub).
     private bool IsActive(string href)
     {
         var current = new Uri(Nav.Uri).AbsolutePath.TrimEnd('/');

@@ -57,6 +57,7 @@ def pick_media(repo: str, preferred: list[str]) -> list[tuple[str, str]]:
 
 
 # Ground-truth structured catalog across all 10 RL repos (combined with live crawled benchmark/ONNX facts)
+# UNITE consumers only (owner, 2026-12-02): the Unity projects were removed from this report.
 PROJECTS = [
     {
         "id": "PoSlapUnreal",
@@ -142,88 +143,6 @@ PROJECTS = [
         "key_files": ["PoBasketballUnreal/docs/20261122/log.md", "PoBasketballUnreal/docs/20261122/dribble_anchor10.md", "PoBasketballUnreal/shared/reward_config.json", "PoBasketballUnreal/SCREENSHOTS/20261121_review/index.html"],
     },
     {
-        "id": "PoBox",
-        "name": "PoBox",
-        "stack": "unity_mujoco",
-        "stack_label": "Unity 6 + org.mujoco + MuJoCo Warp",
-        "runtime": "Unity InferenceEngine (.onnx)",
-        "algorithm": "Custom PPO + 9-Opponent Gauntlet + Handover Banks",
-        "agents_summary": "10 boxers (Matt, Zombie, Nick, Trump, Grandma, Grandpa, Kim, Sokol, Timmy, Soldat) + Ref & Card Walker",
-        "joints_dof": 21,
-        "joints_label": "21 DoF (21 actuators, 12 bodies)",
-        "obs_act": "103 → 21 (+ value)",
-        "obs_num": 103,
-        "est_hours": "~40+ h",
-        "est_hours_num": 40,
-        "est_steps": "~2.2B+ steps",
-        "status": "v4r Carry-On Graded",
-        "status_cls": "info",
-        "preferred_media": [
-            "PoBox/SCREENSHOTS/2026-11-25-new-brains/gif_timmy_trump.gif",
-            "PoBox/SCREENSHOTS/2026-11-25-new-brains/gif_knockdown_getup_zombie.gif",
-        ],
-        "l1_summary": "Physics-driven 3D boxing with 10 distinct fighter bodies (plus RL referee and ring-card walker) fighting 1v1 bouts and 8-way Free-For-All melees. Boxers learn footwork, punching, head guard, daze survival, and knockdown get-up in MuJoCo.",
-        "l2_skills": [
-            "R0–R2 Footwork (stand, walk, 360° turn, CMU style reward)",
-            "R3 Knockdown Get-Up (`getup.onnx`, 28–29/30 up in 1.7–2.8 s)",
-            "R4–R7 Match Boxing (`match.onnx` — attack, guard, chin/daze, carrying on after get-up)",
-            "Overnight `v4r_*` handover runs: `v4r_trump` (0.33 falls/min vs 8.67 shipped, 69% guard, 25/28 carry-on!)",
-        ],
-        "l2_flow": ["Ring Bell (v3 Bodies)", "Match Policy (103→21)", "Clean Head/Body Hit (Daze)", "Knockdown → Get-Up Policy", "15-Step Blend Handover", "KO / 10-Count / Decision"],
-        "l2_senses": "103 floats: 100-dim proprioception + opponent torso/head/gloves relative state + ring ropes + 3-dim state/command tail (reserve, own daze, opponent daze with `--obs-state`).",
-        "l2_actions": "21 continuous PD joint targets at 50 Hz (5 ms physics step) + critic `value` output; per-joint human-scaled action ranges in `models/v3`.",
-        "l2_rewards": [
-            ("Positive", "Closing glove-to-head/body hits (>1 m/s, head 1.5×), knockdown bonus, blocking head shots, upright stance & facing, combo variety, handover recovery (`--recover-w`)"),
-            ("Penalties", "Taking hits, fall (-12 to -20), repeat-punch decay, self-contact, wasted power/torque², joint speed², jerky actions, foot slip, leaning/clinching"),
-        ],
-        "l2_systems": "Graded by a strict 7-line C MuJoCo exam (`tools/exam_v2.py`): footing, attack, under-pressure, guard, chin, getting up, carrying on. Overnight `v4r_*` handover training lifted Trump's footing from 8.67→0.33 falls/min and guard to 69%. Open: `under-pressure` & punching recipes for short-reach/low-strength bodies (Trump, Grandma, Soldat) + Phase F crowd melee.",
-        "l3_physics": "MuJoCo 3.15.0 / Warp 3.15.0 · dt = 0.005 s (200 Hz physics, 50 Hz control) · 12 bodies, 21 actuated joints per boxer (`models/v3` human force limits & skull-inset heads) · Runs 60 FPS on Pixel 9 Pro Android (0.64–1.05 ms physics).",
-        "l3_hyperparams": "Custom PyTorch PPO (`Training/ppo.py`) · 3,072–4,592 rings · Horizon 24 · MLP [512, 256, 128] · Value Huber 10 · Max std 0.35 · 50% handover-bank spawns + 15-step blend · `train_resilient.py` auto-restarts on GPU thermal faults (180 s cooldown).",
-        "l3_parity": "Pinned MuJoCo 3.15.0 across Python, Windows DLL, Android arm64 `.so`, and WebGL WASM; `mj_kinematics` called before obs to match trainer. `MjParityTests` 3/3 & `MjGateTests` 24/24 pass. CLI: `uv run python tools/queue_runner.py` & `tools/exam_v2.py --only trump`.",
-        "key_files": ["PoBox/docs/rl_optimization_log.md", "PoBox/docs/tasks.md", "PoBox/Training/train_gauntlet.py", "PoBox/Training/tools/exam_v2.py"],
-    },
-    {
-        "id": "PoOlympic",
-        "name": "PoOlympic",
-        "stack": "unity_mujoco",
-        "stack_label": "Unity 6 + org.mujoco + mjlab / MuJoCo Warp",
-        "runtime": "Unity InferenceEngine (.onnx)",
-        "algorithm": "rsl_rl PPO + Symmetry/Mirror Loss + Multi-Task Curriculum",
-        "agents_summary": "4 humanoid bodies (Matt, Zombie 1.1 m, Grandma 1.6 m, Kim) · 18 playable Olympic events, 137 ONNX brains",
-        "joints_dof": 23,
-        "joints_label": "23 DoF (23 actuators per athlete)",
-        "obs_act": "84 / v4 Stance → 23 (+ critic)",
-        "obs_num": 84,
-        "est_hours": "~30+ h",
-        "est_hours_num": 30,
-        "est_steps": "~1.8B+ steps",
-        "status": "18 / 30 Events Playable",
-        "status_cls": "pass",
-        "preferred_media": [
-            "PoOlympic/SCREENSHOTS/events_roster_after_assets.png",
-            "PoOlympic/parity/ui/fx_menu_before_after.png",
-        ],
-        "l1_summary": "An 8-lane full-contact physics Olympics inside a 400 m indoor stadium. Four physically distinct athlete bodies (including a 1.1 m hunched Zombie and a 65 kg Grandma) compete across 18 playable events—from Iron Pedestal balance and Flamingo single-leg stance to 30 m All-Fours Crawl and 15° Alpine Ramp climbs.",
-        "l2_skills": [
-            "R0 Balance (Iron Pedestal) & R2 Omnidirectional Sprint/Turn/Slalom/Crab/Brake/Steeplechase",
-            "Contract v4 Stance Skills (`rs_*`): Torso Archer, Deep Squat, Javelin Reach, Flamingo, Cadence March",
-            "All-Fours Crawl (`crawl_*.onnx`, Events 8 & 23 Trench Crawl) & R4 15° Alpine Ramp (`slope_*.onnx`, 48/48 finish)",
-            "R3 Supine/Prone Get-Up solved on Mattbio & Grandma (Zombie get-up & Events 15–18/20–21/24–30 still open)",
-        ],
-        "l2_flow": ["Stadium Hub Event Pick", "8-Lane Roster Compose (Crowd Contact)", "Countdown Hold", "Event Rules + Steering + Policy ONNX", "DQ / Fall / Finish Judge", "Podium, Records & Plackett-Luce Odds"],
-        "l2_senses": "84 floats base locomotion/crawl (Froude-scaled by body leg length λ) + Contract v4 extended stance commands (pelvis height, single-leg flag, torso/hand targets, cadence phase clock).",
-        "l2_actions": "23 continuous PD targets (`ctrl` + `action_raw`) + separate `.critic.onnx` value networks for live confidence & win-odds calibration.",
-        "l2_rewards": [
-            ("Positive", "Velocity/yaw tracking (stride-averaged yaw for Zombie/Grandma), gait air-time, stance target accuracy, Froude-scaled personality style rewards (Zombie hunch/shuffle, Grandma stoop)"),
-            ("Penalties", "Falls, lateral acceleration cap (3 m/s²), yaw wobble, symmetry mirror loss, torque², joint speed², action rate, foot slip"),
-        ],
-        "l2_systems": "Largest brain library in the workspace (137 ONNX files across 4 bodies and multiple event families) with full 8-athlete crowd collisions (`16,184/16,184` part pairs audited). Recent fixes solved warm-start normalizer drift (`--norm-count 1e12`) and empty Adam state (`critic_warmup_runner`).",
-        "l3_physics": "MuJoCo 3.11.0 / mjlab 1.6.0 / Warp 1.17.0 · dt = 0.005 s · 23 actuators/athlete (up to 1,472 actuators in 16-lane roster scenes!) · Full self-collision on Zombie/Grandma/Mattbio; verified 57.6 FPS on Pixel 9 Pro ARM with `1.09e-6` 5 s trajectory parity.",
-        "l3_hyperparams": "`rsl_rl 5.4.2` PPO + `SymmetricRunner` · 4,096 envs · Horizon 24 · MLP [512, 256, 128] · Entropy 0.001 · Adaptive LR (floor 1e-5) · Froude-scaled speed/torque/gust ranges per body.",
-        "l3_parity": "6-tier parity gates (G0 model fingerprint 0 mismatches, G2–G4 <1e-6, G5 5 s closed-loop drift `1.1e-6`, G6 mixed 8-lane meet 8/8 PASS). CLI: `Training/staged_queue.txt` & `eval_cpu.py --rung S`.",
-        "key_files": ["PoOlympic/docs/tasks.md", "PoOlympic/docs/rl_optimization_log.md", "PoOlympic/docs/CONTRACT_V4_STANCE_PROPOSAL.md", "PoOlympic/Training/staged_queue.txt"],
-    },
-    {
         "id": "PoRaceUnreal",
         "name": "PoRaceUnreal",
         "stack": "unreal_mujoco",
@@ -305,127 +224,6 @@ PROJECTS = [
         "l3_parity": "Single numpy-only source (`head_skills.py`) shared between training and Jetson Python 3.8 runtime; ONNX vs PyTorch < `1e-4`; Unreal NNE `R1SkillBrain.cpp` enforces `deploy.json` SHA-256 gate. CLI: `.venv/Scripts/python.exe -u RobotControl/training/train_level0.py --iters 1500 --num-envs 512`.",
         "key_files": ["PoRobotTrain/docs/head_skills.md", "PoRobotTrain/docs/level2_walk.md", "PoRobotTrain/RobotControl/training/train_level0.py", "PoRobotTrain/RobotControl/configs/reward_config.json"],
     },
-    {
-        "id": "PoFootball",
-        "name": "PoFootball",
-        "stack": "unity_mlagents",
-        "stack_label": "Unity 6 + ML-Agents 1.1.0 (MA-POCA + PPO)",
-        "runtime": "Unity InferenceEngine (.onnx)",
-        "algorithm": "MA-POCA (Offense/Defense) + PPO (Quarterback / Callers)",
-        "agents_summary": "22 simultaneous 2D Rigidbody2D players (10 roles) · Offense, Defense, Quarterback & Play-Call brains",
-        "joints_dof": 0,
-        "joints_label": "0 joints (2D Rigidbody2D, 2–4 cont + 1–2 disc)",
-        "obs_act": "134 (84+50) → 2c+1d / 4c+2d",
-        "obs_num": 134,
-        "est_hours": "~25+ h",
-        "est_hours_num": 25,
-        "est_steps": "~35M+ steps",
-        "status": "Shipped (Rev 18, Base33)",
-        "status_cls": "pass",
-        "preferred_media": [
-            "PoFootball/SCREENSHOTS/new_features/gif_01_dropback_separation.gif",
-            "PoFootball/SCREENSHOTS/new_features/02_pursuit_surround.png",
-        ],
-        "l1_summary": "Full 11-on-11 top-down American football where 22 neural agents coordinate plays, run routes, throw passes, block, and pursue ball carriers on a real 100-yard field using multi-agent centralized critics (MA-POCA).",
-        "l2_skills": [
-            "Offense Team (`Offense.onnx`, MA-POCA): route running, blocking, ball carrying",
-            "Defense Team (`Defense.onnx`, MA-POCA): coverage, blitzing, pursuit, tackling",
-            "Quarterback (`Quarterback.onnx`, PPO): dropback, pocket movement, target selection & pass throw",
-            "Play-Calling (`OffenseCall.onnx`, `DefenseCall.onnx`): discrete formation/play selection (12 obs → 9 masked calls)",
-        ],
-        "l2_flow": ["Play-Call Brain (12→9)", "Snap Ball (22 Agents Active)", "QB Dropback + Routes + Coverage", "Pass / Run / Scramble", "Tackle / TD / Incomplete / Stall", "Down & Yardage Update"],
-        "l2_senses": "134 total per player (Revision 18): 84-float pre-normalized `[-1, 1]` vector (role one-hot, pos/vel/facing, fatigue, ball state, down/distance, play-call) + 50-float `RayPerceptionSensor2D` (Offense/Defense tags).",
-        "l2_actions": "Offense/Defense: 2 continuous (drive, steer) + 1 discrete (2-mask). Quarterback: 4 continuous + 2 discrete (10-mask pass target/throw). Play callers: 1 discrete (9-mask).",
-        "l2_rewards": [
-            ("Positive", "Yards gained, completions, first downs, touchdowns, defensive stops, sacks, tackles, role-aligned spacing (`Reward_{Progress,Call,Role,Terminal}.cs`)"),
-            ("Penalties", "Turnovers, penalties/flags, play stall (`STALL_DEFENSE_CHARGE = 0.25` added in Base33 so defense doesn't stall to the clock), per-term Po penalty ledger"),
-        ],
-        "l2_systems": "Uses centralized-critic **MA-POCA** so 11 teammates share credit for team yardage/stops rather than fighting over individual rewards. Base32 reached 85% passes and 8.3 net yds/play; Base33 fixed late-training clock stalling via `StallCharge`.",
-        "l3_physics": "Unity PhysX 2D (`Rigidbody2D`, 100-yard field, `YARD = 0.9144 m`, real NFL top speeds 6.2–9.2 m/s) · `Time.fixedDeltaTime = 0.02` (50 Hz) · 4 parallel headless env processes over gRPC.",
-        "l3_hyperparams": "ML-Agents 1.1.0 (Comms API 1.5.0, Torch 2.5.1+cu121 CPU) · `poca`/`ppo` · Batch 1,024 · Buffer 20,480 · LR 3e-4 (constant) · Beta 5e-3 · Clip ε 0.2 · λ 0.95 · γ 0.99 · 3 epochs · MLP [256, 256], `normalize: false`.",
-        "l3_parity": "Strict C# `Systems_ContractTests` asserts `normalize: false` and observation bounds `[-1, 1]`; `Editor_SimSpeed` trap (8× EditorPref) documented & fixed. CLI: `.venv/Scripts/python.exe Tools/run_unattended.py --run football_base33 --config Training/FootballBase33.yaml`.",
-        "key_files": ["PoFootball/rl_optimization_log.md", "PoFootball/Training/FootballBase33.yaml", "PoFootball/Assets/_Project/Agents/Agent/Agent_FootballPlayer.cs"],
-    },
-    {
-        "id": "PoSoccer",
-        "name": "PoSoccer",
-        "stack": "unity_mlagents",
-        "stack_label": "Unity 6 + ML-Agents 1.2.0 (PPO)",
-        "runtime": "Unity InferenceEngine (.onnx)",
-        "algorithm": "PPO (Bot-Curriculum + Self-Play League)",
-        "agents_summary": "10 unique named player profiles (Alan, Baily, Brendan, Decoy, Kim, Matt, Nick, etc.) · 1v1 & 4v4 + Elo",
-        "joints_dof": 0,
-        "joints_label": "0 joints (3D vehicle/rigidbody, 4 cont actions)",
-        "obs_act": "173 (39+39+27+68) → 4",
-        "obs_num": 173,
-        "est_hours": "~20+ h",
-        "est_hours_num": 20,
-        "est_steps": "~100M+ steps",
-        "status": "Passed Bar (91.0% Win)",
-        "status_cls": "pass",
-        "preferred_media": [
-            "PoSoccer/SCREENSHOTS/20261117/gameplay_1v1_ai.gif",
-            "PoSoccer/SCREENSHOTS/20261117/gameplay_4v4_1p.gif",
-        ],
-        "l1_summary": "Fast-paced 1v1 and 4v4 physics soccer where 10 individually trained AI player profiles dribble, turn, shoot, and defend against both scripted bots and each other, hitting a 91.0% win rate with only 6.0% stalemates across 2,000 evaluation matches.",
-        "l2_skills": [
-            "10 Individual Character Brains (`ALAN`, `BAILY`, `BRENDAN`, `DECOY`, `KIM`, `MATT`, `NICK`, etc.)",
-            "Ball Pursuit, Dribbling Control, Goal Shooting & Defensive Positioning (1v1 & 4v4)",
-            "All bouts (demo + exhibition) update live tournament Elo + 5-emotion procedural voice matrix",
-        ],
-        "l2_flow": ["Kickoff Spawn", "4-Sensor Perception (173 floats)", "PPO Policy (4 Cont Actions)", "Ball Contact / Shot / Save", "Goal or Timeout Stalemate", "Elo Update & Goal Replay"],
-        "l2_senses": "173 floats across 4 sensor streams (`39 + 39 + 27 + 68`): multi-directional raycasts, own velocity/heading, ball relative pos/vel, goal vectors, opponent/teammate state.",
-        "l2_actions": "4 continuous actions (forward/reverse thrust, steering/turn, boost/kick controls).",
-        "l2_rewards": [
-            ("Positive", "Scoring goals, moving ball toward opponent goal, ball possession/touches, winning matches"),
-            ("Penalties", "Conceding goals, stalemate/time cost; newer C9 penalty params (`action_rate_sq`, `energy_penalty`, `torque_sq`, `spin_sq`, `foot_slide`) configured in YAMLs (shipped brains predate them)"),
-        ],
-        "l2_systems": "Rigorous ablation (`p33team → p37bot`) proved 1v1 bot-curriculum PPO beat league-only training, lifting win rate from 37.1% → 91.0% (1,819/2,000 wins, 6.0% stalemates) while cutting mean episode length from 5,212 → 2,900 steps.",
-        "l3_physics": "Unity 3D PhysX · 4 parallel headless Unity envs (`step_ms = 33.7 ms`, `119 sps`) · Goal width curriculum (`goal_width: 6.0`, `bot_strength: 1.0`).",
-        "l3_hyperparams": "ML-Agents `1.2.0.dev0` PPO · Batch 2,048 · Buffer 20,480 · Horizon 1,024 · LR 3e-4 (linear decay) · Beta 8e-3 · Clip ε 0.2 · λ 0.95 · γ 0.99 · 3 epochs · MLP [256, 256], `normalize: true` · 10M steps/stage.",
-        "l3_parity": "Each character trains from scratch under its own profile (`AGENTS.md`: never copy another profile's brain). Shipped `Reward_*.asset` keeps new penalty weights at 0 until retrained. CLI: `mlagents-learn Training/TRAIN_ALAN_p51bot.yaml --run-id=soccer_p51_alan`.",
-        "key_files": ["PoSoccer/docs/training-history.md", "PoSoccer/Training/TRAIN_ALAN_p51bot.yaml", "PoSoccer/AGENTS.md"],
-    },
-    {
-        "id": "PoSumo",
-        "name": "PoSumo",
-        "stack": "unity_mlagents",
-        "stack_label": "Unity 6 + ML-Agents (PPO + Self-Play)",
-        "runtime": "Unity InferenceEngine (.onnx)",
-        "algorithm": "PPO + Self-Play (Window 10, 50% Latest Self)",
-        "agents_summary": "16 unique bipedal sumo fighters (Alan, Baily, Brendan, Decoy, Grandma, Grandpa, Kim, Matt, Nick, etc.)",
-        "joints_dof": 14,
-        "joints_label": "13–14 powered joints (16 body parts)",
-        "obs_act": "53 → 14",
-        "obs_num": 53,
-        "est_hours": "~15+ h",
-        "est_hours_num": 15,
-        "est_steps": "~80M+ steps",
-        "status": "16 / 16 Roster Promoted",
-        "status_cls": "pass",
-        "preferred_media": [
-            "PoSumo/docs/ui_reports/2026-11-10_bracket16/after_bout.jpg",
-            "PoSumo/SCREENSHOTS/20261124_v4-audit/v4-audit.png",
-        ],
-        "l1_summary": "16 individually trained bipedal sumo wrestlers square off in a circular dohyo ring, pushing, countering, and balancing with 14 continuous joint actions inside a full 16-fighter Elo tournament bracket with zero heuristic bots.",
-        "l2_skills": [
-            "16 Distinct RL Sumo Fighters promoted in Unique01 (no BYEs, no heuristic bots)",
-            "Dual-school shaping (`Reward_WalkObjective` + `Reward_SumoObjective`) with distinct fighter styles (e.g., Counter-Puncher)",
-            "Stamina system + 16-slot Tournament Elo + 5-emotion voice matrix (60/400 recorded + procedural synth)",
-        ],
-        "l2_flow": ["Shikiri Crouch Countdown", "Tachi-Ai Clash (53→14 PPO)", "Ring Pushing & Balance", "Stamina Drain / Edge Pressure", "Ring-Out or Ground Touch", "Winner & Tournament Elo"],
-        "l2_senses": "53 floats (`Agent_Biped.cs`): joint states across the 16-part biped rig, torso orientation, opponent relative vector, ring-edge distance, stamina, and extended observations.",
-        "l2_actions": "14 continuous joint actuator targets driving the 16-part articulated Unity `Agent_BipedBody` rig.",
-        "l2_rewards": [
-            ("Positive", "Opponent push-out toward dohyo edge, upright stability, facing opponent, round win / Elo progression from 1200"),
-            ("Penalties", "Self ring-out, falling, stamina exhaustion; 4 Po smoothness penalty weights added (kept at 0 on shipped sheets until retrained)"),
-        ],
-        "l2_systems": "Every fighter has its own `.onnx` brain, `_Character.asset` sheet, and `MANIFEST.md` changelog. Unique01 promoted all 12 former placeholders after fixing the shikiri-crouch thigh-overlap pose, giving a full 16-fighter RL-only bracket.",
-        "l3_physics": "Unity 3D PhysX Articulation/Joints (`PART_DEFS`: 16 parts, 16 joints, 13–14 powered) · `SCN_TRAIN_MATT` headless env (`--num-envs 2`) · HTTP live telemetry on `:8787/metrics`.",
-        "l3_hyperparams": "ML-Agents PPO + Self-Play (`window: 10`, `play_against_latest_model_ratio: 0.5`) · Batch 1,024 · Buffer 10,240 · Horizon 1,000 · LR 1.2e-4 (constant) · Beta 6e-3 · Clip ε 0.2 · λ 0.95 · γ 0.996 · 4 epochs · MLP [512, 512, 512], `normalize: true`.",
-        "l3_parity": "In-place ONNX deployment preserves `.meta` GUIDs (`PoSumo -> Deploy <Name> Brain`); automated harness `PoSumo.MatchTestHarness.Run(10)` verifies unattended 10-match brackets. CLI: `Training/Run-Unique01.ps1`.",
-        "key_files": ["PoSumo/docs/onnx_summary.md", "PoSumo/Training/configs/AlanUnique01.yaml", "PoSumo/Training/Run-Unique01.ps1"],
-    },
 ]
 
 
@@ -499,8 +297,8 @@ def make_complexity_chart_svg() -> str:
     bar_h, gap, top, left, right = 22, 12, 16, 130, 125
     chart_w = 680
     usable_w = chart_w - left - right
-    # Body comparison: only repos with a jointed 3D body (PoFootball / PoSoccer are 2D players)
-    body_projects = [p for p in PROJECTS if p["id"] not in ("PoFootball", "PoSoccer")]
+    # Body comparison: every project here has a jointed 3D body
+    body_projects = list(PROJECTS)
     h = top * 2 + len(body_projects) * (bar_h + gap)
     max_obs = max(p["obs_num"] for p in body_projects)
     svg = [f'<svg viewBox="0 0 {chart_w} {h}" class="chart-svg">']
@@ -597,7 +395,7 @@ def build_html() -> str:
         sps = b.get("env_steps_per_s") or 0
         envs = b.get("num_envs") or "-"
         step_ms = f"{b['step_time_ms']:.1f} ms" if b.get("step_time_ms") else "-"
-        net_str = "×".join(str(x) for x in b["net"]) if b.get("net") else ("256×256" if p["id"] == "PoFootball" else "512×512×512" if p["id"] == "PoSumo" else "-")
+        net_str = "×".join(str(x) for x in b["net"]) if b.get("net") else "-"
         media = pick_media(p["id"], p["preferred_media"])
         thumb_rel = media[0][0] if media else ""
 

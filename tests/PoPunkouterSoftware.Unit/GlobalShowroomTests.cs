@@ -10,15 +10,7 @@ namespace PoPunkouterSoftware.Unit;
 /// </summary>
 public sealed partial class GlobalShowroomTests
 {
-    private static string SnapshotDir()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
-            dir = dir.Parent;
-
-        return Path.Combine(dir?.FullName ?? throw new InvalidOperationException("Repo root not found"),
-            "src", "PoPunkouterSoftware.Api", "App_Data", "global");
-    }
+    private static string SnapshotDir() => RepoPaths.GlobalSnapshot;
 
     // Same pattern as GlobalShowroomEndpoints.PictureName in the Api.
     [GeneratedRegex("^[0-9a-f]{16}-[ht]\\.webp$")]

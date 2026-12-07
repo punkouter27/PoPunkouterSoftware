@@ -239,9 +239,9 @@ public class GlobalUiTests : IAsyncLifetime
 
         await page.GotoAsync($"{BaseUrl}/global/training?model=unitree_r1_a5", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Step 4 · Training status", new() { Timeout = 40_000 });
-        var pick = page.GetByRole(AriaRole.Link, new() { NameRegex = new("^View in 3D: ") });
+        var pick = page.GetByRole(AriaRole.Link, new() { NameRegex = new("^(View in|Watch) 3D: ") });
         await Assertions.Expect(pick).ToHaveCountAsync(1, new() { Timeout = 40_000 });
-        await Assertions.Expect(pick).ToHaveAttributeAsync("aria-label", "View in 3D: r1_walk_a");
+        await Assertions.Expect(pick).ToHaveAttributeAsync("aria-label", new System.Text.RegularExpressions.Regex("^(View in|Watch) 3D: r1_walk_a$"));
         // Step 4 lists every behaviour that started (owner, 2026-12-03): Stand's newest run is still training, so its row
         // shows the progress and no 3D link (its only finished brain is for an older UNITE major and does not play).
         // The page draws the table on a wide screen and a card list on a phone; only one is shown.
@@ -281,7 +281,7 @@ public class GlobalUiTests : IAsyncLifetime
         items = page.Locator("li.results-item");
         await Assertions.Expect(items).ToHaveCountAsync(1);
         version = items.Filter(new() { HasText = "Walk" });
-        await Assertions.Expect(page.Locator(".results-foot")).ToContainTextAsync("the other repos are copy only");
+        await Assertions.Expect(page.Locator(".results-checks")).ToContainTextAsync("the other repos are copy only");
 
         var export = version.GetByRole(AriaRole.Button, new() { Name = "Export r1_walk_v1 to the chosen repo" });
         await Assertions.Expect(export).ToBeDisabledAsync();

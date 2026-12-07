@@ -101,7 +101,7 @@ public class GlobalReportsTests(TestWebApp app) : IClassFixture<TestWebApp>
     {
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });
 
-        var response = await client.GetAsync("/api/global/run-reports/poboxunreal-stand-r1-gpu10b-dev");
+        var response = await client.GetAsync("/api/global/run-reports/unite-r1-leg-swing-v1");
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
@@ -137,7 +137,7 @@ public class GlobalReportsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Step.RunAsync("OnlyRunReportsListedInTheIndexAreServed", () => OnlyRunReportsListedInTheIndexAreServed("not-in-the-index"));
         await Step.RunAsync("OnlyRunReportsListedInTheIndexAreServed", () => OnlyRunReportsListedInTheIndexAreServed("..%2Findex"));
         await Step.RunAsync("OnlyRunReportsListedInTheIndexAreServed", () => OnlyRunReportsListedInTheIndexAreServed("index.json"));
-        await Step.RunAsync("OnlyRunReportsListedInTheIndexAreServed", () => OnlyRunReportsListedInTheIndexAreServed("POBOXUNREAL-STAND-R1-GPU10B-DEV"));
+        await Step.RunAsync("OnlyRunReportsListedInTheIndexAreServed", () => OnlyRunReportsListedInTheIndexAreServed("UNITE-R1-LEG-SWING-V1"));
     }
 
     [Fact]

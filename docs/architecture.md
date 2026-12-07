@@ -51,7 +51,7 @@ misleads the next agent.
 
 | Project | Role |
 |---|---|
-| [src/PoPunkouterSoftware.Api/](../src/PoPunkouterSoftware.Api/) | ASP.NET Core host + BFF, and the Blazor WASM host. Slices are `Features/<Area>/<Area>Endpoints.cs` (**Config, Diag, Portfolio, SignIns**), each exposing `Map<Area>Endpoints(this WebApplication)` called from [Program.cs](../src/PoPunkouterSoftware.Api/Program.cs). Host-level plumbing belonging to no slice lives in `Host/`. **The namespace is flat** — every file is `PoPunkouterSoftware.Api` regardless of folder. `Host/PoPlatform.cs` is this repo's own copy of the Po conventions (log property, cookie name, `/health/live`, `BuildVersion`, commit); the refresh pipeline (`ReportRefreshRunner`, `RefreshHub`) lives in `Features/Diag`, `PortfolioIdentity` in `Features/Portfolio` (moved out of `Host/` 2026-11-28). |
+| [src/PoPunkouterSoftware.Api/](../src/PoPunkouterSoftware.Api/) | ASP.NET Core host + BFF, and the Blazor WASM host. Slices are `Features/<Area>/<Area>Endpoints.cs` (**Auth, Config, Diag, Global, Portfolio, SignIns, Visits**), each exposing `Map<Area>Endpoints(this WebApplication)` called from [Program.cs](../src/PoPunkouterSoftware.Api/Program.cs). Host-level plumbing belonging to no slice lives in `Host/`. **The namespace is flat** — every file is `PoPunkouterSoftware.Api` regardless of folder. `Host/PoPlatform.cs` is this repo's own copy of the Po conventions (log property, cookie name, `/health/live`, `BuildVersion`, commit); the refresh pipeline (`ReportRefreshRunner`, `RefreshHub`) lives in `Features/Diag`, `PortfolioIdentity` in `Features/Portfolio` (moved out of `Host/` 2026-11-28). |
 | [src/PoPunkouterSoftware.Client/](../src/PoPunkouterSoftware.Client/) | Blazor WASM (Radzen, mobile-first). `wwwroot` lives **only** here. Organized by vertical feature slice (`Features/Azure`, `Features/Diag`, `Features/Global`, `Features/Portfolio`, `Features/Shared`, `Features/SignIns`, plus `Layout/` and `Services/`) with a flat `PoPunkouterSoftware.Client` namespace. `wwwroot/js` holds the host-page and UNITE live player scripts — see [Scripts](#scripts-wwwrootjs) below. |
 | [src/PoPunkouterSoftware.Shared/](../src/PoPunkouterSoftware.Shared/) | DTOs, `DomainVocabulary.cs`, and the 3 shared `FluentValidation` request validators — no server- or browser-only deps (`IsTrimmable`, `IsAotCompatible`). |
 | [src/PoPunkouterSoftware.Infrastructure/](../src/PoPunkouterSoftware.Infrastructure/) | Azure adapters (Table Storage, ARM, pinger, incident, AI triage, telemetry) plus cross-slice helpers (`ReportFileCache`, `AttentionItemsBuilder`, `SecretMasking`). **Slices must not reference each other** — shared logic goes here. |
@@ -362,8 +362,8 @@ src/PoPunkouterSoftware.Api/App_Data/global/     committed, under the CONTENT ro
 PortfolioApiClient   one fetch per /api/global path per session (10 min), shared by every page;
                      InvalidateGlobal() after a refresh, a ship-board save or push
         ▼
-Client/Features/Global/*.razor   (/global, /fleet, /briefing, /vault, /showroom, /readiness,
-                                  /lessons, /disk, /rl, /reports, /unite, /brains, /incubator, /queue, /pc)
+Client/Features/Global/*.razor   (/global, /fleet, /showroom, /readiness, /rl, /benchmarks, /unite,
+                                  /brains, /contract, steps /discover … /export)
 ```
 
 The pages share one set of pieces instead of per-page copies: `GlobalFormat` (stamps, the
@@ -436,12 +436,9 @@ counts), and readiness suggests a stage from the crawl unless `config/readiness.
   (`unite-audio.js`, `unite-audio-worklet.js`, strictly off by default), Foxglove MCAP v0 DVR & R43 sim-to-real
   diffing (`unite-mcap.js`), 60 FPS WebM & keyframe capture (`unite-capture.js`), parallel 10-corner browser
   evaluation (`unite-eval-pool.js`), and offline zero-cost triage (`unite-local-triage.js`). Matching Python modules
-  under `docs/unite/tools/` add PCG arenas & `<flexcomp>` softbody/cloth (`unite_pcg.py`), Warp adaptive curriculum
-  (`unite_curriculum.py`), Unitree R1 hardware actuator/thermal biomechanics (`unite_r1_hardware.py`), UE5 Lumen
-  Lite/MegaLights/MetaSounds/PCG export presets (`unite_ue_export.py`, bundled by `BrainRepoExporter`), ONNX
-  latency/quantization profiling (`unite_onnx_bench.py`), R47-safe GLB optimization (`unite_asset_opt.py`, wired
-  into `ModelImporter`), MCAP binary diffing (`unite_mcap.py`), and on-demand local portfolio screenshot refresh
-  (`scripts/global/refresh_screenshots.py`).
+  under `docs/unite/tools/` add PCG arenas & `<flexcomp>` softbody/cloth (`unite_pcg.py`), UE5 Lumen
+  Lite/MegaLights/MetaSounds/PCG export presets (`unite_ue_export.py`, bundled by `BrainRepoExporter`), R47-safe GLB
+  optimization (`unite_asset_opt.py`, wired into `ModelImporter`), and MCAP binary diffing (`unite_mcap.py`).
 
 ### R1 behaviour workshop (`/global/behaviours`, 2026-11-30)
 

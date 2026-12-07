@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
+using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Api;
@@ -26,7 +27,7 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
     private readonly ConcurrentDictionary<string, Job> _jobs = new();
     private readonly SemaphoreSlim _one = new(1, 1);
 
-    private string? ToolsDir => local.RepoRoot is { } root ? Path.Combine(root, "docs", "unite", "tools") : null;
+    private string? ToolsDir => local.RepoRoot is { } root ? UnitePaths.ToolsDir(root) : null;
 
     /// <summary>Null when imports can run here, else why not (plain words for the page).</summary>
     public string? Unavailable =>
@@ -51,11 +52,11 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
     {
         if (!BehaviourIds.IsValid(id))
             return "Use a short lowercase id like my_robot: letters, digits, _ or -, starting with a letter.";
-        if (id == UniteBehaviourCatalogR1)
+        if (id == UniteCreatures.R1)
             return "The Unitree R1 keeps its measured physics; it is never imported from a mesh.";
         if (local.RepoRoot is { } root)
         {
-            var cdir = Path.Combine(root, "docs", "unite", "creatures", id!);
+            var cdir = UnitePaths.CreatureDir(root, id!);
             if (Directory.Exists(cdir))
             {
                 var isImported = File.Exists(Path.Combine(cdir, "import", "import.json"));
@@ -67,8 +68,6 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
         }
         return null;
     }
-
-    private const string UniteBehaviourCatalogR1 = "unitree_r1_a5";
 
     /// <summary>Checks whether Blender is available on this PC (required for .fbx conversion).</summary>
     public static bool HasBlender()
@@ -162,7 +161,7 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
                 job.Finish(s, ok: true);
 
             // 1b. Best-effort GLB optimization (unite_asset_opt.py: atomic builtin compaction, --no-cli so R47 build_skin.py stays compatible).
-            var skinGlb = Path.Combine(local.RepoRoot!, "docs", "unite", "creatures", job.ModelId, "skin.glb");
+            var skinGlb = Path.Combine(UnitePaths.CreatureDir(local.RepoRoot!, job.ModelId), "skin.glb");
             var assetOpt = Path.Combine(ToolsDir!, "unite_asset_opt.py");
             if (File.Exists(skinGlb) && File.Exists(assetOpt))
             {

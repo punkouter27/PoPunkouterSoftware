@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-    Post-deploy smoke hook for the shared deploy.yml: runs after its health gate has proved this
-    commit is live and /health answers. A failure here rolls the deploy back.
+    Manual post-deploy check, run by hand after deploy.yml has proved this commit is live
+    (deploy.yml does not call it, and it rolls nothing back).
 
 .DESCRIPTION
-    Checks the one route the shared gate does not: /api/diag/summary, the /azure page's only
+    Checks the one route deploy.yml's health gate does not: /api/diag/summary, the /azure page's only
     first-paint fetch. 200 once a scan has stored a report; 404 before the first scan is fine.
 
 .EXAMPLE

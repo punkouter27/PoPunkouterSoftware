@@ -18,7 +18,7 @@ public static class BrainExportTargets
         string? RuntimeLang = null, string? OutDir = null, string? AcceptScript = null, IReadOnlyList<string>? AcceptCreatures = null);
 
     /// <summary>The R1 creature id: the only creature the in-engine self-tests of PoBoxUnreal and PoRobotTrain play.</summary>
-    private const string R1 = "unitree_r1_a5";
+    private const string R1 = UniteCreatures.R1;
 
     /// <summary>The one folder, in every consumer repo, that holds exported UNITE brain packages (owner, 2026-12-06).</summary>
     public const string UniteBrains = "unite/brains";
@@ -30,6 +30,7 @@ public static class BrainExportTargets
         new("PoBoxUnreal", UniteBrains, Index: "agents/registry.json", RuntimeLang: "cpp", OutDir: "Source/PoBoxUnreal/Unite", AcceptScript: "Scripts/accept_brain.ps1", AcceptCreatures: [R1]),
         new("PoHillKingUnreal", UniteBrains, NoIndex: "PoHillKingUnreal has no brain index (it loads unite/brains/ by path)", RuntimeLang: "cpp", OutDir: "Source/PoHillKingUnreal/Unite"),
         new("PoBasketballUnreal", UniteBrains, NoIndex: "PoBasketballUnreal has no brain index (it loads unite/brains/ by path)", RuntimeLang: "py", OutDir: "sim/unite"),
+        new("PoOlympicUnreal", UniteBrains, Index: "agents/registry.json", RuntimeLang: "cpp", OutDir: "unite"),
         new("PoRaceUnreal", UniteBrains, NoIndex: "PoRaceUnreal has no brain index (it loads unite/brains/ by path)", RuntimeLang: "cpp", OutDir: "Source/PoRaceUnreal/Unite"),
         new("PoSlapUnreal", UniteBrains, NoIndex: "PoSlapUnreal has no brain index (it loads unite/brains/ by path)", RuntimeLang: "cpp", OutDir: "Source/PoSlapUnreal/Unite"),
 

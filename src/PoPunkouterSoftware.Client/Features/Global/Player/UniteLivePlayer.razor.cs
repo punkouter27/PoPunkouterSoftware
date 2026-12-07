@@ -243,7 +243,7 @@ public partial class UniteLivePlayer
             if (ct.IsCancellationRequested || _disposed) return;
             if (detail?.Candidates.FirstOrDefault(c => c.PolicySha256 == PolicySha256) is not { } c)
             {
-                _error = $"The brain {PolicySha256[..Math.Min(12, PolicySha256.Length)]} of this behaviour could not be found.";
+                _error = $"The brain {TextFormat.ShortSha(PolicySha256)} of this behaviour could not be found.";
                 return;
             }
 
@@ -251,7 +251,7 @@ public partial class UniteLivePlayer
             _canTuneReward = detail.CanGenerateSkill && BehaviourSkills.NeedsCode(detail.Behaviour.Skill);
             _candidateCorners = new Dictionary<string, bool>(c.Corners, StringComparer.Ordinal);
             _browserEvalCorners.Clear();
-            var shortSha = c.PolicySha256[..Math.Min(12, c.PolicySha256.Length)];
+            var shortSha = TextFormat.ShortSha(c.PolicySha256);
             var files = $"/api/global/behaviours/{Uri.EscapeDataString(BehaviourId)}/candidates/{Uri.EscapeDataString(c.PolicySha256)}";
             _brain = new GlobalUniteGalleryBrainDto
             {
@@ -451,33 +451,6 @@ public partial class UniteLivePlayer
         _missionActive = false;
         if (_module is not null && _player is { } id)
             await SafeJsInterop.TryInvokeVoidAsync(_module, "setArena", id, _arena);
-    }
-
-    private async Task ToggleBiomechanicsBundleAsync()
-    {
-        var next = !(_showBio && _strainOverlay);
-        _showBio = next;
-        _strainOverlay = next;
-        if (_module is not null && _player is { } id)
-        {
-            await SafeJsInterop.TryInvokeVoidAsync(_module, "setBiomechanics", id, _showBio);
-            await SafeJsInterop.TryInvokeVoidAsync(_module, "setStrainOverlay", id, _strainOverlay);
-        }
-    }
-
-    private async Task ToggleR1PreFlightAsync()
-    {
-        var next = !(_sling && _r1Hardware && _autonomyGuard);
-        _sling = next;
-        _r1Hardware = next;
-        _autonomyGuard = next;
-        if (_module is not null && _player is { } id)
-        {
-            await SafeJsInterop.TryInvokeVoidAsync(_module, "setSling", id, _sling);
-            await SafeJsInterop.TryInvokeVoidAsync(_module, "setHardwareFidelity", id, _r1Hardware);
-            await SafeJsInterop.TryInvokeVoidAsync(_module, "setAutonomyGuard", id, _autonomyGuard);
-        }
-        SetStatus(next ? "R1 Pre-Flight active (Safety Sling + BEMF/backlash + Autonomy Safety Guard)." : "R1 Pre-Flight disabled.", "info");
     }
 
     private async Task ToggleBiomechanics()

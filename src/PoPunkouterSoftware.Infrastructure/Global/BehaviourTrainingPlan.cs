@@ -131,7 +131,7 @@ public static class BehaviourTrainingPlan
             ? ckpt
             : CloudCheckpoint(bucketRoot, brain.Candidate.RunId)).Replace("/checkpoint.pt", "/latest.pt", StringComparison.Ordinal);
 
-    private static string CreatureOf(UniteBehaviourRecord b) => b.Creature.Length > 0 ? b.Creature : UniteBehaviourCatalog.R1;
+    private static string CreatureOf(UniteBehaviourRecord b) => UniteCreatures.OrDefault(b.Creature);
 
     /// <summary>Where a version's final checkpoint (<c>latest.pt</c>) is: in the bucket for a cloud run, the run folder on the laptop.</summary>
     public static string VersionCheckpoint(BehaviourVersionDto v, string bucketRoot) => v.Target == TrainingTargets.Cloud

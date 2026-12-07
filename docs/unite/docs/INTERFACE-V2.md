@@ -1,7 +1,8 @@
 # UNITE `interface_v2` Specification — Hierarchical Command Socket & Continuous Morphology
 
-> **Status:** Draft v2 specification (additive; **does not alter** `interface_v1` hash `94377ebae772ff6c`).
-> Existing `v1` contracts, goldens, and brains remain untouched until a deliberate fleet-wide `roles_version` bump.
+> **Status: superseded, not adopted.** UNITE v3 (2026-12-02) took a different route: per-archetype role sockets
+> (`humanoid` 131/28, `quadruped` and `worm` 67/12, …) declared in each contract, see [RULES.md](../RULES.md).
+> Kept as background for the two-layer split ([EYES.md](EYES.md) §1) and the morphology descriptors; do not build on it.
 
 ---
 

@@ -8,8 +8,8 @@
 """The universal agent observation: one 131-float vector for every creature.
 
     python role_obs.py --selftest
-    python role_obs.py --golden            # write creatures/<id>/golden_role_obs.npz for all six
-    python role_obs.py --golden go2        # just one
+    python role_obs.py --golden            # write creatures/<id>/golden_role_obs.npz for every creature
+    python role_obs.py --golden worm3      # just one
     python role_obs.py --verify            # recompute from the stored inputs, compare to the stored obs
 
 This is the *reference* implementation. Each runtime reimplements it -- the C++ twin, the web twin, a

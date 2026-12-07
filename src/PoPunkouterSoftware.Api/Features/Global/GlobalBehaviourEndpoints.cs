@@ -263,7 +263,7 @@ internal static class GlobalBehaviourEndpoints
                     LaptopGpu = laptop.UsesGpu(record.Skill, dynamicSkills),
                     CloudMode = cloud.Mode,
                     CloudProblem = local.RepoRoot is { } repoRoot
-                        ? UncommittedCreatureProblem(repoRoot, record.Creature.Length > 0 ? record.Creature : UniteBehaviourCatalog.R1)
+                        ? UncommittedCreatureProblem(repoRoot, UniteCreatures.OrDefault(record.Creature))
                         : null,
                     StartProblem = BehaviourTrainingPlan.StartProblem(record, sessions, new BehaviourTrainRequest(), BodyType(record.Creature, data, env), dynamicSkills),
                     ContinueRunId = resume?.RunId,
@@ -297,7 +297,7 @@ internal static class GlobalBehaviourEndpoints
                 // Cloud VMs clone the git repo: refuse to launch a Spot VM if a newly imported creature has uncommitted files locally.
                 if (request.Target == TrainingTargets.Cloud && !request.Dry && local.RepoRoot is { } repoRoot)
                 {
-                    var creatureId = record.Creature.Length > 0 ? record.Creature : UniteBehaviourCatalog.R1;
+                    var creatureId = UniteCreatures.OrDefault(record.Creature);
                     if (UncommittedCreatureProblem(repoRoot, creatureId) is { } dirty)
                         return Results.Problem(dirty, statusCode: StatusCodes.Status409Conflict);
                 }
@@ -482,7 +482,7 @@ internal static class GlobalBehaviourEndpoints
                     Ok = true,
                     Mode = "complete",
                     RunId = candidate!.RunId,
-                    Output = $"{record.Title} v{next} is Complete: {version.BrainName} ({candidate.PolicySha256[..12]}) is in the shared brain store." +
+                    Output = $"{record.Title} v{next} is Complete: {version.BrainName} ({TextFormat.ShortSha(candidate.PolicySha256)}) is in the shared brain store." +
                              (saved == UniteBehaviourWrite.Ok ? "" : "\nWARNING: the version is recorded but the behaviour's status could not be updated; reload.") +
                              "\n\n" + published.Output,
                 });
@@ -826,7 +826,7 @@ internal static class GlobalBehaviourEndpoints
             return candidates;
 
         var root = GlobalUniteGalleryEndpoints.CreaturesRoot(env.ContentRootPath);
-        var creature = record.Creature.Length > 0 ? record.Creature : UniteBehaviourCatalog.R1;
+        var creature = UniteCreatures.OrDefault(record.Creature);
         var contractPath = root is null || !BehaviourIds.IsValid(creature) ? null : Path.Combine(root, creature, "contract.json");
         var envelopePath = root is null ? null : Path.Combine(Path.GetDirectoryName(root.TrimEnd('/', '\\'))!, "training-envelope.json");
         var envelopeVersion = CandidateEvaluator.ReadEnvelopeVersion(
@@ -877,13 +877,13 @@ internal static class GlobalBehaviourEndpoints
         GlobalDataStore data, IWebHostEnvironment env, string? bodyType, CancellationToken ct)
     {
         var brains = ownCandidates.Select(c => new BehaviourTrainingPlan.SeedBrain(record, c, ownSessions.FirstOrDefault(s => s.RunId == c.RunId), bodyType)).ToList();
-        var creature = record.Creature.Length > 0 ? record.Creature : UniteBehaviourCatalog.R1;
+        var creature = UniteCreatures.OrDefault(record.Creature);
         var allowArchetype = !string.IsNullOrEmpty(bodyType) && !string.Equals(bodyType, "free", StringComparison.OrdinalIgnoreCase);
         foreach (var other in await store.ListAsync(ct) ?? [])
         {
             if (other.Id == record.Id || other.Retired)
                 continue;
-            var otherCreature = other.Creature.Length > 0 ? other.Creature : UniteBehaviourCatalog.R1;
+            var otherCreature = UniteCreatures.OrDefault(other.Creature);
             var otherType = otherCreature == creature ? bodyType : BodyType(otherCreature, data, env);
             if (otherCreature != creature && (!allowArchetype || !string.Equals(otherType, bodyType, StringComparison.OrdinalIgnoreCase)))
                 continue;
@@ -967,7 +967,7 @@ internal static class GlobalBehaviourEndpoints
         if (!BehaviourIds.IsValid(creature))
             return null;
         var relPath = $"docs/unite/creatures/{creature}";
-        if (!Directory.Exists(Path.Combine(repoRoot, "docs", "unite", "creatures", creature)))
+        if (!Directory.Exists(UnitePaths.CreatureDir(repoRoot, creature)))
             return null;
         try
         {

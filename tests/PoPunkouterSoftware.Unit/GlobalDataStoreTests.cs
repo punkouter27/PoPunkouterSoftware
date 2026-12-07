@@ -18,14 +18,7 @@ public sealed class GlobalDataStoreTests
         Directory.GetDirectories(Path.Combine(RepoRoot(), "docs", "unite", "creatures"))
             .Count(d => File.Exists(Path.Combine(d, "contract.json")));
 
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
-            dir = dir.Parent;
-
-        return dir?.FullName ?? throw new InvalidOperationException("Repo root not found above " + AppContext.BaseDirectory);
-    }
+    private static string RepoRoot() => RepoPaths.Root;
 
     private static string SnapshotDir() =>
         Path.Combine(RepoRoot(), "src", "PoPunkouterSoftware.Api", "App_Data", "global");
@@ -106,17 +99,6 @@ public sealed class GlobalDataStoreTests
         summary.DiskBytes.Should().BePositive();
     }
 
-    private static void Vault_GroupsBrainsBySocket()
-    {
-        var vault = Store().LoadVault();
-
-        vault.BrainCount.Should().BeGreaterThan(0);
-        vault.Sockets.Should().NotBeEmpty();
-        vault.Sockets.Sum(s => s.Count).Should().Be(vault.BrainCount);
-        vault.Brains.Should().OnlyContain(b => b.Socket.Length > 0);
-        vault.Models.Should().NotBeEmpty();
-    }
-
     private static void Readiness_SuggestsAStageForEveryGitRepo()
     {
         var readiness = Store().LoadReadiness();
@@ -136,23 +118,16 @@ public sealed class GlobalDataStoreTests
         rl.ShippedBrains.Should().BePositive();
     }
 
-    private static void Rl_LeadsWithWhatToTrainNext_AndEachRepoBrainsAsTheVaultCountsThem()
+    private static void Rl_LeadsWithWhatToTrainNext_AndEachRepoLatestBrain()
     {
-        var store = Store();
-        var rl = store.LoadRl();
-        var vault = store.LoadVault();
+        var rl = Store().LoadRl();
 
         rl.TrainNext.Should().NotBeEmpty().And.BeInDescendingOrder(b => b.Urgency);
-        foreach (var repo in rl.Repos.Where(r => r.InFleet))
+        foreach (var repo in rl.Repos.Where(r => r.InFleet && r.VaultBrains > 0))
         {
-            var policies = vault.Brains.Where(b => b.Repo == repo.Name && b.Shipped && b.Role == "policy").ToList();
-            repo.VaultBrains.Should().Be(policies.Count, $"{repo.Name} links to the vault, so the counts must agree");
-            if (policies.Count > 0)
-            {
-                policies.Should().Contain(b => b.Name == repo.LatestBrain);
-                repo.LatestBrainModified.Should().Be(policies.Max(b => b.Modified));
-                repo.LatestBrainUnite.Should().BeOneOf(GlobalUniteStatus.Portable, GlobalUniteStatus.Dev, GlobalUniteStatus.None);
-            }
+            repo.LatestBrain.Should().NotBeNullOrEmpty($"{repo.Name} has shipped policies, so it has a newest one");
+            repo.LatestBrainModified.Should().NotBeNull();
+            repo.LatestBrainUnite.Should().BeOneOf(GlobalUniteStatus.Portable, GlobalUniteStatus.Dev, GlobalUniteStatus.None);
         }
     }
 
@@ -160,8 +135,8 @@ public sealed class GlobalDataStoreTests
     {
         var unite = Store().LoadUnite();
 
-        // UNITE v3 (2026-12-02) removed v1/v2 brains so the store may legitimately be empty until v3 brains publish.
-        unite.Brains.Should().NotBeNull();
+        // the committed catalogue lists the published UNITE v3 brains
+        unite.Brains.Should().NotBeEmpty();
         unite.Brains.Should().OnlyContain(b => b.Name.Length > 0 && b.File != null && b.File.EndsWith(".onnx"));
     }
 
@@ -295,7 +270,6 @@ public sealed class GlobalDataStoreTests
         var store = new GlobalDataStore(Path.Combine(Path.GetTempPath(), "po-global-missing", Guid.NewGuid().ToString("N")));
 
         store.LoadFleetView().Repos.Should().BeEmpty();
-        store.LoadVault().Brains.Should().BeEmpty();
         store.LoadReadiness().Apps.Should().BeEmpty();
         store.LoadRl().Repos.Should().BeEmpty();
         store.LoadSummary().RepoCount.Should().Be(0);
@@ -313,47 +287,6 @@ public sealed class GlobalDataStoreTests
 
             store.LoadFleetView().Repos.Should().BeEmpty();
             store.LoadSummary().RepoCount.Should().Be(0);
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-    }
-
-    private static void Vault_StarsBrainsListedInTheGoldFile()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "po-global-gold", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(dir, "config"));
-        try
-        {
-            File.WriteAllText(Path.Combine(dir, "fleet.json"), """
-                {
-                  "generated": "2026-01-01T00:00:00Z",
-                  "repos": {
-                    "PoDemo": {
-                      "name": "PoDemo",
-                      "kind": "unity",
-                      "is_rl": true,
-                      "git": { "is_git": true },
-                      "onnx": [
-                        { "rel": "PoDemo/a.onnx", "name": "a.onnx", "kb": 10.0, "shipped": true, "obs": 131, "act": 28 },
-                        { "rel": "PoDemo/b.onnx", "name": "b.onnx", "kb": 10.0, "shipped": true, "obs": 131, "act": 28 }
-                      ]
-                    }
-                  }
-                }
-                """);
-            File.WriteAllText(Path.Combine(dir, "config", "vault_gold.json"),
-                """{"gold":{"PoDemo/a.onnx":true}}""");
-
-            var vault = new GlobalDataStore(dir).LoadVault();
-
-            vault.BrainCount.Should().Be(2);
-            vault.GoldCount.Should().Be(1);
-            vault.Brains.Single(b => b.Name == "a.onnx").Gold.Should().BeTrue();
-            vault.Brains.Single(b => b.Name == "b.onnx").Gold.Should().BeFalse();
-            vault.Sockets.Should().ContainSingle().Which.Socket.Should().Be("131 → 28");
-            vault.Brains.Should().OnlyContain(b => b.Unite == GlobalUniteStatus.Dev, "131 → 28 is the UNITE interface");
         }
         finally
         {
@@ -414,10 +347,9 @@ public sealed class GlobalDataStoreTests
     [Fact]
     public void GlobalDataStoreTests_Group02()
     {
-        Step.Run("Vault_GroupsBrainsBySocket", () => Vault_GroupsBrainsBySocket());
         Step.Run("Readiness_SuggestsAStageForEveryGitRepo", () => Readiness_SuggestsAStageForEveryGitRepo());
         Step.Run("Rl_ReadsFactsAndHistory", () => Rl_ReadsFactsAndHistory());
-        Step.Run("Rl_LeadsWithWhatToTrainNext_AndEachRepoBrainsAsTheVaultCountsThem", () => Rl_LeadsWithWhatToTrainNext_AndEachRepoBrainsAsTheVaultCountsThem());
+        Step.Run("Rl_LeadsWithWhatToTrainNext_AndEachRepoLatestBrain", () => Rl_LeadsWithWhatToTrainNext_AndEachRepoLatestBrain());
         Step.Run("Unite_CarriesTheBrainStoreIndex", () => Unite_CarriesTheBrainStoreIndex());
     }
 
@@ -450,7 +382,6 @@ public sealed class GlobalDataStoreTests
     {
         Step.Run("MissingSnapshot_DegradesToEmptyInsteadOfThrowing", () => MissingSnapshot_DegradesToEmptyInsteadOfThrowing());
         Step.Run("CorruptSnapshot_DegradesToEmptyInsteadOfThrowing", () => CorruptSnapshot_DegradesToEmptyInsteadOfThrowing());
-        Step.Run("Vault_StarsBrainsListedInTheGoldFile", () => Vault_StarsBrainsListedInTheGoldFile());
         Step.Run("Readiness_PrefersASetStageOverTheSuggestion", () => Readiness_PrefersASetStageOverTheSuggestion());
     }
 

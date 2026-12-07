@@ -2,8 +2,8 @@
 
     python docs/unite/tools/test_task_plugins.py
 
-The catalog checks need only the standard library and numpy; the plug-in run checks need mujoco (tools/.venv) and
-are skipped without it.
+The catalog checks need only the standard library and numpy; the plug-in run checks need mujoco
+(the robottrain env, or `uv run --project docs/unite/tools`) and are skipped without it.
 """
 
 from __future__ import annotations
@@ -116,7 +116,7 @@ class PluginLoadTests(unittest.TestCase):
                 E._DYNAMIC_SPECS.pop("dyn_hop_test", None)
 
 
-@unittest.skipUnless(HAS_MUJOCO, "mujoco not installed (use docs/unite/tools/.venv)")
+@unittest.skipUnless(HAS_MUJOCO, "mujoco not installed (use the robottrain env or uv run --project docs/unite/tools)")
 class PluginRunTests(unittest.TestCase):
     def test_each_plugin_returns_finite_terms_on_its_models(self):
         import numpy as np

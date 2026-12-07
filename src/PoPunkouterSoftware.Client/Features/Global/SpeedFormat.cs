@@ -2,11 +2,9 @@ using System.Globalization;
 
 namespace PoPunkouterSoftware.Client;
 
-/// <summary>How training speed reads on /global/speed and in the Step 3 panel's speed hint (invariant culture).</summary>
+/// <summary>How training speed reads on /global/benchmarks and in the Step 3 panel's speed hint (invariant culture).</summary>
 public static class SpeedFormat
 {
-    public static string BackendLabel(string backend) => backend == "warp" ? "GPU (MuJoCo Warp)" : "CPU";
-
     public static string Rate(double perS) =>
         perS >= 1000 ? Inv($"{perS / 1000:0.#}k/s") : Inv($"{perS:0}/s");
 

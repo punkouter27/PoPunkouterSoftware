@@ -72,7 +72,7 @@
             <ul class="global-list results-list" aria-label="Finished brains">
                 @foreach (var r in Visible)
                 {
-                    var key = Key(r);
+                    var key = GlobalBrainStore.ResultKey(r);
                     var c = r.Result;
                     <li class="global-item results-item" data-tone="@(r.Version is not null ? "good" : c.MeetsContract ? "info" : "warn")">
                         <div class="results-row">
@@ -110,7 +110,7 @@
                             <span class="global-note">@r.Creature · finished @GlobalFormat.Ago(r.FinishedAt)</span>
                         </div>
                         <div class="meta">
-                            @(r.BrainName ?? c.PolicySha256[..Math.Min(12, c.PolicySha256.Length)]) · @TrainingTargets.Label(c.Target) ·
+                            @(r.BrainName ?? TextFormat.ShortSha(c.PolicySha256)) · @TrainingTargets.Label(c.Target) ·
                             <span class="global-mono">@c.RunId</span>
                         </div>
 
@@ -138,7 +138,7 @@
                             <div class="corner-grid" role="list" aria-label="@($"10 environments: {c.Corners.Count(x => x.Value)} of {c.Corners.Count} held up")">
                                 @foreach (var (corner, held) in c.Corners)
                                 {
-                                    var label = CornerLabel(corner);
+                                    var label = GlobalBrainStore.CornerLabel(corner);
                                     @if (player)
                                     {
                                         <span role="listitem">
@@ -215,7 +215,7 @@
                                 else
                                 {
                                     <RadzenButton Text="Mark Complete" ButtonStyle="ButtonStyle.Success" Click="@(() => _confirm = key)" Disabled="@_busy"
-                                                  aria-label="@($"Mark {r.BehaviourTitle} {c.PolicySha256[..Math.Min(12, c.PolicySha256.Length)]} Complete")" />
+                                                  aria-label="@($"Mark {r.BehaviourTitle} {TextFormat.ShortSha(c.PolicySha256)} Complete")" />
                                     <span class="global-note">You watched it and it does what it must: this freezes it as the next version.</span>
                                 }
                             </div>
@@ -295,7 +295,7 @@
     private string? _confirm;
     private readonly Dictionary<string, string> _outputs = [];
 
-    private static string Model(BehaviourResultDto r) => r.Creature.Length > 0 ? r.Creature : GlobalBrainStore.DefaultCreature;
+    private static string Model(BehaviourResultDto r) => UniteCreatures.OrDefault(r.Creature);
 
     /// <summary>An environment to open the 3D player in (the old viewer links carried it): opens the player on arrival.</summary>
     [SupplyParameterFromQuery(Name = "corner")] public string? CornerQuery { get; set; }
@@ -316,20 +316,6 @@
             ? UniteStepper.ModelName(Model(first))
             : "";
 
-    private static string CornerLabel(string corner) => corner switch
-    {
-        "nominal" => "Calm",
-        "friction_lo" => "Slippery",
-        "friction_hi" => "High grip",
-        "payload_hi" => "Heavy load",
-        "motor_weak" => "Weak motors",
-        "latency_max" => "Delayed",
-        "slope" => "8° slope",
-        "push" => "Side push",
-        "rough" => "Rough floor",
-        "obs_noise" or "sensor_noise" => "Sensor noise",
-        _ => corner.Length > 0 ? char.ToUpperInvariant(corner[0]) + corner[1..].Replace('_', ' ') : corner,
-    };
 
     /// <summary>
     /// Set once the bare-visit redirect has started: the redirect's own ?from= changes the query, which sets this page's
@@ -443,13 +429,11 @@
         }
     }
 
-    private static string Key(BehaviourResultDto r) => $"{r.BehaviourId}:{r.Version}:{r.Result.PolicySha256}";
-
     private async Task CompleteAsync(BehaviourResultDto r)
     {
         if (_busy)
             return;
-        var key = Key(r);
+        var key = GlobalBrainStore.ResultKey(r);
         _busy = true;
         _outputs[key] = "Publishing to the shared brain store and writing the run report…";
         try
@@ -459,7 +443,7 @@
             await LoadAsync();
             // The row is now a version (a new key): show the output on it, or on the old row when Complete was refused.
             var row = _data?.Results.FirstOrDefault(x => x.Result.PolicySha256 == r.Result.PolicySha256 && (x.Version is not null || !result.Ok));
-            _outputs[row is null ? key : Key(row)] = result.Output;
+            _outputs[row is null ? key : GlobalBrainStore.ResultKey(row)] = result.Output;
         }
         catch (Exception ex)
         {

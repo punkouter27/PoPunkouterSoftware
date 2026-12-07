@@ -17,33 +17,22 @@ def esc(s: str) -> str:
     return html.escape(str(s), quote=True)
 
 
+# UNITE consumers with hand-written analysis below (owner, 2026-12-02: the Unity projects were removed).
 REPO_IDS = [
     "PoBasketballUnreal",
-    "PoBox",
-    "PoFootball",
-    "PoOlympic",
     "PoRaceUnreal",
     "PoRobotTrain",
     "PoSlapUnreal",
-    "PoSoccer",
-    "PoSumo",
 ]
 
-# PoFootball (2D Rigidbody2D players) and PoSoccer (2D-style capsule/vehicle players) have no jointed 3D body:
-# they appear only in technical comparisons (speed, brains, workflow), never in body / skill / portability views.
-BODY_2D = {"PoFootball", "PoSoccer"}
+BODY_2D: set[str] = set()
 BODY_REPO_IDS = [r for r in REPO_IDS if r not in BODY_2D]
 
 SHORT_NAME = {
     "PoBasketballUnreal": "Basketball",
-    "PoBox": "Box",
-    "PoFootball": "Football",
-    "PoOlympic": "Olympic",
     "PoRaceUnreal": "RaceUE",
     "PoRobotTrain": "RobotR1",
     "PoSlapUnreal": "SlapUE",
-    "PoSoccer": "Soccer",
-    "PoSumo": "Sumo",
 }
 
 # 1. Cross-repo portability rules (source -> target)
@@ -53,11 +42,11 @@ SHORT_NAME = {
 #   adapt = Adapt Senses / Joint Map (both MuJoCo, cross-engine or different joint count)
 #   retrain = Keep Idea, Retrain Brain (same ML-Agents family or different creature/task)
 #   rebuild = Different Physics World (MuJoCo <-> Unity PhysX/ML-Agents)
-UNITY_MJ_23 = {"PoOlympic", "PoBox"}
+UNITY_MJ_23: set[str] = set()
 UNREAL_MJ_HUM = {"PoSlapUnreal", "PoBasketballUnreal"}
 UNREAL_MJ_OTHER = {"PoRaceUnreal", "PoRobotTrain"}
 ALL_MJ = UNITY_MJ_23 | UNREAL_MJ_HUM | UNREAL_MJ_OTHER
-ML_AGENTS = {"PoFootball", "PoSoccer", "PoSumo"}
+ML_AGENTS: set[str] = set()
 
 
 def portability_cell(src: str, dst: str) -> tuple[str, str, str]:

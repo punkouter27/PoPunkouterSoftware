@@ -79,8 +79,8 @@ public class GlobalStationUiTestsA : IAsyncLifetime
         await Assertions.Expect(page.GetByText("on disk (all folders)")).ToHaveCountAsync(0);
         // Branch, uncommitted count and commit activity share the Git column; on a phone Git, Last commit and Tests hide
         // (is-secondary) so Repo, Alerts and CI fit without sideways scrolling.
-        var secondary = new[] { "Git", "Last commit", "Tests" };
-        foreach (var header in new[] { "Alerts", "CI (latest)" })
+        var secondary = new[] { "CI (latest)", "Git", "Last commit", "Tests" };
+        foreach (var header in new[] { "Alerts" })
             await Assertions.Expect(page.GetByRole(AriaRole.Columnheader, new() { Name = header, Exact = true })).ToBeVisibleAsync();
         foreach (var header in secondary)
         {

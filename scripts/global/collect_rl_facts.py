@@ -14,16 +14,15 @@ from station_common import WORKSPACE as ROOT
 
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
+# UNITE consumers only: the Unreal apps and PoRobotTrain (owner, 2026-12-02; Unity projects are out of scope).
 REPOS = [
     "PoBasketballUnreal",
-    "PoBox",
-    "PoFootball",
-    "PoOlympic",
+    "PoBoxUnreal",
+    "PoHillKingUnreal",
+    "PoOlympicUnreal",
     "PoRaceUnreal",
     "PoRobotTrain",
     "PoSlapUnreal",
-    "PoSoccer",
-    "PoSumo",
 ]
 
 SKIP_DIRS = {

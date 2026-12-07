@@ -1,9 +1,4 @@
 /* Brain store (/global/brains) */
-.brains-skills { margin-bottom: var(--po-space-4); }
-.brains-skill[data-tone="good"] { border-left-color: var(--po-success); }
-.brains-skill[data-tone="info"] { border-left-color: var(--po-info); }
-.brains-skill[data-tone="warn"] { border-left-color: var(--po-warning); }
-.brains-skill[data-tone="bad"] { border-left-color: var(--po-danger); }
 
 .brains-row {
     display: flex;
@@ -14,12 +9,8 @@
 }
 
 .brains-name { overflow-wrap: anywhere; }
-.brains-next { margin-top: 6px; }
-.brains-skill .meta a.global-tag { color: var(--po-text); text-decoration: underline; }
-.brains-skill .meta .global-tag { display: inline-block; margin: 2px 4px 0 0; overflow-wrap: anywhere; }
 .brains-brain .meta { overflow-wrap: anywhere; }
 ::deep .brains-select { flex: 0 1 260px; min-width: 0; }
-::deep .brains-target { flex: 0 1 220px; min-width: 0; }
 
 /* The brain's model on the right of its row. */
 .brains-brain { display: flex; align-items: flex-start; gap: var(--po-space-3, 12px); }

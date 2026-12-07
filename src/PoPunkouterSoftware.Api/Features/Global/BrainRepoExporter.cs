@@ -37,7 +37,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
     /// </summary>
     public IReadOnlyList<BrainStoreIndex.Entry> ReadIndex()
     {
-        if (local.RepoRoot is { } root && Path.Combine(root, "docs", "unite", "brains.json") is var path && File.Exists(path))
+        if (local.RepoRoot is { } root && Path.Combine(UnitePaths.UniteDir(root), "brains.json") is var path && File.Exists(path))
         {
             try
             {
@@ -68,7 +68,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         if (BrainExportTargets.ResolveFolder(workspace, target.Repo, targets) is not { } folder)
             return Fail($"{target.Repo} is not a target for Export to repo.");
 
-        var tools = Path.Combine(root, "docs", "unite", "tools");
+        var tools = UnitePaths.ToolsDir(root);
         var log = new StringBuilder();
         var inv = CultureInfo.InvariantCulture;
 
@@ -202,7 +202,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
 
     /// <summary>Where the acceptance check of <paramref name="brain"/> for <paramref name="repo"/> writes (git-ignored).</summary>
     private static string AcceptanceFolder(string root, string repo, string brain) =>
-        Path.Combine(root, "docs", "unite", "accept_runs", repo, brain);
+        Path.Combine(UnitePaths.UniteDir(root), "accept_runs", repo, brain);
 
     /// <summary>
     /// The last acceptance check of a brain for a target, or null when none ran (or off the PC). The brain must be in the

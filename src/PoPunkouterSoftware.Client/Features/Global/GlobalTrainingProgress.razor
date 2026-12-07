@@ -85,10 +85,10 @@
                 <ul class="global-list tp-mobile-list" aria-label="Behaviours in training and finished">
                     @foreach (var r in Runs)
                     {
-                        <li class="global-item tp-mobile-card" data-tone="@Tone(r.State).Slug()">
+                        <li class="global-item tp-mobile-card" data-tone="@GlobalBrainStore.SessionTone(r.State).Slug()">
                             <div class="brains-row">
                                 <strong>@Model(r) · @r.BehaviourTitle</strong>
-                                <SeverityBadge Tone="@Tone(r.State)" Text="@SessionStates.Label(r.State)" title="@r.Note" />
+                                <SeverityBadge Tone="@GlobalBrainStore.SessionTone(r.State)" Text="@SessionStates.Label(r.State)" title="@r.Note" />
                             </div>
                             <div class="meta">
                                 @ResultText(r)
@@ -133,7 +133,7 @@
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn Property="State" Title="Result" Width="8rem">
                             <Template Context="r">
-                                <SeverityBadge Tone="@Tone(r.State)" Text="@SessionStates.Label(r.State)" title="@r.Note" />
+                                <SeverityBadge Tone="@GlobalBrainStore.SessionTone(r.State)" Text="@SessionStates.Label(r.State)" title="@r.Note" />
                                 <span class="tp-result">@ResultText(r)</span>
                             </Template>
                         </RadzenDataGridColumn>
@@ -228,7 +228,7 @@
     /// should be unique"): its newest run, whatever its state.
     /// </summary>
     private List<BehaviourRunProgressDto> Runs => (_data?.Runs ?? [])
-        .Where(r => string.IsNullOrEmpty(ModelQuery) || (r.Creature.Length > 0 ? r.Creature : GlobalBrainStore.DefaultCreature) == ModelQuery)
+        .Where(r => string.IsNullOrEmpty(ModelQuery) || UniteCreatures.OrDefault(r.Creature) == ModelQuery)
         .Where(r => string.IsNullOrEmpty(BehaviourQuery) || r.BehaviourId == BehaviourQuery)
         .Where(r => _targetFilter == "all" || string.Equals(r.Target, _targetFilter, StringComparison.OrdinalIgnoreCase))
         .GroupBy(r => r.BehaviourId, StringComparer.Ordinal)
@@ -374,7 +374,7 @@
         }
     }
 
-    private static string CreatureId(BehaviourRunProgressDto r) => r.Creature.Length > 0 ? r.Creature : GlobalBrainStore.DefaultCreature;
+    private static string CreatureId(BehaviourRunProgressDto r) => UniteCreatures.OrDefault(r.Creature);
 
     private static string Model(BehaviourRunProgressDto r) => UniteStepper.ModelName(CreatureId(r));
 
@@ -391,13 +391,6 @@
         };
     }
 
-    private static StatusTone Tone(string state) => state switch
-    {
-        SessionStates.Finished => StatusTone.Good,
-        SessionStates.Running => StatusTone.Info,
-        SessionStates.Stopped => StatusTone.Warn,
-        _ => StatusTone.Bad,
-    };
 
     public async ValueTask DisposeAsync()
     {

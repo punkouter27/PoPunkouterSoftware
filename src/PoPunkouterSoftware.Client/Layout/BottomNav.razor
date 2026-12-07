@@ -48,7 +48,7 @@
             current = "/";
         }
 
-        // A section stays lit on its sub-pages (/global/queue lights Fleet); "/" matches only itself.
+        // A section stays lit on its sub-pages (/global/fleet lights the hub); "/" matches only itself.
         return string.Equals(current, href, StringComparison.OrdinalIgnoreCase)
             || (href.Length > 1 && current.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase));
     }

@@ -13,13 +13,7 @@ public sealed class GlobalUniteGalleryTests
     /// <summary>Turntables + per-brain GIFs; today ~8 MB for 6 bodies and 8 brains.</summary>
     private const long GalleryBudgetBytes = 24L * 1024 * 1024;
 
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
-            dir = dir.Parent;
-        return dir?.FullName ?? throw new InvalidOperationException("Repo root not found");
-    }
+    private static string RepoRoot() => RepoPaths.Root;
 
     private static string GlobalDir() => Path.Combine(RepoRoot(), "src", "PoPunkouterSoftware.Api", "App_Data", "global");
 

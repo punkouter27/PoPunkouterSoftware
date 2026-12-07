@@ -12,7 +12,7 @@ public static class UniteBehaviourCatalog
     /// The owner's physical Unitree R1: the creature the crawl's skills backlog is seeded for, and the default for a new
     /// behaviour that names none. Every UNITE model with a contract can be trained (owner, 2026-12-01).
     /// </summary>
-    public const string R1 = "unitree_r1_a5";
+    public const string R1 = UniteCreatures.R1;
 
     /// <summary>The creature a new behaviour trains: the request's, or the R1 when it names none.</summary>
     public static string CreatureOf(UniteBehaviourEditRequest request) =>
@@ -59,7 +59,7 @@ public static class UniteBehaviourCatalog
             .Select(r =>
             {
                 if (!evidence.TryGetValue(r.Id, out var skill))
-                    byPair.TryGetValue((r.Creature.Length > 0 ? r.Creature : R1, r.Skill), out skill);
+                    byPair.TryGetValue((UniteCreatures.OrDefault(r.Creature), r.Skill), out skill);
                 var found = BehaviourSkills.Find(r.Skill, extra);
                 return new UniteBehaviourDto
                 {

@@ -18,10 +18,7 @@ public class GlobalShowroomEndpointsTests(TestWebApp app) : IClassFixture<TestWe
     /// <summary>One committed picture name, read from the source snapshot.</summary>
     private static string? AnyPicture()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoPunkouterSoftware.slnx")))
-            dir = dir.Parent;
-        var folder = Path.Combine(dir?.FullName ?? "", "src", "PoPunkouterSoftware.Api", "App_Data", "global", "showroom");
+        var folder = Path.Combine(RepoPaths.GlobalSnapshot, "showroom");
         return Directory.Exists(folder) ? Directory.GetFiles(folder, "*.webp").Select(Path.GetFileName).FirstOrDefault() : null;
     }
 

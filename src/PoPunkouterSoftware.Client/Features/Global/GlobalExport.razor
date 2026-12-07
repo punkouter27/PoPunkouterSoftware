@@ -61,7 +61,7 @@
             <ul class="global-list results-list" aria-label="Complete brains">
                 @foreach (var r in Visible)
                 {
-                    var key = Key(r);
+                    var key = GlobalBrainStore.ResultKey(r);
                     <li class="global-item results-item" data-tone="good">
                         <div class="results-row">
                             <strong>@r.BehaviourTitle</strong>
@@ -248,7 +248,7 @@
     /// <summary>The Complete versions (only those can be in the shared brain store) of the picked model / behaviour.</summary>
     private List<BehaviourResultDto> Visible => (_data?.Results ?? [])
         .Where(r => r.Version is not null)
-        .Where(r => string.IsNullOrEmpty(ModelQuery) || (r.Creature.Length > 0 ? r.Creature : GlobalBrainStore.DefaultCreature) == ModelQuery)
+        .Where(r => string.IsNullOrEmpty(ModelQuery) || UniteCreatures.OrDefault(r.Creature) == ModelQuery)
         .Where(r => string.IsNullOrEmpty(BehaviourQuery) || r.BehaviourId == BehaviourQuery)
         .ToList();
 
@@ -273,13 +273,11 @@
         }
     }
 
-    private static string Key(BehaviourResultDto r) => $"{r.BehaviourId}:{r.Version}:{r.Result.PolicySha256}";
-
     private string Target(string key) => _targets.GetValueOrDefault(key) ?? "";
 
     private async Task ExportAsync(BehaviourResultDto r, string brain)
     {
-        var key = Key(r);
+        var key = GlobalBrainStore.ResultKey(r);
         if (_busy || Target(key) is not { Length: > 0 } repo)
             return;
         _busy = true;

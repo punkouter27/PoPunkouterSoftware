@@ -165,7 +165,7 @@
     }
 
     private Dictionary<string, string> _errors = [];
-    private string Model => string.IsNullOrEmpty(Request.Creature) ? GlobalBrainStore.DefaultCreature : Request.Creature;
+    private string Model => UniteCreatures.OrDefault(Request.Creature);
 
     /// <summary>The owner chose a skill (or "something new") by hand: the description no longer re-picks it.</summary>
     private bool _picked;

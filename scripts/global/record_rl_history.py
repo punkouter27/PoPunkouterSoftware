@@ -22,16 +22,14 @@ HIST_DIR = OUT / "rl"
 SNAP_DIR = HIST_DIR / "snapshots"
 TIMELINE_PATH = HIST_DIR / "rl_timeline.jsonl"
 
+# UNITE consumers only: the Unreal apps and PoRobotTrain (owner, 2026-12-02; Unity projects are out of scope).
+# (repo, engine, est. hours to a shippable brain, est. steps in billions). Only apps with recorded estimates;
+# add PoBoxUnreal / PoHillKingUnreal / PoOlympicUnreal once they have real numbers.
 REPOS = [
     ("PoBasketballUnreal", "unreal_mujoco", 18, 2.0),
-    ("PoBox", "unity_mujoco", 30, 3.0),
-    ("PoFootball", "unity_mlagents", 20, 0.1),
-    ("PoOlympic", "unity_mujoco", 40, 4.0),
     ("PoRaceUnreal", "unreal_mujoco", 12, 0.5),
     ("PoRobotTrain", "unreal_mujoco", 5, 0.2),
     ("PoSlapUnreal", "unreal_mujoco", 18, 1.5),
-    ("PoSoccer", "unity_mlagents", 14, 0.05),
-    ("PoSumo", "unity_mlagents", 10, 0.05),
 ]
 REPO_EST_HOURS = {r: h for r, _, h, _ in REPOS}
 REPO_EST_STEPS_B = {r: st for r, _, _, st in REPOS}

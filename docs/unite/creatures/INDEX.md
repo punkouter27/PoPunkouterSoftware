@@ -50,5 +50,5 @@ library called from two places is not.
 
 ```powershell
 python tools/role_obs.py --verify     # every creature reproduces its golden
-python tools/role_env.py --smoke      # step all six through one interface
+python tools/role_env.py --smoke      # step every creature through one interface
 ```
