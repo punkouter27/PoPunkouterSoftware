@@ -105,10 +105,10 @@ export const POSTURE_COMMANDS = Object.freeze({
     presets: [{ label: "Hold still", cmd: [0.0, 0.0, 0.0] }],
   },
   head_look: {
-    default: [0.3, 0.7, 0.0],
+    default: [0.12, 0.7, 0.0],
     presets: [
-      { label: "Nod", cmd: [0.3, 0.7, 0.0] },
-      { label: "Look around", cmd: [0.3, 0.7, 0.8] },
+      { label: "Nod", cmd: [0.12, 0.7, 0.0] },
+      { label: "Look around", cmd: [0.12, 0.7, 0.8] },
       { label: "Still", cmd: [0.0, 0.0, 0.0] },
     ],
   },

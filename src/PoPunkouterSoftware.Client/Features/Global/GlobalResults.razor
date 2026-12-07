@@ -187,12 +187,12 @@
                         @if (player && _watching && !_comparing)
                         {
                             <UniteLivePlayer BehaviourId="@r.BehaviourId" PolicySha256="@c.PolicySha256" Corner="@_corner"
-                                             Title="@(r.BrainName ?? r.BehaviourTitle)" />
+                                             Title="@(r.BrainName ?? r.BehaviourTitle)" AutoPlay="true" />
                         }
 
                         @if (r == PlayerRow && _comparing && CompareCandidates(r) is { Count: > 0 } compareList)
                         {
-                            <BrainComparePanel Current="@r" Candidates="@compareList"
+                            <BrainComparePanel Current="@r" Candidates="@compareList" All="@AllBrains(r)"
                                                CanWatchCurrent="@(!IsLocalOnlyOnAzure(r) && Plays(r))"
                                                CanWatchBaseline="@(other => !IsLocalOnlyOnAzure(other) && Plays(other))" />
                         }
@@ -361,6 +361,13 @@
             .Select(g => g.First())
             .ToList();
 
+    /// <summary>Every other brain of the same robot model, Complete or not, playable or not: the compare panel's grid.</summary>
+    private List<BehaviourResultDto> AllBrains(BehaviourResultDto current) =>
+        (_data?.Results ?? [])
+            .Where(x => !ReferenceEquals(x, current))
+            .Where(x => string.Equals(Model(x), Model(current), StringComparison.Ordinal))
+            .ToList();
+
     private void ToggleWatch()
     {
         _watching = !_watching;
@@ -395,7 +402,8 @@
             _lastCorner = CornerQuery;
             _lastCandidate = CandidateQuery;
             _corner = string.IsNullOrEmpty(CornerQuery) ? null : CornerQuery;
-            _watching = _corner is not null || !string.IsNullOrEmpty(CandidateQuery);
+            // a picked run opens with its 3D player showing and playing (owner, 2026-12-07)
+            _watching = !string.IsNullOrEmpty(RunQuery);
         }
         if (string.IsNullOrEmpty(RunQuery))
         {

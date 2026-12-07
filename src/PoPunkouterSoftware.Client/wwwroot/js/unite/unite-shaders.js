@@ -189,6 +189,8 @@ export function createAnalyticalFloorMaterial() {
         float fogF = smoothstep(14.0, 44.0, dist);
         base = mix(base, uColorA * 0.58, fogF * 0.85);
         gl_FragColor = vec4(base, 1.0);
+        // the colours above are linear: encode for the screen, or the floor shows near black
+        #include <colorspace_fragment>
       }
     `,
   });

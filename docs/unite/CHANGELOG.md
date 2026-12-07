@@ -25,8 +25,19 @@ Safe hardware postures and measured values for the R1 ([RULES.md R49–R51](RULE
     the posture eval decides. Why: `r1_gantry_hold_v1` (new brain, action std 0.8) ended 0/5 after 900 iterations
     although a zero action passes (0.010 rad), because the noise alone broke the 1 rad/s speed cap on 26 joints;
     `r1_head_look_v1` (warm-started from a brain that holds still) had not moved the head after 900. Every posture
-    job in `unite_pipelines.json` now runs `--reference-warmup 40 --init-std 0.2`. The card records
-    `trainer.hyperparameters.reference_warmup_iters`.
+    job in `unite_pipelines.json` now runs `--reference-warmup 150 --init-std 0.2`. The card records
+    `trainer.hyperparameters.reference_warmup_iters`. During the warm-up the worlds are driven with exploration
+    noise (without it the actor learned to copy its previous action and drifted), the learning rate drops for the
+    last third, and the first 15 PPO iterations train the critic only with lr capped at 1e-4 (the first PPO step
+    otherwise undid the fit, KL 2.7).
+  - **`head_look` slowed** (0.08-0.16 Hz, yaw 0.45 rad, `max_torque_frac` 0.65): as first defined the reference
+    itself needed 62% of the head-yaw motor's torque and 2.17 rad/s, so no brain could pass. **`air_squat`
+    softened** (hip -0.45, knee 0.7, ankle -0.2).
+  - **`unite_pipeline.py`** starts a consumer's `accept_brain.ps1` without the inherited `PSModulePath`
+    (Windows PowerShell under pwsh 7 could not find `Get-FileHash`, so acceptance returned no verdict).
+  - **Trained 2026-12-06/07, posture-portable and accepted by PoRobotTrain:** `gantry_hold`, `air_step`,
+    `head_look`, `waist_twist`, `elbow_curl`, `ankle_flex`, `wrist_turn`, `air_march`, `air_squat`, `air_kick`.
+    **Not passing yet:** `arm_reach`, `cheer`, `supine_hold`, `supine_arm_raise`.
 - **Two first-trial stand skills (2026-12-06, no contract change; `posture_version` 2):** `gantry_hold` (hold the
   rest pose on the stand, nothing moves: the first thing to run on the real R1) and `head_look` (nod with head
   pitch, or look left and right with head yaw; every other joint holds). Same 131/28 interface and hashes.

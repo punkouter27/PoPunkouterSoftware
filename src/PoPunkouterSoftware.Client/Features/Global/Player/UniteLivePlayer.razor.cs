@@ -54,6 +54,9 @@ public partial class UniteLivePlayer
     private int? _player;
     private bool _ready;
     private bool _playing;
+
+    /// <summary>Start playing as soon as the brain is loaded (Step 5 opens it running); off elsewhere.</summary>
+    [Parameter] public bool AutoPlay { get; set; }
     private bool _startPending;
     private bool _disposed;
     private CancellationTokenSource? _loadCts;
@@ -923,6 +926,11 @@ public partial class UniteLivePlayer
         _ready = true;
         if (!_conditions.IsNominal && _module is not null && _player is { } id)
             _ = SafeJsInterop.TryInvokeVoidAsync(_module, "setConditions", id, _conditions.ToJs());
+        if (AutoPlay && !_playing && _module is not null && _player is { } playId)
+        {
+            _playing = true;
+            _ = SafeJsInterop.TryInvokeVoidAsync(_module, "play", playId);
+        }
         StateHasChanged();
     }
 

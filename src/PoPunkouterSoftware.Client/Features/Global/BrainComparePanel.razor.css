@@ -242,3 +242,13 @@
         min-height: 40px;
     }
 }
+
+/* The grid of every brain of the model. */
+.bc-all-wrap { overflow-x: auto; margin-top: var(--po-space-2); border: 1px solid var(--po-border); border-radius: var(--po-radius-sm); }
+.bc-all { width: 100%; border-collapse: collapse; font-size: var(--po-text-sm); }
+.bc-all th, .bc-all td { padding: 6px 10px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--po-border); white-space: nowrap; }
+.bc-all thead th { background: var(--po-surface-2); font-weight: 600; }
+.bc-all tbody tr:last-child th, .bc-all tbody tr:last-child td { border-bottom: 0; }
+.bc-all-name { font-weight: 600; }
+.bc-all tr.is-current { background: color-mix(in srgb, var(--po-accent) 10%, transparent); }
+.bc-all tr.is-baseline { background: var(--po-surface-2); }

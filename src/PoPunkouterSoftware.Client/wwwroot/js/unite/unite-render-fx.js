@@ -22,8 +22,8 @@ export const ARENA_PRESETS = Object.freeze({
       { pos: [-3.5, 3.0, 4.2], color: 0xcfe0ff, intensity: 14, distance: 16 },
       { pos: [3.5, 3.0, 4.2], color: 0xffe4c4, intensity: 12, distance: 16 },
     ],
-    floorA: "#2a2e35",
-    floorB: "#3a3f48",
+    floorA: "#3a404a",
+    floorB: "#565e6b",
     floorRoughness: 0.9,
   },
   court: {

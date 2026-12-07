@@ -454,9 +454,13 @@ def pipeline(job: dict, run: str, a) -> int:
             if not script.exists():
                 accept[consumer] = {"accepted": None, "why": "no Scripts/accept_brain.ps1 in that repo yet"}
                 continue
+            # Windows PowerShell must not inherit PowerShell 7's PSModulePath (this driver started from a pwsh
+            # terminal): with it, built-in cmdlets such as Get-FileHash are "not recognized" and the script dies
+            # with no verdict (r1_gantry_hold_q1206 and r1_air_step_q1206, 2026-12-06).
+            ps_env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
             res = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script),
                                   "-Brain", str(onnx)], cwd=WORKSPACE / consumer, capture_output=True, text=True,
-                                 encoding="utf-8", errors="replace") if not DRY else None
+                                 encoding="utf-8", errors="replace", env=ps_env) if not DRY else None
             line = next((ln for ln in reversed((res.stdout if res else "").splitlines()) if ln.startswith("{")), "")
             exit_code = res.returncode if res else "-"
             accept[consumer] = read_json_text(line) or {"accepted": False, "why": f"no verdict (exit {exit_code})"}

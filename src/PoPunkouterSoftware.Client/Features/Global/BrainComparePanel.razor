@@ -12,6 +12,7 @@
             <p class="global-note">Side-by-side scorecard and 3D preview to help decide when a new brain is ready to Mark Complete.</p>
         </div>
         <div class="bc-controls">
+            <RadzenLabel Component="bc-baseline" Text="Compared against:" />
             <RadzenDropDown TValue="string" Name="bc-baseline" Data="@_options" TextProperty="Label" ValueProperty="Key"
                             Value="@_selectedKey" Change="@OnBaselineChanged" class="global-select bc-select"
                             aria-label="Choose baseline brain to compare against" />
@@ -157,11 +158,85 @@
             </div>
         }
     }
+    @* every brain of this robot model, Complete or not, one row each: the picked brain first *@
+    @if (All.Count > 0)
+    {
+        <div class="bc-corners-head">
+            <span class="bc-subhead">All brains of this model (@(All.Count + 1))</span>
+            <span class="global-note">Complete and not. "Compare" sets a brain as the baseline above.</span>
+        </div>
+        <div class="bc-all-wrap" tabindex="0" role="region" aria-label="All brains and their stats">
+            <table class="bc-all">
+                <thead>
+                    <tr>
+                        <th scope="col">Brain</th>
+                        <th scope="col">Behaviour</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Environments</th>
+                        <th scope="col">Falls/min</th>
+                        <th scope="col">Stays up</th>
+                        <th scope="col">Accuracy</th>
+                        <th scope="col">Steps &amp; time</th>
+                        <th scope="col">Finished</th>
+                        <th scope="col"><span class="app-sr-only">Compare</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in AllRows)
+                    {
+                        var isCurrent = ReferenceEquals(row, Current);
+                        var key = OptionKey(row);
+                        var selectable = !isCurrent && _options.Any(o => o.Key == key);
+                        <tr class="@(isCurrent ? "is-current" : key == _selectedKey ? "is-baseline" : null)">
+                            <th scope="row" class="bc-all-name">@ShortLabel(row)</th>
+                            <td>@row.BehaviourTitle</td>
+                            <td>
+                                <SeverityBadge Tone="@(row.Version is not null ? StatusTone.Good : StatusTone.Muted)"
+                                               Text="@(row.Version is { } v ? $"Complete v{v}" : "not Complete")" />
+                                <span class="global-note">@row.Result.Tier@(row.InStore ? " · in store" : "")</span>
+                            </td>
+                            <td class="global-mono">@CornersText(row)</td>
+                            <td class="global-mono">@FormatNullable(row.FallsPerMinute, "0.00")</td>
+                            <td class="global-mono">@FormatSeconds(row.EpisodeSeconds)</td>
+                            <td class="global-mono">@AccuracyText(row)</td>
+                            <td class="global-mono">@StepsText(row)</td>
+                            <td>@(row.FinishedAt is { } fin ? fin.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "—")</td>
+                            <td>
+                                @if (isCurrent)
+                                {
+                                    <span class="global-note">this brain</span>
+                                }
+                                else if (key == _selectedKey)
+                                {
+                                    <span class="global-note">baseline</span>
+                                }
+                                else if (selectable)
+                                {
+                                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Text="Compare"
+                                                  Click="@(() => _selectedKey = key)" aria-label="@($"Compare against {ShortLabel(row)}")" />
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 </section>
 
 @code {
     [Parameter, EditorRequired] public BehaviourResultDto Current { get; set; } = default!;
     [Parameter, EditorRequired] public IReadOnlyList<BehaviourResultDto> Candidates { get; set; } = [];
+    /// <summary>Every other brain of the same robot model, Complete or not (the grid); the baseline choices are <see cref="Candidates"/>.</summary>
+    [Parameter] public IReadOnlyList<BehaviourResultDto> All { get; set; } = [];
+
+    /// <summary>The grid's rows: this brain, then the same behaviour's brains, then the rest, newest first.</summary>
+    private IEnumerable<BehaviourResultDto> AllRows => All
+        .OrderByDescending(c => string.Equals(c.BehaviourId, Current.BehaviourId, StringComparison.Ordinal))
+        .ThenBy(c => c.BehaviourTitle, StringComparer.OrdinalIgnoreCase)
+        .ThenByDescending(c => c.FinishedAt)
+        .Prepend(Current);
+
     [Parameter] public bool CanWatchCurrent { get; set; }
     [Parameter] public Func<BehaviourResultDto, bool>? CanWatchBaseline { get; set; }
 

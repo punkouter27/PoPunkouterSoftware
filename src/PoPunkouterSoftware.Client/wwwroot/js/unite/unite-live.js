@@ -68,7 +68,7 @@ function applyFloorPreset(p) {
   const mode = p.arena === "court" ? 1 : p.arena === "track" ? 2 : p.arena === "soft_mat" ? 3 : 0;
   p.floorMat.uniforms.uArenaMode.value = mode;
   p.floorMat.uniforms.uLineColor.value.setHex(
-    mode === 1 ? 0xfff3e0 : mode === 2 ? 0xffffff : mode === 3 ? 0x7dd3fc : 0x5d6575,
+    mode === 1 ? 0xfff3e0 : mode === 2 ? 0xffffff : mode === 3 ? 0x7dd3fc : 0x8a93a3,
   );
   const wet = p.wetness;
   p.floorMat.uniforms.uWetness.value = wet;

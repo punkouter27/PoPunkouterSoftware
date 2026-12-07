@@ -172,7 +172,7 @@
     },
     {
       "id": "r1_gantry_hold",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): on the stand, relaxed: hold the rest pose with low torque. Joint speed <= 1 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): on the stand, relaxed: hold the rest pose with low torque. Joint speed <= 1 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "gantry_hold",
       "repo": "PoPunkouterSoftware",
@@ -192,7 +192,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -222,7 +222,7 @@
     },
     {
       "id": "r1_head_look",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): move the head on the stand: nod (head pitch) or look left and right (head yaw). Joint speed <= 2 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): move the head on the stand: nod (head pitch) or look left and right (head yaw). Joint speed <= 2 rad/s, torque <= 65%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "head_look",
       "repo": "PoPunkouterSoftware",
@@ -242,7 +242,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -272,7 +272,7 @@
     },
     {
       "id": "r1_air_step",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): step in the air on the stand: left knee up, right knee up, at the commanded rate. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): step in the air on the stand: left knee up, right knee up, at the commanded rate. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "air_step",
       "repo": "PoPunkouterSoftware",
@@ -292,7 +292,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -322,7 +322,7 @@
     },
     {
       "id": "r1_leg_swing",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): swing the legs on the stand: hip pitch (anti-phase), hip roll (both out) or hip yaw (toes in/out). Joint speed <= 2.5 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): swing the legs on the stand: hip pitch (anti-phase), hip roll (both out) or hip yaw (toes in/out). Joint speed <= 2.5 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "leg_swing",
       "repo": "PoPunkouterSoftware",
@@ -342,7 +342,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -372,7 +372,7 @@
     },
     {
       "id": "r1_arm_wave",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): raise one arm sideways on the stand, wave twice with the elbow, lower it. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): raise one arm sideways on the stand, wave twice with the elbow, lower it. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "arm_wave",
       "repo": "PoPunkouterSoftware",
@@ -392,7 +392,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -422,7 +422,7 @@
     },
     {
       "id": "r1_supine_hold",
-      "label": "Unitree R1 lying on its BACK (UNITE v3.2 posture, R49): lying on the back, relaxed: hold the rest pose with low torque. Joint speed <= 1 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 lying on its BACK (UNITE v3.2 posture, R49): lying on the back, relaxed: hold the rest pose with low torque. Joint speed <= 1 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "supine_hold",
       "repo": "PoPunkouterSoftware",
@@ -442,7 +442,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -472,7 +472,7 @@
     },
     {
       "id": "r1_supine_leg_cycle",
-      "label": "Unitree R1 lying on its BACK (UNITE v3.2 posture, R49): lying on the back: pedal one leg (hip flexes, knee bends then straightens), then the other. Joint speed <= 3 rad/s, torque <= 60%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 lying on its BACK (UNITE v3.2 posture, R49): lying on the back: pedal one leg (hip flexes, knee bends then straightens), then the other. Joint speed <= 3 rad/s, torque <= 60%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "supine_leg_cycle",
       "repo": "PoPunkouterSoftware",
@@ -492,7 +492,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -522,7 +522,7 @@
     },
     {
       "id": "r1_supine_arm_raise",
-      "label": "Unitree R1 lying on its BACK (UNITE v3.2 posture, R49): lying on the back: raise an arm (or both) toward the ceiling, hold, lower. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 lying on its BACK (UNITE v3.2 posture, R49): lying on the back: raise an arm (or both) toward the ceiling, hold, lower. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "supine_arm_raise",
       "repo": "PoPunkouterSoftware",
@@ -542,7 +542,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -572,7 +572,7 @@
     },
     {
       "id": "r1_waist_twist",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): twist the upper body left and right on the stand (waist yaw), or lean it side to side (waist roll). Joint speed <= 2 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): twist the upper body left and right on the stand (waist yaw), or lean it side to side (waist roll). Joint speed <= 2 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "waist_twist",
       "repo": "PoPunkouterSoftware",
@@ -592,7 +592,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -622,7 +622,7 @@
     },
     {
       "id": "r1_arm_reach",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): reach an arm (or both) forward on the stand, hold, lower. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): reach an arm (or both) forward on the stand, hold, lower. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "arm_reach",
       "repo": "PoPunkouterSoftware",
@@ -642,7 +642,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -672,7 +672,7 @@
     },
     {
       "id": "r1_cheer",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): raise both arms sideways on the stand, wave both twice, lower them. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): raise both arms sideways on the stand, wave both twice, lower them. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "cheer",
       "repo": "PoPunkouterSoftware",
@@ -692,7 +692,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -722,7 +722,7 @@
     },
     {
       "id": "r1_elbow_curl",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): bend one elbow and straighten it, then the other, on the stand. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): bend one elbow and straighten it, then the other, on the stand. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "elbow_curl",
       "repo": "PoPunkouterSoftware",
@@ -742,7 +742,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -772,7 +772,7 @@
     },
     {
       "id": "r1_wrist_turn",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): turn both wrists on the stand, or turn both upper arms outward and back (shoulder yaw). Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): turn both wrists on the stand, or turn both upper arms outward and back (shoulder yaw). Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "wrist_turn",
       "repo": "PoPunkouterSoftware",
@@ -792,7 +792,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -822,7 +822,7 @@
     },
     {
       "id": "r1_air_squat",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): tuck both knees up together on the stand and lower them (a squat in the air). Joint speed <= 2.5 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): tuck both knees up together on the stand and lower them (a squat in the air). Joint speed <= 2.5 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "air_squat",
       "repo": "PoPunkouterSoftware",
@@ -842,7 +842,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -872,7 +872,7 @@
     },
     {
       "id": "r1_ankle_flex",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): point and flex both feet on the stand (ankle pitch), or tilt them side to side (ankle roll). Joint speed <= 2 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): point and flex both feet on the stand (ankle pitch), or tilt them side to side (ankle roll). Joint speed <= 2 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "ankle_flex",
       "repo": "PoPunkouterSoftware",
@@ -892,7 +892,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -922,7 +922,7 @@
     },
     {
       "id": "r1_air_march",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): march in the air on the stand: knees up left then right, the opposite arm swinging forward. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): march in the air on the stand: knees up left then right, the opposite arm swinging forward. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "air_march",
       "repo": "PoPunkouterSoftware",
@@ -942,7 +942,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],
@@ -972,7 +972,7 @@
     },
     {
       "id": "r1_air_kick",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): kick one leg forward on the stand: knee bends, the leg swings forward and straightens, returns. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): kick one leg forward on the stand: knee bends, the leg swings forward and straightens, returns. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",
       "skill": "air_kick",
       "repo": "PoPunkouterSoftware",
@@ -992,7 +992,7 @@
         "--curriculum",
         "full",
         "--reference-warmup",
-        "40",
+        "150",
         "--init-std",
         "0.2"
       ],

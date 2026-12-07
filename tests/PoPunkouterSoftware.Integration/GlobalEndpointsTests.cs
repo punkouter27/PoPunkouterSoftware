@@ -191,7 +191,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         results.CanExport.Should().BeFalse();
         results.CanComplete.Should().BeFalse();
         results.Targets.Select(t => t.Repo).Should().BeEquivalentTo(
-            "PoBoxUnreal", "PoHillKingUnreal", "PoBasketballUnreal", "PoRaceUnreal", "PoSlapUnreal", "PoRobotTrain");
+            "PoBoxUnreal", "PoHillKingUnreal", "PoBasketballUnreal", "PoOlympicUnreal", "PoRaceUnreal", "PoSlapUnreal", "PoRobotTrain");
 
         async Task<(HttpStatusCode Status, string Body)> Export(string brain, string repo)
         {

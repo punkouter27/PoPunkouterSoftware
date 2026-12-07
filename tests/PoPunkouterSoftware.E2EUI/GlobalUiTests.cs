@@ -257,8 +257,9 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(version.Locator(".results-facts")).ToContainTextAsync("2.5 h");
         // The 3D player opens on this page (Watch in 3D, or an environment): no separate viewer page, no picker.
         await Assertions.Expect(version.Locator(".corner-grid button")).ToHaveCountAsync(3);
-        await Assertions.Expect(version.GetByRole(AriaRole.Button, new() { Name = "Watch in 3D: r1_walk_v1" }))
-            .ToHaveAttributeAsync("aria-expanded", "false");
+        // A picked run opens with its player showing (and playing once the brain has loaded).
+        await Assertions.Expect(version.GetByRole(AriaRole.Button, new() { Name = "Hide the 3D player: r1_walk_v1" }))
+            .ToHaveAttributeAsync("aria-expanded", "true");
         await Assertions.Expect(page.Locator(".rz-dropdown")).ToHaveCountAsync(0);
         await Assertions.Expect(version.GetByRole(AriaRole.Link, new() { Name = "Export r1_walk_v1 to repos" }))
             .ToHaveAttributeAsync("href", "/global/export?model=unitree_r1_a5&behaviour=r1_walk");

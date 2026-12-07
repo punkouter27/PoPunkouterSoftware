@@ -123,15 +123,16 @@
       "posture": "gantry",
       "label": "Move the head on the stand: nod (head pitch) or look left and right (head yaw)",
       "why": "The lowest-risk moving test: the two head motors carry almost no load and cannot reach anything, so a wrong sign or a bad gain shows up without stressing the robot; every other joint holds the rest pose.",
-      "command": {"vx": [0.2, 0.4], "vy": [0.4, 1.0], "wz": [0.0, 1.0], "still_prob": 0.15,
+      "_limits": "Slow on purpose (2026-12-06). The head yaw motor's limit is 0.86 Nm and the model's joint friction is 0.2 Nm, so 23% of the limit is spent before the head moves, and more with a weak motor. The first definition (0.6 rad at up to 0.4 Hz, cap 0.5) could not be met by any brain: driving the twin with the reference itself peaked at 62% torque and 2.2 rad/s. Now 0.45 rad at up to 0.16 Hz (reference itself: 34%), and the cap is 0.65 of the limit, which for the head yaw motor is 0.56 Nm.",
+      "command": {"vx": [0.08, 0.16], "vy": [0.4, 1.0], "wz": [0.0, 1.0], "still_prob": 0.15,
                   "meaning": {"vx": "cycle frequency in Hz", "vy": "amplitude fraction (0..1) of the declared amplitude", "wz": "axis: wz < 0.5 nod (head pitch), wz >= 0.5 look left and right (head yaw)", "zero": "hold the rest pose"}},
       "motion": {"amplitude_from": 1, "variants": [
         {"when": {"cmd": 2, "min": -0.01, "max": 0.5}, "terms": {
           "head_pitch": [["sine", 0.35, 0.0, 1.0]]}},
         {"when": {"cmd": 2, "min": 0.5, "max": 1.01}, "terms": {
-          "head_yaw": [["sine", 0.6, 0.0, 1.0]]}}
+          "head_yaw": [["sine", 0.45, 0.0, 1.0]]}}
       ]},
-      "limits": {"max_joint_speed_rad_s": 2.0, "max_torque_frac": 0.5},
+      "limits": {"max_joint_speed_rad_s": 2.0, "max_torque_frac": 0.65},
       "pass": {"track_rms_rad_max": 0.1}
     },
     "waist_twist": {
@@ -217,8 +218,8 @@
                   "meaning": {"vx": "cycle frequency in Hz (tuck, lower)", "vy": "amplitude fraction (0..1) of the declared amplitude", "wz": "unused (0)", "zero": "hold the rest pose"}},
       "motion": {"amplitude_from": 1, "variants": [
         {"when": null, "terms": {
-          "hip_pitch_l": [["bump", -0.5, 0.0, 1.0]], "knee_l": [["bump", 0.9, 0.0, 1.0]], "ankle_pitch_l": [["bump", -0.2, 0.0, 1.0]],
-          "hip_pitch_r": [["bump", -0.5, 0.0, 1.0]], "knee_r": [["bump", 0.9, 0.0, 1.0]], "ankle_pitch_r": [["bump", -0.2, 0.0, 1.0]]}}
+          "hip_pitch_l": [["bump", -0.45, 0.0, 1.0]], "knee_l": [["bump", 0.7, 0.0, 1.0]], "ankle_pitch_l": [["bump", -0.2, 0.0, 1.0]],
+          "hip_pitch_r": [["bump", -0.45, 0.0, 1.0]], "knee_r": [["bump", 0.7, 0.0, 1.0]], "ankle_pitch_r": [["bump", -0.2, 0.0, 1.0]]}}
       ]},
       "limits": {"max_joint_speed_rad_s": 2.5, "max_torque_frac": 0.5},
       "pass": {"track_rms_rad_max": 0.12}

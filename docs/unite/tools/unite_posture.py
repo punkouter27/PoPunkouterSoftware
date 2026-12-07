@@ -197,7 +197,8 @@ def card_block(skill: str) -> dict:
     name = posture_of(skill)
     block = {"name": name, "posture_version": load()["posture_version"], "postures_sha256": postures_sha256()}
     if sd:
-        block.update({"skill": skill, "skill_sha256": skill_sha256(skill), "command_meaning": dict(sd["command"]["meaning"]),
+        block.update({"skill": skill, "skill_sha256": skill_sha256(skill),
+                      "command_meaning": dict(sd["command"]["meaning"]),
                       "limits": dict(sd["limits"]), "pass": pass_rules(skill),
                       "termination": termination(name), "corners": list(posture_def(name)["corners"]),
                       "not_applicable": sorted(not_applicable(name))})

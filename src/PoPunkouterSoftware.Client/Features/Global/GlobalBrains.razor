@@ -85,6 +85,7 @@
                 {
                     var sha = brain.PolicySha256;
                     <li class="global-item brains-brain">
+                        <div class="brains-main">
                         <div class="brains-row">
                             <strong class="brains-name">@brain.Name</strong>
                             <SeverityBadge Tone="@GlobalBrainStore.TierTone(brain.Status)" Text="@brain.Status" />
@@ -150,6 +151,14 @@
                         {
                             <div class="meta">Legacy: kept as evidence, every loader refuses it.</div>
                         }
+                        </div>
+                        @* the model this brain drives: its mesh turning around (the physics turntable when it has no mesh) *@
+                        @if (ModelPicture(brain.Creature) is { } picture && !_brokenImages.Contains(brain.Creature))
+                        {
+                            <img class="brains-model" src="@GlobalUniteGallery.GalleryUrl(picture)" loading="lazy" width="120" height="90"
+                                 @onerror="@(() => _brokenImages.Add(brain.Creature))"
+                                 alt="@($"{UniteStepper.ModelName(brain.Creature)}, the model this brain drives")" />
+                        }
                     </li>
                 }
             </ul>
@@ -171,6 +180,26 @@
 
     private string? _copySha;
     private string _target = "";
+
+    private GlobalUniteGalleryDto? _gallery;
+    private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
+
+    /// <summary>The model's baked turntable (unite_gallery.py): the mesh when it has one, else the physics bodies; null when none is baked.</summary>
+    private string? ModelPicture(string creature) =>
+        _gallery?.Creatures.FirstOrDefault(c => c.Id == creature) is { } c ? c.MeshGif ?? c.Gif : null;
+
+    /// <summary>The pictures are extra: without the gallery index the list still loads.</summary>
+    private async Task<GlobalUniteGalleryDto?> LoadGalleryAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await Api.GetGlobalUniteGalleryAsync(ct);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
 
     private List<GlobalStoreBrainDto> Visible => GlobalBrainStore.Filter(_data?.Brains ?? [], _creature, _portableOnly);
 
@@ -230,7 +259,9 @@
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var gallery = LoadGalleryAsync(cts.Token);
             _data = await Api.GetGlobalBrainsAsync(cts.Token);
+            _gallery = await gallery;
             if (_data is not null)
             {
                 _creatureChoices =

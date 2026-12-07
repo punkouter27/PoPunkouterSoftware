@@ -804,6 +804,9 @@ def _export_onnx(model, n_obs: int, path: Path) -> float:
     return float(np.abs(got - want).max())
 
 
+REFERENCE_CRITIC_ITERS = 15  # PPO iterations after a reference warm-up in which only the critic is updated
+
+
 def _reference_warmup(model, pool, n_iters: int, steps_per_env: int, n_obs: int, device) -> int:
     """A head start for a posture skill (--reference-warmup): before PPO, the actor is fitted to the action that puts
     each PD target on the skill's own reference motion (WarpEnvPool.reference_action), on states met while driving the
@@ -817,18 +820,26 @@ def _reference_warmup(model, pool, n_iters: int, steps_per_env: int, n_obs: int,
 
     opt_bc = torch.optim.Adam(model.actor.parameters(), lr=1e-3)
     n_worlds = int(pool.N)
+    act_std = model.log_std.detach().exp()
     obs = pool.reset_tensor(1.0)
     buf_obs = torch.empty((steps_per_env, n_worlds, n_obs), dtype=torch.float32, device=device)
     buf_tgt = None
     steps = 0
     for k in range(n_iters):
         own_share = 0.8 * k / max(1, n_iters - 1)
+        if k == (2 * n_iters) // 3:  # the last third settles at a lower lr
+            for g in opt_bc.param_groups:
+                g["lr"] = 3e-4
         for s in range(steps_per_env):
             target = pool.reference_action()
             with torch.no_grad():
                 mean = model.actor(obs[:, :n_obs])
             own = torch.rand(n_worlds, device=device) < own_share
-            act = torch.where(own[:, None], mean, target)
+            # Driven with the exploration noise PPO will add. Without it the previous action in the observation is
+            # the reference itself, the actor learns to repeat it, and under PPO's noise it becomes a random walk:
+            # r1_arm_reach_q1206 tracked 1.37 of 2 in its first steps and 0.42 a few rollouts later with the policy
+            # still frozen (2026-12-06).
+            act = torch.where(own[:, None], mean, target) + torch.randn_like(target) * act_std
             if buf_tgt is None:
                 buf_tgt = torch.empty((steps_per_env, *target.shape), dtype=torch.float32, device=device)
             buf_obs[s].copy_(obs[:, :n_obs])
@@ -1071,6 +1082,7 @@ def train(args) -> int:
     # continued one already has a policy, and the pipeline's later chunks must not be pulled back to the reference).
     warmup_iters = int(getattr(args, "reference_warmup", 0) or 0)
     args.reference_warmup_done = 0
+    critic_only_until = 0
     if warmup_iters > 0 and not args.smoke:
         if args.resume_from or getattr(args, "continue_from", None):
             print("[UNITE] --reference-warmup skipped: this run starts from a checkpoint", flush=True)
@@ -1080,6 +1092,13 @@ def train(args) -> int:
             w_steps = _reference_warmup(model, pool, warmup_iters, steps_per_env, n_obs, device)
             total_env_steps += w_steps
             args.reference_warmup_done = warmup_iters
+            # The critic knows nothing yet: its first advantages are noise, and one PPO step at the starting lr undid
+            # the fit (r1_head_look_v2: KL 2.7 in iteration 1, tracking reward 1.51 -> 0.87). So the critic alone
+            # trains for the first iterations, and the policy then starts from a small lr.
+            critic_only_until = start_iter + REFERENCE_CRITIC_ITERS
+            lr = min(lr, 1e-4)
+            for g in opt.param_groups:
+                g["lr"] = lr
             print(f"[UNITE] reference warm-up: {warmup_iters} iterations, {w_steps} env steps", flush=True)
 
     # Worker processes are daemons, so they end with this process even if training raises.
@@ -1235,7 +1254,8 @@ def train(args) -> int:
             ent_acc = torch.zeros((), dtype=torch.float32, device=device)
             n_upd = 0
             kl = 0.0
-            policy_on = True
+            critic_only = it <= critic_only_until  # after a reference warm-up: the critic catches up first
+            policy_on = not critic_only
             for _ in range(args.epochs):
                 perm = torch.randperm(n_b, device=device)
                 for k in range(max(1, args.minibatches)):
@@ -1269,7 +1289,7 @@ def train(args) -> int:
                     ent_acc += ent.detach().mean()
                     n_upd += 1
             st = {"loss_v": float(loss_v_acc.item()), "entropy": float(ent_acc.item())}
-            if args.desired_kl > 0:
+            if args.desired_kl > 0 and not critic_only:
                 if kl > 2.0 * args.desired_kl:
                     lr = max(1e-5, lr / 1.5)
                 elif kl < 0.5 * args.desired_kl:

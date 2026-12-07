@@ -20,3 +20,9 @@
 .brains-brain .meta { overflow-wrap: anywhere; }
 ::deep .brains-select { flex: 0 1 260px; min-width: 0; }
 ::deep .brains-target { flex: 0 1 220px; min-width: 0; }
+
+/* The brain's model on the right of its row. */
+.brains-brain { display: flex; align-items: flex-start; gap: var(--po-space-3, 12px); }
+.brains-main { flex: 1 1 0; min-width: 0; }
+.brains-model { flex: 0 0 auto; width: 120px; height: 90px; object-fit: cover; background: var(--po-render-bg); border-radius: var(--po-radius, 8px); }
+@media (max-width: 520px) { .brains-model { width: 72px; height: 54px; } }
