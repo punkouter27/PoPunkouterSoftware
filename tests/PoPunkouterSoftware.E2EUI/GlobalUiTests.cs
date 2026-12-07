@@ -105,8 +105,8 @@ public class GlobalUiTests : IAsyncLifetime
 
         // More groups everything else as views; every old URL is one of them.
         var views = page.Locator("nav.global-views a");
-        await Assertions.Expect(views).ToHaveCountAsync(7, new() { Timeout = 40_000 });
-        foreach (var href in new[] { "/global", "/global/fleet", "/global/brains", "/global/rl", "/global/unite", "/global/showroom", "/global/readiness" })
+        await Assertions.Expect(views).ToHaveCountAsync(8, new() { Timeout = 40_000 });
+        foreach (var href in new[] { "/global", "/global/benchmarks", "/global/fleet", "/global/brains", "/global/rl", "/global/unite", "/global/showroom", "/global/readiness" })
             await Assertions.Expect(page.Locator($"nav.global-views a[href='{href}']")).ToHaveCountAsync(1);
         await page.Locator("nav.global-views a[href='/global/rl']").ClickAsync();
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global/rl']")).ToHaveAttributeAsync("aria-current", "page", new() { Timeout = 40_000 });

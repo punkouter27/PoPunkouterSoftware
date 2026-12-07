@@ -107,7 +107,7 @@
                                 else if (BrainRun(r) is not null)
                                 {
                                     var publishedCloud = _host is { IsLocalPc: false } && HasPublishedBrain(r);
-                                    <a class="po-link-btn small" href="@ViewUrl(r)" aria-label="@($"View in 3D: {r.RunId}")"
+                                    <a class="po-link-btn small" href="@ViewUrl(r)" aria-label="@($"{(publishedCloud ? "Watch 3D" : "View in 3D")}: {r.RunId}")"
                                        title="@(publishedCloud ? "Watch this published brain live in 3D (streamed from the shared Brain store)" : "View this behaviour in 3D on Step 5")">
                                         @(publishedCloud ? "Watch 3D ›" : "View in 3D ›")
                                     </a>
@@ -147,7 +147,7 @@
                                 else if (BrainRun(r) is not null)
                                 {
                                     var publishedCloud = _host is { IsLocalPc: false } && HasPublishedBrain(r);
-                                    <a class="po-link-btn small" href="@ViewUrl(r)" aria-label="@($"View in 3D: {r.RunId}")"
+                                    <a class="po-link-btn small" href="@ViewUrl(r)" aria-label="@($"{(publishedCloud ? "Watch 3D" : "View in 3D")}: {r.RunId}")"
                                        title="@(publishedCloud ? "Watch this published brain live in 3D (streamed from the shared Brain store)" : "View this behaviour in 3D on Step 5")">
                                         @(publishedCloud ? "Watch 3D" : "View in 3D")
                                     </a>
