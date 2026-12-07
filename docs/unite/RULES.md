@@ -361,7 +361,7 @@ appendix for the apps that need them.
   earlier skill: free base, the R36 fall rule, the whole R37 envelope, the 10 R40 corners, untouched. The safe
   postures, for a first trial on the real R1 where nothing can fall over:
   - `gantry`: the pelvis is welded (weld equality to a mocap anchor, PoRobotTrain's stand compliance) at the standing
-    pose raised 0.15 m, feet in the air. No fall rule; the episode ends if the pelvis is pulled > 5 cm off the anchor.
+    pose raised 0.18 m (`hang_clearance_m`, the real stand), feet in the air. No fall rule; the episode ends if the pelvis is pulled > 5 cm off the anchor.
   - `supine`: lying on the back (the keyframe turned -90° about the body y axis, dropped onto the floor, settled 1.5 s
     with the joints held). No fall rule; the episode ends if the settled pose's up axis tilts > 60° (rolled or sat up).
   - The interface does not change: 131 observations, 28 actions, the same hashes. The three command floats carry the

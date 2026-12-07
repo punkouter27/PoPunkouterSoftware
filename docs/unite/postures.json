@@ -1,6 +1,6 @@
 {
   "_comment": "UNITE postures v1 (UNITE v3.2, RULES.md R49-R51). A posture is the situation a skill is trained and certified in: 'standing' (the default: free base on the floor, the real-Earth envelope and its 10 corners, unchanged) or a safe hardware situation where nothing can fall over: 'gantry' (pelvis held on a stand, feet in the air) and 'supine' (lying flat on the back). Posture skills reuse the 131/28 interface: the 3 velocity_commands floats carry the skill command declared here (never a base velocity), the gait_phase slot carries the skill's own cycle clock. Read by tools/unite_posture.py (env, eval, card) and tools/check_training.py (card rules). The numbers of the real Earth stay in training-envelope.json; this file only says which of them apply to a held or lying robot. Change it only with a posture_version bump.",
-  "posture_version": 1,
+  "posture_version": 2,
 
   "postures": {
     "standing": {
@@ -108,6 +108,31 @@
       ]},
       "limits": {"max_joint_speed_rad_s": 3.0, "max_torque_frac": 0.5},
       "pass": {"track_rms_rad_max": 0.12}
+    },
+    "gantry_hold": {
+      "posture": "gantry",
+      "label": "On the stand, relaxed: hold the rest pose with low torque",
+      "why": "The first thing to run on the stand: no motion at all, so it proves the joint map, the joint directions, the gains and the latency on the real robot before any skill moves a joint; a baseline for the sim-real comparison.",
+      "command": {"vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0,
+                  "meaning": {"vx": "unused (0)", "vy": "unused (0)", "wz": "unused (0)", "zero": "hold the rest pose"}},
+      "motion": {"amplitude_from": null, "variants": [{"when": null, "terms": {}}]},
+      "limits": {"max_joint_speed_rad_s": 1.0, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.08}
+    },
+    "head_look": {
+      "posture": "gantry",
+      "label": "Move the head on the stand: nod (head pitch) or look left and right (head yaw)",
+      "why": "The lowest-risk moving test: the two head motors carry almost no load and cannot reach anything, so a wrong sign or a bad gain shows up without stressing the robot; every other joint holds the rest pose.",
+      "command": {"vx": [0.2, 0.4], "vy": [0.4, 1.0], "wz": [0.0, 1.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz", "vy": "amplitude fraction (0..1) of the declared amplitude", "wz": "axis: wz < 0.5 nod (head pitch), wz >= 0.5 look left and right (head yaw)", "zero": "hold the rest pose"}},
+      "motion": {"amplitude_from": 1, "variants": [
+        {"when": {"cmd": 2, "min": -0.01, "max": 0.5}, "terms": {
+          "head_pitch": [["sine", 0.35, 0.0, 1.0]]}},
+        {"when": {"cmd": 2, "min": 0.5, "max": 1.01}, "terms": {
+          "head_yaw": [["sine", 0.6, 0.0, 1.0]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 2.0, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.1}
     },
     "supine_leg_cycle": {
       "posture": "supine",

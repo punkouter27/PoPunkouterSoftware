@@ -171,6 +171,98 @@
       ]
     },
     {
+      "id": "r1_gantry_hold",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): hold the rest pose on the stand with low torque, nothing moves. The first thing to run on the real R1: proves joint map, directions, gains and latency; joint speed <= 1 rad/s, torque <= 50%. Posture corners (nominal, payload_hi, motor_weak, latency_max, sensor_noise); stops when the sidecar is posture_portable (R50)",
+      "creature": "unitree_r1_a5",
+      "skill": "gantry_hold",
+      "repo": "PoPunkouterSoftware",
+      "cwd": ".",
+      "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
+      "train": [
+        "-u",
+        "docs/unite/tools/unite_train.py",
+        "--creature",
+        "unitree_r1_a5",
+        "--skill",
+        "gantry_hold",
+        "--app",
+        "UNITE",
+        "--backend",
+        "warp",
+        "--curriculum",
+        "full"
+      ],
+      "out_flag": "--out",
+      "iters_flag": "--iters",
+      "iters_mode": "chunk",
+      "resume": [
+        "--resume-from",
+        "{out}/latest.pt"
+      ],
+      "out": "docs/unite/behaviour_runs/{run}",
+      "first_iters": 300,
+      "chunk_iters": 300,
+      "max_iters": 1500,
+      "patience": 2,
+      "device": "gpu",
+      "app": "UNITE",
+      "files": {
+        "onnx": "policy.onnx",
+        "sidecar": "policy.json",
+        "card": "policy.training.json",
+        "eval": "eval.json"
+      },
+      "consumers": [
+        "PoRobotTrain"
+      ]
+    },
+    {
+      "id": "r1_head_look",
+      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): nod (head pitch) or look left and right (head yaw, wz >= 0.5) at the commanded frequency/amplitude; every other joint holds. The lowest-risk moving test; joint speed <= 2 rad/s, torque <= 50%. Posture corners (nominal, payload_hi, motor_weak, latency_max, sensor_noise); stops when the sidecar is posture_portable (R50)",
+      "creature": "unitree_r1_a5",
+      "skill": "head_look",
+      "repo": "PoPunkouterSoftware",
+      "cwd": ".",
+      "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
+      "train": [
+        "-u",
+        "docs/unite/tools/unite_train.py",
+        "--creature",
+        "unitree_r1_a5",
+        "--skill",
+        "head_look",
+        "--app",
+        "UNITE",
+        "--backend",
+        "warp",
+        "--curriculum",
+        "full"
+      ],
+      "out_flag": "--out",
+      "iters_flag": "--iters",
+      "iters_mode": "chunk",
+      "resume": [
+        "--resume-from",
+        "{out}/latest.pt"
+      ],
+      "out": "docs/unite/behaviour_runs/{run}",
+      "first_iters": 300,
+      "chunk_iters": 300,
+      "max_iters": 1500,
+      "patience": 2,
+      "device": "gpu",
+      "app": "UNITE",
+      "files": {
+        "onnx": "policy.onnx",
+        "sidecar": "policy.json",
+        "card": "policy.training.json",
+        "eval": "eval.json"
+      },
+      "consumers": [
+        "PoRobotTrain"
+      ]
+    },
+    {
       "id": "r1_air_step",
       "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): step in the air, left then right, at the commanded rate (vx = 0.3-0.6 Hz cycle). Exercises hip pitch, knee, ankle pitch for leg calibration; base welded, feet clear, joint speed <= 3 rad/s, torque <= 50%. Posture corners (nominal, payload_hi, motor_weak, latency_max, sensor_noise); stops when the sidecar is posture_portable (R50)",
       "creature": "unitree_r1_a5",

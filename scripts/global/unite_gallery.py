@@ -128,6 +128,8 @@ _POSTURE_DEFAULT_CMD = {
     "arm_wave": ["0.225", "0.5", "0"],
     "leg_swing": ["0.425", "0.7", "0"],
     "air_step": ["0.45", "0", "0"],
+    "gantry_hold": ["0", "0", "0"],
+    "head_look": ["0.3", "0.7", "0"],
     "supine_leg_cycle": ["0.275", "0.75", "0"],
     "supine_arm_raise": ["0.275", "0.5", "0"],
     "supine_hold": ["0", "0", "0"],

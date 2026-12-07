@@ -9,6 +9,13 @@ Every UNITE contract release (`MAJOR.MINOR`, [RULES.md R46](RULES.md)). Brains, 
 Safe hardware postures and measured values for the R1 ([RULES.md R49–R51](RULES.md), numbers in
 [`postures.json`](postures.json)).
 
+- **Two first-trial stand skills (2026-12-06, no contract change; `posture_version` 2):** `gantry_hold` (hold the
+  rest pose on the stand, nothing moves: the first thing to run on the real R1) and `head_look` (nod with head
+  pitch, or look left and right with head yaw; every other joint holds). Same 131/28 interface and hashes.
+  `postures.json` changed, so its sha256 changed: every posture card written before this pins posture_version 1 and
+  fails `check_training.py` (R50), so `r1_arm_wave_v10`, `r1_leg_swing_v1` and `r1_supine_leg_cycle_v1` are no longer
+  posture-portable and are retrained. R49's text now gives the gantry clearance as 0.18 m, the value in
+  `postures.json` (it said 0.15 m).
 - **One package folder, UNITE apps only (2026-12-06, no contract change; RULES.md R52):** every receiving repo keeps
   its UNITE brains in `unite/brains/<brain>/` (`unite.app.json` `brains_dir`, `.gitattributes` `unite/brains/** -text`),
   and Step 6 "Export to repo" offers only the Unreal apps and PoRobotTrain. PoBoxUnreal's `worm3_crawl_v1` and
@@ -35,7 +42,7 @@ Safe hardware postures and measured values for the R1 ([RULES.md R49–R51](RULE
   app's in-engine self-test (PoBoxUnreal's `accept_brain.ps1`) still runs too, for the creatures it plays.
 
 - **Postures (R49):** a skill is trained and certified in a posture. `standing` is every earlier skill, unchanged
-  (same env, same 10 corners, bit-identical rollouts). New: `gantry` (the pelvis welded to a mocap anchor 0.15 m above
+  (same env, same 10 corners, bit-identical rollouts). New: `gantry` (the pelvis welded to a mocap anchor 0.18 m above
   the standing keyframe, compliance of PoRobotTrain's stand, feet in the air; no fall rule, an episode ends if the
   pelvis is torn more than 5 cm off the anchor) and `supine` (the keyframe turned onto its back, dropped and settled;
   no fall rule, an episode ends if it rolls or sits up more than 60°). Push, slope and roughness do not apply to them

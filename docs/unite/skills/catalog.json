@@ -50,6 +50,18 @@
    "words": ["wave"]
   },
   {
+   "id": "gantry_hold",
+   "label": "hold still on the stand",
+   "body_types": ["humanoid"],
+   "words": ["hold still on the stand", "hang still", "hold on the stand", "stand hold"]
+  },
+  {
+   "id": "head_look",
+   "label": "nod or look left and right on the stand",
+   "body_types": ["humanoid"],
+   "words": ["nod", "look around", "look left", "look right", "head"]
+  },
+  {
    "id": "supine_leg_cycle",
    "label": "lying on the back, pedal the legs",
    "body_types": ["humanoid"],

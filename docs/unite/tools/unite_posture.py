@@ -598,7 +598,7 @@ def selftest() -> int:
     c = json.loads((L.CREATURES / "unitree_r1_a5" / "contract.json").read_text(encoding="utf-8"))
     roles = list(c["roles"]["canonical_order"])
     defs = load()
-    check("posture_version 1, three postures", defs["posture_version"] == 1
+    check("posture_version 2, three postures", defs["posture_version"] == 2
           and set(defs["postures"]) == {STANDING, "gantry", "supine"})
     # every skill: known posture, reference starts and ends at rest, its own speed under the declared cap
     for sid, sd in defs["skills"].items():
@@ -708,12 +708,13 @@ def selftest() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         pol = E._zero_policy("unitree_r1_a5", Path(tmp) / "zero.onnx")
         got = {}
-        for sid in ("supine_hold", "air_step"):
+        for sid in ("supine_hold", "gantry_hold", "air_step"):
             res = evaluate_posture_policy(pol, "unitree_r1_a5", sid, episodes=1, episode_s=2.0, smoke=True)
             got[sid] = res
             want = corners(posture_of(sid), json.loads((L.UNITE / "training-envelope.json").read_text("utf-8")))
             check(f"posture eval {sid}: {len(res)} corners = the posture's", list(res) == list(want))
         check("supine_hold: a zero policy lies still (nominal passes)", got["supine_hold"]["nominal"]["pass"])
+        check("gantry_hold: a zero policy hangs still (nominal passes)", got["gantry_hold"]["nominal"]["pass"])
     print("UNITE_POSTURE SELFTEST", "OK" if ok else "FAILED")
     return 0 if ok else 1
 

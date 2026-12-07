@@ -68,7 +68,7 @@ export function conditionsFromCorner(spec) {
 export const TERRAIN_NAME = "unite_terrain";
 export const GANTRY_BODY = "unite_gantry";
 
-// UNITE v3.2 posture physics constants (docs/unite/postures.json, posture_version 1).
+// UNITE v3.2 posture physics constants (docs/unite/postures.json, posture_version 2).
 const POSTURE_DEFAULTS = Object.freeze({
   gantry: { hangClearanceM: 0.18, weldSolref: [0.03, 1.0], anchorDriftMaxM: 0.05 },
   supine: { dropClearanceM: 0.02, settleS: 1.5, upMin: 0.5 },
@@ -97,6 +97,18 @@ export const POSTURE_COMMANDS = Object.freeze({
     default: [0.45, 0.0, 0.0],
     presets: [
       { label: "Step", cmd: [0.45, 0.0, 0.0] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  gantry_hold: {
+    default: [0.0, 0.0, 0.0],
+    presets: [{ label: "Hold still", cmd: [0.0, 0.0, 0.0] }],
+  },
+  head_look: {
+    default: [0.3, 0.7, 0.0],
+    presets: [
+      { label: "Nod", cmd: [0.3, 0.7, 0.0] },
+      { label: "Look around", cmd: [0.3, 0.7, 0.8] },
       { label: "Still", cmd: [0.0, 0.0, 0.0] },
     ],
   },
