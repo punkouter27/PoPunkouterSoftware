@@ -218,7 +218,7 @@ class UnitePluginsTests(unittest.TestCase):
         self.assertIn("tabular-nums", css)
         self.assertIn(".ul-stat-grid", css)
         self.assertIn(".ul-hud-cam", css)
-        self.assertIn("scroll-snap-type", css)
+        self.assertIn("flex-wrap: wrap", css)
         self.assertIn("scaleX", (player_dir / "UniteLivePlayer.razor.cs").read_text(encoding="utf-8"))
         # Zero raw hex literals anywhere in UniteLivePlayer.razor.css (uses po-tokens.css variables)
         self.assertIsNone(re.search(r"#[0-9a-fA-F]{3,8}\b", css))
