@@ -1,6 +1,6 @@
 {
   "_comment": "UNITE postures v1 (UNITE v3.2, RULES.md R49-R51). A posture is the situation a skill is trained and certified in: 'standing' (the default: free base on the floor, the real-Earth envelope and its 10 corners, unchanged) or a safe hardware situation where nothing can fall over: 'gantry' (pelvis held on a stand, feet in the air) and 'supine' (lying flat on the back). Posture skills reuse the 131/28 interface: the 3 velocity_commands floats carry the skill command declared here (never a base velocity), the gait_phase slot carries the skill's own cycle clock. Read by tools/unite_posture.py (env, eval, card) and tools/check_training.py (card rules). The numbers of the real Earth stay in training-envelope.json; this file only says which of them apply to a held or lying robot. Change it only with a posture_version bump.",
-  "posture_version": 2,
+  "posture_version": 3,
 
   "postures": {
     "standing": {
@@ -133,6 +133,140 @@
       ]},
       "limits": {"max_joint_speed_rad_s": 2.0, "max_torque_frac": 0.5},
       "pass": {"track_rms_rad_max": 0.1}
+    },
+    "waist_twist": {
+      "posture": "gantry",
+      "label": "Twist the upper body left and right on the stand (waist yaw), or lean it side to side (waist roll)",
+      "why": "The two waist motors carry the whole upper body: a slow sweep shows their direction, gain and friction before any standing skill leans on them; the pelvis is held, so nothing can tip.",
+      "command": {"vx": [0.2, 0.4], "vy": [0.4, 1.0], "wz": [0.0, 1.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz", "vy": "amplitude fraction (0..1) of the declared amplitude", "wz": "axis: wz < 0.5 twist (waist yaw), wz >= 0.5 lean side to side (waist roll)", "zero": "hold the rest pose"}},
+      "motion": {"amplitude_from": 1, "variants": [
+        {"when": {"cmd": 2, "min": -0.01, "max": 0.5}, "terms": {
+          "waist_yaw": [["sine", 0.5, 0.0, 1.0]]}},
+        {"when": {"cmd": 2, "min": 0.5, "max": 1.01}, "terms": {
+          "waist_roll": [["sine", 0.2, 0.0, 1.0]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 2.0, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.1}
+    },
+    "arm_reach": {
+      "posture": "gantry",
+      "label": "Reach an arm (or both) forward on the stand, hold, lower",
+      "why": "Shoulder pitch and elbow through a slow raise-hold-lower against gravity: the arm calibration that arm_wave (shoulder roll) does not give, and the reach every later pick-up or handshake starts with.",
+      "command": {"vx": [0.12, 0.22], "vy": [-1.0, 1.0], "wz": [0.0, 0.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz (raise, hold, lower)", "vy": "arm: >= 0.33 right, <= -0.33 left, between: both", "wz": "unused (0)", "zero": "hold the rest pose"}},
+      "motion": {"amplitude_from": null, "variants": [
+        {"when": {"cmd": 1, "min": 0.33, "max": 1.01}, "terms": {
+          "shoulder_pitch_r": [["plateau", -1.2, 0.0, 1.0]], "elbow_r": [["plateau", -0.5, 0.0, 1.0]]}},
+        {"when": {"cmd": 1, "min": -1.01, "max": -0.33}, "terms": {
+          "shoulder_pitch_l": [["plateau", -1.2, 0.0, 1.0]], "elbow_l": [["plateau", -0.5, 0.0, 1.0]]}},
+        {"when": {"cmd": 1, "min": -0.33, "max": 0.33}, "terms": {
+          "shoulder_pitch_l": [["plateau", -1.2, 0.0, 1.0]], "elbow_l": [["plateau", -0.5, 0.0, 1.0]],
+          "shoulder_pitch_r": [["plateau", -1.2, 0.0, 1.0]], "elbow_r": [["plateau", -0.5, 0.0, 1.0]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 3.0, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.12}
+    },
+    "cheer": {
+      "posture": "gantry",
+      "label": "Raise both arms sideways on the stand, wave both twice, lower them",
+      "why": "arm_wave on both arms at once: both shoulder rolls and elbows on one known cycle, so left and right can be compared directly on the real robot; the friendliest thing to show.",
+      "command": {"vx": [0.15, 0.3], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz (raise, wave twice, lower)", "vy": "unused (0)", "wz": "unused (0)", "zero": "hold the rest pose"}},
+      "motion": {"amplitude_from": null, "variants": [
+        {"when": null, "terms": {
+          "shoulder_roll_r": [["plateau", -1.0, 0.0, 1.0]], "elbow_r": [["wave2", 0.35, 0.25, 0.75]],
+          "shoulder_roll_l": [["plateau", 1.0, 0.0, 1.0]], "elbow_l": [["wave2", 0.35, 0.25, 0.75]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 3.0, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.12}
+    },
+    "elbow_curl": {
+      "posture": "gantry",
+      "label": "Bend one elbow and straighten it, then the other, on the stand",
+      "why": "One joint per arm against gravity with nothing else moving: the cleanest elbow excitation (armature, damping, friction) and an easy direction check.",
+      "command": {"vx": [0.2, 0.4], "vy": [0.4, 1.0], "wz": [0.0, 0.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz (left curl, then right curl, per cycle)", "vy": "amplitude fraction (0..1) of the declared amplitude", "wz": "unused (0)", "zero": "hold the rest pose"}},
+      "motion": {"amplitude_from": 1, "variants": [
+        {"when": null, "terms": {
+          "elbow_l": [["bump", 0.9, 0.0, 0.5]], "elbow_r": [["bump", 0.9, 0.5, 1.0]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 3.0, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.1}
+    },
+    "wrist_turn": {
+      "posture": "gantry",
+      "label": "Turn both wrists on the stand, or turn both upper arms outward and back (shoulder yaw)",
+      "why": "The lightest arm motors: wrist roll and shoulder yaw sweeps find their direction, gain and friction with almost no load, the arm's counterpart of head_look.",
+      "command": {"vx": [0.2, 0.4], "vy": [0.4, 1.0], "wz": [0.0, 1.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz", "vy": "amplitude fraction (0..1) of the declared amplitude", "wz": "axis: wz < 0.5 wrists, wz >= 0.5 upper arms outward and back (shoulder yaw; outward only, inward the forearm would touch the body)", "zero": "hold the rest pose"}},
+      "motion": {"amplitude_from": 1, "variants": [
+        {"when": {"cmd": 2, "min": -0.01, "max": 0.5}, "terms": {
+          "wrist_l": [["sine", 0.8, 0.0, 1.0]], "wrist_r": [["sine", -0.8, 0.0, 1.0]]}},
+        {"when": {"cmd": 2, "min": 0.5, "max": 1.01}, "terms": {
+          "shoulder_yaw_l": [["bump", 0.5, 0.0, 1.0]], "shoulder_yaw_r": [["bump", -0.5, 0.0, 1.0]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 3.0, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.1}
+    },
+    "air_squat": {
+      "posture": "gantry",
+      "label": "Tuck both knees up together on the stand and lower them (a squat in the air)",
+      "why": "Both legs on the same cycle: hip pitch, knee and ankle pitch left against right under the same load, the squat motion without any weight on the feet.",
+      "command": {"vx": [0.2, 0.4], "vy": [0.5, 1.0], "wz": [0.0, 0.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz (tuck, lower)", "vy": "amplitude fraction (0..1) of the declared amplitude", "wz": "unused (0)", "zero": "hold the rest pose"}},
+      "motion": {"amplitude_from": 1, "variants": [
+        {"when": null, "terms": {
+          "hip_pitch_l": [["bump", -0.5, 0.0, 1.0]], "knee_l": [["bump", 0.9, 0.0, 1.0]], "ankle_pitch_l": [["bump", -0.2, 0.0, 1.0]],
+          "hip_pitch_r": [["bump", -0.5, 0.0, 1.0]], "knee_r": [["bump", 0.9, 0.0, 1.0]], "ankle_pitch_r": [["bump", -0.2, 0.0, 1.0]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 2.5, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.12}
+    },
+    "ankle_flex": {
+      "posture": "gantry",
+      "label": "Point and flex both feet on the stand (ankle pitch), or tilt them side to side (ankle roll)",
+      "why": "The ankles are driven through a parallel linkage and decide whether the robot can stand: sweeping them unloaded gives their friction and zero offset before the feet ever carry weight.",
+      "command": {"vx": [0.25, 0.5], "vy": [0.4, 1.0], "wz": [0.0, 1.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz", "vy": "amplitude fraction (0..1) of the declared amplitude", "wz": "axis: wz < 0.5 point and flex (ankle pitch), wz >= 0.5 tilt (ankle roll)", "zero": "hold the rest pose"}},
+      "motion": {"amplitude_from": 1, "variants": [
+        {"when": {"cmd": 2, "min": -0.01, "max": 0.5}, "terms": {
+          "ankle_pitch_l": [["sine", 0.3, 0.0, 1.0]], "ankle_pitch_r": [["sine", 0.3, 0.0, 1.0]]}},
+        {"when": {"cmd": 2, "min": 0.5, "max": 1.01}, "terms": {
+          "ankle_roll_l": [["sine", 0.15, 0.0, 1.0]], "ankle_roll_r": [["sine", -0.15, 0.0, 1.0]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 2.0, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.08}
+    },
+    "air_march": {
+      "posture": "gantry",
+      "label": "March in the air on the stand: knees up left then right, the opposite arm swinging forward",
+      "why": "air_step with the arm swing of a walk: legs and arms on one clock, the whole-body coordination of walking with the pelvis held, so a timing fault shows before the robot is on the floor.",
+      "command": {"vx": [0.3, 0.6], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 0.2,
+                  "meaning": {"vx": "cycle frequency in Hz (one left step, then one right step, per cycle)", "vy": "unused (0)", "wz": "unused (0)", "zero": "hold the rest pose"}},
+      "motion": {"amplitude_from": null, "variants": [
+        {"when": null, "terms": {
+          "hip_pitch_l": [["bump", -0.45, 0.0, 0.5]], "knee_l": [["bump", 0.6, 0.0, 0.5]], "ankle_pitch_l": [["bump", -0.15, 0.0, 0.5]],
+          "hip_pitch_r": [["bump", -0.45, 0.5, 1.0]], "knee_r": [["bump", 0.6, 0.5, 1.0]], "ankle_pitch_r": [["bump", -0.15, 0.5, 1.0]],
+          "shoulder_pitch_r": [["sine", -0.3, 0.0, 1.0]], "shoulder_pitch_l": [["sine", 0.3, 0.0, 1.0]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 3.0, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.12}
+    },
+    "air_kick": {
+      "posture": "gantry",
+      "label": "Kick one leg forward on the stand: knee bends, the leg swings forward and straightens, returns",
+      "why": "The swing of a kick with the pelvis held: hip pitch and knee out of phase on one leg, the fastest leg motion still safe on the stand, and the first step toward kicking a ball.",
+      "command": {"vx": [0.2, 0.4], "vy": [-1.0, 1.0], "wz": [0.0, 0.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz (one kick per cycle)", "vy": "leg: >= 0 right, < 0 left", "wz": "unused (0)", "zero": "hold the rest pose"}},
+      "motion": {"amplitude_from": null, "variants": [
+        {"when": {"cmd": 1, "min": 0.0, "max": 1.01}, "terms": {
+          "hip_pitch_r": [["bump", -0.6, 0.0, 1.0]], "knee_r": [["bump", 0.7, 0.0, 0.5]]}},
+        {"when": {"cmd": 1, "min": -1.01, "max": 0.0}, "terms": {
+          "hip_pitch_l": [["bump", -0.6, 0.0, 1.0]], "knee_l": [["bump", 0.7, 0.0, 0.5]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 3.0, "max_torque_frac": 0.5},
+      "pass": {"track_rms_rad_max": 0.12}
     },
     "supine_leg_cycle": {
       "posture": "supine",

@@ -604,6 +604,19 @@ class WarpEnvPool:
         self.ctrl[:, self.act_ai] = torch.where(self.act_on, q_star, self.default[ri]).to(self.ctrl.dtype)
         return act, prev
 
+    def reference_action(self, lead_steps: int = 1):
+        """Posture skills: the raw action (N, n_roles) whose PD target is the skill's reference motion `lead_steps`
+        control steps ahead of the clock, through the inverse of the R7 action map. A role the skill does not move
+        gets 0 (hold the rest pose). The teacher of unite_train.py --reference-warmup; no reward is read from it."""
+        if not self.posture_on:
+            raise SystemExit("reference_action: only a posture skill has a reference motion (postures.json)")
+        torch = self.torch
+        phase = self.gait_phase
+        for _ in range(max(0, int(lead_steps))):
+            phase, _wrapped = P.advance_phase(phase, self.cmd, self.control_dt, torch)
+        delta = self.motion.delta(phase, self.cmd, torch).double()
+        return (delta / self.scale.clamp_min(1e-6)).clamp(self.clip_lo, self.clip_hi).float()
+
     def _push(self) -> None:
         torch = self.torch
         self.push_timer -= 1

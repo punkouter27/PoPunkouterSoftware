@@ -176,13 +176,15 @@ def _validate_card(card, card_dir, env, contract, E, N):
         if posture not in defs["postures"]:
             E.append(f"posture {posture!r} is not defined in postures.json")
             return E, N
-        if pb.get("posture_version") != defs["posture_version"] or pb.get("postures_sha256") != P.postures_sha256():
-            E.append(f"card pins postures v{pb.get('posture_version')} {str(pb.get('postures_sha256'))[:16]}..., "
-                     f"current is v{defs['posture_version']} {P.postures_sha256()[:16]}... (R50)")
         sname = card["skill"].get("name")
         if P.posture_of(sname) != posture:
             E.append(f"skill {sname!r} is not a {posture} skill in postures.json (R50)")
             return E, N
+        # the card pins its own skill's definition (skill, posture, pass rule), not the whole file: a skill added or
+        # changed later leaves this brain valid
+        why = P.card_pin_error(pb, sname)
+        if why:
+            E.append(f"{why} (R50)")
 
     # env (R36)
     e, ee = card["env"], env["env"]
@@ -539,8 +541,15 @@ def selftest():
     c["eval"]["corners"].pop("sensor_noise")
     run("posture_corner_missing", c, False, False)
     c = example_posture_card(env, contract)
-    c["posture"]["postures_sha256"] = "0" * 64
+    c["posture"]["skill_sha256"] = "0" * 64  # the skill's definition changed since the card was written
     run("posture_stale_defs", c, True, True)
+    c = example_posture_card(env, contract)
+    c["posture"].pop("skill_sha256")  # an older card names only the whole file: valid while postures.history.json
+    run("posture_file_pin_known", c, False, True)  # knows that file and its definition of the skill is today's
+    c = example_posture_card(env, contract)
+    c["posture"].pop("skill_sha256")
+    c["posture"]["postures_sha256"] = "0" * 64
+    run("posture_file_pin_unknown", c, True, True)
     c = example_posture_card(env, contract)
     c["posture"]["name"] = "supine"
     run("posture_wrong_skill", c, True, True)

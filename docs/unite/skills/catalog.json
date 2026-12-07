@@ -62,6 +62,60 @@
    "words": ["nod", "look around", "look left", "look right", "head"]
   },
   {
+   "id": "waist_twist",
+   "label": "twist or lean the upper body on the stand",
+   "body_types": ["humanoid"],
+   "words": ["twist", "waist", "turn the body", "lean side"]
+  },
+  {
+   "id": "arm_reach",
+   "label": "reach an arm forward on the stand",
+   "body_types": ["humanoid"],
+   "words": ["reach", "arm forward", "arms forward"]
+  },
+  {
+   "id": "cheer",
+   "label": "raise both arms on the stand and wave them",
+   "body_types": ["humanoid"],
+   "words": ["cheer", "both arms", "celebrate"]
+  },
+  {
+   "id": "elbow_curl",
+   "label": "bend and straighten the elbows on the stand",
+   "body_types": ["humanoid"],
+   "words": ["elbow", "curl", "bend the arm"]
+  },
+  {
+   "id": "wrist_turn",
+   "label": "turn the wrists or upper arms on the stand",
+   "body_types": ["humanoid"],
+   "words": ["wrist", "turn the hand", "rotate the arm"]
+  },
+  {
+   "id": "air_squat",
+   "label": "tuck both knees up on the stand (squat in the air)",
+   "body_types": ["humanoid"],
+   "words": ["squat", "tuck", "both knees"]
+  },
+  {
+   "id": "ankle_flex",
+   "label": "point, flex or tilt the feet on the stand",
+   "body_types": ["humanoid"],
+   "words": ["ankle", "point the feet", "flex the feet", "tilt the feet"]
+  },
+  {
+   "id": "air_march",
+   "label": "march in the air on the stand with arm swing",
+   "body_types": ["humanoid"],
+   "words": ["march in the air", "march with arm", "arm swing"]
+  },
+  {
+   "id": "air_kick",
+   "label": "kick one leg forward on the stand",
+   "body_types": ["humanoid"],
+   "words": ["kick"]
+  },
+  {
    "id": "supine_leg_cycle",
    "label": "lying on the back, pedal the legs",
    "body_types": ["humanoid"],

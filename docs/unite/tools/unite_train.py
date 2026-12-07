@@ -804,6 +804,58 @@ def _export_onnx(model, n_obs: int, path: Path) -> float:
     return float(np.abs(got - want).max())
 
 
+def _reference_warmup(model, pool, n_iters: int, steps_per_env: int, n_obs: int, device) -> int:
+    """A head start for a posture skill (--reference-warmup): before PPO, the actor is fitted to the action that puts
+    each PD target on the skill's own reference motion (WarpEnvPool.reference_action), on states met while driving the
+    full-envelope env. Why: from a pose that holds still, PPO only creeps toward a large motion (the tracking reward is
+    flat far from the reference, and a KL-limited step moves a 0.2 std action a few hundredths per iteration):
+    r1_head_look_v1 had not moved the head after 600 iterations, r1_supine_arm_raise never raised the arm in 4500.
+    The first iteration drives with the reference, later ones mix in the actor's own action in a growing share of the
+    worlds (DAgger), so it is fitted on the states it will itself reach. No reward is used and the critic is left
+    alone: PPO then trains both across the envelope as before, and the 10-corner eval decides. Returns the env steps."""
+    import torch
+
+    opt_bc = torch.optim.Adam(model.actor.parameters(), lr=1e-3)
+    n_worlds = int(pool.N)
+    obs = pool.reset_tensor(1.0)
+    buf_obs = torch.empty((steps_per_env, n_worlds, n_obs), dtype=torch.float32, device=device)
+    buf_tgt = None
+    steps = 0
+    for k in range(n_iters):
+        own_share = 0.8 * k / max(1, n_iters - 1)
+        for s in range(steps_per_env):
+            target = pool.reference_action()
+            with torch.no_grad():
+                mean = model.actor(obs[:, :n_obs])
+            own = torch.rand(n_worlds, device=device) < own_share
+            act = torch.where(own[:, None], mean, target)
+            if buf_tgt is None:
+                buf_tgt = torch.empty((steps_per_env, *target.shape), dtype=torch.float32, device=device)
+            buf_obs[s].copy_(obs[:, :n_obs])
+            buf_tgt[s].copy_(target)
+            obs = pool.step_tensor(act, 1.0)[0]
+            steps += n_worlds
+        pool.check()
+        f_obs, f_tgt = buf_obs.reshape(-1, n_obs), buf_tgt.reshape(-1, buf_tgt.shape[-1])
+        n_b = f_obs.shape[0]
+        mb = max(1, n_b // 4)
+        loss_last = 0.0
+        for _ in range(4):
+            perm = torch.randperm(n_b, device=device)
+            for j in range(4):
+                idx = perm[j * mb:(j + 1) * mb]
+                loss = ((model.actor(f_obs[idx]) - f_tgt[idx]) ** 2).mean()
+                opt_bc.zero_grad(set_to_none=True)
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(model.actor.parameters(), 1.0)
+                opt_bc.step()
+                loss_last = float(loss.item())
+        if k == 0 or k == n_iters - 1 or (k + 1) % max(1, n_iters // 5) == 0:
+            print(f"  reference warm-up {k + 1:3d}/{n_iters}: action mse {loss_last:.5f} "
+                  f"(own actions in {own_share:.0%} of the worlds)", flush=True)
+    return steps
+
+
 def _write_speed(out: Path, args, env_steps: int, wall_s: float, stopped: bool) -> None:
     """speed.json: how fast this session trained, and on what machine (docs/unite/speed, Training speed page).
     Training throughput only (rollouts + PPO updates); export and the 10-corner eval are not counted."""
@@ -1014,6 +1066,21 @@ def train(args) -> int:
     early_stop_on = bool(getattr(args, "early_stop", False))
     early_hist_ret: deque[float] = deque(maxlen=12)
     early_hist_fall: deque[float] = deque(maxlen=12)
+
+    # --reference-warmup: a posture skill's actor starts on its reference motion (a new brain only: a warm-started or
+    # continued one already has a policy, and the pipeline's later chunks must not be pulled back to the reference).
+    warmup_iters = int(getattr(args, "reference_warmup", 0) or 0)
+    args.reference_warmup_done = 0
+    if warmup_iters > 0 and not args.smoke:
+        if args.resume_from or getattr(args, "continue_from", None):
+            print("[UNITE] --reference-warmup skipped: this run starts from a checkpoint", flush=True)
+        elif not (use_gpu_rollout and getattr(pool, "posture_on", False)):
+            raise SystemExit("--reference-warmup needs a posture skill (postures.json) on --backend warp")
+        else:
+            w_steps = _reference_warmup(model, pool, warmup_iters, steps_per_env, n_obs, device)
+            total_env_steps += w_steps
+            args.reference_warmup_done = warmup_iters
+            print(f"[UNITE] reference warm-up: {warmup_iters} iterations, {w_steps} env steps", flush=True)
 
     # Worker processes are daemons, so they end with this process even if training raises.
     if use_gpu_rollout:
@@ -1391,6 +1458,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
                 "init_std": args.init_std, "entropy_coef": args.entropy_coef, "gamma": GAMMA, "lam": LAM, "clip": CLIP,
                 "curriculum": getattr(args, "curriculum", "staged"), "push_on_prob": _push_on_prob(args),
                 "push_back_frac": _push_back_frac(args),
+                "reference_warmup_iters": int(getattr(args, "reference_warmup_done", 0) or 0),
                 "reward_scale": T.reward_scale() or None,
             },
             "network": {"kind": "mlp", "hidden": [256, 256, 128], "export": "deterministic_mean"},
@@ -1616,6 +1684,9 @@ def main() -> int:
     ap.add_argument("--desired-kl", type=float, default=0.01, help="KL target of the adaptive lr (0 = fixed lr)")
     ap.add_argument("--init-std", type=float, default=0.8, help="initial action std (policy units)")
     ap.add_argument("--entropy-coef", type=float, default=0.005)
+    ap.add_argument("--reference-warmup", type=int, default=0,
+                    help="posture skills on --backend warp: fit the new actor to the skill's reference motion for "
+                         "this many iterations before PPO (skipped when the run starts from a checkpoint)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--resume-from", type=Path, help="warm-start from a saved .pt checkpoint")
     ap.add_argument("--start-stage", choices=["nominal", "mild_dr", "full_earth"], default="nominal",

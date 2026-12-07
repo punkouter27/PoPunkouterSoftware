@@ -9,6 +9,24 @@ Every UNITE contract release (`MAJOR.MINOR`, [RULES.md R46](RULES.md)). Brains, 
 Safe hardware postures and measured values for the R1 ([RULES.md R49–R51](RULES.md), numbers in
 [`postures.json`](postures.json)).
 
+- **Nine more stand skills, and a new skill no longer makes the others stale (2026-12-06, no contract change;
+  `posture_version` 3):** `waist_twist`, `arm_reach`, `cheer`, `elbow_curl`, `wrist_turn`, `air_squat`, `ankle_flex`,
+  `air_march`, `air_kick`, all on the gantry, each checked first by driving the twin with the reference itself (no
+  self-contact, torque under 25% of the limit, speed under the cap; `wrist_turn` turns the upper arms outward only,
+  inward the forearm touches the body).
+  - **R50 pin per skill.** A card now pins `posture.skill_sha256`: its own skill, its posture and the shared pass
+    rule. Adding or changing another skill leaves it valid. Older cards name only the whole file and are checked
+    through `postures.history.json` (v1, v2, v3 recorded), so `r1_arm_wave_v10`, `r1_leg_swing_v1` and
+    `r1_supine_leg_cycle_v1` are posture-portable again as they are: the retrain announced in the entry below is not
+    needed.
+  - **`unite_train.py --reference-warmup N`** (GPU, posture skills, a new brain only): before PPO the actor is fitted
+    to the action that puts the PD targets on the skill's reference motion, on states from the full-envelope env
+    (the actor's own actions are mixed in, up to 80% of the worlds). PPO then trains across the envelope as before and
+    the posture eval decides. Why: `r1_gantry_hold_v1` (new brain, action std 0.8) ended 0/5 after 900 iterations
+    although a zero action passes (0.010 rad), because the noise alone broke the 1 rad/s speed cap on 26 joints;
+    `r1_head_look_v1` (warm-started from a brain that holds still) had not moved the head after 900. Every posture
+    job in `unite_pipelines.json` now runs `--reference-warmup 40 --init-std 0.2`. The card records
+    `trainer.hyperparameters.reference_warmup_iters`.
 - **Two first-trial stand skills (2026-12-06, no contract change; `posture_version` 2):** `gantry_hold` (hold the
   rest pose on the stand, nothing moves: the first thing to run on the real R1) and `head_look` (nod with head
   pitch, or look left and right with head yaw; every other joint holds). Same 131/28 interface and hashes.

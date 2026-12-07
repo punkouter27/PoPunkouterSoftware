@@ -381,8 +381,14 @@ appendix for the apps that need them.
     motor_weak, latency_max, sensor_noise; supine: those plus friction_lo/hi), ≥ 20 episodes each. Every corner must
     pass: **no termination**, base velocity ≤ 0.25 m/s, peak torque ≤ the skill's `max_torque_frac`, peak joint speed
     ≤ its `max_joint_speed_rad_s`, zero joint-limit hits, tracking RMS ≤ its limit.
-  - The card carries a `posture` block (name, `posture_version`, `postures_sha256`, command meaning, limits, pass
-    rule); a card pinning other posture definitions is an error.
+  - The card carries a `posture` block (name, `posture_version`, `postures_sha256`, `skill_sha256`, command meaning,
+    limits, pass rule). `skill_sha256` (`unite_posture.skill_sha256`) fingerprints what that one skill is trained and
+    certified under: its own definition, its posture, the shared pass rule, task weights and profiles (comments
+    excluded). A card whose `skill_sha256` is not today's is an error. Another skill's definition is not in it, so
+    adding or changing a skill leaves every other skill's brains valid (2026-12-06; before, any edit of `postures.json`
+    made every posture brain stale). A card written before that names only the whole file: it is valid while
+    [`postures.history.json`](postures.history.json) knows that file and its fingerprint of the skill is today's.
+    Record every `postures.json` there (`unite_posture.py --record-history`, before and after an edit).
   - `portable` (R41) keeps its meaning, a free-standing real-Earth brain: a posture brain is always `portable: false`,
     so every loader that asks for a portable brain refuses it. Instead it earns `posture_portable` (valid card, tier
     release or robot, every posture corner passing, a benchmark) and loads only with `verify_policy.py

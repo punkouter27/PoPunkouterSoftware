@@ -68,7 +68,7 @@ export function conditionsFromCorner(spec) {
 export const TERRAIN_NAME = "unite_terrain";
 export const GANTRY_BODY = "unite_gantry";
 
-// UNITE v3.2 posture physics constants (docs/unite/postures.json, posture_version 2).
+// UNITE v3.2 posture physics constants (docs/unite/postures.json, posture_version 3).
 const POSTURE_DEFAULTS = Object.freeze({
   gantry: { hangClearanceM: 0.18, weldSolref: [0.03, 1.0], anchorDriftMaxM: 0.05 },
   supine: { dropClearanceM: 0.02, settleS: 1.5, upMin: 0.5 },
@@ -109,6 +109,78 @@ export const POSTURE_COMMANDS = Object.freeze({
     presets: [
       { label: "Nod", cmd: [0.3, 0.7, 0.0] },
       { label: "Look around", cmd: [0.3, 0.7, 0.8] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  waist_twist: {
+    default: [0.3, 0.7, 0.0],
+    presets: [
+      { label: "Twist", cmd: [0.3, 0.7, 0.0] },
+      { label: "Lean side to side", cmd: [0.3, 0.7, 0.8] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  arm_reach: {
+    default: [0.17, 0.5, 0.0],
+    presets: [
+      { label: "Right arm", cmd: [0.17, 0.5, 0.0] },
+      { label: "Left arm", cmd: [0.17, -0.5, 0.0] },
+      { label: "Both arms", cmd: [0.17, 0.2, 0.0] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  cheer: {
+    default: [0.225, 0.0, 0.0],
+    presets: [
+      { label: "Cheer", cmd: [0.225, 0.0, 0.0] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  elbow_curl: {
+    default: [0.3, 0.7, 0.0],
+    presets: [
+      { label: "Curl", cmd: [0.3, 0.7, 0.0] },
+      { label: "Full curl", cmd: [0.3, 1.0, 0.0] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  wrist_turn: {
+    default: [0.3, 0.7, 0.0],
+    presets: [
+      { label: "Wrists", cmd: [0.3, 0.7, 0.0] },
+      { label: "Upper arms", cmd: [0.3, 0.7, 0.8] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  air_squat: {
+    default: [0.3, 0.75, 0.0],
+    presets: [
+      { label: "Squat", cmd: [0.3, 0.75, 0.0] },
+      { label: "Deep squat", cmd: [0.3, 1.0, 0.0] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  ankle_flex: {
+    default: [0.375, 0.7, 0.0],
+    presets: [
+      { label: "Point and flex", cmd: [0.375, 0.7, 0.0] },
+      { label: "Tilt", cmd: [0.375, 0.7, 0.8] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  air_march: {
+    default: [0.45, 0.0, 0.0],
+    presets: [
+      { label: "March", cmd: [0.45, 0.0, 0.0] },
+      { label: "Fast march", cmd: [0.6, 0.0, 0.0] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  air_kick: {
+    default: [0.3, 0.5, 0.0],
+    presets: [
+      { label: "Right kick", cmd: [0.3, 0.5, 0.0] },
+      { label: "Left kick", cmd: [0.3, -0.5, 0.0] },
       { label: "Still", cmd: [0.0, 0.0, 0.0] },
     ],
   },

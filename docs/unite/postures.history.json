@@ -1,0 +1,51 @@
+{
+  "_comment": "Written by tools/unite_posture.py --record-history. For each earlier postures.json (key: its whole-file sha256, as older cards pin it in posture.postures_sha256): the fingerprint (unite_posture.skill_sha256) of every skill it defined. A card without posture.skill_sha256 is valid while its file's fingerprint of its skill is today's (R50). Do not hand-edit.",
+  "files": {
+    "3f3f23045711d54a6323228cd85192ecc45ddd8ead23e3411f7a0516c64d1ada": {
+      "posture_version": 1,
+      "skills": {
+        "air_step": "9369935d4029f7aa1e03afbd9ecfbb247a7716b4db2190e4668764b107e5dda6",
+        "arm_wave": "025a467919c71ea27ea0f4be2431894fbf1037be1d5290f9400ad66df6eab0dd",
+        "leg_swing": "c87c6855f3993a2f2d0968c601367f160607f683e2597dabf78aad05a1bb6206",
+        "supine_arm_raise": "0a440f5e73cb7107e07184e66974c20bbcf3c66ff4f33bd3db46ae1cf61e0ba7",
+        "supine_hold": "1e43933d6b37c0843f84ec1373001b07705c88b80b87b8b1c2fd2327ce3ee16e",
+        "supine_leg_cycle": "a00d32f0d324dd6baf9d9121f9002566a18a1ac2a6e94f95e2737502bd5254d6"
+      }
+    },
+    "a66b2c6546ecef7a8e435784da65b0000c03a87eaf3d40fc5cebbe101fc130fe": {
+      "posture_version": 2,
+      "skills": {
+        "air_step": "9369935d4029f7aa1e03afbd9ecfbb247a7716b4db2190e4668764b107e5dda6",
+        "arm_wave": "025a467919c71ea27ea0f4be2431894fbf1037be1d5290f9400ad66df6eab0dd",
+        "gantry_hold": "379267c300bd6bab1a44493d082fe6306fedd9c26c45ccb5ed8fff5119d48ef5",
+        "head_look": "687a7a0436075d32c079ca18ffcda5bbfce99dbf95d87d87bad83846ba67dcf5",
+        "leg_swing": "c87c6855f3993a2f2d0968c601367f160607f683e2597dabf78aad05a1bb6206",
+        "supine_arm_raise": "0a440f5e73cb7107e07184e66974c20bbcf3c66ff4f33bd3db46ae1cf61e0ba7",
+        "supine_hold": "1e43933d6b37c0843f84ec1373001b07705c88b80b87b8b1c2fd2327ce3ee16e",
+        "supine_leg_cycle": "a00d32f0d324dd6baf9d9121f9002566a18a1ac2a6e94f95e2737502bd5254d6"
+      }
+    },
+    "e4de9f1886cb774e507e235be9f9f71a51194eda7a44c7cff3759f7e356292c0": {
+      "posture_version": 3,
+      "skills": {
+        "air_kick": "1b4ffba34ab7a352311afd881df2252c62a12d367b9fe4bf76db11bbdbbf0ca6",
+        "air_march": "988847e4534116468e62917f3688c657560cd87b55f02ee60b56fda7903b17af",
+        "air_squat": "bb9e91959cf383ed42ad94ecbc7ddf9f01b5fdebed34caac69ad265f34c8ce87",
+        "air_step": "9369935d4029f7aa1e03afbd9ecfbb247a7716b4db2190e4668764b107e5dda6",
+        "ankle_flex": "50df6ff82c1e14e954d5a3e60407e35d74b932b4e792f0d9898678bdf40931bb",
+        "arm_reach": "9a2523724c4a878d21f1ba96792ec3fad3c5cd58ee61e518ba4f47edae7513b4",
+        "arm_wave": "025a467919c71ea27ea0f4be2431894fbf1037be1d5290f9400ad66df6eab0dd",
+        "cheer": "5f1e7ad6e768f17a7b7fda2a47dcfbaf6b358368742ebdd72f3431f291512d33",
+        "elbow_curl": "aaa3fc5e9bbf288b22a815a7e5356a7bb383bcfef330953063d37ca8779ba35c",
+        "gantry_hold": "379267c300bd6bab1a44493d082fe6306fedd9c26c45ccb5ed8fff5119d48ef5",
+        "head_look": "687a7a0436075d32c079ca18ffcda5bbfce99dbf95d87d87bad83846ba67dcf5",
+        "leg_swing": "c87c6855f3993a2f2d0968c601367f160607f683e2597dabf78aad05a1bb6206",
+        "supine_arm_raise": "0a440f5e73cb7107e07184e66974c20bbcf3c66ff4f33bd3db46ae1cf61e0ba7",
+        "supine_hold": "1e43933d6b37c0843f84ec1373001b07705c88b80b87b8b1c2fd2327ce3ee16e",
+        "supine_leg_cycle": "a00d32f0d324dd6baf9d9121f9002566a18a1ac2a6e94f95e2737502bd5254d6",
+        "waist_twist": "d2bd8c18e0a2fb22cdb1a42d72ac80b0db7c57b1711685aba754a9ec67cf4252",
+        "wrist_turn": "22a637be6fd3da210dee0428875d52140505522ecd20987c5517937841fb818d"
+      }
+    }
+  }
+}
