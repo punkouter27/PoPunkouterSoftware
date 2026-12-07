@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-06T12:09:40+00:00",
+ "generated": "2026-12-07T12:09:45+00:00",
  "jobs": [
   {
    "id": "r1_stand_pipeline",
@@ -179,34 +179,6 @@
  },
  "discovered": [
   {
-   "repo": "PoBasketballUnreal",
-   "path": "sim/streetball/ppo.py",
-   "kind": "trainer",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoBasketballUnreal",
-   "path": "sim/streetball/queue.py",
-   "kind": "queue runner",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoBasketballUnreal",
-   "path": "sim/streetball/train.py",
-   "kind": "trainer",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoBasketballUnreal",
-   "path": "sim/streetball/train_amp.py",
-   "kind": "trainer",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
    "repo": "PoBox",
    "path": "Training/ppo.py",
    "kind": "trainer",
@@ -266,41 +238,6 @@
    "repo": "PoFootball",
    "path": "Tools/run_unattended.py",
    "kind": "queue runner",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoHillKing",
-   "path": "Training/scripts/queue_hill.py",
-   "kind": "queue runner",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoHillKing",
-   "path": "Training/scripts/queue_hill4.py",
-   "kind": "queue runner",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoHillKing",
-   "path": "Training/scripts/queue_human_fixes.py",
-   "kind": "queue runner",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoHillKing",
-   "path": "Training/scripts/train.py",
-   "kind": "trainer",
-   "in_catalog": false,
-   "job_ids": []
-  },
-  {
-   "repo": "PoHillKing",
-   "path": "scripts/cloud-train.ps1",
-   "kind": "cloud launcher",
    "in_catalog": false,
    "job_ids": []
   },

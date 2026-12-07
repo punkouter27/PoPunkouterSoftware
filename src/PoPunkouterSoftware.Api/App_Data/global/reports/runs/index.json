@@ -2,6 +2,36 @@
   "_comment": "Written by docs/unite/tools/run_report.py (R45).",
   "reports": [
     {
+      "slug": "unite-it900",
+      "title": "UNITE: air_kick on unitree_r1_a5",
+      "brain": "it900",
+      "app": "UNITE",
+      "creature": "unitree_r1_a5",
+      "skill": "air_kick",
+      "date": "2026-12-07",
+      "unite": true,
+      "portable": true,
+      "passed": 5,
+      "conditions": 10,
+      "verdict": "Meets UNITE v3.2 (gantry posture): ready for gantry runners, no retraining.",
+      "before": null
+    },
+    {
+      "slug": "unite-it300",
+      "title": "UNITE: air_march on unitree_r1_a5",
+      "brain": "it300",
+      "app": "UNITE",
+      "creature": "unitree_r1_a5",
+      "skill": "air_march",
+      "date": "2026-12-07",
+      "unite": true,
+      "portable": true,
+      "passed": 5,
+      "conditions": 10,
+      "verdict": "Meets UNITE v3.2 (gantry posture): ready for gantry runners, no retraining.",
+      "before": null
+    },
+    {
       "slug": "unite-worm3-crawl-20261205-172717",
       "title": "UNITE: crawl on worm3",
       "brain": "worm3_crawl_20261205_172717",
@@ -14,21 +44,6 @@
       "passed": 10,
       "conditions": 10,
       "verdict": "Meets the UNITE framework: ready for every app, no retraining.",
-      "before": null
-    },
-    {
-      "slug": "unite-it300",
-      "title": "UNITE: air_step on unitree_r1_a5",
-      "brain": "it300",
-      "app": "UNITE",
-      "creature": "unitree_r1_a5",
-      "skill": "air_step",
-      "date": "2026-12-05",
-      "unite": true,
-      "portable": true,
-      "passed": 5,
-      "conditions": 10,
-      "verdict": "Meets UNITE v3.2 (gantry posture): ready for gantry runners, no retraining.",
       "before": null
     },
     {

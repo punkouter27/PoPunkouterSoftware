@@ -1,401 +1,51 @@
 {
   "PoBasketballUnreal": {
-    "benchmark": {
-      "when": "2026-11-26T11:58:52-05:00",
-      "ok": true,
-      "machine_gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
-      "trainer": "streetball PPO (own) on mujoco_warp 4.0.0",
-      "script": "sim/streetball/train.py",
-      "num_envs": 4096,
-      "horizon": 24,
-      "net": [
-        512,
-        256,
-        128
-      ],
-      "step_time_ms": 67.178,
-      "sim_ms": 62.595,
-      "learn_ms": 4.582,
-      "env_steps_per_s": 60973,
-      "versions": {
-        "python": "3.12.16",
-        "torch": "2.14.1+cu130",
-        "mujoco": "4.0.0",
-        "mujoco_warp": "4.0.0",
-        "warp": "1.19.0"
-      },
-      "total_benchmark_runs": 5,
-      "by_machine": [
-        {
-          "hostname": "WIN-C2ANEVBHN6Q",
-          "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
-          "cpu": "Intel(R) Core(TM) Ultra 9 275HX (24 threads)",
-          "runs": 3,
-          "failed_runs": 0,
-          "best_env_steps_per_s": 60973,
-          "best_num_envs": 4096,
-          "best_when": "2026-11-26T11:58:52-05:00",
-          "last_env_steps_per_s": 60973,
-          "last_when": "2026-11-26T11:58:52-05:00"
-        },
-        {
-          "hostname": "C4T4V44",
-          "gpu": "NVIDIA RTX 2000 Ada Generation Laptop GPU",
-          "cpu": "13th Gen Intel(R) Core(TM) i7-13850HX (28 threads)",
-          "runs": 0,
-          "failed_runs": 2,
-          "best_env_steps_per_s": 0,
-          "best_num_envs": null,
-          "best_when": null,
-          "last_env_steps_per_s": null,
-          "last_when": null
-        }
-      ]
-    },
-    "onnx_total_found": 33,
-    "onnx_shipped_count": 25,
+    "benchmark": null,
+    "onnx_total_found": 2,
+    "onnx_shipped_count": 2,
     "onnx_samples": [
       {
-        "rel": "PoBasketballUnreal/shared/dummy_policy.onnx",
-        "name": "dummy_policy.onnx",
-        "kb": 909.1,
+        "rel": "PoBasketballUnreal/unite/brains/r1_stand_v5_portable/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 532.5,
         "inputs": [
           [
             "obs",
             [
-              1,
-              125
+              "batch",
+              131
             ]
           ]
         ],
         "outputs": [
           [
-            "action",
+            "actions",
             [
-              1,
-              29
+              "batch",
+              28
             ]
           ]
         ]
       },
       {
-        "rel": "PoBasketballUnreal/shared/policies/balance.onnx",
-        "name": "balance.onnx",
-        "kb": 910.7,
+        "rel": "PoBasketballUnreal/unite/brains/r1_walk_v12_portable/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 532.5,
         "inputs": [
           [
             "obs",
             [
-              1,
-              125
+              "batch",
+              131
             ]
           ]
         ],
         "outputs": [
           [
-            "action",
+            "actions",
             [
-              1,
-              29
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoBasketballUnreal/shared/policies/balance_posture.onnx",
-        "name": "balance_posture.onnx",
-        "kb": 910.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              125
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              29
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoBasketballUnreal/shared/policies/balance_preview.onnx",
-        "name": "balance_preview.onnx",
-        "kb": 910.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              125
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              29
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoBasketballUnreal/shared/policies/balance_v1w.onnx",
-        "name": "balance_v1w.onnx",
-        "kb": 910.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              125
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              29
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoBasketballUnreal/shared/policies/dribble.onnx",
-        "name": "dribble.onnx",
-        "kb": 910.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              125
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              29
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoBasketballUnreal/shared/policies/dribble_anchor_init.onnx",
-        "name": "dribble_anchor_init.onnx",
-        "kb": 910.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              125
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              29
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoBasketballUnreal/shared/policies/dribble_drift250.onnx",
-        "name": "dribble_drift250.onnx",
-        "kb": 910.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              125
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              29
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoBasketballUnreal/shared/policies/l0_stand.onnx",
-        "name": "l0_stand.onnx",
-        "kb": 910.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              125
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              29
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoBasketballUnreal/shared/policies/l3b_scramble.onnx",
-        "name": "l3b_scramble.onnx",
-        "kb": 910.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              125
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              29
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoBasketballUnreal/shared/policies/locomotion.onnx",
-        "name": "locomotion.onnx",
-        "kb": 910.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              125
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              29
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoBasketballUnreal/shared/policies/scramble.onnx",
-        "name": "scramble.onnx",
-        "kb": 910.7,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              125
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              29
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoBasketballUnreal/shared/policies_v1_27dof/balance.onnx",
-        "name": "balance.onnx",
-        "kb": 897.6,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              119
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              27
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoBasketballUnreal/shared/policies_v1_27dof/l0_stand.onnx",
-        "name": "l0_stand.onnx",
-        "kb": 897.6,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              119
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              27
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoBasketballUnreal/shared/policies_v1_27dof/locomotion.onnx",
-        "name": "locomotion.onnx",
-        "kb": 897.6,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              119
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              27
+              "batch",
+              28
             ]
           ]
         ]
@@ -557,7 +207,7 @@
       {
         "rel": "PoBox/Assets/_Project/RL_Models/zero_policy.onnx",
         "name": "zero_policy.onnx",
-        "kb": 1710.2,
+        "kb": 862.4,
         "inputs": [
           [
             "obs",
@@ -573,13 +223,6 @@
             [
               1,
               21
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
             ]
           ]
         ]
@@ -587,7 +230,7 @@
       {
         "rel": "PoBox/Assets/_Project/RL_Models/Cardwalker/policy.onnx",
         "name": "policy.onnx",
-        "kb": 1713.7,
+        "kb": 862.4,
         "inputs": [
           [
             "obs",
@@ -603,13 +246,6 @@
             [
               1,
               21
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
             ]
           ]
         ]
@@ -617,7 +253,7 @@
       {
         "rel": "PoBox/Assets/_Project/RL_Models/Grandma/getup.onnx",
         "name": "getup.onnx",
-        "kb": 1713.7,
+        "kb": 862.4,
         "inputs": [
           [
             "obs",
@@ -633,13 +269,6 @@
             [
               "batch",
               21
-            ]
-          ],
-          [
-            "value",
-            [
-              "batch",
-              1
             ]
           ]
         ]
@@ -677,7 +306,7 @@
       {
         "rel": "PoBox/Assets/_Project/RL_Models/Grandma/policy.onnx",
         "name": "policy.onnx",
-        "kb": 1713.7,
+        "kb": 862.4,
         "inputs": [
           [
             "obs",
@@ -693,13 +322,6 @@
             [
               1,
               21
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
             ]
           ]
         ]
@@ -707,7 +329,7 @@
       {
         "rel": "PoBox/Assets/_Project/RL_Models/Grandpa/getup.onnx",
         "name": "getup.onnx",
-        "kb": 1713.7,
+        "kb": 862.4,
         "inputs": [
           [
             "obs",
@@ -723,13 +345,6 @@
             [
               "batch",
               21
-            ]
-          ],
-          [
-            "value",
-            [
-              "batch",
-              1
             ]
           ]
         ]
@@ -767,7 +382,7 @@
       {
         "rel": "PoBox/Assets/_Project/RL_Models/Grandpa/policy.onnx",
         "name": "policy.onnx",
-        "kb": 1713.7,
+        "kb": 862.4,
         "inputs": [
           [
             "obs",
@@ -783,13 +398,6 @@
             [
               1,
               21
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
             ]
           ]
         ]
@@ -797,7 +405,7 @@
       {
         "rel": "PoBox/Assets/_Project/RL_Models/Kim/getup.onnx",
         "name": "getup.onnx",
-        "kb": 1713.7,
+        "kb": 862.4,
         "inputs": [
           [
             "obs",
@@ -813,13 +421,6 @@
             [
               "batch",
               21
-            ]
-          ],
-          [
-            "value",
-            [
-              "batch",
-              1
             ]
           ]
         ]
@@ -857,7 +458,7 @@
       {
         "rel": "PoBox/Assets/_Project/RL_Models/Kim/policy.onnx",
         "name": "policy.onnx",
-        "kb": 1713.7,
+        "kb": 862.4,
         "inputs": [
           [
             "obs",
@@ -873,13 +474,6 @@
             [
               1,
               21
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
             ]
           ]
         ]
@@ -887,7 +481,7 @@
       {
         "rel": "PoBox/Assets/_Project/RL_Models/Matt/getup.onnx",
         "name": "getup.onnx",
-        "kb": 1713.7,
+        "kb": 862.4,
         "inputs": [
           [
             "obs",
@@ -903,13 +497,6 @@
             [
               "batch",
               21
-            ]
-          ],
-          [
-            "value",
-            [
-              "batch",
-              1
             ]
           ]
         ]
@@ -947,7 +534,7 @@
       {
         "rel": "PoBox/Assets/_Project/RL_Models/Matt/policy.onnx",
         "name": "policy.onnx",
-        "kb": 1713.7,
+        "kb": 862.4,
         "inputs": [
           [
             "obs",
@@ -963,13 +550,6 @@
             [
               1,
               21
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
             ]
           ]
         ]
@@ -977,7 +557,7 @@
       {
         "rel": "PoBox/Assets/_Project/RL_Models/Nick/getup.onnx",
         "name": "getup.onnx",
-        "kb": 1713.7,
+        "kb": 862.4,
         "inputs": [
           [
             "obs",
@@ -994,18 +574,11 @@
               "batch",
               21
             ]
-          ],
-          [
-            "value",
-            [
-              "batch",
-              1
-            ]
           ]
         ]
       }
     ],
-    "mjcf_count": 159,
+    "mjcf_count": 110,
     "mjcf_samples": [
       {
         "rel": "PoBox/training/models/crew/cardwalker_bag.xml",
@@ -1104,6 +677,24 @@
     ],
     "visuals": [
       {
+        "rel": "PoBox/docs/reports/img/showcase_20261206/gif_boxing_clips.gif",
+        "ext": ".gif",
+        "kb": 2652.3,
+        "mtime": 1796584276
+      },
+      {
+        "rel": "PoBox/docs/reports/img/showcase_20261206/gif_trump_vs_matt.gif",
+        "ext": ".gif",
+        "kb": 4300.5,
+        "mtime": 1796584276
+      },
+      {
+        "rel": "PoBox/docs/reports/img/showcase_20261206/gif_zombie_vs_grandma.gif",
+        "ext": ".gif",
+        "kb": 4216.8,
+        "mtime": 1796584276
+      },
+      {
         "rel": "PoBox/SCREENSHOTS/2026-11-25-inference-report/gif_fight.gif",
         "ext": ".gif",
         "kb": 811.6,
@@ -1146,34 +737,16 @@
         "mtime": 1795618288
       },
       {
-        "rel": "PoBox/SCREENSHOTS/2026-12-05-eight-events/after-endurance-result-1080.png",
+        "rel": "PoBox/docs/reports/img/showcase_20261206/shot_scorecard_before_after.png",
         "ext": ".png",
-        "kb": 369.0,
-        "mtime": 1796514293
+        "kb": 90.6,
+        "mtime": 1796584276
       },
       {
-        "rel": "PoBox/SCREENSHOTS/2026-12-05-eight-events/after-menu-1080.png",
+        "rel": "PoBox/docs/reports/img/showcase_20261206/shot_speed_determinism.png",
         "ext": ".png",
-        "kb": 1480.5,
-        "mtime": 1796514293
-      },
-      {
-        "rel": "PoBox/SCREENSHOTS/2026-12-05-eight-events/after-walkrace-events-1080.png",
-        "ext": ".png",
-        "kb": 393.2,
-        "mtime": 1796514293
-      },
-      {
-        "rel": "PoBox/SCREENSHOTS/2026-12-05-eight-events/before-menu-1080.png",
-        "ext": ".png",
-        "kb": 1480.5,
-        "mtime": 1796514293
-      },
-      {
-        "rel": "PoBox/SCREENSHOTS/2026-12-05-eight-events/before-walkrace-events-1080.png",
-        "ext": ".png",
-        "kb": 346.1,
-        "mtime": 1796514293
+        "kb": 99.6,
+        "mtime": 1796584276
       }
     ]
   },
@@ -2877,7 +2450,7 @@
         ]
       }
     ],
-    "mjcf_count": 151,
+    "mjcf_count": 163,
     "mjcf_samples": [
       {
         "rel": "PoOlympic/Assets/_Project/RL_Models/scene_archer8_mattbio.xml",
@@ -2961,12 +2534,12 @@
         "timestep": "0.005"
       },
       {
-        "rel": "PoOlympic/Assets/_Project/RL_Models/scene_flamingo8_mattbio.xml",
-        "bodies": 144,
-        "joints_total": 200,
+        "rel": "PoOlympic/Assets/_Project/RL_Models/scene_drop8_roster.xml",
+        "bodies": 528,
+        "joints_total": 800,
         "free_joints": 0,
-        "actuated_joints": 200,
-        "actuators": 184,
+        "actuated_joints": 800,
+        "actuators": 736,
         "timestep": "0.005"
       }
     ],
@@ -2978,189 +2551,51 @@
   },
   "PoRaceUnreal": {
     "benchmark": null,
-    "onnx_total_found": 8,
-    "onnx_shipped_count": 8,
+    "onnx_total_found": 2,
+    "onnx_shipped_count": 2,
     "onnx_samples": [
       {
-        "rel": "PoRaceUnreal/data/models/brains/go2_getup.onnx",
-        "name": "go2_getup.onnx",
-        "kb": 734.5,
+        "rel": "PoRaceUnreal/unite/brains/r1_stand_v5_portable/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 532.5,
         "inputs": [
           [
             "obs",
             [
-              1,
-              42
+              "batch",
+              131
             ]
           ]
         ],
         "outputs": [
           [
-            "action",
+            "actions",
             [
-              1,
-              12
+              "batch",
+              28
             ]
           ]
         ]
       },
       {
-        "rel": "PoRaceUnreal/data/models/brains/go2_loco.onnx",
-        "name": "go2_loco.onnx",
-        "kb": 746.5,
+        "rel": "PoRaceUnreal/unite/brains/r1_walk_v12_portable/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 532.5,
         "inputs": [
           [
             "obs",
             [
-              1,
-              48
+              "batch",
+              131
             ]
           ]
         ],
         "outputs": [
           [
-            "action",
+            "actions",
             [
-              1,
-              12
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRaceUnreal/data/models/brains/go2_loco_bank.onnx",
-        "name": "go2_loco_bank.onnx",
-        "kb": 746.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              48
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              12
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRaceUnreal/data/models/brains/go2_loco_fast.onnx",
-        "name": "go2_loco_fast.onnx",
-        "kb": 746.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              48
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              12
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRaceUnreal/data/models/brains/go2_loco_steeple.onnx",
-        "name": "go2_loco_steeple.onnx",
-        "kb": 746.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              48
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              12
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRaceUnreal/data/models/brains/matt_loco.onnx",
-        "name": "matt_loco.onnx",
-        "kb": 865.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              103
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              29
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRaceUnreal/data/models/brains/stroller_roll.onnx",
-        "name": "stroller_roll.onnx",
-        "kb": 685.8,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              20
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              3
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRaceUnreal/data/models/brains/zero_policy.onnx",
-        "name": "zero_policy.onnx",
-        "kb": 2.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              48
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              12
+              "batch",
+              28
             ]
           ]
         ]
@@ -3342,8 +2777,8 @@
   },
   "PoRobotTrain": {
     "benchmark": null,
-    "onnx_total_found": 21,
-    "onnx_shipped_count": 20,
+    "onnx_total_found": 31,
+    "onnx_shipped_count": 30,
     "onnx_samples": [
       {
         "rel": "PoRobotTrain/logs/head_skills/staging/hold_centre_ndfcejs_/policy.onnx",
@@ -3410,75 +2845,6 @@
             [
               1,
               24
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/logs/unite/r1_arm_wave_v1/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 532.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              131
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              28
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/logs/unite/r1_leg_swing_v1/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 532.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              131
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              28
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoRobotTrain/logs/unite/r1_supine_leg_cycle_v1/policy.onnx",
-        "name": "policy.onnx",
-        "kb": 532.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              "batch",
-              131
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              "batch",
-              28
             ]
           ]
         ]
@@ -3689,6 +3055,75 @@
             ]
           ]
         ]
+      },
+      {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/shake_no/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 37.4,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              6
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              1
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/shake_no/versions/v1/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 37.4,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              6
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              1
+            ]
+          ]
+        ]
+      },
+      {
+        "rel": "PoRobotTrain/RobotControl/models/head_skills/shake_no/versions/v2/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 106.5,
+        "inputs": [
+          [
+            "obs",
+            [
+              "batch",
+              131
+            ]
+          ]
+        ],
+        "outputs": [
+          [
+            "actions",
+            [
+              "batch",
+              28
+            ]
+          ]
+        ]
       }
     ],
     "mjcf_count": 10,
@@ -3803,42 +3238,19 @@
   },
   "PoSlapUnreal": {
     "benchmark": null,
-    "onnx_total_found": 36,
-    "onnx_shipped_count": 30,
+    "onnx_total_found": 4,
+    "onnx_shipped_count": 2,
     "onnx_samples": [
       {
-        "rel": "PoSlapUnreal/data/models/random_brain.onnx",
-        "name": "random_brain.onnx",
-        "kb": 396.8,
+        "rel": "PoSlapUnreal/unite/brains/r1_stand_v5_portable/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 532.5,
         "inputs": [
           [
             "obs",
             [
-              1,
-              108
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "action",
-            [
-              1,
-              30
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoSlapUnreal/data/models/brains/grandpa_challenger_vs_kim.onnx",
-        "name": "grandpa_challenger_vs_kim.onnx",
-        "kb": 1850.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              136
+              "batch",
+              131
             ]
           ]
         ],
@@ -3846,29 +3258,22 @@
           [
             "actions",
             [
-              1,
-              30
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
+              "batch",
+              28
             ]
           ]
         ]
       },
       {
-        "rel": "PoSlapUnreal/data/models/brains/grandpa_final.onnx",
-        "name": "grandpa_final.onnx",
-        "kb": 1850.5,
+        "rel": "PoSlapUnreal/unite/brains/r1_walk_v12_portable/policy.onnx",
+        "name": "policy.onnx",
+        "kb": 532.5,
         "inputs": [
           [
             "obs",
             [
-              1,
-              136
+              "batch",
+              131
             ]
           ]
         ],
@@ -3876,375 +3281,8 @@
           [
             "actions",
             [
-              1,
-              30
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoSlapUnreal/data/models/brains/grandpa_final_vs_kim.onnx",
-        "name": "grandpa_final_vs_kim.onnx",
-        "kb": 1850.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              136
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              1,
-              30
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoSlapUnreal/data/models/brains/grandpa_final_vs_kim_v2.onnx",
-        "name": "grandpa_final_vs_kim_v2.onnx",
-        "kb": 1850.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              136
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              1,
-              30
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoSlapUnreal/data/models/brains/grandpa_L0.onnx",
-        "name": "grandpa_L0.onnx",
-        "kb": 1738.2,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              108
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              1,
-              30
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoSlapUnreal/data/models/brains/grandpa_L2.onnx",
-        "name": "grandpa_L2.onnx",
-        "kb": 1850.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              136
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              1,
-              30
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoSlapUnreal/data/models/brains/grandpa_L3_v4.onnx",
-        "name": "grandpa_L3_v4.onnx",
-        "kb": 1874.6,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              142
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              1,
-              30
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoSlapUnreal/data/models/brains/grandpa_L4.onnx",
-        "name": "grandpa_L4.onnx",
-        "kb": 1850.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              136
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              1,
-              30
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoSlapUnreal/data/models/brains/grandpa_L4_v2.onnx",
-        "name": "grandpa_L4_v2.onnx",
-        "kb": 1850.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              136
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              1,
-              30
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoSlapUnreal/data/models/brains/grandpa_L4_vs_kim_v4.onnx",
-        "name": "grandpa_L4_vs_kim_v4.onnx",
-        "kb": 1874.6,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              142
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              1,
-              30
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoSlapUnreal/data/models/brains/grandpa_S2.onnx",
-        "name": "grandpa_S2.onnx",
-        "kb": 1850.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              136
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              1,
-              30
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoSlapUnreal/data/models/brains/kim_final.onnx",
-        "name": "kim_final.onnx",
-        "kb": 1850.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              136
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              1,
-              30
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoSlapUnreal/data/models/brains/kim_final_vs_grandpa.onnx",
-        "name": "kim_final_vs_grandpa.onnx",
-        "kb": 1850.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              136
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              1,
-              30
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
-            ]
-          ]
-        ]
-      },
-      {
-        "rel": "PoSlapUnreal/data/models/brains/kim_final_vs_grandpa_v2.onnx",
-        "name": "kim_final_vs_grandpa_v2.onnx",
-        "kb": 1850.5,
-        "inputs": [
-          [
-            "obs",
-            [
-              1,
-              136
-            ]
-          ]
-        ],
-        "outputs": [
-          [
-            "actions",
-            [
-              1,
-              30
-            ]
-          ],
-          [
-            "value",
-            [
-              1,
-              1
+              "batch",
+              28
             ]
           ]
         ]

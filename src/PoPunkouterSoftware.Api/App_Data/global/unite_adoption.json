@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-06T12:10:37+00:00",
+ "generated": "2026-12-07T12:10:27+00:00",
  "rules": "docs/unite/RULES.md sections 5 and 8",
  "checks": [
   {
@@ -43,9 +43,9 @@
   "rl_repos": 13,
   "on_unite": 0,
   "unite_native": 0,
-  "adopting": 9,
+  "adopting": 7,
   "consumer_only": 3,
-  "not_started": 1,
+  "not_started": 3,
   "no_rl": 9
  },
  "repos": [
@@ -117,7 +117,7 @@
      "ok": true,
      "evidence": "agents/registry.json",
      "extra": [],
-     "detail": "18 policies registered"
+     "detail": "2 policies registered"
     },
     {
      "id": "r24_line",
@@ -128,7 +128,7 @@
      "ok": false,
      "evidence": null,
      "extra": [],
-     "detail": "no trainer prints the contract / interface line"
+     "detail": "no training entrypoint found"
     }
    ]
   },
@@ -165,7 +165,7 @@
      "ok": true,
      "evidence": "tools/contract.py",
      "extra": [],
-     "detail": "reads the UNITE contract (+3 more)"
+     "detail": "reads the UNITE contract (+4 more)"
     },
     {
      "id": "export_guard",
@@ -299,6 +299,172 @@
    ]
   },
   {
+   "name": "PoOlympicUnreal",
+   "class": "adopting",
+   "reason": "contracts.lock.json",
+   "rl_stack": "",
+   "passed": 4,
+   "applicable": 6,
+   "on_unite": false,
+   "brains": {
+    "total": 0,
+    "portable": 0
+   },
+   "checks": [
+    {
+     "id": "lock",
+     "label": "Lock file",
+     "part": "Part 1",
+     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
+     "applies": true,
+     "ok": true,
+     "evidence": "contracts.lock.json",
+     "extra": [],
+     "detail": "unitree_r1_a5: matches"
+    },
+    {
+     "id": "loader",
+     "label": "Contract loader",
+     "part": "Part 1",
+     "meaning": "one module reads the UNITE contract",
+     "applies": true,
+     "ok": true,
+     "evidence": "web/build.py",
+     "extra": [],
+     "detail": "reads the UNITE contract (+1 more)"
+    },
+    {
+     "id": "export_guard",
+     "label": "Export guard",
+     "part": "Part 2",
+     "meaning": "the ONNX export runs verify_policy / the policy guard",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no ONNX export that runs verify_policy or a policy guard"
+    },
+    {
+     "id": "runtime_refusal",
+     "label": "Runtime refusal",
+     "part": "Part 3",
+     "meaning": "the loader refuses a sidecar mismatch, with a test",
+     "applies": true,
+     "ok": true,
+     "evidence": "Source/PoOlympicUnreal/UniteContractBridge.cpp",
+     "extra": [
+      "Source/PoOlympicUnreal/PoOlympicAutomationTests.cpp"
+     ],
+     "detail": "refuses a sidecar mismatch; tested"
+    },
+    {
+     "id": "legacy_registry",
+     "label": "Legacy registry",
+     "part": "Part 5",
+     "meaning": "agents/registry.json lists the old brains",
+     "applies": true,
+     "ok": true,
+     "evidence": "agents/registry.json",
+     "extra": [],
+     "detail": "2 policies registered"
+    },
+    {
+     "id": "r24_line",
+     "label": "R24 line",
+     "part": "Part 5",
+     "meaning": "training prints the contract and interface hash",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no training entrypoint found"
+    }
+   ]
+  },
+  {
+   "name": "PoRaceUnreal",
+   "class": "adopting",
+   "reason": "fleet crawl marks it RL",
+   "rl_stack": "Unreal + MuJoCo",
+   "passed": 4,
+   "applicable": 6,
+   "on_unite": false,
+   "brains": {
+    "total": 0,
+    "portable": 0
+   },
+   "checks": [
+    {
+     "id": "lock",
+     "label": "Lock file",
+     "part": "Part 1",
+     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
+     "applies": true,
+     "ok": true,
+     "evidence": "contracts.lock.json",
+     "extra": [],
+     "detail": "unitree_r1_a5: matches"
+    },
+    {
+     "id": "loader",
+     "label": "Contract loader",
+     "part": "Part 1",
+     "meaning": "one module reads the UNITE contract",
+     "applies": true,
+     "ok": true,
+     "evidence": "tools/racesim/racelib/r1_guest.py",
+     "extra": [],
+     "detail": "reads the UNITE contract (+1 more)"
+    },
+    {
+     "id": "export_guard",
+     "label": "Export guard",
+     "part": "Part 2",
+     "meaning": "the ONNX export runs verify_policy / the policy guard",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no ONNX export that runs verify_policy or a policy guard"
+    },
+    {
+     "id": "runtime_refusal",
+     "label": "Runtime refusal",
+     "part": "Part 3",
+     "meaning": "the loader refuses a sidecar mismatch, with a test",
+     "applies": true,
+     "ok": true,
+     "evidence": "tools/racesim/racelib/r1_guest.py",
+     "extra": [
+      "tests/test_r1_guest.py"
+     ],
+     "detail": "refuses a sidecar mismatch; tested"
+    },
+    {
+     "id": "legacy_registry",
+     "label": "Legacy registry",
+     "part": "Part 5",
+     "meaning": "agents/registry.json lists the old brains",
+     "applies": true,
+     "ok": true,
+     "evidence": "agents/registry.json",
+     "extra": [],
+     "detail": "2 policies registered"
+    },
+    {
+     "id": "r24_line",
+     "label": "R24 line",
+     "part": "Part 5",
+     "meaning": "training prints the contract and interface hash",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no training entrypoint found"
+    }
+   ]
+  },
+  {
    "name": "PoRobotTrain",
    "class": "adopting",
    "reason": "fleet crawl marks it RL",
@@ -382,343 +548,11 @@
    ]
   },
   {
-   "name": "PoBox",
-   "class": "adopting",
-   "reason": "fleet crawl marks it RL",
-   "rl_stack": "Unity + MuJoCo",
-   "passed": 2,
-   "applicable": 6,
-   "on_unite": false,
-   "brains": {
-    "total": 0,
-    "portable": 0
-   },
-   "checks": [
-    {
-     "id": "lock",
-     "label": "Lock file",
-     "part": "Part 1",
-     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no contracts.lock.json at the repo root"
-    },
-    {
-     "id": "loader",
-     "label": "Contract loader",
-     "part": "Part 1",
-     "meaning": "one module reads the UNITE contract",
-     "applies": true,
-     "ok": true,
-     "evidence": "Training/r1_guest.py",
-     "extra": [],
-     "detail": "reads the UNITE contract"
-    },
-    {
-     "id": "export_guard",
-     "label": "Export guard",
-     "part": "Part 2",
-     "meaning": "the ONNX export runs verify_policy / the policy guard",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no ONNX export that runs verify_policy or a policy guard"
-    },
-    {
-     "id": "runtime_refusal",
-     "label": "Runtime refusal",
-     "part": "Part 3",
-     "meaning": "the loader refuses a sidecar mismatch, with a test",
-     "applies": true,
-     "ok": true,
-     "evidence": "Training/r1_guest.py",
-     "extra": [
-      "tests/test_r1_guest.py"
-     ],
-     "detail": "refuses a sidecar mismatch; tested"
-    },
-    {
-     "id": "legacy_registry",
-     "label": "Legacy registry",
-     "part": "Part 5",
-     "meaning": "agents/registry.json lists the old brains",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no agents/registry.json"
-    },
-    {
-     "id": "r24_line",
-     "label": "R24 line",
-     "part": "Part 5",
-     "meaning": "training prints the contract and interface hash",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no trainer prints the contract / interface line"
-    }
-   ]
-  },
-  {
-   "name": "PoHillKing",
-   "class": "adopting",
-   "reason": "tracked Assets/_Project/RL_Models/attacker_policy.onnx",
-   "rl_stack": "",
-   "passed": 2,
-   "applicable": 6,
-   "on_unite": false,
-   "brains": {
-    "total": 0,
-    "portable": 0
-   },
-   "checks": [
-    {
-     "id": "lock",
-     "label": "Lock file",
-     "part": "Part 1",
-     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no contracts.lock.json at the repo root"
-    },
-    {
-     "id": "loader",
-     "label": "Contract loader",
-     "part": "Part 1",
-     "meaning": "one module reads the UNITE contract",
-     "applies": true,
-     "ok": true,
-     "evidence": "Training/koth/r1_guest.py",
-     "extra": [],
-     "detail": "reads the UNITE contract"
-    },
-    {
-     "id": "export_guard",
-     "label": "Export guard",
-     "part": "Part 2",
-     "meaning": "the ONNX export runs verify_policy / the policy guard",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no ONNX export that runs verify_policy or a policy guard"
-    },
-    {
-     "id": "runtime_refusal",
-     "label": "Runtime refusal",
-     "part": "Part 3",
-     "meaning": "the loader refuses a sidecar mismatch, with a test",
-     "applies": true,
-     "ok": true,
-     "evidence": "Training/koth/r1_guest.py",
-     "extra": [
-      "Training/tests/test_r1_guest.py"
-     ],
-     "detail": "refuses a sidecar mismatch; tested"
-    },
-    {
-     "id": "legacy_registry",
-     "label": "Legacy registry",
-     "part": "Part 5",
-     "meaning": "agents/registry.json lists the old brains",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no agents/registry.json"
-    },
-    {
-     "id": "r24_line",
-     "label": "R24 line",
-     "part": "Part 5",
-     "meaning": "training prints the contract and interface hash",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no trainer prints the contract / interface line"
-    }
-   ]
-  },
-  {
-   "name": "PoOlympic",
-   "class": "adopting",
-   "reason": "fleet crawl marks it RL",
-   "rl_stack": "Unity + MuJoCo",
-   "passed": 2,
-   "applicable": 6,
-   "on_unite": false,
-   "brains": {
-    "total": 0,
-    "portable": 0
-   },
-   "checks": [
-    {
-     "id": "lock",
-     "label": "Lock file",
-     "part": "Part 1",
-     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no contracts.lock.json at the repo root"
-    },
-    {
-     "id": "loader",
-     "label": "Contract loader",
-     "part": "Part 1",
-     "meaning": "one module reads the UNITE contract",
-     "applies": true,
-     "ok": true,
-     "evidence": "Training/poolympic/r1_guest.py",
-     "extra": [],
-     "detail": "reads the UNITE contract"
-    },
-    {
-     "id": "export_guard",
-     "label": "Export guard",
-     "part": "Part 2",
-     "meaning": "the ONNX export runs verify_policy / the policy guard",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no ONNX export that runs verify_policy or a policy guard"
-    },
-    {
-     "id": "runtime_refusal",
-     "label": "Runtime refusal",
-     "part": "Part 3",
-     "meaning": "the loader refuses a sidecar mismatch, with a test",
-     "applies": true,
-     "ok": true,
-     "evidence": "Training/poolympic/r1_guest.py",
-     "extra": [
-      "Training/tests/test_r1_guest.py"
-     ],
-     "detail": "refuses a sidecar mismatch; tested"
-    },
-    {
-     "id": "legacy_registry",
-     "label": "Legacy registry",
-     "part": "Part 5",
-     "meaning": "agents/registry.json lists the old brains",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no agents/registry.json"
-    },
-    {
-     "id": "r24_line",
-     "label": "R24 line",
-     "part": "Part 5",
-     "meaning": "training prints the contract and interface hash",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no trainer prints the contract / interface line"
-    }
-   ]
-  },
-  {
-   "name": "PoRaceUnreal",
-   "class": "adopting",
-   "reason": "fleet crawl marks it RL",
-   "rl_stack": "Unreal + MuJoCo",
-   "passed": 2,
-   "applicable": 6,
-   "on_unite": false,
-   "brains": {
-    "total": 0,
-    "portable": 0
-   },
-   "checks": [
-    {
-     "id": "lock",
-     "label": "Lock file",
-     "part": "Part 1",
-     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no contracts.lock.json at the repo root"
-    },
-    {
-     "id": "loader",
-     "label": "Contract loader",
-     "part": "Part 1",
-     "meaning": "one module reads the UNITE contract",
-     "applies": true,
-     "ok": true,
-     "evidence": "tools/racesim/racelib/r1_guest.py",
-     "extra": [],
-     "detail": "reads the UNITE contract (+1 more)"
-    },
-    {
-     "id": "export_guard",
-     "label": "Export guard",
-     "part": "Part 2",
-     "meaning": "the ONNX export runs verify_policy / the policy guard",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no ONNX export that runs verify_policy or a policy guard"
-    },
-    {
-     "id": "runtime_refusal",
-     "label": "Runtime refusal",
-     "part": "Part 3",
-     "meaning": "the loader refuses a sidecar mismatch, with a test",
-     "applies": true,
-     "ok": true,
-     "evidence": "tools/racesim/racelib/r1_guest.py",
-     "extra": [
-      "tests/test_r1_guest.py"
-     ],
-     "detail": "refuses a sidecar mismatch; tested"
-    },
-    {
-     "id": "legacy_registry",
-     "label": "Legacy registry",
-     "part": "Part 5",
-     "meaning": "agents/registry.json lists the old brains",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no agents/registry.json"
-    },
-    {
-     "id": "r24_line",
-     "label": "R24 line",
-     "part": "Part 5",
-     "meaning": "training prints the contract and interface hash",
-     "applies": true,
-     "ok": false,
-     "evidence": null,
-     "extra": [],
-     "detail": "no training entrypoint found"
-    }
-   ]
-  },
-  {
    "name": "PoSlapUnreal",
    "class": "adopting",
    "reason": "fleet crawl marks it RL",
    "rl_stack": "Unreal + MuJoCo",
-   "passed": 2,
+   "passed": 4,
    "applicable": 6,
    "on_unite": false,
    "brains": {
@@ -732,10 +566,10 @@
      "part": "Part 1",
      "meaning": "contracts.lock.json at the root, hashes equal the current contract",
      "applies": true,
-     "ok": false,
-     "evidence": null,
+     "ok": true,
+     "evidence": "contracts.lock.json",
      "extra": [],
-     "detail": "no contracts.lock.json at the repo root"
+     "detail": "unitree_r1_a5: matches"
     },
     {
      "id": "loader",
@@ -778,10 +612,10 @@
      "part": "Part 5",
      "meaning": "agents/registry.json lists the old brains",
      "applies": true,
-     "ok": false,
-     "evidence": null,
+     "ok": true,
+     "evidence": "agents/registry.json",
      "extra": [],
-     "detail": "no agents/registry.json"
+     "detail": "2 policies registered"
     },
     {
      "id": "r24_line",
@@ -884,7 +718,7 @@
    "class": "consumer only",
    "reason": "Unity ML-Agents (Packages/com.unity.ml-agents)",
    "rl_stack": "Unity ML-Agents",
-   "passed": 2,
+   "passed": 0,
    "applicable": 4,
    "on_unite": false,
    "brains": {
@@ -909,10 +743,10 @@
      "part": "Part 1",
      "meaning": "one module reads the UNITE contract",
      "applies": true,
-     "ok": true,
-     "evidence": "scripts/r1_guest.py",
+     "ok": false,
+     "evidence": null,
      "extra": [],
-     "detail": "reads the UNITE contract"
+     "detail": "no source file reads the UNITE contract"
     },
     {
      "id": "export_guard",
@@ -931,12 +765,10 @@
      "part": "Part 3",
      "meaning": "the loader refuses a sidecar mismatch, with a test",
      "applies": true,
-     "ok": true,
-     "evidence": "scripts/r1_guest.py",
-     "extra": [
-      "tests/test_r1_guest.py"
-     ],
-     "detail": "refuses a sidecar mismatch; tested"
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no loader that refuses a sidecar mismatch"
     },
     {
      "id": "legacy_registry",
@@ -967,7 +799,7 @@
    "class": "consumer only",
    "reason": "Unity ML-Agents (Packages/manifest.json)",
    "rl_stack": "Unity ML-Agents",
-   "passed": 2,
+   "passed": 0,
    "applicable": 4,
    "on_unite": false,
    "brains": {
@@ -992,10 +824,10 @@
      "part": "Part 1",
      "meaning": "one module reads the UNITE contract",
      "applies": true,
-     "ok": true,
-     "evidence": "scripts/r1_guest.py",
+     "ok": false,
+     "evidence": null,
      "extra": [],
-     "detail": "reads the UNITE contract"
+     "detail": "no source file reads the UNITE contract"
     },
     {
      "id": "export_guard",
@@ -1014,12 +846,10 @@
      "part": "Part 3",
      "meaning": "the loader refuses a sidecar mismatch, with a test",
      "applies": true,
-     "ok": true,
-     "evidence": "scripts/r1_guest.py",
-     "extra": [
-      "tests/test_r1_guest.py"
-     ],
-     "detail": "refuses a sidecar mismatch; tested"
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no loader that refuses a sidecar mismatch"
     },
     {
      "id": "legacy_registry",
@@ -1042,6 +872,87 @@
      "evidence": null,
      "extra": [],
      "detail": "n/a: ML-Agents output is legacy by rule; portable brains come from MuJoCo"
+    }
+   ]
+  },
+  {
+   "name": "PoBox",
+   "class": "not started",
+   "reason": "fleet crawl marks it RL",
+   "rl_stack": "Unity + MuJoCo",
+   "passed": 0,
+   "applicable": 6,
+   "on_unite": false,
+   "brains": {
+    "total": 0,
+    "portable": 0
+   },
+   "checks": [
+    {
+     "id": "lock",
+     "label": "Lock file",
+     "part": "Part 1",
+     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no contracts.lock.json at the repo root"
+    },
+    {
+     "id": "loader",
+     "label": "Contract loader",
+     "part": "Part 1",
+     "meaning": "one module reads the UNITE contract",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no source file reads the UNITE contract"
+    },
+    {
+     "id": "export_guard",
+     "label": "Export guard",
+     "part": "Part 2",
+     "meaning": "the ONNX export runs verify_policy / the policy guard",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no ONNX export that runs verify_policy or a policy guard"
+    },
+    {
+     "id": "runtime_refusal",
+     "label": "Runtime refusal",
+     "part": "Part 3",
+     "meaning": "the loader refuses a sidecar mismatch, with a test",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no loader that refuses a sidecar mismatch"
+    },
+    {
+     "id": "legacy_registry",
+     "label": "Legacy registry",
+     "part": "Part 5",
+     "meaning": "agents/registry.json lists the old brains",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no agents/registry.json"
+    },
+    {
+     "id": "r24_line",
+     "label": "R24 line",
+     "part": "Part 5",
+     "meaning": "training prints the contract and interface hash",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no trainer prints the contract / interface line"
     }
    ]
   },
@@ -1123,6 +1034,87 @@
      "evidence": null,
      "extra": [],
      "detail": "no training entrypoint found"
+    }
+   ]
+  },
+  {
+   "name": "PoOlympic",
+   "class": "not started",
+   "reason": "fleet crawl marks it RL",
+   "rl_stack": "Unity + MuJoCo",
+   "passed": 0,
+   "applicable": 6,
+   "on_unite": false,
+   "brains": {
+    "total": 0,
+    "portable": 0
+   },
+   "checks": [
+    {
+     "id": "lock",
+     "label": "Lock file",
+     "part": "Part 1",
+     "meaning": "contracts.lock.json at the root, hashes equal the current contract",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no contracts.lock.json at the repo root"
+    },
+    {
+     "id": "loader",
+     "label": "Contract loader",
+     "part": "Part 1",
+     "meaning": "one module reads the UNITE contract",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no source file reads the UNITE contract"
+    },
+    {
+     "id": "export_guard",
+     "label": "Export guard",
+     "part": "Part 2",
+     "meaning": "the ONNX export runs verify_policy / the policy guard",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no ONNX export that runs verify_policy or a policy guard"
+    },
+    {
+     "id": "runtime_refusal",
+     "label": "Runtime refusal",
+     "part": "Part 3",
+     "meaning": "the loader refuses a sidecar mismatch, with a test",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no loader that refuses a sidecar mismatch"
+    },
+    {
+     "id": "legacy_registry",
+     "label": "Legacy registry",
+     "part": "Part 5",
+     "meaning": "agents/registry.json lists the old brains",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no agents/registry.json"
+    },
+    {
+     "id": "r24_line",
+     "label": "R24 line",
+     "part": "Part 5",
+     "meaning": "training prints the contract and interface hash",
+     "applies": true,
+     "ok": false,
+     "evidence": null,
+     "extra": [],
+     "detail": "no trainer prints the contract / interface line"
     }
    ]
   },

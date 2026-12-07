@@ -1,6 +1,6 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-06T07:09:40-05:00",
+ "generated": "2026-12-07T07:09:45-05:00",
  "creatures": [
   {
    "id": "unitree_r1_a5",
@@ -66,6 +66,226 @@
    "skin": "skin.glb",
    "brains": [
     {
+     "name": "r1_air_kick_q1206c",
+     "app": "UNITE",
+     "skill": "air_kick",
+     "status": "release",
+     "portable": false,
+     "published": "2026-12-07",
+     "policySha256": "da085bd6d19a403a64c42153f94a99dbeaf461fbdb0503f291123d1acc9ccdfe",
+     "gif": "unitree_r1_a5/da085bd6d19a403a.gif",
+     "ref": "unitree_r1_a5/da085bd6d19a403a.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0001,
+       "peakTorqueFrac": 0.4404,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0001,
+       "peakTorqueFrac": 0.476,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0001,
+       "peakTorqueFrac": 0.4411,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0001,
+       "peakTorqueFrac": 0.4548,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0002,
+       "peakTorqueFrac": 0.4359,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/unitree_r1_a5/da085bd6d19a403a64c42153f94a99dbeaf461fbdb0503f291123d1acc9ccdfe/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 3
+    },
+    {
+     "name": "r1_air_march_q1206c",
+     "app": "UNITE",
+     "skill": "air_march",
+     "status": "release",
+     "portable": false,
+     "published": "2026-12-07",
+     "policySha256": "f5f37f2ad52e44ceefd6af377de19704006e6a1ee8afdffe766924682a209951",
+     "gif": "unitree_r1_a5/f5f37f2ad52e44ce.gif",
+     "ref": "unitree_r1_a5/f5f37f2ad52e44ce.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0004,
+       "peakTorqueFrac": 0.216,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0002,
+       "peakTorqueFrac": 0.2989,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0004,
+       "peakTorqueFrac": 0.2459,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0004,
+       "peakTorqueFrac": 0.4548,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0004,
+       "peakTorqueFrac": 0.339,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/unitree_r1_a5/f5f37f2ad52e44ceefd6af377de19704006e6a1ee8afdffe766924682a209951/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 3
+    },
+    {
+     "name": "r1_air_squat_q1206c",
+     "app": "UNITE",
+     "skill": "air_squat",
+     "status": "release",
+     "portable": false,
+     "published": "2026-12-07",
+     "policySha256": "6737e0a03cbba0c63c61d135ff61e8ebfe0106c72dea243049ede7cc8ee955a1",
+     "gif": "unitree_r1_a5/6737e0a03cbba0c6.gif",
+     "ref": "unitree_r1_a5/6737e0a03cbba0c6.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0002,
+       "peakTorqueFrac": 0.3964,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0001,
+       "peakTorqueFrac": 0.4737,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0002,
+       "peakTorqueFrac": 0.4599,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0002,
+       "peakTorqueFrac": 0.4548,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0004,
+       "peakTorqueFrac": 0.4307,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/unitree_r1_a5/6737e0a03cbba0c63c61d135ff61e8ebfe0106c72dea243049ede7cc8ee955a1/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 3
+    },
+    {
+     "name": "r1_air_step_q1206",
+     "app": "UNITE",
+     "skill": "air_step",
+     "status": "release",
+     "portable": false,
+     "published": "2026-12-06",
+     "policySha256": "52faf4a4685ce116312fc8f91de64674a7ee121992961d312d0d829affb83e8e",
+     "gif": "unitree_r1_a5/52faf4a4685ce116.gif",
+     "ref": "unitree_r1_a5/52faf4a4685ce116.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0003,
+       "peakTorqueFrac": 0.2446,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0002,
+       "peakTorqueFrac": 0.4076,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0004,
+       "peakTorqueFrac": 0.304,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0004,
+       "peakTorqueFrac": 0.4548,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0004,
+       "peakTorqueFrac": 0.3102,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/unitree_r1_a5/52faf4a4685ce116312fc8f91de64674a7ee121992961d312d0d829affb83e8e/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 3
+    },
+    {
      "name": "r1_air_step_q261205",
      "app": "UNITE",
      "skill": "air_step",
@@ -121,6 +341,61 @@
      "contractMajor": 3
     },
     {
+     "name": "r1_ankle_flex_q1206b",
+     "app": "UNITE",
+     "skill": "ankle_flex",
+     "status": "release",
+     "portable": false,
+     "published": "2026-12-06",
+     "policySha256": "63cac3cc4f47759a8767833878c0b048bb100a9403f0e4886d2318c4d8373944",
+     "gif": "unitree_r1_a5/63cac3cc4f47759a.gif",
+     "ref": "unitree_r1_a5/63cac3cc4f47759a.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.2612,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.262,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.3125,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.4548,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.3683,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/unitree_r1_a5/63cac3cc4f47759a8767833878c0b048bb100a9403f0e4886d2318c4d8373944/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 3
+    },
+    {
      "name": "r1_arm_wave_v1",
      "app": "UNITE",
      "skill": "arm_wave",
@@ -171,6 +446,171 @@
      },
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/59afff1c55e47cc3e70b6675054ce5a77096b6b4e49dacdf37c815d582a84c4f/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 3
+    },
+    {
+     "name": "r1_elbow_curl_q1206b",
+     "app": "UNITE",
+     "skill": "elbow_curl",
+     "status": "release",
+     "portable": false,
+     "published": "2026-12-06",
+     "policySha256": "cc2a40313218bc851345026c6e302efc23fc74d29c4f28fe10b36cf0025aa60c",
+     "gif": "unitree_r1_a5/cc2a40313218bc85.gif",
+     "ref": "unitree_r1_a5/cc2a40313218bc85.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.2162,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.2236,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.2759,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.4548,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.3292,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/unitree_r1_a5/cc2a40313218bc851345026c6e302efc23fc74d29c4f28fe10b36cf0025aa60c/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 3
+    },
+    {
+     "name": "r1_gantry_hold_q1206",
+     "app": "UNITE",
+     "skill": "gantry_hold",
+     "status": "release",
+     "portable": false,
+     "published": "2026-12-06",
+     "policySha256": "4adff9426f9c35680c3f72b81f0521b0bacb6a0921ce544da3c4ef9d6ff0a360",
+     "gif": "unitree_r1_a5/4adff9426f9c3568.gif",
+     "ref": "unitree_r1_a5/4adff9426f9c3568.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.2631,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.2742,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.3562,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.4688,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.3157,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/unitree_r1_a5/4adff9426f9c35680c3f72b81f0521b0bacb6a0921ce544da3c4ef9d6ff0a360/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 3
+    },
+    {
+     "name": "r1_head_look_q1206b",
+     "app": "UNITE",
+     "skill": "head_look",
+     "status": "release",
+     "portable": false,
+     "published": "2026-12-06",
+     "policySha256": "88b2940c7996d035282a97889739e8e4d715f96f5abe889ed6ac9ff05ffc1394",
+     "gif": "unitree_r1_a5/88b2940c7996d035.gif",
+     "ref": "unitree_r1_a5/88b2940c7996d035.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.2627,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.2613,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.3226,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.4548,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.4885,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/unitree_r1_a5/88b2940c7996d035282a97889739e8e4d715f96f5abe889ed6ac9ff05ffc1394/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
      "contractMajor": 3
@@ -390,6 +830,61 @@
      "contractMajor": 3
     },
     {
+     "name": "r1_waist_twist_q1206b",
+     "app": "UNITE",
+     "skill": "waist_twist",
+     "status": "release",
+     "portable": false,
+     "published": "2026-12-06",
+     "policySha256": "55e16e13c49593d9ddc9b6262e73f4b211bce0f1a6db5f3bb23f8c4c7c49aeb1",
+     "gif": "unitree_r1_a5/55e16e13c49593d9.gif",
+     "ref": "unitree_r1_a5/55e16e13c49593d9.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.2306,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.2655,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.254,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.4548,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0001,
+       "peakTorqueFrac": 0.301,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/unitree_r1_a5/55e16e13c49593d9ddc9b6262e73f4b211bce0f1a6db5f3bb23f8c4c7c49aeb1/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 3
+    },
+    {
      "name": "r1_walk_v12_portable",
      "app": "UNITE",
      "skill": "walk",
@@ -475,6 +970,61 @@
      },
      "cornersSource": "card",
      "blob": "stpobrains/brains/unitree_r1_a5/fc0157c672e545768b50109ca119f835e4b824293f40a4e0f493f3de6f0b164a/",
+     "onnxFile": "policy.onnx",
+     "sidecarFile": "policy.json",
+     "contractMajor": 3
+    },
+    {
+     "name": "r1_wrist_turn_q1206c",
+     "app": "UNITE",
+     "skill": "wrist_turn",
+     "status": "release",
+     "portable": false,
+     "published": "2026-12-07",
+     "policySha256": "4c1b4fd4feeddcbee3643da983ae846396a57c8dbfec5088be455dce27b31719",
+     "gif": "unitree_r1_a5/4c1b4fd4feeddcbe.gif",
+     "ref": "unitree_r1_a5/4c1b4fd4feeddcbe.ref.json",
+     "fellAtSeconds": null,
+     "problem": null,
+     "corners": {
+      "nominal": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.2904,
+       "limitHitsPerMin": 0.0
+      },
+      "payload_hi": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.3014,
+       "limitHitsPerMin": 0.0
+      },
+      "motor_weak": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.3079,
+       "limitHitsPerMin": 0.0
+      },
+      "latency_max": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.4548,
+       "limitHitsPerMin": 0.0
+      },
+      "sensor_noise": {
+       "pass": true,
+       "fallsPerMin": 0.0,
+       "linVelErr": 0.0,
+       "peakTorqueFrac": 0.3964,
+       "limitHitsPerMin": 0.0
+      }
+     },
+     "cornersSource": "card",
+     "blob": "stpobrains/brains/unitree_r1_a5/4c1b4fd4feeddcbee3643da983ae846396a57c8dbfec5088be455dce27b31719/",
      "onnxFile": "policy.onnx",
      "sidecarFile": "policy.json",
      "contractMajor": 3
