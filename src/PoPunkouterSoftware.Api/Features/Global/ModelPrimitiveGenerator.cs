@@ -1,0 +1,439 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using PoPunkouterSoftware.Infrastructure;
+using PoPunkouterSoftware.Shared;
+
+namespace PoPunkouterSoftware.Api;
+
+/// <summary>
+/// Generates, compiles, and previews non-skinned programmatic UNITE creatures and objects (worms, spiders, chairs,
+/// cabinets, props, custom mechanisms) from plain-English descriptions using Azure AI Foundry (<see cref="AiTriageService"/>)
+/// and verifies every draft in real MuJoCo 4.1.0 via <c>docs/unite/tools/unite_primitive.py --preview-mjcf</c>.
+/// Failures trigger one automatic repair attempt with the exact MuJoCo error.
+/// </summary>
+public sealed partial class ModelPrimitiveGenerator(
+    AiTriageService ai,
+    LocalTrainingService local,
+    IWebHostEnvironment env,
+    IConfiguration config,
+    ILogger<ModelPrimitiveGenerator> logger)
+{
+    private const int MaxAttempts = 3;
+    private static readonly string[] ToolPackages = ["mujoco==4.1.0", "numpy==2.5.5", "pyyaml==6.0.4"];
+    private static readonly JsonSerializerOptions SnakeCase = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+
+    public bool IsAiAvailable => ai.IsEnabled;
+
+    public string? PreviewUnavailable =>
+        !env.IsDevelopment() || local.RepoRoot is null
+            ? "Previewing and building models runs on your PC (http://localhost:8000) with Python and MuJoCo."
+            : !File.Exists(Path.Combine(UnitePaths.ToolsDir(local.RepoRoot), "unite_primitive.py"))
+                ? "The UNITE primitive generator (docs/unite/tools/unite_primitive.py) is missing from this repo checkout."
+                : null;
+
+    private string? DeploymentOverride =>
+        config["ModelGenerator:Deployment"] is { Length: > 0 } dep
+            ? dep
+            : config["BehaviourGenerator:Deployment"] is { Length: > 0 } bdep
+                ? bdep
+                : null;
+
+    /// <summary>
+    /// Generates (or refines) a programmatic non-skinned MJCF creature or object from plain English,
+    /// validates and compiles it in MuJoCo, and returns the exact 3D preview payload.
+    /// </summary>
+    public async Task<(ModelGeneratePreviewDto? Preview, string? Problem)> GenerateAsync(
+        ModelGenerateRequest request, CancellationToken ct = default)
+    {
+        if (PreviewUnavailable is { } why)
+            return (null, why);
+        if (!IsAiAvailable)
+            return (null, "AI model generation is disabled (FeatureFlags:EnableAiSummary is false).");
+
+        var userPrompt = BuildUserPrompt(request);
+        string? lastError = null;
+        string? lastOutput = null;
+
+        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
+        {
+            var attemptPrompt = lastError is null
+                ? userPrompt
+                : $"{userPrompt}\n\nPREVIOUS ATTEMPT FAILED MUJOCO VALIDATION / STABILITY CHECK:\n{lastError}\n\n" +
+                  $"Fix the MJCF error and return ONLY the full corrected JSON object.\n" +
+                  $"Previous output excerpt:\n{TextFormat.Truncate(lastOutput ?? "", 3000)}";
+
+            var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: 8000, DeploymentOverride, imageDataUrl: null, ct);
+            if (!completion.Available || string.IsNullOrWhiteSpace(completion.Summary))
+            {
+                return (null, completion.Reason switch
+                {
+                    "no-credential" => "Azure AI credentials are not configured on this host (set StatusNarrator:ApiKey, AzureOpenAI:ApiKey or sign in with az login).",
+                    "disabled" => "AI model generation is disabled.",
+                    _ => $"Azure AI could not generate the model right now ({completion.Reason ?? "unavailable"}). Try again in a moment.",
+                });
+            }
+
+            lastOutput = completion.Summary;
+            var (draft, parseError) = ParseAiResponse(completion.Summary);
+            if (draft is null)
+            {
+                lastError = parseError;
+                logger.LogInformation("AI model generation attempt {Attempt} failed parsing: {Error} | excerpt: {Excerpt}",
+                    attempt, parseError, TextFormat.Truncate(completion.Summary, 250));
+                continue;
+            }
+
+            var requestedKind = request.Kind != "auto" ? request.Kind : draft.Kind;
+            var requestedCategory = request.Category != "auto" ? request.Category : draft.Category;
+            var (preview, compileErr) = await CompileMjcfPreviewAsync(draft.Mjcf, requestedKind, requestedCategory, ct);
+            if (preview is null)
+            {
+                lastError = compileErr;
+                logger.LogInformation("AI model generation attempt {Attempt} failed MuJoCo check: {Error}", attempt, compileErr);
+                continue;
+            }
+
+            preview.SuggestedId = !string.IsNullOrWhiteSpace(request.Id)
+                ? SanitizeId(request.Id)
+                : SanitizeId(draft.Id, request.Prompt);
+            preview.Title = string.IsNullOrWhiteSpace(draft.Title) ? preview.SuggestedId : draft.Title.Trim();
+            preview.Summary = string.IsNullOrWhiteSpace(draft.Summary)
+                ? $"{preview.Bodies} bodies, {preview.Joints} joints, {preview.Actuators} motors"
+                : draft.Summary.Trim();
+            preview.Description = request.Prompt.Trim();
+            preview.Model = completion.Model ?? AiTriageService.DefaultDeployment;
+            return (preview, null);
+        }
+
+        return (null, $"Could not produce a valid MuJoCo model after {MaxAttempts} attempts: {lastError ?? "unknown error"}");
+    }
+
+    /// <summary>Compiles &amp; validates raw/edited MJCF XML directly in MuJoCo and returns the 3D preview payload.</summary>
+    public async Task<(ModelGeneratePreviewDto? Preview, string? Problem)> PreviewMjcfAsync(
+        ModelPreviewMjcfRequest request, CancellationToken ct = default)
+    {
+        if (PreviewUnavailable is { } why)
+            return (null, why);
+        return await CompileMjcfPreviewAsync(request.Mjcf, request.Kind, request.Category, ct);
+    }
+
+    /// <summary>Compiles a built-in preset (worm, spider, chair, cabinet) in MuJoCo and returns the 3D preview payload.</summary>
+    public async Task<(ModelGeneratePreviewDto? Preview, string? Problem)> PreviewPresetAsync(
+        ModelPreviewPresetRequest request, CancellationToken ct = default)
+    {
+        if (PreviewUnavailable is { } why)
+            return (null, why);
+
+        var args = new List<string> { "unite_primitive.py", "--preview-preset", request.Kind, "--json" };
+        if (request.Kind == ModelPrimitives.Worm)
+            args.AddRange(["--segments", request.Segments.ToString(CultureInfo.InvariantCulture)]);
+        else if (request.Kind == ModelPrimitives.Spider)
+            args.AddRange(["--legs", request.Legs.ToString(CultureInfo.InvariantCulture)]);
+        else if (request.Kind == ModelPrimitives.Chair && request.Armrests)
+            args.Add("--armrests");
+        else if (request.Kind == ModelPrimitives.Cabinet)
+        {
+            args.AddRange(["--doors", request.Doors.ToString(CultureInfo.InvariantCulture)]);
+            if (request.Passive)
+                args.Add("--passive");
+        }
+
+        var (preview, err) = await RunPreviewToolAsync(args, ct);
+        if (preview is not null)
+        {
+            preview.SuggestedId = request.Kind switch
+            {
+                ModelPrimitives.Worm => $"worm{request.Segments}",
+                ModelPrimitives.Spider => $"spider{request.Legs}",
+                ModelPrimitives.Chair => request.Armrests ? "armchair" : "wood_chair",
+                ModelPrimitives.Cabinet => $"cabinet_{request.Doors}d",
+                _ => request.Kind,
+            };
+            preview.Title = preview.SuggestedId;
+            preview.Summary = $"{preview.Bodies} bodies, {preview.Joints} joints, {preview.Actuators} motors";
+        }
+        return (preview, err);
+    }
+
+    private async Task<(ModelGeneratePreviewDto? Preview, string? Problem)> CompileMjcfPreviewAsync(
+        string mjcf, string kind, string category, CancellationToken ct)
+    {
+        var tmpDir = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "unite-primitive-preview", Guid.NewGuid().ToString("N")[..12])).FullName;
+        var xmlPath = Path.Combine(tmpDir, "draft.xml");
+        try
+        {
+            await File.WriteAllTextAsync(xmlPath, mjcf, Encoding.UTF8, ct);
+            var safeKind = ModelPrimitives.SaveContractKinds.Contains(kind) ? kind : "free";
+            var safeCat = ModelPrimitives.Categories.Contains(category) ? category : "auto";
+            return await RunPreviewToolAsync(
+                ["unite_primitive.py", "--preview-mjcf", xmlPath, "--contract-kind", safeKind, "--category", safeCat, "--json"],
+                ct);
+        }
+        finally
+        {
+            try { Directory.Delete(tmpDir, recursive: true); } catch { /* best-effort cleanup */ }
+        }
+    }
+
+    private async Task<(ModelGeneratePreviewDto? Preview, string? Problem)> RunPreviewToolAsync(
+        IReadOnlyList<string> toolArgs, CancellationToken ct)
+    {
+        var repoRoot = local.RepoRoot!;
+        var toolsDir = UnitePaths.ToolsDir(repoRoot);
+        var (exe, prefixArgs) = ResolvePython(repoRoot, toolsDir);
+
+        var psi = new ProcessStartInfo(exe)
+        {
+            WorkingDirectory = toolsDir,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var a in prefixArgs)
+            psi.ArgumentList.Add(a);
+        foreach (var a in toolArgs)
+            psi.ArgumentList.Add(a);
+        psi.Environment["PYTHONUTF8"] = "1";
+
+        try
+        {
+            using var process = Process.Start(psi);
+            if (process is null)
+                return (null, "Could not start the MuJoCo preview process.");
+
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(45));
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderrTask = process.StandardError.ReadToEndAsync(timeout.Token);
+            await process.WaitForExitAsync(timeout.Token);
+            var stdout = (await stdoutTask).Trim();
+            var stderr = (await stderrTask).Trim();
+
+            var lastJson = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .LastOrDefault(line => line.StartsWith('{') && line.EndsWith('}'));
+            if (lastJson is not null)
+            {
+                var dto = JsonSerializer.Deserialize<ModelGeneratePreviewDto>(lastJson, SnakeCase);
+                if (dto is { Ok: true })
+                    return (dto, null);
+                return (null, dto?.Error ?? "MuJoCo preview check failed.");
+            }
+            return (null, $"MuJoCo preview failed (exit {process.ExitCode}): {TextFormat.Truncate(string.IsNullOrEmpty(stderr) ? stdout : stderr, 400)}");
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return (null, "MuJoCo preview timed out after 45 s.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "MuJoCo primitive preview failed");
+            return (null, $"Could not compile preview: {ex.Message}");
+        }
+    }
+
+    internal static (string Exe, List<string> PrefixArgs) ResolvePython(string repoRoot, string toolsDir)
+    {
+        var candidates = new[]
+        {
+            Path.Combine(repoRoot, "scripts", "global", ".local", "envs", "robottrain", "Scripts", "python.exe"),
+            Path.Combine(repoRoot, "scripts", "global", ".local", "envs", "robottrain", "bin", "python"),
+            Path.Combine(toolsDir, ".venv", "Scripts", "python.exe"),
+            Path.Combine(toolsDir, ".venv", "bin", "python"),
+        };
+        foreach (var c in candidates)
+        {
+            if (File.Exists(c))
+                return (c, []);
+        }
+        return ("uv", UniteToolRunner.UvArgs(ToolPackages));
+    }
+
+    public sealed record ParsedDraft(string Id, string Title, string Kind, string Category, string Summary, string Mjcf);
+
+    public static (ParsedDraft? Draft, string? Error) ParseAiResponse(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return (null, "AI returned an empty response.");
+
+        var text = raw.Trim();
+        var fence = MarkdownFence().Match(text);
+        if (fence.Success)
+            text = fence.Groups[1].Value.Trim();
+
+        var firstBrace = text.IndexOf('{');
+        var lastBrace = text.LastIndexOf('}');
+        if (firstBrace < 0 || lastBrace <= firstBrace)
+        {
+            // Fallback: if the model emitted raw <mujoco>...</mujoco> XML directly, accept it cleanly.
+            var xmlStart = text.IndexOf("<mujoco", StringComparison.OrdinalIgnoreCase);
+            var xmlEnd = text.LastIndexOf("</mujoco>", StringComparison.OrdinalIgnoreCase);
+            if (xmlStart >= 0 && xmlEnd > xmlStart)
+            {
+                var rawMjcf = text[xmlStart..(xmlEnd + "</mujoco>".Length)].Trim();
+                return (new ParsedDraft("", "", "free", "auto", "", rawMjcf), null);
+            }
+            return (null, "AI response did not contain a JSON object or <mujoco> XML block.");
+        }
+
+        var json = text[firstBrace..(lastBrace + 1)];
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return (null, "AI response root must be a JSON object.");
+
+            var mjcf = root.TryGetProperty("mjcf", out var mEl) && mEl.ValueKind == JsonValueKind.String
+                ? mEl.GetString()?.Trim() ?? ""
+                : "";
+            if (string.IsNullOrWhiteSpace(mjcf) || !mjcf.Contains("<mujoco", StringComparison.OrdinalIgnoreCase))
+                return (null, "JSON response is missing a valid 'mjcf' XML string containing <mujoco>.");
+
+            var id = root.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.String
+                ? idEl.GetString() ?? ""
+                : "";
+            var title = root.TryGetProperty("title", out var tEl) && tEl.ValueKind == JsonValueKind.String
+                ? tEl.GetString() ?? ""
+                : "";
+            var kind = root.TryGetProperty("kind", out var kEl) && kEl.ValueKind == JsonValueKind.String
+                ? (kEl.GetString() ?? "free").Trim().ToLowerInvariant()
+                : "free";
+            if (!ModelPrimitives.SaveContractKinds.Contains(kind))
+                kind = "free";
+            var category = root.TryGetProperty("category", out var cEl) && cEl.ValueKind == JsonValueKind.String
+                ? (cEl.GetString() ?? "auto").Trim().ToLowerInvariant()
+                : "auto";
+            if (!ModelPrimitives.Categories.Contains(category))
+                category = "auto";
+            var summary = root.TryGetProperty("summary", out var sEl) && sEl.ValueKind == JsonValueKind.String
+                ? sEl.GetString() ?? ""
+                : "";
+
+            return (new ParsedDraft(id, title, kind, category, summary, mjcf), null);
+        }
+        catch (JsonException ex)
+        {
+            return (null, $"Could not parse AI JSON response: {ex.Message}");
+        }
+    }
+
+    public static string SanitizeId(string? raw, string? fallbackPrompt = null)
+    {
+        var source = string.IsNullOrWhiteSpace(raw) ? fallbackPrompt ?? "custom_model" : raw;
+        var lower = source.Trim().ToLowerInvariant();
+        var sb = new StringBuilder(lower.Length);
+        var prevUnderscore = false;
+        foreach (var ch in lower)
+        {
+            if (char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch))
+            {
+                sb.Append(ch);
+                prevUnderscore = false;
+            }
+            else if (!prevUnderscore && sb.Length > 0)
+            {
+                sb.Append('_');
+                prevUnderscore = true;
+            }
+        }
+        var cleaned = sb.ToString().Trim('_');
+        while (cleaned.Length > 0 && !char.IsAsciiLetterLower(cleaned[0]))
+            cleaned = cleaned[1..];
+        if (cleaned.Length < 2)
+            cleaned = "custom_model";
+        if (cleaned.Length > 32)
+            cleaned = cleaned[..32].TrimEnd('_');
+        return cleaned.Length >= 2 ? cleaned : "custom_model";
+    }
+
+    public static string BuildUserPrompt(ModelGenerateRequest request)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var sb = new StringBuilder();
+        sb.AppendLine(inv, $"Requested non-skinned model: {request.Prompt.Trim()}");
+        if (!string.IsNullOrWhiteSpace(request.Id))
+            sb.AppendLine(inv, $"Preferred model id: {request.Id.Trim()}");
+        if (request.Category != "auto")
+            sb.AppendLine(inv, $"Category: {request.Category}");
+        if (request.Kind != "auto")
+            sb.AppendLine(inv, $"Target UNITE archetype kind: {request.Kind}");
+        if (request.Actuated is true)
+            sb.AppendLine("Motion requirement: include motorized 1-DoF hinge/slide joints and matching <actuator><position .../> entries.");
+        else if (request.Actuated is false)
+            sb.AppendLine("Motion requirement: passive/rigid object only — do NOT add <actuator> motors (0 joints for rigid props, or passive damped hinges/slides for doors/drawers).");
+
+        if (!string.IsNullOrWhiteSpace(request.PreviousMjcf))
+        {
+            sb.AppendLine();
+            sb.AppendLine("Current MJCF XML to refine:");
+            sb.AppendLine(request.PreviousMjcf.Trim());
+        }
+        if (!string.IsNullOrWhiteSpace(request.Feedback))
+        {
+            sb.AppendLine();
+            sb.AppendLine(inv, $"Owner refinement instructions to apply now: {request.Feedback.Trim()}");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("Return ONLY the single JSON object with keys: id, title, kind, category, summary, mjcf.");
+        return sb.ToString();
+    }
+
+    [GeneratedRegex(@"```(?:json)?\s*(\{[\s\S]*?\})\s*```", RegexOptions.IgnoreCase)]
+    private static partial Regex MarkdownFence();
+
+    private const string SystemPrompt = """
+        You are an expert MuJoCo 4.1.0 physics model designer for the UNITE framework.
+        Your job is to create clean, visually recognizable, physically stable, non-skinned 3D creatures and objects
+        built purely from MuJoCo geometric primitives (NO external meshes, NO <include>, NO file= attributes).
+
+        Return ONLY a single valid JSON object (no markdown commentary outside JSON) with this exact schema:
+        {
+          "id": "short_lowercase_id",
+          "title": "Human friendly name",
+          "kind": "free" | "worm" | "arachnid" | "quadruped" | "wheeled",
+          "category": "creature" | "object",
+          "summary": "One concise sentence describing parts, dimensions, joints and motors.",
+          "mjcf": "<mujoco model=\"...\">...</mujoco>"
+        }
+
+        STRICT MJCF RULES (validated by MuJoCo 4.1.0 + 1.5 s Earth-gravity stability rollout):
+        1. Coordinate frame: Z-up, SI metres, kg, radians. Forward is +X, left is +Y, up is +Z.
+        2. Include <compiler angle="radian" autolimits="true"/> and
+           <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81"/>.
+        3. Inside <worldbody>, place ONLY ONE top-level root <body> (no floor geom, no lights, no cameras).
+        4. The root <body> MUST have <freejoint name="root"/> as its first child and be positioned at a Z height
+           so the lowest part rests cleanly near z = 0 without interpenetrating the floor.
+        5. Allowed geom types ONLY: box, capsule, cylinder, sphere, ellipsoid.
+           - box: size="hx hy hz" (half-extents!)
+           - cylinder: size="radius half_length"
+           - capsule: either size="radius half_length" OR fromto="x1 y1 z1 x2 y2 z2" size="radius"
+           - sphere: size="radius"
+           - ellipsoid: size="rx ry rz"
+        6. Visual craft: compose recognizable silhouettes from well-proportioned multi-part primitives with tasteful,
+           contrasting RGBA colours (wood tones, brushed metal, dark accents, eyes/stripes on creatures with
+           contype="0" conaffinity="0" for decorative details so they never cause contact explosions).
+        7. Physics stability:
+           - Every <body> MUST have reasonable positive mass (via <inertial> with strictly positive mass and
+             positive diaginertia, or geom density/mass). Avoid tiny masses (< 0.02 kg) paired with high kp.
+           - Keep child geoms non-overlapping with parent/sibling colliding geoms at rest, or set contype="0" conaffinity="0"
+             on purely decorative sub-parts.
+           - Every internal <joint> MUST be type="hinge" or type="slide" with explicit name, axis, range, damping (>= 0.05),
+             and armature (>= 0.002). Never use ball joints.
+           - For motorized creatures or motorized mechanisms, pair each driven joint with a <position> actuator in <actuator>
+             with sane kp, kv, ctrlrange matching the joint range, and finite forcerange.
+           - For static/rigid furniture (chairs, tables, stools, crates), use 0 internal joints and no <actuator> block.
+           - For articulated furniture (cabinets, doors, drawers, chests), use hinge joints for doors and slide joints
+             for drawers, with damping >= 0.5 (and actuators if requested or helpful).
+        8. Archetype joint naming (use when applicable):
+           - kind="worm": seg1_pitch, seg1_yaw, ..., up to seg6_yaw (2-7 segments).
+           - kind="arachnid": 8 legs named l1..l4 and r1..r4 with joints <leg>_coxa, <leg>_femur, <leg>_tibia.
+           - kind="quadruped": fl_hip, fl_thigh, fl_calf, fr_hip, fr_thigh, fr_calf, rl_hip, rl_thigh, rl_calf, rr_hip, rr_thigh, rr_calf.
+           - kind="free" (any other creature, 6-leg bug, rover, chair, cabinet, lamp, etc.): any clear unique snake_case joint names.
+        """;
+}

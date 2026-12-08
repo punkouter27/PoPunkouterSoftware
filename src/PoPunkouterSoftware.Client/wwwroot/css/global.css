@@ -605,6 +605,23 @@ a.global-card h3 { color: var(--po-accent); }
 .model-import__done { display: flex; flex-direction: column; gap: 6px; padding: var(--po-space-3); border: 1px solid var(--po-border);
     border-left: 4px solid var(--po-success); border-radius: var(--po-radius-sm); background: var(--po-surface); }
 .model-import__log pre { max-height: 18rem; overflow: auto; }
+.model-import__textarea { width: 100%; font-family: inherit; }
+.model-import__code { width: 100%; font-family: var(--po-font-mono); font-size: var(--po-text-xs); }
+.model-import__examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.model-preview { display: flex; flex-direction: column; gap: var(--po-space-2); margin-top: var(--po-space-3); padding: var(--po-space-3);
+    border: 1px solid var(--po-border); border-radius: var(--po-radius-sm); background: var(--po-surface); }
+.model-preview__stage { width: 100%; aspect-ratio: 3 / 2; border-radius: var(--po-radius-sm); overflow: hidden;
+    border: 1px solid var(--po-border); background: var(--po-bg-subtle); }
+.model-preview__canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.model-preview__canvas:active { cursor: grabbing; }
+.model-preview__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--po-space-2); }
+.model-preview__stats { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.model-preview__toggles { display: inline-flex; align-items: center; gap: var(--po-space-3); }
+.model-preview__warnings { margin: 0; padding-left: 1.2rem; }
+.model-preview__refine { align-items: flex-end; }
+.model-preview__refine-btn { flex: 0 0 auto; padding-bottom: 2px; }
+.model-preview__xml summary { cursor: pointer; font-weight: 600; font-size: var(--po-text-sm); margin-bottom: var(--po-space-2); }
+.model-preview__save { padding-top: var(--po-space-2); border-top: 1px solid var(--po-border); }
 .tp-quick { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 
 /* Shared form layout used by Add a model (Step 1), Edit behaviour (Step 2), and Start training (Step 3) */

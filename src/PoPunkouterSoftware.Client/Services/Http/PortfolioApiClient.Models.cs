@@ -42,12 +42,48 @@ public sealed partial class PortfolioApiClient
         return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"The upload failed ({(int)resp.StatusCode}).");
     }
 
-    /// <summary>Makes a simple creature from code (no file, no rig, no skin); a refusal comes back as (null, reason).</summary>
+    /// <summary>Makes a non-skinned creature or object from a built-in preset (no file, no rig, no skin).</summary>
     public async Task<(ModelImportJobDto? Job, string? Problem)> StartModelPrimitiveAsync(ModelPrimitiveRequest request, CancellationToken ct = default)
     {
         using var resp = await _http.PostAsJsonAsync("/api/global/models/primitive", request, GlobalJsonContext.Default.ModelPrimitiveRequest, ct);
         if (resp.IsSuccessStatusCode)
             return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.ModelImportJobDto, ct), null);
         return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"The model could not be made ({(int)resp.StatusCode}).");
+    }
+
+    /// <summary>Generates (or refines) a programmatic non-skinned creature or object from plain English and returns its MuJoCo 3D preview.</summary>
+    public async Task<(ModelGeneratePreviewDto? Preview, string? Problem)> GenerateModelPrimitiveAsync(ModelGenerateRequest request, CancellationToken ct = default)
+    {
+        using var resp = await _http.PostAsJsonAsync("/api/global/models/generate", request, GlobalJsonContext.Default.ModelGenerateRequest, ct);
+        if (resp.IsSuccessStatusCode)
+            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.ModelGeneratePreviewDto, ct), null);
+        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Could not generate the model ({(int)resp.StatusCode}).");
+    }
+
+    /// <summary>Compiles edited/custom MJCF XML directly in MuJoCo and returns its 3D preview payload.</summary>
+    public async Task<(ModelGeneratePreviewDto? Preview, string? Problem)> PreviewModelMjcfAsync(ModelPreviewMjcfRequest request, CancellationToken ct = default)
+    {
+        using var resp = await _http.PostAsJsonAsync("/api/global/models/preview-mjcf", request, GlobalJsonContext.Default.ModelPreviewMjcfRequest, ct);
+        if (resp.IsSuccessStatusCode)
+            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.ModelGeneratePreviewDto, ct), null);
+        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Could not preview the MJCF ({(int)resp.StatusCode}).");
+    }
+
+    /// <summary>Compiles a built-in preset (worm, spider, chair, cabinet) for live 3D preview before saving.</summary>
+    public async Task<(ModelGeneratePreviewDto? Preview, string? Problem)> PreviewModelPresetAsync(ModelPreviewPresetRequest request, CancellationToken ct = default)
+    {
+        using var resp = await _http.PostAsJsonAsync("/api/global/models/preview-preset", request, GlobalJsonContext.Default.ModelPreviewPresetRequest, ct);
+        if (resp.IsSuccessStatusCode)
+            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.ModelGeneratePreviewDto, ct), null);
+        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Could not preview the preset ({(int)resp.StatusCode}).");
+    }
+
+    /// <summary>Saves a previewed custom/AI programmatic MJCF model into UNITE and starts the check/catalogue job.</summary>
+    public async Task<(ModelImportJobDto? Job, string? Problem)> StartCustomModelPrimitiveAsync(ModelCustomCreateRequest request, CancellationToken ct = default)
+    {
+        using var resp = await _http.PostAsJsonAsync("/api/global/models/custom", request, GlobalJsonContext.Default.ModelCustomCreateRequest, ct);
+        if (resp.IsSuccessStatusCode)
+            return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.ModelImportJobDto, ct), null);
+        return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"The model could not be saved ({(int)resp.StatusCode}).");
     }
 }

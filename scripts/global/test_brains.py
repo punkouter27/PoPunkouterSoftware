@@ -172,3 +172,47 @@ class ContractMajorTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ModelSnapshotTests(unittest.TestCase):
+    """brains.py's model snapshot (2026-12-08): one per content hash, refused when it is not the brain's model."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "docs" / "unite" / "tools"))
+        import brains
+
+        cls.brains = brains
+
+    def _model(self, root: Path) -> Path:
+        hashes = {"interface_sha256": "1" * 64, "morphology_sha256": "2" * 64, "physics_sha256": "3" * 64}
+        _write(root / "contract.json", {"hashes": hashes})
+        (root / "meshes").mkdir(parents=True)
+        (root / "meshes" / "leg.STL").write_bytes(b"solid leg")
+        return root
+
+    def test_manifest_hash_is_the_content_and_fits_only_its_brain(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = self._model(Path(tmp) / "a")
+            b = self._model(Path(tmp) / "b")
+            ma, mb = self.brains.model_manifest(a, "bot"), self.brains.model_manifest(b, "bot")
+            self.assertEqual(ma["model_sha256"], mb["model_sha256"], "equal folders share one snapshot")
+            self.assertEqual([f["path"] for f in ma["files"]], ["contract.json", "meshes/leg.STL"])
+            side = {"interface_sha256": "1" * 64, "morphology_sha256": "2" * 64, "physics_sha256": "3" * 64}
+            self.assertTrue(self.brains.model_fits(ma, side))
+            self.assertFalse(self.brains.model_fits(ma, {**side, "physics_sha256": "9" * 64}), "retuned physics")
+            (b / "meshes" / "leg.STL").write_bytes(b"solid longer leg")
+            self.assertNotEqual(self.brains.model_manifest(b, "bot")["model_sha256"], ma["model_sha256"])
+
+    def test_a_downloaded_snapshot_is_checked_file_by_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self._model(Path(tmp) / "snap")
+            manifest = self.brains.model_manifest(folder, "bot")
+            _write(folder / "model.json", manifest)
+            ref = {"sha256": manifest["model_sha256"]}
+            self.assertEqual(self.brains.check_model_folder(folder, ref), [])
+            (folder / "meshes" / "leg.STL").write_bytes(b"tampered")
+            self.assertEqual(
+                self.brains.check_model_folder(folder, ref), ["meshes/leg.STL does not hash to model.json"]
+            )
+            self.assertIn("model_sha256", " ".join(self.brains.check_model_folder(folder, {"sha256": "0" * 64})))

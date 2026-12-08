@@ -456,7 +456,18 @@ Product: [docs/prd.md](prd.md). The contract checks, owner decisions and risks a
   and shown only as a badge (`UniteBehaviourCatalog.Project`).
 - **Seed.** The first read of an empty table adds the crawl's R1 skills (`config/unite_skills.json`) with `Add`,
   never `Upsert`, so a seed cannot overwrite the owner's status. Table unreachable → the same seed with
-  `saved: false`, shown read-only. Only `unitree_r1_a5` is in the workshop.
+  `saved: false`, shown read-only. Only `unitree_r1_a5` is in the workshop. The row `_state / seeded` records that the
+  seed ran, so a table the owner emptied (Delete behaviour, Delete ALL) stays empty instead of re-filling.
+- **Delete** (owner, 2026-12-08; `TrainingWiper`). `DELETE /api/global/behaviours/{id}` deletes the behaviour's whole
+  partition with every run it owns: the laptop run folder and pipeline state, the pulled copy in `scripts/gcp/runs/`
+  and the bucket's `jobs/<run>/`. Files go first and rows last, so a failed delete can be retried, and an orphan folder
+  cannot be re-adopted later. `DELETE /api/global/models/{id}` (PC only, never the R1) deletes the model's behaviours,
+  then runs `scripts/global/remove_model.py` (its `docs/unite/creatures/<id>/` folder, the INDEX row, and its entries
+  in `unite.json` and the gallery). `POST /api/global/wipe-all` with `{"confirm":"DELETE ALL"}` does both for
+  everything. Away from the PC it deletes only the training and leaves the models with a note. Every delete is
+  refused with 409 while a run it would delete is still training. Published brains in `stpobrains` are never deleted,
+  and neither is the model snapshot stored with each brain since 2026-12-08 (R44): Step 6 runs `brains.py
+  restore-model` when a brain's `creatures/<id>/` folder is gone, so a deleted model's brains still export.
 - **Brains are not copied here** (public repo): versions point at `stpobrains` by `policy_sha256`.
 - **Skills come from one catalog plus AI-generated plug-ins** (updated 2026-12-03): built-in skills come from
   `docs/unite/skills/catalog.json` (read by the trainer and embedded in `PoPunkouterSoftware.Shared` via

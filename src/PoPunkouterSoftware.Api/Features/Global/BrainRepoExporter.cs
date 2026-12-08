@@ -72,6 +72,19 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         var log = new StringBuilder();
         var inv = CultureInfo.InvariantCulture;
 
+        // 0. The model this brain was trained on: apps read it by path in creatures/<id>/ (R26), so when that folder is gone
+        //    (Delete model on Step 1, a fresh clone) put it back from the snapshot stored with the brain (2026-12-08).
+        if (!string.IsNullOrWhiteSpace(brain.Creature)
+            && !Directory.Exists(Path.Combine(UnitePaths.UniteDir(root), "creatures", brain.Creature)))
+        {
+            var (restored, restoreOut) = await UniteToolRunner.RunAsync(tools, UvPython, ["brains.py", "restore-model", brain.Name], logger, ct);
+            log.AppendLine(inv, $"[Model {brain.Creature}: restored from the brain store] {(restored ? "OK" : "FAILED")}");
+            log.AppendLine(restoreOut.Trim());
+            log.AppendLine();
+            if (!restored)
+                return Fail(log.AppendLine(inv, $"Stopped: {brain.Creature}'s model is not in creatures/ and could not be restored from the store.").ToString());
+        }
+
         // 1. Adopt creature contract into target repo if missing (so custom rigged FBX brains are never refused on load).
         if (adoptCreature && !string.IsNullOrWhiteSpace(brain.Creature) && !IsCreatureLocked(repoDir, brain.Creature))
         {

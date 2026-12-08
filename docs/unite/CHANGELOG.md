@@ -9,6 +9,9 @@ Every UNITE contract release (`MAJOR.MINOR`, [RULES.md R46](RULES.md)). Brains, 
 Safe hardware postures and measured values for the R1 ([RULES.md R49–R51](RULES.md), numbers in
 [`postures.json`](postures.json)).
 
+- **R44: brains carry their model (2026-12-08, no contract change).** `brains.py publish` also stores a snapshot of
+  `creatures/<id>/` under `_models/<id>/<model_sha256>/` and links it from the brain's `brains.json` entry;
+  `fetch --with-model` and `restore-model` bring it back. A model deleted on Step 1 no longer strands its brains.
 - **R43: the first bring-up stage measures `sim_real_diff` (2026-12-07, no contract change).** Before, PoRobotTrain's
   deploy gate wanted a `sim_real_diff` before any stage, and a diff needs a real run of that brain, so no brain could
   ever start. Now the first stage (`gantry` on the stand, or a posture brain's one stage) may start once the load

@@ -100,11 +100,11 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await Assertions.Expect(page.Locator(".brains-skill")).ToHaveCountAsync(0);
         await Assertions.Expect(RadzenUi.Label(page.Locator(".brains-select"))).ToContainTextAsync("unitree_r1_a5");
 
-        var brain = page.Locator(".brains-brain").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { NameRegex = new("^Export .+ to a repo on Step 6$") }) }).First;
+        var brain = page.Locator(".brains-brain").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { NameRegex = new(@"^Export to repo: .+ \(Step 6\)$") }) }).First;
         var sha = await brain.Locator(".global-mono[title]").GetAttributeAsync("title");
         sha.Should().MatchRegex("^[0-9a-f]{64}$");
         // Export to a repo has one home, Step 6; the store only links there.
-        await Assertions.Expect(brain.GetByRole(AriaRole.Link, new() { NameRegex = new("^Export .+ to a repo on Step 6$") }))
+        await Assertions.Expect(brain.GetByRole(AriaRole.Link, new() { NameRegex = new(@"^Export to repo: .+ \(Step 6\)$") }))
             .ToHaveAttributeAsync("href", "/global/export");
         (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1, "/global/brains must not scroll sideways on a phone");
         await CaptureAsync(page, "global-brains-mobile.png");

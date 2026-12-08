@@ -32,7 +32,7 @@
         <details class="discover-guide">
             <summary>How UNITE works (6 steps)</summary>
             <ol>
-                <li><strong>Pick model</strong> — choose a robot body below (or, on your PC, upload a rigged 3D mesh or make a simple creature such as a worm from code).</li>
+                <li><strong>Pick model</strong> — choose a model below (or, on your PC, describe a non-skinned creature or object with AI, build a preset like a worm/spider/chair/cabinet, or upload a rigged 3D mesh).</li>
                 <li><strong>Pick behaviour</strong> — choose an existing skill like Stand or Walk, or describe a new one in plain English.</li>
                 <li><strong>Start training</strong> — launch training on your PC or Google Cloud.</li>
                 <li><strong>Training status</strong> — follow running and finished training runs in one list.</li>
@@ -48,8 +48,8 @@
                    squeezed beside the heading (the host bar above already lists what needs the PC). *@
                 @if (CanImport)
                 {
-                    <RadzenButton Text="Add a model" Icon="upload_file" Size="ButtonSize.Small" Click="OpenImportAsync"
-                                  class="discover-add-model" title="Upload a rigged .fbx or .glb mesh, or make a simple creature (a worm) from code" />
+                    <RadzenButton Text="Add a model" Icon="add_circle" Size="ButtonSize.Small" Click="OpenImportAsync"
+                                  class="discover-add-model" title="Describe a non-skinned creature or object with AI, build a preset (worm, spider, chair, cabinet), or upload a rigged .fbx/.glb mesh" />
                 }
                 else
                 {
@@ -85,7 +85,7 @@
                                 </div>
                             }
                             <h3>@UniteStepper.ModelName(m.Id) <span class="global-mono global-note">@m.Id</span></h3>
-                            <span class="v">@m.Kind · @m.Joints joints · @(m.Obs ?? 0) sensors → @(m.Action ?? 0) motors</span>
+                            <span class="v">@m.Kind · @(m.Joints == 0 ? "rigid object (0 joints)" : $"{m.Joints} joints · {m.Obs ?? 0} sensors → {m.Action ?? 0} motors")</span>
                             <span class="n discover-badges">
                                 <a href="/global/contract" class="discover-contract" title="@ContractTitle(m)">
                                     <SeverityBadge Tone="@(Compatible(m) ? StatusTone.Info : StatusTone.Bad)" Text="@ContractText(m)" />
@@ -117,7 +117,7 @@
                             @if (_confirmModel == m.Id)
                             {
                                 <div class="discover-delete-confirm" role="group" aria-label="@($"Confirm deleting {name}")">
-                                    <p>Delete <strong>@name</strong>, its files and all @(CountAll(m.Id)) of its behaviours with their training? Published brains are kept. This cannot be undone.</p>
+                                    <p>Delete <strong>@name</strong>, its files and all @(CountAll(m.Id)) of its behaviours with their training? Published brains are kept, and so is the copy of this model stored with them, so Step 6 can still export them. This cannot be undone.</p>
                                     <RadzenButton ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Yes, delete model" Click="@(() => DeleteModelAsync(m.Id))"
                                                   Disabled="@_deleting" IsBusy="@_deleting" BusyText="Deleting…" />
                                     <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Cancel" Click="@(() => _confirmModel = null)" Disabled="@_deleting" />
@@ -151,7 +151,7 @@
             </p>
             @if (!_confirmWipe)
             {
-                <RadzenButton ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.Small" Icon="delete_forever"
+                <RadzenButton ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.Small" Icon="delete"
                               Text="Delete ALL training and models…" Click="@(() => { _confirmWipe = true; _wipePhrase = ""; _deleteProblem = null; })" Disabled="@_deleting" />
             }
             else

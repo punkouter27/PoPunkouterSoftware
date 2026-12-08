@@ -12,9 +12,21 @@ storage, account `stpobrains` in the PoShared resource group, container `brains`
 A blob folder is named by the brain's own hash, so a published brain never changes. `brains.json` (beside this
 folder) is the index, committed to git so every change to it is reviewed.
 
+Each brain also points at the exact model it was trained on (owner, 2026-12-08): publish stores a snapshot of
+`creatures/<creature>/` once per content hash, so a model deleted or changed here later never strands its brains:
+
+    _models/<creature>/<model_sha256>/model.json | contract.json | creature.xml | scene.xml | meshes/... | ...
+
+`model.json` lists every file with its sha256; model_sha256 is the hash of that list. Apps still read the model by
+path here (R26, R27): the snapshot is how the model travels with its brains, not a copy to commit into an app.
+
     python tools/brains.py list                                  # the index
     python tools/brains.py publish <policy.onnx> --app PoBoxUnreal [--legacy] [--name N] [--note TEXT]
-    python tools/brains.py fetch <name | sha256 prefix> --out <dir>   # download + hash check + sidecar check
+    python tools/brains.py fetch <name | sha256 prefix> --out <dir> [--with-model]
+                                                                 # download + hash check + sidecar check
+                                                                 # (--with-model: its model in <dir>/<name>/model/)
+    python tools/brains.py restore-model <name | sha256 prefix>   # put the brain's model back in creatures/<id>/
+                                                                 # when that folder is missing (deleted here)
     python tools/brains.py check [--remote]                      # index vs contracts (and vs the blobs)
     python tools/brains.py remove (<name | sha256 prefix> ... | --superseded) [--keep-blobs]
                                                                  # drop index entries and delete their blob folders
@@ -44,6 +56,7 @@ from pathlib import Path
 UNITE = Path(__file__).resolve().parent.parent
 INDEX = UNITE / "brains.json"
 ACCOUNT, CONTAINER = "stpobrains", "brains"
+MODELS = "_models"  # the model snapshots' top folder in the container; "_" keeps it apart from creature ids
 STATUSES = ("dev", "release", "robot", "smoke", "legacy")
 
 
@@ -94,6 +107,99 @@ def find(ix: dict, key: str) -> dict:
     if len(hits) != 1:
         sys.exit(f"brains: '{key}' matches {len(hits)} brains (give a longer sha256 prefix or the exact name)")
     return hits[0]
+
+
+# ---------------------------------------------------------------------------------------------- model snapshots
+def model_manifest(folder: Path, creature: str) -> dict:
+    """Every file of a model folder with its sha256; model_sha256 hashes that list, so equal folders share one."""
+    files = []
+    for f in sorted(p for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        rel = f.relative_to(folder).as_posix()
+        files.append({"path": rel, "sha256": sha256(f), "bytes": f.stat().st_size})
+    listing = "\n".join(f"{f['path']}\t{f['sha256']}" for f in files)
+    contract = folder / "contract.json"
+    hashes = json.loads(contract.read_text(encoding="utf-8"))["hashes"] if contract.is_file() else {}
+    return {
+        "creature": creature,
+        "model_sha256": hashlib.sha256(listing.encode("utf-8")).hexdigest(),
+        "interface_sha256_16": (hashes.get("interface_sha256") or "")[:16],
+        "morphology_sha256_16": (hashes.get("morphology_sha256") or "")[:16],
+        "physics_sha256_16": (hashes.get("physics_sha256") or "")[:16],
+        "files": files,
+    }
+
+
+def model_prefix(creature: str, model_sha: str) -> str:
+    return f"{MODELS}/{creature}/{model_sha}"
+
+
+def model_fits(manifest: dict, sidecar: dict) -> bool:
+    """The model now in creatures/ is the one the brain was trained on (all three contract hashes agree)."""
+    return all(
+        manifest[f"{k}_sha256_16"] and manifest[f"{k}_sha256_16"] == (sidecar.get(f"{k}_sha256") or "")[:16]
+        for k in ("interface", "morphology", "physics")
+    )
+
+
+def check_model_folder(folder: Path, ref: dict) -> list[str]:
+    """What is wrong with a downloaded snapshot: every file against model.json, model.json against the index."""
+    mpath = folder / "model.json"
+    if not mpath.is_file():
+        return ["model.json is missing"]
+    manifest = json.loads(mpath.read_text(encoding="utf-8"))
+    bad = []
+    for f in manifest["files"]:
+        p = folder / f["path"]
+        if not p.is_file():
+            bad.append(f"{f['path']} is missing")
+        elif sha256(p) != f["sha256"]:
+            bad.append(f"{f['path']} does not hash to model.json")
+    listing = "\n".join(f"{f['path']}\t{f['sha256']}" for f in manifest["files"])
+    if hashlib.sha256(listing.encode("utf-8")).hexdigest() != ref["sha256"]:
+        bad.append("model.json does not hash to the index's model_sha256")
+    return bad
+
+
+def publish_model(creature: str, sidecar: dict) -> dict | None:
+    """Store creatures/<creature>/ once per content hash; its index reference, or None when it does not fit."""
+    folder = UNITE / "creatures" / creature
+    manifest = model_manifest(folder, creature)
+    if not model_fits(manifest, sidecar):
+        print(f"  model not attached: creatures/{creature}/ is no longer the model this brain was trained on")
+        return None
+    prefix = model_prefix(creature, manifest["model_sha256"])
+    stored = json.loads(az("blob", "list", "-c", CONTAINER, "--prefix", prefix + "/model.json", "--query", "[].name"))
+    if stored:
+        print(f"  model already stored: {prefix}/")
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = Path(tmp) / "model"
+            shutil.copytree(folder, snap, ignore=shutil.ignore_patterns("__pycache__"))
+            (snap / "model.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+            az("blob", "upload-batch", "-d", CONTAINER, "-s", str(snap), "--destination-path", prefix)
+        print(f"  uploaded model {prefix}/ ({len(manifest['files'])} files)")
+    return {
+        "sha256": manifest["model_sha256"],
+        "blob": f"{ACCOUNT}/{CONTAINER}/{prefix}/",
+        "files": len(manifest["files"]),
+    }
+
+
+def download_model(b: dict, dest: Path) -> list[str]:
+    """Download a brain's model snapshot into dest (replaced) and check it; the problems, empty when it is right."""
+    ref = b["model"]
+    prefix = ref["blob"].removeprefix(f"{ACCOUNT}/{CONTAINER}/").rstrip("/")
+    with tempfile.TemporaryDirectory() as tmp:
+        az("blob", "download-batch", "-s", CONTAINER, "-d", tmp, "--pattern", prefix + "/*")
+        got = Path(tmp, *prefix.split("/"))
+        bad = check_model_folder(got, ref)
+        if bad:
+            return bad
+        if dest.exists():
+            shutil.rmtree(dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(got, dest)
+    return []
 
 
 # ---------------------------------------------------------------------------------------------- commands
@@ -224,6 +330,8 @@ def cmd_publish(a) -> int:
         entry["curriculum_stage"] = a.curriculum_stage
     if a.note:
         entry["note"] = a.note
+    if not a.no_model and (ref := publish_model(creature, sc)) is not None:
+        entry["model"] = ref
     old = [b for b in ix["brains"] if b["policy_sha256"] == sha]
     if old:
         entry["published"] = old[0]["published"]
@@ -256,6 +364,32 @@ def cmd_fetch(a) -> int:
         print(f"REFUSED: the sidecar check failed\n{text}", file=sys.stderr)
         return 1
     print(f"FETCHED {b['name']} ({b['status']}) -> {onnx}" + ("  [legacy: loaders refuse it]" if not ok else ""))
+    if a.with_model:
+        if not b.get("model"):
+            print("  no model snapshot: this brain was published before models were stored with brains")
+        elif bad := download_model(b, out / "model"):
+            print("REFUSED: the model snapshot " + "; ".join(bad), file=sys.stderr)
+            return 1
+        else:
+            print(f"  model {b['model']['sha256'][:12]} -> {out / 'model'}")
+    return 0
+
+
+def cmd_restore_model(a) -> int:
+    """Put a brain's model back in creatures/<id>/ when that folder is gone (Delete model on Step 1, a fresh clone)."""
+    b = find(load_index(), a.key)
+    dest = UNITE / "creatures" / b["creature"]
+    if dest.exists():
+        print(f"OK: creatures/{b['creature']}/ is here; nothing to restore")
+        return 0
+    if not b.get("model"):
+        print(f"REFUSED: {b['name']} has no model snapshot in the store (published before 2026-12-08)", file=sys.stderr)
+        return 1
+    if bad := download_model(b, dest):
+        print("REFUSED: the model snapshot " + "; ".join(bad), file=sys.stderr)
+        return 1
+    (dest / "model.json").unlink()  # the manifest belongs to the snapshot, not to creatures/
+    print(f"RESTORED creatures/{b['creature']}/ from {b['model']['blob']}")
     return 0
 
 
@@ -309,6 +443,10 @@ def cmd_check(a) -> int:
             bad.append(f"{tag}: trained against an older {b['creature']} contract; republish it with --legacy")
         if b["portable"] and b["status"] not in ("release", "robot"):
             bad.append(f"{tag}: portable but tier {b['status']} (R41)")
+        if (m := b.get("model")) and m.get(
+            "blob"
+        ) != f"{ACCOUNT}/{CONTAINER}/{model_prefix(b['creature'], m.get('sha256', ''))}/":
+            bad.append(f"{tag}: its model reference does not name _models/{b['creature']}/<model_sha256>/")
     if a.remote:
         with tempfile.TemporaryDirectory() as tmp:
             for b in ix["brains"]:
@@ -318,6 +456,10 @@ def cmd_check(a) -> int:
                 if missing:
                     bad.append(f"{b['app']}/{b['name']}: missing blobs {missing}")
                     continue
+                if m := b.get("model"):
+                    mjson = m["blob"].removeprefix(f"{ACCOUNT}/{CONTAINER}/") + "model.json"
+                    if not json.loads(az("blob", "list", "-c", CONTAINER, "--prefix", mjson, "--query", "[].name")):
+                        bad.append(f"{b['app']}/{b['name']}: its model snapshot is missing ({mjson})")
                 onnx = next(f for f in b["files"] if f.endswith(".onnx"))
                 dst = Path(tmp) / f"{b['policy_sha256']}.onnx"
                 az("blob", "download", "-c", CONTAINER, "-n", prefix + onnx, "-f", str(dst))
@@ -381,10 +523,16 @@ def main() -> int:
     )
     p.add_argument("--note", help="one line for the index")
     p.add_argument("--name", help="index name when the sidecar's policy_name is generic (e.g. 'policy')")
+    p.add_argument("--no-model", action="store_true", help="do not store the model snapshot with the brain")
     p = sub.add_parser("fetch")
     p.add_argument("key", help="brain name or policy_sha256 prefix")
     p.add_argument("--out", required=True, help="download into <out>/<name>/")
     p.add_argument("--with-checkpoint", action="store_true", help="also download the .pt training checkpoint if stored")
+    p.add_argument(
+        "--with-model", action="store_true", help="also download its model snapshot into <out>/<name>/model/"
+    )
+    p = sub.add_parser("restore-model")
+    p.add_argument("key", help="brain name or policy_sha256 prefix whose model to put back in creatures/")
     p = sub.add_parser("lineage")
     p.add_argument("key", help="brain name or policy_sha256 prefix")
     p = sub.add_parser("remove")
@@ -399,7 +547,7 @@ def main() -> int:
     if a.selftest:
         return cmd_selftest()
     if not a.cmd:
-        ap.error("a subcommand (list, publish, fetch, lineage, check, remove) or --selftest is required")
+        ap.error("a subcommand (list, publish, fetch, restore-model, lineage, check, remove) or --selftest is required")
     return {
         "list": cmd_list,
         "publish": cmd_publish,
@@ -407,6 +555,7 @@ def main() -> int:
         "lineage": cmd_lineage,
         "check": cmd_check,
         "remove": cmd_remove,
+        "restore-model": cmd_restore_model,
     }[a.cmd](a)
 
 

@@ -1,0 +1,91 @@
+<mujoco model="folding_chair">
+  <compiler angle="radian" autolimits="true" />
+  <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81" />
+  <default>
+    <joint damping="0.2" armature="0.005" frictionloss="0" />
+  </default>
+  <worldbody>
+    <body name="chair_root" pos="0 0 0.317">
+      <freejoint name="root" />
+      <geom type="box" name="seat_top" size="0.21 0.21 0.02" pos="0 0 0.02" rgba="0.36 0.23 0.12 1" contype="1" conaffinity="1" density="550" />
+      <inertial pos="0 0 0.02" mass="2.5" diaginertia="0.03 0.04 0.03" />
+      <body name="backrest" pos="0 0 0.08">
+        <inertial pos="0 -0.01 0.06" mass="0.8" diaginertia="0.01 0.02 0.01" />
+        <joint name="back_fold" type="hinge" axis="1 0 0" pos="0 0 0.00" range="-0.75 0.75" damping="0.4" armature="0.01" />
+        <geom type="box" name="backrest_wood" size="0.18 0.08 0.02" pos="0 0.02 0.10" quat="0.7071068 0 0.7071068 0" rgba="0.33 0.20 0.10 1" contype="1" conaffinity="1" density="540" />
+        <geom type="box" name="backrest_ridge" size="0.18 0.01 0.01" pos="0 0.02 0.12" rgba="0.22 0.12 0.06 0.6" contype="0" conaffinity="0" />
+        <geom type="box" name="back_hinge_plate" size="0.045 0.025 0.008" pos="0 0 0.02" rgba="0.08 0.09 0.10 1" contype="0" conaffinity="0" />
+      </body>
+      <geom type="box" name="frame_center" size="0.18 0.18 0.01" pos="0 0 0.02" rgba="0.05 0.06 0.08 1" contype="1" conaffinity="1" density="780" />
+      <geom type="box" name="support_fl" size="0.03 0.03 0.01" pos="0.165 0.165 0.015" rgba="0.06 0.07 0.09 1" contype="1" conaffinity="1" density="900" />
+      <geom type="box" name="support_fr" size="0.03 0.03 0.01" pos="0.165 -0.165 0.015" rgba="0.06 0.07 0.09 1" contype="1" conaffinity="1" density="900" />
+      <geom type="box" name="support_rl" size="0.03 0.03 0.01" pos="-0.165 0.165 0.015" rgba="0.06 0.07 0.09 1" contype="1" conaffinity="1" density="900" />
+      <geom type="box" name="support_rr" size="0.03 0.03 0.01" pos="-0.165 -0.165 0.015" rgba="0.06 0.07 0.09 1" contype="1" conaffinity="1" density="900" />
+      <body name="leg_fl" pos="0.165 0.165 0.025">
+        <inertial pos="0 0 -0.06" mass="1.0" diaginertia="0.015 0.02 0.015" />
+        <joint name="fl_hip" type="hinge" axis="1 0 0" range="-0.75 0.75" damping="0.25" armature="0.01" />
+        <geom type="cylinder" name="fl_upper_steel" size="0.02 0.09" pos="0 0 -0.09" rgba="0.08 0.08 0.10 1" contype="1" conaffinity="1" density="780" />
+        <geom type="box" name="fl_hip_bracket" size="0.02 0.02 0.01" pos="0 0 0.0" rgba="0.02 0.03 0.05 0.7" contype="0" conaffinity="0" />
+        <body name="leg_fl_knee" pos="0 0 -0.18">
+          <inertial pos="0 0 -0.05" mass="0.7" diaginertia="0.01 0.015 0.01" />
+          <joint name="fl_calf" type="hinge" axis="1 0 0" range="-0.75 0.75" damping="0.25" armature="0.01" />
+          <geom type="cylinder" name="fl_lower_steel" size="0.018 0.08" pos="0 0 -0.08" rgba="0.07 0.07 0.09 1" contype="1" conaffinity="1" density="800" />
+          <geom type="capsule" name="fl_foot" fromto="0 0 -0.07 0 0 0.03" size="0.022" pos="0 0 0" rgba="0.15 0.15 0.16 1" contype="1" conaffinity="1" density="450" />
+        </body>
+      </body>
+      <body name="leg_fr" pos="0.165 -0.165 0.025">
+        <inertial pos="0 0 -0.06" mass="1.0" diaginertia="0.015 0.02 0.015" />
+        <joint name="fr_hip" type="hinge" axis="1 0 0" range="-0.75 0.75" damping="0.25" armature="0.01" />
+        <geom type="cylinder" name="fr_upper_steel" size="0.02 0.09" pos="0 0 -0.09" rgba="0.08 0.08 0.10 1" contype="1" conaffinity="1" density="780" />
+        <geom type="box" name="fr_hip_bracket" size="0.02 0.02 0.01" pos="0 0 0.0" rgba="0.02 0.03 0.05 0.7" contype="0" conaffinity="0" />
+        <body name="leg_fr_knee" pos="0 0 -0.18">
+          <inertial pos="0 0 -0.05" mass="0.7" diaginertia="0.01 0.015 0.01" />
+          <joint name="fr_calf" type="hinge" axis="1 0 0" range="-0.75 0.75" damping="0.25" armature="0.01" />
+          <geom type="cylinder" name="fr_lower_steel" size="0.018 0.08" pos="0 0 -0.08" rgba="0.07 0.07 0.09 1" contype="1" conaffinity="1" density="800" />
+          <geom type="capsule" name="fr_foot" fromto="0 0 -0.07 0 0 0.03" size="0.022" pos="0 0 0" rgba="0.15 0.15 0.16 1" contype="1" conaffinity="1" density="450" />
+        </body>
+      </body>
+      <body name="leg_rl" pos="-0.165 0.165 0.025">
+        <inertial pos="0 0 -0.06" mass="1.0" diaginertia="0.015 0.02 0.015" />
+        <joint name="rl_hip" type="hinge" axis="1 0 0" range="-0.75 0.75" damping="0.25" armature="0.01" />
+        <geom type="cylinder" name="rl_upper_steel" size="0.02 0.09" pos="0 0 -0.09" rgba="0.08 0.08 0.10 1" contype="1" conaffinity="1" density="780" />
+        <geom type="box" name="rl_hip_bracket" size="0.02 0.02 0.01" pos="0 0 0.0" rgba="0.02 0.03 0.05 0.7" contype="0" conaffinity="0" />
+        <body name="leg_rl_knee" pos="0 0 -0.18">
+          <inertial pos="0 0 -0.05" mass="0.7" diaginertia="0.01 0.015 0.01" />
+          <joint name="rl_calf" type="hinge" axis="1 0 0" range="-0.75 0.75" damping="0.25" armature="0.01" />
+          <geom type="cylinder" name="rl_lower_steel" size="0.018 0.08" pos="0 0 -0.08" rgba="0.07 0.07 0.09 1" contype="1" conaffinity="1" density="800" />
+          <geom type="capsule" name="rl_foot" fromto="0 0 -0.07 0 0 0.03" size="0.022" pos="0 0 0" rgba="0.15 0.15 0.16 1" contype="1" conaffinity="1" density="450" />
+        </body>
+      </body>
+      <body name="leg_rr" pos="-0.165 -0.165 0.025">
+        <inertial pos="0 0 -0.06" mass="1.0" diaginertia="0.015 0.02 0.015" />
+        <joint name="rr_hip" type="hinge" axis="1 0 0" range="-0.75 0.75" damping="0.25" armature="0.01" />
+        <geom type="cylinder" name="rr_upper_steel" size="0.02 0.09" pos="0 0 -0.09" rgba="0.08 0.08 0.10 1" contype="1" conaffinity="1" density="780" />
+        <geom type="box" name="rr_hip_bracket" size="0.02 0.02 0.01" pos="0 0 0.0" rgba="0.02 0.03 0.05 0.7" contype="0" conaffinity="0" />
+        <body name="leg_rr_knee" pos="0 0 -0.18">
+          <inertial pos="0 0 -0.05" mass="0.7" diaginertia="0.01 0.015 0.01" />
+          <joint name="rr_calf" type="hinge" axis="1 0 0" range="-0.75 0.75" damping="0.25" armature="0.01" />
+          <geom type="cylinder" name="rr_lower_steel" size="0.018 0.08" pos="0 0 -0.08" rgba="0.07 0.07 0.09 1" contype="1" conaffinity="1" density="800" />
+          <geom type="capsule" name="rr_foot" fromto="0 0 -0.07 0 0 0.03" size="0.022" pos="0 0 0" rgba="0.15 0.15 0.16 1" contype="1" conaffinity="1" density="450" />
+        </body>
+      </body>
+      <geom type="box" name="brace_1" size="0.08 0.01 0.008" pos="0 0.12 0.03" rgba="0.04 0.05 0.07 0.9" contype="0" conaffinity="0" />
+      <geom type="box" name="brace_2" size="0.08 0.01 0.008" pos="0 -0.12 0.03" rgba="0.04 0.05 0.07 0.9" contype="0" conaffinity="0" />
+      <geom type="box" name="seat_bottom" size="0.205 0.205 0.015" pos="0 0 0.005" rgba="0.24 0.14 0.07 1" contype="1" conaffinity="1" density="520" />
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="act_back_fold" joint="back_fold" kp="35" kv="2.5" ctrlrange="-0.75 0.75" forcerange="-45 45" />
+    <position name="act_fl_hip" joint="fl_hip" kp="35" kv="2.5" ctrlrange="-0.75 0.75" forcerange="-45 45" />
+    <position name="act_fl_calf" joint="fl_calf" kp="35" kv="2.5" ctrlrange="-0.75 0.75" forcerange="-45 45" />
+    <position name="act_fr_hip" joint="fr_hip" kp="35" kv="2.5" ctrlrange="-0.75 0.75" forcerange="-45 45" />
+    <position name="act_fr_calf" joint="fr_calf" kp="35" kv="2.5" ctrlrange="-0.75 0.75" forcerange="-45 45" />
+    <position name="act_rl_hip" joint="rl_hip" kp="35" kv="2.5" ctrlrange="-0.75 0.75" forcerange="-45 45" />
+    <position name="act_rl_calf" joint="rl_calf" kp="35" kv="2.5" ctrlrange="-0.75 0.75" forcerange="-45 45" />
+    <position name="act_rr_hip" joint="rr_hip" kp="35" kv="2.5" ctrlrange="-0.75 0.75" forcerange="-45 45" />
+    <position name="act_rr_calf" joint="rr_calf" kp="35" kv="2.5" ctrlrange="-0.75 0.75" forcerange="-45 45" />
+  </actuator>
+  <keyframe>
+    <key name="home" qpos="0 0 0.317 1 0 0 0 0 0 0 0 0 0 0 0 0" />
+  </keyframe>
+</mujoco>
