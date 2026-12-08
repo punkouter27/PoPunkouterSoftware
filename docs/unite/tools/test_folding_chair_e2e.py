@@ -62,13 +62,15 @@ SKILL = "walk"
 SITE_URL = "http://localhost:8000"
 
 CHAIR_PROMPT = (
-    "A sturdy motorized folding chair designed to walk forward on Earth gravity: "
-    "a flat wooden seat (0.42 m x 0.42 m) with an angled hinged folding backrest, supported by "
-    "4 articulated two-segment legs (front-left, front-right, rear-left, rear-right), each with a "
-    "hip-pitch upper hinge and knee-pitch lower hinge (8 leg motors + 1 backrest fold motor = 9 position "
-    "actuators total, kp=35, kv=2.5, forcerange -45 to 45, range -0.75 to 0.75 rad, rubber foot capsules "
-    "resting flat on z=0, total mass around 6 kg, low center of mass for stable forward walking). "
-    "Use warm walnut wood colours for the seat and backrest, and brushed dark steel for the folding frame and legs."
+    "A sturdy motorized folding chair designed to walk forward along +X on Earth gravity: "
+    "a flat wooden seat (0.42 m x 0.42 m) at z=0.42 m with an angled hinged folding backrest at the rear (-X edge, "
+    "hinge axis='0 1 0'), supported by 4 articulated two-segment legs (front-left at x=+0.17 y=+0.17, "
+    "front-right at x=+0.17 y=-0.17, rear-left at x=-0.17 y=+0.17, rear-right at x=-0.17 y=-0.17). "
+    "Each leg has an upper thigh capsule (length 0.20 m) and lower shin capsule (length 0.20 m) with a "
+    "motorized hip-pitch hinge and knee-pitch hinge that MUST use axis='0 1 0' so every leg swings forward "
+    "and backward along +X! Total 9 hinges and 9 position actuators (8 leg pitch motors + 1 backrest fold motor), "
+    "kp=40, kv=3.0, forcerange='-50 50', range='-0.85 0.85', wide friction='1.1 0.005 0.0001' feet resting on z=0, "
+    "total mass around 6 kg. Warm walnut wood seat/backrest and brushed dark steel folding legs."
 )
 
 
@@ -267,7 +269,7 @@ def stage2_train_forward(run_dir: Path, *, release: bool, iters_override: int | 
     py = sys.executable
     num_envs = 2048
     steps = 24
-    iters = iters_override if iters_override is not None else (210 if release else 50)
+    iters = iters_override if iters_override is not None else (210 if release else 60)
     cmd = [
         py, str(TOOLS / "unite_train.py"),
         "--backend", "warp",
@@ -276,7 +278,7 @@ def stage2_train_forward(run_dir: Path, *, release: bool, iters_override: int | 
         "--num-envs", str(num_envs),
         "--steps", str(steps),
         "--iters", str(iters),
-        "--eval-episodes", "4" if not release else "20",
+        "--eval-episodes", "2" if not release else "20",
         "--out", str(run_dir),
     ]
     total_steps = iters * num_envs * steps

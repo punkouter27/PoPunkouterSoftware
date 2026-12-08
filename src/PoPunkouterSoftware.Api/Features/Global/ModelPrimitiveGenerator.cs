@@ -430,7 +430,12 @@ public sealed partial class ModelPrimitiveGenerator(
            - For static/rigid furniture (chairs, tables, stools, crates), use 0 internal joints and no <actuator> block.
            - For articulated furniture (cabinets, doors, drawers, chests), use hinge joints for doors and slide joints
              for drawers, with damping >= 0.5 (and actuators if requested or helpful).
-        8. Archetype joint naming (use when applicable):
+        8. Walking / locomotion joint axes:
+           - Because forward is +X and up is +Z, leg hip-pitch and knee-pitch hinges that swing legs forward and backward
+             along +X MUST use axis="0 1 0" (pitch around +Y). Never put walking pitch joints on axis="1 0 0" (that is
+             sideways roll along Y and prevents forward locomotion).
+           - Place hip/knee joints so legs have clean ground clearance and distinct upper/lower segments with rubber feet.
+        9. Archetype joint naming (use when applicable):
            - kind="worm": seg1_pitch, seg1_yaw, ..., up to seg6_yaw (2-7 segments).
            - kind="arachnid": 8 legs named l1..l4 and r1..r4 with joints <leg>_coxa, <leg>_femur, <leg>_tibia.
            - kind="quadruped": fl_hip, fl_thigh, fl_calf, fr_hip, fr_thigh, fr_calf, rl_hip, rl_thigh, rl_calf, rr_hip, rr_thigh, rr_calf.
