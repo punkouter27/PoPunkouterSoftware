@@ -69,9 +69,11 @@ internal static class HttpClients
                 c.Timeout = TimeSpan.FromSeconds(30);
             });
 
-        // Raw https://management.azure.com REST calls. The ArmClient SDK retries on its own; these
+        // Raw https://management.azure.com REST GETs. The ArmClient SDK retries on its own; these
         // used the unnamed default client with no pipeline, so a transient 500/429 left a gap in
-        // the report. Callers keep their own tighter CancelAfter budgets.
+        // the report. Callers keep their own tighter CancelAfter budgets. The one exception is the
+        // Cost Management POST (AzureReportService.Cost.cs), which keeps the unnamed client on
+        // purpose: it owns a 429 retry loop whose Retry-After waits outlast this pipeline's budget.
         services.AddHttpClient("azure-arm")
             .ConfigureHttpClient(c => c.Timeout = Timeout.InfiniteTimeSpan)
             .AddStandardResilienceHandler(o =>

@@ -361,6 +361,69 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         return File.Exists(path) ? ReadShared(path) : null;
     }
 
+    /// <summary>
+    /// Deletes a laptop run: its folder under <c>docs/unite/behaviour_runs</c> and its pipeline status (Delete behaviour /
+    /// Delete all, owner 2026-12-08). Null when it is gone, else why it stayed (seen from Azure, or a file still open).
+    /// A folder left behind would be adopted again by the next <c>/api/global/training/adopt</c>.
+    /// </summary>
+    public string? DeleteRun(string runId)
+    {
+        if (!BehaviourRunAdoption.IsRunId(runId))
+            return null;
+        if (!IsAvailable)
+            return $"The laptop run {runId} is on your PC: delete it from http://localhost:8000 there, or its folder comes back on the next adopt.";
+
+        string? problem = null;
+        foreach (var dir in new[] { RunFolder(runId), Path.Combine(local.RepoRoot!, PipelineStateDir, runId) })
+        {
+            if (!Directory.Exists(dir))
+                continue;
+            try
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                problem = $"Part of the laptop run {runId} could not be deleted ({ex.Message}). Close its trainer window and delete again.";
+            }
+        }
+
+        return problem;
+    }
+
+    /// <summary>
+    /// Delete all (owner 2026-12-08): every laptop run folder and pipeline status, adopted or not, so nothing is
+    /// adopted back. Returns how many run folders went and the problems; nothing to do when this is not the laptop.
+    /// </summary>
+    public (int Deleted, List<string> Problems) DeleteAllRuns()
+    {
+        var problems = new List<string>();
+        if (!IsAvailable)
+            return (0, problems);
+
+        var deleted = 0;
+        foreach (var root in new[] { RunsRoot, Path.Combine(local.RepoRoot!, PipelineStateDir) })
+        {
+            if (!Directory.Exists(root))
+                continue;
+            foreach (var dir in Directory.GetDirectories(root))
+            {
+                try
+                {
+                    Directory.Delete(dir, recursive: true);
+                    if (root == RunsRoot)
+                        deleted++;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    problems.Add($"{Path.GetFileName(dir)} could not be deleted ({ex.Message}).");
+                }
+            }
+        }
+
+        return (deleted, problems);
+    }
+
     private static DateTimeOffset WrittenAt(string path) => new(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
 
     /// <summary>Reads a file another process may be rewriting (the pipeline saves status.json after every chunk).</summary>

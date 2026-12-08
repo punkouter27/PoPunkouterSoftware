@@ -692,3 +692,10 @@ a.global-card h3 { color: var(--po-accent); }
 .global-page .recheck-panel p { margin: 0; }
 .global-page .recheck-changes { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; color: var(--po-text-muted); }
 .global-page .training-rounds { margin: 0.25rem 0; }
+
+/* Step 1 · Delete model / Delete ALL (2026-12-08) */
+.discover-delete-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--po-space-1); margin-top: var(--po-space-1); padding: var(--po-space-1); border: 1px solid var(--po-danger); border-radius: 6px; }
+.discover-delete-confirm p { flex-basis: 100%; margin: 0; }
+.discover-danger { margin-top: var(--po-space-3, 24px); padding-top: var(--po-space-2, 16px); border-top: 1px solid var(--po-danger); }
+.discover-danger h2 { color: var(--po-danger); }
+.discover-delete-done { margin: var(--po-space-1) 0; }

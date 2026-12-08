@@ -160,6 +160,118 @@ public sealed class UniteBehaviourStore : IDisposable
     public Task<UniteBehaviourWrite> DeleteAsync(string id, ETag etag, CancellationToken ct = default) =>
         WriteAsync(table => table.DeleteEntityAsync(id, MetaRow, etag, ct), id, ct);
 
+    /// <summary>
+    /// Deletes a behaviour and everything it owns: its <c>meta</c> row and every session, candidate and version row of its
+    /// partition (Delete behaviour, owner 2026-12-08). Missing when there was nothing; published brains are not in this table.
+    /// </summary>
+    public async Task<UniteBehaviourWrite> DeleteBehaviourAsync(string id, CancellationToken ct = default)
+    {
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return UniteBehaviourWrite.Unavailable;
+
+        try
+        {
+            var filter = TableClient.CreateQueryFilter($"PartitionKey eq {id}");
+            var rows = await DeleteRowsAsync(table, filter, ct);
+            if (rows > 0)
+                await MarkSeededAsync(table, ct);
+            return rows == 0 ? UniteBehaviourWrite.Missing : UniteBehaviourWrite.Ok;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not delete behaviour {Id}", id);
+            return UniteBehaviourWrite.Unavailable;
+        }
+    }
+
+    /// <summary>
+    /// Delete all (owner 2026-12-08): every row of the table (behaviours, their runs, candidates and versions, retired ones
+    /// and the AI-generated skills), then the seed marker so the next read does not refill it from the crawl's backlog.
+    /// The number of rows deleted, or null when the table cannot be reached.
+    /// </summary>
+    public async Task<int?> DeleteEverythingAsync(CancellationToken ct = default)
+    {
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return null;
+
+        try
+        {
+            var rows = await DeleteRowsAsync(table, filter: null, ct);
+            await MarkSeededAsync(table, ct);
+            return rows;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not empty the UNITE behaviours table");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// True once the table has been seeded or emptied on purpose: an empty table is then the owner's choice, not a first
+    /// visit, and is not refilled from the crawl's skills backlog. False when it cannot be read (the caller seeds as before).
+    /// </summary>
+    public async Task<bool> WasSeededAsync(CancellationToken ct = default)
+    {
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return false;
+        try
+        {
+            return (await table.GetEntityIfExistsAsync<TableEntity>(StatePartition, SeededRow, cancellationToken: ct)).HasValue;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not read the UNITE behaviours seed marker");
+            return false;
+        }
+    }
+
+    /// <summary>Records that the first seed happened, so emptying the table later does not bring the backlog back.</summary>
+    public async Task MarkSeededAsync(CancellationToken ct = default)
+    {
+        if (await _tables.GetAsync(ct) is { } table)
+        {
+            try
+            {
+                await MarkSeededAsync(table, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Could not write the UNITE behaviours seed marker");
+            }
+        }
+    }
+
+    /// <summary>The partition holding table-level state (the seed marker); its rows are never behaviours.</summary>
+    public const string StatePartition = "_state";
+    public const string SeededRow = "seeded";
+
+    private static Task MarkSeededAsync(TableClient table, CancellationToken ct) =>
+        table.UpsertEntityAsync(new TableEntity(StatePartition, SeededRow), TableUpdateMode.Replace, ct);
+
+    /// <summary>Deletes the matching rows in per-partition batches of 100 (a table transaction's limit); returns how many.</summary>
+    private static async Task<int> DeleteRowsAsync(TableClient table, string? filter, CancellationToken ct)
+    {
+        var keys = new List<(string Partition, string Row)>();
+        await foreach (var entity in table.QueryAsync<TableEntity>(filter: filter, select: ["PartitionKey", "RowKey"], cancellationToken: ct))
+            keys.Add((entity.PartitionKey, entity.RowKey));
+
+        foreach (var partition in keys.GroupBy(k => k.Partition))
+        {
+            foreach (var chunk in partition.Chunk(100))
+            {
+                var actions = chunk.Select(k => new TableTransactionAction(TableTransactionActionType.Delete,
+                    new TableEntity(k.Partition, k.Row) { ETag = ETag.All })).ToList();
+                await table.SubmitTransactionAsync(actions, ct);
+            }
+        }
+
+        return keys.Count;
+    }
+
     private async Task<UniteBehaviourWrite> WriteAsync(Func<TableClient, Task<Response>> write, string id, CancellationToken ct)
     {
         var table = await _tables.GetAsync(ct);

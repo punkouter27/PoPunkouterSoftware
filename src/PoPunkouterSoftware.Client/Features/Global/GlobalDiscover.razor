@@ -107,7 +107,22 @@
                             <span class="discover-actions">
                                 <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.BehaviourPath, m.Id, null)"
                                    aria-label="@($"{(picked ? "Picked: its behaviours" : "Pick this model")}: {UniteStepper.ModelName(m.Id)}")">@(picked ? "Picked: its behaviours ›" : "Pick this model ›")</a>
+                                @if (CanDelete(m.Id) && _confirmModel != m.Id)
+                                {
+                                    <RadzenButton ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text" Size="ButtonSize.Small" Icon="delete" Text="Delete model"
+                                                  Click="@(() => { _confirmModel = m.Id; _deleteProblem = null; })" Disabled="@_deleting"
+                                                  aria-label="@($"Delete model {name}")" />
+                                }
                             </span>
+                            @if (_confirmModel == m.Id)
+                            {
+                                <div class="discover-delete-confirm" role="group" aria-label="@($"Confirm deleting {name}")">
+                                    <p>Delete <strong>@name</strong>, its files and all @(CountAll(m.Id)) of its behaviours with their training? Published brains are kept. This cannot be undone.</p>
+                                    <RadzenButton ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Yes, delete model" Click="@(() => DeleteModelAsync(m.Id))"
+                                                  Disabled="@_deleting" IsBusy="@_deleting" BusyText="Deleting…" />
+                                    <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Cancel" Click="@(() => _confirmModel = null)" Disabled="@_deleting" />
+                                </div>
+                            }
                         </article>
                     }
                 </div>
@@ -115,7 +130,41 @@
             }
         </section>
 
+        @if (_deleteMessage is not null)
+        {
+            <p class="discover-delete-done" role="status">@_deleteMessage</p>
+        }
+        @if (_deleteProblem is not null)
+        {
+            <p class="behaviour-problem" role="alert">@_deleteProblem</p>
+        }
+
         <p class="global-note">Adoption by repo and the UNITE documents are on <a href="/global/unite">UNITE reference</a>.</p>
+
+        @* Delete ALL (owner, 2026-12-08): every behaviour with its runs (PC + Google Cloud) and every model except the R1.
+           Published brains in the brain store stay. The phrase must be typed, so one stray click cannot wipe it. *@
+        <section class="discover-danger" aria-labelledby="discover-danger">
+            <h2 id="discover-danger">Delete ALL training and models</h2>
+            <p class="global-note">
+                Deletes every behaviour, every training run (on this PC and in Google Cloud) and every model except the Unitree R1.
+                Published brains are kept. @(CanDeleteModels ? "" : "Models are only deleted when this page is open on your PC (localhost:8000); here only the training goes.")
+            </p>
+            @if (!_confirmWipe)
+            {
+                <RadzenButton ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.Small" Icon="delete_forever"
+                              Text="Delete ALL training and models…" Click="@(() => { _confirmWipe = true; _wipePhrase = ""; _deleteProblem = null; })" Disabled="@_deleting" />
+            }
+            else
+            {
+                <div class="discover-delete-confirm" role="group" aria-label="Confirm deleting all training and models">
+                    <p>This cannot be undone. Type <strong>@WipeAllRequest.Phrase</strong> to confirm.</p>
+                    <RadzenTextBox @bind-Value="_wipePhrase" @bind-Value:event="oninput" aria-label="Type DELETE ALL to confirm" Disabled="@_deleting" />
+                    <RadzenButton ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Delete everything" Click="WipeAllAsync"
+                                  Disabled="@(_deleting || _wipePhrase != WipeAllRequest.Phrase)" IsBusy="@_deleting" BusyText="Deleting…" />
+                    <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Cancel" Click="@(() => _confirmWipe = false)" Disabled="@_deleting" />
+                </div>
+            }
+        </section>
     }
 
     <AppDrawer @ref="_drawer" Title="Add a model">
@@ -144,6 +193,55 @@
     private bool _autoOpenedImport;
 
     private bool CanImport => _host is { CanImportModels: true };
+    private bool CanDeleteModels => _host is { CanDeleteModels: true };
+
+    /// <summary>Any model can be deleted on the PC except the Unitree R1 (owner, 2026-12-08).</summary>
+    private bool CanDelete(string id) => CanDeleteModels && id != UniteR1;
+
+    private string? _confirmModel;
+    private bool _confirmWipe;
+    private string _wipePhrase = "";
+    private bool _deleting;
+    private string? _deleteMessage;
+    private string? _deleteProblem;
+
+    private int CountAll(string creature) =>
+        _behaviours?.Behaviours.Count(b => (b.Creature.Length == 0 ? UniteR1 : b.Creature) == creature) ?? 0;
+
+    private async Task DeleteModelAsync(string id) =>
+        await RunDeleteAsync(() => Api.DeleteModelAsync(id), $"Deleted {UniteStepper.ModelName(id)}");
+
+    private async Task WipeAllAsync() =>
+        await RunDeleteAsync(() => Api.WipeAllAsync(_wipePhrase), "Deleted all training and models");
+
+    private async Task RunDeleteAsync(Func<Task<(TrainingDeleteResultDto? Result, string? Problem)>> delete, string lead)
+    {
+        _deleting = true;
+        _deleteMessage = null;
+        _deleteProblem = null;
+        try
+        {
+            var (result, problem) = await delete();
+            if (problem is not null)
+            {
+                _deleteProblem = problem;
+                return;
+            }
+            _confirmModel = null;
+            _confirmWipe = false;
+            Api.InvalidateGlobal();
+            await LoadAsync();
+            _deleteMessage = TrainingDeleteText.Describe(result, lead);
+        }
+        catch (Exception ex)
+        {
+            _deleteProblem = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _deleting = false;
+        }
+    }
 
     /// <summary>The model's gallery entry with its front-facing stills (unite_gallery.py), or null when none is baked yet.</summary>
     private GlobalUniteGalleryCreatureDto? Stills(string id) => _gallery?.Creatures.FirstOrDefault(c => c.Id == id);

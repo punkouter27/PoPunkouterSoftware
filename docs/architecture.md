@@ -76,8 +76,10 @@ misleads the next agent.
 ## Architecture: how data actually flows
 
 **The report is the spine.** `AzureReportService.RunAsync` performs a ~14-step subscription scan and
-produces one `AzureReport`. `AzureReportStore` persists it to Table Storage (gzipped blob + a small
-precomputed `HistorySummary` row per scan). Everything the UI shows is a projection of that stored
+produces one `AzureReport`. `AzureReportStore` persists it to Table Storage: the whole report gzipped
+into one binary property (`ReportGz` on `report/latest`, about 11 KB of the 64 KiB property cap; the
+store warns above 60,000 bytes) plus a `history` row and a small precomputed `HistorySummary` row per
+scan. It is not a blob, and there is no blob lifecycle rule for it. Everything the UI shows is a projection of that stored
 report — **no endpoint queries Azure live on a page load**, with exactly one declared
 exception: `/api/signins`, below.
 

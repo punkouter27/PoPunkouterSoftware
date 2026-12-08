@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User workflow · PoPunkouterSoftware docs (2026-12-08)</title>
+<link rel="stylesheet" href="site.css">
+<script src="site.js"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: false, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+  await mermaid.run({ querySelector: ".mermaid" });
+</script>
+</head>
+<body data-show="2">
+<header class="top"><div class="top-inner">
+  <a class="brand" href="index.html">PoPunkouterSoftware docs <small>2026-12-08 · 5048735</small></a>
+  <nav class="pages" aria-label="Report pages">
+    <a href="index.html">Overview</a>
+    <a href="USER_WORKFLOW.html" aria-current="page">User workflow</a>
+    <a href="VISUAL_ARCHITECTURE_DASHBOARD.html">Architecture</a>
+    <a href="GAME_AUDIT_REPORT.html">Sim audit</a>
+    <a href="AI_SERVICES_REPORT.html">AI &amp; services</a>
+    <a href="AUTH_SECURITY_REPORT.html">Auth &amp; security</a>
+    <a href="artifact.html">All-in-one</a>
+  </nav>
+  <div class="tiers" role="group" aria-label="Detail level">
+    <button data-t="1" aria-pressed="false">1 · Quick</button>
+    <button data-t="2" aria-pressed="true">2 · How</button>
+    <button data-t="3" aria-pressed="false">3 · Dev</button>
+  </div>
+</div></header>
+
+<main id="main">
+<h1>User workflow</h1>
+<p class="lede">What people actually do on the site. A visitor browses the catalogue. The owner checks the Azure estate, and teaches robots new moves through a six-step wizard: pick a robot, pick a behaviour, train it, watch progress, inspect the result in 3D, export it to an app.</p>
+<p class="meta"><code>Api/</code> = <code>src/PoPunkouterSoftware.Api/</code> · <code>Client/</code> = <code>src/PoPunkouterSoftware.Client/</code> · <code>Infra/</code> = <code>src/PoPunkouterSoftware.Infrastructure/</code></p>
+
+<h2>Journeys at a glance</h2>
+<div class="grid">
+  <div class="card"><h3>1. Browse the catalogue</h3><p>Anyone. Open <code>/</code>, read how each of the 18 Po apps is built, follow links to live apps, source and Play Store listings.</p></div>
+  <div class="card"><h3>2. Check system status</h3><p>Anyone. Open <code>/diag</code> (or tap the version stamp bottom-right) to see whether the site and its dependencies are working.</p></div>
+  <div class="card"><h3>3. Run the Azure estate</h3><p>Owner. Open <code>/azure</code>: health, cost, forecast, alerts; Rescan, restart a stopped app, read the AI summary.</p></div>
+  <div class="card"><h3>4. See who signed in</h3><p>Owner. Open <code>/users</code>: every sign-in across the Po apps, with cost per person.</p></div>
+  <div class="card"><h3>5. Teach a robot a move</h3><p>Owner. The UNITE wizard, Steps 1 to 6 under <code>/global</code>.</p></div>
+  <div class="card"><h3>6. Fleet overview</h3><p>Owner. <code>/global</code> hub, fleet, readiness, RL dashboard, benchmarks, showroom.</p></div>
+</div>
+
+<div data-tier="2">
+<h2>Site map and who can enter <span class="tier-tag">Tier 2</span></h2>
+<pre class="mermaid">
+flowchart LR
+  subgraph Public
+    HOME["/ catalogue"]
+    DIAG["/diag status"]
+    SIGN["/signin"]
+  end
+  subgraph Owner["Owner only (Microsoft sign-in)"]
+    AZ["/azure"]
+    US["/users"]
+    subgraph UNITE["/global - UNITE wizard"]
+      S1["1 /global/discover<br/>Pick model"] --> S2["2 /global/behaviours<br/>Pick behaviour"]
+      S2 --> S3["3 /global/start<br/>Start training"]
+      S3 --> S4["4 /global/training<br/>Training status"]
+      S4 --> S5["5 /global/results<br/>View finished behaviour"]
+      S5 --> S6["6 /global/export<br/>Export to repos"]
+    end
+    EXTRA["/global hub, fleet, brains,<br/>rl, benchmarks, readiness,<br/>showroom, unite, contract"]
+  end
+  HOME -->|header: Sign in with Microsoft| SIGN
+  SIGN -->|owner verified| AZ
+  AZ --- US
+  US --- S1
+</pre>
+</div>
+
+<h2>Journey: the visitor</h2>
+<div class="step"><div class="n">1</div><div><h3>Open the home page</h3><p>The catalogue is a table, one row per app: App, Sign-in, Tech stack, AI, how it ships, and its unique technology. Columns that are the same for every app are lifted into a "Shared by all" strip above the table. Games get their own table with Physics and RL training columns.</p>
+<p data-tier="3">Page <span class="ref">Client/Features/Portfolio/Index.razor:2</span> → <code>GET /api/portfolio</code> <span class="ref">Api/Features/Portfolio/PortfolioEndpoints.cs:18-20,33-76</span>. Stack labels built by <span class="ref">Api/Features/Portfolio/AppStackBuilder.cs:15-55</span> from <code>Client/wwwroot/data/apps.json</code>.</p></div></div>
+<div class="step"><div class="n">2</div><div><h3>Live state is layered on top</h3><p>The fixed catalogue is always shown. If the last Azure scan saw the app, it gets an up/down state and a 30-day uptime badge. If the scan is older than 12 hours, loading the page quietly starts a new one (at most one automatic attempt per 30 minutes).</p>
+<p data-tier="3">Stale rule <span class="ref">src/PoPunkouterSoftware.Shared/Portfolio/PortfolioResponse.cs:30-34</span>; auto-rescan <span class="ref">PortfolioEndpoints.cs:47-56</span>; cooldown <span class="ref">Api/Host/ReportRefreshRunner.cs:50,69-80</span>. Badge SVG <span class="ref">PortfolioEndpoints.cs:157-185</span>.</p></div></div>
+<div class="step"><div class="n">3</div><div><h3>Check System status</h3><p><code>/diag</code> shows one card per dependency (storage, inventory, Key Vault, Azure, GitHub, AI, alerts…) with a plain-English purpose and a status. It never shows secrets, URLs or ids.</p>
+<p data-tier="3"><span class="ref">Client/Features/Diag/Diag.razor:2</span> → <code>GET /api/diag</code> <span class="ref">Api/Features/Diag/DiagEndpoints.cs:31-38</span>, built by allow-list <span class="ref">Api/Features/Diag/DiagStatusBuilder.cs:22-66</span>.</p></div></div>
+
+<h2>Journey: the owner on the Azure dashboard</h2>
+<div class="step"><div class="n">1</div><div><h3>Sign in</h3><p>Header button "Sign in with Microsoft". Only the owner's account is accepted. After sign-in the header shows Azure, Users and Unite.</p>
+<p data-tier="3"><span class="ref">Client/Layout/PoHeader.razor:8-43</span>; flow on the <a href="AUTH_SECURITY_REPORT.html">Auth &amp; security</a> page.</p></div></div>
+<div class="step"><div class="n">2</div><div><h3>Read the summary</h3><p>The first paint loads a compact summary only: counts, health %, cost, forecast vs the $40 monthly budget, attention items, uptime grid and a two-sentence AI status paragraph. The full report loads only when "Advanced diagnostics" is opened.</p>
+<p data-tier="3"><span class="ref">Client/Features/Azure/AzureDashboard.razor:2</span> → <code>GET /api/diag/summary</code> <span class="ref">DiagEndpoints.cs:72-92</span> (<code>OpsSummary</code>, <span class="ref">src/PoPunkouterSoftware.Shared/Azure/OpsSummary.cs:4-69</span>); full report <code>GET /api/diag/report</code> <span class="ref">DiagEndpoints.cs:41-70</span>.</p></div></div>
+<div class="step"><div class="n">3</div><div><h3>Rescan</h3><p>Press Rescan: the server answers "accepted" at once and runs the ~30-second scan in the background, pushing progress to a progress bar. If a scan is already running, the page joins it instead of failing. Cancel is available.</p>
+<p data-tier="3"><code>POST /api/diag/refresh</code> 202/409 <span class="ref">DiagEndpoints.cs:94-98</span>; join on 409 <span class="ref">Client/Features/Azure/AzureDashboard.razor.cs:299-302</span>; hub <code>/hubs/refresh</code> event <code>RefreshProgress</code> <span class="ref">AzureDashboard.razor.cs:430-436</span>, <span class="ref">ReportRefreshRunner.cs:126-130</span>; cancel <span class="ref">DiagEndpoints.cs:141-147</span>.</p></div></div>
+<div class="step"><div class="n">4</div><div><h3>Act on a problem</h3><p>Open an app's drawer to see its diagnosis (why it is down: quota, stopped plan, failed deploy…), its cost and sign-in reach. Restart or start a stopped App Service, if management actions are switched on.</p>
+<p data-tier="3"><code>POST /api/diag/restart/{name}</code> <span class="ref">DiagEndpoints.cs:106-138</span>; diagnosis <span class="ref">Infra/Scan/DowntimeDiagnosisService.cs:21,239-316</span>; drawer sign-ins call <code>/api/signins</code> lazily.</p></div></div>
+<div class="step"><div class="n">5</div><div><h3>See who signed in</h3><p><code>/users</code> runs one live query against Application Insights for <code>UserSignedIn</code> events across every Po app (up to 90 days), with emails partly masked.</p>
+<p data-tier="3"><span class="ref">Client/Features/SignIns/SignIns.razor:2</span> → <span class="ref">Api/Features/SignIns/SignInEndpoints.cs:14-33</span> → <span class="ref">Infra/SignIns/SignInQueryService.cs:160-173</span>.</p></div></div>
+
+<h2>Journey: teaching a robot a move (UNITE wizard)</h2>
+<p>All UNITE training starts and ends on this site (owner rule, 2026-12-03). Each step needs the one before it: visiting a step with nothing picked sends you back.</p>
+
+<div class="step"><div class="n">1</div><div><h3>Pick model <code>/global/discover</code></h3><p>Every robot model is a card; the physical Unitree R1 comes first. "Add a model" imports a rigged 3D file (up to 200 MB) or builds a simple creature from shapes (e.g. a worm).</p>
+<p data-tier="3"><span class="ref">Client/Features/Global/GlobalDiscover.razor:8-16</span>, add panel <span class="ref">:193</span>. Import API <code>POST /api/global/models/import</code> and <code>/primitive</code> <span class="ref">Api/Features/Global/ModelImportEndpoints.cs:21,46</span> → <span class="ref">Api/Features/Global/ModelImporter.cs:21,88,228</span> (runs <code>unite_import.py</code>, <code>check_creatures.py</code>, <code>build_skin.py --check</code>).</p></div></div>
+<div class="step"><div class="n">2</div><div><h3>Pick behaviour <code>/global/behaviours</code></h3><p>The model's behaviours grouped by the owner's status: Not trained, In progress, Complete, plus "Ready to add" skills from the catalogue. Describe a new move in plain English and the site asks Azure AI to write its reward code, checks it, and smoke-tests it in MuJoCo.</p>
+<p data-tier="3"><span class="ref">Client/Features/Global/GlobalBehaviours.razor:10-21,88,196</span>. CRUD <span class="ref">Api/Features/Global/GlobalBehaviourEndpoints.cs:46,72,106,143</span>; <code>generate-skill</code> <span class="ref">:180</span> → <span class="ref">Api/Features/Global/BehaviourSkillGenerator.cs:9-35</span> (2 attempts, AST check, 20-step smoke test). Skill catalogue <code>docs/unite/skills/catalog.json</code> (22 skills).</p></div></div>
+<div class="step"><div class="n">3</div><div><h3>Start training <code>/global/start</code></h3><p>Choose where: the owner's laptop GPU (runs in its own PowerShell window) or a Google Cloud Spot VM. Choose quick or full. Start, continue, stop, or "Export now".</p>
+<p data-tier="3"><span class="ref">Client/Features/Global/GlobalStart.razor:8-14,82</span>. <code>POST …/{id}/train</code> <span class="ref">Api/Features/Global/GlobalBehaviourEndpoints.Training.cs:71</span>, <code>/stop</code> <span class="ref">:184</span>, <code>/export</code> <span class="ref">:204</span>. Laptop <span class="ref">Api/Features/Global/BehaviourLaptopTrainer.cs:69-130</span>; cloud <span class="ref">Api/Features/Global/GcpTrainingService.cs:87,147-150</span>. Schedules: CPU 3910×40×64 ≈ 10.0M steps, GPU 500×4096×24 ≈ 49.2M, quick 200 iters (<span class="ref">src/PoPunkouterSoftware.Shared/Unite/BehaviourTrainingModels.cs:24-46</span>).</p></div></div>
+<div class="step"><div class="n">4</div><div><h3>Training status <code>/global/training</code></h3><p>One row per behaviour that has started: running, finished, stopped or reclaimed by Google. Refreshes every 15 seconds. "View in 3D" opens Step 5 once a brain exists.</p>
+<p data-tier="3"><span class="ref">Client/Features/Global/GlobalTrainingProgress.razor:9-18,223-260</span>; <code>GET /api/global/training/progress</code> <span class="ref">Api/Features/Global/GlobalBehaviourEndpoints.Results.cs:141</span>. Command-line runs register via loopback-only <code>POST /api/global/training/runs</code> <span class="ref">:190</span> (<span class="ref">Api/Features/Global/TrainingRunRegistry.cs:18</span>).</p></div></div>
+<div class="step"><div class="n">5</div><div><h3>View finished behaviour <code>/global/results</code></h3><p>How it trained (curves), its pass/fail strip across the 10 test conditions, and a live 3D player in the browser. The player first replays the brain and compares it with the trainer's own recording. "Test conditions" lets you make the floor slippery, add a bag, weaken motors, push the robot. "Mark Complete" publishes the brain to the shared store.</p>
+<p data-tier="3"><span class="ref">Client/Features/Global/GlobalResults.razor:9-21,395</span>; player <code>Client/Features/Global/Player/UniteLivePlayer.razor</code>; conditions <span class="ref">Client/Features/Global/Player/UniteConditionsPanel.razor:5-22</span>; <code>POST …/{id}/complete</code> <span class="ref">GlobalBehaviourEndpoints.Results.cs:22</span> → <span class="ref">Api/Features/Global/BehaviourPublisher.cs:28-60</span>.</p></div></div>
+<div class="step"><div class="n">6</div><div><h3>Export to repos <code>/global/export</code></h3><p>Complete brains only. Pick a consumer app (an Unreal game or PoRobotTrain); the site fetches the brain into that repo and runs the app's acceptance check (a short clip plus a verdict).</p>
+<p data-tier="3"><span class="ref">Client/Features/Global/GlobalExport.razor:7-14</span>; <code>POST /api/global/brains/{name}/export-to-repo</code> <span class="ref">GlobalBehaviourEndpoints.Results.cs:279</span>, acceptance <span class="ref">:307,325</span>; <span class="ref">docs/unite/tools/accept_app.py:11-30</span>.</p></div></div>
+
+<div data-tier="2">
+<h3>Wizard sequence <span class="tier-tag">Tier 2</span></h3>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor O as Owner
+  participant UI as Blazor UI
+  participant API as /api/global
+  participant T as Trainer (laptop GPU or GCP Spot VM)
+  participant B as Brain store (stpobrains)
+  O->>UI: Step 1-2 pick R1 + "air_kick"
+  O->>UI: Step 3 Start (laptop, full)
+  UI->>API: POST /behaviours/{id}/train
+  API->>T: launch unite_pipeline.py / unite_train.py
+  loop every chunk (e.g. 300 iterations)
+    T->>T: PPO on 4096 MuJoCo Warp worlds
+    T-->>API: progress (log, speed.json, chunk policy)
+  end
+  UI->>API: Step 4 GET /training/progress (every 15 s)
+  T-->>API: policy.onnx + 10-corner eval
+  O->>UI: Step 5 View in 3D
+  UI->>API: GET /unite/brains/{sha}/onnx
+  UI->>UI: parity replay, then play in MuJoCo WASM
+  O->>UI: Mark Complete
+  API->>B: brains.py publish
+  O->>UI: Step 6 Export to PoRobotTrain
+  API->>B: brains.py fetch into repo + acceptance
+</pre>
+</div>
+
+<h2>The simulation "arena"</h2>
+<p>UNITE is not a game with players and matches. Its arena is a physics scene: one creature standing on a flat floor, practising a single move. Here is how that world is set up.</p>
+<div class="grid two">
+  <div class="card"><h3>Scene layout</h3><p>A flat floor plane named <code>floor</code> (friction 0.6 for R1, 0.9 for the worm) and one creature. Every creature file leaves out its own floor, lights and textures; the host scene provides them, so the same creature drops into any app.</p></div>
+  <div class="card"><h3>Spawn point</h3><p>The creature starts in its "home" pose (R1's pelvis 0.73 m above the floor; the worm 4.5 cm), with small random joint wobble (about 1.7°) and a random heading.</p></div>
+  <div class="card"><h3>Reset triggers</h3><p>An episode lasts 15 s. It ends early if the robot falls: the pelvis drops below 55% of standing height, the body tips past the upright limit, or the numbers blow up. Posture skills (on a gantry or lying down) use their own rules.</p></div>
+  <div class="card"><h3>Collision rules</h3><p>R1 collides through capsule shapes with full 6-direction contact friction; the worm through capsules with standard 3-direction friction. Each simulated world allows up to 64 contacts on the GPU trainer.</p></div>
+  <div class="card"><h3>Disturbances</h3><p>Every 4–10 s the trainer may shove the robot (up to 0.8 m/s), and floor friction, payload, motor strength, latency, slope and bumps are randomised so the brain copes with the real world.</p></div>
+  <div class="card"><h3>Gameplay loop</h3><p>50 times a second the brain reads 131 numbers (joint angles, speeds, balance, the command) and outputs 28 joint targets; physics then runs 4 small steps of 5 ms each.</p></div>
+</div>
+
+<div data-tier="2">
+<pre class="mermaid">
+flowchart LR
+  R[Reset: home pose + noise + random yaw] --> O[Observe 131 values]
+  O --> P[Brain: policy.onnx]
+  P --> A[28 joint targets, clipped to limits]
+  A --> S[4 physics steps x 5 ms]
+  S --> W{Fell? 15 s up?}
+  W -- no --> O
+  W -- yes --> R
+  S -.->|every 4-10 s| PU[Random push]
+</pre>
+</div>
+
+<div data-tier="3">
+<h2>Developer references <span class="tier-tag">Tier 3</span></h2>
+<table>
+  <thead><tr><th>Topic</th><th>Value</th><th>Reference</th></tr></thead>
+  <tbody>
+    <tr><td>Wizard paths</td><td><code>/global/discover · behaviours · start · training · results · export</code>; legacy <code>/global/unite/live</code> → results</td><td><span class="ref">Client/Features/Global/UniteStepper.cs:9-15</span>; step locks <span class="ref">:37-57</span>; redirects <span class="ref">Api/Program.cs:336-343</span></td></tr>
+    <tr><td>Header nav</td><td>Azure, Users, Unite (→ Step 1)</td><td><span class="ref">Client/Layout/PoHeader.razor:43</span></td></tr>
+    <tr><td>All page routes</td><td>21 <code>@page</code>s, also listed in <code>tests/routes.json</code></td><td><code>grep -rn "@page" src</code></td></tr>
+    <tr><td>R1 scene</td><td>timestep 0.005, implicitfast, iterations 10, ls_iterations 20; floor friction 0.6, condim 3; home key pelvis z 0.7332</td><td><span class="ref">docs/unite/creatures/unitree_r1_a5/scene.xml:6,9,24-25</span></td></tr>
+    <tr><td>Worm scene</td><td>timestep 0.005, implicitfast, gravity −9.81; home z 0.045</td><td><span class="ref">docs/unite/creatures/worm3/scene.xml:6,10</span></td></tr>
+    <tr><td>Reset</td><td>keyframe pose, N(0, 0.03 rad) joint noise, random yaw, push timer U(4,10) s</td><td><span class="ref">docs/unite/tools/unite_train.py:127,392-423</span></td></tr>
+    <tr><td>Episode</td><td>15 s → 750 control steps at 0.02 s</td><td><span class="ref">unite_train.py:215,249</span></td></tr>
+    <tr><td>Termination</td><td>z &lt; fall_h, |g<sub>z</sub>| &lt; fall_upright_min, non-finite; timeout = truncation; envelope fall_height_frac 0.55, fall_upright_min 0.3</td><td><span class="ref">unite_train.py:507-522</span>, <span class="ref">docs/unite/training-envelope.json:51-55</span></td></tr>
+    <tr><td>Collision</td><td>R1 collision class capsule, condim 6; worm condim 3, friction 0.9; Warp NCONMAX 64, NJMAX 1024 per world</td><td><span class="ref">docs/unite/creatures/unitree_r1_a5/creature.xml:18</span>, <span class="ref">docs/unite/creatures/worm3/creature.xml:10-11</span>, <span class="ref">docs/unite/tools/unite_warp_env.py:74-75</span></td></tr>
+    <tr><td>Mount rules</td><td>host sets <code>compiler angle="radian" autolimits="true"</code> and provides <code>&lt;geom name="floor"&gt;</code></td><td><span class="ref">docs/unite/creatures/INDEX.md:21-41</span></td></tr>
+  </tbody>
+</table>
+</div>
+</main>
+<footer>PoPunkouterSoftware documentation · generated 2026-12-08 from commit 5048735.</footer>
+</body>
+</html>

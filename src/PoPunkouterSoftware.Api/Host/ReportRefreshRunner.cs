@@ -7,8 +7,9 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Api;
 
 /// <summary>
-/// Owns the full Azure inventory refresh run (scan → save → file cache →
-/// screenshots → SignalR progress). One shared entry point so both the manual
+/// Owns the full Azure inventory refresh run (scan → status facts → AI summary → save →
+/// alerts → file cache, with SignalR progress throughout; the screenshot stage was dropped
+/// 2026-11-20). One shared entry point so both the manual
 /// POST /api/diag/refresh and the automatic staleness-triggered rescan execute the
 /// identical pipeline under the same lock. <see cref="Cancel"/> stops the run in progress
 /// (POST /api/diag/cancel-refresh); that lived in a separate RefreshSessionManager until 2026-11-28.

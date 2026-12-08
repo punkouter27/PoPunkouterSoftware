@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulation audit · PoPunkouterSoftware docs (2026-12-08)</title>
+<link rel="stylesheet" href="site.css">
+<script src="site.js"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: false, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+  await mermaid.run({ querySelector: ".mermaid" });
+</script>
+</head>
+<body data-show="2">
+<header class="top"><div class="top-inner">
+  <a class="brand" href="index.html">PoPunkouterSoftware docs <small>2026-12-08 · 5048735</small></a>
+  <nav class="pages" aria-label="Report pages">
+    <a href="index.html">Overview</a>
+    <a href="USER_WORKFLOW.html">User workflow</a>
+    <a href="VISUAL_ARCHITECTURE_DASHBOARD.html">Architecture</a>
+    <a href="GAME_AUDIT_REPORT.html" aria-current="page">Sim audit</a>
+    <a href="AI_SERVICES_REPORT.html">AI &amp; services</a>
+    <a href="AUTH_SECURITY_REPORT.html">Auth &amp; security</a>
+    <a href="artifact.html">All-in-one</a>
+  </nav>
+  <div class="tiers" role="group" aria-label="Detail level">
+    <button data-t="1" aria-pressed="false">1 · Quick</button>
+    <button data-t="2" aria-pressed="true">2 · How</button>
+    <button data-t="3" aria-pressed="false">3 · Dev</button>
+  </div>
+</div></header>
+
+<main id="main">
+<h1>Simulation audit</h1>
+<p class="lede">This template asks about tournaments, bots, sound effects and skill ratings. PoPunkouterSoftware has none of those game features: it is a training workshop, not a game. This page answers each question honestly and points to the closest real equivalent: distinct trained brains, how they evolve through checkpoints, the procedural sound engine in the 3D player, and how brains are graded instead of rated.</p>
+<p class="meta"><code>tools/</code> = <code>docs/unite/tools/</code> · <code>js/</code> = <code>src/PoPunkouterSoftware.Client/wwwroot/js/unite/</code> · inventory taken from disk on 2026-12-08</p>
+
+<h2>Audit scorecard</h2>
+<div class="grid">
+  <div class="card"><h3>Tournament / free-for-all <span class="badge info">not applicable</span></h3><p>No matches, opponents or modes. One creature practises one move at a time.</p></div>
+  <div class="card"><h3>Distinct brains <span class="badge ok">16 published</span></h3><p>15 for the Unitree R1 and 1 for the worm, each a separate ONNX file. They share one trainer, one network shape and one input/output contract.</p></div>
+  <div class="card"><h3>Training history <span class="badge ok">tracked</span></h3><p>Checkpoints every 300 iterations, lineage via <code>parent_sha256</code>, a three-stage curriculum.</p></div>
+  <div class="card"><h3>Sound files <span class="badge ok">0 expected, 0 on disk</span></h3><p>All sound is synthesised live in the browser (opt-in "Sim Audio"). Nothing is missing.</p></div>
+  <div class="card"><h3>Skill rating <span class="badge warn">absent</span></h3><p>No ELO or rating, and nothing is persisted per "game". Brains are graded pass/fail in 10 test conditions instead.</p></div>
+  <div class="card"><h3>Robot-ready brains <span class="badge warn">0 of 16</span></h3><p>3 are "portable" (they pass every test condition); none is marked ready for the physical robot yet.</p></div>
+</div>
+
+<h2>1. Distinct brains vs shared logic</h2>
+<p>There are no "bot AI profiles" in the game sense. The equivalent is the set of trained brains: each is a different skill learned by the same learning machinery.</p>
+<table>
+  <thead><tr><th>Brain</th><th>Creature</th><th>Skill</th><th>Portable</th><th>Robot-ready</th><th>Published</th></tr></thead>
+  <tbody>
+    <tr><td>r1_walk_v12_portable</td><td>R1</td><td>walk</td><td><span class="badge ok">yes</span></td><td>no</td><td>2026-12-04</td></tr>
+    <tr><td>r1_stand_v5_portable</td><td>R1</td><td>stand (fine-tuned from walk v12)</td><td><span class="badge ok">yes</span></td><td>no</td><td>2026-12-04</td></tr>
+    <tr><td>r1_arm_wave_v1</td><td>R1</td><td>arm_wave</td><td>no</td><td>no</td><td>2026-12-04</td></tr>
+    <tr><td>r1_leg_swing_v1</td><td>R1</td><td>leg_swing</td><td>no</td><td>no</td><td>2026-12-04</td></tr>
+    <tr><td>r1_supine_leg_cycle_v1</td><td>R1</td><td>supine_leg_cycle</td><td>no</td><td>no</td><td>2026-12-04</td></tr>
+    <tr><td>r1_air_step_q1206</td><td>R1</td><td>air_step</td><td>no</td><td>no</td><td>2026-12-06</td></tr>
+    <tr><td>r1_ankle_flex_q1206b</td><td>R1</td><td>ankle_flex</td><td>no</td><td>no</td><td>2026-12-06</td></tr>
+    <tr><td>r1_elbow_curl_q1206b</td><td>R1</td><td>elbow_curl</td><td>no</td><td>no</td><td>2026-12-06</td></tr>
+    <tr><td>r1_gantry_hold_q1206</td><td>R1</td><td>gantry_hold</td><td>no</td><td>no</td><td>2026-12-06</td></tr>
+    <tr><td>r1_head_look_q1206b</td><td>R1</td><td>head_look</td><td>no</td><td>no</td><td>2026-12-06</td></tr>
+    <tr><td>r1_waist_twist_q1206b</td><td>R1</td><td>waist_twist</td><td>no</td><td>no</td><td>2026-12-06</td></tr>
+    <tr><td>r1_air_kick_q1206c</td><td>R1</td><td>air_kick</td><td>no</td><td>no</td><td>2026-12-07</td></tr>
+    <tr><td>r1_air_march_q1206c</td><td>R1</td><td>air_march</td><td>no</td><td>no</td><td>2026-12-07</td></tr>
+    <tr><td>r1_air_squat_q1206c</td><td>R1</td><td>air_squat</td><td>no</td><td>no</td><td>2026-12-07</td></tr>
+    <tr><td>r1_wrist_turn_q1206c</td><td>R1</td><td>wrist_turn</td><td>no</td><td>no</td><td>2026-12-07</td></tr>
+    <tr><td>worm3_crawl_v1</td><td>Worm</td><td>crawl</td><td><span class="badge ok">yes</span></td><td>no</td><td>2026-12-05</td></tr>
+  </tbody>
+</table>
+<p>All 16 have status <code>release</code>. The run folders on disk also hold six unpublished R1 runs (arm_reach, cheer, footwork, supine_arm_raise, supine_hold, walk_long) plus older runs, 92 <code>.onnx</code> files in total. None of them is committed to git; brains live in the blob store.</p>
+
+<div class="grid two">
+  <div class="card"><h3>What differs per brain</h3><ul><li>The trained weights (<code>policy.onnx</code>)</li><li>The skill: command ranges, posture reference motion, or reward plug-in</li><li>Training length and curriculum stage</li><li>Its evaluation results (sidecar <code>policy.json</code>)</li></ul></div>
+  <div class="card"><h3>What every brain shares</h3><ul><li>One trainer (<code>unite_train.py</code>, PPO) and one network shape</li><li>One creature contract: 131 inputs → 28 outputs (R1)</li><li>One core reward recipe and one randomisation envelope</li><li>One evaluation: 10 corners, same pass rules</li><li>One runtime wrapper in the 3D player (a safety state machine)</li></ul></div>
+</div>
+
+<div data-tier="2">
+<h3>The only decision logic outside the brains <span class="tier-tag">Tier 2</span></h3>
+<p>The 3D player wraps every brain in a small state machine (the file header calls it "FSM/BT", but it has no behaviour-tree nodes). It changes the command it gives the brain: walk, brace for impact when fall risk rises, recover, or stop safely. It is used only at playback time, never in training. A scripted four-stage demo mission (stand → walk to a waypoint → brace after a push → return) is the nearest thing to a "CPU/Demo" mode.</p>
+<pre class="mermaid">
+stateDiagram-v2
+  [*] --> IdleStand
+  IdleStand --> CruiseWalk: speed > 0.08 m/s or turn > 0.1 rad/s
+  CruiseWalk --> IdleStand: command near zero
+  CruiseWalk --> BraceImpact: fallRisk >= 0.72 (speed x 0.35)
+  IdleStand --> BraceImpact: fallRisk >= 0.72
+  BraceImpact --> BraceImpact: 0.45 <= fallRisk < 0.72 (hysteresis)
+  BraceImpact --> Recover: fallRisk < 0.45
+  Recover --> CruiseWalk: after 0.6 s, moving
+  Recover --> IdleStand: after 0.6 s, still
+  note right of IdleStand: Any state goes to SafeStop (all commands 0)<br/>while the safety stop is set, and back when it clears
+</pre>
+</div>
+
+<div data-tier="3">
+<table>
+  <thead><tr><th>Item</th><th>Reference</th></tr></thead>
+  <tbody>
+    <tr><td>Brain index (16 entries, fields)</td><td><code>docs/unite/brains.json</code>; built at <span class="ref">tools/brains.py:202-226</span>; statuses <span class="ref">tools/brains.py:47</span></td></tr>
+    <tr><td>Shared trainer &amp; network (256-256-128 ELU, separate critic with 11 privileged inputs)</td><td><span class="ref">tools/unite_train.py:88,95,732-758,927</span></td></tr>
+    <tr><td>Shared contract</td><td><span class="ref">docs/unite/creatures/unitree_r1_a5/contract.json:2444-2526</span></td></tr>
+    <tr><td>Envelope profiles <code>upright_legged</code>, <code>limbless_crawler</code></td><td><span class="ref">docs/unite/training-envelope.json:56-73</span></td></tr>
+    <tr><td>Skill catalogue (22 skills)</td><td><code>docs/unite/skills/catalog.json</code></td></tr>
+    <tr><td>AutonomySupervisor FSM; thresholds; demo mission; blackboard</td><td><span class="ref">js/unite-autonomy.js:447-612</span>, states <span class="ref">:588-607</span>, mission <span class="ref">:528-552</span>, blackboard <span class="ref">:295-310</span></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>2. How behaviours evolve during training</h2>
+<p>Each run moves through three difficulty stages. It starts in a clean, perfect world, then the world gets gradually messier (slippery, heavier, pushy) until it matches the full real-world envelope. Long runs are cut into chunks; the best chunk is kept. A new brain can also start from an older one (stand v5 started from walk v12).</p>
+<pre class="mermaid">
+flowchart LR
+  subgraph Curriculum["Curriculum per run (fraction of iterations)"]
+    N["nominal<br/>0-25%<br/>clean world"] --> M["mild_dr<br/>25-45%<br/>ramp to 50% envelope"] --> F["full_earth<br/>45-60%: ramp to 100%,<br/>then 100% to the end"]
+  end
+  subgraph Chunks["Chunked runs: best chunk kept"]
+    C1[it300] --> C2[it600] --> C3[it900] --> C4["... it10200<br/>(walk_long: 34 chunks)"]
+  end
+  subgraph Lineage["Published lineage"]
+    W["r1_walk_v12_portable<br/>sha fc0157c6"] -->|parent_sha256| S["r1_stand_v5_portable<br/>sha effa1edd"]
+  end
+  F --> C1
+  C4 --> E{"10-corner eval:<br/>portable?"}
+  E -- yes --> P[publish to stpobrains]
+  E -- plateau / budget --> X[stop, keep best]
+</pre>
+
+<table>
+  <thead><tr><th>Run folder</th><th>Checkpoints kept on disk</th></tr></thead>
+  <tbody>
+    <tr><td>r1_walk_long_q1206c</td><td>34 chunks: it300 … it10200 (unpublished)</td></tr>
+    <tr><td>r1_supine_hold_q1206c</td><td>it300 … it1800 (6)</td></tr>
+    <tr><td>r1_arm_reach_q1206c, r1_cheer_q1206c</td><td>it300 … it1500 (5 each)</td></tr>
+    <tr><td>r1_footwork_q1206c, r1_supine_arm_raise_q1206c</td><td>it300 … it1200 (4 each)</td></tr>
+    <tr><td>r1_air_kick_q1206c, r1_air_squat_q1206c</td><td>it300, it600, it900</td></tr>
+    <tr><td>r1_air_march, air_step, ankle_flex, elbow_curl, gantry_hold, head_look, waist_twist, wrist_turn</td><td>it300</td></tr>
+    <tr><td>r1_stand_v5, r1_leg_swing_v1, r1_supine_leg_cycle_v1, r1_arm_wave_v11, worm3_crawl</td><td>final policy only</td></tr>
+  </tbody>
+</table>
+
+<div data-tier="3">
+<table>
+  <thead><tr><th>Item</th><th>Reference</th></tr></thead>
+  <tbody>
+    <tr><td>Curriculum stages and ramp</td><td><span class="ref">tools/unite_train.py:97-113</span>; selection <span class="ref">:1119-1126</span>; <code>--curriculum full</code> <span class="ref">:1716</span></td></tr>
+    <tr><td>Checkpoint every 25 iterations; STOP file; <code>--continue-from</code></td><td><span class="ref">unite_train.py:1042,1050-1056,1345-1363,1729</span></td></tr>
+    <tr><td>Chunk driver: best chunk, stop on portable/plateau/budget, GPU cool-down to 80 °C</td><td><span class="ref">scripts/global/unite_pipeline.py:10-25,213,333-339,513</span></td></tr>
+    <tr><td>Posture jobs: <code>first_iters</code>/<code>chunk_iters</code> 300, <code>--reference-warmup 150</code></td><td><span class="ref">scripts/global/unite_pipelines.json:174-210</span></td></tr>
+    <tr><td>Lineage fields <code>parent_sha256</code>, <code>curriculum_stage</code></td><td><code>docs/unite/brains.json</code> (r1_stand_v5_portable)</td></tr>
+    <tr><td>Per-iteration history (<code>train_log.csv</code>: iter, env_steps, wall_s, mean_return, mean_ep_len_s, fall_rate, r_&lt;term&gt;, lr, kl, loss_v, action_std)</td><td><span class="ref">docs/unite/training-envelope.json:117-121</span></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>3. Sound-effect audit</h2>
+<p>The code expects <strong>no</strong> sound files. The 3D player has an opt-in "Sim Audio" switch that synthesises every sound in real time with an AudioWorklet ("zero audio assets downloaded"). The disk inventory agrees: 0 <code>.wav</code>, <code>.mp3</code> or <code>.ogg</code> files in the project.</p>
+<div class="scroll">
+<table>
+  <thead><tr><th>Creature</th><th>Required sound</th><th>Expected path</th><th>Disk status</th><th>file:line</th></tr></thead>
+  <tbody>
+    <tr><td>Unitree R1</td><td>Servo / pneumatic motor whine, rising with motor heat</td><td>none (procedural)</td><td><span class="badge ok">OK: no file needed</span></td><td><span class="ref">js/unite-audio-worklet.js:5,36-39,169-200</span></td></tr>
+    <tr><td>Unitree R1</td><td>Footstep and floor impact</td><td>none (procedural modal bank)</td><td><span class="badge ok">OK</span></td><td><span class="ref">js/unite-audio-worklet.js:52,119</span>; trigger <span class="ref">js/unite-audio.js:227</span></td></tr>
+    <tr><td>Unitree R1</td><td>Fall: big impact + vocal cue</td><td>none (procedural)</td><td><span class="badge ok">OK</span></td><td><span class="ref">js/unite-audio.js:233-234</span></td></tr>
+    <tr><td>Any</td><td>Tension swell as fall risk / ZMP margin worsens</td><td>none (procedural)</td><td><span class="badge ok">OK</span></td><td><span class="ref">js/unite-audio-worklet.js:7,48,110</span></td></tr>
+    <tr><td>Any</td><td>Surface contact: squeak, gravel crunch, foam</td><td>none (granular synthesis)</td><td><span class="badge ok">OK</span></td><td><span class="ref">js/unite-audio-worklet.js:6</span></td></tr>
+    <tr><td>Worm (worm3)</td><td>Peristaltic slither and wet bubble pops</td><td>none (procedural)</td><td><span class="badge ok">OK</span></td><td><span class="ref">js/unite-audio-worklet.js:4,147,165</span></td></tr>
+    <tr><td>(other species: go2, spider4, zombie, avian, primate)</td><td>Voices for creatures that are not in this repo yet</td><td>none (procedural)</td><td><span class="badge info">unused: creature absent</span></td><td><span class="ref">js/unite-audio-worklet.js:3-5,145</span></td></tr>
+  </tbody>
+</table>
+</div>
+<div data-tier="3"><p>Audio is enabled from the "Sim Audio" chip (<span class="ref">src/PoPunkouterSoftware.Client/Features/Global/Player/UniteLivePlayer.razor:87-88</span>, <span class="ref">UniteLivePlayer.Lab.cs:147-155</span>), lazily imported (<span class="ref">js/unite-live.js:859-861</span>); HRTF spatial output, <code>AudioContext</code> <span class="ref">js/unite-audio.js:35</span>, worklet <span class="ref">:43</span>; creature passed via <code>port.postMessage</code> <span class="ref">:98-108</span>.</p></div>
+
+<h2>4. Skill rating and persistence</h2>
+<div class="callout warn"><strong>Absent.</strong> There is no ELO, MMR or other skill rating, and there is no CPU/Demo or Solo play mode that records results to a database. A full search of the code finds rating and tournament words only in descriptions of <em>other</em> Po apps (in <code>apps.json</code> and the RL dashboard text).</div>
+<p>What exists instead is <strong>grading</strong>: each brain is run in 10 test conditions and passes or fails each one. The grades are saved, but per brain, not per player.</p>
+<table>
+  <thead><tr><th>What is graded</th><th>Pass rule</th><th>Where it is stored</th></tr></thead>
+  <tbody>
+    <tr><td>Falls</td><td>≤ 1 per minute</td><td rowspan="5">Brain sidecar <code>policy.json</code> (next to the ONNX in the blob store); <code>portable</code> / <code>robot_ready</code> flags in <code>brains.json</code>; behaviour status in the <code>UniteBehaviours</code> table; run reports in <code>App_Data/global/reports/runs</code></td></tr>
+    <tr><td>Speed tracking error</td><td>≤ 0.25 m/s</td></tr>
+    <tr><td>Peak motor torque</td><td>≤ 90% of the limit</td></tr>
+    <tr><td>Joint-limit hits</td><td>0 per minute</td></tr>
+    <tr><td>Progress (crawl skills)</td><td>≥ the skill's minimum fraction</td></tr>
+  </tbody>
+</table>
+<p>The 10 conditions: nominal, low friction, high friction, heavy payload, weak motors, maximum latency, pushes, slope, rough ground, sensor noise. 20 episodes of 10 s each per condition.</p>
+<div data-tier="3">
+<table>
+  <thead><tr><th>Item</th><th>Reference</th></tr></thead>
+  <tbody>
+    <tr><td>Corners and thresholds</td><td><span class="ref">docs/unite/training-envelope.json:126-143</span></td></tr>
+    <tr><td>Evaluation loop, pass rule, per-corner fields</td><td><span class="ref">tools/unite_eval.py:371-378,575-596</span>; posture rules <span class="ref">docs/unite/postures.json:47-52</span></td></tr>
+    <tr><td>Rules fingerprint and re-grading</td><td><span class="ref">tools/unite_eval.py:166</span>; <span class="ref">tools/recheck_brains.py:10-25</span>; site trigger <span class="ref">src/PoPunkouterSoftware.Api/Features/Global/BrainRechecker.cs:50-66</span></td></tr>
+    <tr><td>Sidecar writer / guards</td><td><span class="ref">tools/verify_policy.py:8-37,151,261</span></td></tr>
+    <tr><td>Mark Complete (publish)</td><td><span class="ref">src/PoPunkouterSoftware.Api/Features/Global/BehaviourPublisher.cs:28-60</span></td></tr>
+  </tbody>
+</table>
+</div>
+</main>
+<footer>PoPunkouterSoftware documentation · generated 2026-12-08 from commit 5048735.</footer>
+</body>
+</html>

@@ -1,0 +1,80 @@
+/* PoPunkouterSoftware docs (2026-12-08). Shared by every page in this folder. */
+:root {
+  --bg: #f7f7fb; --panel: #ffffff; --ink: #1d1d2b; --muted: #5d5d73; --line: #e2e2ee;
+  --accent: #4f46e5; --accent-soft: #eef0ff; --ok: #157a4b; --ok-soft: #e4f6ec;
+  --warn: #9a5b00; --warn-soft: #fff4dc; --bad: #b3261e; --bad-soft: #fde8e6;
+  --code: #f0f0f7; --radius: 10px;
+  --font: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12121a; --panel: #1b1b26; --ink: #e9e9f2; --muted: #a3a3b8; --line: #2e2e3e;
+    --accent: #8b86ff; --accent-soft: #24234a; --ok: #5fd39a; --ok-soft: #173528;
+    --warn: #f0b44c; --warn-soft: #3a2c10; --bad: #ff8a80; --bad-soft: #3d1a18; --code: #24243a;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--font); }
+a { color: var(--accent); }
+code, .ref { font-family: var(--mono); font-size: .86em; background: var(--code); padding: .08em .35em; border-radius: 4px; }
+.ref { white-space: nowrap; }
+pre { background: var(--code); padding: 12px 14px; border-radius: 8px; overflow-x: auto; font: 13px/1.5 var(--mono); }
+
+header.top { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line); }
+.top-inner { max-width: 1180px; margin: 0 auto; padding: 10px 20px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.brand { font-weight: 700; text-decoration: none; color: var(--ink); }
+.brand small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+nav.pages { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+nav.pages a { text-decoration: none; color: var(--muted); padding: 4px 9px; border-radius: 6px; font-size: 13.5px; }
+nav.pages a[aria-current="page"], nav.pages a:hover { background: var(--accent-soft); color: var(--accent); }
+.tiers { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.tiers button { border: 0; background: transparent; color: var(--muted); padding: 6px 11px; font: 600 13px var(--font); cursor: pointer; }
+.tiers button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.tiers button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+main { max-width: 1180px; margin: 0 auto; padding: 26px 20px 70px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; }
+h2 { font-size: 21px; margin: 38px 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 16.5px; margin: 22px 0 8px; }
+.lede { color: var(--muted); font-size: 16.5px; max-width: 860px; }
+.meta { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.grid.two { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+.card h3 { margin-top: 0; }
+.kpi { font-size: 26px; font-weight: 700; }
+.kpi-label { color: var(--muted); font-size: 13px; }
+
+.step { display: grid; grid-template-columns: 38px 1fr; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin: 10px 0; }
+.step .n { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; }
+.step h3 { margin: 2px 0 4px; }
+
+table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin: 10px 0; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--accent-soft); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+.scroll { overflow-x: auto; }
+
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.ok { background: var(--ok-soft); color: var(--ok); }
+.warn { background: var(--warn-soft); color: var(--warn); }
+.bad { background: var(--bad-soft); color: var(--bad); }
+.info { background: var(--accent-soft); color: var(--accent); }
+
+.callout { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.callout.warn { border-color: var(--warn); background: var(--warn-soft); color: var(--ink); }
+.callout.bad { border-color: var(--bad); background: var(--bad-soft); color: var(--ink); }
+.tier-tag { font: 600 11px var(--font); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-left: 6px; }
+
+.mermaid { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin: 12px 0; text-align: center; overflow-x: auto; }
+
+/* Tier visibility: body[data-show] is 1, 2 or 3. Tier-n content shows only when show >= n. */
+body[data-show="1"] [data-tier="2"], body[data-show="1"] [data-tier="3"], body[data-show="2"] [data-tier="3"] { display: none !important; }
+[data-tier="3"] { position: relative; }
+section[data-tier="3"], div[data-tier="3"] > .devnote { border-left: 3px dashed var(--line); padding-left: 12px; }
+
+footer { max-width: 1180px; margin: 0 auto; padding: 18px 20px 40px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); }
+@media (max-width: 640px) { h1 { font-size: 24px; } .grid.two { grid-template-columns: 1fr; } }

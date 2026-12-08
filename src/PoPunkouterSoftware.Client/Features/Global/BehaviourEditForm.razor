@@ -80,21 +80,22 @@
 
     @if (!IsNew)
     {
-        @* Remove asks once more in place: a never-trained behaviour is deleted, one with runs or versions is hidden. *@
+        @* Delete asks once more in place (owner, 2026-12-08): the behaviour goes with all its training; published brains stay. *@
         <div class="behaviour-actions behaviour-remove">
             @if (_confirmRemove)
             {
                 <span class="global-note" role="status">
-                    Remove @Request.Title from the list? Its runs and published brains are kept; one that was never trained is deleted.
+                    Delete @Request.Title and all its training (runs, results, versions and their files)? This cannot be undone.
+                    Brains already published to the brain store are kept, so apps using them keep working.
                 </span>
-                <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Yes, remove"
+                <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Yes, delete"
                               Click="RemoveAsync" Disabled="@_saving" IsBusy="@_saving" />
                 <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Keep"
                               Click="@(() => _confirmRemove = false)" Disabled="@_saving" />
             }
             else
             {
-                <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Remove behaviour"
+                <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Delete behaviour"
                               Icon="delete" Click="@(() => _confirmRemove = true)" Disabled="@_saving" />
             }
         </div>
@@ -123,7 +124,7 @@
     [Parameter] public EventCallback<(UniteBehaviourDto Behaviour, string? Note)> OnSaved { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
 
-    /// <summary>The behaviour was removed (its title): the list reloads.</summary>
+    /// <summary>The behaviour was deleted (the sentence saying so, with anything left behind): the list reloads.</summary>
     [Parameter] public EventCallback<string> OnRemoved { get; set; }
 
     private bool _confirmRemove;
@@ -145,14 +146,15 @@
         _problem = null;
         try
         {
-            if (await Api.RemoveBehaviourAsync(Request.Id) is { } problem)
+            var (result, problem) = await Api.RemoveBehaviourAsync(Request.Id);
+            if (problem is not null)
             {
                 _problem = problem;
                 _confirmRemove = false;
                 return;
             }
 
-            await OnRemoved.InvokeAsync(Request.Title);
+            await OnRemoved.InvokeAsync(TrainingDeleteText.Describe(result, $"Deleted {Request.Title}"));
         }
         catch (Exception ex)
         {

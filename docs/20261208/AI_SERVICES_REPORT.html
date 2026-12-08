@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI &amp; services · PoPunkouterSoftware docs (2026-12-08)</title>
+<link rel="stylesheet" href="site.css">
+<script src="site.js"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: false, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+  await mermaid.run({ querySelector: ".mermaid" });
+</script>
+</head>
+<body data-show="2">
+<header class="top"><div class="top-inner">
+  <a class="brand" href="index.html">PoPunkouterSoftware docs <small>2026-12-08 · 5048735</small></a>
+  <nav class="pages" aria-label="Report pages">
+    <a href="index.html">Overview</a>
+    <a href="USER_WORKFLOW.html">User workflow</a>
+    <a href="VISUAL_ARCHITECTURE_DASHBOARD.html">Architecture</a>
+    <a href="GAME_AUDIT_REPORT.html">Sim audit</a>
+    <a href="AI_SERVICES_REPORT.html" aria-current="page">AI &amp; services</a>
+    <a href="AUTH_SECURITY_REPORT.html">Auth &amp; security</a>
+    <a href="artifact.html">All-in-one</a>
+  </nav>
+  <div class="tiers" role="group" aria-label="Detail level">
+    <button data-t="1" aria-pressed="false">1 · Quick</button>
+    <button data-t="2" aria-pressed="true">2 · How</button>
+    <button data-t="3" aria-pressed="false">3 · Dev</button>
+  </div>
+</div></header>
+
+<main id="main">
+<h1>AI &amp; outside services</h1>
+<p class="lede">The site talks to about fifteen outside services, mostly to read facts: Azure for health and cost, GitHub for code, public APIs for prices and security advisories. It uses AI in two places: a small chat model writes a two-sentence status summary and drafts reward code for new robot behaviours. Every outside call has a time limit and a fallback, so a slow service makes the page less detailed rather than broken.</p>
+<p class="meta"><code>Api/</code> = <code>src/PoPunkouterSoftware.Api/</code> · <code>Infra/</code> = <code>src/PoPunkouterSoftware.Infrastructure/</code> · <code>tools/</code> = <code>docs/unite/tools/</code> · <code>js/</code> = <code>src/PoPunkouterSoftware.Client/wwwroot/js/unite/</code></p>
+
+<h2>At a glance</h2>
+<div class="grid">
+  <div class="card"><div class="kpi">gpt-5.4-nano</div><div class="kpi-label">the one AI model the site calls (Azure AI Foundry, shared account)</div></div>
+  <div class="card"><div class="kpi">20 / hour</div><div class="kpi-label">cap on on-demand AI rewrites, across all users</div></div>
+  <div class="card"><div class="kpi">10 min</div><div class="kpi-label">how often the pinger checks every app is up</div></div>
+  <div class="card"><div class="kpi">≈ 80,000</div><div class="kpi-label">median simulated steps per second on the laptop GPU (≈ 3,300 on a cloud CPU)</div></div>
+  <div class="card"><div class="kpi">20 ms</div><div class="kpi-label">time budget for one brain decision in the browser (50 Hz)</div></div>
+  <div class="card"><div class="kpi">7</div><div class="kpi-label">kinds of push alert sent to the owner's phone via ntfy</div></div>
+</div>
+
+<h2>Part A · Web / .NET services</h2>
+
+<h3>Outside services</h3>
+<table>
+  <thead><tr><th>Service</th><th>Used for</th><th>If it fails</th><th data-tier="3">Reference</th></tr></thead>
+  <tbody>
+    <tr><td>Azure Resource Manager</td><td>Find every app, plan, resource; restart apps</td><td>Scan reports less; page shows last good report</td><td data-tier="3"><span class="ref">Infra/Scan/AzureReportService.Discovery.cs:28-93</span>; restart <span class="ref">Api/Features/Diag/DiagEndpoints.cs:106-138</span></td></tr>
+    <tr><td>Azure Cost Management</td><td>30-day cost, daily cost per group, month-end forecast</td><td>3 retries on 429; cost tile empty</td><td data-tier="3"><span class="ref">AzureReportService.Cost.cs:35,112,181,264,281-290</span></td></tr>
+    <tr><td>Azure Monitor metrics</td><td>Requests, 5xx, response times (7 days)</td><td>Metrics blank</td><td data-tier="3"><span class="ref">AzureReportService.Metrics.cs:29-59</span></td></tr>
+    <tr><td>Azure Resource Health</td><td>Was a down app Azure's fault?</td><td>Diagnosis falls to next cause</td><td data-tier="3"><span class="ref">Infra/Scan/DowntimeDiagnosisService.cs:377-411</span></td></tr>
+    <tr><td>Azure Advisor</td><td>Microsoft's own recommendations</td><td>Section empty</td><td data-tier="3"><span class="ref">AzureReportService.Advisor.cs:13-40</span></td></tr>
+    <tr><td>Application Insights (Log Analytics)</td><td>Sign-ins across apps; exceptions per app (24 h); request stats</td><td><code>/users</code> says "unavailable", never a 500</td><td data-tier="3"><span class="ref">Infra/SignIns/SignInQueryService.cs:92-173</span>, <span class="ref">AzureReportService.AppErrors.cs:17-35</span></td></tr>
+    <tr><td>Azure AI Foundry</td><td>Status narrative; reward-code drafts</td><td>Rule-based narrative; skill generation refused</td><td data-tier="3"><span class="ref">Infra/Insights/AiTriageService.cs:48-367</span>, <span class="ref">Api/Features/Global/BehaviourSkillGenerator.cs:9-35</span></td></tr>
+    <tr><td>Key Vault <code>kv-poshared2</code></td><td>Secrets at startup</td><td>Warning; app runs on local config</td><td data-tier="3"><span class="ref">Api/Program.cs:39-54</span></td></tr>
+    <tr><td>Table + Blob Storage</td><td>Report, history, uptime, behaviours; screenshots; brains</td><td>Local JSON report copy; 10 s cap + 30 s cooldown</td><td data-tier="3"><span class="ref">Infra/Storage/TableClientProvider.cs:35</span>, <span class="ref">Infra/Storage/CachedStorageClient.cs:16</span></td></tr>
+    <tr><td>GitHub API (PAT)</td><td>Repos, last deploy run, Dependabot alerts, package lists</td><td>No PAT → no correlation</td><td data-tier="3"><span class="ref">AzureReportService.GitHubCorrelation.cs:41-188</span>, <span class="ref">AzureReportService.Packages.cs:57-58</span></td></tr>
+    <tr><td>nuget.org</td><td>Is a newer package version out?</td><td>Skipped</td><td data-tier="3"><span class="ref">AzureReportService.Packages.cs:90-104</span></td></tr>
+    <tr><td>OSV.dev</td><td>Known security advisories for packages</td><td>Skipped</td><td data-tier="3"><span class="ref">AzureReportService.Packages.cs:107-133</span></td></tr>
+    <tr><td>Azure Retail Prices</td><td>Price of B1 / S1 / P0v3 per region</td><td>Skipped</td><td data-tier="3"><span class="ref">AzureReportService.Pricing.cs:16-66</span></td></tr>
+    <tr><td>RDAP</td><td>Custom domain expiry dates</td><td>Skipped</td><td data-tier="3"><span class="ref">AzureReportService.Domains.cs:16-40</span></td></tr>
+    <tr><td>Google Play / GitHub public pages</td><td>Is the store listing / repo public yet?</td><td>Link hidden</td><td data-tier="3"><span class="ref">AzureReportService.PublicLinks.cs:16-55</span></td></tr>
+    <tr><td>ntfy.sh</td><td>Push alerts to the owner's phone</td><td>Best-effort; never throws; off with no topic</td><td data-tier="3"><span class="ref">Infra/Alerts/AlertNotifier.cs:24-66</span></td></tr>
+    <tr><td>Google Cloud Compute</td><td>Spot VMs for training (project <code>po-rl-training-7106</code>)</td><td>Tries other zones and machine types</td><td data-tier="3"><span class="ref">Api/Features/Global/GcpTrainingService.cs:34,87,147-150,659-675</span></td></tr>
+  </tbody>
+</table>
+
+<div data-tier="2">
+<h3>AI workflow 1: the status narrative <span class="tier-tag">Tier 2</span></h3>
+<p>After each scan, the site turns the report into a short list of facts and asks the model for at most two sentences (under 40 words): offline apps first, then security, then cost, with no numbers already shown on the tiles. If nothing changed since the last AI summary, it reuses it. If AI is off, has no credential, or fails, a hand-written rule builds the paragraph instead. The page labels which one you are reading.</p>
+<pre class="mermaid">
+flowchart LR
+  R[New scan report] --> F[StatusFactsBuilder]
+  F --> H{Facts hash same as<br/>last AI summary?}
+  H -- yes --> C[source: cached]
+  H -- no --> E{EnableAiSummary<br/>and credential?}
+  E -- no --> T[source: template-fallback<br/>or disabled]
+  E -- yes --> A[Azure AI Foundry<br/>gpt-5.4-nano, 900 tokens]
+  A -- ok --> AI[source: ai]
+  A -- error / timeout 45 s --> T
+</pre>
+
+<h3>AI workflow 2: reward code for a new behaviour <span class="tier-tag">Tier 2</span></h3>
+<p>On Step 2 the owner describes a move in English. The model writes a Python reward function. The site checks its syntax tree (only safe constructs), runs it for 20 physics steps in MuJoCo, and if that fails gives the model one chance to repair it. This shares the 20-per-hour AI cap.</p>
+<pre class="mermaid">
+sequenceDiagram
+  actor O as Owner
+  participant S as Site
+  participant M as gpt-5.4-nano
+  participant P as Python (uv, 10 min cap)
+  O->>S: "raise both arms and cheer"
+  S->>M: write reward(env) -> dict of task_ terms
+  M-->>S: code
+  S->>P: AST check + 20-step MuJoCo smoke test
+  alt fails (attempt 1 of 2)
+    S->>M: repair with the error
+    M-->>S: code v2
+    S->>P: check again
+  end
+  S-->>O: skill ready for Step 3, or refusal with reason
+</pre>
+</div>
+
+<h3>Background jobs</h3>
+<table>
+  <thead><tr><th>Job</th><th>When</th><th>What it does</th><th data-tier="3">Reference</th></tr></thead>
+  <tbody>
+    <tr><td>Azure scan</td><td>On Rescan, or when a visitor loads a report older than 12 h (at most once per 30 min)</td><td>~19 timed steps, AI summary, save, alerts. One at a time; 10-minute cap</td><td data-tier="3"><span class="ref">Api/Host/ReportRefreshRunner.cs:26,50,69-183</span></td></tr>
+    <tr><td>Pinger</td><td>Every 10 min (first after 30 s)</td><td>GETs every app's URL (14 s timeout, 4 at a time), records daily uptime, alerts on up↔down after 2 failures</td><td data-tier="3"><span class="ref">Infra/Alerts/ServicePingerService.cs:52-71,103-209</span>, <span class="ref">Infra/Alerts/OutageTracker.cs:18-41</span></td></tr>
+    <tr><td>History pruning</td><td>After each save; uptime every 6 h</td><td>Deletes rows older than 30 days (≤200 per run)</td><td data-tier="3"><span class="ref">Infra/Storage/AzureReportStore.cs:170-197</span>, <span class="ref">ServicePingerService.cs:165-169</span></td></tr>
+    <tr><td>Diag snapshot</td><td>On demand, cached 60 s</td><td>One shared round of health checks and probes for <code>/health</code> and <code>/api/diag</code></td><td data-tier="3"><span class="ref">Infra/Diag/DiagSnapshotCache.cs:22-63</span></td></tr>
+    <tr><td>Laptop trainer</td><td>Step 3 (Development only)</td><td>Opens a PowerShell window running the trainer; Stop writes a STOP file</td><td data-tier="3"><span class="ref">Api/Features/Global/BehaviourLaptopTrainer.cs:7-19,69-130,204</span></td></tr>
+    <tr><td>Cloud trainer</td><td>Step 3</td><td>One Spot VM per run: clone, train, upload to GCS every 5 min, delete itself; detects Spot reclaim</td><td data-tier="3"><span class="ref">GcpTrainingService.cs:14-29,208,243,279</span></td></tr>
+    <tr><td>Brain re-check</td><td>On request</td><td>Re-grades brains whose rules fingerprint is out of date</td><td data-tier="3"><span class="ref">Api/Features/Global/BrainRechecker.cs:50-66</span>, <span class="ref">tools/recheck_brains.py:10-25</span></td></tr>
+  </tbody>
+</table>
+
+<h3>Push alerts (ntfy)</h3>
+<p>App down / back up · scan failed · daily cost spike per resource group · SSL certificate within 14 days · month-end forecast over the $40 budget · a page losing its expected text · a custom domain within 30 days of expiry. Each fires once when the line is crossed, not on every scan.</p>
+<p data-tier="3"><span class="ref">ReportRefreshRunner.cs:206-207,235-287</span>, <span class="ref">Infra/Alerts/AlertTriggers.cs:14-66</span>, <span class="ref">ServicePingerService.cs:188-209</span>.</p>
+
+<h3>Rate and safety limits</h3>
+<table>
+  <thead><tr><th>Limit</th><th>Value</th><th data-tier="3">Reference</th></tr></thead>
+  <tbody>
+    <tr><td>AI rewrites (narrative ad-hoc + skill generation)</td><td>20 per hour, global</td><td data-tier="3"><span class="ref">Api/Host/RateLimits.cs:55-60</span></td></tr>
+    <tr><td>Sign-in roster queries</td><td>30 per minute, global; 20 s query budget; ≤5000 rows; ≤90 days</td><td data-tier="3"><span class="ref">RateLimits.cs:33-38</span>, <span class="ref">SignInQueryService.cs:39-56</span></td></tr>
+    <tr><td>Public reads / visits</td><td>120 / 60 per minute per IP</td><td data-tier="3"><span class="ref">RateLimits.cs:39-54</span></td></tr>
+    <tr><td>SignalR hub</td><td>120 calls per minute per connection</td><td data-tier="3"><span class="ref">Api/Host/HubRateLimitFilter.cs:16-26</span></td></tr>
+    <tr><td>AI prompt cache</td><td>30 min, 64 entries</td><td data-tier="3"><span class="ref">AiTriageService.cs:65-66</span></td></tr>
+    <tr><td>Python tool runs</td><td>10-minute timeout</td><td data-tier="3"><span class="ref">Api/Features/Global/UniteToolRunner.cs:41</span></td></tr>
+    <tr><td>Model upload</td><td>200 MB max</td><td data-tier="3"><span class="ref">Api/Features/Global/ModelImporter.cs:21</span></td></tr>
+  </tbody>
+</table>
+
+<div data-tier="3">
+<h3>HTTP clients and SDKs <span class="tier-tag">Tier 3</span></h3>
+<table>
+  <thead><tr><th>Client</th><th>Settings</th><th>Resilience</th><th>Reference</th></tr></thead>
+  <tbody>
+    <tr><td><code>health</code></td><td>connect 5 s</td><td>none</td><td><span class="ref">Api/Host/HttpClients.cs:25-29</span></td></tr>
+    <tr><td><code>azure-probe</code></td><td>no redirects, 15 s, audit User-Agent</td><td>none</td><td><span class="ref">HttpClients.cs:31-45</span></td></tr>
+    <tr><td><code>github</code></td><td>10 s, PAT bearer</td><td>standard resilience</td><td><span class="ref">HttpClients.cs:49-59</span></td></tr>
+    <tr><td><code>public-api</code></td><td>30 s</td><td>none</td><td><span class="ref">HttpClients.cs:65-70</span></td></tr>
+    <tr><td><code>azure-arm</code></td><td>attempt 30 s, total 90 s, breaker 60 s</td><td>standard resilience</td><td><span class="ref">HttpClients.cs:75-82</span></td></tr>
+    <tr><td><code>ai-azure</code></td><td>45 s</td><td>none</td><td><span class="ref">HttpClients.cs:88-93</span></td></tr>
+    <tr><td><code>gcp-api</code></td><td>30 s</td><td>none</td><td><span class="ref">HttpClients.cs:96-101</span></td></tr>
+    <tr><td><code>alerts</code></td><td>10 s</td><td>none</td><td><span class="ref">HttpClients.cs:105-106</span></td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>AI call: <code>{endpoint}/openai/deployments/gpt-5.4-nano/chat/completions</code>, api-version 2024-10-21, endpoint <code>po-aiservices-shared2</code>; API key (<code>StatusNarrator:ApiKey</code> → <code>AzureOpenAI:ApiKey</code>) else Entra bearer <code>cognitiveservices.azure.com/.default</code>. <span class="ref">AiTriageService.cs:50-61,105-108,157,228-244,421-423</span>. System prompt <span class="ref">:257-266</span>; facts prompt <span class="ref">:494-533</span>; sources <span class="ref">:280-322</span>; fallback <span class="ref">:330-367</span>.</li>
+  <li>Config section is <code>StatusNarrator</code>, deliberately not <code>AzureAi</code>, so shared vault secrets cannot collide (<span class="ref">Api/appsettings.json:45-50</span>). There is no <code>StatusNarrator</code> class; the code is <code>AiTriageService</code>.</li>
+  <li>Stale comments: <span class="ref">src/PoPunkouterSoftware.Shared/Azure/AiSummaryResult.cs:23,32</span> still mention Hugging Face; <span class="ref">ReportRefreshRunner.cs:10-11</span> lists a screenshots stage that no longer runs.</li>
+  <li>Diag probes: 5 s each, in parallel: screenshots blob, brains, behaviours, ARM, App Insights, AI (<code>/openai/models</code>, free), GitHub <code>/rate_limit</code>, NuGet, OSV, prices, RDAP, ntfy, GCP. <span class="ref">Api/Features/Diag/ExternalServiceProbes.cs:35-147,204-300</span></li>
+  <li>Health checks: KeyVault, TableStorage, AzureInventory (data truth), ApplicationInsights; all report Degraded at worst. <span class="ref">Api/Program.cs:148-160</span>, <span class="ref">Api/Host/HealthChecks.cs:15-265</span></li>
+  <li>SDK packages: Azure.ResourceManager 1.14, Azure.Monitor.Query 1.7.1, Azure.Data.Tables 12.13, Azure.Storage.Blobs 12.30.1, Azure.Identity 1.21, Azure.Monitor.OpenTelemetry.AspNetCore 1.6 (<span class="ref">Directory.Packages.props:8-44</span>).</li>
+</ul>
+</div>
+
+<h2>Part B · Simulation / AI training performance</h2>
+
+<h3>Model list and speed</h3>
+<table>
+  <thead><tr><th>Item</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td>Published brains</td><td>16 (15 R1, 1 worm); full list on the <a href="GAME_AUDIT_REPORT.html">Sim audit</a> page</td></tr>
+    <tr><td>Brain shape</td><td>Actor MLP 256-256-128 (ELU), 131 inputs → 28 outputs; ONNX opset 17, input <code>obs</code>, output <code>actions</code></td></tr>
+    <tr><td>In-browser inference</td><td>onnxruntime-web, WASM backend, 1 thread, in a Web Worker. p50 / p95 shown live against the 20 ms budget</td></tr>
+    <tr><td>Browser physics loop</td><td>Wall-clock budget × time-scale (capped at 0.25 s), up to 25 control steps per tick, one frame posted, ~60 ticks per second</td></tr>
+    <tr><td>Training throughput (107 runs logged)</td><td>Laptop GPU, MuJoCo Warp: median ≈ 80,200 steps/s (max ≈ 176,800; 61 runs). Laptop CPU: median ≈ 4,300 (19 runs). Cloud CPU Spot: median ≈ 3,300 (24 runs)</td></tr>
+    <tr><td>Example</td><td><code>r1_cheer_q1206c</code>: 108,846 steps/s on 4,096 worlds, RTX 5070 Ti Laptop</td></tr>
+    <tr><td>Training budgets</td><td>CPU 10.0M env steps · GPU 49.2M · release/robot tier needs ≥ 10M</td></tr>
+  </tbody>
+</table>
+<p class="meta">One laptop-CPU row in the ledger reports 112,300 steps/s, which is GPU-class; it is probably mislabelled. The medians above are unaffected.</p>
+
+<h3>Creature performance views</h3>
+<div class="grid">
+  <div class="card"><h3>Step 5 live player</h3><p>Peak torque, joint jitter, contacts, brain step p95, state, ZMP margin (how far the balance point is from tipping), fall risk, cost of transport (energy per distance), gait symmetry, peak motor. Time-scale 0.25× / 0.5× / 1×, 60 FPS WebM recording.</p></div>
+  <div class="card"><h3>10-corner strip</h3><p>Pass/fail per condition, with falls per minute, speed error, peak torque, limit hits. Can run all 10 in parallel in up to 4 browser workers.</p></div>
+  <div class="card"><h3><code>/global/benchmarks</code></h3><p>Median and best steps/s per machine and backend, time and cost to reach 10M steps, per-run and per-repo tables.</p></div>
+  <div class="card"><h3><code>/global/rl</code> and run reports</h3><p>Summary, full report and history views; HTML run reports (e.g. air_march at it300: 5 of 10 conditions passed).</p></div>
+</div>
+
+<h3>Success and energy benchmarks</h3>
+<p>"Success" means passing a test condition: ≤ 1 fall per minute, speed error ≤ 0.25 m/s, peak torque ≤ 90%, no joint-limit hits. "Energy" appears as cost of transport and step power in the live player, and as the <code>torque_l2</code> penalty in training. There is no single aggregate success-rate number and no render FPS counter.</p>
+
+<div data-tier="2">
+<h3>Training progress signals <span class="tier-tag">Tier 2</span></h3>
+<pre class="mermaid">
+flowchart LR
+  TR[Trainer] -->|every iteration| LOG[train_log.csv<br/>return, fall rate, reward terms,<br/>lr, KL, action std]
+  TR -->|end of run| SP[speed.json<br/>steps/s, wall time, machine]
+  TR -->|every 300 iters| CH[chunks/itN/policy.onnx]
+  TR -->|finish| EV[10-corner eval + card]
+  SP --> LED[docs/unite/speed/runs.jsonl] --> BEN["/global/benchmarks"]
+  LOG & CH --> ST["Step 4 status"]
+  EV --> RES["Step 5 results"]
+</pre>
+</div>
+
+<div data-tier="3">
+<h3>Simulation references <span class="tier-tag">Tier 3</span></h3>
+<table>
+  <thead><tr><th>Item</th><th>Reference</th></tr></thead>
+  <tbody>
+    <tr><td>PPO: γ 0.99, λ 0.95, clip 0.2, value coef 1.0; lr 1e-3 (adaptive ÷/× 1.5 on KL vs 0.01, clamp 1e-5…1e-2); 5 epochs, 4 minibatches; init std 0.8; entropy 0.005; grad clip 1.0</td><td><span class="ref">tools/unite_train.py:88,1288-1292,1279-1280,1692-1702</span></td></tr>
+    <tr><td>Envs: CPU 40 × 64 steps; Warp 4096 × 24 (98,304 per iteration)</td><td><span class="ref">unite_train.py:36,1757-1758</span></td></tr>
+    <tr><td>GAE and advantage normalisation</td><td><span class="ref">unite_train.py:1176-1189,1225-1241</span></td></tr>
+    <tr><td>ONNX export with ORT-vs-torch diff check</td><td><span class="ref">unite_train.py:783-800,1372-1412</span></td></tr>
+    <tr><td><code>speed.json</code> writer; ledger</td><td><span class="ref">unite_train.py:866-884</span>; <span class="ref">tools/speed_ledger.py:1-18</span>; <code>docs/unite/speed/runs.jsonl</code> (107 rows)</td></tr>
+    <tr><td>Worker loop, ORT session, stats</td><td><span class="ref">js/unite-worker.js:56-68,138-166,196-226,246-249</span></td></tr>
+    <tr><td>Sim step and telemetry (com, zmp, contacts, torque ratios, slip, jitter, fallRisk, cot, gait symmetry, stepPowerW)</td><td><span class="ref">js/unite-sim.js:653-747,857-978</span></td></tr>
+    <tr><td>Eval pool (4 workers)</td><td><span class="ref">js/unite-eval-pool.js:1-3</span></td></tr>
+    <tr><td>Player metrics UI</td><td><span class="ref">src/PoPunkouterSoftware.Client/Features/Global/Player/UniteLivePlayer.razor:96-125,228-248,264-266,376</span></td></tr>
+    <tr><td>Conditions presets (Calm, Slippery floor, Gentle slope, Bumpy ground, Light nudges, Carrying a bag, Real-robot feel)</td><td><span class="ref">src/PoPunkouterSoftware.Client/Features/Global/Player/UniteConditions.cs:41-47</span></td></tr>
+    <tr><td>Benchmarks and RL pages</td><td><span class="ref">src/PoPunkouterSoftware.Client/Features/Global/GlobalBenchmarks.razor:73-238</span>, <span class="ref">GlobalRl.razor:11-18</span></td></tr>
+    <tr><td>Parity check (tolerance 0.5°; last measured 2.2e-4° on MuJoCo 4.0.0, not yet re-measured on 4.1.0)</td><td><span class="ref">scripts/unite-live/parity.mjs:1-35</span></td></tr>
+    <tr><td>Training schedules</td><td><span class="ref">src/PoPunkouterSoftware.Shared/Unite/BehaviourTrainingModels.cs:24-46</span>; tiers <span class="ref">docs/unite/training-envelope.json:107-112</span></td></tr>
+  </tbody>
+</table>
+</div>
+</main>
+<footer>PoPunkouterSoftware documentation · generated 2026-12-08 from commit 5048735.</footer>
+</body>
+</html>

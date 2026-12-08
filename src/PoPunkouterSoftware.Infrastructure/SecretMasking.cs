@@ -17,10 +17,10 @@ public static partial class SecretMasking
     /// Elides the local part of an email address, keeping the domain.
     /// </summary>
     /// <remarks>
-    /// <para><c>GET /api/signins</c> is anonymous for the same reason <c>/api/diag/report</c>
-    /// is — the page that reads it is WASM with no credential — and it returns the addresses
-    /// of real people, including people who are not the owner. An unmasked roster would
-    /// publish third-party PII to any visitor of a site that has no login at all.</para>
+    /// <para><c>GET /api/signins</c> now requires the owner's Microsoft sign-in (it was anonymous
+    /// until owner-only auth arrived), but it still returns the addresses of real people, including
+    /// people who are not the owner. Masking stays as defence in depth: a roster that leaks through
+    /// a screenshot, a log or a misconfigured gate still publishes no full third-party address.</para>
     /// <para>The domain survives on purpose: "someone at a company tried PoTraffic" and
     /// "another throwaway gmail" are the two readings the page exists to support, and neither
     /// survives masking the whole address. The local part is what identifies the individual,

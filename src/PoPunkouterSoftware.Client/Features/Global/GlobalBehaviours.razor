@@ -316,11 +316,12 @@
         _saved = result.Note ?? (isNew ? $"Added {result.Behaviour.Title} as Not trained." : $"Saved {result.Behaviour.Title}.");
     }
 
-    private async Task OnRemovedAsync(string title)
+    private async Task OnRemovedAsync(string message)
     {
         Close();
+        Api.InvalidateGlobal();
         await LoadAsync();
-        _saved = $"Removed {title}.";
+        _saved = message;
     }
 
     private async Task GenerateSkillAsync(UniteBehaviourDto behaviour)

@@ -283,12 +283,18 @@ public sealed class GlobalBrainsTests : IDisposable
         UniteBehaviourCatalog.Edit(complete, sameRequirements, now).Record!.Importance.Should().Be(9, "importance can change any time");
         UniteBehaviourCatalog.Edit(complete with { Retired = true }, sameRequirements, now).Problem.Should().Contain("retired");
 
-        // Remove (2026-12-05): never trained = deleted (the id is free again); with history = retired; never while training.
-        UniteBehaviourCatalog.Removal(created, hasHistory: false, training: false).Should().Be((true, (string?)null));
-        UniteBehaviourCatalog.Removal(created, hasHistory: true, training: false).Should().Be((false, (string?)null), "its runs are kept");
-        UniteBehaviourCatalog.Removal(complete, hasHistory: false, training: false).Delete.Should().BeFalse("a Complete behaviour is only hidden");
-        UniteBehaviourCatalog.Removal(training, hasHistory: true, training: true).Problem.Should().Contain("Stop it");
-        UniteBehaviourCatalog.Removal(complete with { Retired = true }, hasHistory: true, training: false).Problem.Should().Contain("already removed");
+        // Delete (2026-12-08): any behaviour is deleted outright with its training; never while it is training.
+        UniteBehaviourCatalog.DeleteProblem(created, training: false).Should().BeNull();
+        UniteBehaviourCatalog.DeleteProblem(complete, training: false).Should().BeNull("a Complete behaviour is deleted too; its published brains stay");
+        UniteBehaviourCatalog.DeleteProblem(training, training: true).Should().Contain("Stop it");
+
+        // Delete ALL asks for the exact phrase, and the result reads as one sentence.
+        new WipeAllRequestValidator().Validate(new WipeAllRequest { Confirm = WipeAllRequest.Phrase }).IsValid.Should().BeTrue();
+        new WipeAllRequestValidator().Validate(new WipeAllRequest { Confirm = "delete all" }).IsValid.Should().BeFalse();
+        PoPunkouterSoftware.Client.TrainingDeleteText.Describe(
+                new TrainingDeleteResultDto { Behaviours = ["a", "b"], Runs = 3, Models = ["worm3"], Notes = ["Models stay: not on the PC."] },
+                "Deleted everything")
+            .Should().Be("Deleted everything: 2 behaviours, 3 training runs, 1 model (worm3). Left in place: Models stay: not on the PC. Published brains were kept.");
     }
 
     // One record of training: a run started outside the site belongs to the behaviour with its creature and skill, read

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoPunkouterSoftware · How it works (2026-12-08)</title>
+<link rel="stylesheet" href="site.css">
+<script src="site.js"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: false, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+  await mermaid.run({ querySelector: ".mermaid" });
+</script>
+</head>
+<body data-show="2">
+<header class="top"><div class="top-inner">
+  <a class="brand" href="index.html">PoPunkouterSoftware docs <small>2026-12-08 · 5048735</small></a>
+  <nav class="pages" aria-label="Report pages">
+    <a href="index.html" aria-current="page">Overview</a>
+    <a href="USER_WORKFLOW.html">User workflow</a>
+    <a href="VISUAL_ARCHITECTURE_DASHBOARD.html">Architecture</a>
+    <a href="GAME_AUDIT_REPORT.html">Sim audit</a>
+    <a href="AI_SERVICES_REPORT.html">AI &amp; services</a>
+    <a href="AUTH_SECURITY_REPORT.html">Auth &amp; security</a>
+    <a href="artifact.html">All-in-one</a>
+  </nav>
+  <div class="tiers" role="group" aria-label="Detail level">
+    <button data-t="1" aria-pressed="false" title="Quick overview">1 · Quick</button>
+    <button data-t="2" aria-pressed="true" title="How it works">2 · How</button>
+    <button data-t="3" aria-pressed="false" title="Developer details">3 · Dev</button>
+  </div>
+</div></header>
+
+<main id="main">
+<h1>PoPunkouterSoftware: how it works</h1>
+<p class="lede">One website that does two jobs. Publicly, it is a catalogue of every "Po" app the owner has built and a status page for the Azure cloud bill and health behind them. Privately (after the owner signs in with Microsoft), it is the training workshop for UNITE, the system that teaches simulated robots, above all a Unitree R1 humanoid, new moves inside a physics simulator.</p>
+<p class="meta">Generated 2026-12-08 from commit <code>5048735</code> ("Update UNITE speed runs log"). Use the <strong>1 · 2 · 3</strong> switch at the top right to choose how much detail you see. Level 3 adds exact <code>file:line</code> references.</p>
+
+<h2>At a glance</h2>
+<div class="grid">
+  <div class="card"><div class="kpi">18</div><div class="kpi-label">apps in the public catalogue (<code>apps.json</code>)</div></div>
+  <div class="card"><div class="kpi">21</div><div class="kpi-label">pages (routes with <code>@page</code>); 4 public: <code>/</code>, <code>/diag</code>, <code>/signin</code>, <code>/not-found</code></div></div>
+  <div class="card"><div class="kpi">2</div><div class="kpi-label">simulated creatures: Unitree R1 humanoid (26 joints) and a 3-segment worm</div></div>
+  <div class="card"><div class="kpi">16</div><div class="kpi-label">published "brains" (trained ONNX policies) in the shared brain index</div></div>
+  <div class="card"><div class="kpi">1</div><div class="kpi-label">person can sign in: the owner. Everyone else sees the public pages only</div></div>
+  <div class="card"><div class="kpi">0</div><div class="kpi-label">sound files: the 3D player's opt-in audio is synthesised live, so none are needed (Sim audit page)</div></div>
+</div>
+
+<h2>What kind of project is this?</h2>
+<p><strong>Both</strong> of the two kinds this report covers:</p>
+<div class="grid two">
+  <div class="card"><h3>Web / .NET app <span class="badge info">yes</span></h3>
+    <p>A .NET 10 Blazor Web App: an ASP.NET Core server that also hosts a WebAssembly front end. It reads Azure, Application Insights, GitHub and a few public APIs, stores one scan report in Azure Table Storage, and shows it.</p></div>
+  <div class="card"><h3>Simulation / AI training <span class="badge info">yes</span></h3>
+    <p>UNITE: MuJoCo 4.1.0 physics, PPO reinforcement learning on the GPU with MuJoCo Warp, ONNX export, and an in-browser 3D player (MuJoCo WASM + onnxruntime-web + three.js) that replays each trained brain on its body.</p></div>
+</div>
+
+<h2>Who uses it</h2>
+<table>
+  <thead><tr><th>Role</th><th>What they can do</th><th>How the site knows</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Visitor</strong> (anyone)</td><td>See the app catalogue at <code>/</code> (how each Po app is built, its AI services, live/down state) and the friendly <code>/diag</code> "System status" page.</td><td>No sign-in. These routes are public.</td></tr>
+    <tr><td><strong>Owner</strong> (one Microsoft account)</td><td>Everything else: the Azure ops dashboard (<code>/azure</code>), who signed in to which app (<code>/users</code>), and the whole UNITE / fleet section under <code>/global</code>: pick a robot, define a behaviour, train it, watch it in 3D, export it.</td><td>Microsoft sign-in, accepted only when the email matches <code>MicrosoftAuth:OwnerEmail</code>.</td></tr>
+    <tr><td><strong>Owner on the laptop</strong></td><td>Same as owner, plus start local GPU training. In Development, requests from <code>localhost</code> skip sign-in for the fleet pages.</td><td>Loopback address + Development environment.</td></tr>
+    <tr><td><strong>Other Po apps</strong></td><td>Do not call this site. They only load brains from the shared brain store that this site publishes to.</td><td>Blob store <code>stpobrains/brains</code>.</td></tr>
+  </tbody>
+</table>
+
+<h2>Key features</h2>
+<div class="grid">
+  <div class="card"><h3>App catalogue <code>/</code></h3><p>A table of every Po app: sign-in type, tech stack, AI services, how it ships. Live state is added on top of a fixed list, so a failed check never hides an app.</p></div>
+  <div class="card"><h3>Azure dashboard <code>/azure</code></h3><p>Health, cost and month-end forecast, SSL expiry, unused ("zombie") apps, security findings, uptime grid and a short AI-written status paragraph.</p></div>
+  <div class="card"><h3>Sign-ins <code>/users</code></h3><p>Who signed in to which Po app recently, read live from Application Insights, with each app's cost per person.</p></div>
+  <div class="card"><h3>System status <code>/diag</code></h3><p>Is this site and everything it depends on working? Plain-English cards, safe for anyone to see.</p></div>
+  <div class="card"><h3>UNITE 6-step wizard <code>/global/*</code></h3><p>1 Pick model → 2 Pick behaviour → 3 Start training → 4 Training status → 5 View finished behaviour in 3D → 6 Export to an app's repo.</p></div>
+  <div class="card"><h3>Brain store &amp; checks</h3><p>Every trained brain is fingerprinted, evaluated in 10 test conditions (slippery floor, heavy payload, weak motors, pushes…) and checked in the browser against the trainer's own recording before it plays.</p></div>
+</div>
+
+<div data-tier="2">
+<h2>The big picture <span class="tier-tag">Tier 2</span></h2>
+<pre class="mermaid">
+flowchart LR
+  V[Visitor browser] -->|"/ and /diag"| H
+  O[Owner browser] -->|Microsoft sign-in| H
+  subgraph H[PoPunkouterSoftware web app - Azure App Service]
+    API[ASP.NET Core host + API]
+    WASM[Blazor WebAssembly UI]
+  end
+  API --> TS[(Azure Table Storage<br/>scan report + history)]
+  API --> ARM[Azure Resource Manager<br/>health, cost, advisor]
+  API --> AI[Application Insights<br/>sign-ins, exceptions]
+  API --> AOAI[Azure AI Foundry<br/>status paragraph + triage]
+  API --> GH[GitHub, nuget, OSV,<br/>Retail Prices, RDAP]
+  API --> NT[ntfy push alerts]
+  API --> BS[(Brain store<br/>stpobrains/brains)]
+  API --> GD[(Committed GLOBAL snapshot<br/>App_Data/global)]
+  API --> TR[Trainers:<br/>laptop GPU or GCP Spot VM]
+  TR -->|policy.onnx| BS
+</pre>
+</div>
+
+<h2>Explained with everyday analogies</h2>
+<table>
+  <thead><tr><th>Part of the system</th><th>It is like…</th><th>Why the analogy fits</th></tr></thead>
+  <tbody>
+    <tr><td>The Azure scan report</td><td>A weekly health check-up printout</td><td>One slow, thorough scan (~30 s) is filed away; every page just reads the printout instead of re-examining the patient.</td></tr>
+    <tr><td><code>apps.json</code> catalogue</td><td>A printed restaurant menu</td><td>The menu lists every dish even if the kitchen is briefly out of one. Live checks only add a "sold out" sticker.</td></tr>
+    <tr><td>Owner-only sign-in</td><td>A house key cut for one person</td><td>Microsoft confirms who you are; the site then checks you are the one named owner. Any other valid account is turned away.</td></tr>
+    <tr><td>MuJoCo simulation</td><td>A flight simulator for robots</td><td>The robot practises millions of times in a physics world where falling over costs nothing.</td></tr>
+    <tr><td>PPO training</td><td>Learning to ride a bike with a coach shouting "warmer / colder"</td><td>Each attempt gets a score (reward); the policy nudges itself toward moves that scored better.</td></tr>
+    <tr><td>A "brain" (<code>policy.onnx</code>)</td><td>Muscle memory on a USB stick</td><td>A small file that maps "what I feel" (joint angles, balance) to "what I do" (motor targets). Any app can plug it in.</td></tr>
+    <tr><td>10 envelope corners</td><td>A driving test in rain, ice, fog and with a full trunk</td><td>A brain is only trusted if it still works with low friction, extra payload, weak motors, latency, slopes and shoves.</td></tr>
+    <tr><td>Browser parity check</td><td>Checking a copy of a recipe tastes like the original</td><td>Before the 3D player shows a brain, it replays it and compares the motion to the trainer's own recording.</td></tr>
+  </tbody>
+</table>
+
+<h2>Detected stack</h2>
+<table>
+  <thead><tr><th>Layer</th><th>Technology</th></tr></thead>
+  <tbody>
+    <tr><td>Front end</td><td>Blazor WebAssembly (.NET 10), Radzen.Blazor 12.2 components, own <code>po-tokens.css</code> look</td></tr>
+    <tr><td>Back end</td><td>ASP.NET Core minimal APIs (Backend-for-Frontend), SignalR hub for scan progress, FluentValidation</td></tr>
+    <tr><td>Data</td><td>Azure Table Storage + Blob (scan report, history, uptime, behaviour records); committed JSON snapshot for the fleet pages; local JSON fallback</td></tr>
+    <tr><td>Identity</td><td>Microsoft Entra ID (OpenID Connect), server-side HttpOnly cookie, owner-email allow-list</td></tr>
+    <tr><td>Observability</td><td>Serilog, Azure Monitor OpenTelemetry / Application Insights, health checks, <code>/diag</code></td></tr>
+    <tr><td>AI (web)</td><td>Azure AI Foundry chat completions (<code>gpt-5.4-nano</code>) for the status narrative and triage, with a rule-based fallback</td></tr>
+    <tr><td>Simulation</td><td>MuJoCo 4.1.0, MuJoCo Warp 4.1.0, NVIDIA Warp 1.19, PyTorch 2.14 (CUDA 13), ONNX 1.23 / onnxruntime 1.32</td></tr>
+    <tr><td>In-browser sim</td><td>MuJoCo WASM 4.1.0, onnxruntime-web in a Web Worker, three.js</td></tr>
+    <tr><td>Cloud training</td><td>Google Cloud Compute Engine Spot VMs (CPU), plus the owner's laptop GPU</td></tr>
+    <tr><td>Hosting &amp; CI</td><td>Azure App Service (Free F1 plan), Bicep (applied by hand), one GitHub Actions workflow <code>deploy.yml</code> on push to <code>master</code></td></tr>
+  </tbody>
+</table>
+
+<div data-tier="3">
+<h2>Where to start reading the code <span class="tier-tag">Tier 3</span></h2>
+<table>
+  <thead><tr><th>Concern</th><th>Entry point</th></tr></thead>
+  <tbody>
+    <tr><td>Startup, DI, middleware order</td><td><span class="ref">src/PoPunkouterSoftware.Api/Program.cs:21</span> (services), <span class="ref">:169</span> (pipeline), <span class="ref">:318-333</span> (slice mapping)</td></tr>
+    <tr><td>Feature slices</td><td><code>src/PoPunkouterSoftware.Api/Features/{Auth,Config,Diag,Global,Portfolio,SignIns,Visits}</code> each expose <code>Map&lt;Area&gt;Endpoints</code></td></tr>
+    <tr><td>Header navigation (Azure / Users / Unite)</td><td><span class="ref">src/PoPunkouterSoftware.Client/Layout/PoHeader.razor:43</span></td></tr>
+    <tr><td>UNITE wizard step paths</td><td><span class="ref">src/PoPunkouterSoftware.Client/Features/Global/UniteStepper.cs:9-15</span></td></tr>
+    <tr><td>App catalogue data</td><td><code>src/PoPunkouterSoftware.Client/wwwroot/data/apps.json</code> (18 apps)</td></tr>
+    <tr><td>UNITE tools (train, eval, import)</td><td><code>docs/unite/tools/</code> (<code>unite_train.py</code>, <code>unite_eval.py</code>, <code>unite_import.py</code>, <code>brains.py</code>)</td></tr>
+    <tr><td>Creature models (MJCF)</td><td><code>docs/unite/creatures/unitree_r1_a5/creature.xml</code>, <code>docs/unite/creatures/worm3/creature.xml</code>; index in <code>docs/unite/creatures/INDEX.md</code></td></tr>
+    <tr><td>Brain index</td><td><code>docs/unite/brains.json</code> (16 entries; blobs in <code>stpobrains/brains/&lt;creature&gt;/&lt;sha256&gt;/</code>)</td></tr>
+    <tr><td>Rules for agents</td><td><code>AGENTS.md</code>, <code>docs/architecture.md</code>, <code>docs/training-rule.md</code>, <code>docs/unite/RULES.md</code></td></tr>
+    <tr><td>Local run</td><td><code>pwsh ./scripts/run-dev.ps1</code> → <code>http://localhost:8000</code>; never <code>dotnet run</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>Report pages</h2>
+<div class="grid">
+  <a class="card" href="USER_WORKFLOW.html"><h3>User workflow</h3><p>What each kind of user does, step by step: the public catalogue, the Azure dashboard, and the 6-step UNITE wizard. Plus the simulation "arena": scenes, resets, collisions.</p></a>
+  <a class="card" href="VISUAL_ARCHITECTURE_DASHBOARD.html"><h3>Visual architecture</h3><p>Containers, request and data flows, storage schemas. For the simulation: the physics loop, the robot's joint map, rewards and solver settings.</p></a>
+  <a class="card" href="GAME_AUDIT_REPORT.html"><h3>Simulation audit</h3><p>Distinct brains vs shared logic, how behaviours evolve through training checkpoints, a sound audit, and whether any skill rating exists.</p></a>
+  <a class="card" href="AI_SERVICES_REPORT.html"><h3>AI &amp; services</h3><p>Every outside API, the AI status writer, background jobs, rate limits and fallbacks. For the simulation: model list, speed, benchmarks and training progress.</p></a>
+  <a class="card" href="AUTH_SECURITY_REPORT.html"><h3>Auth &amp; security</h3><p>How sign-in works, who may do what, the order requests pass through, and when the site answers 401, 403, 409, 429 or 503.</p></a>
+  <a class="card" href="artifact.html"><h3>All-in-one</h3><p>Every page above combined into one file, for sharing or printing.</p></a>
+</div>
+</main>
+<footer>PoPunkouterSoftware documentation · generated 2026-12-08 from commit 5048735 · Source of truth: the code. Where this page and the code disagree, the code wins.</footer>
+</body>
+</html>

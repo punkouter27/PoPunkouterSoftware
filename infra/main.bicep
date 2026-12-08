@@ -115,36 +115,11 @@ resource storage 'Microsoft.Storage/storageAccounts@2024-01-01' = {
   }
 }
 
-// 30-day blob lifecycle scoped strictly to report snapshots (`reports/`), so static `app-screenshots/`
-// blobs are preserved even when this template is applied directly.
-resource storageLifecycle 'Microsoft.Storage/storageAccounts/managementPolicies@2024-01-01' = {
-  parent: storage
-  name: 'default'
-  properties: {
-    policy: {
-      rules: [
-        {
-          name: 'delete-stale-reports-30d'
-          enabled: true
-          type: 'Lifecycle'
-          definition: {
-            filters: {
-              blobTypes: ['blockBlob']
-              prefixMatch: ['reports/']
-            }
-            actions: {
-              baseBlob: {
-                delete: {
-                  daysAfterModificationGreaterThan: 30
-                }
-              }
-            }
-          }
-        }
-      ]
-    }
-  }
-}
+// No blob lifecycle policy: the scan report is NOT a blob. AzureReportStore keeps it gzipped in one Table
+// Storage property (`ReportGz`, about 11 KB of the 64 KiB property cap in 2026-12) and prunes history rows
+// itself (`Retention:HistoryDays`). The `reports/` lifecycle rule that used to sit here matched nothing.
+// Removing it from this template does not delete an existing policy (Incremental mode): delete it by hand
+// with `az storage account management-policy delete` if it was applied.
 
 // Least-privilege binding: grant the site's system-assigned identity read-only
 // access to secrets in the shared Key Vault — nothing more. Scoped to the shared
@@ -187,8 +162,8 @@ module inventoryReader 'modules/subscription-inventory-reader.bicep' = {
 // above does NOT cover reading or writing table rows and blobs: Azure storage data
 // operations are governed by their own roles, and the app authenticates to them with
 // the same managed identity (AzureTableStorage:Endpoint / AzureBlobStorage:Endpoint set,
-// no connection string). Table = report history and uptime samples; Blob = the gzipped
-// report bodies and the app-screenshots container.
+// no connection string). Table = the gzipped latest report (one binary property), report
+// history, uptime samples and UNITE behaviours; Blob = the app-screenshots container.
 var storageTableDataContributorRoleId = '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3'
 var storageBlobDataContributorRoleId = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 

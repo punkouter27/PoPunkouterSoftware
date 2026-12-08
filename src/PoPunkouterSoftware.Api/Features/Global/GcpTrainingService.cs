@@ -236,6 +236,69 @@ public sealed class GcpTrainingService
     }
 
     /// <summary>
+    /// Deletes every object of a run (<c>jobs/&lt;run&gt;/</c>) from the bucket and any copy <c>gcp_queue.py pull</c> left
+    /// on this PC (Delete behaviour / Delete all, owner 2026-12-08). Null when the run is gone, else why some files stayed
+    /// (GCP unconfigured here, or the bucket refused): the caller reports it, it never blocks the delete.
+    /// </summary>
+    public async Task<string?> DeleteRunFilesAsync(string runId, CancellationToken ct)
+    {
+        if (!BehaviourRunAdoption.IsRunId(runId))
+            return null;
+        _runDirs.TryRemove(runId, out _);
+
+        string? problem = null;
+        if (RepoRoot is { } repo && Path.Combine(repo, PulledRunsDir, runId) is var pulled && Directory.Exists(pulled))
+        {
+            try
+            {
+                Directory.Delete(pulled, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                problem = $"The copy of {runId} pulled to this PC could not be deleted ({ex.Message}).";
+            }
+        }
+
+        if (Mode == "unconfigured")
+            return problem ?? $"Google Cloud is not set up here, so the bucket files of {runId} were left in place.";
+
+        try
+        {
+            var token = await GetAccessTokenAsync(ct);
+            var prefix = $"jobs/{runId}/";
+            var failed = 0;
+            string? pageToken = null;
+            do
+            {
+                var url = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o?prefix={Uri.EscapeDataString(prefix)}" +
+                          "&fields=items(name),nextPageToken" + (pageToken is null ? "" : $"&pageToken={Uri.EscapeDataString(pageToken)}");
+                using var list = await SendGcpAsync(HttpMethod.Get, url, token, body: null, ct);
+                if (!list.IsSuccessStatusCode)
+                    return $"The bucket files of {runId} could not be listed ({(int)list.StatusCode}).";
+
+                var page = JsonNode.Parse(await list.Content.ReadAsStringAsync(ct));
+                foreach (var name in page?["items"]?.AsArray().Select(i => i?["name"]?.GetValue<string>()).OfType<string>() ?? [])
+                {
+                    var delete = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o/{Uri.EscapeDataString(name)}";
+                    using var resp = await SendGcpAsync(HttpMethod.Delete, delete, token, body: null, ct);
+                    if (!resp.IsSuccessStatusCode && resp.StatusCode != HttpStatusCode.NotFound)
+                        failed++;
+                }
+
+                pageToken = page?["nextPageToken"]?.GetValue<string>();
+            }
+            while (pageToken is not null);
+
+            return failed == 0 ? problem : $"{failed} bucket file(s) of {runId} could not be deleted (check the account's Storage Object Admin role).";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not delete the bucket files of cloud run {RunId}", runId);
+            return $"The bucket files of {runId} could not be deleted: {ex.Message}";
+        }
+    }
+
+    /// <summary>
     /// Where a behaviour's cloud run stands, read from the bucket and the VM list; null when GCP cannot be asked
     /// (unconfigured or an error), so the caller keeps the session as it was. A finished copy pulled to this PC
     /// (<c>gcp_queue.py pull</c>) answers without asking GCP.
