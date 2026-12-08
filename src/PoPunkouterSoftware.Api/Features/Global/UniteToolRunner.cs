@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using PoPunkouterSoftware.Infrastructure;
 
 namespace PoPunkouterSoftware.Api;
 
@@ -8,10 +9,13 @@ namespace PoPunkouterSoftware.Api;
 /// </summary>
 internal static class UniteToolRunner
 {
-    /// <summary>The <c>uv</c> arguments before the tool: Python 3.12, plus <paramref name="with"/> packages for the run.</summary>
+    /// <summary>
+    /// The <c>uv</c> arguments before the tool: Python 3.12 (the x64 build on Windows ARM, as the trainer uses, because
+    /// mujoco has no win_arm64 wheel and its source build fails), plus <paramref name="with"/> packages for the run.
+    /// </summary>
     internal static List<string> UvArgs(params string[] with)
     {
-        var args = new List<string> { "run", "--no-project", "--python", "3.12" };
+        var args = new List<string> { "run", "--no-project", "--python", BehaviourTrainingPlan.LaptopPython() };
         foreach (var package in with)
             args.AddRange(["--with", package]);
         args.Add("python");

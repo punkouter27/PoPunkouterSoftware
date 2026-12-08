@@ -1,3 +1,4 @@
+@page "/global"
 @page "/global/discover"
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
@@ -9,7 +10,7 @@
    with its contract version, whether it has a rig + skinned mesh and whether the site can train it (every model with a
    contract.json can: the trainer takes --creature). Picking one opens Step 2 with ?model=<id>. The models come from the
    UNITE catalogue (unite.json, as on /global/unite), the counts from the behaviour table. Rules, adoption and documents
-   stay on /global/unite (More › UNITE reference). *@
+   stay on /global/contract (Reference). /global itself opens here (owner, 2026-12-08). *@
 <GlobalPageShell Title="Pick model" OnHostLoaded="@(h => _host = h)">
     <Header>
         <div>
@@ -29,6 +30,8 @@
     }
     else
     {
+        <TrainNextPanel />
+
         <details class="discover-guide">
             <summary>How UNITE works (6 steps)</summary>
             <ol>
@@ -37,7 +40,7 @@
                 <li><strong>Start training</strong> — launch training on your PC or Google Cloud.</li>
                 <li><strong>Training status</strong> — follow running and finished training runs in one list.</li>
                 <li><strong>View finished behaviour</strong> — watch the trained robot in live 3D across 10 test conditions and approve it.</li>
-                <li><strong>Export to repos</strong> — copy an approved brain into your Unreal apps or PoRobotTrain.</li>
+                <li><strong>Brains &amp; export</strong> — copy an approved brain into your Unreal apps or PoRobotTrain, and browse every brain.</li>
             </ol>
         </details>
 
@@ -115,7 +118,7 @@
             }
         </section>
 
-        <p class="global-note">Adoption by repo and the UNITE documents are on <a href="/global/unite">UNITE reference</a>.</p>
+        <p class="global-note">Adoption by repo and the UNITE documents are on <a href="/global/contract#adoption">Reference</a>.</p>
     }
 
     <AppDrawer @ref="_drawer" Title="Add a model">

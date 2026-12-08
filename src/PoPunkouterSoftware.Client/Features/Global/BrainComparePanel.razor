@@ -3,7 +3,7 @@
 @using PoPunkouterSoftware.Shared
 
 @* Step 5 · Side-by-side "Compare two brains" panel: compares the currently selected brain against a previous version
-   or another compatible brain of the same robot, showing a plain-English verdict, metric deltas, per-environment
+   or another training of the same behaviour, showing a plain-English verdict, metric deltas, per-environment
    diff chips, and an optional side-by-side dual 3D player. *@
 <section class="bc-panel global-card" aria-label="Compare two brains">
     <div class="bc-head">
@@ -158,11 +158,11 @@
             </div>
         }
     }
-    @* every brain of this robot model, Complete or not, one row each: the picked brain first *@
+    @* every trained brain of this behaviour, Complete or not, one row each: the picked brain first *@
     @if (All.Count > 0)
     {
         <div class="bc-corners-head">
-            <span class="bc-subhead">All brains of this model (@(All.Count + 1))</span>
+            <span class="bc-subhead">All brains of this behaviour (@(All.Count + 1))</span>
             <span class="global-note">Complete and not. "Compare" sets a brain as the baseline above.</span>
         </div>
         <div class="bc-all-wrap" tabindex="0" role="region" aria-label="All brains and their stats">
@@ -170,7 +170,6 @@
                 <thead>
                     <tr>
                         <th scope="col">Brain</th>
-                        <th scope="col">Behaviour</th>
                         <th scope="col">Status</th>
                         <th scope="col">Environments</th>
                         <th scope="col">Falls/min</th>
@@ -189,7 +188,6 @@
                         var selectable = !isCurrent && _options.Any(o => o.Key == key);
                         <tr class="@(isCurrent ? "is-current" : key == _selectedKey ? "is-baseline" : null)">
                             <th scope="row" class="bc-all-name">@ShortLabel(row)</th>
-                            <td>@row.BehaviourTitle</td>
                             <td>
                                 <SeverityBadge Tone="@(row.Version is not null ? StatusTone.Good : StatusTone.Muted)"
                                                Text="@(row.Version is { } v ? $"Complete v{v}" : "not Complete")" />
@@ -227,14 +225,12 @@
 @code {
     [Parameter, EditorRequired] public BehaviourResultDto Current { get; set; } = default!;
     [Parameter, EditorRequired] public IReadOnlyList<BehaviourResultDto> Candidates { get; set; } = [];
-    /// <summary>Every other brain of the same robot model, Complete or not (the grid); the baseline choices are <see cref="Candidates"/>.</summary>
+    /// <summary>Every other brain of the same behaviour, Complete or not (the grid); the baseline choices are <see cref="Candidates"/>.</summary>
     [Parameter] public IReadOnlyList<BehaviourResultDto> All { get; set; } = [];
 
-    /// <summary>The grid's rows: this brain, then the same behaviour's brains, then the rest, newest first.</summary>
+    /// <summary>The grid's rows: this brain, then the behaviour's other brains, newest first.</summary>
     private IEnumerable<BehaviourResultDto> AllRows => All
-        .OrderByDescending(c => string.Equals(c.BehaviourId, Current.BehaviourId, StringComparison.Ordinal))
-        .ThenBy(c => c.BehaviourTitle, StringComparer.OrdinalIgnoreCase)
-        .ThenByDescending(c => c.FinishedAt)
+        .OrderByDescending(c => c.FinishedAt)
         .Prepend(Current);
 
     [Parameter] public bool CanWatchCurrent { get; set; }
@@ -256,15 +252,11 @@
     {
         var targetCorners = Current.Result.Corners.Count;
         _options = Candidates
-            .OrderByDescending(c => string.Equals(c.BehaviourId, Current.BehaviourId, StringComparison.Ordinal))
-            .ThenByDescending(c => c.Result.Corners.Count == targetCorners)
+            .OrderByDescending(c => c.Result.Corners.Count == targetCorners)
             .ThenByDescending(c => c.InStore)
             .ThenByDescending(c => c.Version is not null)
             .ThenByDescending(c => c.FinishedAt)
-            .Select(c => new BaselineOption(
-                OptionKey(c),
-                OptionLabel(c, string.Equals(c.BehaviourId, Current.BehaviourId, StringComparison.Ordinal)),
-                c))
+            .Select(c => new BaselineOption(OptionKey(c), OptionLabel(c), c))
             .ToList();
 
         if (_selectedKey is null || !_options.Any(o => o.Key == _selectedKey))
@@ -285,12 +277,12 @@
         : r.Version is { } v ? $"{r.BehaviourTitle} v{v}"
         : $"{r.BehaviourTitle} ({r.Result.RunId})";
 
-    private static string OptionLabel(BehaviourResultDto r, bool sameBehaviour)
+    private static string OptionLabel(BehaviourResultDto r)
     {
-        var tag = sameBehaviour ? "same skill" : r.BehaviourTitle;
         var ver = r.Version is { } v ? $"v{v} Complete" : r.Result.Tier;
         var passed = r.Result.Corners.Count > 0 ? $"{r.Result.Corners.Count(x => x.Value)}/{r.Result.Corners.Count}" : "—";
-        return $"{ShortLabel(r)} · {tag} · {ver} · {passed}";
+        var finished = r.FinishedAt is { } fin ? $" · {fin.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}" : "";
+        return $"{ShortLabel(r)} · {ver} · {passed}{finished}";
     }
 
     private StatusTone VerdictTone

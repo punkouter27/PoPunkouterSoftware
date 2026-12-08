@@ -1,0 +1,54 @@
+@namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+@* What to train next (was the top of the RL dashboard, /global/rl): the five most urgent behaviours of the RL triage list
+   (App_Data/global/config/behaviors.json via /api/global/rl), shown on Step 1 where training starts. The list names
+   game behaviours per repo, not UNITE behaviour ids, so it is a pointer for the pick below, not a link to one.
+   Collapsed by default; extra, so a failed load hides it rather than showing an error. *@
+@if (_rl is { TrainNext.Count: > 0 } rl)
+{
+    <details class="global-card train-next" aria-label="What to train next">
+        <summary><strong>What to train next</strong> <span class="global-note">· the @Math.Min(5, rl.TrainNext.Count) most urgent of @rl.TrainNext.Count</span></summary>
+        <ol class="rl-next" aria-label="Most urgent behaviours first">
+            @foreach (var item in rl.TrainNext.Take(5))
+            {
+                <li class="rl-next-item">
+                    <span class="rl-score is-@UrgencyTone(item.Urgency).Slug()"
+                          title="Urgency = importance × (100 − quality) / 10">@item.Urgency</span>
+                    <div class="rl-next-text">
+                        <strong>@item.Behavior</strong> <span class="global-note">· @item.Repo</span>
+                        @if (item.QuickWin)
+                        {
+                            <span class="global-tag">quick win</span>
+                        }
+                        @if (item.NextAction is { Length: > 0 } next)
+                        {
+                            <div class="global-note">@GlobalFormat.Shorten(next, 180)</div>
+                        }
+                    </div>
+                </li>
+            }
+        </ol>
+        <p class="global-note">The priority map is in the <a href="/global/brains?view=report">full report</a>.</p>
+    </details>
+}
+
+@code {
+    private GlobalRlDto? _rl;
+
+    private static StatusTone UrgencyTone(int urgency) => urgency >= 60 ? StatusTone.Bad : urgency >= 35 ? StatusTone.Warn : StatusTone.Good;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            _rl = await Api.GetGlobalRlAsync(cts.Token);
+        }
+        catch (Exception)
+        {
+            _rl = null; // extra: Step 1 works without it
+        }
+    }
+}

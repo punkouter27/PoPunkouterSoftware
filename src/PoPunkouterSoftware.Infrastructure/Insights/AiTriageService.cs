@@ -132,6 +132,8 @@ public sealed class AiTriageService
     /// <summary>
     /// General chat-completion call sharing the single Azure AI Foundry client, endpoint, auth and
     /// non-cascading error handling. Used by both the Azure status narrator and the UNITE skill generator.
+    /// <paramref name="bypassCache"/> skips the prompt-digest cache, so a user's retry asks the model again
+    /// instead of replaying a reply that already failed validation.
     /// </summary>
     public async Task<AiTriageResult> CompleteAsync(
         string systemPrompt,
@@ -139,6 +141,7 @@ public sealed class AiTriageService
         int maxCompletionTokens,
         string? deploymentOverride = null,
         string? imageDataUrl = null,
+        bool bypassCache = false,
         CancellationToken ct = default)
     {
         if (!IsEnabled)
@@ -148,7 +151,7 @@ public sealed class AiTriageService
         var validImage = IsValidImageDataUrl(imageDataUrl) ? imageDataUrl : null;
         var digestKey = ComputePromptDigest(deployment, systemPrompt, userPrompt, validImage);
         var now = DateTimeOffset.UtcNow;
-        if (_digestCache.TryGetValue(digestKey, out var cached) && cached.ExpiresAtUtc > now)
+        if (!bypassCache && _digestCache.TryGetValue(digestKey, out var cached) && cached.ExpiresAtUtc > now)
             return cached.Result;
 
         try
@@ -206,7 +209,8 @@ public sealed class AiTriageService
             }
 
             var ok = new AiTriageResult(Available: true, Summary: text, Model: deployment, Reason: null);
-            CacheCompletion(digestKey, ok, now);
+            if (!bypassCache)
+                CacheCompletion(digestKey, ok, now);
             return ok;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

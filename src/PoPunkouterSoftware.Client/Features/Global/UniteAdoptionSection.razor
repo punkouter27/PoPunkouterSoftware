@@ -1,182 +1,109 @@
-@page "/global/unite"
-@attribute [Authorize]
-@rendermode WasmRenderModes.Interactive
+@namespace PoPunkouterSoftware.Client
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-
-@* UNITE reference: how far each RL repo has moved onto UNITE ("Adoption by repo", unite_adoption.json, crawler step
-   adoption; owner direction 2026-11-30: every one ends up fully on it), the documents under docs/unite and the rules.
-   Models, brains and previews have their own pages (Step 1, Brain store, Gallery); this page links to them instead of
-   repeating them. *@
-<GlobalPageShell Title="UNITE">
-    <Header>
-        <div>
-            <h1>UNITE: train once, use in every app</h1>
-            <p class="app-note">
-                The shared robot &amp; creature models and the brain standard every Po app trains to: per-archetype role sockets,
-                six checks, and the contract rules on <a href="/global/contract">UNITE Contract</a>. Files live under <code>docs/unite</code>.
-            </p>
-        </div>
-        @if (_unite is not null)
-        {
-            <span class="global-stamp">@GlobalFormat.Crawled(_unite.Generated)</span>
-        }
-    </Header>
-    <ChildContent>
-
-    @if (_loading)
+@* Reference · Adoption by repo and the UNITE documents (was /global/unite, which now redirects to /global/contract#adoption):
+   how far each RL repo has moved onto UNITE (unite_adoption.json, crawler step adoption; owner direction 2026-11-30:
+   every one ends up fully on it), then the files under docs/unite. Its own load: a failure shows a note here, not the
+   page's error banner. *@
+<section id="adoption" aria-labelledby="adoption-head" class="adopt">
+    <h2 id="adoption-head">Adoption by repo</h2>
+    @if (_adoption is null || _adoption.Repos.Count == 0)
     {
-        <LoadingSkeleton Variant="cards" TileCount="6" AriaLabel="Loading the UNITE catalogue" />
-    }
-    else if (_error is not null)
-    {
-        <ErrorRetryBanner Title="The UNITE catalogue could not be loaded" Message="@_error" OnRetry="LoadAsync" />
-    }
-    else if (_unite is null || _unite.Creatures.Count == 0)
-    {
-        <EmptyState>No catalogue yet. Run <code>python scripts/global/build_global_data.py --only unite</code>.</EmptyState>
+        <p class="global-note">
+            @(_adoptionError ?? "No adoption snapshot yet.") Run <code>python scripts/global/build_global_data.py --only adoption</code>.
+        </p>
     }
     else
     {
-        <p class="global-note">
-            The @_unite.Creatures.Count robot models are on <a href="@UniteStepper.ModelPath">Step 1 · Pick model</a>, the brains in the
-            <a href="/global/brains">Brain store</a> and their previews in the <a href="/global/brains?view=gallery">Gallery</a>.
+        <p class="adopt-lead">
+            <strong>@GlobalAdoptionView.Headline(_adoption.Summary)</strong>
+            <span class="global-note">· @GlobalAdoptionView.Breakdown(_adoption.Summary) · @GlobalFormat.Crawled(_adoption.Generated)</span>
         </p>
-
-        <section aria-labelledby="adoption-head" class="adopt">
-            <h2 id="adoption-head">Adoption by repo</h2>
-            @if (_adoption is null || _adoption.Repos.Count == 0)
+        <p class="global-note">
+            The checks are RULES.md section 5 (Parts 1–5) and section 8, read from each repo's tracked files. Open
+            "Evidence" (or hover a badge on desktop) to see the file found. ML-Agents repos are consumers only: they are judged on the lock, the loader, the refusal and
+            the registry.
+        </p>
+        <ul class="global-list adopt-list" aria-label="UNITE adoption per RL repo">
+            @foreach (var repo in GlobalAdoptionView.RlRepos(_adoption))
             {
-                <p class="global-note">
-                    @(_adoptionError ?? "No adoption snapshot yet.") Run <code>python scripts/global/build_global_data.py --only adoption</code>.
-                </p>
-            }
-            else
-            {
-                <p class="adopt-lead">
-                    <strong>@GlobalAdoptionView.Headline(_adoption.Summary)</strong>
-                    <span class="global-note">· @GlobalAdoptionView.Breakdown(_adoption.Summary) · @GlobalFormat.Crawled(_adoption.Generated)</span>
-                </p>
-                <p class="global-note">
-                    The checks are RULES.md section 5 (Parts 1–5) and section 8, read from each repo's tracked files. Open
-                    "Evidence" (or hover a badge on desktop) to see the file found. ML-Agents repos are consumers only: they are judged on the lock, the loader, the refusal and
-                    the registry.
-                </p>
-                <ul class="global-list adopt-list" aria-label="UNITE adoption per RL repo">
-                    @foreach (var repo in GlobalAdoptionView.RlRepos(_adoption))
-                    {
-                        <li class="global-item adopt-row" data-tone="@GlobalAdoptionView.ClassTone(repo.Class).Slug()">
-                            <div class="adopt-name">
-                                <strong>@repo.Name</strong>
-                                <SeverityBadge Tone="@GlobalAdoptionView.ClassTone(repo.Class)" Text="@repo.Class" title="@repo.Reason" />
-                                <span class="global-note">
-                                    @repo.Passed/@repo.Applicable checks@(repo.Brains.Total > 0 ? $" · {repo.Brains.Total} {(repo.Brains.Total == 1 ? "brain" : "brains")} in the store, {repo.Brains.Portable} portable" : "")
-                                </span>
-                            </div>
-                            <ul class="adopt-checks" aria-label="@($"{repo.Name} checks")">
-                                @foreach (var check in repo.Checks)
-                                {
-                                    <li class="adopt-check" data-state="@GlobalAdoptionView.State(check)" title="@GlobalAdoptionView.Title(check)">
-                                        <span aria-hidden="true">@GlobalAdoptionView.Mark(check)</span>
-                                        @check.Label
-                                        <span class="app-sr-only">: @GlobalAdoptionView.StateWord(check)</span>
-                                    </li>
-                                }
-                            </ul>
-                            <details class="adopt-evidence">
-                                <summary>Evidence</summary>
-                                <ul>
-                                    @foreach (var check in repo.Checks)
+                <li class="global-item adopt-row" data-tone="@GlobalAdoptionView.ClassTone(repo.Class).Slug()">
+                    <div class="adopt-name">
+                        <strong>@repo.Name</strong>
+                        <SeverityBadge Tone="@GlobalAdoptionView.ClassTone(repo.Class)" Text="@repo.Class" title="@repo.Reason" />
+                        <span class="global-note">
+                            @repo.Passed/@repo.Applicable checks@(repo.Brains.Total > 0 ? $" · {repo.Brains.Total} {(repo.Brains.Total == 1 ? "brain" : "brains")} in the store, {repo.Brains.Portable} portable" : "")
+                        </span>
+                    </div>
+                    <ul class="adopt-checks" aria-label="@($"{repo.Name} checks")">
+                        @foreach (var check in repo.Checks)
+                        {
+                            <li class="adopt-check" data-state="@GlobalAdoptionView.State(check)" title="@GlobalAdoptionView.Title(check)">
+                                <span aria-hidden="true">@GlobalAdoptionView.Mark(check)</span>
+                                @check.Label
+                                <span class="app-sr-only">: @GlobalAdoptionView.StateWord(check)</span>
+                            </li>
+                        }
+                    </ul>
+                    <details class="adopt-evidence">
+                        <summary>Evidence</summary>
+                        <ul>
+                            @foreach (var check in repo.Checks)
+                            {
+                                <li>
+                                    <strong>@check.Label</strong>:
+                                    @if (check.Evidence is { Length: > 0 } evidence)
                                     {
-                                        <li>
-                                            <strong>@check.Label</strong>:
-                                            @if (check.Evidence is { Length: > 0 } evidence)
-                                            {
-                                                <span class="global-mono">@evidence</span>
-                                            }
-                                            @foreach (var extra in check.Extra)
-                                            {
-                                                <span> · test <span class="global-mono">@extra</span></span>
-                                            }
-                                            <span class="global-note"> — @check.Detail</span>
-                                        </li>
+                                        <span class="global-mono">@evidence</span>
                                     }
-                                </ul>
-                            </details>
-                        </li>
-                    }
-                </ul>
-                @if (GlobalAdoptionView.NoRlNames(_adoption) is { Count: > 0 } noRl)
-                {
-                    <p class="global-note">No RL (not counted): @string.Join(", ", noRl).</p>
-                }
+                                    @foreach (var extra in check.Extra)
+                                    {
+                                        <span> · test <span class="global-mono">@extra</span></span>
+                                    }
+                                    <span class="global-note"> — @check.Detail</span>
+                                </li>
+                            }
+                        </ul>
+                    </details>
+                </li>
             }
-        </section>
-
-        <details>
-            <summary>Documents (@_unite.Documents.Count)</summary>
-            <ul class="global-list">
-                @foreach (var document in _unite.Documents)
-                {
-                    <li class="global-mono">@document.Path</li>
-                }
-            </ul>
-        </details>
-
-        <p class="global-note">
-            Read the full normative rules on <a href="/global/contract">UNITE Contract</a> (<span class="global-mono">@_unite.Rules.Path</span>).
-        </p>
+        </ul>
+        @if (GlobalAdoptionView.NoRlNames(_adoption) is { Count: > 0 } noRl)
+        {
+            <p class="global-note">No RL (not counted): @string.Join(", ", noRl).</p>
+        }
     }
-    </ChildContent>
-</GlobalPageShell>
+</section>
+
+<details>
+    <summary>Documents (@Unite.Documents.Count)</summary>
+    <ul class="global-list">
+        @foreach (var document in Unite.Documents)
+        {
+            <li class="global-mono">@document.Path</li>
+        }
+    </ul>
+</details>
 
 @code {
-    private GlobalUniteDto? _unite;
+    /// <summary>The UNITE catalogue the Reference page already loaded (its documents list).</summary>
+    [Parameter, EditorRequired] public GlobalUniteDto Unite { get; set; } = default!;
+
     private GlobalAdoptionDto? _adoption;
     private string? _adoptionError;
-    private bool _loading = true;
-    private string? _error;
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadAsync();
-    }
-
-    /// <summary>The adoption section is optional: its failure shows a note in the section, not the page's error banner.</summary>
-    private async Task LoadAdoptionAsync(CancellationToken ct)
-    {
-        _adoptionError = null;
         try
         {
-            _adoption = await Api.GetGlobalUniteAdoptionAsync(ct);
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            _adoption = await Api.GetGlobalUniteAdoptionAsync(cts.Token);
         }
         catch (Exception ex)
         {
             _adoption = null;
             _adoptionError = $"The adoption snapshot could not be loaded: {FriendlyError.Describe(ex)}.";
-        }
-    }
-
-    /// <summary>Loads the page's data; the error banner's Retry calls it again.</summary>
-    private async Task LoadAsync()
-    {
-        _loading = true;
-        _error = null;
-        try
-        {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            var adoption = LoadAdoptionAsync(cts.Token);
-            _unite = await Api.GetGlobalUniteAsync(cts.Token);
-            await adoption;
-        }
-        catch (Exception ex)
-        {
-            _error = FriendlyError.Describe(ex);
-        }
-        finally
-        {
-            _loading = false;
         }
     }
 }

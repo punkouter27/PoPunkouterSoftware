@@ -1,34 +1,24 @@
-@page "/global/benchmarks"
-@attribute [Authorize]
-@rendermode WasmRenderModes.Interactive
 @namespace PoPunkouterSoftware.Client
 @using System.Globalization
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-@* Training speed & RL benchmarks: compares measured UNITE training throughput across all local laptops/PCs
-   (GPU Warp + CPU) and Google Cloud Spot VMs (/api/global/speed), plus the latest per-repo benchmark run
-   and data-quality flags (/api/global/home). Hosted at /global/benchmarks (/global/rl?view=benchmarks redirects there). *@
-<GlobalPageShell Title="Training speed &amp; benchmarks">
-    <Header>
-        <div>
-            <h1>Training speed &amp; benchmarks</h1>
-            <p class="app-note">Measured RL training speed across every local laptop/PC (GPU Warp &amp; CPU) and Google Cloud Spot VM.</p>
-        </div>
-    </Header>
-    <ChildContent>
+@* Training speed per machine (was /global/benchmarks, which now redirects to Brains · By repo): measured UNITE training
+   throughput on every local laptop/PC (GPU Warp + CPU) and Google Cloud Spot VM (/api/global/speed), shown on Step 3 where
+   the place to train is chosen. The highlights show; every machine and the recorded sessions open on demand. The repo
+   benchmark runs and data-quality flags are on Brains · By repo (RlReposPanel). *@
 @if (_loading)
 {
-    <LoadingSkeleton Variant="summary" TileCount="4" AriaLabel="Loading training speed and benchmarks" />
+    <LoadingSkeleton Variant="summary" TileCount="4" AriaLabel="Loading training speed" />
 }
 else if (_error is not null)
 {
-    <ErrorRetryBanner Title="The benchmarks could not be loaded" Message="@_error" OnRetry="LoadAsync" />
+    <ErrorRetryBanner Title="The training speed could not be loaded" Message="@_error" OnRetry="LoadAsync" />
 }
 else
 {
     <section class="global-item" aria-labelledby="bench-machines">
-        <h2 id="bench-machines">Training speed — local laptops &amp; Google Cloud</h2>
+        <h2 id="bench-machines">Where to train: speed &amp; cost</h2>
         @if (_speed is { Places.Count: > 0 } speed)
         {
             var fastestLocal = speed.Places.FirstOrDefault(p => p.Kind is "laptop" or "pc");
@@ -67,6 +57,11 @@ else
                 </KpiTile>
             </div>
 
+            <details class="app-disclosure">
+                <summary class="app-disclosure__heading">
+                    <span class="app-disclosure__title">Every machine (@speed.Places.Count)</span>
+                </summary>
+                <div class="app-disclosure__body">
             <RadzenDataGrid TItem="GlobalSpeedPlaceDto" Data="@speed.Places" class="global-datagrid" Density="Density.Compact"
                             AriaLabel="Training speed across all local laptops and Google Cloud machines">
                 <Columns>
@@ -120,6 +115,8 @@ else
                     </RadzenDataGridColumn>
                 </Columns>
             </RadzenDataGrid>
+                </div>
+            </details>
 
             @if (speed.Runs.Count > 0)
             {
@@ -160,119 +157,10 @@ else
         }
     </section>
 
-    @if (_home is not null)
-    {
-        <section class="global-item" aria-labelledby="bench-latest">
-            <h2 id="bench-latest">
-                Latest repo benchmark attempt
-                @if (_home.Benchmark is { } bench)
-                {
-                    <SeverityBadge Tone="@BenchTone(bench)" Text="@($"{BenchLabel(bench)}")" />
-                }
-            </h2>
-            @if (_home.Benchmark is { } run)
-            {
-                <p class="global-note">
-                    @run.Stamp · @run.Results.Count project(s) · @run.Results.Count(r => ResultLabel(r.Result) == "Passed") passed ·
-                    @run.Results.Count(r => ResultLabel(r.Result) == "Failed") failed ·
-                    @run.Results.Count(r => ResultLabel(r.Result) == "Timed out") timed out · @run.Results.Count(r => ResultLabel(r.Result) == "Skipped") skipped
-                </p>
-                <RadzenDataGrid TItem="GlobalBenchmarkResultDto" Data="@run.Results" class="global-datagrid" Density="Density.Compact"
-                                AriaLabel="Benchmark result per project">
-                    <Columns>
-                        <RadzenDataGridColumn Property="Repo" Title="Project" />
-                        <RadzenDataGridColumn Title="Result">
-                            <Template Context="result">
-                                <SeverityBadge Tone="@ResultTone(result.Result)" Text="@ResultLabel(result.Result)" title="@result.Result" />
-                            </Template>
-                        </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Property="Seconds" Title="Seconds" TextAlign="TextAlign.Right" />
-                        <RadzenDataGridColumn Title="Detail">
-                            <Template Context="result">@(string.IsNullOrWhiteSpace(result.Detail) ? "No detail recorded." : result.Detail)</Template>
-                        </RadzenDataGridColumn>
-                    </Columns>
-                </RadzenDataGrid>
-            }
-            else
-            {
-                <p class="global-note">No repo benchmark attempt recorded yet. Run <code>scripts/global/run_benchmarks.ps1</code> on the PC.</p>
-            }
-        </section>
-
-        @if (_home.Benchmarks.Count > 0)
-        {
-            <section class="global-item" aria-labelledby="bench-speed">
-                <h2 id="bench-speed">Speed per RL repo</h2>
-                <p class="global-note">
-                    Only compare speed figures when environment count, hardware and training setup are similar. Rows show the latest
-                    recorded benchmark, not necessarily today's run.
-                </p>
-                <RadzenDataGrid TItem="GlobalRlRepoViewDto" Data="@_home.Benchmarks" class="global-datagrid" Density="Density.Compact"
-                                AriaLabel="Environments, speed, hardware and trainer per RL repo">
-                    <Columns>
-                        <RadzenDataGridColumn Property="Name" Title="Repo" />
-                        <RadzenDataGridColumn Title="Status">
-                            <Template Context="repo">
-                                @if (repo.Benchmark is not { } b)
-                                {
-                                    <SeverityBadge Tone="StatusTone.Muted" Text="Not measured" />
-                                }
-                                else
-                                {
-                                    <SeverityBadge Tone="@(b.Ok ? StatusTone.Good : StatusTone.Bad)" Text="@(b.Ok ? "Passed" : "Failed")" />
-                                }
-                            </Template>
-                        </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Title="Envs" TextAlign="TextAlign.Right">
-                            <Template Context="repo">@(repo.Benchmark?.NumEnvs is { } envs ? GlobalFormat.Number(envs) : "–")</Template>
-                        </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Title="Steps/s" TextAlign="TextAlign.Right">
-                            <Template Context="repo">@(repo.Benchmark?.EnvStepsPerS is { } sps ? GlobalFormat.Number((int)sps) : "–")</Template>
-                        </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Title="GPU">
-                            <Template Context="repo">@(repo.Benchmark?.MachineGpu ?? "–")</Template>
-                        </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Title="Trainer">
-                            <Template Context="repo">@(repo.Benchmark?.Trainer ?? "–")</Template>
-                        </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Title="Horizon · network" WhiteSpace="WhiteSpace.Wrap">
-                            <Template Context="repo">
-                                @{
-                                    var b = repo.Benchmark;
-                                }
-                                <span class="is-nowrap">@(b?.Horizon?.ToString(CultureInfo.InvariantCulture) ?? "–") · @(b is { Net.Count: > 0 } ? $"[{string.Join(", ", b.Net)}]" : "–")</span>
-                            </Template>
-                        </RadzenDataGridColumn>
-                        <RadzenDataGridColumn Title="Recorded">
-                            <Template Context="repo"><span class="is-nowrap">@(repo.Benchmark?.When is { } when ? GlobalFormat.Stamp(when) : "–")</span></Template>
-                        </RadzenDataGridColumn>
-                    </Columns>
-                </RadzenDataGrid>
-            </section>
-        }
-
-        @if (_home.Flags.Count > 0)
-        {
-            <section class="global-item" aria-labelledby="flags">
-                <h2 id="flags">Data-quality flags <SeverityBadge Tone="StatusTone.Warn" Text="@($"{_home.Flags.Count}")" /></h2>
-                <p class="global-note">These RL numbers are real but should not be compared at face value. A dash means <em>not measured</em>, not zero.</p>
-                <RadzenDataGrid TItem="GlobalRlFlagDto" Data="@_home.Flags" class="global-datagrid" Density="Density.Compact"
-                                AriaLabel="RL data-quality flags">
-                    <Columns>
-                        <RadzenDataGridColumn Property="Repo" Title="Repo" Width="12em" />
-                        <RadzenDataGridColumn Property="Why" Title="Why the numbers look odd" WhiteSpace="WhiteSpace.Wrap" />
-                    </Columns>
-                </RadzenDataGrid>
-            </section>
-        }
-    }
 }
-    </ChildContent>
-</GlobalPageShell>
 
 @code {
     private GlobalSpeedDto? _speed;
-    private GlobalHomeDto? _home;
     private bool _loading = true;
     private string? _error;
 
@@ -288,11 +176,7 @@ else
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            var speedTask = Api.GetGlobalSpeedAsync(cts.Token);
-            var homeTask = Api.GetGlobalHomeAsync(cts.Token);
-            await Task.WhenAll(speedTask, homeTask);
-            _speed = await speedTask;
-            _home = await homeTask;
+            _speed = await Api.GetGlobalSpeedAsync(cts.Token);
         }
         catch (Exception ex)
         {
@@ -335,32 +219,4 @@ else
         : DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dto)
             ? GlobalFormat.Stamp(dto)
             : raw;
-
-    private static string ResultLabel(string? result) => result switch
-    {
-        "ok" => "Passed",
-        "TIMEOUT" => "Timed out",
-        "skipped" => "Skipped",
-        { } r when r.StartsWith("FAILED", StringComparison.Ordinal) => "Failed",
-        _ => result ?? "–",
-    };
-
-    private static StatusTone ResultTone(string? result) => ResultLabel(result) switch
-    {
-        "Passed" => StatusTone.Good,
-        "Failed" or "Timed out" => StatusTone.Bad,
-        _ => StatusTone.Muted,
-    };
-
-    private static string BenchLabel(GlobalBenchmarkRunDto run) =>
-        run.Results.Any(r => r.Result.StartsWith("FAILED", StringComparison.Ordinal) || r.Result == "TIMEOUT") ? "Failed"
-        : run.Results.Count == 0 || run.Results.Any(r => r.Result != "ok") ? "Partial"
-        : "Passed";
-
-    private static StatusTone BenchTone(GlobalBenchmarkRunDto run) => BenchLabel(run) switch
-    {
-        "Passed" => StatusTone.Good,
-        "Partial" => StatusTone.Warn,
-        _ => StatusTone.Bad,
-    };
 }

@@ -294,6 +294,21 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         var page = await signedIn.GetAsync("/global");
         page.StatusCode.Should().Be(HttpStatusCode.OK);
         (await page.Content.ReadAsStringAsync()).Should().Contain("Global");
+
+        // Pages merged into one workflow (2026-12-08) keep their bookmarks: each lands on the view that took it over.
+        foreach (var (old, target) in new[]
+                 {
+                     ("/global/export?model=g1", "/global/brains?model=g1"),
+                     ("/global/rl", "/global/brains?view=repos"),
+                     ("/global/rl?view=history", "/global/brains?view=history"),
+                     ("/global/benchmarks", "/global/brains?view=repos"),
+                     ("/global/unite", "/global/contract#adoption"),
+                 })
+        {
+            var moved = await signedIn.GetAsync(old);
+            moved.StatusCode.Should().Be(HttpStatusCode.Redirect, old);
+            moved.Headers.Location!.OriginalString.Should().Be(target, old);
+        }
     }
 
     [Fact]

@@ -11,27 +11,35 @@ pages and held the UNITE creature prefabs. This app took that over (owner approv
 | --- | --- |
 | `UNITE/` (rules, contract schema, prefabs, tools) | [`docs/unite/`](unite/README.md) |
 | `station/scripts/`, `rl_training/scripts/` crawlers | [`scripts/global/`](../scripts/global/README.md): data only, no HTML |
-| `station/*.html`, `rl_training/*.html`, `index.html` hub | Blazor pages under `/global` (the two RL reports stay GLOBAL's HTML, framed on `/global/rl`) |
+| `station/*.html`, `rl_training/*.html`, `index.html` hub | Blazor pages under `/global` (the two RL reports stay GLOBAL's HTML, framed on Step 6, `/global/brains?view=report` and `?view=history`) |
 | `RUN_ME.bat`, the 07:00 task "CODEMATT Morning Briefing" | `scripts/global/refresh_and_push.ps1` (`register_daily_refresh.ps1` points the task at it) |
 | `rl_training/gpu_queue/run_gpu_queue.ps1`, `BENCHMARK.ps1` | `scripts/global/run_gpu_queue.ps1`, `scripts/global/run_benchmarks.ps1` (run from a terminal) |
 | `station/config/*.json` | `src/PoPunkouterSoftware.Api/App_Data/global/config/` |
 
 ## The Unite workflow
 
-`/global` opens a numbered stepper (`GlobalTabs.razor`, steps in `UniteStepper.cs`). The picks ride in the URL
+`/global` is Step 1 of a numbered stepper (`GlobalTabs.razor`, steps in `UniteStepper.cs`). The picks ride in the URL
 (`?model=<creature id>&behaviour=<behaviour id>&run=<run>`), so any step opens directly.
 
 | Step | Route | What it does |
 | --- | --- | --- |
-| 1 Pick model | `/global/discover` | Every UNITE model with a contract; Pick opens Step 2 |
+| 1 Pick model | `/global` (also `/global/discover`) | Every UNITE model with a contract, and the top 5 of *What to train next*; Pick opens Step 2 |
 | 2 Pick behaviour | `/global/behaviours` | The model's behaviours; Add / Edit in a drawer |
-| 3 Start training | `/global/start` | Start, stop, continue on the laptop or Google Cloud Spot |
+| 3 Start training | `/global/start` | Start, stop, continue on the laptop or Google Cloud Spot; the live monitor and speed & cost per machine |
 | 4 Training status | `/global/training` | Finished runs with a brain that plays; picking one opens Step 5 |
 | 5 View finished behaviour | `/global/results?run=` (`/global/unite/live` lands here) | Training numbers, the 10 environments, the 3D player, Mark Complete |
-| 6 Export to repos | `/global/export` | Complete brains → `brains.py fetch` into `<repo>/unite/brains/<brain>/` (PC only) |
+| 6 Brains & export | `/global/brains` | Views: Complete · export (default; `brains.py fetch` into `<repo>/unite/brains/<brain>/`, PC only), Store, Gallery, By repo (brains, benchmarks and data-quality flags per RL repo), History and the full report |
 
-**UNITE Contract** (`/global/contract`) and **More** sit beside the stepper. More's pages are listed in
-`GlobalTabs.razor` (`Groups`), which is the one source of truth for them.
+Beside the stepper: the **training jobs pill** (`ActiveJobsPill.razor`: what is training on Google Cloud and the PC
+queue, refreshed every 30 s) and **Reference** (`/global/contract`: the contract, adoption by repo, the documents).
+
+The workspace-wide pages are the **Fleet** section, with their own header link and tabs (`FleetNav.cs`): Repos & CI
+(`/global/fleet`), Ship board (`/global/readiness`) and Showroom (`/global/showroom`). They stay under `/global`, so
+the owner-only sign-in covers them.
+
+Merged pages redirect on the server (`Program.cs`): `/global/export` → `/global/brains`, `/global/rl` and
+`/global/benchmarks` → `/global/brains?view=repos` (`?view=full|history` → `report|history`), `/global/unite` →
+`/global/contract#adoption`.
 
 ## How the data gets there
 

@@ -38,9 +38,12 @@
 </nav>
 
 @code {
-    // Unite opens on Step 1 (Pick model: every UNITE robot model) but stays lit on every /global page.
+    // Unite opens on Step 1 (/global is Pick model: every UNITE robot model) and stays lit on every /global page except
+    // the Fleet pages (FleetNav, owner 2026-12-08), which light Fleet instead.
     private static readonly (string Href, string Section, string Label)[] Links =
-        [("/azure", "/azure", "Azure"), ("/users", "/users", "Users"), ("/global/discover", "/global", "Unite")];
+        [("/azure", "/azure", "Azure"), ("/users", "/users", "Users"), ("/global", "/global", "Unite"), (FleetNav.HomePath, FleetSection, "Fleet")];
+
+    private const string FleetSection = "fleet";
 
     protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
 
@@ -51,6 +54,8 @@
     private bool IsActive(string href)
     {
         var current = new Uri(Nav.Uri).AbsolutePath.TrimEnd('/');
+        if (href == FleetSection || FleetNav.IsFleet(current))
+            return href == FleetSection && FleetNav.IsFleet(current);
         return string.Equals(current, href, StringComparison.OrdinalIgnoreCase)
             || current.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase);
     }

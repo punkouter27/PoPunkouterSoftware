@@ -12,7 +12,8 @@ public static class UniteStepper
     public const string StatusPath = "/global/training";
     public const string ViewPath = "/global/results";
     public const string LegacyViewPath = "/global/unite/live";
-    public const string ExportPath = "/global/export";
+    /// <summary>Step 6 is the brain library (owner, 2026-12-08): its default view is the Complete brains with Export to repo.</summary>
+    public const string ExportPath = "/global/brains";
 
     /// <summary>One numbered step; <paramref name="Also"/> are other paths that light it (the 3D viewer is part of View).</summary>
     public sealed record Step(int Number, string Label, string Path, string[]? Also = null)
@@ -22,12 +23,12 @@ public static class UniteStepper
 
     public static readonly Step[] Steps =
     [
-        new(1, "Pick model", ModelPath),
+        new(1, "Pick model", ModelPath, ["/global"]),
         new(2, "Pick behaviour", BehaviourPath),
         new(3, "Start training", StartPath),
         new(4, "Training status", StatusPath),
         new(5, "View finished behaviour", ViewPath, [LegacyViewPath]),
-        new(6, "Export to repos", ExportPath),
+        new(6, "Brains & export", ExportPath),
     ];
 
     /// <summary>

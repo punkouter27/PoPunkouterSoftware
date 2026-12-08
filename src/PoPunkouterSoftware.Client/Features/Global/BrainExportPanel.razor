@@ -1,26 +1,12 @@
-@page "/global/export"
-@attribute [Authorize]
-@rendermode WasmRenderModes.Interactive
+@namespace PoPunkouterSoftware.Client
 @using PoPunkouterSoftware.Shared
 @inject PortfolioApiClient Api
 
-@* Step 6 · Export to repos (owner, 2026-12-01): the Complete brains (versions marked Complete on Step 5), narrowed to the
-   picked model / behaviour (?model=, ?behaviour=) when given, each with Export to repo: POST
-   /api/global/brains/{name}/export-to-repo, UNITE's brains.py fetch into a consumer repo beside this one (BrainRepoExporter),
-   PC only, only for a brain in the shared brain store. The repo is a name from the server's list, never a path. *@
-<GlobalPageShell Title="Export to repos">
-    <Header>
-        <div>
-            <h1>Step 6 · Export to repos</h1>
-            <p class="app-note">Complete brains, newest first: copy one into a UNITE consumer repo.</p>
-        </div>
-        @if (_data is { } d)
-        {
-            <span class="global-stamp">Updated @GlobalFormat.Stamp(d.Generated)</span>
-        }
-    </Header>
-    <ChildContent>
-
+@* Brains · Complete & export (Step 6; was its own page /global/export, which now redirects here): the Complete brains
+   (versions marked Complete on Step 5), narrowed to the picked model / behaviour when given, each with Export to repo:
+   POST /api/global/brains/{name}/export-to-repo, UNITE's brains.py fetch into a consumer repo beside this one
+   (BrainRepoExporter), PC only, only for a brain in the shared brain store. The repo is a name from the server's list,
+   never a path. *@
     @if (_loading && _data is null)
     {
         <LoadingSkeleton Variant="summary" TileCount="2" AriaLabel="Loading the Complete brains" />
@@ -45,6 +31,7 @@
 
         <div class="global-toolbar">
             <span class="global-count">@Visible.Count @(Visible.Count == 1 ? "complete brain" : "complete brains")</span>
+            <span class="global-stamp">Updated @GlobalFormat.Stamp(data.Generated)</span>
             <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="LoadAsync" Disabled="@(_loading || _busy)" />
         </div>
 
@@ -184,12 +171,12 @@
             </p>
         </details>
     }
-    </ChildContent>
-</GlobalPageShell>
+    
 
 @code {
-    [SupplyParameterFromQuery(Name = "model")] public string? ModelQuery { get; set; }
-    [SupplyParameterFromQuery(Name = "behaviour")] public string? BehaviourQuery { get; set; }
+    /// <summary>The picked model and behaviour (the page's ?model= and ?behaviour=): only their Complete brains show.</summary>
+    [Parameter] public string? ModelQuery { get; set; }
+    [Parameter] public string? BehaviourQuery { get; set; }
 
     private BehaviourResultsDto? _data;
     private bool _loading = true;

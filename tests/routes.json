@@ -11,18 +11,15 @@
     { "path": "/global", "group": "global", "ready": "main h1" },
     { "path": "/global/behaviours", "group": "global", "ready": "main h1" },
     { "path": "/global/behaviours?model=unitree_r1_a5", "group": "global", "ready": ".behaviours-pick" },
-    { "path": "/global/benchmarks", "group": "global", "ready": "main h1" },
     { "path": "/global/contract", "group": "global", "ready": "main h1" },
     { "path": "/global/brains", "group": "global", "ready": "main h1" },
+    { "path": "/global/brains?view=repos", "group": "global", "ready": "main h1" },
     { "path": "/global/discover", "group": "global", "ready": "main h1" },
-    { "path": "/global/export", "group": "global", "ready": "main h1" },
     { "path": "/global/fleet", "group": "global", "ready": "main h1" },
     { "path": "/global/readiness", "group": "global", "ready": "main h1" },
     { "path": "/global/results", "group": "global", "ready": "main h1" },
-    { "path": "/global/rl", "group": "global", "ready": "main h1" },
     { "path": "/global/showroom", "group": "global", "ready": "main h1" },
     { "path": "/global/start", "group": "global", "ready": "main h1" },
-    { "path": "/global/training", "group": "global", "ready": "main h1" },
-    { "path": "/global/unite", "group": "global", "ready": "main h1" }
+    { "path": "/global/training", "group": "global", "ready": "main h1" }
   ]
 }

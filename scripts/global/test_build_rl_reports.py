@@ -31,7 +31,7 @@ class RewriteTests(unittest.TestCase):
 
     def test_links_between_reports_go_to_the_site_in_the_top_window(self):
         page, _ = br.rewrite('<a href="rl_progress_over_time.html">p</a> <a href="../../index.html">hub</a>', GITHUB)
-        self.assertIn('href="/global/rl?view=history" target="_top"', page)
+        self.assertIn('href="/global/brains?view=history" target="_top"', page)
         self.assertIn('href="/global" target="_top"', page)
 
     def test_in_page_anchors_are_untouched(self):

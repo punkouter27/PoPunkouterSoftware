@@ -23,6 +23,10 @@ public sealed class BehaviourSkillGenerator(
 {
     private const int MaxAttempts = 2;
 
+    // Reasoning deployments count hidden reasoning tokens against this cap; 2000 truncated the
+    // plug-in JSON mid-string. Two attempts at the 120 s AI client timeout still fit the 5 min client call.
+    private const int MaxCompletionTokens = 8000;
+
     public bool IsAvailable => ai.IsEnabled;
 
     private string? DeploymentOverride =>
@@ -56,10 +60,13 @@ public sealed class BehaviourSkillGenerator(
         {
             var attemptPrompt = lastError is null
                 ? promptText
-                : $"{promptText}\n\nPREVIOUS ATTEMPT FAILED VALIDATION/SMOKE TEST:\n{lastError}\n\n" +
+                : $"{promptText}\n\nPREVIOUS ATTEMPT FAILED VALIDATION/SMOKE TEST:\n{lastError}\n" +
+                  "Remove that construct everywhere it appears, in BOTH reward(env) and reward_torch(state); " +
+                  "read env attributes directly (env.home_z) and use `key in dict` / dict.get for optional keys.\n\n" +
                   $"Previous output (fix the issue and return the full corrected JSON):\n{TextFormat.Truncate(lastOutput ?? "", 2500)}";
 
-            var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: 2000, DeploymentOverride, validKeyframe, ct);
+            var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: MaxCompletionTokens,
+                DeploymentOverride, validKeyframe, bypassCache: true, ct: ct);
             if (!completion.Available || string.IsNullOrWhiteSpace(completion.Summary))
             {
                 return (null, completion.Reason switch
@@ -237,9 +244,11 @@ public sealed class BehaviourSkillGenerator(
         try
         {
             var pyFile = $"{skill.SkillId}.py";
-            await File.WriteAllTextAsync(Path.Combine(tmpDir, pyFile), skill.Code, Encoding.UTF8, ct);
+            // No BOM: Encoding.UTF8 writes one, and Python's json.load rejects it.
+            var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+            await File.WriteAllTextAsync(Path.Combine(tmpDir, pyFile), skill.Code, utf8, ct);
             var specPath = Path.Combine(tmpDir, $"{skill.SkillId}.json");
-            await File.WriteAllTextAsync(specPath, skill.ToTrainerSpecJson(pyFile), Encoding.UTF8, ct);
+            await File.WriteAllTextAsync(specPath, skill.ToTrainerSpecJson(pyFile), utf8, ct);
 
             args.AddRange(["--smoke", "--creature", creature, "--skill", skill.SkillId, "--spec", specPath, "--json"]);
             var psi = new ProcessStartInfo(exe)
@@ -316,7 +325,8 @@ public sealed class BehaviourSkillGenerator(
 
         Strict rules for `code`:
         1. ONLY import `numpy`, `math`, `mujoco`, or `torch` (and optional `from __future__ import annotations`). NEVER import os, sys, pathlib, subprocess, or anything else.
-        2. NEVER use eval, exec, open, getattr, setattr, globals, locals, or any `.__` dunder attribute. No mutable module-level globals. No top-level function calls.
+        2. NEVER use eval, exec, open, getattr, setattr, hasattr, globals, locals, or any `.__` dunder attribute. No mutable module-level globals. No top-level function calls.
+           Every `env` attribute and `state` key listed below ALWAYS exists: read it directly (`env.home_z`, `state["qpos"]`), never through a getattr/hasattr fallback — the validator rejects any getattr call.
         3. Always define top-level `def reward(env) -> dict[str, float]:` (for CPU/eval) AND also define top-level `def reward_torch(state) -> dict[str, "torch.Tensor"]:` (for MuJoCo Warp GPU training at 40k steps/s, using `state["qpos"]`, `state["qvel"]`, `state["cmd"]`, `state["gait_phase"]`, `state["home_z"]`, `state["jm"]`, `state["torch"]`, returning `(N,)` tensors clamped to `[-2.0, 2.0]`).
         4. `env` attributes available:
            - `env.m`, `env.d`: MuJoCo MjModel and MjData (`qpos`, `qvel`, `xpos`, `xquat`, `sensordata`).

@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     One command for the before/after page a UI change ships with (AGENTS.md, "A UI change ships a before/after page").
 
@@ -120,9 +120,13 @@ try {
             $deadline = (Get-Date).AddSeconds(180)  # a cold trimmed publish has taken over 90 s to answer
             do {
                 Start-Sleep -Seconds 2
+                if ($app.HasExited) { break }
                 try { $ok = (Invoke-WebRequest "http://localhost:$Port/health/live" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { $ok = $false }
             } until ($ok -or (Get-Date) -gt $deadline)
-            if (-not $ok) { throw "[$side] the app did not answer on :$Port (see $work\$side.err.log)" }
+            if (-not $ok) {
+                $errTail = if (Test-Path (Join-Path $work "$side.err.log")) { (Get-Content (Join-Path $work "$side.err.log") -Tail 20) -join "`n" } else { '' }
+                throw "[$side] the app did not answer on :$Port (exited=$($app.HasExited), see $work\$side.err.log)`n$errTail"
+            }
             foreach ($s in $screenList) {
                 foreach ($v in $viewports) {
                     $ctxOptions = [Microsoft.Playwright.BrowserNewContextOptions]@{
@@ -157,7 +161,10 @@ try {
                 }
             }
         }
-        finally { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue }
+        finally {
+            Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+            try { $app.WaitForExit(5000) | Out-Null } catch {}
+        }
         return $shots
     }
 

@@ -341,6 +341,30 @@ try
         Results.Redirect("/global/brains?view=gallery", permanent: false))
         .RequireAuthorization()
         .ExcludeFromDescription();
+    // Pages merged into one workflow (owner, 2026-12-08): Export, the RL dashboard and Benchmarks are views of Step 6 ·
+    // Brains & export; UNITE reference is part of /global/contract. Old bookmarks land on the view that took them over.
+    app.MapGet("/global/export", (HttpContext ctx) =>
+        Results.Redirect($"/global/brains{ctx.Request.QueryString}", permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
+    app.MapGet("/global/rl", (string? view) =>
+        Results.Redirect(view switch
+        {
+            "full" or "overview" => "/global/brains?view=report",
+            "history" or "progress" => "/global/brains?view=history",
+            "runs" => "/global/training",
+            _ => "/global/brains?view=repos",
+        }, permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
+    app.MapGet("/global/benchmarks", () =>
+        Results.Redirect("/global/brains?view=repos", permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
+    app.MapGet("/global/unite", () =>
+        Results.Redirect("/global/contract#adoption", permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
 
     // Unmatched API route. Every /api/* path is a JSON contract — the WASM client reads
     // these bodies and UnknownApiRoute_Returns404_WithJsonStatusAndPath pins the shape — so

@@ -1,5 +1,5 @@
-"""Build the two RL reports the /global/rl page shows: the RL comparison & triage overview and
-RL progress over time.
+"""Build the two RL reports Step 6 (/global/brains, views report and history) shows: the RL
+comparison & triage overview and RL progress over time.
 
 They are GLOBAL's own generators (scripts/global/rl_reports, vendored unchanged apart from
 paths), so the hand-written analysis — what to train next, portability matrix, character
@@ -8,7 +8,7 @@ script runs them and makes the output safe to serve from the site:
 
   * screenshots and GIFs  -> raw.githubusercontent.com (every Po repo is public)
   * links to repo files   -> github.com/<owner>/<repo>/blob/<branch>/<path>, new tab
-  * links between reports -> /global/rl?view=..., and the hub / standards pages, top window
+  * links between reports -> /global/brains?view=..., and the Unite home / standards pages, top window
   * anything else relative (snapshot files, local folders) -> plain text
   * colours -> the site's palette as CSS variables: light by default, dark under
     prefers-color-scheme (the generators were written for a fixed dark slab), and no
@@ -39,8 +39,8 @@ REPORTS = sc.OUT / "reports"
 
 TOP_LINKS = {
     "../../index.html": "/global",
-    "rl_progress_over_time.html": "/global/rl?view=history",
-    "rl_training_overview.html": "/global/rl?view=full",
+    "rl_progress_over_time.html": "/global/brains?view=history",
+    "rl_training_overview.html": "/global/brains?view=report",
     "../standards/README.md": "/global/standards",
 }
 

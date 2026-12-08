@@ -4,7 +4,7 @@ Every run:
 1. Reads App_Data/global/rl_facts.json and scans the real .onnx timestamps of all 10 RL repos.
 2. Saves a full timestamped snapshot under App_Data/global/rl/snapshots/<stamp>.json (git-ignored).
 3. Appends a compact run record to App_Data/global/rl/rl_timeline.jsonl (append-only, committed).
-   The app's /global/rl page renders that history; this script only records it.
+   Step 6 · Brains & export (/global/brains?view=history) renders that history; this script only records it.
 """
 from __future__ import annotations
 

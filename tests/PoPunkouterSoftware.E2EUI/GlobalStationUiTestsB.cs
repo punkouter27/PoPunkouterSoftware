@@ -93,19 +93,19 @@ public class GlobalStationUiTestsB : IAsyncLifetime
                 skills = Array.Empty<object>(),
             }),
         }));
-        await page.GotoAsync($"{BaseUrl}/global/brains", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await page.GotoAsync($"{BaseUrl}/global/brains?view=store", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
         // The R1 skills list moved to Behaviours (UI audit 2026-12-01): the store comes first.
         await Assertions.Expect(page.Locator(".brains-brain").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await Assertions.Expect(page.Locator(".brains-skill")).ToHaveCountAsync(0);
         await Assertions.Expect(RadzenUi.Label(page.Locator(".brains-select"))).ToContainTextAsync("unitree_r1_a5");
 
-        var brain = page.Locator(".brains-brain").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { NameRegex = new("^Export .+ to a repo on Step 6$") }) }).First;
+        var brain = page.Locator(".brains-brain").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { NameRegex = new("^Export .+: the Complete brains of its model$") }) }).First;
         var sha = await brain.Locator(".global-mono[title]").GetAttributeAsync("title");
         sha.Should().MatchRegex("^[0-9a-f]{64}$");
-        // Export to a repo has one home, Step 6; the store only links there.
-        await Assertions.Expect(brain.GetByRole(AriaRole.Link, new() { NameRegex = new("^Export .+ to a repo on Step 6$") }))
-            .ToHaveAttributeAsync("href", "/global/export");
+        // Export to a repo has one home, Step 6's Complete view; the store links there, narrowed to the brain's model.
+        await Assertions.Expect(brain.GetByRole(AriaRole.Link, new() { NameRegex = new("^Export .+: the Complete brains of its model$") }))
+            .ToHaveAttributeAsync("href", new System.Text.RegularExpressions.Regex(@"^/global/brains\?model=[a-z0-9_]+$"));
         (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1, "/global/brains must not scroll sideways on a phone");
         await CaptureAsync(page, "global-brains-mobile.png");
 

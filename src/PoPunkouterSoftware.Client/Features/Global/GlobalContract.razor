@@ -7,18 +7,20 @@
 @inject IJSRuntime JS
 
 
-@* UNITE Contract (owner, 2026-12-01): the contract version (RULES.md R46: MAJOR.MINOR, majors are not compatible)
+@* UNITE reference: the contract and, below it, Adoption by repo and the UNITE documents (UniteAdoptionSection; the
+   separate /global/unite page now redirects to #adoption). UNITE Contract (owner, 2026-12-01): the contract version (RULES.md R46: MAJOR.MINOR, majors are not compatible)
    and every rule a model (creature) and its training must follow to be UNITE compatible, i.e. RULES.md section 4
    split into its subsections by UniteRules.Parse. The data is the crawled unite.json (version from
    CONTRACT_MAJOR / CONTRACT_MINOR in docs/unite/tools/pocontract_lib.py, rules from docs/unite/RULES.md), so the page
    always shows the rules the crawl last saw. Each rule has an anchor (#R46) so other pages can link to it. *@
-<GlobalPageShell Title="UNITE Contract">
+<GlobalPageShell Title="UNITE reference">
     <Header>
         <div>
-            <h1>UNITE Contract</h1>
+            <h1>UNITE reference</h1>
             <p class="app-note">
-                The rules a model and its training must follow so one brain works in every UNITE app and on the real R1.
-                They come from <code>docs/unite/RULES.md</code>.
+                The contract: the rules a model and its training must follow so one brain works in every UNITE app and on the
+                real R1 (<code>docs/unite/RULES.md</code>). Below it, <a href="/global/contract#adoption">how far each repo has adopted it</a>
+                and the UNITE documents.
             </p>
         </div>
         @if (_unite is not null)
@@ -112,6 +114,8 @@
                 </article>
             </details>
         }
+
+        <UniteAdoptionSection Unite="_unite" />
     }
     </ChildContent>
 </GlobalPageShell>

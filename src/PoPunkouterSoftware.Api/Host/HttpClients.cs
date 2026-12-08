@@ -84,11 +84,12 @@ internal static class HttpClients
         // Azure AI Foundry chat completions. AiTriageService builds the absolute URL from
         // StatusNarrator:Endpoint, so no BaseAddress. No resilience: an AI outage degrades to the
         // rule-based narrative rather than retry-storming the deployment. The timeout is generous
-        // because the paragraph is written on the background scan thread.
+        // because the paragraph is written on the background scan thread, and the UNITE skill
+        // generator asks a reasoning model for a full reward plug-in, which routinely takes >45 s.
         services.AddHttpClient(AiTriageService.HttpClientName)
             .ConfigureHttpClient(c =>
             {
-                c.Timeout = TimeSpan.FromSeconds(45);
+                c.Timeout = TimeSpan.FromSeconds(120);
                 c.DefaultRequestHeaders.UserAgent.ParseAdd("PoPunkouterSoftware/1.0");
             });
 

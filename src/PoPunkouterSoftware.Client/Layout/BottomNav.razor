@@ -22,13 +22,17 @@
 @code {
     private sealed record NavItem(string Href, string Icon, string Label, string? Section = null);
 
+    private const string FleetSection = "fleet";
+
     private static readonly NavItem[] Items =
     [
         new("/", "home", "Apps"),
         new("/azure", "monitor_heart", "Azure"),
         // "speed" is in the icon-font subset (scripts/Build-IconFontSubset.py); "dns" was not, so the
         // phone nav printed the ligature text instead of a glyph.
-        new("/global/discover", "speed", "Unite", "/global"),
+        new("/global", "speed", "Unite", "/global"),
+        // The workspace pages (FleetNav, owner 2026-12-08); "timeline" is in the icon-font subset.
+        new(FleetNav.HomePath, "timeline", "Fleet", FleetSection),
         new("/users", "group", "Users"),
         // No Settings slot (Po standard, 2026-11-18): settings is the gear in the header, on
         // every width, so a second settings control here was a duplicate.
@@ -46,6 +50,11 @@
         if (string.IsNullOrEmpty(current))
         {
             current = "/";
+        }
+
+        if (href == FleetSection || FleetNav.IsFleet(current))
+        {
+            return href == FleetSection && FleetNav.IsFleet(current);
         }
 
         // A section stays lit on its sub-pages (/global/fleet lights the hub); "/" matches only itself.

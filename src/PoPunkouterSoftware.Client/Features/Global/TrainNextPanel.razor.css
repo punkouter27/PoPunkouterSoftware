@@ -29,3 +29,8 @@
 .rl-score.is-bad { background: var(--po-danger-soft); box-shadow: inset 0 0 0 1px var(--po-danger); }
 .rl-score.is-warn { background: var(--po-warning-soft); box-shadow: inset 0 0 0 1px var(--po-warning); }
 .rl-score.is-good { background: var(--po-success-soft); box-shadow: inset 0 0 0 1px var(--po-success); }
+
+/* Step 1's collapsed "What to train next" card. */
+.train-next { margin: 0 0 var(--po-space-3); padding: var(--po-space-2) var(--po-space-3); }
+.train-next > summary { cursor: pointer; }
+.train-next .rl-next { padding: var(--po-space-2) 0 0; }

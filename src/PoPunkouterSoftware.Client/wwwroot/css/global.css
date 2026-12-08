@@ -355,10 +355,10 @@
 .global-step.is-active { color: var(--po-text); background: var(--po-surface); font-weight: 600; box-shadow: inset 0 -2px 0 var(--po-accent); }
 .global-step.is-active .global-step__n { background: var(--po-accent); border-color: var(--po-accent); color: var(--po-surface); }
 
-/* UNITE Contract and More: small links beside the steps, outside the numbering. */
+/* The training jobs pill and Reference: beside the steps, outside the numbering. */
 .global-extras { display: flex; gap: var(--po-space-3); margin-left: auto; flex: 0 0 auto; }
 .global-extras { align-items: center; gap: var(--po-space-2); }
-/* UNITE Contract and More look like the buttons they are (they were small grey underlined words that people missed). */
+/* Reference looks like the button it is (they were small grey underlined words that people missed). */
 .global-extra {
     display: inline-flex;
     align-items: center;
@@ -692,3 +692,47 @@ a.global-card h3 { color: var(--po-accent); }
 .global-page .recheck-panel p { margin: 0; }
 .global-page .recheck-changes { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; color: var(--po-text-muted); }
 .global-page .training-rounds { margin: 0.25rem 0; }
+
+/* The training jobs pill beside the stepper (ActiveJobsPill): one line, opening in place to list every run. */
+.global-jobs { position: relative; }
+.global-jobs > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 3px 10px;
+    border: 1px solid var(--po-border);
+    border-radius: 999px;
+    background: var(--po-surface);
+    color: var(--po-text-muted);
+    font-size: var(--po-text-sm);
+    cursor: pointer;
+    list-style: none;
+    white-space: nowrap;
+}
+.global-jobs > summary::-webkit-details-marker { display: none; }
+.global-jobs > summary:focus-visible { outline: 2px solid var(--po-accent); outline-offset: -2px; }
+.global-jobs.is-busy > summary { border-color: var(--po-info); color: var(--po-text); }
+.global-jobs__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--po-text-muted); flex: 0 0 auto; }
+.global-jobs.is-busy .global-jobs__dot { background: var(--po-info); }
+.global-jobs__lead { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; }
+.global-jobs__body {
+    position: absolute;
+    right: 0;
+    z-index: 5;
+    width: min(26rem, 90vw);
+    margin-top: 4px;
+    padding: var(--po-space-2) var(--po-space-3);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-sm);
+    background: var(--po-surface);
+    box-shadow: var(--app-shadow-chrome);
+}
+.global-jobs__list { margin: 0 0 var(--po-space-2); padding: 0; list-style: none; }
+.global-jobs__list li { padding: 4px 0; border-bottom: 1px solid var(--po-border); overflow-wrap: anywhere; }
+.global-jobs__list li:last-child { border-bottom: 0; }
+.global-jobs__list .global-note { display: block; }
+@media (max-width: 480px) {
+    .global-jobs__lead { display: none; }
+    .global-jobs__body { left: 0; right: auto; }
+}

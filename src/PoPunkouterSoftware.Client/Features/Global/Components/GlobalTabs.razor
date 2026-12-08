@@ -5,37 +5,35 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-@* The numbered stepper across the top of every /global page (owner, 2026-12-01): 1 Pick model › 2 Pick behaviour ›
-   3 Start training › 4 Training status › 5 View finished behaviour › 6 Export to repos, one page per step
-   (UniteStepper). The picks ride in the URL (?model=&behaviour=, and ?run= for the finished run picked on Step 4) and
-   every step link keeps them, so any step opens directly. UNITE Contract and More are small links beside the stepper,
-   outside the numbered steps; More keeps its chip row of views (the fleet hub and health, brain store, benchmarks,
-   apps and reference). Old URLs stay intact: /global/unite/gallery is a view of Brain
-   store (Also), /global/unite/live (the old 3D viewer URL, now Step 5 itself) lights View finished behaviour. *@
-@{
-    var anyStepActive = UniteStepper.Steps.Any(s => s.Paths.Any(IsPath));
+@* The bar across the top of every /global page. Unite pages: the numbered stepper (owner, 2026-12-01): 1 Pick model ›
+   2 Pick behaviour › 3 Start training › 4 Training status › 5 View finished behaviour › 6 Brains & export, one page per
+   step (UniteStepper). The picks ride in the URL (?model=&behaviour=, and ?run= for the finished run picked on Step 4)
+   and every step link keeps them, so any step opens directly. Beside it (owner, 2026-12-08): the training jobs pill and
+   Reference (the contract, adoption and documents). Fleet pages (FleetNav: repos & CI, ship board, showroom) show their
+   own tabs instead. /global/unite/live (the old 3D viewer URL, now Step 5 itself) lights View finished behaviour. *@
+@if (_fleet)
+{
+    <nav class="global-views global-fleet-tabs" aria-label="Fleet pages">
+        @foreach (var (path, label) in FleetNav.Pages)
+        {
+            var on = IsPath(path);
+            <a href="@path" class="global-chip @(on ? "is-on" : null)" aria-current="@(on ? "page" : null)">@label</a>
+        }
+    </nav>
 }
+else
+{
 <div class="global-stepbar">
-    <nav class="global-steps @(anyStepActive ? "has-active" : "no-active")" aria-label="Unite steps">
+    <nav class="global-steps @(AnyStepActive ? "has-active" : "no-active")" aria-label="Unite steps">
         <ol>
             @foreach (var step in UniteStepper.Steps)
             {
                 var active = step.Paths.Any(IsPath);
                 var pick = step.Number switch { 1 => _model, 2 => _behaviour, _ => null };
-                var pcOnlyLocked = !active && step.Path == UniteStepper.ExportPath && Host is { CanExportToRepos: false };
                 <li>
-                    @* Step 2 needs a model, Step 3 a model and a behaviour, Step 5 a finished run from Step 4, and Step 6
-                       requires localhost (PC only): locked when prerequisites or host capabilities are missing. *@
-                    @if (pcOnlyLocked)
-                    {
-                        <span class="global-step is-locked is-pc-only" aria-disabled="true"
-                              title="Export to repos runs on localhost only (needs sibling repos on your PC)">
-                            <span class="global-step__n" aria-hidden="true">@step.Number</span>
-                            <span class="global-step__label">@step.Label</span>
-                            <span class="global-step__pc-only">PC only</span>
-                        </span>
-                    }
-                    else if (!active && UniteStepper.LockReason(step, _model, _behaviour, _run) is { } locked)
+                    @* Step 2 needs a model, Step 3 a model and a behaviour, Step 5 a finished run from Step 4: locked
+                       until those are picked. *@
+                    @if (!active && UniteStepper.LockReason(step, _model, _behaviour, _run) is { } locked)
                     {
                         <span class="global-step is-locked" aria-disabled="true" title="@locked">
                             <span class="global-step__n" aria-hidden="true">@step.Number</span>
@@ -59,57 +57,25 @@
         </ol>
     </nav>
     <nav class="global-extras" aria-label="Other Unite pages">
-        @foreach (var group in Groups)
-        {
-            var active = group == Current;
-            <a href="@group.Views[0].Href" class="global-extra @(active ? "is-active" : null)"
-               aria-current="@(active && group.Views.Length == 1 && group.Views[0].Paths.Any(IsPath) ? "page" : null)">@group.Label</a>
-        }
+        <ActiveJobsPill />
+        @{ var onReference = IsPath(ReferencePath); }
+        <a href="@ReferencePath" class="global-extra @(onReference ? "is-active" : null)" aria-current="@(onReference ? "page" : null)"
+           title="The UNITE contract, adoption by repo and the documents">Reference</a>
     </nav>
 </div>
-@if (Current is { Views.Length: > 1 } current)
-{
-    <nav class="global-views" aria-label="@current.Label views">
-        @foreach (var view in current.Views)
-        {
-            var on = view.Paths.Any(IsPath);
-            <a href="@view.Href" class="global-chip @(on ? "is-on" : null)" aria-current="@(on ? "page" : null)">@view.Label</a>
-        }
-    </nav>
 }
 
 @code {
-    private sealed record View(string Href, string Label, string[]? Also = null)
-    {
-        public IEnumerable<string> Paths => Also is null ? [Href] : [Href, .. Also];
-    }
-
-    private sealed record Group(string Label, View[] Views);
-
-    /// <summary>The links beside the stepper: the UNITE contract, and a compact More group.</summary>
-    private static readonly Group[] Groups =
-    [
-        new("UNITE Contract", [new("/global/contract", "UNITE Contract")]),
-        new("More", [
-            new("/global", "Hub"),
-            new("/global/benchmarks", "Speed & benchmarks"),
-            new("/global/fleet", "Fleet health"),
-            new("/global/brains", "Brain store", ["/global/unite/gallery"]),
-            new("/global/rl", "RL dashboard"),
-            new("/global/unite", "UNITE reference"),
-            new("/global/showroom", "Showroom"),
-            new("/global/readiness", "Ship board"),
-        ]),
-    ];
-
-    [CascadingParameter] public GlobalHostCapabilitiesDto? Host { get; set; }
+    private const string ReferencePath = "/global/contract";
 
     private string? _model;
     private string? _behaviour;
     private string? _run;
     private bool _scrollPending = true;
 
-    private Group? Current => Groups.FirstOrDefault(g => g.Views.Any(v => v.Paths.Any(IsPath)));
+    private bool _fleet;
+
+    private bool AnyStepActive => UniteStepper.Steps.Any(s => s.Paths.Any(IsPath));
 
     protected override void OnInitialized()
     {
@@ -147,6 +113,7 @@
         _model = query["model"] is { Length: > 0 } m ? m : null;
         _behaviour = query["behaviour"] is { Length: > 0 } b ? b : null;
         _run = query["run"] is { Length: > 0 } r ? r : null;
+        _fleet = FleetNav.IsFleet(new Uri(Nav.Uri).AbsolutePath);
     }
 
     private bool IsPath(string href) =>

@@ -14,7 +14,7 @@
    endpoint, PC only). The run's candidate and its Complete version (same run) both show. One page (owner, 2026-12-03:
    "there are two step 5 pages. consolidate them into one page"): the old viewer URL /global/unite/live lands here, with
    ?corner= opening the player in that environment; no model or brain picker, only the brain picked on Step 4. Export to
-   repo is Step 6 (/global/export); start, stop, continue and Export now are on Step 3. *@
+   repo is Step 6 (/global/brains); start, stop, continue and Export now are on Step 3. *@
 <GlobalPageShell Title="View finished behaviour">
     <Header>
         <div>
@@ -337,21 +337,27 @@
     private BehaviourResultDto? PlayerRow => Visible.FirstOrDefault(r => !IsLocalOnlyOnAzure(r) && Plays(r));
 
     /// <summary>Other compatible brains of the same robot model for side-by-side comparison.</summary>
+    /// <summary>
+    /// Every other trained brain of the same behaviour (5 trainings → 4 to compare this one against); none hides
+    /// "Compare two brains". Playability gates only the side-by-side 3D, not the scorecard.
+    /// </summary>
     private List<BehaviourResultDto> CompareCandidates(BehaviourResultDto current) =>
         (_data?.Results ?? [])
             .Where(x => x.Result.PolicySha256 != current.Result.PolicySha256)
-            .Where(x => string.Equals(Model(x), Model(current), StringComparison.Ordinal))
-            .Where(Plays)
+            .Where(x => SameBehaviour(x, current))
             .GroupBy(x => x.Result.PolicySha256, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.First())
             .ToList();
 
-    /// <summary>Every other brain of the same robot model, Complete or not, playable or not: the compare panel's grid.</summary>
+    /// <summary>Every other brain of the same behaviour, Complete or not, playable or not: the compare panel's grid.</summary>
     private List<BehaviourResultDto> AllBrains(BehaviourResultDto current) =>
         (_data?.Results ?? [])
             .Where(x => !ReferenceEquals(x, current))
-            .Where(x => string.Equals(Model(x), Model(current), StringComparison.Ordinal))
+            .Where(x => SameBehaviour(x, current))
             .ToList();
+
+    private static bool SameBehaviour(BehaviourResultDto a, BehaviourResultDto b) =>
+        string.Equals(a.BehaviourId, b.BehaviourId, StringComparison.OrdinalIgnoreCase);
 
     private void ToggleWatch()
     {
