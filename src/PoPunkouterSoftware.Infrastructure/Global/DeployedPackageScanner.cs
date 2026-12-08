@@ -156,7 +156,7 @@ public static class DeployedPackageScanner
             var pinPhysics = hashes.ValueKind == JsonValueKind.Object ? Text(hashes, "physics_sha256") : null;
             var current = CurrentContract(uniteDir, id, contracts);
             var state = current is null ? "unknown"
-                : Same(current.Interface, pinInterface) && Same(current.Morphology, pinMorph) && Same(current.Physics, pinPhysics) ? "current"
+                : Same(current.Interface, pinInterface) && Agrees(current.Morphology, pinMorph) && Agrees(current.Physics, pinPhysics) ? "current"
                 : "stale";
             app.Models.Add(new DeployedModelPinDto
             {
@@ -379,6 +379,9 @@ public static class DeployedPackageScanner
 
     private static bool Same(string? a, string? b) =>
         !string.IsNullOrEmpty(a) && !string.IsNullOrEmpty(b) && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>True when the contract has no such hash, or the pin carries the same one.</summary>
+    private static bool Agrees(string? contract, string? pin) => string.IsNullOrEmpty(contract) || Same(contract, pin);
 
     private static JsonDocument? TryParse(string path)
     {

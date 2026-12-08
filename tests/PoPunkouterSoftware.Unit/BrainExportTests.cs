@@ -347,21 +347,6 @@ public sealed class BrainExportTests
         BrainAcceptance.Parse("""{"accepted":false,"refused":"not portable","checks":[]}""", "X", at)!.Refused.Should().Be("not portable");
         BrainAcceptance.Parse("not json", "X", at).Should().BeNull();
         BrainAcceptance.Parse("""{"checks":[]}""", "X", at).Should().BeNull("no verdict");
-
-        // Re-check every brain: recheck_brains.py's status, in the panel's words
-        var recheck = BrainRecheck.Parse("""
-            {"state":"done","started":"2026-12-05T18:00:00+00:00","finished":"2026-12-05T19:00:00+00:00","total":2,"done":2,
-             "counts":{"current":26,"stale":0,"removed":4},
-             "results":[{"run":"worm3_old","creature":"worm3","skill":"crawl","state":"stale",
-                         "before":{"passed":10,"total":10,"portable":true},"after":{"passed":0,"total":10,"portable":false},"changed":true},
-                        {"run":"r1_x","creature":"unitree_r1_a5","skill":"walk","state":"stale","before":{"passed":9,"total":10,"portable":false},
-                         "after":null,"changed":false,"error":"boom"}]}
-            """, canStart: true);
-        (recheck.State, recheck.Done, recheck.UpToDate, recheck.Removed, recheck.CanStart).Should().Be(("done", 2, 26, 4, true));
-        recheck.Results[0].Before.Should().Be("10/10 test conditions, portable");
-        (recheck.Results[0].After, recheck.Results[0].Changed).Should().Be(("0/10 test conditions", true));
-        (recheck.Results[1].After, recheck.Results[1].Error).Should().Be(((string?)null, "boom"));
-        BrainRecheck.Parse(null, canStart: false).State.Should().BeNull("never ran");
     }
 
     [Fact]

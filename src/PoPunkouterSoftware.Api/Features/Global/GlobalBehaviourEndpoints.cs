@@ -276,7 +276,7 @@ internal static partial class GlobalBehaviourEndpoints
     /// behaviour's own creature (<c>creatures/&lt;creature&gt;/contract.json</c>).
     /// A run whose files cannot be read yet (GCP unconfigured here, the laptop seen from Azure) is tried again next read.
     /// </summary>
-    private static async Task<List<BehaviourCandidateDto>> IngestAsync(UniteBehaviourRecord record, List<UniteBehaviourSession> sessions,
+    internal static async Task<List<BehaviourCandidateDto>> IngestAsync(UniteBehaviourRecord record, List<UniteBehaviourSession> sessions,
         List<BehaviourCandidateDto> candidates, UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
         TimeProvider clock, IWebHostEnvironment env, CancellationToken ct)
     {

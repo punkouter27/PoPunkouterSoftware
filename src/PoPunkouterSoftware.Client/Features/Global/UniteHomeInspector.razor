@@ -1,0 +1,735 @@
+@namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+@* #2 4-Tab Workflow Inspector for 0 · UNITE Home:
+   Tabs: Build · Train · 3D & Eval · Ship
+   Includes:
+   - #5 Corner-targeted 3D playback (click any failing corner dot to test it)
+   - #6 Closed-loop "Watch 3D -> Fix what you see -> Re-train"
+   - #7 Multi-app deployment checklist + inline Acceptance Proof GIF
+   - #8 Side-by-side Candidate / Version Compare (BrainComparePanel)
+   - #9 Warm-start / Transfer learning lineage & seed brain picker
+   - #10 One-Click Autopilot Full Pipeline (Contract -> Train -> Eval -> Publish -> Export) *@
+<aside class="unite-wb__inspector" aria-label="UNITE Workflow Inspector">
+    @if (Item is null)
+    {
+        <div class="ui-card ui-empty">
+            <h2>Inspector</h2>
+            <p class="global-note">Select any model, behaviour, training run or published brain on the left to build, train, watch in 3D, compare or ship.</p>
+        </div>
+    }
+    else
+    {
+        <div class="ui-card">
+            <div class="ui-head">
+                <div class="ui-head-text">
+                    <span class="unite-home-cat" data-cat="@Item.Category">@Item.CategoryLabel</span>
+                    <h2>@Item.Name</h2>
+                    <span class="global-note">
+                        @if (!string.IsNullOrWhiteSpace(ModelId))
+                        {
+                            <span>@UniteStepper.ModelName(ModelId)</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Item.Details))
+                        {
+                            <span> · @Item.Details</span>
+                        }
+                    </span>
+                </div>
+                <SeverityBadge Tone="@ParseTone(Item.Tone)" Text="@Item.Status" />
+            </div>
+
+            @* #2 4-Tab Stage Switcher *@
+            <div class="ui-tabs" role="tablist" aria-label="Workflow stages">
+                <FilterChip On="@(ActiveTab == "build")" Click="@(() => SetTab("build"))">1. Build</FilterChip>
+                <FilterChip On="@(ActiveTab == "train")" Click="@(() => SetTab("train"))">2. Train</FilterChip>
+                <FilterChip On="@(ActiveTab == "watch")" Click="@(() => SetTab("watch"))">3. 3D &amp; Eval</FilterChip>
+                <FilterChip On="@(ActiveTab == "ship")" Click="@(() => SetTab("ship"))">4. Ship</FilterChip>
+            </div>
+
+            @* ── TAB 1: BUILD (Model / Behaviour / Lineage & Seed Brain #9) ── *@
+            @if (ActiveTab == "build")
+            {
+                @if (PreviewUrl is { Length: > 0 } preview && !_previewBroken)
+                {
+                    <img class="ui-preview" src="@preview" alt="@($"{Item.Name} preview")" @onerror="@(() => _previewBroken = true)" />
+                }
+
+                @if (Item.DeployedTo.Count > 0)
+                {
+                    <div class="ui-section">
+                        <strong>Deployed in (@Item.DeployedTo.Count):</strong>
+                        <div class="ui-chips">
+                            @foreach (var app in Item.DeployedTo)
+                            {
+                                <SeverityBadge Tone="StatusTone.Good" Text="@app" />
+                            }
+                        </div>
+                    </div>
+                }
+
+                <div class="ui-actions">
+                    @if (!string.IsNullOrWhiteSpace(ModelId))
+                    {
+                        <RadzenButton Text="Add behaviour" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                      Click="@(() => OnAddBehaviour.InvokeAsync(ModelId))" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(BehaviourId))
+                    {
+                        <RadzenButton Text="Edit behaviour" Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                                      Click="@(() => OnEditBehaviour.InvokeAsync(BehaviourId))" />
+                        <RadzenButton Text="Go to Train" Icon="speed" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                                      Click="@(() => SetTab("train"))" />
+                    }
+                    @if (CanDeleteSelectedModel)
+                    {
+                        <RadzenButton Text="Delete model" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.Small"
+                                      Click="@(() => OnRequestDeleteModel.InvokeAsync(ModelId))" />
+                    }
+                </div>
+
+                @* #9 Warm-Start / Transfer Learning Lineage *@
+                <section class="ui-section" aria-label="Warm-start lineage and seed brain">
+                    <h3>Lineage &amp; warm-start seed</h3>
+                    @if (!string.IsNullOrWhiteSpace(Item.ParentSha256))
+                    {
+                        var parent = AllItems.FirstOrDefault(x => string.Equals(x.PolicySha256, Item.ParentSha256, StringComparison.OrdinalIgnoreCase));
+                        <p class="global-note">
+                            Trained from parent: <strong>@(parent?.Name ?? TextFormat.ShortSha(Item.ParentSha256))</strong>
+                            <span class="global-mono">(@TextFormat.ShortSha(Item.ParentSha256))</span>
+                        </p>
+                    }
+                    else
+                    {
+                        <p class="global-note">No parent checkpoint recorded for this item.</p>
+                    }
+
+                    @if (SeedBrain is { } seed)
+                    {
+                        <div class="ui-seed-banner" role="status">
+                            <span><strong>Active seed:</strong> @seed.Name <span class="global-mono">(@TextFormat.ShortSha(seed.PolicySha256))</span></span>
+                            <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                          Click="@(() => OnSelectSeedBrain.InvokeAsync(null))" aria-label="Clear seed brain" />
+                        </div>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(PolicySha256))
+                    {
+                        <RadzenButton Text="Use as warm-start seed" Icon="star" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                                      Click="@(() => OnSelectSeedBrain.InvokeAsync(Item))" />
+                    }
+                </section>
+            }
+
+            @* ── TAB 2: TRAIN (BehaviourTrainingPanel + #9 Seed + #10 Autopilot Full Pipeline) ── *@
+            else if (ActiveTab == "train")
+            {
+                @if (SeedBrain is { } seed)
+                {
+                    <div class="ui-seed-banner" role="status">
+                        <span><strong>Warm-start seed:</strong> @seed.Name — server auto-seeds from the model's best brain unless From scratch is checked.</span>
+                        <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                      Click="@(() => OnSelectSeedBrain.InvokeAsync(null))" aria-label="Clear seed brain" />
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(BehaviourId))
+                {
+                    <BehaviourTrainingPanel @key="BehaviourId" BehaviourId="@BehaviourId" OnChanged="OnChanged" />
+
+                    @* #10 One-Click Autopilot Full Pipeline *@
+                    <section class="ui-section ui-autopilot" aria-label="One-click Autopilot full pipeline">
+                        <div class="ui-autopilot-head">
+                            <h3>Autopilot full pipeline</h3>
+                            <span class="global-note">Contract → Train → 10-Corner Eval → Publish → Export</span>
+                        </div>
+                        <div class="ui-autopilot-row">
+                            <RadzenDropDown TValue="string" Name="ui-auto-target" Data="@TargetOptions" @bind-Value="_autoTarget"
+                                            class="global-select" aria-label="Autopilot training target" />
+                            <RadzenDropDown TValue="string" Name="ui-auto-repo" Data="@ExportRepos" @bind-Value="_autoRepo"
+                                            class="global-select" aria-label="Autopilot export repo" />
+                            <RadzenButton Text="@(_autoRunning ? "Stop autopilot" : "Run Full Pipeline")"
+                                          Icon="@(_autoRunning ? "close" : "auto_awesome")"
+                                          ButtonStyle="@(_autoRunning ? ButtonStyle.Danger : ButtonStyle.Primary)"
+                                          Size="ButtonSize.Small" Click="ToggleAutopilotAsync" />
+                        </div>
+                        @if (_autoSteps.Count > 0)
+                        {
+                            <ol class="ui-auto-steps">
+                                @foreach (var st in _autoSteps)
+                                {
+                                    <li class="ui-auto-step" data-tone="@st.Tone">
+                                        <SeverityBadge Tone="@ParseTone(st.Tone)" Text="@st.State" />
+                                        <span><strong>@st.Label:</strong> @st.Detail</span>
+                                    </li>
+                                }
+                            </ol>
+                        }
+                    </section>
+                }
+                else
+                {
+                    <div class="ui-section">
+                        <p class="global-note">Pick a behaviour under <strong>@UniteStepper.ModelName(ModelId)</strong> to train, or create one right now:</p>
+                        @if (!string.IsNullOrWhiteSpace(ModelId))
+                        {
+                            <RadzenButton Text="Add behaviour to train" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                          Click="@(() => OnAddBehaviour.InvokeAsync(ModelId))" />
+                        }
+                    </div>
+                }
+            }
+
+            @* ── TAB 3: 3D & EVAL (UniteLivePlayer #5 + Tune What You See #6 + Mark Complete + Compare #8) ── *@
+            else if (ActiveTab == "watch")
+            {
+                @if (!string.IsNullOrWhiteSpace(PolicySha256))
+                {
+                    <UniteLivePlayer @key="@($"{BehaviourId}:{PolicySha256}:{SelectedCorner}")"
+                                     BehaviourId="@BehaviourId"
+                                     PolicySha256="@PolicySha256"
+                                     CreatureId="@ModelId"
+                                     Corner="@SelectedCorner"
+                                     Title="@Item.Name"
+                                     AutoPlay="true" />
+
+                    @* #5 Quick Corner Switcher when corners are present *@
+                    @if (Item.Corners.Count > 0)
+                    {
+                        <div class="ui-section">
+                            <span class="global-note"><strong>Test corners (@Item.Corners.Count(kv => kv.Value)/@Item.Corners.Count passed)</strong> — click any corner to test in 3D:</span>
+                            <div class="ui-chips">
+                                @foreach (var kv in Item.Corners.OrderBy(x => x.Value ? 1 : 0).ThenBy(x => x.Key, StringComparer.Ordinal))
+                                {
+                                    var cKey = kv.Key;
+                                    <FilterChip On="@(string.Equals(SelectedCorner, cKey, StringComparison.Ordinal))"
+                                                Click="@(() => OnSelectCorner.InvokeAsync(cKey))">
+                                        @(kv.Value ? "✓" : "✕") @GlobalBrainStore.CornerLabel(cKey)
+                                    </FilterChip>
+                                }
+                            </div>
+                        </div>
+                    }
+
+                    @* #6 Closed-Loop "Watch 3D -> Fix What You See -> Re-Train" *@
+                    @if (!string.IsNullOrWhiteSpace(BehaviourId))
+                    {
+                        <section class="ui-section" aria-label="Fix what you see with AI and re-train">
+                            <h3>Fix what you see → Re-train</h3>
+                            <div class="ui-tune-row">
+                                <RadzenTextBox Name="ui-tune-box" @bind-Value="_tuneFeedback" Immediate="true"
+                                               Placeholder="e.g. leans too far forward on slopes, lift knees higher…"
+                                               class="global-search" aria-label="Describe what to fix in the reward" />
+                                <RadzenButton Text="Tune &amp; Re-train" Icon="auto_awesome" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                                              Click="TuneAndRetrainAsync" Disabled="@(_busy || string.IsNullOrWhiteSpace(_tuneFeedback))"
+                                              IsBusy="@(_busy && _busyKind == "tune")" BusyText="Tuning…" />
+                            </div>
+                        </section>
+                    }
+
+                    @* Mark Complete (for unpublished behaviour candidate) *@
+                    @if (!string.IsNullOrWhiteSpace(BehaviourId) && !Item.InStore)
+                    {
+                        <section class="ui-section" aria-label="Approve and publish">
+                            <h3>Approve &amp; publish</h3>
+                            <p class="global-note">Publishes to <code>stpobrains</code> + <code>docs/unite/brains.json</code> so it can be exported to apps.</p>
+                            <RadzenButton Text="Mark Complete (publish brain)" Icon="check_circle" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small"
+                                          Click="CompleteSelectedAsync" Disabled="@(_busy || !CanPublish)"
+                                          IsBusy="@(_busy && _busyKind == "complete")" BusyText="Publishing…" />
+                        </section>
+                    }
+
+                    @* #8 Side-by-side Candidate / Version Compare *@
+                    @if (CurrentResult is { } curRes && CompareAll.Count > 0)
+                    {
+                        <section class="ui-section" aria-label="Compare candidates and versions">
+                            <div class="ui-compare-head">
+                                <h3>Compare versions (@CompareAll.Count other@(CompareAll.Count == 1 ? "" : "s"))</h3>
+                                <FilterChip On="@_showCompare" Click="@(() => _showCompare = !_showCompare)">
+                                    @(_showCompare ? "Hide compare" : "Compare brains")
+                                </FilterChip>
+                            </div>
+                            @if (_showCompare)
+                            {
+                                <BrainComparePanel Current="curRes" Candidates="CompareCandidates" All="CompareAll" CanWatchCurrent="true" />
+                            }
+                        </section>
+                    }
+                }
+                else
+                {
+                    <div class="ui-section">
+                        <p class="global-note">No trained brain (.onnx) yet for <strong>@Item.Name</strong>. Train it on the <strong>2. Train</strong> tab first.</p>
+                        <RadzenButton Text="Open 2. Train" Icon="speed" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                      Click="@(() => SetTab("train"))" />
+                    </div>
+                }
+            }
+
+            @* ── TAB 4: SHIP (#7 Multi-App Deployment Checklist + Inline Acceptance Proof GIF) ── *@
+            else if (ActiveTab == "ship")
+            {
+                @if (Item.InStore)
+                {
+                    <section class="ui-section" aria-label="Multi-app deployment checklist">
+                        <h3>Export to sibling UNITE apps</h3>
+                        <p class="global-note">Check one or more apps to adopt the model contract, copy <code>@Item.Name</code>, and verify it works in-app.</p>
+
+                        <div class="ui-app-checklist">
+                            @foreach (var repo in ExportRepos)
+                            {
+                                var rName = repo;
+                                var isDeployed = Item.DeployedTo.Contains(rName, StringComparer.OrdinalIgnoreCase);
+                                var isChecked = _selectedExportRepos.Contains(rName);
+                                var safe = $"ship-{rName.ToLowerInvariant()}";
+                                <div class="ui-app-row @(isDeployed ? "is-deployed" : null)">
+                                    <RadzenCheckBox TValue="bool" Name="@safe" Value="@isChecked"
+                                                    Change="@(v => ToggleExportRepo(rName, v))"
+                                                    AriaLabel="@($"Export to {rName}")" Disabled="@(!CanExport || _busy)" />
+                                    <RadzenLabel Component="@safe" Text="@rName" />
+                                    @if (isDeployed)
+                                    {
+                                        <SeverityBadge Tone="StatusTone.Good" Text="Deployed" />
+                                    }
+                                    <RadzenButton Text="Proof" Icon="visibility" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                                  Click="@(() => LoadAcceptanceAsync(rName))" Disabled="@_busy"
+                                                  aria-label="@($"Load acceptance proof for {rName}")" />
+                                </div>
+                            }
+                        </div>
+
+                        <div class="ui-export-opts">
+                            <div class="tp-quick">
+                                <RadzenCheckBox TValue="bool" Name="ui-adopt" @bind-Value="_exportAdopt" AriaLabel="Auto-adopt model contract if missing" Disabled="@(!CanExport || _busy)" />
+                                <RadzenLabel Component="ui-adopt" Text="Auto-adopt model contract" />
+                            </div>
+                            <div class="tp-quick">
+                                <RadzenCheckBox TValue="bool" Name="ui-accept" @bind-Value="_exportAccept" AriaLabel="Run app acceptance check" Disabled="@(!CanExport || _busy)" />
+                                <RadzenLabel Component="ui-accept" Text="Prove it works in app" />
+                            </div>
+                            <div class="tp-quick">
+                                <RadzenCheckBox TValue="bool" Name="ui-ue5" @bind-Value="_exportUe5" AriaLabel="Bundle UE5 presets for Unreal apps" Disabled="@(!CanExport || _busy)" />
+                                <RadzenLabel Component="ui-ue5" Text="Bundle UE5 presets (Unreal)" />
+                            </div>
+                        </div>
+
+                        @if (CanExport)
+                        {
+                            <RadzenButton Text="@($"Adopt, Export & Prove ({_selectedExportRepos.Count})")"
+                                          Icon="download" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                          Click="ExportCheckedAsync" Disabled="@(_busy || _selectedExportRepos.Count == 0)"
+                                          IsBusy="@(_busy && _busyKind == "export")" BusyText="Exporting…" />
+                        }
+                        else
+                        {
+                            <p class="global-note">Export to repos runs on your PC (<code>localhost:8000</code>).</p>
+                        }
+                    </section>
+
+                    @if (_acceptance is { } acc)
+                    {
+                        <section class="ui-section ui-accept-panel" data-tone="@(acc.Accepted ? "good" : "bad")" aria-label="Acceptance check proof">
+                            <div class="ui-head">
+                                <strong>Acceptance proof · @acc.Repo</strong>
+                                <SeverityBadge Tone="@(acc.Accepted ? StatusTone.Good : StatusTone.Bad)" Text="@(acc.Accepted ? $"Works in {acc.Repo}" : "Failed")" />
+                            </div>
+                            @if (acc.Checks.Count > 0)
+                            {
+                                <ul class="ui-accept-checks">
+                                    @foreach (var chk in acc.Checks)
+                                    {
+                                        <li data-ok="@(chk.Ok ? "true" : "false")">
+                                            <SeverityBadge Tone="@(chk.Ok ? StatusTone.Good : StatusTone.Bad)" Text="@(chk.Ok ? "PASS" : "FAIL")" />
+                                            <span>@chk.Name@(string.IsNullOrWhiteSpace(chk.Detail) ? "" : $": {chk.Detail}")</span>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            @if (acc.HasClip)
+                            {
+                                <img class="ui-preview accept-clip" src="@PortfolioApiClient.BrainAcceptanceClipUrl(Item.Name, acc.Repo, acc.CheckedAt)"
+                                     alt="@($"{Item.Name} acceptance proof in {acc.Repo}")" />
+                            }
+                        </section>
+                    }
+                }
+                else
+                {
+                    <div class="ui-section">
+                        <p class="global-note">Only published brains can be exported to apps. Open <strong>3. 3D &amp; Eval</strong> and click <strong>Mark Complete</strong> first.</p>
+                        <RadzenButton Text="Open 3. 3D &amp; Eval" Icon="visibility" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                                      Click="@(() => SetTab("watch"))" />
+                    </div>
+                }
+            }
+
+            @if (_logOutput is { Length: > 0 })
+            {
+                <div class="ui-log @(_logOk ? "is-ok" : "is-bad")" role="status">
+                    <pre class="global-code" tabindex="0"><code>@_logOutput</code></pre>
+                </div>
+            }
+        </div>
+    }
+</aside>
+
+@code {
+    [Parameter] public UniteInventoryItemDto? Item { get; set; }
+    [Parameter] public string ActiveTab { get; set; } = "build";
+    [Parameter] public EventCallback<string> ActiveTabChanged { get; set; }
+    [Parameter] public string? SelectedCorner { get; set; }
+    [Parameter] public EventCallback<string?> OnSelectCorner { get; set; }
+    [Parameter] public string? PreviewUrl { get; set; }
+    [Parameter] public IReadOnlyList<UniteInventoryItemDto> AllItems { get; set; } = [];
+    [Parameter] public UniteInventoryItemDto? SeedBrain { get; set; }
+    [Parameter] public EventCallback<UniteInventoryItemDto?> OnSelectSeedBrain { get; set; }
+    [Parameter] public IReadOnlyList<string> ExportRepos { get; set; } = [];
+    [Parameter] public BehaviourResultsDto? ResultsData { get; set; }
+    [Parameter] public bool CanPublish { get; set; }
+    [Parameter] public bool CanExport { get; set; }
+    [Parameter] public bool CanDeleteSelectedModel { get; set; }
+    [Parameter] public EventCallback<string> OnAddBehaviour { get; set; }
+    [Parameter] public EventCallback<string> OnEditBehaviour { get; set; }
+    [Parameter] public EventCallback<string> OnRequestDeleteModel { get; set; }
+    [Parameter] public EventCallback<string> OnPublished { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private static readonly string[] TargetOptions = [TrainingTargets.Laptop, TrainingTargets.Cloud];
+
+    private sealed record AutoStep(string Label, string State, string Tone, string Detail);
+
+    private string ModelId => Item?.ModelId is { Length: > 0 } m ? m : "";
+    private string BehaviourId => Item?.BehaviourId is { Length: > 0 } b ? b : "";
+    private string PolicySha256 => Item?.PolicySha256 is { Length: > 0 } s ? s : "";
+
+    private string? _lastItemKey;
+    private bool _previewBroken;
+    private string _tuneFeedback = "";
+    private bool _showCompare;
+
+    // Multi-app export (#7)
+    private readonly HashSet<string> _selectedExportRepos = new(StringComparer.OrdinalIgnoreCase);
+    private bool _exportAdopt = true;
+    private bool _exportAccept = true;
+    private bool _exportUe5 = true;
+    private BrainAcceptanceDto? _acceptance;
+
+    // Autopilot (#10)
+    private string _autoTarget = TrainingTargets.Laptop;
+    private string _autoRepo = "PoRobotTrain";
+    private bool _autoRunning;
+    private CancellationTokenSource? _autoCts;
+    private List<AutoStep> _autoSteps = [];
+
+    private bool _busy;
+    private string? _busyKind;
+    private bool _logOk = true;
+    private string? _logOutput;
+
+    private BehaviourResultDto? CurrentResult =>
+        ResultsData?.Results.FirstOrDefault(r => !string.IsNullOrWhiteSpace(PolicySha256)
+            && string.Equals(r.Result.PolicySha256, PolicySha256, StringComparison.OrdinalIgnoreCase));
+
+    private IReadOnlyList<BehaviourResultDto> CompareAll =>
+        CurrentResult is not { } cur || ResultsData is null ? []
+        : ResultsData.Results.Where(r => string.Equals(r.Creature, cur.Creature, StringComparison.Ordinal)
+            && !string.Equals(r.Result.PolicySha256, cur.Result.PolicySha256, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    private IReadOnlyList<BehaviourResultDto> CompareCandidates =>
+        CompareAll.Where(r => r.Result.Corners.Count > 0).ToList() is { Count: > 0 } c ? c : CompareAll;
+
+    protected override void OnParametersSet()
+    {
+        var key = Item is null ? null : $"{Item.Category}:{Item.Id}";
+        if (key != _lastItemKey)
+        {
+            _lastItemKey = key;
+            _previewBroken = false;
+            _logOutput = null;
+            _acceptance = null;
+            _showCompare = false;
+            _selectedExportRepos.Clear();
+            if (ExportRepos.Count > 0)
+            {
+                var defaultRepo = Item?.DeployedTo.FirstOrDefault() ?? ExportRepos[0];
+                _selectedExportRepos.Add(defaultRepo);
+                _autoRepo = defaultRepo;
+            }
+        }
+    }
+
+    private Task SetTab(string tab) => ActiveTabChanged.InvokeAsync(tab);
+
+    private void ToggleExportRepo(string repo, bool on)
+    {
+        if (on) _selectedExportRepos.Add(repo);
+        else _selectedExportRepos.Remove(repo);
+    }
+
+    private async Task CompleteSelectedAsync()
+    {
+        if (string.IsNullOrWhiteSpace(BehaviourId) || string.IsNullOrWhiteSpace(PolicySha256))
+            return;
+        var publishedSha = PolicySha256;
+        _busy = true;
+        _busyKind = "complete";
+        _logOutput = null;
+        try
+        {
+            var resp = await Api.CompleteBehaviourAsync(BehaviourId, publishedSha);
+            _logOk = resp.Ok;
+            _logOutput = resp.Output;
+            if (resp.Ok)
+            {
+                if (OnPublished.HasDelegate)
+                    await OnPublished.InvokeAsync(publishedSha);
+                else
+                    await OnChanged.InvokeAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logOk = false;
+            _logOutput = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _busy = false;
+            _busyKind = null;
+        }
+    }
+
+    private async Task TuneAndRetrainAsync()
+    {
+        if (string.IsNullOrWhiteSpace(BehaviourId) || string.IsNullOrWhiteSpace(_tuneFeedback))
+            return;
+        _busy = true;
+        _busyKind = "tune";
+        _logOutput = null;
+        try
+        {
+            var gen = await Api.GenerateBehaviourSkillAsync(BehaviourId, _tuneFeedback.Trim());
+            if (!gen.Ok)
+            {
+                _logOk = false;
+                _logOutput = gen.Message ?? "Could not regenerate reward.";
+                return;
+            }
+
+            var train = await Api.TrainBehaviourAsync(BehaviourId, new BehaviourTrainRequest
+            {
+                Target = TrainingTargets.Laptop,
+                Pipeline = true,
+            });
+            _logOk = train.Ok;
+            _logOutput = $"[AI Reward Updated] {gen.Message}\n[Re-train] {train.Output}";
+            if (train.Ok)
+            {
+                _tuneFeedback = "";
+                await OnChanged.InvokeAsync();
+                await SetTab("train");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logOk = false;
+            _logOutput = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _busy = false;
+            _busyKind = null;
+        }
+    }
+
+    private async Task ExportCheckedAsync()
+    {
+        if (Item is null || _selectedExportRepos.Count == 0)
+            return;
+        var brainName = Item.Name;
+        var repos = ExportRepos.Where(r => _selectedExportRepos.Contains(r)).ToList();
+        _busy = true;
+        _busyKind = "export";
+        _logOutput = null;
+        var log = new System.Text.StringBuilder();
+        var allOk = true;
+        try
+        {
+            foreach (var repo in repos)
+            {
+                var resp = await Api.ExportBrainToRepoAsync(brainName, repo, _exportAdopt, _exportAccept, _exportUe5 && repo.EndsWith("Unreal", StringComparison.Ordinal));
+                log.AppendLine($"=== {repo}: {(resp.Ok ? "OK" : "FAILED")} ===");
+                log.AppendLine(resp.Output);
+                if (!resp.Ok)
+                    allOk = false;
+                if (_exportAccept)
+                    _acceptance = await Api.GetBrainAcceptanceAsync(brainName, repo);
+            }
+            _logOk = allOk;
+            _logOutput = log.ToString().Trim();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            _logOk = false;
+            _logOutput = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _busy = false;
+            _busyKind = null;
+        }
+    }
+
+    private async Task LoadAcceptanceAsync(string repo)
+    {
+        if (Item is null)
+            return;
+        _busy = true;
+        _busyKind = "proof";
+        try
+        {
+            _acceptance = await Api.GetBrainAcceptanceAsync(Item.Name, repo);
+            if (_acceptance is null)
+            {
+                _logOk = true;
+                _logOutput = $"No acceptance rollout recorded yet for {Item.Name} in {repo}. Export with 'Prove it works in app' checked to generate one.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _logOk = false;
+            _logOutput = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _busy = false;
+            _busyKind = null;
+        }
+    }
+
+    private async Task ToggleAutopilotAsync()
+    {
+        if (_autoRunning)
+        {
+            _autoCts?.Cancel();
+            _autoRunning = false;
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(BehaviourId))
+            return;
+
+        _autoCts?.Dispose();
+        _autoCts = new CancellationTokenSource();
+        var ct = _autoCts.Token;
+        _autoRunning = true;
+        _autoSteps =
+        [
+            new("1. Contract", "Done", "good", $"{UniteStepper.ModelName(ModelId)} ready"),
+            new("2. Train", "Starting", "info", $"Launching on {TrainingTargets.Label(_autoTarget)}…"),
+            new("3. 10-Corner Eval", "Pending", "muted", "Waiting for training to finish"),
+            new("4. Publish", "Pending", "muted", "Pending eval pass"),
+            new("5. Export & Prove", "Pending", "muted", $"Target: {_autoRepo}"),
+        ];
+        StateHasChanged();
+
+        try
+        {
+            var start = await Api.TrainBehaviourAsync(BehaviourId, new BehaviourTrainRequest
+            {
+                Target = _autoTarget,
+                Pipeline = true,
+            }, ct);
+            if (!start.Ok)
+            {
+                _autoSteps[1] = new("2. Train", "Failed", "bad", start.Output);
+                return;
+            }
+            _autoSteps[1] = new("2. Train", "Running", "info", $"Run {start.RunId} active — monitoring until finish…");
+            await OnChanged.InvokeAsync();
+            StateHasChanged();
+
+            // Poll until training session finishes
+            while (!ct.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(10), ct);
+                var detail = await Api.GetBehaviourAsync(BehaviourId, ct);
+                var session = detail?.Sessions.FirstOrDefault(s => s.RunId == start.RunId) ?? detail?.Sessions.FirstOrDefault();
+                if (session is null || session.State == SessionStates.Running)
+                    continue;
+                if (session.State != SessionStates.Finished)
+                {
+                    _autoSteps[1] = new("2. Train", SessionStates.Label(session.State), "warn", session.Note ?? "Stopped before finishing.");
+                    return;
+                }
+                _autoSteps[1] = new("2. Train", "Done", "good", $"Finished {session.RunId}");
+                var cand = detail?.Candidates.FirstOrDefault(c => c.RunId == session.RunId) ?? detail?.Candidates.FirstOrDefault();
+                if (cand is null)
+                {
+                    _autoSteps[2] = new("3. 10-Corner Eval", "Missing", "warn", "No evaluated candidate found.");
+                    return;
+                }
+                var passed = cand.Corners.Count(kv => kv.Value);
+                var total = cand.Corners.Count;
+                if (!cand.MeetsContract || (total > 0 && passed < total))
+                {
+                    var failedCorner = cand.Corners.FirstOrDefault(kv => !kv.Value).Key;
+                    _autoSteps[2] = new("3. 10-Corner Eval", $"{passed}/{total}", "bad", "Paused — inspect failing corner in 3D and tune reward.");
+                    await OnChanged.InvokeAsync();
+                    if (!string.IsNullOrWhiteSpace(failedCorner))
+                        await OnSelectCorner.InvokeAsync(failedCorner);
+                    await SetTab("watch");
+                    return;
+                }
+                _autoSteps[2] = new("3. 10-Corner Eval", $"{passed}/{total}", "good", "Passed contract & eval corners");
+                _autoSteps[3] = new("4. Publish", "Publishing", "info", "Publishing to stpobrains…");
+                StateHasChanged();
+
+                var pub = await Api.CompleteBehaviourAsync(BehaviourId, cand.PolicySha256, ct);
+                if (!pub.Ok)
+                {
+                    _autoSteps[3] = new("4. Publish", "Failed", "bad", pub.Output);
+                    return;
+                }
+                _autoSteps[3] = new("4. Publish", "Done", "good", "Published to brain store");
+                _autoSteps[4] = new("5. Export & Prove", "Exporting", "info", $"Exporting to {_autoRepo}…");
+                StateHasChanged();
+
+                var refreshed = await Api.GetBehaviourAsync(BehaviourId, ct);
+                var brainName = refreshed?.Versions.OrderByDescending(v => v.Version).FirstOrDefault()?.BrainName;
+                if (string.IsNullOrWhiteSpace(brainName))
+                {
+                    _autoSteps[4] = new("5. Export & Prove", "Skipped", "warn", "Could not resolve published brain name.");
+                    return;
+                }
+                var exp = await Api.ExportBrainToRepoAsync(brainName, _autoRepo, adoptCreature: true, runAccept: true, includeUe5Presets: _autoRepo.EndsWith("Unreal", StringComparison.Ordinal), ct);
+                _autoSteps[4] = new("5. Export & Prove", exp.Ok ? "Done" : "Failed", exp.Ok ? "good" : "bad", exp.Ok ? $"Exported & verified in {_autoRepo}" : exp.Output);
+                await OnChanged.InvokeAsync();
+                return;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _autoSteps.Add(new("Autopilot", "Cancelled", "warn", "Monitoring stopped (any active training keeps running)."));
+        }
+        catch (Exception ex)
+        {
+            _logOk = false;
+            _logOutput = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _autoRunning = false;
+            StateHasChanged();
+        }
+    }
+
+    private static StatusTone ParseTone(string tone) => tone switch
+    {
+        "good" => StatusTone.Good,
+        "info" => StatusTone.Info,
+        "warn" => StatusTone.Warn,
+        "bad" => StatusTone.Bad,
+        _ => StatusTone.Muted,
+    };
+}

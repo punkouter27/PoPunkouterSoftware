@@ -17,8 +17,9 @@ Each brain also points at the exact model it was trained on (owner, 2026-12-08):
 
     _models/<creature>/<model_sha256>/model.json | contract.json | creature.xml | scene.xml | meshes/... | ...
 
-`model.json` lists every file with its sha256; model_sha256 is the hash of that list. Apps still read the model by
-path here (R26, R27): the snapshot is how the model travels with its brains, not a copy to commit into an app.
+`model.json` lists every file with its sha256; model_sha256 is the hash of that list. When a model and its brains are
+deployed to an app, the app gets this snapshot as a committed copy in `unite/models/<creature>/` and runs from it, never
+from here (R26, R27, owner 2026-12-08): `deploy-model` writes it.
 
     python tools/brains.py list                                  # the index
     python tools/brains.py publish <policy.onnx> --app PoBoxUnreal [--legacy] [--name N] [--note TEXT]
@@ -27,6 +28,10 @@ path here (R26, R27): the snapshot is how the model travels with its brains, not
                                                                  # (--with-model: its model in <dir>/<name>/model/)
     python tools/brains.py restore-model <name | sha256 prefix>   # put the brain's model back in creatures/<id>/
                                                                  # when that folder is missing (deleted here)
+    python tools/brains.py deploy-model <creature> --repo <app repo>
+                                                                 # copy the model its deployed brains were trained
+                                                                 # on into <repo>/unite/models/<creature>/ (+ the
+                                                                 # UNITE data it runs with into <repo>/unite/data/)
     python tools/brains.py check [--remote]                      # index vs contracts (and vs the blobs)
     python tools/brains.py remove (<name | sha256 prefix> ... | --superseded) [--keep-blobs]
                                                                  # drop index entries and delete their blob folders
@@ -468,6 +473,139 @@ def cmd_restore_model(a) -> int:
     return 0
 
 
+# Files the app's runtime reads besides the model (R26): copied into <repo>/unite/data/ unless unite.app.json lists its own.
+DEFAULT_UNITE_DATA = ("training-envelope.json", "postures.json", "postures.history.json")
+
+
+def _canon16(obj) -> str:
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()[:16]
+
+
+def _git_head(folder: Path) -> tuple[str, bool]:
+    try:
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=folder, capture_output=True, text=True).stdout.strip()
+        dirty = bool(
+            subprocess.run(
+                ["git", "status", "--porcelain", "--", "."], cwd=folder, capture_output=True, text=True
+            ).stdout.strip()
+        )
+        return head, dirty
+    except OSError:
+        return "", False
+
+
+def cmd_deploy_model(a) -> int:
+    """Physically deploy a finished model into an app repo (R26/R27, owner 2026-12-08): the app runs from the copy, so
+    later changes here never reach it until it is deployed again. Refuses unless every brain the repo holds for the
+    creature was trained on exactly this model, envelope and postures."""
+    creature, repo = a.creature, Path(a.repo).resolve()
+    app_json = repo / "unite.app.json"
+    if not app_json.is_file():
+        print(f"REFUSED: {repo} has no unite.app.json: only a UNITE app receives a model (R52)", file=sys.stderr)
+        return 1
+    app = json.loads(app_json.read_text(encoding="utf-8"))
+    src = UNITE / "creatures" / creature
+    if not (src / "contract.json").is_file():
+        print(f"REFUSED: creatures/{creature}/contract.json is missing (restore-model first)", file=sys.stderr)
+        return 2
+    manifest = model_manifest(src, creature)
+    data_names = list(app.get("unite_data") or DEFAULT_UNITE_DATA)
+    envelope16 = _canon16(json.loads((UNITE / "training-envelope.json").read_text(encoding="utf-8")))
+    postures = UNITE / "postures.json"
+    postures_ok = set()
+    if postures.is_file():
+        postures_ok.add(_canon16(json.loads(postures.read_text(encoding="utf-8"))))
+        hist = UNITE / "postures.history.json"
+        if hist.is_file():
+            postures_ok |= {k[:16] for k in json.loads(hist.read_text(encoding="utf-8")).get("files", {})}
+
+    brains_dir = repo / (app.get("brains_dir") or "unite/brains")
+    brains, bad = [], []
+    for sc in sorted(brains_dir.glob("*/policy.json")) if brains_dir.is_dir() else []:
+        side = json.loads(sc.read_text(encoding="utf-8"))
+        if (side.get("creature") or side.get("trained_for")) != creature:
+            continue
+        name = sc.parent.name
+        brains.append(name)
+        if not model_fits(manifest, side):
+            bad.append(f"{name}: trained on another model (interface/morphology/physics hash differs)")
+        if side.get("envelope_sha256_16") and side["envelope_sha256_16"] != envelope16:
+            bad.append(f"{name}: trained under another training-envelope.json")
+        if side.get("posture") and side.get("postures_sha256_16") not in postures_ok:
+            bad.append(f"{name}: its postures.json is neither today's nor in postures.history.json")
+    if not brains:
+        print(f"REFUSED: {brains_dir} holds no brain for {creature}: deploy a finished brain first (Step 6)", file=sys.stderr)
+        return 1
+    if bad:
+        print("REFUSED: this is not the model those brains were trained on:\n  " + "\n  ".join(bad), file=sys.stderr)
+        return 1
+
+    lock = repo / "contracts.lock.json"
+    if lock.is_file():
+        lk = json.loads(lock.read_text(encoding="utf-8"))
+        entries = [lk] if lk.get("creature") else list((lk.get("creatures") or {}).values()) if isinstance(lk.get("creatures"), dict) else list(lk.get("creatures") or [])
+        for e in entries:
+            name = e.get("creature") or e.get("name")
+            h = e.get("hashes") or {}
+            if name == creature and h.get("interface_sha256") and h["interface_sha256"][:16] != manifest["interface_sha256_16"]:
+                print(f"REFUSED: {lock.name} pins another interface for {creature}: re-pin the app first", file=sys.stderr)
+                return 1
+
+    models_root = repo / "unite" / "models"
+    dest = models_root / creature
+    with tempfile.TemporaryDirectory(dir=repo) as tmp:
+        stage = Path(tmp) / creature
+        shutil.copytree(src, stage, ignore=shutil.ignore_patterns("__pycache__"))
+        (stage / "model.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        if bad := check_model_folder(stage, {"sha256": manifest["model_sha256"]}):
+            print("REFUSED: the copy does not match its own manifest: " + "; ".join(bad), file=sys.stderr)
+            return 1
+        if dest.exists():
+            shutil.rmtree(dest)
+        models_root.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(stage), str(dest))
+
+    data_dir = repo / "unite" / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    data = {}
+    for n in data_names:
+        f = UNITE / n
+        if not f.is_file():
+            print(f"REFUSED: UNITE data file {n} is missing", file=sys.stderr)
+            return 2
+        shutil.copy2(f, data_dir / n)
+        data[n] = sha256(data_dir / n)
+
+    head, dirty = _git_head(UNITE)
+    record_path = repo / "unite" / "deployed.json"
+    record = json.loads(record_path.read_text(encoding="utf-8")) if record_path.is_file() else {}
+    record["_comment"] = (
+        "Written by PoPunkouterSoftware docs/unite/tools/brains.py deploy-model (UNITE R26/R27). This repo runs its UNITE "
+        "models and brains from these committed copies only; changes in PoPunkouterSoftware reach it only when deployed "
+        "again. Do not hand-edit."
+    )
+    record.setdefault("models", {})[creature] = {
+        "model_sha256": manifest["model_sha256"],
+        "interface_sha256_16": manifest["interface_sha256_16"],
+        "morphology_sha256_16": manifest["morphology_sha256_16"],
+        "physics_sha256_16": manifest["physics_sha256_16"],
+        "files": len(manifest["files"]),
+        "brains": brains,
+        "deployed_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source_commit": head,
+        "source_dirty": dirty,
+    }
+    record["data"] = data
+    record_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    size = sum(f["bytes"] for f in manifest["files"]) / 1e6
+    print(
+        f"DEPLOYED model {creature} {manifest['model_sha256'][:12]} ({len(manifest['files'])} files, {size:.1f} MB) "
+        f"-> {dest}\n  for {len(brains)} brain(s): {', '.join(brains)}\n  data -> {data_dir}: {', '.join(data)}"
+        + ("\n  note: PoPunkouterSoftware has uncommitted changes in docs/unite" if dirty else "")
+    )
+    return 0
+
+
 def cmd_remove(a) -> int:
     """Drop brains from the index and delete their blob folders (the container keeps deleted blobs for its 30-day
     retention). --superseded selects every brain whose interface no longer matches its creature's contract: after a
@@ -615,6 +753,9 @@ def main() -> int:
     )
     p = sub.add_parser("restore-model")
     p.add_argument("key", help="brain name or policy_sha256 prefix whose model to put back in creatures/")
+    p = sub.add_parser("deploy-model")
+    p.add_argument("creature", help="creature id, e.g. unitree_r1_a5")
+    p.add_argument("--repo", required=True, help="the app repo that holds the brains (Unreal app or PoRobotTrain)")
     p = sub.add_parser("lineage")
     p.add_argument("key", help="brain name or policy_sha256 prefix")
     p = sub.add_parser("remove")
@@ -630,7 +771,7 @@ def main() -> int:
     if a.selftest:
         return cmd_selftest()
     if not a.cmd:
-        ap.error("a subcommand (list, publish, fetch, restore-model, lineage, check, remove) or --selftest is required")
+        ap.error("a subcommand (list, publish, fetch, restore-model, deploy-model, lineage, check, remove) or --selftest is required")
     return {
         "list": cmd_list,
         "publish": cmd_publish,
@@ -639,6 +780,7 @@ def main() -> int:
         "check": cmd_check,
         "remove": cmd_remove,
         "restore-model": cmd_restore_model,
+        "deploy-model": cmd_deploy_model,
     }[a.cmd](a)
 
 

@@ -75,8 +75,8 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         var log = new StringBuilder();
         var inv = CultureInfo.InvariantCulture;
 
-        // 0. The model this brain was trained on: apps read it by path in creatures/<id>/ (R26), so when that folder is gone
-        //    (Delete model on Step 1, a fresh clone) put it back from the snapshot stored with the brain (2026-12-08).
+        // 0. The model this brain was trained on must be in creatures/<id>/ for step 2a to deploy it, so when that folder is
+        //    gone (Delete model on Step 1, a fresh clone) put it back from the snapshot stored with the brain (2026-12-08).
         if (!string.IsNullOrWhiteSpace(brain.Creature)
             && !Directory.Exists(Path.Combine(UnitePaths.UniteDir(root), "creatures", brain.Creature)))
         {
@@ -145,6 +145,22 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
 
         var brainDir = Path.Combine(folder, brain.Name);
         log.AppendLine(inv, $"Copied into {where} (hash and sidecar checked). {ListInIndex(brain, target, workspace, brainDir, targets)}");
+
+        // 2a. Physically deploy the model with it (R26/R27, owner 2026-12-08): the app runs from its own committed copy in
+        //     unite/models/<id>/ (+ unite/data/), so later changes here never reach it until it is exported again.
+        if (!string.IsNullOrWhiteSpace(brain.Creature))
+        {
+            string[] deployArgs = ["brains.py", "deploy-model", brain.Creature, "--repo", repoDir];
+            var (deployOk, deployOut) = await UniteToolRunner.RunAsync(tools, UvPython, deployArgs, logger, ct);
+            log.AppendLine();
+            log.AppendLine(inv, $"[Deploy model {brain.Creature} -> {target.Repo}/unite/models/] {(deployOk ? "OK" : "FAILED")}");
+            log.AppendLine(deployOut.Trim());
+            if (!deployOk)
+            {
+                log.AppendLine("Stopped: the brain is in the repo but its model is not; the app cannot run it from its own copy (R26).");
+                return new TrainActionResponse { Ok = false, Mode = "export-to-repo", Output = log.ToString() };
+            }
+        }
 
         // 2b. Optional UE5 Lumen Lite / MegaLights, MetaSounds Grain Player, and PCG arena presets for Unreal targets.
         if (includeUe5Presets && target.Repo.EndsWith("Unreal", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(brain.Creature))

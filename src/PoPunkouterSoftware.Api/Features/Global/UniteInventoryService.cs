@@ -11,7 +11,7 @@ namespace PoPunkouterSoftware.Api;
 /// published brain, and AI-generated skill with its current status and sibling-app deployment state.
 /// </summary>
 public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourStore store, GcpTrainingService cloud,
-    BehaviourLaptopTrainer laptop, LocalTrainingService local, TimeProvider clock, IWebHostEnvironment env,
+    BehaviourLaptopTrainer laptop, LocalTrainingService local, TrainingWiper wiper, TimeProvider clock, IWebHostEnvironment env,
     ILogger<UniteInventoryService> logger)
 {
     private string? WorkspaceRoot => local.RepoRoot is { } root ? Directory.GetParent(root)?.FullName : null;
@@ -26,6 +26,20 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
 
         var unite = data.LoadUnite();
         var crawlBrains = data.LoadBrains();
+        var gallery = data.LoadUniteGallery();
+        var galleryCornersBySha = gallery.Creatures
+            .SelectMany(cr => cr.Brains)
+            .Where(b => !string.IsNullOrWhiteSpace(b.PolicySha256) && b.Corners is { Count: > 0 })
+            .GroupBy(b => b.PolicySha256, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Corners!.ToDictionary(kv => kv.Key, kv => kv.Value.Pass, StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+
+        // Automatically clean up orphan behaviours whose model folder was removed (owner, 2026-12-08).
+        if (isLocal)
+        {
+            var pruned = await wiper.PruneOrphanBehavioursAsync(ct);
+            if (pruned > 0)
+                notes.Add($"Auto-removed {pruned} orphan behaviour{(pruned == 1 ? "" : "s")} whose model no longer exists.");
+        }
 
         // ── 1. Models & Generated Objects ───────────────────────────────────────────────
         var behaviours = await store.ListAsync(ct);
@@ -111,7 +125,8 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             var creature = UniteCreatures.OrDefault(b.Creature);
             var stored = await store.ListSessionsAsync(b.Id, ct) ?? [];
             var sessions = await GlobalBehaviourEndpoints.RefreshAsync(stored, store, cloud, laptop, clock, ct);
-            var candidates = await store.ListCandidatesAsync(b.Id, ct) ?? [];
+            var storedCandidates = await store.ListCandidatesAsync(b.Id, ct) ?? [];
+            var candidates = await GlobalBehaviourEndpoints.IngestAsync(b, sessions, storedCandidates, store, cloud, laptop, clock, env, ct);
             var candidateByRun = candidates
                 .Where(c => !string.IsNullOrWhiteSpace(c.RunId))
                 .GroupBy(c => c.RunId, StringComparer.Ordinal)
@@ -139,8 +154,10 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 ModelId = creature,
                 BehaviourId = b.Id,
                 PolicySha256 = newestCandidate?.PolicySha256 ?? "",
+                Skill = b.Skill,
                 Status = bStatus,
                 Tone = bTone,
+                Corners = newestCandidate?.Corners is { Count: > 0 } bc ? new Dictionary<string, bool>(bc, StringComparer.Ordinal) : [],
                 Where = "Azure Table",
                 Details = $"{b.Skill} · {versionPart} · {runPart}",
                 UpdatedAt = b.UpdatedAt,
@@ -193,8 +210,16 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                     ModelId = creature,
                     BehaviourId = b.Id,
                     PolicySha256 = runCandidate?.PolicySha256 ?? "",
+                    Skill = b.Skill,
                     Status = runStatus,
                     Tone = runTone,
+                    Corners = runCandidate?.Corners is { Count: > 0 } rc ? new Dictionary<string, bool>(rc, StringComparer.Ordinal) : [],
+                    TrainingTarget = s.Target,
+                    ProgressPercent = progress.Percent,
+                    EnvSteps = progress.EnvSteps,
+                    EpisodeSeconds = progress.EpisodeSeconds,
+                    FallsPerMinute = progress.FallsPerMinute,
+                    EtaMinutes = progress.EtaMinutes,
                     Where = TrainingTargets.Label(s.Target),
                     Details = runDetails,
                     UpdatedAt = s.EndedAt ?? s.StartedAt,
@@ -296,6 +321,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             DateTimeOffset? pubDate = DateTimeOffset.TryParse(brain.Published, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
                 ? parsed : null;
 
+            galleryCornersBySha.TryGetValue(brain.PolicySha256, out var brainCorners);
             items.Add(new UniteInventoryItemDto
             {
                 Category = UniteInventoryCategories.Brain,
@@ -304,9 +330,12 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 Name = brain.Name,
                 ModelId = UniteCreatures.OrDefault(brain.Creature),
                 PolicySha256 = brain.PolicySha256,
+                ParentSha256 = brain.ParentSha256,
+                Skill = brain.Skill,
                 InStore = true,
                 Status = status,
                 Tone = tone,
+                Corners = brainCorners is { Count: > 0 } ? new Dictionary<string, bool>(brainCorners, StringComparer.Ordinal) : [],
                 DeployedTo = [.. apps],
                 Where = apps.Count > 0 ? FormatApps(apps) : "stpobrains (not deployed)",
                 Details = string.Join(" · ", detailParts),
@@ -359,7 +388,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         };
     }
 
-    private sealed record PublishedBrainRow(string Name, string Creature, string Skill, string Status, string PolicySha256, bool Portable, string? Published);
+    private sealed record PublishedBrainRow(string Name, string Creature, string Skill, string Status, string PolicySha256, bool Portable, string? Published, string? ParentSha256);
 
     private List<PublishedBrainRow> ReadPublishedBrains(GlobalBrainsDto fallback)
     {
@@ -388,7 +417,8 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                                 Str(el, "status"),
                                 Str(el, "policy_sha256"),
                                 el.TryGetProperty("portable", out var p) && p.ValueKind == JsonValueKind.True,
-                                Str(el, "published") is { Length: > 0 } pub ? pub : null));
+                                Str(el, "published") is { Length: > 0 } pub ? pub : null,
+                                Str(el, "parent_sha256") is { Length: > 0 } par ? par : null));
                         }
                         return rows;
                     }
@@ -401,7 +431,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         }
 
         return [.. fallback.Brains.Select(b => new PublishedBrainRow(
-            b.Name, b.Creature ?? "", b.Skill ?? "", b.Status ?? "", b.PolicySha256 ?? "", b.Portable, b.Published))];
+            b.Name, b.Creature ?? "", b.Skill ?? "", b.Status ?? "", b.PolicySha256 ?? "", b.Portable, b.Published, null))];
     }
 
     private static bool IsGeneratedObject(string id, GlobalCreatureDto? creature, string? repoRoot)

@@ -76,16 +76,6 @@ public sealed partial class PortfolioApiClient
     public static string BrainAcceptanceClipUrl(string brainName, string repo, DateTimeOffset stamp) =>
         $"/api/global/brains/{Uri.EscapeDataString(brainName)}/acceptance/clip?repo={Uri.EscapeDataString(repo)}&v={stamp.ToUnixTimeSeconds()}";
 
-    public Task<BrainRecheckDto?> GetBrainRecheckAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/recheck", GlobalJsonContext.Default.BrainRecheckDto, ct);
-
-    public async Task<TrainActionResponse> StartBrainRecheckAsync(CancellationToken ct = default)
-    {
-        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
-        using var resp = await _http.PostAsync("/api/global/recheck", content, ct);
-        return await ReadTrainingResponseAsync(resp, "Re-check", ct);
-    }
-
     /// <summary>Export now: the stopped laptop run's checkpoint becomes a brain; refusals come back as Ok = false.</summary>
     public async Task<TrainActionResponse> ExportBehaviourAsync(string id, CancellationToken ct = default)
     {

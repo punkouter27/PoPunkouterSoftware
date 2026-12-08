@@ -20,7 +20,6 @@ internal sealed class ManagementRequestHandler : DelegatingHandler
                 || path.StartsWith("/api/global/behaviours", StringComparison.Ordinal)
                 || path.StartsWith("/api/global/models/", StringComparison.Ordinal)
                 || path.StartsWith("/api/global/brains/", StringComparison.Ordinal)
-                || path == "/api/global/recheck"
                 || path == "/api/global/wipe-all"))
             request.Headers.TryAddWithoutValidation("X-Management-Request", "1");
 

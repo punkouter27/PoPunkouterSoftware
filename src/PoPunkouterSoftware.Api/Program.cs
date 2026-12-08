@@ -124,7 +124,6 @@ try
     builder.Services.AddSingleton<ModelPrimitiveGenerator>();
     builder.Services.AddSingleton<BehaviourPublisher>();
     builder.Services.AddSingleton<BrainRepoExporter>();
-    builder.Services.AddSingleton<BrainRechecker>();
     builder.Services.AddSingleton<TrainingWiper>();
     builder.Services.AddSingleton<UniteInventoryService>();
     builder.Services.AddSingleton<DeployedPackagesService>();

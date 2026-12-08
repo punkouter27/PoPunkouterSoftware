@@ -53,11 +53,24 @@ public sealed class UniteInventoryItemDto
     public string ModelId { get; set; } = "";
     public string BehaviourId { get; set; } = "";
     public string PolicySha256 { get; set; } = "";
+    public string? ParentSha256 { get; set; }
+    public string? Skill { get; set; }
     public bool InStore { get; set; }
     public string Status { get; set; } = "";
 
     /// <summary>Severity badge tone slug: <c>good</c>, <c>info</c>, <c>warn</c>, <c>bad</c> or <c>muted</c>.</summary>
     public string Tone { get; set; } = "muted";
+
+    /// <summary>10-corner eval pass/fail map when available (for inline corner dots and corner-targeted 3D playback).</summary>
+    public Dictionary<string, bool> Corners { get; set; } = [];
+
+    /// <summary>Live training metrics for active/recent runs.</summary>
+    public string TrainingTarget { get; set; } = "";
+    public double? ProgressPercent { get; set; }
+    public long? EnvSteps { get; set; }
+    public double? EpisodeSeconds { get; set; }
+    public double? FallsPerMinute { get; set; }
+    public double? EtaMinutes { get; set; }
 
     public List<string> DeployedTo { get; set; } = [];
     public string Where { get; set; } = "";

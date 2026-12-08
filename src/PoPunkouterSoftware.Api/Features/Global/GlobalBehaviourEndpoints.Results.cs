@@ -310,18 +310,6 @@ internal static partial class GlobalBehaviourEndpoints
             .WithName("GetGlobalBrainAcceptance")
             .RequireAuthorization();
 
-        // Re-check every brain (Step 5): grade the stored brains again when the pass rules changed (recheck_brains.py, PC only).
-        app.MapGet("/api/global/recheck", (BrainRechecker rechecker) => Results.Ok(rechecker.Read()))
-            .WithTags("Global")
-            .WithName("GetGlobalBrainRecheck")
-            .RequireAuthorization();
-
-        app.MapPost("/api/global/recheck", (BrainRechecker rechecker) => Results.Ok(rechecker.Start()))
-            .WithTags("Global")
-            .WithName("StartGlobalBrainRecheck")
-            .RequireAuthorization()
-            .RequireSameOrigin();
-
         app.MapGet("/api/global/brains/{name}/acceptance/clip", (string name, string? repo, BrainRepoExporter exporter) =>
                 exporter.AcceptanceClip(name, repo ?? "") is { } clip ? Results.File(clip, "image/gif") : Results.NotFound())
             .WithTags("Global")

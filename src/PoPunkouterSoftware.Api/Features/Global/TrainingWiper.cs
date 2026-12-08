@@ -63,6 +63,62 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
 
     private static string RemoverScript(string repoRoot) => Path.Combine(repoRoot, "scripts", "global", "remove_model.py");
 
+    /// <summary>
+    /// Automatically deletes any behaviour (plus its runs and non-deployed published brains) whose model directory
+    /// no longer exists in <c>docs/unite/creatures/</c> (owner, 2026-12-08). Runs on the PC only; skips any behaviour
+    /// with an actively running training session.
+    /// </summary>
+    public async Task<int> PruneOrphanBehavioursAsync(CancellationToken ct)
+    {
+        if (ModelDeleteUnavailable is not null || local.RepoRoot is not { } root)
+            return 0;
+
+        var creaturesDir = Path.Combine(UnitePaths.UniteDir(root), "creatures");
+        if (!Directory.Exists(creaturesDir))
+            return 0;
+
+        var existingModels = Directory.GetDirectories(creaturesDir)
+            .Select(Path.GetFileName)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .ToHashSet(StringComparer.Ordinal);
+        if (existingModels.Count == 0)
+            return 0;
+
+        if (await store.ListAsync(ct) is not { Count: > 0 } records)
+            return 0;
+
+        var orphans = records.Where(r => !existingModels.Contains(UniteCreatures.OrDefault(r.Creature))).ToList();
+        if (orphans.Count == 0)
+            return 0;
+
+        var deployed = ScanDeployed();
+        var published = ReadPublishedBrains();
+        var removedIds = new List<string>();
+
+        foreach (var orphan in orphans)
+        {
+            var versions = await store.ListVersionsAsync(orphan.Id, ct) ?? [];
+            var result = new TrainingDeleteResultDto();
+            if (await DeleteBehavioursAsync([orphan], result, deleteRows: true, ct) is not null)
+                continue; // still training or table error: leave it alone
+
+            removedIds.Add(orphan.Id);
+            var shas = versions.Select(v => v.PolicySha256).Where(s => !string.IsNullOrWhiteSpace(s))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (shas.Count > 0)
+            {
+                var matching = published.Where(b => shas.Contains(b.PolicySha256)).ToList();
+                if (matching.Count > 0)
+                    await RemovePublishedBrainsAsync(matching, deployed, result, ct);
+            }
+        }
+
+        if (removedIds.Count > 0)
+            logger.LogWarning("Auto-removed {Count} orphan behaviour(s) whose model was removed: {Ids}", removedIds.Count, string.Join(", ", removedIds));
+
+        return removedIds.Count;
+    }
+
     /// <summary>Delete behaviour: the behaviour, its runs, their files, and any non-deployed published brains it produced.</summary>
     public async Task<Outcome> DeleteBehaviourAsync(string id, CancellationToken ct)
     {

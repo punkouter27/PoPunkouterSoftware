@@ -126,10 +126,17 @@ def _ident(name: str) -> str:
 
 # ---------------------------------------------------------------- lockfile emitter
 
-def build_lock(creatures: list[str], legacy_interfaces: list[dict] | None = None) -> dict:
+def build_lock(
+    creatures: list[str],
+    legacy_interfaces: list[dict] | None = None,
+    preserved_entries: dict[str, dict] | None = None,
+) -> dict:
     env = T.load_envelope()
     entries = []
     for cid in creatures:
+        if not (L.CREATURES / cid / "contract.json").is_file() and preserved_entries and cid in preserved_entries:
+            entries.append(preserved_entries[cid])
+            continue
         c = load_contract(cid)
         entries.append({
             "id": cid,
@@ -169,8 +176,12 @@ def build_lock(creatures: list[str], legacy_interfaces: list[dict] | None = None
     return lock
 
 
-def render_lock(creatures: list[str], legacy_interfaces: list[dict] | None = None) -> str:
-    return json.dumps(build_lock(creatures, legacy_interfaces), indent=2) + "\n"
+def render_lock(
+    creatures: list[str],
+    legacy_interfaces: list[dict] | None = None,
+    preserved_entries: dict[str, dict] | None = None,
+) -> str:
+    return json.dumps(build_lock(creatures, legacy_interfaces, preserved_entries), indent=2) + "\n"
 
 
 # ---------------------------------------------------------------- Python emitter

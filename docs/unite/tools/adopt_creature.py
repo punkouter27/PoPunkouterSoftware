@@ -44,12 +44,13 @@ def _runtime_name(cid: str, lang: str) -> str:
     return f"{cid}.gen.{EXT[lang]}"
 
 
-def _existing_lock(path: Path) -> tuple[list[str], list[dict] | None]:
+def _existing_lock(path: Path) -> tuple[list[str], dict[str, dict], list[dict] | None]:
     if not path.is_file():
-        return [], None
+        return [], {}, None
     lock = json.loads(path.read_text(encoding="utf-8"))
-    ids = [c["id"] for c in lock.get("creatures", []) if "id" in c]
-    return ids, lock.get("legacy_interfaces")
+    entries = {c["id"]: c for c in lock.get("creatures", []) if isinstance(c, dict) and "id" in c}
+    ids = list(entries.keys())
+    return ids, entries, lock.get("legacy_interfaces")
 
 
 def _known(cid: str) -> bool:
@@ -58,27 +59,29 @@ def _known(cid: str) -> bool:
 
 def adopt(repo: Path, creatures: list[str], langs: list[str], out_dir: Path, check: bool) -> int:
     lock_path = repo / LOCK
-    have, legacy = _existing_lock(lock_path)
+    have, existing_entries, legacy = _existing_lock(lock_path)
     for cid in creatures:
         if not _known(cid):
             print(f"adopt_creature: '{cid}' has no contract in {L.CREATURES} (R28): "
                   "stop and report it; do not invent one.")
             return 2
-    missing = [cid for cid in have if not _known(cid)]
-    if missing:
-        print(f"adopt_creature: the lock names creature(s) UNITE no longer has: {', '.join(missing)}")
-        return 2
+    retired = [cid for cid in have if not _known(cid)]
+    preserved = {cid: existing_entries[cid] for cid in retired}
+    if retired:
+        print(f"adopt_creature: preserving already-locked retired creature(s) not in {L.CREATURES}: {', '.join(retired)}")
 
     ids = list(dict.fromkeys([*have, *creatures]))
     if not ids:
         print(f"adopt_creature: nothing to do: no creature given and no {LOCK} in {repo}")
         return 2
 
-    ok = EC.write_or_check(lock_path, EC.render_lock(ids, legacy), check)
+    ok = EC.write_or_check(lock_path, EC.render_lock(ids, legacy, preserved), check)
 
     targets: list[tuple[str, str]] = [(cid, lang) for cid in creatures for lang in langs]
-    if check:  # also every runtime already generated for a locked creature
+    if check:  # also every runtime already generated for a locked creature UNITE still owns
         for cid in ids:
+            if not _known(cid):
+                continue
             for lang in RENDER:
                 if (out_dir / _runtime_name(cid, lang)).is_file():
                     targets.append((cid, lang))

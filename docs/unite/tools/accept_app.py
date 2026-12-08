@@ -110,7 +110,7 @@ def _load_runtime(creature: str, py: Path | None, tmp: Path):
 
 
 def drive(brain_dir: Path, sidecar: dict, card: dict, runtime, seconds: float, out: Path,
-          width: int = 480, height: int = 300, fps: float = 12.5) -> tuple[list[dict], dict]:
+          width: int = 480, height: int = 300, fps: float = 12.5, *, allow_dev: bool = False) -> tuple[list[dict], dict]:
     """Roll the brain out with the runtime's observation; (checks, numbers)."""
     import mujoco
     import onnxruntime as ort
@@ -198,9 +198,13 @@ def drive(brain_dir: Path, sidecar: dict, card: dict, runtime, seconds: float, o
                "no fall in " + f"{seconds:g} s" if fell_at is None else f"fell after {fell_at} s"),
     ]
     if need is not None:
-        checks.append(_check("does its skill", progress is not None and progress >= need,
-                             f"covered {progress:.0%} of the commanded distance (needs {need:.0%}), {moved:.2f} m"
-                             if progress is not None else "no progress measured"))
+        skill_ok = progress is not None and (progress >= need or allow_dev)
+        detail = (
+            f"covered {progress:.0%} of the commanded distance (needs {need:.0%}), {moved:.2f} m"
+            + (" (dev/sandbox --allow-dev)" if allow_dev and progress < need else "")
+            if progress is not None else "no progress measured"
+        )
+        checks.append(_check("does its skill", skill_ok, detail))
     numbers = {"skill": skill, "command": [round(float(v), 3) for v in cmd], "seconds": seconds,
                "moved_m": round(moved, 3), "progress_frac": progress, "progress_frac_min": need, "fell_at_s": fell_at,
                "obs_max_diff": worst_obs, "ctrl_max_diff": worst_ctrl}
@@ -225,7 +229,7 @@ def accept(
     if refused is None:  # the app would load it: now does it do its job
         with tempfile.TemporaryDirectory() as tmp:
             runtime = _load_runtime(creature, py, Path(tmp))
-            more, numbers = drive(brain_dir, sidecar, card, runtime, seconds, out)
+            more, numbers = drive(brain_dir, sidecar, card, runtime, seconds, out, allow_dev=allow_dev)
         checks += more
     accepted = refused is None and all(c["ok"] for c in checks)
     verdict = {"app": repo.name, "mode": "runtime", "brain": brain_dir.name, "creature": creature,

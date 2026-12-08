@@ -326,8 +326,9 @@ URLab or a MuJoCo version today.
 
 **Taking a creature into a repo** ("copying" it) means adopting it: run
 `tools/adopt_creature.py <id> --lang <py|js|cs|cpp>` inside that repo. It adds the creature to the repo's
-`contracts.lock.json` and writes the generated runtime; the MJCF and meshes stay here and are read by path
-(R26, R27). The PoPunkouterSoftware site shows the command per creature on `/global/unite/gallery`.
+`contracts.lock.json` and writes the generated runtime. When a brain for it is Complete and deployed (Step 6), the
+model snapshot it was trained on is copied into the repo's `unite/models/<id>/` beside `unite/brains/<brain>/`, and the
+app runs from those copies only, so later changes here never reach it until it is deployed again (R26, R27). The PoPunkouterSoftware site shows the command per creature on `/global/unite/gallery`.
 
 ---
 

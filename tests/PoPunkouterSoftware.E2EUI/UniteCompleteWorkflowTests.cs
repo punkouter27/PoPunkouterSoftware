@@ -30,19 +30,18 @@ public sealed class UniteWorkflowFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// Complete 6-step UNITE workflow driven purely through Chrome (Playwright) against the local PC dev server,
-/// verifying every step end-to-end and cleaning up all local, consumer-repo, and Azure brain-store artifacts afterward:
-///   1. /global/discover   — Create a non-skinned 3-segment worm from code + verify live 3D preview + build UNITE contract
-///   2. /global/behaviours — Add the Crawl behaviour from Ready to add and pick it
-///   3. /global/start      — Start release-tier GPU training on This laptop (MuJoCo Warp)
-///   4. /global/training   — Monitor until Finished and click View in 3D
-///   5. /global/results    — Verify 10/10 corners + portable contract, Watch live 3D WASM+ONNX player, Mark Complete
-///   6. /global/export     — Adopt &amp; Export to PoBasketballUnreal with UE5 presets + Prove it works in the app
-///   7. Cleanup            — Delete model via Step 1 UI, remove test brain &amp; blobs from stpobrains, revert PoBasketballUnreal
+/// Complete single-page UNITE workflow driven purely through Chrome (Playwright) on <c>/global/home</c> (0 · UNITE Home)
+/// against the local PC dev server, using a programmatically generated 3-segment worm that learns to move forward:
+///   1. Create model  — + Add model drawer -> 3-segment worm preset -> live 3D preview -> build UNITE contract
+///   2. Add behaviour — + Behaviour drawer under the worm model -> "Move forward" (crawl)
+///   3. Train         — 2. Train tab in right Inspector -> launch laptop training + monitor until Finished on /global/home
+///   4. Watch & Pack  — 3. 3D &amp; Eval tab -> verify live 3D WASM+ONNX player -> Mark Complete (publish brain)
+///   5. Deploy        — 4. Ship tab -> check PoBasketballUnreal -> Adopt, Export &amp; Prove + verify acceptance clip &amp; files
+///   6. Cleanup       — Revert PoBasketballUnreal, delete worm model on /global/home UI, purge sandbox/test artifacts
 /// </summary>
 public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyncLifetime
 {
-    private const string ModelId = "e2e_chrome_spider";
+    private const string ModelId = "e2e_chrome_worm";
     private const string TargetRepo = "PoBasketballUnreal";
     private static readonly string BaseUrl = LiveApp.BaseUrl;
     private static readonly JsonSerializerOptions PrettyJson = new() { WriteIndented = true };
@@ -83,9 +82,10 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
         });
         await GlobalPlaywrightHelper.RouteFakeUserAsync(page, BaseUrl);
 
-        string? behaviourId = null;
         string? runId = null;
         string? brainName = null;
+        var hadDeployedJson = File.Exists(Path.Combine(basketballRoot, "unite", "deployed.json"));
+        var hadUniteData = Directory.Exists(Path.Combine(basketballRoot, "unite", "data"));
         Exception? guardException = null;
         // Allow SignalR's initial WebSocket upgrade probe (Playwright HTTP routes cannot attach X-Fake-User to WS frames,
         // so SignalR cleanly falls back to LongPolling where X-Fake-User IS attached and live push works).
@@ -93,14 +93,14 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
 
         try
         {
-            // ── Step 1: /global/discover — Create non-skinned Spider model + 3D preview + UNITE build ──
-            Log("Step 1: Opening /global/discover and creating non-skinned 8-legged spider model...");
-            await page.GotoAsync($"{BaseUrl}/global/discover", new() { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 60_000 });
-            await page.GetByRole(AriaRole.Heading, new() { Name = "Step 1 · Pick model" }).WaitForAsync(new() { Timeout = 30_000 });
+            // ── 1. /global/home — Create non-skinned 3-segment worm from code + live 3D preview + build UNITE contract ──
+            Log("Step 1: Opening /global/home (0 · UNITE Home) and creating 3-segment worm model...");
+            await page.GotoAsync($"{BaseUrl}/global/home", new() { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 60_000 });
+            await page.GetByRole(AriaRole.Heading, new() { Name = "0 · UNITE Home" }).WaitForAsync(new() { Timeout = 30_000 });
 
-            var addBtn = page.Locator("button.discover-add-model");
-            await addBtn.WaitForAsync(new() { Timeout = 15_000 });
-            await addBtn.ClickAsync();
+            var addModelBtn = page.Locator(".unite-home-head-actions").GetByRole(AriaRole.Button, new() { Name = "Add model" });
+            await addModelBtn.WaitForAsync(new() { Timeout = 15_000 });
+            await addModelBtn.ClickAsync();
 
             var panel = page.Locator(".model-import");
             await panel.WaitForAsync(new() { Timeout = 15_000 });
@@ -111,7 +111,11 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
 
             var presetDropdown = panel.Locator(".rz-dropdown[aria-label='Kind of non-skinned preset']");
             await presetDropdown.WaitForAsync(new() { Timeout = 15_000 });
-            await RadzenUi.PickAsync(page, presetDropdown, "Spider (articulated legs)");
+            await RadzenUi.PickAsync(page, presetDropdown, "Worm (capsule segments)");
+
+            var segInput = panel.Locator("input[name='mp-segments']");
+            await segInput.WaitForAsync(new() { Timeout = 15_000 });
+            await segInput.FillAsync("3");
 
             var idInput = panel.Locator("input[name='mp-id']");
             await idInput.WaitForAsync(new() { Timeout = 15_000 });
@@ -122,89 +126,69 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
 
             // Verify live Three.js 3D preview before building.
             await panel.GetByRole(AriaRole.Button, new() { Name = "Preview in 3D" }).ClickAsync();
-            var previewCanvas = panel.Locator("canvas.model-preview__canvas");
-            await previewCanvas.WaitForAsync(new() { Timeout = 60_000 });
+            await panel.Locator("canvas.model-preview__canvas").WaitForAsync(new() { Timeout = 60_000 });
             var previewStats = await panel.Locator(".model-preview__bar").InnerTextAsync();
             Log($"  3D preview rendered: {previewStats.Trim()}");
-            previewStats.Should().Contain("arachnid").And.Contain("24 motors");
+            previewStats.Should().Contain("worm").And.Contain("4 motors");
 
-            // Build the model into UNITE (creature.xml, contract.json, role_map.json, gallery gif).
+            // Build the 3-segment worm into UNITE; OnImported closes the drawer, expands the model and selects it.
             await panel.GetByRole(AriaRole.Button, new() { Name = "Build the model" }).ClickAsync();
-            var doneBox = panel.Locator(".model-import__done");
-            await doneBox.WaitForAsync(new() { Timeout = 180_000 });
-            var doneText = await doneBox.InnerTextAsync();
-            Log($"  Build complete: {doneText.Trim()}");
-            doneText.Should().Contain($"{ModelId} is ready in UNITE.");
+            var modelCard = page.Locator($"article[aria-label='Robot model {ModelId}']");
+            await modelCard.WaitForAsync(new() { Timeout = 180_000 });
+            Log($"  3-segment worm '{ModelId}' created and visible on /global/home.");
+            page.Url.Should().Contain("/global/home", "workflow stays on the single 0 · UNITE Home page");
 
-            // Navigate to Step 2 via the drawer's "Pick this model" link.
-            await doneBox.Locator("a.po-link-btn").ClickAsync();
+            // ── 2. Add "Move forward" (crawl) behaviour under the worm model via the slide-over drawer ──
+            Log("Step 2: Adding 'Move forward' (crawl) behaviour under e2e_chrome_worm...");
+            var addBehBtn = modelCard.Locator("button[aria-label^='Add behaviour for']");
+            await addBehBtn.WaitForAsync(new() { Timeout = 15_000 });
+            await addBehBtn.ClickAsync();
 
-            // ── Step 2: /global/behaviours — Add Stand behaviour (arachnid catalog skill) and pick it ──
-            Log("Step 2: Adding Stand behaviour on /global/behaviours...");
-            await page.GetByRole(AriaRole.Heading, new() { Name = "Step 2 · Pick behaviour" }).WaitForAsync(new() { Timeout = 30_000 });
+            var behForm = page.Locator("form.behaviour-form");
+            await behForm.WaitForAsync(new() { Timeout = 15_000 });
+            await behForm.Locator("input[name='bf-title']").FillAsync("Move forward");
+            await behForm.Locator("textarea[name='bf-requirements']").FillAsync("Crawl forward smoothly in a straight line without tipping over");
+            // Blur so OnDescribed infers the 'crawl' skill for a worm before submit.
+            await behForm.Locator("textarea[name='bf-requirements']").BlurAsync();
+            await behForm.Locator("button[type='submit']").ClickAsync();
 
-            var pickLink = page.Locator("a.behaviours-pick").First;
-            if (await pickLink.CountAsync() == 0)
-            {
-                var addStand = page.Locator("button[aria-label='Add Stand']");
-                await addStand.WaitForAsync(new() { Timeout = 20_000 });
-                await addStand.ClickAsync();
+            // OnBehaviourSaved closes the drawer, adds Move forward indented under the worm, and opens 2. Train.
+            var inspector = page.Locator(".unite-wb__inspector");
+            var startSection = inspector.Locator(".training-start");
+            await startSection.WaitForAsync(new() { Timeout = 30_000 });
+            var childRow = modelCard.Locator(".unite-child-grid tbody tr", new() { HasTextString = "Move forward" }).First;
+            await childRow.WaitForAsync(new() { Timeout = 20_000 });
+            Log($"  Behaviour 'Move forward' added indented under '{ModelId}' and opened in 2. Train.");
 
-                var submitBehaviour = page.Locator("form.behaviour-form button[type='submit']");
-                await submitBehaviour.WaitForAsync(new() { Timeout = 15_000 });
-                await submitBehaviour.ClickAsync();
-            }
-
-            await pickLink.WaitForAsync(new() { Timeout = 30_000 });
-            var pickHref = await pickLink.GetAttributeAsync("href") ?? "";
-            var bMatch = Regex.Match(pickHref, @"[?&]behaviour=([^&]+)");
-            bMatch.Success.Should().BeTrue($"Pick link href '{pickHref}' should carry ?behaviour=");
-            behaviourId = Uri.UnescapeDataString(bMatch.Groups[1].Value);
-            Log($"  Picked behaviour '{behaviourId}' ({pickHref})");
-
-            await pickLink.ClickAsync();
-
-            // ── Step 3: /global/start — Launch release-tier GPU training on This laptop ──
-            Log("Step 3: Starting release-tier GPU training on /global/start...");
-            await page.GetByRole(AriaRole.Heading, new() { Name = "Step 3 · Start training" }).WaitForAsync(new() { Timeout = 30_000 });
-
-            var startSection = page.Locator(".training-start");
-            await startSection.WaitForAsync(new() { Timeout = 20_000 });
-
-            // Choose "This laptop" radio option (MuJoCo Warp GPU).
+            // ── 3. Launch laptop training in 2. Train tab and monitor until Finished on /global/home ──
+            Log($"Step 3: Launching laptop training for '{ModelId}' Move forward (sandbox={isSandbox})...");
             await startSection.GetByText("This laptop", new() { Exact = true }).ClickAsync();
             await startSection.GetByText("NVIDIA GPU", new() { Exact = false }).WaitForAsync(new() { Timeout = 15_000 });
 
-            // Click the primary Start button (Quick test stays unchecked -> release tier -> portable: true).
             var startBtn = startSection.Locator(".behaviour-actions").First.Locator("button").First;
             var startLabel = (await startBtn.InnerTextAsync()).Trim();
             Log($"  Clicking '{startLabel}'...");
             await startBtn.ClickAsync();
 
-            var runningSection = page.Locator(".training-now");
+            var runningSection = inspector.Locator(".training-now");
             await runningSection.WaitForAsync(new() { Timeout = 30_000 });
             runId = (await runningSection.Locator(".global-mono").First.InnerTextAsync()).Trim();
-            runId.Should().NotBeNullOrWhiteSpace("Step 3 must show the newly started laptop run id");
+            runId.Should().NotBeNullOrWhiteSpace("2. Train must show the newly started laptop run id");
             Log($"  Training running: runId={runId}");
 
-            // Navigate to Step 4 via the in-page link.
-            await runningSection.Locator("a", new() { HasTextString = "Step 4" }).ClickAsync();
-
-            // ── Step 4: /global/training — Wait for live SignalR push to Finished and open Step 5 ──
-            Log($"Step 4: Monitoring training on /global/training (SignalR live push, sandbox={isSandbox})...");
-            await page.GetByRole(AriaRole.Heading, new() { Name = "Step 4 · Training status" }).WaitForAsync(new() { Timeout = 30_000 });
-
+            // Poll /global/home until the worm's training run row finishes and exposes Review 3D.
             var deadline = DateTimeOffset.UtcNow.AddMinutes(isSandbox ? 5 : 25);
             var pollInterval = TimeSpan.FromSeconds(isSandbox ? 3 : 15);
             var finished = false;
             while (DateTimeOffset.UtcNow < deadline)
             {
-                var row = page.Locator(".training-progress-grid tbody tr").First;
-                if (await row.CountAsync() > 0)
+                var runRow = modelCard.Locator(".unite-child-grid tbody tr", new() { HasTextString = runId }).First;
+                if (await runRow.CountAsync() > 0)
                 {
-                    var rowText = (await row.InnerTextAsync()).Replace('\n', ' ').Trim();
-                    Log($"  [{DateTimeOffset.UtcNow:HH:mm:ss}] Step 4 row: {rowText}");
-                    if (rowText.Contains("Finished", StringComparison.OrdinalIgnoreCase))
+                    var rowText = (await runRow.InnerTextAsync()).Replace('\n', ' ').Trim();
+                    Log($"  [{DateTimeOffset.UtcNow:HH:mm:ss}] Run row: {rowText}");
+                    if (rowText.Contains("Finished", StringComparison.OrdinalIgnoreCase)
+                        && await runRow.GetByRole(AriaRole.Button, new() { Name = "Review 3D" }).CountAsync() > 0)
                     {
                         finished = true;
                         break;
@@ -213,108 +197,101 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
                     if (rowText.Contains("Failed", StringComparison.OrdinalIgnoreCase)
                         || rowText.Contains("Stopped", StringComparison.OrdinalIgnoreCase))
                     {
-                        var note = await row.Locator("[title]").First.GetAttributeAsync("title") ?? "";
-                        throw new InvalidOperationException($"Training did not finish cleanly: {rowText} (note: {note})");
+                        throw new InvalidOperationException($"Training did not finish cleanly: {rowText}");
                     }
                 }
 
                 await Task.Delay(pollInterval);
-                var refreshBtn = page.Locator(".global-toolbar").GetByRole(AriaRole.Button, new() { Name = "Refresh" });
+                var refreshBtn = page.Locator(".unite-home-head-actions").GetByRole(AriaRole.Button, new() { Name = "Refresh" });
                 if (await refreshBtn.IsEnabledAsync())
                     await refreshBtn.ClickAsync();
             }
 
-            finished.Should().BeTrue($"Run '{runId}' must finish before deadline");
+            finished.Should().BeTrue($"Run '{runId}' must finish and expose Review 3D before deadline");
 
-            var view3dLink = page.Locator(".training-progress-grid a", new() { HasTextString = "View in 3D" }).First;
-            await view3dLink.WaitForAsync(new() { Timeout = 15_000 });
-            await view3dLink.ClickAsync();
+            // ── 4. Open 3. 3D & Eval tab, watch live 3D WASM+ONNX player, and Mark Complete (publish brain) ──
+            Log("Step 4: Opening 3. 3D & Eval, verifying live 3D simulation, and Marking Complete...");
+            var finishedRunRow = modelCard.Locator(".unite-child-grid tbody tr", new() { HasTextString = runId }).First;
+            await finishedRunRow.GetByRole(AriaRole.Button, new() { Name = "Review 3D" }).ClickAsync();
 
-            // ── Step 5: /global/results — Verify contract, Watch in 3D, Mark Complete ──
-            Log("Step 5: Verifying trained brain, watching 3D player, and Marking Complete...");
-            await page.GetByRole(AriaRole.Heading, new() { Name = "Step 5 · View finished behaviour" }).WaitForAsync(new() { Timeout = 30_000 });
-
-            var resultItem = page.Locator(".results-item").First;
-            await resultItem.WaitForAsync(new() { Timeout = 20_000 });
-            var resultText = await resultItem.InnerTextAsync();
-            Log($"  Step 5 summary: {resultText.Replace('\n', ' ').Trim()}");
-            resultText.Should().Contain("meets the contract");
-            if (!isSandbox)
-            {
-                resultText.Should().Contain("portable");
-                var cornerLabel = await resultItem.Locator(".corner-grid").GetAttributeAsync("aria-label") ?? "";
-                Log($"  10-environment grid: {cornerLabel}");
-                cornerLabel.Should().Contain("10 of 10 held up");
-            }
-
-            // Step 5 auto-opens the live browser 3D player for the selected run (or click "Watch in 3D" if collapsed).
-            var watchBtn = resultItem.GetByRole(AriaRole.Button, new() { Name = "Watch in 3D" });
-            if (await watchBtn.CountAsync() > 0)
-                await watchBtn.ClickAsync();
-            await page.Locator("canvas.ul-canvas").WaitForAsync(new() { Timeout = 45_000 });
-            var clockEl = page.Locator(".ul-hud-clock");
+            await inspector.Locator("canvas.ul-canvas").WaitForAsync(new() { Timeout = 45_000 });
+            var clockEl = inspector.Locator(".ul-hud-clock");
             await clockEl.WaitForAsync(new() { Timeout = 45_000 });
             var simTime = await WaitForSimTimeAsync(clockEl, minSeconds: 0.25, timeoutSeconds: 30);
-            Log($"  Live 3D WASM+ONNX player running: t = {simTime.ToString("0.00", CultureInfo.InvariantCulture)} s");
+            Log($"  Live 3D WASM+ONNX player running in Inspector: t = {simTime.ToString("0.00", CultureInfo.InvariantCulture)} s");
             simTime.Should().BeGreaterThanOrEqualTo(0.25);
 
-            // Mark Complete (publishes to local cache / stpobrains + generates run report + updates brains index).
-            await resultItem.Locator("button", new() { HasTextString = "Mark Complete" }).ClickAsync();
-            await resultItem.Locator("button", new() { HasTextString = "Yes, mark Complete" }).ClickAsync();
+            var markCompleteBtn = inspector.GetByRole(AriaRole.Button, new() { Name = "Mark Complete (publish brain)" });
+            await markCompleteBtn.WaitForAsync(new() { Timeout = 15_000 });
+            await markCompleteBtn.ClickAsync();
 
-            var exportLink = resultItem.Locator("a", new() { HasTextString = "Export to repos" }).First;
-            await exportLink.WaitForAsync(new() { Timeout = 180_000 });
-            brainName = $"{behaviourId}_v1";
-            Log($"  Marked Complete as '{brainName}'; opening Step 6...");
-            await exportLink.ClickAsync();
+            // OnBrainPublishedAsync refreshes the grid, selects the new published Brain row, and switches to 4. Ship!
+            await inspector.GetByRole(AriaRole.Heading, new() { Name = "Export to sibling UNITE apps" })
+                .WaitForAsync(new() { Timeout = 180_000 });
+            brainName = (await inspector.Locator(".ui-head-text h2").InnerTextAsync()).Trim();
+            brainName.Should().NotBeNullOrWhiteSpace("4. Ship header must show the newly published brain name");
+            Log($"  Published brain '{brainName}' and auto-switched to 4. Ship on /global/home.");
 
-            // ── Step 6: /global/export — Adopt & Export to PoBasketballUnreal + Prove it works ──
-            Log($"Step 6: Adopting & exporting '{brainName}' to {TargetRepo} on /global/export...");
-            await page.GetByRole(AriaRole.Heading, new() { Name = "Step 6 · Export to repos" }).WaitForAsync(new() { Timeout = 30_000 });
+            // ── 5. 4. Ship tab — Check PoBasketballUnreal -> Adopt, Export & Prove ──
+            Log($"Step 5: Exporting '{brainName}' to {TargetRepo} from 4. Ship tab...");
+            // Uncheck any other pre-checked repo so we only export to TargetRepo.
+            foreach (var row in await inspector.Locator(".ui-app-row").AllAsync())
+            {
+                var labelText = (await row.InnerTextAsync()).Trim();
+                var cb = row.Locator(".rz-chkbox-box");
+                var isChecked = await row.EvaluateAsync<bool>(
+                    "el => el.querySelector('.rz-chkbox-box')?.classList.contains('rz-state-active') === true " +
+                    "|| el.querySelector('.rz-chkbox-box')?.getAttribute('aria-checked') === 'true' " +
+                    "|| el.querySelector('input[type=\"checkbox\"]')?.checked === true");
+                var shouldCheck = labelText.Contains(TargetRepo, StringComparison.OrdinalIgnoreCase);
+                if (isChecked != shouldCheck)
+                    await cb.ClickAsync();
+            }
 
-            var exportRow = page.Locator(".results-item").Filter(new() { HasTextString = brainName }).First;
-            await exportRow.WaitForAsync(new() { Timeout = 20_000 });
+            var exportBtn = inspector.Locator("button", new() { HasTextString = "Adopt, Export & Prove (1)" });
+            await exportBtn.WaitForAsync(new() { Timeout = 15_000 });
+            await exportBtn.ClickAsync();
 
-            var repoDropdown = exportRow.Locator(".rz-dropdown.results-target");
-            await RadzenUi.PickAsync(page, repoDropdown, TargetRepo);
-
-            // Click Adopt & Export (Auto-adopt, Prove it works in the app, and UE5 presets all default to checked).
-            var adoptExportBtn = exportRow.Locator("button", new() { HasTextString = "Adopt & Export" });
-            await adoptExportBtn.WaitForAsync(new() { Timeout = 15_000 });
-            await adoptExportBtn.ClickAsync();
-
-            var acceptPanel = exportRow.Locator(".accept-panel");
-            await acceptPanel.WaitForAsync(new() { Timeout = 240_000 });
+            var acceptPanel = inspector.Locator(".ui-accept-panel");
+            var failLog = inspector.Locator(".ui-log.is-bad");
+            await inspector.Locator(".ui-accept-panel, .ui-log.is-bad").First.WaitForAsync(new() { Timeout = 240_000 });
+            if (await acceptPanel.CountAsync() == 0)
+            {
+                var errText = await failLog.CountAsync() > 0 ? (await failLog.First.InnerTextAsync()).Trim() : "(no log)";
+                throw new InvalidOperationException($"Export to {TargetRepo} failed before acceptance panel appeared:\n{errText}");
+            }
 
             var tone = await acceptPanel.GetAttributeAsync("data-tone");
             var acceptText = (await acceptPanel.InnerTextAsync()).Replace('\n', ' ').Trim();
-            Log($"  Step 6 acceptance panel (tone={tone}): {acceptText}");
-            tone.Should().Be("good", $"Step 6 acceptance in {TargetRepo} failed: {acceptText}");
+            Log($"  4. Ship acceptance panel (tone={tone}): {acceptText}");
+            tone.Should().Be("good", $"Acceptance in {TargetRepo} failed: {acceptText}");
             acceptText.Should().Contain($"Works in {TargetRepo}");
 
-            var failedChecks = await acceptPanel.Locator(".accept-checks li[data-ok='false']").CountAsync();
-            failedChecks.Should().Be(0, "every Step 6 acceptance check must pass");
+            var failedChecks = await acceptPanel.Locator(".ui-accept-checks li[data-ok='false']").CountAsync();
+            failedChecks.Should().Be(0, "every acceptance check must pass");
 
             var clipImg = acceptPanel.Locator("img.accept-clip");
             await clipImg.WaitForAsync(new() { Timeout = 30_000 });
             var clipWidth = await clipImg.EvaluateAsync<int>("img => img.complete ? img.naturalWidth : 0");
             clipWidth.Should().BeGreaterThan(0, "acceptance proof GIF must render in Chrome");
 
-            // Verify exported files landed cleanly in PoBasketballUnreal.
+            // Verify exported brain, physically deployed model, and adopted contract landed cleanly in PoBasketballUnreal.
             var exportedBrainDir = Path.Combine(basketballRoot, "unite", "brains", brainName);
             File.Exists(Path.Combine(exportedBrainDir, "policy.onnx")).Should().BeTrue();
             File.Exists(Path.Combine(exportedBrainDir, "policy.json")).Should().BeTrue();
             File.Exists(Path.Combine(exportedBrainDir, "policy.training.json")).Should().BeTrue();
             File.Exists(Path.Combine(exportedBrainDir, "train_log.csv")).Should().BeTrue();
+            File.Exists(Path.Combine(basketballRoot, "unite", "models", ModelId, "contract.json")).Should().BeTrue();
             File.Exists(Path.Combine(basketballRoot, "sim", "unite", $"{ModelId}.gen.py")).Should().BeTrue();
             File.ReadAllText(Path.Combine(basketballRoot, "contracts.lock.json")).Should().Contain($"\"{ModelId}\"");
-            Log($"  Verified exported brain + adopted contract in {TargetRepo}.");
+            Log($"  Verified exported brain + deployed model + adopted contract in {TargetRepo}.");
+            page.Url.Should().Contain("/global/home", "entire start-to-finish workflow stayed on /global/home");
 
-            // ── Step 7a: Undeploy from PoBasketballUnreal, then delete model via Step 1 UI (verifies Delete model button too) ──
+            // ── 6. Cleanup via /global/home UI: undeploy from PoBasketballUnreal, then delete model ──
             if (!keepArtifacts)
             {
-                Log($"Step 7a: Reverting {TargetRepo} export, then deleting test model via Step 1 UI...");
-                RevertTargetRepo(basketballRoot, brainName);
+                Log($"Step 6: Reverting {TargetRepo} export, then deleting test model on /global/home...");
+                RevertTargetRepo(basketballRoot, brainName, hadDeployedJson, hadUniteData);
                 await DeleteModelViaUiAsync(page);
             }
         }
@@ -334,7 +311,7 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
                 await page.CloseAsync();
                 if (!keepArtifacts)
                 {
-                    CleanupEverything(repoRoot, basketballRoot, runId, brainName, isSandbox);
+                    CleanupEverything(repoRoot, basketballRoot, runId, brainName, isSandbox, hadDeployedJson, hadUniteData);
                 }
             }
         }
@@ -345,12 +322,12 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
 
     private async Task DeleteModelViaUiAsync(IPage page)
     {
-        await page.GotoAsync($"{BaseUrl}/global/discover", new() { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 60_000 });
+        await page.GotoAsync($"{BaseUrl}/global/home", new() { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 60_000 });
         var card = page.Locator($"article[aria-label='Robot model {ModelId}']");
         if (await card.CountAsync() == 0)
             return;
 
-        await card.Locator("button", new() { HasTextString = "Delete model" }).ClickAsync();
+        await card.Locator("button[aria-label^='Delete model']").ClickAsync();
         await card.Locator("button", new() { HasTextString = "Yes, delete model" }).ClickAsync();
         await card.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 60_000 });
         var status = await page.Locator(".discover-delete-done").InnerTextAsync();
@@ -378,7 +355,8 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
         return last;
     }
 
-    private void CleanupEverything(string repoRoot, string basketballRoot, string? runId, string? brainName, bool isSandbox)
+    private void CleanupEverything(string repoRoot, string basketballRoot, string? runId, string? brainName,
+        bool isSandbox, bool hadDeployedJson, bool hadUniteData)
     {
         Log($"Step 7b: Running full cleanup (sandbox={isSandbox})...");
         var py = ResolvePython(repoRoot);
@@ -448,8 +426,8 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
                 Try(() => File.Delete(f));
         }
 
-        // 5. Revert PoBasketballUnreal artifacts (contracts.lock.json, gen.py, pycache, brain dir, registry).
-        RevertTargetRepo(basketballRoot, brainName);
+        // 5. Revert PoBasketballUnreal artifacts (contracts.lock.json, gen.py, pycache, brain dir, deployed model, registry).
+        RevertTargetRepo(basketballRoot, brainName, hadDeployedJson, hadUniteData);
 
         // 6. Refresh local snapshots (App_Data/global/unite.json and brains.json) so git/dev state matches.
         var buildScript = Path.Combine(repoRoot, "scripts", "global", "build_global_data.py");
@@ -459,10 +437,37 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
         Log("Cleanup complete.");
     }
 
-    private static void RevertTargetRepo(string basketballRoot, string? brainName)
+    private static void RevertTargetRepo(string basketballRoot, string? brainName,
+        bool hadDeployedJson = true, bool hadUniteData = true)
     {
         if (!string.IsNullOrWhiteSpace(brainName))
             TryDeleteDir(Path.Combine(basketballRoot, "unite", "brains", brainName));
+
+        TryDeleteDir(Path.Combine(basketballRoot, "unite", "models", ModelId));
+        Try(() =>
+        {
+            var modelsDir = Path.Combine(basketballRoot, "unite", "models");
+            if (Directory.Exists(modelsDir) && !Directory.EnumerateFileSystemEntries(modelsDir).Any())
+                Directory.Delete(modelsDir);
+        });
+        Try(() =>
+        {
+            var deployedPath = Path.Combine(basketballRoot, "unite", "deployed.json");
+            if (File.Exists(deployedPath))
+            {
+                var root = JsonNode.Parse(File.ReadAllText(deployedPath)) as JsonObject;
+                if (root?["models"] is JsonObject models)
+                {
+                    models.Remove(ModelId);
+                    if (models.Count == 0 && !hadDeployedJson)
+                        File.Delete(deployedPath);
+                    else
+                        File.WriteAllText(deployedPath, root.ToJsonString(PrettyJson) + "\n");
+                }
+            }
+        });
+        if (!hadUniteData)
+            TryDeleteDir(Path.Combine(basketballRoot, "unite", "data"));
 
         Try(() =>
         {

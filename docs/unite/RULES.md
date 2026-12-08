@@ -26,7 +26,7 @@ interface run in any app. Let the R1's policies reach the physical robot.
 **"Use the UNITE framework" means: train a model and its brain once, so that both can be used in every Po app
 without retraining.** A brain has done that only when all six hold:
 
-1. the model (creature) comes from UNITE `creatures/`, pinned by hash, with no repo-local copy (R1–R5, R26–R28);
+1. the model (creature) comes from UNITE `creatures/`, pinned by hash; an app runs it from its own deployed copy (R1–R5, R26–R28);
 2. the brain uses the shared 131-in / 28-out role interface, as a plain MLP with no normalisation in the graph (R6–R9);
 3. it ships a sidecar and a training card (R10–R14, R39);
 4. it is trained across the real-Earth envelope and passes all 10 eval corners: tier `release`, `portable: true`
@@ -121,9 +121,11 @@ appendix for the apps that need them.
 - **C5.** **A brain is done at release tier** (≥ 10M env steps) **when it passes all 10 test conditions.**
   *Checked by R40, R41.*
 - **C6.** **Finished brains go to the shared brain store** with a plain-language run report, and reach an app (an
-  Unreal app or PoRobotTrain only) as one package in its `unite/brains/<brain>/`. *Checked by R44, R45, R52.*
+  Unreal app or PoRobotTrain only) as one package in its `unite/brains/<brain>/`, with the model it was trained on in `unite/models/<id>/`.
+  *Checked by R26, R27, R44, R45, R52.*
 - **C7.** **Apps load only brains that match:** same contract major, same hashes, portable; never patched to fit; no
-  shared code between repos. *Checked by R13, R14, R16, R20, R26, R27.*
+  shared code between repos; an app runs only its own deployed copy of the model and brain, never files read from
+  PoPunkouterSoftware. *Checked by R13, R14, R16, R20, R26, R27.*
 - **C8.** **The real robot only through its deploy gate** (calibrated twin, staged bring-up). *Checked by R21, R43.*
 
 ---
@@ -205,13 +207,25 @@ appendix for the apps that need them.
 
 - **R25.** `PoPunkouterSoftware/docs/unite` is a registry and generator, **not a monorepo**. No app code, builds, or
   per-game configuration lives there.
-- **R26.** No shared code between repos. An app may **read** UNITE data at the local path
-  `<workspace>/PoPunkouterSoftware/docs/unite`. That access is optional: CI and a fresh clone run from
-  `contracts.lock.json` alone. An app never imports UNITE code into its build. It may shell out to a UNITE
-  tool locally, as the export guard does. Every reference is pinned by hash in `contracts.lock.json`, so
-  drift shows in the diff.
-- **R27.** Never copy `PoPunkouterSoftware/docs/unite` files into a repo. Never hand-edit a `contract.json`. To change a
-  contract, change the source and regenerate.
+- **R26.** **A finished model and behaviour are physically deployed into the app; the app never reads
+  PoPunkouterSoftware at run time** (owner, 2026-12-08; replaces "read UNITE by path"). When a model (creature) and its
+  behaviour (brain) are Complete and deployed to an app, the app gets a committed copy of everything it needs to run
+  them, and runs from that copy only:
+  - the brain package in `unite/brains/<brain>/` (R52);
+  - the model in `unite/models/<creature_id>/`: the store snapshot `_models/<id>/<model_sha256>/` the brain was trained
+    on (`contract.json`, MJCF, meshes, `measured.json`, `model.json` file list) plus the UNITE data the app's runtime
+    uses for it (e.g. `postures.json`);
+  - `contracts.lock.json` pins the hashes of that copy, so a fresh clone, CI and the robot run with no
+    PoPunkouterSoftware beside them.
+  Later changes in PoPunkouterSoftware (a regenerated contract, new physics, new tools) do not reach an app until it is
+  deployed again on purpose through Step 6. Repos still share no code: an app never imports UNITE code into its build
+  and keeps its own loaders. Training and evaluation stay in PoPunkouterSoftware (C4). An app may still *list* the brain
+  store when PoPunkouterSoftware is beside it, but nothing it runs comes from there.
+- **R27.** **Only the deploy makes the copy.** Step 6 "Export to repo" (or by hand `brains.py fetch <name> --with-model
+  --out <repo>/unite/brains`) writes the brain and model byte for byte from the store, with
+  `.gitattributes` `unite/** -text`. Never hand-edit a deployed `contract.json`, model or brain, and never copy files out
+  of a training run folder or a working `creatures/<id>/`. To change a contract, change the source in
+  PoPunkouterSoftware, regenerate, retrain if needed, and deploy again; the app's copy is replaced as a whole.
 - **R28.** If a repo needs a creature `PoPunkouterSoftware/docs/unite` does not have, stop and report it. Do not invent
   one.
 
@@ -292,7 +306,8 @@ appendix for the apps that need them.
   - every brain points at the model it was trained on (2026-12-08): publish stores a snapshot of `creatures/<id>/`
     under `_models/<id>/<model_sha256>/` (one per content hash, with a `model.json` file list) and writes `model`
     in its `brains.json` entry. `fetch --with-model` downloads it beside the brain; `restore-model` puts a deleted
-    `creatures/<id>/` back. Apps still read the model by path here and never commit a copy (R26, R27).
+    `creatures/<id>/` back. The same snapshot is what an app receives in `unite/models/<id>/` when the brain is
+    deployed (R26, R27).
 - **R45.** **Every exported brain gets a plain-language run report.** The export step runs
   `tools/run_report.py <brain>.training.json --before <previous best>.training.json`. It writes one page to the
   PoPunkouterSoftware site (Training reports, `/global/rl?view=runs`) for a non-technical reader: the UNITE verdict,
@@ -428,7 +443,8 @@ appendix for the apps that need them.
     never rewrites a byte the sidecar hashes. Generated runtimes stay where the build needs them (`out_dir`, e.g.
     `Source/<App>/Unite`), and legacy brains stay where they are (R22).
   - **The package:** `policy.onnx`, `policy.json` (sidecar, R10), `policy.training.json` (card, R39) and
-    `train_log.csv` (R39), byte for byte as the store holds them (R44). Step 6 may add `ue_*.json` presets for an
+    `train_log.csv` (R39), byte for byte as the store holds them (R44), deployed together with its model in
+    `unite/models/<id>/` (R26). Step 6 may add `ue_*.json` presets for an
     Unreal app. The trainer checkpoint (`latest.pt`) stays in the store.
   - **How:** pick the brain and the repo in the dropdown on Step 6 (it adopts the creature into the repo's lock if
     missing, fetches with `brains.py fetch`, lists the brain in the repo's index where it has one, and can prove it in
@@ -629,6 +645,12 @@ render or physics behaviour changed.
 9. **The R1 twin's world is outside the envelope.** It uses `condim 6`, and R37 allows only 3 (see gap 2).
    Until that changes, the PoRobotTrain twin can run portable brains, but its `world.json` fails
    `check_training.py world`.
+
+10. **Not every app runs from a deployed copy yet (2026-12-08).** R26 says a deployed model is copied into the app.
+   `brains.py deploy-model` writes `unite/models/<id>/`, `unite/data/` and `unite/deployed.json`, and Step 6 runs it
+   after every fetch. PoRobotTrain is migrated (contract, postures and envelope load from its copies). Still open: its
+   `robot_gate.py` and `unite_play.py` shell out to UNITE's `verify_policy.py` (a laptop-side check, not something the
+   robot runs), and the Unreal apps have not had their models deployed or their loaders switched.
 
 The only sim-to-real evidence that counts: `sim_real_diff` at **<5° max per-joint at every 20 ms tick**.
 
