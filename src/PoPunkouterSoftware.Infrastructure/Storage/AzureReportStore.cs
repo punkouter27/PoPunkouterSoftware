@@ -18,11 +18,7 @@ public class AzureReportStore : IDisposable
 {
     private static readonly string[] PartitionKeyRowKeyColumns = ["PartitionKey", "RowKey"];
 
-    private static readonly JsonSerializerOptions _jsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        WriteIndented = false,
-    };
+    private static JsonSerializerOptions _jsonOptions => ReportFileCache.CaseInsensitiveJsonOptions;
 
     private readonly ILogger<AzureReportStore> _logger;
     private readonly IConfiguration _config;
@@ -296,36 +292,6 @@ public class AzureReportStore : IDisposable
             _logger.LogWarning(ex, "Could not load history summaries from Table Storage");
             return Result<List<HistorySummary>>.Failure("Failed to load history summaries from Table Storage", ex);
         }
-    }
-
-    public async Task<Result<AzureReport?>> LoadPreviousAsync(CancellationToken ct = default)
-    {
-        var tableClient = await _tables.GetAsync(ct);
-        if (tableClient is null)
-            return Result<AzureReport?>.Failure("Table client not available - check Azure Table Storage configuration.");
-
-        try
-        {
-            // History RowKey uses inverse ticks so the first result is the most recent entry
-            await foreach (var entity in tableClient.QueryAsync<TableEntity>(
-                filter: $"PartitionKey eq '{TablePartitions.History}'",
-                maxPerPage: 1,
-                cancellationToken: ct))
-            {
-                return Result<AzureReport?>.Success(DeserializeReportEntity(entity));
-            }
-        }
-        catch (RequestFailedException ex) when (TableClientProvider.IsTableMissing(ex))
-        {
-            await _tables.RecoverMissingTableAsync(ct);
-            return Result<AzureReport?>.Success(null);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Could not load previous AzureReport from history");
-            return Result<AzureReport?>.Failure("Failed to load previous AzureReport from history", ex);
-        }
-        return Result<AzureReport?>.Success(null);
     }
 
     private static byte[] CompressJson(string json)

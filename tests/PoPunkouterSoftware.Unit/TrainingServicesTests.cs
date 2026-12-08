@@ -9,18 +9,6 @@ namespace PoPunkouterSoftware.Unit;
 
 public sealed class TrainingServicesTests
 {
-    private static readonly GlobalTrainJobDto SampleLocalJob = new()
-    {
-        Id = "bball_queue",
-        Repo = "PoBasketball",
-        Cwd = "PoBasketball/sim",
-        Command = "uv run python -m streetball.queue --hours {hours}",
-        SelfLimiting = true,
-        Device = "gpu",
-        DefaultHours = 6,
-        Requires = ["PoBasketball/sim/.venv"],
-    };
-
     private static readonly GlobalCloudJobDto SampleCloudJob = new()
     {
         Id = "bball_queue",
@@ -34,41 +22,6 @@ public sealed class TrainingServicesTests
         SelfLimiting = true,
         Artifacts = ["sim/runs", "docs"],
     };
-
-    private static void BuildQueuePayload_UsesCatalogCommandAndClampsHours()
-    {
-        var req = new LocalTrainRequest
-        {
-            Name = "my queue!!",
-            CoolTemp = 120,
-            GapMin = 10,
-            Jobs = [new LocalHelperQueueItem { Id = "bball_queue", Hours = 99 }],
-        };
-
-        var (json, summary, error) = TrainingPayloadBuilder.BuildLocalQueuePayload(req, [SampleLocalJob]);
-
-        error.Should().BeNull();
-        summary.Should().Be("1 job(s), 24 h");
-        using var doc = JsonDocument.Parse(json!);
-        doc.RootElement.GetProperty("name").GetString().Should().Be("my_queue__");
-        doc.RootElement.GetProperty("cool_temp").GetInt32().Should().Be(95);
-        var job = doc.RootElement.GetProperty("jobs")[0];
-        job.GetProperty("command").GetString().Should().Be(SampleLocalJob.Command);
-        job.GetProperty("hours").GetDouble().Should().Be(24.0);
-    }
-
-    private static void BuildQueuePayload_RejectsUnknownJobId()
-    {
-        var req = new LocalTrainRequest
-        {
-            Jobs = [new LocalHelperQueueItem { Id = "evil_injected_job", Hours = 1 }],
-        };
-
-        var (json, _, error) = TrainingPayloadBuilder.BuildLocalQueuePayload(req, [SampleLocalJob]);
-
-        json.Should().BeNull();
-        error.Should().Contain("evil_injected_job");
-    }
 
     private static readonly GlobalCloudJobDto SampleCpuJob = new()
     {
@@ -189,8 +142,6 @@ public sealed class TrainingServicesTests
     [Fact]
     public void TrainingServicesTests_Group01()
     {
-        Step.Run("BuildQueuePayload_UsesCatalogCommandAndClampsHours", () => BuildQueuePayload_UsesCatalogCommandAndClampsHours());
-        Step.Run("BuildQueuePayload_RejectsUnknownJobId", () => BuildQueuePayload_RejectsUnknownJobId());
         Step.Run("BuildStartupScript_GpuJob_WaitsForTheDriverAndClonesWithoutAToken", () => BuildStartupScript_GpuJob_WaitsForTheDriverAndClonesWithoutAToken());
     }
 

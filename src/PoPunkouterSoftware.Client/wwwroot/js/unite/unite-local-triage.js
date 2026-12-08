@@ -2,7 +2,7 @@
 // Provides instant structured diagnostics of training logs, rollout telemetry, and Azure exception summaries
 // with zero cloud token spend when Azure AI is disabled or rate-limited.
 
-export function getLocalAiCapabilities() {
+function getLocalAiCapabilities() {
   const hasWebGpu = typeof navigator !== "undefined" && !!navigator.gpu;
   return {
     webGpuAvailable: hasWebGpu,

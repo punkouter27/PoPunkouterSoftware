@@ -14,7 +14,6 @@ namespace PoPunkouterSoftware.Client;
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(AzureReport))]
 [JsonSerializable(typeof(OpsSummary))]
-[JsonSerializable(typeof(AiSummaryResult))]
 [JsonSerializable(typeof(PortfolioResponse))]
 [JsonSerializable(typeof(SignInReport))]
 [JsonSerializable(typeof(ConfigResponse))]

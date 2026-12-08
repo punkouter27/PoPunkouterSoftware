@@ -29,10 +29,6 @@ public sealed class FakeAuthHandler : AuthenticationHandler<AuthenticationScheme
     public const string UserHeader = "X-Fake-User";
     public const string RolesHeader = "X-Fake-Roles";
 
-    public const string AnonymousUser = "guest";
-
-    public const string ManagementRole = "management";
-
     internal static bool CanUseLocalFleet(HttpContext context, IHostEnvironment environment)
     {
         var host = context.Request.Host.Host;
@@ -84,13 +80,8 @@ public sealed class FakeAuthHandler : AuthenticationHandler<AuthenticationScheme
                 new AuthenticationTicket(new ClaimsPrincipal(localIdentity), SchemeName)));
         }
 
-        var user = AnonymousUser;
+        var user = explicitUser.ToString();
         var roles = new List<string>();
-
-        if (Request.Headers.TryGetValue(UserHeader, out var userHeader) && !string.IsNullOrWhiteSpace(userHeader))
-        {
-            user = userHeader.ToString();
-        }
 
         if (Request.Headers.TryGetValue(RolesHeader, out var rolesHeader) && !string.IsNullOrWhiteSpace(rolesHeader))
         {

@@ -19,10 +19,7 @@
                 "uriFormat": "%s",
                 "usingMsBuildLaunch": false
             },
-            "browser": "edge",
-            "sourceFileMap": {
-                "/Views/": "${workspaceFolder}/"
-            }
+            "browser": "edge"
         }
     ]
 }

@@ -12,7 +12,7 @@
    model's or behaviour's rows (with a link to show them all). A click on a row opens Step 5 (?run=) on the run's brain;
    a run without a brain yet (still training) opens the behaviour's last finished brain, with a note. Refreshes every
    30 seconds, so a run's progress and its finish show on their own. *@
-<GlobalPageShell Title="Training status">
+<GlobalPageShell Title="Training status" OnHostLoaded="@(h => _host = h)">
     <Header>
         <div>
             <h1>Step 4 · Training status</h1>
@@ -99,23 +99,7 @@
                                 <span> · @TrainingTargets.Label(r.Target) · @GlobalFormat.Stamp(r.StartedAt)</span>
                             </div>
                             <div class="behaviour-actions">
-                                @if (IsLocalOnlyOnAzure(r))
-                                {
-                                    <RadzenButton Text="PC only" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Disabled="true"
-                                                  title="This laptop run lives on your PC disk — open localhost:8000 to view its 3D replay and logs." />
-                                }
-                                else if (BrainRun(r) is not null)
-                                {
-                                    var publishedCloud = _host is { IsLocalPc: false } && HasPublishedBrain(r);
-                                    <a class="po-link-btn small" href="@ViewUrl(r)" aria-label="@($"{(publishedCloud ? "Watch 3D" : "View in 3D")}: {r.RunId}")"
-                                       title="@(publishedCloud ? "Watch this published brain live in 3D (streamed from the shared Brain store)" : "View this behaviour in 3D on Step 5")">
-                                        @(publishedCloud ? "Watch 3D ›" : "View in 3D ›")
-                                    </a>
-                                }
-                                else
-                                {
-                                    <span class="global-note">3D available once a brain is saved</span>
-                                }
+                                @Render3DAction(r, mobile: true)
                             </div>
                         </li>
                     }
@@ -138,25 +122,7 @@
                             </Template>
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn Title="3D" Sortable="false" Width="7.5rem">
-                            <Template Context="r">
-                                @if (IsLocalOnlyOnAzure(r))
-                                {
-                                    <RadzenButton Text="PC only" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" Disabled="true"
-                                                  title="This laptop run lives on your PC disk — open localhost:8000 to view its 3D replay and logs." />
-                                }
-                                else if (BrainRun(r) is not null)
-                                {
-                                    var publishedCloud = _host is { IsLocalPc: false } && HasPublishedBrain(r);
-                                    <a class="po-link-btn small" href="@ViewUrl(r)" aria-label="@($"{(publishedCloud ? "Watch 3D" : "View in 3D")}: {r.RunId}")"
-                                       title="@(publishedCloud ? "Watch this published brain live in 3D (streamed from the shared Brain store)" : "View this behaviour in 3D on Step 5")">
-                                        @(publishedCloud ? "Watch 3D" : "View in 3D")
-                                    </a>
-                                }
-                                else
-                                {
-                                    <span class="tp-result">No brain yet</span>
-                                }
-                            </Template>
+                            <Template Context="r">@Render3DAction(r, mobile: false)</Template>
                         </RadzenDataGridColumn>
 
                         @* Details, quieter: how far and how well it trained. *@
@@ -316,17 +282,31 @@
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
     }
 
-    private async Task<GlobalHostCapabilitiesDto?> LoadHostAsync(CancellationToken ct)
+    private RenderFragment Render3DAction(BehaviourRunProgressDto r, bool mobile) => __builder =>
     {
-        try
+        if (IsLocalOnlyOnAzure(r))
         {
-            return await Api.GetGlobalHostAsync(ct);
+            <RadzenButton Text="PC only" Size="@(mobile ? ButtonSize.Small : ButtonSize.ExtraSmall)" ButtonStyle="ButtonStyle.Light" Disabled="true"
+                          title="This laptop run lives on your PC disk — open localhost:8000 to view its 3D replay and logs." />
         }
-        catch (Exception) when (!ct.IsCancellationRequested)
+        else if (BrainRun(r) is not null)
         {
-            return null;
+            var publishedCloud = _host is { IsLocalPc: false } && HasPublishedBrain(r);
+            var label = publishedCloud ? "Watch 3D" : "View in 3D";
+            <a class="po-link-btn small" href="@ViewUrl(r)" aria-label="@($"{label}: {r.RunId}")"
+               title="@(publishedCloud ? "Watch this published brain live in 3D (streamed from the shared Brain store)" : "View this behaviour in 3D on Step 5")">
+                @(mobile ? $"{label} ›" : label)
+            </a>
         }
-    }
+        else if (mobile)
+        {
+            <span class="global-note">3D available once a brain is saved</span>
+        }
+        else
+        {
+            <span class="tp-result">No brain yet</span>
+        }
+    };
 
     private async Task RefreshAsync()
     {
@@ -337,7 +317,6 @@
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(60));
-            _host ??= await LoadHostAsync(timeout.Token);
             _data = await Api.GetTrainingProgressAsync(timeout.Token)
                 ?? throw new InvalidOperationException("The training progress response was empty.");
             _error = null;

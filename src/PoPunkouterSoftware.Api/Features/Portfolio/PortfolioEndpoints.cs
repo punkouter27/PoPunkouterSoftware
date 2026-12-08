@@ -234,19 +234,10 @@ internal static partial class PortfolioEndpoints
     /// counts as Operational (HttpStatus == "active"). Falls back to the cached report
     /// file when table storage is unavailable; empty when no report exists at all.
     /// </summary>
-    private static readonly JsonSerializerOptions FileReadJsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
-
     private static async Task<(AzureReport? Report, List<WebService> Services)> LoadInventoryAsync(
         IWebHostEnvironment env, AzureReportStore store, ILogger logger, CancellationToken ct)
     {
-        var result = await store.LoadAsync(ct);
-        var report = result.IsSuccess && result.Value is not null
-            ? result.Value
-            : await ReportFileCache.TryLoadFromFileAsync(env, logger, ct);
-
+        var report = await ReportFileCache.LoadLatestOrFileAsync(store, env, logger, ct);
         return (report, report?.WebServices?.Services ?? new List<WebService>());
     }
 
@@ -260,7 +251,7 @@ internal static partial class PortfolioEndpoints
         try
         {
             var json = await File.ReadAllTextAsync(path, ct);
-            var wrapper = JsonSerializer.Deserialize<AppsFile>(json, FileReadJsonOptions);
+            var wrapper = JsonSerializer.Deserialize<AppsFile>(json, ReportFileCache.CaseInsensitiveJsonOptions);
             return wrapper?.Apps ?? new List<AppMeta>();
         }
         catch (JsonException ex)

@@ -6,7 +6,7 @@
 
 ## 1. Where the eyes go
 
-UNITE has two layers ([INTERFACE-V2.md §2](INTERFACE-V2.md)):
+UNITE has two layers:
 
 - **Tier 1, the motor brain**, is portable and shared by every app. It sees only its own body and a command. Its v3
   inputs are fixed: humanoid 131, quadruped and worm 67. **It never gets eyes.** Adding them would change its

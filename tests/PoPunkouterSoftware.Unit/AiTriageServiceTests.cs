@@ -7,39 +7,6 @@ namespace PoPunkouterSoftware.Unit;
 
 public class AiTriageServiceTests
 {
-    // ── BuildTemplateFallback — pure, no I/O ────────────────────────────────────
-
-    private static void BuildTemplateFallback_NoItems_ReturnsAllClearMessage()
-    {
-        AiTriageService.BuildTemplateFallback(new List<string>())
-            .Should().Be("No issues detected. No AI summary available.");
-    }
-
-    private static void BuildTemplateFallback_MixedItems_SummarizesEachCategoryAndSaysNoAi()
-    {
-        var items = new List<string>
-        {
-            "app-one is unavailable",
-            "app-two is unavailable",
-            "3 security configuration finding(s)",
-            "2 cleanup candidate(s)",
-        };
-
-        var text = AiTriageService.BuildTemplateFallback(items);
-
-        text.Should().Contain("3 security finding(s)");
-        text.Should().Contain("2 cleanup candidate(s)");
-        text.Should().Contain("2 service(s) unavailable");
-        text.Should().EndWith("No AI summary available.");
-    }
-
-    private static void BuildTemplateFallback_StaleFlag_AddsStaleNote()
-    {
-        var items = new List<string> { "Azure data is stale and should be refreshed" };
-
-        AiTriageService.BuildTemplateFallback(items).Should().Contain("Azure data may be stale.");
-    }
-
     // ── ComputeAttentionHash — pure, no I/O ─────────────────────────────────────
 
     // One contract, one test (was three Facts, 2026-11-07): stable for equal input, different
@@ -109,7 +76,7 @@ public class AiTriageServiceTests
         var service = CreateService(handler, enabled: true);
 
         var result = await service.GenerateSummaryAsync(
-            new List<string> { "app-one is unavailable" }, previous: null, CancellationToken.None);
+            StatusFacts.FromAttentionItems(["app-one is unavailable"]), previous: null, CancellationToken.None);
 
         result.Source.Should().Be("ai");
         result.Text.Should().Be("All systems normal.");
@@ -120,10 +87,10 @@ public class AiTriageServiceTests
     {
         var handler = new FakeHandler();
         var service = CreateService(handler, enabled: true);
-        var items = new List<string> { "app-one is unavailable" };
+        var facts = StatusFacts.FromAttentionItems(["app-one is unavailable"]);
 
-        var first = await service.GenerateSummaryAsync(items, previous: null, CancellationToken.None);
-        var second = await service.GenerateSummaryAsync(items, previous: first, CancellationToken.None);
+        var first = await service.GenerateSummaryAsync(facts, previous: null, CancellationToken.None);
+        var second = await service.GenerateSummaryAsync(facts, previous: first, CancellationToken.None);
 
         second.Source.Should().Be("cached");
         second.Text.Should().Be(first.Text);
@@ -137,9 +104,9 @@ public class AiTriageServiceTests
         var service = CreateService(handler, enabled: true);
 
         var first = await service.GenerateSummaryAsync(
-            new List<string> { "app-one is unavailable" }, previous: null, CancellationToken.None);
+            StatusFacts.FromAttentionItems(["app-one is unavailable"]), previous: null, CancellationToken.None);
         var second = await service.GenerateSummaryAsync(
-            new List<string> { "app-two is unavailable" }, previous: first, CancellationToken.None);
+            StatusFacts.FromAttentionItems(["app-two is unavailable"]), previous: first, CancellationToken.None);
 
         second.Source.Should().Be("ai");
         handler.CallCount.Should().Be(2);
@@ -151,17 +118,17 @@ public class AiTriageServiceTests
         // cache entry even if the hash matches — only a real "ai" generation may be reused.
         var handler = new FakeHandler();
         var service = CreateService(handler, enabled: true);
-        var items = new List<string> { "app-one is unavailable" };
-        var hash = AiTriageService.ComputeAttentionHash(items);
+        var facts = StatusFacts.FromAttentionItems(["app-one is unavailable"]);
+        var hash = AiTriageService.ComputeAttentionHash(facts.ToHashInputs());
         var fallbackPrevious = new PoPunkouterSoftware.Shared.AiSummaryResult
         {
-            Text = AiTriageService.BuildTemplateFallback(items),
+            Text = AiTriageService.BuildNarrativeFallback(facts),
             Source = "template-fallback",
             AttentionHash = hash,
             GeneratedAtUtc = DateTimeOffset.UtcNow,
         };
 
-        var result = await service.GenerateSummaryAsync(items, previous: fallbackPrevious, CancellationToken.None);
+        var result = await service.GenerateSummaryAsync(facts, previous: fallbackPrevious, CancellationToken.None);
 
         result.Source.Should().Be("ai");
         handler.CallCount.Should().Be(1);
@@ -244,9 +211,6 @@ public class AiTriageServiceTests
     [Fact]
     public void AiTriageServiceTests_Group01()
     {
-        Step.Run("BuildTemplateFallback_NoItems_ReturnsAllClearMessage", () => BuildTemplateFallback_NoItems_ReturnsAllClearMessage());
-        Step.Run("BuildTemplateFallback_MixedItems_SummarizesEachCategoryAndSaysNoAi", () => BuildTemplateFallback_MixedItems_SummarizesEachCategoryAndSaysNoAi());
-        Step.Run("BuildTemplateFallback_StaleFlag_AddsStaleNote", () => BuildTemplateFallback_StaleFlag_AddsStaleNote());
         Step.Run("ComputeAttentionHash_IsAStableLowercaseSha256OfTheItems", () => ComputeAttentionHash_IsAStableLowercaseSha256OfTheItems());
     }
 

@@ -61,7 +61,7 @@ else if (_detail is { } d)
         {
             <section class="training-now" aria-label="Training now">
                 <div class="brains-row">
-                    <SeverityBadge Tone="StatusTone.Info" Text="@(_liveVm?.Status ?? "Running")" />
+                    <SeverityBadge Tone="StatusTone.Info" Text="Running" />
                     <strong>Training now</strong>
                     <span>on @TrainingTargets.Label(running.Target) · started @GlobalFormat.Ago(running.StartedAt)</span>
                     <span class="global-mono">@running.RunId</span>
@@ -82,24 +82,6 @@ else if (_detail is { } d)
                 else
                 {
                     <p class="global-note">Waiting for the first log sync (auto-refreshes every 15 s; Google Cloud logs sync every 5 min).</p>
-                }
-                @if (running.Target == TrainingTargets.Cloud)
-                {
-                    @if (_liveVm is { } vm)
-                    {
-                        <p class="global-note"><strong>Google Cloud VM:</strong> @vm.Detail</p>
-                        @if (!string.IsNullOrWhiteSpace(vm.Log))
-                        {
-                            <details class="training-cloud-log" open>
-                                <summary>Latest Google Cloud log</summary>
-                                <pre class="global-code global-output" tabindex="0"><code>@vm.Log</code></pre>
-                            </details>
-                        }
-                    }
-                    else if (!string.IsNullOrWhiteSpace(_liveCloudMessage))
-                    {
-                        <p class="global-note">@_liveCloudMessage</p>
-                    }
                 }
                 @if (running.Note is { Length: > 0 } runningNote)
                 {
@@ -338,91 +320,10 @@ else if (_detail is { } d)
 
         @if (d.Candidates.Count > 0)
         {
-            <details class="training-history">
-                <summary class="training-head">Finished brains (@d.Candidates.Count) <span class="global-note">— click to expand or review on Step 4 &amp; Step 5</span></summary>
             <p class="global-note">
-                Each finished run's brain, checked against the UNITE contract. You decide whether it is good; the contract decides
-                whether it may be marked Complete (every check before "at Complete" must pass). Pick one on
-                <a href="@UniteStepper.Href(UniteStepper.StatusPath, Model, BehaviourId)">Step 4 · Training status</a> to review it, with its
-                training curve and its 10 environments, on Step 5 · View finished behaviour; a Complete version is exported on Step 6.
+                <strong>@d.Candidates.Count finished brain@(d.Candidates.Count == 1 ? "" : "s")</strong> ready to review across the 10 environments and Mark Complete on
+                <a href="@UniteStepper.Href(UniteStepper.StatusPath, Model, BehaviourId)">Step 4 · Training status</a> &amp; Step 5.
             </p>
-            <ul class="global-list">
-                @foreach (var c in d.Candidates)
-                {
-                    <li class="global-item candidate" data-tone="@(c.MeetsContract ? "good" : "warn")">
-                        <div class="brains-row">
-                            <span class="global-mono">@TextFormat.ShortSha(c.PolicySha256)</span>
-                            <SeverityBadge Tone="@(c.MeetsContract ? StatusTone.Good : StatusTone.Warn)"
-                                           Text="@(c.MeetsContract ? "meets the contract" : "does not meet the contract yet")" />
-                            <SeverityBadge Tone="@GlobalBrainStore.TierTone(c.Tier)" Text="@c.Tier" />
-                            @if (c.RobotReady)
-                            {
-                                <SeverityBadge Tone="StatusTone.Good" Text="robot-ready" />
-                            }
-                            <span class="global-note">@($"{c.EnvSteps:N0}") steps · @TrainingTargets.Label(c.Target) · <span class="global-mono">@c.RunId</span></span>
-                            @if (UniteContractMajors.Problem(c.ContractMajor, c.CurrentContractMajor) is { } retrain)
-                            {
-                                <SeverityBadge Tone="StatusTone.Warn" Text="@retrain" />
-                            }
-                            else if (c.Target == TrainingTargets.Laptop && !d.LaptopAvailable)
-                            {
-                                <RadzenButton Text="Watch in 3D (PC only)" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" Disabled="true"
-                                              title="This brain lives on your laptop disk — open localhost:8000 on your PC to watch it in 3D." />
-                            }
-                            else
-                            {
-                                <a class="po-link-btn small" href="@WatchUrl(c, null)">Watch in 3D</a>
-                            }
-                        </div>
-                        @if (c.MeetsContract && d.Behaviour.Status == BehaviourStatuses.InProgress && d.Versions.All(v => v.PolicySha256 != c.PolicySha256))
-                        {
-                            <div class="behaviour-actions">
-                                @if (!d.CanComplete)
-                                {
-                                    <RadzenButton Text="Mark Complete (PC only)" ButtonStyle="ButtonStyle.Success" Disabled="true"
-                                                  title="Mark Complete publishes from localhost to stpobrains and updates brains.json." />
-                                    <span class="global-note">Disabled in Azure — open <code>localhost:8000</code> on your PC to Mark Complete.</span>
-                                }
-                                else if (_confirmSha == c.PolicySha256)
-                                {
-                                    <span>Publish it as v@(d.Behaviour.LatestVersion.GetValueOrDefault() + 1) to the shared brain store and write its run report?</span>
-                                    <RadzenButton Text="Yes, mark Complete" ButtonStyle="ButtonStyle.Success" Click="@(() => CompleteAsync(c.PolicySha256))" Disabled="@_busy" IsBusy="@_busy" />
-                                    <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => _confirmSha = null)" Disabled="@_busy" />
-                                }
-                                else
-                                {
-                                    <RadzenButton Text="Mark Complete" ButtonStyle="ButtonStyle.Success" Click="@(() => _confirmSha = c.PolicySha256)" Disabled="@_busy" />
-                                    <span class="global-note">You watched it and it does what it must: this freezes it as the next version.</span>
-                                }
-                            </div>
-                        }
-                        @if (c.Corners.Count > 0)
-                        {
-                            <div class="corner-grid" role="list" aria-label="10 environments">
-                                @foreach (var (corner, held) in c.Corners)
-                                {
-                                    <a role="listitem" href="@WatchUrl(c, corner)" class="corner @(held ? "held" : "fell")"
-                                       title="@($"{(held ? "Held up" : "Fell")} in {corner}: watch it there")">@corner @(held ? "✓" : "✗")</a>
-                                }
-                            </div>
-                        }
-                        <ul class="contract-checks">
-                            @foreach (var check in c.Checks)
-                            {
-                                <li class="@check.State">
-                                    <span aria-hidden="true">@(check.State == ContractChecks.Pass ? "✓" : check.State == ContractChecks.Fail ? "✗" : "•")</span>
-                                    <strong>@check.Id</strong> @check.Label <span class="global-note">(@check.Rule)</span>
-                                    @if (check.Reason is { } why)
-                                    {
-                                        <span class="contract-why">: @why</span>
-                                    }
-                                </li>
-                            }
-                        </ul>
-                    </li>
-                }
-            </ul>
-            </details>
         }
 
         <details class="training-history">
@@ -562,12 +463,10 @@ else if (_detail is { } d)
 
     private GlobalSpeedPlaceDto? Best(Func<GlobalSpeedPlaceDto, bool> match) =>
         _speed?.Places.Where(p => p.MedianStepsPerS > 0 && match(p)).MaxBy(p => p.MedianStepsPerS);
-    // Live Google Cloud / active-run progress polling while a session is running
+    // Live active-run progress polling while a session is running (<TrainingStatus /> below owns Cloud VM logs)
     private readonly CancellationTokenSource _dispose = new();
     private Task? _livePoll;
     private BehaviourRunProgressDto? _liveProgress;
-    private TrainingRunStatusDto? _liveVm;
-    private string? _liveCloudMessage;
 
     private bool _loading = true;
     private bool _busy;
@@ -612,8 +511,6 @@ else if (_detail is { } d)
             else
             {
                 _liveProgress = null;
-                _liveVm = null;
-                _liveCloudMessage = null;
             }
         }
         catch (Exception ex)
@@ -656,18 +553,6 @@ else if (_detail is { } d)
             cts.CancelAfter(TimeSpan.FromSeconds(30));
             var progress = await Api.GetTrainingProgressAsync(cts.Token);
             _liveProgress = progress?.Runs.FirstOrDefault(r => r.RunId == running.RunId);
-            if (running.Target == TrainingTargets.Cloud)
-            {
-                var status = await Api.GetTrainingStatusAsync(cts.Token);
-                _liveVm = status?.Runs.FirstOrDefault(r => r.Id == running.RunId)
-                    ?? status?.Runs.FirstOrDefault(r => r.Location == "Google Cloud" && r.Job == $"bhv_{BehaviourId}");
-                _liveCloudMessage = status?.CloudMessage;
-            }
-            else
-            {
-                _liveVm = null;
-                _liveCloudMessage = null;
-            }
         }
         catch (Exception) when (!_dispose.IsCancellationRequested)
         {
@@ -762,17 +647,10 @@ else if (_detail is { } d)
         }
     }
 
-    /// <summary>
-    /// Step 5 for this result's run with its 3D player open, optionally in one of the 10 environments (Step 5 is the one
-    /// page that shows a finished behaviour in 3D, owner 2026-12-03).
-    /// </summary>
-    private string WatchUrl(BehaviourCandidateDto c, string? corner) => WatchUrlFor(c.RunId, c.PolicySha256, corner);
-
     private string WatchUrlFor(string runId, string sha, string? corner) =>
         UniteStepper.Href(UniteStepper.ViewPath, Model, BehaviourId, runId) + $"&candidate={sha[..16]}"
         + (corner is null ? "" : $"&corner={Uri.EscapeDataString(corner)}");
 
-    private string? _confirmSha;
     private string? _improve;
     private string? _tuneFeedback;
 
@@ -788,30 +666,6 @@ else if (_detail is { } d)
             _output = res.Message ?? (res.Ok ? "Updated the reward plug-in." : "Could not update the reward plug-in.");
             if (res.Ok)
                 _tuneFeedback = null;
-            await LoadAsync();
-            await OnChanged.InvokeAsync();
-        }
-        catch (Exception ex)
-        {
-            _output = FriendlyError.Describe(ex);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    private async Task CompleteAsync(string sha)
-    {
-        if (_busy)
-            return;
-        _busy = true;
-        _output = "Publishing to the shared brain store and writing the run report…";
-        try
-        {
-            var result = await Api.CompleteBehaviourAsync(BehaviourId, sha);
-            _output = result.Output;
-            _confirmSha = null;
             await LoadAsync();
             await OnChanged.InvokeAsync();
         }

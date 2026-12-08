@@ -71,16 +71,10 @@ public class MicrosoftAuthenticationTests
         (await client.GetAsync("/api/signins")).StatusCode.Should().NotBe(HttpStatusCode.Unauthorized);
         var behaviourWithoutHeader = await client.PostAsJsonAsync("/api/global/behaviours/r1_walk/stop", new { });
         behaviourWithoutHeader.StatusCode.Should().Be(HttpStatusCode.Forbidden, "writes still need the same-origin header");
-        var trainingWithoutHeader = await client.PostAsJsonAsync("/api/global/train/local",
-            new LocalTrainRequest { Jobs = [] }, GlobalJsonContext.Default.LocalTrainRequest);
-        trainingWithoutHeader.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         client.DefaultRequestHeaders.Add("X-Management-Request", "1");
-        var training = await client.PostAsJsonAsync("/api/global/train/local",
-            new LocalTrainRequest { Jobs = [] }, GlobalJsonContext.Default.LocalTrainRequest);
-        training.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var cloud = await client.PostAsJsonAsync("/api/global/train/cloud",
-            new CloudTrainRequest { Action = "status" }, GlobalJsonContext.Default.CloudTrainRequest);
-        cloud.StatusCode.Should().NotBe(HttpStatusCode.Unauthorized);
+        var behaviourWithHeader = await client.PostAsJsonAsync("/api/global/behaviours/r1_walk/stop", new { });
+        behaviourWithHeader.StatusCode.Should().NotBe(HttpStatusCode.Unauthorized);
+        behaviourWithHeader.StatusCode.Should().NotBe(HttpStatusCode.Forbidden);
     }
 
     private static async Task LocalFleetAccess_RejectsRemoteProxyNonLocalHostAndOtherEnvironments(
@@ -97,9 +91,8 @@ public class MicrosoftAuthenticationTests
 
         (await client.GetAsync("/api/global/summary")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         client.DefaultRequestHeaders.Add("X-Management-Request", "1");
-        var training = await client.PostAsJsonAsync("/api/global/train/local",
-            new LocalTrainRequest { Jobs = [] }, GlobalJsonContext.Default.LocalTrainRequest);
-        training.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        var behaviour = await client.PostAsJsonAsync("/api/global/behaviours/r1_walk/stop", new { });
+        behaviour.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     private static async Task PrivateEndpoints_RejectAnonymousRequests(string path, bool post = false)
@@ -138,7 +131,7 @@ public class MicrosoftAuthenticationTests
         await using var app = new ManagementGateApp(new() { ["MicrosoftAuth:OwnerEmail"] = ownerEmail });
         using var client = app.CreateSignedInClient();
 
-        foreach (var api in new[] { "/api/global/summary", "/api/global/queue", "/api/signins", "/api/diag/report" })
+        foreach (var api in new[] { "/api/global/summary", "/api/global/training/status", "/api/signins", "/api/diag/report" })
         {
             var response = await client.GetAsync(api);
             if (allowed)

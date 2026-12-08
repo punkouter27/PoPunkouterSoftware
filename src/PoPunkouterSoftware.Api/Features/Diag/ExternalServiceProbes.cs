@@ -195,7 +195,7 @@ internal sealed class ExternalServiceProbes(
     private async Task<Verdict> ProbeGcpAsync(CancellationToken ct)
     {
         using var req = new HttpRequestMessage(HttpMethod.Head, "https://accounts.google.com/.well-known/openid-configuration");
-        using var resp = await httpFactory.CreateClient(GcpTrainingService.HttpClientName).SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var resp = await httpFactory.CreateClient(HttpClients.GcpTraining).SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
         return resp.IsSuccessStatusCode
             ? Ok("Working — Google Cloud APIs are reachable and a service account is configured.")
             : Bad($"Answered with an error ({(int)resp.StatusCode}).");
@@ -230,8 +230,7 @@ internal sealed class ExternalServiceProbes(
         var client = new LogsQueryClient(credential);
         await client.QueryResourceAsync(new ResourceIdentifier(resourceId), "print ok = 1",
             new QueryTimeRange(TimeSpan.FromHours(1)), cancellationToken: ct);
-        var exporting = !string.IsNullOrWhiteSpace(config["ApplicationInsights:ConnectionString"])
-            || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("APPLICATIONINSIGHTS_CONNECTION_STRING"));
+        var exporting = !string.IsNullOrWhiteSpace(PoPlatform.ResolveAppInsightsConnectionString(config));
         return Ok(exporting
             ? "Working — the app ran a query just now and sends its telemetry here."
             : "Working — the app ran a query just now (this server does not send telemetry).");

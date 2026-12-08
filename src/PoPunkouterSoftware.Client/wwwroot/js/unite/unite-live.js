@@ -13,14 +13,22 @@ import {
 import {
   createAnalyticalFloorMaterial, FluidFloorSystem, GlassRefractionProps, ParticleAndVolumetricFx,
 } from "./unite-shaders.js";
-import { UniteSpatialAudio } from "./unite-audio.js";
-import { FlightRecorder, encodeMcap, decodeMcap, computeSimRealDiffDeg } from "./unite-mcap.js";
-import { CanvasRecorder, triggerBlobDownload } from "./unite-capture.js";
-import { runParallelCornerEval, runPolarPushSweep } from "./unite-eval-pool.js";
-import { triageRolloutLocally } from "./unite-local-triage.js";
-import { AutonomySupervisor } from "./unite-autonomy.js";
-import { CameraDirector } from "./unite-camera-director.js";
-import { StrainAndScuffOverlay } from "./unite-strain-overlay.js";
+
+// Heavy Lab-tools / Sim Audio modules are loaded lazily via dynamic import() on first use
+// so Step 5's cold load (and dual Compare Two Brains players) never download or allocate them when off.
+class SimpleRingRecorder {
+  constructor(maxFrames = 1800) {
+    this.maxFrames = maxFrames;
+    this.frames = [];
+  }
+  get length() { return this.frames.length; }
+  clear() { this.frames.length = 0; }
+  at(i) { return this.frames[i]; }
+  push(m) {
+    if (this.frames.length >= this.maxFrames) this.frames.shift();
+    this.frames.push(m);
+  }
+}
 
 const API = "/api/global/unite";
 const players = new Map();
@@ -75,7 +83,7 @@ function applyFloorPreset(p) {
   p.fluid.active = wet > 0.05;
   p.glass.setArena(p.arena, p.follow);
   p.fx.setArena(p.arena, p.follow);
-  p.audio.setWetness(wet);
+  p.audio?.setWetness(wet);
 }
 
 function disposeMaterial(mat) {
@@ -277,9 +285,11 @@ function applyFrameData(p, f) {
   p.rig.updateFollow(p.follow);
   p.glass.updateFollow(p.follow);
   p.bio.update(f.telemetry, p.skin, p.rootPos);
-  const frameDt = Math.max(0.01, Math.min(0.1, (f.time - p.lastStrainTime) || p.controlDt));
-  p.lastStrainTime = f.time;
-  p.strain.update(frameDt, f.telemetry, f.bxpos, p.skin, p.scrubbing);
+  if (p.strain) {
+    const frameDt = Math.max(0.01, Math.min(0.1, (f.time - p.lastStrainTime) || p.controlDt));
+    p.lastStrainTime = f.time;
+    p.strain.update(frameDt, f.telemetry, f.bxpos, p.skin, p.scrubbing);
+  }
   p.ghost.applyStep(p.scrubbing ? p.scrubIndex : Math.max(0, p.recorder.length - 1));
   if (p.floorMat) {
     if (f.telemetry?.com) {
@@ -295,14 +305,14 @@ function applyFrameData(p, f) {
   }
   p.fx.updateFollow(p.follow);
   if (!p.scrubbing) {
-    p.fx.emitFromTelemetry(f.telemetry, p.rootPos, p.wetness, p.strain.peakThermalC);
+    p.fx.emitFromTelemetry(f.telemetry, p.rootPos, p.wetness, p.strain?.peakThermalC ?? 25);
     if (p.bio.slingEnabled && p.rootPos.z < 0.87 * p.homeZ && performance.now() - p.lastSlingAudio > 650) {
       p.lastSlingAudio = performance.now();
-      p.audio.triggerSlingCatch();
+      p.audio?.triggerSlingCatch();
     }
   }
-  // Tick bounded autonomy supervisor (FSM + Waypoint/Mission BT, < 250 us main-thread)
-  if (!p.scrubbing && f.telemetry) {
+  // Tick bounded autonomy supervisor only when mission/autonomy is loaded
+  if (!p.scrubbing && f.telemetry && p.supervisor) {
     const dt = Math.max(0.01, Math.min(0.1, (f.time - p.lastSupTime) || p.controlDt));
     p.lastSupTime = f.time;
     const prevMissionLabel = p.missionLabel;
@@ -330,9 +340,9 @@ function applyFrameData(p, f) {
       p.lastReport = 0; // force immediate telemetry push so Blazor never drops Mission complete
     }
   }
-  if (!p.scrubbing && p.audio.enabled) {
+  if (!p.scrubbing && p.audio?.enabled) {
     p.camera.getWorldDirection(camDir);
-    p.audio.update(f.telemetry, p.camera.position, camDir, p.rootPos, f.fellAtStep != null && f.fellAtStep >= 0, p.strain.peakThermalC);
+    p.audio.update(f.telemetry, p.camera.position, camDir, p.rootPos, f.fellAtStep != null && f.fellAtStep >= 0, p.strain?.peakThermalC ?? 25);
   }
 }
 
@@ -367,7 +377,7 @@ function attachDragPush(p, canvas) {
     activePointerId = null;
     p.controls.enabled = true;
     p.bio.setDragVector(null, null, 0);
-    p.audio.setDragTension(0);
+    p.audio?.setDragTension(0);
     if (pointerId != null) {
       try { canvas.releasePointerCapture?.(pointerId); } catch { /* ignore */ }
     }
@@ -391,7 +401,7 @@ function attachDragPush(p, canvas) {
       if (len > 0.05) {
         normDir.copy(dir).divideScalar(len);
         p.bio.setDragVector(p.rootPos, normDir, len);
-        p.audio.setDragTension(Math.min(1, len / 1.8));
+        p.audio?.setDragTension(Math.min(1, len / 1.8));
       }
     }
   };
@@ -407,7 +417,7 @@ function attachDragPush(p, canvas) {
         invWorldQ.copy(p.world.quaternion).invert();
         dir.applyQuaternion(invWorldQ);
         p.worker.postMessage({ type: "push", vx: dir.x, vy: dir.y, vz: 0 });
-        p.audio.triggerVocal(Math.min(1, mag / 1.5));
+        p.audio?.triggerVocal(Math.min(1, mag / 1.5));
         if (p.floorMat) {
           tmpV.copy(p.rootPos).applyQuaternion(p.world.quaternion);
           p.floorMat.uniforms.uPulseCenter.value.set(tmpV.x, tmpV.y);
@@ -457,23 +467,19 @@ export function start(canvas, opts, dotnet) {
 
   const rig = new ArenaLightingRig(scene, renderer, hemi, sun);
   const bio = new BiomechanicsOverlay(world);
-  const strain = new StrainAndScuffOverlay(world);
-  const director = new CameraDirector(camera);
   const ghost = new GhostOverlay(world);
   const fluid = new FluidFloorSystem(renderer);
   const glass = new GlassRefractionProps(world);
   const fx = new ParticleAndVolumetricFx(world);
-  const audio = new UniteSpatialAudio();
-  audio.setCreature(opts.creature);
-  const recorder = new FlightRecorder(1800);
-  const capture = new CanvasRecorder(canvas);
-  const supervisor = new AutonomySupervisor();
+  const recorder = new SimpleRingRecorder(1800);
 
   const worker = new Worker(new URL("./unite-worker.js", import.meta.url), { type: "module" });
   const id = nextId++;
   const p = {
-    id, renderer, scene, world, camera, controls, worker, rig, bio, strain, director, ghost, fluid, glass, fx, audio,
-    recorder, capture, supervisor, opts, floorMesh: null, floorMat: null, arena: "lab", wetness: 0, condWetness: 0,
+    id, canvas, renderer, scene, world, camera, controls, worker, rig, bio, ghost, fluid, glass, fx, recorder,
+    strain: null, director: null, audio: null, capture: null, supervisor: null,
+    opts, floorMesh: null, floorMat: null, arena: "lab", wetness: 0, condWetness: 0,
+    lastSlopeDeg: 0, lastSlopeHeadingDeg: 0,
     dragPushMode: false, scrubbing: false, scrubIndex: 0, viewW: 640, viewH: 360, lastLoopMs: performance.now(),
     lastSlingAudio: 0, lastSupTime: 0, lastStrainTime: 0, controlDt: 0.02, fsmState: "IdleStand", missionLabel: "",
     evalAbort: null, pushAbort: null, saliencyResolvers: [],
@@ -598,7 +604,7 @@ export function start(canvas, opts, dotnet) {
           deadlineMissPct: m.telemetry?.asyncStats?.deadlineMissPct ?? 0,
           cot: m.telemetry?.cot ?? null,
           gaitSymmetryPct: m.telemetry?.gaitSymmetryPct ?? null,
-          peakThermalC: Math.round((p.strain.peakThermalC ?? 25) * 10) / 10,
+          peakThermalC: Math.round((p.strain?.peakThermalC ?? 25) * 10) / 10,
           ort: m.ortStats ?? null,
         }));
       }
@@ -625,8 +631,12 @@ export function start(canvas, opts, dotnet) {
     p.fx.step(dt);
     controls.update();
     p.glass.captureAndPrepare(renderer, scene, camera, p.viewW, p.viewH);
-    p.director.update(dt, p.rootPos, p.world.quaternion, p.homeZ, p.latest?.telemetry?.fallRisk ?? 0, p.scrubbing);
-    p.director.render(renderer, scene, p.viewW, p.viewH);
+    if (p.director) {
+      p.director.update(dt, p.rootPos, p.world.quaternion, p.homeZ, p.latest?.telemetry?.fallRisk ?? 0, p.scrubbing);
+      p.director.render(renderer, scene, p.viewW, p.viewH);
+    } else {
+      renderer.render(scene, camera);
+    }
   };
   loop();
 
@@ -657,9 +667,9 @@ export function reset(id) {
   if (!p) return;
   p.scrubbing = false;
   p.recorder.clear();
-  p.strain.reset();
+  p.strain?.reset();
   p.lastStrainTime = 0;
-  p.supervisor.reset();
+  p.supervisor?.reset();
   p.lastSupTime = 0;
   p.fsmState = "IdleStand";
   p.missionLabel = "";
@@ -672,17 +682,19 @@ export function setConditions(id, conditions) {
   if (!p) return;
   p.scrubbing = false;
   p.recorder.clear();
-  p.strain.reset();
+  p.strain?.reset();
   p.lastStrainTime = 0;
-  p.supervisor.reset();
+  p.supervisor?.reset();
   p.lastSupTime = 0;
   p.fsmState = "IdleStand";
   p.missionLabel = "";
+  p.lastSlopeDeg = conditions?.slopeDeg ?? 0;
+  p.lastSlopeHeadingDeg = conditions?.slopeHeadingDeg ?? 0;
   // Wet-floor advection & splash audio engage automatically on low-friction / slippery conditions
   const fric = conditions?.friction;
   p.condWetness = (fric != null && fric < 0.5) ? Math.min(1, (0.55 - fric) / 0.35) : 0;
   p.wetness = Math.max(p.condWetness, p.arena === "night_glare" ? 0.65 : 0);
-  p.fluid.setSlope(conditions?.slopeDeg ?? 0, conditions?.slopeHeadingDeg ?? 0);
+  p.fluid.setSlope(p.lastSlopeDeg, p.lastSlopeHeadingDeg);
   applyFloorPreset(p);
   tiltWorld(p, conditions?.slopeDeg, conditions?.slopeHeadingDeg);
   p.worker.postMessage({ type: "conditions", conditions });
@@ -694,7 +706,7 @@ export function push(id, speed) {
   const a = Math.random() * 2 * Math.PI;
   const cx = Math.cos(a), cy = Math.sin(a);
   p.worker.postMessage({ type: "push", vx: speed * cx, vy: speed * cy });
-  p.audio.triggerVocal(Math.min(1, speed / 1.5));
+  p.audio?.triggerVocal(Math.min(1, speed / 1.5));
   if (p.floorMat) {
     tmpV.copy(p.rootPos).applyQuaternion(p.world.quaternion);
     p.floorMat.uniforms.uPulseCenter.value.set(tmpV.x, tmpV.y);
@@ -709,13 +721,13 @@ export function setArena(id, preset) {
   p.arena = preset in ARENA_PRESETS ? preset : "lab";
   p.rig.applyPreset(p.arena, p.follow);
   p.wetness = Math.max(p.condWetness, p.arena === "night_glare" ? 0.65 : 0);
-  p.fluid.setSlope(conditions?.slopeDeg ?? 0, conditions?.slopeHeadingDeg ?? 0);
+  p.fluid.setSlope(p.lastSlopeDeg, p.lastSlopeHeadingDeg);
   applyFloorPreset(p);
-  p.audio.setArena(p.arena);
+  p.audio?.setArena(p.arena);
   p.recorder.clear();
-  p.strain.reset();
+  p.strain?.reset();
   p.lastStrainTime = 0;
-  p.supervisor.reset();
+  p.supervisor?.reset();
   p.lastSupTime = 0;
   p.fsmState = "IdleStand";
   p.missionLabel = "";
@@ -724,14 +736,27 @@ export function setArena(id, preset) {
 
 export function setBiomechanics(id, enabled) { players.get(id)?.bio.setVisible(!!enabled); }
 
-export function setCameraMode(id, mode) {
-  return players.get(id)?.director.setMode(mode) ?? "orbit";
+export async function setCameraMode(id, mode) {
+  const p = players.get(id);
+  if (!p) return "orbit";
+  if (mode === "orbit" && !p.director) return "orbit";
+  if (!p.director) {
+    const { CameraDirector } = await import("./unite-camera-director.js");
+    if (p.disposed) return "orbit";
+    p.director = new CameraDirector(p.camera);
+  }
+  return p.director.setMode(mode);
 }
 
-export function setStrainOverlay(id, enabled) {
+export async function setStrainOverlay(id, enabled) {
   const p = players.get(id);
   if (!p) return;
-  p.strain.setEnabled(!!enabled, p.skin);
+  if (enabled && !p.strain) {
+    const { StrainAndScuffOverlay } = await import("./unite-strain-overlay.js");
+    if (p.disposed) return;
+    p.strain = new StrainAndScuffOverlay(p.world);
+  }
+  p.strain?.setEnabled(!!enabled, p.skin);
 }
 
 export function pushDirection(id, angleDeg, speed) {
@@ -741,7 +766,7 @@ export function pushDirection(id, angleDeg, speed) {
   const mag = Math.max(0.1, Math.min(2.5, Number(speed) || 0.8));
   const cx = Math.cos(rad), cy = Math.sin(rad);
   p.worker.postMessage({ type: "push", vx: mag * cx, vy: mag * cy });
-  p.audio.triggerVocal(Math.min(1, mag / 1.5));
+  p.audio?.triggerVocal(Math.min(1, mag / 1.5));
   if (p.floorMat) {
     tmpV.copy(p.rootPos).applyQuaternion(p.world.quaternion);
     p.floorMat.uniforms.uPulseCenter.value.set(tmpV.x, tmpV.y);
@@ -757,6 +782,7 @@ export async function runPolarPushEnvelope(id, numAngles = 8) {
   const ac = new AbortController();
   p.pushAbort = ac;
   try {
+    const { runPolarPushSweep } = await import("./unite-eval-pool.js");
     const out = await runPolarPushSweep(p.opts, numAngles, (ray, done, total) => {
       if (!p.disposed) {
         p.dotnet.invokeMethodAsync("OnPushSweepProgress", JSON.stringify({ ...ray, done, total })).catch(() => { });
@@ -802,13 +828,18 @@ export function setAutonomyGuard(id, enabled) {
   players.get(id)?.worker.postMessage({ type: "autonomyGuard", enabled: !!enabled });
 }
 
-export function setMission(id, enabled) {
+export async function setMission(id, enabled) {
   const p = players.get(id);
   if (!p) return;
   if (enabled) {
+    if (!p.supervisor) {
+      const { AutonomySupervisor } = await import("./unite-autonomy.js");
+      if (p.disposed) return;
+      p.supervisor = new AutonomySupervisor();
+    }
     p.supervisor.startMission(p.rootPos.x, p.rootPos.y);
   } else {
-    p.supervisor.stopMission();
+    p.supervisor?.stopMission();
     p.worker.postMessage({ type: "command", vx: 0, vy: 0, wz: 0 });
   }
 }
@@ -824,11 +855,17 @@ export async function setSimAudio(id, enabled) {
   const p = players.get(id);
   if (!p) return false;
   if (enabled) {
+    if (!p.audio) {
+      const { UniteSpatialAudio } = await import("./unite-audio.js");
+      if (p.disposed) return false;
+      p.audio = new UniteSpatialAudio();
+      p.audio.setCreature(p.opts.creature);
+    }
     await p.audio.enable(p.arena, p.opts.creature);
     p.audio.setWetness(p.wetness);
     return true;
   }
-  p.audio.disable();
+  p.audio?.disable();
   return false;
 }
 
@@ -836,7 +873,7 @@ export function setTimeScale(id, scale) {
   const p = players.get(id);
   if (!p) return;
   const s = Number(scale) || 1.0;
-  p.audio.setTimeScale(s);
+  p.audio?.setTimeScale(s);
   p.worker.postMessage({ type: "timeScale", scale: s });
 }
 
@@ -856,23 +893,28 @@ export function scrubFrame(id, index) {
   p.worker.postMessage({ type: "pause" });
   p.scrubbing = true;
   p.scrubIndex = Math.max(0, Math.min(p.recorder.length - 1, Math.floor(index)));
-  p.audio.triggerScrubTick();
+  p.audio?.triggerScrubTick();
   const f = p.recorder.at(p.scrubIndex);
   if (f) applyFrameData(p, f);
   return f?.time ?? 0;
 }
 
-export function downloadMcap(id, filename) {
+export async function downloadMcap(id, filename) {
   const p = players.get(id);
   if (!p || p.recorder.length === 0) return false;
+  const [{ encodeMcap }, { triggerBlobDownload }] = await Promise.all([
+    import("./unite-mcap.js"),
+    import("./unite-capture.js"),
+  ]);
   const bytes = encodeMcap(p.opts.creature, p.opts.brain?.name ?? "policy", p.recorder.frames);
   triggerBlobDownload(new Blob([bytes], { type: "application/octet-stream" }), filename || `${p.opts.creature}.mcap`);
   return true;
 }
 
-export function compareRealMcap(id, inputBytesOrBase64) {
+export async function compareRealMcap(id, inputBytesOrBase64) {
   const p = players.get(id);
   if (!p) return JSON.stringify({ error: "Player not ready." });
+  const { decodeMcap, computeSimRealDiffDeg } = await import("./unite-mcap.js");
   let bytes;
   if (inputBytesOrBase64 instanceof Uint8Array) {
     bytes = inputBytesOrBase64;
@@ -887,15 +929,33 @@ export function compareRealMcap(id, inputBytesOrBase64) {
   return JSON.stringify({ realFrameCount: realFrames.length, ...diff });
 }
 
-export function startRecording(id) { return !!players.get(id)?.capture.start(60); }
+export async function startRecording(id) {
+  const p = players.get(id);
+  if (!p) return false;
+  if (!p.capture) {
+    const { CanvasRecorder } = await import("./unite-capture.js");
+    if (p.disposed) return false;
+    p.capture = new CanvasRecorder(p.canvas);
+  }
+  return !!p.capture.start(60);
+}
 
 export async function stopRecording(id, filename) {
   const p = players.get(id);
-  if (!p) return false;
+  if (!p || !p.capture) return false;
   return await p.capture.stopAndDownload(filename || `${p.opts.creature}-rollout.webm`);
 }
 
-export function captureKeyframe(id) { return players.get(id)?.capture.captureKeyframeDataUrl(640) ?? ""; }
+export async function captureKeyframe(id) {
+  const p = players.get(id);
+  if (!p) return "";
+  if (!p.capture) {
+    const { CanvasRecorder } = await import("./unite-capture.js");
+    if (p.disposed) return "";
+    p.capture = new CanvasRecorder(p.canvas);
+  }
+  return p.capture.captureKeyframeDataUrl(640) ?? "";
+}
 
 export async function runAllCorners(id, cornersJson) {
   const p = players.get(id);
@@ -905,6 +965,7 @@ export async function runAllCorners(id, cornersJson) {
   p.evalAbort = ac;
   const corners = JSON.parse(cornersJson || "{}");
   try {
+    const { runParallelCornerEval } = await import("./unite-eval-pool.js");
     const out = await runParallelCornerEval(p.opts, corners, (res, done, total) => {
       if (!p.disposed) {
         p.dotnet.invokeMethodAsync("OnCornerProgress", JSON.stringify({ ...res, done, total })).catch(() => { });
@@ -916,8 +977,9 @@ export async function runAllCorners(id, cornersJson) {
   }
 }
 
-export function triageLocally(id, cornersJson, logText = "") {
+export async function triageLocally(id, cornersJson, logText = "") {
   const p = players.get(id);
+  const { triageRolloutLocally } = await import("./unite-local-triage.js");
   const corners = JSON.parse(cornersJson || "{}");
   const last = p?.latest;
   const dt = p?.controlDt || 0.02;
@@ -950,12 +1012,12 @@ export function dispose(id) {
   }
   p.detachDrag?.();
   p.resizeObserver.disconnect();
-  p.capture.dispose();
-  p.audio.dispose();
+  p.capture?.dispose();
+  p.audio?.dispose();
   p.rig.dispose();
   p.bio.dispose();
-  p.strain.dispose(p.skin);
-  p.director.dispose();
+  p.strain?.dispose(p.skin);
+  p.director?.dispose();
   p.ghost.dispose();
   p.fluid.dispose();
   p.glass.dispose();

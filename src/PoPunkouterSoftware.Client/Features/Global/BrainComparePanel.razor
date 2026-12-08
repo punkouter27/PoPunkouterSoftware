@@ -64,8 +64,8 @@
 
             <div class="bc-row" role="row">
                 <span class="bc-metric" role="rowheader">Accuracy <span class="global-note">(lower error is better)</span></span>
-                <span class="bc-val global-mono" role="cell">@AccuracyText(Current)</span>
-                <span class="bc-val global-mono" role="cell">@AccuracyText(b)</span>
+                <span class="bc-val global-mono" role="cell">@SpeedFormat.Accuracy(Current)</span>
+                <span class="bc-val global-mono" role="cell">@SpeedFormat.Accuracy(b)</span>
                 <span class="bc-delta" role="cell"><SeverityBadge Tone="@AccuracyDeltaTone(Current, b)" Text="@AccuracyDeltaText(Current, b)" /></span>
             </div>
 
@@ -198,7 +198,7 @@
                             <td class="global-mono">@CornersText(row)</td>
                             <td class="global-mono">@FormatNullable(row.FallsPerMinute, "0.00")</td>
                             <td class="global-mono">@FormatSeconds(row.EpisodeSeconds)</td>
-                            <td class="global-mono">@AccuracyText(row)</td>
+                            <td class="global-mono">@SpeedFormat.Accuracy(row)</td>
                             <td class="global-mono">@StepsText(row)</td>
                             <td>@(row.FinishedAt is { } fin ? fin.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "—")</td>
                             <td>
@@ -404,13 +404,6 @@
             : $"{d.ToString(fmt, CultureInfo.InvariantCulture)} {unit}";
     }
 
-    private static string AccuracyText(BehaviourResultDto r) => r switch
-    {
-        { TrackErrorDegrees: { } deg } => $"off by {deg.ToString("0.0", CultureInfo.InvariantCulture)}°",
-        { SpeedErrorMps: { } mps } => $"off by {mps.ToString("0.00", CultureInfo.InvariantCulture)} m/s",
-        _ => "—",
-    };
-
     private static StatusTone AccuracyDeltaTone(BehaviourResultDto a, BehaviourResultDto b)
     {
         if (a.TrackErrorDegrees is { } ad && b.TrackErrorDegrees is { } bd)
@@ -431,10 +424,8 @@
 
     private static string StepsText(BehaviourResultDto r)
     {
-        var steps = r.Result.EnvSteps >= 1_000_000
-            ? $"{(r.Result.EnvSteps / 1_000_000.0).ToString("0.0", CultureInfo.InvariantCulture)}M steps"
-            : $"{r.Result.EnvSteps.ToString("N0", CultureInfo.InvariantCulture)} steps";
-        return r.DurationMinutes is { } m ? $"{steps} · {(m < 1 ? "<1 min" : $"{m:0} min")}" : steps;
+        var steps = $"{SpeedFormat.Steps(r.Result.EnvSteps)} steps";
+        return r.DurationMinutes is { } m ? $"{steps} · {SpeedFormat.DurationMinutes(m)}" : steps;
     }
 
     private static string StatusSummary(BehaviourResultDto r) =>

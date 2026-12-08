@@ -24,7 +24,6 @@ public static class HistorySummaryMapper
         Total5xxErrors = r.WebServices?.Services?.Sum(s => s.Metrics7Days?.Http5xx ?? 0) ?? 0,
         TotalResources = r.AllResourceSummary?.Total ?? 0,
         ScanDurationMs = r.StepTimings?.Sum(t => t.ElapsedMs) ?? 0,
-        BrokenDelta = r.Delta?.BrokenServicesDelta,
         Services = (r.WebServices?.Services ?? new()).Select(s => new ServiceHistoryPoint
         {
             // Shared with ServicePingerService via NameMatching.ServiceIdentity: the uptime

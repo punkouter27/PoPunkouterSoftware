@@ -7,7 +7,7 @@ crawlers here produce **data only**: one JSON snapshot the app reads.
 ```
 python scripts/global/build_global_data.py              # everything
 python scripts/global/build_global_data.py --no-gh      # skip the GitHub CI lookups
-python scripts/global/build_global_data.py --only fleet # one step: fleet | thumbs | lessons | rl | unite | gallery | queue | brains | benchmark | reports | adoption | speed | contracts
+python scripts/global/build_global_data.py --only fleet # one step: fleet | thumbs | rl | unite | gallery | queue | brains | benchmark | reports | adoption | speed | contracts
 ```
 
 Then reload `/global` — the API re-reads a file when its timestamp changes, so no restart is needed.
@@ -18,7 +18,6 @@ Then reload `/global` — the API re-reads a file when its timestamp changes, so
 | --- | --- | --- | --- |
 | `fleet` | `collect_fleet.py` | `fleet.json`, `history/station_timeline.jsonl` | `/api/global/fleet`, `/api/global/home`, `/api/global/readiness`, `/api/global/showroom` |
 | `thumbs` (also after `fleet`) | `showroom_thumbs.py` (needs Pillow) | `showroom/*.webp` (320x180 hero per repo, 112x72 thumbnail per capture, content-hashed names) and `pushed` / `lfs` / `thumb` / `hero` on each showcase item in `fleet.json` | `/api/global/showroom/{name}` (immutable cache) |
-| `lessons` | `harvest_lessons.py` | `lessons.json` | `/api/global/home` (lessons feed) |
 | `rl` | `collect_rl_facts.py`, `record_rl_history.py` | `rl_facts.json`, `rl/rl_timeline.jsonl` | `/api/global/rl` |
 | `unite` | `build_global_data.py` (inline) | `unite.json` | `/api/global/unite` |
 | `gallery` (also after `unite`) | `unite_gallery.py` (needs a Python with mujoco, onnxruntime, Pillow: this one or `UNITE_PYTHON`; `az login` to fetch brains) | `unite_gallery/gallery.json`, a turntable GIF per creature, a 6 s GIF + reference trajectory per brain (`docs/unite/tools/render_brain.py`), `runtime/<id>.gen.js` (`emit_contract.py --emit-js`). Brains are cached outside the repo and never written into it (UNITE R44); work is keyed by hash, `--force` redoes it | `/api/global/unite/gallery[/{path}]`; the live player also reads `/api/global/unite/creatures/{id}/{path}` and `/api/global/unite/brains/{sha}/onnx\|sidecar` |
@@ -29,7 +28,7 @@ Then reload `/global` — the API re-reads a file when its timestamp changes, so
 | `adoption` | `build_unite_adoption.py` | `unite_adoption.json`: per Po repo, the UNITE adoption checks of `docs/unite/RULES.md` sections 5 and 8 (lock + hashes, contract loader, export guard, runtime refusal + test, `agents/registry.json`, R24 line), each with the file it found, the repo's brains in the store, and its class (UNITE native / adopting / consumer only / not started / no RL). Heuristics in the module docstring | `/api/global/unite-adoption` (shown on `/global/unite`) |
 
 `config/` holds the hand-edited inputs: `train_jobs.json`,
-`readiness.json`, `lessons_manual.json`, and `unite_skills.json` (the R1 skills to
+`readiness.json`, and `unite_skills.json` (the R1 skills to
 build, their trainer job ids and the run folders to scan). Edit those directly.
 
 ## Read-only crawlers

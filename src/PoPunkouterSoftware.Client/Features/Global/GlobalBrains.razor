@@ -1,5 +1,4 @@
 @page "/global/brains"
-@page "/global/unite/gallery"
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
 @using PoPunkouterSoftware.Shared
@@ -32,7 +31,7 @@
 
     @if (_view == GalleryView)
     {
-        <CascadingValue Name="GlobalEmbedded" Value="true"><GlobalUniteGallery /></CascadingValue>
+        <GlobalUniteGallery />
     }
     else
     {
@@ -127,7 +126,7 @@
                                        aria-label="@($"Watch in 3D: {brain.Name}")">Watch in 3D ›</a>
                                 }
                                 <a class="po-link-btn small" href="@UniteStepper.ExportPath"
-                                   aria-label="@($"Export to repo: {brain.Name} (Step 6)")">Export to repo ›</a>
+                                   aria-label="@($"Export {brain.Name} to a repo on Step 6")">Export to repo ›</a>
                                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyCommand(sha)"
                                               aria-label="@($"Copy the fetch command for {brain.Name}")">Copy command</RadzenButton>
                             </div>
@@ -195,7 +194,7 @@
     }
 
     private const string StoreView = "/global/brains";
-    private const string GalleryView = "/global/unite/gallery";
+    private const string GalleryView = "/global/brains?view=gallery";
 
     private string _view = StoreView;
 
@@ -208,11 +207,12 @@
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
         _ = InvokeAsync(async () => { await ShowAsync(); StateHasChanged(); });
 
-    /// <summary>The view is the path; the store loads the first time it is shown.</summary>
+    /// <summary>The view comes from ?view=gallery; the store loads the first time it is shown.</summary>
     private async Task ShowAsync()
     {
-        var path = new Uri(Nav.Uri).AbsolutePath.TrimEnd('/');
-        _view = path.Equals(GalleryView, StringComparison.OrdinalIgnoreCase) ? GalleryView : StoreView;
+        var uri = new Uri(Nav.Uri);
+        var view = System.Web.HttpUtility.ParseQueryString(uri.Query)["view"];
+        _view = string.Equals(view, "gallery", StringComparison.OrdinalIgnoreCase) ? GalleryView : StoreView;
         if (_view == StoreView && _data is null && _error is null)
             await LoadAsync();
     }

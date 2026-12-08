@@ -42,15 +42,4 @@ public sealed class GlobalStationPagesTests
         runs.Should().OnlyContain(r => r!.CreatedAt != null && !string.IsNullOrEmpty(r.WorkflowName),
             "the Fleet page shows each run's workflow and age");
     }
-
-    // ─── Lessons ─────────────────────────────────────────────────────────────
-
-    [Fact]
-    public void Lessons_CarryEveryPlaceTheyWereFound()
-    {
-        var lessons = new GlobalDataStore(SnapshotDir()).LoadLessons();
-
-        lessons.Should().Contain(l => l.Sources.Count > 1, "a bullet found in several repos keeps each source");
-        lessons.Where(l => !l.Manual).Should().OnlyContain(l => l.Sources.Count > 0 && l.Sources.All(s => !string.IsNullOrEmpty(s.File)));
-    }
 }

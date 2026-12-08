@@ -24,7 +24,7 @@ pwsh ./scripts/audit-ui.ps1                        # every route in tests/routes
 ```
 
 Grouped tests (`_Group01`…) run their checks as named steps: a failure reads `[step <name>] <message>` (`tests/Shared/Step.cs`).
-The fixture scan is regenerated with `python scripts/make-scan-fixture.py`; it refuses to write if any identifying value survives.
+The fixture scan is regenerated with `python scripts/make_scan_fixture.py`; it refuses to write if any identifying value survives.
 
 A tier that "passes" in a second skipped: read the skip reason.
 

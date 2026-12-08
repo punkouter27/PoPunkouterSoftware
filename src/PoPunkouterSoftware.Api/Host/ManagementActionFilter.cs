@@ -32,40 +32,6 @@ internal sealed class ManagementActionFilter : IEndpointFilter
         config.GetValue("FeatureFlags:EnableManagementActions", env.IsLocal());
 }
 
-/// <summary>
-/// A write that needs only the same-origin header (not the management feature flag): the behaviour workshop's add,
-/// edit, train and stop. Cross-site forms cannot send the header, which matters most on localhost, where no
-/// sign-in is required.
-/// </summary>
-internal sealed class SameOriginWriteFilter : IEndpointFilter
-{
-    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
-    {
-        if (!ManagementActionFilter.IsSameOriginRequest(context.HttpContext.Request))
-            return Results.Problem(detail: "A same-origin request is required.", statusCode: 403);
-
-        return await next(context);
-    }
-}
-
-/// <summary>
-/// Only this PC may call: the app in Development reached on a loopback address from a loopback address, with no proxy
-/// headers (the same test as the localhost sign-in exemption), or a test host. Anyone else gets 404, so the deployed
-/// site does not even show the route. For the command-line training starters (unite_pipeline.py, gcp_queue.py).
-/// </summary>
-internal sealed class LoopbackOnlyFilter : IEndpointFilter
-{
-    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
-    {
-        var http = context.HttpContext;
-        var env = http.RequestServices.GetRequiredService<IWebHostEnvironment>();
-        if (!env.IsTestRun() && !FakeAuthHandler.CanUseLocalFleet(http, env))
-            return Results.NotFound();
-
-        return await next(context);
-    }
-}
-
 internal static class ManagementActionFilterExtensions
 {
     public static RouteHandlerBuilder RequireLoopback(this RouteHandlerBuilder builder) =>

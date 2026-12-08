@@ -16,7 +16,6 @@ public record HistorySummary
     public int Total5xxErrors { get; init; }
     public int TotalResources { get; init; }
     public long ScanDurationMs { get; init; }
-    public int? BrokenDelta { get; init; }
     public List<ServiceHistoryPoint> Services { get; init; } = new();
 }
 
@@ -33,5 +32,3 @@ public record ServiceHistoryPoint
     /// </summary>
     public DateTime? LastDeployAt { get; init; }
 }
-
-// ─── Plan recommendation ────────────────────────────────────────────────────

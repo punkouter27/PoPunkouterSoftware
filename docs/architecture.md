@@ -1035,7 +1035,7 @@ served until the facts happen to change. It produces the
 - **The icon font is a SUBSET, and adding an icon means rebuilding it.** Radzen.Blazor ships the
   Material Symbols variable font (~3,600 glyphs, 1,068,920 bytes) and self-hosts it as family
   `"Material Symbols"`. This app draws about thirty of those glyphs, so
-  [scripts/Build-IconFontSubset.py](../scripts/Build-IconFontSubset.py) builds
+  [scripts/build_icon_font_subset.py](../scripts/build_icon_font_subset.py) builds
   `wwwroot/fonts/material-symbols-subset.woff2` (16,744 bytes, from the Radzen version pinned in
   `Directory.Packages.props` — the script used to take the "newest" cache folder by string
   sort, which picked 8.7.3) and `modern-ui.css` declares the

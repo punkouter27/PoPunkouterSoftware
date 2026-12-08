@@ -28,12 +28,6 @@
     margin: var(--po-space-3) 0;
 }
 
-.global-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: var(--po-space-3);
-}
-
 .global-tile {
     display: flex;
     flex-direction: column;
@@ -78,9 +72,6 @@
     font-size: var(--po-text-xs);
 }
 
-/* File paths and hashes in a tile are one long word: they wrap inside the card instead of running past its edge. */
-.global-tile { min-width: 0; overflow-wrap: anywhere; }
-
 .global-toolbar {
     display: flex;
     align-items: center;
@@ -104,31 +95,6 @@
 .global-search:focus-visible {
     outline: 2px solid var(--po-accent);
     outline-offset: 1px;
-}
-
-/* The chips are RadzenButtons (ButtonStyle.Base + Variant.Flat + ppk-plain): the three-class
-   selector ties modern-ui's .rz-button.rz-base.ppk-plain reset and wins it by load order. */
-.global-chip,
-.rz-button.ppk-plain.global-chip {
-    padding: 3px 10px;
-    color: var(--po-text);
-    background: var(--po-surface);
-    border: 1px solid var(--po-border);
-    border-radius: 999px;
-    font-size: var(--po-text-xs);
-    cursor: pointer;
-}
-
-.rz-button.ppk-plain.global-chip:disabled {
-    opacity: .55;
-    cursor: default;
-}
-
-.global-chip.is-on,
-.rz-button.ppk-plain.global-chip.is-on {
-    background: var(--po-accent-soft);
-    border-color: var(--po-accent);
-    color: var(--po-text);
 }
 
 /* Improved disabled button & checkbox contrast inside /global pages */
@@ -165,16 +131,6 @@
 
 .global-page .rz-radiobutton-box.rz-state-active .rz-radiobutton-icon {
     display: none;
-}
-
-@media (max-width: 640px) {
-    .global-chip,
-    .rz-button.ppk-plain.global-chip {
-        min-height: 40px;
-        padding: 6px 12px;
-        display: inline-flex;
-        align-items: center;
-    }
 }
 
 .global-count {
@@ -312,14 +268,6 @@
     font-size: var(--po-text-xs);
 }
 
-.global-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--po-space-2);
-    margin-top: var(--po-space-2);
-}
-
 .global-field {
     display: inline-flex;
     align-items: center;
@@ -451,13 +399,11 @@
 }
 
 /* Hub */
-.global-fresh { display: grid; gap: 4px; margin: 6px 0; font-size: var(--po-text-sm); }
 .global-item.is-attention { border-left-color: var(--po-warning); }
 .global-delta { margin-top: 2px; font-size: var(--po-text-xs); color: var(--po-text-muted); }
 .global-delta.is-bad, .global-delta.is-good { color: var(--po-text); font-weight: 600; }
 .global-delta.is-bad::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--po-danger); }
 .global-delta.is-good::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--po-success); }
-a.global-chip { text-decoration: none; color: inherit; }
 
 /* GLOBAL's RL reports, in a sandboxed frame (/global/rl) */
 .global-report {
@@ -618,10 +564,6 @@ a.global-card h3 { color: var(--po-accent); }
 .training-progress-grid .tp-main { display: block; font-weight: 700; font-size: 1rem; }
 .training-progress-grid .tp-result { display: block; margin-top: 2px; color: var(--po-text-muted); font-size: var(--po-text-xs); }
 
-@media (max-width: 640px) {
-    .training-progress-grid td.tp-detail, .training-progress-grid th.tp-detail { display: none; }
-    .training-progress-grid .tp-result { display: block; margin: 2px 0 0; font-size: var(--po-text-xs); }
-}
 .training-progress-grid td.tp-detail, .training-progress-grid th.tp-detail { color: var(--po-text-muted); font-size: .85rem; }
 .training-progress-grid .training-row-watchable:hover td { background: var(--po-accent-soft); }
 .tp-mobile-list { display: none; }
@@ -682,11 +624,8 @@ a.global-card h3 { color: var(--po-accent); }
 
 /* Host environment capabilities strip (Local PC vs Azure cloud mode) */
 .global-hostbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 10px;
-    padding: 6px 10px;
+    display: block;
+    padding: 6px 12px;
     margin-bottom: var(--po-space-2);
     border: 1px solid var(--po-border);
     border-left: 4px solid var(--po-info);
@@ -697,7 +636,6 @@ a.global-card h3 { color: var(--po-accent); }
 }
 .global-hostbar[data-env="local"] { border-left-color: var(--po-success); }
 .global-hostbar[data-env="azure"] { border-left-color: var(--po-warning); }
-.global-hostbar { display: block; padding: 6px 12px; }
 .global-hostbar > summary {
     display: flex;
     flex-wrap: wrap;

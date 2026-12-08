@@ -5,7 +5,7 @@
 
 import * as THREE from "../../lib/unite/three/three.module.min.js";
 
-export const CAMERA_MODES = Object.freeze(["orbit", "pip_feet", "pip_overhead", "split_side"]);
+const CAMERA_MODES = Object.freeze(["orbit", "pip_feet", "pip_overhead", "split_side"]);
 
 export class CameraDirector {
   constructor(mainCamera) {

@@ -14,7 +14,7 @@
    "title": "Stand (balance)",
    "description": "Stand still and keep balance on every floor, shove, payload and sensor condition of the 10-corner envelope. Everything else on the R1 starts from it.",
    "importance": 10,
-   "jobs": ["r1_stand_pipeline", "boxunreal_stand_release", "boxunreal_stand_check", "boxunreal_stand_cpu", "unite_r1_stand_release"]
+   "jobs": ["r1_stand_pipeline", "unite_r1_stand_release"]
   },
   {
    "id": "r1_walk",

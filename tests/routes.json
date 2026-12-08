@@ -23,8 +23,6 @@
     { "path": "/global/showroom", "group": "global", "ready": "main h1" },
     { "path": "/global/start", "group": "global", "ready": "main h1" },
     { "path": "/global/training", "group": "global", "ready": "main h1" },
-    { "path": "/global/unite", "group": "global", "ready": "main h1" },
-    { "path": "/global/unite/gallery", "group": "global", "ready": "main h1" },
-    { "path": "/global/unite/live", "group": "global", "ready": "main h1" }
+    { "path": "/global/unite", "group": "global", "ready": "main h1" }
   ]
 }

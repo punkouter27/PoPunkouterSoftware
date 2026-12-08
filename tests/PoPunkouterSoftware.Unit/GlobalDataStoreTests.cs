@@ -94,9 +94,6 @@ public sealed class GlobalDataStoreTests
         summary.RepoCount.Should().BeGreaterThan(10);
         summary.RlCount.Should().Be(9);
         summary.BrainCount.Should().BeGreaterThan(summary.ShippedBrainCount);
-        summary.LessonsCount.Should().BeGreaterThan(0);
-        summary.CreaturesCount.Should().Be(CreatureFolders(), "every UNITE model folder (built-in and imported) is counted");
-        summary.DiskBytes.Should().BePositive();
     }
 
     private static void Readiness_SuggestsAStageForEveryGitRepo()
@@ -217,7 +214,6 @@ public sealed class GlobalDataStoreTests
         home.Trend.Should().HaveCountGreaterThan(1);
         home.Previous.Should().NotBeNull();
         home.Trend.Select(p => p.When).Should().BeInAscendingOrder();
-        home.JobsTotal.Should().BeGreaterThan(0);
     }
 
     private static void Queue_CarriesTheCloudJobs()

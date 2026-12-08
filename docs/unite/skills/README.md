@@ -44,9 +44,7 @@ Built-in skills (no `reward`) are the five hand-written tasks and the posture sk
 
 ## Building a requested behaviour (Claude Code)
 
-1. **List the requests.** Start the site (`pwsh ./scripts/run-dev.ps1`), then
-   `python docs/unite/tools/behaviour_requests.py`. It prints each Needs-code behaviour: id, model, body type,
-   skill id and the owner's description.
+1. **List the requests.** Start the site (`pwsh ./scripts/run-dev.ps1`) and check `GET /api/global/behaviours` for Needs-code behaviours (id, model, body type, skill id and the owner's description).
 2. **Read the model.** `creatures/<model>/contract.json`: `kind`, the joints (name, role, range, default) and
    `root_body`. Decide the base skill (what the body does the rest of the time) and the command ranges.
 3. **Write `skills/<skill>.py`** with `def reward(env) -> dict[str, float]`. It is called once per control step

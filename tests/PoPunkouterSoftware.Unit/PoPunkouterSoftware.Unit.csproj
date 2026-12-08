@@ -13,7 +13,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\PoPunkouterSoftware.Shared\PoPunkouterSoftware.Shared.csproj" />
     <ProjectReference Include="..\..\src\PoPunkouterSoftware.Infrastructure\PoPunkouterSoftware.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\PoPunkouterSoftware.Client\PoPunkouterSoftware.Client.csproj" />
   </ItemGroup>

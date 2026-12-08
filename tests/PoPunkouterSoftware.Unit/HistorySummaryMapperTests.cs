@@ -19,7 +19,6 @@ public class HistorySummaryMapperTests
         summary.Total5xxErrors.Should().Be(0);
         summary.TotalResources.Should().Be(0);
         summary.ScanDurationMs.Should().Be(0);
-        summary.BrokenDelta.Should().BeNull();
         summary.Services.Should().BeEmpty();
     }
 
@@ -137,20 +136,6 @@ public class HistorySummaryMapperTests
         point.Requests7d.Should().Be(1_500);
     }
 
-    private static void BrokenDelta_PassesThroughVerbatim(int delta)
-    {
-        var report = new AzureReport { Delta = new ReportDelta { BrokenServicesDelta = delta } };
-
-        HistorySummaryMapper.FromReport(report).BrokenDelta.Should().Be(delta);
-    }
-
-    private static void BrokenDelta_NullOnDelta_StaysNull()
-    {
-        var report = new AzureReport { Delta = new ReportDelta { BrokenServicesDelta = null } };
-
-        HistorySummaryMapper.FromReport(report).BrokenDelta.Should().BeNull();
-    }
-
     [Fact]
     public void HistorySummaryMapperTests_Group01()
     {
@@ -165,8 +150,6 @@ public class HistorySummaryMapperTests
     {
         Step.Run("Total5xx_SumsAcrossServices_MissingMetricsCountAsZero", () => Total5xx_SumsAcrossServices_MissingMetricsCountAsZero());
         Step.Run("Services_ProjectToHistoryPoints_PreferringFriendlyName", () => Services_ProjectToHistoryPoints_PreferringFriendlyName());
-        Step.Run("BrokenDelta_PassesThroughVerbatim", () => BrokenDelta_PassesThroughVerbatim(3));
-        Step.Run("BrokenDelta_NullOnDelta_StaysNull", () => BrokenDelta_NullOnDelta_StaysNull());
     }
 
 }

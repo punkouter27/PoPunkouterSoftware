@@ -14,6 +14,22 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// </summary>
 public static class BrainRegistry
 {
+    private static readonly JsonSerializerOptions LfOptions = new()
+    {
+        WriteIndented = true,
+        IndentSize = 2,
+        NewLine = "\n",
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    private static readonly JsonSerializerOptions CrLfOptions = new()
+    {
+        WriteIndented = true,
+        IndentSize = 2,
+        NewLine = "\r\n",
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
     public const string Added = "added";
     public const string Updated = "updated";
     public const string Unchanged = "already listed";
@@ -54,16 +70,10 @@ public static class BrainRegistry
         else
             policies[policies.IndexOf(existing)] = entry;
 
-        var newline = indexJson.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        var text = root.ToJsonString(new JsonSerializerOptions
-        {
-            WriteIndented = true,
-            IndentSize = 2,
-            NewLine = newline,
-            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        });
+        var crlf = indexJson.Contains("\r\n", StringComparison.Ordinal);
+        var text = root.ToJsonString(crlf ? CrLfOptions : LfOptions);
         if (indexJson.EndsWith('\n'))
-            text += newline;
+            text += crlf ? "\r\n" : "\n";
         return new Result(text, existing is null ? Added : Updated);
     }
 

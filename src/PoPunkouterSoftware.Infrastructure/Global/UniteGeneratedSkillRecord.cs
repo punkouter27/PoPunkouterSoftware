@@ -85,6 +85,6 @@ public sealed record UniteGeneratedSkillRecord
             if (cmd.Count > 0)
                 obj["command"] = cmd;
         }
-        return obj.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        return obj.ToJsonString(ReportFileCache.IndentedJsonOptions);
     }
 }

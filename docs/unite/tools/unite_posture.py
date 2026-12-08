@@ -133,16 +133,6 @@ def posture_def(name: str) -> dict:
     return p
 
 
-def skill_tasks() -> dict:
-    """The posture skills in unite_eval.SKILL_TASKS form (commands and still share)."""
-    out = {}
-    for sid, sd in load()["skills"].items():
-        cmd = sd["command"]
-        out[sid] = {"kind": "posture", "posture": sd["posture"], "vx": list(cmd["vx"]), "vy": list(cmd["vy"]),
-                    "wz": list(cmd["wz"]), "still_prob": float(cmd["still_prob"])}
-    return out
-
-
 TASK_TERMS = ("task_track", "task_hold", "task_joint_speed", "task_torque_cap")
 
 

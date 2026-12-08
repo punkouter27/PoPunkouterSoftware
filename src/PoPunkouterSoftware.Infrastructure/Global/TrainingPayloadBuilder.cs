@@ -7,82 +7,12 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
-/// Pure, no-I/O builders for local training queue JSON and Google Cloud Spot VM (CPU or GPU) payloads.
+/// Pure, no-I/O builders for Google Cloud Spot VM (CPU or GPU) payloads.
 /// Shared by the API services and tested directly by the Unit tier.
 /// </summary>
 public static class TrainingPayloadBuilder
 {
     public const string GitHubOwner = "punkouter27";
-
-    /// <summary>
-    /// Validates the requested job IDs against the server catalog and builds the JSON payload
-    /// that <c>run_gpu_queue.ps1</c> reads. Commands always come from the catalog, never the client.
-    /// </summary>
-    public static (string? Json, string? Summary, string? Error) BuildLocalQueuePayload(
-        LocalTrainRequest request,
-        IReadOnlyList<GlobalTrainJobDto> catalog)
-    {
-        if (request.Jobs is null || request.Jobs.Count == 0)
-            return (null, null, "Pick at least one training job.");
-
-        var known = catalog
-            .Where(j => !string.IsNullOrWhiteSpace(j.Id))
-            .ToDictionary(j => j.Id!, StringComparer.Ordinal);
-
-        var resolved = new List<(GlobalTrainJobDto Job, double Hours)>(request.Jobs.Count);
-        foreach (var item in request.Jobs)
-        {
-            if (string.IsNullOrWhiteSpace(item.Id) || !known.TryGetValue(item.Id, out var job))
-                return (null, null, $"Job '{item.Id}' is not in the training catalog.");
-
-            var hours = ClampHours(item.Hours > 0 ? item.Hours : job.DefaultHours ?? 1);
-            resolved.Add((job, hours));
-        }
-
-        var name = SafeName(request.Name);
-        var coolTemp = Math.Clamp(request.CoolTemp == 0 ? 70 : request.CoolTemp, 40, 95);
-        var gapMin = Math.Clamp(request.GapMin, 0, 120);
-
-        using var stream = new MemoryStream();
-        using (var w = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
-        {
-            w.WriteStartObject();
-            w.WriteString("name", name);
-            w.WriteString("created", DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture));
-            w.WriteNumber("cool_temp", coolTemp);
-            w.WriteNumber("cool_max_wait_min", 20);
-            w.WriteNumber("gap_min", gapMin);
-            w.WriteBoolean("refresh_after", request.RefreshAfter);
-            w.WriteStartArray("jobs");
-            foreach (var (job, hours) in resolved)
-            {
-                w.WriteStartObject();
-                w.WriteString("id", job.Id);
-                w.WriteString("repo", job.Repo);
-                w.WriteString("cwd", job.Cwd);
-                w.WriteString("command", job.Command);
-                w.WriteBoolean("self_limiting", job.SelfLimiting);
-                if (job.StopFile is { Length: > 0 } stop)
-                    w.WriteString("stop_file", stop);
-                else
-                    w.WriteNull("stop_file");
-                w.WriteString("device", job.Device);
-                w.WriteStartArray("requires");
-                foreach (var path in job.Requires)
-                    w.WriteStringValue(path);
-                w.WriteEndArray();
-                w.WriteNumber("hours", hours);
-                w.WriteEndObject();
-            }
-
-            w.WriteEndArray();
-            w.WriteEndObject();
-        }
-
-        var totalHours = resolved.Sum(r => r.Hours);
-        var summary = $"{resolved.Count} job(s), {totalHours.ToString("0.##", CultureInfo.InvariantCulture)} h";
-        return (Encoding.UTF8.GetString(stream.ToArray()), summary, null);
-    }
 
     /// <summary>
     /// Builds the self-contained Linux startup script a training VM runs once at boot: (GPU only) waits for the
@@ -396,12 +326,6 @@ public static class TrainingPayloadBuilder
 
     public static double ClampHours(double hours) =>
         Math.Clamp(double.IsNaN(hours) || double.IsInfinity(hours) ? 1 : hours, 0.1, 24.0);
-
-    public static string SafeName(string? name)
-    {
-        var clean = new string((name ?? "").Select(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' ? c : '_').ToArray());
-        return clean.Length == 0 ? "tonight" : clean[..Math.Min(40, clean.Length)];
-    }
 
     private static string ShellQuote(string value) =>
         "'" + value.Replace("'", "'\"'\"'", StringComparison.Ordinal) + "'";

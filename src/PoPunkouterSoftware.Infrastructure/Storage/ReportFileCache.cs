@@ -57,10 +57,15 @@ public static class ReportFileCache
     }
 
     // Hoisted so System.Text.Json's converter metadata cache is reused instead of being
-    // rebuilt for every request that hits the file-fallback path.
-    private static readonly JsonSerializerOptions FileReadJsonOptions = new()
+    // rebuilt for every request or helper call.
+    public static readonly JsonSerializerOptions CaseInsensitiveJsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
+    };
+
+    public static readonly JsonSerializerOptions IndentedJsonOptions = new()
+    {
+        WriteIndented = true,
     };
 
     /// <summary>
@@ -72,7 +77,7 @@ public static class ReportFileCache
     {
         try
         {
-            return JsonSerializer.Deserialize<AzureReport>(json, FileReadJsonOptions);
+            return JsonSerializer.Deserialize<AzureReport>(json, CaseInsensitiveJsonOptions);
         }
         catch (JsonException ex)
         {
@@ -95,5 +100,18 @@ public static class ReportFileCache
 
         var json = await File.ReadAllTextAsync(reportPath, ct);
         return TryDeserializeReport(json, logger);
+    }
+
+    /// <summary>
+    /// Loads the latest report from Table Storage, falling back to the local cache file if
+    /// storage is unavailable or empty.
+    /// </summary>
+    public static async Task<AzureReport?> LoadLatestOrFileAsync(
+        AzureReportStore store, IWebHostEnvironment env, ILogger logger, CancellationToken ct = default)
+    {
+        var result = await store.LoadAsync(ct);
+        return result.IsSuccess && result.Value is not null
+            ? result.Value
+            : await TryLoadFromFileAsync(env, logger, ct);
     }
 }

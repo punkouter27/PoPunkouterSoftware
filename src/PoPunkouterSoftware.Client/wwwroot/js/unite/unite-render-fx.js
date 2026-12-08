@@ -129,7 +129,7 @@ export const ARENA_PRESETS = Object.freeze({
 });
 
 /** Build a procedural studio PMREM environment map (Lumen Lite indirect bounce equivalent). */
-export function buildProceduralIbl(renderer) {
+function buildProceduralIbl(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
   envScene.background = new THREE.Color(0x222834);

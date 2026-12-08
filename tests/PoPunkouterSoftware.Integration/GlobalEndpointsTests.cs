@@ -22,7 +22,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         "/api/global/unite-adoption",
         "/api/global/readiness",
         "/api/global/rl",
-        "/api/global/queue",
         "/api/global/unite",
         "/api/global/run-reports",
         "/api/global/behaviours",
@@ -76,7 +75,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
 
         summary.Should().NotBeNull();
         summary!.RepoCount.Should().BeGreaterThan(0);
-        summary.LessonsCount.Should().BeGreaterThan(0);
         summary.Generated.Should().NotBeNull();
     }
 
@@ -246,19 +244,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         unite.Brains.Should().NotBeNull();
     }
 
-    private async Task Queue_ListsTheTrainingJobsWithTheirCrawlCheck()
-    {
-        using var client = SignedIn(app);
-
-        var queue = await client.GetFromJsonAsync("/api/global/queue", GlobalJsonContext.Default.GlobalQueueDto);
-
-        queue.Should().NotBeNull();
-        queue!.Generated.Should().NotBeNull();
-        queue.Jobs.Should().NotBeEmpty();
-        queue.Jobs.Should().OnlyContain(j => !string.IsNullOrEmpty(j.Id) && !string.IsNullOrEmpty(j.Command));
-        queue.Jobs.Should().OnlyContain(j => j.Missing != null, "the crawl checks every job's requirements");
-    }
-
     private async Task Home_CarriesFreshnessAttentionTrendAndBenchmarks()
     {
         using var client = SignedIn(app);
@@ -271,86 +256,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         home.Benchmarks.Should().NotBeEmpty();
         home.Attention.Should().OnlyContain(a => a.Text.Length > 0 && a.Href.StartsWith('/') || a.Href.StartsWith('#'));
         home.Attention.Select(a => a.Severity).Should().OnlyContain(s => s == "fix" || s == "check" || s == "info");
-    }
-
-    private async Task Queue_ListsTheCloudJobs()
-    {
-        using var client = SignedIn(app);
-
-        var queue = await client.GetFromJsonAsync("/api/global/queue", GlobalJsonContext.Default.GlobalQueueDto);
-
-        queue!.CloudJobs.Should().NotBeEmpty();
-        queue.CloudJobs.Should().OnlyContain(j => j.Id.Length > 0 && !string.IsNullOrEmpty(j.Command));
-        queue.LocalTrainingAvailable.Should().BeFalse("Testing environment must not expose local training");
-        queue.CloudProject.Should().Be("po-rl-training-7106");
-        queue.CloudJobs.Should().Contain(j => j.Device == "cpu", "the project has CPU quota, so at least one job can launch");
-        queue.CloudSettings!.Profiles.Keys.Should().Contain(["cpu", "gpu"]);
-        queue.CloudJobs.Should().OnlyContain(j => j.Repo == "PoPunkouterSoftware", "cloud jobs come only from this repo's UNITE tools");
-        queue.Discovered.Should().OnlyContain(d => d.JobIds.Any(id => queue.Jobs.Any(j => j.Id == id) || queue.CloudJobs.Any(c => c.Id == id)),
-            "only trainers behind a queue job are listed; apps' own trainers are not offered");
-    }
-
-    private async Task TrainCloud_CpuDryRun_ShowsACpuSpotVmThatClonesTheUniteRepo()
-    {
-        using var client = SignedIn(app);
-
-        var resp = await client.PostAsJsonAsync(
-            "/api/global/train/cloud",
-            new CloudTrainRequest { Action = "run", JobId = "unite_r1_stand_release", Hours = 1, Dry = true },
-            GlobalJsonContext.Default.CloudTrainRequest);
-
-        resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainActionResponse);
-        result!.Ok.Should().BeTrue();
-        result.Output.Should().Contain("Spot CPU").And.Contain("c2d-highcpu-8").And.Contain("ubuntu-2204-lts");
-        result.Output.Should().Contain("PoPunkouterSoftware.git", "every cloud job trains with this repo's UNITE tools");
-        result.Output.Should().Contain("unite_train.py");
-        result.Output.Should().NotContain("nvidia-smi");
-    }
-
-    private async Task TrainCloud_AnAppsOwnJob_IsRefused()
-    {
-        using var client = SignedIn(app);
-
-        var resp = await client.PostAsJsonAsync(
-            "/api/global/train/cloud",
-            new CloudTrainRequest { Action = "run", JobId = "bball_queue", Hours = 1, Dry = false },
-            GlobalJsonContext.Default.CloudTrainRequest);
-
-        resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var result = await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainActionResponse);
-        result!.Ok.Should().BeFalse();
-        result.Output.Should().Contain("not in the catalog", "cloud jobs come only from PoPunkouterSoftware's UNITE tools");
-    }
-
-    private async Task TrainCloud_DryRunWorksWithoutGcpCredentials()
-    {
-        using var client = SignedIn(app);
-
-        var resp = await client.PostAsJsonAsync(
-            "/api/global/train/cloud",
-            new CloudTrainRequest { Action = "run", JobId = "unite_r1_stand_release", Hours = 2, Dry = true },
-            GlobalJsonContext.Default.CloudTrainRequest);
-
-        resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainActionResponse);
-        result.Should().NotBeNull();
-        result!.Ok.Should().BeTrue();
-        result.RunId.Should().StartWith("unite_r1_stand_release_");
-        result.Output.Should().Contain("DRY RUN");
-        result.Output.Should().Contain("unite_train.py --creature unitree_r1_a5 --skill stand");
-    }
-
-    private async Task TrainLocal_IsRejectedOutsideDevelopment()
-    {
-        using var client = SignedIn(app);
-
-        var resp = await client.PostAsJsonAsync(
-            "/api/global/train/local",
-            new LocalTrainRequest { Jobs = [new LocalHelperQueueItem { Id = "bball_queue", Hours = 1 }] },
-            GlobalJsonContext.Default.LocalTrainRequest);
-
-        resp.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     private async Task OwnerPages_RedirectAnonymousVisitorsToSignIn(string path)
@@ -401,7 +306,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/unite-adoption"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/readiness"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/rl"));
-        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/queue"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/training/status"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/unite"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/run-reports"));
@@ -429,18 +333,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     {
         await Step.RunAsync("UniteAdoption_ListsEveryRepoWithCheckEvidenceInCamelCase", () => UniteAdoption_ListsEveryRepoWithCheckEvidenceInCamelCase());
         await Step.RunAsync("Unite_ListsTheSixCreatures", () => Unite_ListsTheSixCreatures());
-        await Step.RunAsync("Queue_ListsTheTrainingJobsWithTheirCrawlCheck", () => Queue_ListsTheTrainingJobsWithTheirCrawlCheck());
         await Step.RunAsync("Home_CarriesFreshnessAttentionTrendAndBenchmarks", () => Home_CarriesFreshnessAttentionTrendAndBenchmarks());
-        await Step.RunAsync("Queue_ListsTheCloudJobs", () => Queue_ListsTheCloudJobs());
-    }
-
-    [Fact]
-    public async Task GlobalEndpointsTests_Group04()
-    {
-        await Step.RunAsync("TrainCloud_CpuDryRun_ShowsACpuSpotVmThatClonesTheUniteRepo", () => TrainCloud_CpuDryRun_ShowsACpuSpotVmThatClonesTheUniteRepo());
-        await Step.RunAsync("TrainCloud_AnAppsOwnJob_IsRefused", () => TrainCloud_AnAppsOwnJob_IsRefused());
-        await Step.RunAsync("TrainCloud_DryRunWorksWithoutGcpCredentials", () => TrainCloud_DryRunWorksWithoutGcpCredentials());
-        await Step.RunAsync("TrainLocal_IsRejectedOutsideDevelopment", () => TrainLocal_IsRejectedOutsideDevelopment());
     }
 
     [Fact]

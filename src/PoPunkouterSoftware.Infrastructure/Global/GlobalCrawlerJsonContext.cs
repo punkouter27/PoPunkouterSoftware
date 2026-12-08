@@ -15,7 +15,6 @@ namespace PoPunkouterSoftware.Infrastructure;
     PropertyNameCaseInsensitive = true,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(GlobalSnapshotDto))]
-[JsonSerializable(typeof(GlobalLessonsFileDto))]
 [JsonSerializable(typeof(GlobalReadinessFileDto))]
 [JsonSerializable(typeof(GlobalTrainJobsFileDto))]
 [JsonSerializable(typeof(GlobalQueueDto))]

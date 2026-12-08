@@ -75,10 +75,6 @@ public partial class AzureReportService(
             return result;
         }
 
-        var previousReportResult = await _repository.LoadPreviousAsync(ct);
-        AzureReport? previousReport = null;
-        if (previousReportResult.IsSuccess)
-            previousReport = previousReportResult.Value;
         _logger.LogInformation("AzureReportService: starting analysis");
 
         Report("Authenticating with Azure…", 3);
@@ -304,9 +300,6 @@ public partial class AzureReportService(
             DomainExpiries = domainExpiries,
             PublicLinks = publicLinks,
         };
-
-        var delta = ComputeDelta(report, previousReport);
-        report = report with { Delta = delta };
 
         _logger.LogInformation("AzureReportService: analysis complete");
         return report;

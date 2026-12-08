@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.ComponentModel;
-using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Api;
@@ -16,7 +16,6 @@ namespace PoPunkouterSoftware.Api;
 public sealed class LocalTrainingService
 {
     private readonly IWebHostEnvironment _env;
-    private readonly GlobalDataStore _store;
     private readonly ILogger<LocalTrainingService> _logger;
     private readonly string? _repoRoot;
     private readonly string? _workspaceRoot;
@@ -24,11 +23,9 @@ public sealed class LocalTrainingService
 
     public LocalTrainingService(
         IWebHostEnvironment env,
-        GlobalDataStore store,
         ILogger<LocalTrainingService> logger)
     {
         _env = env;
-        _store = store;
         _logger = logger;
         _repoRoot = FindRepoRoot(env.ContentRootPath);
         _workspaceRoot = _repoRoot is null ? null : Directory.GetParent(_repoRoot)?.FullName;
@@ -41,90 +38,6 @@ public sealed class LocalTrainingService
 
     /// <summary>Resolved repo root when running locally, or null in hosted environments.</summary>
     public string? RepoRoot => _repoRoot;
-
-    /// <summary>Saves the queue JSON and (unless <c>SaveOnly</c>) starts <c>run_gpu_queue.ps1</c> in a new PowerShell window.</summary>
-    public TrainActionResponse Execute(LocalTrainRequest request)
-    {
-        if (!IsAvailable)
-        {
-            return new TrainActionResponse
-            {
-                Ok = false,
-                Mode = "local",
-                Output = "Local training is only available when running the web app locally on this PC (http://localhost:8000).",
-            };
-        }
-
-        var catalog = _store.LoadQueue().Jobs;
-        var (json, summary, error) = TrainingPayloadBuilder.BuildLocalQueuePayload(request, catalog);
-        if (error is not null || json is null)
-        {
-            return new TrainActionResponse { Ok = false, Mode = "local", Output = error ?? "Invalid queue request." };
-        }
-
-        var queuesDir = Path.Combine(_repoRoot!, "scripts", "global", ".local", "queues");
-        Directory.CreateDirectory(queuesDir);
-        var runId = $"{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}"[..24];
-        var queueName = TrainingPayloadBuilder.SafeName(request.Name);
-        var queueFile = Path.Combine(queuesDir, request.SaveOnly ? $"{queueName}.json" : $"{queueName}_{runId}.json");
-        File.WriteAllText(queueFile, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-
-        if (request.SaveOnly)
-        {
-            return new TrainActionResponse
-            {
-                Ok = true,
-                Mode = "local",
-                Output = $"Saved {Path.GetFileName(queueFile)}: {summary}",
-            };
-        }
-
-        var psi = new ProcessStartInfo
-        {
-            FileName = "powershell",
-            WorkingDirectory = _workspaceRoot!,
-            UseShellExecute = false,
-            CreateNoWindow = false,
-        };
-        psi.ArgumentList.Add("-NoExit");
-        psi.ArgumentList.Add("-ExecutionPolicy");
-        psi.ArgumentList.Add("Bypass");
-        psi.ArgumentList.Add("-File");
-        psi.ArgumentList.Add(_runQueueScript!);
-        psi.ArgumentList.Add("-QueueFile");
-        psi.ArgumentList.Add(queueFile);
-        psi.ArgumentList.Add("-RunId");
-        psi.ArgumentList.Add(runId);
-        if (request.Dry)
-            psi.ArgumentList.Add("-DryRun");
-
-        try
-        {
-            using var process = Process.Start(psi);
-            if (process is null)
-                throw new InvalidOperationException("PowerShell did not start.");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to start local training queue {QueueFile}", queueFile);
-            return new TrainActionResponse
-            {
-                Ok = false,
-                Mode = "local",
-                Output = $"Could not start PowerShell: {ex.Message}",
-            };
-        }
-
-        var kind = request.Dry ? "Dry run" : "Local training";
-        _logger.LogInformation("{Kind} started from local web app: {Summary} ({QueueFile})", kind, summary, queueFile);
-        return new TrainActionResponse
-        {
-            Ok = true,
-            Mode = "local",
-            RunId = runId,
-            Output = $"{kind} started in a new PowerShell window: {summary}.\nQueue file: {queueFile}\nReport: scripts/global/.local/runs/<stamp>/summary.md",
-        };
-    }
 
     /// <summary>Read queue runner state and a bounded tail of its current log.</summary>
     public List<TrainingRunStatusDto> GetRuns()
@@ -144,7 +57,7 @@ public sealed class LocalTrainingService
             {
                 using var stateStream = new FileStream(statePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 using var stateReader = new StreamReader(stateStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-                var state = JsonSerializer.Deserialize(stateReader.ReadToEnd(), GlobalJsonContext.Default.LocalTrainingStateDto)
+                var state = JsonSerializer.Deserialize(stateReader.ReadToEnd(), LocalTrainingJsonContext.Default.LocalTrainingStateDto)
                     ?? throw new JsonException("Empty local training state.");
                 if (!string.Equals(state.RunId, Path.GetFileName(dir), StringComparison.Ordinal))
                     throw new JsonException("Training run ID does not match its directory.");
@@ -221,3 +134,7 @@ public sealed class LocalTrainingService
         return null;
     }
 }
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(LocalTrainingStateDto))]
+internal sealed partial class LocalTrainingJsonContext : JsonSerializerContext;

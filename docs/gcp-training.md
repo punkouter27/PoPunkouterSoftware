@@ -11,7 +11,7 @@ refuse GPU jobs until it is set to `true`.
 
 There are two launchers over the same catalog (`scripts/gcp/cloud_jobs.json`):
 
-| | Web app — `/global/queue` "Train in cloud" | `scripts/gcp/gcp_queue.py` (PC only) |
+| | Web app — `/global/start` "Train in Google Cloud" | `scripts/gcp/gcp_queue.py` (PC only) |
 | --- | --- | --- |
 | Code | `GcpTrainingService` + `TrainingPayloadBuilder` | `gcp_queue.py`, `vm/bootstrap.sh`, `vm/run_job.sh` |
 | Where it runs | Azure or the PC | the PC |
@@ -45,8 +45,7 @@ Every job is a CPU job. The per-app jobs (`boxunreal_stand_cpu`, `slap_queue`) w
 trainers retired on 2026-12-02, and the non-UNITE GPU jobs were pruned in the 2026-12-02 audit.
 
 **Finding trainers.** The morning crawl (`build_global_data.py`, queue step) scans every Po repo's
-tracked files for cloud launchers, queue runners and `train*.py` / `ppo.py`, read-only, and lists
-the ones no job runs yet under "Found in the repos" on `/global/queue`. Promote a find by adding a
+tracked files for cloud launchers, queue runners and `train*.py` / `ppo.py`, read-only. Promote a find by adding a
 job here (cloud) or to `App_Data/global/config/train_jobs.json` (PC).
 
 ## 2. One-time setup
@@ -89,13 +88,13 @@ checks are shown as unavailable, not as an empty list.
 Pull the results on the PC:
 
 ```powershell
-python scripts/gcp/gcp_queue.py pull --job boxunreal_stand_cpu --run-id <run> --into-repo
+python scripts/gcp/gcp_queue.py pull --job unite_r1_stand_release --run-id <run> --into-repo
 ```
 
 ## 4. The PC launcher (`gcp_queue.py`)
 
     python scripts/gcp/gcp_queue.py doctor
-    python scripts/gcp/gcp_queue.py run --job boxunreal_stand_cpu --hours 6 --wait --pull --into-repo
+    python scripts/gcp/gcp_queue.py run --job unite_r1_stand_release --hours 6 --wait --pull --into-repo
     python scripts/gcp/gcp_queue.py --device cpu down
 
 `run` picks the profile from the job, creates or starts the runner VM, bootstraps it
@@ -128,9 +127,6 @@ marker the runner sees within one sync interval.
 
 ```powershell
 python -m pytest -q scripts/gcp/test_gcp_queue.py
-python scripts/gcp/gcp_queue.py --dry-run run --job boxunreal_stand_cpu --hours 1
+python scripts/gcp/gcp_queue.py --dry-run run --job unite_r1_stand_release --hours 1
 dotnet test tests/PoPunkouterSoftware.Unit --filter TrainingServicesTests
 ```
-
-The web app's dry run (`/global/queue` → "Dry run (shows the VM script)") prints the exact startup
-script the VM would run.

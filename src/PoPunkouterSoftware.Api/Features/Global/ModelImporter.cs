@@ -135,11 +135,9 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
         try
         {
             // 1. unite_import.py: convert, physics, skin (and its own checks), reported as "STEP: <name>" lines.
-            var args = new List<string> { "run", "--no-project", "--python", "3.12" };
-            foreach (var p in ToolPackages)
-                args.AddRange(["--with", p]);
+            var args = UniteToolRunner.UvArgs(ToolPackages);
             // --keep-textures: the uploaded mesh keeps its colour (unite_import caps the texture at 1024 px)
-            args.AddRange(["python", "unite_import.py", path, "--id", job.ModelId, "--convention", convention, "--forward", forward, "--keep-textures", "--json"]);
+            args.AddRange(["unite_import.py", path, "--id", job.ModelId, "--convention", convention, "--forward", forward, "--keep-textures", "--json"]);
             if (heightM is { } h)
                 args.AddRange(["--height-m", h.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
             if (massKg is { } m)
@@ -165,7 +163,7 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
             var assetOpt = Path.Combine(ToolsDir!, "unite_asset_opt.py");
             if (File.Exists(skinGlb) && File.Exists(assetOpt))
             {
-                var (optCode, _) = await RunProcessAsync(job, Uv, ["run", "--no-project", "--python", "3.12", "python", "-X", "utf8", assetOpt, skinGlb, "--no-cli"], ToolsDir!);
+                var (optCode, _) = await RunProcessAsync(job, Uv, [.. UniteToolRunner.UvArgs(), "-X", "utf8", assetOpt, skinGlb, "--no-cli"], ToolsDir!);
                 if (optCode != 0)
                     job.AddLog($"note: skin.glb optimization skipped (unite_asset_opt.py exited {optCode}).");
             }
@@ -194,11 +192,9 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
     {
         // Targeted UNITE checks for the new model (R4, R47), so it is held to the same bar without re-checking the whole fleet.
         job.Begin(ModelImportSteps.Checks);
-        var checkArgs = new List<string> { "run", "--no-project", "--python", "3.12" };
-        foreach (var p in ToolPackages)
-            checkArgs.AddRange(["--with", p]);
-        if ((await RunProcessAsync(job, Uv, [.. checkArgs, "python", "check_creatures.py", job.ModelId], ToolsDir!)).Code != 0
-            || (await RunProcessAsync(job, Uv, [.. checkArgs, "python", "build_skin.py", "--check", job.ModelId], ToolsDir!)).Code != 0)
+        var checkArgs = UniteToolRunner.UvArgs(ToolPackages);
+        if ((await RunProcessAsync(job, Uv, [.. checkArgs, "check_creatures.py", job.ModelId], ToolsDir!)).Code != 0
+            || (await RunProcessAsync(job, Uv, [.. checkArgs, "build_skin.py", "--check", job.ModelId], ToolsDir!)).Code != 0)
         {
             job.Fail("The new model did not pass the UNITE checks. See the log.");
             return false;
@@ -210,7 +206,7 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
         var gallery = Path.Combine(local.RepoRoot!, "scripts", "global", "unite_gallery.py");
         if (File.Exists(gallery))
         {
-            var (galCode, _) = await RunProcessAsync(job, Uv, [.. checkArgs, "python", gallery, "--creature", job.ModelId], local.RepoRoot!);
+            var (galCode, _) = await RunProcessAsync(job, Uv, [.. checkArgs, gallery, "--creature", job.ModelId], local.RepoRoot!);
             if (galCode != 0)
                 job.AddLog($"note: preview turntable skipped (unite_gallery.py exited {galCode}); the model itself is ready.");
         }
@@ -252,10 +248,8 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
     {
         try
         {
-            var args = new List<string> { "run", "--no-project", "--python", "3.12" };
-            foreach (var p in ToolPackages)
-                args.AddRange(["--with", p]);
-            args.AddRange(["python", "unite_primitive.py", request.Kind, "--id", job.ModelId, "--segments",
+            var args = UniteToolRunner.UvArgs(ToolPackages);
+            args.AddRange(["unite_primitive.py", request.Kind, "--id", job.ModelId, "--segments",
                 request.Segments.ToString(System.Globalization.CultureInfo.InvariantCulture), "--json"]);
             if (request.Force)
                 args.Add("--force");

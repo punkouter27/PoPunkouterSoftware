@@ -9,12 +9,12 @@ grounded in real crawled facts from rl_facts.json.
 """
 from __future__ import annotations
 
-import html
 import json
+import sys
+from pathlib import Path
 
-
-def esc(s: str) -> str:
-    return html.escape(str(s), quote=True)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from station_common import esc  # noqa: E402
 
 
 # UNITE consumers with hand-written analysis below (owner, 2026-12-02: the Unity projects were removed).

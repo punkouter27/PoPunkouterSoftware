@@ -35,7 +35,7 @@ FACTS = json.loads((HIST_DIR / "rl_facts.json").read_text(encoding="utf-8"))
 
 
 def esc(s) -> str:
-    return html_mod.escape(str(s if s is not None else "-"))
+    return sc.esc("-" if s is None else s)
 
 
 def pick_media(repo: str, preferred: list[str]) -> list[tuple[str, str]]:

@@ -113,10 +113,6 @@ def _stage_for_progress(frac: float) -> tuple[str, float]:
     return "full_earth", 1.0
 
 
-def _lerp_range(lo: float, hi: float, nominal: float, scale: float) -> tuple[float, float]:
-    return nominal + (lo - nominal) * scale, nominal + (hi - nominal) * scale
-
-
 # Factor gating (2026-12-01): each R37 factor is switched on per episode with this probability, at a strength drawn in
 # [FACTOR_MIN_STRENGTH, 1] of the stage's range. Sampling every factor at once from 0..max (the old way) made every
 # episode a compound worst case (slope + push + latency + weak motors + low friction) far harder than any single eval

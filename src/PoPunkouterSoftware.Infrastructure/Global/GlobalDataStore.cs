@@ -89,7 +89,6 @@ public sealed partial class GlobalDataStore
         repo.Media.Showcase ??= [];
 
         repo.Onnx ??= [];
-        repo.Mjcf ??= [];
 
         repo.Disk ??= new GlobalDiskDto();
         repo.Disk.Categories ??= [];
@@ -113,64 +112,12 @@ public sealed partial class GlobalDataStore
     }
 
 
-    public List<GlobalLessonDto> LoadLessons()
-    {
-        var harvested = Load("lessons.json", GlobalCrawlerJsonContext.Default.GlobalLessonsFileDto,
-            static () => new GlobalLessonsFileDto()).Lessons ?? [];
-        var manual = Load(Path.Combine("config", "lessons_manual.json"), GlobalCrawlerJsonContext.Default.GlobalLessonsFileDto,
-            static () => new GlobalLessonsFileDto()).Lessons ?? [];
-
-        foreach (var lesson in harvested)
-        {
-            lesson.Repos ??= [];
-            lesson.Tags ??= [];
-            lesson.Sources ??= [];
-        }
-
-        if (manual.Count == 0)
-            return harvested;
-
-        // Manual entries are the owner's own; a duplicate of a harvested bullet is dropped.
-        var seen = harvested.Select(l => l.Text.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var merged = new List<GlobalLessonDto>(harvested);
-        for (var i = 0; i < manual.Count; i++)
-        {
-            var m = manual[i];
-            if (string.IsNullOrWhiteSpace(m.Text) || !seen.Add(m.Text.Trim()))
-                continue;
-
-            var repo = string.IsNullOrWhiteSpace(m.Repo) ? "fleet" : m.Repo;
-            merged.Add(new GlobalLessonDto
-            {
-                Id = $"manual{i}",
-                Repo = repo,
-                Repos = [repo],
-                File = m.File,
-                Line = m.Line,
-                Heading = string.IsNullOrWhiteSpace(m.Heading) ? "Manual entry" : m.Heading,
-                Kind = string.IsNullOrWhiteSpace(m.Kind) ? "trap" : m.Kind,
-                Text = m.Text,
-                Tags = m.Tags,
-                Manual = true,
-            });
-        }
-
-        return merged;
-    }
-
     public List<GlobalTimelineEntryDto> LoadStationTimeline()
     {
         var entries = LoadJsonLines(Path.Combine("history", "station_timeline.jsonl"),
             GlobalCrawlerJsonContext.Default.GlobalTimelineEntryDto);
         foreach (var entry in entries)
-        {
             entry.Repos ??= [];
-            foreach (var repo in entry.Repos.Values)
-            {
-                repo.Cats ??= [];
-                repo.OnnxShas ??= [];
-            }
-        }
 
         return entries;
     }

@@ -1318,7 +1318,6 @@ def refresh_index():
 
     allc = BC._disk_contracts()
     (L.CREATURES / "INDEX.md").write_text(BC.index_text(allc), encoding="utf-8", newline="\n")
-    BC.write_page(allc)
 
 
 # ---------------------------------------------------------------- selftest

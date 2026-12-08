@@ -321,22 +321,11 @@ public sealed class AiTriageService
         };
     }
 
-    /// <summary>
-    /// Attention-items-only overload, kept for callers that have nothing richer to hand.
-    /// Delegates to the fact-based path via <see cref="StatusFacts.FromAttentionItems"/>, so
-    /// the caching and fallback semantics are identical.
-    /// </summary>
-    public Task<AiSummaryResult> GenerateSummaryAsync(
-        IReadOnlyList<string>? attentionItems, AiSummaryResult? previous, CancellationToken ct) =>
-        GenerateSummaryAsync(StatusFacts.FromAttentionItems(attentionItems), previous, ct);
-
     // ─── Rule-based fallbacks ────────────────────────────────────────────────
 
     /// <summary>
     /// Pure, no-I/O narrative built from the full fact set — what the page shows whenever the
-    /// model is off or unreachable. Unlike <see cref="BuildTemplateFallback"/> this reads as a
-    /// status paragraph rather than a diagnostic note, because it occupies the same
-    /// lead-paragraph slot the model output would.
+    /// model is off or unreachable.
     /// </summary>
     public static string BuildNarrativeFallback(StatusFacts facts)
     {
@@ -384,50 +373,6 @@ public sealed class AiTriageService
         2 => $"{names[0]} and {names[1]}",
         _ => $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}",
     };
-
-    /// <summary>
-    /// Pure, no-I/O rule-based one-sentence summary built directly from the attention items
-    /// list. Retained for the ad-hoc <c>POST /api/diag/ai</c> path, which only ever has the
-    /// flat string list. Parses the fixed formats <see cref="AttentionItemsBuilder"/> produces
-    /// ("{name} is unavailable", "{n} security configuration finding(s)", "{n} cleanup
-    /// candidate(s)", the staleness note) rather than requiring structured counts.
-    /// </summary>
-    public static string BuildTemplateFallback(IReadOnlyList<string>? attentionItems)
-    {
-        var items = attentionItems ?? Array.Empty<string>();
-        if (items.Count == 0)
-            return "No issues detected. No AI summary available.";
-
-        var unavailableCount = items.Count(i => i.EndsWith(" is unavailable", StringComparison.Ordinal));
-        var securityCount = ExtractLeadingCount(items, "security configuration finding");
-        var cleanupCount = ExtractLeadingCount(items, "cleanup candidate");
-        var isStale = items.Any(i => i.Contains("stale", StringComparison.OrdinalIgnoreCase));
-
-        var parts = new List<string>();
-        if (securityCount > 0)
-            parts.Add($"{securityCount} security finding(s)");
-        if (cleanupCount > 0)
-            parts.Add($"{cleanupCount} cleanup candidate(s)");
-        if (unavailableCount > 0)
-            parts.Add($"{unavailableCount} service(s) unavailable");
-
-        var body = parts.Count > 0
-            ? string.Join(", ", parts) + "."
-            : "Attention items present but not individually categorized.";
-        var staleNote = isStale ? " Azure data may be stale." : "";
-
-        return $"{body}{staleNote} No AI summary available.";
-    }
-
-    private static int ExtractLeadingCount(IReadOnlyList<string> items, string marker)
-    {
-        var match = items.FirstOrDefault(i => i.Contains(marker, StringComparison.OrdinalIgnoreCase));
-        if (match is null)
-            return 0;
-
-        var firstToken = match.Split(' ', 2)[0];
-        return int.TryParse(firstToken, out var n) ? n : 0;
-    }
 
     /// <summary>
     /// Pure, no-I/O SHA-256 hex digest of a string list, joined with a control character

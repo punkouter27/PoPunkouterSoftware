@@ -25,7 +25,7 @@ public class TrainingMonitorTests(TestWebApp app) : IClassFixture<TestWebApp>
         public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
     }
 
-    private void LocalRuns_UseLiveProcessAndDetectReusedProcessIds()
+    private static void LocalRuns_UseLiveProcessAndDetectReusedProcessIds()
     {
         var root = Path.Combine(Path.GetTempPath(), $"po-training-test-{Guid.NewGuid():N}");
         var runsDir = Path.Combine(root, "scripts", "global", ".local", "runs");
@@ -47,10 +47,10 @@ public class TrainingMonitorTests(TestWebApp app) : IClassFixture<TestWebApp>
                 ProcessStartedUtc = process.StartTime.ToUniversalTime(),
             };
             var statePath = Path.Combine(run, "status.json");
-            void Save() => File.WriteAllText(statePath, JsonSerializer.Serialize(state, GlobalJsonContext.Default.LocalTrainingStateDto));
+            var webJson = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+            void Save() => File.WriteAllText(statePath, JsonSerializer.Serialize(state, webJson));
             Save();
-            var service = new LocalTrainingService(new LocalEnvironment(root),
-                app.Services.GetRequiredService<GlobalDataStore>(), NullLogger<LocalTrainingService>.Instance);
+            var service = new LocalTrainingService(new LocalEnvironment(root), NullLogger<LocalTrainingService>.Instance);
 
             var active = service.GetRuns().Should().ContainSingle().Subject;
             active.Status.Should().Be("running");
@@ -69,7 +69,7 @@ public class TrainingMonitorTests(TestWebApp app) : IClassFixture<TestWebApp>
                 Directory.CreateDirectory(dir);
                 var finished = new LocalTrainingStateDto { RunId = name, Status = "finished" };
                 File.WriteAllText(Path.Combine(dir, "status.json"),
-                    JsonSerializer.Serialize(finished, GlobalJsonContext.Default.LocalTrainingStateDto));
+                    JsonSerializer.Serialize(finished, webJson));
             }
             var runs = service.GetRuns();
             runs.Should().HaveCount(31);

@@ -22,38 +22,10 @@ using System.Text.Json;
 namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
-/// Cross-step helpers: run-over-run delta, and the name canonicalisation used to match Azure resource names to friendly names.
+/// Cross-step helpers: name canonicalisation used to match Azure resource names to friendly names.
 /// </summary>
 public partial class AzureReportService
 {
-    private static ReportDelta? ComputeDelta(AzureReport current, AzureReport? previous)
-    {
-        if (previous is null)
-            return null;
-
-        var currentBroken = current.WebServices?.Services
-            .Where(s => s.HttpStatus == "broken").Select(s => s.Name).ToHashSet() ?? [];
-        var previousBroken = previous.WebServices?.Services
-            .Where(s => s.HttpStatus == "broken").Select(s => s.Name).ToHashSet() ?? [];
-
-        var currentOrphaned = current.OrphanedResources?.Select(o => o.Name).ToHashSet() ?? [];
-        var previousOrphaned = previous.OrphanedResources?.Select(o => o.Name).ToHashSet() ?? [];
-
-        var costDelta = current.Cost is not null && previous.Cost is not null
-            ? Math.Round(current.Cost.TotalCost30Days - previous.Cost.TotalCost30Days, 4)
-            : (double?)null;
-
-        return new ReportDelta
-        {
-            PreviousGeneratedAt = previous.GeneratedAt,
-            BrokenServicesDelta = currentBroken.Count - previousBroken.Count,
-            CostDelta = costDelta,
-            NewBrokenServices = currentBroken.Except(previousBroken).ToList(),
-            RecoveredServices = previousBroken.Except(currentBroken).ToList(),
-            NewOrphanedResources = currentOrphaned.Except(previousOrphaned).ToList(),
-        };
-    }
-
     private static string GetCanonicalName(string name)
     {
         var r = System.Text.RegularExpressions.Regex.Replace(
@@ -82,10 +54,7 @@ public partial class AzureReportService
             .Select(p => char.ToUpperInvariant(p[0]) + p[1..]));
     }
 
-    private static readonly System.Text.Json.JsonSerializerOptions SharedCaseInsensitiveJsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
+    private static JsonSerializerOptions SharedCaseInsensitiveJsonOptions => ReportFileCache.CaseInsensitiveJsonOptions;
 
     private static string ShortType(string? t)
         => t?.Split('/').LastOrDefault() ?? t ?? "Unknown";

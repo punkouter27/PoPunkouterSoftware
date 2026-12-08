@@ -3,15 +3,12 @@
 @inject PortfolioApiClient Api
 @inject NavigationManager Nav
 
-@* Shared chrome for /global pages: sets the document title, renders the tabs, host-environment capabilities strip
-   (Local PC vs Azure), optional header and optional error banner, and cascades Host capabilities to every child page. *@
-@if (Embedded)
-{
-    @* Inside another /global page (Brains shows the gallery and the vault): that page owns the title, tabs and header. *@
-    @ChildContent
-    return;
-}
+@* Shared chrome for /global pages: sets the document title, loads global.css only on /global routes,
+   renders the tabs, host-environment capabilities strip (Local PC vs Azure), optional header and optional error banner. *@
 <PageTitle>@Title · PoPunkouterSoftware</PageTitle>
+<HeadContent>
+    <link rel="stylesheet" href="css/global.css" />
+</HeadContent>
 
 <CascadingValue Value="_host">
     <main id="main-content" class="app-page global-page @CssClass" tabindex="-1">
@@ -81,19 +78,18 @@
     [Parameter] public RenderFragment? Header { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    /// <summary>True when a host page renders this page inside its own (see GlobalBrains).</summary>
-    [CascadingParameter(Name = "GlobalEmbedded")] public bool Embedded { get; set; }
+    [Parameter] public EventCallback<GlobalHostCapabilitiesDto> OnHostLoaded { get; set; }
 
     private GlobalHostCapabilitiesDto? _host;
 
     protected override async Task OnInitializedAsync()
     {
-        if (Embedded)
-            return;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             _host = await Api.GetGlobalHostAsync(cts.Token);
+            if (_host is not null && OnHostLoaded.HasDelegate)
+                await OnHostLoaded.InvokeAsync(_host);
         }
         catch (Exception)
         {

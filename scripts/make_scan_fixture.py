@@ -6,7 +6,7 @@ tokens: the same input always gives the same token, so values that refer to each
 public app catalog (wwwroot/data/apps.json) already publishes are kept, so the scan still joins to it.
 The script refuses to write if anything identifying survives.
 
-    python scripts/make-scan-fixture.py [source.json]
+    python scripts/make_scan_fixture.py [source.json]
 """
 
 from __future__ import annotations

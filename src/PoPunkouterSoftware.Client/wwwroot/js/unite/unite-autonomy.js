@@ -109,7 +109,7 @@ export class AsyncActionBuffer {
  * #15: Pre-allocated contiguous telemetry ring buffer (zero per-frame heap allocations).
  * Layout per slot (8 floats): [time, comX, comY, comZ, marginM, fallRisk, peakTorque, staleSteps].
  */
-export class TelemetryRingBuffer {
+class TelemetryRingBuffer {
   constructor(capacity = 2048) {
     this.capacity = capacity;
     this.stride = 8;

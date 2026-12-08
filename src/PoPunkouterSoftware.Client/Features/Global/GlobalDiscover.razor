@@ -10,7 +10,7 @@
    contract.json can: the trainer takes --creature). Picking one opens Step 2 with ?model=<id>. The models come from the
    UNITE catalogue (unite.json, as on /global/unite), the counts from the behaviour table. Rules, adoption and documents
    stay on /global/unite (More › UNITE reference). *@
-<GlobalPageShell Title="Pick model">
+<GlobalPageShell Title="Pick model" OnHostLoaded="@(h => _host = h)">
     <Header>
         <div>
             <h1>Step 1 · Pick model</h1>
@@ -37,7 +37,7 @@
                 <li><strong>Start training</strong> — launch training on your PC or Google Cloud.</li>
                 <li><strong>Training status</strong> — follow running and finished training runs in one list.</li>
                 <li><strong>View finished behaviour</strong> — watch the trained robot in live 3D across 10 test conditions and approve it.</li>
-                <li><strong>Export to repos</strong> — copy an approved brain into your Unreal or Unity apps.</li>
+                <li><strong>Export to repos</strong> — copy an approved brain into your Unreal apps or PoRobotTrain.</li>
             </ol>
         </details>
 
@@ -224,18 +224,6 @@
         }
     }
 
-    private async Task<GlobalHostCapabilitiesDto?> LoadHostAsync(CancellationToken ct)
-    {
-        try
-        {
-            return await Api.GetGlobalHostAsync(ct);
-        }
-        catch (Exception) when (!ct.IsCancellationRequested)
-        {
-            return null;
-        }
-    }
-
     private async Task LoadAsync()
     {
         _loading = true;
@@ -245,11 +233,9 @@
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var behaviours = Api.GetGlobalBehavioursAsync(cts.Token);
             var gallery = LoadGalleryAsync(cts.Token);
-            var host = LoadHostAsync(cts.Token);
             _unite = await Api.GetGlobalUniteAsync(cts.Token);
             _behaviours = await behaviours;
             _gallery = await gallery;
-            _host = await host;
         }
         catch (Exception ex)
         {

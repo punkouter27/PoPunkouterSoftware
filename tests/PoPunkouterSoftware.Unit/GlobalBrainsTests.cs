@@ -151,7 +151,7 @@ public sealed class GlobalBrainsTests : IDisposable
         GlobalBrainStore.CanCopy(Brain("x", status: "legacy")).Should().BeFalse("loaders refuse legacy brains");
         GlobalBrainStore.CanCopy(new GlobalStoreBrainDto { Name = "short", PolicySha256 = "abc" }).Should().BeFalse();
 
-        GlobalBrainStore.FetchCommand(sha, "PoBoxUnreal").Should().Be($"python docs\\unite\\tools\\brains.py fetch {sha} --out ..\\PoBoxUnreal\\unite_brains");
+        GlobalBrainStore.FetchCommand(sha, "PoBoxUnreal").Should().Be($"python docs\\unite\\tools\\brains.py fetch {sha} --out ..\\PoBoxUnreal\\unite/brains");
         GlobalBrainStore.FetchCommand(sha, null).Should().Contain("<TargetRepo>");
         GlobalBrainStore.ShortSha(sha).Should().HaveLength(12);
         GlobalBrainStore.ShortSha(null).Should().Be("–");

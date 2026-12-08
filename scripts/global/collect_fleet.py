@@ -319,42 +319,6 @@ def onnx_inventory(repo: Path) -> list[dict]:
     return out
 
 
-def mjcf_inventory(repo: Path) -> list[dict]:
-    """Every MuJoCo MJCF model (xml whose root is <mujoco>): joints, actuators, timestep."""
-    out = []
-    for p in walk_files(repo, {".xml"}, max_depth=7):
-        try:
-            if p.stat().st_size > 3_000_000:
-                continue
-            head = p.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
-            continue
-        if "<mujoco" not in head[:4000]:
-            continue
-        try:
-            import xml.etree.ElementTree as ET
-            xr = ET.fromstring(head)
-        except Exception:
-            continue
-        wb = xr.find("worldbody")
-        alljoints = list(wb.iter("joint")) if wb is not None else []
-        free_joints = len(list(wb.iter("freejoint"))) if wb is not None else 0
-        free = sum(1 for x in alljoints if x.get("type") == "free") + free_joints
-        joints = [x for x in alljoints if x.get("type") != "free"]
-        act_el = xr.find("actuator")
-        acts = len(list(act_el)) if act_el is not None else 0
-        bodies = len(list(wb.iter("body"))) if wb is not None else 0
-        ts = re.search(r'timestep="([^"]+)"', head)
-        model = re.search(r'<mujoco[^>]*model="([^"]+)"', head)
-        out.append({"rel": p.relative_to(ROOT).as_posix(), "name": p.name,
-                    "model": model.group(1) if model else p.stem, "bodies": bodies,
-                    "joints": len(joints), "free_joints": free, "actuators": acts,
-                    "timestep": ts.group(1) if ts else "", "includes": len(xr.findall(".//include")),
-                    "mtime": int(p.stat().st_mtime)})
-    out.sort(key=lambda m: m["rel"])
-    return out
-
-
 def media_info(repo: Path) -> dict:
     shots = repo / "SCREENSHOTS"
     items = []
@@ -442,7 +406,6 @@ def main() -> int:
         }
         if d.name in RL_REPOS:
             rec["onnx"] = onnx_inventory(d)
-            rec["mjcf"] = mjcf_inventory(d)
         if do_sizes:
             rec["disk"] = disk_info(d)
         elif prev and d.name in prev.get("repos", {}) and "disk" in prev["repos"][d.name]:
@@ -457,26 +420,25 @@ def main() -> int:
     stamp = NOW.strftime("%Y%m%d_%H%M%S")
     fleet = {"generated": NOW.isoformat(timespec="seconds"), "stamp": stamp, "root": str(ROOT),
              "used_gh": use_gh, "repos": repos}
-    (DATA / "fleet.json").write_text(json.dumps(fleet, indent=1), encoding="utf-8")
-    (HIST / "snapshots" / f"fleet_{stamp}.json").write_text(json.dumps(fleet), encoding="utf-8")
+    (DATA / "fleet.json").write_text(json.dumps(fleet, separators=(",", ":")), encoding="utf-8")
+    (HIST / "snapshots" / f"fleet_{stamp}.json").write_text(json.dumps(fleet, separators=(",", ":")), encoding="utf-8")
 
     compact = {"when": fleet["generated"], "stamp": stamp, "repos": {}}
     for n, r in repos.items():
         g = r.get("git", {})
         compact["repos"][n] = {
             "bytes": r.get("disk", {}).get("total_bytes"),
-            "cats": r.get("disk", {}).get("categories"),
             "disk_complete": r.get("disk", {}).get("complete"),
             "disk_scan_errors": r.get("disk", {}).get("scan_errors"),
             "disk_stale": r.get("disk", {}).get("stale", False),
             "dirty": g.get("dirty_count"), "commits_total": g.get("commits_total"),
             "last_hash": g.get("last_commit_hash"),
-            "onnx": len(r.get("onnx", [])), "onnx_shas": sorted({o["sha1"] for o in r.get("onnx", [])}),
+            "onnx": len(r.get("onnx", [])),
             "media": r.get("media", {}).get("count"),
             "ci": (r.get("ci", {}).get("latest_run") or {}).get("conclusion"),
         }
     with open(HIST / "station_timeline.jsonl", "a", encoding="utf-8") as fh:
-        fh.write(json.dumps(compact) + "\n")
+        fh.write(json.dumps(compact, separators=(",", ":")) + "\n")
     print(f"\nWrote {DATA / 'fleet.json'} and snapshot fleet_{stamp}.json")
     return 0
 

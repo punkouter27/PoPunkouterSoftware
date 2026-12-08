@@ -25,10 +25,7 @@ internal static class SignInEndpoints
             // The inventory is the stored report (same fallback chain as /api/diag/summary),
             // not a live query: cost per person is a projection like everything else.
             var rosterTask = signIns.GetAsync(window, ct);
-            var stored = await store.LoadAsync(ct);
-            var inventory = stored.IsSuccess && stored.Value is not null
-                ? stored.Value
-                : await ReportFileCache.TryLoadFromFileAsync(env, logger, ct);
+            var inventory = await ReportFileCache.LoadLatestOrFileAsync(store, env, logger, ct);
 
             return Results.Ok(SignInReportBuilder.AttachCosts(await rosterTask, inventory));
         })

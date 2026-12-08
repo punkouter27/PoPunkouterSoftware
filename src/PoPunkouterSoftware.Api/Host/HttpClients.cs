@@ -18,6 +18,8 @@ namespace PoPunkouterSoftware.Api;
 /// </summary>
 internal static class HttpClients
 {
+    internal const string GcpTraining = "gcp-api";
+
     internal static IServiceCollection AddAppHttpClients(this IServiceCollection services, IConfiguration config)
     {
         services.AddHttpClient("health")
@@ -91,7 +93,7 @@ internal static class HttpClients
             });
 
         // Google Cloud Compute Engine & Storage REST APIs for cloud RL training.
-        services.AddHttpClient(GcpTrainingService.HttpClientName)
+        services.AddHttpClient(GcpTraining)
             .ConfigureHttpClient(c =>
             {
                 c.Timeout = TimeSpan.FromSeconds(30);

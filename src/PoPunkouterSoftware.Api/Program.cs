@@ -55,8 +55,6 @@ try
 
     // ─── Logging, telemetry, error handling (Host/Observability.cs) ──────────
     var aiConnectionString = PoPlatform.ResolveAppInsightsConnectionString(builder.Configuration);
-    if (string.IsNullOrWhiteSpace(aiConnectionString))
-        aiConnectionString = builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"];
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();
     // Validators by type, not an assembly scan: the same explicit list as the Client (trim-safe, greppable).
@@ -217,7 +215,7 @@ try
     if (string.IsNullOrWhiteSpace(builder.Configuration["AzureTableStorage:ConnectionString"]) &&
         string.IsNullOrWhiteSpace(builder.Configuration["AzureTableStorage:Endpoint"]))
         startupLog.LogWarning("AzureTableStorage is not configured — report will use local JSON fallback only.");
-    if (string.IsNullOrWhiteSpace(builder.Configuration["ApplicationInsights:ConnectionString"]))
+    if (string.IsNullOrWhiteSpace(aiConnectionString))
         startupLog.LogInformation("ApplicationInsights:ConnectionString is not set — metrics/logs SDK clients will be skipped. Expected in local dev.");
 
     app.UseSerilogRequestLogging(o =>
@@ -333,6 +331,16 @@ try
     app.MapModelImportEndpoints();
     app.MapVisitEndpoints();
     app.MapHub<RefreshHub>("/hubs/refresh").RequireAuthorization();
+
+    // Legacy UNITE page aliases -> canonical routes (keeps bookmarks working without duplicating @page sweeps).
+    app.MapGet("/global/unite/live", (HttpContext ctx) =>
+        Results.Redirect($"/global/results{ctx.Request.QueryString}", permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
+    app.MapGet("/global/unite/gallery", () =>
+        Results.Redirect("/global/brains?view=gallery", permanent: false))
+        .RequireAuthorization()
+        .ExcludeFromDescription();
 
     // Unmatched API route. Every /api/* path is a JSON contract — the WASM client reads
     // these bodies and UnknownApiRoute_Returns404_WithJsonStatusAndPath pins the shape — so

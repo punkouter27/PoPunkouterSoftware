@@ -11,7 +11,6 @@
     python tools/build_creatures.py            # build every creature + INDEX.md
     python tools/build_creatures.py unitree_r1_a5   # build a subset
     python tools/build_creatures.py --check    # read-only: 0 OK, 1 STALE/FAIL, 2 source drift only
-    python tools/build_creatures.py --page-only          # just _CODEMATT/creatures.html from the contracts
 
     # measured values from the robot (UNITE v3.2, R51): write creatures/<id>/measured.json from PoRobotTrain's
     # calibration, review it, then rebuild the creature (this changes physics_sha256: every brain retrains)
@@ -45,7 +44,6 @@ reported as DRIFT: the vendored creature.xml + role_map.json are re-verified aga
 
 import argparse
 import hashlib
-import html
 import json
 import shutil
 import sys
@@ -59,10 +57,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pocontract_lib as L  # noqa: E402
 
 ROOT = L.UNITE.parents[2]  # _CODEMATT (UNITE = PoPunkouterSoftware/docs/unite)
-RACE = ROOT / "PoRaceUnreal" / "data" / "assets"  # PoRaceUnreal's runtime models (task trainer retired 2026-12-02)
 MJCF = ROOT / "PoRobotTrain" / "mjcf"
-BB = ROOT / "PoBasketballUnreal" / "sim" / "assets"
-PAGE = ROOT / "creatures.html"  # the cross-app comparison page, generated from every contract.json
 
 # id -> source, kind, meshdir override, root body, hardware flag
 REGISTRY = {
@@ -194,15 +189,6 @@ def build_one(cid, spec, out_root):
         comp = ET.Element("compiler", {"angle": "radian", "autolimits": "true"})
         root.insert(0, comp)
 
-    cdir = out_root / cid
-    mesh_out = cdir / "meshes"
-    meshes = collect_meshes(root, src_dir, meshdir)
-    if meshes:
-        mesh_out.mkdir(parents=True, exist_ok=True)
-    for el, path, _f in meshes:
-        shutil.copy2(path, mesh_out / path.name)
-        el.set("file", f"meshes/{path.name}")
-
     # ---- drop scene furniture
     for child in list(root):
         if localname(child.tag) in FURNITURE_DROP:
@@ -223,14 +209,29 @@ def build_one(cid, spec, out_root):
     if keep is None:
         raise SystemExit(f"{cid}: root body {root_body!r} not in worldbody")
 
-    # ---- strip ground-only assets that the floor no longer uses
+    # ---- strip ground-only assets and unreferenced meshes
+    used_meshes = {el.get("mesh") for el in keep.iter() if localname(el.tag) == "geom" and el.get("mesh")}
     asset = root.find("asset")
     if asset is not None:
         for child in list(asset):
-            if localname(child.tag) in ("texture", "material"):
+            tag = localname(child.tag)
+            if tag in ("texture", "material"):
                 nm = (child.get("name") or "").lower()
                 if "ground" in nm or "floor" in nm or child.get("type") == "skybox":
                     asset.remove(child)
+            elif tag == "mesh":
+                mname = child.get("name") or (Path(child.get("file")).stem if child.get("file") else None)
+                if mname not in used_meshes:
+                    asset.remove(child)
+
+    cdir = out_root / cid
+    mesh_out = cdir / "meshes"
+    meshes = collect_meshes(root, src_dir, meshdir)
+    if meshes:
+        mesh_out.mkdir(parents=True, exist_ok=True)
+    for el, path, _f in meshes:
+        shutil.copy2(path, mesh_out / path.name)
+        el.set("file", f"meshes/{path.name}")
 
     # ---- anything that referenced a dropped name (floor, stand, pooled props) is scene-level:
     #      move it to scene.xml instead of leaving a dangling reference in the creature.
@@ -748,82 +749,6 @@ def index_text(contracts):
     return "\n".join(lines) + "\n"
 
 
-def page_text(contracts):
-    """The _CODEMATT root comparison page: one row per creature, straight from its contract.json.
-
-    Sensors are not in the contract; they are counted by compiling the vendored creature.xml, which is
-    always present, so the page can be produced while a source repo is missing (--page-only).
-    """
-    import mujoco
-
-    rows = []
-    for cid in sorted(contracts):
-        c = contracts[cid]
-        src = c["generated"]["source"]
-        m = mujoco.MjModel.from_xml_path(str(L.CREATURES / cid / "creature.xml"))
-        hw = "yes" if "hardware" in c else "no"
-        h = c["hashes"]["interface_sha256"]
-        cells = [
-            f"{html.escape(src.split('/')[0])}<br><code>{html.escape(src)}</code>",
-            f"<b>{html.escape(cid)}</b> <span class=k>{html.escape(c['kind'])}</span>",
-            str(len(c["morphology"]["joints"])),
-            str(len(c["morphology"]["actuators"])),
-            str(int(m.nsensor)),
-            f"{sum(c['roles']['mask'])}/{len(c['roles']['canonical_order'])}",
-            f"{c['observation']['n_obs']}/{c['action']['n_action']}",
-            f"<span class={'hw' if hw == 'yes' else 'k'}>{hw}</span>",
-            f"<code>{h}</code>",
-        ]
-        rows.append("    <tr>" + "".join(f"<td>{x}</td>" for x in cells) + "</tr>")
-    n_iface = len({c["hashes"]["interface_sha256"] for c in contracts.values()})
-    verdict = "one interface" if n_iface == 1 else f"{n_iface} DIFFERENT interfaces"
-    body = "\n".join(rows)
-    return f"""<!doctype html>
-<!-- GENERATED by PoPunkouterSoftware/docs/unite/tools/build_creatures.py from creatures/*/contract.json.
-     Do not edit: rerun the builder (or `unite.py build --page-only`). -->
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>UNITE creatures</title>
-<style>
-  :root {{ --bg:#fff; --fg:#1b1f24; --mut:#57606a; --line:#d0d7de; --head:#f6f8fa; --ok:#1a7f37; }}
-  @media (prefers-color-scheme: dark) {{
-    :root {{ --bg:#0d1117; --fg:#e6edf3; --mut:#8d96a0; --line:#30363d; --head:#161b22; --ok:#3fb950; }}
-  }}
-  body {{ margin:0; padding:16px; background:var(--bg); color:var(--fg);
-         font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }}
-  h1 {{ font-size:20px; margin:0 0 4px; }}
-  p {{ color:var(--mut); margin:4px 0 12px; }}
-  .wrap {{ overflow-x:auto; }}
-  table {{ border-collapse:collapse; min-width:100%; }}
-  th, td {{ border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }}
-  th {{ background:var(--head); }}
-  td:nth-child(n+3):nth-child(-n+7) {{ text-align:right; font-variant-numeric:tabular-nums; }}
-  code {{ font:12px ui-monospace,Consolas,monospace; word-break:break-all; }}
-  .k {{ color:var(--mut); }}
-  .hw {{ color:var(--ok); font-weight:600; }}
-</style>
-</head>
-<body>
-<h1>UNITE creatures</h1>
-<p>Generated, do not edit. From <code>PoPunkouterSoftware/docs/unite/creatures/*/contract.json</code>
-  ({len(contracts)} creatures, {verdict}). Sensors are counted from each vendored <code>creature.xml</code>.</p>
-<div class=wrap>
-<table>
-  <thead><tr><th>game / source</th><th>creature</th><th>joints</th><th>actuators</th><th>sensors</th>
-    <th>roles mapped</th><th>n_obs/n_action</th><th>hardware</th><th>interface_sha256</th></tr></thead>
-  <tbody>
-{body}
-  </tbody>
-</table>
-</div>
-</body>
-</html>
-"""
-
-
 def _disk_contracts():
     return {p.parent.name: json.loads(p.read_text(encoding="utf-8"))
             for p in sorted(L.CREATURES.glob("*/contract.json"))}
@@ -881,9 +806,6 @@ def check(ids):
     if not _same_text(L.CREATURES / "INDEX.md", index_text(allc)):
         stale = True
         print("STALE creatures/INDEX.md")
-    if not _same_text(PAGE, page_text(allc)):
-        stale = True
-        print(f"STALE {PAGE} (refresh it with --page-only)")
     if unpinned:
         print(f"note: {', '.join(unpinned)} predate generated.source_sha256; the next normal build records it")
     if stale or failed:
@@ -891,11 +813,6 @@ def check(ids):
         return 1
     print("DRIFT" if drift else "OK")
     return 2 if drift else 0
-
-
-def write_page(contracts):
-    PAGE.write_text(page_text(contracts), encoding="utf-8", newline="\n")
-    print(f"wrote {PAGE} ({len(contracts)} creatures)")
 
 
 def selftest_measured():
@@ -979,8 +896,6 @@ def main(argv=None):
     ap.add_argument("only", nargs="*", help="creature ids (default: all)")
     ap.add_argument("--check", action="store_true",
                     help="read-only: build into a temp dir and diff; 0 OK, 1 STALE/FAIL, 2 source drift only")
-    ap.add_argument("--page-only", action="store_true",
-                    help=f"only write {PAGE.name} from the existing contracts (with --check: only compare it)")
     ap.add_argument("--measured-from", type=Path,
                     help="write creatures/<id>/measured.json from PoRobotTrain's sim_calibration.yaml (R51), then "
                          "stop; review it, then rebuild the creature to apply it")
@@ -1007,13 +922,6 @@ def main(argv=None):
         if cid not in REGISTRY:
             raise SystemExit(f"unknown creature {cid}; known: {sorted(REGISTRY)}")
 
-    if a.page_only:
-        if a.check:
-            ok = _same_text(PAGE, page_text(_disk_contracts()))
-            print("OK" if ok else f"STALE {PAGE}")
-            return 0 if ok else 1
-        write_page(_disk_contracts())
-        return 0
     if a.check:
         return check(ids)
 
@@ -1033,11 +941,10 @@ def main(argv=None):
                 print(f"  wrote  {cid}/{f}")
         print(f"{cid:20s} {_summary(c)}")
 
-    # index and page cover every creature on disk, not just the ones rebuilt
+    # index covers every creature on disk, not just the ones rebuilt
     allc = _disk_contracts()
     (L.CREATURES / "INDEX.md").write_text(index_text(allc), encoding="utf-8", newline="\n")
     print(f"wrote creatures/INDEX.md ({len(allc)} creatures)")
-    write_page(allc)
     print("DRIFT" if drift else "OK")
     return 2 if drift else 0
 

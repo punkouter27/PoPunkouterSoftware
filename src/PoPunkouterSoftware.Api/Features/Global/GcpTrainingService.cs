@@ -30,7 +30,7 @@ namespace PoPunkouterSoftware.Api;
 /// </remarks>
 public sealed class GcpTrainingService
 {
-    public const string HttpClientName = "gcp-api";
+    public const string HttpClientName = HttpClients.GcpTraining;
     public const string DefaultProject = "po-rl-training-7106";
     private const string TrainingLabelFilter = "labels.purpose=rl-training";
 
@@ -79,27 +79,6 @@ public sealed class GcpTrainingService
             : _env.IsDevelopment() && _gcloud.Value is not null
                 ? "gcloud-login"
                 : "unconfigured";
-
-    public async Task<TrainActionResponse> ExecuteAsync(CloudTrainRequest request, CancellationToken ct)
-    {
-        var action = (request.Action ?? "run").Trim().ToLowerInvariant();
-        return action switch
-        {
-            "run" => await RunJobAsync(request, ct),
-            "status" => await GetStatusAsync(ct),
-            "stop" => await StopVmsAsync(request.JobId, ct),
-            _ => new TrainActionResponse { Ok = false, Mode = Mode, Output = $"Unknown cloud action '{request.Action}'." },
-        };
-    }
-
-    private async Task<TrainActionResponse> RunJobAsync(CloudTrainRequest request, CancellationToken ct)
-    {
-        var job = _store.LoadQueue().CloudJobs.FirstOrDefault(j => string.Equals(j.Id, request.JobId, StringComparison.Ordinal));
-        if (job is null)
-            return Fail($"Cloud job '{request.JobId}' is not in the catalog.");
-
-        return await LaunchAsync(job, request.Hours, request.Dry, ct);
-    }
 
     /// <summary>
     /// Starts (or, with <paramref name="dry"/>, previews) a job built outside the catalog: a behaviour's training run
@@ -219,82 +198,6 @@ public sealed class GcpTrainingService
         {
             _logger.LogWarning(ex, "GCP cloud training launch failed for {JobId}", job.Id);
             return Fail($"GCP launch failed: {ex.Message}");
-        }
-    }
-
-    private async Task<TrainActionResponse> GetStatusAsync(CancellationToken ct)
-    {
-        if (Mode == "unconfigured")
-            return Unconfigured();
-
-        try
-        {
-            var token = await GetAccessTokenAsync(ct);
-            var vms = await ListTrainingVmsAsync(token, ct);
-            var runs = await ListRecentRunsAsync(token, ct);
-            var output = new StringBuilder();
-            output.AppendLine(CultureInfo.InvariantCulture, $"Project {ProjectId} · bucket gs://{Bucket}");
-            if (vms.Count == 0)
-            {
-                output.AppendLine("No training VMs exist — $0/h compute.");
-            }
-            else
-            {
-                output.AppendLine("Training VMs:");
-                foreach (var vm in vms)
-                    output.AppendLine(CultureInfo.InvariantCulture, $"  {vm.Name}  {vm.Status}  {vm.Machine}  {vm.Zone}  job {vm.Job}  since {vm.Created}");
-            }
-
-            if (runs.Count > 0)
-            {
-                output.AppendLine("Latest runs in the bucket (jobs/<run>):");
-                foreach (var run in runs)
-                    output.AppendLine(CultureInfo.InvariantCulture, $"  {run}");
-            }
-
-            return new TrainActionResponse { Ok = true, Mode = Mode, Output = output.ToString().TrimEnd() };
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogWarning(ex, "GCP status check failed");
-            return Fail($"GCP status check failed: {ex.Message}");
-        }
-    }
-
-    /// <summary>Deletes the training VMs (all of them, or only <paramref name="jobId"/>'s). Their last 5 minutes are not synced.</summary>
-    private async Task<TrainActionResponse> StopVmsAsync(string? jobId, CancellationToken ct)
-    {
-        if (Mode == "unconfigured")
-            return Unconfigured();
-
-        try
-        {
-            var token = await GetAccessTokenAsync(ct);
-            var vms = (await ListTrainingVmsAsync(token, ct))
-                .Where(v => string.IsNullOrWhiteSpace(jobId) || v.Job == TrainingPayloadBuilder.LabelValue(jobId))
-                .ToList();
-            if (vms.Count == 0)
-                return new TrainActionResponse { Ok = true, Mode = Mode, Output = "No training VMs to stop — $0/h compute." };
-
-            var lines = new List<string>();
-            var ok = true;
-            foreach (var vm in vms)
-            {
-                var url = $"https://compute.googleapis.com/compute/v1/projects/{ProjectId}/zones/{vm.Zone}/instances/{vm.Name}";
-                using var resp = await SendGcpAsync(HttpMethod.Delete, url, token, body: null, ct);
-                ok &= resp.IsSuccessStatusCode;
-                lines.Add(resp.IsSuccessStatusCode
-                    ? $"Deleting {vm.Name} ({vm.Zone}, job {vm.Job})."
-                    : $"Could not delete {vm.Name}: {(int)resp.StatusCode} {GcpErrorMessage(await resp.Content.ReadAsStringAsync(ct))}");
-            }
-
-            lines.Add("Artifacts synced up to 5 minutes ago stay in the bucket.");
-            return new TrainActionResponse { Ok = ok, Mode = Mode, Output = string.Join("\n", lines) };
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogWarning(ex, "GCP VM stop failed");
-            return Fail($"GCP stop failed: {ex.Message}");
         }
     }
 
@@ -607,22 +510,6 @@ public sealed class GcpTrainingService
             pageToken = data?["nextPageToken"]?.GetValue<string>();
         } while (!string.IsNullOrEmpty(pageToken));
         return list;
-    }
-
-    private async Task<List<string>> ListRecentRunsAsync(string token, CancellationToken ct)
-    {
-        var url = $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o?prefix=jobs%2F&delimiter=%2F&fields=prefixes";
-        using var resp = await SendGcpAsync(HttpMethod.Get, url, token, body: null, ct);
-        if (!resp.IsSuccessStatusCode)
-            return [];
-
-        var prefixes = JsonNode.Parse(await resp.Content.ReadAsStringAsync(ct))?["prefixes"] as JsonArray;
-        return (prefixes ?? [])
-            .Select(n => n?.GetValue<string>()?.Replace("jobs/", "", StringComparison.Ordinal).TrimEnd('/') ?? "")
-            .Where(n => n.Length > 0)
-            .OrderByDescending(n => n.Length >= 15 ? n[^15..] : n, StringComparer.Ordinal)
-            .Take(8)
-            .ToList();
     }
 
     private async Task EnsureBucketAsync(string token, string location, CancellationToken ct)

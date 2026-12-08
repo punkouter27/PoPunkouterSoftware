@@ -3,7 +3,7 @@
 // 131-float role-ordered observation vector directly against the unmodified R9 plain-MLP ONNX session.
 // Runs inside unite-worker.js without mutating simulation state or affecting R12 nominal parity.
 
-export const UNITE_V1_OBS_SLOTS = Object.freeze([
+const UNITE_V1_OBS_SLOTS = Object.freeze([
   { name: "joint_pos_rel", label: "Joint Pos", start: 0, end: 28 },
   { name: "joint_vel", label: "Joint Vel", start: 28, end: 56 },
   { name: "prev_action", label: "Prev Action", start: 56, end: 84 },

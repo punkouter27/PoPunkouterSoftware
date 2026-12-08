@@ -44,7 +44,7 @@ if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
 $scan = Join-Path $publish 'App_Data/azure-full-report.json'
 New-Item -ItemType Directory -Force (Split-Path $scan) | Out-Null
 $localScan = Join-Path $repoRoot 'src/PoPunkouterSoftware.Api/App_Data/azure-full-report.json'
-# The committed fixture is the local scan with every identifying value replaced (scripts/make-scan-fixture.py),
+# The committed fixture is the local scan with every identifying value replaced (scripts/make_scan_fixture.py),
 # so a fresh clone runs E2E with no Azure access. Tests never touch the live F1 site unless -AllowLiveScan says so.
 $fixture = Join-Path $repoRoot 'tests/fixtures/azure-full-report.json'
 if ($AllowLiveScan) { Invoke-WebRequest 'https://app-popunkoutersoftware2.azurewebsites.net/api/diag/report' -OutFile $scan }

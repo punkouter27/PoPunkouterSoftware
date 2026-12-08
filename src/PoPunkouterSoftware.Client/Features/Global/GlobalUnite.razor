@@ -41,7 +41,7 @@
     {
         <p class="global-note">
             The @_unite.Creatures.Count robot models are on <a href="@UniteStepper.ModelPath">Step 1 · Pick model</a>, the brains in the
-            <a href="/global/brains">Brain store</a> and their previews in the <a href="/global/unite/gallery">Gallery</a>.
+            <a href="/global/brains">Brain store</a> and their previews in the <a href="/global/brains?view=gallery">Gallery</a>.
         </p>
 
         <section aria-labelledby="adoption-head" class="adopt">
@@ -124,12 +124,9 @@
             </ul>
         </details>
 
-        <details id="unite-rules">
-            <summary><strong>The rules</strong> (@_unite.Rules.Path)</summary>
-            <div class="global-doc">
-                @((MarkupString)GlobalMarkdown.ToHtml(_unite.Rules.Markdown))
-            </div>
-        </details>
+        <p class="global-note">
+            Read the full normative rules on <a href="/global/contract">UNITE Contract</a> (<span class="global-mono">@_unite.Rules.Path</span>).
+        </p>
     }
     </ChildContent>
 </GlobalPageShell>

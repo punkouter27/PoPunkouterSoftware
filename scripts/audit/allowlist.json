@@ -16,7 +16,21 @@
     "src/PoPunkouterSoftware.Api/App_Data/global/unite_gallery"
   ],
   "protectedGlobs": [
-    "docs/unite/tools/*.py",
+    "docs/unite/tools/adopt_creature.py",
+    "docs/unite/tools/brains.py",
+    "docs/unite/tools/build_*.py",
+    "docs/unite/tools/check_*.py",
+    "docs/unite/tools/emit_contract.py",
+    "docs/unite/tools/pocontract_lib.py",
+    "docs/unite/tools/render_brain.py",
+    "docs/unite/tools/role_*.py",
+    "docs/unite/tools/run_report.py",
+    "docs/unite/tools/speed_ledger.py",
+    "docs/unite/tools/sync.py",
+    "docs/unite/tools/test_*.py",
+    "docs/unite/tools/unite*.py",
+    "docs/unite/tools/validate*.py",
+    "docs/unite/tools/verify_policy.py",
     "docs/unite/*.schema.json",
     "src/PoPunkouterSoftware.Api/App_Data/global/*.json",
     "src/PoPunkouterSoftware.Api/App_Data/global/reports/**/*.html"

@@ -111,7 +111,7 @@ public partial class AzureDashboard
         var filename = $"azure-report-{timestamp}.json";
 
         if (!await SafeJsInterop.TryInvokeVoidAsync(JS, "downloadTextFile", filename, json, "application/json"))
-            Notify.Error("Download failed", "The browser blocked the report download.");
+            Notifications.Notify(NotificationSeverity.Error, "Download failed", "The browser blocked the report download.");
     }
 
     private Task CopyText(string text) =>
@@ -124,15 +124,15 @@ public partial class AzureDashboard
         {
             using var resp = await Api.RestartSiteAsync(item.Item);
             if (resp.IsSuccessStatusCode)
-                Notify.Success("Restart sent",
+                Notifications.Notify(NotificationSeverity.Success, "Restart sent",
                     $"{item.Item} is restarting. Rescan in a minute to see whether it came back.");
             else
-                Notify.Error("Restart failed",
+                Notifications.Notify(NotificationSeverity.Error, "Restart failed",
                     await ProblemDetailsParser.TryReadDetailAsync(resp) ?? $"The server rejected the restart ({(int)resp.StatusCode}).");
         }
         catch (Exception ex)
         {
-            Notify.Error("Restart failed", ex.Message);
+            Notifications.Notify(NotificationSeverity.Error, "Restart failed", ex.Message);
         }
     }
 
@@ -305,7 +305,7 @@ public partial class AzureDashboard
                 // was handled, so these fell into the polling loop and were misreported as a
                 // 120-second "timeout" every single time.
                 var detail = await ProblemDetailsParser.TryReadDetailAsync(resp);
-                Notify.Error("Refresh rejected",
+                Notifications.Notify(NotificationSeverity.Error, "Refresh rejected",
                     detail ?? $"The server rejected the refresh request ({(int)resp.StatusCode}).");
                 _refreshing = false;
                 StateHasChanged();
@@ -334,11 +334,11 @@ public partial class AzureDashboard
                     await LoadReportAsync();
                 if (_refreshFailed)
                 {
-                    Notify.Error("Refresh failed", _refreshFailureMessage ?? "Refresh failed. Check logs for details.");
+                    Notifications.Notify(NotificationSeverity.Error, "Refresh failed", _refreshFailureMessage ?? "Refresh failed. Check logs for details.");
                 }
                 else if (!_refreshCts.Token.IsCancellationRequested)
                 {
-                    Notify.Success("Done", "Azure report refreshed successfully.");
+                    Notifications.Notify(NotificationSeverity.Success, "Done", "Azure report refreshed successfully.");
                 }
             }
         }
@@ -354,12 +354,12 @@ public partial class AzureDashboard
             try
             { (await Api.CancelRefreshAsync()).Dispose(); }
             catch { }
-            Notify.Warning("Timeout",
+            Notifications.Notify(NotificationSeverity.Warning, "Timeout",
                 "Refresh took too long (120s limit); the server scan was cancelled.");
         }
         catch (Exception ex)
         {
-            Notify.Error("Error", ex.Message);
+            Notifications.Notify(NotificationSeverity.Error, "Error", ex.Message);
         }
         finally
         {
@@ -376,7 +376,7 @@ public partial class AzureDashboard
         {
             _userCancelled = true;
             _refreshCts.Cancel();
-            Notify.Warning("Cancelled", "Refresh operation cancelled.");
+            Notifications.Notify(NotificationSeverity.Warning, "Cancelled", "Refresh operation cancelled.");
         }
         // Signal the server to stop the in-progress scan (best-effort — swallow errors).
         try

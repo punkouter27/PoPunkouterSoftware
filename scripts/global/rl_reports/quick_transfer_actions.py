@@ -12,7 +12,6 @@ Edit the QUICK and TRANSFER lists below; the shared-socket line is recomputed fr
 """
 from __future__ import annotations
 
-import html
 import json
 from collections import defaultdict
 from pathlib import Path
@@ -21,13 +20,10 @@ import sys  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import station_common as sc  # noqa: E402
+from station_common import esc  # noqa: E402
 
 ROOT = sc.WORKSPACE
 FLEET = sc.OUT / "fleet.json"
-
-
-def esc(s) -> str:
-    return html.escape(str(s), quote=True)
 
 
 # kind: "finish" = completes inside 2 h; "slice" = a 2 h time-box of a resumable queue (state is kept, next run continues)

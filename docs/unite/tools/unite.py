@@ -13,7 +13,7 @@
 of the command line, so `unite.py build --check` is exactly `build_creatures.py --check`.
 
     uv run docs/unite/tools/unite.py creatures                 # check_creatures.py
-    uv run docs/unite/tools/unite.py build [--check|--page-only] [ids...]
+    uv run docs/unite/tools/unite.py build [--check] [ids...]
     uv run docs/unite/tools/unite.py cross-app [--policy p]    # check_cross_app.py
     uv run docs/unite/tools/unite.py training card <path>      # check_training.py
     uv run docs/unite/tools/unite.py validate                  # validate.py
@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 COMMANDS = {
     "creatures": ("check_creatures", "portability + split fidelity + Earth asserts"),
-    "build": ("build_creatures", "build creatures/, INDEX.md and _CODEMATT/creatures.html (--check, --page-only)"),
+    "build": ("build_creatures", "build creatures/ and INDEX.md (--check)"),
     "cross-app": ("check_cross_app", "is a trained agent usable in every other app?"),
     "training": ("check_training", "a training card or app world against the training envelope"),
     "validate": ("validate", "every contract against the JSON schema"),

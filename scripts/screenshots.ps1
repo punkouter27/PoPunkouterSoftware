@@ -102,9 +102,11 @@ try {
         Write-Host "[$side] publishing $src" -ForegroundColor Cyan
         dotnet publish (Join-Path $src 'src/PoPunkouterSoftware.Api/PoPunkouterSoftware.Api.csproj') -c Release -o $pub | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "[$side] publish failed" }
-        # The stored Azure scan the pages render (the repo's local copy; never fetched from live here).
+        # The stored Azure scan the pages render (the repo's local copy, else anonymised fixture; never fetched from live here).
         $scan = Join-Path $repoRoot 'src/PoPunkouterSoftware.Api/App_Data/azure-full-report.json'
-        if (Test-Path $scan) { New-Item -ItemType Directory -Force (Join-Path $pub 'App_Data') | Out-Null; Copy-Item $scan (Join-Path $pub 'App_Data') }
+        $fixture = Join-Path $repoRoot 'tests/fixtures/azure-full-report.json'
+        $scanSource = if (Test-Path $scan) { $scan } elseif (Test-Path $fixture) { $fixture } else { $null }
+        if ($scanSource) { New-Item -ItemType Directory -Force (Join-Path $pub 'App_Data') | Out-Null; Copy-Item $scanSource (Join-Path $pub 'App_Data/azure-full-report.json') }
 
         $env:ASPNETCORE_ENVIRONMENT = 'Development'
         $env:ASPNETCORE_URLS = "http://localhost:$Port"
@@ -115,7 +117,7 @@ try {
         $shots = Join-Path $work "shots-$side"
         New-Item -ItemType Directory -Force $shots | Out-Null
         try {
-            $deadline = (Get-Date).AddSeconds(90)
+            $deadline = (Get-Date).AddSeconds(180)  # a cold trimmed publish has taken over 90 s to answer
             do {
                 Start-Sleep -Seconds 2
                 try { $ok = (Invoke-WebRequest "http://localhost:$Port/health/live" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { $ok = $false }

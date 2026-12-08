@@ -215,20 +215,22 @@ public sealed class BehaviourSkillGenerator(
         var venvPython = Path.Combine(toolsDir, ".venv", "Scripts", "python.exe");
         var unixVenvPython = Path.Combine(toolsDir, ".venv", "bin", "python");
         string exe;
-        var args = new List<string>();
+        List<string> args;
         if (File.Exists(venvPython))
         {
             exe = venvPython;
-            args.Add(validator);
+            args = [validator];
         }
         else if (File.Exists(unixVenvPython))
         {
             exe = unixVenvPython;
-            args.Add(validator);
+            args = [validator];
         }
         else
         {
-            return (false, false, [], null);
+            exe = "uv";
+            args = UniteToolRunner.UvArgs("mujoco==4.1.0", "numpy==2.5.5");
+            args.Add(validator);
         }
 
         var tmpDir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "unite-skill-smoke", Guid.NewGuid().ToString("N")[..12])).FullName;

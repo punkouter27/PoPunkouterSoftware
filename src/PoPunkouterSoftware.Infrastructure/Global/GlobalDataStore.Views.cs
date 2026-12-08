@@ -6,14 +6,6 @@ using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Infrastructure;
 
-/// <summary>
-/// Reads the GLOBAL snapshot the crawler in <c>scripts/global</c> writes to
-/// <c>App_Data/global</c>, and assembles the responses behind <c>/api/global/*</c>.
-/// </summary>
-/// <remarks>
-/// The directory is server-side only — deliberately under the content root, never the web
-/// root — because it carries local paths, commit hashes and working-tree state. Every read
-
 public sealed partial class GlobalDataStore
 {
     // ─── Assembled responses ────────────────────────────────────────────────
@@ -21,42 +13,18 @@ public sealed partial class GlobalDataStore
     public GlobalSummaryDto LoadSummary()
     {
         var fleet = LoadFleet();
-        var jobs = LoadTrainJobs().Jobs;
-        var rlTimeline = LoadRlTimeline();
-        var lessons = LoadLessons();
-        var unite = LoadUnite();
-        var lastRl = rlTimeline.Count > 0 ? rlTimeline[^1] : null;
         var repos = fleet.Repos.Values.ToList();
-
-        var jobsReady = jobs.Count(j => j.Requires.Count == 0
-            || j.Requires.All(r => repos.Any(repo => r.StartsWith(repo.Name + "/", StringComparison.OrdinalIgnoreCase))));
-        var reclaimable = repos
-            .SelectMany(r => r.Disk.HeavyDirs)
-            .Where(h => string.Equals(h.Safety, "regenerable", StringComparison.OrdinalIgnoreCase))
-            .Sum(h => h.Bytes);
 
         return new GlobalSummaryDto
         {
             Generated = fleet.Generated,
             Stamp = fleet.Stamp,
-            UsedGh = fleet.UsedGh,
             RepoCount = repos.Count,
             RlCount = repos.Count(r => r.IsRl),
             BrainCount = repos.Sum(r => r.Onnx.Count),
             ShippedBrainCount = repos.Sum(r => r.Onnx.Count(b => b.Shipped)),
-            ModelCount = repos.Sum(r => r.Mjcf.Count),
             CiFailing = repos.Count(r => GlobalCi.IsFailing(r.Ci.LatestRun?.Conclusion)),
             DirtyRepos = repos.Count(r => r.Git.IsGit && r.Git.DirtyCount > 0),
-            DiskBytes = repos.Sum(r => r.Disk.TotalBytes ?? 0),
-            ReclaimableBytes = reclaimable,
-            LessonsCount = lessons.Count,
-            CreaturesCount = unite.Creatures.Count,
-            JobsReady = jobsReady,
-            JobsTotal = jobs.Count,
-            ShippedBrainsRl = lastRl?.TotalShippedOnnx ?? 0,
-            PeakSps = lastRl?.PeakSps ?? 0,
-            RlRecordedAt = lastRl?.Timestamp,
-            UniteGenerated = unite.Generated,
             MediaCount = repos.Sum(r => r.Media.Count),
         };
     }
@@ -133,10 +101,9 @@ public sealed partial class GlobalDataStore
         var rl = LoadRl();
         var timeline = LoadStationTimeline();
         var trend = timeline.Select(Point).ToList();
-        var queue = LoadQueue();
 
         var attention = new List<GlobalAttentionDto>();
-        foreach (var repo in gitRepos.Where(r => r.Ci.LatestRun?.Conclusion is { Length: > 0 } c && c != "success"))
+        foreach (var repo in gitRepos.Where(r => GlobalCi.IsFailing(r.Ci.LatestRun?.Conclusion)))
             attention.Add(new() { Severity = "fix", Text = $"CI is not passing in {repo.Name} ({repo.Ci.LatestRun!.Conclusion})", Href = "/global/fleet" });
         var noCi = gitRepos.Count(r => string.IsNullOrEmpty(r.Ci.LatestRun?.Conclusion));
         if (noCi > 0)
@@ -153,26 +120,7 @@ public sealed partial class GlobalDataStore
 
         var flags = RlFlags(rl.Repos);
         if (flags.Count > 0)
-            attention.Add(new() { Severity = "check", Text = $"{flags.Count} RL repo(s) have speed numbers that are missing or not comparable", Href = "#flags" });
-
-        var ready = queue.Jobs.Count(j => j.Missing is { Count: 0 });
-        if (queue.Jobs.Count > 0)
-            attention.Add(new() { Severity = "info", Text = $"Overnight GPU queue: {ready}/{queue.Jobs.Count} jobs ready - plan tonight's run", Href = "/global/queue" });
-
-        var heavy = repos.SelectMany(r => r.Disk.HeavyDirs)
-            .Where(h => string.Equals(h.Safety, "regenerable", StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(h => h.Bytes)
-            .ToList();
-        if (heavy.Count > 0)
-        {
-            var top = string.Join(", ", heavy.Take(3).Select(h => $"{h.Rel} ({h.Bytes / 1e9:0.0} GB)"));
-            attention.Add(new()
-            {
-                Severity = "info",
-                Text = $"Disk: {heavy.Sum(h => h.Bytes) / 1e9:0} GB can be rebuilt if you need space. Biggest: {top}. Cleanup commands are copy-only - nothing is deleted for you.",
-                Href = "/global/disk",
-            });
-        }
+            attention.Add(new() { Severity = "check", Text = $"{flags.Count} RL repo(s) have speed numbers that are missing or not comparable", Href = "/global/rl" });
 
         return new GlobalHomeDto
         {
@@ -186,14 +134,12 @@ public sealed partial class GlobalDataStore
                 Brains = gitRepos.Sum(r => r.Onnx.Count),
                 DiskBytes = repos.Sum(r => r.Disk.TotalBytes ?? 0),
                 Dirty = gitRepos.Count(r => r.Git.DirtyCount > 0),
-                CiFailing = gitRepos.Count(r => r.Ci.LatestRun?.Conclusion is { Length: > 0 } c && c != "success"),
+                CiFailing = gitRepos.Count(r => GlobalCi.IsFailing(r.Ci.LatestRun?.Conclusion)),
             },
             Previous = trend.Count > 1 ? trend[^2] : null,
             Trend = trend,
             Flags = flags,
             Benchmarks = rl.Repos.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList(),
-            JobsReady = ready,
-            JobsTotal = queue.Jobs.Count,
         };
 
         static GlobalTrendPointDto Point(GlobalTimelineEntryDto entry) => new()
@@ -202,7 +148,7 @@ public sealed partial class GlobalDataStore
             Brains = entry.Repos.Values.Sum(r => r.Onnx ?? 0),
             DiskBytes = entry.Repos.Values.Sum(r => r.Bytes ?? 0),
             Dirty = entry.Repos.Values.Count(r => r.Dirty > 0),
-            CiFailing = entry.Repos.Values.Count(r => r.Ci is { Length: > 0 } c && c != "success"),
+            CiFailing = entry.Repos.Values.Count(r => GlobalCi.IsFailing(r.Ci)),
         };
     }
 }

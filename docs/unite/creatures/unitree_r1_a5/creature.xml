@@ -29,11 +29,6 @@
     <mesh name="left_hip_roll_link" file="meshes/left_hip_roll_link.STL" />
     <mesh name="left_hip_yaw_link" file="meshes/left_hip_yaw_link.STL" />
     <mesh name="left_knee_link" file="meshes/left_knee_link.STL" />
-    <mesh name="left_knee_collision" file="meshes/left_knee_collision.STL" />
-    <mesh name="left_ankle_A_link" file="meshes/left_ankle_A_link.STL" />
-    <mesh name="left_ankle_A_rod_link" file="meshes/left_ankle_A_rod_link.STL" />
-    <mesh name="left_ankle_B_link" file="meshes/left_ankle_B_link.STL" />
-    <mesh name="left_ankle_B_rod_link" file="meshes/left_ankle_B_rod_link.STL" />
     <mesh name="left_ankle_pitch_link" file="meshes/left_ankle_pitch_link.STL" />
     <mesh name="left_ankle_roll_link" file="meshes/left_ankle_roll_link.STL" />
     <mesh name="left_ankle_constraint_A_link" file="meshes/left_ankle_constraint_A_link.STL" />
@@ -42,11 +37,6 @@
     <mesh name="right_hip_roll_link" file="meshes/right_hip_roll_link.STL" />
     <mesh name="right_hip_yaw_link" file="meshes/right_hip_yaw_link.STL" />
     <mesh name="right_knee_link" file="meshes/right_knee_link.STL" />
-    <mesh name="right_knee_collision" file="meshes/right_knee_collision.STL" />
-    <mesh name="right_ankle_A_link" file="meshes/right_ankle_A_link.STL" />
-    <mesh name="right_ankle_A_rod_link" file="meshes/right_ankle_A_rod_link.STL" />
-    <mesh name="right_ankle_B_link" file="meshes/right_ankle_B_link.STL" />
-    <mesh name="right_ankle_B_rod_link" file="meshes/right_ankle_B_rod_link.STL" />
     <mesh name="right_ankle_pitch_link" file="meshes/right_ankle_pitch_link.STL" />
     <mesh name="right_ankle_roll_link" file="meshes/right_ankle_roll_link.STL" />
     <mesh name="right_ankle_constraint_A_link" file="meshes/right_ankle_constraint_A_link.STL" />

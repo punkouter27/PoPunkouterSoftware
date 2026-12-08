@@ -464,19 +464,6 @@ a {
     font-weight: 700;
 }
 
-.app-grid {
-    display: grid;
-    gap: var(--app-space-md);
-}
-
-.app-grid.cards {
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-}
-
-.app-grid.cards > * {
-    height: 100%;
-}
-
 /* Renders directly inside .app-page on Index.razor with no opaque wrapper (.app-card etc.) —
    i.e. straight over the backdrop layer (gpu-backdrop.js). --app-surface-soft is a ~3.5-4% wash meant for nesting inside an
    already-opaque card; used bare, the moving glow could lighten the background enough
@@ -1376,6 +1363,50 @@ a.app-kpi.is-link:focus-visible {
 
     .app-progress-icon {
         animation: none;
+    }
+}
+
+/* Shared filter chips & action rows (used on public / and /global/* so global.css stays /global-only). */
+.global-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+    margin-top: var(--po-space-2);
+}
+
+.global-chip,
+.rz-button.ppk-plain.global-chip {
+    padding: 3px 10px;
+    color: var(--po-text);
+    background: var(--po-surface);
+    border: 1px solid var(--po-border);
+    border-radius: 999px;
+    font-size: var(--po-text-xs);
+    cursor: pointer;
+}
+
+.rz-button.ppk-plain.global-chip:disabled {
+    opacity: .55;
+    cursor: default;
+}
+
+.global-chip.is-on,
+.rz-button.ppk-plain.global-chip.is-on {
+    background: var(--po-accent-soft);
+    border-color: var(--po-accent);
+    color: var(--po-text);
+}
+
+a.global-chip { text-decoration: none; color: inherit; }
+
+@media (max-width: 640px) {
+    .global-chip,
+    .rz-button.ppk-plain.global-chip {
+        min-height: 40px;
+        padding: 6px 12px;
+        display: inline-flex;
+        align-items: center;
     }
 }
 

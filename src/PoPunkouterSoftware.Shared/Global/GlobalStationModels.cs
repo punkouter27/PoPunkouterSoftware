@@ -5,39 +5,6 @@ namespace PoPunkouterSoftware.Shared;
 
 // ─── Station readings ───────────────────────────────────────────────────────
 
-public sealed class GlobalLessonsFileDto
-{
-    public int Count { get; set; }
-    public List<GlobalLessonDto> Lessons { get; set; } = [];
-}
-
-public sealed class GlobalLessonDto
-{
-    public string? Id { get; set; }
-    public string Repo { get; set; } = "";
-    public List<string> Repos { get; set; } = [];
-    public string? File { get; set; }
-    public int Line { get; set; }
-    public string? Heading { get; set; }
-    public string Kind { get; set; } = "trap";
-    public string Text { get; set; } = "";
-    public List<string> Tags { get; set; } = [];
-    public bool Manual { get; set; }
-
-    /// <summary>Every place the same bullet was found (a lesson shared by several repos has several).</summary>
-    public List<GlobalLessonSourceDto> Sources { get; set; } = [];
-}
-
-/// <summary>Where a harvested lesson was found: one line in one repo's docs.</summary>
-public sealed class GlobalLessonSourceDto
-{
-    public string Repo { get; set; } = "";
-
-    /// <summary>Workspace-relative path (<c>PoBox/AGENTS.md</c>).</summary>
-    public string? File { get; set; }
-    public int Line { get; set; }
-}
-
 public sealed class GlobalReadinessFileDto
 {
     public Dictionary<string, GlobalReadinessEntryDto> Apps { get; set; } = [];
@@ -132,29 +99,8 @@ public sealed class GlobalQueueDto
     /// <summary>Project, bucket and the CPU/GPU VM profiles from <c>cloud_jobs.json</c> <c>defaults</c>.</summary>
     public GlobalCloudSettingsDto? CloudSettings { get; set; }
 
-    /// <summary>
-    /// Trainer scripts the crawl found in the sibling Po repos (read-only scan), each marked with
-    /// whether a catalog job already runs it.
-    /// </summary>
-    public List<GlobalDiscoveredTrainerDto> Discovered { get; set; } = [];
-
     /// <summary>The RL triage list (<c>config/behaviors.json</c>), most urgent first.</summary>
     public List<GlobalBehaviorDto> Behaviors { get; set; } = [];
-
-    /// <summary>The newest overnight queue runs on the PC (<c>scripts/global/.local/runs</c>), newest first.</summary>
-    public List<GlobalQueueRunDto> PastRuns { get; set; } = [];
-
-    /// <summary>True only when the web app is running locally on the owner's PC with the sibling workspace present.</summary>
-    public bool LocalTrainingAvailable { get; set; }
-
-    /// <summary>
-    /// How cloud training will run: <c>gcp-api</c> (service-account key), <c>gcloud-login</c>
-    /// (local PC, the owner's gcloud login), or <c>unconfigured</c>.
-    /// </summary>
-    public string CloudTrainingMode { get; set; } = "unconfigured";
-
-    /// <summary>The configured Google Cloud project id, when known.</summary>
-    public string? CloudProject { get; set; }
 }
 
 public sealed class GlobalBehaviorDto
@@ -172,29 +118,6 @@ public sealed class GlobalBehaviorDto
     public string? GameRole { get; set; }
     public string? CurrentState { get; set; }
     public string? NextAction { get; set; }
-}
-
-public sealed class GlobalQueueRunDto
-{
-    public string Stamp { get; set; } = "";
-    public string? Queue { get; set; }
-
-    /// <summary>False when the run left no summary.json (still running, or stopped early).</summary>
-    public bool HasSummary { get; set; }
-    public List<GlobalQueueRunJobDto> Jobs { get; set; } = [];
-
-    /// <summary>The last lines of queue.log.</summary>
-    public List<string> Log { get; set; } = [];
-}
-
-public sealed class GlobalQueueRunJobDto
-{
-    public string? Id { get; set; }
-    public string? Repo { get; set; }
-    public string? Outcome { get; set; }
-    public int Minutes { get; set; }
-    public double Hours { get; set; }
-    public List<string> NewOnnx { get; set; } = [];
 }
 
 public sealed class GlobalCloudJobDto
@@ -247,44 +170,6 @@ public sealed class GlobalCloudProfileDto
     public double? ApproxUsdPerHour { get; set; }
 }
 
-/// <summary>A trainer script the crawl found in a Po repo.</summary>
-public sealed class GlobalDiscoveredTrainerDto
-{
-    public string Repo { get; set; } = "";
-
-    /// <summary>Path relative to the repo, forward slashes.</summary>
-    public string Path { get; set; } = "";
-
-    /// <summary><c>cloud launcher</c>, <c>queue runner</c> or <c>trainer</c>.</summary>
-    public string Kind { get; set; } = "";
-
-    /// <summary>True when a local or cloud catalog job already runs this file.</summary>
-    public bool InCatalog { get; set; }
-    public List<string> JobIds { get; set; } = [];
-}
-
-/// <summary>Request body for <c>POST /api/global/train/local</c> (only works when running locally).</summary>
-public sealed class LocalTrainRequest
-{
-    public string Name { get; set; } = "tonight";
-    public int CoolTemp { get; set; } = 70;
-    public int GapMin { get; set; } = 5;
-    public bool RefreshAfter { get; set; } = true;
-    public bool Dry { get; set; }
-    public bool SaveOnly { get; set; }
-    public List<LocalHelperQueueItem> Jobs { get; set; } = [];
-}
-
-/// <summary>Request body for <c>POST /api/global/train/cloud</c> (always available via GCP Compute Engine).</summary>
-public sealed class CloudTrainRequest
-{
-    /// <summary><c>run</c>, <c>status</c>, or <c>stop</c>.</summary>
-    public string Action { get; set; } = "run";
-    public string? JobId { get; set; }
-    public double? Hours { get; set; }
-    public bool Dry { get; set; }
-}
-
 /// <summary>Result of a local or cloud training action.</summary>
 public sealed class TrainActionResponse
 {
@@ -332,12 +217,6 @@ public sealed class LocalTrainingStateDto
     public bool Dry { get; set; }
 }
 
-public sealed class LocalHelperQueueItem
-{
-    public string Id { get; set; } = "";
-    public double Hours { get; set; }
-}
-
 /// <summary>One line of <c>history/station_timeline.jsonl</c>.</summary>
 public sealed class GlobalTimelineEntryDto
 {
@@ -349,12 +228,10 @@ public sealed class GlobalTimelineEntryDto
 public sealed class GlobalTimelineRepoDto
 {
     public long? Bytes { get; set; }
-    public Dictionary<string, long> Cats { get; set; } = [];
     public int? Dirty { get; set; }
     public int? CommitsTotal { get; set; }
     public string? LastHash { get; set; }
     public int? Onnx { get; set; }
-    public List<string> OnnxShas { get; set; } = [];
     public int? Media { get; set; }
     public string? Ci { get; set; }
     public bool DiskStale { get; set; }

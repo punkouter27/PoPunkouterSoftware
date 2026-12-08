@@ -4,28 +4,8 @@
 @inject PortfolioApiClient Api
 
 
-@* Every UNITE creature and every brain in the store, as GIFs: the body turning on its home pose, then each brain
-   for 6 s on nominal Earth (docs/unite/tools/render_brain.py, baked by scripts/global/unite_gallery.py). Each brain
-   links to the live player, which runs the same brain in browser MuJoCo. "Use in another repo" shows how an app
-   adopts the creature (docs/unite/tools/adopt_creature.py): a lock entry and a generated runtime, never a copy
-   of the UNITE files (R27). *@
-<GlobalPageShell Title="UNITE gallery">
-    <Header>
-        <div>
-            <h1>UNITE gallery</h1>
-            <p class="app-note">
-                Every robot model and every brain in the store, filmed on nominal Earth for 6 seconds. To run a finished
-                behaviour in 3D, pick it on <a href="@UniteStepper.StatusPath">Step 4 · Training status</a>.
-            </p>
-        </div>
-        @if (_gallery?.Generated is { } generated)
-        {
-            <span class="global-stamp">@GlobalFormat.Crawled(generated)</span>
-        }
-    </Header>
-    <ChildContent>
-
-    @if (_loading)
+@* Every UNITE creature and every brain in the store, as GIFs (rendered inside GlobalBrains). *@
+@if (_loading)
     {
         <LoadingSkeleton Variant="cards" TileCount="6" AriaLabel="Loading the UNITE gallery" />
     }
@@ -143,8 +123,6 @@
             </section>
         }
     }
-    </ChildContent>
-</GlobalPageShell>
 
 @code {
     private GlobalUniteGalleryDto? _gallery;

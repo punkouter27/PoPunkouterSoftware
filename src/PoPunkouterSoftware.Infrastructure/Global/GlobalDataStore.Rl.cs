@@ -6,14 +6,6 @@ using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Infrastructure;
 
-/// <summary>
-/// Reads the GLOBAL snapshot the crawler in <c>scripts/global</c> writes to
-/// <c>App_Data/global</c>, and assembles the responses behind <c>/api/global/*</c>.
-/// </summary>
-/// <remarks>
-/// The directory is server-side only — deliberately under the content root, never the web
-/// root — because it carries local paths, commit hashes and working-tree state. Every read
-
 public sealed partial class GlobalDataStore
 {
     public GlobalTrainJobsFileDto LoadTrainJobs()
@@ -38,8 +30,6 @@ public sealed partial class GlobalDataStore
         queue.Jobs ??= [];
         queue.CloudJobs ??= [];
         queue.Behaviors ??= [];
-        queue.PastRuns ??= [];
-        queue.Discovered ??= [];
         foreach (var job in queue.Jobs)
             job.Requires ??= [];
         foreach (var cloudJob in queue.CloudJobs)
@@ -48,9 +38,6 @@ public sealed partial class GlobalDataStore
             cloudJob.ExtraRepos ??= [];
             cloudJob.Device = string.Equals(cloudJob.Device, "cpu", StringComparison.OrdinalIgnoreCase) ? "cpu" : "gpu";
         }
-
-        foreach (var found in queue.Discovered)
-            found.JobIds ??= [];
 
         if (queue.CloudSettings is { } settings)
             settings.Profiles ??= [];
@@ -62,8 +49,7 @@ public sealed partial class GlobalDataStore
     /// Owner rules (2026-11-30): the training queue holds only UNITE training for the Unreal apps, and every UNITE job
     /// runs from this repo's tools, never inside an app's repo. So a local job must be UNITE and run in
     /// PoPunkouterSoftware, and a cloud job must be this repo's. Everything else (PoBox, PoOlympic, an app's own
-    /// trainer) is dropped with its top-10 behaviours and discovered trainers. Past runs stay as history. Starting a
-    /// job looks it up in this list, so a dropped job cannot start.
+    /// trainer) is dropped with its top-10 behaviours.
     /// </summary>
     public static GlobalQueueDto UniteOnly(GlobalQueueDto queue)
     {
@@ -71,8 +57,6 @@ public sealed partial class GlobalDataStore
         queue.CloudJobs = queue.CloudJobs.Where(j => string.Equals(j.Repo, ThisRepo, StringComparison.Ordinal)).ToList();
         var behaviourIds = queue.Jobs.Select(j => j.BehaviorId).OfType<string>().ToHashSet(StringComparer.Ordinal);
         queue.Behaviors = queue.Behaviors.Where(b => b.Id is { } id && behaviourIds.Contains(id)).ToList();
-        var jobIds = queue.Jobs.Select(j => j.Id).Concat(queue.CloudJobs.Select(j => j.Id)).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        queue.Discovered = queue.Discovered.Where(d => d.JobIds.Any(jobIds.Contains)).ToList();
         return queue;
     }
 

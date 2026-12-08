@@ -228,7 +228,7 @@ public class ProductionBootTests : IClassFixture<ProductionApp>
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/diag/refresh");
         request.Headers.Add(FakeAuthHandler.UserHeader, "admin");
-        request.Headers.Add(FakeAuthHandler.RolesHeader, FakeAuthHandler.ManagementRole);
+        request.Headers.Add(FakeAuthHandler.RolesHeader, "management");
 
         var response = await _client.SendAsync(request);
 

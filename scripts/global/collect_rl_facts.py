@@ -10,25 +10,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from station_common import OUT as OUT_DIR
+from station_common import SKIP_DIRS, UNITE_REPOS
 from station_common import WORKSPACE as ROOT
 
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-# UNITE consumers only: the Unreal apps and PoRobotTrain (owner, 2026-12-02; Unity projects are out of scope).
-REPOS = [
-    "PoBasketballUnreal",
-    "PoBoxUnreal",
-    "PoHillKingUnreal",
-    "PoOlympicUnreal",
-    "PoRaceUnreal",
-    "PoRobotTrain",
-    "PoSlapUnreal",
-]
-
-SKIP_DIRS = {
-    ".git", ".venv", "Library", "Intermediate", "Saved", "Temp", "obj", "bin",
-    "node_modules", "Packages", "Builds", "Logs", "__pycache__",
-}
+REPOS = UNITE_REPOS
 
 
 def find_files(repo: Path, exts: tuple[str, ...], max_depth: int = 5) -> list[Path]:

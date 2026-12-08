@@ -44,23 +44,26 @@ public static class PoPlatform
     /// </remarks>
     public static string? ResolveAppInsightsConnectionString(IConfiguration configuration)
     {
-        var connectionString =
-            configuration["ApplicationInsights:ConnectionString"]
-            ?? configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"];
+        var connectionString = FirstNonWhiteSpace(
+            configuration["ApplicationInsights:ConnectionString"],
+            configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]);
 
-        if (!string.IsNullOrWhiteSpace(connectionString))
+        if (connectionString is not null)
         {
             return connectionString;
         }
 
-        var instrumentationKey =
-            configuration["ApplicationInsights:InstrumentationKey"]
-            ?? configuration["APPINSIGHTS_INSTRUMENTATIONKEY"];
+        var instrumentationKey = FirstNonWhiteSpace(
+            configuration["ApplicationInsights:InstrumentationKey"],
+            configuration["APPINSIGHTS_INSTRUMENTATIONKEY"]);
 
-        return string.IsNullOrWhiteSpace(instrumentationKey)
+        return instrumentationKey is null
             ? null
             : $"InstrumentationKey={instrumentationKey}";
     }
+
+    private static string? FirstNonWhiteSpace(params string?[] values) =>
+        values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
 
     /// <summary>
     /// Session cookie name. The <c>__Host-</c> prefix is a browser-enforced control: the cookie is

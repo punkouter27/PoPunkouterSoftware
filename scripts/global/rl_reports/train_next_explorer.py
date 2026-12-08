@@ -11,7 +11,6 @@ Maps real behaviors across all 10 RL repos on:
 """
 from __future__ import annotations
 
-import html
 import json
 
 import sys
@@ -21,15 +20,11 @@ if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 from quick_transfer_actions import build_quick_and_transfer_section
 
-
-def esc(s) -> str:
-    return html.escape(str(s), quote=True)
-
-
-# Real, grounded behavior audit across all 10 RL repos
-# The behaviour list is App_Data/global/config/behaviors.json, shared with the GPU Queue page.
+# Real, grounded behavior audit across UNITE repos
+# The behaviour list is App_Data/global/config/behaviors.json.
 sys.path.insert(0, str(_HERE.parent))
 import station_common as _sc  # noqa: E402
+from station_common import esc  # noqa: E402
 
 BEHAVIORS = [
     {k: v for k, v in item.items() if k != "urgency"}

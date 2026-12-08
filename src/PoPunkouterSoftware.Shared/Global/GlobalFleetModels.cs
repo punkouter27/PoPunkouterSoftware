@@ -35,13 +35,11 @@ public sealed class GlobalRepoDto
     public string Kind { get; set; } = "";
     public bool IsRl { get; set; }
     public string? RlStack { get; set; }
-    public string? UnityVersion { get; set; }
     public GlobalGitDto Git { get; set; } = new();
     public GlobalCiDto Ci { get; set; } = new();
     public GlobalDocsDto Docs { get; set; } = new();
     public GlobalMediaDto Media { get; set; } = new();
     public List<GlobalBrainDto> Onnx { get; set; } = [];
-    public List<GlobalModelDto> Mjcf { get; set; } = [];
     public GlobalDiskDto Disk { get; set; } = new();
 }
 
@@ -142,29 +140,9 @@ public sealed class GlobalBrainDto
     public string Name { get; set; } = "";
     public double Kb { get; set; }
     public long Mtime { get; set; }
-    public string? Sha1 { get; set; }
     public bool Shipped { get; set; }
-    public int? Opset { get; set; }
     public int? Obs { get; set; }
     public int? Act { get; set; }
-
-    /// <summary>ONNX graph inputs and outputs as the crawler wrote them: <c>[name, [dims…]]</c> pairs.</summary>
-    public List<System.Text.Json.JsonElement> Inputs { get; set; } = [];
-    public List<System.Text.Json.JsonElement> Outputs { get; set; } = [];
-}
-
-public sealed class GlobalModelDto
-{
-    public string Rel { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string? Model { get; set; }
-    public int? Bodies { get; set; }
-    public int? Joints { get; set; }
-    public int? FreeJoints { get; set; }
-    public int? Actuators { get; set; }
-    public string? Timestep { get; set; }
-    public int? Includes { get; set; }
-    public long Mtime { get; set; }
 }
 
 public sealed class GlobalDiskDto
@@ -172,7 +150,6 @@ public sealed class GlobalDiskDto
     public long? TotalBytes { get; set; }
     public Dictionary<string, long> Categories { get; set; } = [];
     public List<GlobalHeavyDirDto> HeavyDirs { get; set; } = [];
-    public int ScanErrors { get; set; }
     public bool Complete { get; set; }
     public bool Stale { get; set; }
 }

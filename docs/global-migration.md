@@ -66,7 +66,7 @@ Only the owner. `MicrosoftAuth:OwnerEmail` names the one account that can comple
 - **The local helper** (`local_helper.py` on `127.0.0.1:5050`, its token, `LocalHelperBar`, `vault_import.py`):
   retired 2026-12-02. Production CSP `connect-src` is `'self'` only; PC work runs from a terminal or through
   loopback-only API routes on a local run of the site.
-- `quick_transfer_actions.py`, `train_next_explorer.py` and the HTML generators, except the two RL reports.
+- The standalone HTML generators, except the two RL reports (`rl_reports/`).
 
 ## Deliberate deviations
 

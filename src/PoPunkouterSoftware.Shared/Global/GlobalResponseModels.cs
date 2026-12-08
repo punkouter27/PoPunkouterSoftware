@@ -9,24 +9,12 @@ public sealed class GlobalSummaryDto
 {
     public DateTimeOffset? Generated { get; set; }
     public string? Stamp { get; set; }
-    public bool UsedGh { get; set; }
     public int RepoCount { get; set; }
     public int RlCount { get; set; }
     public int BrainCount { get; set; }
     public int ShippedBrainCount { get; set; }
-    public int ModelCount { get; set; }
     public int CiFailing { get; set; }
     public int DirtyRepos { get; set; }
-    public long DiskBytes { get; set; }
-    public long ReclaimableBytes { get; set; }
-    public int LessonsCount { get; set; }
-    public int CreaturesCount { get; set; }
-    public int JobsReady { get; set; }
-    public int JobsTotal { get; set; }
-    public int ShippedBrainsRl { get; set; }
-    public int PeakSps { get; set; }
-    public string? RlRecordedAt { get; set; }
-    public DateTimeOffset? UniteGenerated { get; set; }
     public int MediaCount { get; set; }
 }
 
@@ -128,8 +116,6 @@ public sealed class GlobalHomeDto
     public List<GlobalTrendPointDto> Trend { get; set; } = [];
     public List<GlobalRlFlagDto> Flags { get; set; } = [];
     public List<GlobalRlRepoViewDto> Benchmarks { get; set; } = [];
-    public int JobsReady { get; set; }
-    public int JobsTotal { get; set; }
 }
 
 public sealed class GlobalAttentionDto

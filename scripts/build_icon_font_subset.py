@@ -29,7 +29,7 @@ That makes this list load-bearing, and it is why it is deliberately over-inclusi
 
 ADDING AN ICON
 --------------
-Add the name to APP_ICONS and re-run:  python scripts/Build-IconFontSubset.py
+Add the name to APP_ICONS and re-run:  python scripts/build_icon_font_subset.py
 Requires: pip install "fonttools[woff]" brotli
 
 The script verifies every requested ligature actually survived into the subset and fails

@@ -692,7 +692,7 @@ public class PortfolioUiTests : IAsyncLifetime
     /// Every icon must render as a GLYPH, not as its own name.
     ///
     /// <para>Material Symbols draws through ligatures — the element's text is the icon's name —
-    /// so the font subset in <c>wwwroot/fonts</c> (see SCRIPTS/Build-IconFontSubset.py, which
+    /// so the font subset in <c>wwwroot/fonts</c> (see scripts/build_icon_font_subset.py, which
     /// replaced a 1 MB full font with 16 KB) fails in one specific way: a name missing from the
     /// subset does not go blank, it renders the literal word "refresh" inside a button. This
     /// measures rendered width against font size, which is the only signal that separates the

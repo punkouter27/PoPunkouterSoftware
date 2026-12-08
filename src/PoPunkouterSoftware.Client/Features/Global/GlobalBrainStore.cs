@@ -8,8 +8,8 @@ public static class GlobalBrainStore
     /// <summary>The creature the page opens on: the owner's physical robot is a Unitree R1.</summary>
     public const string DefaultCreature = UniteCreatures.R1;
 
-    /// <summary>Where the helper's <c>brain_fetch</c> puts a brain inside the target repo.</summary>
-    public const string DestinationFolder = "unite_brains";
+    /// <summary>Where <c>brains.py fetch</c> puts a brain inside the target repo (UNITE R52).</summary>
+    public const string DestinationFolder = "unite/brains";
 
     /// <summary>Brains of one creature (empty = all), optionally portable only; portable first, then newest.</summary>
     public static List<GlobalStoreBrainDto> Filter(IEnumerable<GlobalStoreBrainDto> brains, string creature, bool portableOnly) =>

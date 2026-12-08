@@ -156,9 +156,7 @@ def main(argv: list[str] | None = None) -> int:
 
     creature_dir = UNITE / "creatures" / CREATURE
     index_path = UNITE / "creatures" / "INDEX.md"
-    page_path = REPO.parent / "creatures.html"
     orig_index = index_path.read_bytes() if index_path.is_file() else None
-    orig_page = page_path.read_bytes() if page_path.is_file() else None
     runtime_js_gallery = (
         REPO / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global"
         / "unite_gallery" / "runtime" / f"{CREATURE}.gen.js"
@@ -369,8 +367,6 @@ def main(argv: list[str] | None = None) -> int:
             runtime_js_gallery.unlink(missing_ok=True)
             if orig_index is not None:
                 index_path.write_bytes(orig_index)
-            if orig_page is not None:
-                page_path.write_bytes(orig_page)
             if tmp_ctx is not None:
                 tmp_ctx.cleanup()
         else:

@@ -1,6 +1,6 @@
 namespace PoPunkouterSoftware.Shared;
 
-// The root report envelope: what one Azure scan produced, plus scan-level metadata (per-step timings and the run-over-run delta).
+// The root report envelope: what one Azure scan produced, plus scan-level metadata.
 // GoF: Value Object - all records are immutable data carriers with no behaviour.
 
 public record AzureReport
@@ -22,7 +22,6 @@ public record AzureReport
     public BurnRateInfo? BurnRate { get; init; }
     public List<StepTimingEntry>? StepTimings { get; init; }
     public List<AppServicePlanInventoryEntry> AppServicePlanInventory { get; init; } = new();
-    public ReportDelta? Delta { get; init; }
     /// <summary>Root-cause analysis for each broken or unreachable App Service.</summary>
     public List<ServiceDowntimeDiagnosis>? DowntimeDiagnoses { get; init; }
     /// <summary>
@@ -90,17 +89,3 @@ public record StepTimingEntry
     public string Step { get; init; } = "";
     public long ElapsedMs { get; init; }
 }
-
-// ─── Item 1: Report Delta / Trending ──────────────────────────────────────────
-
-public record ReportDelta
-{
-    public DateTime? PreviousGeneratedAt { get; init; }
-    public int? BrokenServicesDelta { get; init; }
-    public double? CostDelta { get; init; }
-    public List<string> NewBrokenServices { get; init; } = new();
-    public List<string> RecoveredServices { get; init; } = new();
-    public List<string> NewOrphanedResources { get; init; } = new();
-}
-
-// ─── CI/CD Infrastructure Review models ──────────────────────────────────────

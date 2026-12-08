@@ -1,3 +1,6 @@
+@page "/global/benchmarks"
+@attribute [Authorize]
+@rendermode WasmRenderModes.Interactive
 @namespace PoPunkouterSoftware.Client
 @using System.Globalization
 @using PoPunkouterSoftware.Shared
@@ -6,6 +9,14 @@
 @* Training speed & RL benchmarks: compares measured UNITE training throughput across all local laptops/PCs
    (GPU Warp + CPU) and Google Cloud Spot VMs (/api/global/speed), plus the latest per-repo benchmark run
    and data-quality flags (/api/global/home). Hosted at /global/benchmarks (/global/rl?view=benchmarks redirects there). *@
+<GlobalPageShell Title="Training speed &amp; benchmarks">
+    <Header>
+        <div>
+            <h1>Training speed &amp; benchmarks</h1>
+            <p class="app-note">Measured RL training speed across every local laptop/PC (GPU Warp &amp; CPU) and Google Cloud Spot VM.</p>
+        </div>
+    </Header>
+    <ChildContent>
 @if (_loading)
 {
     <LoadingSkeleton Variant="summary" TileCount="4" AriaLabel="Loading training speed and benchmarks" />
@@ -48,7 +59,7 @@ else
                 </KpiTile>
                 <KpiTile Label="Local vs Cloud"
                          Value="@(speedup is { } x ? $"{x.ToString("0.0", CultureInfo.InvariantCulture)}×" : "—")">
-                    <span class="bench-kpi-sub">@(fastestLocal?.HoursPer10M is { } h ? $"{FormatDuration(h)} for 10M steps locally" : "Release tier = 10M steps")</span>
+                    <span class="bench-kpi-sub">@(fastestLocal?.HoursPer10M is { } h ? $"{SpeedFormat.Duration(h)} for 10M steps locally" : "Release tier = 10M steps")</span>
                 </KpiTile>
                 <KpiTile Label="Recorded sessions"
                          Value="@GlobalFormat.Number(speed.Places.Sum(p => p.Runs))">
@@ -85,7 +96,7 @@ else
                     </RadzenDataGridColumn>
                     <RadzenDataGridColumn Title="10M time" TextAlign="TextAlign.Right">
                         <Template Context="p">
-                            <span class="global-mono is-nowrap">@(p.HoursPer10M is { } h ? FormatDuration(h) : "–")</span>
+                            <span class="global-mono is-nowrap">@(p.HoursPer10M is { } h ? SpeedFormat.Duration(h) : "–")</span>
                         </Template>
                     </RadzenDataGridColumn>
                     <RadzenDataGridColumn Title="10M cost" TextAlign="TextAlign.Right">
@@ -129,10 +140,10 @@ else
                                     <Template Context="r"><span class="global-mono">@GlobalFormat.Number((int)Math.Round(r.StepsPerS))</span></Template>
                                 </RadzenDataGridColumn>
                                 <RadzenDataGridColumn Title="Env steps" TextAlign="TextAlign.Right">
-                                    <Template Context="r"><span class="global-mono">@FormatSteps(r.EnvSteps)</span></Template>
+                                    <Template Context="r"><span class="global-mono">@SpeedFormat.Steps(r.EnvSteps)</span></Template>
                                 </RadzenDataGridColumn>
                                 <RadzenDataGridColumn Title="Wall" TextAlign="TextAlign.Right">
-                                    <Template Context="r"><span class="global-mono">@FormatDuration(r.WallS / 3600.0)</span></Template>
+                                    <Template Context="r"><span class="global-mono">@SpeedFormat.Duration(r.WallS / 3600.0)</span></Template>
                                 </RadzenDataGridColumn>
                                 <RadzenDataGridColumn Title="Started">
                                     <Template Context="r"><span class="is-nowrap">@FormatStamp(r.Started)</span></Template>
@@ -256,6 +267,8 @@ else
         }
     }
 }
+    </ChildContent>
+</GlobalPageShell>
 
 @code {
     private GlobalSpeedDto? _speed;
@@ -317,25 +330,11 @@ else
         return parts.Count > 0 ? string.Join(" · ", parts) : "–";
     }
 
-    private static string FormatDuration(double hours)
-    {
-        if (hours < 1.0 / 60.0) return $"{Math.Max(1, Math.Round(hours * 3600))}s";
-        if (hours < 1.0) return $"{Math.Round(hours * 60)}m";
-        return $"{hours.ToString("0.0", CultureInfo.InvariantCulture)}h";
-    }
-
     private static string FormatStamp(string? raw) =>
         string.IsNullOrWhiteSpace(raw) ? "–"
         : DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dto)
             ? GlobalFormat.Stamp(dto)
             : raw;
-
-    private static string FormatSteps(long steps) => steps switch
-    {
-        >= 1_000_000 => $"{(steps / 1_000_000.0).ToString("0.0", CultureInfo.InvariantCulture)}M",
-        >= 1_000 => $"{(steps / 1_000.0).ToString("0.#", CultureInfo.InvariantCulture)}k",
-        _ => steps.ToString("N0", CultureInfo.InvariantCulture),
-    };
 
     private static string ResultLabel(string? result) => result switch
     {

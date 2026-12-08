@@ -182,7 +182,7 @@ class UnitePluginsTests(unittest.TestCase):
             self.assertIn(symbol, text)
         live = (unite_js / "unite-live.js").read_text(encoding="utf-8")
         for fn in ("setCameraMode", "setStrainOverlay", "pushDirection", "runPolarPushEnvelope", "runSaliencyProbe"):
-            self.assertIn(f"export async function {fn}" if "run" in fn else f"export function {fn}", live)
+            self.assertRegex(live, rf"export (?:async )?function {fn}\b")
         css = (client / "Features" / "Global" / "Player" / "UniteLivePlayer.razor.css").read_text(encoding="utf-8")
         self.assertIsNone(re.search(r"#[0-9a-fA-F]{3,8}\b", css))
 

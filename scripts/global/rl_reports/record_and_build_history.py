@@ -13,9 +13,7 @@ Every time this script runs (via scripts/global/build_global_data.py --only rl),
 from __future__ import annotations
 
 import datetime as dt
-import html
 import json
-import os
 from collections import defaultdict
 from pathlib import Path
 
@@ -23,6 +21,7 @@ import sys  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import station_common as sc  # noqa: E402
+from station_common import RL_TRACKED_REPOS as REPOS, SKIP_DIRS, esc, scan_onnx_timeline  # noqa: E402
 
 ROOT = sc.WORKSPACE
 DASH_DIR = sc.OUT / "reports"
@@ -30,61 +29,9 @@ HIST_DIR = sc.OUT / "rl"
 SNAP_DIR = HIST_DIR / "snapshots"
 TIMELINE_PATH = HIST_DIR / "rl_timeline.jsonl"
 
-# UNITE consumers only; keep in step with scripts/global/record_rl_history.py.
-REPOS = [
-    ("PoBasketballUnreal", "unreal_mujoco", 18, 2.0),
-    ("PoRaceUnreal",       "unreal_mujoco", 12, 0.5),
-    ("PoRobotTrain",       "unreal_mujoco",  5, 0.2),
-    ("PoSlapUnreal",       "unreal_mujoco", 18, 1.5),
-]
 REPO_STACK = {r: s for r, s, _, _ in REPOS}
 REPO_EST_HOURS = {r: h for r, _, h, _ in REPOS}
 REPO_EST_STEPS_B = {r: st for r, _, _, st in REPOS}
-
-SKIP_DIRS = {
-    ".git", ".venv", "venv", "Library", "Temp", "Obj", "obj", "bin",
-    "Logs", "Intermediate", "DerivedDataCache", "Saved", "Binaries",
-    "node_modules", "__pycache__", "ThirdParty", "External", "Packages", "Builds",
-}
-
-
-def esc(s) -> str:
-    return html.escape(str(s), quote=True)
-
-
-def scan_onnx_timeline() -> tuple[list[dict], dict[str, list[str]]]:
-    """Return (all_onnx_records, per_repo_dates) across all 10 repos."""
-    records = []
-    per_repo_dates: dict[str, list[str]] = defaultdict(list)
-    for repo, stack, _, _ in REPOS:
-        rp = ROOT / repo
-        if not rp.exists():
-            continue
-        for dp, dirs, files in os.walk(rp):
-            dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".venv") and not d.startswith(".")]
-            for fn in files:
-                if not fn.lower().endswith(".onnx"):
-                    continue
-                p = Path(dp) / fn
-                try:
-                    st = p.stat()
-                except OSError:
-                    continue
-                mtime = dt.datetime.fromtimestamp(st.st_mtime)
-                date_str = mtime.strftime("%Y-%m-%d")
-                per_repo_dates[repo].append(date_str)
-                records.append({
-                    "repo": repo,
-                    "stack": stack,
-                    "name": fn,
-                    "rel": p.relative_to(ROOT).as_posix(),
-                    "kb": round(st.st_size / 1024.0, 1),
-                    "mtime_iso": mtime.strftime("%Y-%m-%d %H:%M"),
-                    "date": date_str,
-                    "ts": st.st_mtime,
-                })
-    records.sort(key=lambda r: -r["ts"])
-    return records, per_repo_dates
 
 
 def load_benchmark_histories() -> dict[str, list[dict]]:
@@ -171,52 +118,6 @@ def summarize(facts: dict, onnx_records: list[dict], now: dt.datetime, ts_label:
         "est_total_steps_b": round(sum(REPO_EST_STEPS_B.values()), 2),
         "repos": per_repo_summary,
     }
-
-
-def record_snapshot(facts: dict, onnx_records: list[dict]) -> tuple[dict, list[dict]]:
-    """Save snapshot JSON and append to timeline.jsonl; return (current_entry, all_entries)."""
-    HIST_DIR.mkdir(parents=True, exist_ok=True)
-    SNAP_DIR.mkdir(parents=True, exist_ok=True)
-
-    now = dt.datetime.now()
-    snap_file = f"{now.strftime('%Y-%m-%d_%H%M%S')}.json"
-    full_snap = summarize(facts, onnx_records, now, now.strftime("%Y-%m-%d %H:%M"), snap_file)
-    total_shipped = full_snap["total_shipped_onnx"]
-    total_all_onnx = full_snap["total_all_onnx"]
-    recent_7d = full_snap["updated_7d_onnx"]
-    peak_sps = full_snap["peak_sps"]
-    per_repo_summary = full_snap["repos"]
-    ts_label = full_snap["timestamp"]
-    (SNAP_DIR / snap_file).write_text(json.dumps(full_snap, indent=2), encoding="utf-8")
-
-    # Load existing timeline
-    entries: list[dict] = []
-    if TIMELINE_PATH.exists():
-        for line in TIMELINE_PATH.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line:
-                try:
-                    entries.append(json.loads(line))
-                except Exception:
-                    pass
-
-    entry = {
-        "timestamp": ts_label,
-        "snapshot_file": snap_file,
-        "total_shipped_onnx": total_shipped,
-        "total_all_onnx": total_all_onnx,
-        "updated_7d_onnx": recent_7d,
-        "peak_sps": peak_sps,
-        "avg_sps": full_snap["avg_sps"],
-        "est_total_hours": full_snap["est_total_hours"],
-        "est_total_steps_b": full_snap["est_total_steps_b"],
-        "per_repo_onnx": {r: per_repo_summary[r]["onnx_shipped"] for r, _, _, _ in REPOS},
-        "per_repo_sps": {r: per_repo_summary[r]["sps"] for r, _, _, _ in REPOS},
-    }
-    with TIMELINE_PATH.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(entry) + "\n")
-    entries.append(entry)
-    return full_snap, entries
 
 
 def make_cumulative_brains_svg(onnx_records: list[dict]) -> str:

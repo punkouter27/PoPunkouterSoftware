@@ -10,70 +10,17 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import os
-from collections import defaultdict
-from pathlib import Path
 
-from station_common import OUT
-from station_common import WORKSPACE as ROOT
+from station_common import OUT, RL_TRACKED_REPOS, scan_onnx_timeline
 
 RL_DIR = OUT                                    # rl_facts.json lives at the snapshot root
 HIST_DIR = OUT / "rl"
 SNAP_DIR = HIST_DIR / "snapshots"
 TIMELINE_PATH = HIST_DIR / "rl_timeline.jsonl"
 
-# UNITE consumers only: the Unreal apps and PoRobotTrain (owner, 2026-12-02; Unity projects are out of scope).
-# (repo, engine, est. hours to a shippable brain, est. steps in billions). Only apps with recorded estimates;
-# add PoBoxUnreal / PoHillKingUnreal / PoOlympicUnreal once they have real numbers.
-REPOS = [
-    ("PoBasketballUnreal", "unreal_mujoco", 18, 2.0),
-    ("PoRaceUnreal", "unreal_mujoco", 12, 0.5),
-    ("PoRobotTrain", "unreal_mujoco", 5, 0.2),
-    ("PoSlapUnreal", "unreal_mujoco", 18, 1.5),
-]
+REPOS = RL_TRACKED_REPOS
 REPO_EST_HOURS = {r: h for r, _, h, _ in REPOS}
 REPO_EST_STEPS_B = {r: st for r, _, _, st in REPOS}
-
-SKIP_DIRS = {
-    ".git", ".venv", "venv", "Library", "Temp", "Obj", "obj", "bin",
-    "Logs", "Intermediate", "DerivedDataCache", "Saved", "Binaries",
-    "node_modules", "__pycache__", "ThirdParty", "External", "Packages", "Builds",
-}
-
-
-def scan_onnx_timeline() -> tuple[list[dict], dict[str, list[str]]]:
-    """Return (all_onnx_records, per_repo_dates) across all 10 repos."""
-    records: list[dict] = []
-    per_repo_dates: dict[str, list[str]] = defaultdict(list)
-    for repo, stack, _, _ in REPOS:
-        rp = ROOT / repo
-        if not rp.exists():
-            continue
-        for dp, dirs, files in os.walk(rp):
-            dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
-            for fn in files:
-                if not fn.lower().endswith(".onnx"):
-                    continue
-                p = Path(dp) / fn
-                try:
-                    st = p.stat()
-                except OSError:
-                    continue
-                mtime = dt.datetime.fromtimestamp(st.st_mtime)
-                date_str = mtime.strftime("%Y-%m-%d")
-                per_repo_dates[repo].append(date_str)
-                records.append({
-                    "repo": repo,
-                    "stack": stack,
-                    "name": fn,
-                    "rel": p.relative_to(ROOT).as_posix(),
-                    "kb": round(st.st_size / 1024.0, 1),
-                    "mtime_iso": mtime.strftime("%Y-%m-%d %H:%M"),
-                    "date": date_str,
-                    "ts": st.st_mtime,
-                })
-    records.sort(key=lambda r: -r["ts"])
-    return records, per_repo_dates
 
 
 def record_snapshot(facts: dict, onnx_records: list[dict]) -> tuple[dict, list[dict]]:

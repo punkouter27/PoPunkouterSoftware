@@ -1,0 +1,332 @@
+using FluentValidation;
+using PoPunkouterSoftware.Infrastructure;
+using PoPunkouterSoftware.Shared;
+
+namespace PoPunkouterSoftware.Api;
+
+/// <summary>
+/// The R1 behaviour workshop (docs/prd.md Epics B–F, docs/architecture.md, R1 behaviour workshop): <c>/api/global/behaviours</c>, owner-only like
+/// the rest of <c>/api/global</c>.
+/// </summary>
+/// <remarks>
+/// The first read seeds the table from the crawl's R1 skills backlog (owner's decision D2: the table then becomes
+/// the source of truth). When the table cannot be reached the same seed is returned with <c>saved: false</c>, so
+/// the page still shows the behaviours, read-only.
+/// </remarks>
+internal static partial class GlobalBehaviourEndpoints
+{
+    private static void MapResultsAndExportRoutes(WebApplication app, RouteGroupBuilder behaviours)
+    {
+        // ── Mark Complete and Improve (slice 6) ──
+
+        behaviours.MapPost("/{id}/complete", async (string id, BehaviourCompleteRequest request, UniteBehaviourStore store,
+                BehaviourPublisher publisher, TimeProvider clock, CancellationToken ct) =>
+            {
+                var (found, record, etag) = await store.GetAsync(id, ct);
+                if (found == UniteBehaviourWrite.Missing)
+                    return Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound);
+                if (record is null)
+                    return Unavailable();
+
+                var candidate = (await store.ListCandidatesAsync(id, ct))?.FirstOrDefault(c => c.PolicySha256 == request.PolicySha256);
+                if (BehaviourVersioning.CompleteProblem(record, candidate) is { } problem)
+                    return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+                if (!publisher.IsAvailable)
+                    return Results.Problem("Mark Complete runs on the PC (this app on localhost): it publishes to the shared brain store, and brains.json is committed from there.",
+                        statusCode: StatusCodes.Status409Conflict);
+
+                var versions = await store.ListVersionsAsync(id, ct) ?? [];
+                var next = BehaviourVersioning.NextVersion(record);
+                var published = await publisher.PublishAsync(record, candidate!, next, versions.FirstOrDefault(), ct);
+                if (!published.Ok)
+                    return Results.Ok(new TrainActionResponse { Ok = false, Mode = "complete", Output = published.Output });
+
+                var now = clock.GetUtcNow();
+                var version = BehaviourVersioning.Freeze(record, candidate!, now, published.ReportPath);
+                if (await store.AddVersionAsync(id, version, ct) != UniteBehaviourWrite.Ok)
+                {
+                    return Results.Problem($"The brain is in the shared store, but v{next} could not be recorded (it may exist already). Reload and check the versions.",
+                        statusCode: StatusCodes.Status409Conflict);
+                }
+
+                var saved = await store.ReplaceAsync(BehaviourVersioning.Completed(record, version, now), etag, ct);
+                return Results.Ok(new TrainActionResponse
+                {
+                    Ok = true,
+                    Mode = "complete",
+                    RunId = candidate!.RunId,
+                    Output = $"{record.Title} v{next} is Complete: {version.BrainName} ({TextFormat.ShortSha(candidate.PolicySha256)}) is in the shared brain store." +
+                             (saved == UniteBehaviourWrite.Ok ? "" : "\nWARNING: the version is recorded but the behaviour's status could not be updated; reload.") +
+                             "\n\n" + published.Output,
+                });
+            })
+            .WithName("CompleteGlobalBehaviour")
+            .RequireSameOrigin();
+
+        behaviours.MapPost("/{id}/improve", async (string id, BehaviourImproveRequest request, UniteBehaviourStore store,
+                TimeProvider clock, CancellationToken ct) =>
+            {
+                var (found, record, etag) = await store.GetAsync(id, ct);
+                if (found == UniteBehaviourWrite.Missing)
+                    return Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound);
+                if (record is null)
+                    return Unavailable();
+
+                var (improved, problem) = BehaviourVersioning.Improve(record, request.Requirements, clock.GetUtcNow());
+                if (improved is null)
+                    return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+
+                return await store.ReplaceAsync(improved, etag, ct) switch
+                {
+                    UniteBehaviourWrite.Ok => Results.Ok(new TrainActionResponse
+                    {
+                        Ok = true,
+                        Mode = "improve",
+                        Output = $"{record.Title} is In progress again for v{BehaviourVersioning.NextVersion(improved)}. Training starts from v{record.LatestVersion}, which stays exportable until the new version is Complete.",
+                    }),
+                    UniteBehaviourWrite.Conflict => Results.Problem($"{record.Title} changed meanwhile. Reload and try again.", statusCode: StatusCodes.Status409Conflict),
+                    _ => Unavailable(),
+                };
+            })
+            .WithName("ImproveGlobalBehaviour")
+            .RequireSameOrigin();
+
+        // ── Watch (slice 5): a candidate's brain for the live player, straight from its run (or shared brain store fallback) ──
+        behaviours.MapGet("/{id}/candidates/{sha}/{kind}", async (string id, string sha, string kind, UniteBehaviourStore store,
+                GcpTrainingService cloud, BehaviourLaptopTrainer laptop, UniteBrainStore brains, CancellationToken ct) =>
+            {
+                if (kind is not ("onnx" or "sidecar") || sha.Length != 64 || !sha.All(char.IsAsciiHexDigitLower))
+                    return Results.NotFound();
+                if ((await store.ListCandidatesAsync(id, ct))?.FirstOrDefault(c => c.PolicySha256 == sha) is not { } candidate)
+                    return Results.NotFound();
+
+                var file = kind == "onnx" ? "policy.onnx" : "policy.json";
+                var bytes = candidate.Target == TrainingTargets.Cloud
+                    ? await cloud.ReadRunBytesAsync(candidate.RunId, file, ct)
+                    : laptop.ReadRunBytes(candidate.RunId, file);
+                if (bytes is null)
+                {
+                    // Best effort: a host without brain-store access (403, no credential) falls through to the
+                    // "watch it from the laptop" answer below instead of a 500.
+                    try
+                    {
+                        var (_, record, _) = await store.GetAsync(id, ct);
+                        var creature = record is { Creature.Length: > 0 } ? record.Creature : UniteBehaviourCatalog.R1;
+                        bytes = await brains.GetAsync($"{creature}/{sha}/{file}", ct);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        bytes = null;
+                    }
+                }
+                if (bytes is null)
+                {
+                    return Results.Problem(candidate.Target == TrainingTargets.Laptop
+                        ? "This result is on the laptop: watch it from the app running there."
+                        : "The result's files could not be read from the bucket.", statusCode: StatusCodes.Status404NotFound);
+                }
+
+                // The same guarantee as the store: the bytes the player runs are the brain that was checked.
+                if (kind == "onnx" && !UniteBrainStore.HashMatches(bytes, sha))
+                    return Results.Problem("The brain file does not match its hash.", statusCode: StatusCodes.Status409Conflict);
+                return kind == "onnx"
+                    ? Results.File(bytes, "application/octet-stream")
+                    : Results.Bytes(bytes, "application/json");
+            })
+            .WithName("GetGlobalBehaviourCandidateFile");
+
+        // Training progress (one grid for every behaviour run): the newest runs, refreshed like the drawer does, each with
+        // its train_log.csv read where it is (laptop folder or bucket). Logs are read in parallel; an unreadable one
+        // leaves that row without numbers.
+        app.MapGet("/api/global/training/progress", async (UniteBehaviourStore store, GcpTrainingService cloud,
+                BehaviourLaptopTrainer laptop, TimeProvider clock, CancellationToken ct) =>
+            {
+                // Without the table the page still answers (no runs, and why), like Results: Progress is a read-only view.
+                var records = await store.ListAsync(ct);
+                if (records is null)
+                {
+                    return Results.Ok(new BehaviourProgressDto
+                    {
+                        Generated = clock.GetUtcNow(),
+                        Note = "The behaviour table cannot be reached right now, so no runs can be listed. Try again in a minute.",
+                    });
+                }
+
+                var runs = new List<(UniteBehaviourRecord Behaviour, UniteBehaviourSession Session)>();
+                foreach (var record in records.Where(r => !r.Retired))
+                {
+                    var stored = await store.ListSessionsAsync(record.Id, ct) ?? [];
+                    runs.AddRange((await RefreshAsync(stored, store, cloud, laptop, clock, ct)).Select(s => (record, s)));
+                }
+
+                var newest = runs.OrderByDescending(r => r.Session.StartedAt).Take(MaxProgressRows).ToList();
+                var logs = await Task.WhenAll(newest.Select(r => r.Session.Target == TrainingTargets.Cloud
+                    ? cloud.ReadRunFileAsync(r.Session.RunId, "train_log.csv", ct)
+                    : Task.FromResult(laptop.ReadRunFile(r.Session.RunId, "train_log.csv"))));
+
+                // a laptop run's launch.txt holds its own --iters (GPU 102, CPU 3910); a cloud run uses the default schedule
+                var rows = newest.Select((r, i) => BehaviourProgress.Build(r.Behaviour, r.Session, logs[i],
+                    r.Session.Target == TrainingTargets.Cloud ? null : laptop.ReadRunFile(r.Session.RunId, "launch.txt"))).ToList();
+                return Results.Ok(new BehaviourProgressDto
+                {
+                    Generated = clock.GetUtcNow(),
+                    Runs = rows,
+                    Note = (laptop.IsAvailable, cloud.Mode) switch
+                    {
+                        (false, _) when rows.Any(r => r.Target == TrainingTargets.Laptop) =>
+                            "Laptop runs show numbers only when this app runs on the laptop (localhost).",
+                        (_, "unconfigured") when rows.Any(r => r.Target == TrainingTargets.Cloud) =>
+                            "Google Cloud is not configured on this host, so cloud runs show no numbers.",
+                        _ => null,
+                    },
+                });
+            })
+            .WithTags("Global")
+            .WithName("GetGlobalTrainingProgress")
+            .RequireAuthorization();
+
+        // One record of training: a run started from the command line (unite_pipeline.py, gcp_queue.py) records itself
+        // here, so Step 4 lists it while it trains. Loopback only (this PC, no sign-in there); 404 for anyone else.
+        app.MapPost("/api/global/training/runs", async (TrainingRunRegisterRequest request, IValidator<TrainingRunRegisterRequest> validator,
+                TrainingRunRegistry registry, CancellationToken ct) =>
+            {
+                var validation = await validator.ValidateAsync(request, ct);
+                if (!validation.IsValid)
+                    return Results.ValidationProblem(validation.ToDictionary());
+
+                var (result, problem) = await registry.RegisterAsync(request, ct);
+                if (problem is not null)
+                    return Results.Problem(problem, statusCode: StatusCodes.Status404NotFound);
+                return result is null ? Unavailable() : Results.Ok(result);
+            })
+            .WithTags("Global")
+            .WithName("RegisterGlobalTrainingRun")
+            .RequireAuthorization()
+            .RequireLoopback()
+            .RequireSameOrigin()
+            .ProducesValidationProblem();
+
+        // Adopt: every UNITE run on this PC without a session gets one (laptop run folders, cloud runs launched with
+        // gcp_queue.py), so runs trained before registration existed show on Steps 4 and 5. Idempotent.
+        app.MapPost("/api/global/training/adopt", async (TrainingRunRegistry registry, CancellationToken ct) =>
+                await registry.AdoptAsync(ct) is { } result ? Results.Ok(result) : Unavailable())
+            .WithTags("Global")
+            .WithName("AdoptGlobalTrainingRuns")
+            .RequireAuthorization()
+            .RequireLoopback()
+            .RequireSameOrigin();
+
+        // Results (Step 5 · View finished behaviour; Step 6 · Export lists its Complete rows): every finished brain across the behaviours, newest first. Sessions are re-checked and finished
+        // runs ingested as on the drawer's read, so a run that finished since shows up here without opening Train.
+        app.MapGet("/api/global/results", async (UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
+                BehaviourPublisher publisher, BrainRepoExporter exporter, TimeProvider clock, IWebHostEnvironment env,
+                GlobalDataStore data, CancellationToken ct) =>
+            {
+                var dto = new BehaviourResultsDto
+                {
+                    Generated = clock.GetUtcNow(),
+                    CurrentUniteVersion = data.LoadUnite().Contract.Label,
+                    CanComplete = publisher.IsAvailable,
+                    CanExport = exporter.IsAvailable,
+                    Targets = [.. exporter.Targets.Select(t => new BrainExportTargetDto
+                    {
+                        Repo = t.Repo, Folder = t.Folder, HasAcceptScript = !string.IsNullOrEmpty(t.AcceptScript),
+                        EngineTestCreatures = string.IsNullOrEmpty(t.AcceptScript) ? [] : t.AcceptCreatures?.ToList(),
+                    })],
+                };
+                var records = await store.ListAsync(ct);
+                if (records is null)
+                {
+                    dto.Note = "The behaviour table cannot be reached right now, so no results can be listed. Try again in a minute.";
+                    return Results.Ok(dto);
+                }
+
+                var index = exporter.ReadIndex();
+                var found = new List<(BehaviourResultDto Row, UniteBehaviourSession? Session)>();
+                foreach (var record in records.Where(r => !r.Retired))
+                {
+                    var sessions = await RefreshAsync(await store.ListSessionsAsync(record.Id, ct) ?? [], store, cloud, laptop, clock, ct);
+                    var candidates = await IngestAsync(record, sessions, await store.ListCandidatesAsync(record.Id, ct) ?? [],
+                        store, cloud, laptop, clock, env, ct);
+                    var versions = await store.ListVersionsAsync(record.Id, ct) ?? [];
+                    found.AddRange(BehaviourResults.Rows(record, sessions, candidates, versions, index.Select(b => b.Name), index.Select(b => b.PolicySha256)));
+                }
+
+                var newest = found.OrderByDescending(r => r.Row.FinishedAt).Take(MaxResultRows).ToList();
+                var logs = await Task.WhenAll(newest.Select(r => r.Row.Result.Target == TrainingTargets.Cloud
+                    ? cloud.ReadRunFileAsync(r.Row.Result.RunId, "train_log.csv", ct)
+                    : Task.FromResult(laptop.ReadRunFile(r.Row.Result.RunId, "train_log.csv"))));
+                var evals = await Task.WhenAll(newest.Select(r => r.Row.Result.Target == TrainingTargets.Cloud
+                    ? cloud.ReadRunFileAsync(r.Row.Result.RunId, "eval.json", ct)
+                    : Task.FromResult(laptop.ReadRunFile(r.Row.Result.RunId, "eval.json"))));
+                for (var i = 0; i < newest.Count; i++)
+                {
+                    BehaviourResults.AddTraining(newest[i].Row, newest[i].Session, logs[i]);
+                    BehaviourResults.AddAccuracy(newest[i].Row, evals[i]);
+                }
+
+                dto.Results = [.. newest.Select(r => r.Row)];
+                if (logs.Any(l => l is null) && dto.Results.Count > 0)
+                    dto.Note = "Some runs show no curve: their log is on the laptop (seen from Azure) or in a bucket this host cannot read.";
+                return Results.Ok(dto);
+            })
+            .WithTags("Global")
+            .WithName("GetGlobalResults")
+            .RequireAuthorization();
+
+        // Export to repo (Step 6): a brain from the shared brain store into a UNITE consumer repo beside this one, with
+        // UNITE's own brains.py fetch (hash and sidecar re-checked). The repo is a name from BrainExportTargets, never a path.
+        app.MapPost("/api/global/brains/{name}/export-to-repo", async (string name, BrainExportRequest request,
+                BrainRepoExporter exporter, CancellationToken ct) =>
+            {
+                var targets = exporter.Targets;
+                if (BrainExportTargets.Find(request.Repo, targets) is not { } target)
+                {
+                    return Results.Problem(
+                        $"'{request.Repo}' is not a repo Export to repo can write to. Choose one of: {string.Join(", ", targets.Select(t => t.Repo))}.",
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+
+                var index = exporter.ReadIndex();
+                if (BrainStoreIndex.ExportProblem(index, name) is { } problem)
+                    return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+                if (!exporter.IsAvailable)
+                    return Results.Problem(BrainRepoExporter.NotOnPc, statusCode: StatusCodes.Status409Conflict);
+
+                var brain = BrainStoreIndex.Find(index, name)!;
+                return Results.Ok(await exporter.ExportAsync(brain, target, request.AdoptCreature, request.RunAccept, request.IncludeUe5Presets, ct));
+            })
+            .WithTags("Global")
+            .WithName("ExportGlobalBrainToRepo")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
+        // The last acceptance check of a brain for one app (Step 6): accept_app.py's verdict, and its filmed rollout. PC only;
+        // the brain and repo are looked up in the store index and the target list, never used as paths. No check yet is
+        // 204, not 404: picking a repo on Step 6 asks every time, and that is not an error.
+        app.MapGet("/api/global/brains/{name}/acceptance", (string name, string? repo, BrainRepoExporter exporter) =>
+                exporter.ReadAcceptance(name, repo ?? "") is { } verdict ? Results.Ok(verdict) : Results.NoContent())
+            .WithTags("Global")
+            .WithName("GetGlobalBrainAcceptance")
+            .RequireAuthorization();
+
+        // Re-check every brain (Step 5): grade the stored brains again when the pass rules changed (recheck_brains.py, PC only).
+        app.MapGet("/api/global/recheck", (BrainRechecker rechecker) => Results.Ok(rechecker.Read()))
+            .WithTags("Global")
+            .WithName("GetGlobalBrainRecheck")
+            .RequireAuthorization();
+
+        app.MapPost("/api/global/recheck", (BrainRechecker rechecker) => Results.Ok(rechecker.Start()))
+            .WithTags("Global")
+            .WithName("StartGlobalBrainRecheck")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
+        app.MapGet("/api/global/brains/{name}/acceptance/clip", (string name, string? repo, BrainRepoExporter exporter) =>
+                exporter.AcceptanceClip(name, repo ?? "") is { } clip ? Results.File(clip, "image/gif") : Results.NotFound())
+            .WithTags("Global")
+            .WithName("GetGlobalBrainAcceptanceClip")
+            .RequireAuthorization();
+
+    }
+}

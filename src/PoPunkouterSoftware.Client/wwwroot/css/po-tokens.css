@@ -185,21 +185,6 @@ h1:focus, main[tabindex="-1"]:focus { outline: none; }
 @media (max-width: 480px) {
   .po-header__email { max-width: 16ch; font-size: var(--po-text-xs); }
 }
-.po-header__settings {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 1px solid var(--po-border);
-  background: var(--po-surface-2);
-  color: var(--po-text);
-  cursor: pointer;
-  text-decoration: none;
-}
-.po-header__settings:hover { border-color: var(--po-accent); color: var(--po-accent); }
-.po-header__settings svg { width: 20px; height: 20px; }
 
 /* The one Sign in button (header, every page). */
 .po-link-btn {

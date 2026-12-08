@@ -6,14 +6,6 @@ using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Infrastructure;
 
-/// <summary>
-/// Reads the GLOBAL snapshot the crawler in <c>scripts/global</c> writes to
-/// <c>App_Data/global</c>, and assembles the responses behind <c>/api/global/*</c>.
-/// </summary>
-/// <remarks>
-/// The directory is server-side only — deliberately under the content root, never the web
-/// root — because it carries local paths, commit hashes and working-tree state. Every read
-
 public sealed partial class GlobalDataStore
 {
     public GlobalUniteDto LoadUnite()
