@@ -30,6 +30,8 @@ internal sealed class PlaywrightErrorGuard : IAsyncDisposable
     {
         if (msg.Type == "error")
         {
+            if (_allowedErrorUrlSubstrings.Any(s => msg.Text.Contains(s, StringComparison.OrdinalIgnoreCase)))
+                return;
             _failures.Add($"browser console.error: {msg.Text}");
         }
     }

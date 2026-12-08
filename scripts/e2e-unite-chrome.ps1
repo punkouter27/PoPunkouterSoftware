@@ -86,7 +86,7 @@ try {
         $devLog = Join-Path $repoRoot 'artifacts\e2e-unite-chrome-dev.log'
         New-Item -ItemType Directory -Force (Split-Path $devLog) | Out-Null
         Start-Process -FilePath 'pwsh' `
-            -ArgumentList @('-NoProfile', '-File', (Join-Path $repoRoot 'scripts\run-dev.ps1'), '-NoWatch') `
+            -ArgumentList @('-NoProfile', '-File', (Join-Path $repoRoot 'scripts\run-dev.ps1'), '-NoWatch', '-NoBuild') `
             -WorkingDirectory $repoRoot `
             -RedirectStandardOutput $devLog `
             -RedirectStandardError "$devLog.err" `
@@ -114,10 +114,15 @@ try {
     if ($KeepArtifacts) { $env:E2E_KEEP_ARTIFACTS = '1' } else { Remove-Item Env:E2E_KEEP_ARTIFACTS -ErrorAction SilentlyContinue }
 
     Write-Host 'Running complete UNITE 6-step Chrome E2E workflow...' -ForegroundColor Cyan
-    $testOut = & dotnet test (Join-Path $repoRoot 'tests\PoPunkouterSoftware.E2EUI\PoPunkouterSoftware.E2EUI.csproj') `
+    $testLines = @()
+    & dotnet test (Join-Path $repoRoot 'tests\PoPunkouterSoftware.E2EUI\PoPunkouterSoftware.E2EUI.csproj') `
         -c Release `
         --filter 'FullyQualifiedName~UniteCompleteWorkflowTests' `
-        --logger 'console;verbosity=detailed' 2>&1 | Tee-Object -Variable testLines
+        --logger 'console;verbosity=detailed' 2>&1 | ForEach-Object {
+            $line = $_.ToString()
+            $testLines += $line
+            Write-Host $line
+        }
     $exit = $LASTEXITCODE
     $joined = ($testLines -join "`n")
     if ($exit -ne 0) {

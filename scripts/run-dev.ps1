@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Runs the app locally the safe way: kills any stale instance first, pins the
     Development environment, and uses dotnet watch for hot reload.
@@ -24,6 +24,7 @@
 [CmdletBinding()]
 param(
     [switch]$NoWatch,
+    [switch]$NoBuild,
     [int]$Port = 8000,
     # Stop the dev server this script started (and any instance built from this repo), then exit.
     [switch]$Stop
@@ -76,7 +77,8 @@ Write-Host "Starting PoPunkouterSoftware (Development) on http://localhost:$Port
 $PID | Set-Content $pidFile
 try {
     if ($NoWatch) {
-        dotnet run --project $project
+        if ($NoBuild) { dotnet run --no-build --project $project }
+        else { dotnet run --project $project }
     } else {
         dotnet watch --project $project run
     }

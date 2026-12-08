@@ -494,12 +494,12 @@
         x: 170,
         systems: ['chrome', 'local'],
         createsCleanup: true,
-        cleanup: 'Step 7a returns to /global/discover and clicks Delete model -> Yes, delete model, deleting docs/unite/creatures/e2e_chrome_worm and refreshing App_Data/global/unite.json.',
-        summary: 'Opens the Add a model drawer, picks Quick preset from code -> 3-segment Worm (e2e_chrome_worm), verifies the live Three.js 3D preview canvas, and builds the UNITE v3 contract.',
+        cleanup: 'Step 7a returns to /global/discover and clicks Delete model -> Yes, delete model, deleting docs/unite/creatures/e2e_chrome_spider and refreshing App_Data/global/unite.json.',
+        summary: 'Opens the Add a model drawer, picks Quick preset from code -> 8-legged Spider (e2e_chrome_spider), verifies the live Three.js 3D preview canvas, and builds the UNITE v3 arachnid contract.',
         chrome: [
           'Click <code>button.discover-add-model</code> (Add a model)',
-          'Select <code>Quick preset from code (worm, spider, chair, cabinet)</code>',
-          'Set Model id = <code>e2e_chrome_worm</code>, tick Replace-if-exists',
+          'Select <code>Quick preset from code</code> -> <code>Spider (articulated legs)</code>',
+          'Set Model id = <code>e2e_chrome_spider</code>, tick Replace-if-exists',
           'Click <code>Preview in 3D</code> -> click <code>Build the model</code> -> <code>Pick this model ›</code>'
         ],
         backend: [
@@ -509,8 +509,8 @@
         ],
         asserts: [
           'Live Three.js <code>canvas.model-preview__canvas</code> renders',
-          'Preview stats confirm <code>worm</code> and <code>4 motors</code>',
-          '<code>.model-import__done</code> confirms <code>e2e_chrome_worm is ready in UNITE.</code>'
+          'Preview stats confirm <code>arachnid</code> and <code>24 motors</code>',
+          '<code>.model-import__done</code> confirms <code>e2e_chrome_spider is ready in UNITE.</code>'
         ],
         subBoxes: [
           { lane: 1, x: 170, w: 134, text: 'unite_primitive.py', tone: 'lit' }
@@ -520,25 +520,25 @@
         id: 's2',
         index: 2,
         badge: 'Step 2',
-        title: 'Add Crawl Behaviour',
+        title: 'Add Stand Behaviour',
         route: '/global/behaviours',
         x: 318,
         systems: ['chrome', 'azure'],
         createsCleanup: true,
-        cleanup: 'Removed automatically when Step 7a deletes the model via Step 1 UI (deletes behaviours, sessions, candidates, and versions from UniteBehaviours table).',
-        summary: 'Finds the worm-compatible Crawl skill under Ready to add, saves it to Azure Table Storage, and picks it to advance to Step 3.',
+        cleanup: 'Removed automatically when Step 7a deletes the model via Step 1 UI (deletes behaviours, sessions, candidates, and versions from the sandbox/table store).',
+        summary: 'Finds the arachnid-compatible Stand skill under Ready to add (enabled in catalog.json), saves it, and picks it to advance to Step 3.',
         chrome: [
           'Wait for <code>Step 2 · Pick behaviour</code> + <code>Ready to add</code>',
-          'Click <code>button[aria-label="Add Crawl"]</code>',
+          'Click <code>button[aria-label="Add Stand"]</code>',
           'Submit <code>Add behaviour</code> in the side drawer',
           'Click <code>a.behaviours-pick</code> (Pick ›)'
         ],
         backend: [
-          '<code>POST /api/global/behaviours</code> persists new behaviour row',
-          'Matches <code>body_types: ["worm"]</code> in <code>docs/unite/skills/catalog.json</code>'
+          '<code>POST /api/global/behaviours</code> persists new behaviour row (in-memory in sandbox)',
+          'Matches <code>body_types: ["humanoid", "quadruped", "arachnid", "free"]</code> in <code>catalog.json</code>'
         ],
         asserts: [
-          'Pick link appears with <code>?model=e2e_chrome_worm&amp;behaviour=&lt;id&gt;</code>'
+          'Pick link appears with <code>?model=e2e_chrome_spider&amp;behaviour=&lt;id&gt;</code>'
         ],
         subBoxes: [
           { lane: 2, x: 318, w: 134, text: 'UniteBehaviours Table', tone: 'lit-acc' }

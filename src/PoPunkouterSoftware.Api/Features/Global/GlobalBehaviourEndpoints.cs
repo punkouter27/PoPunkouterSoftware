@@ -30,6 +30,7 @@ internal static partial class GlobalBehaviourEndpoints
                     ImportUnavailableReason = importer.Unavailable,
                     CanDeleteModels = wiper.ModelDeleteUnavailable is null,
                     DeleteModelsUnavailableReason = wiper.ModelDeleteUnavailable,
+                    DeployedModels = wiper.DeployedModelIds(),
                     CanTrainLaptop = laptop.IsAvailable,
                     HasLaptopGpu = laptop.HasGpu,
                     CanTrainCloud = cloud.Mode != "unconfigured",

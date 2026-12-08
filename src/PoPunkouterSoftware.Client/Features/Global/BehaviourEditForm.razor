@@ -80,13 +80,13 @@
 
     @if (!IsNew)
     {
-        @* Delete asks once more in place (owner, 2026-12-08): the behaviour goes with all its training; published brains stay. *@
+        @* Delete asks once more in place (owner, 2026-12-08): the behaviour goes with all its training and non-deployed brains. *@
         <div class="behaviour-actions behaviour-remove">
             @if (_confirmRemove)
             {
                 <span class="global-note" role="status">
-                    Delete @Request.Title and all its training (runs, results, versions and their files)? This cannot be undone.
-                    Brains already published to the brain store are kept, so apps using them keep working.
+                    Delete @Request.Title, all its training (runs, results, versions and their files), and any published brains not deployed to another app? This cannot be undone.
+                    Brains deployed to other apps are kept.
                 </span>
                 <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Yes, delete"
                               Click="RemoveAsync" Disabled="@_saving" IsBusy="@_saving" />

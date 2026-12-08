@@ -17,11 +17,13 @@ public static class TrainingDeleteText
             parts.Add(Count(result.Runs, "training run"));
         if (result.Models.Count > 0)
             parts.Add(Count(result.Models.Count, "model") + $" ({string.Join(", ", result.Models)})");
+        if (result.Brains.Count > 0)
+            parts.Add(Count(result.Brains.Count, "published brain"));
 
         var text = parts.Count == 0 ? lead + "." : $"{lead}: {string.Join(", ", parts)}.";
         if (result.Notes.Count > 0)
             text += " Left in place: " + string.Join(" ", result.Notes);
-        return text + " Published brains were kept.";
+        return text;
     }
 
     private static string Count(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";

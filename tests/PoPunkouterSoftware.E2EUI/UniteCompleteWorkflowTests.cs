@@ -42,7 +42,7 @@ public sealed class UniteWorkflowFactAttribute : FactAttribute
 /// </summary>
 public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyncLifetime
 {
-    private const string ModelId = "e2e_chrome_worm";
+    private const string ModelId = "e2e_chrome_spider";
     private const string TargetRepo = "PoBasketballUnreal";
     private static readonly string BaseUrl = LiveApp.BaseUrl;
     private static readonly JsonSerializerOptions PrettyJson = new() { WriteIndented = true };
@@ -87,12 +87,14 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
         string? runId = null;
         string? brainName = null;
         Exception? guardException = null;
-        var guard = PlaywrightErrorGuard.Watch(page);
+        // Allow SignalR's initial WebSocket upgrade probe (Playwright HTTP routes cannot attach X-Fake-User to WS frames,
+        // so SignalR cleanly falls back to LongPolling where X-Fake-User IS attached and live push works).
+        var guard = PlaywrightErrorGuard.Watch(page, "/hubs/refresh");
 
         try
         {
-            // ── Step 1: /global/discover — Create non-skinned model + 3D preview + UNITE build ──
-            Log("Step 1: Opening /global/discover and creating non-skinned worm model...");
+            // ── Step 1: /global/discover — Create non-skinned Spider model + 3D preview + UNITE build ──
+            Log("Step 1: Opening /global/discover and creating non-skinned 8-legged spider model...");
             await page.GotoAsync($"{BaseUrl}/global/discover", new() { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 60_000 });
             await page.GetByRole(AriaRole.Heading, new() { Name = "Step 1 · Pick model" }).WaitForAsync(new() { Timeout = 30_000 });
 
@@ -107,6 +109,10 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
             await modeDropdown.WaitForAsync(new() { Timeout = 15_000 });
             await RadzenUi.PickAsync(page, modeDropdown, "Quick preset from code (worm, spider, chair, cabinet)");
 
+            var presetDropdown = panel.Locator(".rz-dropdown[aria-label='Kind of non-skinned preset']");
+            await presetDropdown.WaitForAsync(new() { Timeout = 15_000 });
+            await RadzenUi.PickAsync(page, presetDropdown, "Spider (articulated legs)");
+
             var idInput = panel.Locator("input[name='mp-id']");
             await idInput.WaitForAsync(new() { Timeout = 15_000 });
             await idInput.FillAsync(ModelId);
@@ -120,7 +126,7 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
             await previewCanvas.WaitForAsync(new() { Timeout = 60_000 });
             var previewStats = await panel.Locator(".model-preview__bar").InnerTextAsync();
             Log($"  3D preview rendered: {previewStats.Trim()}");
-            previewStats.Should().Contain("worm").And.Contain("4 motors");
+            previewStats.Should().Contain("arachnid").And.Contain("24 motors");
 
             // Build the model into UNITE (creature.xml, contract.json, role_map.json, gallery gif).
             await panel.GetByRole(AriaRole.Button, new() { Name = "Build the model" }).ClickAsync();
@@ -133,16 +139,16 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
             // Navigate to Step 2 via the drawer's "Pick this model" link.
             await doneBox.Locator("a.po-link-btn").ClickAsync();
 
-            // ── Step 2: /global/behaviours — Add Crawl behaviour and pick it ──
-            Log("Step 2: Adding Crawl behaviour on /global/behaviours...");
+            // ── Step 2: /global/behaviours — Add Stand behaviour (arachnid catalog skill) and pick it ──
+            Log("Step 2: Adding Stand behaviour on /global/behaviours...");
             await page.GetByRole(AriaRole.Heading, new() { Name = "Step 2 · Pick behaviour" }).WaitForAsync(new() { Timeout = 30_000 });
 
             var pickLink = page.Locator("a.behaviours-pick").First;
             if (await pickLink.CountAsync() == 0)
             {
-                var addCrawl = page.Locator("button[aria-label='Add Crawl']");
-                await addCrawl.WaitForAsync(new() { Timeout = 20_000 });
-                await addCrawl.ClickAsync();
+                var addStand = page.Locator("button[aria-label='Add Stand']");
+                await addStand.WaitForAsync(new() { Timeout = 20_000 });
+                await addStand.ClickAsync();
 
                 var submitBehaviour = page.Locator("form.behaviour-form button[type='submit']");
                 await submitBehaviour.WaitForAsync(new() { Timeout = 15_000 });
@@ -241,8 +247,10 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
                 cornerLabel.Should().Contain("10 of 10 held up");
             }
 
-            // Boot the live browser 3D MuJoCo WASM + ONNX Runtime Web player and verify simulation time advances.
-            await resultItem.GetByRole(AriaRole.Button, new() { Name = "Watch in 3D" }).ClickAsync();
+            // Step 5 auto-opens the live browser 3D player for the selected run (or click "Watch in 3D" if collapsed).
+            var watchBtn = resultItem.GetByRole(AriaRole.Button, new() { Name = "Watch in 3D" });
+            if (await watchBtn.CountAsync() > 0)
+                await watchBtn.ClickAsync();
             await page.Locator("canvas.ul-canvas").WaitForAsync(new() { Timeout = 45_000 });
             var clockEl = page.Locator(".ul-hud-clock");
             await clockEl.WaitForAsync(new() { Timeout = 45_000 });
@@ -250,11 +258,11 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
             Log($"  Live 3D WASM+ONNX player running: t = {simTime.ToString("0.00", CultureInfo.InvariantCulture)} s");
             simTime.Should().BeGreaterThanOrEqualTo(0.25);
 
-            // Mark Complete (publishes to stpobrains + generates run report + updates brains.json).
-            await resultItem.GetByRole(AriaRole.Button, new() { Name = "Mark Complete" }).ClickAsync();
-            await resultItem.GetByRole(AriaRole.Button, new() { Name = "Yes, mark Complete" }).ClickAsync();
+            // Mark Complete (publishes to local cache / stpobrains + generates run report + updates brains index).
+            await resultItem.Locator("button", new() { HasTextString = "Mark Complete" }).ClickAsync();
+            await resultItem.Locator("button", new() { HasTextString = "Yes, mark Complete" }).ClickAsync();
 
-            var exportLink = page.Locator("a", new() { HasTextString = "Export to repos" }).First;
+            var exportLink = resultItem.Locator("a", new() { HasTextString = "Export to repos" }).First;
             await exportLink.WaitForAsync(new() { Timeout = 180_000 });
             brainName = $"{behaviourId}_v1";
             Log($"  Marked Complete as '{brainName}'; opening Step 6...");
@@ -271,7 +279,7 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
             await RadzenUi.PickAsync(page, repoDropdown, TargetRepo);
 
             // Click Adopt & Export (Auto-adopt, Prove it works in the app, and UE5 presets all default to checked).
-            var adoptExportBtn = exportRow.GetByRole(AriaRole.Button, new() { Name = "Adopt & Export" });
+            var adoptExportBtn = exportRow.Locator("button", new() { HasTextString = "Adopt & Export" });
             await adoptExportBtn.WaitForAsync(new() { Timeout = 15_000 });
             await adoptExportBtn.ClickAsync();
 
@@ -302,10 +310,11 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
             File.ReadAllText(Path.Combine(basketballRoot, "contracts.lock.json")).Should().Contain($"\"{ModelId}\"");
             Log($"  Verified exported brain + adopted contract in {TargetRepo}.");
 
-            // ── Step 7a: Clean up model via Step 1 UI (verifies Delete model button too) ──
+            // ── Step 7a: Undeploy from PoBasketballUnreal, then delete model via Step 1 UI (verifies Delete model button too) ──
             if (!keepArtifacts)
             {
-                Log("Step 7a: Deleting test model via Step 1 UI...");
+                Log($"Step 7a: Reverting {TargetRepo} export, then deleting test model via Step 1 UI...");
+                RevertTargetRepo(basketballRoot, brainName);
                 await DeleteModelViaUiAsync(page);
             }
         }
@@ -341,8 +350,8 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
         if (await card.CountAsync() == 0)
             return;
 
-        await card.GetByRole(AriaRole.Button, new() { Name = "Delete model" }).ClickAsync();
-        await card.GetByRole(AriaRole.Button, new() { Name = "Yes, delete model" }).ClickAsync();
+        await card.Locator("button", new() { HasTextString = "Delete model" }).ClickAsync();
+        await card.Locator("button", new() { HasTextString = "Yes, delete model" }).ClickAsync();
         await card.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 60_000 });
         var status = await page.Locator(".discover-delete-done").InnerTextAsync();
         Log($"  UI delete succeeded: {status.Trim()}");
@@ -414,10 +423,23 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
             TryDeleteDir(sandboxDir);
         }
 
-        // 4. Delete leftover creature folder, run reports, and acceptance folder in PoPunkouterSoftware.
+        // 4. Delete leftover creature folder, gallery files, run reports, and acceptance folder in PoPunkouterSoftware.
         TryDeleteDir(Path.Combine(uniteDir, "creatures", ModelId));
         if (!string.IsNullOrWhiteSpace(brainName))
             TryDeleteDir(Path.Combine(uniteDir, "accept_runs", TargetRepo, brainName));
+
+        var galleryDir = Path.Combine(repoRoot, "src", "PoPunkouterSoftware.Api", "App_Data", "global", "unite_gallery");
+        if (Directory.Exists(galleryDir))
+        {
+            foreach (var f in Directory.GetFiles(galleryDir, $"{ModelId}.*"))
+                Try(() => File.Delete(f));
+            var rtDir = Path.Combine(galleryDir, "runtime");
+            if (Directory.Exists(rtDir))
+            {
+                foreach (var f in Directory.GetFiles(rtDir, $"{ModelId}.*"))
+                    Try(() => File.Delete(f));
+            }
+        }
 
         var reportsDir = Path.Combine(uniteDir, "run_reports");
         if (Directory.Exists(reportsDir))
@@ -426,7 +448,19 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
                 Try(() => File.Delete(f));
         }
 
-        // 5. Revert PoBasketballUnreal artifacts (contracts.lock.json, gen.py, brain dir, registry).
+        // 5. Revert PoBasketballUnreal artifacts (contracts.lock.json, gen.py, pycache, brain dir, registry).
+        RevertTargetRepo(basketballRoot, brainName);
+
+        // 6. Refresh local snapshots (App_Data/global/unite.json and brains.json) so git/dev state matches.
+        var buildScript = Path.Combine(repoRoot, "scripts", "global", "build_global_data.py");
+        RunTool(py, $"-X utf8 \"{buildScript}\" --only unite", repoRoot);
+        if (!isSandbox)
+            RunTool(py, $"-X utf8 \"{buildScript}\" --only brains", repoRoot);
+        Log("Cleanup complete.");
+    }
+
+    private static void RevertTargetRepo(string basketballRoot, string? brainName)
+    {
         if (!string.IsNullOrWhiteSpace(brainName))
             TryDeleteDir(Path.Combine(basketballRoot, "unite", "brains", brainName));
 
@@ -435,18 +469,17 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
             var genPy = Path.Combine(basketballRoot, "sim", "unite", $"{ModelId}.gen.py");
             if (File.Exists(genPy))
                 File.Delete(genPy);
+            var pyCache = Path.Combine(basketballRoot, "sim", "unite", "__pycache__");
+            if (Directory.Exists(pyCache))
+            {
+                foreach (var f in Directory.GetFiles(pyCache, $"{ModelId}.*"))
+                    File.Delete(f);
+            }
         });
 
         Try(() => RemoveCreatureFromLock(Path.Combine(basketballRoot, "contracts.lock.json"), ModelId));
         if (!string.IsNullOrWhiteSpace(brainName))
             Try(() => RemovePolicyFromRegistry(Path.Combine(basketballRoot, "agents", "registry.json"), brainName));
-
-        // 6. Refresh local snapshots (App_Data/global/unite.json and brains.json) so git/dev state matches.
-        var buildScript = Path.Combine(repoRoot, "scripts", "global", "build_global_data.py");
-        RunTool(py, $"-X utf8 \"{buildScript}\" --only unite", repoRoot);
-        if (!isSandbox)
-            RunTool(py, $"-X utf8 \"{buildScript}\" --only brains", repoRoot);
-        Log("Cleanup complete.");
     }
 
     private static void RemoveCreatureFromLock(string lockPath, string creatureId)

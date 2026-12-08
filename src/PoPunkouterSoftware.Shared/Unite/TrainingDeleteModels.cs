@@ -3,8 +3,8 @@ using FluentValidation;
 namespace PoPunkouterSoftware.Shared;
 
 // ─── Delete behaviour / Delete model / Delete ALL training and models (owner, 2026-12-08) ─────────────────────
-// Published brains are never deleted here: the brain store (stpobrains) and docs/unite/brains.json are what the
-// Unreal apps and PoRobotTrain load. The Unitree R1 model is never deleted (the physical robot twin).
+// Only models and published brains deployed to sibling UNITE apps (the Unreal apps and PoRobotTrain) are kept;
+// every other model, published brain, behaviour and training run is deleted.
 
 /// <summary>Body of <c>POST /api/global/wipe-all</c>: the owner types the phrase, so one stray click deletes nothing.</summary>
 public sealed class WipeAllRequest
@@ -36,6 +36,9 @@ public sealed class TrainingDeleteResultDto
     /// <summary>Ids of the models deleted.</summary>
     public List<string> Models { get; set; } = [];
 
-    /// <summary>Files or models left in place, and why (plain words).</summary>
+    /// <summary>Names of the non-deployed published brains removed from the brain store.</summary>
+    public List<string> Brains { get; set; } = [];
+
+    /// <summary>Files, models or deployed brains left in place, and why (plain words).</summary>
     public List<string> Notes { get; set; } = [];
 }

@@ -334,9 +334,26 @@ public sealed class GlobalBrainsTests : IDisposable
         new WipeAllRequestValidator().Validate(new WipeAllRequest { Confirm = WipeAllRequest.Phrase }).IsValid.Should().BeTrue();
         new WipeAllRequestValidator().Validate(new WipeAllRequest { Confirm = "delete all" }).IsValid.Should().BeFalse();
         PoPunkouterSoftware.Client.TrainingDeleteText.Describe(
-                new TrainingDeleteResultDto { Behaviours = ["a", "b"], Runs = 3, Models = ["worm3"], Notes = ["Models stay: not on the PC."] },
+                new TrainingDeleteResultDto { Behaviours = ["a", "b"], Runs = 3, Models = ["worm3"], Brains = ["worm3_v1"], Notes = ["Kept deployed model unitree_r1_a5."] },
                 "Deleted everything")
-            .Should().Be("Deleted everything: 2 behaviours, 3 training runs, 1 model (worm3). Left in place: Models stay: not on the PC. Published brains were kept.");
+            .Should().Be("Deleted everything: 2 behaviours, 3 training runs, 1 model (worm3), 1 published brain. Left in place: Kept deployed model unitree_r1_a5.");
+
+        // DeployedUniteAssets detects deployed models and brains from lock files, registries and sidecars (no I/O).
+        var deployed = new DeployedUniteAssets();
+        deployed.AddAppFiles("PoBoxUnreal",
+            contractsLockJson: """{"creatures":[{"id":"unitree_r1_a5"},{"id":"worm3"}]}""",
+            registryJson: """{"policies":[{"name":"worm3_crawl_v1","policy_sha256":"abc123","creature":"worm3"}]}""",
+            brainPackages: [("worm3_crawl_v1", """{"policy_sha256":"abc123","creature":"worm3"}""")]);
+        deployed.AddAppFiles("PoRobotTrain",
+            contractsLockJson: """{"creature":"unitree_r1_a5"}""",
+            registryJson: """{"policies":[{"name":"r1_stand_v1","sha256":"def456"}]}""");
+        deployed.AppsScanned.Should().Be(2);
+        deployed.AppsUsingModel("unitree_r1_a5").Should().Equal("PoBoxUnreal", "PoRobotTrain");
+        deployed.AppsUsingModel("worm3").Should().Equal("PoBoxUnreal");
+        deployed.IsModelDeployed("spider8").Should().BeFalse();
+        deployed.AppsUsingBrain("ABC123", "other_name").Should().Equal("PoBoxUnreal");
+        deployed.AppsUsingBrain("def456", null).Should().Equal("PoRobotTrain");
+        deployed.IsBrainDeployed("999999", "unexported_brain").Should().BeFalse();
     }
 
     // One record of training: a run started outside the site belongs to the behaviour with its creature and skill, read

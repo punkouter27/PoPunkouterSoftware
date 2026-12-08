@@ -451,9 +451,12 @@ public sealed class GlobalHostCapabilitiesDto
     public bool CanImportModels { get; set; }
     public string? ImportUnavailableReason { get; set; }
 
-    /// <summary>Step 1 · Delete model (and the models part of Delete ALL): on the PC only, models are repo files.</summary>
+    /// <summary>Step 1 · Delete model (and the models/brains part of Delete ALL): on the PC only, models are repo files.</summary>
     public bool CanDeleteModels { get; set; }
     public string? DeleteModelsUnavailableReason { get; set; }
+
+    /// <summary>Model ids currently deployed in sibling UNITE apps (protected from deletion).</summary>
+    public List<string> DeployedModels { get; set; } = [];
 
     /// <summary>Step 3 · Laptop training (local PowerShell trainer / chunked pipeline).</summary>
     public bool CanTrainLaptop { get; set; }
