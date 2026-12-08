@@ -23,7 +23,9 @@ public sealed class UniteWorkflowFactAttribute : FactAttribute
             return;
         }
 
-        Skip = LiveApp.SkipReason;
+        using var http = LiveAppProbe.NewClient();
+        if (!LiveAppProbe.IsLive(http))
+            Skip = LiveAppProbe.NoAppReason;
     }
 }
 
@@ -205,7 +207,8 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
                     if (rowText.Contains("Failed", StringComparison.OrdinalIgnoreCase)
                         || rowText.Contains("Stopped", StringComparison.OrdinalIgnoreCase))
                     {
-                        throw new InvalidOperationException($"Training did not finish cleanly: {rowText}");
+                        var note = await row.Locator("[title]").First.GetAttributeAsync("title") ?? "";
+                        throw new InvalidOperationException($"Training did not finish cleanly: {rowText} (note: {note})");
                     }
                 }
 
@@ -439,7 +442,10 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
             Try(() => RemovePolicyFromRegistry(Path.Combine(basketballRoot, "agents", "registry.json"), brainName));
 
         // 6. Refresh local snapshots (App_Data/global/unite.json and brains.json) so git/dev state matches.
-        RunTool(py, $"-X utf8 \"{Path.Combine(repoRoot, "scripts", "global", "build_global_data.py")}\" --only unite,brains", repoRoot);
+        var buildScript = Path.Combine(repoRoot, "scripts", "global", "build_global_data.py");
+        RunTool(py, $"-X utf8 \"{buildScript}\" --only unite", repoRoot);
+        if (!isSandbox)
+            RunTool(py, $"-X utf8 \"{buildScript}\" --only brains", repoRoot);
         Log("Cleanup complete.");
     }
 

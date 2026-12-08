@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-08T12:12:31-05:00",
+ "generated": "2026-12-08T12:38:41-05:00",
  "contract": {
   "major": 3,
   "minor": 2,
@@ -273,7 +273,7 @@
    "controlDt": 0.02,
    "hardware": false,
    "source": "PoPunkouterSoftware/docs/unite/creatures/e2e_chrome_worm/import/source.xml",
-   "generatedAt": "2026-12-08T17:12:23Z",
+   "generatedAt": "2026-12-08T17:38:37Z",
    "notes": "Made by tools/unite_primitive.py (creature, worm): 3 bodies, 4 joints, 4 actuators, 0.36 kg, 0.42x0.08x0.08 m. No skin.glb: its MuJoCo shapes are its only visuals.",
    "interfaceSha": "63fc6fb1e7f0545b",
    "meshes": 0,

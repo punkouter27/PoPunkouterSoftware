@@ -114,12 +114,17 @@ try {
     if ($KeepArtifacts) { $env:E2E_KEEP_ARTIFACTS = '1' } else { Remove-Item Env:E2E_KEEP_ARTIFACTS -ErrorAction SilentlyContinue }
 
     Write-Host 'Running complete UNITE 6-step Chrome E2E workflow...' -ForegroundColor Cyan
-    dotnet test (Join-Path $repoRoot 'tests\PoPunkouterSoftware.E2EUI\PoPunkouterSoftware.E2EUI.csproj') `
+    $testOut = & dotnet test (Join-Path $repoRoot 'tests\PoPunkouterSoftware.E2EUI\PoPunkouterSoftware.E2EUI.csproj') `
         -c Release `
         --filter 'FullyQualifiedName~UniteCompleteWorkflowTests' `
-        --logger 'console;verbosity=detailed'
-    if ($LASTEXITCODE -ne 0) {
-        throw "UniteCompleteWorkflowTests failed (exit $LASTEXITCODE)"
+        --logger 'console;verbosity=detailed' 2>&1 | Tee-Object -Variable testLines
+    $exit = $LASTEXITCODE
+    $joined = ($testLines -join "`n")
+    if ($exit -ne 0) {
+        throw "UniteCompleteWorkflowTests failed (exit $exit)"
+    }
+    if ($joined -match 'Skipped:\s*[1-9]' -or $joined -notmatch 'Passed:\s*[1-9]') {
+        throw "UniteCompleteWorkflowTests did not execute and pass (check output for [SKIP])."
     }
 
     Write-Host 'COMPLETE UNITE CHROME E2E WORKFLOW PASSED & CLEANED UP' -ForegroundColor Green
