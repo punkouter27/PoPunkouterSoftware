@@ -91,7 +91,7 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
         }
         else
         {
-            log.AppendLine($"Sandbox brain index updated at {UniteSandbox.BrainsIndexPath} (no Azure upload).");
+            log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"Sandbox brain index updated at {UniteSandbox.BrainsIndexPath} (no Azure upload).");
         }
         return new Result(true, log.ToString(), report is null ? null : Path.GetFileName(report));
     }
