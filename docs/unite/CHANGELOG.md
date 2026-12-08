@@ -9,6 +9,11 @@ Every UNITE contract release (`MAJOR.MINOR`, [RULES.md R46](RULES.md)). Brains, 
 Safe hardware postures and measured values for the R1 ([RULES.md R49–R51](RULES.md), numbers in
 [`postures.json`](postures.json)).
 
+- **R43: the first bring-up stage measures `sim_real_diff` (2026-12-07, no contract change).** Before, PoRobotTrain's
+  deploy gate wanted a `sim_real_diff` before any stage, and a diff needs a real run of that brain, so no brain could
+  ever start. Now the first stage (`gantry` on the stand, or a posture brain's one stage) may start once the load
+  check and the calibration pass, and it is recorded as passed only when the diff of that run's own log is inside the
+  limit (< 5° per joint, ≥ 500 ticks). Later stages, the limits and `--require-robot-ready` are unchanged.
 - **Nine more stand skills, and a new skill no longer makes the others stale (2026-12-06, no contract change;
   `posture_version` 3):** `waist_twist`, `arm_reach`, `cheer`, `elbow_curl`, `wrist_turn`, `air_squat`, `ankle_flex`,
   `air_march`, `air_kick`, all on the gantry, each checked first by driving the twin with the reference itself (no

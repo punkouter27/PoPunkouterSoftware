@@ -271,6 +271,12 @@ appendix for the apps that need them.
   `verify_policy.py --require-robot-ready` refuses anything less. Deployment always goes through the
   owner app's deploy path, never by copying the file.
 
+  **The first bring-up stage measures `sim_real_diff`.** Only a real run of the brain gives the log to
+  compare, so the deploy gate may start the first stage (`gantry` on the stand; a posture brain's one
+  stage, R50) once the load check and the calibration pass. It records that stage as passed only when the
+  `sim_real_diff` of that run's own log is inside the limit. Every later stage needs the diff before it
+  starts.
+
 ### Shared brain store
 
 - **R44.** **Brains are shared through one store.** The robot models stay in git here (`creatures/`). Every
