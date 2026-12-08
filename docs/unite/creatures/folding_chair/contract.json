@@ -3,13 +3,13 @@
   "name": "folding_chair",
   "creature": "folding_chair",
   "kind": "free",
-  "notes": "A sturdy motorized folding chair designed to walk forward on Earth gravity: a flat wooden seat (0.42 m x 0.42 m) with an angled hinged folding backrest, supported by 4 articulated two-segment legs (front-left, front-right, rear-left, rear-right), each with a hip-pitch upper hinge and knee-pitch lower hinge (8 leg motors + 1 backrest fold motor = 9 position actuators total, kp=35, kv=2.5, forcerange -45 to 45, range -0.75 to 0.75 rad, rubber foot capsules resting flat on z=0, total mass around 6 kg, low center of mass for stable forward walking). Use warm walnut wood colours for the seat and backrest, and brushed dark steel for the folding frame and legs. \u2014 Made by tools/unite_primitive.py (creature, free): 10 bodies, 9 joints, 9 actuators, 10.10 kg, 0.42x0.42x0.68 m. No skin.glb: its MuJoCo shapes are its only visuals.",
+  "notes": "A sturdy motorized folding chair designed to walk forward along +X on Earth gravity: a flat wooden seat (0.42 m x 0.42 m) at z=0.42 m with an angled hinged folding backrest at the rear (-X edge, hinge axis='0 1 0'), supported by 4 articulated two-segment legs (front-left at x=+0.17 y=+0.17, front-right at x=+0.17 y=-0.17, rear-left at x=-0.17 y=+0.17, rear-right at x=-0.17 y=-0.17). Each leg has an upper thigh capsule (length 0.20 m) and lower shin capsule (length 0.20 m) with a motorized hip-pitch hinge and knee-pitch hinge that MUST use axis='0 1 0' so every leg swings forward and backward along +X! Total 9 hinges and 9 position actuators (8 leg pitch motors + 1 backrest fold motor), kp=40, kv=3.0, forcerange='-50 50', range='-0.85 0.85', wide friction='1.1 0.005 0.0001' feet resting on z=0, total mass around 6 kg. Warm walnut wood seat/backrest and brushed dark steel folding legs. \u2014 Made by tools/unite_primitive.py (creature, free): 14 bodies, 9 joints, 9 actuators, 22.90 kg, 0.42x0.50x0.60 m. No skin.glb: its MuJoCo shapes are its only visuals.",
   "generated": {
     "tool": "pocontract",
     "tool_version": "0.3.0",
     "source": "PoPunkouterSoftware/docs/unite/creatures/folding_chair/import/source.xml",
-    "written_at": "2026-12-08T16:11:10Z",
-    "source_sha256": "dba0f7438bd2e4299bc1295ee3e34b58ae1189282e891307c3318f746a36d32f"
+    "written_at": "2026-12-08T16:27:51Z",
+    "source_sha256": "3e0e28cdd99efc26592f42d9de12d4e52807989fb3e26aa4f3a9a43b245b9a49"
   },
   "physics": {
     "mujoco": "4.1.0",
@@ -52,7 +52,7 @@
     }
   },
   "morphology": {
-    "root_body": "chair_root",
+    "root_body": "root_body",
     "imu_site": null,
     "qpos_names": [
       "root[0]",
@@ -62,36 +62,36 @@
       "root[4]",
       "root[5]",
       "root[6]",
-      "back_fold",
+      "backrest_fold",
       "fl_hip",
-      "fl_calf",
+      "fl_knee_pitch",
       "fr_hip",
-      "fr_calf",
+      "fr_knee_pitch",
       "rl_hip",
-      "rl_calf",
+      "rl_knee_pitch",
       "rr_hip",
-      "rr_calf"
+      "rr_knee_pitch"
     ],
     "joints": [
       {
-        "name": "back_fold",
+        "name": "backrest_fold",
         "role": "joint_0",
-        "parent": "backrest",
+        "parent": "backrest_base",
         "axis": [
-          1.0,
           0.0,
+          1.0,
           0.0
         ],
         "range": [
-          -0.75,
-          0.75
+          -0.85,
+          0.85
         ],
         "default": 0.0,
-        "kp": 35.0,
-        "kd": 2.5,
-        "effort": 45.0,
-        "action_scale": 0.32142857142857145,
-        "actuator": "act_back_fold",
+        "kp": 40.0,
+        "kd": 3.0,
+        "effort": 50.0,
+        "action_scale": 0.3125,
+        "actuator": "act_backrest_fold",
         "gear": 1.0,
         "motor_slot": null,
         "hardware_sign": 1
@@ -99,45 +99,45 @@
       {
         "name": "fl_hip",
         "role": "joint_1",
-        "parent": "leg_fl",
+        "parent": "fl_thigh",
         "axis": [
-          1.0,
           0.0,
+          1.0,
           0.0
         ],
         "range": [
-          -0.75,
-          0.75
+          -0.85,
+          0.85
         ],
         "default": 0.0,
-        "kp": 35.0,
-        "kd": 2.5,
-        "effort": 45.0,
-        "action_scale": 0.32142857142857145,
+        "kp": 40.0,
+        "kd": 3.0,
+        "effort": 50.0,
+        "action_scale": 0.3125,
         "actuator": "act_fl_hip",
         "gear": 1.0,
         "motor_slot": null,
         "hardware_sign": 1
       },
       {
-        "name": "fl_calf",
+        "name": "fl_knee_pitch",
         "role": "joint_2",
-        "parent": "leg_fl_knee",
+        "parent": "fl_knee",
         "axis": [
-          1.0,
           0.0,
+          1.0,
           0.0
         ],
         "range": [
-          -0.75,
-          0.75
+          -0.85,
+          0.85
         ],
         "default": 0.0,
-        "kp": 35.0,
-        "kd": 2.5,
-        "effort": 45.0,
-        "action_scale": 0.32142857142857145,
-        "actuator": "act_fl_calf",
+        "kp": 40.0,
+        "kd": 3.0,
+        "effort": 50.0,
+        "action_scale": 0.3125,
+        "actuator": "act_fl_knee",
         "gear": 1.0,
         "motor_slot": null,
         "hardware_sign": 1
@@ -145,45 +145,45 @@
       {
         "name": "fr_hip",
         "role": "joint_3",
-        "parent": "leg_fr",
+        "parent": "fr_thigh",
         "axis": [
-          1.0,
           0.0,
+          1.0,
           0.0
         ],
         "range": [
-          -0.75,
-          0.75
+          -0.85,
+          0.85
         ],
         "default": 0.0,
-        "kp": 35.0,
-        "kd": 2.5,
-        "effort": 45.0,
-        "action_scale": 0.32142857142857145,
+        "kp": 40.0,
+        "kd": 3.0,
+        "effort": 50.0,
+        "action_scale": 0.3125,
         "actuator": "act_fr_hip",
         "gear": 1.0,
         "motor_slot": null,
         "hardware_sign": 1
       },
       {
-        "name": "fr_calf",
+        "name": "fr_knee_pitch",
         "role": "joint_4",
-        "parent": "leg_fr_knee",
+        "parent": "fr_knee",
         "axis": [
-          1.0,
           0.0,
+          1.0,
           0.0
         ],
         "range": [
-          -0.75,
-          0.75
+          -0.85,
+          0.85
         ],
         "default": 0.0,
-        "kp": 35.0,
-        "kd": 2.5,
-        "effort": 45.0,
-        "action_scale": 0.32142857142857145,
-        "actuator": "act_fr_calf",
+        "kp": 40.0,
+        "kd": 3.0,
+        "effort": 50.0,
+        "action_scale": 0.3125,
+        "actuator": "act_fr_knee",
         "gear": 1.0,
         "motor_slot": null,
         "hardware_sign": 1
@@ -191,45 +191,45 @@
       {
         "name": "rl_hip",
         "role": "joint_5",
-        "parent": "leg_rl",
+        "parent": "rl_thigh",
         "axis": [
-          1.0,
           0.0,
+          1.0,
           0.0
         ],
         "range": [
-          -0.75,
-          0.75
+          -0.85,
+          0.85
         ],
         "default": 0.0,
-        "kp": 35.0,
-        "kd": 2.5,
-        "effort": 45.0,
-        "action_scale": 0.32142857142857145,
+        "kp": 40.0,
+        "kd": 3.0,
+        "effort": 50.0,
+        "action_scale": 0.3125,
         "actuator": "act_rl_hip",
         "gear": 1.0,
         "motor_slot": null,
         "hardware_sign": 1
       },
       {
-        "name": "rl_calf",
+        "name": "rl_knee_pitch",
         "role": "joint_6",
-        "parent": "leg_rl_knee",
+        "parent": "rl_knee",
         "axis": [
-          1.0,
           0.0,
+          1.0,
           0.0
         ],
         "range": [
-          -0.75,
-          0.75
+          -0.85,
+          0.85
         ],
         "default": 0.0,
-        "kp": 35.0,
-        "kd": 2.5,
-        "effort": 45.0,
-        "action_scale": 0.32142857142857145,
-        "actuator": "act_rl_calf",
+        "kp": 40.0,
+        "kd": 3.0,
+        "effort": 50.0,
+        "action_scale": 0.3125,
+        "actuator": "act_rl_knee",
         "gear": 1.0,
         "motor_slot": null,
         "hardware_sign": 1
@@ -237,62 +237,62 @@
       {
         "name": "rr_hip",
         "role": "joint_7",
-        "parent": "leg_rr",
+        "parent": "rr_thigh",
         "axis": [
-          1.0,
           0.0,
+          1.0,
           0.0
         ],
         "range": [
-          -0.75,
-          0.75
+          -0.85,
+          0.85
         ],
         "default": 0.0,
-        "kp": 35.0,
-        "kd": 2.5,
-        "effort": 45.0,
-        "action_scale": 0.32142857142857145,
+        "kp": 40.0,
+        "kd": 3.0,
+        "effort": 50.0,
+        "action_scale": 0.3125,
         "actuator": "act_rr_hip",
         "gear": 1.0,
         "motor_slot": null,
         "hardware_sign": 1
       },
       {
-        "name": "rr_calf",
+        "name": "rr_knee_pitch",
         "role": "joint_8",
-        "parent": "leg_rr_knee",
+        "parent": "rr_knee",
         "axis": [
-          1.0,
           0.0,
+          1.0,
           0.0
         ],
         "range": [
-          -0.75,
-          0.75
+          -0.85,
+          0.85
         ],
         "default": 0.0,
-        "kp": 35.0,
-        "kd": 2.5,
-        "effort": 45.0,
-        "action_scale": 0.32142857142857145,
-        "actuator": "act_rr_calf",
+        "kp": 40.0,
+        "kd": 3.0,
+        "effort": 50.0,
+        "action_scale": 0.3125,
+        "actuator": "act_rr_knee",
         "gear": 1.0,
         "motor_slot": null,
         "hardware_sign": 1
       }
     ],
     "bodies": {
-      "chair_root": {
-        "mass": 2.5,
+      "root_body": {
+        "mass": 11.70215926535898,
         "inertia": [
-          0.03,
-          0.04,
-          0.03
+          0.319363255715195,
+          0.1638834872976038,
+          0.15845357362284127
         ],
         "pos": [
           0.0,
           0.0,
-          0.317
+          0.42
         ],
         "quat": [
           1.0,
@@ -302,17 +302,57 @@
         ],
         "parent": "world"
       },
-      "backrest": {
-        "mass": 0.8,
+      "backrest_base": {
+        "mass": 1.2,
+        "inertia": [
+          0.008,
+          0.01,
+          0.012
+        ],
+        "pos": [
+          -0.18,
+          0.0,
+          0.06
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "root_body"
+      },
+      "fl_leg": {
+        "mass": 1.3,
         "inertia": [
           0.01,
-          0.02,
+          0.012,
+          0.02
+        ],
+        "pos": [
+          0.17,
+          0.17,
+          0.05
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "root_body"
+      },
+      "fl_thigh": {
+        "mass": 0.65,
+        "inertia": [
+          0.006,
+          0.007,
           0.01
         ],
         "pos": [
           0.0,
           0.0,
-          0.08
+          0.0
         ],
         "quat": [
           1.0,
@@ -320,19 +360,19 @@
           0.0,
           0.0
         ],
-        "parent": "chair_root"
+        "parent": "fl_leg"
       },
-      "leg_fl": {
-        "mass": 1.0,
+      "fl_knee": {
+        "mass": 0.55,
         "inertia": [
-          0.015,
-          0.02,
-          0.015
+          0.005,
+          0.006,
+          0.009
         ],
         "pos": [
-          0.165,
-          0.165,
-          0.025
+          0.0,
+          0.0,
+          -0.2
         ],
         "quat": [
           1.0,
@@ -340,19 +380,39 @@
           0.0,
           0.0
         ],
-        "parent": "chair_root"
+        "parent": "fl_thigh"
       },
-      "leg_fl_knee": {
-        "mass": 0.7,
+      "fr_leg": {
+        "mass": 1.3,
         "inertia": [
           0.01,
-          0.015,
+          0.012,
+          0.02
+        ],
+        "pos": [
+          0.17,
+          -0.17,
+          0.05
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "root_body"
+      },
+      "fr_thigh": {
+        "mass": 0.65,
+        "inertia": [
+          0.006,
+          0.007,
           0.01
         ],
         "pos": [
           0.0,
           0.0,
-          -0.18
+          0.0
         ],
         "quat": [
           1.0,
@@ -360,19 +420,19 @@
           0.0,
           0.0
         ],
-        "parent": "leg_fl"
+        "parent": "fr_leg"
       },
-      "leg_fr": {
-        "mass": 1.0,
+      "fr_knee": {
+        "mass": 0.55,
         "inertia": [
-          0.015,
-          0.02,
-          0.015
+          0.005,
+          0.006,
+          0.009
         ],
         "pos": [
-          0.165,
-          -0.165,
-          0.025
+          0.0,
+          0.0,
+          -0.2
         ],
         "quat": [
           1.0,
@@ -380,19 +440,39 @@
           0.0,
           0.0
         ],
-        "parent": "chair_root"
+        "parent": "fr_thigh"
       },
-      "leg_fr_knee": {
-        "mass": 0.7,
+      "rl_leg": {
+        "mass": 1.3,
         "inertia": [
           0.01,
-          0.015,
+          0.012,
+          0.02
+        ],
+        "pos": [
+          -0.17,
+          0.17,
+          0.05
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "root_body"
+      },
+      "rl_thigh": {
+        "mass": 0.65,
+        "inertia": [
+          0.006,
+          0.007,
           0.01
         ],
         "pos": [
           0.0,
           0.0,
-          -0.18
+          0.0
         ],
         "quat": [
           1.0,
@@ -400,19 +480,19 @@
           0.0,
           0.0
         ],
-        "parent": "leg_fr"
+        "parent": "rl_leg"
       },
-      "leg_rl": {
-        "mass": 1.0,
+      "rl_knee": {
+        "mass": 0.55,
         "inertia": [
-          0.015,
-          0.02,
-          0.015
+          0.005,
+          0.006,
+          0.009
         ],
         "pos": [
-          -0.165,
-          0.165,
-          0.025
+          0.0,
+          0.0,
+          -0.2
         ],
         "quat": [
           1.0,
@@ -420,19 +500,39 @@
           0.0,
           0.0
         ],
-        "parent": "chair_root"
+        "parent": "rl_thigh"
       },
-      "leg_rl_knee": {
-        "mass": 0.7,
+      "rr_leg": {
+        "mass": 1.3,
         "inertia": [
           0.01,
-          0.015,
+          0.012,
+          0.02
+        ],
+        "pos": [
+          -0.17,
+          -0.17,
+          0.05
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "parent": "root_body"
+      },
+      "rr_thigh": {
+        "mass": 0.65,
+        "inertia": [
+          0.006,
+          0.007,
           0.01
         ],
         "pos": [
           0.0,
           0.0,
-          -0.18
+          0.0
         ],
         "quat": [
           1.0,
@@ -440,39 +540,19 @@
           0.0,
           0.0
         ],
-        "parent": "leg_rl"
+        "parent": "rr_leg"
       },
-      "leg_rr": {
-        "mass": 1.0,
+      "rr_knee": {
+        "mass": 0.55,
         "inertia": [
-          0.015,
-          0.02,
-          0.015
-        ],
-        "pos": [
-          -0.165,
-          -0.165,
-          0.025
-        ],
-        "quat": [
-          1.0,
-          0.0,
-          0.0,
-          0.0
-        ],
-        "parent": "chair_root"
-      },
-      "leg_rr_knee": {
-        "mass": 0.7,
-        "inertia": [
-          0.01,
-          0.015,
-          0.01
+          0.005,
+          0.006,
+          0.009
         ],
         "pos": [
           0.0,
           0.0,
-          -0.18
+          -0.2
         ],
         "quat": [
           1.0,
@@ -480,14 +560,14 @@
           0.0,
           0.0
         ],
-        "parent": "leg_rr"
+        "parent": "rr_thigh"
       }
     },
     "actuators": {
-      "act_back_fold": {
-        "joint": "back_fold",
+      "act_backrest_fold": {
+        "joint": "backrest_fold",
         "gainprm": [
-          35.0,
+          40.0,
           0.0,
           0.0,
           0.0,
@@ -500,8 +580,8 @@
         ],
         "biasprm": [
           0.0,
-          -35.0,
-          -2.5,
+          -40.0,
+          -3.0,
           0.0,
           0.0,
           0.0,
@@ -511,12 +591,12 @@
           0.0
         ],
         "ctrlrange": [
-          -0.75,
-          0.75
+          -50.0,
+          50.0
         ],
         "forcerange": [
-          -45.0,
-          45.0
+          -50.0,
+          50.0
         ],
         "gear": [
           1.0,
@@ -530,7 +610,7 @@
       "act_fl_hip": {
         "joint": "fl_hip",
         "gainprm": [
-          35.0,
+          40.0,
           0.0,
           0.0,
           0.0,
@@ -543,8 +623,8 @@
         ],
         "biasprm": [
           0.0,
-          -35.0,
-          -2.5,
+          -40.0,
+          -3.0,
           0.0,
           0.0,
           0.0,
@@ -554,12 +634,12 @@
           0.0
         ],
         "ctrlrange": [
-          -0.75,
-          0.75
+          -50.0,
+          50.0
         ],
         "forcerange": [
-          -45.0,
-          45.0
+          -50.0,
+          50.0
         ],
         "gear": [
           1.0,
@@ -570,10 +650,10 @@
           0.0
         ]
       },
-      "act_fl_calf": {
-        "joint": "fl_calf",
+      "act_fl_knee": {
+        "joint": "fl_knee_pitch",
         "gainprm": [
-          35.0,
+          40.0,
           0.0,
           0.0,
           0.0,
@@ -586,8 +666,8 @@
         ],
         "biasprm": [
           0.0,
-          -35.0,
-          -2.5,
+          -40.0,
+          -3.0,
           0.0,
           0.0,
           0.0,
@@ -597,12 +677,12 @@
           0.0
         ],
         "ctrlrange": [
-          -0.75,
-          0.75
+          -50.0,
+          50.0
         ],
         "forcerange": [
-          -45.0,
-          45.0
+          -50.0,
+          50.0
         ],
         "gear": [
           1.0,
@@ -616,7 +696,7 @@
       "act_fr_hip": {
         "joint": "fr_hip",
         "gainprm": [
-          35.0,
+          40.0,
           0.0,
           0.0,
           0.0,
@@ -629,8 +709,8 @@
         ],
         "biasprm": [
           0.0,
-          -35.0,
-          -2.5,
+          -40.0,
+          -3.0,
           0.0,
           0.0,
           0.0,
@@ -640,12 +720,12 @@
           0.0
         ],
         "ctrlrange": [
-          -0.75,
-          0.75
+          -50.0,
+          50.0
         ],
         "forcerange": [
-          -45.0,
-          45.0
+          -50.0,
+          50.0
         ],
         "gear": [
           1.0,
@@ -656,10 +736,10 @@
           0.0
         ]
       },
-      "act_fr_calf": {
-        "joint": "fr_calf",
+      "act_fr_knee": {
+        "joint": "fr_knee_pitch",
         "gainprm": [
-          35.0,
+          40.0,
           0.0,
           0.0,
           0.0,
@@ -672,8 +752,8 @@
         ],
         "biasprm": [
           0.0,
-          -35.0,
-          -2.5,
+          -40.0,
+          -3.0,
           0.0,
           0.0,
           0.0,
@@ -683,12 +763,12 @@
           0.0
         ],
         "ctrlrange": [
-          -0.75,
-          0.75
+          -50.0,
+          50.0
         ],
         "forcerange": [
-          -45.0,
-          45.0
+          -50.0,
+          50.0
         ],
         "gear": [
           1.0,
@@ -702,7 +782,7 @@
       "act_rl_hip": {
         "joint": "rl_hip",
         "gainprm": [
-          35.0,
+          40.0,
           0.0,
           0.0,
           0.0,
@@ -715,8 +795,8 @@
         ],
         "biasprm": [
           0.0,
-          -35.0,
-          -2.5,
+          -40.0,
+          -3.0,
           0.0,
           0.0,
           0.0,
@@ -726,12 +806,12 @@
           0.0
         ],
         "ctrlrange": [
-          -0.75,
-          0.75
+          -50.0,
+          50.0
         ],
         "forcerange": [
-          -45.0,
-          45.0
+          -50.0,
+          50.0
         ],
         "gear": [
           1.0,
@@ -742,10 +822,10 @@
           0.0
         ]
       },
-      "act_rl_calf": {
-        "joint": "rl_calf",
+      "act_rl_knee": {
+        "joint": "rl_knee_pitch",
         "gainprm": [
-          35.0,
+          40.0,
           0.0,
           0.0,
           0.0,
@@ -758,8 +838,8 @@
         ],
         "biasprm": [
           0.0,
-          -35.0,
-          -2.5,
+          -40.0,
+          -3.0,
           0.0,
           0.0,
           0.0,
@@ -769,12 +849,12 @@
           0.0
         ],
         "ctrlrange": [
-          -0.75,
-          0.75
+          -50.0,
+          50.0
         ],
         "forcerange": [
-          -45.0,
-          45.0
+          -50.0,
+          50.0
         ],
         "gear": [
           1.0,
@@ -788,7 +868,7 @@
       "act_rr_hip": {
         "joint": "rr_hip",
         "gainprm": [
-          35.0,
+          40.0,
           0.0,
           0.0,
           0.0,
@@ -801,8 +881,8 @@
         ],
         "biasprm": [
           0.0,
-          -35.0,
-          -2.5,
+          -40.0,
+          -3.0,
           0.0,
           0.0,
           0.0,
@@ -812,12 +892,12 @@
           0.0
         ],
         "ctrlrange": [
-          -0.75,
-          0.75
+          -50.0,
+          50.0
         ],
         "forcerange": [
-          -45.0,
-          45.0
+          -50.0,
+          50.0
         ],
         "gear": [
           1.0,
@@ -828,10 +908,10 @@
           0.0
         ]
       },
-      "act_rr_calf": {
-        "joint": "rr_calf",
+      "act_rr_knee": {
+        "joint": "rr_knee_pitch",
         "gainprm": [
-          35.0,
+          40.0,
           0.0,
           0.0,
           0.0,
@@ -844,8 +924,8 @@
         ],
         "biasprm": [
           0.0,
-          -35.0,
-          -2.5,
+          -40.0,
+          -3.0,
           0.0,
           0.0,
           0.0,
@@ -855,12 +935,12 @@
           0.0
         ],
         "ctrlrange": [
-          -0.75,
-          0.75
+          -50.0,
+          50.0
         ],
         "forcerange": [
-          -45.0,
-          45.0
+          -50.0,
+          50.0
         ],
         "gear": [
           1.0,
@@ -905,13 +985,13 @@
     "morphology_id": 1,
     "morphology_onehot_size": 8,
     "morphology_desc": [
-      0.202,
-      0.317,
-      0.155,
-      0.165,
-      0.275,
+      0.45804,
+      0.42,
+      0.15,
+      0.17,
+      0.28333,
       1.0,
-      0.45,
+      0.5,
       0.0
     ],
     "held_outside_brain": []
@@ -1010,8 +1090,8 @@
   "locomotion": {
     "profile": "upright_legged",
     "default_skill": "stand",
-    "body_mass_kg": 10.1,
-    "body_scale_m": 0.317,
+    "body_mass_kg": 22.902159,
+    "body_scale_m": 0.42,
     "termination": {
       "fall_height_frac": 0.55,
       "fall_upright_min": 0.3,
@@ -1019,7 +1099,7 @@
     }
   },
   "hashes": {
-    "morphology_sha256": "6b45f446ac24523784a27aa2a196b89330fed645e3475405100a0da3f4d352e2",
+    "morphology_sha256": "d93f48aea1d4f83bb478d0a5ada2a51231ca2c9598304192ace18c8fe8aae2e9",
     "interface_sha256": "e28cc06c1283cd25597e607bb7997c7dd91595b3500e59ec6f83bd9afc5bb589",
     "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
     "interface_sha256_16": "e28cc06c1283cd25"

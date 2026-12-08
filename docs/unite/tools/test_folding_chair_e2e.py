@@ -269,7 +269,7 @@ def stage2_train_forward(run_dir: Path, *, release: bool, iters_override: int | 
     py = sys.executable
     num_envs = 2048
     steps = 24
-    iters = iters_override if iters_override is not None else (210 if release else 60)
+    iters = iters_override if iters_override is not None else (210 if release else 130)
     cmd = [
         py, str(TOOLS / "unite_train.py"),
         "--backend", "warp",
@@ -377,7 +377,7 @@ def stage4_deploy_and_verify_court_mujoco(pkg_dir: Path | None) -> tuple[Path, d
 
     dest = BASKETBALL / "unite" / "brains" / BRAIN_NAME
     if pkg_dir is not None:
-        # 1. Adopt creature into PoBasketballUnreal (updates contracts.lock.json + generates sim/unite/folding_chair.gen.py)
+        # 1. Adopt creature into PoBasketballUnreal (updates contracts.lock.json + sim/unite/folding_chair.gen.py)
         run_cmd(
             "Stage 4a: Adopt folding_chair into PoBasketballUnreal",
             [
@@ -551,7 +551,6 @@ def stage5_verify_unreal_court() -> str:
             "pwsh", "-NoProfile", "-File", str(headless),
             "-TimeoutSec", "300",
             "-LogFile", str(log_file),
-            "--",
             '-ExecCmds=Automation RunTests Streetball.Unite.PrimitiveCourtWalk; Quit',
         ],
         cwd=proj_dir,
@@ -583,8 +582,13 @@ def cleanup_artifacts(orig_lock: str | None) -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--release", action="store_true", help="Full 10M-step 10-corner release-tier training")
-    ap.add_argument("--iters", type=int, help="Override PPO iterations (default: 50 fast GPU / 210 release)")
+    ap.add_argument("--iters", type=int, help="Override PPO iterations (default: 130 fast GPU / 210 release)")
     ap.add_argument("--skip-ue", action="store_true", help="Skip headless UE 5.8 court verification")
+    ap.add_argument(
+        "--reuse-creature",
+        action="store_true",
+        help="Reuse existing docs/unite/creatures/folding_chair and run train -> package -> deploy -> UE 5.8",
+    )
     ap.add_argument("--verify-deployed", action="store_true",
                     help="Skip AI/training and verify the already-deployed folding_chair on MuJoCo court + UE 5.8")
     ap.add_argument("--cleanup", action="store_true",
@@ -600,6 +604,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.verify_deployed:
             dest, court_metrics = stage4_deploy_and_verify_court_mujoco(None)
+        elif args.reuse_creature:
+            stage2_train_forward(tmp_root / "train_run", release=args.release, iters_override=args.iters)
+            pkg_dir = stage3_package_bundle(tmp_root / "train_run", tmp_root / "package")
+            dest, court_metrics = stage4_deploy_and_verify_court_mujoco(pkg_dir)
         else:
             started_site, site_proc = ensure_local_site()
             stage1_ai_create_folding_chair()

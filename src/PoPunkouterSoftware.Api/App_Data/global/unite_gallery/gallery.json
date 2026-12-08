@@ -1,11 +1,11 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-08T11:11:37-05:00",
+ "generated": "2026-12-08T11:28:58-05:00",
  "creatures": [
   {
    "id": "folding_chair",
    "kind": "free",
-   "morphology16": "6b45f446ac245237",
+   "morphology16": "d93f48aea1d4f83b",
    "interface16": "e28cc06c1283cd25",
    "mujocoVersion": "4.1.0",
    "gif": "folding_chair.gif",

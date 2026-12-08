@@ -9,19 +9,19 @@ export const N_OBS = 55;
 export const N_ACTION = 9;
 export const N_ROLES = 9;
 export const MORPHOLOGY_ID = 1;
-export const MORPHOLOGY_DESC = new Float32Array([0.202, 0.317, 0.155, 0.165, 0.275, 1, 0.45, 0]);
+export const MORPHOLOGY_DESC = new Float32Array([0.45804, 0.42, 0.15, 0.17, 0.28333, 1, 0.5, 0]);
 export const ACTION_CLIP = [-5.0, 5.0];
 
 export const INTERFACE_SHA256 = "e28cc06c1283cd25597e607bb7997c7dd91595b3500e59ec6f83bd9afc5bb589";
-export const MORPHOLOGY_SHA256 = "6b45f446ac24523784a27aa2a196b89330fed645e3475405100a0da3f4d352e2";
+export const MORPHOLOGY_SHA256 = "d93f48aea1d4f83bb478d0a5ada2a51231ca2c9598304192ace18c8fe8aae2e9";
 export const PHYSICS_SHA256 = "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28";
 export const INTERFACE_SHA256_16 = "e28cc06c1283cd25";
 
 export const ROLE_MASK = new Uint8Array([1, 1, 1, 1, 1, 1, 1, 1, 1]);
 export const ROLE_DEFAULTS = new Float32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
-export const ROLE_ACTION_SCALE = new Float32Array([0.32142857142857145, 0.32142857142857145, 0.32142857142857145, 0.32142857142857145, 0.32142857142857145, 0.32142857142857145, 0.32142857142857145, 0.32142857142857145, 0.32142857142857145]);
-export const ROLE_SOFT_LO = new Float32Array([-0.675, -0.675, -0.675, -0.675, -0.675, -0.675, -0.675, -0.675, -0.675]);
-export const ROLE_SOFT_HI = new Float32Array([0.675, 0.675, 0.675, 0.675, 0.675, 0.675, 0.675, 0.675, 0.675]);
+export const ROLE_ACTION_SCALE = new Float32Array([0.3125, 0.3125, 0.3125, 0.3125, 0.3125, 0.3125, 0.3125, 0.3125, 0.3125]);
+export const ROLE_SOFT_LO = new Float32Array([-0.765, -0.765, -0.765, -0.765, -0.765, -0.765, -0.765, -0.765, -0.765]);
+export const ROLE_SOFT_HI = new Float32Array([0.765, 0.765, 0.765, 0.765, 0.765, 0.765, 0.765, 0.765, 0.765]);
 
 export function buildObs(roleJointPos, roleJointVel, pelvisQuat, pelvisAngVel, prevAction, cmd, gaitPhase, out = new Float32Array(N_OBS)) {
   out.fill(0);

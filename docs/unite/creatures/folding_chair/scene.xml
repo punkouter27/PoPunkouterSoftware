@@ -6,7 +6,7 @@
 <option timestep="0.005" integrator="implicitfast" gravity="0 0 -9.81" />
   
   <keyframe>
-    <key name="home" qpos="0 0 0.317 1 0 0 0 0 0 0 0 0 0 0 0 0"/>
+    <key name="home" qpos="0 0 0.42 1 0 0 0 0 0 0 0 0 0 0 0 0"/>
   </keyframe>
   <asset>
     <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.25 0.27 0.3" rgb2="0.15 0.16 0.18"
