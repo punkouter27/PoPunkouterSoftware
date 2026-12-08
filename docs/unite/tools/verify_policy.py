@@ -148,22 +148,42 @@ def load_contract(creature):
     return json.loads(p.read_text(encoding="utf-8"))
 
 
+def app_scene_of_card(policy):
+    """The card's app_scene block (UNITE v3.3, R53) or None. An app brain's input is the contract's observation plus
+    app_scene.n_extra inputs; everything else (interface, hashes, actions) is the contract's."""
+    card_path = T.card_path_for(policy)
+    if not card_path.exists():
+        return None
+    try:
+        return json.loads(card_path.read_text(encoding="utf-8")).get("app_scene")
+    except (OSError, ValueError):
+        return None
+
+
+def app_extra(block) -> int:
+    return int((block or {}).get("n_extra") or 0)
+
+
 def check(policy, creature, allow_baked_norm=False, require_card=False):
     """Return (problems, info, contract)."""
     c = load_contract(creature)
     info = inspect(policy)
     problems = []
 
-    want_obs = int(c["observation"]["n_obs"])
+    app = app_scene_of_card(policy)
+    want_obs = int(c["observation"]["n_obs"]) + app_extra(app)
+    if app:
+        info["app_scene"] = app
     want_act = int(c["action"]["n_action"])
 
     in_flat = flat(info["input_dims"] or [])
     out_flat = flat(info["output_dims"] or [])
 
     if len(in_flat) != 1 or in_flat[0] != want_obs:
+        of_app = f", of which {app_extra(app)} are app scene {app.get('id')} inputs" if app else ""
         problems.append(
             f"input is {info['input_dims']} -> {in_flat}, contract {creature} wants [{want_obs}] "
-            f"(n_obs={want_obs}); first differing slot cannot be named from shape alone"
+            f"(n_obs={want_obs}{of_app}); first differing slot cannot be named from shape alone"
         )
     if len(out_flat) != 1 or out_flat[0] != want_act:
         problems.append(
@@ -216,6 +236,25 @@ def training_status(policy, contract, require_card=False):
             "posture_robot_ready": not errors and not notp and not notr,
         }
         return [f"training standard: {e}" for e in errors], block
+    app = card.get("app_scene")
+    if app:  # R53: an app brain is never portable; it is app_ready for its own app when its card has no errors
+        block = {
+            "training_card": card_path.name,
+            "training_card_sha256": sha256_file(card_path),
+            "envelope_version": env["envelope_version"],
+            "envelope_sha256_16": T.envelope_sha256(env)[:16],
+            "tier": card.get("tier"),
+            "skill": card.get("skill", {}).get("name"),
+            "app_scene": {k: app.get(k) for k in ("id", "app", "n_extra", "obs_names", "scene_sha256", "path")},
+            "portable": False,
+            "not_portable_reasons": [f"app brain ({app.get('app')}, scene {app.get('id')}): needs the app's objects "
+                                     f"and {app_extra(app)} extra inputs (R53)"] + errors + notp,
+            "app_ready": not errors,
+            "app_eval_notes": notp,
+            "robot_ready": False,
+            "not_robot_ready_reasons": ["app brain (R53)"] + errors + notr,
+        }
+        return [f"training standard: {e}" for e in errors], block
     block = {
         "training_card": card_path.name,
         "training_card_sha256": sha256_file(card_path),
@@ -236,7 +275,7 @@ def sidecar_for(policy, creature, info, contract, extra=None):
     sc = {
         "policy_name": policy.stem,
         "creature": creature,
-        "n_obs": int(contract["observation"]["n_obs"]),
+        "n_obs": int(contract["observation"]["n_obs"]) + app_extra(info.get("app_scene")),
         "n_action": int(contract["action"]["n_action"]),
         "opset": info["opset"],
         "input": f"{info['input_name']}{info['input_dims']}",
@@ -259,7 +298,7 @@ def sidecar_for(policy, creature, info, contract, extra=None):
 
 
 def verify_sidecar(policy, creature, contract, info, require_portable=False, require_robot_ready=False,
-                   require_posture=None):
+                   require_posture=None, require_app=None):
     """What a runtime does at load time (R14, R41, R50). Returns a list of problems. require_posture: the runner holds
     the robot in this posture (gantry, supine) and loads only a posture-portable brain of that posture."""
     path = policy.with_suffix(SIDECAR_SUFFIX)
@@ -288,13 +327,27 @@ def verify_sidecar(policy, creature, contract, info, require_portable=False, req
     if sc.get("policy_sha256") != actual:
         problems.append(f"policy_sha256 mismatch: sidecar {str(sc.get('policy_sha256'))[:16]}..., "
                         f"file is {actual[:16]}... — the onnx changed after the sidecar was written")
-    if int(sc.get("n_obs", -1)) != int(contract["observation"]["n_obs"]):
-        problems.append(f"sidecar n_obs {sc.get('n_obs')} != contract {contract['observation']['n_obs']}")
+    sc_app = sc.get("app_scene")
+    want_obs = int(contract["observation"]["n_obs"]) + app_extra(sc_app)
+    if int(sc.get("n_obs", -1)) != want_obs:
+        problems.append(f"sidecar n_obs {sc.get('n_obs')} != contract {contract['observation']['n_obs']}"
+                        + (f" + {app_extra(sc_app)} app inputs" if sc_app else ""))
     if int(sc.get("n_action", -1)) != int(contract["action"]["n_action"]):
         problems.append(f"sidecar n_action {sc.get('n_action')} != contract {contract['action']['n_action']}")
     card = T.card_path_for(policy)
     if sc.get("training_card_sha256") and (not card.exists() or sha256_file(card) != sc["training_card_sha256"]):
         problems.append(f"{card.name} changed or is missing since the sidecar was written")
+    if require_app:  # R53: this app loads its own app brains (and portable ones); never another app's
+        if sc_app:
+            if sc_app.get("app") != require_app:
+                problems.append(f"app brain for {sc_app.get('app')}, not {require_app} (R53)")
+            elif not sc.get("app_ready"):
+                why = "; ".join(sc.get("not_portable_reasons") or ["no app certification"])
+                problems.append(f"not app-ready (R53): {why}")
+            return problems
+        require_portable = True  # a non-app brain in an app runtime must be portable as usual
+    elif sc_app and not require_portable:
+        problems.append(f"app brain for {sc_app.get('app')}: load it with --require-app {sc_app.get('app')} (R53)")
     if require_portable and not sc.get("portable"):
         why = "; ".join(sc.get("not_portable_reasons") or ["sidecar predates the training standard"])
         problems.append(f"not portable (R41): {why}")
@@ -476,6 +529,9 @@ def main():
     ap.add_argument("--require-posture", choices=["gantry", "supine"],
                     help="R50 (with --verify-sidecar): the runner holds the robot in this posture; load only a "
                          "posture-portable brain of that posture")
+    ap.add_argument("--require-app", metavar="APP",
+                    help="R53 (with --verify-sidecar): the runtime is this app (e.g. PoBasketballUnreal); accept its "
+                         "app-ready app brains, and portable brains as --require-portable does")
     ap.add_argument("--selftest", action="store_true", help="test the tool itself and exit")
     a = ap.parse_args()
 
@@ -493,6 +549,9 @@ def main():
 
     print(f"{policy.name}: {info['input_dims']} -> {info['output_dims']}  opset {info['opset']}  "
           f"{info['n_nodes']} nodes")
+    if info.get("app_scene"):
+        print(f"app brain (R53): scene {info['app_scene'].get('id')} for {info['app_scene'].get('app')}, "
+              f"+{app_extra(info['app_scene'])} inputs")
     print(f"contract {a.creature}: n_obs {contract['observation']['n_obs']}, "
           f"n_action {contract['action']['n_action']}, interface "
           f"{contract['hashes']['interface_sha256_16']}")
@@ -507,7 +566,7 @@ def main():
 
     if a.verify_sidecar:
         vp = verify_sidecar(policy, a.creature, contract, info, a.require_portable, a.require_robot_ready,
-                            a.require_posture)
+                            a.require_posture, a.require_app)
         if vp:
             print("\nSIDECAR REFUSED")
             for p in vp:

@@ -65,6 +65,11 @@ public static class CandidateEvaluator
         var posturePortable = Bool(sc, "posture_portable");
         var notPortable = Strings(sc?[isPosture ? "not_posture_portable_reasons" : "not_portable_reasons"]);
         var conforming = Str(sc, "status") == "conforming";
+        // UNITE v3.3 (R53): an app brain has the contract's inputs plus its scene's extra block, and is app_ready for
+        // its own app instead of portable.
+        var appScene = sc?["app_scene"];
+        var appExtra = appScene is null ? 0 : Int(appScene, "n_extra") ?? 0;
+        var appName = appScene is null ? null : Str(appScene, "app");
 
         var checks = new List<ContractCheckDto>();
         void Add(string id, bool ok, string? why) =>
@@ -73,9 +78,9 @@ public static class CandidateEvaluator
         Add("U1", Str(sc, "creature") == creature,
             $"trained for '{Str(sc, "creature")}', not the behaviour's model ({creature})");
         Add("U2", Str(sc, "interface_sha256") == contract.InterfaceSha256
-                  && Int(sc, "n_obs") == contract.NObs && Int(sc, "n_action") == contract.NAction,
+                  && Int(sc, "n_obs") == contract.NObs + appExtra && Int(sc, "n_action") == contract.NAction,
             $"interface {Short(Str(sc, "interface_sha256"))} ({Int(sc, "n_obs")} in, {Int(sc, "n_action")} out) is not the contract's " +
-            $"{Short(contract.InterfaceSha256)} ({contract.NObs} in, {contract.NAction} out)");
+            $"{Short(contract.InterfaceSha256)} ({contract.NObs}{(appExtra > 0 ? $" + {appExtra} app" : "")} in, {contract.NAction} out)");
         Add("U3", conforming && Int(sc, "opset") > 0, "the export guard did not pass (verify_policy.py)");
         Add("U4", conforming && sha.Length == 64 && Str(sc, "mujoco") is not null, "the sidecar is incomplete");
         Add("U5", parity is { } d && d <= MaxParityDiff,
@@ -95,9 +100,13 @@ public static class CandidateEvaluator
             corners.Count < needCorners ? $"only {corners.Count} of {needCorners} environments were checked"
             : failed.Count > 0 ? $"failed in {string.Join(", ", failed)}"
             : $"only {minEpisodes} episode(s) per environment; R40 needs at least {MinEpisodes}");
-        var u9Ok = sandbox ? conforming : (isPosture ? posturePortable : portable);
+        var u9Ok = sandbox ? conforming
+            : isPosture ? posturePortable
+            : appScene is not null ? Bool(sc, "app_ready")
+            : portable;
         Add("U9", u9Ok,
-            notPortable.Count > 0 ? string.Join("; ", notPortable.Take(3))
+            appScene is not null && !sandbox ? $"app brain for {appName}: the card has errors (not app_ready)"
+            : notPortable.Count > 0 ? string.Join("; ", notPortable.Take(3))
             : isPosture ? $"the sidecar does not say posture_portable ({posture})" : "the sidecar does not say portable");
         checks.Add(Check("U10", ContractChecks.AtComplete, "Mark Complete publishes it (brains.py publish)."));
         checks.Add(Check("U11", ContractChecks.AtComplete, "Mark Complete writes it (run_report.py)."));

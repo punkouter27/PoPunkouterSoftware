@@ -106,6 +106,8 @@ def _register_plugin_entry(entry: dict, base_dir: Path) -> dict:
         raise SystemExit(f"skill spec {sid}: plug-in needs a standing base skill, not '{base}'")
     task = {**SKILL_TASKS[base], **(entry.get("command") or {}), "base": base}
     SKILL_TASKS[sid] = task
+    if entry.get("app_scene"):
+        _DYNAMIC_SPECS.setdefault(sid, {}).update({**entry})
     reward = entry.get("reward")
     if reward:
         file_part, _, fn = reward.partition(":")
@@ -127,7 +129,7 @@ def _plugin_skill_tasks() -> dict:
     """The plug-in skills of the catalog: the base skill's task with the entry's 'command' overrides."""
     out = {}
     for s in skill_catalog():
-        if not s.get("reward"):
+        if not s.get("reward") and not s.get("app_scene"):  # app skills (R53) have no plug-in: unite_app scores them
             continue
         base = s.get("base") or "stand"
         if base not in SKILL_TASKS or SKILL_TASKS[base]["kind"] == "posture":
@@ -200,25 +202,47 @@ def gravity_in_body(quat, gravity_world) -> np.ndarray:
     return RO.quat_to_mat(quat).T @ (g / n)
 
 
-def _build_eval_model(creature: str, terrain: bool = True, posture: str | None = None):
+def app_scene_of(skill: str | None) -> str | None:
+    """The app scene (docs/unite/apps/<id>.json, UNITE v3.3 R53) a skill trains in, or None for a portable skill."""
+    if not skill:
+        return None
+    if skill in _DYNAMIC_SPECS and _DYNAMIC_SPECS[skill].get("app_scene"):
+        return _DYNAMIC_SPECS[skill]["app_scene"]
+    for s in skill_catalog():
+        if s["id"] == skill:
+            return s.get("app_scene")
+    return None
+
+
+def _build_eval_model(creature: str, terrain: bool = True, posture: str | None = None, app: str | None = None):
     """scene.xml + the contract's physics options (R15), plus the rocky terrain (unite_terrain.py), parked under the
     floor until an episode's roughness raises it. terrain=False is the bare scene (the terrain selftest's reference).
     posture (UNITE v3.2, R49): 'gantry' adds the gantry anchor + weld (unite_posture.add_to_spec); None, 'standing'
-    and 'supine' build the unchanged scene."""
+    and 'supine' build the unchanged scene. app (UNITE v3.3, R53): an app scene id; its objects (the ball) are
+    appended last, so the creature's addresses do not move (unite_app.add_to_spec)."""
     import mujoco
 
     scene_xml = L.CREATURES / creature / "scene.xml"
     if not scene_xml.is_file():
         raise SystemExit(f"unite_eval: missing {scene_xml}")
-    if terrain:
+    if terrain or app:
         spec = mujoco.MjSpec.from_file(str(scene_xml))
-        TR.add_to_spec(spec, float(T.load_envelope()["randomisation_min"]["terrain_rough_max_m"][1]))
+        if terrain:
+            TR.add_to_spec(spec, float(T.load_envelope()["randomisation_min"]["terrain_rough_max_m"][1]))
         if posture not in (None, "standing", "supine"):
             import unite_posture as P  # noqa: PLC0415 - unite_posture imports this module
 
             P.add_to_spec(spec, posture)
+        if app:
+            import unite_app as A  # noqa: PLC0415
+
+            a = A.load(app)
+            if creature not in a["creatures"]:
+                raise SystemExit(f"unite_eval: app scene {app} is for {a['creatures']}, not {creature}")
+            A.add_to_spec(spec, a)
         m = spec.compile()
-        TR.fill(m)
+        if terrain:
+            TR.fill(m)
     else:
         m = mujoco.MjModel.from_xml_path(str(scene_xml))
     c = json.loads((L.CREATURES / creature / "contract.json").read_text(encoding="utf-8"))
@@ -393,8 +417,14 @@ def evaluate_policy(
             "(use --smoke for dev)"
         )
 
-    m, c = _build_eval_model(creature)
+    app_id = app_scene_of(command_mode)  # R53: an app skill is evaluated in its scene, with its extra inputs
+    m, c = _build_eval_model(creature, app=app_id)
     d = mujoco.MjData(m)
+    capp = None
+    if app_id:
+        import unite_app as A  # noqa: PLC0415
+
+        capp = A.CpuApp(m, A.load(app_id))
     terrain_mid, terrain_top = TR.mocap_id(m), TR.max_rough_m(m)
     ro = RO.RoleObs(c)
     jm = _joint_maps(m, c)
@@ -444,6 +474,16 @@ def evaluate_policy(
         cmd_sum = 0.0    # commanded speed, summed over those steps
         peak_torque = 0.0
         total_steps = episodes * steps_per_ep
+        app_tot = {"bounces": 0.0, "clean": 0.0, "touches": 0.0, "lost": 0}
+
+        def app_reset(tot=app_tot):
+            """Bank the finished cycle's counts, then put the ball back on the spot (R53)."""
+            if capp is None:
+                return
+            if capp.st is not None:
+                for k in ("bounces", "clean", "touches"):
+                    tot[k] += float(capp.st[k][0])
+            capp.reset(m, d, rng)
 
         for _ep in range(episodes):
             mujoco.mj_resetData(m, d)
@@ -457,6 +497,7 @@ def evaluate_policy(
             if cfg["rough_m"] > 0.0 and m.nq >= 3:
                 d.qpos[2] += cfg["rough_m"]
             mujoco.mj_forward(m, d)
+            app_reset()
 
             prev_act = np.zeros(len(jm["roles"]), dtype=np.float32)
             act_queue = deque([prev_act.copy() for _ in range(delay_steps + 1)], maxlen=delay_steps + 1)
@@ -494,6 +535,8 @@ def evaluate_policy(
                 if cfg["noise_on"]:
                     g_noise = rng.normal(0.0, noise_std["projected_gravity"], size=3)
                     obs[g_start : g_start + 3] += g_noise.astype(np.float32)
+                if capp is not None:
+                    obs = np.concatenate([obs, capp.observe(d)])
 
                 raw_act = sess.run(None, {inp_name: obs.reshape(1, -1).astype(np.float32)})[0].reshape(-1)
                 act_queue.append(raw_act.copy())
@@ -520,6 +563,9 @@ def evaluate_policy(
 
                 since_reset += control_dt
                 gait_phase = (gait_phase + control_dt / 0.8) % 1.0
+                ball_lost = False
+                if capp is not None:
+                    _terms, ball_lost = capp.update(d, control_dt)
 
                 # Metrics: peak torque fraction
                 if m.nu > 0:
@@ -564,8 +610,12 @@ def evaluate_policy(
                     if m.nkey > 0:
                         mujoco.mj_resetDataKeyframe(m, d, 0)
                     mujoco.mj_forward(m, d)
+                    app_reset()
                     prev_act[:] = 0.0
                     since_reset = 0.0
+                elif ball_lost:  # R53: the ball is put back on the spot; the robot carries on (not a fall)
+                    app_tot["lost"] += 1
+                    app_reset()
 
         minutes = max(1e-6, total_steps * control_dt / 60.0)
         falls_pm = round(falls / minutes, 4)
@@ -594,12 +644,22 @@ def evaluate_policy(
         }
         if progress is not None:
             results[corner_name]["progress_frac"] = progress
+        if capp is not None:
+            app_reset()
+            results[corner_name]["app"] = {
+                "bounces_per_min": round(app_tot["bounces"] / minutes, 3),
+                "clean_bounces_per_min": round(app_tot["clean"] / minutes, 3),
+                "touches_per_min": round(app_tot["touches"] / minutes, 3),
+                "ball_lost_per_min": round(app_tot["lost"] / minutes, 3),
+            }
         print(
             f"  {corner_name:13s} {'PASS' if ok else 'FAIL'}  "
             f"falls/min={falls_pm:.2f}  vel_err={vel_err:.3f}  "
             f"torque={peak_t:.2f}  limit_hits/min={hits_pm:.2f}"
             + ("" if progress is None else f"  progress={progress:.2f}")
-            + ("" if progress_min is None else f" (needs {float(progress_min):.2f})"),
+            + ("" if progress_min is None else f" (needs {float(progress_min):.2f})")
+            + ("" if capp is None else "  bounces/min={bounces_per_min:.1f} clean/min={clean_bounces_per_min:.1f} "
+               "lost/min={ball_lost_per_min:.2f}".format(**results[corner_name]["app"])),
             flush=True,
         )
 

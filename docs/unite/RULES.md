@@ -100,7 +100,7 @@ The R1 is compatible and not yet fidelity-verified (§9).
 
 ## 3a. Core rules — UNITE v3.0
 
-The eight rules you follow (owner, 2026-12-01: "simplify"). Everything in §4 (R1–R52) is how the tools check them:
+The eight rules you follow (owner, 2026-12-01: "simplify"). Everything in §4 (R1–R53) is how the tools check them:
 each core rule names the checks that enforce it, and those run automatically (the creature checks, the export guard,
 the loader, the eval, the brain store). The Unreal render rules (R29–R34) and the legacy rules (R22–R23) are an
 appendix for the apps that need them.
@@ -128,7 +128,7 @@ appendix for the apps that need them.
 
 ---
 
-## 4. The rules — R1 to R52
+## 4. The rules — R1 to R53
 
 ### Creature
 
@@ -434,6 +434,30 @@ appendix for the apps that need them.
     missing, fetches with `brains.py fetch`, lists the brain in the repo's index where it has one, and can prove it in
     the app with `accept_app.py`). By hand: `brains.py fetch <name> --out <repo>/unite/brains`. Never copy a brain
     out of a training run folder.
+
+### App scenes and app brains (v3.3)
+
+- **R53.** **A skill that needs an object (a ball) trains in an app scene and makes an app brain: trained in UNITE,
+  never portable, loaded only by its own app** (owner, 2026-12-08: the person and the basketball train in UNITE).
+  - **Scene:** `apps/<id>.json` names the app, the creatures it fits, the objects (the ball: size, mass, condim 3
+    contact pairs inside the envelope, damping tuned at the creature's step with `unite_app.py --tune-bounce`) and the
+    task. A catalog skill points at it with `"app_scene": "<id>"`; the trainer, the GPU env and the eval read it from
+    the skill. Objects are appended after the creature, so its qpos/qvel addresses and every hash are unchanged.
+  - **Inputs:** the contract's observation, then the scene's fixed extra block (`unite_app.OBS_NAMES`, 17 for the
+    ball: ball, hands and spot in the heading frame, plus the dribble cycle state), so the brain is
+    `[n_obs + n_extra] -> [n_action]`. This is the one exception to R6/R48's fixed inputs, and only for app brains:
+    the creature's interface, action map and portable brains do not change.
+  - **Code:** `tools/unite_app.py` is the one implementation (numpy and torch, checked equal by `--selftest`). It
+    places the objects on reset, builds the extra inputs, and scores the task (`task_*` terms); losing the object
+    ends the episode as terminated, not as a fall. The app's runtime ports the inputs from it and checks parity.
+  - **Card and sidecar:** the card carries `app_scene` (id, app, `n_extra`, input names, scene sha256) and the
+    task's weights; `verify_policy.py` sizes the input from it, writes `portable: false` with the reason and
+    `app_ready` (no card errors). The 10 eval corners still run (with the ball, plus bounces/clean/lost per minute) and
+    are recorded, but decide nothing about portability.
+  - **Loading:** an app's runtime checks with `verify_policy.py --verify-sidecar --require-app <App>`: it accepts that
+    app's app-ready brains and, as `--require-portable` does, portable ones; any other app's brain is refused, and a
+    plain or `--require-portable` check refuses every app brain. `brains.py publish/fetch` check an app brain as its
+    own app does.
 ---
 
 ## 5. What to change in this repo

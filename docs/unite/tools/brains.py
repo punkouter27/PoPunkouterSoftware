@@ -104,8 +104,14 @@ def contract_hashes(creature: str) -> dict | None:
 
 def verify_sidecar(onnx: Path, creature: str) -> tuple[bool, str]:
     tool = UNITE / "tools" / "verify_policy.py"
+    extra = []
+    side = onnx.with_suffix(".json")
+    if side.is_file():  # R53: an app brain is checked as its own app's runtime checks it
+        app = (json.loads(side.read_text(encoding="utf-8")).get("app_scene") or {}).get("app")
+        if app:
+            extra = ["--require-app", app]
     r = subprocess.run(
-        [sys.executable, str(tool), str(onnx), "--creature", creature, "--verify-sidecar"],
+        [sys.executable, str(tool), str(onnx), "--creature", creature, "--verify-sidecar", *extra],
         capture_output=True,
         text=True,
     )

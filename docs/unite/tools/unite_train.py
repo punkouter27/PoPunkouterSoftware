@@ -81,6 +81,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_training as T  # noqa: E402
 import pocontract_lib as L  # noqa: E402
 import role_obs as RO  # noqa: E402
+import unite_app as A  # noqa: E402
 import unite_eval as E  # noqa: E402
 import unite_posture as P  # noqa: E402
 import unite_terrain as TR  # noqa: E402
@@ -229,8 +230,11 @@ class RealEarthEnv:
         # UNITE v3.2 postures (R49): standing (every pre-v3.2 skill, untouched), gantry or supine
         self.posture = P.posture_of(skill)
         self.posture_on = self.posture != P.STANDING
-        self.m, self.c = E._build_eval_model(creature, posture=self.posture)
+        # UNITE v3.3 (R53): an app skill (catalog "app_scene") trains with the app's objects and extra inputs
+        self.app_id = E.app_scene_of(skill)
+        self.m, self.c = E._build_eval_model(creature, posture=self.posture, app=self.app_id)
         self.d = mujoco.MjData(self.m)
+        self.app = A.CpuApp(self.m, A.load(self.app_id), assist=True) if self.app_id else None
         self.terrain_mid, self.terrain_top = TR.mocap_id(self.m), TR.max_rough_m(self.m)
         self.ro = RO.RoleObs(self.c)
         self.jm = E._joint_maps(self.m, self.c)
@@ -412,6 +416,8 @@ class RealEarthEnv:
         if self.posture_on:
             P.place_anchor(self.m, self.d, self.anchor)  # gantry: the anchor at the (yawed) hang pose
         mujoco.mj_forward(self.m, self.d)
+        if self.app is not None:  # R53: the app's objects placed for the new episode (e.g. the ball on its spot)
+            self.app.reset(self.m, self.d, self.rng)
 
         self.step_count = 0
         self.gait_phase = 0.0
@@ -461,6 +467,8 @@ class RealEarthEnv:
         if self.dr_scale > 0.0:
             gs = self.ro.slots["projected_gravity"][0]
             obs[gs:gs + 3] += self.rng.normal(0.0, ns["projected_gravity"] * self.dr_scale, size=3).astype(np.float32)
+        if self.app is not None:  # R53: the app's extra inputs follow the contract's observation
+            obs = np.concatenate([obs, self.app.observe(self.d)])
         return obs
 
     def step(self, raw_action: np.ndarray) -> tuple[np.ndarray, float, bool, bool, dict]:
@@ -577,6 +585,11 @@ class RealEarthEnv:
             for k, v in extra.items():
                 name = k if k.startswith("task_") else f"task_{k}"
                 terms[name] = float(v)
+        if self.app is not None:  # R53: the app task's terms; losing the object ends the episode (not a fall)
+            app_terms, lost = self.app.update(self.d, self.control_dt)
+            terms.update(app_terms)
+            if lost and not terminated:
+                terminated, truncated = True, False
 
         total_r = sum(terms.values())
         return self._obs(), float(total_r), terminated, truncated, {"terms": terms}
@@ -900,6 +913,12 @@ def train(args) -> int:
     env_def = T.load_envelope()
     n_obs = int(c["observation"]["n_obs"])
     n_act = int(c["action"]["n_action"])
+    app_id = E.app_scene_of(args.skill)
+    if app_id:  # R53 app brain: the contract's inputs + the app scene's extra block; never portable
+        n_obs += A.N_EXTRA
+        args.app = A.load(app_id)["app"]
+        print(f"[UNITE R53] app scene {app_id} for {args.app}: {n_obs - A.N_EXTRA} + {A.N_EXTRA} inputs "
+              f"(an app brain, never portable)", flush=True)
 
     # R24 mandatory conformance line
     print(
@@ -932,6 +951,20 @@ def train(args) -> int:
     if args.resume_from:
         ckpt = torch.load(str(args.resume_from), map_location=device, weights_only=False)
         sd = ckpt["model"]
+        widened = False
+        if app_id and tuple(sd["actor.0.weight"].shape) == (model.actor[0].weight.shape[0], n_obs - A.N_EXTRA):
+            # R53 warm start of an app brain from a brain of the same creature without the app inputs (e.g. the R1
+            # stand brain): the app's input columns start at zero in the actor's and the critic's first layer, so the
+            # policy starts out exactly as that brain and learns to use the object; the optimisers start fresh.
+            base = n_obs - A.N_EXTRA
+            sd = dict(sd)
+            for k in ("actor.0.weight", "critic.0.weight"):
+                w = sd[k]
+                sd[k] = torch.cat([w[:, :base], torch.zeros(w.shape[0], A.N_EXTRA, dtype=w.dtype, device=w.device),
+                                   w[:, base:]], 1)
+            widened = True
+            print(f"[UNITE R53] warm start from a {base}-input brain: +{A.N_EXTRA} app input columns at zero",
+                  flush=True)
         if (tuple(sd["actor.0.weight"].shape) != tuple(model.actor[0].weight.shape)
                 or tuple(sd["log_std"].shape) != tuple(model.log_std.shape)):
             raise SystemExit(
@@ -952,7 +985,8 @@ def train(args) -> int:
             print("[UNITE] checkpoint critic has no privileged inputs: policy loaded, critic starts fresh", flush=True)
         model.load_state_dict(sd, strict=False)
         # (older checkpoints had one shared optimiser, or a critic of another shape: their optimisers start fresh)
-        if not cross_creature and "optimizer_v" in ckpt and not args.reset_optimizer and len(sd) == len(ckpt["model"]):
+        if (not cross_creature and not widened and "optimizer_v" in ckpt and not args.reset_optimizer
+                and len(sd) == len(ckpt["model"])):
             opt.load_state_dict(ckpt["optimizer"])
             opt_v.load_state_dict(ckpt["optimizer_v"])
             lr = float(opt.param_groups[0]["lr"])
@@ -1381,6 +1415,9 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
     posture = P.posture_of(args.skill)
     if posture != P.STANDING:
         task_terms.update(P.task_weights())
+    app_id = E.app_scene_of(args.skill)
+    if app_id:
+        task_terms.update(A.term_weights(app_id))
 
     # Export ONNX (R9, R12)
     onnx_path = out / "policy.onnx"
@@ -1493,6 +1530,8 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
     }
     if posture != P.STANDING:  # R50: the posture, its definition hash, the skill's command meaning, limits, pass rule
         card["posture"] = P.card_block(args.skill)
+    if app_id:  # R53: the scene, its extra inputs and the app it belongs to (verify_policy sizes the input from this)
+        card["app_scene"] = A.card_block(app_id)
     card_path = T.card_path_for(onnx_path)
     card_path.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
 

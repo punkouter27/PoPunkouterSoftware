@@ -44,7 +44,9 @@ In practice, a brain has used the UNITE framework only when every one of these i
 | 6 | **Every other app loads it unchanged.** | R13, R41 | `verify_policy.py --verify-sidecar --require-portable` and `check_cross_app.py` |
 
 If a step cannot be met, for example the app needs a creature UNITE does not have, stop and report it (R28).
-Do not work around it with a local model or an app-specific brain.
+Do not work around it with a local model or an app-specific brain trained outside UNITE. A skill that needs an
+object, such as dribbling a ball, is an app brain trained here in an app scene (R53, `apps/`): never portable,
+loaded only by its own app.
 
 UNITE itself trains nothing and ships in no build. It is the shared models, the rules and the checking tools
 that make "trained once, used everywhere" true, plus the store where the finished brains live.

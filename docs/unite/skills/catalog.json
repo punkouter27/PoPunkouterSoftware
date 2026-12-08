@@ -132,6 +132,15 @@
    "label": "lying on the back, hold the rest pose",
    "body_types": ["humanoid"],
    "words": ["lie down", "lying", "on its back", "on the back"]
+  },
+  {
+   "id": "dribble",
+   "label": "dribble a basketball with the right hand, standing (app brain for PoBasketballUnreal)",
+   "body_types": ["humanoid"],
+   "words": ["dribble", "basketball", "bounce the ball"],
+   "base": "stand",
+   "app_scene": "pobasketballunreal_dribble",
+   "supports_gpu": true
   }
  ]
 }
