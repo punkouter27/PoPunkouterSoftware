@@ -23,7 +23,9 @@ public sealed class UniteWorkflowFactAttribute : FactAttribute
             return;
         }
 
-        Skip = LiveApp.SkipReason;
+        using var http = LiveAppProbe.NewClient();
+        if (!LiveAppProbe.IsLive(http))
+            Skip = LiveAppProbe.NoAppReason;
     }
 }
 
