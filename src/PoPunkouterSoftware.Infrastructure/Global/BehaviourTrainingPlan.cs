@@ -213,7 +213,7 @@ public static class BehaviourTrainingPlan
             ? SandboxTrainerArgs(b, Quote($"../behaviour_runs/{runId}"), improve, spec)
             : TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve, quick, gpu, fullCurriculum, spec);
         if (!string.IsNullOrWhiteSpace(localPython))
-            return $"{Quote(localPython)} -u unite_train.py {trainerArgs}";
+            return $"& {Quote(localPython)} -u unite_train.py {trainerArgs}";
         var with = string.Join(' ', (gpu && !sandbox ? GpuPackages : Packages).Split(' ').Select(p => $"--with {p}"))
                    + (gpu && !sandbox ? $" {GpuIndex}" : "");
         return $"uv run --no-project --python {python} {with} python -u unite_train.py {trainerArgs}";
@@ -240,7 +240,7 @@ public static class BehaviourTrainingPlan
         var spec = skillSpecPath is null
             ? ""
             : $" --skill-spec {Quote(skillSpecPath.Replace("../behaviour_runs/", "docs/unite/behaviour_runs/", StringComparison.Ordinal))}";
-        var pyExe = string.IsNullOrWhiteSpace(localPython) ? "python" : Quote(localPython);
+        var pyExe = string.IsNullOrWhiteSpace(localPython) ? "python" : $"& {Quote(localPython)}";
         return $"{pyExe} -u scripts/global/unite_pipeline.py run --creature {b.Creature} --skill {b.Skill} " +
                $"--run {Quote(runId)} --device {device} --cool-temp 80 --no-publish --no-accept{resume}{curr}{spec}";
     }
@@ -260,7 +260,7 @@ public static class BehaviourTrainingPlan
         var args = $"--creature {b.Creature} --skill {b.Skill} --app UNITE --cpu{spec} " +
                    $"--export-from {Quote($"{folder}/checkpoint.pt")} --out {Quote(folder)}";
         if (!string.IsNullOrWhiteSpace(localPython))
-            return $"{Quote(localPython)} -u unite_train.py {args}";
+            return $"& {Quote(localPython)} -u unite_train.py {args}";
         var with = string.Join(' ', Packages.Split(' ').Select(p => $"--with {p}"));
         return $"uv run --no-project --python {python} {with} python -u unite_train.py {args}";
     }
