@@ -201,24 +201,36 @@ public static class BehaviourTrainingPlan
     public static string LaptopPython() =>
         OperatingSystem.IsWindows() && RuntimeInformation.OSArchitecture == Architecture.Arm64 ? WindowsArm64Python : DefaultPython;
 
-    /// <summary>The PowerShell line the laptop window runs from <see cref="TrainerDir"/> (uv brings the pinned packages).</summary>
+    /// <summary>The command line for laptop runs (uses local <c>robottrain</c> Python when supplied, else <c>uv</c>).</summary>
     public static string LaptopCommand(UniteBehaviourRecord b, string runId, string? continueCheckpointPath, string? improveCheckpointPath = null,
-        string python = DefaultPython, bool quick = false, bool gpu = false, bool fullCurriculum = false, string? skillSpecPath = null)
+        string python = DefaultPython, bool quick = false, bool gpu = false, bool fullCurriculum = false, string? skillSpecPath = null,
+        string? localPython = null, bool sandbox = false)
     {
-        var with = string.Join(' ', (gpu ? GpuPackages : Packages).Split(' ').Select(p => $"--with {p}")) + (gpu ? $" {GpuIndex}" : "");
         var resume = continueCheckpointPath is null ? null : Quote(continueCheckpointPath);
         var improve = improveCheckpointPath is null ? null : Quote(improveCheckpointPath);
         var spec = skillSpecPath is null ? null : Quote(skillSpecPath);
-        return $"uv run --no-project --python {python} {with} python -u unite_train.py " +
-               TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve, quick, gpu, fullCurriculum, spec);
+        var trainerArgs = sandbox
+            ? SandboxTrainerArgs(b, Quote($"../behaviour_runs/{runId}"), improve, spec)
+            : TrainerArgs(b, Quote($"../behaviour_runs/{runId}"), resume, improve, quick, gpu, fullCurriculum, spec);
+        if (!string.IsNullOrWhiteSpace(localPython))
+            return $"{Quote(localPython)} -u unite_train.py {trainerArgs}";
+        var with = string.Join(' ', (gpu && !sandbox ? GpuPackages : Packages).Split(' ').Select(p => $"--with {p}"))
+                   + (gpu && !sandbox ? $" {GpuIndex}" : "");
+        return $"uv run --no-project --python {python} {with} python -u unite_train.py {trainerArgs}";
     }
 
+    /// <summary>Fast hermetic sandbox training schedule (~10–15 s, real ONNX export + real smoke 10-corner eval).</summary>
+    public static string SandboxTrainerArgs(UniteBehaviourRecord b, string outDir, string? improveFrom = null, string? skillSpecPath = null) =>
+        $"--creature {b.Creature} --skill {b.Skill} --app UNITE --iters 3 --num-envs 8 --steps 32 --cpu --workers 4 --smoke --out {outDir}"
+        + (skillSpecPath is not null ? $" --skill-spec {skillSpecPath}" : "")
+        + (improveFrom is not null ? $" --resume-from {improveFrom} --curriculum full" : "");
+
     /// <summary>
-    /// The PowerShell line that runs <c>scripts/global/unite_pipeline.py</c> from the repo root for any creature/skill
+    /// The command line that runs <c>scripts/global/unite_pipeline.py</c> from the repo root for any creature/skill
     /// (chunked training with GPU thermal cooldown, best-chunk snapshots, early stop at 10/10 portable, plateau stop).
     /// </summary>
     public static string LaptopPipelineCommand(UniteBehaviourRecord b, string runId, string? improveCheckpointPath = null,
-        bool gpu = true, bool fullCurriculum = false, string? skillSpecPath = null)
+        bool gpu = true, bool fullCurriculum = false, string? skillSpecPath = null, string? localPython = null)
     {
         var device = gpu ? "gpu" : "cpu";
         var resume = improveCheckpointPath is null
@@ -228,7 +240,8 @@ public static class BehaviourTrainingPlan
         var spec = skillSpecPath is null
             ? ""
             : $" --skill-spec {Quote(skillSpecPath.Replace("../behaviour_runs/", "docs/unite/behaviour_runs/", StringComparison.Ordinal))}";
-        return $"python -u scripts/global/unite_pipeline.py run --creature {b.Creature} --skill {b.Skill} " +
+        var pyExe = string.IsNullOrWhiteSpace(localPython) ? "python" : Quote(localPython);
+        return $"{pyExe} -u scripts/global/unite_pipeline.py run --creature {b.Creature} --skill {b.Skill} " +
                $"--run {Quote(runId)} --device {device} --cool-temp 80 --no-publish --no-accept{resume}{curr}{spec}";
     }
 
@@ -236,17 +249,20 @@ public static class BehaviourTrainingPlan
     public const string ExportMarker = "export.txt";
 
     /// <summary>
-    /// The PowerShell line that turns a stopped laptop run's checkpoint into a brain in the same folder: the trainer's
+    /// The command line that turns a stopped laptop run's checkpoint into a brain in the same folder: the trainer's
     /// <c>--export-from</c> (ONNX, 10-environment results, card and sidecar), with no more training.
     /// </summary>
-    public static string LaptopExportCommand(UniteBehaviourRecord b, string runId, string python = DefaultPython, string? skillSpecPath = null)
+    public static string LaptopExportCommand(UniteBehaviourRecord b, string runId, string python = DefaultPython, string? skillSpecPath = null,
+        string? localPython = null)
     {
-        var with = string.Join(' ', Packages.Split(' ').Select(p => $"--with {p}"));
         var folder = $"../behaviour_runs/{runId}";
         var spec = skillSpecPath is null ? "" : $" --skill-spec {Quote(skillSpecPath)}";
-        return $"uv run --no-project --python {python} {with} python -u unite_train.py " +
-               $"--creature {b.Creature} --skill {b.Skill} --app UNITE --cpu{spec} " +
-               $"--export-from {Quote($"{folder}/checkpoint.pt")} --out {Quote(folder)}";
+        var args = $"--creature {b.Creature} --skill {b.Skill} --app UNITE --cpu{spec} " +
+                   $"--export-from {Quote($"{folder}/checkpoint.pt")} --out {Quote(folder)}";
+        if (!string.IsNullOrWhiteSpace(localPython))
+            return $"{Quote(localPython)} -u unite_train.py {args}";
+        var with = string.Join(' ', Packages.Split(' ').Select(p => $"--with {p}"));
+        return $"uv run --no-project --python {python} {with} python -u unite_train.py {args}";
     }
 
     /// <summary>

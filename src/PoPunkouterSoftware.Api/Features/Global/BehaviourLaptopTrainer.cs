@@ -1,25 +1,27 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.SignalR;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Api;
 
 /// <summary>
-/// Trains a behaviour on the owner's laptop when this app runs there (localhost, Development): the UNITE trainer in its
-/// own PowerShell window, writing to <c>docs/unite/behaviour_runs/&lt;run&gt;/</c> (git-ignored). Stop writes a
-/// <c>STOP</c> file the trainer checks after every iteration, so the window never needs to be found or killed.
+/// Trains a behaviour on the owner's laptop when this app runs there (localhost, Development): runs the UNITE trainer
+/// directly with the local <c>robottrain</c> Python (falling back to <c>uv</c>), streaming output into
+/// <c>docs/unite/behaviour_runs/&lt;run&gt;/train.log</c> and broadcasting live updates over SignalR (<see cref="RefreshHub"/>).
+/// Stop writes a <c>STOP</c> file the trainer checks after every iteration.
 /// </summary>
 public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainingService local, TimeProvider clock,
-    ILogger<BehaviourLaptopTrainer> logger)
+    IHubContext<RefreshHub> hub, ILogger<BehaviourLaptopTrainer> logger)
 {
     /// <summary>A run that has not written its log this long after starting is presumed dead (uv's first install included).</summary>
     public static readonly TimeSpan StartGrace = TimeSpan.FromMinutes(20);
 
-    /// <summary>A run whose log or checkpoint has not changed this long is presumed dead (the window was closed).</summary>
+    /// <summary>A run whose log or checkpoint has not changed this long is presumed dead (the trainer exited unexpectedly).</summary>
     public static readonly TimeSpan SilenceLimit = TimeSpan.FromMinutes(10);
 
-    /// <summary>The files a live run keeps touching: the log every iteration, the checkpoint every 25.</summary>
-    private static readonly string[] ActivityFiles = ["train_log.csv", "checkpoint.pt"];
+    /// <summary>The files a live run keeps touching: live trainer output, the CSV log every iteration, and the checkpoint every 25.</summary>
+    private static readonly string[] ActivityFiles = ["train.log", "train_log.csv", "checkpoint.pt"];
 
     private readonly Lazy<bool> _gpu = new(DetectNvidiaGpu);
 
@@ -73,15 +75,19 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         if (!IsAvailable)
             return new TrainActionResponse { Ok = false, Mode = "laptop", Output = "Laptop training works only when this app runs on the laptop (http://localhost:8000)." };
 
+        UniteSandbox.ThrowIfProduction(env.IsProduction());
+        var sandbox = UniteSandbox.IsEnabled;
+        var localPy = UniteToolRunner.FindLocalRobottrainPython(local.RepoRoot!);
         var checkpoint = continueFrom is null ? null : $"../behaviour_runs/{continueFrom.RunId}/checkpoint.pt";
         var skillSpecArg = generatedSkill is null ? null : $"../behaviour_runs/{runId}/skill_spec.json";
         var dynamicSkills = generatedSkill is null ? null : new[] { generatedSkill.ToSkillDto() };
         var useGpu = continueFrom is not null ? WasGpuRun(continueFrom.RunId) : UsesGpu(behaviour.Skill, dynamicSkills);
-        var usePipeline = pipeline && continueFrom is null && !quick;
+        var usePipeline = !sandbox && pipeline && continueFrom is null && !quick;
+        var effectiveImprove = improveFrom ?? (sandbox ? FindSandboxSeedCheckpoint(behaviour) : null);
         var command = usePipeline
-            ? BehaviourTrainingPlan.LaptopPipelineCommand(behaviour, runId, improveFrom, useGpu, fullCurriculum, skillSpecArg)
-            : BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint, improveFrom, BehaviourTrainingPlan.LaptopPython(), quick,
-                gpu: useGpu, fullCurriculum: fullCurriculum, skillSpecPath: skillSpecArg);
+            ? BehaviourTrainingPlan.LaptopPipelineCommand(behaviour, runId, effectiveImprove, useGpu, fullCurriculum, skillSpecArg, localPy)
+            : BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint, effectiveImprove, BehaviourTrainingPlan.LaptopPython(), quick,
+                gpu: useGpu, fullCurriculum: fullCurriculum, skillSpecPath: skillSpecArg, localPython: localPy, sandbox: sandbox);
         var workingDir = usePipeline ? local.RepoRoot! : TrainerDir!;
         if (dry)
         {
@@ -90,7 +96,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
                 Ok = true,
                 Mode = "laptop",
                 RunId = runId,
-                Output = $"DRY RUN: nothing started.\nIn {workingDir} a new PowerShell window would run:\n{command}",
+                Output = $"DRY RUN: nothing started.\nIn {workingDir} the trainer would run:\n{command}",
             };
         }
 
@@ -103,36 +109,48 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             File.WriteAllText(Path.Combine(folder, "skill_spec.json"), generatedSkill.ToTrainerSpecJson(pyFile));
         }
         File.WriteAllText(Path.Combine(folder, "launch.txt"), command + Environment.NewLine);
+        var logFile = Path.Combine(folder, "train.log");
         try
         {
-            using var process = Process.Start(PowerShellWindow(command, workingDir))
-                ?? throw new InvalidOperationException("PowerShell did not start.");
+            StartCapturedProcess(command, workingDir, logFile, runId, behaviour.Id);
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Could not start laptop training {RunId}", runId);
-            return new TrainActionResponse { Ok = false, Mode = "laptop", Output = $"Could not start PowerShell: {ex.Message}" };
+            return new TrainActionResponse { Ok = false, Mode = "laptop", Output = $"Could not start trainer: {ex.Message}" };
         }
 
-        logger.LogInformation("Laptop training {RunId} started for {Behaviour} (pipeline={Pipeline})", runId, behaviour.Id, usePipeline);
+        logger.LogInformation("Laptop training {RunId} started for {Behaviour} (pipeline={Pipeline}, sandbox={Sandbox}, localPy={LocalPy})",
+            runId, behaviour.Id, usePipeline, sandbox, localPy is not null);
         return new TrainActionResponse
         {
             Ok = true,
             Mode = "laptop",
             RunId = runId,
-            Output = (usePipeline
-                         ? $"Chunked pipeline started in a new PowerShell window ({runId}): trains in chunks with GPU cooldown until portable (10/10) or plateau.\n"
-                         : $"Training started in a new PowerShell window ({runId}).\n")
+            Output = (sandbox
+                         ? $"Sandbox training started ({runId}): fast smoke run streaming to train.log.\n"
+                         : usePipeline
+                             ? $"Chunked pipeline started ({runId}): trains in chunks with GPU cooldown until portable (10/10) or plateau.\n"
+                             : $"Training started ({runId}), streaming output to train.log.\n")
                      + $"Run folder: {BehaviourTrainingPlan.LaptopRunFolder(runId)}"
                      + (continueFrom is null ? "" : $"\nContinuing {continueFrom.RunId}."),
         };
+    }
+
+    /// <summary>In sandbox mode, reuses a matching archetype checkpoint already on disk if present so smoke runs still demonstrate the skill.</summary>
+    private string? FindSandboxSeedCheckpoint(UniteBehaviourRecord b)
+    {
+        if (!string.Equals(b.Skill, "crawl", StringComparison.Ordinal))
+            return null;
+        var wormSeed = Path.Combine(RunsRoot, "worm3_crawl_20261205_172717", "latest.pt");
+        return File.Exists(wormSeed) ? "../behaviour_runs/worm3_crawl_20261205_172717/latest.pt" : null;
     }
 
     /// <summary>An export that has not produced its card this long after starting is presumed dead (uv's first install included).</summary>
     public static readonly TimeSpan ExportLimit = TimeSpan.FromMinutes(30);
 
     /// <summary>
-    /// Export now: turns a stopped run's checkpoint into a brain in the same folder, in its own PowerShell window (or,
+    /// Export now: turns a stopped run's checkpoint into a brain in the same folder, streaming output to train.log (or,
     /// dry, says what it would run). The run then finishes like a full one and its brain becomes a candidate.
     /// </summary>
     public TrainActionResponse Export(UniteBehaviourRecord behaviour, UniteBehaviourSession stopped, bool dry)
@@ -144,8 +162,9 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         if (!File.Exists(Path.Combine(folder, "checkpoint.pt")))
             return new TrainActionResponse { Ok = false, Mode = "export", Output = $"{BehaviourTrainingPlan.LaptopRunFolder(stopped.RunId)} has no checkpoint.pt to export." };
 
+        var localPy = UniteToolRunner.FindLocalRobottrainPython(local.RepoRoot!);
         var skillSpecArg = File.Exists(Path.Combine(folder, "skill_spec.json")) ? $"../behaviour_runs/{stopped.RunId}/skill_spec.json" : null;
-        var command = BehaviourTrainingPlan.LaptopExportCommand(behaviour, stopped.RunId, BehaviourTrainingPlan.LaptopPython(), skillSpecArg);
+        var command = BehaviourTrainingPlan.LaptopExportCommand(behaviour, stopped.RunId, BehaviourTrainingPlan.LaptopPython(), skillSpecArg, localPy);
         if (dry)
         {
             return new TrainActionResponse
@@ -153,21 +172,21 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
                 Ok = true,
                 Mode = "export",
                 RunId = stopped.RunId,
-                Output = $"DRY RUN: nothing started.\nIn {TrainerDir} a new PowerShell window would run:\n{command}",
+                Output = $"DRY RUN: nothing started.\nIn {TrainerDir} the exporter would run:\n{command}",
             };
         }
 
         File.WriteAllText(Path.Combine(folder, BehaviourTrainingPlan.ExportMarker), command + Environment.NewLine);
+        var logFile = Path.Combine(folder, "train.log");
         try
         {
-            using var process = Process.Start(PowerShellWindow(command, TrainerDir!))
-                ?? throw new InvalidOperationException("PowerShell did not start.");
+            StartCapturedProcess(command, TrainerDir!, logFile, stopped.RunId, behaviour.Id);
         }
         catch (Exception ex)
         {
             File.Delete(Path.Combine(folder, BehaviourTrainingPlan.ExportMarker));
             logger.LogWarning(ex, "Could not start the export of {RunId}", stopped.RunId);
-            return new TrainActionResponse { Ok = false, Mode = "export", Output = $"Could not start PowerShell: {ex.Message}" };
+            return new TrainActionResponse { Ok = false, Mode = "export", Output = $"Could not start exporter: {ex.Message}" };
         }
 
         logger.LogInformation("Laptop export of {RunId} started for {Behaviour}", stopped.RunId, behaviour.Id);
@@ -176,13 +195,16 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             Ok = true,
             Mode = "export",
             RunId = stopped.RunId,
-            Output = $"Exporting {stopped.RunId} in a new PowerShell window: ONNX, then the 10-environment check (a few minutes).\n" +
-                     "Refresh to see the brain appear under Results.",
+            Output = $"Exporting {stopped.RunId}: ONNX, then the 10-environment check (streaming to train.log).\n" +
+                     "Step 4 updates live as soon as the brain is ready.",
         };
     }
 
-    /// <summary>Launches PowerShell with Base64 <c>-EncodedCommand</c> so shell metacharacters are never re-parsed.</summary>
-    private static ProcessStartInfo PowerShellWindow(string command, string workingDirectory)
+    /// <summary>
+    /// Runs <paramref name="command"/> in a background non-windowed PowerShell host, piping stdout + stderr directly
+    /// into <paramref name="logFile"/> and pushing SignalR <c>TrainingUpdated</c> notifications on start, progress, and exit.
+    /// </summary>
+    private void StartCapturedProcess(string command, string workingDirectory, string logFile, string runId, string behaviourId)
     {
         var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(command));
         var psi = new ProcessStartInfo
@@ -190,14 +212,82 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             FileName = "powershell",
             WorkingDirectory = workingDirectory,
             UseShellExecute = false,
-            CreateNoWindow = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
         };
-        psi.ArgumentList.Add("-NoExit");
+        psi.ArgumentList.Add("-NoProfile");
         psi.ArgumentList.Add("-ExecutionPolicy");
         psi.ArgumentList.Add("Bypass");
         psi.ArgumentList.Add("-EncodedCommand");
         psi.ArgumentList.Add(encoded);
-        return psi;
+
+        var process = Process.Start(psi) ?? throw new InvalidOperationException("PowerShell did not start.");
+        NotifyTrainingUpdated(runId, behaviourId, "started");
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await using var stream = new FileStream(logFile, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+                await using var writer = new StreamWriter(stream) { AutoFlush = true };
+                var lastPush = DateTimeOffset.MinValue;
+                var gate = new SemaphoreSlim(1, 1);
+
+                async Task PumpAsync(StreamReader reader)
+                {
+                    while (await reader.ReadLineAsync() is { } line)
+                    {
+                        await gate.WaitAsync();
+                        try
+                        {
+                            await writer.WriteLineAsync(line);
+                        }
+                        finally
+                        {
+                            gate.Release();
+                        }
+
+                        var now = clock.GetUtcNow();
+                        if (now - lastPush >= TimeSpan.FromSeconds(2))
+                        {
+                            lastPush = now;
+                            NotifyTrainingUpdated(runId, behaviourId, "progress");
+                        }
+                    }
+                }
+
+                await Task.WhenAll(PumpAsync(process.StandardOutput), PumpAsync(process.StandardError));
+                await process.WaitForExitAsync();
+                try
+                {
+                    await File.WriteAllTextAsync(
+                        Path.Combine(Path.GetDirectoryName(logFile)!, "exit_code.txt"),
+                        process.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                }
+                catch (IOException)
+                {
+                    // Run folder may already have been deleted during cleanup.
+                }
+                NotifyTrainingUpdated(runId, behaviourId, process.ExitCode == 0 ? "finished" : "failed");
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Log pump ended early for laptop training {RunId}", runId);
+            }
+            finally
+            {
+                process.Dispose();
+            }
+        });
+    }
+
+    private void NotifyTrainingUpdated(string runId, string behaviourId, string kind)
+    {
+        _ = hub.Clients.All.SendAsync("TrainingUpdated", new { runId, behaviourId, kind })
+            .ContinueWith(
+                t => logger.LogDebug(t.Exception, "SignalR TrainingUpdated broadcast failed for {RunId}", runId),
+                TaskContinuationOptions.OnlyOnFaulted);
     }
 
     /// <summary>Writes the STOP file; the trainer stops after its current iteration and saves a checkpoint.</summary>
@@ -280,6 +370,17 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
 
         if (File.Exists(Path.Combine(folder, "stopped.json")))
             return new CloudRunProbe(SessionStates.Stopped, checkpoint, "Stopped with a checkpoint.", WrittenAt(Path.Combine(folder, "stopped.json")));
+
+        var exitPath = Path.Combine(folder, "exit_code.txt");
+        if (File.Exists(exitPath)
+            && int.TryParse(File.ReadAllText(exitPath).Trim(), System.Globalization.CultureInfo.InvariantCulture, out var exitCode)
+            && exitCode != 0)
+        {
+            var tail = ReadRunFile(session.RunId, "train.log") is { Length: > 0 } logText
+                ? string.Join(" | ", logText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).TakeLast(3))
+                : $"exit code {exitCode}";
+            return new CloudRunProbe(SessionStates.Failed, checkpoint, $"Trainer exited ({exitCode}): {tail}", WrittenAt(exitPath));
+        }
 
         // A session that already ended (stopped, failed, cancelled) never comes back to Running from its start grace.
         if (session.State != SessionStates.Running)

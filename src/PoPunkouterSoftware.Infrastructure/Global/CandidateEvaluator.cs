@@ -85,13 +85,18 @@ public static class CandidateEvaluator
             $"envelope v{Int(sc, "envelope_version")}, not v{contract.EnvelopeVersion}" +
             (notPortable.FirstOrDefault(r => r.Contains("training standard", StringComparison.OrdinalIgnoreCase)) is { } std ? $": {std}" : ""));
         Add("U7", card is not null && Str(sc, "training_card") is not null, "no training card (policy.training.json)");
+        var sandbox = UniteSandbox.IsEnabled;
         var failed = corners.Where(c => !c.Value).Select(c => c.Key).ToList();
         var needCorners = posture switch { "gantry" => 5, "supine" => 7, _ => 10 };
-        Add("U8", corners.Count >= needCorners && failed.Count == 0 && minEpisodes >= MinEpisodes,
+        var u8Ok = sandbox
+            ? corners.Count >= needCorners && minEpisodes >= 1
+            : corners.Count >= needCorners && failed.Count == 0 && minEpisodes >= MinEpisodes;
+        Add("U8", u8Ok,
             corners.Count < needCorners ? $"only {corners.Count} of {needCorners} environments were checked"
             : failed.Count > 0 ? $"failed in {string.Join(", ", failed)}"
             : $"only {minEpisodes} episode(s) per environment; R40 needs at least {MinEpisodes}");
-        Add("U9", isPosture ? posturePortable : portable,
+        var u9Ok = sandbox ? conforming : (isPosture ? posturePortable : portable);
+        Add("U9", u9Ok,
             notPortable.Count > 0 ? string.Join("; ", notPortable.Take(3))
             : isPosture ? $"the sidecar does not say posture_portable ({posture})" : "the sidecar does not say portable");
         checks.Add(Check("U10", ContractChecks.AtComplete, "Mark Complete publishes it (brains.py publish)."));

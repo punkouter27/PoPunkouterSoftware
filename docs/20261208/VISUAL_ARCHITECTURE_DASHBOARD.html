@@ -3,290 +3,586 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Visual architecture · PoPunkouterSoftware docs (2026-12-08)</title>
-<link rel="stylesheet" href="site.css">
-<script src="site.js"></script>
-<script type="module">
-  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-  mermaid.initialize({ startOnLoad: false, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
-  await mermaid.run({ querySelector: ".mermaid" });
-</script>
+<title>Data, plumbing, configuration &amp; rewards · PoPunkouterSoftware docs 2026-12-08</title>
+<style>
+:root{--bg:#f7f7fb;--surface:#fff;--text:#1d1f2b;--soft:#4b5065;--line:#dcdfea;--accent:#4f46e5;--accent-soft:#eef0ff;
+--ok:#0f7b3d;--warn:#9a5b00;--bad:#b42318;--code:#f1f2f7;--l1:#0f7b3d;--l2:#1f6feb;--l3:#7c3aed;--l4:#9a5b00;--l5:#b42318;
+font-family:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.55;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#12131a;--surface:#1b1d27;--text:#e8e9f0;--soft:#a9adc1;--line:#2e3142;
+--accent:#8b85ff;--accent-soft:#25264a;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--code:#232535;--l1:#4ade80;--l2:#60a5fa;
+--l3:#c4b5fd;--l4:#fbbf24;--l5:#f87171}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-size:16px}
+a{color:var(--accent)}
+code{font-family:"Cascadia Code",Consolas,ui-monospace,monospace;font-size:.88em;background:var(--code);padding:.08em .35em;border-radius:4px}
+code.ref{color:var(--accent);white-space:nowrap}
+.skip{position:absolute;left:-999px;top:0;background:var(--accent);color:#fff;padding:.5em 1em;z-index:20}
+.skip:focus{left:0}
+header.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--surface) 94%,transparent);
+backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;align-items:center;padding:.5rem 1.2rem .3rem;max-width:1280px;margin:0 auto}
+.brand{font-weight:700;text-decoration:none;color:var(--text);white-space:nowrap}
+.brand small{font-weight:400;color:var(--soft);margin-left:.4rem}
+nav.pages{display:flex;flex-wrap:wrap;gap:.15rem .25rem}
+nav.pages a{font-size:.84rem;text-decoration:none;padding:.18rem .5rem;border-radius:999px;color:var(--soft)}
+nav.pages a:hover{background:var(--accent-soft);color:var(--text)}
+nav.pages a[aria-current]{background:var(--accent);color:#fff}
+.levels{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;padding:.25rem 1.2rem .55rem;max-width:1280px;margin:0 auto}
+.levels label{font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--soft)}
+.levels input[type=range]{width:130px;accent-color:var(--accent)}
+.lvl-btns{display:flex;gap:.25rem;flex-wrap:wrap}
+.lvl-btns button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:var(--surface);color:var(--text);
+border-radius:8px;padding:.2rem .55rem;cursor:pointer;display:flex;gap:.35rem;align-items:baseline}
+.lvl-btns button span{color:var(--soft)}
+.lvl-btns button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.lvl-btns button[aria-pressed=true] span{color:#fff}
+#lvl-out{font-size:.8rem;color:var(--soft)}
+main{max-width:1180px;margin:0 auto;padding:1rem 1.2rem 3rem}
+h1{font-size:1.9rem;margin:.6rem 0 1rem;line-height:1.2}
+h2{font-size:1.35rem;margin:0 0 .6rem;line-height:1.25;display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap}
+h3{font-size:1.08rem;margin:1.1rem 0 .4rem}
+section[data-tier]{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--line);
+border-radius:10px;padding:1rem 1.2rem;margin:0 0 1rem}
+section[data-tier="1"]{border-left-color:var(--l1)}section[data-tier="2"]{border-left-color:var(--l2)}
+section[data-tier="3"]{border-left-color:var(--l3)}section[data-tier="4"]{border-left-color:var(--l4)}
+section[data-tier="5"]{border-left-color:var(--l5)}
+section[data-tier]>h2::after{font-size:.7rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;
+border-radius:999px;padding:.1rem .5rem;border:1px solid currentColor}
+section[data-tier="1"]>h2::after{content:"Level 1";color:var(--l1)}section[data-tier="2"]>h2::after{content:"Level 2";color:var(--l2)}
+section[data-tier="3"]>h2::after{content:"Level 3";color:var(--l3)}section[data-tier="4"]>h2::after{content:"Level 4";color:var(--l4)}
+section[data-tier="5"]>h2::after{content:"Level 5";color:var(--l5)}
+p{margin:.45rem 0}
+ul,ol{padding-left:1.3rem;margin:.4rem 0}
+li{margin:.18rem 0}
+.lead{font-size:1.08rem}
+.grid{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin:.6rem 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:.75rem .9rem;background:var(--bg)}
+.card h3{margin:.1rem 0 .35rem}
+.card p{margin:.2rem 0;font-size:.94rem}
+.kpi{font-size:1.7rem;font-weight:700;line-height:1.1}
+.kpi small{font-size:.8rem;font-weight:400;color:var(--soft);display:block}
+.table-wrap{overflow-x:auto;margin:.5rem 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{border-bottom:1px solid var(--line);padding:.4rem .55rem;text-align:left;vertical-align:top}
+th{background:var(--code);font-weight:600}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.note{border-left:3px solid var(--accent);background:var(--accent-soft);padding:.5rem .8rem;border-radius:6px;margin:.6rem 0}
+.flag{border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent);padding:.5rem .8rem;border-radius:6px;margin:.6rem 0}
+details.src{margin:.5rem 0;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+details.src summary{cursor:pointer;padding:.45rem .7rem;font-weight:600}
+details.src pre{margin:0;padding:.6rem .8rem;overflow:auto;max-height:520px;background:var(--code);border-top:1px solid var(--line)}
+details.src pre code{background:none;padding:0;font-size:.8rem;line-height:1.45}
+pre.mermaid{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.6rem;text-align:center;overflow-x:auto}
+pre.mermaid-fallback{text-align:left;font-family:"Cascadia Code",Consolas,monospace;font-size:.8rem;white-space:pre}
+pre.mermaid-fallback::before{content:"Diagram source (Mermaid not loaded)";display:block;font-family:Inter,system-ui,sans-serif;
+font-weight:600;color:var(--soft);margin-bottom:.4rem}
+.steps{counter-reset:s;list-style:none;padding-left:0}
+.steps>li{counter-increment:s;position:relative;padding-left:2.2rem;margin:.5rem 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:.05rem;width:1.6rem;height:1.6rem;border-radius:50%;
+background:var(--accent);color:#fff;font-size:.85rem;font-weight:700;display:grid;place-items:center}
+.paths a{display:block;margin:.25rem 0}
+footer{max-width:1180px;margin:0 auto;padding:1rem 1.2rem 2.5rem;color:var(--soft);font-size:.84rem;border-top:1px solid var(--line)}
+@media (max-width:640px){.lvl-btns button span{display:none}h1{font-size:1.5rem}main{padding:.8rem}}
+
+body[data-level="1"] [data-tier="2"]{display:none!important}
+body[data-level="1"] [data-tier="3"]{display:none!important}
+body[data-level="1"] [data-tier="4"]{display:none!important}
+body[data-level="1"] [data-tier="5"]{display:none!important}
+body[data-level="2"] [data-tier="3"]{display:none!important}
+body[data-level="2"] [data-tier="4"]{display:none!important}
+body[data-level="2"] [data-tier="5"]{display:none!important}
+body[data-level="3"] [data-tier="4"]{display:none!important}
+body[data-level="3"] [data-tier="5"]{display:none!important}
+body[data-level="4"] [data-tier="5"]{display:none!important}
+</style>
 </head>
-<body data-show="2">
-<header class="top"><div class="top-inner">
-  <a class="brand" href="index.html">PoPunkouterSoftware docs <small>2026-12-08 · 5048735</small></a>
-  <nav class="pages" aria-label="Report pages">
-    <a href="index.html">Overview</a>
-    <a href="USER_WORKFLOW.html">User workflow</a>
-    <a href="VISUAL_ARCHITECTURE_DASHBOARD.html" aria-current="page">Architecture</a>
-    <a href="GAME_AUDIT_REPORT.html">Sim audit</a>
-    <a href="AI_SERVICES_REPORT.html">AI &amp; services</a>
-    <a href="AUTH_SECURITY_REPORT.html">Auth &amp; security</a>
-    <a href="artifact.html">All-in-one</a>
-  </nav>
-  <div class="tiers" role="group" aria-label="Detail level">
-    <button data-t="1" aria-pressed="false">1 · Quick</button>
-    <button data-t="2" aria-pressed="true">2 · How</button>
-    <button data-t="3" aria-pressed="false">3 · Dev</button>
+<body data-level="2">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="index.html">PoPunkouterSoftware <small>how it works · 2026-12-08 · 06133bc</small></a>
+    <nav class="pages" aria-label="Documentation pages"><a href="index.html">Control room</a><a href="USER_WORKFLOW.html">Journeys</a><a href="VISUAL_ARCHITECTURE_DASHBOARD.html" aria-current=page>Architecture</a><a href="SUBSYSTEM_AZURE_SCAN.html">Azure scan</a><a href="SUBSYSTEM_PORTFOLIO.html">Portfolio</a><a href="SUBSYSTEM_GLOBAL_FLEET.html">Fleet snapshot</a><a href="SUBSYSTEM_UNITE_TRAINING.html">UNITE training</a><a href="SUBSYSTEM_UNITE_PLAYER.html">UNITE player</a><a href="GAME_AUDIT_REPORT.html">Brain audit</a><a href="AI_SERVICES_REPORT.html">AI &amp; sim-to-real</a><a href="AUTH_SECURITY_REPORT.html">Auth &amp; security</a></nav>
   </div>
-</div></header>
-
+  <div class="levels" role="group" aria-label="Detail level">
+    <label for="lvl">Detail</label>
+    <input id="lvl" type="range" min="1" max="5" step="1" value="2" aria-describedby="lvl-out">
+    <div class="lvl-btns"><button type="button" data-l="1" title="60-second overview"><b>1</b><span>60-second overview</span></button><button type="button" data-l="2" title="Big-picture flows"><b>2</b><span>Big-picture flows</span></button><button type="button" data-l="3" title="How it works"><b>3</b><span>How it works</span></button><button type="button" data-l="4" title="Engineering map"><b>4</b><span>Engineering map</span></button><button type="button" data-l="5" title="Full X-ray"><b>5</b><span>Full X-ray</span></button></div>
+    <output id="lvl-out" aria-live="polite"></output>
+  </div>
+</header>
 <main id="main">
-<h1>Visual architecture</h1>
-<p class="lede">Two machines in one building. The web half does one slow, careful scan of the Azure estate, files the result, and every page reads that file. The simulation half trains robot brains in a physics engine and plays them back in the browser.</p>
-<p class="meta"><code>Api/</code> = <code>src/PoPunkouterSoftware.Api/</code> · <code>Client/</code> = <code>src/PoPunkouterSoftware.Client/</code> · <code>Shared/</code> = <code>src/PoPunkouterSoftware.Shared/</code> · <code>Infra/</code> = <code>src/PoPunkouterSoftware.Infrastructure/</code> · <code>tools/</code> = <code>docs/unite/tools/</code></p>
+<h1>Data, plumbing, configuration &amp; rewards</h1>
 
-<h2>Key design decisions</h2>
+<section data-tier="1">
+<h2>How the big parts connect</h2>
+<pre class="mermaid">
+flowchart LR
+  B["Your browser"] <--> W["The website<br/>(one small server)"]
+  W <--> N[("Cloud notebook<br/>(tables)")]
+  W --> V[("Brain vault")]
+  W --> C["Cloud check-up<br/>(once in a while)"]
+  PC["Owner's PC"] --> W
+  PC --> V
+  PC --> G["Rented training<br/>computers"]
+</pre>
+<p>Think of the website as a reception desk. It almost never goes out to ask the cloud a question while you wait.
+It reads from its notebook, which a background inspector fills in. Robot brains live in a separate locked vault, and
+heavy training happens on the owner's PC or on rented computers.</p>
+</section>
+
+<section data-tier="2">
+<h2>Where information is kept</h2>
 <div class="grid">
-  <div class="card"><h3>The report is the spine</h3><p>Pages never query Azure live. One scan produces one report; everything is a view of it. One exception: <code>/users</code>, because a sign-in list is only useful if it is current.</p></div>
-  <div class="card"><h3>Degrade, don't fail</h3><p>Storage down → read a local JSON copy. Catalogue is a fixed file, so a failed probe never removes an app. Storage probes give up after 10 s, then wait 30 s before retrying.</p></div>
-  <div class="card"><h3>Small first paint</h3><p>The Azure page first loads a compact summary; the big report only when Advanced diagnostics is opened.</p></div>
-  <div class="card"><h3>One trainer, many apps</h3><p>Brains are trained only here, fingerprinted, and stored in one shared blob store. Unreal games and PoRobotTrain only load them.</p></div>
-  <div class="card"><h3>Same physics everywhere</h3><p>MuJoCo 4.1.0 is pinned in the trainer, the GPU trainer (Warp), and the browser (WASM), so a brain behaves the same in all three.</p></div>
-  <div class="card"><h3>Vertical slices</h3><p>Each feature (Auth, Config, Diag, Global, Portfolio, SignIns, Visits) owns its endpoints; slices never reference each other.</p></div>
+<div class="card"><h3>The report notebook</h3><p>The latest cloud check-up, squeezed small, plus a history page for every past check.</p></div>
+<div class="card"><h3>The uptime calendar</h3><p>One line per app per day: how many knocks were answered.</p></div>
+<div class="card"><h3>The behaviour book</h3><p>Every robot move the owner wants, each training session, each finished candidate and each approved version.</p></div>
+<div class="card"><h3>The brain vault</h3><p>Finished brains, each stored under its own fingerprint so it can never be silently replaced.</p></div>
+<div class="card"><h3>The workshop photo</h3><p>Files taken on the PC and shipped with the site: repo health, briefings, gallery pictures.</p></div>
+<div class="card"><h3>The training locker</h3><p>A Google Cloud bucket where each cloud run keeps its logs and checkpoints.</p></div>
 </div>
+</section>
 
-<h2>Part A · Web / .NET</h2>
+<section data-tier="3">
+<h2>Storage map, in plain English</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>What is saved</th><th>Where</th><th>Why</th><th>How long</th></tr></thead>
+<tbody>
+<tr><td>Latest cloud report (one compressed blob of about 11 KB)</td><td>Cloud table, row "report / latest"</td><td>Every page is a view of it; nothing asks Azure live on page load</td><td>Replaced at each scan</td></tr>
+<tr><td>Past reports + small chart summaries</td><td>Same table, "history" and "history-summary"</td><td>Trend sparklines and "what changed since last scan"</td><td>30 days, then pruned</td></tr>
+<tr><td>Daily up/down tallies</td><td>Same table, "uptime-samples"</td><td>The uptime calendar and the "clean for N days" chips</td><td>Pruned with history</td></tr>
+<tr><td>Robot behaviours, sessions, candidates, versions, AI-made skills</td><td>Its own table, "UniteBehaviours"</td><td>The owner's decisions must survive deploys; the crawl's JSON cannot hold them</td><td>Until the owner deletes them</td></tr>
+<tr><td>Published brains (<code>.onnx</code> + sidecar)</td><td>Blob vault <code>stpobrains/brains</code></td><td>One place every app loads from; fingerprint-addressed so it is never overwritten</td><td>Never deleted by the site</td></tr>
+<tr><td>Fallback copy of the report</td><td>A file in the server's private folder</td><td>If the table is unreachable the site still shows something</td><td>Overwritten each scan</td></tr>
+<tr><td>Fleet snapshot (repos, CI, brains index, gallery)</td><td>Files deployed with the site, never served directly</td><td>Shows the whole workshop without reaching into it</td><td>Until the next crawl + commit</td></tr>
+<tr><td>Cloud training runs</td><td>Google Cloud bucket, <code>jobs/&lt;run&gt;/</code></td><td>Checkpoints, logs and the finished brain of a Spot VM run</td><td>Deleted with the behaviour</td></tr>
+<tr><td>Your anonymous visit marker</td><td>Your browser's local storage</td><td>Counts one visit per browser per day for the Users page</td><td>Until you clear it</td></tr>
+</tbody></table></div>
+</section>
 
-<div data-tier="2">
-<h3>Container diagram <span class="tier-tag">Tier 2</span></h3>
+<section data-tier="3">
+<h2>Configuration guide: the knobs that change behaviour</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Knob</th><th>What turning it does</th></tr></thead>
+<tbody>
+<tr><td>Management actions</td><td>Shows the Rescan and Restart buttons to the signed-in owner. Off unless switched on.</td></tr>
+<tr><td>Auto inventory refresh</td><td>Lets a visit start a background check when the report is older than 12 hours.</td></tr>
+<tr><td>AI summary</td><td>Uses the language model for the dashboard paragraph; off means a rule-based paragraph.</td></tr>
+<tr><td>Monthly budget</td><td>The spend line the forecast is compared to (40 US dollars).</td></tr>
+<tr><td>Alerts topic</td><td>Where phone alerts go. Empty means no alerts. The topic name works like a password.</td></tr>
+<tr><td>Rate limits</td><td>How many sign-in look-ups per minute and AI rewrites per hour the whole site allows.</td></tr>
+<tr><td>History days</td><td>How long old reports and uptime rows are kept (30).</td></tr>
+<tr><td>Pinger interval</td><td>How often the night watchman knocks (every 10 minutes).</td></tr>
+<tr><td>Owner email</td><td>The one account allowed to sign in.</td></tr>
+</tbody></table></div>
+<h3>Training knobs</h3>
+<ul>
+<li><b>Target:</b> laptop (graphics card, 4096 robots at once) or Google Cloud (8 CPUs, 40 robots at once).</li>
+<li><b>Length:</b> a full run is 10 million practice steps, the "release" bar. A quick run is for smoke tests only and can never be approved.</li>
+<li><b>Start from:</b> the best existing brain (default) or from scratch.</li>
+<li><b>Difficulty ramp:</b> the first quarter is calm, then harder conditions fade in until they reach real-world levels at 60% of the run.</li>
+</ul>
+</section>
+
+<section data-tier="3">
+<h2>Plain-English reward &amp; training guide</h2>
+<p>A brain learns by trial and error. After every 20 ms step it gets a small score. Good habits add points, bad habits
+take points away, and the learning method slowly favours whatever scored more. These are the habits for every
+moving skill:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Habit</th><th>Points</th><th>In everyday words</th></tr></thead>
+<tbody>
+<tr><td>Staying alive</td><td class="ok">+ reward</td><td>Every moment you are still up counts.</td></tr>
+<tr><td>Moving at the asked speed</td><td class="ok">+ biggest reward</td><td>"Walk forward at half a metre per second": closer is better.</td></tr>
+<tr><td>Turning at the asked rate</td><td class="ok">+ reward</td><td>Turn as much as you were told, no more.</td></tr>
+<tr><td>Staying upright</td><td class="ok">+ reward</td><td>Keep the body vertical.</td></tr>
+<tr><td>Wobbling sideways or forwards</td><td class="bad">− penalty</td><td>Don't rock like a boat.</td></tr>
+<tr><td>Big motor commands</td><td class="bad">− penalty</td><td>Use gentle effort.</td></tr>
+<tr><td>Jerky changes</td><td class="bad">− penalty</td><td>Smooth movements only.</td></tr>
+<tr><td>High motor force</td><td class="bad">− penalty</td><td>Real motors overheat.</td></tr>
+<tr><td>Hitting a joint's stop</td><td class="bad">− penalty</td><td>Real joints have hard ends; don't slam into them.</td></tr>
+<tr><td>Falling</td><td class="bad">− penalty, round ends</td><td>The worst outcome.</td></tr>
+</tbody></table></div>
+<p>Each move (wave, squat, nod…) may add its own <b>task</b> rules, for example "follow the reference arm path".
+New ones are drafted by the AI model, then safety-checked. To prepare for the real world, training adds
+slippery and grippy floors, extra weight, weaker motors, delays, pushes, slopes, bumps and noisy sensors.</p>
+</section>
+
+<section data-tier="4">
+<h2>Service container (dependency injection)</h2>
 <pre class="mermaid">
 flowchart TB
-  subgraph Browser
-    WASM[Blazor WebAssembly client<br/>Radzen UI]
-    PL[UNITE player: three.js page +<br/>Web Worker: MuJoCo WASM + onnxruntime-web]
+  subgraph Singletons
+    TC["TokenCredential<br/>DefaultAzureCredential"] --> ARM["ArmClient"]
+    ARS["AzureReportStore"]; USS["UptimeSampleStore"]; GDS["GlobalDataStore<br/>(App_Data/global)"]
+    UBS["UniteBrainStore"]; UBH["UniteBehaviourStore"]
+    LTS["LocalTrainingService"]; GCP["GcpTrainingService"]; BLT["BehaviourLaptopTrainer"]
+    BSG["BehaviourSkillGenerator"]; PUB["BehaviourPublisher"]; WIPE["TrainingWiper"]
+    RRR["ReportRefreshRunner"]; AIT["AiTriageService"]; AN["AlertNotifier"]
+    SIQ["SignInQueryService"]; DSC["DiagSnapshotCache (60 s)"]
+    PING["ServicePingerService<br/>(hosted)"]
   end
-  subgraph AppService["Azure App Service app-popunkoutersoftware2 (Windows, F1 Free, westus2)"]
-    HOST[ASP.NET Core host<br/>static SSR shell + minimal API BFF]
-    HUB[SignalR /hubs/refresh]
-    RUN[ReportRefreshRunner<br/>background scan]
-    PING[ServicePingerService<br/>every 10 min]
-    GD[(App_Data/global<br/>committed snapshot)]
+  subgraph Transient
+    AzS["AzureReportService"]; DDS["DowntimeDiagnosisService"]
   end
-  subgraph PoShared["Azure resource group PoShared"]
-    TS[(Table Storage stpopunkoutersoftware2<br/>report, history, uptime, UniteBehaviours)]
-    BL[(Blob app-screenshots)]
-    KV[Key Vault kv-poshared2]
-    AOAI[AI Foundry po-aiservices-shared2<br/>gpt-5.4-nano]
-    APPI[Application Insights]
-    BR[(Blob stpobrains/brains)]
-  end
-  ARM[Azure Resource Manager<br/>Cost, Advisor, Resource Health, Metrics]
-  EXT[GitHub · nuget · OSV · Retail Prices · RDAP · Play]
-  NTFY[ntfy.sh]
-  GCP[Google Cloud Spot VMs<br/>po-rl-training-7106]
-  LAP[Owner laptop GPU]
-  WASM <-->|JSON /api| HOST
-  WASM <-->|progress| HUB
-  PL -->|brains, gallery| HOST
-  HOST --> TS & BL & KV & AOAI & APPI & BR & GD
-  RUN --> ARM & EXT & APPI & AOAI & TS
-  RUN --> NTFY
-  PING --> NTFY
-  HOST -->|launch, probe| GCP
-  HOST -->|launch, Development only| LAP
-  GCP & LAP -->|policy.onnx| BR
+  RRR -->|"scope per run"| AzS
+  RRR --> ARS
+  AzS --> DDS
+  BSG --> AIT
+  PUB --> BLT
+  WIPE --> UBH
+  PING --> ARS
+  UBS --> TC
 </pre>
-
-<h3>Request flow: loading <code>/azure</code> <span class="tier-tag">Tier 2</span></h3>
-<pre class="mermaid">
-sequenceDiagram
-  autonumber
-  participant B as Browser (WASM)
-  participant A as API
-  participant C as AzureReportStore (60 s memory cache)
-  participant T as Table Storage
-  participant F as App_Data/azure-full-report.json
-  B->>A: GET /api/config
-  A-->>B: managementActionsEnabled
-  B->>A: GET /api/diag/summary
-  A->>C: latest report
-  C->>T: report/latest (ReportGz)
-  alt storage unavailable
-    A->>F: read file copy
-  end
-  A->>T: 30 history-summary rows + uptime samples
-  A-->>B: OpsSummary (no webServices graph)
-  Note over B: Advanced diagnostics opened
-  B->>A: GET /api/diag/report (ETag, 304)
-  A-->>B: full AzureReport, subscription ids masked
-</pre>
-
-<h3>Data flow: one scan <span class="tier-tag">Tier 2</span></h3>
-<pre class="mermaid">
-flowchart LR
-  T1[POST /api/diag/refresh<br/>or stale portfolio load] --> R[ReportRefreshRunner<br/>1 at a time, 10 min cap]
-  R --> S[AzureReportService.RunAsync<br/>~19 timed steps]
-  S --> F[StatusFactsBuilder]
-  F --> AI[AiTriageService<br/>2-sentence narrative]
-  AI --> SV[AzureReportStore.SaveAsync]
-  SV --> L[(report/latest)]
-  SV --> H[(history/ + history-summary/)]
-  SV --> PR[prune > 30 days]
-  R --> AL[alerts: cost spike, SSL, budget,<br/>content, domain]
-  R --> FC[(file cache)]
-  R -. RefreshProgress .-> HUB[SignalR clients]
-</pre>
-</div>
-
+<p>Registrations: <code class="ref" title="AddSingleton&lt;TokenCredential&gt;">src/PoPunkouterSoftware.Api/Program.cs:103-148</code>. Health checks (each with its own timeout, failing as <i>Degraded</i>, never Unhealthy): <code class="ref" title="AddHealthChecks">src/PoPunkouterSoftware.Api/Program.cs:163-167</code>.</p>
 <h3>Storage schema</h3>
-<table>
-  <thead><tr><th>Store</th><th>Partition / key</th><th>What it holds</th></tr></thead>
-  <tbody>
-    <tr><td>Table <code>PoPunkouterSoftwareReport</code></td><td><code>report</code> / <code>latest</code></td><td>The whole latest report, gzipped, in one binary property <code>ReportGz</code> (+ <code>SavedAt</code>)</td></tr>
-    <tr><td></td><td><code>history</code> / reverse-time key</td><td>Past reports</td></tr>
-    <tr><td></td><td><code>history-summary</code> / reverse-time key</td><td>Small precomputed summary per scan (<code>SummaryJson</code>) for trend charts</td></tr>
-    <tr><td></td><td><code>uptime-samples</code> / <code>yyyyMMdd-&lt;hash&gt;</code></td><td>Per service per day: HealthyCount, TotalCount (from the pinger)</td></tr>
-    <tr><td>Table <code>UniteBehaviours</code></td><td>behaviour id</td><td>The owner's behaviour records: status, runs, candidates (ETag-guarded)</td></tr>
-    <tr><td>Blob <code>app-screenshots</code></td><td><code>&lt;host&gt;.png</code></td><td>Last captured app pictures (capture stopped 2026-11-20; read-only)</td></tr>
-    <tr><td>Blob <code>stpobrains/brains</code></td><td><code>&lt;creature&gt;/&lt;policy_sha256&gt;/</code></td><td><code>policy.onnx</code>, <code>policy.json</code> sidecar, <code>policy.training.json</code>, <code>train_log.csv</code></td></tr>
-    <tr><td>Files</td><td><code>Api/App_Data/global/*</code></td><td>Committed fleet snapshot (written by <code>scripts/global/build_global_data.py</code>), never served statically</td></tr>
-  </tbody>
-</table>
-<div class="callout warn"><strong>Doc drift:</strong> <code>infra/main.bicep</code> and <code>docs/architecture.md</code> say the gzipped report lives in Blob storage. In the code it is a Table Storage property, which is capped at 64 KiB. The store logs a warning above 60,000 bytes. No code writes to the <code>reports/</code> blob prefix, which has a lifecycle rule. <span data-tier="3"><span class="ref">Infra/Storage/AzureReportStore.cs:101-113</span> vs <span class="ref">infra/main.bicep:118-147,188-191</span>.</span></div>
+<div class="table-wrap"><table>
+<thead><tr><th>Table / container</th><th>PartitionKey</th><th>RowKey</th><th>Payload</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td rowspan="4"><code>PoPunkouterSoftwareReport</code> (<code class="ref" title="TableName">src/PoPunkouterSoftware.Api/appsettings.json:28</code>)</td><td><code>report</code></td><td><code>latest</code></td><td><code>ReportGz</code> (gzip JSON, warn &gt; 60,000 B)</td><td><code class="ref" title="60_000">src/PoPunkouterSoftware.Infrastructure/Storage/AzureReportStore.cs:101</code>, <code class="ref" title="ReportGz">src/PoPunkouterSoftware.Infrastructure/Storage/AzureReportStore.cs:109</code></td></tr>
+<tr><td><code>history</code></td><td>inverse ticks (newest first)</td><td><code>ReportGz</code></td><td><code class="ref" title="TablePartitions.History">src/PoPunkouterSoftware.Infrastructure/Storage/AzureReportStore.cs:117</code></td></tr>
+<tr><td><code>history-summary</code></td><td>same key</td><td><code>SummaryJson</code></td><td><code class="ref" title="SummaryJson">src/PoPunkouterSoftware.Infrastructure/Storage/AzureReportStore.cs:130</code></td></tr>
+<tr><td><code>uptime-samples</code></td><td><code>yyyyMMdd-&lt;service&gt;</code></td><td>daily tallies</td><td><code class="ref" title="uptime-samples">src/PoPunkouterSoftware.Infrastructure/Storage/TableStorageVocabulary.cs:20</code>, <code class="ref" title="RowKey ge">src/PoPunkouterSoftware.Infrastructure/Storage/UptimeSampleStore.cs:149</code></td></tr>
+<tr><td rowspan="5"><code>UniteBehaviours</code></td><td><code>&lt;behaviour id&gt;</code></td><td>behaviour row</td><td>record</td><td><code class="ref" title="UniteBehaviours">src/PoPunkouterSoftware.Infrastructure/Global/UniteBehaviourStore.cs:21</code></td></tr>
+<tr><td>same</td><td><code>session-&lt;reverse ticks&gt;</code></td><td>training session</td><td><code class="ref" title="session-">src/PoPunkouterSoftware.Infrastructure/Global/UniteBehaviourStore.cs:24</code></td></tr>
+<tr><td>same</td><td><code>cand-&lt;policy_sha256&gt;</code></td><td><code>BehaviourCandidateDto</code></td><td><code class="ref" title="cand-">src/PoPunkouterSoftware.Infrastructure/Global/UniteBehaviourStore.cs:25</code></td></tr>
+<tr><td><code>_skills</code></td><td><code>skill-&lt;id&gt;</code></td><td>AI reward plug-in</td><td><code class="ref" title="_skills">src/PoPunkouterSoftware.Infrastructure/Global/UniteBehaviourStore.cs:27</code></td></tr>
+<tr><td><code>_state</code></td><td><code>seeded</code></td><td>"seed already ran"</td><td><code class="ref" title="_state">src/PoPunkouterSoftware.Infrastructure/Global/UniteBehaviourStore.cs:249</code></td></tr>
+<tr><td>Blob <code>stpobrains/brains</code></td><td colspan="2"><code>&lt;creature&gt;/&lt;policy_sha256&gt;/</code></td><td><code>.onnx</code> + sidecar</td><td><code class="ref" title="ContainerName">src/PoPunkouterSoftware.Infrastructure/Global/UniteBrainStore.cs:23</code>, <code class="ref" title="stpobrains">docs/unite/tools/brains.py:58</code></td></tr>
+<tr><td>Blob <code>app-screenshots</code></td><td colspan="2">per host</td><td>card pictures (read-only)</td><td><code class="ref" title="app-screenshots">src/PoPunkouterSoftware.Infrastructure/Screenshots/AppScreenshotStore.cs:28</code></td></tr>
+<tr><td>File cache</td><td colspan="2"><code>App_Data/azure-full-report.json</code> (content root, never web root)</td><td>report JSON</td><td><code class="ref" title="GetCacheDir">src/PoPunkouterSoftware.Infrastructure/Storage/ReportFileCache.cs:27</code></td></tr>
+<tr><td>Browser <code>localStorage</code></td><td colspan="2">visit id + day</td><td>one visit per day</td><td><code class="ref" title="localStorage.getItem">src/PoPunkouterSoftware.Client/wwwroot/js/visit.js:11</code></td></tr>
+</tbody></table></div>
+<p>There is no SQL database and no EF Core; every store is Azure Table/Blob or a file.</p>
+</section>
 
-<div data-tier="3">
-<h3>Web developer details <span class="tier-tag">Tier 3</span></h3>
-<table>
-  <thead><tr><th>Item</th><th>Detail</th><th>Reference</th></tr></thead>
-  <tbody>
-    <tr><td>Slices mapped</td><td>Config, Auth, Health, PoLiveness, Diag, Portfolio, SignIns, Global, GlobalShowroom, GlobalUniteGallery, GlobalBehaviour, ModelImport, Visit; hub; JSON 404 for <code>/api/**</code></td><td><span class="ref">Api/Program.cs:318-365</span></td></tr>
-    <tr><td>Singletons</td><td>TokenCredential, ArmClient, AzureReportStore, UptimeSampleStore, GlobalDataStore, UniteBrainStore, UniteBehaviourStore, trainers, ReportRefreshRunner, AiTriageService, AlertNotifier, SignInQueryService, DiagSnapshotCache</td><td><span class="ref">Api/Program.cs:98-141</span></td></tr>
-    <tr><td>Scan orchestrator</td><td><code>RunAsync</code>; each step in <code>RunTimedStepAsync</code> (OTel span <code>refresh.step</code>)</td><td><span class="ref">Infra/Scan/AzureReportService.cs:53,63-76</span>; steps <span class="ref">:109-221</span>; assembly <span class="ref">:223-305</span></td></tr>
-    <tr><td>Scan steps (partials)</td><td>Discovery, plans, connectivity, content check, resources, metrics, cost, SSL, drift, storage/AI/LA inventory, zombies, catalog drift, burn rate, orphans, App Insights, Advisor, GitHub deploys, downtime diagnosis, Dependabot, packages, pricing, domains, public links</td><td><code>Infra/Scan/AzureReportService.{Discovery,ContentChecks,Metrics,Cost,Security,Inventory,Cleanup,Advisor,GitHubCorrelation,Packages,Pricing,Domains,PublicLinks,AppErrors}.cs</code></td></tr>
-    <tr><td>Runner</td><td>SemaphoreSlim(1,1); collision → false; 10-min CTS; pipeline load-prev → scan → facts → AI → save → alerts → file → telemetry</td><td><span class="ref">Api/Host/ReportRefreshRunner.cs:26,87-183</span>; terminal message <span class="ref">:209-222</span></td></tr>
-    <tr><td>Store</td><td>60 s cache; save = gzip → <code>report/latest</code> → history → history-summary → prune (30 days, ≤200 deletes/run)</td><td><span class="ref">Infra/Storage/AzureReportStore.cs:36-51,83-149,170-197</span></td></tr>
-    <tr><td>Keys</td><td>Partitions <code>report</code>, <code>history</code>, <code>history-summary</code>, <code>uptime-samples</code>; ReverseChronoRowKey = (MaxTicks − ticks):D20</td><td><span class="ref">Infra/Storage/TableStorageVocabulary.cs:11-39</span></td></tr>
-    <tr><td>Bootstrap guard</td><td>10 s CreateIfNotExists cap; 30 s cooldown; Azurite refused</td><td><span class="ref">Infra/Storage/TableClientProvider.cs:35,59-68,131-134</span>, <span class="ref">Infra/Storage/CachedStorageClient.cs:16-30</span></td></tr>
-    <tr><td>File fallback</td><td><code>App_Data/azure-full-report.json</code>; Table first, then file</td><td><span class="ref">Infra/Storage/ReportFileCache.cs:15,94,109-116</span></td></tr>
-    <tr><td>Models</td><td><code>AzureReport</code> (24 sections), <code>WebService</code>, <code>OpsSummary</code>, <code>HistorySummary</code>, <code>AiSummaryResult</code>, <code>DiagReportDto</code>, <code>AppStack</code>, <code>AiService</code>, <code>PortfolioApp</code></td><td><span class="ref">Shared/Azure/AzureReport.cs:6-43</span>, <span class="ref">Shared/Azure/WebServiceModels.cs:15-57</span>, <span class="ref">Shared/Azure/OpsSummary.cs:4-69</span>, <span class="ref">Shared/Azure/HistoryModels.cs:7-34</span>, <span class="ref">Shared/Azure/AiSummaryResult.cs:14-43</span>, <span class="ref">Shared/Diag/DiagModels.cs:15-40</span>, <span class="ref">Shared/Portfolio/AppStack.cs:13-41</span>, <span class="ref">Shared/Azure/AiService.cs:8-18</span>, <span class="ref">Shared/Portfolio/PortfolioApp.cs:14-42</span></td></tr>
-    <tr><td>Catalogue</td><td><code>apps.json</code>: 18 entries; fields id, name, description, category, status, technologies, url, githubRepo, stack, expect (17), healthUrl (9, unused by C#), androidPackage (6)</td><td><code>Client/wwwroot/data/apps.json</code>; <code>AppMeta</code> <span class="ref">Api/Features/Portfolio/PortfolioEndpoints.cs:320-332</span></td></tr>
-    <tr><td>Infra (Bicep)</td><td>RG PoShared; plan <code>asp-PoPunkouterSoftware-f1</code> F1 Free Windows; site system identity, httpsOnly, TLS 1.2, FTPS off, alwaysOn false; storage Standard_LRS; roles: KV secrets get/list, Cognitive Services OpenAI User, subscription Reader + Cost Management Reader + Monitoring Reader, Table + Blob Data Contributor</td><td><span class="ref">infra/main.bicep:24-213</span>, <code>infra/modules/*.bicep</code>, <span class="ref">infra/main.bicepparam:8</span></td></tr>
-    <tr><td>CI/CD</td><td><code>deploy.yml</code> on push to master: ruff → Python tests → npm audit → UNITE E2E (if changed) → restore → format check → Release build → conventions → Unit → Integration → publish → WASM ≤35 MB → OIDC login → deploy → poll <code>/health/live</code> until <code>X-Commit</code> = SHA (40×10 s)</td><td><span class="ref">.github/workflows/deploy.yml:15-166</span></td></tr>
-  </tbody>
-</table>
+<section data-tier="4">
+<h2>Configuration &amp; secrets matrix</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Key</th><th>Default</th><th>Where</th><th>Secret?</th></tr></thead>
+<tbody>
+<tr><td><code>FeatureFlags:EnableManagementActions</code></td><td>false</td><td><code class="ref" title="EnableManagementActions">src/PoPunkouterSoftware.Api/appsettings.json:41</code>; local default true <code class="ref" title="IsLocal">src/PoPunkouterSoftware.Api/Host/ManagementActionFilter.cs:32</code></td><td>no</td></tr>
+<tr><td><code>FeatureFlags:EnableAutoInventoryRefresh</code></td><td>true</td><td><code class="ref" title="EnableAutoInventoryRefresh">src/PoPunkouterSoftware.Api/appsettings.json:42</code></td><td>no</td></tr>
+<tr><td><code>FeatureFlags:EnableAiSummary</code></td><td>true</td><td><code class="ref" title="EnableAiSummary">src/PoPunkouterSoftware.Api/appsettings.json:43</code></td><td>no</td></tr>
+<tr><td><code>StatusNarrator:*</code></td><td>gpt-5.4-nano on po-aiservices-shared2, api 2024-10-21</td><td><code class="ref" title="StatusNarrator">src/PoPunkouterSoftware.Api/appsettings.json:45-49</code></td><td><code>ApiKey</code> blank → Entra ID</td></tr>
+<tr><td><code>SignIns:*</code></td><td>event <code>UserSignedIn</code>, 30 days (max 90)</td><td><code class="ref" title="SignIns">src/PoPunkouterSoftware.Api/appsettings.json:51</code>, <code class="ref" title="MaxWindowDays">src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs:39</code></td><td>no</td></tr>
+<tr><td><code>Budget:MonthlyUsd</code></td><td>40</td><td><code class="ref" title="MonthlyUsd">src/PoPunkouterSoftware.Api/appsettings.json:57</code></td><td>no</td></tr>
+<tr><td><code>Alerts:NtfyTopic</code></td><td>blank (off)</td><td><code class="ref" title="NtfyTopic">src/PoPunkouterSoftware.Api/appsettings.json:61</code></td><td><b>yes</b>: Key Vault <code>PoPunkouterSoftware--Alerts--NtfyTopic</code></td></tr>
+<tr><td><code>RateLimits:*</code></td><td>signins 30/min, AI 20/h, visits 60/min, public read 120/min</td><td><code class="ref" title="SignInsPerMinute">src/PoPunkouterSoftware.Api/Host/RateLimits.cs:35</code>, <code class="ref" title="AiRewritesPerHour">src/PoPunkouterSoftware.Api/Host/RateLimits.cs:57</code>, <code class="ref" title="VisitsPerMinute">src/PoPunkouterSoftware.Api/Host/RateLimits.cs:43</code>, <code class="ref" title="PublicReadPerMinute">src/PoPunkouterSoftware.Api/Host/RateLimits.cs:51</code></td><td>no</td></tr>
+<tr><td><code>Retention:HistoryDays</code></td><td>30</td><td><code class="ref" title="Retention:HistoryDays">src/PoPunkouterSoftware.Infrastructure/Storage/AzureReportStore.cs:172</code></td><td>no</td></tr>
+<tr><td><code>Pinger:IntervalMinutes</code></td><td>10 (first sweep after 30 s)</td><td><code class="ref" title="Pinger:IntervalMinutes">src/PoPunkouterSoftware.Infrastructure/Alerts/ServicePingerService.cs:52</code>, <code class="ref" title="FromSeconds(30)">src/PoPunkouterSoftware.Infrastructure/Alerts/ServicePingerService.cs:71</code></td><td>no</td></tr>
+<tr><td><code>MicrosoftAuth:ClientId/ClientSecret/TenantId/OwnerEmail</code></td><td>none; tenant <code>common</code></td><td><code class="ref" title="GetSection(&quot;MicrosoftAuth&quot;)">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:70</code></td><td><b>yes</b>: <code>ClientSecret</code> in Key Vault</td></tr>
+<tr><td><code>KeyVault:Uri</code></td><td>kv-poshared2</td><td><code class="ref" title="kv-poshared2">src/PoPunkouterSoftware.Api/appsettings.json:76</code>; skipped in test runs <code class="ref" title="IsTestRun">src/PoPunkouterSoftware.Api/Program.cs:40</code></td><td>no</td></tr>
+<tr><td><code>UniteBrains:BlobServiceUri</code></td><td>stpobrains</td><td><code class="ref" title="UniteBrains:BlobServiceUri">README.md:118</code></td><td>no (identity-based)</td></tr>
+</tbody></table></div>
+<p>No <code>.env</code> files and no <code>dotnet user-secrets</code>: secrets come only from Key Vault under the
+<code>PoPunkouterSoftware--</code> prefix (<code class="ref" title="kv-poshared2">README.md:114</code>). The Azure subscription id and the
+App Insights resource id are committed in <code>appsettings.json</code>; they are identifiers, not credentials.</p>
+</section>
+
+<section data-tier="4">
+<h2>Physics solver &amp; reward weights</h2>
+<div class="grid">
+<div class="card"><h3>MuJoCo options (R1 contract)</h3>
+<p>MuJoCo 4.1.0; <code>timestep</code> 0.005 s; <code>decimation</code> 4 → <code>control_dt</code> 0.02 s (50 Hz) <code class="ref" title="timestep">docs/unite/creatures/unitree_r1_a5/contract.json:16</code>, <code class="ref" title="decimation">docs/unite/creatures/unitree_r1_a5/contract.json:17</code>.</p>
+<p><code>integrator</code> 3 (implicitfast), <code>cone</code> 0 (pyramidal), <code>solver</code> 2 (Newton), <code>jacobian</code> 2 (auto), <code>iterations</code> 10, <code>ls_iterations</code> 20, <code>impratio</code> 1, <code>tolerance</code> 1e-8 <code class="ref" title="integrator">docs/unite/creatures/unitree_r1_a5/contract.json:21-28</code>.</p>
+<p>Override contacts <code>o_solref</code> [0.02, 1], <code>o_solimp</code> [0.9, 0.95, 0.001, 0.5], <code>o_friction</code> [1, 1, 0.005, 1e-4] <code class="ref" title="o_solref">docs/unite/creatures/unitree_r1_a5/contract.json:34</code>.</p></div>
+<div class="card"><h3>Reference reward weights</h3>
+<p>alive 0.6 · track_lin_vel_xy 1.6 · track_ang_vel_z 0.4 · upright 0.5 · ang_vel_xy −0.05 · action_l2 −0.02 · action_rate −0.01 · torque_l2 −1e-5 · joint_limit −1.0 · fall −1.0 <code class="ref" title="reference_weights">docs/unite/training-envelope.json:97</code></p>
+<p>Built-in task terms: <code>task_torque_sat</code> −2.0 (above 75% of the force limit, quadratic), <code>task_joint_stop</code> −2.0 (within 0.04 rad of a hard stop) <code class="ref" title="TASK_WEIGHTS">docs/unite/tools/unite_train.py:92</code>.</p></div>
 </div>
+<h3>Reward formulas (per 20 ms step)</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Term</th><th>Formula</th></tr></thead>
+<tbody>
+<tr><td>alive</td><td>w · (0 if terminated else 1)</td></tr>
+<tr><td>track_lin_vel_xy</td><td>w · exp(−((c<sub>x</sub>−v<sub>x</sub>)² + (c<sub>y</sub>−v<sub>y</sub>)²) / σ²<sub>skill</sub>), velocities in the heading frame</td></tr>
+<tr><td>track_ang_vel_z</td><td>w · exp(−(c<sub>ωz</sub>−ω<sub>z</sub>)² / 0.25)</td></tr>
+<tr><td>upright</td><td>w · upright_scale · clip(−g<sub>z,body</sub>, 0, 1)</td></tr>
+<tr><td>ang_vel_xy</td><td>w · (ω<sub>x</sub>² + ω<sub>y</sub>²)</td></tr>
+<tr><td>action_l2 / action_rate</td><td>w · Σa² / w · Σ(a − a<sub>prev</sub>)²</td></tr>
+<tr><td>torque_l2</td><td>w · Σ τ²</td></tr>
+<tr><td>joint_limit</td><td>w · count(q outside soft limits)</td></tr>
+<tr><td>fall</td><td>w if terminated else 0</td></tr>
+</tbody></table></div>
+<p>Code: <code class="ref" title="terms = {">docs/unite/tools/unite_train.py:544-556</code>.</p>
+</section>
 
-<h2>Part B · Simulation / AI training</h2>
+<section data-tier="5">
+<h2>Source excerpts</h2>
+<details class="src"><summary>AzureReportStore.SaveAsync: latest + history + summary + prune <code class="ref">src/PoPunkouterSoftware.Infrastructure/Storage/AzureReportStore.cs:83-152</code></summary><pre><code> 83      public async Task&lt;Result&lt;bool&gt;&gt; SaveAsync(AzureReport report, CancellationToken ct = default)
+ 84      {
+ 85          var tableClient = await _tables.GetAsync(ct);
+ 86          if (tableClient is null)
+ 87          {
+ 88              _logger.LogWarning(&quot;Table Storage not configured — report will not be persisted&quot;);
+ 89              return Result&lt;bool&gt;.Failure(&quot;Table Storage not configured&quot;);
+ 90          }
+ 91  
+ 92          try
+ 93          {
+ 94              var json = JsonSerializer.Serialize(report, _jsonOptions);
+ 95              var compressed = CompressJson(json);
+ 96  
+ 97              // Table Storage caps a single property at 64 KiB. Binary storage (rather than the
+ 98              // previous base64 string) buys 33% headroom, but a grown subscription can still
+ 99              // exceed it — surface that loudly instead of silently freezing the dashboard on
+100              // the last good report.
+101              if (compressed.Length &gt; 60_000)
+102                  _logger.LogWarning(
+103                      &quot;Compressed AzureReport is {Bytes} bytes — approaching the 64 KiB Table Storage property limit; consider moving report persistence to Blob storage&quot;,
+104                      compressed.Length);
+105  
+106              var savedAt = DateTimeOffset.UtcNow;
+107              var entity = new TableEntity(TablePartitions.Report, TableRowKeys.Latest)
+108              {
+109                  [&quot;ReportGz&quot;] = compressed,
+110                  [&quot;SavedAt&quot;] = savedAt,
+111              };
+112  
+113              await tableClient.UpsertEntityAsync(entity, TableUpdateMode.Replace, ct);
+114  
+115              // Also save a timestamped history entry (inverse ticks = newest first in queries)
+116              var histRowKey = new ReverseChronoRowKey(savedAt).ToString();
+117              var historyEntity = new TableEntity(TablePartitions.History, histRowKey)
+118              {
+119                  [&quot;ReportGz&quot;] = compressed,
+120                  [&quot;SavedAt&quot;] = savedAt,
+121              };
+122              await tableClient.UpsertEntityAsync(historyEntity, TableUpdateMode.Replace, ct);
+123  
+124              // Precomputed chart summary: tiny row the history endpoints can read without
+125              // decompressing full report blobs (non-fatal if it fails; readers fall back).
+126              try
+127              {
+128                  var summaryEntity = new TableEntity(TablePartitions.HistorySummary, histRowKey)
+129                  {
+130                      [&quot;SummaryJson&quot;] = JsonSerializer.Serialize(HistorySummaryMapper.FromReport(report), _jsonOptions),
+131                      [&quot;SavedAt&quot;] = savedAt,
+132                  };
+133                  await tableClient.UpsertEntityAsync(summaryEntity, TableUpdateMode.Replace, ct);
+134              }
+135              catch (Exception sumEx)
+136              {
+137                  _logger.LogWarning(sumEx, &quot;Failed to save history summary row (non-fatal)&quot;);
+138              }
+139  
+140              // Age out old history rows so the append-only partitions cannot grow without
+141              // bound. Piggybacks on the (at most once per scan) save; non-fatal.
+142              try
+143              {
+144                  await PruneHistoryAsync(tableClient, ct);
+145              }
+146              catch (Exception pruneEx)
+147              {
+148                  _logger.LogWarning(pruneEx, &quot;History retention sweep failed (non-fatal)&quot;);
+149              }
+150  
+151              _reportCache = new CachedReport(report, DateTimeOffset.UtcNow);
+152              _logger.LogInformation(&quot;AzureReport saved to Table Storage (including history)&quot;);</code></pre></details>
+<details class="src"><summary>Reward: 10 core terms + task terms <code class="ref">docs/unite/tools/unite_train.py:524-584</code></summary><pre><code>524          # R38 10 core reward terms
+525          rw = T.reward_weights(self.env_def)
+526          vx = float(self.d.qvel[0]) if self.m.nv &gt;= 1 else 0.0
+527          vy = float(self.d.qvel[1]) if self.m.nv &gt;= 2 else 0.0
+528          if self.m.nq &gt;= 7:  # the command is in the robot&#x27;s heading frame (the reset yaw is random)
+529              w, x, y, z = (float(v) for v in self.d.qpos[3:7])
+530              yaw = math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+531              vx, vy = math.cos(yaw) * vx + math.sin(yaw) * vy, -math.sin(yaw) * vx + math.cos(yaw) * vy
+532          wz = float(self.d.qvel[5]) if self.m.nv &gt;= 6 else 0.0
+533          wx = float(self.d.qvel[3]) if self.m.nv &gt;= 4 else 0.0
+534          wy = float(self.d.qvel[4]) if self.m.nv &gt;= 5 else 0.0
+535  
+536          lin_err2 = (self.cmd[0] - vx) ** 2 + (self.cmd[1] - vy) ** 2
+537          ang_err2 = (self.cmd[2] - wz) ** 2
+538          if self.posture_on:  # a posture command is the skill&#x27;s, never a velocity: the base target is 0
+539              lin_err2, ang_err2 = vx * vx + vy * vy, wz * wz
+540          tau_sq = float(np.sum(self.d.actuator_force ** 2)) if self.m.nu &gt; 0 else 0.0
+541          q = self.d.qpos[self._q_adr]
+542          over_lim = float(np.sum((q &lt; self.jm[&quot;soft_lo&quot;][self._q_ri]) | (q &gt; self.jm[&quot;soft_hi&quot;][self._q_ri])))
+543  
+544          terms = {
+545              &quot;alive&quot;: float(rw[&quot;alive&quot;]) * (0.0 if terminated else 1.0),
+546              &quot;track_lin_vel_xy&quot;: float(rw[&quot;track_lin_vel_xy&quot;]) * math.exp(-lin_err2 / E.track_sigma_sq(self.skill)),
+547              &quot;track_ang_vel_z&quot;: float(rw[&quot;track_ang_vel_z&quot;]) * math.exp(-ang_err2 / 0.25),
+548              &quot;upright&quot;: float(rw[&quot;upright&quot;]) * self.upright_scale * float(np.clip(-gz, 0.0, 1.0)),
+549              &quot;ang_vel_xy&quot;: float(rw[&quot;ang_vel_xy&quot;]) * (wx * wx + wy * wy),
+550              &quot;action_l2&quot;: float(rw[&quot;action_l2&quot;]) * float(np.sum(act * act)),
+551              &quot;action_rate&quot;: float(rw[&quot;action_rate&quot;]) * float(np.sum((act - prev) ** 2)),
+552              &quot;torque_l2&quot;: float(rw[&quot;torque_l2&quot;]) * tau_sq,
+553              &quot;joint_limit&quot;: float(rw[&quot;joint_limit&quot;]) * over_lim,
+554              &quot;fall&quot;: float(rw[&quot;fall&quot;]) if terminated else 0.0,
+555          }
+556          frac = np.abs(self.d.actuator_force) / np.maximum(np.abs(self.m.actuator_forcerange[:, 1]), 1e-6)
+557          sat = np.clip((frac - TORQUE_SOFT_FRAC) / (1.0 - TORQUE_SOFT_FRAC), 0.0, None)
+558          to_stop = np.minimum(self.jm[&quot;hard_hi&quot;][self._q_ri] - q, q - self.jm[&quot;hard_lo&quot;][self._q_ri])
+559          stop = np.clip((STOP_MARGIN_RAD - to_stop) / STOP_MARGIN_RAD, 0.0, None)
+560          terms[&quot;task_torque_sat&quot;] = TASK_WEIGHTS[&quot;task_torque_sat&quot;] * float(np.sum(sat * sat))
+561          terms[&quot;task_joint_stop&quot;] = TASK_WEIGHTS[&quot;task_joint_stop&quot;] * float(np.sum(stop * stop))
+562          if self.skill == &quot;hold_centre&quot; and self.m.nq &gt;= 2:  # stay on the spawn spot (pushes move it away)
+563              off = float(np.hypot(self.d.qpos[0] - self.spawn_xy[0], self.d.qpos[1] - self.spawn_xy[1]))
+564              terms[&quot;task_hold_centre&quot;] = HOLD_CENTRE_WEIGHT * min(off, 1.0) ** 2
+565          if self.posture_on:  # R49 posture task terms: follow the reference, inside the skill&#x27;s speed/torque caps
+566              jm, t_ri = self.jm, self._t_ri
+567              q_ref = np.clip(jm[&quot;default&quot;][t_ri] + self.motion.delta(np.array([self.gait_phase]), self.cmd[None, :],
+568                                                                      np)[0, t_ri], jm[&quot;soft_lo&quot;][t_ri],
+569                              jm[&quot;soft_hi&quot;][t_ri])
+570              moved = P.command_move_mask(self.motion, t_ri, self.cmd[None, :], self._t_move, np)
+571              pt = P.task_terms(self.d.qpos[self._t_adr][None, :], self.d.qvel[self._t_vadr][None, :], q_ref[None, :],
+572                                frac[None, :], self.limits, moved, np)
+573              for k, v in pt.items():
+574                  terms[k] = float(v[0])
+575          if self.task_reward_fn is not None:
+576              extra = self.task_reward_fn(self) or {}
+577              for k, v in extra.items():
+578                  name = k if k.startswith(&quot;task_&quot;) else f&quot;task_{k}&quot;
+579                  terms[name] = float(v)
+580  
+581          total_r = sum(terms.values())
+582          return self._obs(), float(total_r), terminated, truncated, {&quot;terms&quot;: terms}
+583  
+584  </code></pre></details>
+<details class="src"><summary>Global rate-limit policies <code class="ref">src/PoPunkouterSoftware.Api/Host/RateLimits.cs:29-62</code></summary><pre><code>29                          ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+30                  return ValueTask.CompletedTask;
+31              };
+32  
+33              o.AddFixedWindowLimiter(SignIns, w =&gt;
+34              {
+35                  w.PermitLimit = config.GetValue(&quot;RateLimits:SignInsPerMinute&quot;, 30);
+36                  w.Window = TimeSpan.FromMinutes(1);
+37                  w.QueueLimit = 0;
+38              });
+39              o.AddPolicy(Visits, ctx =&gt; RateLimitPartition.GetFixedWindowLimiter(
+40                  ClientIpKey(ctx),
+41                  _ =&gt; new FixedWindowRateLimiterOptions
+42                  {
+43                      PermitLimit = config.GetValue(&quot;RateLimits:VisitsPerMinute&quot;, 60),
+44                      Window = TimeSpan.FromMinutes(1),
+45                      QueueLimit = 0,
+46                  }));
+47              o.AddPolicy(PublicRead, ctx =&gt; RateLimitPartition.GetFixedWindowLimiter(
+48                  ClientIpKey(ctx),
+49                  _ =&gt; new FixedWindowRateLimiterOptions
+50                  {
+51                      PermitLimit = config.GetValue(&quot;RateLimits:PublicReadPerMinute&quot;, 120),
+52                      Window = TimeSpan.FromMinutes(1),
+53                      QueueLimit = 0,
+54                  }));
+55              o.AddFixedWindowLimiter(AiRewrite, w =&gt;
+56              {
+57                  w.PermitLimit = config.GetValue(&quot;RateLimits:AiRewritesPerHour&quot;, 20);
+58                  w.Window = TimeSpan.FromHours(1);
+59                  w.QueueLimit = 0;
+60              });
+61          });
+62  </code></pre></details>
+<details class="src"><summary>Envelope: randomisation minimums and sensor noise <code class="ref">docs/unite/training-envelope.json:12-37</code></summary><pre><code>12    &quot;randomisation_min&quot;: {
+13      &quot;_comment&quot;: &quot;A card&#x27;s declared range must CONTAIN each range. Sources: rubber feet on wet tile (~0.3) to dry concrete/carpet (~1.5); battery and accessory payloads; motor torque sag with bus voltage; gearbox friction spread; measured DDS + Jetson latency (10 ms) plus jitter; real IMU gyro bias; door thresholds, cables and ramps.&quot;,
+14      &quot;floor_friction&quot;:          [0.3, 1.5],
+15      &quot;body_mass_scale&quot;:         [0.9, 1.1],
+16      &quot;base_payload_mass_frac&quot;:  [-0.05, 0.15],
+17      &quot;com_offset_m&quot;:            [-0.03, 0.03],
+18      &quot;kp_scale&quot;:                [0.85, 1.15],
+19      &quot;kd_scale&quot;:                [0.7, 1.3],
+20      &quot;motor_strength_scale&quot;:    [0.8, 1.0],
+21      &quot;joint_friction_scale&quot;:    [0.5, 2.0],
+22      &quot;armature_scale&quot;:          [0.8, 1.2],
+23      &quot;joint_offset_rad&quot;:        [-0.03, 0.03],
+24      &quot;action_latency_ms&quot;:       [0.0, 25.0],
+25      &quot;imu_gyro_bias_rad_s&quot;:     [-0.02, 0.02],
+26      &quot;push_max_mps&quot;:            [0.0, 0.8],
+27      &quot;push_interval_s&quot;:         [4.0, 10.0],
+28      &quot;terrain_rough_max_m&quot;:     [0.0, 0.03],
+29      &quot;terrain_slope_max_deg&quot;:   [0.0, 8.0]
+30    },
+31    &quot;obs_noise_min_std&quot;: {
+32      &quot;_comment&quot;: &quot;At least the real sensor noise, with margin (R1 encoder 0.0012 rad, IMU 0.003 rad measured in sim_calibration.yaml).&quot;,
+33      &quot;joint_pos_rel&quot;:     0.01,
+34      &quot;joint_vel&quot;:         0.15,
+35      &quot;base_ang_vel&quot;:      0.2,
+36      &quot;projected_gravity&quot;: 0.05
+37    },</code></pre></details>
+<h3>Edge cases</h3>
+<ul>
+<li>A failed history-summary write is logged and ignored, so a scan never fails over a chart row <code class="ref" title="non-fatal">src/PoPunkouterSoftware.Infrastructure/Storage/AzureReportStore.cs:137</code>.</li>
+<li>Every storage bootstrap caps its probe at 10 s then cools down, so a missing table degrades fast instead of hanging pages <code class="ref" title="BootstrapTimeout">src/PoPunkouterSoftware.Infrastructure/Storage/TableClientProvider.cs:35</code>.</li>
+<li>The incident log is deliberately not pruned (owner-curated history) <code class="ref" title="NOT pruned">src/PoPunkouterSoftware.Infrastructure/Storage/AzureReportStore.cs:167</code>.</li>
+<li>Compression is applied after static files so precompressed <code>.br</code> assets are not double-compressed <code class="ref" title="AFTER UseStaticFiles">src/PoPunkouterSoftware.Api/Program.cs:283</code>.</li>
+</ul>
+</section>
 
-<div data-tier="2">
-<h3>Training and playback pipeline <span class="tier-tag">Tier 2</span></h3>
-<pre class="mermaid">
-flowchart LR
-  subgraph Define
-    MJ[creature.xml + scene.xml<br/>MJCF, MuJoCo 4.1.0]
-    CT[contract.json<br/>obs 131 / act 28, physics pin]
-    SK[skill: catalog.json,<br/>postures.json, reward plug-in]
-    EN[training-envelope.json<br/>randomisation, corners, pass rules]
-  end
-  subgraph Train["unite_train.py (CPU) or MuJoCo Warp (4096 worlds)"]
-    PPO[PPO actor-critic<br/>256-256-128 ELU]
-    CUR[curriculum: nominal → mild_dr → full_earth]
-  end
-  subgraph Check
-    EV[unite_eval.py<br/>10 corners x 20 episodes]
-    VP[verify_policy.py sidecar]
-  end
-  subgraph Ship
-    BS[(stpobrains/brains)]
-    IDX[brains.json index]
-  end
-  subgraph Play["Browser Step 5"]
-    PAR[parity replay vs trainer]
-    LIVE[MuJoCo WASM + ORT web worker]
-  end
-  MJ & CT & SK & EN --> PPO
-  CUR --> PPO
-  PPO -->|policy.onnx opset 17| EV --> VP --> BS --> IDX
-  BS --> PAR --> LIVE
-  BS -->|brains.py fetch| APPS[Unreal apps, PoRobotTrain]
-</pre>
-
-<h3>Engine update loop (one control tick) <span class="tier-tag">Tier 2</span></h3>
-<pre class="mermaid">
-sequenceDiagram
-  participant P as Policy (50 Hz)
-  participant E as Env wrapper
-  participant M as MuJoCo (200 Hz)
-  loop every 20 ms
-    E->>E: build obs: joint pos/vel, prev action,<br/>gyro, gravity vector, command, gait phase,<br/>role mask, morphology (+ noise, latency)
-    E->>P: obs[131]
-    P-->>E: a[28]
-    E->>E: q* = clip(default + clip(a) x scale, soft limits)
-    loop decimation = 4
-      E->>M: mj_step (5 ms, implicitfast, Newton)
-    end
-    E->>E: reward terms, fall / timeout check
-  end
-</pre>
-</div>
-
-<h3>Physics rig mapping</h3>
-<table>
-  <thead><tr><th>Creature</th><th>Bodies</th><th>Joints</th><th>Actuators</th><th>Obs / Action</th><th>Real hardware</th></tr></thead>
-  <tbody>
-    <tr><td>Unitree R1 (<code>unitree_r1_a5</code>)</td><td>27 (pelvis + 26 links)</td><td>1 free + 26 hinges</td><td>26 position servos</td><td>131 / 28 (26 of 28 roles mapped)</td><td><span class="badge ok">yes</span></td></tr>
-    <tr><td>Worm (<code>worm3</code>)</td><td>3 segments</td><td>1 free + 4 hinges (±1.1 rad)</td><td>4 position servos</td><td>67 / 12 (4 of 12 roles mapped)</td><td><span class="badge info">no, made from code</span></td></tr>
-  </tbody>
-</table>
-
-<h3>R1 joint controls (examples)</h3>
-<p>Each joint is a position servo: the brain says "go to this angle"; a spring (kp) and damper (kv) pull it there, never exceeding the force limit.</p>
-<table>
-  <thead><tr><th>Joint</th><th>Range (rad)</th><th>kp</th><th>kv</th><th>Force limit</th></tr></thead>
-  <tbody>
-    <tr><td>left hip pitch</td><td>−2.93 … 2.55</td><td>100</td><td>2</td><td>±60</td></tr>
-    <tr><td>left knee</td><td>−0.17 … 2.43</td><td>100</td><td>2</td><td>±60</td></tr>
-    <tr><td>left ankle pitch</td><td>−0.87 … 0.58</td><td>40</td><td>2</td><td>±50</td></tr>
-    <tr><td>left ankle roll</td><td>±0.26</td><td>40</td><td>2</td><td>±50</td></tr>
-    <tr><td>waist yaw</td><td>±2.62</td><td>100</td><td>2</td><td>±60</td></tr>
-    <tr><td>left shoulder yaw</td><td>±1.92</td><td>20</td><td>1</td><td>±33</td></tr>
-    <tr><td>head yaw</td><td>±2.01</td><td>10</td><td>0.1</td><td>±0.86</td></tr>
-  </tbody>
-</table>
-
-<h3>Reward rules</h3>
-<p>Every step the robot gets a score. Positive terms reward what we want; negative terms punish waste and danger.</p>
-<table>
-  <thead><tr><th>Term</th><th>Weight</th><th>Plain meaning</th></tr></thead>
-  <tbody>
-    <tr><td>alive</td><td>+0.6</td><td>Still standing</td></tr>
-    <tr><td>track_lin_vel_xy</td><td>+1.6</td><td>Moving at the commanded speed and direction</td></tr>
-    <tr><td>track_ang_vel_z</td><td>+0.4</td><td>Turning at the commanded rate</td></tr>
-    <tr><td>upright</td><td>+0.5</td><td>Torso vertical</td></tr>
-    <tr><td>ang_vel_xy</td><td>−0.05</td><td>Don't wobble</td></tr>
-    <tr><td>action_l2 / action_rate</td><td>−0.02 / −0.01</td><td>Small, smooth commands</td></tr>
-    <tr><td>torque_l2</td><td>−1e-5</td><td>Save energy</td></tr>
-    <tr><td>joint_limit</td><td>−1.0</td><td>Stay away from joint stops</td></tr>
-    <tr><td>fall</td><td>−1.0</td><td>Falling over</td></tr>
-    <tr><td>task_torque_sat, task_joint_stop</td><td>−2, −2</td><td>Built-in: don't max out motors or slam joint stops</td></tr>
-    <tr><td>Posture skills: task_track, task_hold, task_joint_speed, task_torque_cap</td><td>+2.0, +1.0, −0.2, −2.0</td><td>Follow the reference motion; hold still; ≤3 rad/s; ≤50% torque</td></tr>
-  </tbody>
-</table>
-
-<div data-tier="3">
-<h3>Simulation developer details <span class="tier-tag">Tier 3</span></h3>
-<table>
-  <thead><tr><th>Setting</th><th>Value</th><th>Reference</th></tr></thead>
-  <tbody>
-    <tr><td>Solver (R1)</td><td>timestep 0.005, decimation 4, control_dt 0.02; integrator 3 (implicitfast), cone 0 (pyramidal), solver 2 (Newton), iterations 10, ls_iterations 20, tolerance 1e-8, gravity [0,0,−9.81]; mujoco "4.1.0"</td><td><span class="ref">docs/unite/creatures/unitree_r1_a5/contract.json:14-35</span>, <span class="ref">scene.xml:6</span></td></tr>
-    <tr><td>Solver (worm)</td><td>decimation 4, control_dt 0.02, implicitfast, Newton, iterations 100</td><td><span class="ref">docs/unite/creatures/worm3/contract.json:17-25</span></td></tr>
-    <tr><td>R1 joint defaults</td><td>damping 0.05, armature 0.01, frictionloss 0.2</td><td><span class="ref">docs/unite/creatures/unitree_r1_a5/creature.xml:10</span></td></tr>
-    <tr><td>R1 bodies / joints / actuators</td><td>pelvis <span class="ref">:61</span>; free joint <span class="ref">:63</span>; actuators <span class="ref">:328-354</span>; hip pitch <span class="ref">:70,329</span>; knee <span class="ref">:84,332</span>; ankle pitch <span class="ref">:90,333</span>; ankle roll <span class="ref">:94,334</span>; waist yaw <span class="ref">:162,342</span>; shoulder yaw <span class="ref">:175,345</span>; head pitch <span class="ref">:225</span>; head yaw <span class="ref">:229,354</span></td><td><code>docs/unite/creatures/unitree_r1_a5/creature.xml</code></td></tr>
-    <tr><td>Worm</td><td>bodies <span class="ref">:14,20,25</span>; hinges <span class="ref">:21,22,26,27</span>; actuators kp 3.0, kv 0.15, force ±2.5 <span class="ref">:35-38</span></td><td><code>docs/unite/creatures/worm3/creature.xml</code></td></tr>
-    <tr><td>Action scale per role</td><td>0.15 – 0.4125</td><td><span class="ref">unitree_r1_a5/contract.json:110,202,432,478,662,685</span></td></tr>
-    <tr><td>Observation slots</td><td>joint_pos_rel 28, joint_vel ×0.1 28, prev_action 28, base_ang_vel ×0.25 3, projected_gravity 3, velocity_commands 3, gait_phase 2, role_mask 28, morphology_desc 8 = 131</td><td><span class="ref">unitree_r1_a5/contract.json:2444-2526</span>; builder <span class="ref">tools/role_obs.py:100</span></td></tr>
-    <tr><td>Action mapping</td><td><code>q* = clip(default + clip(a)·scale, soft limits)</code>; then <code>decimation</code> mj_steps</td><td><span class="ref">tools/unite_train.py:476-478,491-492</span></td></tr>
-    <tr><td>Reward weights</td><td>envelope reference_weights; scaled by <code>--reward-scale</code></td><td><span class="ref">docs/unite/training-envelope.json:97-101</span>; terms <span class="ref">tools/unite_train.py:544-561</span>; <span class="ref">tools/check_training.py:55-74</span></td></tr>
-    <tr><td>Hold-centre / posture terms</td><td><code>task_hold_centre = −1.0·min(offset,1)²</code>; posture weights task_track 2.0, task_hold 1.0, task_joint_speed −0.2, task_torque_cap −2.0, track_sigma2 0.02; track blends fine/coarse 0.9/0.1</td><td><span class="ref">unite_train.py:128,562-574</span>; <span class="ref">docs/unite/postures.json:54-63</span>; <span class="ref">tools/unite_posture.py:407-429</span></td></tr>
-    <tr><td>Reward plug-ins</td><td><code>def reward(env) -&gt; dict</code>, terms prefixed <code>task_</code>, CPU backend only; AST-validated loader</td><td><span class="ref">docs/unite/skills/README.md:50-74</span>; <span class="ref">unite_train.py:163-194</span>; Warp: not supported <span class="ref">tools/unite_warp_env.py:53</span></td></tr>
-    <tr><td>Domain randomisation</td><td>factor on-prob 0.6, min strength 0.3, corner prob 0.35; friction 0.3–1.5, mass ×0.9–1.1, payload −5…+15%, CoM ±3 cm, kp ×0.85–1.15, kd ×0.7–1.3, motor ×0.8–1.0, latency 0–25 ms, push 0–0.8 m/s every 4–10 s, rough 0–3 cm, slope 0–8°</td><td><span class="ref">unite_train.py:121-125,312-391</span>; <span class="ref">training-envelope.json:14-37</span></td></tr>
-    <tr><td>Warp backend</td><td><code>WarpEnvPool</code>, CUDA-graph capture, 4096 worlds default</td><td><span class="ref">tools/unite_warp_env.py:129,270-302,935</span></td></tr>
-    <tr><td>Index rules</td><td>per-archetype sockets: humanoid 131/28, quadruped 67/12, worm 67/12, arachnid 115/24</td><td><span class="ref">docs/unite/creatures/INDEX.md:45</span></td></tr>
-  </tbody>
-</table>
-</div>
 </main>
-<footer>PoPunkouterSoftware documentation · generated 2026-12-08 from commit 5048735.</footer>
+<footer>
+  Generated 2026-12-08 from commit <code>06133bc</code> of PoPunkouterSoftware. Every <code class="ref">file:line</code> on
+  these pages was checked against the source when the page was built. Diagrams use a bundled copy of Mermaid
+  (<code>mermaid.min.js</code>, 12.4.1); without it each diagram shows its text source.
+</footer>
+<script src="mermaid.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var KEY = "po-docs-level";
+  var NAMES = ["", "60-second overview", "Big-picture flows", "How it works", "Engineering map", "Full X-ray"];
+  var body = document.body;
+  var range = document.getElementById("lvl");
+  var out = document.getElementById("lvl-out");
+  var buttons = Array.prototype.slice.call(document.querySelectorAll(".lvl-btns button"));
+
+  // A diagram is drawn only once it is visible: Mermaid measures text, and a hidden element has no size.
+  function isShown(el) {
+    for (var t = el.closest("[data-tier]"); t; t = t.parentElement && t.parentElement.closest("[data-tier]")) {
+      if (+t.getAttribute("data-tier") > +body.getAttribute("data-level")) return false;
+    }
+    return true;
+  }
+
+  var mm = window.mermaid, ready = false;
+  if (mm) {
+    try {
+      mm.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default",
+        flowchart: { useMaxWidth: true }
+      });
+      ready = true;
+    } catch (e) { ready = false; }
+  }
+  if (!ready) {
+    document.querySelectorAll("pre.mermaid").forEach(function (p) { p.classList.add("mermaid-fallback"); });
+  }
+
+  function drawVisible() {
+    if (!ready) return;
+    var nodes = Array.prototype.filter.call(document.querySelectorAll("pre.mermaid:not([data-processed])"), isShown);
+    if (nodes.length) {
+      mm.run({ nodes: nodes }).catch(function (e) { if (window.console) console.warn("mermaid:", e); });
+    }
+  }
+
+  function setLevel(value, persist) {
+    var n = parseInt(value, 10);
+    if (!(n >= 1 && n <= 5)) n = 2;
+    var s = String(n);
+    body.setAttribute("data-level", s);
+    range.value = s;
+    buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-l") === s)); });
+    out.textContent = "Showing levels 1–" + s + " (" + NAMES[n] + ")";
+    if (persist) { try { localStorage.setItem(KEY, s); } catch (e) { /* file:// may block storage */ } }
+    drawVisible();
+  }
+
+  var start = new URLSearchParams(location.search).get("level");
+  if (!start) { try { start = localStorage.getItem(KEY); } catch (e) { start = null; } }
+  setLevel(start || "2", !!new URLSearchParams(location.search).get("level"));
+
+  range.addEventListener("input", function () { setLevel(range.value, true); });
+  buttons.forEach(function (b) { b.addEventListener("click", function () { setLevel(b.getAttribute("data-l"), true); }); });
+  // Keyboard shortcut: digits 1-5 pick a level (ignored while typing in a field).
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target || {}).tagName || "")) return;
+    if (e.key >= "1" && e.key <= "5") setLevel(e.key, true);
+  });
+})();
+
+</script>
 </body>
 </html>

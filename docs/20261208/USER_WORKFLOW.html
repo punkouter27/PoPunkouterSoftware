@@ -3,187 +3,475 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>User workflow · PoPunkouterSoftware docs (2026-12-08)</title>
-<link rel="stylesheet" href="site.css">
-<script src="site.js"></script>
-<script type="module">
-  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-  mermaid.initialize({ startOnLoad: false, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
-  await mermaid.run({ querySelector: ".mermaid" });
-</script>
+<title>Journeys, runtime loops &amp; golden paths · PoPunkouterSoftware docs 2026-12-08</title>
+<style>
+:root{--bg:#f7f7fb;--surface:#fff;--text:#1d1f2b;--soft:#4b5065;--line:#dcdfea;--accent:#4f46e5;--accent-soft:#eef0ff;
+--ok:#0f7b3d;--warn:#9a5b00;--bad:#b42318;--code:#f1f2f7;--l1:#0f7b3d;--l2:#1f6feb;--l3:#7c3aed;--l4:#9a5b00;--l5:#b42318;
+font-family:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.55;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#12131a;--surface:#1b1d27;--text:#e8e9f0;--soft:#a9adc1;--line:#2e3142;
+--accent:#8b85ff;--accent-soft:#25264a;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--code:#232535;--l1:#4ade80;--l2:#60a5fa;
+--l3:#c4b5fd;--l4:#fbbf24;--l5:#f87171}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-size:16px}
+a{color:var(--accent)}
+code{font-family:"Cascadia Code",Consolas,ui-monospace,monospace;font-size:.88em;background:var(--code);padding:.08em .35em;border-radius:4px}
+code.ref{color:var(--accent);white-space:nowrap}
+.skip{position:absolute;left:-999px;top:0;background:var(--accent);color:#fff;padding:.5em 1em;z-index:20}
+.skip:focus{left:0}
+header.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--surface) 94%,transparent);
+backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;align-items:center;padding:.5rem 1.2rem .3rem;max-width:1280px;margin:0 auto}
+.brand{font-weight:700;text-decoration:none;color:var(--text);white-space:nowrap}
+.brand small{font-weight:400;color:var(--soft);margin-left:.4rem}
+nav.pages{display:flex;flex-wrap:wrap;gap:.15rem .25rem}
+nav.pages a{font-size:.84rem;text-decoration:none;padding:.18rem .5rem;border-radius:999px;color:var(--soft)}
+nav.pages a:hover{background:var(--accent-soft);color:var(--text)}
+nav.pages a[aria-current]{background:var(--accent);color:#fff}
+.levels{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;padding:.25rem 1.2rem .55rem;max-width:1280px;margin:0 auto}
+.levels label{font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--soft)}
+.levels input[type=range]{width:130px;accent-color:var(--accent)}
+.lvl-btns{display:flex;gap:.25rem;flex-wrap:wrap}
+.lvl-btns button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:var(--surface);color:var(--text);
+border-radius:8px;padding:.2rem .55rem;cursor:pointer;display:flex;gap:.35rem;align-items:baseline}
+.lvl-btns button span{color:var(--soft)}
+.lvl-btns button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.lvl-btns button[aria-pressed=true] span{color:#fff}
+#lvl-out{font-size:.8rem;color:var(--soft)}
+main{max-width:1180px;margin:0 auto;padding:1rem 1.2rem 3rem}
+h1{font-size:1.9rem;margin:.6rem 0 1rem;line-height:1.2}
+h2{font-size:1.35rem;margin:0 0 .6rem;line-height:1.25;display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap}
+h3{font-size:1.08rem;margin:1.1rem 0 .4rem}
+section[data-tier]{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--line);
+border-radius:10px;padding:1rem 1.2rem;margin:0 0 1rem}
+section[data-tier="1"]{border-left-color:var(--l1)}section[data-tier="2"]{border-left-color:var(--l2)}
+section[data-tier="3"]{border-left-color:var(--l3)}section[data-tier="4"]{border-left-color:var(--l4)}
+section[data-tier="5"]{border-left-color:var(--l5)}
+section[data-tier]>h2::after{font-size:.7rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;
+border-radius:999px;padding:.1rem .5rem;border:1px solid currentColor}
+section[data-tier="1"]>h2::after{content:"Level 1";color:var(--l1)}section[data-tier="2"]>h2::after{content:"Level 2";color:var(--l2)}
+section[data-tier="3"]>h2::after{content:"Level 3";color:var(--l3)}section[data-tier="4"]>h2::after{content:"Level 4";color:var(--l4)}
+section[data-tier="5"]>h2::after{content:"Level 5";color:var(--l5)}
+p{margin:.45rem 0}
+ul,ol{padding-left:1.3rem;margin:.4rem 0}
+li{margin:.18rem 0}
+.lead{font-size:1.08rem}
+.grid{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin:.6rem 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:.75rem .9rem;background:var(--bg)}
+.card h3{margin:.1rem 0 .35rem}
+.card p{margin:.2rem 0;font-size:.94rem}
+.kpi{font-size:1.7rem;font-weight:700;line-height:1.1}
+.kpi small{font-size:.8rem;font-weight:400;color:var(--soft);display:block}
+.table-wrap{overflow-x:auto;margin:.5rem 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{border-bottom:1px solid var(--line);padding:.4rem .55rem;text-align:left;vertical-align:top}
+th{background:var(--code);font-weight:600}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.note{border-left:3px solid var(--accent);background:var(--accent-soft);padding:.5rem .8rem;border-radius:6px;margin:.6rem 0}
+.flag{border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent);padding:.5rem .8rem;border-radius:6px;margin:.6rem 0}
+details.src{margin:.5rem 0;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+details.src summary{cursor:pointer;padding:.45rem .7rem;font-weight:600}
+details.src pre{margin:0;padding:.6rem .8rem;overflow:auto;max-height:520px;background:var(--code);border-top:1px solid var(--line)}
+details.src pre code{background:none;padding:0;font-size:.8rem;line-height:1.45}
+pre.mermaid{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.6rem;text-align:center;overflow-x:auto}
+pre.mermaid-fallback{text-align:left;font-family:"Cascadia Code",Consolas,monospace;font-size:.8rem;white-space:pre}
+pre.mermaid-fallback::before{content:"Diagram source (Mermaid not loaded)";display:block;font-family:Inter,system-ui,sans-serif;
+font-weight:600;color:var(--soft);margin-bottom:.4rem}
+.steps{counter-reset:s;list-style:none;padding-left:0}
+.steps>li{counter-increment:s;position:relative;padding-left:2.2rem;margin:.5rem 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:.05rem;width:1.6rem;height:1.6rem;border-radius:50%;
+background:var(--accent);color:#fff;font-size:.85rem;font-weight:700;display:grid;place-items:center}
+.paths a{display:block;margin:.25rem 0}
+footer{max-width:1180px;margin:0 auto;padding:1rem 1.2rem 2.5rem;color:var(--soft);font-size:.84rem;border-top:1px solid var(--line)}
+@media (max-width:640px){.lvl-btns button span{display:none}h1{font-size:1.5rem}main{padding:.8rem}}
+
+body[data-level="1"] [data-tier="2"]{display:none!important}
+body[data-level="1"] [data-tier="3"]{display:none!important}
+body[data-level="1"] [data-tier="4"]{display:none!important}
+body[data-level="1"] [data-tier="5"]{display:none!important}
+body[data-level="2"] [data-tier="3"]{display:none!important}
+body[data-level="2"] [data-tier="4"]{display:none!important}
+body[data-level="2"] [data-tier="5"]{display:none!important}
+body[data-level="3"] [data-tier="4"]{display:none!important}
+body[data-level="3"] [data-tier="5"]{display:none!important}
+body[data-level="4"] [data-tier="5"]{display:none!important}
+</style>
 </head>
-<body data-show="2">
-<header class="top"><div class="top-inner">
-  <a class="brand" href="index.html">PoPunkouterSoftware docs <small>2026-12-08 · 5048735</small></a>
-  <nav class="pages" aria-label="Report pages">
-    <a href="index.html">Overview</a>
-    <a href="USER_WORKFLOW.html" aria-current="page">User workflow</a>
-    <a href="VISUAL_ARCHITECTURE_DASHBOARD.html">Architecture</a>
-    <a href="GAME_AUDIT_REPORT.html">Sim audit</a>
-    <a href="AI_SERVICES_REPORT.html">AI &amp; services</a>
-    <a href="AUTH_SECURITY_REPORT.html">Auth &amp; security</a>
-    <a href="artifact.html">All-in-one</a>
-  </nav>
-  <div class="tiers" role="group" aria-label="Detail level">
-    <button data-t="1" aria-pressed="false">1 · Quick</button>
-    <button data-t="2" aria-pressed="true">2 · How</button>
-    <button data-t="3" aria-pressed="false">3 · Dev</button>
+<body data-level="2">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="index.html">PoPunkouterSoftware <small>how it works · 2026-12-08 · 06133bc</small></a>
+    <nav class="pages" aria-label="Documentation pages"><a href="index.html">Control room</a><a href="USER_WORKFLOW.html" aria-current=page>Journeys</a><a href="VISUAL_ARCHITECTURE_DASHBOARD.html">Architecture</a><a href="SUBSYSTEM_AZURE_SCAN.html">Azure scan</a><a href="SUBSYSTEM_PORTFOLIO.html">Portfolio</a><a href="SUBSYSTEM_GLOBAL_FLEET.html">Fleet snapshot</a><a href="SUBSYSTEM_UNITE_TRAINING.html">UNITE training</a><a href="SUBSYSTEM_UNITE_PLAYER.html">UNITE player</a><a href="GAME_AUDIT_REPORT.html">Brain audit</a><a href="AI_SERVICES_REPORT.html">AI &amp; sim-to-real</a><a href="AUTH_SECURITY_REPORT.html">Auth &amp; security</a></nav>
   </div>
-</div></header>
-
+  <div class="levels" role="group" aria-label="Detail level">
+    <label for="lvl">Detail</label>
+    <input id="lvl" type="range" min="1" max="5" step="1" value="2" aria-describedby="lvl-out">
+    <div class="lvl-btns"><button type="button" data-l="1" title="60-second overview"><b>1</b><span>60-second overview</span></button><button type="button" data-l="2" title="Big-picture flows"><b>2</b><span>Big-picture flows</span></button><button type="button" data-l="3" title="How it works"><b>3</b><span>How it works</span></button><button type="button" data-l="4" title="Engineering map"><b>4</b><span>Engineering map</span></button><button type="button" data-l="5" title="Full X-ray"><b>5</b><span>Full X-ray</span></button></div>
+    <output id="lvl-out" aria-live="polite"></output>
+  </div>
+</header>
 <main id="main">
-<h1>User workflow</h1>
-<p class="lede">What people actually do on the site. A visitor browses the catalogue. The owner checks the Azure estate, and teaches robots new moves through a six-step wizard: pick a robot, pick a behaviour, train it, watch progress, inspect the result in 3D, export it to an app.</p>
-<p class="meta"><code>Api/</code> = <code>src/PoPunkouterSoftware.Api/</code> · <code>Client/</code> = <code>src/PoPunkouterSoftware.Client/</code> · <code>Infra/</code> = <code>src/PoPunkouterSoftware.Infrastructure/</code></p>
+<h1>Journeys, runtime loops &amp; golden paths</h1>
 
-<h2>Journeys at a glance</h2>
+<section data-tier="1">
+<h2>Who uses it</h2>
 <div class="grid">
-  <div class="card"><h3>1. Browse the catalogue</h3><p>Anyone. Open <code>/</code>, read how each of the 18 Po apps is built, follow links to live apps, source and Play Store listings.</p></div>
-  <div class="card"><h3>2. Check system status</h3><p>Anyone. Open <code>/diag</code> (or tap the version stamp bottom-right) to see whether the site and its dependencies are working.</p></div>
-  <div class="card"><h3>3. Run the Azure estate</h3><p>Owner. Open <code>/azure</code>: health, cost, forecast, alerts; Rescan, restart a stopped app, read the AI summary.</p></div>
-  <div class="card"><h3>4. See who signed in</h3><p>Owner. Open <code>/users</code>: every sign-in across the Po apps, with cost per person.</p></div>
-  <div class="card"><h3>5. Teach a robot a move</h3><p>Owner. The UNITE wizard, Steps 1 to 6 under <code>/global</code>.</p></div>
-  <div class="card"><h3>6. Fleet overview</h3><p>Owner. <code>/global</code> hub, fleet, readiness, RL dashboard, benchmarks, showroom.</p></div>
+<div class="card"><h3>The visitor</h3><p>Anyone with the link. Sees the app catalogue and a friendly "is everything working?" page. Never signs in.</p></div>
+<div class="card"><h3>The owner, on the web</h3><p>Signs in with their own Microsoft account. Checks the cloud bill and health, sees who used which app, and watches robot brains.</p></div>
+<div class="card"><h3>The owner, at the PC</h3><p>Runs the same site on their own computer. There it needs no sign-in, and it can start training on the laptop's graphics card.</p></div>
+<div class="card"><h3>The robot apps</h3><p>The Unreal games and the real-robot app never train here. They only collect finished, approved brains.</p></div>
 </div>
+</section>
 
-<div data-tier="2">
-<h2>Site map and who can enter <span class="tier-tag">Tier 2</span></h2>
+<section data-tier="1">
+<h2>The robot "arena" in one paragraph</h2>
+<p>A virtual robot appears on a flat floor, facing a random direction, standing in its normal pose with a tiny random
+wobble. It is told what to do (for example "walk forward slowly" or "wave your arm"). Every fiftieth of a second
+it reads its senses and decides how to move each motor. It <b>fails</b> if it falls (its hips drop below about half
+their normal height, or it tips far over) or if the physics breaks. It <b>wins</b> by surviving and doing what it was
+asked for the whole round, 10 to 30 seconds. Then the round resets and it tries again, thousands of copies at once.</p>
+</section>
+
+<section data-tier="2">
+<h2>Journey 1: a visitor opens the home page</h2>
+<ol class="steps">
+<li>The browser loads the site. A small app starts inside the browser.</li>
+<li>It asks the server for the app list. The server combines the hand-written catalogue with the latest stored cloud report and the uptime calendar.</li>
+<li>The page draws one row per app: how it is built, whether it signs people in, which AI it uses, and a "clean for N days" chip.</li>
+<li>If the stored report is older than 12 hours, the server quietly starts a fresh cloud check in the background. The visitor does not wait for it; the next visitor gets fresh data.</li>
+</ol>
+</section>
+
+<section data-tier="2">
+<h2>Journey 2: the owner checks the cloud</h2>
+<ol class="steps">
+<li>Signs in with Microsoft. Only the one owner address is accepted.</li>
+<li>Opens the cloud dashboard. A short summary loads first: health percentage, spend forecast, "needs attention" list, uptime calendar.</li>
+<li>Presses <b>Rescan</b>. The server starts a check of about 30 steps and streams progress live ("Fetching cost data… 40%").</li>
+<li>When it finishes, the new report is saved and the page refreshes itself. Problems such as an app going down or spend jumping also buzz the owner's phone.</li>
+</ol>
+</section>
+
+<section data-tier="2">
+<h2>Journey 3: teach the robot a new move (six steps)</h2>
 <pre class="mermaid">
 flowchart LR
-  subgraph Public
-    HOME["/ catalogue"]
-    DIAG["/diag status"]
-    SIGN["/signin"]
-  end
-  subgraph Owner["Owner only (Microsoft sign-in)"]
-    AZ["/azure"]
-    US["/users"]
-    subgraph UNITE["/global - UNITE wizard"]
-      S1["1 /global/discover<br/>Pick model"] --> S2["2 /global/behaviours<br/>Pick behaviour"]
-      S2 --> S3["3 /global/start<br/>Start training"]
-      S3 --> S4["4 /global/training<br/>Training status"]
-      S4 --> S5["5 /global/results<br/>View finished behaviour"]
-      S5 --> S6["6 /global/export<br/>Export to repos"]
-    end
-    EXTRA["/global hub, fleet, brains,<br/>rl, benchmarks, readiness,<br/>showroom, unite, contract"]
-  end
-  HOME -->|header: Sign in with Microsoft| SIGN
-  SIGN -->|owner verified| AZ
-  AZ --- US
-  US --- S1
+  S1["1 · Pick model<br/>(the R1 robot)"] --> S2["2 · Pick behaviour<br/>or describe a new one"]
+  S2 --> S3["3 · Start training<br/>(laptop or Google Cloud)"]
+  S3 --> S4["4 · Training status<br/>(progress, finished runs)"]
+  S4 --> S5["5 · View finished behaviour<br/>(3D replay + 10 tests)"]
+  S5 -->|"owner approves:<br/>Mark Complete"| S6["6 · Export to repos<br/>(games, robot app)"]
+  S5 -->|"not good enough"| S3
 </pre>
-</div>
+<p>Describing a new move in plain English asks an AI model to write the scoring rules. The site checks those rules for
+safety and test-runs them for 20 physics steps before they can be used.</p>
+</section>
 
-<h2>Journey: the visitor</h2>
-<div class="step"><div class="n">1</div><div><h3>Open the home page</h3><p>The catalogue is a table, one row per app: App, Sign-in, Tech stack, AI, how it ships, and its unique technology. Columns that are the same for every app are lifted into a "Shared by all" strip above the table. Games get their own table with Physics and RL training columns.</p>
-<p data-tier="3">Page <span class="ref">Client/Features/Portfolio/Index.razor:2</span> → <code>GET /api/portfolio</code> <span class="ref">Api/Features/Portfolio/PortfolioEndpoints.cs:18-20,33-76</span>. Stack labels built by <span class="ref">Api/Features/Portfolio/AppStackBuilder.cs:15-55</span> from <code>Client/wwwroot/data/apps.json</code>.</p></div></div>
-<div class="step"><div class="n">2</div><div><h3>Live state is layered on top</h3><p>The fixed catalogue is always shown. If the last Azure scan saw the app, it gets an up/down state and a 30-day uptime badge. If the scan is older than 12 hours, loading the page quietly starts a new one (at most one automatic attempt per 30 minutes).</p>
-<p data-tier="3">Stale rule <span class="ref">src/PoPunkouterSoftware.Shared/Portfolio/PortfolioResponse.cs:30-34</span>; auto-rescan <span class="ref">PortfolioEndpoints.cs:47-56</span>; cooldown <span class="ref">Api/Host/ReportRefreshRunner.cs:50,69-80</span>. Badge SVG <span class="ref">PortfolioEndpoints.cs:157-185</span>.</p></div></div>
-<div class="step"><div class="n">3</div><div><h3>Check System status</h3><p><code>/diag</code> shows one card per dependency (storage, inventory, Key Vault, Azure, GitHub, AI, alerts…) with a plain-English purpose and a status. It never shows secrets, URLs or ids.</p>
-<p data-tier="3"><span class="ref">Client/Features/Diag/Diag.razor:2</span> → <code>GET /api/diag</code> <span class="ref">Api/Features/Diag/DiagEndpoints.cs:31-38</span>, built by allow-list <span class="ref">Api/Features/Diag/DiagStatusBuilder.cs:22-66</span>.</p></div></div>
+<section data-tier="3">
+<h2>Golden path A: the self-healing report</h2>
+<ol class="steps">
+<li><b>Input:</b> an anonymous visitor loads the home page at 09:00; the last report was written yesterday at 08:00 (25 hours old).</li>
+<li>The server notices the report is stale. An automatic check may start only if none is running and the last automatic attempt was more than 30 minutes ago.</li>
+<li>The page is answered immediately from the old report and marked "stale".</li>
+<li>In the background, the inspector walks the subscription (about 30 seconds), then saves the new report, a history row and a small summary row.</li>
+<li><b>Final save:</b> the 09:05 visitor sees today's data. If the check failed, the owner's phone gets "Azure scan failed".</li>
+</ol>
+</section>
 
-<h2>Journey: the owner on the Azure dashboard</h2>
-<div class="step"><div class="n">1</div><div><h3>Sign in</h3><p>Header button "Sign in with Microsoft". Only the owner's account is accepted. After sign-in the header shows Azure, Users and Unite.</p>
-<p data-tier="3"><span class="ref">Client/Layout/PoHeader.razor:8-43</span>; flow on the <a href="AUTH_SECURITY_REPORT.html">Auth &amp; security</a> page.</p></div></div>
-<div class="step"><div class="n">2</div><div><h3>Read the summary</h3><p>The first paint loads a compact summary only: counts, health %, cost, forecast vs the $40 monthly budget, attention items, uptime grid and a two-sentence AI status paragraph. The full report loads only when "Advanced diagnostics" is opened.</p>
-<p data-tier="3"><span class="ref">Client/Features/Azure/AzureDashboard.razor:2</span> → <code>GET /api/diag/summary</code> <span class="ref">DiagEndpoints.cs:72-92</span> (<code>OpsSummary</code>, <span class="ref">src/PoPunkouterSoftware.Shared/Azure/OpsSummary.cs:4-69</span>); full report <code>GET /api/diag/report</code> <span class="ref">DiagEndpoints.cs:41-70</span>.</p></div></div>
-<div class="step"><div class="n">3</div><div><h3>Rescan</h3><p>Press Rescan: the server answers "accepted" at once and runs the ~30-second scan in the background, pushing progress to a progress bar. If a scan is already running, the page joins it instead of failing. Cancel is available.</p>
-<p data-tier="3"><code>POST /api/diag/refresh</code> 202/409 <span class="ref">DiagEndpoints.cs:94-98</span>; join on 409 <span class="ref">Client/Features/Azure/AzureDashboard.razor.cs:299-302</span>; hub <code>/hubs/refresh</code> event <code>RefreshProgress</code> <span class="ref">AzureDashboard.razor.cs:430-436</span>, <span class="ref">ReportRefreshRunner.cs:126-130</span>; cancel <span class="ref">DiagEndpoints.cs:141-147</span>.</p></div></div>
-<div class="step"><div class="n">4</div><div><h3>Act on a problem</h3><p>Open an app's drawer to see its diagnosis (why it is down: quota, stopped plan, failed deploy…), its cost and sign-in reach. Restart or start a stopped App Service, if management actions are switched on.</p>
-<p data-tier="3"><code>POST /api/diag/restart/{name}</code> <span class="ref">DiagEndpoints.cs:106-138</span>; diagnosis <span class="ref">Infra/Scan/DowntimeDiagnosisService.cs:21,239-316</span>; drawer sign-ins call <code>/api/signins</code> lazily.</p></div></div>
-<div class="step"><div class="n">5</div><div><h3>See who signed in</h3><p><code>/users</code> runs one live query against Application Insights for <code>UserSignedIn</code> events across every Po app (up to 90 days), with emails partly masked.</p>
-<p data-tier="3"><span class="ref">Client/Features/SignIns/SignIns.razor:2</span> → <span class="ref">Api/Features/SignIns/SignInEndpoints.cs:14-33</span> → <span class="ref">Infra/SignIns/SignInQueryService.cs:160-173</span>.</p></div></div>
+<section data-tier="3">
+<h2>Golden path B: the owner's live Rescan</h2>
+<ol class="steps">
+<li>The owner presses Rescan. The button only exists if management actions are switched on and this browser is allowed to use them.</li>
+<li>The server answers "accepted" at once and starts the check in the background, with a 10-minute safety timeout.</li>
+<li>Each step's progress is pushed to every open dashboard over a live connection. If that connection is down, the page polls the summary instead and shows a progress bar without a percentage.</li>
+<li>A second Rescan while one is running joins the running one instead of starting another.</li>
+<li><b>Final save:</b> report saved, change list computed, alerts sent for anything that crossed a line (app down, certificate expiring, budget forecast exceeded).</li>
+</ol>
+</section>
 
-<h2>Journey: teaching a robot a move (UNITE wizard)</h2>
-<p>All UNITE training starts and ends on this site (owner rule, 2026-12-03). Each step needs the one before it: visiting a step with nothing picked sends you back.</p>
+<section data-tier="3">
+<h2>Golden path C: "make the R1 wave", from idea to robot app</h2>
+<ol class="steps">
+<li><b>Spawn:</b> Step 2, the owner types "raise the right arm and wave". The site saves the behaviour, asks the AI model for a reward plug-in, checks it, and test-runs it on the PC.</li>
+<li>Step 3, they pick <b>Laptop</b> (graphics card, about 500 big rounds) or <b>Google Cloud</b> (8 CPUs, about 3–4 hours). Unless "from scratch" is ticked, training starts from the best existing brain for this body.</li>
+<li>Training runs in stages: calm conditions first, then gradually harder ones (slippery floors, pushes, slopes, sensor noise, slow motors), then full difficulty to the end.</li>
+<li>Stop never kills: it finishes the current round, saves a checkpoint, and can be continued later on the same machine.</li>
+<li>When it finishes, the trainer exports the brain, fingerprints it, and runs the 10-condition test (20 attempts each). The site turns the run into a <b>candidate</b> with 11 ticks or crosses.</li>
+<li>Step 5, the owner watches it in 3D, in calm or in any test condition. If they like it and every check passes, <b>Mark Complete</b> publishes it to the brain vault and writes a plain-English report.</li>
+<li><b>Final save:</b> Step 6 copies the approved brain into a game or the robot app's folder. The physical robot still has its own safety gate before anything moves.</li>
+</ol>
+</section>
 
-<div class="step"><div class="n">1</div><div><h3>Pick model <code>/global/discover</code></h3><p>Every robot model is a card; the physical Unitree R1 comes first. "Add a model" imports a rigged 3D file (up to 200 MB) or builds a simple creature from shapes (e.g. a worm).</p>
-<p data-tier="3"><span class="ref">Client/Features/Global/GlobalDiscover.razor:8-16</span>, add panel <span class="ref">:193</span>. Import API <code>POST /api/global/models/import</code> and <code>/primitive</code> <span class="ref">Api/Features/Global/ModelImportEndpoints.cs:21,46</span> → <span class="ref">Api/Features/Global/ModelImporter.cs:21,88,228</span> (runs <code>unite_import.py</code>, <code>check_creatures.py</code>, <code>build_skin.py --check</code>).</p></div></div>
-<div class="step"><div class="n">2</div><div><h3>Pick behaviour <code>/global/behaviours</code></h3><p>The model's behaviours grouped by the owner's status: Not trained, In progress, Complete, plus "Ready to add" skills from the catalogue. Describe a new move in plain English and the site asks Azure AI to write its reward code, checks it, and smoke-tests it in MuJoCo.</p>
-<p data-tier="3"><span class="ref">Client/Features/Global/GlobalBehaviours.razor:10-21,88,196</span>. CRUD <span class="ref">Api/Features/Global/GlobalBehaviourEndpoints.cs:46,72,106,143</span>; <code>generate-skill</code> <span class="ref">:180</span> → <span class="ref">Api/Features/Global/BehaviourSkillGenerator.cs:9-35</span> (2 attempts, AST check, 20-step smoke test). Skill catalogue <code>docs/unite/skills/catalog.json</code> (22 skills).</p></div></div>
-<div class="step"><div class="n">3</div><div><h3>Start training <code>/global/start</code></h3><p>Choose where: the owner's laptop GPU (runs in its own PowerShell window) or a Google Cloud Spot VM. Choose quick or full. Start, continue, stop, or "Export now".</p>
-<p data-tier="3"><span class="ref">Client/Features/Global/GlobalStart.razor:8-14,82</span>. <code>POST …/{id}/train</code> <span class="ref">Api/Features/Global/GlobalBehaviourEndpoints.Training.cs:71</span>, <code>/stop</code> <span class="ref">:184</span>, <code>/export</code> <span class="ref">:204</span>. Laptop <span class="ref">Api/Features/Global/BehaviourLaptopTrainer.cs:69-130</span>; cloud <span class="ref">Api/Features/Global/GcpTrainingService.cs:87,147-150</span>. Schedules: CPU 3910×40×64 ≈ 10.0M steps, GPU 500×4096×24 ≈ 49.2M, quick 200 iters (<span class="ref">src/PoPunkouterSoftware.Shared/Unite/BehaviourTrainingModels.cs:24-46</span>).</p></div></div>
-<div class="step"><div class="n">4</div><div><h3>Training status <code>/global/training</code></h3><p>One row per behaviour that has started: running, finished, stopped or reclaimed by Google. Refreshes every 15 seconds. "View in 3D" opens Step 5 once a brain exists.</p>
-<p data-tier="3"><span class="ref">Client/Features/Global/GlobalTrainingProgress.razor:9-18,223-260</span>; <code>GET /api/global/training/progress</code> <span class="ref">Api/Features/Global/GlobalBehaviourEndpoints.Results.cs:141</span>. Command-line runs register via loopback-only <code>POST /api/global/training/runs</code> <span class="ref">:190</span> (<span class="ref">Api/Features/Global/TrainingRunRegistry.cs:18</span>).</p></div></div>
-<div class="step"><div class="n">5</div><div><h3>View finished behaviour <code>/global/results</code></h3><p>How it trained (curves), its pass/fail strip across the 10 test conditions, and a live 3D player in the browser. The player first replays the brain and compares it with the trainer's own recording. "Test conditions" lets you make the floor slippery, add a bag, weaken motors, push the robot. "Mark Complete" publishes the brain to the shared store.</p>
-<p data-tier="3"><span class="ref">Client/Features/Global/GlobalResults.razor:9-21,395</span>; player <code>Client/Features/Global/Player/UniteLivePlayer.razor</code>; conditions <span class="ref">Client/Features/Global/Player/UniteConditionsPanel.razor:5-22</span>; <code>POST …/{id}/complete</code> <span class="ref">GlobalBehaviourEndpoints.Results.cs:22</span> → <span class="ref">Api/Features/Global/BehaviourPublisher.cs:28-60</span>.</p></div></div>
-<div class="step"><div class="n">6</div><div><h3>Export to repos <code>/global/export</code></h3><p>Complete brains only. Pick a consumer app (an Unreal game or PoRobotTrain); the site fetches the brain into that repo and runs the app's acceptance check (a short clip plus a verdict).</p>
-<p data-tier="3"><span class="ref">Client/Features/Global/GlobalExport.razor:7-14</span>; <code>POST /api/global/brains/{name}/export-to-repo</code> <span class="ref">GlobalBehaviourEndpoints.Results.cs:279</span>, acceptance <span class="ref">:307,325</span>; <span class="ref">docs/unite/tools/accept_app.py:11-30</span>.</p></div></div>
+<section data-tier="4">
+<h2>Routes and their handlers</h2>
+<p>Every page route is listed in <code class="ref" title="routes">tests/routes.json:3</code> (used by the accessibility gate and screenshots).</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Route</th><th>Who</th><th>Page component / first API call</th></tr></thead>
+<tbody>
+<tr><td><code>/</code></td><td>public</td><td><code class="ref" title="@page">src/PoPunkouterSoftware.Client/Features/Portfolio/Index.razor:2</code> → <code class="ref" title="MapGet(&quot;&quot;, GetPortfolio)">src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:18</code></td></tr>
+<tr><td><code>/diag</code></td><td>public</td><td><code class="ref" title="@page">src/PoPunkouterSoftware.Client/Features/Diag/Diag.razor:2</code> → <code class="ref" title="diag.MapGet(&quot;&quot;,">src/PoPunkouterSoftware.Api/Features/Diag/DiagEndpoints.cs:31</code></td></tr>
+<tr><td><code>/azure</code></td><td>owner</td><td><code class="ref" title="@page">src/PoPunkouterSoftware.Client/Features/Azure/AzureDashboard.razor:2</code> → <code class="ref" title="/summary">src/PoPunkouterSoftware.Api/Features/Diag/DiagEndpoints.cs:72</code></td></tr>
+<tr><td><code>/users</code></td><td>owner</td><td><code class="ref" title="@page">src/PoPunkouterSoftware.Client/Features/SignIns/SignIns.razor:2</code> → <code class="ref" title="/api/signins">src/PoPunkouterSoftware.Api/Features/SignIns/SignInEndpoints.cs:14</code></td></tr>
+<tr><td><code>/global</code> + 14 fleet pages</td><td>owner (localhost exempt)</td><td><code class="ref" title="@page">src/PoPunkouterSoftware.Client/Features/Global/GlobalHub.razor:1</code> → <code class="ref" title="MapGroup(&quot;/api/global&quot;)">src/PoPunkouterSoftware.Api/Features/Global/GlobalEndpoints.cs:36</code></td></tr>
+<tr><td>Steps 1–6</td><td>owner</td><td><code class="ref" title="Pick model">src/PoPunkouterSoftware.Client/Features/Global/UniteStepper.cs:25</code> … <code class="ref" title="Export to repos">src/PoPunkouterSoftware.Client/Features/Global/UniteStepper.cs:30</code></td></tr>
+<tr><td><code>/global/unite/live</code></td><td>owner</td><td>Legacy alias redirected to Step 5: <code class="ref" title="/global/unite/live">src/PoPunkouterSoftware.Api/Program.cs:343</code></td></tr>
+<tr><td>Unknown page</td><td>any</td><td>Real 404 with the app's chrome: <code class="ref" title="UseStatusCodePagesWithReExecute">src/PoPunkouterSoftware.Api/Program.cs:213</code>; unknown <code>/api/*</code> answers JSON <code class="ref" title="app.Map(&quot;/api/{**rest}&quot;">src/PoPunkouterSoftware.Api/Program.cs:362</code></td></tr>
+</tbody></table></div>
+<h3>Behaviour actions (Journey 3)</h3>
+<ul>
+<li>Create / edit / delete: <code class="ref" title="MapPost">src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.cs:77</code>, <code class="ref" title="MapPut">src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.cs:111</code>, <code class="ref" title="MapDelete">src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.cs:148</code></li>
+<li>AI reward plug-in: <code class="ref" title="generate-skill">src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.cs:170</code></li>
+<li>Train / stop / export: <code class="ref" title="/train">src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs:71</code>, <code class="ref" title="/stop">src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs:184</code>, <code class="ref" title="/export">src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs:204</code></li>
+<li>Mark Complete / improve / candidate files: <code class="ref" title="/complete">src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Results.cs:22</code>, <code class="ref" title="/improve">src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Results.cs:66</code>, <code class="ref" title="candidates">src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Results.cs:95</code></li>
+<li>Step 6 export: <code class="ref" title="export-to-repo">src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Results.cs:279</code></li>
+</ul>
+<h3>Scan lifecycle triggers</h3>
+<ul>
+<li>Stale check on the home page: <code class="ref" title="TryStartAuto">src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:54</code> (30-minute cooldown <code class="ref" title="AutoAttemptCooldown">src/PoPunkouterSoftware.Api/Host/ReportRefreshRunner.cs:51</code>)</li>
+<li>Rescan: <code class="ref" title="/refresh">src/PoPunkouterSoftware.Api/Features/Diag/DiagEndpoints.cs:94</code> → <code class="ref" title="TryStart">src/PoPunkouterSoftware.Api/Host/ReportRefreshRunner.cs:88</code>; progress pushed at <code class="ref" title="RefreshProgress">src/PoPunkouterSoftware.Api/Host/ReportRefreshRunner.cs:129</code>; the client hub at <code class="ref" title="HubConnectionBuilder">src/PoPunkouterSoftware.Client/Features/Azure/AzureDashboard.razor.cs:429</code></li>
+</ul>
+</section>
 
-<div data-tier="2">
-<h3>Wizard sequence <span class="tier-tag">Tier 2</span></h3>
-<pre class="mermaid">
-sequenceDiagram
-  autonumber
-  actor O as Owner
-  participant UI as Blazor UI
-  participant API as /api/global
-  participant T as Trainer (laptop GPU or GCP Spot VM)
-  participant B as Brain store (stpobrains)
-  O->>UI: Step 1-2 pick R1 + "air_kick"
-  O->>UI: Step 3 Start (laptop, full)
-  UI->>API: POST /behaviours/{id}/train
-  API->>T: launch unite_pipeline.py / unite_train.py
-  loop every chunk (e.g. 300 iterations)
-    T->>T: PPO on 4096 MuJoCo Warp worlds
-    T-->>API: progress (log, speed.json, chunk policy)
-  end
-  UI->>API: Step 4 GET /training/progress (every 15 s)
-  T-->>API: policy.onnx + 10-corner eval
-  O->>UI: Step 5 View in 3D
-  UI->>API: GET /unite/brains/{sha}/onnx
-  UI->>UI: parity replay, then play in MuJoCo WASM
-  O->>UI: Mark Complete
-  API->>B: brains.py publish
-  O->>UI: Step 6 Export to PoRobotTrain
-  API->>B: brains.py fetch into repo + acceptance
-</pre>
-</div>
+<section data-tier="4">
+<h2>Arena tick loop (one control step = 20 ms)</h2>
+<p>Order inside <code>RealEarthEnv.step</code>, the trainer's one control tick (<code class="ref" title="def step">docs/unite/tools/unite_train.py:466</code>):</p>
+<ol>
+<li>Queue the new action; the action actually applied is the oldest in the queue (simulated latency) <code class="ref" title="act_queue.append">docs/unite/tools/unite_train.py:471</code>.</li>
+<li>Clip to the contract range, map to a joint target <code>default + a·scale</code>, clamp to soft limits <code class="ref" title="np.clip(applied">docs/unite/tools/unite_train.py:476</code>; write motor targets <code class="ref" title="d.ctrl">docs/unite/tools/unite_train.py:478</code>.</li>
+<li>Maybe apply a random push (velocity kick every 4–10 s).</li>
+<li>Advance physics <code>decimation</code> = 4 sub-steps of 5 ms <code class="ref" title="range(self.decimation)">docs/unite/tools/unite_train.py:491</code>.</li>
+<li>Advance the gait/skill phase; resample the command every 4–10 s <code class="ref" title="_sample_cmd">docs/unite/tools/unite_train.py:503</code>.</li>
+<li>Termination vs truncation <code class="ref" title="R36 termination">docs/unite/tools/unite_train.py:507</code>; truncation at the episode length <code class="ref" title="truncated =">docs/unite/tools/unite_train.py:522</code>.</li>
+<li>Score the 10 core reward terms plus task terms <code class="ref" title="R38 10 core">docs/unite/tools/unite_train.py:524</code> and sum them <code class="ref" title="total_r = sum">docs/unite/tools/unite_train.py:581</code>.</li>
+</ol>
+<p>Spawn / reset: domain randomisation scaled by the curriculum stage, keyframe stance, random yaw <code class="ref" title="def reset">docs/unite/tools/unite_train.py:312</code>, <code class="ref" title="R36 reset">docs/unite/tools/unite_train.py:399</code>. Episode length in steps: <code class="ref" title="max_steps">docs/unite/tools/unite_train.py:249</code>.</p>
+<p>Termination limits for the R1 (<code>fall_height_frac 0.55</code>, <code>fall_upright_min 0.3</code>, timeout is truncation) are in the contract <code class="ref" title="termination">docs/unite/creatures/unitree_r1_a5/contract.json:2539</code>.</p>
+</section>
 
-<h2>The simulation "arena"</h2>
-<p>UNITE is not a game with players and matches. Its arena is a physics scene: one creature standing on a flat floor, practising a single move. Here is how that world is set up.</p>
-<div class="grid two">
-  <div class="card"><h3>Scene layout</h3><p>A flat floor plane named <code>floor</code> (friction 0.6 for R1, 0.9 for the worm) and one creature. Every creature file leaves out its own floor, lights and textures; the host scene provides them, so the same creature drops into any app.</p></div>
-  <div class="card"><h3>Spawn point</h3><p>The creature starts in its "home" pose (R1's pelvis 0.73 m above the floor; the worm 4.5 cm), with small random joint wobble (about 1.7°) and a random heading.</p></div>
-  <div class="card"><h3>Reset triggers</h3><p>An episode lasts 15 s. It ends early if the robot falls: the pelvis drops below 55% of standing height, the body tips past the upright limit, or the numbers blow up. Posture skills (on a gantry or lying down) use their own rules.</p></div>
-  <div class="card"><h3>Collision rules</h3><p>R1 collides through capsule shapes with full 6-direction contact friction; the worm through capsules with standard 3-direction friction. Each simulated world allows up to 64 contacts on the GPU trainer.</p></div>
-  <div class="card"><h3>Disturbances</h3><p>Every 4–10 s the trainer may shove the robot (up to 0.8 m/s), and floor friction, payload, motor strength, latency, slope and bumps are randomised so the brain copes with the real world.</p></div>
-  <div class="card"><h3>Gameplay loop</h3><p>50 times a second the brain reads 131 numbers (joint angles, speeds, balance, the command) and outputs 28 joint targets; physics then runs 4 small steps of 5 ms each.</p></div>
-</div>
+<section data-tier="5">
+<h2>Source excerpts</h2>
+<details class="src"><summary>RealEarthEnv.step: action, physics, termination <code class="ref">docs/unite/tools/unite_train.py:466-522</code></summary><pre><code>466      def step(self, raw_action: np.ndarray) -&gt; tuple[np.ndarray, float, bool, bool, dict]:
+467          import mujoco
+468  
+469          act = np.asarray(raw_action, dtype=np.float32).reshape(-1)
+470          prev = self.prev_act.copy()
+471          self.act_queue.append(act.copy())
+472          applied = self.act_queue[0]
+473          self.prev_act = act
+474  
+475          jm, ri = self.jm, self._act_ri
+476          a = np.clip(applied[ri], jm[&quot;clip_lo&quot;], jm[&quot;clip_hi&quot;]).astype(np.float64)
+477          q_star = np.clip(jm[&quot;default&quot;][ri] + a * jm[&quot;scale&quot;][ri], jm[&quot;soft_lo&quot;][ri], jm[&quot;soft_hi&quot;][ri])
+478          self.d.ctrl[self._act_ai] = np.where(self._act_on, q_star, jm[&quot;default&quot;][ri])
+479  
+480          self.push_timer -= 1
+481          if self.push_mps &gt; 0.0 and self.push_timer &lt;= 0 and self.m.nv &gt;= 2:
+482              ang = float(self.rng.uniform(-math.pi, math.pi))
+483              if self.push_back_frac is not None and self.m.nq &gt;= 7 and self.rng.random() &lt; self.push_back_frac:
+484                  qw, qx, qy, qz = (float(v) for v in self.d.qpos[3:7])
+485                  yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
+486                  ang = yaw + math.pi + 0.5 * ang  # into the rear half: facing + 180 deg +- 90 deg
+487              self.d.qvel[0] += self.push_mps * math.cos(ang)
+488              self.d.qvel[1] += self.push_mps * math.sin(ang)
+489              self.push_timer = int(round(self.rng.uniform(4.0, 10.0) / self.control_dt))
+490  
+491          for _ in range(self.decimation):
+492              mujoco.mj_step(self.m, self.d)
+493  
+494          self.step_count += 1
+495          wrapped = False
+496          if self.posture_on:  # the skill&#x27;s cycle clock (cmd[0] Hz while active, 0 while still)
+497              ph, wr = P.advance_phase(np.array([self.gait_phase]), self.cmd[None, :], self.control_dt, np)
+498              self.gait_phase, wrapped = float(ph[0]), bool(wr[0])
+499          else:
+500              self.gait_phase = (self.gait_phase + self.control_dt / 0.8) % 1.0
+501          self.cmd_timer -= 1
+502          if self.cmd_timer &lt;= 0:
+503              self._sample_cmd(latch=True)
+504          if self.pending_cmd is not None and (wrapped or not bool(P.cmd_active(self.cmd[None, :], np)[0])):
+505              self.cmd, self.pending_cmd = self.pending_cmd, None
+506  
+507          # R36 termination vs truncation
+508          gz = float(gravity_in_body(self.d.qpos[3:7], self.m.opt.gravity)[2]) if self.m.nq &gt;= 7 else -1.0
+509          z = float(self.d.qpos[2]) if self.m.nq &gt;= 3 else self.home_z
+510          terminated = (
+511              (self.fall_h &gt; 0.0 and z &lt; self.fall_h)
+512              or (self.fall_gz &gt; 0.0 and abs(gz) &lt; self.fall_gz)
+513              or (not np.isfinite(self.d.qpos).all())
+514          )
+515          if self.posture_on:  # R49: no fall rule; gantry anchor drift / supine roll-over
+516              g_body = gravity_in_body(self.d.qpos[3:7], self.m.opt.gravity)[None, :]
+517              up = P.up_score(g_body, self.up_body[None, :], np)
+518              drift = (np.array([float(np.linalg.norm(self.d.qpos[0:3] - self.d.mocap_pos[self.anchor]))])
+519                       if self.anchor &gt;= 0 else np.zeros(1))
+520              terminated = terminated or bool(P.terminated(self.posture, up, drift, np)[0])
+521              gz = -float(np.clip(up[0], -1.0, 1.0))  # the upright reward reads the posture&#x27;s own up axis
+522          truncated = (not terminated) and (self.step_count &gt;= self.max_steps)</code></pre></details>
+<details class="src"><summary>ReportRefreshRunner.TryStartAuto / TryStart: one scan at a time <code class="ref">src/PoPunkouterSoftware.Api/Host/ReportRefreshRunner.cs:70-100</code></summary><pre><code> 70      public bool TryStartAuto()
+ 71      {
+ 72          lock (_autoGate)
+ 73          {
+ 74              if (DateTimeOffset.UtcNow - _lastAutoAttemptUtc &lt; AutoAttemptCooldown)
+ 75                  return false;
+ 76              if (IsRunning)
+ 77                  return false;
+ 78              _lastAutoAttemptUtc = DateTimeOffset.UtcNow;
+ 79          }
+ 80          return TryStart(&quot;auto-stale&quot;);
+ 81      }
+ 82  
+ 83      /// &lt;summary&gt;
+ 84      /// Starts the refresh pipeline in the background. Returns false (recording a collision
+ 85      /// sample) when another run already holds the lock. Fire-and-forget by design: progress
+ 86      /// and the terminal outcome are broadcast over the RefreshHub.
+ 87      /// &lt;/summary&gt;
+ 88      public bool TryStart(string trigger)
+ 89      {
+ 90          // Records one refresh-run sample tagged by outcome (success|failed|cancelled|collision).
+ 91          static void RecordOutcome(string outcome) =&gt;
+ 92              Telemetry.RefreshRuns.Add(1, new KeyValuePair&lt;string, object?&gt;(&quot;outcome&quot;, outcome));
+ 93  
+ 94          if (!_lock.Wait(0))
+ 95          {
+ 96              RecordOutcome(&quot;collision&quot;);
+ 97              logger.LogInformation(&quot;Refresh rejected — another refresh is already in progress (trigger: {Trigger}).&quot;, trigger);
+ 98              return false;
+ 99          }
+100  </code></pre></details>
+<details class="src"><summary>GetPortfolio: parallel loads + self-healing rescan <code class="ref">src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:33-56</code></summary><pre><code>33      internal static async Task&lt;IResult&gt; GetPortfolio(
+34          IWebHostEnvironment env, IConfiguration config, AzureReportStore store, AppScreenshotStore screenshots,
+35          UptimeSampleStore uptimeSamples, TimeProvider clock,
+36          ReportRefreshRunner refreshRunner, ILogger&lt;Program&gt; logger, CancellationToken ct)
+37      {
+38          var inventoryTask = LoadInventoryAsync(env, store, logger, ct);
+39          var metadataTask = LoadMetadataAsync(env, logger, ct);
+40          var screenshotVersionsTask = screenshots.ListVersionsAsync(ct);
+41          var uptimeTask = LoadUptimeAsync(store, uptimeSamples, clock, ct);
+42          await Task.WhenAll(inventoryTask, metadataTask, screenshotVersionsTask, uptimeTask);
+43          var (report, services) = inventoryTask.Result;
+44          var metadata = metadataTask.Result;
+45          var screenshotVersions = screenshotVersionsTask.Result;
+46  
+47          var stale = PortfolioFreshness.IsStale(report?.GeneratedAt, DateTime.UtcNow);
+48  
+49          // Self-healing inventory: a visitor who is not the owner cannot start a rescan (management
+50          // actions need the owner&#x27;s session), so a stale report schedules its own background rescan. Off in
+51          // Development/Testing — local runs and test suites must never start real ARM scans.
+52          if (stale &amp;&amp; config.GetValue(&quot;FeatureFlags:EnableAutoInventoryRefresh&quot;, !env.IsLocal()))
+53          {
+54              if (refreshRunner.TryStartAuto())
+55                  logger.LogInformation(&quot;Inventory is stale — background Azure rescan started&quot;);
+56          }</code></pre></details>
+<details class="src"><summary>POST /train: guards before any VM or window starts <code class="ref">src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs:71-97</code></summary><pre><code>71          behaviours.MapPost(&quot;/{id}/train&quot;, async (string id, BehaviourTrainRequest request, UniteBehaviourStore store,
+72                  GcpTrainingService cloud, BehaviourLaptopTrainer laptop, LocalTrainingService local, TimeProvider clock,
+73                  GlobalDataStore data, IWebHostEnvironment env, CancellationToken ct) =&gt;
+74              {
+75                  var (found, record, etag) = await store.GetAsync(id, ct);
+76                  if (found == UniteBehaviourWrite.Missing)
+77                      return Results.Problem($&quot;There is no behaviour &#x27;{id}&#x27;.&quot;, statusCode: StatusCodes.Status404NotFound);
+78                  if (record is null)
+79                      return Unavailable();
+80                  var stored = await store.ListSessionsAsync(id, ct);
+81                  if (stored is null)
+82                      return Unavailable();
+83  
+84                  var (_, generatedSkill) = await store.GetSkillAsync(record.Skill, ct);
+85                  var dynamicSkills = generatedSkill is null ? null : new[] { generatedSkill.ToSkillDto() };
+86                  var sessions = await RefreshAsync(stored, store, cloud, laptop, clock, ct);
+87                  if (BehaviourTrainingPlan.StartProblem(record, sessions, request, BodyType(record.Creature, data, env), dynamicSkills) is { } problem)
+88                      return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+89  
+90                  // Cloud VMs clone the git repo: refuse to launch a Spot VM if a newly imported creature has uncommitted files locally.
+91                  if (request.Target == TrainingTargets.Cloud &amp;&amp; !request.Dry &amp;&amp; local.RepoRoot is { } repoRoot)
+92                  {
+93                      var creatureId = UniteCreatures.OrDefault(record.Creature);
+94                      if (UncommittedCreatureProblem(repoRoot, creatureId) is { } dirty)
+95                          return Results.Problem(dirty, statusCode: StatusCodes.Status409Conflict);
+96                  }
+97  </code></pre></details>
+<h3>Edge cases worth knowing</h3>
+<ul>
+<li>A cloud launch is refused (409) when a newly imported creature has uncommitted files, because the VM clones the git repo <code class="ref" title="Cloud VMs clone">src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs:90</code>.</li>
+<li>"Improve v3" must run where v3 was trained: a laptop checkpoint cannot continue in the cloud <code class="ref" title="improve it there">src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs:110</code>.</li>
+<li>A refresh that throws can never leak the scan lock: the background task's outer <code>try/finally</code> owns the semaphore <code class="ref" title="outer try/finally">src/PoPunkouterSoftware.Api/Host/ReportRefreshRunner.cs:103</code>.</li>
+<li>Client-aborted requests become 499 instead of error telemetry <code class="ref" title="499">src/PoPunkouterSoftware.Api/Program.cs:253</code>.</li>
+</ul>
+</section>
 
-<div data-tier="2">
-<pre class="mermaid">
-flowchart LR
-  R[Reset: home pose + noise + random yaw] --> O[Observe 131 values]
-  O --> P[Brain: policy.onnx]
-  P --> A[28 joint targets, clipped to limits]
-  A --> S[4 physics steps x 5 ms]
-  S --> W{Fell? 15 s up?}
-  W -- no --> O
-  W -- yes --> R
-  S -.->|every 4-10 s| PU[Random push]
-</pre>
-</div>
-
-<div data-tier="3">
-<h2>Developer references <span class="tier-tag">Tier 3</span></h2>
-<table>
-  <thead><tr><th>Topic</th><th>Value</th><th>Reference</th></tr></thead>
-  <tbody>
-    <tr><td>Wizard paths</td><td><code>/global/discover · behaviours · start · training · results · export</code>; legacy <code>/global/unite/live</code> → results</td><td><span class="ref">Client/Features/Global/UniteStepper.cs:9-15</span>; step locks <span class="ref">:37-57</span>; redirects <span class="ref">Api/Program.cs:336-343</span></td></tr>
-    <tr><td>Header nav</td><td>Azure, Users, Unite (→ Step 1)</td><td><span class="ref">Client/Layout/PoHeader.razor:43</span></td></tr>
-    <tr><td>All page routes</td><td>21 <code>@page</code>s, also listed in <code>tests/routes.json</code></td><td><code>grep -rn "@page" src</code></td></tr>
-    <tr><td>R1 scene</td><td>timestep 0.005, implicitfast, iterations 10, ls_iterations 20; floor friction 0.6, condim 3; home key pelvis z 0.7332</td><td><span class="ref">docs/unite/creatures/unitree_r1_a5/scene.xml:6,9,24-25</span></td></tr>
-    <tr><td>Worm scene</td><td>timestep 0.005, implicitfast, gravity −9.81; home z 0.045</td><td><span class="ref">docs/unite/creatures/worm3/scene.xml:6,10</span></td></tr>
-    <tr><td>Reset</td><td>keyframe pose, N(0, 0.03 rad) joint noise, random yaw, push timer U(4,10) s</td><td><span class="ref">docs/unite/tools/unite_train.py:127,392-423</span></td></tr>
-    <tr><td>Episode</td><td>15 s → 750 control steps at 0.02 s</td><td><span class="ref">unite_train.py:215,249</span></td></tr>
-    <tr><td>Termination</td><td>z &lt; fall_h, |g<sub>z</sub>| &lt; fall_upright_min, non-finite; timeout = truncation; envelope fall_height_frac 0.55, fall_upright_min 0.3</td><td><span class="ref">unite_train.py:507-522</span>, <span class="ref">docs/unite/training-envelope.json:51-55</span></td></tr>
-    <tr><td>Collision</td><td>R1 collision class capsule, condim 6; worm condim 3, friction 0.9; Warp NCONMAX 64, NJMAX 1024 per world</td><td><span class="ref">docs/unite/creatures/unitree_r1_a5/creature.xml:18</span>, <span class="ref">docs/unite/creatures/worm3/creature.xml:10-11</span>, <span class="ref">docs/unite/tools/unite_warp_env.py:74-75</span></td></tr>
-    <tr><td>Mount rules</td><td>host sets <code>compiler angle="radian" autolimits="true"</code> and provides <code>&lt;geom name="floor"&gt;</code></td><td><span class="ref">docs/unite/creatures/INDEX.md:21-41</span></td></tr>
-  </tbody>
-</table>
-</div>
 </main>
-<footer>PoPunkouterSoftware documentation · generated 2026-12-08 from commit 5048735.</footer>
+<footer>
+  Generated 2026-12-08 from commit <code>06133bc</code> of PoPunkouterSoftware. Every <code class="ref">file:line</code> on
+  these pages was checked against the source when the page was built. Diagrams use a bundled copy of Mermaid
+  (<code>mermaid.min.js</code>, 12.4.1); without it each diagram shows its text source.
+</footer>
+<script src="mermaid.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var KEY = "po-docs-level";
+  var NAMES = ["", "60-second overview", "Big-picture flows", "How it works", "Engineering map", "Full X-ray"];
+  var body = document.body;
+  var range = document.getElementById("lvl");
+  var out = document.getElementById("lvl-out");
+  var buttons = Array.prototype.slice.call(document.querySelectorAll(".lvl-btns button"));
+
+  // A diagram is drawn only once it is visible: Mermaid measures text, and a hidden element has no size.
+  function isShown(el) {
+    for (var t = el.closest("[data-tier]"); t; t = t.parentElement && t.parentElement.closest("[data-tier]")) {
+      if (+t.getAttribute("data-tier") > +body.getAttribute("data-level")) return false;
+    }
+    return true;
+  }
+
+  var mm = window.mermaid, ready = false;
+  if (mm) {
+    try {
+      mm.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default",
+        flowchart: { useMaxWidth: true }
+      });
+      ready = true;
+    } catch (e) { ready = false; }
+  }
+  if (!ready) {
+    document.querySelectorAll("pre.mermaid").forEach(function (p) { p.classList.add("mermaid-fallback"); });
+  }
+
+  function drawVisible() {
+    if (!ready) return;
+    var nodes = Array.prototype.filter.call(document.querySelectorAll("pre.mermaid:not([data-processed])"), isShown);
+    if (nodes.length) {
+      mm.run({ nodes: nodes }).catch(function (e) { if (window.console) console.warn("mermaid:", e); });
+    }
+  }
+
+  function setLevel(value, persist) {
+    var n = parseInt(value, 10);
+    if (!(n >= 1 && n <= 5)) n = 2;
+    var s = String(n);
+    body.setAttribute("data-level", s);
+    range.value = s;
+    buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-l") === s)); });
+    out.textContent = "Showing levels 1–" + s + " (" + NAMES[n] + ")";
+    if (persist) { try { localStorage.setItem(KEY, s); } catch (e) { /* file:// may block storage */ } }
+    drawVisible();
+  }
+
+  var start = new URLSearchParams(location.search).get("level");
+  if (!start) { try { start = localStorage.getItem(KEY); } catch (e) { start = null; } }
+  setLevel(start || "2", !!new URLSearchParams(location.search).get("level"));
+
+  range.addEventListener("input", function () { setLevel(range.value, true); });
+  buttons.forEach(function (b) { b.addEventListener("click", function () { setLevel(b.getAttribute("data-l"), true); }); });
+  // Keyboard shortcut: digits 1-5 pick a level (ignored while typing in a field).
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target || {}).tagName || "")) return;
+    if (e.key >= "1" && e.key <= "5") setLevel(e.key, true);
+  });
+})();
+
+</script>
 </body>
 </html>

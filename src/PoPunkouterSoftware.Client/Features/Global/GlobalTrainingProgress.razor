@@ -1,6 +1,8 @@
 @page "/global/training"
 @attribute [Authorize]
 @rendermode WasmRenderModes.Interactive
+@using System.Text.Json
+@using Microsoft.AspNetCore.SignalR.Client
 @using PoPunkouterSoftware.Shared
 @implements IAsyncDisposable
 @inject PortfolioApiClient Api
@@ -31,7 +33,7 @@
         </div>
         @if (_data is { } d)
         {
-            <span class="global-stamp">Updated @GlobalFormat.Stamp(d.Generated) · refreshes every 30 s</span>
+            <span class="global-stamp">Updated @GlobalFormat.Stamp(d.Generated) · @(_hub?.State == HubConnectionState.Connected ? "live push" : "refreshes every 30 s")</span>
         }
     </Header>
     <ChildContent>
@@ -261,14 +263,43 @@
     }
     private string? _error;
     private bool _refreshing;
+    private bool _disposed;
     private Task? _poll;
+    private HubConnection? _hub;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender)
             return;
         await RefreshAsync();
+        await ConnectHubAsync();
         _poll = PollAsync();
+    }
+
+    private async Task ConnectHubAsync()
+    {
+        if (_disposed || _hub is not null)
+            return;
+        try
+        {
+            var hub = new HubConnectionBuilder()
+                .WithUrl(Nav.ToAbsoluteUri("/hubs/refresh"))
+                .WithAutomaticReconnect()
+                .Build();
+            hub.On<JsonElement>("TrainingUpdated", payload => { _ = payload; _ = InvokeAsync(RefreshAsync); });
+            await hub.StartAsync(_stop.Token);
+            if (_disposed)
+            {
+                await hub.DisposeAsync();
+                return;
+            }
+            _hub = hub;
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || _stop.IsCancellationRequested)
+        {
+            // Fall back quietly to the 30 s polling timer.
+        }
     }
 
     private async Task PollAsync()
@@ -373,9 +404,15 @@
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
         _stop.Cancel();
         if (_poll is not null)
             await _poll;
+        if (_hub is not null)
+        {
+            await _hub.DisposeAsync();
+            _hub = null;
+        }
         _stop.Dispose();
     }
 }

@@ -4,19 +4,19 @@
   {
    "id": "stand",
    "label": "stand up and stay upright",
-   "body_types": ["humanoid", "quadruped"],
+   "body_types": ["humanoid", "quadruped", "arachnid", "free"],
    "words": ["stand", "upright", "still", "idle", "pose"]
   },
   {
    "id": "hold_centre",
    "label": "stay balanced on the spot when pushed",
-   "body_types": ["humanoid", "quadruped"],
+   "body_types": ["humanoid", "quadruped", "arachnid", "free"],
    "words": ["centre", "center", "on the spot", "push", "shove", "recover", "balance", "steady"]
   },
   {
    "id": "walk",
    "label": "walk to commanded speeds",
-   "body_types": ["humanoid", "quadruped"],
+   "body_types": ["humanoid", "quadruped", "arachnid", "free"],
    "words": ["walk", "go forward", "backward", "stroll", "run", "jog", "travel", "follow", "locomot"]
   },
   {

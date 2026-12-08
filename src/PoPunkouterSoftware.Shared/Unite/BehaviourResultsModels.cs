@@ -134,7 +134,9 @@ public static class BrainExportTargets
     /// </summary>
     public static bool EngineTestCovers(Target target, string? creature) =>
         !string.IsNullOrEmpty(target.AcceptScript)
-        && (target.AcceptCreatures is null || target.AcceptCreatures.Contains(string.IsNullOrEmpty(creature) ? R1 : creature, StringComparer.Ordinal));
+        && (target.AcceptCreatures is null
+            || target.AcceptCreatures.Contains("*", StringComparer.Ordinal)
+            || target.AcceptCreatures.Contains(string.IsNullOrEmpty(creature) ? R1 : creature, StringComparer.Ordinal));
 
     /// <summary>Resolves a relative forward-slash path inside <paramref name="repo"/>; null if it would escape the repo root.</summary>
     public static string? ResolveInside(string workspaceRoot, string repo, string relativePath)

@@ -3,8 +3,10 @@ using System.Diagnostics;
 namespace PoPunkouterSoftware.Api;
 
 /// <summary>
-/// Runs a UNITE tool from <c>docs/unite/tools</c> with uv's Python 3.12 (<c>uv run --no-project --python 3.12 [--with …] python …</c>),
-/// on the PC only: Mark Complete (<c>brains.py publish</c>, <c>run_report.py</c>) and Export to repo (<c>brains.py fetch</c>).
+/// Runs a UNITE tool from <c>docs/unite/tools</c> on the PC: Mark Complete (<c>brains.py publish</c>,
+/// <c>run_report.py</c>) and Export to repo (<c>brains.py fetch</c>, <c>adopt_creature.py</c>, <c>accept_app.py</c>).
+/// Prefers the pre-installed <c>scripts/global/.local/envs/robottrain</c> Python when present (zero <c>uv</c>
+/// cold-resolve overhead), falling back to <c>uv run --no-project --python 3.12 [--with …] python …</c>.
 /// </summary>
 internal static class UniteToolRunner
 {
@@ -18,23 +20,58 @@ internal static class UniteToolRunner
         return args;
     }
 
-    /// <summary>Runs <c>uv</c> with <paramref name="uvArgs"/> then <paramref name="args"/>; (exit code 0, stdout + stderr).</summary>
+    /// <summary>Resolves the pre-installed local <c>robottrain</c> Python if present beside <paramref name="workingDirectory"/>.</summary>
+    internal static string? FindLocalRobottrainPython(string workingDirectory)
+    {
+        var dir = new DirectoryInfo(workingDirectory);
+        for (var i = 0; i < 6 && dir is not null; i++, dir = dir.Parent)
+        {
+            var win = Path.Combine(dir.FullName, "scripts", "global", ".local", "envs", "robottrain", "Scripts", "python.exe");
+            if (File.Exists(win))
+                return win;
+            var unix = Path.Combine(dir.FullName, "scripts", "global", ".local", "envs", "robottrain", "bin", "python");
+            if (File.Exists(unix))
+                return unix;
+        }
+
+        return null;
+    }
+
+    /// <summary>Runs the tool via local <c>robottrain</c> Python when available, else <c>uv</c>; returns (exit code 0, stdout + stderr).</summary>
     internal static async Task<(bool Ok, string Output)> RunAsync(string workingDirectory, IEnumerable<string> uvArgs, IEnumerable<string> args,
         ILogger logger, CancellationToken ct)
     {
-        var psi = new ProcessStartInfo("uv")
+        var localPy = FindLocalRobottrainPython(workingDirectory);
+        var psi = new ProcessStartInfo(localPy ?? "uv")
         {
             WorkingDirectory = workingDirectory,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
+            CreateNoWindow = true,
         };
-        foreach (var a in uvArgs.Concat(args))
-            psi.ArgumentList.Add(a);
+        if (PoPunkouterSoftware.Shared.UniteSandbox.IsEnabled)
+        {
+            Directory.CreateDirectory(PoPunkouterSoftware.Shared.UniteSandbox.RootDir);
+            psi.Environment["UNITE_BRAINS_INDEX"] = PoPunkouterSoftware.Shared.UniteSandbox.BrainsIndexPath;
+            psi.Environment["UNITE_BRAINS_CACHE"] = PoPunkouterSoftware.Shared.UniteSandbox.BrainsCacheDir;
+            psi.Environment["UNITE_LOCAL_STORE"] = "1";
+        }
+        if (localPy is not null)
+        {
+            psi.ArgumentList.Add("-u");
+            foreach (var a in args)
+                psi.ArgumentList.Add(a);
+        }
+        else
+        {
+            foreach (var a in uvArgs.Concat(args))
+                psi.ArgumentList.Add(a);
+        }
 
         try
         {
-            using var process = Process.Start(psi) ?? throw new InvalidOperationException("uv did not start");
+            using var process = Process.Start(psi) ?? throw new InvalidOperationException($"{psi.FileName} did not start");
             var stdout = process.StandardOutput.ReadToEndAsync(ct);
             var stderr = process.StandardError.ReadToEndAsync(ct);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);

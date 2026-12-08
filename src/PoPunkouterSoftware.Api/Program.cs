@@ -21,6 +21,7 @@ Log.Logger = new LoggerConfiguration()
 try
 {
     var builder = WebApplication.CreateBuilder(args);
+    PoPunkouterSoftware.Shared.UniteSandbox.ThrowIfProduction(builder.Environment.IsProduction());
     ThreadPool.GetMinThreads(out var minWorkerThreads, out var minCompletionPortThreads);
     ThreadPool.SetMinThreads(
         Math.Max(minWorkerThreads, builder.Configuration.GetValue("ThreadPool:MinWorkerThreads", 32)),

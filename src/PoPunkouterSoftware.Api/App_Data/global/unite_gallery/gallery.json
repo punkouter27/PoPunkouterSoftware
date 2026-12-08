@@ -1,7 +1,30 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-08T11:28:58-05:00",
+ "generated": "2026-12-08T12:12:59-05:00",
  "creatures": [
+  {
+   "id": "e2e_chrome_worm",
+   "kind": "worm",
+   "morphology16": "d2e37e9836d3c4cf",
+   "interface16": "63fc6fb1e7f0545b",
+   "mujocoVersion": "4.1.0",
+   "gif": "e2e_chrome_worm.gif",
+   "meshGif": null,
+   "runtime": "runtime/e2e_chrome_worm.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.0,
+    "fallUprightMin": 0.0
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
+   "brains": [],
+   "contractMajor": 3
+  },
   {
    "id": "folding_chair",
    "kind": "free",

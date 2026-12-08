@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-08T11:28:24-05:00",
+ "generated": "2026-12-08T12:12:31-05:00",
  "contract": {
   "major": 3,
   "minor": 2,
@@ -24,7 +24,7 @@
   {
    "path": "docs/unite/creatures/INDEX.md",
    "name": "INDEX.md",
-   "bytes": 3332
+   "bytes": 3498
   },
   {
    "path": "docs/unite/creatures/unitree_r1_a5/README.md",
@@ -258,6 +258,34 @@
   }
  ],
  "creatures": [
+  {
+   "id": "e2e_chrome_worm",
+   "contractVersion": 3,
+   "kind": "worm",
+   "morphologyId": 2,
+   "joints": 4,
+   "rolesTotal": 12,
+   "rolesMapped": 4,
+   "heldOutside": [],
+   "obs": 67,
+   "action": 12,
+   "timestep": 0.005,
+   "controlDt": 0.02,
+   "hardware": false,
+   "source": "PoPunkouterSoftware/docs/unite/creatures/e2e_chrome_worm/import/source.xml",
+   "generatedAt": "2026-12-08T17:12:23Z",
+   "notes": "Made by tools/unite_primitive.py (creature, worm): 3 bodies, 4 joints, 4 actuators, 0.36 kg, 0.42x0.08x0.08 m. No skin.glb: its MuJoCo shapes are its only visuals.",
+   "interfaceSha": "63fc6fb1e7f0545b",
+   "meshes": 0,
+   "skinned": [],
+   "files": {
+    "contract.json": 10809,
+    "creature.xml": 2759,
+    "golden_role_obs.npz": 38182,
+    "role_map.json": 309,
+    "scene.xml": 1025
+   }
+  },
   {
    "id": "folding_chair",
    "contractVersion": 3,

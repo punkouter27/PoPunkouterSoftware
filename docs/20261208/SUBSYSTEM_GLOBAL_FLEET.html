@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subsystem · Fleet snapshot (/global) · PoPunkouterSoftware docs 2026-12-08</title>
+<style>
+:root{--bg:#f7f7fb;--surface:#fff;--text:#1d1f2b;--soft:#4b5065;--line:#dcdfea;--accent:#4f46e5;--accent-soft:#eef0ff;
+--ok:#0f7b3d;--warn:#9a5b00;--bad:#b42318;--code:#f1f2f7;--l1:#0f7b3d;--l2:#1f6feb;--l3:#7c3aed;--l4:#9a5b00;--l5:#b42318;
+font-family:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.55;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#12131a;--surface:#1b1d27;--text:#e8e9f0;--soft:#a9adc1;--line:#2e3142;
+--accent:#8b85ff;--accent-soft:#25264a;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--code:#232535;--l1:#4ade80;--l2:#60a5fa;
+--l3:#c4b5fd;--l4:#fbbf24;--l5:#f87171}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-size:16px}
+a{color:var(--accent)}
+code{font-family:"Cascadia Code",Consolas,ui-monospace,monospace;font-size:.88em;background:var(--code);padding:.08em .35em;border-radius:4px}
+code.ref{color:var(--accent);white-space:nowrap}
+.skip{position:absolute;left:-999px;top:0;background:var(--accent);color:#fff;padding:.5em 1em;z-index:20}
+.skip:focus{left:0}
+header.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--surface) 94%,transparent);
+backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;align-items:center;padding:.5rem 1.2rem .3rem;max-width:1280px;margin:0 auto}
+.brand{font-weight:700;text-decoration:none;color:var(--text);white-space:nowrap}
+.brand small{font-weight:400;color:var(--soft);margin-left:.4rem}
+nav.pages{display:flex;flex-wrap:wrap;gap:.15rem .25rem}
+nav.pages a{font-size:.84rem;text-decoration:none;padding:.18rem .5rem;border-radius:999px;color:var(--soft)}
+nav.pages a:hover{background:var(--accent-soft);color:var(--text)}
+nav.pages a[aria-current]{background:var(--accent);color:#fff}
+.levels{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;padding:.25rem 1.2rem .55rem;max-width:1280px;margin:0 auto}
+.levels label{font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--soft)}
+.levels input[type=range]{width:130px;accent-color:var(--accent)}
+.lvl-btns{display:flex;gap:.25rem;flex-wrap:wrap}
+.lvl-btns button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:var(--surface);color:var(--text);
+border-radius:8px;padding:.2rem .55rem;cursor:pointer;display:flex;gap:.35rem;align-items:baseline}
+.lvl-btns button span{color:var(--soft)}
+.lvl-btns button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.lvl-btns button[aria-pressed=true] span{color:#fff}
+#lvl-out{font-size:.8rem;color:var(--soft)}
+main{max-width:1180px;margin:0 auto;padding:1rem 1.2rem 3rem}
+h1{font-size:1.9rem;margin:.6rem 0 1rem;line-height:1.2}
+h2{font-size:1.35rem;margin:0 0 .6rem;line-height:1.25;display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap}
+h3{font-size:1.08rem;margin:1.1rem 0 .4rem}
+section[data-tier]{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--line);
+border-radius:10px;padding:1rem 1.2rem;margin:0 0 1rem}
+section[data-tier="1"]{border-left-color:var(--l1)}section[data-tier="2"]{border-left-color:var(--l2)}
+section[data-tier="3"]{border-left-color:var(--l3)}section[data-tier="4"]{border-left-color:var(--l4)}
+section[data-tier="5"]{border-left-color:var(--l5)}
+section[data-tier]>h2::after{font-size:.7rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;
+border-radius:999px;padding:.1rem .5rem;border:1px solid currentColor}
+section[data-tier="1"]>h2::after{content:"Level 1";color:var(--l1)}section[data-tier="2"]>h2::after{content:"Level 2";color:var(--l2)}
+section[data-tier="3"]>h2::after{content:"Level 3";color:var(--l3)}section[data-tier="4"]>h2::after{content:"Level 4";color:var(--l4)}
+section[data-tier="5"]>h2::after{content:"Level 5";color:var(--l5)}
+p{margin:.45rem 0}
+ul,ol{padding-left:1.3rem;margin:.4rem 0}
+li{margin:.18rem 0}
+.lead{font-size:1.08rem}
+.grid{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin:.6rem 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:.75rem .9rem;background:var(--bg)}
+.card h3{margin:.1rem 0 .35rem}
+.card p{margin:.2rem 0;font-size:.94rem}
+.kpi{font-size:1.7rem;font-weight:700;line-height:1.1}
+.kpi small{font-size:.8rem;font-weight:400;color:var(--soft);display:block}
+.table-wrap{overflow-x:auto;margin:.5rem 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{border-bottom:1px solid var(--line);padding:.4rem .55rem;text-align:left;vertical-align:top}
+th{background:var(--code);font-weight:600}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.note{border-left:3px solid var(--accent);background:var(--accent-soft);padding:.5rem .8rem;border-radius:6px;margin:.6rem 0}
+.flag{border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent);padding:.5rem .8rem;border-radius:6px;margin:.6rem 0}
+details.src{margin:.5rem 0;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+details.src summary{cursor:pointer;padding:.45rem .7rem;font-weight:600}
+details.src pre{margin:0;padding:.6rem .8rem;overflow:auto;max-height:520px;background:var(--code);border-top:1px solid var(--line)}
+details.src pre code{background:none;padding:0;font-size:.8rem;line-height:1.45}
+pre.mermaid{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.6rem;text-align:center;overflow-x:auto}
+pre.mermaid-fallback{text-align:left;font-family:"Cascadia Code",Consolas,monospace;font-size:.8rem;white-space:pre}
+pre.mermaid-fallback::before{content:"Diagram source (Mermaid not loaded)";display:block;font-family:Inter,system-ui,sans-serif;
+font-weight:600;color:var(--soft);margin-bottom:.4rem}
+.steps{counter-reset:s;list-style:none;padding-left:0}
+.steps>li{counter-increment:s;position:relative;padding-left:2.2rem;margin:.5rem 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:.05rem;width:1.6rem;height:1.6rem;border-radius:50%;
+background:var(--accent);color:#fff;font-size:.85rem;font-weight:700;display:grid;place-items:center}
+.paths a{display:block;margin:.25rem 0}
+footer{max-width:1180px;margin:0 auto;padding:1rem 1.2rem 2.5rem;color:var(--soft);font-size:.84rem;border-top:1px solid var(--line)}
+@media (max-width:640px){.lvl-btns button span{display:none}h1{font-size:1.5rem}main{padding:.8rem}}
+
+body[data-level="1"] [data-tier="2"]{display:none!important}
+body[data-level="1"] [data-tier="3"]{display:none!important}
+body[data-level="1"] [data-tier="4"]{display:none!important}
+body[data-level="1"] [data-tier="5"]{display:none!important}
+body[data-level="2"] [data-tier="3"]{display:none!important}
+body[data-level="2"] [data-tier="4"]{display:none!important}
+body[data-level="2"] [data-tier="5"]{display:none!important}
+body[data-level="3"] [data-tier="4"]{display:none!important}
+body[data-level="3"] [data-tier="5"]{display:none!important}
+body[data-level="4"] [data-tier="5"]{display:none!important}
+</style>
+</head>
+<body data-level="2">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="index.html">PoPunkouterSoftware <small>how it works · 2026-12-08 · 06133bc</small></a>
+    <nav class="pages" aria-label="Documentation pages"><a href="index.html">Control room</a><a href="USER_WORKFLOW.html">Journeys</a><a href="VISUAL_ARCHITECTURE_DASHBOARD.html">Architecture</a><a href="SUBSYSTEM_AZURE_SCAN.html">Azure scan</a><a href="SUBSYSTEM_PORTFOLIO.html">Portfolio</a><a href="SUBSYSTEM_GLOBAL_FLEET.html" aria-current=page>Fleet snapshot</a><a href="SUBSYSTEM_UNITE_TRAINING.html">UNITE training</a><a href="SUBSYSTEM_UNITE_PLAYER.html">UNITE player</a><a href="GAME_AUDIT_REPORT.html">Brain audit</a><a href="AI_SERVICES_REPORT.html">AI &amp; sim-to-real</a><a href="AUTH_SECURITY_REPORT.html">Auth &amp; security</a></nav>
+  </div>
+  <div class="levels" role="group" aria-label="Detail level">
+    <label for="lvl">Detail</label>
+    <input id="lvl" type="range" min="1" max="5" step="1" value="2" aria-describedby="lvl-out">
+    <div class="lvl-btns"><button type="button" data-l="1" title="60-second overview"><b>1</b><span>60-second overview</span></button><button type="button" data-l="2" title="Big-picture flows"><b>2</b><span>Big-picture flows</span></button><button type="button" data-l="3" title="How it works"><b>3</b><span>How it works</span></button><button type="button" data-l="4" title="Engineering map"><b>4</b><span>Engineering map</span></button><button type="button" data-l="5" title="Full X-ray"><b>5</b><span>Full X-ray</span></button></div>
+    <output id="lvl-out" aria-live="polite"></output>
+  </div>
+</header>
+<main id="main">
+<h1>Subsystem · Fleet snapshot (/global)</h1>
+
+<section data-tier="1">
+<h2>Purpose and analogy</h2>
+<p class="lead">The fleet pages are a <b>photo of the workshop pinned to the wall</b>. Once a day (and whenever the owner
+asks), a program on the owner's PC walks every project folder. It notes which ones have unsaved work, whether their
+automatic tests pass, which robot brains they hold, how much disk they use, and what changed since yesterday. Then
+it saves that photo into this site.</p>
+<p>The website only <i>looks</i> at the photo. It never reaches into the other projects, so a bug here cannot damage them.</p>
+</section>
+
+<section data-tier="2">
+<h2>Boundaries</h2>
+<div class="grid">
+<div class="card"><h3>What this part owns</h3><ul>
+<li>Reading the snapshot files and serving them to the owner's browser</li>
+<li>The morning briefing ("what changed since the last photo")</li>
+<li>Fleet health, readiness stages, showroom pictures, the reinforcement-learning dashboard, benchmarks</li>
+<li>The brain-vault view and the UNITE catalogue view</li></ul></div>
+<div class="card"><h3>What it leaves to others</h3><ul>
+<li>Taking the photo: the Python crawler on the PC</li>
+<li>Owner decisions about robot behaviours: the <a href="SUBSYSTEM_UNITE_TRAINING.html">training workshop</a> keeps those in a cloud table, because the photo is regenerated and would overwrite them</li>
+<li>Playing a brain: the <a href="SUBSYSTEM_UNITE_PLAYER.html">live player</a></li></ul></div>
+</div>
+</section>
+
+<section data-tier="3">
+<h2>From the PC to the page</h2>
+<pre class="mermaid">
+flowchart TD
+  A["Owner's PC: crawler walks<br/>every sibling project (read-only)"] --> B["Writes snapshot files:<br/>fleet, brains, UNITE catalogue,<br/>timeline, RL facts, gallery"]
+  B --> C["Committed into the site's<br/>private data folder"]
+  C --> D["Deploy ships it with the site"]
+  D --> E["Snapshot reader: re-reads a file<br/>only when it changed; fills in<br/>missing sections"]
+  E --> F["Owner-only API"]
+  F --> G["Browser keeps each answer<br/>for 10 minutes"]
+  G --> H["Fleet pages"]
+</pre>
+<ul>
+<li><b>Inputs:</b> files written by the crawler; nothing is fetched from other repos at runtime.</li>
+<li><b>Decisions:</b> a project that is not a git repo has empty sections, and the reader fills those in once so no page needs to special-case them. The briefing compares the last two timeline entries: commits, brain fingerprints, disk, test status flips and unsaved file counts. Readiness suggests a stage unless the owner set one.</li>
+<li><b>Outputs:</b> JSON views for 15 fleet pages, and small WebP thumbnails cached for a year (their names contain a content hash).</li>
+</ul>
+</section>
+
+<section data-tier="4">
+<h2>Entry points</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>What</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>Crawler outputs</td><td><code class="ref" title="App_Data/global/fleet.json">scripts/global/build_global_data.py:6-18</code>; partial refresh flags <code class="ref" title="--only unite">scripts/global/build_global_data.py:23</code></td></tr>
+<tr><td>Snapshot directory (content root, not web root)</td><td><code class="ref" title="GlobalDataStore">src/PoPunkouterSoftware.Api/Program.cs:111-112</code></td></tr>
+<tr><td>Reader + cache-by-timestamp</td><td><code class="ref" title="GlobalDataStore">src/PoPunkouterSoftware.Infrastructure/Global/GlobalDataStore.cs:20</code>, <code class="ref" title="LastWriteTimeUtc">src/PoPunkouterSoftware.Infrastructure/Global/GlobalDataStore.cs:150</code>, null-filling <code class="ref" title="Normalize">src/PoPunkouterSoftware.Infrastructure/Global/GlobalDataStore.cs:69</code></td></tr>
+<tr><td>Views</td><td><code class="ref" title="LoadSummary">src/PoPunkouterSoftware.Infrastructure/Global/GlobalDataStore.Views.cs:13</code>, <code class="ref" title="LoadReadiness">src/PoPunkouterSoftware.Infrastructure/Global/GlobalDataStore.Views.cs:33</code>, <code class="ref" title="LoadHome">src/PoPunkouterSoftware.Infrastructure/Global/GlobalDataStore.Views.cs:96</code>, timeline <code class="ref" title="LoadStationTimeline">src/PoPunkouterSoftware.Infrastructure/Global/GlobalDataStore.cs:115</code></td></tr>
+<tr><td>API group (sign-in required)</td><td><code class="ref" title="RequireAuthorization">src/PoPunkouterSoftware.Api/Features/Global/GlobalEndpoints.cs:36</code>: <code>/summary</code>, <code>/home</code>, <code>/fleet</code>, <code>/brains</code>, <code>/readiness</code>, <code>/rl</code>, <code>/unite</code>, <code>/speed</code>, <code>/reports/{name}</code>, <code>/training/status</code> <code class="ref" title="training/status">src/PoPunkouterSoftware.Api/Features/Global/GlobalEndpoints.cs:59</code></td></tr>
+<tr><td>Showroom thumbnails</td><td><code class="ref" title="/api/global/showroom/{name}">src/PoPunkouterSoftware.Api/Features/Global/GlobalShowroomEndpoints.cs:21</code>, name pattern <code class="ref" title="GeneratedRegex">src/PoPunkouterSoftware.Api/Features/Global/GlobalShowroomEndpoints.cs:14</code>, cache <code class="ref" title="immutable">src/PoPunkouterSoftware.Api/Features/Global/GlobalShowroomEndpoints.cs:12</code></td></tr>
+<tr><td>Two JSON naming policies</td><td>Crawler files are snake_case <code class="ref" title="SnakeCaseLower">src/PoPunkouterSoftware.Infrastructure/Global/GlobalCrawlerJsonContext.cs:14</code>; the wire is camelCase</td></tr>
+<tr><td>Client session cache (10 min)</td><td><code class="ref" title="CacheTtl">src/PoPunkouterSoftware.Client/Services/Http/PortfolioApiClient.cs:23</code>, <code class="ref" title="InvalidateGlobal">src/PoPunkouterSoftware.Client/Services/Http/PortfolioApiClient.cs:29</code></td></tr>
+<tr><td>Local PC training launcher</td><td><code class="ref" title="LocalTrainingService">src/PoPunkouterSoftware.Api/Features/Global/LocalTrainingService.cs:16</code>: Development only, repo root found from the content root <code class="ref" title="FindRepoRoot">src/PoPunkouterSoftware.Api/Features/Global/LocalTrainingService.cs:125</code></td></tr>
+</tbody></table></div>
+<h3>State and edge-case rules</h3>
+<ul>
+<li>Nothing under <code>App_Data</code> is ever served statically: the snapshot names local paths and commit hashes <code class="ref" title="never `wwwroot`">docs/architecture.md:384</code>.</li>
+<li>JSON <code>null</code> overwrites C# property initialisers, which is why <code>Normalize</code> runs once per load <code class="ref" title="Nulls are normal">docs/architecture.md:387</code>.</li>
+<li>Gallery files never contain an <code>.onnx</code> (rule R44); brains stream from the vault through the API <code class="ref" title="never an `.onnx`">docs/architecture.md:404</code>.</li>
+</ul>
+</section>
+
+<section data-tier="5">
+<h2>Source excerpts</h2>
+<details class="src"><summary>GlobalDataStore: load fleet + Normalize <code class="ref">src/PoPunkouterSoftware.Infrastructure/Global/GlobalDataStore.cs:47-98</code></summary><pre><code>47      public GlobalDataStore(string dataDirectory) =&gt; _dir = dataDirectory;
+48  
+49      private sealed record CacheEntry(DateTime LastWriteUtc, long Length, object Value);
+50  
+51      // ─── Raw snapshot reads ─────────────────────────────────────────────────
+52  
+53      public GlobalSnapshotDto LoadFleet()
+54      {
+55          var fleet = Load(&quot;fleet.json&quot;, GlobalCrawlerJsonContext.Default.GlobalSnapshotDto, static () =&gt; new GlobalSnapshotDto());
+56          fleet.Repos ??= [];
+57          foreach (var (name, repo) in fleet.Repos)
+58              Normalize(repo, name);
+59  
+60          return fleet;
+61      }
+62  
+63      /// &lt;summary&gt;
+64      /// The crawl writes &lt;c&gt;null&lt;/c&gt; for whole sections of a folder that is not a repo
+65      /// (&lt;c&gt;ci&lt;/c&gt;, &lt;c&gt;docs&lt;/c&gt;, &lt;c&gt;media&lt;/c&gt;, &lt;c&gt;recent_commits&lt;/c&gt;), and a JSON &lt;c&gt;null&lt;/c&gt;
+66      /// overwrites a property initializer. Fill every one back in once, here, so no page and no
+67      /// aggregate has to null-check a section.
+68      /// &lt;/summary&gt;
+69      private static void Normalize(GlobalRepoDto repo, string name)
+70      {
+71          repo.Name = string.IsNullOrEmpty(repo.Name) ? name : repo.Name;
+72          repo.Kind ??= &quot;&quot;;
+73  
+74          repo.Git ??= new GlobalGitDto();
+75          repo.Git.DirtyFiles ??= [];
+76          repo.Git.RecentCommits ??= [];
+77  
+78          repo.Ci ??= new GlobalCiDto();
+79          repo.Ci.Workflows ??= [];
+80          if (repo.Ci.LatestRun is { } run)
+81              run.Recent ??= [];
+82  
+83          repo.Docs ??= new GlobalDocsDto();
+84          repo.Docs.Files ??= [];
+85          repo.Docs.Tests ??= [];
+86  
+87          repo.Media ??= new GlobalMediaDto();
+88          repo.Media.Newest ??= [];
+89          repo.Media.Showcase ??= [];
+90  
+91          repo.Onnx ??= [];
+92  
+93          repo.Disk ??= new GlobalDiskDto();
+94          repo.Disk.Categories ??= [];
+95          repo.Disk.HeavyDirs ??= [];
+96      }
+97  
+98      /// &lt;summary&gt;Every repo in the crawl, ordered by name, with &lt;see cref=&quot;GlobalRepoDto.Name&quot;/&gt; set.&lt;/summary&gt;</code></pre></details>
+<details class="src"><summary>Timestamp-keyed file cache <code class="ref">src/PoPunkouterSoftware.Infrastructure/Global/GlobalDataStore.cs:140-170</code></summary><pre><code>140      };
+141  
+142      private T Load&lt;T&gt;(string relativePath, JsonTypeInfo&lt;T&gt; typeInfo, Func&lt;T&gt; fallback)
+143      {
+144          var path = Path.Combine(_dir, relativePath);
+145          var info = new FileInfo(path);
+146          if (!info.Exists)
+147              return fallback();
+148  
+149          if (_cache.TryGetValue(relativePath, out var hit)
+150              &amp;&amp; hit.LastWriteUtc == info.LastWriteTimeUtc
+151              &amp;&amp; hit.Length == info.Length
+152              &amp;&amp; hit.Value is T cached)
+153          {
+154              return cached;
+155          }
+156  
+157          try
+158          {
+159              using var stream = File.OpenRead(path);
+160              var value = JsonSerializer.Deserialize(stream, typeInfo);
+161              if (value is null)
+162                  return fallback();
+163  
+164              _cache[relativePath] = new CacheEntry(info.LastWriteTimeUtc, info.Length, value);
+165              return value;
+166          }
+167          catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+168          {
+169              return fallback();
+170          }</code></pre></details>
+<details class="src"><summary>/api/global route group <code class="ref">src/PoPunkouterSoftware.Api/Features/Global/GlobalEndpoints.cs:36-60</code></summary><pre><code>36          var global = app.MapGroup(&quot;/api/global&quot;).WithTags(&quot;Global&quot;).RequireAuthorization();
+37  
+38          global.MapGet(&quot;/summary&quot;, (GlobalDataStore store) =&gt; Results.Ok(store.LoadSummary()))
+39              .WithName(&quot;GetGlobalSummary&quot;);
+40  
+41          global.MapGet(&quot;/home&quot;, (GlobalDataStore store) =&gt; Results.Ok(store.LoadHome()))
+42              .WithName(&quot;GetGlobalHome&quot;);
+43  
+44          global.MapGet(&quot;/fleet&quot;, (GlobalDataStore store) =&gt; Results.Ok(store.LoadFleetView()))
+45              .WithName(&quot;GetGlobalFleet&quot;);
+46  
+47          global.MapGet(&quot;/brains&quot;, (GlobalDataStore store) =&gt; Results.Ok(store.LoadBrains()))
+48              .WithName(&quot;GetGlobalBrains&quot;);
+49  
+50          global.MapGet(&quot;/unite-adoption&quot;, (GlobalDataStore store) =&gt; Results.Ok(store.LoadAdoption()))
+51              .WithName(&quot;GetGlobalUniteAdoption&quot;);
+52  
+53          global.MapGet(&quot;/readiness&quot;, (GlobalDataStore store) =&gt; Results.Ok(store.LoadReadiness()))
+54              .WithName(&quot;GetGlobalReadiness&quot;);
+55  
+56          global.MapGet(&quot;/rl&quot;, (GlobalDataStore store) =&gt; Results.Ok(store.LoadRl()))
+57              .WithName(&quot;GetGlobalRl&quot;);
+58  
+59          global.MapGet(&quot;/training/status&quot;, async (LocalTrainingService local, GcpTrainingService gcp, ILoggerFactory loggerFactory, CancellationToken ct) =&gt;
+60              {</code></pre></details>
+<details class="src"><summary>Client session cache and invalidation <code class="ref">src/PoPunkouterSoftware.Client/Services/Http/PortfolioApiClient.cs:17-30</code></summary><pre><code>17      private readonly HttpClient _http;
+18  
+19      // Session cache for the /api/global snapshot. The snapshot only changes when the crawler commits a new
+20      // one, yet six pages fetched the 640 KB fleet file and four the home file on every visit. One fetch per
+21      // path is shared by every page (and by concurrent callers) for CacheTtl; a failed fetch is dropped so
+22      // Retry really retries. Call InvalidateGlobal() after anything that changes the snapshot.
+23      private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
+24      private readonly Dictionary&lt;string, (DateTimeOffset At, Task&lt;object?&gt; Value)&gt; _cache = new(StringComparer.Ordinal);
+25  
+26      public PortfolioApiClient(HttpClient http) =&gt; _http = http;
+27  
+28      /// &lt;summary&gt;Forget every cached &lt;c&gt;/api/global/*&lt;/c&gt; payload, so the next read fetches fresh data.&lt;/summary&gt;
+29      public void InvalidateGlobal() =&gt; _cache.Clear();
+30  </code></pre></details>
+<h3>Setup notes</h3>
+<ul>
+<li>Refresh the snapshot from the repo root: <code>python scripts/global/build_global_data.py</code> (or <code>--only queue|unite|rl|speed</code>), then reload the page; the reader picks up the new timestamp without a restart.</li>
+<li><code>GlobalDataStoreTests</code> fails if a crawler change writes a shape the app cannot read <code class="ref" title="GlobalDataStoreTests">docs/architecture.md:390</code>.</li>
+</ul>
+</section>
+
+</main>
+<footer>
+  Generated 2026-12-08 from commit <code>06133bc</code> of PoPunkouterSoftware. Every <code class="ref">file:line</code> on
+  these pages was checked against the source when the page was built. Diagrams use a bundled copy of Mermaid
+  (<code>mermaid.min.js</code>, 12.4.1); without it each diagram shows its text source.
+</footer>
+<script src="mermaid.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var KEY = "po-docs-level";
+  var NAMES = ["", "60-second overview", "Big-picture flows", "How it works", "Engineering map", "Full X-ray"];
+  var body = document.body;
+  var range = document.getElementById("lvl");
+  var out = document.getElementById("lvl-out");
+  var buttons = Array.prototype.slice.call(document.querySelectorAll(".lvl-btns button"));
+
+  // A diagram is drawn only once it is visible: Mermaid measures text, and a hidden element has no size.
+  function isShown(el) {
+    for (var t = el.closest("[data-tier]"); t; t = t.parentElement && t.parentElement.closest("[data-tier]")) {
+      if (+t.getAttribute("data-tier") > +body.getAttribute("data-level")) return false;
+    }
+    return true;
+  }
+
+  var mm = window.mermaid, ready = false;
+  if (mm) {
+    try {
+      mm.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default",
+        flowchart: { useMaxWidth: true }
+      });
+      ready = true;
+    } catch (e) { ready = false; }
+  }
+  if (!ready) {
+    document.querySelectorAll("pre.mermaid").forEach(function (p) { p.classList.add("mermaid-fallback"); });
+  }
+
+  function drawVisible() {
+    if (!ready) return;
+    var nodes = Array.prototype.filter.call(document.querySelectorAll("pre.mermaid:not([data-processed])"), isShown);
+    if (nodes.length) {
+      mm.run({ nodes: nodes }).catch(function (e) { if (window.console) console.warn("mermaid:", e); });
+    }
+  }
+
+  function setLevel(value, persist) {
+    var n = parseInt(value, 10);
+    if (!(n >= 1 && n <= 5)) n = 2;
+    var s = String(n);
+    body.setAttribute("data-level", s);
+    range.value = s;
+    buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-l") === s)); });
+    out.textContent = "Showing levels 1–" + s + " (" + NAMES[n] + ")";
+    if (persist) { try { localStorage.setItem(KEY, s); } catch (e) { /* file:// may block storage */ } }
+    drawVisible();
+  }
+
+  var start = new URLSearchParams(location.search).get("level");
+  if (!start) { try { start = localStorage.getItem(KEY); } catch (e) { start = null; } }
+  setLevel(start || "2", !!new URLSearchParams(location.search).get("level"));
+
+  range.addEventListener("input", function () { setLevel(range.value, true); });
+  buttons.forEach(function (b) { b.addEventListener("click", function () { setLevel(b.getAttribute("data-l"), true); }); });
+  // Keyboard shortcut: digits 1-5 pick a level (ignored while typing in a field).
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target || {}).tagName || "")) return;
+    if (e.key >= "1" && e.key <= "5") setLevel(e.key, true);
+  });
+})();
+
+</script>
+</body>
+</html>

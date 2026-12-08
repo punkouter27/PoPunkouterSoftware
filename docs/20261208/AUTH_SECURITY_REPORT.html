@@ -3,233 +3,552 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Auth &amp; security · PoPunkouterSoftware docs (2026-12-08)</title>
-<link rel="stylesheet" href="site.css">
-<script src="site.js"></script>
-<script type="module">
-  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-  mermaid.initialize({ startOnLoad: false, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
-  await mermaid.run({ querySelector: ".mermaid" });
-</script>
+<title>Sign-in, permissions &amp; security · PoPunkouterSoftware docs 2026-12-08</title>
+<style>
+:root{--bg:#f7f7fb;--surface:#fff;--text:#1d1f2b;--soft:#4b5065;--line:#dcdfea;--accent:#4f46e5;--accent-soft:#eef0ff;
+--ok:#0f7b3d;--warn:#9a5b00;--bad:#b42318;--code:#f1f2f7;--l1:#0f7b3d;--l2:#1f6feb;--l3:#7c3aed;--l4:#9a5b00;--l5:#b42318;
+font-family:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.55;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#12131a;--surface:#1b1d27;--text:#e8e9f0;--soft:#a9adc1;--line:#2e3142;
+--accent:#8b85ff;--accent-soft:#25264a;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--code:#232535;--l1:#4ade80;--l2:#60a5fa;
+--l3:#c4b5fd;--l4:#fbbf24;--l5:#f87171}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-size:16px}
+a{color:var(--accent)}
+code{font-family:"Cascadia Code",Consolas,ui-monospace,monospace;font-size:.88em;background:var(--code);padding:.08em .35em;border-radius:4px}
+code.ref{color:var(--accent);white-space:nowrap}
+.skip{position:absolute;left:-999px;top:0;background:var(--accent);color:#fff;padding:.5em 1em;z-index:20}
+.skip:focus{left:0}
+header.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--surface) 94%,transparent);
+backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;align-items:center;padding:.5rem 1.2rem .3rem;max-width:1280px;margin:0 auto}
+.brand{font-weight:700;text-decoration:none;color:var(--text);white-space:nowrap}
+.brand small{font-weight:400;color:var(--soft);margin-left:.4rem}
+nav.pages{display:flex;flex-wrap:wrap;gap:.15rem .25rem}
+nav.pages a{font-size:.84rem;text-decoration:none;padding:.18rem .5rem;border-radius:999px;color:var(--soft)}
+nav.pages a:hover{background:var(--accent-soft);color:var(--text)}
+nav.pages a[aria-current]{background:var(--accent);color:#fff}
+.levels{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;padding:.25rem 1.2rem .55rem;max-width:1280px;margin:0 auto}
+.levels label{font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--soft)}
+.levels input[type=range]{width:130px;accent-color:var(--accent)}
+.lvl-btns{display:flex;gap:.25rem;flex-wrap:wrap}
+.lvl-btns button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:var(--surface);color:var(--text);
+border-radius:8px;padding:.2rem .55rem;cursor:pointer;display:flex;gap:.35rem;align-items:baseline}
+.lvl-btns button span{color:var(--soft)}
+.lvl-btns button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.lvl-btns button[aria-pressed=true] span{color:#fff}
+#lvl-out{font-size:.8rem;color:var(--soft)}
+main{max-width:1180px;margin:0 auto;padding:1rem 1.2rem 3rem}
+h1{font-size:1.9rem;margin:.6rem 0 1rem;line-height:1.2}
+h2{font-size:1.35rem;margin:0 0 .6rem;line-height:1.25;display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap}
+h3{font-size:1.08rem;margin:1.1rem 0 .4rem}
+section[data-tier]{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--line);
+border-radius:10px;padding:1rem 1.2rem;margin:0 0 1rem}
+section[data-tier="1"]{border-left-color:var(--l1)}section[data-tier="2"]{border-left-color:var(--l2)}
+section[data-tier="3"]{border-left-color:var(--l3)}section[data-tier="4"]{border-left-color:var(--l4)}
+section[data-tier="5"]{border-left-color:var(--l5)}
+section[data-tier]>h2::after{font-size:.7rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;
+border-radius:999px;padding:.1rem .5rem;border:1px solid currentColor}
+section[data-tier="1"]>h2::after{content:"Level 1";color:var(--l1)}section[data-tier="2"]>h2::after{content:"Level 2";color:var(--l2)}
+section[data-tier="3"]>h2::after{content:"Level 3";color:var(--l3)}section[data-tier="4"]>h2::after{content:"Level 4";color:var(--l4)}
+section[data-tier="5"]>h2::after{content:"Level 5";color:var(--l5)}
+p{margin:.45rem 0}
+ul,ol{padding-left:1.3rem;margin:.4rem 0}
+li{margin:.18rem 0}
+.lead{font-size:1.08rem}
+.grid{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin:.6rem 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:.75rem .9rem;background:var(--bg)}
+.card h3{margin:.1rem 0 .35rem}
+.card p{margin:.2rem 0;font-size:.94rem}
+.kpi{font-size:1.7rem;font-weight:700;line-height:1.1}
+.kpi small{font-size:.8rem;font-weight:400;color:var(--soft);display:block}
+.table-wrap{overflow-x:auto;margin:.5rem 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{border-bottom:1px solid var(--line);padding:.4rem .55rem;text-align:left;vertical-align:top}
+th{background:var(--code);font-weight:600}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.note{border-left:3px solid var(--accent);background:var(--accent-soft);padding:.5rem .8rem;border-radius:6px;margin:.6rem 0}
+.flag{border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent);padding:.5rem .8rem;border-radius:6px;margin:.6rem 0}
+details.src{margin:.5rem 0;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+details.src summary{cursor:pointer;padding:.45rem .7rem;font-weight:600}
+details.src pre{margin:0;padding:.6rem .8rem;overflow:auto;max-height:520px;background:var(--code);border-top:1px solid var(--line)}
+details.src pre code{background:none;padding:0;font-size:.8rem;line-height:1.45}
+pre.mermaid{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.6rem;text-align:center;overflow-x:auto}
+pre.mermaid-fallback{text-align:left;font-family:"Cascadia Code",Consolas,monospace;font-size:.8rem;white-space:pre}
+pre.mermaid-fallback::before{content:"Diagram source (Mermaid not loaded)";display:block;font-family:Inter,system-ui,sans-serif;
+font-weight:600;color:var(--soft);margin-bottom:.4rem}
+.steps{counter-reset:s;list-style:none;padding-left:0}
+.steps>li{counter-increment:s;position:relative;padding-left:2.2rem;margin:.5rem 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:.05rem;width:1.6rem;height:1.6rem;border-radius:50%;
+background:var(--accent);color:#fff;font-size:.85rem;font-weight:700;display:grid;place-items:center}
+.paths a{display:block;margin:.25rem 0}
+footer{max-width:1180px;margin:0 auto;padding:1rem 1.2rem 2.5rem;color:var(--soft);font-size:.84rem;border-top:1px solid var(--line)}
+@media (max-width:640px){.lvl-btns button span{display:none}h1{font-size:1.5rem}main{padding:.8rem}}
+
+body[data-level="1"] [data-tier="2"]{display:none!important}
+body[data-level="1"] [data-tier="3"]{display:none!important}
+body[data-level="1"] [data-tier="4"]{display:none!important}
+body[data-level="1"] [data-tier="5"]{display:none!important}
+body[data-level="2"] [data-tier="3"]{display:none!important}
+body[data-level="2"] [data-tier="4"]{display:none!important}
+body[data-level="2"] [data-tier="5"]{display:none!important}
+body[data-level="3"] [data-tier="4"]{display:none!important}
+body[data-level="3"] [data-tier="5"]{display:none!important}
+body[data-level="4"] [data-tier="5"]{display:none!important}
+</style>
 </head>
-<body data-show="2">
-<header class="top"><div class="top-inner">
-  <a class="brand" href="index.html">PoPunkouterSoftware docs <small>2026-12-08 · 5048735</small></a>
-  <nav class="pages" aria-label="Report pages">
-    <a href="index.html">Overview</a>
-    <a href="USER_WORKFLOW.html">User workflow</a>
-    <a href="VISUAL_ARCHITECTURE_DASHBOARD.html">Architecture</a>
-    <a href="GAME_AUDIT_REPORT.html">Sim audit</a>
-    <a href="AI_SERVICES_REPORT.html">AI &amp; services</a>
-    <a href="AUTH_SECURITY_REPORT.html" aria-current="page">Auth &amp; security</a>
-    <a href="artifact.html">All-in-one</a>
-  </nav>
-  <div class="tiers" role="group" aria-label="Detail level">
-    <button data-t="1" aria-pressed="false">1 · Quick</button>
-    <button data-t="2" aria-pressed="true">2 · How</button>
-    <button data-t="3" aria-pressed="false">3 · Dev</button>
+<body data-level="2">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="index.html">PoPunkouterSoftware <small>how it works · 2026-12-08 · 06133bc</small></a>
+    <nav class="pages" aria-label="Documentation pages"><a href="index.html">Control room</a><a href="USER_WORKFLOW.html">Journeys</a><a href="VISUAL_ARCHITECTURE_DASHBOARD.html">Architecture</a><a href="SUBSYSTEM_AZURE_SCAN.html">Azure scan</a><a href="SUBSYSTEM_PORTFOLIO.html">Portfolio</a><a href="SUBSYSTEM_GLOBAL_FLEET.html">Fleet snapshot</a><a href="SUBSYSTEM_UNITE_TRAINING.html">UNITE training</a><a href="SUBSYSTEM_UNITE_PLAYER.html">UNITE player</a><a href="GAME_AUDIT_REPORT.html">Brain audit</a><a href="AI_SERVICES_REPORT.html">AI &amp; sim-to-real</a><a href="AUTH_SECURITY_REPORT.html" aria-current=page>Auth &amp; security</a></nav>
   </div>
-</div></header>
-
+  <div class="levels" role="group" aria-label="Detail level">
+    <label for="lvl">Detail</label>
+    <input id="lvl" type="range" min="1" max="5" step="1" value="2" aria-describedby="lvl-out">
+    <div class="lvl-btns"><button type="button" data-l="1" title="60-second overview"><b>1</b><span>60-second overview</span></button><button type="button" data-l="2" title="Big-picture flows"><b>2</b><span>Big-picture flows</span></button><button type="button" data-l="3" title="How it works"><b>3</b><span>How it works</span></button><button type="button" data-l="4" title="Engineering map"><b>4</b><span>Engineering map</span></button><button type="button" data-l="5" title="Full X-ray"><b>5</b><span>Full X-ray</span></button></div>
+    <output id="lvl-out" aria-live="polite"></output>
+  </div>
+</header>
 <main id="main">
-<h1>Authentication &amp; security</h1>
-<p class="lede">The site has exactly one account that can sign in: the owner's Microsoft account. Microsoft proves who you are; the site then checks that you are the named owner, and turns everyone else away even if Microsoft accepted them. Public visitors can only see the app catalogue and the status page.</p>
-<p class="meta">Paths below are relative to the repo root. <code>Api/</code> means <code>src/PoPunkouterSoftware.Api/</code>; <code>Client/</code> means <code>src/PoPunkouterSoftware.Client/</code>.</p>
+<h1>Sign-in, permissions &amp; security</h1>
 
-<h2>Scorecard</h2>
+<section data-tier="1">
+<h2>Who can get in</h2>
 <div class="grid">
-  <div class="card"><h3>Sign-in <span class="badge ok">strong</span></h3><p>Microsoft Entra ID, authorization code with PKCE, only <code>openid profile email</code> scopes, no tokens stored, owner allow-list re-checked on every request.</p></div>
-  <div class="card"><h3>Session <span class="badge ok">strong</span></h3><p>Server-side cookie: HttpOnly, <code>__Host-</code> prefix, Secure, SameSite=Lax, 8 hours sliding. The browser app never sees an access token.</p></div>
-  <div class="card"><h3>Writes <span class="badge ok">guarded</span></h3><p>Every change needs a signed-in session plus a same-origin header. Azure controls also need a feature flag, off in Production by default.</p></div>
-  <div class="card"><h3>Headers <span class="badge ok">strict</span></h3><p>Tight Content Security Policy, no framing, nosniff, HSTS in Production, OpenAPI hidden in Production.</p></div>
-  <div class="card"><h3>Roles <span class="badge info">none</span></h3><p>No role system: you are the owner or you are anonymous. The one "role" (<code>local-fleet</code>) only changes what the header shows.</p></div>
-  <div class="card"><h3>Findings <span class="badge warn">2</span></h3><p>The browser cannot delete a behaviour (a missing header gets a 403), and the fake-login guard disagrees about one environment name. See below.</p></div>
+<div class="card"><h3>Everyone</h3><p>The home page (the app catalogue) and the "System status" page. No account, no sign-in.</p></div>
+<div class="card"><h3>Exactly one person: the owner</h3><p>The cloud dashboard, the Users page, and all fleet and robot pages. Signing in uses the owner's own Microsoft account, and any other account is turned away at the door.</p></div>
+<div class="card"><h3>The owner's own PC</h3><p>When the site runs on the owner's computer and is opened from that same computer, it trusts them without sign-in. That never happens on the live website.</p></div>
 </div>
+<p>There are no other roles: no administrators, no members. It is one lock with one key.</p>
+</section>
 
-<h2>Who can reach what</h2>
-<table>
-  <thead><tr><th>Area</th><th>Anonymous visitor</th><th>Owner (signed in)</th><th>Owner on localhost (Development)</th></tr></thead>
-  <tbody>
-    <tr><td><code>/</code> catalogue, <code>/diag</code> status</td><td><span class="badge ok">yes</span></td><td><span class="badge ok">yes</span></td><td><span class="badge ok">yes</span></td></tr>
-    <tr><td><code>/azure</code>, <code>/users</code></td><td><span class="badge bad">sign-in page</span></td><td><span class="badge ok">yes</span></td><td><span class="badge ok">yes</span> (automatic "Local fleet" identity)</td></tr>
-    <tr><td><code>/global/*</code> UNITE and fleet</td><td><span class="badge bad">sign-in page</span></td><td><span class="badge ok">yes</span></td><td><span class="badge ok">yes</span></td></tr>
-    <tr><td>Rescan / restart Azure apps</td><td><span class="badge bad">no</span></td><td><span class="badge warn">only if flag on</span></td><td><span class="badge ok">yes</span> (flag on in Development)</td></tr>
-    <tr><td>Register a command-line training run</td><td><span class="badge bad">404</span></td><td><span class="badge bad">404</span></td><td><span class="badge ok">yes</span> (loopback only)</td></tr>
-  </tbody>
-</table>
+<section data-tier="2">
+<h2>How sign-in works</h2>
+<ol class="steps">
+<li>The owner clicks "Sign in with Microsoft" and goes to Microsoft's own login page.</li>
+<li>Microsoft sends them back with proof of who they are.</li>
+<li>The site checks that the proof comes from the owner's own organisation and that the email is the owner's. Anyone else is refused.</li>
+<li>The site gives the browser a session pass (a cookie) that scripts cannot read. It lasts 8 hours and renews while in use.</li>
+<li>On every request the pass is checked against the owner list again, so removing the owner's address ends the session at once.</li>
+</ol>
+</section>
 
-<div data-tier="2">
-<h2>Sign-in flow <span class="tier-tag">Tier 2</span></h2>
+<section data-tier="3">
+<h2>What each kind of visitor may do</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Action</th><th>Visitor</th><th>Owner (web)</th><th>Owner (own PC)</th></tr></thead>
+<tbody>
+<tr><td>See the catalogue and status page</td><td class="ok">yes</td><td class="ok">yes</td><td class="ok">yes</td></tr>
+<tr><td>See costs, health, users, fleet, robot pages</td><td class="bad">no</td><td class="ok">yes</td><td class="ok">yes</td></tr>
+<tr><td>Rescan the cloud, restart an app</td><td class="bad">no</td><td>only if switched on</td><td class="ok">yes</td></tr>
+<tr><td>Create, train, approve or delete robot behaviours</td><td class="bad">no</td><td class="ok">yes</td><td class="ok">yes</td></tr>
+<tr><td>Train on the laptop, delete a model, register laptop runs</td><td class="bad">no</td><td class="bad">no (PC only)</td><td class="ok">yes</td></tr>
+</tbody></table></div>
+<h3>How user data is protected</h3>
+<ul>
+<li><b>Email addresses are masked</b> on the Users page (for example <code>p***@g***.com</code>).</li>
+<li><b>No tokens in the browser:</b> Microsoft's tokens stay on the server, and the browser only holds a locked session cookie.</li>
+<li><b>Secrets live in a vault</b> (Azure Key Vault), never in the code or the browser.</li>
+<li><b>Strict page rules</b> stop other websites from embedding this one or injecting scripts, and stop another site in the same browser from pressing buttons here.</li>
+<li><b>Spending limits:</b> the two features that cost money per use have site-wide caps.</li>
+<li><b>The public status page</b> shows only fixed wording and timings, never addresses, IDs or error details.</li>
+</ul>
+</section>
+
+<section data-tier="4">
+<h2>Sign-in flow</h2>
 <pre class="mermaid">
 sequenceDiagram
-  autonumber
   participant B as Browser
-  participant S as PoPunkouterSoftware
+  participant S as Site
   participant M as Microsoft Entra ID
   B->>S: GET /azure (no cookie)
-  S-->>B: 302 to /signin?ReturnUrl=/azure
+  S-->>B: 302 to /signin (pages) or 401 JSON (/api, /hubs)
   B->>S: GET /auth/login/microsoft?returnUrl=/azure
-  alt ClientId or ClientSecret missing
-    S-->>B: 503 "Microsoft sign-in is not configured"
-  else configured
-    S-->>B: 302 to login.microsoftonline.com (code + PKCE)
-    B->>M: sign in
-    M-->>B: form POST to /signin-oidc
-    B->>S: POST /signin-oidc (code)
-    S->>M: exchange code (server-side, with client secret)
-    M-->>S: ID token
-    S->>S: check issuer, then IsOwner(email)?
-    alt not the owner
-      S-->>B: 302 to /auth/error (401 "only the owner's account can sign in")
-    else owner
-      S-->>B: Set-Cookie __Host-PoPunkouterSoftware.Auth (HttpOnly) + 302 /azure
-    end
+  S-->>B: OIDC challenge (code + PKCE, response_mode=form_post)
+  B->>M: authenticate
+  M-->>B: POST /signin-oidc (code)
+  B->>S: form_post
+  S->>M: redeem code
+  S->>S: issuer is login.microsoftonline.com/{tenant GUID}/v2.0?
+  S->>S: OnTokenValidated: tenant is a GUID and email is in OwnerEmail?
+  alt not the owner
+    S-->>B: /auth/error
+  else owner
+    S-->>B: Set-Cookie __Host-PoPunkouterSoftware.Auth (HttpOnly, Secure, Lax, 8 h sliding)
   end
-  B->>S: GET /azure (with cookie)
-  S->>S: OnValidatePrincipal: still the owner?
-  S-->>B: page + serialized auth state for the WASM app
+  B->>S: later requests with the cookie
+  S->>S: OnValidatePrincipal re-checks the owner list
 </pre>
+<div class="table-wrap"><table>
+<thead><tr><th>Control</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>Scheme selector: fake/local handler only when the environment is local</td><td><code class="ref" title="AddPolicyScheme">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:21</code>, <code class="ref" title="if (local)">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:27</code></td></tr>
+<tr><td>Cookie: HttpOnly, SameSite=Lax, Secure always (non-local), 8 h sliding</td><td><code class="ref" title="HttpOnly">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:33-37</code>; <code>__Host-</code> prefix <code class="ref" title="__Host-">src/PoPunkouterSoftware.Api/Host/PoPlatform.cs:79</code></td></tr>
+<tr><td>Owner re-check on every request</td><td><code class="ref" title="OnValidatePrincipal">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:42</code></td></tr>
+<tr><td>401 JSON for <code>/api</code> and <code>/hubs</code>, redirect for pages</td><td><code class="ref" title="StartsWithSegments(&quot;/api&quot;)">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:53</code>, <code class="ref" title="Status401Unauthorized">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:55</code></td></tr>
+<tr><td>403 JSON on access denied</td><td><code class="ref" title="Status403Forbidden">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:64</code></td></tr>
+<tr><td>OIDC: code + PKCE, form_post, no saved tokens, openid/profile/email only</td><td><code class="ref" title="ResponseType = &quot;code&quot;">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:80</code>, <code class="ref" title="FormPost">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:84</code>, <code class="ref" title="SaveTokens = false">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:86</code></td></tr>
+<tr><td>Strict issuer validator</td><td><code class="ref" title="IssuerValidator">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:94</code></td></tr>
+<tr><td>Owner gate at token time; tenant must be a GUID when an owner is set</td><td><code class="ref" title="OnTokenValidated">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:105</code>, <code class="ref" title="TenantId must be">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:110</code></td></tr>
+<tr><td>Owner list; fails closed (no owner set → nobody outside local)</td><td><code class="ref" title="IsOwner">src/PoPunkouterSoftware.Api/Host/OwnerAccess.cs:28</code>, <code class="ref" title="return _local">src/PoPunkouterSoftware.Api/Host/OwnerAccess.cs:35</code></td></tr>
+<tr><td>Missing client id/secret → sign-in unavailable (503)</td><td><code class="ref" title="unavailable">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:126</code>, <code class="ref" title="Status503ServiceUnavailable">src/PoPunkouterSoftware.Api/Features/Auth/AuthEndpoints.cs:20</code></td></tr>
+<tr><td>Open-redirect guard on <code>returnUrl</code></td><td><code class="ref" title="SafeLocalUrl">src/PoPunkouterSoftware.Api/Features/Auth/AuthEndpoints.cs:40</code></td></tr>
+<tr><td>Antiforgery-protected sign-out</td><td><code class="ref" title="ValidateRequestAsync">src/PoPunkouterSoftware.Api/Features/Auth/AuthEndpoints.cs:29</code></td></tr>
+</tbody></table></div>
+</section>
 
-<h3>What happens when you are not signed in</h3>
-<div class="grid two">
-  <div class="card"><h3>Browser page</h3><p>A protected page redirects (302) to <code>/signin</code> with a return address. That page has one button, "Sign in with Microsoft". Return addresses are cleaned so they can only point back into this site.</p></div>
-  <div class="card"><h3>API or SignalR call</h3><p>Any <code>/api/*</code> or <code>/hubs/*</code> call answers <strong>401 JSON</strong> ("Microsoft sign-in is required.") instead of a redirect, so the WASM app can show a message rather than receive an HTML page.</p></div>
-</div>
+<section data-tier="4">
+<h2>Permission matrix by endpoint group</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Group</th><th>Gate</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td><code>GET /api/portfolio</code>, <code>GET /api/diag</code>, <code>/health*</code>, <code>POST /api/visit</code></td><td>anonymous + rate limit</td><td><code class="ref" title="PublicRead">src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:19</code>, <code class="ref" title="Visits">src/PoPunkouterSoftware.Api/Features/Visits/VisitEndpoints.cs:61</code></td></tr>
+<tr><td><code>/api/diag/summary|report</code>, <code>/api/signins</code>, <code>/api/global/*</code>, <code>/hubs/refresh</code></td><td><code>RequireAuthorization</code> (owner session, or the local-fleet identity)</td><td><code class="ref" title="RequireAuthorization">src/PoPunkouterSoftware.Api/Features/Diag/DiagEndpoints.cs:92</code>, <code class="ref" title="RequireAuthorization">src/PoPunkouterSoftware.Api/Features/SignIns/SignInEndpoints.cs:33</code>, <code class="ref" title="RequireAuthorization">src/PoPunkouterSoftware.Api/Features/Global/GlobalEndpoints.cs:36</code>, <code class="ref" title="RequireAuthorization">src/PoPunkouterSoftware.Api/Program.cs:340</code></td></tr>
+<tr><td>Azure mutations (refresh, restart, cancel)</td><td>auth + feature flag + same-origin header → else 403</td><td><code class="ref" title="disabled in this environment">src/PoPunkouterSoftware.Api/Host/ManagementActionFilter.cs:11</code>, <code class="ref" title="same-origin management request">src/PoPunkouterSoftware.Api/Host/ManagementActionFilter.cs:14</code></td></tr>
+<tr><td>Behaviour / model writes</td><td>auth + <code>X-Management-Request: 1</code> and matching <code>Origin</code> → else 403</td><td><code class="ref" title="same-origin request is required">src/PoPunkouterSoftware.Api/Host/SameOriginWriteFilter.cs:13</code>, <code class="ref" title="X-Management-Request">src/PoPunkouterSoftware.Api/Host/ManagementActionFilter.cs:22</code></td></tr>
+<tr><td>Register / adopt laptop runs</td><td>loopback only → else 404 (hidden)</td><td><code class="ref" title="RequireLoopback">src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Results.cs:205</code>, <code class="ref" title="NotFound">src/PoPunkouterSoftware.Api/Host/LoopbackOnlyFilter.cs:15</code></td></tr>
+<tr><td>Localhost exemption</td><td>Development + loopback remote + loopback host + no proxy headers + not <code>/auth</code></td><td><code class="ref" title="CanUseLocalFleet">src/PoPunkouterSoftware.Api/Host/FakeAuthHandler.cs:32</code>, role <code class="ref" title="local-fleet">src/PoPunkouterSoftware.Shared/Common/LocalFleetAccess.cs:6</code></td></tr>
+<tr><td>Test headers <code>X-Fake-User</code></td><td>local environments only; the handler refuses to construct elsewhere</td><td><code class="ref" title="IsLocal">src/PoPunkouterSoftware.Api/Host/FakeAuthHandler.cs:62</code>, <code class="ref" title="IsLocal">src/PoPunkouterSoftware.Api/Host/HostEnvironmentExtensions.cs:11</code></td></tr>
+</tbody></table></div>
+<h3>Middleware pipeline order</h3>
+<ol>
+<li>Forwarded headers (one trusted hop) <code class="ref" title="ForwardLimit = 1">src/PoPunkouterSoftware.Api/Program.cs:33</code> → exception handler → <b>security headers</b> <code class="ref" title="UseSecurityHeaders">src/PoPunkouterSoftware.Api/Program.cs:183</code> → <code>X-Commit</code></li>
+<li>Status-code re-execute (real 404 page) → HSTS in Production <code class="ref" title="UseHsts">src/PoPunkouterSoftware.Api/Program.cs:218</code> → Serilog request log → 499 for client aborts</li>
+<li>Static files (immutable caching for fonts and UNITE libs) → response compression (JSON only)</li>
+<li><b>Authentication → Authorization → Antiforgery → Rate limiter</b> <code class="ref" title="UseAuthentication">src/PoPunkouterSoftware.Api/Program.cs:287-290</code></li>
+<li>Static assets → Razor components → endpoints; OpenAPI and Scalar only outside Production <code class="ref" title="IsProduction">src/PoPunkouterSoftware.Api/Program.cs:306</code></li>
+</ol>
+<h3>Response headers</h3>
+<p>CSP <code>default-src 'self'</code>, <code>script-src 'self' 'wasm-unsafe-eval'</code> (no inline script), <code>frame-ancestors 'none'</code>,
+<code>connect-src 'self' blob:</code> <code class="ref" title="ContentSecurityPolicy">src/PoPunkouterSoftware.Api/Host/SecurityHeaders.cs:24</code>; worker-only exception
+<code class="ref" title="UniteWorkerContentSecurityPolicy">src/PoPunkouterSoftware.Api/Host/SecurityHeaders.cs:59</code>; <code>nosniff</code>, <code>DENY</code> framing, COOP/CORP same-origin,
+camera, microphone and geolocation disabled <code class="ref" title="nosniff">src/PoPunkouterSoftware.Api/Host/SecurityHeaders.cs:74-83</code>. No CORS on purpose <code class="ref" title="No CORS">src/PoPunkouterSoftware.Api/Program.cs:89</code>.</p>
+</section>
 
-<h3>Request pipeline order</h3>
-<p>Every request passes through these layers top to bottom. Order matters: security headers go first so even static files and errors carry them; authentication comes before authorization; rate limiting runs after identity is known.</p>
-<pre class="mermaid">
-flowchart TB
-  A[Forwarded headers: 1 trusted proxy hop] --> B[Exception handler: ProblemDetails]
-  B --> C[Security headers: CSP, X-Frame-Options...]
-  C --> D[X-Commit header]
-  D --> E[Status-code pages: real 404 page]
-  E --> F[HSTS: Production only]
-  F --> G[Serilog request log]
-  G --> H[Client-abort to 499]
-  H --> I[Static files: fonts, UNITE libs cached 1 year]
-  I --> J[Response compression: JSON only]
-  J --> K[Authentication: cookie, OIDC or local Fake]
-  K --> L[Authorization]
-  L --> M[Antiforgery]
-  M --> N[Rate limiter]
-  N --> O[Static assets, Razor components, API endpoints]
-  O --> P[Endpoint filters: management flag, same-origin, loopback-only]
-</pre>
-</div>
-
-<h2>Security findings</h2>
-<div class="callout bad"><strong>1. Deleting a behaviour from the browser fails with 403.</strong> The server requires the same-origin header <code>X-Management-Request: 1</code> on <code>DELETE /api/global/behaviours/{id}</code>, but the client's header handler only adds it to POST and PUT. Read as written, the Remove button on Step 2 is refused. This makes the site safer, not weaker, but the feature is broken. <span data-tier="3">Fix: include <code>HttpMethod.Delete</code> in <span class="ref">Client/Services/Http/ManagementRequestHandler.cs:14</span>. Server side: <span class="ref">Api/Features/Global/GlobalBehaviourEndpoints.cs:177</span>; client call: <span class="ref">Client/Services/Http/PortfolioApiClient.Behaviours.cs:122</span>.</span></div>
-<div class="callout warn"><strong>2. The fake-login guard disagrees about the environment named "Test".</strong> The site counts "Test" as a local environment and registers the test-only fake login there, but the fake login itself only agrees to start in "Development" or "Testing". In an environment named exactly "Test" it would fail to start (an exception) rather than let anyone in, so it fails safe, but the two lists should match. <span data-tier="3"><span class="ref">Api/Host/HostEnvironmentExtensions.cs:7-11</span> vs <span class="ref">Api/Host/FakeAuthHandler.cs:60</span>; <code>Api/appsettings.Test.json</code> exists.</span></div>
-<div class="callout" data-tier="2"><strong>Minor:</strong> a code comment in <code>SecretMasking</code> still calls <code>/api/signins</code> anonymous; the endpoint now requires sign-in. Documentation drift only.</div>
-
-<h2>Status codes you may see</h2>
-<table>
-  <thead><tr><th>Code</th><th>Plain meaning</th><th>When</th><th data-tier="3">Where</th></tr></thead>
-  <tbody>
-    <tr><td><span class="badge bad">401</span></td><td>You need to sign in</td><td>API or hub call without a session; failed or non-owner Microsoft sign-in lands on <code>/auth/error</code></td><td data-tier="3"><span class="ref">Api/Host/MicrosoftAuthentication.cs:53-57</span>, <span class="ref">Api/Features/Auth/AuthEndpoints.cs:11-12</span></td></tr>
-    <tr><td><span class="badge bad">403</span></td><td>Signed in, but this action is not allowed</td><td>Management flag off; missing same-origin header; Azure refused a restart. (No role ever triggers it.)</td><td data-tier="3"><span class="ref">Api/Host/ManagementActionFilter.cs:11,14</span>, <span class="ref">Api/Host/SameOriginWriteFilter.cs:13</span>, <span class="ref">Api/Features/Diag/DiagEndpoints.cs:127-131</span>, <span class="ref">MicrosoftAuthentication.cs:62-66</span></td></tr>
-    <tr><td><span class="badge warn">404</span></td><td>Not found, or hidden</td><td>Unknown page (real 404 page) or <code>/api</code> path (JSON); loopback-only routes answer 404 to remote callers</td><td data-tier="3"><span class="ref">Api/Program.cs:206</span>, <span class="ref">:355-364</span>, <span class="ref">Api/Host/LoopbackOnlyFilter.cs:15</span></td></tr>
-    <tr><td><span class="badge warn">409</span></td><td>Conflict</td><td>A scan is already running (the page joins it); a behaviour was edited elsewhere (ETag) or is in the wrong state</td><td data-tier="3"><span class="ref">DiagEndpoints.cs:97</span>, <span class="ref">GlobalBehaviourEndpoints.cs:98</span></td></tr>
-    <tr><td><span class="badge warn">429</span></td><td>Slow down</td><td>A rate limit was hit; <code>Retry-After</code> says how long</td><td data-tier="3"><span class="ref">Api/Host/RateLimits.cs:24-31</span></td></tr>
-    <tr><td><span class="badge bad">503</span></td><td>Not available here</td><td>Sign-in not configured; storage down and no cached report; behaviour table unreachable</td><td data-tier="3"><span class="ref">AuthEndpoints.cs:17-20</span>, <span class="ref">DiagEndpoints.cs:62-66</span>, <span class="ref">GlobalBehaviourEndpoints.cs:429-431</span></td></tr>
-    <tr><td><span class="badge info">400</span></td><td>Bad request</td><td>Sign-out form failed its antiforgery check; validation failures</td><td data-tier="3"><span class="ref">AuthEndpoints.cs:33</span></td></tr>
-    <tr><td><span class="badge info">499</span></td><td>You left</td><td>The browser cancelled the request; logged quietly</td><td data-tier="3"><span class="ref">Api/Program.cs:248-259</span></td></tr>
-  </tbody>
-</table>
-
-<div data-tier="3">
-<h2>Developer details <span class="tier-tag">Tier 3</span></h2>
-
-<h3>Authentication schemes</h3>
-<table>
-  <thead><tr><th>Item</th><th>Value</th><th>Reference</th></tr></thead>
-  <tbody>
-    <tr><td>Default scheme</td><td>Policy scheme <code>PoPunkouterSoftware.Auth</code>, forwards to Fake (local only) or the session cookie</td><td><span class="ref">Api/Host/MicrosoftAuthentication.cs:16-26</span></td></tr>
-    <tr><td>Session scheme</td><td><code>PoPunkouterSoftware.Session</code>; also the default challenge scheme</td><td><span class="ref">MicrosoftAuthentication.cs:11</span>, <span class="ref">:20</span></td></tr>
-    <tr><td>Cookie name</td><td><code>__Host-PoPunkouterSoftware.Auth</code> (secure) / <code>PoPunkouterSoftware.Auth</code> (local)</td><td><span class="ref">MicrosoftAuthentication.cs:32</span>, <span class="ref">Api/Host/PoPlatform.cs:78-79</span></td></tr>
-    <tr><td>Cookie flags</td><td>HttpOnly, SameSite=Lax, Secure=Always (SameAsRequest locally), 8 h sliding, LoginPath <code>/signin</code></td><td><span class="ref">MicrosoftAuthentication.cs:33-39</span></td></tr>
-    <tr><td>Owner re-check per request</td><td><code>OnValidatePrincipal</code> → <code>RejectPrincipal()</code> + sign-out</td><td><span class="ref">MicrosoftAuthentication.cs:42-50</span></td></tr>
-    <tr><td>OIDC registration</td><td>Only if <code>ClientId</code> and <code>ClientSecret</code> both set; else warning, no scheme</td><td><span class="ref">MicrosoftAuthentication.cs:71</span>, <span class="ref">:125-126</span></td></tr>
-    <tr><td>Authority</td><td><code>https://login.microsoftonline.com/{TenantId|common}/v2.0</code></td><td><span class="ref">MicrosoftAuthentication.cs:73-76</span></td></tr>
-    <tr><td>Flow</td><td><code>code</code>, <code>form_post</code>, PKCE, <code>SaveTokens=false</code>, <code>MapInboundClaims=false</code></td><td><span class="ref">MicrosoftAuthentication.cs:80-87</span></td></tr>
-    <tr><td>Scopes</td><td><code>openid</code>, <code>profile</code>, <code>email</code> only</td><td><span class="ref">MicrosoftAuthentication.cs:88-91</span></td></tr>
-    <tr><td>Name claim</td><td><code>preferred_username</code></td><td><span class="ref">MicrosoftAuthentication.cs:92</span></td></tr>
-    <tr><td>Issuer validation</td><td>https, <code>login.microsoftonline.com</code>, path <code>/{guid}/v2.0</code>, tenant must match if GUID</td><td><span class="ref">MicrosoftAuthentication.cs:93-104</span></td></tr>
-    <tr><td>Owner gate at sign-in</td><td><code>OnTokenValidated</code> fails non-owners; <code>OnRemoteFailure</code> → <code>/auth/error</code></td><td><span class="ref">MicrosoftAuthentication.cs:105-122</span></td></tr>
-    <tr><td>Owner list</td><td><code>MicrosoftAuth:OwnerEmail</code>, split on <code>,</code>/<code>;</code>; claims <code>preferred_username</code>, <code>email</code>, Name, Email; empty list = owner only when local, fail-closed elsewhere</td><td><span class="ref">Api/Host/OwnerAccess.cs:19-38</span></td></tr>
-    <tr><td>Return URL guard</td><td><code>SafeLocalUrl</code>: must start <code>/</code>, not <code>//</code>, no <code>\</code>, no control chars</td><td><span class="ref">Api/Features/Auth/AuthEndpoints.cs:40-43</span></td></tr>
-    <tr><td>Sign-out</td><td><code>POST /auth/logout</code>, manual antiforgery validation, then redirect <code>/</code></td><td><span class="ref">AuthEndpoints.cs:25-37</span>; form <span class="ref">Client/Layout/PoHeader.razor:22-26</span></td></tr>
-  </tbody>
-</table>
-
-<h3>Local development bypass</h3>
+<section data-tier="4">
+<h2>Tokens, secrets and identities</h2>
 <ul>
-  <li><code>FakeAuthHandler.CanUseLocalFleet</code> is true only when: environment is Development, remote IP is loopback, Host is <code>localhost</code>/loopback, no <code>Forwarded</code>/<code>X-Forwarded-*</code> headers, path not under <code>/auth</code>. It then issues <code>Name="Local fleet"</code>, role <code>local-fleet</code>. <span class="ref">Api/Host/FakeAuthHandler.cs:32-49</span>, <span class="ref">:76-80</span></li>
-  <li><code>X-Fake-User</code> / <code>X-Fake-Roles</code> headers authenticate in any local environment (tests). <span class="ref">FakeAuthHandler.cs:27-30</span>, <span class="ref">:83-104</span>; selector <span class="ref">MicrosoftAuthentication.cs:23</span></li>
-  <li>Constructor refuses anything but Development/Testing. <span class="ref">FakeAuthHandler.cs:58-66</span></li>
-  <li><code>LoopbackOnlyFilter</code> answers 404 unless test run or local fleet; used on <code>POST /api/global/training/runs</code> and <code>/adopt</code>. <span class="ref">Api/Host/LoopbackOnlyFilter.cs:13-15</span>, <span class="ref">Api/Features/Global/GlobalBehaviourEndpoints.Results.cs:204-217</span></li>
+<li><b>Key Vault</b> <code>kv-poshared2</code>, prefix <code>PoPunkouterSoftware--</code>, loaded with <code>DefaultAzureCredential</code>; skipped in test runs, non-fatal if unreachable <code class="ref" title="AddAzureKeyVault">src/PoPunkouterSoftware.Api/Program.cs:44</code>, <code class="ref" title="could not be reached">src/PoPunkouterSoftware.Api/Program.cs:52</code>.</li>
+<li><b>Managed identity</b> grants (Bicep): Key Vault Secrets User, Cognitive Services OpenAI User, subscription inventory reader, Table and Blob data roles <code class="ref" title="kv-secrets-user">infra/main.bicep:128</code>, <code class="ref" title="ai-openai-user">infra/main.bicep:142</code>, <code class="ref" title="sub-inventory-reader">infra/main.bicep:154</code>, <code class="ref" title="tableDataAccess">infra/main.bicep:170</code>.</li>
+<li><b>Brain vault</b> is private with no account keys; the site reads it with its own identity <code class="ref" title="no keys and no public access">docs/unite/tools/brains.py:40</code>.</li>
+<li><b>Deploy</b> uses GitHub OIDC (<code>id-token: write</code>), no stored Azure password <code class="ref" title="id-token: write">.github/workflows/deploy.yml:37</code>.</li>
+<li><b>Masking:</b> emails <code class="ref" title="MaskEmail">src/PoPunkouterSoftware.Infrastructure/SecretMasking.cs:38</code> (used by the roster <code class="ref" title="MaskedEmail">src/PoPunkouterSoftware.Infrastructure/SignIns/SignInReportBuilder.cs:256</code>); subscription ids in JSON <code class="ref" title="MaskSubscriptionIds">src/PoPunkouterSoftware.Infrastructure/SecretMasking.cs:82</code>.</li>
+<li><b>ntfy topic</b> is a credential (anyone who knows it can read alerts), so it lives only in the vault <code class="ref" title="topic name">src/PoPunkouterSoftware.Infrastructure/Alerts/AlertNotifier.cs:13</code>.</li>
 </ul>
+<h3>Error paths</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Status</th><th>When</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>401 JSON</td><td>no session on <code>/api</code> or <code>/hubs</code></td><td><code class="ref" title="Microsoft sign-in is required">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:56</code></td></tr>
+<tr><td>403 JSON</td><td>access denied; management off; not same-origin</td><td><code class="ref" title="Access is denied">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:65</code>, <code class="ref" title="403">src/PoPunkouterSoftware.Api/Host/ManagementActionFilter.cs:11</code></td></tr>
+<tr><td>404</td><td>loopback-only route from elsewhere; unknown <code>/api</code> path (JSON); unknown page (HTML)</td><td><code class="ref" title="NotFound">src/PoPunkouterSoftware.Api/Host/LoopbackOnlyFilter.cs:15</code>, <code class="ref" title="Status404NotFound">src/PoPunkouterSoftware.Api/Program.cs:364</code></td></tr>
+<tr><td>429</td><td>rate limit exceeded (no queueing)</td><td><code class="ref" title="QueueLimit = 0">src/PoPunkouterSoftware.Api/Host/RateLimits.cs:37</code></td></tr>
+<tr><td>503</td><td>Microsoft sign-in not configured</td><td><code class="ref" title="503">src/PoPunkouterSoftware.Api/Features/Auth/AuthEndpoints.cs:20</code></td></tr>
+<tr><td>4xx/5xx by exception type</td><td>Argument → 400, UnauthorizedAccess → 401, KeyNotFound → 404, InvalidOperation → 409, Timeout → 408, other → 500</td><td><code class="ref" title="Status400BadRequest">src/PoPunkouterSoftware.Api/Host/GlobalExceptionHandler.cs:29-34</code></td></tr>
+</tbody></table></div>
+</section>
 
-<h3>Endpoint protection map</h3>
-<table>
-  <thead><tr><th>Endpoint / group</th><th>Gate</th><th>Reference</th></tr></thead>
-  <tbody>
-    <tr><td><code>/api/config</code>, <code>GET /api/diag</code>, <code>/api/portfolio/*</code>, <code>POST /api/visit</code>, <code>/health</code>, <code>/health/live</code></td><td>Anonymous (public-read / visits rate limits where noted)</td><td><span class="ref">Api/Features/Config/ConfigEndpoints.cs:27</span>, <span class="ref">DiagEndpoints.cs:31-38</span>, <span class="ref">Api/Features/Portfolio/PortfolioEndpoints.cs:16-28</span>, <span class="ref">Api/Features/Visits/VisitEndpoints.cs:38-62</span></td></tr>
-    <tr><td><code>GET /api/diag/summary</code>, <code>/report</code></td><td>Auth</td><td><span class="ref">DiagEndpoints.cs:70</span>, <span class="ref">:92</span></td></tr>
-    <tr><td><code>POST /api/diag/ai</code></td><td>Auth + <code>ai-rewrite</code> limit</td><td><span class="ref">DiagEndpoints.cs:175-176</span></td></tr>
-    <tr><td><code>POST /api/diag/refresh</code>, <code>/restart/{name}</code>, <code>/cancel-refresh</code></td><td>Auth + management flag + same-origin</td><td><span class="ref">DiagEndpoints.cs:98,137,146</span>; <span class="ref">ManagementActionFilter.cs:40-41</span></td></tr>
-    <tr><td><code>GET /api/signins</code></td><td>Auth + <code>signins</code> limit</td><td><span class="ref">Api/Features/SignIns/SignInEndpoints.cs:32-33</span></td></tr>
-    <tr><td><code>/api/global</code>, <code>/api/global/behaviours</code>, <code>/api/global/unite</code>, <code>/api/global/models</code> groups, <code>/api/global/host</code>, showroom</td><td>Auth (group-level)</td><td><span class="ref">GlobalEndpoints.cs:36</span>, <span class="ref">GlobalBehaviourEndpoints.cs:42,44</span>, <span class="ref">GlobalUniteGalleryEndpoints.cs:74</span>, <span class="ref">ModelImportEndpoints.cs:12</span>, <span class="ref">GlobalShowroomEndpoints.cs:35</span></td></tr>
-    <tr><td>All behaviour / training / export / import writes</td><td>+ same-origin</td><td><span class="ref">GlobalBehaviourEndpoints.cs:103,138,177,224</span>, <span class="ref">GlobalBehaviourEndpoints.Training.cs:182,200,238</span>, <span class="ref">GlobalBehaviourEndpoints.Results.cs:64,92,302,323</span>, <span class="ref">ModelImportEndpoints.cs:43,58</span></td></tr>
-    <tr><td><code>/hubs/refresh</code></td><td>Auth + 120 calls/min per connection</td><td><span class="ref">Api/Program.cs:333</span>, <span class="ref">Api/Host/HubRateLimitFilter.cs:16-26</span></td></tr>
-    <tr><td>Client pages <code>/azure</code>, <code>/users</code>, all <code>/global*</code></td><td><code>@attribute [Authorize]</code></td><td><span class="ref">Client/Features/Azure/AzureDashboard.razor:3</span>, <span class="ref">Client/Features/SignIns/SignIns.razor:3</span>, <code>Client/Features/Global/Global*.razor:2</code></td></tr>
-  </tbody>
-</table>
-<p>No named policies or roles: <code>AddAuthorization()</code> has no options (<span class="ref">MicrosoftAuthentication.cs:129</span>).</p>
-
-<h3>Management &amp; same-origin filters</h3>
+<section data-tier="5">
+<h2>Source excerpts</h2>
+<details class="src"><summary>Schemes and cookie events <code class="ref">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:13-67</code></summary><pre><code>13      internal static void AddMicrosoftAuthentication(this WebApplicationBuilder builder)
+14      {
+15          var local = builder.Environment.IsLocal();
+16          var auth = builder.Services.AddAuthentication(options =&gt;
+17          {
+18              options.DefaultScheme = &quot;PoPunkouterSoftware.Auth&quot;;
+19              options.DefaultChallengeScheme = SessionScheme;
+20          });
+21          auth.AddPolicyScheme(&quot;PoPunkouterSoftware.Auth&quot;, null, options =&gt;
+22              options.ForwardDefaultSelector = context =&gt;
+23                  local &amp;&amp; (context.Request.Headers.ContainsKey(FakeAuthHandler.UserHeader)
+24                      || (!context.Request.Cookies.ContainsKey(PoPlatform.SessionCookieName(secure: false))
+25                          &amp;&amp; FakeAuthHandler.CanUseLocalFleet(context, builder.Environment)))
+26                      ? FakeAuthHandler.SchemeName : SessionScheme);
+27          if (local)
+28              auth.AddScheme&lt;AuthenticationSchemeOptions, FakeAuthHandler&gt;(FakeAuthHandler.SchemeName, _ =&gt; { });
+29  
+30          auth.AddCookie(SessionScheme, options =&gt;
+31          {
+32              options.Cookie.Name = PoPlatform.SessionCookieName(secure: !local);
+33              options.Cookie.HttpOnly = true;
+34              options.Cookie.SameSite = SameSiteMode.Lax;
+35              options.Cookie.SecurePolicy = local ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+36              options.ExpireTimeSpan = TimeSpan.FromHours(8);
+37              options.SlidingExpiration = true;
+38              // The app&#x27;s own sign-in page (title + one button); its button starts the Microsoft challenge.
+39              options.LoginPath = &quot;/signin&quot;;
+40              // A session is only ever the owner&#x27;s: re-checked on every request so removing an
+41              // account from MicrosoftAuth:OwnerEmail ends its session at once.
+42              options.Events.OnValidatePrincipal = async context =&gt;
+43              {
+44                  var owners = context.HttpContext.RequestServices.GetRequiredService&lt;OwnerAccess&gt;();
+45                  if (!owners.IsOwner(context.Principal))
+46                  {
+47                      context.RejectPrincipal();
+48                      await context.HttpContext.SignOutAsync(SessionScheme);
+49                  }
+50              };
+51              options.Events.OnRedirectToLogin = context =&gt;
+52              {
+53                  if (context.Request.Path.StartsWithSegments(&quot;/api&quot;) || context.Request.Path.StartsWithSegments(&quot;/hubs&quot;))
+54                  {
+55                      context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+56                      return context.Response.WriteAsJsonAsync(new { status = 401, detail = &quot;Microsoft sign-in is required.&quot; });
+57                  }
+58                  else
+59                      context.Response.Redirect(context.RedirectUri);
+60                  return Task.CompletedTask;
+61              };
+62              options.Events.OnRedirectToAccessDenied = context =&gt;
+63              {
+64                  context.Response.StatusCode = StatusCodes.Status403Forbidden;
+65                  return context.Response.WriteAsJsonAsync(new { status = 403, detail = &quot;Access is denied.&quot; });
+66              };
+67          });</code></pre></details>
+<details class="src"><summary>OIDC options, issuer validator, owner gate <code class="ref">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:69-124</code></summary><pre><code> 69          // Use an app-specific section: the shared vault also contains other apps&#x27; AzureAd settings.
+ 70          var config = builder.Configuration.GetSection(&quot;MicrosoftAuth&quot;);
+ 71          if (!string.IsNullOrWhiteSpace(config[&quot;ClientId&quot;]) &amp;&amp; !string.IsNullOrWhiteSpace(config[&quot;ClientSecret&quot;]))
+ 72          {
+ 73              var tenant = config[&quot;TenantId&quot;] ?? &quot;common&quot;;
+ 74              auth.AddOpenIdConnect(OpenIdConnectDefaults.AuthenticationScheme, options =&gt;
+ 75              {
+ 76                  options.Authority = $&quot;https://login.microsoftonline.com/{tenant}/v2.0&quot;;
+ 77                  options.ClientId = config[&quot;ClientId&quot;];
+ 78                  options.ClientSecret = config[&quot;ClientSecret&quot;];
+ 79                  options.SignInScheme = SessionScheme;
+ 80                  options.ResponseType = &quot;code&quot;;
+ 81                  // form_post, not query: Microsoft&#x27;s code plus the encrypted state run past 2,048 characters,
+ 82                  // and IIS on the Windows App Service answers a query string that long with a bare 404 before
+ 83                  // the app ever sees /signin-oidc. A POST body has no such limit.
+ 84                  options.ResponseMode = OpenIdConnectResponseMode.FormPost;
+ 85                  options.UsePkce = true;
+ 86                  options.SaveTokens = false;
+ 87                  options.MapInboundClaims = false;
+ 88                  options.Scope.Clear();
+ 89                  options.Scope.Add(&quot;openid&quot;);
+ 90                  options.Scope.Add(&quot;profile&quot;);
+ 91                  options.Scope.Add(&quot;email&quot;);
+ 92                  options.TokenValidationParameters.NameClaimType = &quot;preferred_username&quot;;
+ 93                  options.TokenValidationParameters.ValidateIssuer = true;
+ 94                  options.TokenValidationParameters.IssuerValidator = (issuer, _, _) =&gt;
+ 95                  {
+ 96                      if (Uri.TryCreate(issuer, UriKind.Absolute, out var uri)
+ 97                          &amp;&amp; uri.Scheme == &quot;https&quot; &amp;&amp; uri.Host == &quot;login.microsoftonline.com&quot;
+ 98                          &amp;&amp; uri.IsDefaultPort &amp;&amp; string.IsNullOrEmpty(uri.Query) &amp;&amp; string.IsNullOrEmpty(uri.Fragment)
+ 99                          &amp;&amp; uri.Segments.Length == 3 &amp;&amp; uri.Segments[2] == &quot;v2.0&quot;
+100                          &amp;&amp; Guid.TryParse(uri.Segments[1].Trim(&#x27;/&#x27;), out var issuerTenant)
+101                          &amp;&amp; (!Guid.TryParse(tenant, out var expectedTenant) || issuerTenant == expectedTenant))
+102                          return issuer;
+103                      throw new SecurityTokenInvalidIssuerException(&quot;The Microsoft token issuer is not valid for this app.&quot;);
+104                  };
+105                  options.Events.OnTokenValidated = context =&gt;
+106                  {
+107                      var owners = context.HttpContext.RequestServices.GetRequiredService&lt;OwnerAccess&gt;();
+108                      // An email claim is only proof of identity inside the owner&#x27;s own directory.
+109                      if (owners.Owners.Count &gt; 0 &amp;&amp; !Guid.TryParse(tenant, out _))
+110                          context.Fail(&quot;MicrosoftAuth:TenantId must be the owner&#x27;s tenant id when MicrosoftAuth:OwnerEmail is set.&quot;);
+111                      else if (!owners.IsOwner(context.Principal))
+112                          context.Fail(&quot;This Microsoft account is not the owner of this site.&quot;);
+113                      return Task.CompletedTask;
+114                  };
+115                  options.Events.OnRemoteFailure = context =&gt;
+116                  {
+117                      context.HttpContext.RequestServices.GetRequiredService&lt;ILoggerFactory&gt;()
+118                          .CreateLogger(&quot;MicrosoftAuthentication&quot;).LogWarning(context.Failure, &quot;Microsoft sign-in failed.&quot;);
+119                      context.HandleResponse();
+120                      context.Response.Redirect(&quot;/auth/error&quot;);
+121                      return Task.CompletedTask;
+122                  };
+123              });
+124          }</code></pre></details>
+<details class="src"><summary>OwnerAccess: fail-closed owner list <code class="ref">src/PoPunkouterSoftware.Api/Host/OwnerAccess.cs:1-40</code></summary><pre><code> 1  using System.Security.Claims;
+ 2  
+ 3  namespace PoPunkouterSoftware.Api;
+ 4  
+ 5  /// &lt;summary&gt;
+ 6  /// The owner allow-list behind Microsoft sign-in. Everything past the public portfolio
+ 7  /// (/azure, /users, /global and their APIs) is for the owner only, so an account that is not
+ 8  /// on &lt;c&gt;MicrosoftAuth:OwnerEmail&lt;/c&gt; never gets a session: it is refused when the Microsoft
+ 9  /// token arrives, and an existing cookie is rejected on its next request.
+10  /// &lt;/summary&gt;
+11  /// &lt;remarks&gt;
+12  /// Fails closed. With no owner configured, nobody passes outside Development/Testing (where the
+13  /// list is optional so a fresh clone and the test host still work). The email claims are only
+14  /// trustworthy from the owner&#x27;s own directory, which is why sign-in also requires
+15  /// &lt;c&gt;MicrosoftAuth:TenantId&lt;/c&gt; to be a tenant id when an owner is set.
+16  /// &lt;/remarks&gt;
+17  internal sealed class OwnerAccess(IConfiguration configuration, IHostEnvironment environment)
+18  {
+19      private static readonly string[] EmailClaims = [&quot;preferred_username&quot;, &quot;email&quot;, ClaimTypes.Name, ClaimTypes.Email];
+20  
+21      private readonly bool _local = environment.IsLocal();
+22  
+23      /// &lt;summary&gt;The configured owner emails (comma or semicolon separated in config).&lt;/summary&gt;
+24      internal IReadOnlyList&lt;string&gt; Owners =&gt;
+25          (configuration[&quot;MicrosoftAuth:OwnerEmail&quot;] ?? &quot;&quot;)
+26              .Split([&#x27;,&#x27;, &#x27;;&#x27;], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+27  
+28      internal bool IsOwner(ClaimsPrincipal? principal)
+29      {
+30          if (principal?.Identity?.IsAuthenticated != true)
+31              return false;
+32  
+33          var owners = Owners;
+34          if (owners.Count == 0)
+35              return _local;
+36  
+37          return principal.Claims.Any(claim =&gt; EmailClaims.Contains(claim.Type, StringComparer.Ordinal)
+38              &amp;&amp; owners.Contains(claim.Value.Trim(), StringComparer.OrdinalIgnoreCase));
+39      }
+40  }</code></pre></details>
+<details class="src"><summary>CanUseLocalFleet: the localhost exemption <code class="ref">src/PoPunkouterSoftware.Api/Host/FakeAuthHandler.cs:32-49</code></summary><pre><code>32      internal static bool CanUseLocalFleet(HttpContext context, IHostEnvironment environment)
+33      {
+34          var host = context.Request.Host.Host;
+35          var loopbackHost = host.Equals(&quot;localhost&quot;, StringComparison.OrdinalIgnoreCase)
+36              || (IPAddress.TryParse(host.Trim(&#x27;[&#x27;, &#x27;]&#x27;), out var hostAddress) &amp;&amp; IPAddress.IsLoopback(hostAddress));
+37          var remote = context.Connection.RemoteIpAddress;
+38          var path = context.Request.Path;
+39          return environment.IsDevelopment()
+40              &amp;&amp; remote is not null &amp;&amp; IPAddress.IsLoopback(remote)
+41              &amp;&amp; loopbackHost
+42              &amp;&amp; !context.Request.Headers.ContainsKey(&quot;Forwarded&quot;)
+43              &amp;&amp; !context.Request.Headers.ContainsKey(&quot;X-Forwarded-For&quot;)
+44              &amp;&amp; !context.Request.Headers.ContainsKey(&quot;X-Forwarded-Host&quot;)
+45              // Owner&#x27;s decision 2026-12-01: on localhost nothing needs Microsoft sign-in, pages and actions alike.
+46              // Writes still need the same-origin X-Management-Request header (RequireSameOrigin), so another site open
+47              // in the same browser cannot drive the local app. The sign-in routes stay reachable.
+48              &amp;&amp; !path.StartsWithSegments(&quot;/auth&quot;);
+49      }</code></pre></details>
+<details class="src"><summary>Management and same-origin filters <code class="ref">src/PoPunkouterSoftware.Api/Host/ManagementActionFilter.cs:1-45</code></summary><pre><code> 1  namespace PoPunkouterSoftware.Api;
+ 2  
+ 3  /// &lt;summary&gt;Management actions require a session, the feature flag, and a same-origin request header.&lt;/summary&gt;
+ 4  internal sealed class ManagementActionFilter : IEndpointFilter
+ 5  {
+ 6      public async ValueTask&lt;object?&gt; InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+ 7      {
+ 8          var http = context.HttpContext;
+ 9          if (!IsEnabled(http.RequestServices.GetRequiredService&lt;IConfiguration&gt;(),
+10                  http.RequestServices.GetRequiredService&lt;IWebHostEnvironment&gt;()))
+11              return Results.Problem(detail: &quot;Management actions are disabled in this environment.&quot;, statusCode: 403);
+12  
+13          if (!IsSameOriginRequest(http.Request))
+14              return Results.Problem(detail: &quot;A same-origin management request is required.&quot;, statusCode: 403);
+15  
+16          return await next(context);
+17      }
+18  
+19      /// &lt;summary&gt;Shared CSRF/same-origin guard: cross-site forms cannot set &lt;c&gt;X-Management-Request: 1&lt;/c&gt;.&lt;/summary&gt;
+20      internal static bool IsSameOriginRequest(HttpRequest request)
+21      {
+22          if (request.Headers[&quot;X-Management-Request&quot;] != &quot;1&quot;)
+23              return false;
+24  
+25          var origin = request.Headers.Origin.ToString();
+26          return string.IsNullOrEmpty(origin)
+27              || string.Equals(origin, $&quot;{request.Scheme}://{request.Host}&quot;, StringComparison.OrdinalIgnoreCase);
+28      }
+29  
+30      /// &lt;summary&gt;&lt;c&gt;FeatureFlags:EnableManagementActions&lt;/c&gt;, on by default locally (also what /api/config reports).&lt;/summary&gt;
+31      public static bool IsEnabled(IConfiguration config, IHostEnvironment env) =&gt;
+32          config.GetValue(&quot;FeatureFlags:EnableManagementActions&quot;, env.IsLocal());
+33  }
+34  
+35  internal static class ManagementActionFilterExtensions
+36  {
+37      public static RouteHandlerBuilder RequireLoopback(this RouteHandlerBuilder builder) =&gt;
+38          builder.AddEndpointFilter&lt;LoopbackOnlyFilter&gt;();
+39  
+40      public static RouteHandlerBuilder RequireManagementActions(this RouteHandlerBuilder builder) =&gt;
+41          builder.RequireAuthorization().AddEndpointFilter&lt;ManagementActionFilter&gt;();
+42  
+43      public static RouteHandlerBuilder RequireSameOrigin(this RouteHandlerBuilder builder) =&gt;
+44          builder.AddEndpointFilter&lt;SameOriginWriteFilter&gt;();
+45  }</code></pre></details>
+<h3>Edge cases and setup</h3>
 <ul>
-  <li>Same-origin test: header <code>X-Management-Request</code> = <code>1</code> and <code>Origin</code> empty or equal to <code>{scheme}://{host}</code>. <span class="ref">Api/Host/ManagementActionFilter.cs:20-28</span></li>
-  <li>Flag <code>FeatureFlags:EnableManagementActions</code>, default = local: <code>false</code> in <span class="ref">Api/appsettings.json:41</span>, <code>true</code> in <span class="ref">Api/appsettings.Development.json:30</span> and <span class="ref">Api/appsettings.Test.json:23</span>.</li>
-  <li>Client adds the header via <code>ManagementRequestHandler</code> (POST/PUT only), chained before <code>TransientRetryHandler</code>. <span class="ref">Client/Services/Http/ManagementRequestHandler.cs:12-25</span>, <span class="ref">Client/Program.cs:16-25</span></li>
-  <li><code>/api/config</code> reports <code>managementActionsEnabled = flag &amp;&amp; authenticated</code>; the Azure page hides Rescan/Restart otherwise. <span class="ref">ConfigEndpoints.cs:27-38</span>, <span class="ref">Client/Features/Azure/AzureDashboard.razor.cs:169-180</span>, <span class="ref">AzureDashboard.razor:106,167</span></li>
+<li><code>form_post</code> is used because Microsoft's code plus state exceeds 2,048 characters, and IIS on Windows App Service answered such a query string with a bare 404 <code class="ref" title="form_post, not query">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:81</code>.</li>
+<li>An email claim proves identity only inside the owner's own directory, hence the tenant-GUID requirement <code class="ref" title="only proof of identity">src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:108</code>.</li>
+<li>The fake handler's environment list matches <code>IsLocal()</code>; until 2026-12-08 a "Test" environment would have thrown <code class="ref" title="until 2026-12-08">src/PoPunkouterSoftware.Api/Host/FakeAuthHandler.cs:60</code>.</li>
+<li>One-time setup: <code>pwsh ./scripts/setup-microsoft-signin.ps1 -OwnerEmail &lt;owner address&gt;</code>; redirect URIs <code>/signin-oidc</code> on localhost:8000 and the live host <code class="ref" title="redirect URIs">README.md:137</code>.</li>
 </ul>
+</section>
 
-<h3>Rate limits</h3>
-<table>
-  <thead><tr><th>Policy</th><th>Partition</th><th>Default</th><th>Config key</th><th>Used on</th></tr></thead>
-  <tbody>
-    <tr><td><code>signins</code></td><td>global</td><td>30 / minute</td><td><code>RateLimits:SignInsPerMinute</code></td><td><code>/api/signins</code></td></tr>
-    <tr><td><code>visits</code></td><td>per IP</td><td>60 / minute</td><td><code>RateLimits:VisitsPerMinute</code></td><td><code>POST /api/visit</code></td></tr>
-    <tr><td><code>public-read</code></td><td>per IP</td><td>120 / minute</td><td><code>RateLimits:PublicReadPerMinute</code></td><td><code>GET /api/diag</code>, <code>/api/portfolio</code></td></tr>
-    <tr><td><code>ai-rewrite</code></td><td>global</td><td>20 / hour</td><td><code>RateLimits:AiRewritesPerHour</code></td><td><code>POST /api/diag/ai</code>, generate-skill</td></tr>
-  </tbody>
-</table>
-<p><span class="ref">Api/Host/RateLimits.cs:14-64</span>; values in <span class="ref">Api/appsettings.json:64-67</span>. IP key is <code>RemoteIpAddress</code> after the single trusted forwarded hop (<span class="ref">Api/Program.cs:30-34</span>).</p>
-
-<h3>Security headers</h3>
-<pre>default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self';
-img-src 'self' data: blob: https://raw.githubusercontent.com https://media.githubusercontent.com;
-font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval';
-worker-src 'self' blob:; manifest-src 'self'; connect-src 'self' blob:</pre>
-<ul>
-  <li>Page CSP <span class="ref">Api/Host/SecurityHeaders.cs:24-40</span>; Development adds <code>ws://localhost:* wss://localhost:*</code> (<span class="ref">:47-48</span>).</li>
-  <li>The UNITE worker <code>/js/unite/unite-worker.js</code> gets its own CSP with <code>'unsafe-eval'</code> (needed by onnxruntime-web) (<span class="ref">SecurityHeaders.cs:51,59-73</span>).</li>
-  <li><code>nosniff</code>, <code>strict-origin-when-cross-origin</code>, <code>X-Frame-Options: DENY</code>, COOP/CORP <code>same-origin</code>, <code>X-Permitted-Cross-Domain-Policies: none</code>, <code>Permissions-Policy: camera=(), microphone=(), geolocation=()</code> (<span class="ref">SecurityHeaders.cs:74-83</span>).</li>
-  <li>HSTS Production only (<span class="ref">Api/Program.cs:210-211</span>); OpenAPI/Scalar not mapped in Production (<span class="ref">Program.cs:299-307</span>); no CORS by design (<span class="ref">Program.cs:84-87</span>); Production <code>AllowedHosts</code> pinned (<span class="ref">Api/appsettings.Production.json:2</span>).</li>
-</ul>
-
-<h3>Errors &amp; secrets</h3>
-<ul>
-  <li><code>GlobalExceptionHandler</code> maps ArgumentException→400, UnauthorizedAccess→401, KeyNotFound→404, InvalidOperation→409, Timeout/TaskCanceled→408, else 500; stack trace only in Development; adds <code>traceId</code>. <span class="ref">Api/Host/GlobalExceptionHandler.cs:21-53</span></li>
-  <li>Key Vault: <code>KeyVault:Uri</code> → <code>AzureKeyVaultUri</code> → default <code>https://kv-poshared2.vault.azure.net/</code>, skipped in test runs, failure non-fatal. <span class="ref">Api/Host/PoPlatform.cs:20-21</span>, <span class="ref">Api/Program.cs:39-54</span></li>
-  <li><code>AppKeyVaultSecretManager</code> strips the <code>PoPunkouterSoftware--</code> prefix (case-insensitive) and maps <code>--</code> to <code>:</code>. Auth uses its own <code>MicrosoftAuth</code> section so other apps' shared <code>AzureAd--*</code> secrets cannot collide. <span class="ref">src/PoPunkouterSoftware.Infrastructure/AppKeyVaultSecretManager.cs:23-33</span></li>
-  <li><code>SecretMasking</code>: values (first 4 + stars + last 4), emails, and subscription GUIDs in <code>/api/diag/report</code>. <span class="ref">src/PoPunkouterSoftware.Infrastructure/SecretMasking.cs:11-14,38-59,82-89</span>; <span class="ref">DiagEndpoints.cs:194-197</span></li>
-  <li>The WASM client learns auth state only by server serialization (<code>AddAuthenticationStateSerialization</code> / <code>Deserialization</code>); no custom provider; nav links and BottomNav render only inside <code>&lt;AuthorizeView&gt;&lt;Authorized&gt;</code>. <span class="ref">Api/Program.cs:80</span>, <span class="ref">Client/Program.cs:11-13</span>, <span class="ref">Client/Layout/PoHeader.razor:8-35</span>, <span class="ref">Client/Layout/BottomNav.razor:5-20</span></li>
-</ul>
-</div>
 </main>
-<footer>PoPunkouterSoftware documentation · generated 2026-12-08 from commit 5048735 · Line numbers verified against that commit.</footer>
+<footer>
+  Generated 2026-12-08 from commit <code>06133bc</code> of PoPunkouterSoftware. Every <code class="ref">file:line</code> on
+  these pages was checked against the source when the page was built. Diagrams use a bundled copy of Mermaid
+  (<code>mermaid.min.js</code>, 12.4.1); without it each diagram shows its text source.
+</footer>
+<script src="mermaid.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var KEY = "po-docs-level";
+  var NAMES = ["", "60-second overview", "Big-picture flows", "How it works", "Engineering map", "Full X-ray"];
+  var body = document.body;
+  var range = document.getElementById("lvl");
+  var out = document.getElementById("lvl-out");
+  var buttons = Array.prototype.slice.call(document.querySelectorAll(".lvl-btns button"));
+
+  // A diagram is drawn only once it is visible: Mermaid measures text, and a hidden element has no size.
+  function isShown(el) {
+    for (var t = el.closest("[data-tier]"); t; t = t.parentElement && t.parentElement.closest("[data-tier]")) {
+      if (+t.getAttribute("data-tier") > +body.getAttribute("data-level")) return false;
+    }
+    return true;
+  }
+
+  var mm = window.mermaid, ready = false;
+  if (mm) {
+    try {
+      mm.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default",
+        flowchart: { useMaxWidth: true }
+      });
+      ready = true;
+    } catch (e) { ready = false; }
+  }
+  if (!ready) {
+    document.querySelectorAll("pre.mermaid").forEach(function (p) { p.classList.add("mermaid-fallback"); });
+  }
+
+  function drawVisible() {
+    if (!ready) return;
+    var nodes = Array.prototype.filter.call(document.querySelectorAll("pre.mermaid:not([data-processed])"), isShown);
+    if (nodes.length) {
+      mm.run({ nodes: nodes }).catch(function (e) { if (window.console) console.warn("mermaid:", e); });
+    }
+  }
+
+  function setLevel(value, persist) {
+    var n = parseInt(value, 10);
+    if (!(n >= 1 && n <= 5)) n = 2;
+    var s = String(n);
+    body.setAttribute("data-level", s);
+    range.value = s;
+    buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-l") === s)); });
+    out.textContent = "Showing levels 1–" + s + " (" + NAMES[n] + ")";
+    if (persist) { try { localStorage.setItem(KEY, s); } catch (e) { /* file:// may block storage */ } }
+    drawVisible();
+  }
+
+  var start = new URLSearchParams(location.search).get("level");
+  if (!start) { try { start = localStorage.getItem(KEY); } catch (e) { start = null; } }
+  setLevel(start || "2", !!new URLSearchParams(location.search).get("level"));
+
+  range.addEventListener("input", function () { setLevel(range.value, true); });
+  buttons.forEach(function (b) { b.addEventListener("click", function () { setLevel(b.getAttribute("data-l"), true); }); });
+  // Keyboard shortcut: digits 1-5 pick a level (ignored while typing in a field).
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target || {}).tagName || "")) return;
+    if (e.key >= "1" && e.key <= "5") setLevel(e.key, true);
+  });
+})();
+
+</script>
 </body>
 </html>

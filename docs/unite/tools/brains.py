@@ -47,6 +47,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -54,7 +55,16 @@ import tempfile
 from pathlib import Path
 
 UNITE = Path(__file__).resolve().parent.parent
-INDEX = UNITE / "brains.json"
+INDEX = (
+    Path(os.environ["UNITE_BRAINS_INDEX"]).resolve()
+    if os.environ.get("UNITE_BRAINS_INDEX")
+    else UNITE / "brains.json"
+)
+LOCAL_CACHE = (
+    Path(os.environ["UNITE_BRAINS_CACHE"]).resolve()
+    if os.environ.get("UNITE_BRAINS_CACHE")
+    else UNITE / ".local" / "brains_cache"
+)
 ACCOUNT, CONTAINER = "stpobrains", "brains"
 MODELS = "_models"  # the model snapshots' top folder in the container; "_" keeps it apart from creature ids
 STATUSES = ("dev", "release", "robot", "smoke", "legacy")
@@ -160,7 +170,15 @@ def check_model_folder(folder: Path, ref: dict) -> list[str]:
     return bad
 
 
-def publish_model(creature: str, sidecar: dict) -> dict | None:
+def _cache_dir(prefix: str) -> Path:
+    return LOCAL_CACHE.joinpath(*prefix.strip("/").split("/"))
+
+
+def _is_local_only_env() -> bool:
+    return os.environ.get("UNITE_LOCAL_STORE") == "1" or os.environ.get("UNITE_SANDBOX") == "1"
+
+
+def publish_model(creature: str, sidecar: dict, *, local_only: bool = False) -> dict | None:
     """Store creatures/<creature>/ once per content hash; its index reference, or None when it does not fit."""
     folder = UNITE / "creatures" / creature
     manifest = model_manifest(folder, creature)
@@ -168,16 +186,25 @@ def publish_model(creature: str, sidecar: dict) -> dict | None:
         print(f"  model not attached: creatures/{creature}/ is no longer the model this brain was trained on")
         return None
     prefix = model_prefix(creature, manifest["model_sha256"])
-    stored = json.loads(az("blob", "list", "-c", CONTAINER, "--prefix", prefix + "/model.json", "--query", "[].name"))
-    if stored:
-        print(f"  model already stored: {prefix}/")
+    # Always warm the local cache so same-PC restore/fetch needs no network round-trip.
+    cache_snap = _cache_dir(prefix)
+    if not (cache_snap / "model.json").is_file():
+        if cache_snap.exists():
+            shutil.rmtree(cache_snap)
+        cache_snap.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(folder, cache_snap, ignore=shutil.ignore_patterns("__pycache__"))
+        (cache_snap / "model.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    if local_only:
+        print(f"  cached model locally: {prefix}/ ({len(manifest['files'])} files)")
     else:
-        with tempfile.TemporaryDirectory() as tmp:
-            snap = Path(tmp) / "model"
-            shutil.copytree(folder, snap, ignore=shutil.ignore_patterns("__pycache__"))
-            (snap / "model.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-            az("blob", "upload-batch", "-d", CONTAINER, "-s", str(snap), "--destination-path", prefix)
-        print(f"  uploaded model {prefix}/ ({len(manifest['files'])} files)")
+        stored = json.loads(
+            az("blob", "list", "-c", CONTAINER, "--prefix", prefix + "/model.json", "--query", "[].name")
+        )
+        if stored:
+            print(f"  model already stored: {prefix}/")
+        else:
+            az("blob", "upload-batch", "-d", CONTAINER, "-s", str(cache_snap), "--destination-path", prefix)
+            print(f"  uploaded model {prefix}/ ({len(manifest['files'])} files)")
     return {
         "sha256": manifest["model_sha256"],
         "blob": f"{ACCOUNT}/{CONTAINER}/{prefix}/",
@@ -189,6 +216,13 @@ def download_model(b: dict, dest: Path) -> list[str]:
     """Download a brain's model snapshot into dest (replaced) and check it; the problems, empty when it is right."""
     ref = b["model"]
     prefix = ref["blob"].removeprefix(f"{ACCOUNT}/{CONTAINER}/").rstrip("/")
+    cached = _cache_dir(prefix)
+    if (cached / "model.json").is_file() and not check_model_folder(cached, ref):
+        if dest.exists():
+            shutil.rmtree(dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(cached, dest)
+        return []
     with tempfile.TemporaryDirectory() as tmp:
         az("blob", "download-batch", "-s", CONTAINER, "-d", tmp, "--pattern", prefix + "/*")
         got = Path(tmp, *prefix.split("/"))
@@ -199,6 +233,10 @@ def download_model(b: dict, dest: Path) -> list[str]:
             shutil.rmtree(dest)
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(got, dest)
+        if cached.exists():
+            shutil.rmtree(cached)
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(got, cached)
     return []
 
 
@@ -295,14 +333,26 @@ def cmd_publish(a) -> int:
     parent_sha = resolve_parent_sha(ix, a.parent) if a.parent else None
 
     prefix = f"{creature}/{sha}"
-    existing = set(json.loads(az("blob", "list", "-c", CONTAINER, "--prefix", prefix + "/", "--query", "[].name")))
+    local_only = bool(getattr(a, "local_only", False) or _is_local_only_env())
+    # Always warm the local cache so same-PC Step 6 fetch needs zero Azure round-trips.
+    cache_dst = _cache_dir(prefix)
+    cache_dst.mkdir(parents=True, exist_ok=True)
     for f in files:
-        name = f"{prefix}/{f.name}"
-        if name in existing:
-            print(f"  already stored: {name}")
-            continue
-        az("blob", "upload", "-c", CONTAINER, "-n", name, "-f", str(f), "--overwrite", "false")
-        print(f"  uploaded {name}")
+        dst_f = cache_dst / f.name
+        if not dst_f.is_file() or sha256(dst_f) != sha256(f):
+            shutil.copy2(f, dst_f)
+
+    if local_only:
+        print(f"  cached locally ({len(files)} files): {cache_dst}")
+    else:
+        existing = set(json.loads(az("blob", "list", "-c", CONTAINER, "--prefix", prefix + "/", "--query", "[].name")))
+        for f in files:
+            name = f"{prefix}/{f.name}"
+            if name in existing:
+                print(f"  already stored: {name}")
+                continue
+            az("blob", "upload", "-c", CONTAINER, "-n", name, "-f", str(f), "--overwrite", "false")
+            print(f"  uploaded {name}")
     status = "legacy" if a.legacy else (sc.get("tier") or "dev")
     entry = {
         "name": a.name or sc.get("policy_name") or onnx.stem,
@@ -321,6 +371,8 @@ def cmd_publish(a) -> int:
         "files": [f.name for f in files],
         "published": dt.date.today().isoformat(),
     }
+    if local_only:
+        entry["local_only"] = True
     if ckpt_path is not None:
         entry["checkpoint"] = ckpt_path.name
         entry["checkpoint_sha256"] = ckpt_sha
@@ -330,14 +382,15 @@ def cmd_publish(a) -> int:
         entry["curriculum_stage"] = a.curriculum_stage
     if a.note:
         entry["note"] = a.note
-    if not a.no_model and (ref := publish_model(creature, sc)) is not None:
+    if not a.no_model and (ref := publish_model(creature, sc, local_only=local_only)) is not None:
         entry["model"] = ref
     old = [b for b in ix["brains"] if b["policy_sha256"] == sha]
     if old:
         entry["published"] = old[0]["published"]
     ix["brains"] = [b for b in ix["brains"] if b["policy_sha256"] != sha] + [entry]
     save_index(ix)
-    print(f"PUBLISHED {entry['name']} ({entry['status']}, sha {sha[:12]}) -> {entry['blob']}")
+    where = "local cache" if local_only else entry["blob"]
+    print(f"PUBLISHED {entry['name']} ({entry['status']}, sha {sha[:12]}) -> {where}")
     return 0
 
 
@@ -348,9 +401,21 @@ def cmd_fetch(a) -> int:
     prefix = b["blob"].removeprefix(f"{ACCOUNT}/{CONTAINER}/")
     ckpt_name = b.get("checkpoint")
     want_files = [f for f in b["files"] if a.with_checkpoint or (f != ckpt_name and not f.endswith(".pt"))]
-    for f in want_files:
-        az("blob", "download", "-c", CONTAINER, "-n", prefix + f, "-f", str(out / f), "--overwrite", "true")
-    onnx = out / next(f for f in b["files"] if f.endswith(".onnx"))
+    cache_src = _cache_dir(prefix)
+    onnx_name = next(f for f in b["files"] if f.endswith(".onnx"))
+    used_cache = (
+        all((cache_src / f).is_file() for f in want_files)
+        and sha256(cache_src / onnx_name) == b["policy_sha256"]
+    )
+    if used_cache:
+        for f in want_files:
+            shutil.copy2(cache_src / f, out / f)
+    else:
+        cache_src.mkdir(parents=True, exist_ok=True)
+        for f in want_files:
+            az("blob", "download", "-c", CONTAINER, "-n", prefix + f, "-f", str(out / f), "--overwrite", "true")
+            shutil.copy2(out / f, cache_src / f)
+    onnx = out / onnx_name
     if sha256(onnx) != b["policy_sha256"]:
         print(f"REFUSED: downloaded {onnx.name} does not hash to {b['policy_sha256']}", file=sys.stderr)
         return 1
@@ -363,7 +428,11 @@ def cmd_fetch(a) -> int:
     if not ok and b["status"] != "legacy":
         print(f"REFUSED: the sidecar check failed\n{text}", file=sys.stderr)
         return 1
-    print(f"FETCHED {b['name']} ({b['status']}) -> {onnx}" + ("  [legacy: loaders refuse it]" if not ok else ""))
+    src_note = "  [local cache]" if used_cache else ""
+    print(
+        f"FETCHED {b['name']} ({b['status']}) -> {onnx}{src_note}"
+        + ("  [legacy: loaders refuse it]" if not ok else "")
+    )
     if a.with_model:
         if not b.get("model"):
             print("  no model snapshot: this brain was published before models were stored with brains")
@@ -411,10 +480,14 @@ def cmd_remove(a) -> int:
         return 0
     for b in targets:
         prefix = b["blob"].removeprefix(f"{ACCOUNT}/{CONTAINER}/")
-        if not a.keep_blobs:
+        cached = _cache_dir(prefix)
+        if cached.exists():
+            shutil.rmtree(cached)
+        skip_remote = a.keep_blobs or getattr(a, "local_only", False) or b.get("local_only")
+        if not skip_remote:
             az("blob", "delete-batch", "-s", CONTAINER, "--pattern", prefix + "*")
         ix["brains"] = [x for x in ix["brains"] if x["policy_sha256"] != b["policy_sha256"]]
-        blobs = "" if a.keep_blobs else " + blobs " + prefix
+        blobs = "" if skip_remote else " + blobs " + prefix
         print(f"removed {b['app']}/{b['name']} ({b['policy_sha256'][:16]}){blobs}")
     save_index(ix)
     return 0
@@ -524,6 +597,9 @@ def main() -> int:
     p.add_argument("--note", help="one line for the index")
     p.add_argument("--name", help="index name when the sidecar's policy_name is generic (e.g. 'policy')")
     p.add_argument("--no-model", action="store_true", help="do not store the model snapshot with the brain")
+    p.add_argument(
+        "--local-only", action="store_true", help="store only in the local cache and index (no Azure upload)"
+    )
     p = sub.add_parser("fetch")
     p.add_argument("key", help="brain name or policy_sha256 prefix")
     p.add_argument("--out", required=True, help="download into <out>/<name>/")
@@ -541,6 +617,7 @@ def main() -> int:
         "--superseded", action="store_true", help="every brain whose interface no longer matches its contract"
     )
     p.add_argument("--keep-blobs", action="store_true", help="only drop the index entries")
+    p.add_argument("--local-only", action="store_true", help="remove index and local cache without calling Azure")
     p = sub.add_parser("check")
     p.add_argument("--remote", action="store_true", help="also confirm every blob exists and hashes right")
     a = ap.parse_args()

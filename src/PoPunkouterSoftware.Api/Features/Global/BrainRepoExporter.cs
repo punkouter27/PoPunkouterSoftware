@@ -37,15 +37,18 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
     /// </summary>
     public IReadOnlyList<BrainStoreIndex.Entry> ReadIndex()
     {
-        if (local.RepoRoot is { } root && Path.Combine(UnitePaths.UniteDir(root), "brains.json") is var path && File.Exists(path))
+        var indexPath = UniteSandbox.IsEnabled
+            ? UniteSandbox.BrainsIndexPath
+            : local.RepoRoot is { } root ? Path.Combine(UnitePaths.UniteDir(root), "brains.json") : null;
+        if (indexPath is not null && File.Exists(indexPath))
         {
             try
             {
-                return BrainStoreIndex.Parse(File.ReadAllText(path));
+                return BrainStoreIndex.Parse(File.ReadAllText(indexPath));
             }
             catch (Exception ex) when (ex is IOException or JsonException)
             {
-                logger.LogWarning(ex, "Could not read {Path}; using the crawl snapshot", path);
+                logger.LogWarning(ex, "Could not read {Path}; using the crawl snapshot", indexPath);
             }
         }
 
@@ -181,7 +184,9 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         var runtimeDir = target.OutDir is { Length: > 0 } o
             ? BrainExportTargets.ResolveInside(workspace, target.Repo, o) ?? Path.Combine(repoDir, "unite")
             : Path.Combine(repoDir, "unite");
-        string[] args = ["accept_app.py", "--repo", repoDir, "--brain-dir", brainDir, "--runtime-dir", runtimeDir, "--out", outDir];
+        var args = new List<string> { "accept_app.py", "--repo", repoDir, "--brain-dir", brainDir, "--runtime-dir", runtimeDir, "--out", outDir };
+        if (UniteSandbox.IsEnabled)
+            args.Add("--allow-dev");
         var (accepted, output) = await UniteToolRunner.RunAsync(tools, AcceptPython, args, logger, ct);
         log.AppendLine();
         log.AppendLine(inv, $"[Acceptance: {target.Repo}'s own contract files drive the brain] {(accepted ? "ACCEPTED" : "NOT ACCEPTED")}");
@@ -191,7 +196,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
 
         bool? engine = null;
         var script = BrainExportTargets.ResolveAcceptScript(workspace, target.Repo, Targets);
-        if (script is not null && File.Exists(script) && BrainExportTargets.EngineTestCovers(target, brain.Creature))
+        if (!UniteSandbox.SkipUeAccept && script is not null && File.Exists(script) && BrainExportTargets.EngineTestCovers(target, brain.Creature))
         {
             var onnx = Directory.EnumerateFiles(brainDir, "*.onnx").Order(StringComparer.Ordinal).FirstOrDefault();
             if (onnx is not null)

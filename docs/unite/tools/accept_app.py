@@ -55,7 +55,7 @@ def _check(name: str, ok: bool, detail: str) -> dict:
     return {"name": name, "ok": bool(ok), "detail": detail}
 
 
-def check_lock(repo: Path, sidecar: dict) -> dict:
+def check_lock(repo: Path, sidecar: dict, *, allow_dev: bool = False) -> dict:
     """The app's loader test (R14, R41): its lock lists the creature with the brain's hashes, and the brain is
     portable."""
     creature = sidecar.get("creature", "")
@@ -70,9 +70,10 @@ def check_lock(repo: Path, sidecar: dict) -> dict:
     wrong = [k for k in ("interface_sha256", "morphology_sha256", "physics_sha256") if hashes.get(k) != sidecar.get(k)]
     if wrong:
         return _check("lock", False, f"the brain was trained on another '{creature}': {', '.join(wrong)} differ")
-    if sidecar.get("portable") is not True:
+    if sidecar.get("portable") is not True and not allow_dev:
         return _check("lock", False, "the brain is not portable (R41), so an app other than its trainer refuses it")
-    return _check("lock", True, f"{repo.name} lists '{creature}' with this brain's three hashes; the brain is portable")
+    note = "portable" if sidecar.get("portable") is True else "dev/sandbox (--allow-dev)"
+    return _check("lock", True, f"{repo.name} lists '{creature}' with this brain's three hashes; {note}")
 
 
 def check_runtime(runtime_dir: Path | None, creature: str) -> tuple[dict, Path | None]:
@@ -206,7 +207,9 @@ def drive(brain_dir: Path, sidecar: dict, card: dict, runtime, seconds: float, o
     return checks, numbers
 
 
-def accept(repo: Path, brain_dir: Path, runtime_dir: Path | None, out: Path, seconds: float) -> dict:
+def accept(
+    repo: Path, brain_dir: Path, runtime_dir: Path | None, out: Path, seconds: float, *, allow_dev: bool = False
+) -> dict:
     sidecar = json.loads((brain_dir / "policy.json").read_text(encoding="utf-8"))
     card_path = brain_dir / str(sidecar.get("training_card") or "policy.training.json")
     card = json.loads(card_path.read_text(encoding="utf-8")) if card_path.is_file() else {}
@@ -214,7 +217,7 @@ def accept(repo: Path, brain_dir: Path, runtime_dir: Path | None, out: Path, sec
     out.mkdir(parents=True, exist_ok=True)
     print(f"Acceptance check of {brain_dir.name} ({creature}) for {repo.name}, outside the app's engine:")
 
-    checks = [check_lock(repo, sidecar)]
+    checks = [check_lock(repo, sidecar, allow_dev=allow_dev)]
     runtime_check, py = check_runtime(runtime_dir, creature)
     checks.append(runtime_check)
     numbers: dict = {}
@@ -275,6 +278,7 @@ def main() -> int:
     ap.add_argument("--runtime-dir", type=Path, help="where the app's generated runtimes are (<creature>.gen.*)")
     ap.add_argument("--out", type=Path, help="where clip.gif and verdict.json go")
     ap.add_argument("--seconds", type=float, default=8.0)
+    ap.add_argument("--allow-dev", action="store_true", help="allow dev/sandbox brains (non-portable) for E2E checks")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
@@ -285,8 +289,14 @@ def main() -> int:
         print(json.dumps({"app": a.repo.name, "mode": "runtime", "accepted": False,
                           "refused": f"no policy.onnx + policy.json in {a.brain_dir}"}))
         return 2
-    v = accept(a.repo.resolve(), a.brain_dir.resolve(), a.runtime_dir.resolve() if a.runtime_dir else None,
-               a.out.resolve(), a.seconds)
+    v = accept(
+        a.repo.resolve(),
+        a.brain_dir.resolve(),
+        a.runtime_dir.resolve() if a.runtime_dir else None,
+        a.out.resolve(),
+        a.seconds,
+        allow_dev=a.allow_dev,
+    )
     print(json.dumps(v, separators=(",", ":")))
     return 0 if v["accepted"] else 1
 

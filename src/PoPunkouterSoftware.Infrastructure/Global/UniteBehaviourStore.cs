@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Azure;
 using Azure.Core;
 using Azure.Data.Tables;
@@ -29,10 +30,14 @@ public sealed class UniteBehaviourStore : IDisposable
 
     private readonly ILogger<UniteBehaviourStore> _logger;
     private readonly TableClientProvider _tables;
+    private readonly bool _sandbox;
+    private readonly ConcurrentDictionary<string, TableEntity> _sandboxRows = new(StringComparer.Ordinal);
+    private int _sandboxVersion;
 
     public UniteBehaviourStore(ILogger<UniteBehaviourStore> logger, IConfiguration config, TokenCredential? credential = null)
     {
         _logger = logger;
+        _sandbox = UniteSandbox.IsEnabled;
         _tables = new TableClientProvider(
             config,
             logger,
@@ -40,6 +45,21 @@ public sealed class UniteBehaviourStore : IDisposable
             credential,
             config["UniteBehaviours:TableName"] ?? DefaultTableName,
             endpointOverride: ResolveCloudEndpoint(config));
+    }
+
+    private static string SandboxKey(string partition, string row) => $"{partition}\0{row}";
+
+    private ETag NextSandboxETag() => new($"\"sbx-{Interlocked.Increment(ref _sandboxVersion)}\"");
+
+    private static TableEntity CloneEntity(TableEntity source, ETag etag)
+    {
+        var copy = new TableEntity(source.PartitionKey, source.RowKey) { ETag = etag };
+        foreach (var kv in source)
+        {
+            if (kv.Key is not ("PartitionKey" or "RowKey" or "odata.etag"))
+                copy[kv.Key] = kv.Value;
+        }
+        return copy;
     }
 
     /// <summary>
@@ -64,6 +84,14 @@ public sealed class UniteBehaviourStore : IDisposable
     /// <summary>Every behaviour record, or null when the table cannot be reached.</summary>
     public async Task<List<UniteBehaviourRecord>?> ListAsync(CancellationToken ct = default)
     {
+        if (_sandbox)
+        {
+            return [.. _sandboxRows.Values
+                .Where(e => e.RowKey == MetaRow)
+                .Select(FromEntity)
+                .OfType<UniteBehaviourRecord>()];
+        }
+
         var table = await _tables.GetAsync(ct);
         if (table is null)
             return null;
@@ -99,6 +127,13 @@ public sealed class UniteBehaviourStore : IDisposable
     /// </summary>
     public async Task<bool> AddMissingAsync(IEnumerable<UniteBehaviourRecord> records, CancellationToken ct = default)
     {
+        if (_sandbox)
+        {
+            foreach (var record in records)
+                _sandboxRows.TryAdd(SandboxKey(record.Id, MetaRow), CloneEntity(ToEntity(record), NextSandboxETag()));
+            return true;
+        }
+
         var table = await _tables.GetAsync(ct);
         if (table is null)
             return false;
@@ -129,6 +164,13 @@ public sealed class UniteBehaviourStore : IDisposable
     /// <summary>One behaviour with the ETag a later <see cref="ReplaceAsync"/> must match; Missing when there is none.</summary>
     public async Task<(UniteBehaviourWrite Outcome, UniteBehaviourRecord? Record, ETag ETag)> GetAsync(string id, CancellationToken ct = default)
     {
+        if (_sandbox)
+        {
+            return _sandboxRows.TryGetValue(SandboxKey(id, MetaRow), out var row) && FromEntity(row) is { } rec
+                ? (UniteBehaviourWrite.Ok, rec, row.ETag)
+                : (UniteBehaviourWrite.Missing, null, default);
+        }
+
         var table = await _tables.GetAsync(ct);
         if (table is null)
             return (UniteBehaviourWrite.Unavailable, null, default);
@@ -148,17 +190,51 @@ public sealed class UniteBehaviourStore : IDisposable
     }
 
     /// <summary>Adds a new behaviour; Conflict when the id is taken. Never overwrites.</summary>
-    public Task<UniteBehaviourWrite> AddAsync(UniteBehaviourRecord record, CancellationToken ct = default) =>
-        WriteAsync(table => table.AddEntityAsync(ToEntity(record), ct), record.Id, ct);
+    public Task<UniteBehaviourWrite> AddAsync(UniteBehaviourRecord record, CancellationToken ct = default)
+    {
+        if (_sandbox)
+        {
+            var added = _sandboxRows.TryAdd(SandboxKey(record.Id, MetaRow), CloneEntity(ToEntity(record), NextSandboxETag()));
+            return Task.FromResult(added ? UniteBehaviourWrite.Ok : UniteBehaviourWrite.Conflict);
+        }
+
+        return WriteAsync(table => table.AddEntityAsync(ToEntity(record), ct), record.Id, ct);
+    }
 
     /// <summary>Replaces a behaviour only if it is unchanged since <paramref name="etag"/> was read; Conflict otherwise.</summary>
-    public Task<UniteBehaviourWrite> ReplaceAsync(UniteBehaviourRecord record, ETag etag, CancellationToken ct = default) =>
-        WriteAsync(table => table.UpdateEntityAsync(ToEntity(record), etag, TableUpdateMode.Replace, ct), record.Id, ct);
+    public Task<UniteBehaviourWrite> ReplaceAsync(UniteBehaviourRecord record, ETag etag, CancellationToken ct = default)
+    {
+        if (_sandbox)
+        {
+            var key = SandboxKey(record.Id, MetaRow);
+            if (!_sandboxRows.TryGetValue(key, out var existing))
+                return Task.FromResult(UniteBehaviourWrite.Missing);
+            if (etag != ETag.All && existing.ETag != etag)
+                return Task.FromResult(UniteBehaviourWrite.Conflict);
+            _sandboxRows[key] = CloneEntity(ToEntity(record), NextSandboxETag());
+            return Task.FromResult(UniteBehaviourWrite.Ok);
+        }
+
+        return WriteAsync(table => table.UpdateEntityAsync(ToEntity(record), etag, TableUpdateMode.Replace, ct), record.Id, ct);
+    }
 
     /// <summary>Deletes a behaviour's own row only if it is unchanged since <paramref name="etag"/> was read (Remove of a
     /// behaviour that was never trained, so it has no other rows).</summary>
-    public Task<UniteBehaviourWrite> DeleteAsync(string id, ETag etag, CancellationToken ct = default) =>
-        WriteAsync(table => table.DeleteEntityAsync(id, MetaRow, etag, ct), id, ct);
+    public Task<UniteBehaviourWrite> DeleteAsync(string id, ETag etag, CancellationToken ct = default)
+    {
+        if (_sandbox)
+        {
+            var key = SandboxKey(id, MetaRow);
+            if (!_sandboxRows.TryGetValue(key, out var existing))
+                return Task.FromResult(UniteBehaviourWrite.Missing);
+            if (etag != ETag.All && existing.ETag != etag)
+                return Task.FromResult(UniteBehaviourWrite.Conflict);
+            _sandboxRows.TryRemove(key, out _);
+            return Task.FromResult(UniteBehaviourWrite.Ok);
+        }
+
+        return WriteAsync(table => table.DeleteEntityAsync(id, MetaRow, etag, ct), id, ct);
+    }
 
     /// <summary>
     /// Deletes a behaviour and everything it owns: its <c>meta</c> row and every session, candidate and version row of its
@@ -166,6 +242,16 @@ public sealed class UniteBehaviourStore : IDisposable
     /// </summary>
     public async Task<UniteBehaviourWrite> DeleteBehaviourAsync(string id, CancellationToken ct = default)
     {
+        if (_sandbox)
+        {
+            var keys = _sandboxRows.Where(kv => kv.Value.PartitionKey == id).Select(kv => kv.Key).ToList();
+            foreach (var k in keys)
+                _sandboxRows.TryRemove(k, out _);
+            if (keys.Count > 0)
+                await MarkSeededAsync(ct);
+            return keys.Count == 0 ? UniteBehaviourWrite.Missing : UniteBehaviourWrite.Ok;
+        }
+
         var table = await _tables.GetAsync(ct);
         if (table is null)
             return UniteBehaviourWrite.Unavailable;
@@ -192,6 +278,14 @@ public sealed class UniteBehaviourStore : IDisposable
     /// </summary>
     public async Task<int?> DeleteEverythingAsync(CancellationToken ct = default)
     {
+        if (_sandbox)
+        {
+            var count = _sandboxRows.Count;
+            _sandboxRows.Clear();
+            await MarkSeededAsync(ct);
+            return count;
+        }
+
         var table = await _tables.GetAsync(ct);
         if (table is null)
             return null;
@@ -215,6 +309,9 @@ public sealed class UniteBehaviourStore : IDisposable
     /// </summary>
     public async Task<bool> WasSeededAsync(CancellationToken ct = default)
     {
+        if (_sandbox)
+            return _sandboxRows.ContainsKey(SandboxKey(StatePartition, SeededRow));
+
         var table = await _tables.GetAsync(ct);
         if (table is null)
             return false;
@@ -232,6 +329,12 @@ public sealed class UniteBehaviourStore : IDisposable
     /// <summary>Records that the first seed happened, so emptying the table later does not bring the backlog back.</summary>
     public async Task MarkSeededAsync(CancellationToken ct = default)
     {
+        if (_sandbox)
+        {
+            _sandboxRows[SandboxKey(StatePartition, SeededRow)] = new TableEntity(StatePartition, SeededRow) { ETag = NextSandboxETag() };
+            return;
+        }
+
         if (await _tables.GetAsync(ct) is { } table)
         {
             try
@@ -301,6 +404,15 @@ public sealed class UniteBehaviourStore : IDisposable
     /// <summary>A behaviour's sessions, newest first, or null when the table cannot be reached.</summary>
     public async Task<List<UniteBehaviourSession>?> ListSessionsAsync(string behaviourId, CancellationToken ct = default)
     {
+        if (_sandbox)
+        {
+            return [.. _sandboxRows.Values
+                .Where(e => e.PartitionKey == behaviourId && e.RowKey.StartsWith(SessionPrefix, StringComparison.Ordinal))
+                .OrderBy(e => e.RowKey, StringComparer.Ordinal)
+                .Select(SessionFromEntity)
+                .OfType<UniteBehaviourSession>()];
+        }
+
         var table = await _tables.GetAsync(ct);
         if (table is null)
             return null;
@@ -327,8 +439,17 @@ public sealed class UniteBehaviourStore : IDisposable
     }
 
     /// <summary>Records a session, or replaces it (same start time = same row) when its state changes.</summary>
-    public Task<UniteBehaviourWrite> SaveSessionAsync(UniteBehaviourSession session, CancellationToken ct = default) =>
-        WriteAsync(table => table.UpsertEntityAsync(SessionToEntity(session), TableUpdateMode.Replace, ct), session.BehaviourId, ct);
+    public Task<UniteBehaviourWrite> SaveSessionAsync(UniteBehaviourSession session, CancellationToken ct = default)
+    {
+        if (_sandbox)
+        {
+            var e = SessionToEntity(session);
+            _sandboxRows[SandboxKey(e.PartitionKey, e.RowKey)] = CloneEntity(e, NextSandboxETag());
+            return Task.FromResult(UniteBehaviourWrite.Ok);
+        }
+
+        return WriteAsync(table => table.UpsertEntityAsync(SessionToEntity(session), TableUpdateMode.Replace, ct), session.BehaviourId, ct);
+    }
 
     /// <summary>
     /// Moves a session to another start time (the row key is the start time): writes the new row, then deletes the old
@@ -339,6 +460,11 @@ public sealed class UniteBehaviourStore : IDisposable
         var saved = await SaveSessionAsync(session, ct);
         if (saved != UniteBehaviourWrite.Ok || SessionRowKey(oldStartedAt) == SessionRowKey(session.StartedAt))
             return saved;
+        if (_sandbox)
+        {
+            _sandboxRows.TryRemove(SandboxKey(session.BehaviourId, SessionRowKey(oldStartedAt)), out _);
+            return UniteBehaviourWrite.Ok;
+        }
         var deleted = await WriteAsync(table => table.DeleteEntityAsync(session.BehaviourId, SessionRowKey(oldStartedAt), Azure.ETag.All, ct),
             session.BehaviourId, ct);
         return deleted == UniteBehaviourWrite.Missing ? UniteBehaviourWrite.Ok : deleted;
@@ -347,6 +473,15 @@ public sealed class UniteBehaviourStore : IDisposable
     /// <summary>A behaviour's candidates (finished runs' brains), or null when the table cannot be reached.</summary>
     public async Task<List<BehaviourCandidateDto>?> ListCandidatesAsync(string behaviourId, CancellationToken ct = default)
     {
+        if (_sandbox)
+        {
+            return [.. _sandboxRows.Values
+                .Where(e => e.PartitionKey == behaviourId && e.RowKey.StartsWith(CandidatePrefix, StringComparison.Ordinal))
+                .Select(CandidateFromEntity)
+                .OfType<BehaviourCandidateDto>()
+                .OrderByDescending(c => c.ProducedAt)];
+        }
+
         var table = await _tables.GetAsync(ct);
         if (table is null)
             return null;
@@ -372,8 +507,17 @@ public sealed class UniteBehaviourStore : IDisposable
     }
 
     /// <summary>Records a candidate (one row per brain hash, so ingesting the same run twice is harmless).</summary>
-    public Task<UniteBehaviourWrite> SaveCandidateAsync(string behaviourId, BehaviourCandidateDto candidate, CancellationToken ct = default) =>
-        WriteAsync(table => table.UpsertEntityAsync(CandidateToEntity(behaviourId, candidate), TableUpdateMode.Replace, ct), behaviourId, ct);
+    public Task<UniteBehaviourWrite> SaveCandidateAsync(string behaviourId, BehaviourCandidateDto candidate, CancellationToken ct = default)
+    {
+        if (_sandbox)
+        {
+            var e = CandidateToEntity(behaviourId, candidate);
+            _sandboxRows[SandboxKey(e.PartitionKey, e.RowKey)] = CloneEntity(e, NextSandboxETag());
+            return Task.FromResult(UniteBehaviourWrite.Ok);
+        }
+
+        return WriteAsync(table => table.UpsertEntityAsync(CandidateToEntity(behaviourId, candidate), TableUpdateMode.Replace, ct), behaviourId, ct);
+    }
 
     public static TableEntity CandidateToEntity(string behaviourId, BehaviourCandidateDto c) => new(behaviourId, CandidatePrefix + c.PolicySha256)
     {
@@ -398,6 +542,18 @@ public sealed class UniteBehaviourStore : IDisposable
     /// <summary>A behaviour's Complete versions, newest first, or null when the table cannot be reached.</summary>
     public async Task<List<BehaviourVersionDto>?> ListVersionsAsync(string behaviourId, CancellationToken ct = default)
     {
+        if (_sandbox)
+        {
+            var list = new List<BehaviourVersionDto>();
+            foreach (var entity in _sandboxRows.Values.Where(e => e.PartitionKey == behaviourId && e.RowKey.StartsWith(VersionPrefix, StringComparison.Ordinal)))
+            {
+                if (entity.GetString("Json") is { Length: > 0 } json
+                    && System.Text.Json.JsonSerializer.Deserialize(json, GlobalJsonContext.Default.BehaviourVersionDto) is { } v)
+                    list.Add(v);
+            }
+            return [.. list.OrderByDescending(v => v.Version)];
+        }
+
         var table = await _tables.GetAsync(ct);
         if (table is null)
             return null;
@@ -423,12 +579,30 @@ public sealed class UniteBehaviourStore : IDisposable
     }
 
     /// <summary>Writes a version once (Add, never Upsert): Conflict when that number exists, so a version is never rewritten.</summary>
-    public Task<UniteBehaviourWrite> AddVersionAsync(string behaviourId, BehaviourVersionDto version, CancellationToken ct = default) =>
-        WriteAsync(table => table.AddEntityAsync(VersionToEntity(behaviourId, version), ct), behaviourId, ct);
+    public Task<UniteBehaviourWrite> AddVersionAsync(string behaviourId, BehaviourVersionDto version, CancellationToken ct = default)
+    {
+        if (_sandbox)
+        {
+            var e = VersionToEntity(behaviourId, version);
+            var added = _sandboxRows.TryAdd(SandboxKey(e.PartitionKey, e.RowKey), CloneEntity(e, NextSandboxETag()));
+            return Task.FromResult(added ? UniteBehaviourWrite.Ok : UniteBehaviourWrite.Conflict);
+        }
+
+        return WriteAsync(table => table.AddEntityAsync(VersionToEntity(behaviourId, version), ct), behaviourId, ct);
+    }
 
     /// <summary>Every AI-generated skill stored in the table, or null when the table cannot be reached.</summary>
     public async Task<List<UniteGeneratedSkillRecord>?> ListSkillsAsync(CancellationToken ct = default)
     {
+        if (_sandbox)
+        {
+            return [.. _sandboxRows.Values
+                .Where(e => e.PartitionKey == SkillsPartition && e.RowKey.StartsWith(SkillPrefix, StringComparison.Ordinal))
+                .Select(SkillFromEntity)
+                .OfType<UniteGeneratedSkillRecord>()
+                .OrderBy(s => s.SkillId, StringComparer.Ordinal)];
+        }
+
         var table = await _tables.GetAsync(ct);
         if (table is null)
             return null;
@@ -458,6 +632,13 @@ public sealed class UniteBehaviourStore : IDisposable
     {
         if (!BehaviourIds.IsValid(skillId))
             return (UniteBehaviourWrite.Missing, null);
+        if (_sandbox)
+        {
+            return _sandboxRows.TryGetValue(SandboxKey(SkillsPartition, SkillPrefix + skillId), out var row) && SkillFromEntity(row) is { } skill
+                ? (UniteBehaviourWrite.Ok, skill)
+                : (UniteBehaviourWrite.Missing, null);
+        }
+
         var table = await _tables.GetAsync(ct);
         if (table is null)
             return (UniteBehaviourWrite.Unavailable, null);
@@ -477,8 +658,17 @@ public sealed class UniteBehaviourStore : IDisposable
     }
 
     /// <summary>Saves or updates an AI-generated skill plug-in in <c>_skills</c>.</summary>
-    public Task<UniteBehaviourWrite> SaveSkillAsync(UniteGeneratedSkillRecord skill, CancellationToken ct = default) =>
-        WriteAsync(table => table.UpsertEntityAsync(SkillToEntity(skill), TableUpdateMode.Replace, ct), skill.SkillId, ct);
+    public Task<UniteBehaviourWrite> SaveSkillAsync(UniteGeneratedSkillRecord skill, CancellationToken ct = default)
+    {
+        if (_sandbox)
+        {
+            var e = SkillToEntity(skill);
+            _sandboxRows[SandboxKey(e.PartitionKey, e.RowKey)] = CloneEntity(e, NextSandboxETag());
+            return Task.FromResult(UniteBehaviourWrite.Ok);
+        }
+
+        return WriteAsync(table => table.UpsertEntityAsync(SkillToEntity(skill), TableUpdateMode.Replace, ct), skill.SkillId, ct);
+    }
 
     public static TableEntity SkillToEntity(UniteGeneratedSkillRecord s) => new(SkillsPartition, SkillPrefix + s.SkillId)
     {

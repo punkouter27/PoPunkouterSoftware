@@ -51,6 +51,8 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
             publishArgs.AddRange(["--checkpoint", Path.Combine(folder, "latest.pt")]);
         if (previous is not null)
             publishArgs.AddRange(["--parent", previous.PolicySha256]);
+        if (UniteSandbox.IsLocalOnlyStore)
+            publishArgs.Add("--local-only");
 
         var (published, publishOut) = await RunPythonAsync(tools, publishArgs, ct);
         log.AppendLine(publishOut.Trim());
@@ -58,6 +60,12 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
             return new Result(false, log.AppendLine("Not Complete: the shared brain store refused or could not be reached (az signed in, Contributor on stpobrains?).").ToString(), null);
 
         var reportArgs = new List<string> { "run_report.py", Path.Combine(folder, "policy.training.json") };
+        if (UniteSandbox.IsEnabled)
+        {
+            var sandboxReports = Path.Combine(UniteSandbox.RootDir, "run_reports");
+            Directory.CreateDirectory(sandboxReports);
+            reportArgs.AddRange(["--out", Path.Combine(sandboxReports, $"{name}.html")]);
+        }
         var before = previous is null ? null : PreviousCard(root, previous);
         if (before is not null)
             reportArgs.AddRange(["--before", before]);
@@ -68,16 +76,23 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
 
         var report = reportOut.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.EndsWith(".html", StringComparison.OrdinalIgnoreCase));
 
-        // Refresh the brains snapshot (App_Data/global/brains.json) now, not at the next crawl: Step 2 reads each
-        // behaviour's "Brain:" badge from it, and said "none in the store yet" for a brain just published (2026-12-05).
-        // Best effort: the brain is published either way.
-        var (refreshed, refreshOut) = await RunPythonAsync(Path.Combine(root, "scripts", "global"),
-            ["-X", "utf8", "build_global_data.py", "--only", "brains"], ct);
-        log.AppendLine(refreshed
-            ? "Brain list refreshed: Step 2 shows the new brain."
-            : $"note: the brain list could not be refreshed ({refreshOut.Trim().Split('\n').LastOrDefault()?.Trim()}); it updates at the next crawl, or run: python scripts/global/build_global_data.py --only brains");
+        if (!UniteSandbox.IsEnabled)
+        {
+            // Refresh the brains snapshot (App_Data/global/brains.json) now, not at the next crawl: Step 2 reads each
+            // behaviour's "Brain:" badge from it, and said "none in the store yet" for a brain just published (2026-12-05).
+            // Best effort: the brain is published either way.
+            var (refreshed, refreshOut) = await RunPythonAsync(Path.Combine(root, "scripts", "global"),
+                ["-X", "utf8", "build_global_data.py", "--only", "brains"], ct);
+            log.AppendLine(refreshed
+                ? "Brain list refreshed: Step 2 shows the new brain."
+                : $"note: the brain list could not be refreshed ({refreshOut.Trim().Split('\n').LastOrDefault()?.Trim()}); it updates at the next crawl, or run: python scripts/global/build_global_data.py --only brains");
 
-        log.AppendLine("docs/unite/brains.json changed: commit it from the PC (git sync) so the site and other apps see the brain.");
+            log.AppendLine("docs/unite/brains.json changed: commit it from the PC (git sync) so the site and other apps see the brain.");
+        }
+        else
+        {
+            log.AppendLine($"Sandbox brain index updated at {UniteSandbox.BrainsIndexPath} (no Azure upload).");
+        }
         return new Result(true, log.ToString(), report is null ? null : Path.GetFileName(report));
     }
 
