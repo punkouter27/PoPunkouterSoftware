@@ -397,7 +397,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     [Fact]
     public async Task GlobalEndpointsTests_Group05()
     {
-        await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/behaviours"));
+        await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/home"));
         await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/contract"));
         await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/brains"));
         await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/fleet"));

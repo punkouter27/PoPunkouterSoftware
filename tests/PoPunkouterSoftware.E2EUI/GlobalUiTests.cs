@@ -80,18 +80,15 @@ public class GlobalUiTests : IAsyncLifetime
         var page = await NewPageAsync(Helper.Connected);
         await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        // Unite opens on Step 1 (Discover) and stays lit on every /global page, the hub included.
-        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Unite", "/global/discover") })
+        // Unite opens on 0 Home (/global/home) and stays lit on every /global page, the hub included.
+        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Unite", "/global/home") })
             await Assertions.Expect(page.Locator($".po-header a.po-header__link[href='{href}']")).ToHaveTextAsync(label);
         await Assertions.Expect(page.Locator(".po-header a.po-header__link.is-active")).ToHaveTextAsync("Unite");
 
-        // The six numbered steps of a model and its training, then UNITE Contract and More as small links beside them:
-        // the stepper is the menu, so the hub has no tile grid.
+        // The consolidated single UNITE page (0 Home), plus UNITE Contract and More beside it.
         var steps = page.Locator("nav.global-steps a.global-step");
         await Assertions.Expect(steps.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
-        // (all six labels, the locked ones included: a locked step is a span, not a link)
-        (await page.Locator("nav.global-steps .global-step__label").AllInnerTextsAsync()).Should().Equal(
-            "Pick model", "Pick behaviour", "Start training", "Training status", "View finished behaviour", "Export to repos");
+        (await page.Locator("nav.global-steps .global-step__label").AllInnerTextsAsync()).Should().Equal("Home");
         (await page.Locator("nav.global-extras a.global-extra").AllInnerTextsAsync()).Should().Equal("UNITE Contract", "More");
         await Assertions.Expect(page.Locator("a.global-tile")).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator("nav.global-extras a.global-extra.is-active")).ToHaveTextAsync("More");
@@ -112,41 +109,14 @@ public class GlobalUiTests : IAsyncLifetime
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global/rl']")).ToHaveAttributeAsync("aria-current", "page", new() { Timeout = 40_000 });
         await Assertions.Expect(page.Locator("nav.global-extras a.global-extra.is-active")).ToHaveTextAsync("More");
 
-        // Each step is one page with a short "Step N" heading and no views row. Pick behaviour needs a model, Start
-        // training a model and a behaviour, and View finished behaviour a finished run picked on Step 4, so with no picks
-        // all three are locked in the stepper and a bare visit goes back.
-        foreach (var (step, heading) in new[]
-                 {
-                     ("Pick model", "Step 1 · Pick model"),
-                     ("Training status", "Step 4 · Training status"), ("Export to repos", "Step 6 · Export to repos"),
-                 })
-        {
-            await steps.Filter(new() { HasText = step }).ClickAsync();
-            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync(heading, new() { Timeout = 40_000 });
-            await Assertions.Expect(steps.Filter(new() { HasText = step })).ToHaveAttributeAsync("aria-current", "step");
-            await Assertions.Expect(page.Locator("nav.global-views")).ToHaveCountAsync(0);
-            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
-            await Assertions.Expect(page.Locator(".loading-skeleton")).ToHaveCountAsync(0, new() { Timeout = 40_000 });
-            await CaptureAsync(page, $"global-step-{step.Replace(' ', '-').ToLowerInvariant()}.png");
-        }
-        await Assertions.Expect(page.Locator("nav.global-steps span.global-step.is-locked")).ToHaveCountAsync(3);
-        await page.GotoAsync($"{BaseUrl}/global/results?model=g1&behaviour=g1_walk", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/training\?model=g1&behaviour=g1_walk&from=5$"), new() { Timeout = 40_000 });
-        // A redirected visit says why it landed here (?from=<step>), instead of switching pages without a word.
-        await Assertions.Expect(page.Locator("p.global-step-prompt", new() { HasText = "Step 5" })).ToBeVisibleAsync();
-        await page.GotoAsync($"{BaseUrl}/global/start", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/discover\?from=3$"), new() { Timeout = 40_000 });
-        await page.GotoAsync($"{BaseUrl}/global/start?model=g1", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/behaviours\?model=g1&from=3$"), new() { Timeout = 40_000 });
-
-        // The picks ride in the URL: every step link keeps ?model= and ?behaviour=.
-        await page.GotoAsync($"{BaseUrl}/global/training?model=g1&behaviour=g1_walk", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(steps.Filter(new() { HasText = "Start training" }))
-            .ToHaveAttributeAsync("href", "/global/start?model=g1&behaviour=g1_walk", new() { Timeout = 40_000 });
-
-        // The 3D player is part of Step 5 (one page): the old viewer URL is Step 5, and without a run picked it goes to Step 4.
-        await page.GotoAsync($"{BaseUrl}/global/unite/live?model=g1", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/training\?model=g1&from=5$"), new() { Timeout = 40_000 });
+        // 0 Home is the consolidated single UNITE workbench page with no views row.
+        await steps.Filter(new() { HasText = "Home" }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("0 · UNITE Home", new() { Timeout = 40_000 });
+        await Assertions.Expect(steps.Filter(new() { HasText = "Home" })).ToHaveAttributeAsync("aria-current", "step");
+        await Assertions.Expect(page.Locator("nav.global-views")).ToHaveCountAsync(0);
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await Assertions.Expect(page.Locator(".loading-skeleton")).ToHaveCountAsync(0, new() { Timeout = 40_000 });
+        await CaptureAsync(page, "global-step-home.png");
         // Brain store is one page whose old URLs open its views.
         await page.GotoAsync($"{BaseUrl}/global/unite/gallery", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global/brains']")).ToHaveAttributeAsync("aria-current", "page", new() { Timeout = 40_000 });

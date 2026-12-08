@@ -126,6 +126,8 @@ try
     builder.Services.AddSingleton<BrainRepoExporter>();
     builder.Services.AddSingleton<BrainRechecker>();
     builder.Services.AddSingleton<TrainingWiper>();
+    builder.Services.AddSingleton<UniteInventoryService>();
+    builder.Services.AddSingleton<DeployedPackagesService>();
     builder.Services.AddSingleton<AppScreenshotStore>();
     builder.Services.AddTransient<AzureReportService>();
     builder.Services.AddTransient<DowntimeDiagnosisService>();
@@ -337,6 +339,7 @@ try
     app.MapGlobalUniteGalleryEndpoints();
     app.MapGlobalBehaviourEndpoints();
     app.MapModelImportEndpoints();
+    app.MapDeployedPackagesEndpoints();
     app.MapVisitEndpoints();
     app.MapHub<RefreshHub>("/hubs/refresh").RequireAuthorization();
 

@@ -140,7 +140,7 @@ public class MicrosoftAuthenticationTests
                 response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, api);
         }
 
-        foreach (var page in new[] { "/azure", "/users", "/global", "/global/behaviours" })
+        foreach (var page in new[] { "/azure", "/users", "/global", "/global/home" })
         {
             var response = await client.GetAsync(page);
             response.StatusCode.Should().Be(allowed ? HttpStatusCode.OK : HttpStatusCode.Redirect, page);
@@ -149,9 +149,9 @@ public class MicrosoftAuthenticationTests
         // A refused account sees the public site exactly as a signed-out visitor does.
         var home = await client.GetStringAsync("/");
         if (allowed)
-            home.Should().Contain("Sign out").And.Contain("href=\"/global/discover\"");
+            home.Should().Contain("Sign out").And.Contain("href=\"/global/home\"");
         else
-            home.Should().Contain("Sign in with Microsoft").And.NotContain("href=\"/global/discover\"")
+            home.Should().Contain("Sign in with Microsoft").And.NotContain("href=\"/global/home\"")
                 .And.NotContain("href=\"/azure\"").And.NotContain("href=\"/users\"");
     }
 

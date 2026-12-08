@@ -1,0 +1,68 @@
+namespace PoPunkouterSoftware.Shared;
+
+/// <summary>Row categories shown on 0 · UNITE Home (<c>/global/home</c>).</summary>
+public static class UniteInventoryCategories
+{
+    public const string Model = "model";
+    public const string GeneratedObject = "generated";
+    public const string Behaviour = "behaviour";
+    public const string Training = "training";
+    public const string Brain = "brain";
+    public const string Skill = "skill";
+
+    public static string Label(string category) => category switch
+    {
+        Model => "Model",
+        GeneratedObject => "Generated object",
+        Behaviour => "Behaviour",
+        Training => "Training run",
+        Brain => "Published brain",
+        Skill => "AI skill",
+        _ => category,
+    };
+}
+
+/// <summary>Live inventory of everything that exists in UNITE right now (0 · UNITE Home).</summary>
+public sealed class UniteInventoryDto
+{
+    public DateTimeOffset Generated { get; set; }
+    public bool IsLocalPc { get; set; }
+    public int AppsScanned { get; set; }
+
+    public int ModelCount { get; set; }
+    public int GeneratedObjectCount { get; set; }
+    public int BehaviourCount { get; set; }
+    public int RunningTrainingCount { get; set; }
+    public int TrainingRunCount { get; set; }
+    public int OrphanRunCount { get; set; }
+    public int PublishedBrainCount { get; set; }
+    public int DeployedBrainCount { get; set; }
+    public int SkillCount { get; set; }
+
+    public List<UniteInventoryItemDto> Items { get; set; } = [];
+    public string? Note { get; set; }
+}
+
+/// <summary>One item in the 0 · UNITE Home grid (model, generated object, behaviour, training run, published brain, or AI skill).</summary>
+public sealed class UniteInventoryItemDto
+{
+    public string Category { get; set; } = "";
+    public string CategoryLabel { get; set; } = "";
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string ModelId { get; set; } = "";
+    public string BehaviourId { get; set; } = "";
+    public string PolicySha256 { get; set; } = "";
+    public bool InStore { get; set; }
+    public string Status { get; set; } = "";
+
+    /// <summary>Severity badge tone slug: <c>good</c>, <c>info</c>, <c>warn</c>, <c>bad</c> or <c>muted</c>.</summary>
+    public string Tone { get; set; } = "muted";
+
+    public List<string> DeployedTo { get; set; } = [];
+    public string Where { get; set; } = "";
+    public string Details { get; set; } = "";
+    public DateTimeOffset? UpdatedAt { get; set; }
+    public string? Href { get; set; }
+    public string? ActionLabel { get; set; }
+}

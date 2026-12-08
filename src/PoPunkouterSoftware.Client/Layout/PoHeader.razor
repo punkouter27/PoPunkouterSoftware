@@ -38,9 +38,9 @@
 </nav>
 
 @code {
-    // Unite opens on Step 1 (Pick model: every UNITE robot model) but stays lit on every /global page.
+    // Unite opens on 0 Home (live inventory of every UNITE model, generated object, training run and brain) and stays lit on every /global page.
     private static readonly (string Href, string Section, string Label)[] Links =
-        [("/azure", "/azure", "Azure"), ("/users", "/users", "Users"), ("/global/discover", "/global", "Unite")];
+        [("/azure", "/azure", "Azure"), ("/users", "/users", "Users"), ("/global/home", "/global", "Unite")];
 
     protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
 

@@ -21,39 +21,12 @@
             @foreach (var step in UniteStepper.Steps)
             {
                 var active = step.Paths.Any(IsPath);
-                var pick = step.Number switch { 1 => _model, 2 => _behaviour, _ => null };
-                var pcOnlyLocked = !active && step.Path == UniteStepper.ExportPath && Host is { CanExportToRepos: false };
                 <li>
-                    @* Step 2 needs a model, Step 3 a model and a behaviour, Step 5 a finished run from Step 4, and Step 6
-                       requires localhost (PC only): locked when prerequisites or host capabilities are missing. *@
-                    @if (pcOnlyLocked)
-                    {
-                        <span class="global-step is-locked is-pc-only" aria-disabled="true"
-                              title="Export to repos runs on localhost only (needs sibling repos on your PC)">
-                            <span class="global-step__n" aria-hidden="true">@step.Number</span>
-                            <span class="global-step__label">@step.Label</span>
-                            <span class="global-step__pc-only">PC only</span>
-                        </span>
-                    }
-                    else if (!active && UniteStepper.LockReason(step, _model, _behaviour, _run) is { } locked)
-                    {
-                        <span class="global-step is-locked" aria-disabled="true" title="@locked">
-                            <span class="global-step__n" aria-hidden="true">@step.Number</span>
-                            <span class="global-step__label">@step.Label</span>
-                        </span>
-                    }
-                    else
-                    {
-                        <a href="@UniteStepper.Href(step.Path, _model, _behaviour, UniteStepper.NeedsRun(step) ? _run : null)" class="global-step @(active ? "is-active" : null) @(pick is not null ? "is-picked" : null)"
-                           aria-current="@(active ? "step" : null)" title="@(pick is null ? null : $"{step.Label}: {pick}")">
-                            <span class="global-step__n" aria-hidden="true">@step.Number</span>
-                            <span class="global-step__label">@step.Label</span>
-                            @if (pick is not null)
-                            {
-                                <span class="global-step__pick">@(step.Number == 1 ? UniteStepper.ModelName(pick) : pick)</span>
-                            }
-                        </a>
-                    }
+                    <a href="@step.Path" class="global-step @(active ? "is-active" : null)"
+                       aria-current="@(active ? "step" : null)">
+                        <span class="global-step__n" aria-hidden="true">@step.Number</span>
+                        <span class="global-step__label">@step.Label</span>
+                    </a>
                 </li>
             }
         </ol>
@@ -95,6 +68,7 @@
             new("/global/benchmarks", "Speed & benchmarks"),
             new("/global/fleet", "Fleet health"),
             new("/global/brains", "Brain store", ["/global/unite/gallery"]),
+            new("/global/deployed", "Deployed packages"),
             new("/global/rl", "RL dashboard"),
             new("/global/unite", "UNITE reference"),
             new("/global/showroom", "Showroom"),
@@ -104,18 +78,11 @@
 
     [CascadingParameter] public GlobalHostCapabilitiesDto? Host { get; set; }
 
-    private string? _model;
-    private string? _behaviour;
-    private string? _run;
     private bool _scrollPending = true;
 
     private Group? Current => Groups.FirstOrDefault(g => g.Views.Any(v => v.Paths.Any(IsPath)));
 
-    protected override void OnInitialized()
-    {
-        ReadPicks();
-        Nav.LocationChanged += OnLocationChanged;
-    }
+    protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -135,19 +102,9 @@
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
         InvokeAsync(() =>
         {
-            ReadPicks();
             _scrollPending = true;
             StateHasChanged();
         });
-
-    /// <summary>The picks in the current URL (?model=, ?behaviour=, ?run=); the stepper links carry them on.</summary>
-    private void ReadPicks()
-    {
-        var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
-        _model = query["model"] is { Length: > 0 } m ? m : null;
-        _behaviour = query["behaviour"] is { Length: > 0 } b ? b : null;
-        _run = query["run"] is { Length: > 0 } r ? r : null;
-    }
 
     private bool IsPath(string href) =>
         string.Equals(new Uri(Nav.Uri).AbsolutePath.TrimEnd('/'), href, StringComparison.OrdinalIgnoreCase);
