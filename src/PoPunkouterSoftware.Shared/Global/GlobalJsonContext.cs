@@ -55,4 +55,6 @@ namespace PoPunkouterSoftware.Shared;
 [JsonSerializable(typeof(GlobalRlDto))]
 [JsonSerializable(typeof(TrainActionResponse))]
 [JsonSerializable(typeof(TrainingMonitorDto))]
+[JsonSerializable(typeof(PlaygroundManifestDto))]
+[JsonSerializable(typeof(PlaygroundSyncResponseDto))]
 public sealed partial class GlobalJsonContext : JsonSerializerContext;

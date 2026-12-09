@@ -1035,6 +1035,7 @@ a.app-kpi.is-link:focus-visible {
     min-height: 100dvh;
     height: auto;
     width: 100%;
+    overflow: visible !important;
     grid-template-columns: minmax(0, 1fr) !important;
     grid-template-rows: auto 1fr !important;
     grid-template-areas: "rz-header" "rz-body" !important;
@@ -1047,7 +1048,7 @@ a.app-kpi.is-link:focus-visible {
     min-width: 0;
     padding-top: var(--app-header-reserve) !important;
     background: transparent !important;
-    overflow-y: visible !important;
+    overflow: visible !important;
     height: auto !important;
     min-height: 0 !important;
 }

@@ -176,7 +176,7 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
             runId.Should().NotBeNullOrWhiteSpace("2. Train must show the newly started laptop run id");
             Log($"  Training running: runId={runId}");
 
-            // Poll /global/home until the worm's training run row finishes and exposes Review 3D.
+            // Poll /global/home until the worm's training run row finishes and exposes Watch 3D.
             var deadline = DateTimeOffset.UtcNow.AddMinutes(isSandbox ? 5 : 25);
             var pollInterval = TimeSpan.FromSeconds(isSandbox ? 3 : 15);
             var finished = false;
@@ -188,7 +188,7 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
                     var rowText = (await runRow.InnerTextAsync()).Replace('\n', ' ').Trim();
                     Log($"  [{DateTimeOffset.UtcNow:HH:mm:ss}] Run row: {rowText}");
                     if (rowText.Contains("Finished", StringComparison.OrdinalIgnoreCase)
-                        && await runRow.GetByRole(AriaRole.Button, new() { Name = "Review 3D" }).CountAsync() > 0)
+                        && await runRow.GetByRole(AriaRole.Button, new() { Name = "Watch 3D" }).CountAsync() > 0)
                     {
                         finished = true;
                         break;
@@ -207,12 +207,12 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
                     await refreshBtn.ClickAsync();
             }
 
-            finished.Should().BeTrue($"Run '{runId}' must finish and expose Review 3D before deadline");
+            finished.Should().BeTrue($"Run '{runId}' must finish and expose Watch 3D before deadline");
 
             // ── 4. Open 3. 3D & Eval tab, watch live 3D WASM+ONNX player, and Mark Complete (publish brain) ──
             Log("Step 4: Opening 3. 3D & Eval, verifying live 3D simulation, and Marking Complete...");
             var finishedRunRow = modelCard.Locator(".unite-child-grid tbody tr", new() { HasTextString = runId }).First;
-            await finishedRunRow.GetByRole(AriaRole.Button, new() { Name = "Review 3D" }).ClickAsync();
+            await finishedRunRow.GetByRole(AriaRole.Button, new() { Name = "Watch 3D" }).ClickAsync();
 
             await inspector.Locator("canvas.ul-canvas").WaitForAsync(new() { Timeout = 45_000 });
             var clockEl = inspector.Locator(".ul-hud-clock");

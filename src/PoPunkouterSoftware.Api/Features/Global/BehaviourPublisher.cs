@@ -15,7 +15,7 @@ namespace PoPunkouterSoftware.Api;
 /// where the tools expect them. The .onnx is re-hashed before anything is published.
 /// </remarks>
 public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrainingService local, GcpTrainingService cloud,
-    ILogger<BehaviourPublisher> logger)
+    PlaygroundStore playground, ILogger<BehaviourPublisher> logger)
 {
     private static readonly List<string> UvPython = UniteToolRunner.UvArgs();
     private static readonly string[] RunFiles = ["policy.onnx", "policy.json", "policy.training.json", "train_log.csv", "eval.json", "latest.pt"];
@@ -88,6 +88,11 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
                 : $"note: the brain list could not be refreshed ({refreshOut.Trim().Split('\n').LastOrDefault()?.Trim()}); it updates at the next crawl, or run: python scripts/global/build_global_data.py --only brains");
 
             log.AppendLine("docs/unite/brains.json changed: commit it from the PC (git sync) so the site and other apps see the brain.");
+
+            var copiedToPlayground = await playground.CopyPublishedBrainAsync(
+                name, behaviour.Creature, behaviour.Skill, candidate.PolicySha256, folder, ct);
+            if (copiedToPlayground)
+                log.AppendLine("Copied finished model & brain into THE PLAYGROUND standalone store.");
         }
         else
         {

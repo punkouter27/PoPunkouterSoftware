@@ -81,18 +81,18 @@ public class GlobalUiTests : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/home$"), new() { Timeout = 40_000 });
 
-        // Unite opens on 0 Home and stays lit on every Unite page; Fleet on the workspace pages.
-        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Unite", "/global/home"), ("Fleet", "/global/fleet") })
+        // Unite opens on 0 Home and stays lit on every Unite page; Fleet on the workspace pages; The Playground on /playground.
+        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Unite", "/global/home"), ("Fleet", "/global/fleet"), ("The Playground", "/playground") })
             await Assertions.Expect(page.Locator($".po-header a.po-header__link[href='{href}']")).ToHaveTextAsync(label);
         await Assertions.Expect(page.Locator(".po-header a.po-header__link.is-active")).ToHaveTextAsync("Unite");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("0 · UNITE Home", new() { Timeout = 40_000 });
 
-        // The single UNITE page (0 Home), then Brains, Deployed packages and Reference beside it: no More menu, no views row.
+        // The single UNITE page (0 Home), then The Playground, Brains, Deployed packages and Reference beside it: no More menu, no views row.
         var steps = page.Locator("nav.global-steps a.global-step");
         await Assertions.Expect(steps.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
         (await page.Locator("nav.global-steps .global-step__label").AllInnerTextsAsync()).Should().Equal("Home");
         await Assertions.Expect(steps.Filter(new() { HasText = "Home" })).ToHaveAttributeAsync("aria-current", "step");
-        (await page.Locator("nav.global-extras a.global-extra").AllInnerTextsAsync()).Should().Equal("Brains", "Deployed packages", "Reference");
+        (await page.Locator("nav.global-extras a.global-extra").AllInnerTextsAsync()).Should().Equal("The Playground", "Brains", "Deployed packages", "Reference");
         await Assertions.Expect(page.Locator("nav.global-views")).ToHaveCountAsync(0);
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await Assertions.Expect(page.Locator(".loading-skeleton")).ToHaveCountAsync(0, new() { Timeout = 40_000 });

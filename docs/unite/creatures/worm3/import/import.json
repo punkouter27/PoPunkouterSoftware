@@ -1,0 +1,23 @@
+{
+  "_comment": "unite_primitive.py provenance for this creature; build_creatures.py registers every creatures/*/import/import.json and rebuilds it from source.xml next to it.",
+  "tool": "unite_primitive.py",
+  "tool_version": "1.0.0",
+  "primitive": true,
+  "params": {
+    "kind": "worm",
+    "segments": 3
+  },
+  "convention": "primitive",
+  "kind": "worm",
+  "root_body": "seg0",
+  "morphology_id": 0,
+  "height_m": 0.08,
+  "length_m": 0.417,
+  "mass_kg": 0.36,
+  "assumptions": [
+    "frame: MuJoCo Z-up, metres, head (seg0) at the front facing +X, lying on z = 0",
+    "no rig and no skinned mesh: the MuJoCo shapes are the only visuals (owner, 2026-12-05)",
+    "each joint pair is a pitch and a yaw hinge, range +-1.1 rad, position servo kp 3.0, kv 0.15"
+  ],
+  "notes": "Made by tools/unite_primitive.py: a 3-segment worm of MuJoCo capsules, 4 pitch/yaw joints on the worm archetype socket, 0.36 kg, 0.42 m long. Generated physics, not measured. No skin.glb: its shapes are its only visuals."
+}

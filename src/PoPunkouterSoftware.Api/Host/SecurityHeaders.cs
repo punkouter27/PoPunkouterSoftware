@@ -50,6 +50,9 @@ internal static class SecurityHeaders
     /// <summary>The UNITE live player's physics worker (wwwroot/js/unite/unite-worker.js).</summary>
     internal const string UniteWorkerPath = "/js/unite/unite-worker.js";
 
+    /// <summary>THE PLAYGROUND's multi-agent MuJoCo physics worker (wwwroot/js/unite/unite-playground-worker.js).</summary>
+    internal const string UnitePlaygroundWorkerPath = "/js/unite/unite-playground-worker.js";
+
     /// <summary>
     /// The one looser policy: MuJoCo's WASM bindings (Embind) build their call thunks with <c>new Function</c>,
     /// so the physics worker needs <c>'unsafe-eval'</c>. A dedicated worker takes its CSP from its own script's
@@ -67,8 +70,10 @@ internal static class SecurityHeaders
         app.Use(async (ctx, next) =>
         {
             var headers = ctx.Response.Headers;
+            var reqPath = ctx.Request.Path.Value;
             headers["Content-Security-Policy"] =
-                string.Equals(ctx.Request.Path.Value, UniteWorkerPath, StringComparison.OrdinalIgnoreCase)
+                string.Equals(reqPath, UniteWorkerPath, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(reqPath, UnitePlaygroundWorkerPath, StringComparison.OrdinalIgnoreCase)
                     ? UniteWorkerContentSecurityPolicy
                     : pagePolicy;
             headers["X-Content-Type-Options"] = "nosniff";

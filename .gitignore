@@ -63,6 +63,8 @@ artifacts/
 .cache/
 build_output.txt
 gh_output.txt
+# Standalone binary copy of finished models & ONNX brains for THE PLAYGROUND (auto-synced locally, never committed).
+src/PoPunkouterSoftware.Api/App_Data/global/playground/
 
 # Root-level screenshot/image artifacts generated during dev/demos
 /*.png

@@ -72,6 +72,31 @@ public sealed partial class PortfolioApiClient
             : null; // 204: no acceptance check ran yet
     }
 
+    /// <summary>THE PLAYGROUND's standalone manifest of finished models and brains.</summary>
+    public async Task<PlaygroundManifestDto?> GetPlaygroundAsync(CancellationToken ct = default)
+    {
+        using var resp = await _http.GetAsync("/api/global/playground", ct);
+        resp.EnsureSuccessStatusCode();
+        return await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.PlaygroundManifestDto, ct);
+    }
+
+    /// <summary>Syncs all finished published models and brains into THE PLAYGROUND's standalone copy.</summary>
+    public async Task<PlaygroundSyncResponseDto> SyncPlaygroundAsync(CancellationToken ct = default)
+    {
+        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync("/api/global/playground/sync", content, ct);
+        if (!resp.IsSuccessStatusCode)
+        {
+            return new PlaygroundSyncResponseDto
+            {
+                Ok = false,
+                Message = await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Sync failed ({(int)resp.StatusCode}).",
+            };
+        }
+        return await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.PlaygroundSyncResponseDto, ct)
+            ?? new PlaygroundSyncResponseDto { Ok = false, Message = "Empty sync response." };
+    }
+
     /// <summary>The URL of the filmed acceptance rollout (an &lt;img&gt; source; <paramref name="stamp"/> busts the cache).</summary>
     public static string BrainAcceptanceClipUrl(string brainName, string repo, DateTimeOffset stamp) =>
         $"/api/global/brains/{Uri.EscapeDataString(brainName)}/acceptance/clip?repo={Uri.EscapeDataString(repo)}&v={stamp.ToUnixTimeSeconds()}";

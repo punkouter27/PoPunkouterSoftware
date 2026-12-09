@@ -369,7 +369,7 @@
 
                         @if (_unlinked.Count > 0)
                         {
-                            <details class="unite-unlinked">
+                            <details class="unite-unlinked" open>
                                 <summary>Deployed brains without a local model &amp; other items (@_unlinked.Count)</summary>
                                 <RadzenDataGrid TItem="UniteInventoryItemDto" Data="@_unlinked" class="global-datagrid unite-child-grid"
                                                 Density="Density.Compact" AllowSorting="true"
@@ -377,15 +377,40 @@
                                                 RowRender="@OnChildRowRender"
                                                 AriaLabel="Deployed brains without a local model and other items">
                                     <Columns>
-                                        <RadzenDataGridColumn Property="CategoryLabel" Title="Type" Width="8rem">
-                                            <Template Context="item"><span class="unite-home-cat" data-cat="@item.Category">@item.CategoryLabel</span></Template>
+                                        <RadzenDataGridColumn Property="CategoryLabel" Title="Type" Width="5.5rem">
+                                            <Template Context="item"><span class="unite-home-cat" data-cat="@item.Category">@ShortCat(item.Category)</span></Template>
                                         </RadzenDataGridColumn>
-                                        <RadzenDataGridColumn Property="Name" Title="Item" />
-                                        <RadzenDataGridColumn Property="Status" Title="Status" Width="8.5rem">
+                                        <RadzenDataGridColumn Property="Name" Title="Item">
+                                            <Template Context="item">
+                                                <span class="unite-home-name">@item.Name</span>
+                                                <span class="unite-home-details">@item.Details</span>
+                                            </Template>
+                                        </RadzenDataGridColumn>
+                                        <RadzenDataGridColumn Property="Status" Title="Status" Width="6.75rem">
                                             <Template Context="item"><SeverityBadge Tone="@ParseTone(item.Tone)" Text="@item.Status" /></Template>
                                         </RadzenDataGridColumn>
-                                        <RadzenDataGridColumn Property="Where" Title="Deployed / Where" Width="9rem" />
-                                        <RadzenDataGridColumn Property="Details" Title="Details" Sortable="false" />
+                                        <RadzenDataGridColumn Property="Where" Title="Where" Width="7.5rem">
+                                            <Template Context="item">
+                                                <span class="unite-home-details" title="@(item.DeployedTo.Count > 0 ? string.Join(", ", item.DeployedTo) : item.Where)">@item.Where</span>
+                                            </Template>
+                                        </RadzenDataGridColumn>
+                                        <RadzenDataGridColumn Title="Next step" Sortable="false" Width="10rem">
+                                            <Template Context="item">
+                                                @{ var next = NextStepFor(item); }
+                                                <div class="unite-row-btns" @onclick:stopPropagation="true">
+                                                    <RadzenButton Text="@next.Label" Icon="@next.Icon" ButtonStyle="@next.Style" Size="ButtonSize.ExtraSmall"
+                                                                  class="@(next.Style == ButtonStyle.Light ? "unite-btn-subtle" : null)"
+                                                                  Click="@(() => SelectItem(item, next.Tab))"
+                                                                  aria-label="@($"{next.Label} for {item.Name}")" />
+                                                    @if (item.InStore)
+                                                    {
+                                                        <RadzenButton Icon="download" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                                      class="unite-btn-subtle" Click="@(() => SelectItem(item, "ship"))"
+                                                                      aria-label="@($"Export {item.Name}")" title="Export to apps" />
+                                                    }
+                                                </div>
+                                            </Template>
+                                        </RadzenDataGridColumn>
                                     </Columns>
                                 </RadzenDataGrid>
                             </details>
@@ -752,8 +777,8 @@
         {
             if (item.Status.StartsWith("Training", StringComparison.OrdinalIgnoreCase))
                 return new("Live", "speed", ButtonStyle.Info, "train");
-            if (!string.IsNullOrWhiteSpace(item.PolicySha256) && item.Status != "Complete")
-                return new("Review 3D", "visibility", ButtonStyle.Secondary, "watch");
+            if (!string.IsNullOrWhiteSpace(item.PolicySha256))
+                return new("Watch 3D", "visibility", ButtonStyle.Secondary, "watch");
             return new("Train", "speed", ButtonStyle.Primary, "train");
         }
         if (item.Category == UniteInventoryCategories.Training)
@@ -761,13 +786,11 @@
             if (item.Status.StartsWith("Running", StringComparison.OrdinalIgnoreCase))
                 return new("Live", "speed", ButtonStyle.Info, "train");
             if (!string.IsNullOrWhiteSpace(item.PolicySha256))
-                return new("Review 3D", "visibility", ButtonStyle.Secondary, "watch");
+                return new("Watch 3D", "visibility", ButtonStyle.Secondary, "watch");
             return new("Train", "speed", ButtonStyle.Light, "train");
         }
         if (item.Category == UniteInventoryCategories.Brain)
         {
-            if (item.DeployedTo.Count == 0)
-                return new("Export", "download", ButtonStyle.Primary, "ship");
             return new("Watch 3D", "visibility", ButtonStyle.Secondary, "watch");
         }
         return new("Inspect", "visibility", ButtonStyle.Light, "build");
