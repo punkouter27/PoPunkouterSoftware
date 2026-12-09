@@ -27,17 +27,28 @@
                     <span class="unite-home-cat" data-cat="@Item.Category">@Item.CategoryLabel</span>
                     <h2>@Item.Name</h2>
                     <span class="global-note">
-                        @if (!string.IsNullOrWhiteSpace(ModelId))
+                        @{
+                            var isModelItem = Item.Category is UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject;
+                            var showModelPrefix = !isModelItem && !string.IsNullOrWhiteSpace(ModelId);
+                        }
+                        @if (showModelPrefix)
                         {
                             <span>@UniteStepper.ModelName(ModelId)</span>
                         }
                         @if (!string.IsNullOrWhiteSpace(Item.Details))
                         {
-                            <span> · @Item.Details</span>
+                            <span>@(showModelPrefix ? " · " : "")@Item.Details</span>
                         }
                     </span>
                 </div>
-                <SeverityBadge Tone="@ParseTone(Item.Tone)" Text="@Item.Status" />
+                <div class="ui-head-right">
+                    <SeverityBadge Tone="@ParseTone(Item.Tone)" Text="@Item.Status" />
+                    @if (OnClose.HasDelegate)
+                    {
+                        <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                      Click="@(() => OnClose.InvokeAsync())" aria-label="Close inspector" title="Close inspector" />
+                    }
+                </div>
             </div>
 
             @* #2 4-Tab Stage Switcher *@
@@ -90,35 +101,34 @@
                 </div>
 
                 @* #9 Warm-Start / Transfer Learning Lineage *@
-                <section class="ui-section" aria-label="Warm-start lineage and seed brain">
-                    <h3>Lineage &amp; warm-start seed</h3>
-                    @if (!string.IsNullOrWhiteSpace(Item.ParentSha256))
-                    {
-                        var parent = AllItems.FirstOrDefault(x => string.Equals(x.PolicySha256, Item.ParentSha256, StringComparison.OrdinalIgnoreCase));
-                        <p class="global-note">
-                            Trained from parent: <strong>@(parent?.Name ?? TextFormat.ShortSha(Item.ParentSha256))</strong>
-                            <span class="global-mono">(@TextFormat.ShortSha(Item.ParentSha256))</span>
-                        </p>
-                    }
-                    else
-                    {
-                        <p class="global-note">No parent checkpoint recorded for this item.</p>
-                    }
+                @if (!string.IsNullOrWhiteSpace(Item.ParentSha256) || SeedBrain is not null || !string.IsNullOrWhiteSpace(PolicySha256))
+                {
+                    <section class="ui-section" aria-label="Warm-start lineage and seed brain">
+                        <h3>Lineage &amp; warm-start seed</h3>
+                        @if (!string.IsNullOrWhiteSpace(Item.ParentSha256))
+                        {
+                            var parent = AllItems.FirstOrDefault(x => string.Equals(x.PolicySha256, Item.ParentSha256, StringComparison.OrdinalIgnoreCase));
+                            <p class="global-note">
+                                Trained from parent: <strong>@(parent?.Name ?? TextFormat.ShortSha(Item.ParentSha256))</strong>
+                                <span class="global-mono">(@TextFormat.ShortSha(Item.ParentSha256))</span>
+                            </p>
+                        }
 
-                    @if (SeedBrain is { } seed)
-                    {
-                        <div class="ui-seed-banner" role="status">
-                            <span><strong>Active seed:</strong> @seed.Name <span class="global-mono">(@TextFormat.ShortSha(seed.PolicySha256))</span></span>
-                            <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                          Click="@(() => OnSelectSeedBrain.InvokeAsync(null))" aria-label="Clear seed brain" />
-                        </div>
-                    }
-                    else if (!string.IsNullOrWhiteSpace(PolicySha256))
-                    {
-                        <RadzenButton Text="Use as warm-start seed" Icon="star" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
-                                      Click="@(() => OnSelectSeedBrain.InvokeAsync(Item))" />
-                    }
-                </section>
+                        @if (SeedBrain is { } seed)
+                        {
+                            <div class="ui-seed-banner" role="status">
+                                <span><strong>Active seed:</strong> @seed.Name <span class="global-mono">(@TextFormat.ShortSha(seed.PolicySha256))</span></span>
+                                <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                              Click="@(() => OnSelectSeedBrain.InvokeAsync(null))" aria-label="Clear seed brain" />
+                            </div>
+                        }
+                        else if (!string.IsNullOrWhiteSpace(PolicySha256))
+                        {
+                            <RadzenButton Text="Use as warm-start seed" Icon="star" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                                          Click="@(() => OnSelectSeedBrain.InvokeAsync(Item))" />
+                        }
+                    </section>
+                }
             }
 
             @* ── TAB 2: TRAIN (BehaviourTrainingPanel + #9 Seed + #10 Autopilot Full Pipeline) ── *@
@@ -393,6 +403,7 @@
     [Parameter] public EventCallback<string> OnRequestDeleteModel { get; set; }
     [Parameter] public EventCallback<string> OnPublished { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
 
     private static readonly string[] TargetOptions = [TrainingTargets.Laptop, TrainingTargets.Cloud];
 

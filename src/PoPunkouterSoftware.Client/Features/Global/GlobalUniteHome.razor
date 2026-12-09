@@ -159,7 +159,7 @@
                 <span class="global-count">@_groups.Count @(_groups.Count == 1 ? "model" : "models") · @_matchedChildren items</span>
             </div>
 
-            <div class="unite-wb">
+            <div class="unite-wb @(_selectedItem is null ? "is-single" : null)">
                 @* ── Left: Model-as-Parent Expandable Tree-Grid ── *@
                 <section class="unite-wb__tree" aria-label="Models and their behaviours, runs and brains">
                     @if (_groups.Count == 0 && _unlinked.Count == 0)
@@ -181,7 +181,7 @@
                         {
                             var modelId = group.Model.Id;
                             var expanded = _expandedModels.Contains(modelId);
-                            var isSelectedModel = _selectedItem is not null && _selectedItem.Category == group.Model.Category && _selectedItem.Id == modelId;
+                            var isSelectedModel = _selectedItem is not null && string.Equals(_selectedItem.ModelId, modelId, StringComparison.Ordinal);
                             <article class="unite-model-row @(isSelectedModel ? "is-selected" : null)" aria-label="@($"Robot model {modelId}")">
                                 <div class="unite-model-parent">
                                     <RadzenButton Icon="@(expanded ? "keyboard_arrow_up" : "keyboard_arrow_down")"
@@ -193,7 +193,7 @@
 
                                     @if (StillUrl(modelId) is { } thumb && !_brokenImages.Contains(modelId))
                                     {
-                                        <img class="unite-model-thumb" src="@thumb" alt="@group.Model.Name" width="52" height="39"
+                                        <img class="unite-model-thumb" src="@thumb" alt="" width="64" height="48"
                                              loading="lazy" @onerror="@(() => _brokenImages.Add(modelId))" />
                                     }
                                     else
@@ -201,7 +201,7 @@
                                         <span class="unite-model-thumb is-empty" aria-hidden="true">3D</span>
                                     }
 
-                                    <div class="unite-model-meta" @onclick="@(() => SelectItem(group.Model, "build"))">
+                                    <div class="unite-model-meta" @onclick="@(() => ToggleExpand(modelId))">
                                         <div class="unite-model-title-line">
                                             <strong class="unite-model-name">@group.Model.Name</strong>
                                             <span class="global-mono global-note">@modelId</span>
@@ -210,21 +210,31 @@
                                         </div>
                                         <div class="unite-model-sub">
                                             <span>@group.Model.Details</span>
-                                            <span> · @group.Model.Where</span>
+                                            @if (group.Model.DeployedTo.Count == 0)
+                                            {
+                                                <span> · @group.Model.Where</span>
+                                            }
                                             <span> · <strong>@group.BehaviourCount</strong> beh · <strong>@group.RunCount</strong> runs · <strong>@group.BrainCount</strong> brains</span>
                                         </div>
+                                        @if (group.Model.DeployedTo.Count > 0)
+                                        {
+                                            <div class="unite-model-apps" aria-label="@($"Apps using {group.Model.Name}")">
+                                                <span class="unite-model-apps__label">Deployed in (@group.Model.DeployedTo.Count):</span>
+                                                @foreach (var app in group.Model.DeployedTo)
+                                                {
+                                                    <SeverityBadge Tone="StatusTone.Good" Text="@app" />
+                                                }
+                                            </div>
+                                        }
                                     </div>
 
                                     <div class="unite-model-actions">
                                         <RadzenButton Text="Behaviour" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                                       class="unite-btn-subtle" Click="@(() => OpenAddBehaviourDrawerAsync(modelId))" Disabled="@_deleting"
                                                       aria-label="@($"Add behaviour for {group.Model.Name}")" />
-                                        <RadzenButton Text="Inspect" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                      class="unite-btn-subtle" Click="@(() => SelectItem(group.Model, "build"))"
-                                                      aria-label="@($"Inspect {group.Model.Name}")" />
                                         @if (CanDeleteModel(group.Model))
                                         {
-                                            <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
+                                            <RadzenButton Text="Delete" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
                                                           Click="@(() => { _confirmDeleteModel = modelId; _deleteProblem = null; })" Disabled="@_deleting"
                                                           aria-label="@($"Delete model {group.Model.Name}")" />
                                         }
@@ -233,11 +243,19 @@
 
                                 @if (_confirmDeleteModel == modelId)
                                 {
+                                    var isDeployed = group.Model.DeployedTo.Count > 0;
                                     <div class="discover-delete-confirm unite-inline-confirm" role="group" aria-label="@($"Confirm deleting {group.Model.Name}")">
-                                        <p>Delete <strong>@group.Model.Name</strong>, its files, its behaviours, training runs, and any non-deployed brains? This cannot be undone.</p>
+                                        <p>
+                                            Delete <strong>@group.Model.Name</strong>, its files, its behaviours, training runs, and any non-deployed brains?
+                                            @if (isDeployed)
+                                            {
+                                                <span> Currently deployed in <strong>@string.Join(", ", group.Model.DeployedTo)</strong> (those repos keep their own deployed copies and deployed brains stay in the brain store).</span>
+                                            }
+                                            This cannot be undone.
+                                        </p>
                                         <div class="unite-inline-actions">
                                             <RadzenButton ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Yes, delete model"
-                                                          Click="@(() => DeleteModelAsync(modelId))" Disabled="@_deleting" IsBusy="@_deleting" BusyText="Deleting…" />
+                                                          Click="@(() => DeleteModelAsync(modelId, isDeployed))" Disabled="@_deleting" IsBusy="@_deleting" BusyText="Deleting…" />
                                             <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Cancel" class="unite-btn-subtle"
                                                           Click="@(() => _confirmDeleteModel = null)" Disabled="@_deleting" />
                                         </div>
@@ -418,25 +436,29 @@
                     }
                 </section>
 
-                @* ── Right: #2 4-Tab Live Workflow Inspector (#5, #6, #7, #8, #9, #10) ── *@
-                <UniteHomeInspector Item="_selectedItem"
-                                    @bind-ActiveTab="_inspectorTab"
-                                    SelectedCorner="@_selectedCorner"
-                                    OnSelectCorner="@(c => _selectedCorner = c)"
-                                    PreviewUrl="@(_selectedItem is { ModelId.Length: > 0 } s ? StillUrl(s.ModelId) : null)"
-                                    AllItems="@(_data?.Items ?? [])"
-                                    SeedBrain="_seedBrain"
-                                    OnSelectSeedBrain="SetSeedBrain"
-                                    ExportRepos="_exportRepos"
-                                    ResultsData="_resultsData"
-                                    CanPublish="CanPublish"
-                                    CanExport="CanExport"
-                                    CanDeleteSelectedModel="@(_selectedItem is { Category: UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject } m && CanDeleteModel(m))"
-                                    OnAddBehaviour="OpenAddBehaviourDrawerAsync"
-                                    OnEditBehaviour="OpenEditBehaviourDrawerAsync"
-                                    OnRequestDeleteModel="@(id => { _confirmDeleteModel = id; _deleteProblem = null; })"
-                                    OnPublished="OnBrainPublishedAsync"
-                                    OnChanged="OnWorkbenchChangedAsync" />
+                @* ── Right: #2 4-Tab Live Workflow Inspector — opens when a behaviour, run or brain is selected ── *@
+                @if (_selectedItem is not null)
+                {
+                    <UniteHomeInspector Item="_selectedItem"
+                                        @bind-ActiveTab="_inspectorTab"
+                                        SelectedCorner="@_selectedCorner"
+                                        OnSelectCorner="@(c => _selectedCorner = c)"
+                                        PreviewUrl="@(_selectedItem is { ModelId.Length: > 0 } s ? StillUrl(s.ModelId) : null)"
+                                        AllItems="@(_data?.Items ?? [])"
+                                        SeedBrain="_seedBrain"
+                                        OnSelectSeedBrain="SetSeedBrain"
+                                        ExportRepos="_exportRepos"
+                                        ResultsData="_resultsData"
+                                        CanPublish="CanPublish"
+                                        CanExport="CanExport"
+                                        CanDeleteSelectedModel="@(_selectedItem is { Category: UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject } m && CanDeleteModel(m))"
+                                        OnAddBehaviour="OpenAddBehaviourDrawerAsync"
+                                        OnEditBehaviour="OpenEditBehaviourDrawerAsync"
+                                        OnRequestDeleteModel="@(id => { _confirmDeleteModel = id; _deleteProblem = null; })"
+                                        OnPublished="OnBrainPublishedAsync"
+                                        OnChanged="OnWorkbenchChangedAsync"
+                                        OnClose="CloseInspector" />
+                }
             </div>
         }
 
@@ -553,9 +575,7 @@
 
     private bool CanDeleteModel(UniteInventoryItemDto m) =>
         CanDeleteModels
-        && m.Id != GlobalBrainStore.DefaultCreature
-        && m.DeployedTo.Count == 0
-        && !(_host?.DeployedModels.Contains(m.Id, StringComparer.Ordinal) ?? false);
+        && m.Id != GlobalBrainStore.DefaultCreature;
 
     private void OnHostLoaded(GlobalHostCapabilitiesDto host) => _host = host;
 
@@ -721,19 +741,18 @@
                 : null;
             if (preferred is not null)
                 _expandedModels.Add(preferred.Id);
-            if (_selectedItem is null)
-                SelectItem(preferred ?? _groups[0].Model, "build");
         }
         else if (_selectedItem is not null)
         {
             var refreshed = _data.Items.FirstOrDefault(i => i.Category == _selectedItem.Category && i.Id == _selectedItem.Id);
-            if (refreshed is not null)
-                _selectedItem = refreshed;
-            else if (_groups.Count > 0)
-                SelectItem(_groups[0].Model, "build");
-            else
-                _selectedItem = null;
+            _selectedItem = refreshed;
         }
+    }
+
+    private void CloseInspector()
+    {
+        _selectedItem = null;
+        _selectedCorner = null;
     }
 
     private void SelectItem(UniteInventoryItemDto item, string tab)
@@ -955,8 +974,6 @@
         _statusMessage = $"Added model {UniteStepper.ModelName(modelId)}.";
         Api.InvalidateGlobal();
         await LoadAsync();
-        if (_groups.FirstOrDefault(g => g.Model.Id == modelId) is { } added)
-            SelectItem(added.Model, "build");
     }
 
     private async Task OnBehaviourSavedAsync((UniteBehaviourDto Behaviour, string? Note) saved)
@@ -999,8 +1016,8 @@
         await LoadAsync();
     }
 
-    private async Task DeleteModelAsync(string modelId) =>
-        await RunDeleteAsync(() => Api.DeleteModelAsync(modelId), $"Deleted {UniteStepper.ModelName(modelId)}");
+    private async Task DeleteModelAsync(string modelId, bool force = false) =>
+        await RunDeleteAsync(() => Api.DeleteModelAsync(modelId, force), $"Deleted {UniteStepper.ModelName(modelId)}");
 
     private async Task WipeAllAsync() =>
         await RunDeleteAsync(() => Api.WipeAllAsync(WipeAllRequest.Phrase), "Deleted all non-deployed training, models and brains");

@@ -86,6 +86,10 @@
     align-items: start;
 }
 
+.unite-wb.is-single {
+    grid-template-columns: 1fr;
+}
+
 .unite-wb__tree {
     display: flex;
     flex-direction: column;
@@ -113,8 +117,8 @@
 }
 
 .unite-model-thumb {
-    width: 52px;
-    height: 39px;
+    width: 64px;
+    height: 48px;
     object-fit: cover;
     border-radius: var(--po-radius-sm);
     background: var(--po-surface-2);
@@ -152,6 +156,21 @@
     font-size: var(--po-text-xs);
     color: var(--po-text-muted);
     margin-top: 2px;
+}
+
+.unite-model-apps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.unite-model-apps__label {
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+    font-weight: 600;
+    margin-right: 2px;
 }
 
 .unite-model-actions {

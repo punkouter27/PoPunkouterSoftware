@@ -46,10 +46,6 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         if (behaviours is null)
             notes.Add("The behaviour table could not be reached right now.");
 
-        var behaviourCounts = (behaviours ?? [])
-            .GroupBy(b => UniteCreatures.OrDefault(b.Creature), StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
-
         var creatureMap = unite.Creatures
             .Where(c => !string.IsNullOrWhiteSpace(c.Id))
             .ToDictionary(c => c.Id, StringComparer.Ordinal);
@@ -87,7 +83,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 : hasContract ? ("Ready to train", "info")
                 : ("No contract", "warn");
 
-            var details = BuildModelDetails(c, behaviourCounts.GetValueOrDefault(id), hasContract);
+            var details = BuildModelDetails(c, hasContract);
             DateTimeOffset? updatedAt = null;
             if (local.RepoRoot is { } root)
             {
@@ -471,7 +467,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         return creature is not null && creature.Skinned.Count == 0;
     }
 
-    private static string BuildModelDetails(GlobalCreatureDto? c, int behaviourCount, bool hasContract)
+    private static string BuildModelDetails(GlobalCreatureDto? c, bool hasContract)
     {
         var parts = new List<string>();
         if (c is not null)
@@ -487,7 +483,6 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         {
             parts.Add("contract ready (uncrawled)");
         }
-        parts.Add(behaviourCount == 1 ? "1 behaviour" : $"{behaviourCount} behaviours");
         return string.Join(" · ", parts);
     }
 

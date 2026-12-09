@@ -151,20 +151,21 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
         return Outcome.Done(result);
     }
 
-    /// <summary>Delete model: every behaviour of the model, its non-deployed published brains, then its files. Never a deployed model.</summary>
-    public async Task<Outcome> DeleteModelAsync(string id, CancellationToken ct)
+    /// <summary>Delete model: every behaviour of the model, its non-deployed published brains, then its files. Never the Unitree R1; deployed models require <paramref name="force"/>.</summary>
+    public async Task<Outcome> DeleteModelAsync(string id, bool force = false, CancellationToken ct = default)
     {
         if (!BehaviourIds.IsValid(id))
             return Outcome.Refused(StatusCodes.Status400BadRequest, $"'{id}' is not a model id.");
         if (ModelDeleteUnavailable is { } why)
             return Outcome.Refused(StatusCodes.Status409Conflict, why);
 
-        var deployed = ScanDeployed();
-        var apps = deployed.AppsUsingModel(id);
-        if (apps.Count > 0)
-            return Outcome.Refused(StatusCodes.Status409Conflict, $"Model '{id}' is deployed in {string.Join(", ", apps)} and cannot be deleted.");
         if (id == UniteCreatures.R1)
             return Outcome.Refused(StatusCodes.Status409Conflict, "The Unitree R1 is your physical robot twin: it cannot be deleted.");
+
+        var deployed = ScanDeployed();
+        var apps = deployed.AppsUsingModel(id);
+        if (apps.Count > 0 && !force)
+            return Outcome.Refused(StatusCodes.Status409Conflict, $"Model '{id}' is deployed in {string.Join(", ", apps)} and cannot be deleted.");
         if (!Directory.Exists(UnitePaths.CreatureDir(local.RepoRoot!, id)))
             return Outcome.Refused(StatusCodes.Status404NotFound, $"There is no model '{id}'.");
 
@@ -181,6 +182,8 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
             await RemovePublishedBrainsAsync(ownBrains, deployed, result, ct);
 
         await RemoveModelFilesAsync(id, result, ct);
+        if (apps.Count > 0)
+            result.Notes.Add($"Sibling app{(apps.Count == 1 ? "" : "s")} keep their own deployed copies: {string.Join(", ", apps)}.");
         return Outcome.Done(result);
     }
 

@@ -129,9 +129,9 @@ internal static class ModelImportEndpoints
             .ProducesValidationProblem();
 
         // Delete model (Step 1; owner, 2026-12-08): on the PC only (models are repo files), never the Unitree R1. Its
-        // behaviours and their runs go with it; published brains stay in the brain store. See TrainingWiper.
-        models.MapDelete("/{id}", async (string id, TrainingWiper wiper, CancellationToken ct) =>
-                GlobalBehaviourEndpoints.ToResult(await wiper.DeleteModelAsync(id, ct)))
+        // behaviours and their runs go with it; deployed published brains stay in the brain store. See TrainingWiper.
+        models.MapDelete("/{id}", async (string id, bool? force, TrainingWiper wiper, CancellationToken ct) =>
+                GlobalBehaviourEndpoints.ToResult(await wiper.DeleteModelAsync(id, force == true, ct)))
             .WithName("DeleteGlobalModel")
             .RequireSameOrigin();
 

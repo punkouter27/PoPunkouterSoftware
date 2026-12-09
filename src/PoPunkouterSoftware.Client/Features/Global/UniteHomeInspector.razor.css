@@ -23,6 +23,13 @@
     gap: var(--po-space-2);
 }
 
+.ui-head-right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
 .ui-head-text h2 {
     margin: 2px 0 0;
     font-size: var(--po-text-lg);

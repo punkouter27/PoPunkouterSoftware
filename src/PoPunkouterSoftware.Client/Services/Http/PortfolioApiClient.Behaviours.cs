@@ -139,8 +139,10 @@ public sealed partial class PortfolioApiClient
         SendDeleteAsync(HttpMethod.Delete, $"/api/global/behaviours/{Uri.EscapeDataString(id)}", body: null, "Deleting the behaviour", ct);
 
     /// <summary>Deletes a model and its behaviours (on the PC; never the Unitree R1).</summary>
-    public Task<(TrainingDeleteResultDto? Result, string? Problem)> DeleteModelAsync(string id, CancellationToken ct = default) =>
-        SendDeleteAsync(HttpMethod.Delete, $"/api/global/models/{Uri.EscapeDataString(id)}", body: null, "Deleting the model", ct);
+    public Task<(TrainingDeleteResultDto? Result, string? Problem)> DeleteModelAsync(string id, bool force = false, CancellationToken ct = default) =>
+        SendDeleteAsync(HttpMethod.Delete,
+            $"/api/global/models/{Uri.EscapeDataString(id)}{(force ? "?force=true" : "")}",
+            body: null, "Deleting the model", ct);
 
     /// <summary>Delete ALL training and models; <paramref name="confirm"/> must be <see cref="WipeAllRequest.Phrase"/>.</summary>
     public Task<(TrainingDeleteResultDto? Result, string? Problem)> WipeAllAsync(string confirm, CancellationToken ct = default) =>
