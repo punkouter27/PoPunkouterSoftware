@@ -67,6 +67,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_training as T  # noqa: E402
 import pocontract_lib as L  # noqa: E402
+import unite_app as A  # noqa: E402
 import unite_eval as E  # noqa: E402
 import unite_posture as P  # noqa: E402
 import unite_terrain as TR  # noqa: E402
@@ -165,8 +166,10 @@ class WarpEnvPool:
         self.env_def = T.load_envelope()
         self.posture = P.posture_of(skill)  # UNITE v3.2 (R49): standing, gantry or supine, as RealEarthEnv
         self.posture_on = self.posture != P.STANDING
-        self.m, self.c = E._build_eval_model(creature, posture=self.posture)
+        self.app_id = E.app_scene_of(skill)  # UNITE v3.3 (R53): the app's objects and extra inputs, as RealEarthEnv
+        self.m, self.c = E._build_eval_model(creature, posture=self.posture, app=self.app_id)
         m, c = self.m, self.c
+        self.app = A.AppScene(m, A.load(self.app_id)) if self.app_id else None
         if m.nq < 7 or m.nv < 6 or int(m.jnt_type[0]) != int(mujoco.mjtJoint.mjJNT_FREE):
             raise SystemExit(f"{creature}: the GPU env needs a floating base (free joint first)")
         if m.na:
@@ -296,6 +299,7 @@ class WarpEnvPool:
         self.base_floss, self.base_arm = self.f_floss[0].clone(), self.f_arm[0].clone()
         self.base_ipos = self.f_ipos[0].clone()
         self.nconmax, self.njmax = int(nconmax), int(njmax)
+        self.xpos, self.xquat = tt(self.dw.xpos), tt(self.dw.xquat)  # (N, nbody, 3) / (N, nbody, 4)
 
         with wp.ScopedCapture(device=wdev) as cap:
             mjw.step(self.mw, self.dw)
@@ -321,6 +325,10 @@ class WarpEnvPool:
         self.joint_offset = z(N, len(self.obs_qadr))  # per-world encoder offset (R37 joint_offset_rad)
         self.ep_ret = z(N)
         self.ep_len = z(N, dt=torch.long)
+        if self.app is not None:  # R53 per-world app state (unite_app.AppScene.reset's keys)
+            self.app_st = {k: z(N, 2) if k in ("spot", "spawn") else z(N)
+                           for k in ("spot", "spawn", "apex", "touched", "free", "on_floor", "since_touch",
+                                     "bounces", "clean", "touches")}
         rw = T.reward_weights(self.env_def)  # the envelope's weights x the run's --reward-scale
         self.core_terms = list(self.env_def["reward"]["core_terms"].keys())
         self.w = {k: float(rw[k]) for k in self.core_terms}
@@ -469,8 +477,15 @@ class WarpEnvPool:
         if self.anchor >= 0:  # gantry: the anchor at the (yawed) hang pose, per world (unite_posture.place_anchor)
             self.mocap[ids, self.anchor] = qp[:, 0:3].to(self.mocap.dtype)
             self.mocap_quat[ids, self.anchor] = qp[:, 3:7].to(self.mocap_quat.dtype)
+        if self.app is not None:  # R53: the ball on its spot for the new episode (unite_app.AppScene.reset)
+            bq, bv, st = self.app.reset(torch, qp[:, 0:3].double(), qp[:, 3:7].double(), torch_rand(self, k, 4),
+                                        self.app.assist_prob)  # training: the task's assist spawns (eval: none)
+            qp[:, self.app.bq:self.app.bq + 7] = bq.to(qp.dtype)
+            A.AppScene.write_state(self.app_st, ids, st)
         self.qpos[ids] = qp.to(self.qpos.dtype)
         self.qvel[ids] = self.key_qvel.to(self.qvel.dtype)
+        if self.app is not None:
+            self.qvel[ids, self.app.bv:self.app.bv + 6] = bv.to(self.qvel.dtype)
         self.qacc_ws[ids] = 0.0
         self.ctrl[ids] = self.key_ctrl.to(self.ctrl.dtype)
 
@@ -572,6 +587,10 @@ class WarpEnvPool:
         # as in RealEarthEnv._obs.
         obs = self.build_obs(self.qpos, self.qvel, self.f_grav, self.prev_act, self.cmd, self.gait_phase,
                              gyro_bias=self.gyro_bias, noise_std=self.dr, joint_offset=self.joint_offset)
+        if self.app is not None:  # R53: contract obs, then the app's extra inputs, then the critic's extras
+            extra = self.app.observe(self.torch, self.qpos.double(), self.qvel.double(), self.xpos.double(),
+                                     self.xquat.double(), self.app_st)
+            return self.torch.cat([obs, extra.float(), self.privileged()], -1)
         return self.torch.cat([obs, self.privileged()], -1)
 
     # ------------------------------------------------------------------------------------------------ pool API
@@ -579,7 +598,13 @@ class WarpEnvPool:
         """Zero-copy GPU reset returning the (N, 131 + N_PRIV) float32 observation tensor on self.dev."""
         torch = self.torch
         self._reset(torch.arange(self.N, device=self.dev), dr_scale)
+        self._kinematics()
         return self._full_obs()
+
+    def _kinematics(self) -> None:
+        """R53: body poses from the current qpos (the app's hand-to-ball inputs read them), as CpuApp does."""
+        if self.app is not None:
+            self.mjw.kinematics(self.mw, self.dw)
 
     def reset(self, dr_scale: float) -> np.ndarray:
         return self.reset_tensor(dr_scale).cpu().numpy()
@@ -709,6 +734,12 @@ class WarpEnvPool:
                 if tval.ndim == 0:
                     tval = tval.expand(self.N)
                 terms[key] = torch.nan_to_num(tval, nan=0.0, posinf=0.0, neginf=0.0)
+        if self.app is not None:  # R53: the app task's terms; losing the object ends the episode (not a fall)
+            app_terms, lost = self.app.update(torch, qpos, qvel, self.xpos.double(), self.xquat.double(), self.app_st,
+                                              self.control_dt)
+            terms.update(app_terms)
+            terminated = terminated | (lost & finite)
+            truncated = truncated & ~terminated
         # A world whose state went non-finite ends as a fall; its other terms count 0 (the CPU env would return NaN
         # and poison the batch; on the GPU one world must not).
         for name in terms:
@@ -723,6 +754,7 @@ class WarpEnvPool:
         act, prev = self.apply_action(acts)
         self._push()
         self.physics()
+        self._kinematics()
         self.step_count += 1
         if self.posture_on:  # the skill's cycle clock and the command latch (RealEarthEnv.step)
             self.gait_phase, wrapped = P.advance_phase(self.gait_phase, self.cmd, self.control_dt, torch)
@@ -746,6 +778,8 @@ class WarpEnvPool:
         done_rets_t = self.ep_ret[ids].detach().clone()
         done_lens_t = (self.ep_len[ids].double() * self.control_dt).detach().clone()
         self._reset(ids, dr_scale)
+        if ids.numel():
+            self._kinematics()
         obs = self._full_obs()
         sums_t = stacked.sum(0)
         self.wall_physics += time.perf_counter() - t0

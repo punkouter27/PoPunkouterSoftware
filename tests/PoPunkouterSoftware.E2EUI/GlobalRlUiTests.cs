@@ -3,9 +3,9 @@ using Microsoft.Playwright;
 namespace PoPunkouterSoftware.E2EUI;
 
 /// <summary>
-/// The RL dashboard's parts after the 2026-12-08 consolidation: its per-repo summary is Step 6's By repo view, GLOBAL's
-/// two RL reports (full report, History) open there in a sandboxed frame only when chosen, and What to train next is on
-/// Step 1 (/global). GitHub images are answered locally so the run never depends on it.
+/// The RL dashboard's parts after the 2026-12-08 consolidation: its per-repo summary and What to train next are the Brains
+/// page's By repo view, GLOBAL's two RL reports (full report, History) open there in a sandboxed frame only when chosen,
+/// and the machine speed table is its Speed & cost view. GitHub images are answered locally so the run never depends on it.
 /// </summary>
 public class GlobalRlUiTests : IAsyncLifetime
 {
@@ -104,9 +104,11 @@ public class GlobalRlUiTests : IAsyncLifetime
     private async Task History_And_ByRepo_ViewsSwitchFromTheChips()
     {
         var page = await NewPageAsync();
-        // The old Benchmarks URL lands on By repo too (the speed per machine is on Step 3).
+        // The old Benchmarks URL lands on Speed & cost; its repo half is By repo.
         await page.GotoAsync($"{BaseUrl}/global/benchmarks", new() { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/brains\?view=repos$"), new() { Timeout = 40_000 });
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/brains\?view=speed$"), new() { Timeout = 40_000 });
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { NameRegex = new("^Where to train") })).ToBeVisibleAsync(new() { Timeout = 40_000 });
+        await page.Locator("nav.brains-views a", new() { HasText = "By repo" }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Latest repo benchmark attempt" })).ToBeVisibleAsync(new() { Timeout = 40_000 });
 
         await page.Locator("nav.brains-views a", new() { HasText = "History" }).ClickAsync();
@@ -120,22 +122,21 @@ public class GlobalRlUiTests : IAsyncLifetime
         await Assertions.Expect(page.GetByText("shipped policies").First).ToBeVisibleAsync(new() { Timeout = 40_000 });
     }
 
-    private async Task Home_IsStep1_WithWhatToTrainNext_WithoutSidewaysScroll(string label, int width, int height, bool isMobile)
+    private async Task ByRepo_HasWhatToTrainNext_WithoutSidewaysScroll(string label, int width, int height, bool isMobile)
     {
         var page = await NewPageAsync(width, height, isMobile);
-        await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await page.GotoAsync($"{BaseUrl}/global/brains?view=repos", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        // /global opens the model picker, with the RL triage list folded in above the models.
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Step 1 · Pick model", new() { Timeout = 40_000 });
+        // By repo opens with the RL triage list folded in above the repos.
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Brains", new() { Timeout = 40_000 });
         var next = page.Locator("details.train-next");
         await Assertions.Expect(next).ToBeVisibleAsync(new() { Timeout = 40_000 });
         await next.Locator("summary").ClickAsync();
         await Assertions.Expect(next.Locator(".rl-next-item").First).ToBeVisibleAsync();
         (await next.Locator(".rl-next-item").CountAsync()).Should().BeLessThanOrEqualTo(5);
-        await Assertions.Expect(page.Locator("nav.global-extras details.global-jobs")).ToHaveCountAsync(1);
         var overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
-        overflow.Should().BeLessThanOrEqualTo(1, $"Step 1 must not scroll sideways at {label}");
-        await CaptureAsync(page, $"global-home-{label}.png");
+        overflow.Should().BeLessThanOrEqualTo(1, $"By repo must not scroll sideways at {label}");
+        await CaptureAsync(page, $"global-brains-repos-{label}.png");
     }
 
     [LiveAppFact]
@@ -148,7 +149,7 @@ public class GlobalRlUiTests : IAsyncLifetime
     [LiveAppFact]
     public async Task GlobalRlUiTests_Group02()
     {
-        await Step.RunAsync("Home_IsStep1_WithWhatToTrainNext_WithoutSidewaysScroll", () => Home_IsStep1_WithWhatToTrainNext_WithoutSidewaysScroll("desktop", 1440, 1000, false));
-        await Step.RunAsync("Home_IsStep1_WithWhatToTrainNext_WithoutSidewaysScroll", () => Home_IsStep1_WithWhatToTrainNext_WithoutSidewaysScroll("mobile", 390, 844, true));
+        await Step.RunAsync("ByRepo_HasWhatToTrainNext_WithoutSidewaysScroll", () => ByRepo_HasWhatToTrainNext_WithoutSidewaysScroll("desktop", 1440, 1000, false));
+        await Step.RunAsync("ByRepo_HasWhatToTrainNext_WithoutSidewaysScroll", () => ByRepo_HasWhatToTrainNext_WithoutSidewaysScroll("mobile", 390, 844, true));
     }
 }

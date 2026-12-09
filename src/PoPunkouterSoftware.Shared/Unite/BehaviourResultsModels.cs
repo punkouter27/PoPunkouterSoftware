@@ -134,7 +134,9 @@ public static class BrainExportTargets
     /// </summary>
     public static bool EngineTestCovers(Target target, string? creature) =>
         !string.IsNullOrEmpty(target.AcceptScript)
-        && (target.AcceptCreatures is null || target.AcceptCreatures.Contains(string.IsNullOrEmpty(creature) ? R1 : creature, StringComparer.Ordinal));
+        && (target.AcceptCreatures is null
+            || target.AcceptCreatures.Contains("*", StringComparer.Ordinal)
+            || target.AcceptCreatures.Contains(string.IsNullOrEmpty(creature) ? R1 : creature, StringComparer.Ordinal));
 
     /// <summary>Resolves a relative forward-slash path inside <paramref name="repo"/>; null if it would escape the repo root.</summary>
     public static string? ResolveInside(string workspaceRoot, string repo, string relativePath)
@@ -340,103 +342,4 @@ public sealed class BehaviourResultDto
     /// <summary>True when this candidate may be marked Complete now (it meets the contract and the behaviour is In progress).</summary>
     public bool CanMarkComplete { get; set; }
     public string? ReportPath { get; set; }
-}
-
-/// <summary>
-/// <c>GET /api/global/recheck</c> (Step 5): the last "re-check every brain" (docs/unite/tools/recheck_brains.py), which
-/// grades every stored brain again when the pass rules changed. PC only.
-/// </summary>
-public sealed class BrainRecheckDto
-{
-    /// <summary>True on the PC, where the run folders are and the re-check can start.</summary>
-    public bool CanStart { get; set; }
-
-    /// <summary>running, done, time limit; null when it never ran.</summary>
-    public string? State { get; set; }
-    public DateTimeOffset? StartedAt { get; set; }
-    public DateTimeOffset? FinishedAt { get; set; }
-    public int Total { get; set; }
-    public int Done { get; set; }
-    public string? Current { get; set; }
-
-    /// <summary>After the run: results graded under today's rules, still under older ones, and of models no longer in UNITE.</summary>
-    public int UpToDate { get; set; }
-    public int Stale { get; set; }
-    public int Removed { get; set; }
-    public List<BrainRecheckResultDto> Results { get; set; } = [];
-}
-
-public sealed class BrainRecheckResultDto
-{
-    public string Run { get; set; } = "";
-    public string Creature { get; set; } = "";
-    public string Skill { get; set; } = "";
-
-    /// <summary>"stale" (graded again) or "removed" (its model is gone: marked not portable).</summary>
-    public string Kind { get; set; } = "";
-    public string Before { get; set; } = "";
-    public string? After { get; set; }
-    public bool Changed { get; set; }
-    public string? Error { get; set; }
-}
-
-/// <summary>Reads recheck_brains.py's status JSON (snake_case) into a <see cref="BrainRecheckDto"/>.</summary>
-public static class BrainRecheck
-{
-    public static BrainRecheckDto Parse(string? json, bool canStart)
-    {
-        var dto = new BrainRecheckDto { CanStart = canStart };
-        System.Text.Json.Nodes.JsonNode? node;
-        try
-        {
-            node = string.IsNullOrWhiteSpace(json) ? null : System.Text.Json.Nodes.JsonNode.Parse(json);
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return dto;
-        }
-
-        if (node is not System.Text.Json.Nodes.JsonObject)
-            return dto;
-        dto.State = Str(node["state"]);
-        dto.StartedAt = Time(node["started"]);
-        dto.FinishedAt = Time(node["finished"]);
-        dto.Total = Int(node["total"]) ?? 0;
-        dto.Done = Int(node["done"]) ?? 0;
-        dto.Current = Str(node["current"]);
-        dto.UpToDate = Int(node["counts"]?["current"]) ?? 0;
-        dto.Stale = Int(node["counts"]?["stale"]) ?? 0;
-        dto.Removed = Int(node["counts"]?["removed"]) ?? 0;
-        foreach (var r in (node["results"] as System.Text.Json.Nodes.JsonArray ?? []).OfType<System.Text.Json.Nodes.JsonObject>())
-        {
-            dto.Results.Add(new BrainRecheckResultDto
-            {
-                Run = Str(r["run"]) ?? "",
-                Creature = Str(r["creature"]) ?? "",
-                Skill = Str(r["skill"]) ?? "",
-                Kind = Str(r["state"]) ?? "",
-                Before = Verdict(r["before"]) ?? "",
-                After = Verdict(r["after"]),
-                Changed = r["changed"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<bool>(out var b) && b,
-                Error = Str(r["error"]),
-            });
-        }
-        return dto;
-    }
-
-    /// <summary>"7/10 test conditions, portable" from {"passed", "total", "portable"}.</summary>
-    public static string? Verdict(System.Text.Json.Nodes.JsonNode? v) =>
-        v is System.Text.Json.Nodes.JsonObject o && Int(o["passed"]) is { } passed && Int(o["total"]) is { } total
-            ? $"{passed}/{total} test conditions{(o["portable"] is System.Text.Json.Nodes.JsonValue p && p.TryGetValue<bool>(out var port) && port ? ", portable" : "")}"
-            : null;
-
-    private static string? Str(System.Text.Json.Nodes.JsonNode? n) =>
-        n is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
-
-    private static int? Int(System.Text.Json.Nodes.JsonNode? n) =>
-        n is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<int>(out var i) ? i : null;
-
-    private static DateTimeOffset? Time(System.Text.Json.Nodes.JsonNode? n) =>
-        DateTimeOffset.TryParse(Str(n), System.Globalization.CultureInfo.InvariantCulture,
-            System.Globalization.DateTimeStyles.AssumeUniversal, out var t) ? t : null;
 }

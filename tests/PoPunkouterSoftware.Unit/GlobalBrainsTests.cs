@@ -238,18 +238,60 @@ public sealed class GlobalBrainsTests : IDisposable
             validator.Validate(request).Errors.Should().ContainSingle(e => e.PropertyName == field);
         }
 
-        // Step 1 · a simple creature made from code: the id rule of the UNITE tools (no '-') and the worm's size limits.
+        // Step 1 · non-skinned creatures & objects made from code: presets (worm, spider, chair, cabinet), AI generation, and custom MJCF.
         var primitive = new ModelPrimitiveRequestValidator();
-        primitive.Validate(new ModelPrimitiveRequest { Id = "worm3", Segments = 3 }).IsValid.Should().BeTrue();
+        primitive.Validate(new ModelPrimitiveRequest { Id = "worm3", Kind = ModelPrimitives.Worm, Segments = 3 }).IsValid.Should().BeTrue();
+        primitive.Validate(new ModelPrimitiveRequest { Id = "spider8", Kind = ModelPrimitives.Spider, Legs = 8 }).IsValid.Should().BeTrue();
+        primitive.Validate(new ModelPrimitiveRequest { Id = "wood_chair", Kind = ModelPrimitives.Chair, Armrests = true }).IsValid.Should().BeTrue();
+        primitive.Validate(new ModelPrimitiveRequest { Id = "lab_cab", Kind = ModelPrimitives.Cabinet, Doors = 2, Passive = true }).IsValid.Should().BeTrue();
         foreach (var bad in new ModelPrimitiveRequest[]
                  {
-                     new() { Id = "Worm 3" }, new() { Id = "w" }, new() { Id = "worm-3" }, new() { Id = "worm3", Kind = "spider" },
+                     new() { Id = "Worm 3" }, new() { Id = "w" }, new() { Id = "worm-3" }, new() { Id = "worm3", Kind = "dragon" },
                      new() { Id = "worm3", Segments = ModelPrimitives.MinSegments - 1 }, new() { Id = "worm3", Segments = ModelPrimitives.MaxSegments + 1 },
+                     new() { Id = "spider5", Kind = ModelPrimitives.Spider, Legs = 5 },
+                     new() { Id = "cab3", Kind = ModelPrimitives.Cabinet, Doors = 3 },
                  })
             primitive.Validate(bad).Errors.Should().ContainSingle();
         ModelPrimitives.Motors(3).Should().Be(4);
+        ModelPrimitives.SpiderMotors(8).Should().Be(24);
         ModelImportSteps.Label(ModelImportSteps.Physics, primitive: true).Should().NotBe(ModelImportSteps.Label(ModelImportSteps.Physics));
         ModelImportSteps.Primitive.Should().NotContain(ModelImportSteps.Skin).And.NotContain(ModelImportSteps.Upload);
+
+        // AI description-to-model, MJCF preview, preset preview & custom save validators.
+        var genVal = new ModelGenerateRequestValidator();
+        genVal.Validate(new ModelGenerateRequest { Prompt = "A wooden dining chair with 4 legs" }).IsValid.Should().BeTrue();
+        genVal.Validate(new ModelGenerateRequest { Prompt = "hi" }).IsValid.Should().BeFalse();
+        genVal.Validate(new ModelGenerateRequest { Prompt = "A spider", Category = "alien" }).IsValid.Should().BeFalse();
+        genVal.Validate(new ModelGenerateRequest { Prompt = "A spider", Id = "Bad-Id" }).IsValid.Should().BeFalse();
+
+        var customVal = new ModelCustomCreateRequestValidator();
+        customVal.Validate(new ModelCustomCreateRequest { Id = "oak_chair", Kind = "free", Category = "object", Mjcf = "<mujoco/>" }).IsValid.Should().BeTrue();
+        customVal.Validate(new ModelCustomCreateRequest { Id = "bad-id", Kind = "free", Category = "object", Mjcf = "<mujoco/>" }).IsValid.Should().BeFalse();
+        customVal.Validate(new ModelCustomCreateRequest { Id = "oak_chair", Kind = "free", Category = "object", Mjcf = "" }).IsValid.Should().BeFalse();
+
+        var mjcfVal = new ModelPreviewMjcfRequestValidator();
+        mjcfVal.Validate(new ModelPreviewMjcfRequest { Mjcf = "<mujoco/>" }).IsValid.Should().BeTrue();
+        mjcfVal.Validate(new ModelPreviewMjcfRequest { Mjcf = "  " }).IsValid.Should().BeFalse();
+
+        var presetPreviewVal = new ModelPreviewPresetRequestValidator();
+        presetPreviewVal.Validate(new ModelPreviewPresetRequest { Kind = ModelPrimitives.Spider, Legs = 6 }).IsValid.Should().BeTrue();
+        presetPreviewVal.Validate(new ModelPreviewPresetRequest { Kind = ModelPrimitives.Spider, Legs = 7 }).IsValid.Should().BeFalse();
+
+        // Source-generated JSON round-trip for live 3D preview payload (trimmed WASM compatibility).
+        var previewSample = new ModelGeneratePreviewDto
+        {
+            Ok = true,
+            SuggestedId = "wood_chair",
+            Title = "Oak Chair",
+            Kind = "free",
+            Category = "object",
+            Geoms = [new ModelPreviewGeomDto { Name = "seat", Body = "chair_root", Type = "box" }],
+        };
+        var roundTrip = System.Text.Json.JsonSerializer.Deserialize(
+            System.Text.Json.JsonSerializer.Serialize(previewSample, GlobalJsonContext.Default.ModelGeneratePreviewDto),
+            GlobalJsonContext.Default.ModelGeneratePreviewDto);
+        roundTrip!.SuggestedId.Should().Be("wood_chair");
+        roundTrip.Geoms.Should().ContainSingle(g => g.Name == "seat" && g.Type == "box");
 
         var now = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
         var padded = Valid();
@@ -283,12 +325,35 @@ public sealed class GlobalBrainsTests : IDisposable
         UniteBehaviourCatalog.Edit(complete, sameRequirements, now).Record!.Importance.Should().Be(9, "importance can change any time");
         UniteBehaviourCatalog.Edit(complete with { Retired = true }, sameRequirements, now).Problem.Should().Contain("retired");
 
-        // Remove (2026-12-05): never trained = deleted (the id is free again); with history = retired; never while training.
-        UniteBehaviourCatalog.Removal(created, hasHistory: false, training: false).Should().Be((true, (string?)null));
-        UniteBehaviourCatalog.Removal(created, hasHistory: true, training: false).Should().Be((false, (string?)null), "its runs are kept");
-        UniteBehaviourCatalog.Removal(complete, hasHistory: false, training: false).Delete.Should().BeFalse("a Complete behaviour is only hidden");
-        UniteBehaviourCatalog.Removal(training, hasHistory: true, training: true).Problem.Should().Contain("Stop it");
-        UniteBehaviourCatalog.Removal(complete with { Retired = true }, hasHistory: true, training: false).Problem.Should().Contain("already removed");
+        // Delete (2026-12-08): any behaviour is deleted outright with its training; never while it is training.
+        UniteBehaviourCatalog.DeleteProblem(created, training: false).Should().BeNull();
+        UniteBehaviourCatalog.DeleteProblem(complete, training: false).Should().BeNull("a Complete behaviour is deleted too; its published brains stay");
+        UniteBehaviourCatalog.DeleteProblem(training, training: true).Should().Contain("Stop it");
+
+        // Delete ALL asks for the exact phrase, and the result reads as one sentence.
+        new WipeAllRequestValidator().Validate(new WipeAllRequest { Confirm = WipeAllRequest.Phrase }).IsValid.Should().BeTrue();
+        new WipeAllRequestValidator().Validate(new WipeAllRequest { Confirm = "delete all" }).IsValid.Should().BeFalse();
+        PoPunkouterSoftware.Client.TrainingDeleteText.Describe(
+                new TrainingDeleteResultDto { Behaviours = ["a", "b"], Runs = 3, Models = ["worm3"], Brains = ["worm3_v1"], Notes = ["Kept deployed model unitree_r1_a5."] },
+                "Deleted everything")
+            .Should().Be("Deleted everything: 2 behaviours, 3 training runs, 1 model (worm3), 1 published brain. Left in place: Kept deployed model unitree_r1_a5.");
+
+        // DeployedUniteAssets detects deployed models and brains from lock files, registries and sidecars (no I/O).
+        var deployed = new DeployedUniteAssets();
+        deployed.AddAppFiles("PoBoxUnreal",
+            contractsLockJson: """{"creatures":[{"id":"unitree_r1_a5"},{"id":"worm3"}]}""",
+            registryJson: """{"policies":[{"name":"worm3_crawl_v1","policy_sha256":"abc123","creature":"worm3"}]}""",
+            brainPackages: [("worm3_crawl_v1", """{"policy_sha256":"abc123","creature":"worm3"}""")]);
+        deployed.AddAppFiles("PoRobotTrain",
+            contractsLockJson: """{"creature":"unitree_r1_a5"}""",
+            registryJson: """{"policies":[{"name":"r1_stand_v1","sha256":"def456"}]}""");
+        deployed.AppsScanned.Should().Be(2);
+        deployed.AppsUsingModel("unitree_r1_a5").Should().Equal("PoBoxUnreal", "PoRobotTrain");
+        deployed.AppsUsingModel("worm3").Should().Equal("PoBoxUnreal");
+        deployed.IsModelDeployed("spider8").Should().BeFalse();
+        deployed.AppsUsingBrain("ABC123", "other_name").Should().Equal("PoBoxUnreal");
+        deployed.AppsUsingBrain("def456", null).Should().Equal("PoRobotTrain");
+        deployed.IsBrainDeployed("999999", "unexported_brain").Should().BeFalse();
     }
 
     // One record of training: a run started outside the site belongs to the behaviour with its creature and skill, read

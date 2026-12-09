@@ -11,7 +11,6 @@
         "JavaScript"
       ],
       "url": "https://app-polocalcompare-win2.azurewebsites.net",
-      "healthUrl": "https://app-polocalcompare-win2.azurewebsites.net/health/live",
       "githubRepo": "punkouter27/PoLocalCompare",
       "expect": "<title>PoLocalCompare</title>",
       "stack": {
@@ -72,7 +71,6 @@
         "C#"
       ],
       "url": "https://app-5ln5hfdrvof5u-f1win2.azurewebsites.net",
-      "healthUrl": "https://app-5ln5hfdrvof5u-f1win2.azurewebsites.net/health/live",
       "githubRepo": "punkouter27/PoMiniGames",
       "expect": "<title>PoMiniGames</title>",
       "stack": {
@@ -104,7 +102,6 @@
         "Blazor"
       ],
       "url": "https://app-pomode2.azurewebsites.net",
-      "healthUrl": "https://app-pomode2.azurewebsites.net/health/live",
       "githubRepo": "punkouter27/PoMode",
       "expect": "<title>PoMode</title>",
       "stack": {
@@ -161,7 +158,6 @@
         "Blazor"
       ],
       "url": "https://app-porepolinetracker2.azurewebsites.net",
-      "healthUrl": "https://app-porepolinetracker2.azurewebsites.net/health/live",
       "githubRepo": "punkouter27/PoRepoLineTracker",
       "expect": "<title>PoRepoLineTracker</title>",
       "stack": {
@@ -194,7 +190,6 @@
         "C#"
       ],
       "url": "https://potraffic-api-win2.azurewebsites.net",
-      "healthUrl": "https://potraffic-api-win2.azurewebsites.net/health/live",
       "githubRepo": "punkouter27/PoTraffic",
       "expect": "<title>PoTraffic</title>",
       "stack": {
@@ -228,7 +223,6 @@
         "Blazor"
       ],
       "url": "https://app-powatch-win2.azurewebsites.net",
-      "healthUrl": "https://app-powatch-win2.azurewebsites.net/health/live",
       "githubRepo": "punkouter27/PoWatch",
       "expect": "<title>PoWatch</title>",
       "stack": {
@@ -286,7 +280,6 @@
         "Blazor"
       ],
       "url": "https://app-poseereview2.azurewebsites.net",
-      "healthUrl": "https://app-poseereview2.azurewebsites.net/health/live",
       "githubRepo": "punkouter27/PoSeeReview",
       "expect": "<title>PoSeeReview</title>",
       "stack": {
@@ -489,6 +482,41 @@
       }
     },
     {
+      "id": "poolympicunreal",
+      "name": "PoOlympicUnreal",
+      "description": "An autonomous athletics stadium in Unreal Engine where MuJoCo-simulated athletes driven by UNITE brains race made-up Olympic-style events; watch the replays in a 3D viewer in the browser.",
+      "category": "rl-training",
+      "status": "active",
+      "technologies": [
+        "Azure Static Web Apps",
+        "Unreal Engine",
+        "Reinforcement learning"
+      ],
+      "url": "https://proud-ground-08791ce0f.3.azurestaticapps.net",
+      "githubRepo": "punkouter27/PoOlympicUnreal",
+      "expect": "<title>PoOlympicUnreal",
+      "stack": {
+        "frontend": "Unreal Engine 5.8",
+        "ai": "RL agents",
+        "physics": "MuJoCo 4.1",
+        "training": "UNITE PyTorch PPO",
+        "extras": "Unreal Robotics Lab + NNE (ONNX Runtime) + three.js",
+        "details": {
+          "frontend": "The stadium is Unreal Engine 5.8, which only draws the athletes from MuJoCo's transforms; the website is a static showcase with a three.js 3D viewer that replays recorded events",
+          "physics": "MuJoCo 4.1 is the only physics: it steps every athlete and the track, and Unreal's Chaos is kept off the creatures",
+          "training": "Brains are trained centrally by the UNITE trainer in PoPunkouterSoftware and exported as ONNX on the shared 131-observation / 28-action interface; this app only loads them",
+          "extras": "Unreal Robotics Lab runs MuJoCo inside Unreal and NNE runs each athlete's ONNX brain on the CPU 50 times a second; three.js draws the browser replays"
+        },
+        "aiServices": [
+          {
+            "cloud": "In-app",
+            "name": "Reinforcement-learning agents",
+            "use": "Each athlete is a trained UNITE ONNX brain that picks joint targets 50 times a second, run by Unreal's NNE in the game"
+          }
+        ]
+      }
+    },
+    {
       "id": "posoccer",
       "name": "PoSoccer",
       "description": "Top-down pocket soccer played between players trained with Unity ML-Agents.",
@@ -610,7 +638,6 @@
         "Blazor"
       ],
       "url": "https://app-pofightjudge2.azurewebsites.net",
-      "healthUrl": "https://app-pofightjudge2.azurewebsites.net/health/live",
       "githubRepo": "punkouter27/PoFightJudge",
       "expect": "<title>PoFightJudge</title>",
       "stack": {
@@ -690,7 +717,6 @@
         "Blazor"
       ],
       "url": "https://app-poredomedia2.azurewebsites.net",
-      "healthUrl": "https://app-poredomedia2.azurewebsites.net/health/live",
       "githubRepo": "punkouter27/PoRedoMedia",
       "stack": {
         "frontend": "Blazor WASM",

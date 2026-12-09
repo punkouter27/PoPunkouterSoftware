@@ -55,9 +55,11 @@ public sealed class FakeAuthHandler : AuthenticationHandler<AuthenticationScheme
         IHostEnvironment environment)
         : base(options, logger, encoder)
     {
-        // Guardrail: explicit allow-list (Development / Testing only) so a misconfigured
+        // Guardrail: explicit allow-list (Development, Test, Testing) so a misconfigured
         // environment name (e.g. Staging or a typo) can never silently accept fake auth headers.
-        if (!environment.IsDevelopment() && !environment.IsEnvironment("Testing"))
+        // The same list as IsLocal(), which decides whether this scheme is registered at all: until 2026-12-08 the
+        // registration also accepted "Test" while this guard did not, so a "Test" run would have thrown here.
+        if (!environment.IsLocal())
         {
             throw new InvalidOperationException(
                 $"{nameof(FakeAuthHandler)} is for development and testing only. " +

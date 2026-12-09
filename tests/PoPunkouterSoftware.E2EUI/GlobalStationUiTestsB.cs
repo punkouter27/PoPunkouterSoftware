@@ -71,7 +71,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
 
     // ─── Brain store ───────────────────────────────────────────────────────────
 
-    private async Task Brains_Phone_Store_CopiesTheFetchCommand_AndSendsExportToStep6()
+    private async Task Brains_Phone_Store_CopiesTheFetchCommand_AndSendsExportToHome()
     {
         var (context, page) = await NewPageAsync(connected: false, 390, 844, isMobile: true);
         // The committed store snapshot can be empty, so the store is stood in for with one portable R1 brain.
@@ -100,12 +100,12 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await Assertions.Expect(page.Locator(".brains-skill")).ToHaveCountAsync(0);
         await Assertions.Expect(RadzenUi.Label(page.Locator(".brains-select"))).ToContainTextAsync("unitree_r1_a5");
 
-        var brain = page.Locator(".brains-brain").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { NameRegex = new("^Export .+: the Complete brains of its model$") }) }).First;
+        var brain = page.Locator(".brains-brain").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { NameRegex = new(@"^Export to repo: .+ \(UNITE Home\)$") }) }).First;
         var sha = await brain.Locator(".global-mono[title]").GetAttributeAsync("title");
         sha.Should().MatchRegex("^[0-9a-f]{64}$");
-        // Export to a repo has one home, Step 6's Complete view; the store links there, narrowed to the brain's model.
-        await Assertions.Expect(brain.GetByRole(AriaRole.Link, new() { NameRegex = new("^Export .+: the Complete brains of its model$") }))
-            .ToHaveAttributeAsync("href", new System.Text.RegularExpressions.Regex(@"^/global/brains\?model=[a-z0-9_]+$"));
+        // Export to a repo has one home, UNITE Home; the store links there, narrowed to the brain's model.
+        await Assertions.Expect(brain.GetByRole(AriaRole.Link, new() { NameRegex = new(@"^Export to repo: .+ \(UNITE Home\)$") }))
+            .ToHaveAttributeAsync("href", new System.Text.RegularExpressions.Regex(@"^/global/home\?model=[a-z0-9_]+$"));
         (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1, "/global/brains must not scroll sideways on a phone");
         await CaptureAsync(page, "global-brains-mobile.png");
 
@@ -122,6 +122,6 @@ public class GlobalStationUiTestsB : IAsyncLifetime
     [LiveAppFact]
     public async Task GlobalStationUiTestsB_Group01()
     {
-        await Step.RunAsync("Brains_Phone_Store_CopiesTheFetchCommand_AndSendsExportToStep6", () => Brains_Phone_Store_CopiesTheFetchCommand_AndSendsExportToStep6());
+        await Step.RunAsync("Brains_Phone_Store_CopiesTheFetchCommand_AndSendsExportToHome", () => Brains_Phone_Store_CopiesTheFetchCommand_AndSendsExportToHome());
     }
 }

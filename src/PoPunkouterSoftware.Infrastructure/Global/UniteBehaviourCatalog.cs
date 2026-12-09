@@ -139,18 +139,12 @@ public static class UniteBehaviourCatalog
     }
 
     /// <summary>
-    /// How Remove takes a behaviour off the list (owner, 2026-12-05), or the reason it is refused. One that was never
-    /// trained (no session, candidate or version) is deleted, so its id is free again: the mistyped-add case. One with
-    /// history is retired instead: hidden everywhere, its runs and published brains kept. Never while it is training.
+    /// Why Delete behaviour is refused, or null when it may go (owner, 2026-12-08: delete for real, history included;
+    /// until then a behaviour with runs was only retired). Never while one of its runs is training: the trainer would
+    /// keep writing into files that are being deleted. Brains already published to the brain store are not touched.
     /// </summary>
-    public static (bool Delete, string? Problem) Removal(UniteBehaviourRecord current, bool hasHistory, bool training)
-    {
-        if (current.Retired)
-            return (false, $"{current.Title} is already removed.");
-        if (training)
-            return (false, $"{current.Title} is training now. Stop it on Step 3 first.");
-        return (!hasHistory && Normalise(current.Status) == BehaviourStatuses.NotTrained, null);
-    }
+    public static string? DeleteProblem(UniteBehaviourRecord current, bool training) =>
+        training ? $"{current.Title} is training now. Stop it on Step 3 first, then delete it." : null;
 
     /// <summary>An unknown stored status reads as Not trained, never as Complete.</summary>
     public static string Normalise(string? status) =>

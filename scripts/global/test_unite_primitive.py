@@ -40,6 +40,46 @@ class WormXmlTests(unittest.TestCase):
         root = ET.fromstring(P.worm_xml("worm7", P.MAX_SEGMENTS))
         self.assertEqual(len(list(root.find("worldbody").iter("joint"))), len(L.ARCHETYPE_ROLES["worm"]))
 
+    def test_spider_chair_cabinet_and_custom_mjcf_normalization(self):
+        # 8-legged spider fills all 24 arachnid roles
+        sp = ET.fromstring(P.spider_xml("spider8", 8))
+        sp_joints = [j.get("name") for j in sp.find("worldbody").iter("joint")]
+        self.assertEqual(len(sp_joints), 24)
+        self.assertEqual(set(sp_joints), set(L.ARCHETYPE_ROLES["arachnid"]))
+
+        # Chair is a 0-joint rigid object resting above z = 0 with a freejoint
+        ch = ET.fromstring(P.chair_xml("wood_chair", armrests=True))
+        self.assertEqual(len(list(ch.find("worldbody").iter("joint"))), 0)
+        self.assertIsNone(ch.find("actuator"))
+        self.assertEqual(len(ch.find("keyframe/key").get("qpos").split()), 7)
+
+        # Cabinet has hinged doors + sliding drawer, with optional actuators
+        cab_act = ET.fromstring(P.cabinet_xml("cab2", doors=2, actuated=True))
+        self.assertEqual(len(list(cab_act.find("worldbody").iter("joint"))), 3)
+        self.assertEqual(len(list(cab_act.find("actuator"))), 3)
+        cab_pas = ET.fromstring(P.cabinet_xml("cab1", doors=1, actuated=False))
+        self.assertEqual(len(list(cab_pas.find("worldbody").iter("joint"))), 2)
+        self.assertIsNone(cab_pas.find("actuator"))
+
+        # Custom MJCF normalizer strips floor planes, injects freejoint, and refuses <include> / external files
+        raw = (
+            '<mujoco><worldbody><geom type="plane"/>'
+            '<body name="box"><geom type="box" size="0.2 0.2 0.2"/></body>'
+            "</worldbody></mujoco>"
+        )
+        norm, root_name, warnings = P._normalize_mjcf_tree(raw, "my_box")
+        self.assertEqual(root_name, "box")
+        self.assertTrue(any("freejoint" in w for w in warnings))
+        self.assertEqual(norm.find("option").get("gravity"), "0 0 -9.81")
+        with self.assertRaises(P.BadInput):
+            P._normalize_mjcf_tree(
+                '<mujoco><include file="x.xml"/><worldbody><body name="a"/></worldbody></mujoco>', "bad"
+            )
+        with self.assertRaises(P.BadInput):
+            P._normalize_mjcf_tree(
+                '<mujoco><asset><mesh file="x.stl"/></asset><worldbody><body name="a"/></worldbody></mujoco>', "bad"
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

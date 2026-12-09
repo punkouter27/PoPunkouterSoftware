@@ -3,7 +3,7 @@
 @inject PortfolioApiClient Api
 
 @* What to train next (was the top of the RL dashboard, /global/rl): the five most urgent behaviours of the RL triage list
-   (App_Data/global/config/behaviors.json via /api/global/rl), shown on Step 1 where training starts. The list names
+   (App_Data/global/config/behaviors.json via /api/global/rl), shown on Brains › By repo. The list names
    game behaviours per repo, not UNITE behaviour ids, so it is a pointer for the pick below, not a link to one.
    Collapsed by default; extra, so a failed load hides it rather than showing an error. *@
 @if (_rl is { TrainNext.Count: > 0 } rl)
@@ -48,7 +48,7 @@
         }
         catch (Exception)
         {
-            _rl = null; // extra: Step 1 works without it
+            _rl = null; // extra: By repo works without it
         }
     }
 }

@@ -18,7 +18,7 @@ TOOL_VERSION = "0.3.0"
 # may be incompatible with every earlier one and gets its own schema, creatures and brains. The MINOR records
 # compatible changes (same interface, same hashes) and is never written into a contract.
 CONTRACT_MAJOR = 3
-CONTRACT_MINOR = 2  # v3.2 (2026-12-03): postures (gantry, supine) + measured.json (R49-R51); v3.1 (2026-12-03): eyes v1 for the app-level policy (R48); v3.0 (2026-12-02): multi-archetype sockets + body-relative envelope  # noqa: E501
+CONTRACT_MINOR = 3  # v3.3 (2026-12-08): app scenes and app brains (R53); v3.2 (2026-12-03): postures (gantry, supine) + measured.json (R49-R51); v3.1 (2026-12-03): eyes v1 for the app-level policy (R48); v3.0 (2026-12-02): multi-archetype sockets + body-relative envelope  # noqa: E501
 CONTRACT_VERSION_LABEL = f"v{CONTRACT_MAJOR}.{CONTRACT_MINOR}"
 
 UNITE = Path(__file__).resolve().parent.parent

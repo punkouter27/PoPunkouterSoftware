@@ -1,0 +1,57 @@
+{
+  "_readme": "UNITE app scene (v3.3, RULES.md R53), read by tools/unite_app.py. The ball and task for PoBasketballUnreal's dribble brain. Ball: FIBA size 7 (radius 0.1205 m, 0.62 kg, as PoBasketballUnreal court.xml); contacts are condim 3 (envelope world_limits) and the floor damping is tuned at the creature's 5 ms step by `unite_app.py --tune-bounce` (a 1.80 m drop rebounds 1.30 m). The app must use the same ball and pairs for its dribble brain.",
+  "id": "pobasketballunreal_dribble",
+  "app": "PoBasketballUnreal",
+  "creatures": ["unitree_r1_a5"],
+  "floor_geom": "floor",
+  "ball": {
+    "radius": 0.1205,
+    "mass": 0.62,
+    "friction": 0.6,
+    "floor_contact": {"friction": 0.6, "solref": [-10000.0, -9.9939], "solimp": [0.95, 0.99, 0.001, 0.5, 2.0]},
+    "hand_contact": {"friction": 0.9, "solref": [0.02, 1.0], "solimp": [0.9, 0.95, 0.001, 0.5, 2.0]}
+  },
+  "hands": {
+    "left": {"body": "left_wrist_roll_link", "geom": "left_hand_collision"},
+    "right": {"body": "right_wrist_roll_link", "geom": "right_hand_collision"}
+  },
+  "task": {
+    "_readme": "Stationary right-hand dribble. Heights are the ball centre (m). spot_m is the dribble spot in the heading frame at reset (x forward, y left). assist_prob: the share of training episodes (never eval) whose ball starts just under the right hand, rising into it.",
+    "hand": "right",
+    "apex_m": 0.55,
+    "apex_band_m": [0.42, 0.72],
+    "spot_m": [0.12, -0.27],
+    "spot_radius_m": 0.3,
+    "spawn_height_m": [0.25, 0.55],
+    "touch_tolerance_m": 0.015,
+    "assist_prob": 0.4,
+    "assist_offset_m": [0.06, -0.05],
+    "lost_horizontal_m": 1.2,
+    "lost_untouched_s": 2.5,
+    "drift_free_m": 0.25,
+    "drift_max_m": 0.75
+  },
+  "reward": {
+    "_readme": "Weights of the task_* terms (tools/unite_app.py AppScene.update). Bounce and clean pay once per floor bounce after a touch; the rest per control step.",
+    "spot": 0.3,
+    "hand_on_ball": 1.0,
+    "touch": 1.0,
+    "apex_pred": 0.5,
+    "bounce": 3.0,
+    "clean": 2.0,
+    "ball_high": -1.0,
+    "drift": -1.0,
+    "ball_lost": -5.0
+  },
+  "obs": {
+    "n_extra": 17,
+    "names": [
+      "ball_rel_x", "ball_rel_y", "ball_rel_z",
+      "ball_vel_rel_x", "ball_vel_rel_y", "ball_vel_rel_z",
+      "hand_to_ball_x", "hand_to_ball_y", "hand_to_ball_z",
+      "other_hand_to_ball_x", "other_hand_to_ball_y", "other_hand_to_ball_z",
+      "spot_rel_x", "spot_rel_y",
+      "since_touch_frac", "touched_this_cycle", "apex_frac"
+    ]
+  }
+}

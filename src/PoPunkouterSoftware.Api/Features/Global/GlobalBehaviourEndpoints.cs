@@ -19,7 +19,7 @@ internal static partial class GlobalBehaviourEndpoints
     {
         app.MapGet("/api/global/host", (IWebHostEnvironment env, LocalTrainingService local, ModelImporter importer,
                 BehaviourLaptopTrainer laptop, GcpTrainingService cloud, BehaviourPublisher publisher,
-                BrainRepoExporter exporter, BehaviourSkillGenerator generator) =>
+                BrainRepoExporter exporter, BehaviourSkillGenerator generator, TrainingWiper wiper) =>
             {
                 var isLocal = env.IsDevelopment() && local.RepoRoot is not null;
                 return Results.Ok(new GlobalHostCapabilitiesDto
@@ -28,6 +28,9 @@ internal static partial class GlobalBehaviourEndpoints
                     EnvironmentLabel = isLocal ? "Local PC" : "Azure",
                     CanImportModels = importer.Unavailable is null,
                     ImportUnavailableReason = importer.Unavailable,
+                    CanDeleteModels = wiper.ModelDeleteUnavailable is null,
+                    DeleteModelsUnavailableReason = wiper.ModelDeleteUnavailable,
+                    DeployedModels = wiper.DeployedModelIds(),
                     CanTrainLaptop = laptop.IsAvailable,
                     HasLaptopGpu = laptop.HasGpu,
                     CanTrainCloud = cloud.Mode != "unconfigured",
@@ -49,10 +52,13 @@ internal static partial class GlobalBehaviourEndpoints
                 var crawl = data.LoadBrains();
                 var records = await store.ListAsync(ct);
                 var saved = records is not null;
-                if (records is { Count: 0 })
+                // Seed only a table that was never seeded: one emptied by Delete behaviour or Delete ALL stays empty.
+                if (records is { Count: 0 } && !await store.WasSeededAsync(ct))
                 {
                     var seed = UniteBehaviourCatalog.Seed(crawl.Skills, clock.GetUtcNow());
                     saved = await store.AddMissingAsync(seed, ct);
+                    if (saved)
+                        await store.MarkSeededAsync(ct);
                     records = saved ? await store.ListAsync(ct) ?? seed : seed;
                 }
 
@@ -138,43 +144,28 @@ internal static partial class GlobalBehaviourEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
-        // Remove (Step 2 Edit drawer; owner, 2026-12-05): a behaviour that was never trained is deleted, one with runs or
-        // versions is retired (hidden, history and published brains kept). See UniteBehaviourCatalog.Removal.
-        behaviours.MapDelete("/{id}", async (string id, UniteBehaviourStore store, GcpTrainingService cloud,
-                BehaviourLaptopTrainer laptop, TimeProvider clock, CancellationToken ct) =>
-            {
-                var (found, current, etag) = await store.GetAsync(id, ct);
-                if (found == UniteBehaviourWrite.Missing)
-                    return Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound);
-                if (current is null)
-                    return Unavailable();
-
-                var stored = await store.ListSessionsAsync(id, ct);
-                var candidates = await store.ListCandidatesAsync(id, ct);
-                var versions = await store.ListVersionsAsync(id, ct);
-                if (stored is null || candidates is null || versions is null)
-                    return Unavailable();
-
-                var sessions = await RefreshAsync(stored, store, cloud, laptop, clock, ct);
-                var (delete, problem) = UniteBehaviourCatalog.Removal(current,
-                    hasHistory: sessions.Count + candidates.Count + versions.Count > 0,
-                    training: sessions.Any(s => s.State == SessionStates.Running));
-                if (problem is not null)
-                    return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
-
-                var write = delete
-                    ? await store.DeleteAsync(id, etag, ct)
-                    : await store.ReplaceAsync(current with { Retired = true, UpdatedAt = clock.GetUtcNow() }, etag, ct);
-                return write switch
-                {
-                    UniteBehaviourWrite.Ok => Results.NoContent(),
-                    UniteBehaviourWrite.Conflict => Results.Problem($"{current.Title} changed while you were removing it. Reload and try again.", statusCode: StatusCodes.Status409Conflict),
-                    UniteBehaviourWrite.Missing => Results.Problem($"There is no behaviour '{id}'.", statusCode: StatusCodes.Status404NotFound),
-                    _ => Unavailable(),
-                };
-            })
+        // Delete behaviour (Step 2 Edit drawer; owner, 2026-12-08): the behaviour, its runs, candidates and versions and
+        // each run's files, never while it trains. Published brains stay in the brain store. See TrainingWiper.
+        behaviours.MapDelete("/{id}", async (string id, TrainingWiper wiper, CancellationToken ct) =>
+                ToResult(await wiper.DeleteBehaviourAsync(id, ct)))
             .WithName("RemoveGlobalBehaviour")
             .RequireSameOrigin();
+
+        // Delete ALL training and models (Step 1; owner, 2026-12-08): every behaviour and run, and on the PC every model
+        // but the R1. The body must carry the typed phrase (WipeAllRequest), so a stray request deletes nothing.
+        app.MapPost("/api/global/wipe-all", async (WipeAllRequest request, IValidator<WipeAllRequest> validator,
+                TrainingWiper wiper, CancellationToken ct) =>
+            {
+                var validation = await validator.ValidateAsync(request, ct);
+                if (!validation.IsValid)
+                    return Results.ValidationProblem(validation.ToDictionary());
+                return ToResult(await wiper.WipeAllAsync(ct));
+            })
+            .WithTags("Global")
+            .WithName("WipeAllGlobalTraining")
+            .RequireAuthorization()
+            .RequireSameOrigin()
+            .ProducesValidationProblem();
 
         // ── AI skill generation (Step 2 / Step 3): turn a plain-English behaviour into a validated reward plug-in ──
         behaviours.MapPost("/{id}/generate-skill", async (string id, GenerateSkillRequest request, GlobalDataStore data,
@@ -240,7 +231,7 @@ internal static partial class GlobalBehaviourEndpoints
     /// Re-checks every running session (bucket and VM list, or the laptop run folder) and saves the ones that moved.
     /// A probe that cannot answer (GCP unconfigured, the laptop's run seen from Azure) leaves the session as it was.
     /// </summary>
-    private static async Task<List<UniteBehaviourSession>> RefreshAsync(List<UniteBehaviourSession> sessions,
+    internal static async Task<List<UniteBehaviourSession>> RefreshAsync(List<UniteBehaviourSession> sessions,
         UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop, TimeProvider clock, CancellationToken ct)
     {
         var result = new List<UniteBehaviourSession>(sessions.Count);
@@ -285,7 +276,7 @@ internal static partial class GlobalBehaviourEndpoints
     /// behaviour's own creature (<c>creatures/&lt;creature&gt;/contract.json</c>).
     /// A run whose files cannot be read yet (GCP unconfigured here, the laptop seen from Azure) is tried again next read.
     /// </summary>
-    private static async Task<List<BehaviourCandidateDto>> IngestAsync(UniteBehaviourRecord record, List<UniteBehaviourSession> sessions,
+    internal static async Task<List<BehaviourCandidateDto>> IngestAsync(UniteBehaviourRecord record, List<UniteBehaviourSession> sessions,
         List<BehaviourCandidateDto> candidates, UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
         TimeProvider clock, IWebHostEnvironment env, CancellationToken ct)
     {
@@ -425,6 +416,10 @@ internal static partial class GlobalBehaviourEndpoints
 
     private static UniteBehaviourDto Project(UniteBehaviourRecord record, GlobalDataStore data, IEnumerable<UniteSkillDto>? dynamicSkills = null) =>
         UniteBehaviourCatalog.Project([record], data.LoadBrains().Skills, dynamicSkills).Single();
+
+    /// <summary>A delete's outcome as a response: 200 with what went (and what stayed), or the refusal as a problem.</summary>
+    internal static IResult ToResult(TrainingWiper.Outcome outcome) =>
+        outcome.Result is { } result ? Results.Ok(result) : Results.Problem(outcome.Problem, statusCode: outcome.Status);
 
     private static IResult Unavailable() =>
         Results.Problem("The behaviour table cannot be reached right now, so nothing was saved. Try again in a minute.",

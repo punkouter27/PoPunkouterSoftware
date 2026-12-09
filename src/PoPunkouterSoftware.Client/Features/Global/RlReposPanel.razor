@@ -5,8 +5,8 @@
 
 @* Brains · By repo (was the RL dashboard's summary, /global/rl, and the repo half of /global/benchmarks; both now
    redirect here): each RL repo's shipped brains with the newest one and its UNITE status, four totals, then the latest
-   repo benchmark attempt, speed per repo and the data-quality flags. "What to train next" moved to Step 1 (TrainNextPanel),
-   the machine speed table to Step 3 (TrainingSpeedPanel). *@
+   repo benchmark attempt, speed per repo and the data-quality flags. "What to train next" sits above it (TrainNextPanel),
+   the machine speed table is the Speed & cost view (TrainingSpeedPanel). *@
 @if (_loading)
 {
     <LoadingSkeleton Variant="summary" TileCount="4" AriaLabel="Loading the brains per repo" />
@@ -130,7 +130,7 @@ else
             <h2 id="bench-speed">Speed per RL repo</h2>
             <p class="global-note">
                 Only compare speed figures when environment count, hardware and training setup are similar. Rows show the latest
-                recorded benchmark, not necessarily today's run. Speed per machine is on Step 3 · Start training.
+                recorded benchmark, not necessarily today's run. Speed per machine is the Speed &amp; cost view.
             </p>
             <RadzenDataGrid TItem="GlobalRlRepoViewDto" Data="@_home.Benchmarks" class="global-datagrid" Density="Density.Compact"
                             AriaLabel="Environments, speed, hardware and trainer per RL repo">

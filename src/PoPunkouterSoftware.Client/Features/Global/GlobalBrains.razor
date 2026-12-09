@@ -8,21 +8,21 @@
 @inject NavigationManager Nav
 
 
-@* Step 6 · Brains & export: one library for every trained brain (owner, 2026-12-08: "consolidate these pages into a
-   single workflow"). Views, by ?view=:
-   - complete (default): the Complete brains of the picked model / behaviour, each with Export to repo (BrainExportPanel;
-     was /global/export).
-   - store: the shared UNITE brain store (docs/unite/brains.json, R44). gallery: the creature gallery.
-   - repos: brains, benchmarks and data-quality flags per RL repo (RlReposPanel; was the RL dashboard and half of Benchmarks).
+@* Brains: one library for every trained brain, beside UNITE Home (owner, 2026-12-08: "consolidate these pages into a
+   single workflow"). Mark Complete and Export to repos live on UNITE Home. Views, by ?view=:
+   - store (default): the shared UNITE brain store (docs/unite/brains.json, R44). gallery: the creature gallery.
+   - repos: what to train next, brains, benchmarks and data-quality flags per RL repo (TrainNextPanel + RlReposPanel;
+     was the RL dashboard and half of Benchmarks).
+   - speed: where to train, machine speed and cost (TrainingSpeedPanel; the other half of Benchmarks).
    - history / report: GLOBAL's own RL reports (rl-progress / rl-overview, scripts/global/build_rl_reports.py) in a
      sandboxed frame, loaded only when chosen.
-   /global/export, /global/rl and /global/benchmarks redirect here (Program.cs). *@
-<GlobalPageShell Title="Brains &amp; export">
+   /global/rl and /global/benchmarks redirect here (Program.cs). *@
+<GlobalPageShell Title="Brains">
     <Header>
         <div>
-            <h1>Step 6 · Brains &amp; export</h1>
+            <h1>Brains</h1>
             <p class="app-note">
-                Every trained brain: the Complete ones to copy into a repo, the shared store, the gallery, and how each RL repo stands.
+                Every trained brain: the shared store, the gallery, how each RL repo stands and where to train next. Export to repos is on UNITE Home.
             </p>
         </div>
         @if (_view == StoreView && _data?.Generated is { } generated)
@@ -39,17 +39,18 @@
         }
     </nav>
 
-    @if (_view == CompleteView)
-    {
-        <BrainExportPanel ModelQuery="@_model" BehaviourQuery="@_behaviour" />
-    }
-    else if (_view == GalleryView)
+    @if (_view == GalleryView)
     {
         <GlobalUniteGallery />
     }
     else if (_view == ReposView)
     {
+        <TrainNextPanel />
         <RlReposPanel />
+    }
+    else if (_view == SpeedView)
+    {
+        <TrainingSpeedPanel />
     }
     else if (_view is HistoryView or ReportView)
     {
@@ -157,8 +158,8 @@
                                     <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.ViewPath, brain.Creature, null, brain.Name)"
                                        aria-label="@($"Watch in 3D: {brain.Name}")">Watch in 3D ›</a>
                                 }
-                                <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.ExportPath, brain.Creature, null)"
-                                   aria-label="@($"Export {brain.Name}: the Complete brains of its model")">Export to repo ›</a>
+                                <a class="po-link-btn small" href="@UniteStepper.Href(UniteStepper.HomePath, brain.Creature, null)"
+                                   aria-label="@($"Export to repo: {brain.Name} (UNITE Home)")">Export to repo ›</a>
                                 <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="ppk-plain global-chip" Click="() => CopyCommand(sha)"
                                               aria-label="@($"Copy the fetch command for {brain.Name}")">Copy command</RadzenButton>
                             </div>
@@ -225,33 +226,31 @@
             : $"Copy failed. The command:\n{command}";
     }
 
-    private const string CompleteView = "complete";
+    /// <summary>This page's path (FleetNav-style constant; UniteStepper paths all point at UNITE Home now).</summary>
+    public const string BrainsPath = "/global/brains";
+
     private const string StoreView = "store";
     private const string GalleryView = "gallery";
     private const string ReposView = "repos";
     private const string HistoryView = "history";
     private const string ReportView = "report";
+    private const string SpeedView = "speed";
 
-    /// <summary>The view chips; the full report opens from the By repo view and Step 1's What to train next.</summary>
+    /// <summary>The view chips; the full report opens from the By repo view's What to train next.</summary>
     private static readonly (string Key, string Label)[] Views =
     [
-        (CompleteView, "Complete · export"),
         (StoreView, "Store"),
         (GalleryView, "Gallery"),
         (ReposView, "By repo"),
+        (SpeedView, "Speed & cost"),
         (HistoryView, "History"),
     ];
 
-    private static readonly string[] AllViews = [CompleteView, StoreView, GalleryView, ReposView, HistoryView, ReportView];
+    private static readonly string[] AllViews = [StoreView, GalleryView, ReposView, SpeedView, HistoryView, ReportView];
 
-    private string _view = CompleteView;
-    private string? _model;
-    private string? _behaviour;
+    private string _view = StoreView;
 
-    /// <summary>A view's link; the Complete view keeps the picks (?model=, ?behaviour=) so the stepper's Step 6 stays narrowed.</summary>
-    private string ViewHref(string view) => view == CompleteView
-        ? UniteStepper.Href(UniteStepper.ExportPath, _model, _behaviour)
-        : $"{UniteStepper.ExportPath}?view={view}";
+    private static string ViewHref(string view) => view == StoreView ? BrainsPath : $"{BrainsPath}?view={view}";
 
     protected override async Task OnInitializedAsync()
     {
@@ -261,19 +260,17 @@
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
-        if (!new Uri(e.Location).AbsolutePath.TrimEnd('/').Equals(UniteStepper.ExportPath, StringComparison.OrdinalIgnoreCase))
+        if (!new Uri(e.Location).AbsolutePath.TrimEnd('/').Equals(BrainsPath, StringComparison.OrdinalIgnoreCase))
             return;
         _ = InvokeAsync(async () => { await ShowAsync(); StateHasChanged(); });
     }
 
-    /// <summary>The view comes from ?view= (Complete when absent); the store loads the first time it is shown.</summary>
+    /// <summary>The view comes from ?view= (Store when absent); the store loads the first time it is shown.</summary>
     private async Task ShowAsync()
     {
         var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
         var view = query["view"]?.ToLowerInvariant();
-        _view = view is not null && AllViews.Contains(view) ? view : CompleteView;
-        _model = query["model"] is { Length: > 0 } m ? m : null;
-        _behaviour = query["behaviour"] is { Length: > 0 } b ? b : null;
+        _view = view is not null && AllViews.Contains(view) ? view : StoreView;
         if (_view == StoreView && _data is null && _error is null)
             await LoadAsync();
     }

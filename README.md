@@ -126,7 +126,7 @@ Vault `kv-poshared2` under the prefix `PoPunkouterSoftware--` and are never comm
 | `Budget:MonthlyUsd` | Monthly ceiling for the `/azure` forecast. 0 or absent shows the projection with no comparison. |
 | `Alerts:*` | ntfy push alerts. Off while `NtfyTopic` is blank; on ntfy.sh the topic IS the credential, so set it only through the vault secret `PoPunkouterSoftware--Alerts--NtfyTopic`. `SiteUrl` is where a tapped alert opens. |
 | `RateLimits:*` | Global (not per-IP) ceilings on `/api/signins` and `POST /api/diag/ai`, the two anonymous endpoints that cost money per call. |
-| `Retention:HistoryDays` | Days before history rows are pruned (0 disables). Blob lifecycle is in `infra/main.bicep`. |
+| `Retention:HistoryDays` | Days before history rows (report history and uptime samples, both in Table Storage) are pruned (0 disables). |
 | `Pinger:*` | Background sweep that warms cold starts and records daily reachability for the uptime grid. Off means the grid uses scan observations alone. |
 | `MicrosoftAuth:ClientId` | This app's Microsoft Entra application ID. Use an app registration supporting the Microsoft account types you want to admit. |
 | `MicrosoftAuth:ClientSecret` | Server-only credential from `PoPunkouterSoftware--MicrosoftAuth--ClientSecret` in Key Vault (never put it in client assets or source control). |

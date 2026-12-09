@@ -605,6 +605,23 @@ a.global-card h3 { color: var(--po-accent); }
 .model-import__done { display: flex; flex-direction: column; gap: 6px; padding: var(--po-space-3); border: 1px solid var(--po-border);
     border-left: 4px solid var(--po-success); border-radius: var(--po-radius-sm); background: var(--po-surface); }
 .model-import__log pre { max-height: 18rem; overflow: auto; }
+.model-import__textarea { width: 100%; font-family: inherit; }
+.model-import__code { width: 100%; font-family: var(--po-font-mono); font-size: var(--po-text-xs); }
+.model-import__examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.model-preview { display: flex; flex-direction: column; gap: var(--po-space-2); margin-top: var(--po-space-3); padding: var(--po-space-3);
+    border: 1px solid var(--po-border); border-radius: var(--po-radius-sm); background: var(--po-surface); }
+.model-preview__stage { width: 100%; aspect-ratio: 3 / 2; border-radius: var(--po-radius-sm); overflow: hidden;
+    border: 1px solid var(--po-border); background: var(--po-bg-subtle); }
+.model-preview__canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.model-preview__canvas:active { cursor: grabbing; }
+.model-preview__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--po-space-2); }
+.model-preview__stats { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.model-preview__toggles { display: inline-flex; align-items: center; gap: var(--po-space-3); }
+.model-preview__warnings { margin: 0; padding-left: 1.2rem; }
+.model-preview__refine { align-items: flex-end; }
+.model-preview__refine-btn { flex: 0 0 auto; padding-bottom: 2px; }
+.model-preview__xml summary { cursor: pointer; font-weight: 600; font-size: var(--po-text-sm); margin-bottom: var(--po-space-2); }
+.model-preview__save { padding-top: var(--po-space-2); border-top: 1px solid var(--po-border); }
 .tp-quick { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 
 /* Shared form layout used by Add a model (Step 1), Edit behaviour (Step 2), and Start training (Step 3) */
@@ -693,46 +710,9 @@ a.global-card h3 { color: var(--po-accent); }
 .global-page .recheck-changes { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; color: var(--po-text-muted); }
 .global-page .training-rounds { margin: 0.25rem 0; }
 
-/* The training jobs pill beside the stepper (ActiveJobsPill): one line, opening in place to list every run. */
-.global-jobs { position: relative; }
-.global-jobs > summary {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 32px;
-    padding: 3px 10px;
-    border: 1px solid var(--po-border);
-    border-radius: 999px;
-    background: var(--po-surface);
-    color: var(--po-text-muted);
-    font-size: var(--po-text-sm);
-    cursor: pointer;
-    list-style: none;
-    white-space: nowrap;
-}
-.global-jobs > summary::-webkit-details-marker { display: none; }
-.global-jobs > summary:focus-visible { outline: 2px solid var(--po-accent); outline-offset: -2px; }
-.global-jobs.is-busy > summary { border-color: var(--po-info); color: var(--po-text); }
-.global-jobs__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--po-text-muted); flex: 0 0 auto; }
-.global-jobs.is-busy .global-jobs__dot { background: var(--po-info); }
-.global-jobs__lead { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; }
-.global-jobs__body {
-    position: absolute;
-    right: 0;
-    z-index: 5;
-    width: min(26rem, 90vw);
-    margin-top: 4px;
-    padding: var(--po-space-2) var(--po-space-3);
-    border: 1px solid var(--po-border);
-    border-radius: var(--po-radius-sm);
-    background: var(--po-surface);
-    box-shadow: var(--app-shadow-chrome);
-}
-.global-jobs__list { margin: 0 0 var(--po-space-2); padding: 0; list-style: none; }
-.global-jobs__list li { padding: 4px 0; border-bottom: 1px solid var(--po-border); overflow-wrap: anywhere; }
-.global-jobs__list li:last-child { border-bottom: 0; }
-.global-jobs__list .global-note { display: block; }
-@media (max-width: 480px) {
-    .global-jobs__lead { display: none; }
-    .global-jobs__body { left: 0; right: auto; }
-}
+/* Step 1 · Delete model / Delete ALL (2026-12-08) */
+.discover-delete-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--po-space-1); margin-top: var(--po-space-1); padding: var(--po-space-1); border: 1px solid var(--po-danger); border-radius: 6px; }
+.discover-delete-confirm p { flex-basis: 100%; margin: 0; }
+.discover-danger { margin-top: var(--po-space-3, 24px); padding-top: var(--po-space-2, 16px); border-top: 1px solid var(--po-danger); }
+.discover-danger h2 { color: var(--po-danger); }
+.discover-delete-done { margin: var(--po-space-1) 0; }

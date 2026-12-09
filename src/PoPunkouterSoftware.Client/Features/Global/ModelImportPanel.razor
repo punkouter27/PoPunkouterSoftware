@@ -2,11 +2,13 @@
 @using PoPunkouterSoftware.Shared
 @implements IAsyncDisposable
 @inject PortfolioApiClient Api
+@inject IJSRuntime Js
 
-@* Step 1 · Add a model (RULES.md C1): upload a rigged skinned mesh (.glb or .fbx) and watch it go through the UNITE
-   pipeline on this PC: read the rig, work out bodies/joints/masses/roles, bind the mesh as the model's skin, run the
-   UNITE checks, add it to the model list. Then "Pick this model" continues to Step 2. The server side is ModelImporter;
-   it runs only when this app runs on the PC (localhost), so elsewhere the panel says why. *@
+@* Step 1 · Add a model (RULES.md C1):
+   1. Describe any non-skinned creature or object in plain English (AI -> MuJoCo compile -> live 3D preview -> save).
+   2. Quick built-in presets from code (worm, spider, chair, cabinet) with live 3D preview.
+   3. Upload a rigged skinned mesh (.glb or .fbx).
+   Runs only on the PC (localhost) where Python + MuJoCo + the repo's UNITE tools live. *@
 <div class="model-import">
     @if (_status is null && _error is null)
     {
@@ -21,33 +23,230 @@
         <div class="behaviour-field">
             <RadzenLabel Component="mi-mode" Text="How to add it" />
             <RadzenDropDown TValue="string" Name="mi-mode" Data="@Modes" TextProperty="Text" ValueProperty="Value"
-                            @bind-Value="_mode" Disabled="@_busy" class="global-select" aria-label="How to add the model" />
+                            Value="@_mode" Change="@OnModeChangedAsync" Disabled="@(_busy || _previewBusy)"
+                            class="global-select" aria-label="How to add the model" />
         </div>
     }
-    @if (_status is { Available: true } && _job is null && _mode == ModePrimitive)
+
+    @* ─── Mode 1: AI description-to-model + live 3D preview + MJCF inspector ─── *@
+    @if (_status is { Available: true } && _job is null && _mode == ModeDescribe)
     {
         <p class="app-note">
-            UNITE builds a <strong>simple creature from code</strong>: MuJoCo capsules joined by motors. It has no rig and no skinned mesh;
-            its shapes are what you see in training, in the 3D player and in every app.
+            Describe any <strong>non-skinned creature or object</strong> in plain English — worms, spiders, quadrupeds,
+            chairs, cabinets, doors, rovers, or props. Azure AI writes MuJoCo primitive shapes, UNITE compiles and
+            stability-tests them in real MuJoCo, and you inspect the live 3D preview before saving.
         </p>
-        <form class="behaviour-form" @onsubmit="StartPrimitiveAsync" @onsubmit:preventDefault novalidate>
-            <div class="behaviour-row">
-                <div class="behaviour-field">
-                    <RadzenLabel Component="mp-kind" Text="Creature" />
-                    <RadzenDropDown TValue="string" Name="mp-kind" Data="@PrimitiveKinds" TextProperty="Text" ValueProperty="Value"
-                                    @bind-Value="_primitiveKind" class="global-select" aria-label="Kind of simple creature" />
-                </div>
-                <div class="behaviour-field">
-                    <RadzenLabel Component="mp-segments" Text="Segments" />
-                    <RadzenNumeric TValue="int" Name="mp-segments" @bind-Value="_segments" Min="@ModelPrimitives.MinSegments" Max="@ModelPrimitives.MaxSegments"
-                                   Step="1" class="global-num" AriaLabel="Number of segments" />
-                    <span class="global-note">@_segments segments, @ModelPrimitives.Motors(Math.Clamp(_segments, ModelPrimitives.MinSegments, ModelPrimitives.MaxSegments)) motors</span>
+        @if (!_status.AiAvailable)
+        {
+            <p class="global-note" role="status">
+                Azure AI generation is disabled on this host. Switch to <strong>Quick preset from code</strong> or
+                paste MJCF XML below to preview and build directly.
+            </p>
+        }
+        <form class="behaviour-form" @onsubmit="GeneratePreviewAsync" @onsubmit:preventDefault novalidate>
+            <div class="behaviour-field">
+                <RadzenLabel Component="mg-prompt" Text="Describe the creature or object" />
+                <RadzenTextArea Name="mg-prompt" @bind-Value="_prompt" Rows="3" MaxLength="1500"
+                                Placeholder="e.g. An 8-legged dark spider with red eyes and articulated legs, or a wooden kitchen cabinet with 2 hinged doors and a sliding top drawer"
+                                class="model-import__textarea" aria-label="Describe the creature or object" />
+                <div class="model-import__examples" role="group" aria-label="Example prompts">
+                    @foreach (var ex in ExamplePrompts)
+                    {
+                        <RadzenButton Text="@ex.Label" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
+                                      Variant="Variant.Outlined" Click="@(() => ApplyExample(ex))"
+                                      Disabled="@(_busy || _previewBusy)" aria-label="@($"Use example: {ex.Label}")" />
+                    }
                 </div>
             </div>
             <div class="behaviour-row">
                 <div class="behaviour-field">
+                    <RadzenLabel Component="mg-motion" Text="Type & motion" />
+                    <RadzenDropDown TValue="string" Name="mg-motion" Data="@MotionModes" TextProperty="Text" ValueProperty="Value"
+                                    @bind-Value="_motionMode" Disabled="@(_busy || _previewBusy)"
+                                    class="global-select" aria-label="Model type and motion" />
+                </div>
+                <div class="behaviour-field">
+                    <RadzenLabel Component="mg-kind" Text="Archetype socket" />
+                    <RadzenDropDown TValue="string" Name="mg-kind" Data="@Archetypes" TextProperty="Text" ValueProperty="Value"
+                                    @bind-Value="_genKind" Disabled="@(_busy || _previewBusy)"
+                                    class="global-select" aria-label="UNITE archetype socket" />
+                </div>
+            </div>
+            <div class="behaviour-actions">
+                <RadzenButton ButtonType="ButtonType.Submit" Text="@(_preview is null ? "Generate 3D preview" : "Regenerate from scratch")"
+                              Icon="auto_awesome" Disabled="@(_busy || _previewBusy || !_status.AiAvailable)" IsBusy="@_previewBusy" />
+                <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())"
+                              Disabled="@(_busy || _previewBusy)" />
+            </div>
+        </form>
+
+        @if (_preview is not null)
+        {
+            <section class="model-preview" aria-label="Live 3D preview">
+                <div class="model-preview__stage">
+                    <canvas @ref="_previewCanvas" class="model-preview__canvas" width="480" height="320"
+                            aria-label="@($"Interactive 3D preview of {_preview.Title}")"></canvas>
+                </div>
+                <div class="model-preview__bar">
+                    <div class="model-preview__stats">
+                        <strong>@_preview.Title</strong>
+                        <span class="global-note">
+                            @_preview.Category · @_preview.Kind · @_preview.Bodies bodies · @_preview.Joints joints ·
+                            @_preview.Actuators motors · @_preview.MassKg.ToString("0.##") kg ·
+                            @_preview.LengthM.ToString("0.##")×@_preview.WidthM.ToString("0.##")×@_preview.HeightM.ToString("0.##") m
+                        </span>
+                    </div>
+                    <div class="model-preview__toggles">
+                        <span class="tp-quick">
+                            <RadzenCheckBox TValue="bool" Name="pv-spin" Value="@_spin" Change="@OnSpinChangedAsync"
+                                            AriaLabel="Auto-rotate 3D preview" />
+                            <RadzenLabel Component="pv-spin" Text="Spin" />
+                        </span>
+                        <span class="tp-quick">
+                            <RadzenCheckBox TValue="bool" Name="pv-wire" Value="@_wireframe" Change="@OnWireframeChangedAsync"
+                                            AriaLabel="Show wireframe in 3D preview" />
+                            <RadzenLabel Component="pv-wire" Text="Wireframe" />
+                        </span>
+                    </div>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(_preview.Summary))
+                {
+                    <p class="global-note">@_preview.Summary@(_preview.Model is { Length: > 0 } m ? $" ({m})" : "")</p>
+                }
+                @if (_preview.Warnings.Count > 0)
+                {
+                    <ul class="global-note model-preview__warnings">
+                        @foreach (var w in _preview.Warnings)
+                        {
+                            <li>@w</li>
+                        }
+                    </ul>
+                }
+
+                @if (_status.AiAvailable)
+                {
+                    <div class="behaviour-row model-preview__refine">
+                        <div class="behaviour-field">
+                            <RadzenLabel Component="mg-feedback" Text="Refine with AI" />
+                            <RadzenTextBox Name="mg-feedback" @bind-Value="_feedback" MaxLength="1000"
+                                           Placeholder="e.g. make the legs longer, add armrests, paint it dark walnut"
+                                           Disabled="@(_busy || _previewBusy)" class="global-search"
+                                           aria-label="Refinement instructions" />
+                        </div>
+                        <div class="model-preview__refine-btn">
+                            <RadzenButton Text="Apply change" Icon="tune" ButtonStyle="ButtonStyle.Secondary"
+                                          Click="RefinePreviewAsync"
+                                          Disabled="@(_busy || _previewBusy || string.IsNullOrWhiteSpace(_feedback))"
+                                          IsBusy="@_previewBusy" aria-label="Apply AI refinement" />
+                        </div>
+                    </div>
+                }
+
+                <details class="model-preview__xml">
+                    <summary>Inspect or edit MuJoCo XML (@_preview.Geoms.Count shapes)</summary>
+                    <div class="behaviour-form">
+                        <RadzenTextArea Name="mg-mjcf" @bind-Value="_editableMjcf" Rows="10"
+                                        class="model-import__code" aria-label="Editable MuJoCo MJCF XML" />
+                        <div class="behaviour-actions">
+                            <RadzenButton Text="Update 3D preview" Icon="refresh" ButtonStyle="ButtonStyle.Light"
+                                          Click="RefreshMjcfPreviewAsync" Disabled="@(_busy || _previewBusy)"
+                                          IsBusy="@_previewBusy" aria-label="Compile edited XML and update 3D preview" />
+                        </div>
+                    </div>
+                </details>
+
+                <form class="behaviour-form model-preview__save" @onsubmit="SaveCustomModelAsync" @onsubmit:preventDefault novalidate>
+                    <div class="behaviour-row">
+                        <div class="behaviour-field">
+                            <RadzenLabel Component="mg-id" Text="Model id" />
+                            <RadzenTextBox Name="mg-id" @bind-Value="_id" MaxLength="41" Placeholder="spider8"
+                                           class="global-search" aria-label="Model id" />
+                            <span class="global-note">Lowercase; becomes docs/unite/creatures/@(string.IsNullOrEmpty(_id) ? "<id>" : _id)</span>
+                        </div>
+                    </div>
+                    <div class="tp-quick">
+                        <RadzenCheckBox TValue="bool" Name="mg-force" @bind-Value="_force"
+                                        AriaLabel="Replace existing model with the same id" />
+                        <RadzenLabel Component="mg-force" Text="Replace an existing imported or generated model with the same id" />
+                    </div>
+                    <div class="behaviour-actions">
+                        <RadzenButton ButtonType="ButtonType.Submit" Text="Save to UNITE" Icon="save"
+                                      Disabled="@(_busy || _previewBusy)" IsBusy="@_busy" />
+                    </div>
+                </form>
+            </section>
+        }
+
+        @if (_problem is not null)
+        {
+            <p class="behaviour-problem" role="alert">@_problem</p>
+        }
+    }
+
+    @* ─── Mode 2: Quick built-in presets from code (worm, spider, chair, cabinet) ─── *@
+    else if (_status is { Available: true } && _job is null && _mode == ModePrimitive)
+    {
+        <p class="app-note">
+            UNITE builds a <strong>non-skinned creature or object from code</strong>: MuJoCo primitives with no rig
+            and no skinned mesh. Preview it in 3D or build directly into UNITE.
+        </p>
+        <form class="behaviour-form" @onsubmit="StartPrimitiveAsync" @onsubmit:preventDefault novalidate>
+            <div class="behaviour-row">
+                <div class="behaviour-field">
+                    <RadzenLabel Component="mp-kind" Text="Preset" />
+                    <RadzenDropDown TValue="string" Name="mp-kind" Data="@PrimitiveKinds" TextProperty="Text" ValueProperty="Value"
+                                    Value="@_primitiveKind" Change="@OnPresetKindChanged"
+                                    class="global-select" aria-label="Kind of non-skinned preset" />
+                </div>
+                @if (_primitiveKind == ModelPrimitives.Worm)
+                {
+                    <div class="behaviour-field">
+                        <RadzenLabel Component="mp-segments" Text="Segments" />
+                        <RadzenNumeric TValue="int" Name="mp-segments" @bind-Value="_segments"
+                                       Min="@ModelPrimitives.MinSegments" Max="@ModelPrimitives.MaxSegments"
+                                       Step="1" class="global-num" AriaLabel="Number of worm segments" />
+                        <span class="global-note">@_segments segments, @ModelPrimitives.Motors(Math.Clamp(_segments, ModelPrimitives.MinSegments, ModelPrimitives.MaxSegments)) motors</span>
+                    </div>
+                }
+                else if (_primitiveKind == ModelPrimitives.Spider)
+                {
+                    <div class="behaviour-field">
+                        <RadzenLabel Component="mp-legs" Text="Legs" />
+                        <RadzenDropDown TValue="int" Name="mp-legs" Data="@SpiderLegChoices" TextProperty="Text" ValueProperty="Value"
+                                        @bind-Value="_legs" class="global-select" aria-label="Number of spider legs" />
+                        <span class="global-note">@_legs legs, @ModelPrimitives.SpiderMotors(_legs) motors</span>
+                    </div>
+                }
+                else if (_primitiveKind == ModelPrimitives.Chair)
+                {
+                    <div class="behaviour-field">
+                        <RadzenLabel Component="mp-armrests" Text="Options" />
+                        <span class="tp-quick">
+                            <RadzenCheckBox TValue="bool" Name="mp-armrests" @bind-Value="_armrests" AriaLabel="Include armrests" />
+                            <RadzenLabel Component="mp-armrests" Text="Include armrests (rigid object, 0 motors)" />
+                        </span>
+                    </div>
+                }
+                else if (_primitiveKind == ModelPrimitives.Cabinet)
+                {
+                    <div class="behaviour-field">
+                        <RadzenLabel Component="mp-doors" Text="Hinged doors" />
+                        <RadzenDropDown TValue="int" Name="mp-doors" Data="@CabinetDoorChoices" TextProperty="Text" ValueProperty="Value"
+                                        @bind-Value="_doors" class="global-select" aria-label="Number of cabinet doors" />
+                    </div>
+                    <div class="behaviour-field">
+                        <RadzenLabel Component="mp-passive" Text="Actuation" />
+                        <span class="tp-quick">
+                            <RadzenCheckBox TValue="bool" Name="mp-passive" @bind-Value="_passive" AriaLabel="Passive unactuated doors and drawer" />
+                            <RadzenLabel Component="mp-passive" Text="Passive hinges/drawer (no motors)" />
+                        </span>
+                    </div>
+                }
+            </div>
+            <div class="behaviour-row">
+                <div class="behaviour-field">
                     <RadzenLabel Component="mp-id" Text="Model id" />
-                    <RadzenTextBox Name="mp-id" @bind-Value="_id" MaxLength="41" Placeholder="worm3" class="global-search" aria-label="Model id" />
+                    <RadzenTextBox Name="mp-id" @bind-Value="_id" MaxLength="41" Placeholder="@SuggestedPresetId()" class="global-search" aria-label="Model id" />
                     <span class="global-note">Lowercase; becomes docs/unite/creatures/@(string.IsNullOrEmpty(_id) ? "<id>" : _id)</span>
                 </div>
             </div>
@@ -55,16 +254,47 @@
                 <RadzenCheckBox TValue="bool" Name="mp-force" @bind-Value="_force" AriaLabel="Replace existing model with the same id" />
                 <RadzenLabel Component="mp-force" Text="Replace an existing imported or generated model with the same id" />
             </div>
+            @if (_preview is not null)
+            {
+                <section class="model-preview" aria-label="Preset 3D preview">
+                    <div class="model-preview__stage">
+                        <canvas @ref="_previewCanvas" class="model-preview__canvas" width="480" height="320"
+                                aria-label="@($"Interactive 3D preview of {_preview.Title}")"></canvas>
+                    </div>
+                    <div class="model-preview__bar">
+                        <span class="global-note">
+                            @_preview.Category · @_preview.Kind · @_preview.Bodies bodies · @_preview.Joints joints ·
+                            @_preview.Actuators motors · @_preview.MassKg.ToString("0.##") kg
+                        </span>
+                        <div class="model-preview__toggles">
+                            <span class="tp-quick">
+                                <RadzenCheckBox TValue="bool" Name="pv-spin2" Value="@_spin" Change="@OnSpinChangedAsync"
+                                                AriaLabel="Auto-rotate 3D preview" />
+                                <RadzenLabel Component="pv-spin2" Text="Spin" />
+                            </span>
+                            <span class="tp-quick">
+                                <RadzenCheckBox TValue="bool" Name="pv-wire2" Value="@_wireframe" Change="@OnWireframeChangedAsync"
+                                                AriaLabel="Show wireframe in 3D preview" />
+                                <RadzenLabel Component="pv-wire2" Text="Wireframe" />
+                            </span>
+                        </div>
+                    </div>
+                </section>
+            }
             @if (_problem is not null)
             {
                 <p class="behaviour-problem" role="alert">@_problem</p>
             }
             <div class="behaviour-actions">
-                <RadzenButton ButtonType="ButtonType.Submit" Text="Build the model" Icon="add" Disabled="@_busy" IsBusy="@_busy" />
-                <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())" Disabled="@_busy" />
+                <RadzenButton Text="Preview in 3D" Icon="view_in_ar" ButtonStyle="ButtonStyle.Secondary"
+                              Click="PreviewPresetAsync" Disabled="@(_busy || _previewBusy)" IsBusy="@_previewBusy" />
+                <RadzenButton ButtonType="ButtonType.Submit" Text="Build the model" Icon="add" Disabled="@(_busy || _previewBusy)" IsBusy="@_busy" />
+                <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())" Disabled="@(_busy || _previewBusy)" />
             </div>
         </form>
     }
+
+    @* ─── Mode 3: Upload rigged skinned mesh (.glb / .fbx) ─── *@
     else if (_status is { Available: true } && _job is null)
     {
         <p class="app-note">
@@ -73,8 +303,8 @@
             It works out where the MuJoCo bodies, joints, masses and motors go, binds your mesh as the model's skin, checks it, and adds it to Step 1.
         </p>
         <p class="global-note" role="note">
-            <strong>Only rigged meshes are accepted.</strong> A plain mesh with no skeleton is turned away: rig it first (Auto-Rig Pro or
-            Unreal's Skeletal Mesh Editor for a humanoid, Blender for any other creature), then upload the rigged file. Keep textures embedded to see the model in colour.
+            <strong>Only rigged meshes are accepted here.</strong> For non-skinned creatures or objects (worms, spiders, chairs, cabinets),
+            choose <strong>Describe a creature or object (AI, no mesh)</strong> or <strong>Quick preset from code</strong> above.
         </p>
         <form class="behaviour-form" @onsubmit="StartAsync" @onsubmit:preventDefault novalidate>
             <div class="behaviour-field">
@@ -150,9 +380,13 @@
         @if (job.State == ModelImportStates.Done && job.Result is { } r)
         {
             <section class="model-import__done" role="status">
-                <strong>@job.ModelId is ready to train.</strong>
+                <strong>@job.ModelId is ready in UNITE.</strong>
                 <span>
-                    @(job.Primitive ? "made from code:" : r.Convention ?? "rig") @(r.Kind ?? "model") · @r.Bodies bodies · @r.Joints joints · @r.RolesMapped of @(r.RolesTotal > 0 ? r.RolesTotal : 28) roles mapped
+                    @(job.Primitive ? "non-skinned (code):" : r.Convention ?? "rig") @(r.Kind ?? "model") · @r.Bodies bodies · @r.Joints joints
+                    @if (r.RolesTotal > 0)
+                    {
+                        <span> · @r.RolesMapped of @r.RolesTotal roles mapped</span>
+                    }
                     @if (r.HeightM is { } hm and > 0)
                     {
                         <span> · @hm.ToString("0.00") m</span>
@@ -173,12 +407,13 @@
                 }
                 <span class="global-note">Saved in <code>docs/unite/creatures/@job.ModelId</code>. Sync the repo to share it with your other machines and the cloud.</span>
                 <div class="behaviour-actions">
-                    <a class="po-link-btn" href="@UniteStepper.Href(UniteStepper.Steps[1].Path, job.ModelId, null)">Pick this model ›</a>                </div>
+                    <a class="po-link-btn" href="@UniteStepper.Href(UniteStepper.BehaviourPath, job.ModelId, null)">Pick this model ›</a>
+                </div>
             </section>
         }
         else if (job.State == ModelImportStates.Failed)
         {
-            <p class="behaviour-problem" role="alert">@(job.Error ?? "The import failed.")</p>
+            <p class="behaviour-problem" role="alert">@(job.Error ?? "The build failed.")</p>
             <div class="behaviour-actions">
                 <RadzenButton Text="@(job.Primitive ? "Try again" : "Try another file")" ButtonStyle="ButtonStyle.Secondary" Click="Reset" />
             </div>
@@ -199,12 +434,14 @@
 </div>
 
 @code {
-    /// <summary>Raised when a model finished importing, so Step 1 reloads its list.</summary>
+    /// <summary>Raised when a model finished importing or building, so Step 1 reloads its list.</summary>
     [Parameter] public EventCallback<string> OnImported { get; set; }
 
     [Parameter] public EventCallback OnClose { get; set; }
 
     private sealed record Choice(string Value, string Text);
+    private sealed record IntChoice(int Value, string Text);
+    private sealed record ExamplePrompt(string Label, string Prompt, string MotionMode, string Kind);
 
     private static readonly Choice[] Skeletons =
     [
@@ -225,20 +462,86 @@
         new("-y", "glTF -Y"),
     ];
 
-    private const string ModeUpload = "upload";
+    private const string ModeDescribe = "describe";
     private const string ModePrimitive = "primitive";
+    private const string ModeUpload = "upload";
 
     private static readonly Choice[] Modes =
     [
+        new(ModeDescribe, "Describe a creature or object (AI, no mesh)"),
+        new(ModePrimitive, "Quick preset from code (worm, spider, chair, cabinet)"),
         new(ModeUpload, "Upload a rigged mesh (.glb or .fbx)"),
-        new(ModePrimitive, "Make a simple creature from code (no mesh)"),
     ];
 
-    private static readonly Choice[] PrimitiveKinds = [new(ModelPrimitives.Worm, "Worm (capsule segments)")];
+    private static readonly Choice[] PrimitiveKinds =
+    [
+        new(ModelPrimitives.Worm, "Worm (capsule segments)"),
+        new(ModelPrimitives.Spider, "Spider (articulated legs)"),
+        new(ModelPrimitives.Chair, "Chair (rigid object)"),
+        new(ModelPrimitives.Cabinet, "Cabinet (hinged doors + drawer)"),
+    ];
 
-    private string _mode = ModeUpload;
+    private static readonly IntChoice[] SpiderLegChoices =
+    [
+        new(8, "8 legs (arachnid socket)"),
+        new(6, "6 legs (insect / free socket)"),
+        new(4, "4 legs (free socket)"),
+    ];
+
+    private static readonly IntChoice[] CabinetDoorChoices =
+    [
+        new(2, "2 hinged doors + drawer"),
+        new(1, "1 hinged door + drawer"),
+    ];
+
+    private static readonly Choice[] MotionModes =
+    [
+        new("auto", "Let AI decide (creature or object)"),
+        new("motorized_creature", "Motorized creature (joints + actuators)"),
+        new("articulated_object", "Articulated object (hinged doors / drawers)"),
+        new("rigid_object", "Rigid object (0 joints, static furniture/prop)"),
+    ];
+
+    private static readonly Choice[] Archetypes =
+    [
+        new("auto", "Auto-detect"),
+        new("free", "Free (any joints / object)"),
+        new("arachnid", "Arachnid (8 legs, 24 joints)"),
+        new("worm", "Worm (segmented crawler)"),
+        new("quadruped", "Quadruped (4 legs, 12 joints)"),
+        new("wheeled", "Wheeled rover / cart"),
+    ];
+
+    private static readonly ExamplePrompt[] ExamplePrompts =
+    [
+        new("8-legged spider", "A black widow spider with an ellipsoid thorax and abdomen, red stripe, 4 red eyes, and 8 articulated three-segment legs.", "motorized_creature", "arachnid"),
+        new("4-segment worm", "A bright teal 4-segment segmented worm with two eyes and pitch/yaw motors between segments.", "motorized_creature", "worm"),
+        new("Dining chair", "A sturdy wooden dining chair with 4 legs, cross stretchers, padded slate-blue seat cushion, and slatted backrest.", "rigid_object", "free"),
+        new("Storage cabinet", "A wooden storage cabinet with two hinged front doors, metal handles, interior shelves, and a sliding top drawer.", "articulated_object", "free"),
+    ];
+
+    private string _mode = ModeDescribe;
     private string _primitiveKind = ModelPrimitives.Worm;
     private int _segments = ModelPrimitives.DefaultSegments;
+    private int _legs = ModelPrimitives.DefaultLegs;
+    private bool _armrests;
+    private int _doors = ModelPrimitives.DefaultDoors;
+    private bool _passive;
+
+    // AI description & live 3D preview state
+    private string _prompt = "";
+    private string _motionMode = "auto";
+    private string _genKind = "auto";
+    private string _feedback = "";
+    private string _editableMjcf = "";
+    private ModelGeneratePreviewDto? _preview;
+    private ElementReference _previewCanvas;
+    private IJSObjectReference? _previewModule;
+    private int _previewViewerId;
+    private bool _previewDirty;
+    private bool _previewBusy;
+    private bool _spin = true;
+    private bool _wireframe;
 
     private ModelImportStatusDto? _status;
     private ModelImportJobDto? _job;
@@ -261,10 +564,249 @@
         try
         {
             _status = await Api.GetModelImportsAsync(_stop.Token);
+            if (_status is { AiAvailable: false })
+                _mode = ModePrimitive;
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
         {
             _error = $"Could not check whether models can be added here: {FriendlyError.Describe(ex)}";
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_previewDirty || _preview is null || _job is not null)
+            return;
+        _previewDirty = false;
+        try
+        {
+            _previewModule ??= await Js.InvokeAsync<IJSObjectReference>("import", _stop.Token, "./js/unite/unite-preview.js");
+            if (_previewViewerId == 0)
+            {
+                _previewViewerId = await _previewModule.InvokeAsync<int>("mount", _stop.Token, _previewCanvas, _preview);
+                await _previewModule.InvokeVoidAsync("setSpin", _stop.Token, _previewViewerId, _spin);
+                await _previewModule.InvokeVoidAsync("setWireframe", _stop.Token, _previewViewerId, _wireframe);
+            }
+            else
+            {
+                await _previewModule.InvokeVoidAsync("update", _stop.Token, _previewViewerId, _preview);
+            }
+        }
+        catch (Exception ex) when (ex is JSException or OperationCanceledException or ObjectDisposedException)
+        {
+            // Headless or WebGL-less browsers still show the stats & XML; don't block saving.
+        }
+    }
+
+    private async Task OnModeChangedAsync(object? value)
+    {
+        var next = value?.ToString() ?? ModeDescribe;
+        if (next == _mode)
+            return;
+        await DisposePreviewViewerAsync();
+        _preview = null;
+        _problem = null;
+        _mode = next;
+    }
+
+    private void OnPresetKindChanged(object? value)
+    {
+        _primitiveKind = value?.ToString() ?? ModelPrimitives.Worm;
+        _problem = null;
+    }
+
+    private void ApplyExample(ExamplePrompt ex)
+    {
+        _prompt = ex.Prompt;
+        _motionMode = ex.MotionMode;
+        _genKind = ex.Kind;
+        _problem = null;
+    }
+
+    private string SuggestedPresetId() => _primitiveKind switch
+    {
+        ModelPrimitives.Worm => $"worm{_segments}",
+        ModelPrimitives.Spider => $"spider{_legs}",
+        ModelPrimitives.Chair => _armrests ? "armchair" : "wood_chair",
+        ModelPrimitives.Cabinet => $"cabinet_{_doors}d",
+        _ => "custom_model",
+    };
+
+    private (string Category, bool? Actuated) ResolveMotionHint() => _motionMode switch
+    {
+        "motorized_creature" => ("creature", true),
+        "articulated_object" => ("object", null),
+        "rigid_object" => ("object", false),
+        _ => ("auto", null),
+    };
+
+    private async Task GeneratePreviewAsync()
+    {
+        _problem = null;
+        if (string.IsNullOrWhiteSpace(_prompt) || _prompt.Trim().Length < 3)
+        {
+            _problem = "Describe the creature or object you want to build (at least 3 characters).";
+            return;
+        }
+        var (cat, actuated) = ResolveMotionHint();
+        await RunPreviewCallAsync(() => Api.GenerateModelPrimitiveAsync(new ModelGenerateRequest
+        {
+            Prompt = _prompt.Trim(),
+            Category = cat,
+            Kind = _genKind,
+            Actuated = actuated,
+        }, _stop.Token), updateId: true);
+    }
+
+    private async Task RefinePreviewAsync()
+    {
+        if (_preview is null || string.IsNullOrWhiteSpace(_feedback))
+            return;
+        _problem = null;
+        var (cat, actuated) = ResolveMotionHint();
+        var applied = _feedback.Trim();
+        var ok = await RunPreviewCallAsync(() => Api.GenerateModelPrimitiveAsync(new ModelGenerateRequest
+        {
+            Prompt = string.IsNullOrWhiteSpace(_prompt) ? _preview.Description : _prompt.Trim(),
+            Id = ModelPrimitives.IsValidModelId(_id) ? _id : null,
+            Category = cat,
+            Kind = _genKind,
+            Actuated = actuated,
+            PreviousMjcf = string.IsNullOrWhiteSpace(_editableMjcf) ? _preview.Mjcf : _editableMjcf,
+            Feedback = applied,
+        }, _stop.Token), updateId: false);
+        if (ok)
+            _feedback = "";
+    }
+
+    private async Task RefreshMjcfPreviewAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_editableMjcf))
+            return;
+        _problem = null;
+        var kind = _preview?.Kind ?? "free";
+        var cat = _preview?.Category ?? "auto";
+        var prevTitle = _preview?.Title ?? _id;
+        var prevSummary = _preview?.Summary ?? "";
+        var prevModel = _preview?.Model;
+        var ok = await RunPreviewCallAsync(() => Api.PreviewModelMjcfAsync(new ModelPreviewMjcfRequest
+        {
+            Mjcf = _editableMjcf,
+            Kind = kind,
+            Category = cat,
+        }, _stop.Token), updateId: false);
+        if (ok && _preview is not null)
+        {
+            _preview.Title = string.IsNullOrWhiteSpace(prevTitle) ? _id : prevTitle;
+            _preview.Summary = prevSummary;
+            _preview.Model = prevModel;
+            _preview.Description = _prompt.Trim();
+        }
+    }
+
+    private async Task PreviewPresetAsync()
+    {
+        _problem = null;
+        await RunPreviewCallAsync(() => Api.PreviewModelPresetAsync(new ModelPreviewPresetRequest
+        {
+            Kind = _primitiveKind,
+            Segments = _segments,
+            Legs = _legs,
+            Armrests = _armrests,
+            Doors = _doors,
+            Passive = _passive,
+        }, _stop.Token), updateId: string.IsNullOrWhiteSpace(_id));
+    }
+
+    private async Task<bool> RunPreviewCallAsync(Func<Task<(ModelGeneratePreviewDto? Preview, string? Problem)>> call, bool updateId)
+    {
+        _previewBusy = true;
+        try
+        {
+            var (preview, problem) = await call();
+            if (preview is null)
+            {
+                _problem = problem ?? "Could not build a 3D preview.";
+                return false;
+            }
+            _preview = preview;
+            _editableMjcf = preview.Mjcf;
+            if (updateId && !string.IsNullOrWhiteSpace(preview.SuggestedId))
+                _id = preview.SuggestedId;
+            _previewDirty = true;
+            return true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            _problem = $"Preview request failed: {FriendlyError.Describe(ex)}";
+            return false;
+        }
+        finally
+        {
+            _previewBusy = false;
+        }
+    }
+
+    private async Task SaveCustomModelAsync()
+    {
+        _problem = null;
+        if (_preview is null)
+            return;
+        if (!ModelPrimitives.IsValidModelId(_id))
+        {
+            _problem = "Use a short lowercase id like spider8 or oak_chair: letters, digits or _, starting with a letter.";
+            return;
+        }
+        var mjcf = string.IsNullOrWhiteSpace(_editableMjcf) ? _preview.Mjcf : _editableMjcf;
+        _busy = true;
+        try
+        {
+            var (job, problem) = await Api.StartCustomModelPrimitiveAsync(new ModelCustomCreateRequest
+            {
+                Id = _id.Trim(),
+                Kind = _preview.Kind,
+                Category = _preview.Category,
+                Description = string.IsNullOrWhiteSpace(_prompt) ? _preview.Description : _prompt.Trim(),
+                Mjcf = mjcf,
+                AiModel = _preview.Model,
+                Force = _force,
+            }, _stop.Token);
+            if (job is null)
+            {
+                _problem = problem;
+                return;
+            }
+            await DisposePreviewViewerAsync();
+            _job = job;
+            _poll = PollAsync(job.Id);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            _problem = $"Could not save the model: {FriendlyError.Describe(ex)}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task OnSpinChangedAsync(bool value)
+    {
+        _spin = value;
+        if (_previewModule is not null && _previewViewerId > 0)
+        {
+            try { await _previewModule.InvokeVoidAsync("setSpin", _stop.Token, _previewViewerId, _spin); }
+            catch (Exception ex) when (ex is JSException or OperationCanceledException) { }
+        }
+    }
+
+    private async Task OnWireframeChangedAsync(bool value)
+    {
+        _wireframe = value;
+        if (_previewModule is not null && _previewViewerId > 0)
+        {
+            try { await _previewModule.InvokeVoidAsync("setWireframe", _stop.Token, _previewViewerId, _wireframe); }
+            catch (Exception ex) when (ex is JSException or OperationCanceledException) { }
         }
     }
 
@@ -336,16 +878,18 @@
         }
     }
 
-    /// <summary>Make a simple creature from code: no file, so only the id and the size are checked here.</summary>
+    /// <summary>Make a non-skinned creature or object from a built-in preset.</summary>
     private async Task StartPrimitiveAsync()
     {
         _problem = null;
-        if (!BehaviourIds.IsValid(_id) || _id.Length < 2 || _id.Contains('-'))
+        if (string.IsNullOrWhiteSpace(_id))
+            _id = SuggestedPresetId();
+        if (!ModelPrimitives.IsValidModelId(_id))
         {
-            _problem = "Use a short lowercase id like worm3: letters, digits or _, starting with a letter.";
+            _problem = "Use a short lowercase id like worm3 or wood_chair: letters, digits or _, starting with a letter.";
             return;
         }
-        if (_segments is < ModelPrimitives.MinSegments or > ModelPrimitives.MaxSegments)
+        if (_primitiveKind == ModelPrimitives.Worm && _segments is < ModelPrimitives.MinSegments or > ModelPrimitives.MaxSegments)
         {
             _problem = $"A worm has {ModelPrimitives.MinSegments} to {ModelPrimitives.MaxSegments} segments.";
             return;
@@ -353,13 +897,23 @@
         _busy = true;
         try
         {
-            var (job, problem) = await Api.StartModelPrimitiveAsync(
-                new ModelPrimitiveRequest { Id = _id, Kind = _primitiveKind, Segments = _segments, Force = _force }, _stop.Token);
+            var (job, problem) = await Api.StartModelPrimitiveAsync(new ModelPrimitiveRequest
+            {
+                Id = _id.Trim(),
+                Kind = _primitiveKind,
+                Segments = _segments,
+                Legs = _legs,
+                Armrests = _armrests,
+                Doors = _doors,
+                Passive = _passive,
+                Force = _force,
+            }, _stop.Token);
             if (job is null)
             {
                 _problem = problem;
                 return;
             }
+            await DisposePreviewViewerAsync();
             _job = job;
             _poll = PollAsync(job.Id);
         }
@@ -387,7 +941,7 @@
                 }
                 catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
                 {
-                    _error = $"Lost track of the import for a moment: {FriendlyError.Describe(ex)}";
+                    _error = $"Lost track of the build for a moment: {FriendlyError.Describe(ex)}";
                 }
                 await InvokeAsync(StateHasChanged);
             }
@@ -397,12 +951,25 @@
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
     }
 
-    private void Reset()
+    private async Task Reset()
     {
+        await DisposePreviewViewerAsync();
         _job = null;
         _file = null;
-        _id = "";
         _problem = null;
+        if (_preview is not null)
+            _previewDirty = true;
+    }
+
+    private async Task DisposePreviewViewerAsync()
+    {
+        if (_previewModule is not null && _previewViewerId > 0)
+        {
+            var id = _previewViewerId;
+            _previewViewerId = 0;
+            try { await _previewModule.InvokeVoidAsync("dispose", id); }
+            catch (Exception ex) when (ex is JSException or ObjectDisposedException or InvalidOperationException) { }
+        }
     }
 
     private static string Mark(string state) => state switch
@@ -423,6 +990,12 @@
                 await _poll;
             }
             catch (OperationCanceledException) { }
+        }
+        await DisposePreviewViewerAsync();
+        if (_previewModule is not null)
+        {
+            try { await _previewModule.DisposeAsync(); }
+            catch (Exception ex) when (ex is JSException or ObjectDisposedException) { }
         }
         _stop.Dispose();
     }

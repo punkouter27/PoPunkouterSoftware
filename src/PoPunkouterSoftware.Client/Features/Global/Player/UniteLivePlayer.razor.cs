@@ -16,8 +16,9 @@ public partial class UniteLivePlayer
     [Inject] private PortfolioApiClient Api { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
-    [Parameter, EditorRequired] public string BehaviourId { get; set; } = "";
+    [Parameter] public string BehaviourId { get; set; } = "";
     [Parameter, EditorRequired] public string PolicySha256 { get; set; } = "";
+    [Parameter] public string? CreatureId { get; set; }
     [Parameter] public string? Corner { get; set; }
     [Parameter] public string Title { get; set; } = "Finished behaviour";
 
@@ -239,32 +240,72 @@ public partial class UniteLivePlayer
                 return;
             }
 
-            var detail = await Api.GetBehaviourAsync(BehaviourId, ct);
-            if (ct.IsCancellationRequested || _disposed) return;
-            if (detail?.Candidates.FirstOrDefault(c => c.PolicySha256 == PolicySha256) is not { } c)
+            if (string.IsNullOrWhiteSpace(BehaviourId))
             {
-                _error = $"The brain {TextFormat.ShortSha(PolicySha256)} of this behaviour could not be found.";
-                return;
+                // Published brain from the shared brain store (0 · UNITE Home inspector): stream from /api/global/unite/brains/{sha}/onnx|sidecar.
+                var match = gallery.Creatures
+                    .SelectMany(cr => cr.Brains.Select(b => (Creature: cr, Brain: b)))
+                    .FirstOrDefault(x => string.Equals(x.Brain.PolicySha256, PolicySha256, StringComparison.OrdinalIgnoreCase));
+                _creatureId = match.Creature?.Id
+                    ?? (CreatureId is { Length: > 0 } cid ? cid : GlobalBrainStore.DefaultCreature);
+                _canTuneReward = false;
+                _candidateCorners = match.Brain?.Corners is { Count: > 0 } corners
+                    ? corners.ToDictionary(kv => kv.Key, kv => kv.Value.Pass, StringComparer.Ordinal)
+                    : new Dictionary<string, bool>(StringComparer.Ordinal);
+                _browserEvalCorners.Clear();
+                var encSha = Uri.EscapeDataString(PolicySha256);
+                _brain = match.Brain is { } gb
+                    ? new GlobalUniteGalleryBrainDto
+                    {
+                        Name = gb.Name,
+                        App = gb.App,
+                        Skill = gb.Skill,
+                        Status = gb.Status,
+                        Portable = gb.Portable,
+                        PolicySha256 = gb.PolicySha256,
+                        Ref = gb.Ref,
+                        ContractMajor = gb.ContractMajor,
+                        OnnxUrl = gb.OnnxUrl ?? $"/api/global/unite/brains/{encSha}/onnx",
+                        SidecarUrl = gb.SidecarUrl ?? $"/api/global/unite/brains/{encSha}/sidecar",
+                    }
+                    : new GlobalUniteGalleryBrainDto
+                    {
+                        Name = Title,
+                        App = "UNITE",
+                        PolicySha256 = PolicySha256,
+                        OnnxUrl = $"/api/global/unite/brains/{encSha}/onnx",
+                        SidecarUrl = $"/api/global/unite/brains/{encSha}/sidecar",
+                    };
             }
-
-            _creatureId = detail.Behaviour.Creature is { Length: > 0 } creature ? creature : GlobalBrainStore.DefaultCreature;
-            _canTuneReward = detail.CanGenerateSkill && BehaviourSkills.NeedsCode(detail.Behaviour.Skill);
-            _candidateCorners = new Dictionary<string, bool>(c.Corners, StringComparer.Ordinal);
-            _browserEvalCorners.Clear();
-            var shortSha = TextFormat.ShortSha(c.PolicySha256);
-            var files = $"/api/global/behaviours/{Uri.EscapeDataString(BehaviourId)}/candidates/{Uri.EscapeDataString(c.PolicySha256)}";
-            _brain = new GlobalUniteGalleryBrainDto
+            else
             {
-                Name = $"{detail.Behaviour.Title} · {shortSha} ({c.Tier})",
-                App = "UNITE",
-                Skill = detail.Behaviour.Skill,
-                Status = c.Tier,
-                Portable = c.Portable,
-                PolicySha256 = c.PolicySha256,
-                ContractMajor = c.ContractMajor,
-                OnnxUrl = $"{files}/onnx",
-                SidecarUrl = $"{files}/sidecar",
-            };
+                var detail = await Api.GetBehaviourAsync(BehaviourId, ct);
+                if (ct.IsCancellationRequested || _disposed) return;
+                if (detail?.Candidates.FirstOrDefault(c => c.PolicySha256 == PolicySha256) is not { } c)
+                {
+                    _error = $"The brain {TextFormat.ShortSha(PolicySha256)} of this behaviour could not be found.";
+                    return;
+                }
+
+                _creatureId = detail.Behaviour.Creature is { Length: > 0 } creature ? creature : GlobalBrainStore.DefaultCreature;
+                _canTuneReward = detail.CanGenerateSkill && BehaviourSkills.NeedsCode(detail.Behaviour.Skill);
+                _candidateCorners = new Dictionary<string, bool>(c.Corners, StringComparer.Ordinal);
+                _browserEvalCorners.Clear();
+                var shortSha = TextFormat.ShortSha(c.PolicySha256);
+                var files = $"/api/global/behaviours/{Uri.EscapeDataString(BehaviourId)}/candidates/{Uri.EscapeDataString(c.PolicySha256)}";
+                _brain = new GlobalUniteGalleryBrainDto
+                {
+                    Name = $"{detail.Behaviour.Title} · {shortSha} ({c.Tier})",
+                    App = "UNITE",
+                    Skill = detail.Behaviour.Skill,
+                    Status = c.Tier,
+                    Portable = c.Portable,
+                    PolicySha256 = c.PolicySha256,
+                    ContractMajor = c.ContractMajor,
+                    OnnxUrl = $"{files}/onnx",
+                    SidecarUrl = $"{files}/sidecar",
+                };
+            }
             _gallery = gallery;
             _conditions = ConditionsFor(Corner);
             if (Creature is not { } body)

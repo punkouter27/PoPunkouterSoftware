@@ -291,17 +291,20 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         redirect.Headers.Location!.OriginalString.Should().Contain("/signin");
 
         using var signedIn = SignedIn(app);
-        var page = await signedIn.GetAsync("/global");
+        var page = await signedIn.GetAsync("/global/home");
         page.StatusCode.Should().Be(HttpStatusCode.OK);
         (await page.Content.ReadAsStringAsync()).Should().Contain("Global");
 
-        // Pages merged into one workflow (2026-12-08) keep their bookmarks: each lands on the view that took it over.
+        // Pages merged into one workflow (2026-12-08) keep their bookmarks: the steps land on UNITE Home with their picks,
+        // the RL pages on the Brains view that took them over.
         foreach (var (old, target) in new[]
                  {
-                     ("/global/export?model=g1", "/global/brains?model=g1"),
+                     ("/global", "/global/home"),
+                     ("/global/export?model=g1", "/global/home?model=g1"),
+                     ("/global/results?model=g1&behaviour=g1_walk", "/global/home?model=g1&behaviour=g1_walk"),
                      ("/global/rl", "/global/brains?view=repos"),
                      ("/global/rl?view=history", "/global/brains?view=history"),
-                     ("/global/benchmarks", "/global/brains?view=repos"),
+                     ("/global/benchmarks", "/global/brains?view=speed"),
                      ("/global/unite", "/global/contract#adoption"),
                  })
         {
@@ -332,6 +335,63 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Step.RunAsync("Fleet_ReturnsTheRepoList", () => Fleet_ReturnsTheRepoList());
     }
 
+    // Step 1 · programmatic non-skinned model endpoints: anonymous calls get 401, invalid inputs get 400 before anything runs,
+    // and valid requests outside Development return 409 (PC-only).
+    private async Task Models_ProgrammaticEndpointsEnforceAuthValidationAndLocalPc()
+    {
+        using var anonymous = app.CreateClient(new() { AllowAutoRedirect = false });
+        var validGen = new ModelGenerateRequest { Prompt = "A wooden dining chair with 4 legs" };
+        var validMjcf = new ModelPreviewMjcfRequest { Mjcf = "<mujoco><worldbody><body name='b'/></worldbody></mujoco>" };
+        var validPreset = new ModelPreviewPresetRequest { Kind = ModelPrimitives.Chair };
+        var validCustom = new ModelCustomCreateRequest { Id = "wood_chair", Kind = "free", Category = "object", Mjcf = validMjcf.Mjcf };
+
+        (await anonymous.PostAsJsonAsync("/api/global/models/generate", validGen, GlobalJsonContext.Default.ModelGenerateRequest))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await anonymous.PostAsJsonAsync("/api/global/models/preview-mjcf", validMjcf, GlobalJsonContext.Default.ModelPreviewMjcfRequest))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await anonymous.PostAsJsonAsync("/api/global/models/preview-preset", validPreset, GlobalJsonContext.Default.ModelPreviewPresetRequest))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await anonymous.PostAsJsonAsync("/api/global/models/custom", validCustom, GlobalJsonContext.Default.ModelCustomCreateRequest))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        using var client = SignedIn(app);
+        var badGen = new ModelGenerateRequest { Prompt = "x" };
+        (await client.PostAsJsonAsync("/api/global/models/generate", badGen, GlobalJsonContext.Default.ModelGenerateRequest))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var badCustom = new ModelCustomCreateRequest { Id = "Bad Id", Mjcf = "" };
+        (await client.PostAsJsonAsync("/api/global/models/custom", badCustom, GlobalJsonContext.Default.ModelCustomCreateRequest))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // Testing host is not Development: valid calls cleanly refuse with 409 without executing Python.
+        (await client.PostAsJsonAsync("/api/global/models/generate", validGen, GlobalJsonContext.Default.ModelGenerateRequest))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await client.PostAsJsonAsync("/api/global/models/preview-mjcf", validMjcf, GlobalJsonContext.Default.ModelPreviewMjcfRequest))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await client.PostAsJsonAsync("/api/global/models/preview-preset", validPreset, GlobalJsonContext.Default.ModelPreviewPresetRequest))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await client.PostAsJsonAsync("/api/global/models/custom", validCustom, GlobalJsonContext.Default.ModelCustomCreateRequest))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        // AI response parser, id sanitizer, and prompt builder.
+        var fenced = "```json\n{\"id\":\"Wood Chair!\",\"title\":\"Oak Chair\",\"kind\":\"free\",\"category\":\"object\",\"summary\":\"4 legs\",\"mjcf\":\"<mujoco model='c'><worldbody/></mujoco>\"}\n```";
+        var (parsed, parseErr) = PoPunkouterSoftware.Api.ModelPrimitiveGenerator.ParseAiResponse(fenced);
+        parseErr.Should().BeNull();
+        parsed!.Kind.Should().Be("free");
+        parsed.Category.Should().Be("object");
+        PoPunkouterSoftware.Api.ModelPrimitiveGenerator.SanitizeId(parsed.Id).Should().Be("wood_chair");
+        PoPunkouterSoftware.Api.ModelPrimitiveGenerator.SanitizeId("123__Test!!").Should().Be("test");
+        PoPunkouterSoftware.Api.ModelPrimitiveGenerator.ParseAiResponse("{\"id\":\"x\",\"mjcf\":\"not xml\"}").Draft.Should().BeNull();
+        var promptText = PoPunkouterSoftware.Api.ModelPrimitiveGenerator.BuildUserPrompt(new ModelGenerateRequest
+        {
+            Prompt = "A tall cabinet",
+            Category = "object",
+            Actuated = false,
+            PreviousMjcf = "<mujoco/>",
+            Feedback = "Add a top shelf",
+        });
+        promptText.Should().Contain("A tall cabinet").And.Contain("Add a top shelf").And.Contain("do NOT add <actuator>");
+    }
+
     [Fact]
     public async Task GlobalEndpointsTests_Group02()
     {
@@ -341,6 +401,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Step.RunAsync("Behaviours_FallBackToTheR1SeedWhenTheTableIsUnreachable", () => Behaviours_FallBackToTheR1SeedWhenTheTableIsUnreachable());
         await Step.RunAsync("Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved", () => Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved());
         await Step.RunAsync("Results_ListWithoutTheTable_AndExportToRepoRefusesBeforeRunningAnything", () => Results_ListWithoutTheTable_AndExportToRepoRefusesBeforeRunningAnything());
+        await Step.RunAsync("Models_ProgrammaticEndpointsEnforceAuthValidationAndLocalPc", () => Models_ProgrammaticEndpointsEnforceAuthValidationAndLocalPc());
     }
 
     [Fact]
@@ -354,7 +415,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
     [Fact]
     public async Task GlobalEndpointsTests_Group05()
     {
-        await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/behaviours"));
+        await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/home"));
         await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/contract"));
         await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/brains"));
         await Step.RunAsync("OwnerPages_RedirectAnonymousVisitorsToSignIn", () => OwnerPages_RedirectAnonymousVisitorsToSignIn("/global/fleet"));

@@ -37,15 +37,18 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
     /// </summary>
     public IReadOnlyList<BrainStoreIndex.Entry> ReadIndex()
     {
-        if (local.RepoRoot is { } root && Path.Combine(UnitePaths.UniteDir(root), "brains.json") is var path && File.Exists(path))
+        var indexPath = UniteSandbox.IsEnabled
+            ? UniteSandbox.BrainsIndexPath
+            : local.RepoRoot is { } root ? Path.Combine(UnitePaths.UniteDir(root), "brains.json") : null;
+        if (indexPath is not null && File.Exists(indexPath))
         {
             try
             {
-                return BrainStoreIndex.Parse(File.ReadAllText(path));
+                return BrainStoreIndex.Parse(File.ReadAllText(indexPath));
             }
             catch (Exception ex) when (ex is IOException or JsonException)
             {
-                logger.LogWarning(ex, "Could not read {Path}; using the crawl snapshot", path);
+                logger.LogWarning(ex, "Could not read {Path}; using the crawl snapshot", indexPath);
             }
         }
 
@@ -71,6 +74,19 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         var tools = UnitePaths.ToolsDir(root);
         var log = new StringBuilder();
         var inv = CultureInfo.InvariantCulture;
+
+        // 0. The model this brain was trained on must be in creatures/<id>/ for step 2a to deploy it, so when that folder is
+        //    gone (Delete model on Step 1, a fresh clone) put it back from the snapshot stored with the brain (2026-12-08).
+        if (!string.IsNullOrWhiteSpace(brain.Creature)
+            && !Directory.Exists(Path.Combine(UnitePaths.UniteDir(root), "creatures", brain.Creature)))
+        {
+            var (restored, restoreOut) = await UniteToolRunner.RunAsync(tools, UvPython, ["brains.py", "restore-model", brain.Name], logger, ct);
+            log.AppendLine(inv, $"[Model {brain.Creature}: restored from the brain store] {(restored ? "OK" : "FAILED")}");
+            log.AppendLine(restoreOut.Trim());
+            log.AppendLine();
+            if (!restored)
+                return Fail(log.AppendLine(inv, $"Stopped: {brain.Creature}'s model is not in creatures/ and could not be restored from the store.").ToString());
+        }
 
         // 1. Adopt creature contract into target repo if missing (so custom rigged FBX brains are never refused on load).
         if (adoptCreature && !string.IsNullOrWhiteSpace(brain.Creature) && !IsCreatureLocked(repoDir, brain.Creature))
@@ -130,6 +146,22 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         var brainDir = Path.Combine(folder, brain.Name);
         log.AppendLine(inv, $"Copied into {where} (hash and sidecar checked). {ListInIndex(brain, target, workspace, brainDir, targets)}");
 
+        // 2a. Physically deploy the model with it (R26/R27, owner 2026-12-08): the app runs from its own committed copy in
+        //     unite/models/<id>/ (+ unite/data/), so later changes here never reach it until it is exported again.
+        if (!string.IsNullOrWhiteSpace(brain.Creature))
+        {
+            string[] deployArgs = ["brains.py", "deploy-model", brain.Creature, "--repo", repoDir];
+            var (deployOk, deployOut) = await UniteToolRunner.RunAsync(tools, UvPython, deployArgs, logger, ct);
+            log.AppendLine();
+            log.AppendLine(inv, $"[Deploy model {brain.Creature} -> {target.Repo}/unite/models/] {(deployOk ? "OK" : "FAILED")}");
+            log.AppendLine(deployOut.Trim());
+            if (!deployOk)
+            {
+                log.AppendLine("Stopped: the brain is in the repo but its model is not; the app cannot run it from its own copy (R26).");
+                return new TrainActionResponse { Ok = false, Mode = "export-to-repo", Output = log.ToString() };
+            }
+        }
+
         // 2b. Optional UE5 Lumen Lite / MegaLights, MetaSounds Grain Player, and PCG arena presets for Unreal targets.
         if (includeUe5Presets && target.Repo.EndsWith("Unreal", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(brain.Creature))
         {
@@ -168,7 +200,9 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         var runtimeDir = target.OutDir is { Length: > 0 } o
             ? BrainExportTargets.ResolveInside(workspace, target.Repo, o) ?? Path.Combine(repoDir, "unite")
             : Path.Combine(repoDir, "unite");
-        string[] args = ["accept_app.py", "--repo", repoDir, "--brain-dir", brainDir, "--runtime-dir", runtimeDir, "--out", outDir];
+        var args = new List<string> { "accept_app.py", "--repo", repoDir, "--brain-dir", brainDir, "--runtime-dir", runtimeDir, "--out", outDir };
+        if (UniteSandbox.IsEnabled)
+            args.Add("--allow-dev");
         var (accepted, output) = await UniteToolRunner.RunAsync(tools, AcceptPython, args, logger, ct);
         log.AppendLine();
         log.AppendLine(inv, $"[Acceptance: {target.Repo}'s own contract files drive the brain] {(accepted ? "ACCEPTED" : "NOT ACCEPTED")}");
@@ -178,7 +212,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
 
         bool? engine = null;
         var script = BrainExportTargets.ResolveAcceptScript(workspace, target.Repo, Targets);
-        if (script is not null && File.Exists(script) && BrainExportTargets.EngineTestCovers(target, brain.Creature))
+        if (!UniteSandbox.SkipUeAccept && script is not null && File.Exists(script) && BrainExportTargets.EngineTestCovers(target, brain.Creature))
         {
             var onnx = Directory.EnumerateFiles(brainDir, "*.onnx").Order(StringComparer.Ordinal).FirstOrDefault();
             if (onnx is not null)

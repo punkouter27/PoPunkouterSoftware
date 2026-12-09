@@ -154,7 +154,7 @@ else if (_detail is { } d)
                 @if (SpeedRows.Count > 0)
                 {
                     <div class="training-speed" aria-label="Measured training speed">
-                        <span class="global-note">Measured speed so far (all models; every machine is under <em>Where to train</em> below), for this run's @SpeedFormat.Steps(ScheduleSteps) steps:</span>
+                        <span class="global-note">Measured speed so far (all models; every machine is on <a href="/global/brains?view=speed">Brains › Speed &amp; cost</a>), for this run's @SpeedFormat.Steps(ScheduleSteps) steps:</span>
                         <ul>
                             @foreach (var (label, place, target) in SpeedRows)
                             {

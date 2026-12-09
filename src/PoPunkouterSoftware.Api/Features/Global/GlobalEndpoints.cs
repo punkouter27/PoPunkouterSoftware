@@ -105,6 +105,10 @@ internal static class GlobalEndpoints
         global.MapGet("/unite", (GlobalDataStore store) => Results.Ok(store.LoadUnite()))
             .WithName("GetGlobalUnite");
 
+        global.MapGet("/inventory", async (UniteInventoryService inventory, CancellationToken ct) =>
+                Results.Ok(await inventory.BuildAsync(ct)))
+            .WithName("GetGlobalInventory");
+
         global.MapGet("/speed", (GlobalDataStore store) => Results.Ok(store.LoadSpeed()))
             .WithName("GetGlobalSpeed");
 

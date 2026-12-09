@@ -76,16 +76,6 @@ public sealed partial class PortfolioApiClient
     public static string BrainAcceptanceClipUrl(string brainName, string repo, DateTimeOffset stamp) =>
         $"/api/global/brains/{Uri.EscapeDataString(brainName)}/acceptance/clip?repo={Uri.EscapeDataString(repo)}&v={stamp.ToUnixTimeSeconds()}";
 
-    public Task<BrainRecheckDto?> GetBrainRecheckAsync(CancellationToken ct = default) =>
-        _http.GetFromJsonAsync("/api/global/recheck", GlobalJsonContext.Default.BrainRecheckDto, ct);
-
-    public async Task<TrainActionResponse> StartBrainRecheckAsync(CancellationToken ct = default)
-    {
-        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
-        using var resp = await _http.PostAsync("/api/global/recheck", content, ct);
-        return await ReadTrainingResponseAsync(resp, "Re-check", ct);
-    }
-
     /// <summary>Export now: the stopped laptop run's checkpoint becomes a brain; refusals come back as Ok = false.</summary>
     public async Task<TrainActionResponse> ExportBehaviourAsync(string id, CancellationToken ct = default)
     {
@@ -116,13 +106,32 @@ public sealed partial class PortfolioApiClient
         return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.UniteBehaviourDto, ct), null);
     }
 
-    /// <summary>Removes a behaviour (deleted when never trained, else retired): null, or the server's reason it was refused.</summary>
-    public async Task<string?> RemoveBehaviourAsync(string id, CancellationToken ct = default)
+    /// <summary>
+    /// Deletes a behaviour with its runs, results and versions (published brains stay): what went, or the server's reason
+    /// it was refused (training now, table unreachable).
+    /// </summary>
+    public Task<(TrainingDeleteResultDto? Result, string? Problem)> RemoveBehaviourAsync(string id, CancellationToken ct = default) =>
+        SendDeleteAsync(HttpMethod.Delete, $"/api/global/behaviours/{Uri.EscapeDataString(id)}", body: null, "Deleting the behaviour", ct);
+
+    /// <summary>Deletes a model and its behaviours (on the PC; never the Unitree R1).</summary>
+    public Task<(TrainingDeleteResultDto? Result, string? Problem)> DeleteModelAsync(string id, CancellationToken ct = default) =>
+        SendDeleteAsync(HttpMethod.Delete, $"/api/global/models/{Uri.EscapeDataString(id)}", body: null, "Deleting the model", ct);
+
+    /// <summary>Delete ALL training and models; <paramref name="confirm"/> must be <see cref="WipeAllRequest.Phrase"/>.</summary>
+    public Task<(TrainingDeleteResultDto? Result, string? Problem)> WipeAllAsync(string confirm, CancellationToken ct = default) =>
+        SendDeleteAsync(HttpMethod.Post, "/api/global/wipe-all",
+            JsonSerializer.Serialize(new WipeAllRequest { Confirm = confirm }, GlobalJsonContext.Default.WipeAllRequest), "Delete ALL", ct);
+
+    private async Task<(TrainingDeleteResultDto? Result, string? Problem)> SendDeleteAsync(HttpMethod method, string url, string? body,
+        string what, CancellationToken ct)
     {
-        using var resp = await _http.DeleteAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}", ct);
-        return resp.IsSuccessStatusCode
-            ? null
-            : await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Removing failed ({(int)resp.StatusCode}).";
+        using var request = new HttpRequestMessage(method, url);
+        if (body is not null)
+            request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+        using var resp = await _http.SendAsync(request, ct);
+        if (!resp.IsSuccessStatusCode)
+            return (null, await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"{what} failed ({(int)resp.StatusCode}).");
+        return (await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.TrainingDeleteResultDto, ct) ?? new TrainingDeleteResultDto(), null);
     }
 
     /// <summary>Generates (or tunes with <paramref name="feedback"/> and optional Step 5 rollout diagnostics) an AI reward plug-in.</summary>

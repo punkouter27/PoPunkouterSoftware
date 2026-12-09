@@ -37,9 +37,10 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
                 ? "The UNITE importer (docs/unite/tools/unite_import.py) is not in this copy of the repo yet: pull the latest master."
                 : null;
 
-    public ModelImportStatusDto Status() => new()
+    public ModelImportStatusDto Status(bool aiAvailable = false) => new()
     {
         Available = Unavailable is null,
+        AiAvailable = aiAvailable,
         Reason = Unavailable,
         MaxMegabytes = MaxMegabytes,
         Jobs = _jobs.Values.Select(j => j.Snapshot()).OrderByDescending(j => j.StartedAt).Take(10).ToList(),
@@ -222,8 +223,8 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
     }
 
     /// <summary>
-    /// Makes a simple creature from code (owner, 2026-12-05): <c>unite_primitive.py</c> writes its MuJoCo shapes, joints
-    /// and motors, with no rig and no skin, then the same checks and catalogue step as an upload. The page polls <see cref="Get"/>.
+    /// Makes a non-skinned creature or object from a built-in preset (<c>unite_primitive.py</c>): writes its MuJoCo shapes,
+    /// joints and motors with no rig and no skin, then the same checks and catalogue step as an upload.
     /// </summary>
     public async Task<(ModelImportJobDto? Job, string? Problem)> StartPrimitiveAsync(ModelPrimitiveRequest request, CancellationToken ct = default)
     {
@@ -236,7 +237,14 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
         if (!await _one.WaitAsync(0, ct))
             return (null, "Another model is being added. Wait for it to finish.");
 
-        var label = $"{request.Segments}-segment {request.Kind} (made from code)";
+        var label = request.Kind switch
+        {
+            ModelPrimitives.Worm => $"{request.Segments}-segment worm (made from code)",
+            ModelPrimitives.Spider => $"{request.Legs}-legged spider (made from code)",
+            ModelPrimitives.Chair => request.Armrests ? "armchair (made from code)" : "chair (made from code)",
+            ModelPrimitives.Cabinet => $"{request.Doors}-door {(request.Passive ? "passive " : "")}cabinet (made from code)",
+            _ => $"{request.Kind} (made from code)",
+        };
         var job = new Job(Guid.NewGuid().ToString("N")[..12], request.Id, label, 0, clock.GetUtcNow(), ModelImportSteps.Primitive, primitive: true);
         _jobs[job.Id] = job;
         // the build outlives the request on purpose: the page polls the job
@@ -244,17 +252,53 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
         return (job.Snapshot(), null);
     }
 
+    /// <summary>
+    /// Saves a custom/AI-generated programmatic MJCF model into <c>docs/unite/creatures/&lt;id&gt;</c> via
+    /// <c>unite_primitive.py custom</c> (no rig, no skin), then runs the UNITE checks and refreshes the catalogue.
+    /// </summary>
+    public async Task<(ModelImportJobDto? Job, string? Problem)> StartCustomPrimitiveAsync(ModelCustomCreateRequest request, CancellationToken ct = default)
+    {
+        if (Unavailable is { } why)
+            return (null, why);
+        if (!File.Exists(Path.Combine(ToolsDir!, "unite_primitive.py")))
+            return (null, "The UNITE primitive generator (docs/unite/tools/unite_primitive.py) is not in this copy of the repo yet: pull the latest master.");
+        if (ValidateId(request.Id, request.Force) is { } bad)
+            return (null, bad);
+        if (!await _one.WaitAsync(0, ct))
+            return (null, "Another model is being added. Wait for it to finish.");
+
+        var label = string.IsNullOrWhiteSpace(request.AiModel)
+            ? $"Custom programmatic {request.Category} (no mesh)"
+            : $"AI-generated {request.Category} ({request.AiModel}, no mesh)";
+        var job = new Job(Guid.NewGuid().ToString("N")[..12], request.Id, label, request.Mjcf.Length, clock.GetUtcNow(),
+            ModelImportSteps.Primitive, primitive: true);
+        _jobs[job.Id] = job;
+        _ = Task.Run(() => RunCustomPrimitiveAsync(job, request), CancellationToken.None);
+        return (job.Snapshot(), null);
+    }
+
     private async Task RunPrimitiveAsync(Job job, ModelPrimitiveRequest request)
     {
         try
         {
-            var args = UniteToolRunner.UvArgs(ToolPackages);
-            args.AddRange(["unite_primitive.py", request.Kind, "--id", job.ModelId, "--segments",
-                request.Segments.ToString(System.Globalization.CultureInfo.InvariantCulture), "--json"]);
+            var (exe, args) = ModelPrimitiveGenerator.ResolvePython(local.RepoRoot!, ToolsDir!);
+            args.AddRange(["unite_primitive.py", request.Kind, "--id", job.ModelId, "--json"]);
+            if (request.Kind == ModelPrimitives.Worm)
+                args.AddRange(["--segments", request.Segments.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+            else if (request.Kind == ModelPrimitives.Spider)
+                args.AddRange(["--legs", request.Legs.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+            else if (request.Kind == ModelPrimitives.Chair && request.Armrests)
+                args.Add("--armrests");
+            else if (request.Kind == ModelPrimitives.Cabinet)
+            {
+                args.AddRange(["--doors", request.Doors.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+                if (request.Passive)
+                    args.Add("--passive");
+            }
             if (request.Force)
                 args.Add("--force");
             job.Begin(ModelImportSteps.Physics);
-            var (code, lastJson) = await RunProcessAsync(job, Uv, args, ToolsDir!, onStep: s => job.Begin(s));
+            var (code, lastJson) = await RunProcessAsync(job, exe, args, ToolsDir!, onStep: s => job.Begin(s));
             if (lastJson is { } json)
                 job.Result = TryParse(json);
             if (code != 0 || job.Result is not { Ok: true })
@@ -264,7 +308,7 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
             }
             job.Finish(ModelImportSteps.Physics, ok: true);
             if (await CheckAndListAsync(job))
-                logger.LogInformation("Model {Id} made from code ({Segments}-segment {Kind})", job.ModelId, request.Segments, request.Kind);
+                logger.LogInformation("Model {Id} made from code ({Kind})", job.ModelId, request.Kind);
         }
         catch (Exception ex)
         {
@@ -274,6 +318,55 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
         finally
         {
             job.EndedAt ??= clock.GetUtcNow();
+            _one.Release();
+        }
+    }
+
+    private async Task RunCustomPrimitiveAsync(Job job, ModelCustomCreateRequest request)
+    {
+        var tmpDir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "unite-primitive-custom", job.Id)).FullName;
+        var xmlPath = Path.Combine(tmpDir, $"{job.ModelId}.xml");
+        try
+        {
+            await File.WriteAllTextAsync(xmlPath, request.Mjcf, System.Text.Encoding.UTF8);
+            var (exe, args) = ModelPrimitiveGenerator.ResolvePython(local.RepoRoot!, ToolsDir!);
+            args.AddRange([
+                "unite_primitive.py", "custom",
+                "--id", job.ModelId,
+                "--mjcf", xmlPath,
+                "--contract-kind", request.Kind,
+                "--category", request.Category,
+                "--json",
+            ]);
+            if (!string.IsNullOrWhiteSpace(request.Description))
+                args.AddRange(["--description", request.Description.Trim()]);
+            if (!string.IsNullOrWhiteSpace(request.AiModel))
+                args.AddRange(["--ai-model", request.AiModel.Trim()]);
+            if (request.Force)
+                args.Add("--force");
+
+            job.Begin(ModelImportSteps.Physics);
+            var (code, lastJson) = await RunProcessAsync(job, exe, args, ToolsDir!, onStep: s => job.Begin(s));
+            if (lastJson is { } json)
+                job.Result = TryParse(json);
+            if (code != 0 || job.Result is not { Ok: true })
+            {
+                job.Fail(job.Result?.Error ?? $"The generator stopped (exit {code}). See the log.");
+                return;
+            }
+            job.Finish(ModelImportSteps.Physics, ok: true);
+            if (await CheckAndListAsync(job))
+                logger.LogInformation("Custom programmatic model {Id} built ({Category}/{Kind})", job.ModelId, request.Category, request.Kind);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Building custom programmatic model {Id} failed", job.ModelId);
+            job.Fail($"The model could not be built: {ex.Message}");
+        }
+        finally
+        {
+            job.EndedAt ??= clock.GetUtcNow();
+            TryDeleteTempUploadDir(xmlPath);
             _one.Release();
         }
     }

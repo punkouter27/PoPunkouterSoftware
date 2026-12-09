@@ -29,6 +29,7 @@ internal sealed class ExternalServiceProbes(
     TokenCredential credential,
     IConfiguration config,
     AiTriageService ai,
+    GlobalDataStore globalData,
     IWebHostEnvironment env,
     ILogger<ExternalServiceProbes> logger)
 {
@@ -107,6 +108,15 @@ internal sealed class ExternalServiceProbes(
         new("uniteBehaviours", "data", "UNITE behaviours table",
             "Cloud Azure Table Storage holding UNITE behaviour definitions, training sessions, candidates and versions.",
             ProbeUniteBehavioursAsync),
+        new("globalSnapshot", "data", "GLOBAL & UNITE snapshot",
+            "Committed workspace snapshot (App_Data/global) behind the UNITE inventory, fleet and brain store views.",
+            ProbeGlobalSnapshotAsync),
+        new("microsoftAuth", "service", "Microsoft Entra sign-in",
+            "OpenID Connect provider guarding owner-only pages (Azure, Users and UNITE).",
+            ProbeMicrosoftAuthAsync,
+            () => string.IsNullOrWhiteSpace(config["MicrosoftAuth:ClientId"])
+                ? "Off — Microsoft sign-in is not configured on this server."
+                : null),
         new("AzureResourceManager", "service", "Azure Resource Manager",
             "Where every scan reads the Azure estate: sites, costs, advisor tips, storage and security settings.",
             ProbeArmAsync),
@@ -190,6 +200,26 @@ internal sealed class ExternalServiceProbes(
             break;
 
         return Ok("Working — the app queried the UNITE behaviours table just now.");
+    }
+
+    private Task<Verdict> ProbeGlobalSnapshotAsync(CancellationToken ct)
+    {
+        var unite = globalData.LoadUnite();
+        var summary = globalData.LoadSummary();
+        return Task.FromResult(unite.Creatures.Count > 0 || summary.RepoCount > 0
+            ? Ok("Working — the workspace and UNITE snapshots loaded cleanly.")
+            : Bad("Snapshot files are missing or empty."));
+    }
+
+    private async Task<Verdict> ProbeMicrosoftAuthAsync(CancellationToken ct)
+    {
+        var tenant = config["MicrosoftAuth:TenantId"] is { Length: > 0 } t ? t : "common";
+        var url = $"https://login.microsoftonline.com/{Uri.EscapeDataString(tenant)}/v2.0/.well-known/openid-configuration";
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        using var resp = await httpFactory.CreateClient("health").SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        return resp.IsSuccessStatusCode
+            ? Ok("Working — Microsoft Entra OpenID configuration answered just now.")
+            : Bad($"Answered with an error ({(int)resp.StatusCode}).");
     }
 
     private async Task<Verdict> ProbeGcpAsync(CancellationToken ct)

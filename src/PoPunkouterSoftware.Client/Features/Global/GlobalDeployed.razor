@@ -1,0 +1,363 @@
+@page "/global/deployed"
+@attribute [Authorize]
+@rendermode WasmRenderModes.Interactive
+@using System.Globalization
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+@* DEPLOYED PACKAGES (owner, 2026-12-08): an audit of every brain package (unite/brains/<name>/) and model
+   (contracts.lock.json) deployed in the UNITE apps — the Unreal apps and PoRobotTrain — with each package's details and
+   what is wrong with it, plus model files left outside the standard folder. The packages are files in the sibling repos,
+   so the audit runs only on the PC (localhost); the deployed site shows a note. Read-only: nothing here changes a repo. *@
+<GlobalPageShell Title="DEPLOYED PACKAGES" CssClass="deployed-page">
+    <Header>
+        <div>
+            <h1>DEPLOYED PACKAGES</h1>
+            <p class="app-note">
+                Every brain package and model in the UNITE apps, checked against the shared brain store and the current
+                contracts. Packages live in each app's <code>unite/brains/</code> folder.
+            </p>
+        </div>
+        <div class="deployed-head-actions">
+            @if (_data is { IsLocalPc: true } d)
+            {
+                <span class="global-stamp">Scanned @GlobalFormat.Stamp(d.Generated)</span>
+            }
+            <RadzenButton Text="Rescan" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                          Click="LoadAsync" Disabled="@_loading" IsBusy="@_loading" BusyText="Scanning…" />
+        </div>
+    </Header>
+    <ChildContent>
+        @if (_loading && _data is null)
+        {
+            <LoadingSkeleton Variant="summary" TileCount="4" AriaLabel="Scanning deployed packages" />
+        }
+        else if (_error is not null && _data is null)
+        {
+            <ErrorRetryBanner Title="Could not audit deployed packages" Message="@_error" OnRetry="LoadAsync" />
+        }
+        else if (_data is { IsLocalPc: false } remote)
+        {
+            <EmptyState>
+                <span>@(remote.Note ?? "This audit runs only on the PC.") It reads the files in each app repo, so it needs the PC (<code>localhost:8000</code>).</span>
+            </EmptyState>
+        }
+        else if (_data is { } inv)
+        {
+            @if (inv.Note is { } note)
+            {
+                <p class="global-note" role="status">@note</p>
+            }
+
+            <section class="global-kpis" aria-label="Deployed totals">
+                <KpiTile Value="@GlobalFormat.Number(inv.AppCount)" Label="apps scanned" Tone="StatusTone.Info" />
+                <KpiTile Value="@GlobalFormat.Number(inv.PackageCount)" Label="@($"packages ({inv.UniquePolicyCount} unique)")"
+                         Tone="@(inv.PackageCount > 0 ? StatusTone.Good : StatusTone.Muted)" />
+                <KpiTile Value="@GlobalFormat.Number(inv.ModelPinCount)" Label="model pins" Tone="StatusTone.Info" />
+                <KpiTile Value="@GlobalFormat.Number(inv.ProblemCount)" Label="problems"
+                         Tone="@(inv.ProblemCount > 0 ? StatusTone.Warn : StatusTone.Good)" />
+                <KpiTile Value="@GlobalFormat.Number(inv.StrayFileCount)" Label="model files outside unite/brains"
+                         Tone="@(inv.StrayFileCount > 0 ? StatusTone.Warn : StatusTone.Good)" />
+                <KpiTile Value="@Size(inv.TotalBytes)" Label="in packages" Tone="StatusTone.Muted" />
+            </section>
+
+            <div class="global-toolbar">
+                <RadzenTextBox Name="deployed-search" type="search" class="global-search" Placeholder="Filter by package, model, skill or app…"
+                               Immediate="true" @bind-Value="_search" aria-label="Filter deployed packages" />
+                <FilterChip On="@(!_problemsOnly)" Click="@(() => _problemsOnly = false)">All</FilterChip>
+                <FilterChip On="@_problemsOnly" Click="@(() => _problemsOnly = true)">With problems</FilterChip>
+            </div>
+
+            @foreach (var app in inv.Apps)
+            {
+                var packages = Visible(app).ToList();
+                var problems = app.Problems.Count + app.Packages.Sum(p => p.Problems.Count);
+                if (!AppVisible(app, packages))
+                {
+                    continue;
+                }
+                <section class="deployed-app" aria-labelledby="@($"app-{app.Repo}")">
+                    <div class="deployed-app__head">
+                        <h2 id="@($"app-{app.Repo}")">@app.Repo</h2>
+                        <SeverityBadge Tone="@(app.Packages.Count > 0 ? StatusTone.Good : StatusTone.Muted)"
+                                       Text="@($"{app.Packages.Count} {(app.Packages.Count == 1 ? "package" : "packages")}")" />
+                        @if (problems > 0)
+                        {
+                            <SeverityBadge Tone="StatusTone.Warn" Text="@($"{problems} {(problems == 1 ? "problem" : "problems")}")" />
+                        }
+                        @if (app.RuntimeLang is { } lang)
+                        {
+                            <span class="global-note">runtime @lang</span>
+                        }
+                    </div>
+                    <p class="global-note deployed-app__meta">
+                        <code>@app.BrainsFolder/</code>@(app.BrainsFolderFound ? "" : " (missing)")
+                        @if (app.Index is { } index)
+                        {
+                            <span> · index: @index</span>
+                        }
+                    </p>
+
+                    @if (app.Models.Count > 0)
+                    {
+                        <ul class="deployed-models" aria-label="@($"Models pinned in {app.Repo}")">
+                            @foreach (var m in app.Models)
+                            {
+                                <li>
+                                    <strong>@m.Id</strong>
+                                    <span class="global-note">contract v@(m.ContractVersion?.ToString(CultureInfo.InvariantCulture) ?? "?") · MuJoCo @(m.Mujoco ?? "?") · @m.NObs obs / @m.NAction act · <span class="global-mono">@m.InterfaceSha16</span></span>
+                                    <SeverityBadge Tone="@(m.State == "current" ? StatusTone.Good : StatusTone.Warn)" Text="@m.State" />
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    @if (app.Problems.Count > 0)
+                    {
+                        <ul class="deployed-problems" aria-label="@($"{app.Repo} problems")">
+                            @foreach (var problem in app.Problems)
+                            {
+                                <li>@problem</li>
+                            }
+                        </ul>
+                    }
+
+                    @if (packages.Count > 0)
+                    {
+                        <div class="app-table-scroll" tabindex="0" role="group"
+                             aria-label="@($"{app.Repo} packages. Scrolls sideways when it is wider than this window.")">
+                            <table class="app-table deployed-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Package</th>
+                                        <th scope="col">Model · skill</th>
+                                        <th scope="col">Tier</th>
+                                        <th scope="col">Portable · robot</th>
+                                        <th scope="col">Policy hash</th>
+                                        <th scope="col">Brain store</th>
+                                        <th scope="col">Training</th>
+                                        <th scope="col">Files</th>
+                                        <th scope="col">Updated</th>
+                                        <th scope="col">Audit</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var p in packages)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <strong>@p.Name</strong>
+                                                @if (p.AlsoIn.Count > 0)
+                                                {
+                                                    <div class="global-note">also in @string.Join(", ", p.AlsoIn)</div>
+                                                }
+                                            </td>
+                                            <td>
+                                                @(p.Creature.Length > 0 ? p.Creature : "—")
+                                                @if (p.Skill.Length > 0)
+                                                {
+                                                    <div class="global-note">@p.Skill@(p.Posture is { } posture ? $" · {posture}" : "")</div>
+                                                }
+                                                <div class="global-note">@(p.UniteVersion ?? "") @(p.NObs is null ? "" : $"· {p.NObs}/{p.NAction}")</div>
+                                            </td>
+                                            <td>@(p.Tier.Length > 0 ? p.Tier : "—")</td>
+                                            <td>
+                                                @YesNo(p.Portable) · @YesNo(p.RobotReady)
+                                                @if (p.NotPortableReasons.Count > 0)
+                                                {
+                                                    <details class="deployed-more">
+                                                        <summary>why</summary>
+                                                        <ul>
+                                                            @foreach (var reason in p.NotPortableReasons)
+                                                            {
+                                                                <li>@reason</li>
+                                                            }
+                                                        </ul>
+                                                    </details>
+                                                }
+                                            </td>
+                                            <td class="is-nowrap">
+                                                <span class="global-mono" title="@p.PolicySha256">@Short(p.PolicySha256)</span>
+                                                @if (p.HashMatches is { } ok)
+                                                {
+                                                    <SeverityBadge Tone="@(ok ? StatusTone.Good : StatusTone.Bad)" Text="@(ok ? "matches" : "mismatch")" />
+                                                }
+                                            </td>
+                                            <td>
+                                                @if (p.StoreName is { } storeName)
+                                                {
+                                                    <SeverityBadge Tone="@(p.StoreStatus == "legacy" ? StatusTone.Bad : StatusTone.Good)" Text="@(p.StoreStatus ?? "in store")" />
+                                                    @if (storeName != p.Name)
+                                                    {
+                                                        <div class="global-note">as @storeName</div>
+                                                    }
+                                                    @if (p.StorePublished is { } published)
+                                                    {
+                                                        <div class="global-note">published @published</div>
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    <SeverityBadge Tone="StatusTone.Warn" Text="not in store" />
+                                                }
+                                            </td>
+                                            <td class="is-nowrap">
+                                                @if (p.TrainIterations is { } iters)
+                                                {
+                                                    <span>@GlobalFormat.Number(iters) iters</span>
+                                                    @if (p.TrainEnvSteps is { } steps)
+                                                    {
+                                                        <div class="global-note">@Steps(steps) steps</div>
+                                                    }
+                                                    @if (p.FinalMeanReturn is { } ret)
+                                                    {
+                                                        <div class="global-note">return @ret.ToString("0.#", CultureInfo.InvariantCulture)</div>
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    <span class="global-note">no log</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                <details class="deployed-more">
+                                                    <summary>@p.Files.Count · @Size(p.TotalBytes)</summary>
+                                                    <ul>
+                                                        @foreach (var f in p.Files)
+                                                        {
+                                                            <li><span class="global-mono">@f.Name</span> <span class="global-note">@Size(f.Bytes)</span></li>
+                                                        }
+                                                    </ul>
+                                                </details>
+                                            </td>
+                                            <td class="is-nowrap">@(p.Modified is { } m ? m.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "—")</td>
+                                            <td>
+                                                @if (p.Problems.Count == 0)
+                                                {
+                                                    <SeverityBadge Tone="StatusTone.Good" Text="OK" />
+                                                }
+                                                else
+                                                {
+                                                    <ul class="deployed-problems">
+                                                        @foreach (var problem in p.Problems)
+                                                        {
+                                                            <li>@problem</li>
+                                                        }
+                                                    </ul>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else if (app.Packages.Count == 0 && app.BrainsFolderFound)
+                    {
+                        <p class="global-note">No packages deployed.</p>
+                    }
+
+                    @if (app.StrayFiles.Count > 0 && !_problemsOnly)
+                    {
+                        <details class="deployed-stray">
+                            <summary>
+                                @app.StrayFiles.Count model @(app.StrayFiles.Count == 1 ? "file" : "files") outside <code>unite/brains/</code>@(app.StrayFilesTruncated ? " (first 100)" : "")
+                            </summary>
+                            <p class="global-note">
+                                Older or app-specific models. UNITE loaders read only <code>unite/brains/</code>, so these are either the app's own
+                                (non-UNITE) models or leftovers to clean up.
+                            </p>
+                            <div class="app-table-scroll" tabindex="0" role="group" aria-label="@($"{app.Repo} model files outside unite/brains")">
+                                <table class="app-table">
+                                    <thead>
+                                        <tr><th scope="col">Path</th><th scope="col">Size</th><th scope="col">Modified</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var f in app.StrayFiles)
+                                        {
+                                            <tr>
+                                                <td class="global-mono">@f.Path</td>
+                                                <td class="is-nowrap">@Size(f.Bytes)</td>
+                                                <td class="is-nowrap">@f.Modified.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </details>
+                    }
+                </section>
+            }
+        }
+    </ChildContent>
+</GlobalPageShell>
+
+@code {
+    private DeployedPackagesDto? _data;
+    private bool _loading = true;
+    private string? _error;
+    private string? _search;
+    private bool _problemsOnly;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            _data = await Api.GetDeployedPackagesAsync(cts.Token);
+        }
+        catch (Exception ex)
+        {
+            _error = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private bool Matches(DeployedAppDto app, DeployedPackageDto p)
+    {
+        if (_problemsOnly && p.Problems.Count == 0)
+            return false;
+        if (string.IsNullOrWhiteSpace(_search))
+            return true;
+        var q = _search.Trim();
+        return Contains(p.Name, q) || Contains(p.Creature, q) || Contains(p.Skill, q) || Contains(p.Tier, q)
+            || Contains(p.StoreName, q) || Contains(app.Repo, q);
+    }
+
+    private IEnumerable<DeployedPackageDto> Visible(DeployedAppDto app) => app.Packages.Where(p => Matches(app, p));
+
+    private bool AppVisible(DeployedAppDto app, List<DeployedPackageDto> visible)
+    {
+        if (visible.Count > 0)
+            return true;
+        var searching = !string.IsNullOrWhiteSpace(_search);
+        if (_problemsOnly)
+            return app.Problems.Count > 0 && (!searching || Contains(app.Repo, _search!.Trim()));
+        return !searching || Contains(app.Repo, _search!.Trim());
+    }
+
+    private static bool Contains(string? text, string q) => text?.Contains(q, StringComparison.OrdinalIgnoreCase) == true;
+
+    private static string YesNo(bool? value) => value switch { true => "yes", false => "no", null => "?" };
+
+    private static string Short(string? sha) => sha is { Length: > 12 } ? sha[..12] : sha ?? "—";
+
+    private static string Steps(long steps) => steps >= 1_000_000
+        ? (steps / 1_000_000d).ToString("0.#", CultureInfo.InvariantCulture) + "M"
+        : steps >= 1_000 ? (steps / 1_000d).ToString("0.#", CultureInfo.InvariantCulture) + "k" : steps.ToString(CultureInfo.InvariantCulture);
+
+    private static string Size(long bytes) => bytes switch
+    {
+        >= 1L << 30 => (bytes / (double)(1L << 30)).ToString("0.0", CultureInfo.InvariantCulture) + " GB",
+        >= 1L << 20 => (bytes / (double)(1L << 20)).ToString("0.0", CultureInfo.InvariantCulture) + " MB",
+        >= 1L << 10 => (bytes / (double)(1L << 10)).ToString("0", CultureInfo.InvariantCulture) + " KB",
+        _ => bytes.ToString(CultureInfo.InvariantCulture) + " B",
+    };
+}

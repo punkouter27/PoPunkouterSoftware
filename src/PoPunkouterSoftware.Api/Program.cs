@@ -21,6 +21,7 @@ Log.Logger = new LoggerConfiguration()
 try
 {
     var builder = WebApplication.CreateBuilder(args);
+    PoPunkouterSoftware.Shared.UniteSandbox.ThrowIfProduction(builder.Environment.IsProduction());
     ThreadPool.GetMinThreads(out var minWorkerThreads, out var minCompletionPortThreads);
     ThreadPool.SetMinThreads(
         Math.Max(minWorkerThreads, builder.Configuration.GetValue("ThreadPool:MinWorkerThreads", 32)),
@@ -63,6 +64,11 @@ try
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.UniteBehaviourEditRequest>, PoPunkouterSoftware.Shared.UniteBehaviourEditRequestValidator>();
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.TrainingRunRegisterRequest>, PoPunkouterSoftware.Shared.TrainingRunRegisterRequestValidator>();
     builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.ModelPrimitiveRequest>, PoPunkouterSoftware.Shared.ModelPrimitiveRequestValidator>();
+    builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.ModelGenerateRequest>, PoPunkouterSoftware.Shared.ModelGenerateRequestValidator>();
+    builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.ModelPreviewMjcfRequest>, PoPunkouterSoftware.Shared.ModelPreviewMjcfRequestValidator>();
+    builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.ModelPreviewPresetRequest>, PoPunkouterSoftware.Shared.ModelPreviewPresetRequestValidator>();
+    builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.ModelCustomCreateRequest>, PoPunkouterSoftware.Shared.ModelCustomCreateRequestValidator>();
+    builder.Services.AddScoped<IValidator<PoPunkouterSoftware.Shared.WipeAllRequest>, PoPunkouterSoftware.Shared.WipeAllRequestValidator>();
     builder.AddAppLogging();
 
     // ─── .NET 10 TimeProvider abstraction — enables testable time ────────────
@@ -115,9 +121,12 @@ try
     builder.Services.AddSingleton<BehaviourSkillGenerator>();
     builder.Services.AddSingleton<TrainingRunRegistry>();
     builder.Services.AddSingleton<ModelImporter>();
+    builder.Services.AddSingleton<ModelPrimitiveGenerator>();
     builder.Services.AddSingleton<BehaviourPublisher>();
     builder.Services.AddSingleton<BrainRepoExporter>();
-    builder.Services.AddSingleton<BrainRechecker>();
+    builder.Services.AddSingleton<TrainingWiper>();
+    builder.Services.AddSingleton<UniteInventoryService>();
+    builder.Services.AddSingleton<DeployedPackagesService>();
     builder.Services.AddSingleton<AppScreenshotStore>();
     builder.Services.AddTransient<AzureReportService>();
     builder.Services.AddTransient<DowntimeDiagnosisService>();
@@ -329,22 +338,24 @@ try
     app.MapGlobalUniteGalleryEndpoints();
     app.MapGlobalBehaviourEndpoints();
     app.MapModelImportEndpoints();
+    app.MapDeployedPackagesEndpoints();
     app.MapVisitEndpoints();
     app.MapHub<RefreshHub>("/hubs/refresh").RequireAuthorization();
 
     // Legacy UNITE page aliases -> canonical routes (keeps bookmarks working without duplicating @page sweeps).
-    app.MapGet("/global/unite/live", (HttpContext ctx) =>
-        Results.Redirect($"/global/results{ctx.Request.QueryString}", permanent: false))
-        .RequireAuthorization()
-        .ExcludeFromDescription();
+    // The six step pages and the hub are one page now, UNITE Home (owner, 2026-12-08): their URLs land there with the
+    // query (?model=&behaviour=&run=) kept. Export, the RL dashboard and Benchmarks: the RL parts are views of Brains;
+    // UNITE reference is part of /global/contract.
+    foreach (var legacy in new[] { "/global", "/global/discover", "/global/behaviours", "/global/start", "/global/training",
+                                   "/global/results", "/global/unite/live", "/global/export" })
+    {
+        app.MapGet(legacy, (HttpContext ctx) =>
+            Results.Redirect($"/global/home{ctx.Request.QueryString}", permanent: false))
+            .RequireAuthorization()
+            .ExcludeFromDescription();
+    }
     app.MapGet("/global/unite/gallery", () =>
         Results.Redirect("/global/brains?view=gallery", permanent: false))
-        .RequireAuthorization()
-        .ExcludeFromDescription();
-    // Pages merged into one workflow (owner, 2026-12-08): Export, the RL dashboard and Benchmarks are views of Step 6 ·
-    // Brains & export; UNITE reference is part of /global/contract. Old bookmarks land on the view that took them over.
-    app.MapGet("/global/export", (HttpContext ctx) =>
-        Results.Redirect($"/global/brains{ctx.Request.QueryString}", permanent: false))
         .RequireAuthorization()
         .ExcludeFromDescription();
     app.MapGet("/global/rl", (string? view) =>
@@ -352,13 +363,13 @@ try
         {
             "full" or "overview" => "/global/brains?view=report",
             "history" or "progress" => "/global/brains?view=history",
-            "runs" => "/global/training",
+            "runs" => "/global/home",
             _ => "/global/brains?view=repos",
         }, permanent: false))
         .RequireAuthorization()
         .ExcludeFromDescription();
     app.MapGet("/global/benchmarks", () =>
-        Results.Redirect("/global/brains?view=repos", permanent: false))
+        Results.Redirect("/global/brains?view=speed", permanent: false))
         .RequireAuthorization()
         .ExcludeFromDescription();
     app.MapGet("/global/unite", () =>

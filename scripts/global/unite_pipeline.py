@@ -74,9 +74,16 @@ def is_portable(sc: dict) -> bool:
 
 
 def score(eval_res: dict) -> tuple[int, float]:
-    """(corners passed, total falls/min) - higher passed, then fewer falls, is better."""
-    passed = sum(1 for c in eval_res.values() if isinstance(c, dict) and c.get("pass"))
-    falls = sum(float(c.get("falls_per_min", 0.0)) for c in eval_res.values() if isinstance(c, dict))
+    """(corners passed, total falls/min) - higher passed, then fewer falls, is better. An app brain (UNITE v3.3, R53:
+    its corners carry an "app" block) is never portable and an idle robot passes every corner, so it is scored on its
+    task instead: (clean bounces/min summed over the corners, falls + objects lost per min summed)."""
+    corners = [c for c in eval_res.values() if isinstance(c, dict)]
+    falls = sum(float(c.get("falls_per_min", 0.0)) for c in corners)
+    if corners and all(isinstance(c.get("app"), dict) for c in corners):
+        clean = sum(float(c["app"].get("clean_bounces_per_min", 0.0)) for c in corners)
+        lost = sum(float(c["app"].get("ball_lost_per_min", 0.0)) for c in corners)
+        return int(round(clean)), round(falls + lost, 4)
+    passed = sum(1 for c in corners if c.get("pass"))
     return passed, round(falls, 4)
 
 
@@ -416,8 +423,12 @@ def pipeline(job: dict, run: str, a) -> int:
             best = {"iter": it, "score": list(s), "dir": str(dest), "portable": chunk["portable"]}
         else:
             stale += 1
-        print(f"[chunk] iter {it}: {s[0] if s else '?'}/{len(ev) or 10} corners, falls {s[1] if s else '?'}/min total, "
-              f"portable={chunk['portable']}  best=it{best['iter'] if best else '-'}", flush=True)
+        app_run = bool(ev) and all(isinstance(c, dict) and isinstance(c.get("app"), dict) for c in ev.values())
+        what = (f"{s[0] if s else '?'} clean bounces/min over {len(ev)} corners, falls+lost {s[1] if s else '?'}/min"
+                if app_run else
+                f"{s[0] if s else '?'}/{len(ev) or 10} corners, falls {s[1] if s else '?'}/min total")
+        print(f"[chunk] iter {it}: {what}, portable={chunk['portable']}  best=it{best['iter'] if best else '-'}",
+              flush=True)
         st.save(iter=it, best=best, stale=stale)
         if chunk["portable"] or stale >= job["patience"] or it >= max_iters:
             tell_site(job, run, "finished", st)

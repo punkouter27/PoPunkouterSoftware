@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subsystem · UNITE live player (3D brain replay) · PoPunkouterSoftware docs 2026-12-08</title>
+<style>
+:root{--bg:#f7f7fb;--surface:#fff;--text:#1d1f2b;--soft:#4b5065;--line:#dcdfea;--accent:#4f46e5;--accent-soft:#eef0ff;
+--ok:#0f7b3d;--warn:#9a5b00;--bad:#b42318;--code:#f1f2f7;--l1:#0f7b3d;--l2:#1f6feb;--l3:#7c3aed;--l4:#9a5b00;--l5:#b42318;
+font-family:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.55;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#12131a;--surface:#1b1d27;--text:#e8e9f0;--soft:#a9adc1;--line:#2e3142;
+--accent:#8b85ff;--accent-soft:#25264a;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--code:#232535;--l1:#4ade80;--l2:#60a5fa;
+--l3:#c4b5fd;--l4:#fbbf24;--l5:#f87171}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-size:16px}
+a{color:var(--accent)}
+code{font-family:"Cascadia Code",Consolas,ui-monospace,monospace;font-size:.88em;background:var(--code);padding:.08em .35em;border-radius:4px}
+code.ref{color:var(--accent);white-space:nowrap}
+.skip{position:absolute;left:-999px;top:0;background:var(--accent);color:#fff;padding:.5em 1em;z-index:20}
+.skip:focus{left:0}
+header.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--surface) 94%,transparent);
+backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;align-items:center;padding:.5rem 1.2rem .3rem;max-width:1280px;margin:0 auto}
+.brand{font-weight:700;text-decoration:none;color:var(--text);white-space:nowrap}
+.brand small{font-weight:400;color:var(--soft);margin-left:.4rem}
+nav.pages{display:flex;flex-wrap:wrap;gap:.15rem .25rem}
+nav.pages a{font-size:.84rem;text-decoration:none;padding:.18rem .5rem;border-radius:999px;color:var(--soft)}
+nav.pages a:hover{background:var(--accent-soft);color:var(--text)}
+nav.pages a[aria-current]{background:var(--accent);color:#fff}
+.levels{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;padding:.25rem 1.2rem .55rem;max-width:1280px;margin:0 auto}
+.levels label{font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--soft)}
+.levels input[type=range]{width:130px;accent-color:var(--accent)}
+.lvl-btns{display:flex;gap:.25rem;flex-wrap:wrap}
+.lvl-btns button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:var(--surface);color:var(--text);
+border-radius:8px;padding:.2rem .55rem;cursor:pointer;display:flex;gap:.35rem;align-items:baseline}
+.lvl-btns button span{color:var(--soft)}
+.lvl-btns button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.lvl-btns button[aria-pressed=true] span{color:#fff}
+#lvl-out{font-size:.8rem;color:var(--soft)}
+main{max-width:1180px;margin:0 auto;padding:1rem 1.2rem 3rem}
+h1{font-size:1.9rem;margin:.6rem 0 1rem;line-height:1.2}
+h2{font-size:1.35rem;margin:0 0 .6rem;line-height:1.25;display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap}
+h3{font-size:1.08rem;margin:1.1rem 0 .4rem}
+section[data-tier]{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--line);
+border-radius:10px;padding:1rem 1.2rem;margin:0 0 1rem}
+section[data-tier="1"]{border-left-color:var(--l1)}section[data-tier="2"]{border-left-color:var(--l2)}
+section[data-tier="3"]{border-left-color:var(--l3)}section[data-tier="4"]{border-left-color:var(--l4)}
+section[data-tier="5"]{border-left-color:var(--l5)}
+section[data-tier]>h2::after{font-size:.7rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;
+border-radius:999px;padding:.1rem .5rem;border:1px solid currentColor}
+section[data-tier="1"]>h2::after{content:"Level 1";color:var(--l1)}section[data-tier="2"]>h2::after{content:"Level 2";color:var(--l2)}
+section[data-tier="3"]>h2::after{content:"Level 3";color:var(--l3)}section[data-tier="4"]>h2::after{content:"Level 4";color:var(--l4)}
+section[data-tier="5"]>h2::after{content:"Level 5";color:var(--l5)}
+p{margin:.45rem 0}
+ul,ol{padding-left:1.3rem;margin:.4rem 0}
+li{margin:.18rem 0}
+.lead{font-size:1.08rem}
+.grid{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin:.6rem 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:.75rem .9rem;background:var(--bg)}
+.card h3{margin:.1rem 0 .35rem}
+.card p{margin:.2rem 0;font-size:.94rem}
+.kpi{font-size:1.7rem;font-weight:700;line-height:1.1}
+.kpi small{font-size:.8rem;font-weight:400;color:var(--soft);display:block}
+.table-wrap{overflow-x:auto;margin:.5rem 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{border-bottom:1px solid var(--line);padding:.4rem .55rem;text-align:left;vertical-align:top}
+th{background:var(--code);font-weight:600}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.note{border-left:3px solid var(--accent);background:var(--accent-soft);padding:.5rem .8rem;border-radius:6px;margin:.6rem 0}
+.flag{border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent);padding:.5rem .8rem;border-radius:6px;margin:.6rem 0}
+details.src{margin:.5rem 0;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+details.src summary{cursor:pointer;padding:.45rem .7rem;font-weight:600}
+details.src pre{margin:0;padding:.6rem .8rem;overflow:auto;max-height:520px;background:var(--code);border-top:1px solid var(--line)}
+details.src pre code{background:none;padding:0;font-size:.8rem;line-height:1.45}
+pre.mermaid{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.6rem;text-align:center;overflow-x:auto}
+pre.mermaid-fallback{text-align:left;font-family:"Cascadia Code",Consolas,monospace;font-size:.8rem;white-space:pre}
+pre.mermaid-fallback::before{content:"Diagram source (Mermaid not loaded)";display:block;font-family:Inter,system-ui,sans-serif;
+font-weight:600;color:var(--soft);margin-bottom:.4rem}
+.steps{counter-reset:s;list-style:none;padding-left:0}
+.steps>li{counter-increment:s;position:relative;padding-left:2.2rem;margin:.5rem 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:.05rem;width:1.6rem;height:1.6rem;border-radius:50%;
+background:var(--accent);color:#fff;font-size:.85rem;font-weight:700;display:grid;place-items:center}
+.paths a{display:block;margin:.25rem 0}
+footer{max-width:1180px;margin:0 auto;padding:1rem 1.2rem 2.5rem;color:var(--soft);font-size:.84rem;border-top:1px solid var(--line)}
+@media (max-width:640px){.lvl-btns button span{display:none}h1{font-size:1.5rem}main{padding:.8rem}}
+
+body[data-level="1"] [data-tier="2"]{display:none!important}
+body[data-level="1"] [data-tier="3"]{display:none!important}
+body[data-level="1"] [data-tier="4"]{display:none!important}
+body[data-level="1"] [data-tier="5"]{display:none!important}
+body[data-level="2"] [data-tier="3"]{display:none!important}
+body[data-level="2"] [data-tier="4"]{display:none!important}
+body[data-level="2"] [data-tier="5"]{display:none!important}
+body[data-level="3"] [data-tier="4"]{display:none!important}
+body[data-level="3"] [data-tier="5"]{display:none!important}
+body[data-level="4"] [data-tier="5"]{display:none!important}
+</style>
+</head>
+<body data-level="2">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="index.html">PoPunkouterSoftware <small>how it works · 2026-12-08 · 06133bc</small></a>
+    <nav class="pages" aria-label="Documentation pages"><a href="index.html">Control room</a><a href="USER_WORKFLOW.html">Journeys</a><a href="VISUAL_ARCHITECTURE_DASHBOARD.html">Architecture</a><a href="SUBSYSTEM_AZURE_SCAN.html">Azure scan</a><a href="SUBSYSTEM_PORTFOLIO.html">Portfolio</a><a href="SUBSYSTEM_GLOBAL_FLEET.html">Fleet snapshot</a><a href="SUBSYSTEM_UNITE_TRAINING.html">UNITE training</a><a href="SUBSYSTEM_UNITE_PLAYER.html" aria-current=page>UNITE player</a><a href="GAME_AUDIT_REPORT.html">Brain audit</a><a href="AI_SERVICES_REPORT.html">AI &amp; sim-to-real</a><a href="AUTH_SECURITY_REPORT.html">Auth &amp; security</a></nav>
+  </div>
+  <div class="levels" role="group" aria-label="Detail level">
+    <label for="lvl">Detail</label>
+    <input id="lvl" type="range" min="1" max="5" step="1" value="2" aria-describedby="lvl-out">
+    <div class="lvl-btns"><button type="button" data-l="1" title="60-second overview"><b>1</b><span>60-second overview</span></button><button type="button" data-l="2" title="Big-picture flows"><b>2</b><span>Big-picture flows</span></button><button type="button" data-l="3" title="How it works"><b>3</b><span>How it works</span></button><button type="button" data-l="4" title="Engineering map"><b>4</b><span>Engineering map</span></button><button type="button" data-l="5" title="Full X-ray"><b>5</b><span>Full X-ray</span></button></div>
+    <output id="lvl-out" aria-live="polite"></output>
+  </div>
+</header>
+<main id="main">
+<h1>Subsystem · UNITE live player (3D brain replay)</h1>
+
+<section data-tier="1">
+<h2>Purpose and analogy</h2>
+<p class="lead">The live player is a <b>flight simulator inside your web browser</b>. It loads a finished robot brain,
+puts it in charge of the virtual robot, and shows the result in 3D. You can watch the R1 stand, walk or wave, or
+drop it onto ice, a slope or rough ground to see how it copes.</p>
+<p>Before it plays, it does something clever: it replays a short recording made during training and checks that
+the browser's physics gives the <i>same</i> result, joint by joint. If the two disagree, you would be watching a
+different robot from the one that was tested, so the page shows how big the gap is.</p>
+</section>
+
+<section data-tier="2">
+<h2>Boundaries</h2>
+<div class="grid">
+<div class="card"><h3>What this part owns</h3><ul>
+<li>Running the physics and the brain in the browser</li>
+<li>Refusing a brain whose fingerprint does not match the body</li>
+<li>The trainer-vs-browser match check</li>
+<li>The 10 test conditions as a menu, with sliders for each knob</li>
+<li>Drawing the robot's skin over its physics shapes</li></ul></div>
+<div class="card"><h3>What it leaves to others</h3><ul>
+<li>Training and approving brains: the <a href="SUBSYSTEM_UNITE_TRAINING.html">training workshop</a></li>
+<li>Storing brains: the vault, read by the server with the site's own identity</li>
+<li>Pre-rendered GIFs and reference recordings: made on the PC by the gallery bake</li></ul></div>
+</div>
+</section>
+
+<section data-tier="3">
+<h2>What happens when you press play</h2>
+<pre class="mermaid">
+sequenceDiagram
+  participant Page as Page (3D drawing)
+  participant W as Physics worker
+  participant API as Site API
+  participant V as Brain vault
+  Page->>W: load body + brain
+  W->>API: body files (contract, scene, meshes, skin)
+  W->>API: brain label card (sidecar)
+  W->>W: right UNITE version? fingerprints match body?
+  alt mismatch
+    W-->>Page: refuse, with the reason
+  else match
+    W->>API: brain file
+    API->>V: fetch by fingerprint (server identity)
+    API->>API: re-check fingerprint, cache in memory
+    API-->>W: brain bytes
+    W->>W: replay training recording, measure worst joint gap
+    W-->>Page: ready + gap
+    loop every 20 ms
+      W->>W: senses → brain → motor targets → 4 physics steps
+      W-->>Page: body positions
+      Page->>Page: move skin bones, draw
+    end
+  end
+</pre>
+<h3>Why a separate worker?</h3>
+<p>The physics engine's browser version needs a permission the rest of the site deliberately refuses (building code at
+runtime). Running it in its own background worker lets that one file have the looser rule while every page keeps the
+strict one. A worker has no access to the page, cookies or other scripts.</p>
+<h3>Test conditions</h3>
+<p>The panel offers the same 10 conditions as the certification test: normal, low and high friction, extra weight, weak
+motors, maximum delay, pushes, slope, rough ground, and noisy sensors. A slope is simulated by tilting gravity, so the
+page tilts the floor drawing to match. The match check always runs in normal conditions.</p>
+</section>
+
+<section data-tier="4">
+<h2>Entry points</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>What</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>Sim core (no DOM; also runs in Node)</td><td><code class="ref" title="class UniteSim">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:401</code>, <code class="ref" title="async step()">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:654</code>, <code class="ref" title="reset()">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:567</code></td></tr>
+<tr><td>Contract physics reapplied; joint maps (soft limits = mid ± half range × 0.9)</td><td><code class="ref" title="applyContractPhysics">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:321</code>, <code class="ref" title="jointMaps">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:335</code>, <code class="ref" title="half = 0.5">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:367</code></td></tr>
+<tr><td>Conditions = <code>unite_eval._apply_corner</code></td><td><code class="ref" title="setConditions">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:537</code> ↔ <code class="ref" title="_apply_corner">docs/unite/tools/unite_eval.py:237</code></td></tr>
+<tr><td>Parity replay</td><td><code class="ref" title="export async function parity">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:996</code>; headless for every brain: <code class="ref" title="node parity.mjs">scripts/unite-live/parity.mjs:9</code></td></tr>
+<tr><td>Worker: version check (R46), hash check (R14), ORT session</td><td><code class="ref" title="R46">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-worker.js:194</code>, <code class="ref" title="R14">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-worker.js:205</code>, <code class="ref" title="InferenceSession.create">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-worker.js:217</code>, message pump <code class="ref" title="self.onmessage">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-worker.js:482</code></td></tr>
+<tr><td>Page side (three.js, skin bones)</td><td><code class="ref" title="GLTFLoader">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-live.js:9</code>, <code class="ref" title="applySkin">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-live.js:223</code>, slope drawing <code class="ref" title="tiltWorld">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-live.js:206</code></td></tr>
+<tr><td>Brain bytes endpoint</td><td><code class="ref" title="/brains/{sha}/{kind}">src/PoPunkouterSoftware.Api/Features/Global/GlobalUniteGalleryEndpoints.cs:103</code>: hash re-check <code class="ref" title="HashMatches">src/PoPunkouterSoftware.Api/Features/Global/GlobalUniteGalleryEndpoints.cs:118</code></td></tr>
+<tr><td>Vault reader (identity-based, in-memory cache)</td><td><code class="ref" title="UniteBrainStore">src/PoPunkouterSoftware.Infrastructure/Global/UniteBrainStore.cs:20</code>, <code class="ref" title="HashMatches">src/PoPunkouterSoftware.Infrastructure/Global/UniteBrainStore.cs:49</code>, <code class="ref" title="_cache">src/PoPunkouterSoftware.Infrastructure/Global/UniteBrainStore.cs:27</code></td></tr>
+<tr><td>Worker-only CSP (<code>'unsafe-eval'</code>)</td><td><code class="ref" title="UniteWorkerPath">src/PoPunkouterSoftware.Api/Host/SecurityHeaders.cs:51</code>, <code class="ref" title="UniteWorkerContentSecurityPolicy">src/PoPunkouterSoftware.Api/Host/SecurityHeaders.cs:59</code></td></tr>
+<tr><td>Vendored runtimes</td><td>MuJoCo 4.1.0, onnxruntime-web 1.23.2, three 0.180.0 <code class="ref" title="three">src/PoPunkouterSoftware.Client/wwwroot/lib/unite/README.md:12-14</code>; cached immutable <code class="ref" title="/lib/unite/">src/PoPunkouterSoftware.Api/Program.cs:276</code></td></tr>
+</tbody></table></div>
+<h3>State and edge-case rules</h3>
+<ul>
+<li>A candidate that has not been published plays from its run folder via its own URLs; there is no trainer recording for it, so no parity line <code class="ref" title="own URLs">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-worker.js:189</code>.</li>
+<li>A brain trained on an earlier version of its body keeps its test strip as evidence but gets no GIF, recording or live replay <code class="ref" title="earlier version of its body">docs/architecture.md:431</code>.</li>
+<li>The termination rule is only reported; the creature keeps simulating on the floor <code class="ref" title="The page only reports it">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:14</code>.</li>
+<li>Latency is a delay queue, oldest action applied, exactly like the eval <code class="ref" title="Latency">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:674</code>.</li>
+</ul>
+</section>
+
+<section data-tier="5">
+<h2>Source excerpts</h2>
+<details class="src"><summary>Worker: load brain, refuse mismatches, run parity <code class="ref">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-worker.js:185-258</code></summary><pre><code>185    let ref = null;
+186    let posture = &quot;standing&quot;;
+187    let skill = brain?.skill ?? &quot;stand&quot;;
+188    if (brain) {
+189      // A behaviour&#x27;s candidate carries its own URLs (served from its run); a store brain is fetched by hash.
+190      progress(`Loading brain ${brain.name}${brain.onnxUrl ? &quot;&quot; : &quot; from the brain store&quot;}…`);
+191      const sidecar = await fetchOk(brain.sidecarUrl ?? `${API}/brains/${brain.policySha256}/sidecar`);
+192      if (sidecar.posture) posture = sidecar.posture;
+193      if (sidecar.skill) skill = sidecar.skill;
+194      // R46: a brain loads only under the contract major it was built for. Say so before the hash check, which would
+195      // refuse it anyway (every major changes physics_sha256) but cannot say why.
+196      const want = Number.isInteger(contract.contract_version) ? contract.contract_version : 1;
+197      const got = sidecarMajor(sidecar);
+198      if (got !== want) {
+199        throw new Error(
+200          `Built for UNITE v${got} (MuJoCo ${sidecar.mujoco ?? &quot;unknown&quot;}); this viewer runs UNITE v${want} ` +
+201            `(MuJoCo ${contract.physics?.mujoco ?? &quot;unknown&quot;}). Retrain it under v${want} to play it (R46).`,
+202        );
+203      }
+204      if (!runtime.verifySidecarHashes(sidecar)) {
+205        throw new Error(&quot;The brain&#x27;s sidecar hashes do not match this creature&#x27;s contract (R14): refusing to load it.&quot;);
+206      }
+207      const onnx = await fetchOk(brain.onnxUrl ?? `${API}/brains/${brain.policySha256}/onnx`, &quot;bytes&quot;);
+208      ort.env.wasm.numThreads = 1;
+209      ort.env.logLevel = &quot;error&quot;; // its &quot;Unknown CPU vendor&quot; notice is noise in a browser
+210      ort.env.wasm.wasmPaths = new URL(&quot;../../lib/unite/ort/&quot;, import.meta.url).href;
+211      // Vendored bundle (ort.wasm.min.mjs) registers WASM/CPU only; report actual provider truthfully.
+212      if (ortSession) {
+213        try { await ortSession.release?.(); } catch { /* ignore */ }
+214        ortSession = null;
+215      }
+216      ortProvider = &quot;wasm&quot;;
+217      const session = await ort.InferenceSession.create(onnx, { executionProviders: [&quot;wasm&quot;] });
+218      ortSession = session;
+219      const inName = session.inputNames[0], outName = session.outputNames[0];
+220      ortTimes.length = 0;
+221      policy = async (obs) =&gt; {
+222        const t0 = performance.now();
+223        const out = (await session.run({ [inName]: new ort.Tensor(&quot;float32&quot;, obs, [1, obs.length]) }))[outName].data;
+224        recordOrtMs(performance.now() - t0);
+225        return out;
+226      };
+227      if (brain.ref &amp;&amp; !skipParity) ref = await fetchOk(`${API}/gallery/${brain.ref}`);
+228      if (ref?.posture &amp;&amp; posture === &quot;standing&quot;) posture = ref.posture;
+229    }
+230  
+231    sim?.dispose();
+232    const terrain = await terrainP;
+233    const presetInfo = POSTURE_COMMANDS[skill] ?? null;
+234    const initialCommand = ref?.command ?? presetInfo?.default ?? (skill === &quot;walk&quot; ? [0.5, 0, 0] : [0, 0, 0]);
+235    initCtx = { creature, files, contract, runtime, policy, posture, command: initialCommand, termination: gallery.termination, noiseStd };
+236    const model = loadModel(mujoco, creature, files, terrain, posture);
+237    sim = new UniteSim({
+238      mujoco, model, contract, runtime, policy,
+239      posture,
+240      command: initCtx.command,
+241      termination: initCtx.termination,
+242      ...(noiseStd ? { noiseStd } : {}),
+243    });
+244  
+245    let par = null;
+246    if (ref &amp;&amp; !skipParity) {
+247      progress(&quot;Checking the browser physics against the trainer&#x27;s trajectory…&quot;);
+248      par = await parity(sim, ref, ref.steps);
+249    }
+250    const terrainInfo = terrain &amp;&amp; sim.terrain
+251      ? { meta: terrain.meta, heights: Uint16Array.from(terrain.heights), body: sim.terrain.body }
+252      : null;
+253    post({
+254      type: &quot;ready&quot;, geoms: describeGeoms(model), bodies: bodyNames(model), parity: par, controlDt: sim.controlDt,
+255      homeZ: sim.homeZ, terrain: terrainInfo, ortProvider, posture, skill, command: Array.from(sim.command),
+256      presets: presetInfo?.presets ?? [],
+257    }, terrainInfo ? [terrainInfo.heights.buffer] : []);
+258    frame();</code></pre></details>
+<details class="src"><summary>jointMaps: clip, scale and soft limits in float64 <code class="ref">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:335-375</code></summary><pre><code>335  export function jointMaps(mujoco, model, contract) {
+336    const roles = contract.roles.canonical_order;
+337    const n = roles.length;
+338    const mask = Int32Array.from(contract.roles.mask);
+339    const softF = Number(contract.action.soft_limit_factor ?? 0.9);
+340    const clip = contract.action.clip ?? [-5.0, 5.0];
+341    const m = {
+342      n, mask, roles,
+343      qpos: new Int32Array(n).fill(-1), qvel: new Int32Array(n).fill(-1), act: new Int32Array(n).fill(-1),
+344      def: new Float64Array(n), scale: new Float64Array(n).fill(0.25),
+345      softLo: new Float64Array(n).fill(-3.14), softHi: new Float64Array(n).fill(3.14),
+346      clipLo: Number(clip[0]), clipHi: Number(clip[1]),
+347    };
+348    const objJoint = mujoco.mjtObj.mjOBJ_JOINT.value;
+349    const trn = model.actuator_trnid; // nu x 2, row-major
+350    const actByJoint = new Map();
+351    for (let a = 0; a &lt; model.nu; a++) actByJoint.set(trn[a * 2], a);
+352    const qposadr = model.jnt_qposadr;
+353    const dofadr = model.jnt_dofadr;
+354    for (const j of contract.morphology.joints) {
+355      const ri = roles.indexOf(j.role);
+356      if (!j.role || ri &lt; 0) continue;
+357      const jid = mujoco.mj_name2id(model, objJoint, j.name);
+358      if (jid &lt; 0) continue;
+359      m.qpos[ri] = qposadr[jid];
+360      m.qvel[ri] = dofadr[jid];
+361      if (actByJoint.has(jid)) m.act[ri] = actByJoint.get(jid);
+362      m.def[ri] = Number(j.default ?? 0) || 0;
+363      m.scale[ri] = Number(j.action_scale ?? 0.25) || 0.25;
+364      const lim = j.limits ?? j.range;
+365      if (lim &amp;&amp; lim.length === 2) {
+366        const lo = Number(lim[0]), hi = Number(lim[1]);
+367        const mid = 0.5 * (lo + hi), half = 0.5 * (hi - lo) * softF;
+368        m.softLo[ri] = mid - half;
+369        m.softHi[ri] = mid + half;
+370      }
+371    }
+372    return m;
+373  }
+374  
+375  /** Projected gravity z, as role_obs.projected_gravity computes it from the pelvis quaternion. */</code></pre></details>
+<details class="src"><summary>UniteSim.step: policy, latency queue, optional safety and fidelity filters <code class="ref">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:654-710</code></summary><pre><code>654    async step() {
+655      const { mujoco, model, data, maps } = this;
+656      const obs = this.observe();
+657      let act;
+658      if (this.policy) {
+659        if (this.autonomyGuard) {
+660          const seq = this.actionBuf.nextDispatchSeq();
+661          const t0 = typeof performance !== &quot;undefined&quot; ? performance.now() : 0;
+662          const raw = await this.policy(obs);
+663          const dtMs = typeof performance !== &quot;undefined&quot; ? performance.now() - t0 : 0;
+664          const fresh = this.actionBuf.ingest(seq, raw, dtMs);
+665          const res = this.actionBuf.consume(fresh);
+666          act = res.action;
+667          this.safeStopActive = res.safeStop;
+668        } else {
+669          act = await this.policy(obs);
+670        }
+671      } else {
+672        act = new Float32Array(maps.n);
+673      }
+674      // Latency: the eval&#x27;s deque of delay + 1 actions, oldest applied. With no delay it is the action itself.
+675      let applied = act;
+676      if (this.queue.length &gt; 0) {
+677        this.queue.push(Float32Array.from(act.subarray ? act.subarray(0, maps.n) : act));
+678        applied = this.queue.shift();
+679      }
+680      const ctrl = data.ctrl;
+681      let deltaSq = 0;
+682      for (let i = 0; i &lt; maps.n; i++) {
+683        const ai = maps.act[i];
+684        if (ai &lt; 0) continue;
+685        if (maps.mask[i] === 0) {
+686          ctrl[ai] = maps.def[i];
+687        } else {
+688          let a = Math.min(maps.clipHi, Math.max(maps.clipLo, applied[i]));
+689          // Optional #1 deterministic action slew-rate safety filter (strictly off during parity())
+690          if (this.autonomyGuard) {
+691            const maxDelta = 0.45;
+692            const diff = a - this.lastAction[i];
+693            if (diff &gt; maxDelta) a = this.lastAction[i] + maxDelta;
+694            else if (diff &lt; -maxDelta) a = this.lastAction[i] - maxDelta;
+695          }
+696          // Optional R1 hardware fidelity: gearbox backlash deadband + BEMF actuator_forcerange roll-off
+697          if (this.hardwareFidelity) {
+698            if (Math.abs(a - this.lastAction[i]) &lt; 0.015) a = this.lastAction[i];
+699            const jv = maps.qvel[i] &gt;= 0 ? Math.abs(data.qvel[maps.qvel[i]]) : 0;
+700            const bemf = jv &lt;= 6.5 ? 1.0 : Math.max(0.1, 1.0 - (jv - 6.5) / 9.5);
+701            const motorScale = this.cond.motorScale ?? 1.0;
+702            model.actuator_forcerange[ai * 2] = this.base.forcerange[ai * 2] * motorScale * bemf;
+703            model.actuator_forcerange[ai * 2 + 1] = this.base.forcerange[ai * 2 + 1] * motorScale * bemf;
+704          }
+705          const d = a - this.lastAction[i];
+706          deltaSq += d * d;
+707          this.lastAction[i] = a;
+708          const q = maps.def[i] + a * maps.scale[i];
+709          ctrl[ai] = Math.min(maps.softHi[i], Math.max(maps.softLo[i], q));
+710        }</code></pre></details>
+<details class="src"><summary>Brain bytes endpoint with hash re-check <code class="ref">src/PoPunkouterSoftware.Api/Features/Global/GlobalUniteGalleryEndpoints.cs:103-124</code></summary><pre><code>103          unite.MapGet(&quot;/brains/{sha}/{kind}&quot;, async (string sha, string kind, GlobalDataStore store, UniteBrainStore brains,
+104                  HttpContext http, CancellationToken ct) =&gt;
+105              {
+106                  if (!PolicySha().IsMatch(sha) || kind is not (&quot;onnx&quot; or &quot;sidecar&quot;))
+107                      return Results.NotFound();
+108                  if (store.FindGalleryBrain(sha) is not { } brain)
+109                      return Results.NotFound();
+110  
+111                  var file = kind == &quot;onnx&quot; ? brain.OnnxFile : brain.SidecarFile;
+112                  if (UniteBrainStore.BlobName(brain.Blob, file) is not { } blobName)
+113                      return Results.NotFound();
+114  
+115                  var bytes = await brains.GetAsync(blobName, ct);
+116                  if (bytes is null)
+117                      return Results.NotFound();
+118                  if (kind == &quot;onnx&quot; &amp;&amp; !UniteBrainStore.HashMatches(bytes, sha))
+119                      return Results.Problem(&quot;The stored brain does not hash to its policy hash.&quot;, statusCode: 502);
+120  
+121                  http.Response.Headers.CacheControl = ImmutableCache;
+122                  return Results.Bytes(bytes, kind == &quot;onnx&quot; ? &quot;application/octet-stream&quot; : &quot;application/json&quot;);
+123              })
+124              .WithName(&quot;GetGlobalUniteBrainFile&quot;);</code></pre></details>
+<h3>Optional fidelity switches (off during parity)</h3>
+<ul>
+<li><b>Autonomy guard:</b> slew-rate limit of 0.45 action units per step <code class="ref" title="maxDelta = 0.45">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:691</code>.</li>
+<li><b>Hardware fidelity:</b> gearbox backlash dead-band of 0.015 <code class="ref" title="0.015">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:698</code> and back-EMF force roll-off above 6.5 rad/s down to 10% <code class="ref" title="jv &lt;= 6.5">src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:700</code>. These model real-motor effects the trainer does not include.</li>
+</ul>
+<div class="flag">Parity was last measured at ≤ 2.2e-4° on MuJoCo 4.0.0; it has not been re-measured on 4.1.0 (radar item D3 on the <a href="index.html?level=4#debt">control room</a>).</div>
+</section>
+
+</main>
+<footer>
+  Generated 2026-12-08 from commit <code>06133bc</code> of PoPunkouterSoftware. Every <code class="ref">file:line</code> on
+  these pages was checked against the source when the page was built. Diagrams use a bundled copy of Mermaid
+  (<code>mermaid.min.js</code>, 12.4.1); without it each diagram shows its text source.
+</footer>
+<script src="mermaid.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var KEY = "po-docs-level";
+  var NAMES = ["", "60-second overview", "Big-picture flows", "How it works", "Engineering map", "Full X-ray"];
+  var body = document.body;
+  var range = document.getElementById("lvl");
+  var out = document.getElementById("lvl-out");
+  var buttons = Array.prototype.slice.call(document.querySelectorAll(".lvl-btns button"));
+
+  // A diagram is drawn only once it is visible: Mermaid measures text, and a hidden element has no size.
+  function isShown(el) {
+    for (var t = el.closest("[data-tier]"); t; t = t.parentElement && t.parentElement.closest("[data-tier]")) {
+      if (+t.getAttribute("data-tier") > +body.getAttribute("data-level")) return false;
+    }
+    return true;
+  }
+
+  var mm = window.mermaid, ready = false;
+  if (mm) {
+    try {
+      mm.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default",
+        flowchart: { useMaxWidth: true }
+      });
+      ready = true;
+    } catch (e) { ready = false; }
+  }
+  if (!ready) {
+    document.querySelectorAll("pre.mermaid").forEach(function (p) { p.classList.add("mermaid-fallback"); });
+  }
+
+  function drawVisible() {
+    if (!ready) return;
+    var nodes = Array.prototype.filter.call(document.querySelectorAll("pre.mermaid:not([data-processed])"), isShown);
+    if (nodes.length) {
+      mm.run({ nodes: nodes }).catch(function (e) { if (window.console) console.warn("mermaid:", e); });
+    }
+  }
+
+  function setLevel(value, persist) {
+    var n = parseInt(value, 10);
+    if (!(n >= 1 && n <= 5)) n = 2;
+    var s = String(n);
+    body.setAttribute("data-level", s);
+    range.value = s;
+    buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-l") === s)); });
+    out.textContent = "Showing levels 1–" + s + " (" + NAMES[n] + ")";
+    if (persist) { try { localStorage.setItem(KEY, s); } catch (e) { /* file:// may block storage */ } }
+    drawVisible();
+  }
+
+  var start = new URLSearchParams(location.search).get("level");
+  if (!start) { try { start = localStorage.getItem(KEY); } catch (e) { start = null; } }
+  setLevel(start || "2", !!new URLSearchParams(location.search).get("level"));
+
+  range.addEventListener("input", function () { setLevel(range.value, true); });
+  buttons.forEach(function (b) { b.addEventListener("click", function () { setLevel(b.getAttribute("data-l"), true); }); });
+  // Keyboard shortcut: digits 1-5 pick a level (ignored while typing in a field).
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target || {}).tagName || "")) return;
+    if (e.key >= "1" && e.key <= "5") setLevel(e.key, true);
+  });
+})();
+
+</script>
+</body>
+</html>

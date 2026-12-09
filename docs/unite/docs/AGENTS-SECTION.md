@@ -13,8 +13,9 @@ For authoritative requirements, see [RULES.md](../RULES.md); for the full overvi
 guidance exists.
 
 - A **model** is the shared creature body and contract in `creatures/<id>/`; a **brain** is an ONNX policy
-  with its sidecar and training evidence. Use the shared creature by path and pin its contract in the app's
-  lock. If the required creature has no UNITE contract, stop and report it rather than inventing a local one.
+  with its sidecar and training evidence. When a model and its brain are Complete and deployed, the app gets a
+  committed copy of the model in `unite/models/<id>/` and pins it in the app's lock; it never reads
+  PoPunkouterSoftware at run time (R26, owner 2026-12-08). If the required creature has no UNITE contract, stop and report it rather than inventing a local one.
 - **Every consumer repo keeps its UNITE brains in one folder: `unite/brains/<brain>/`** (owner, 2026-12-06), committed.
   A package is `policy.onnx` + `policy.json` (sidecar, R10) + `policy.training.json` (card, R39) + `train_log.csv`
   (R39), byte for byte as the brain store holds it (`.gitattributes`: `unite/brains/** -text`). It arrives only through

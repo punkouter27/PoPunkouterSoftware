@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UNITE Complete Chrome E2E Workflow — Interactive Map</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #121a2f;
+      --surface-2: #18233f;
+      --border: #273459;
+      --text: #e6edf7;
+      --muted: #93a4c3;
+      --primary: #5ea0ff;
+      --primary-soft: rgba(94, 160, 255, 0.16);
+      --success: #34d399;
+      --success-soft: rgba(52, 211, 153, 0.15);
+      --warning: #fbbf24;
+      --warning-soft: rgba(251, 191, 36, 0.15);
+      --accent: #c084fc;
+      --accent-soft: rgba(192, 132, 252, 0.15);
+      --danger: #f87171;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    [data-theme="light"] {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-2: #eef2fa;
+      --border: #d5deee;
+      --text: #111827;
+      --muted: #4b5c78;
+      --primary: #2563eb;
+      --primary-soft: rgba(37, 99, 235, 0.10);
+      --success: #059669;
+      --success-soft: rgba(5, 150, 105, 0.10);
+      --warning: #d97706;
+      --warning-soft: rgba(217, 119, 6, 0.12);
+      --accent: #7c3aed;
+      --accent-soft: rgba(124, 58, 237, 0.10);
+      --danger: #dc2626;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .wrap {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+      display: grid;
+      gap: 18px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: -0.01em;
+    }
+
+    .subtitle {
+      margin: 2px 0 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+    }
+
+    button:hover {
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    button.warn-on {
+      background: var(--warning-soft);
+      border-color: var(--warning);
+      color: var(--warning);
+    }
+
+    button.pill-on {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .guard-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.82rem;
+    }
+
+    .guard-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+      flex-shrink: 0;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .diagram-scroll {
+      overflow-x: auto;
+      padding: 14px;
+    }
+
+    svg#workflowSvg {
+      width: 100%;
+      min-width: 1080px;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+
+    .lane-bg { fill: var(--surface-2); opacity: 0.55; }
+    .lane-label { fill: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+    .edge { stroke: var(--border); stroke-width: 2; fill: none; transition: stroke 160ms ease, opacity 160ms ease; }
+    .edge.active { stroke: var(--primary); stroke-width: 2.8; }
+    .edge.cleanup { stroke: var(--warning); stroke-width: 2; stroke-dasharray: 6 4; opacity: 0; transition: opacity 180ms ease; }
+    .edge.cleanup.show { opacity: 0.92; }
+
+    .node-group { cursor: pointer; transition: opacity 180ms ease; }
+    .node-group.dimmed { opacity: 0.28; }
+    .node-rect {
+      fill: var(--surface);
+      stroke: var(--border);
+      stroke-width: 1.6;
+      rx: 10;
+      ry: 10;
+      transition: stroke 150ms ease, stroke-width 150ms ease, fill 150ms ease;
+    }
+    .node-group:hover .node-rect { stroke: var(--primary); stroke-width: 2.2; }
+    .node-group.active .node-rect {
+      stroke: var(--primary);
+      stroke-width: 2.8;
+      fill: var(--primary-soft);
+    }
+    .node-group.cleanup-hit .node-rect {
+      stroke: var(--warning);
+      stroke-width: 2.4;
+    }
+
+    .node-step { font-size: 11px; font-weight: 700; fill: var(--primary); }
+    .node-step.cleanup-step { fill: var(--warning); }
+    .node-title { font-size: 12.5px; font-weight: 700; fill: var(--text); }
+    .node-sub { font-size: 10.5px; font-family: var(--mono); fill: var(--muted); }
+    .touch-chip { font-size: 10.5px; fill: var(--text); font-weight: 600; }
+    .touch-box { fill: var(--surface); stroke: var(--border); stroke-width: 1.2; rx: 7; ry: 7; transition: stroke 150ms ease, fill 150ms ease; }
+    .touch-box.lit { stroke: var(--primary); fill: var(--primary-soft); }
+    .touch-box.lit-warn { stroke: var(--warning); fill: var(--warning-soft); }
+    .touch-box.lit-ok { stroke: var(--success); fill: var(--success-soft); }
+    .touch-box.lit-acc { stroke: var(--accent); fill: var(--accent-soft); }
+
+    /* Inspector panel */
+    .inspector {
+      padding: 18px 20px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .inspector-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .inspector-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+
+    .badge.warn {
+      background: var(--warning-soft);
+      color: var(--warning);
+      border-color: var(--warning);
+    }
+
+    .badge.ok {
+      background: var(--success-soft);
+      color: var(--success);
+      border-color: var(--success);
+    }
+
+    .route-pill {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: var(--surface-2);
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .summary-text {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .cols {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+
+    .box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .box h3 {
+      margin: 0 0 8px;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .box ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.84rem;
+      display: grid;
+      gap: 5px;
+    }
+
+    .box code {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      background: var(--surface);
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+
+    .cleanup-box {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--warning);
+      background: var(--warning-soft);
+      font-size: 0.84rem;
+    }
+
+    .cmd-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .cmd-code {
+      font-family: var(--mono);
+      font-size: 0.83rem;
+      color: var(--text);
+      overflow-x: auto;
+    }
+
+    .cmd-modes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .kbd-hint {
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>UNITE Complete Chrome E2E Workflow</h1>
+        <p class="subtitle">
+          Interactive swimlane map of <code>UniteCompleteWorkflowTests.cs</code> &amp; <code>scripts/e2e-unite-chrome.ps1</code> — create, train, watch 3D, approve, export, prove, and clean up purely in Chrome.
+        </p>
+      </div>
+      <div class="toolbar">
+        <button id="btnPrev" type="button">← Prev</button>
+        <button id="btnPlay" type="button" class="primary">▶ Play walkthrough</button>
+        <button id="btnNext" type="button">Next →</button>
+        <button id="btnCleanup" type="button">Show cleanup trace</button>
+        <button id="btnTheme" type="button">☀ Light / Dark</button>
+      </div>
+    </header>
+
+    <div class="guard-banner">
+      <div class="guard-left">
+        <span class="dot"></span>
+        <span>PlaywrightErrorGuard active across Steps 1–7: 0 console errors · 0 pageerrors · 0 failed requests · 0 HTTP 4xx/5xx · 0 Blazor error banners</span>
+      </div>
+      <div class="filter-row" role="group" aria-label="Filter subsystems">
+        <button type="button" class="pill-on" data-filter="all">All systems</button>
+        <button type="button" data-filter="chrome">Chrome UI</button>
+        <button type="button" data-filter="local">PC &amp; RTX GPU</button>
+        <button type="button" data-filter="azure">Azure</button>
+        <button type="button" data-filter="unreal">PoBasketballUnreal</button>
+      </div>
+    </div>
+
+    <section class="card" aria-label="Interactive workflow swimlane diagram">
+      <div class="diagram-scroll">
+        <svg id="workflowSvg" viewBox="0 0 1220 420" role="img" aria-label="UNITE 6-step Chrome E2E workflow across Chrome, Local PC GPU, Azure, and PoBasketballUnreal">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--border)" />
+            </marker>
+            <marker id="arrowActive" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
+            </marker>
+            <marker id="arrowWarn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--warning)" />
+            </marker>
+          </defs>
+
+          <!-- Swimlane backgrounds -->
+          <rect x="8" y="10" width="1204" height="114" rx="10" class="lane-bg" />
+          <text x="20" y="28" class="lane-label">1. Chrome Browser (Playwright · localhost:8000)</text>
+
+          <rect x="8" y="134" width="1204" height="86" rx="10" class="lane-bg" />
+          <text x="20" y="152" class="lane-label">2. Local PC API &amp; GPU (PoPunkouterSoftware + MuJoCo Warp RTX 5070 Ti)</text>
+
+          <rect x="8" y="230" width="1204" height="82" rx="10" class="lane-bg" />
+          <text x="20" y="248" class="lane-label">3. Azure Services (Table Storage UniteBehaviours · Blob Storage stpobrains)</text>
+
+          <rect x="8" y="322" width="1204" height="86" rx="10" class="lane-bg" />
+          <text x="20" y="340" class="lane-label">4. Consumer Repo (PoBasketballUnreal · contracts.lock.json + unite/brains)</text>
+
+          <!-- Dynamic layers populated by JS -->
+          <g id="edgesLayer"></g>
+          <g id="cleanupEdgesLayer"></g>
+          <g id="nodesLayer"></g>
+          <g id="subsystemsLayer"></g>
+        </svg>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Step inspector">
+      <div id="inspector" class="inspector"></div>
+      <div class="cmd-strip">
+        <div class="cmd-code" id="cmdText">pwsh ./scripts/e2e-unite-chrome.ps1</div>
+        <div class="cmd-modes">
+          <button type="button" class="pill-on" data-cmd="pwsh ./scripts/e2e-unite-chrome.ps1">Sandbox (~90s)</button>
+          <button type="button" data-cmd="pwsh ./scripts/e2e-unite-chrome.ps1 -Headed -Chrome">Watch in Chrome</button>
+          <button type="button" data-cmd="pwsh ./scripts/e2e-unite-chrome.ps1 -FullRelease">Full Release + UE5</button>
+          <button type="button" data-cmd="pwsh ./scripts/e2e-unite-chrome.ps1 -KeepArtifacts">Keep artifacts</button>
+          <button type="button" id="btnCopy" class="primary">Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="kbd-hint">Tip: Click any diagram box, or use <strong>← / →</strong> arrow keys and <strong>Space</strong> to step through the workflow.</div>
+  </div>
+
+  <script>
+    const STEPS = [
+      {
+        id: 's0',
+        index: 0,
+        badge: '0 · Launch',
+        title: 'Harness & Dev Site',
+        route: 'e2e-unite-chrome.ps1',
+        x: 22,
+        systems: ['chrome', 'local', 'azure'],
+        createsCleanup: false,
+        summary: 'Verifies Azure CLI login, pre-builds Debug so startup is fast, launches the local dev server via run-dev.ps1 -NoWatch, and boots Playwright Chrome with X-Fake-User + PlaywrightErrorGuard.',
+        chrome: [
+          'Launch Chromium (or Google Chrome with <code>-Chrome</code>)',
+          'Inject <code>X-Fake-User</code> header on <code>localhost:8000</code>',
+          'Attach <code>PlaywrightErrorGuard</code> for zero JS/HTTP errors'
+        ],
+        backend: [
+          '<code>az account show</code> checks <code>stpobrains</code> auth upfront',
+          '<code>dotnet build PoPunkouterSoftware.Api</code> (Debug pre-build)',
+          '<code>pwsh ./scripts/run-dev.ps1 -NoWatch</code> polls <code>/health/live</code>'
+        ],
+        asserts: [
+          'Azure CLI is signed in before starting training',
+          '<code>http://localhost:8000/health/live</code> returns HTTP 200',
+          'Sibling repo <code>PoBasketballUnreal</code> exists beside workspace'
+        ],
+        subBoxes: [
+          { lane: 1, x: 22, w: 134, text: 'run-dev.ps1 :8000', tone: 'lit' },
+          { lane: 2, x: 22, w: 134, text: 'az account show', tone: 'lit-acc' }
+        ]
+      },
+      {
+        id: 's1',
+        index: 1,
+        badge: 'Step 1',
+        title: 'Create Model + 3D',
+        route: '/global/discover',
+        x: 170,
+        systems: ['chrome', 'local'],
+        createsCleanup: true,
+        cleanup: 'Step 7a returns to /global/discover and clicks Delete model -> Yes, delete model, deleting docs/unite/creatures/e2e_chrome_spider and refreshing App_Data/global/unite.json.',
+        summary: 'Opens the Add a model drawer, picks Quick preset from code -> 8-legged Spider (e2e_chrome_spider), verifies the live Three.js 3D preview canvas, and builds the UNITE v3 arachnid contract.',
+        chrome: [
+          'Click <code>button.discover-add-model</code> (Add a model)',
+          'Select <code>Quick preset from code</code> -> <code>Spider (articulated legs)</code>',
+          'Set Model id = <code>e2e_chrome_spider</code>, tick Replace-if-exists',
+          'Click <code>Preview in 3D</code> -> click <code>Build the model</code> -> <code>Pick this model ›</code>'
+        ],
+        backend: [
+          '<code>POST /api/global/models/preview-preset</code> -> <code>unite_primitive.py --preview-preset</code>',
+          '<code>POST /api/global/models/primitive</code> -> builds <code>creature.xml</code>, <code>contract.json</code>, <code>role_map.json</code>',
+          '<code>build_global_data.py --only unite</code> updates Step 1 catalog'
+        ],
+        asserts: [
+          'Live Three.js <code>canvas.model-preview__canvas</code> renders',
+          'Preview stats confirm <code>arachnid</code> and <code>24 motors</code>',
+          '<code>.model-import__done</code> confirms <code>e2e_chrome_spider is ready in UNITE.</code>'
+        ],
+        subBoxes: [
+          { lane: 1, x: 170, w: 134, text: 'unite_primitive.py', tone: 'lit' }
+        ]
+      },
+      {
+        id: 's2',
+        index: 2,
+        badge: 'Step 2',
+        title: 'Add Stand Behaviour',
+        route: '/global/behaviours',
+        x: 318,
+        systems: ['chrome', 'azure'],
+        createsCleanup: true,
+        cleanup: 'Removed automatically when Step 7a deletes the model via Step 1 UI (deletes behaviours, sessions, candidates, and versions from the sandbox/table store).',
+        summary: 'Finds the arachnid-compatible Stand skill under Ready to add (enabled in catalog.json), saves it, and picks it to advance to Step 3.',
+        chrome: [
+          'Wait for <code>Step 2 · Pick behaviour</code> + <code>Ready to add</code>',
+          'Click <code>button[aria-label="Add Stand"]</code>',
+          'Submit <code>Add behaviour</code> in the side drawer',
+          'Click <code>a.behaviours-pick</code> (Pick ›)'
+        ],
+        backend: [
+          '<code>POST /api/global/behaviours</code> persists new behaviour row (in-memory in sandbox)',
+          'Matches <code>body_types: ["humanoid", "quadruped", "arachnid", "free"]</code> in <code>catalog.json</code>'
+        ],
+        asserts: [
+          'Pick link appears with <code>?model=e2e_chrome_spider&amp;behaviour=&lt;id&gt;</code>'
+        ],
+        subBoxes: [
+          { lane: 2, x: 318, w: 134, text: 'UniteBehaviours Table', tone: 'lit-acc' }
+        ]
+      },
+      {
+        id: 's3',
+        index: 3,
+        badge: 'Step 3',
+        title: 'Start GPU Training',
+        route: '/global/start',
+        x: 466,
+        systems: ['chrome', 'local'],
+        createsCleanup: true,
+        cleanup: 'If interrupted early, cleanup writes STOP into docs/unite/behaviour_runs/<runId>/STOP and deletes the run folder.',
+        summary: 'Selects This laptop (NVIDIA GPU / MuJoCo Warp) with Quick test unchecked so it runs full release-tier training (portable: true).',
+        chrome: [
+          'Select <code>This laptop</code> radio option',
+          'Keep <code>Quick test</code> unchecked (release tier)',
+          'Click primary <code>Start from ...</code> button',
+          'Capture <code>runId</code> and click link to Step 4'
+        ],
+        backend: [
+          '<code>POST /api/global/behaviours/{id}/train</code> -> <code>BehaviourLaptopTrainer.Start</code>',
+          'Runs local <code>robottrain</code> Python directly (zero <code>uv</code> cold-resolve), streaming stdout/stderr to <code>train.log</code>',
+          'Sandbox mode runs 3-iter warm-started smoke (~15 s); <code>-FullRelease</code> runs 4096-env GPU Warp'
+        ],
+        asserts: [
+          'UI confirms <code>NVIDIA GPU</code> (MuJoCo Warp) backend',
+          '<code>.training-now</code> card appears with non-empty <code>runId</code>'
+        ],
+        subBoxes: [
+          { lane: 1, x: 466, w: 134, text: 'Warp GPU (4096 envs)', tone: 'lit-ok' }
+        ]
+      },
+      {
+        id: 's4',
+        index: 4,
+        badge: 'Step 4',
+        title: 'Monitor Training',
+        route: '/global/training',
+        x: 614,
+        systems: ['chrome', 'local'],
+        createsCleanup: false,
+        summary: 'Polls Step 4 via the Refresh button every 20 s while GPU training and certified 10-corner evaluation finish, then clicks View in 3D.',
+        chrome: [
+          'Connected to <code>/hubs/refresh</code> SignalR hub (<code>live push</code> badge)',
+          'Receives instant <code>TrainingUpdated</code> push when <code>Finished</code> (30 s fallback)',
+          'Click <code>View in 3D</code> once row turns <code>Finished</code>'
+        ],
+        backend: [
+          '<code>GET /api/global/training/progress</code> probes <code>policy.training.json</code>',
+          '<code>unite_eval.py</code> grades 10 real-Earth corners × 20 episodes',
+          '<code>verify_policy.py --check --write</code> stamps signed <code>policy.json</code>'
+        ],
+        asserts: [
+          'Run transitions <code>Running → Finished</code> (fails fast on Failed/Stopped)',
+          '<code>View in 3D</code> link navigates to Step 5'
+        ],
+        subBoxes: [
+          { lane: 1, x: 614, w: 134, text: '10-corner eval + ONNX', tone: 'lit' }
+        ]
+      },
+      {
+        id: 's5',
+        index: 5,
+        badge: 'Step 5',
+        title: 'Watch 3D & Complete',
+        route: '/global/results',
+        x: 762,
+        systems: ['chrome', 'local', 'azure'],
+        createsCleanup: true,
+        cleanup: 'Step 7b runs brains.py remove <brainName> (drops brains.json entry + deletes brain blobs in stpobrains), deletes _models/e2e_chrome_worm/* via az delete-batch, and deletes the HTML run report.',
+        summary: 'Confirms 10/10 corners + portable contract, runs the live MuJoCo WASM + ONNX Runtime Web 3D player in Chrome, then clicks Mark Complete to publish v1.',
+        chrome: [
+          'Verify <code>meets the contract</code>, <code>portable</code>, and <code>10 of 10 held up</code>',
+          'Click <code>Watch in 3D</code> and wait for <code>.ul-hud-clock</code> to pass <code>t ≥ 0.25 s</code>',
+          'Click <code>Mark Complete</code> → <code>Yes, mark Complete</code>',
+          'Click <code>Export to repos ›</code>'
+        ],
+        backend: [
+          'Browser runs MuJoCo WASM + ONNX Runtime Web live in <code>UniteLivePlayer</code>',
+          '<code>POST /api/global/behaviours/{id}/complete</code> -> <code>brains.py publish</code> (warms local cache; <code>--local-only</code> in sandbox)',
+          'Generates run report via <code>run_report.py</code> (temp sandbox folder when <code>UNITE_SANDBOX=1</code>)'
+        ],
+        asserts: [
+          'All U1–U9 contract checks pass (10/10 environments)',
+          'Live 3D simulation clock advances <code>t ≥ 0.25 s</code>',
+          'Version <code>v1</code> marked Complete and <code>Export to repos ›</code> appears'
+        ],
+        subBoxes: [
+          { lane: 1, x: 762, w: 134, text: 'WASM + run_report.py', tone: 'lit-ok' },
+          { lane: 2, x: 762, w: 134, text: 'stpobrains publish', tone: 'lit-acc' }
+        ]
+      },
+      {
+        id: 's6',
+        index: 6,
+        badge: 'Step 6',
+        title: 'Adopt, Export & Prove',
+        route: '/global/export',
+        x: 910,
+        systems: ['chrome', 'local', 'azure', 'unreal'],
+        createsCleanup: true,
+        cleanup: 'Step 7b removes e2e_chrome_worm from PoBasketballUnreal/contracts.lock.json, deletes sim/unite/e2e_chrome_worm.gen.py, unite/brains/<brainName>/, and accept_runs/.',
+        summary: 'Selects PoBasketballUnreal with Auto-adopt, UE5 presets, and Prove it works checked; clicks Adopt & Export and verifies the live proof GIF and deployed files.',
+        chrome: [
+          'Pick <code>PoBasketballUnreal</code> in <code>.results-target</code> dropdown',
+          'Click <code>Adopt &amp; Export</code>',
+          'Wait for <code>.accept-panel[data-tone="good"]</code> and proof GIF'
+        ],
+        backend: [
+          '<code>adopt_creature.py</code> locks creature + generates <code>e2e_chrome_worm.gen.py</code>',
+          '<code>brains.py fetch</code> copies from local cache (zero Azure round-trip on same PC) + re-verifies SHA-256',
+          '<code>unite_ue_export.py</code> bundles UE5 Lumen/MetaSounds/PCG presets',
+          '<code>accept_app.py</code> drives consumer contract + films <code>clip.gif</code>; <code>Scripts/accept_brain.ps1</code> runs headless UE 5.8 in release mode'
+        ],
+        asserts: [
+          '<code>.accept-panel</code> has <code>data-tone="good"</code> ("Works in PoBasketballUnreal")',
+          '0 failed items in <code>.accept-checks</code>; <code>img.accept-clip</code> loads (<code>naturalWidth &gt; 0</code>)',
+          '<code>policy.onnx</code>, <code>policy.json</code>, <code>policy.training.json</code>, <code>gen.py</code>, and lock entry exist on disk'
+        ],
+        subBoxes: [
+          { lane: 1, x: 910, w: 134, text: 'accept_app.py + GIF', tone: 'lit' },
+          { lane: 2, x: 910, w: 134, text: 'brains.py fetch', tone: 'lit-acc' },
+          { lane: 3, x: 910, w: 134, text: 'PoBasketballUnreal', tone: 'lit-ok' }
+        ]
+      },
+      {
+        id: 's7',
+        index: 7,
+        badge: '7 · Cleanup',
+        title: 'Full Teardown (finally)',
+        route: '/global/discover + CLI',
+        x: 1058,
+        systems: ['chrome', 'local', 'azure', 'unreal'],
+        createsCleanup: false,
+        summary: 'Always executes inside finally (even if an assertion fails): deletes the model through Step 1 UI, purges Azure stpobrains test blobs & brains.json, reverts PoBasketballUnreal, refreshes snapshots, and stops the dev server.',
+        chrome: [
+          'Navigate back to <code>/global/discover</code>',
+          'Click <code>Delete model</code> -> <code>Yes, delete model</code> on <code>e2e_chrome_worm</code>',
+          'Assert model card detaches from DOM and <code>PlaywrightErrorGuard</code> passes'
+        ],
+        backend: [
+          '<code>brains.py remove &lt;brain&gt;</code> + <code>az storage blob delete-batch _models/e2e_chrome_worm/*</code>',
+          'Delete run reports, acceptance runs, and any leftover run folder',
+          'Revert <code>PoBasketballUnreal/contracts.lock.json</code>, delete <code>.gen.py</code> &amp; brain folder',
+          '<code>build_global_data.py --only unite,brains</code> + <code>run-dev.ps1 -Stop</code>'
+        ],
+        asserts: [
+          'Zero leftover files in <code>PoPunkouterSoftware</code> or <code>PoBasketballUnreal</code>',
+          'Zero leftover test blobs in Azure <code>stpobrains</code>',
+          '<code>PlaywrightErrorGuard.DisposeAsync()</code> confirms 0 browser errors'
+        ],
+        subBoxes: [
+          { lane: 1, x: 1058, w: 134, text: 'Refresh + Stop dev', tone: 'lit-warn' },
+          { lane: 2, x: 1058, w: 134, text: 'Purge stpobrains', tone: 'lit-warn' },
+          { lane: 3, x: 1058, w: 134, text: 'Revert lock &amp; brain', tone: 'lit-warn' }
+        ]
+      }
+    ];
+
+    const LANE_Y = [40, 162, 258, 352];
+    let activeIdx = 1;
+    let showCleanup = false;
+    let activeFilter = 'all';
+    let timer = null;
+
+    const edgesLayer = document.getElementById('edgesLayer');
+    const cleanupEdgesLayer = document.getElementById('cleanupEdgesLayer');
+    const nodesLayer = document.getElementById('nodesLayer');
+    const subsystemsLayer = document.getElementById('subsystemsLayer');
+    const inspectorEl = document.getElementById('inspector');
+    const btnPlay = document.getElementById('btnPlay');
+    const btnCleanup = document.getElementById('btnCleanup');
+    const cmdText = document.getElementById('cmdText');
+
+    function svgEl(tag, attrs = {}) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    }
+
+    function renderSvg() {
+      edgesLayer.innerHTML = '';
+      cleanupEdgesLayer.innerHTML = '';
+      nodesLayer.innerHTML = '';
+      subsystemsLayer.innerHTML = '';
+
+      // Horizontal primary flow arrows across Chrome lane
+      for (let i = 0; i < STEPS.length - 1; i++) {
+        const a = STEPS[i];
+        const b = STEPS[i + 1];
+        const isHot = i === activeIdx || i + 1 === activeIdx;
+        const p = svgEl('path', {
+          d: `M ${a.x + 134} 78 L ${b.x - 4} 78`,
+          class: `edge ${isHot ? 'active' : ''}`,
+          'marker-end': isHot ? 'url(#arrowActive)' : 'url(#arrow)'
+        });
+        edgesLayer.appendChild(p);
+      }
+
+      // Cleanup dashed curves from Step 7 back to every step that creates artifacts
+      const cleanStep = STEPS[STEPS.length - 1];
+      STEPS.forEach((s) => {
+        if (!s.createsCleanup) return;
+        const startX = cleanStep.x + 67;
+        const endX = s.x + 67;
+        const arcY = 122 + (s.index % 2) * 8;
+        const path = svgEl('path', {
+          d: `M ${startX} 116 Q ${(startX + endX) / 2} ${arcY + 18} ${endX} 116`,
+          class: `edge cleanup ${showCleanup || activeIdx === 7 ? 'show' : ''}`,
+          'marker-end': 'url(#arrowWarn)'
+        });
+        cleanupEdgesLayer.appendChild(path);
+      });
+
+      // Chrome lane step boxes + vertical connectors to touched subsystem boxes
+      STEPS.forEach((s) => {
+        const isActive = s.index === activeIdx;
+        const matchesFilter = activeFilter === 'all' || s.systems.includes(activeFilter);
+        const cleanHit = (showCleanup || activeIdx === 7) && s.createsCleanup;
+
+        const g = svgEl('g', {
+          class: `node-group ${isActive ? 'active' : ''} ${!matchesFilter ? 'dimmed' : ''} ${cleanHit ? 'cleanup-hit' : ''}`,
+          role: 'button',
+          tabindex: '0',
+          'aria-label': `${s.badge}: ${s.title}`
+        });
+
+        g.appendChild(svgEl('rect', { x: s.x, y: 40, width: 134, height: 74, class: 'node-rect' }));
+
+        const tStep = svgEl('text', {
+          x: s.x + 10,
+          y: 59,
+          class: `node-step ${s.id === 's7' ? 'cleanup-step' : ''}`
+        });
+        tStep.textContent = s.badge;
+        g.appendChild(tStep);
+
+        const tTitle = svgEl('text', { x: s.x + 10, y: 78, class: 'node-title' });
+        tTitle.textContent = s.title;
+        g.appendChild(tTitle);
+
+        const tSub = svgEl('text', { x: s.x + 10, y: 98, class: 'node-sub' });
+        tSub.textContent = s.route.length > 19 ? s.route.slice(0, 18) + '…' : s.route;
+        g.appendChild(tSub);
+
+        const select = () => {
+          stopPlay();
+          activeIdx = s.index;
+          render();
+        };
+        g.addEventListener('click', select);
+        g.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            select();
+          }
+        });
+        nodesLayer.appendChild(g);
+
+        // Subsystem boxes for this step
+        (s.subBoxes || []).forEach((sb) => {
+          const laneY = LANE_Y[sb.lane];
+          const laneFilter = sb.lane === 1 ? 'local' : sb.lane === 2 ? 'azure' : 'unreal';
+          const boxMatches = activeFilter === 'all' || activeFilter === laneFilter;
+
+          // Vertical connector line
+          const line = svgEl('line', {
+            x1: s.x + 67,
+            y1: 114,
+            x2: sb.x + sb.w / 2,
+            y2: laneY,
+            stroke: isActive ? 'var(--primary)' : 'var(--border)',
+            'stroke-width': isActive ? 2 : 1.2,
+            'stroke-dasharray': isActive ? 'none' : '3 3',
+            opacity: boxMatches ? (isActive ? 1 : 0.65) : 0.18
+          });
+          subsystemsLayer.appendChild(line);
+
+          const bg = svgEl('g', {
+            style: `cursor:pointer; opacity:${boxMatches ? 1 : 0.25}`
+          });
+          bg.appendChild(svgEl('rect', {
+            x: sb.x,
+            y: laneY,
+            width: sb.w,
+            height: 40,
+            class: `touch-box ${isActive ? sb.tone : ''}`
+          }));
+          const txt = svgEl('text', {
+            x: sb.x + sb.w / 2,
+            y: laneY + 24,
+            'text-anchor': 'middle',
+            class: 'touch-chip'
+          });
+          txt.textContent = sb.text;
+          bg.appendChild(txt);
+          bg.addEventListener('click', select);
+          subsystemsLayer.appendChild(bg);
+        });
+      });
+    }
+
+    function renderInspector() {
+      const s = STEPS[activeIdx];
+      const badgeClass = s.id === 's7' ? 'badge warn' : s.id === 's6' ? 'badge ok' : 'badge';
+
+      inspectorEl.innerHTML = `
+        <div class="inspector-head">
+          <div class="inspector-title">
+            <span class="${badgeClass}">${s.badge}</span>
+            <strong style="font-size:1.05rem;">${s.title}</strong>
+          </div>
+          <span class="route-pill">${s.route}</span>
+        </div>
+        <p class="summary-text">${s.summary}</p>
+        ${s.cleanup ? `<div class="cleanup-box"><strong>Cleanup guarantee:</strong> ${s.cleanup}</div>` : ''}
+        <div class="cols">
+          <div class="box">
+            <h3>Chrome (Playwright) actions</h3>
+            <ul>${s.chrome.map(i => `<li>${i}</li>`).join('')}</ul>
+          </div>
+          <div class="box">
+            <h3>Backend, GPU &amp; Azure</h3>
+            <ul>${s.backend.map(i => `<li>${i}</li>`).join('')}</ul>
+          </div>
+          <div class="box">
+            <h3>Verified assertions</h3>
+            <ul>${s.asserts.map(i => `<li>${i}</li>`).join('')}</ul>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      renderSvg();
+      renderInspector();
+      btnCleanup.classList.toggle('warn-on', showCleanup);
+      btnCleanup.textContent = showCleanup ? 'Hide cleanup trace' : 'Show cleanup trace';
+    }
+
+    function stopPlay() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        btnPlay.textContent = '▶ Play walkthrough';
+      }
+    }
+
+    document.getElementById('btnPrev').addEventListener('click', () => {
+      stopPlay();
+      activeIdx = (activeIdx - 1 + STEPS.length) % STEPS.length;
+      render();
+    });
+
+    document.getElementById('btnNext').addEventListener('click', () => {
+      stopPlay();
+      activeIdx = (activeIdx + 1) % STEPS.length;
+      render();
+    });
+
+    btnPlay.addEventListener('click', () => {
+      if (timer) {
+        stopPlay();
+        return;
+      }
+      btnPlay.textContent = '⏸ Pause walkthrough';
+      timer = setInterval(() => {
+        activeIdx = (activeIdx + 1) % STEPS.length;
+        render();
+      }, 2400);
+    });
+
+    btnCleanup.addEventListener('click', () => {
+      showCleanup = !showCleanup;
+      render();
+    });
+
+    // Subsystem filter pills
+    document.querySelectorAll('[data-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.getAttribute('data-filter');
+        document.querySelectorAll('[data-filter]').forEach(b => b.classList.toggle('pill-on', b === btn));
+        renderSvg();
+      });
+    });
+
+    // Command switcher + copy
+    document.querySelectorAll('[data-cmd]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cmdText.textContent = btn.getAttribute('data-cmd');
+        document.querySelectorAll('[data-cmd]').forEach(b => b.classList.toggle('pill-on', b === btn));
+      });
+    });
+
+    document.getElementById('btnCopy').addEventListener('click', async () => {
+      const btn = document.getElementById('btnCopy');
+      try {
+        await navigator.clipboard.writeText(cmdText.textContent);
+        btn.textContent = 'Copied ✓';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+      } catch {
+        btn.textContent = 'Select & Ctrl+C';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+      }
+    });
+
+    // Theme toggle
+    const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+    if (prefersLight) document.documentElement.setAttribute('data-theme', 'light');
+    document.getElementById('btnTheme').addEventListener('click', () => {
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+      document.documentElement.setAttribute('data-theme', isLight ? 'dark' : 'light');
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target && ['INPUT', 'TEXTAREA', 'BUTTON'].includes(e.target.tagName)) return;
+      if (e.key === 'ArrowRight') {
+        stopPlay();
+        activeIdx = (activeIdx + 1) % STEPS.length;
+        render();
+      } else if (e.key === 'ArrowLeft') {
+        stopPlay();
+        activeIdx = (activeIdx - 1 + STEPS.length) % STEPS.length;
+        render();
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        btnPlay.click();
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>

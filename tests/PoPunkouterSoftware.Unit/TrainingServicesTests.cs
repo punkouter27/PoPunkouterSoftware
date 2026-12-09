@@ -469,6 +469,27 @@ public sealed class TrainingServicesTests
         var release = CandidateEvaluator.Evaluate(session, at, sidecar.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), contract)!;
         release.MeetsContract.Should().BeTrue(string.Join("; ", release.Checks.Where(c => c.State == ContractChecks.Fail).Select(c => $"{c.Id}: {c.Reason}")));
 
+        // UNITE v3.3 (R53): an app brain (131 + 17 inputs) passes U2 with its scene's extra block and U9 by app_ready,
+        // never by portable; the same 148 inputs without a scene are not the contract's interface.
+        var app = System.Text.Json.Nodes.JsonNode.Parse(sidecar.ToJsonString())!;
+        app["n_obs"] = contract.NObs + 17;
+        app["portable"] = false;
+        app["app_ready"] = true;
+        app["app_scene"] = new System.Text.Json.Nodes.JsonObject
+        {
+            ["id"] = "pobasketballunreal_dribble",
+            ["app"] = "PoBasketballUnreal",
+            ["n_extra"] = 17,
+        };
+        BehaviourCandidateDto AppCandidate() =>
+            CandidateEvaluator.Evaluate(session, at, app.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), contract)!;
+        State(AppCandidate(), "U2").Should().Be(ContractChecks.Pass);
+        State(AppCandidate(), "U9").Should().Be(ContractChecks.Pass);
+        app["app_ready"] = false;
+        AppCandidate().Checks.Single(c => c.Id == "U9").Reason.Should().Contain("PoBasketballUnreal");
+        app.AsObject().Remove("app_scene");
+        State(AppCandidate(), "U2").Should().Be(ContractChecks.Fail);
+
         eval["push"]!["pass"] = false;
         CandidateEvaluator.Evaluate(session, at, sidecar.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), contract)!
             .Checks.Single(c => c.Id == "U8").Reason.Should().Be("failed in push");

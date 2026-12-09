@@ -35,6 +35,9 @@ public sealed partial class PortfolioApiClient
     public Task<GlobalUniteDto?> GetGlobalUniteAsync(CancellationToken ct = default) =>
         Cached("/api/global/unite", GlobalJsonContext.Default.GlobalUniteDto, ct);
 
+    public Task<UniteInventoryDto?> GetGlobalInventoryAsync(CancellationToken ct = default) =>
+        _http.GetFromJsonAsync("/api/global/inventory", GlobalJsonContext.Default.UniteInventoryDto, ct);
+
     public Task<GlobalSpeedDto?> GetGlobalSpeedAsync(CancellationToken ct = default) =>
         Cached("/api/global/speed", GlobalJsonContext.Default.GlobalSpeedDto, ct);
 

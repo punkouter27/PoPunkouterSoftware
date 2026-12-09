@@ -4,11 +4,40 @@ Every UNITE contract release (`MAJOR.MINOR`, [RULES.md R46](RULES.md)). Brains, 
 
 ---
 
+## v3.3 — 2026-12-08 *(Compatible — same interfaces and hashes; every v3 brain still loads)*
+
+App scenes and app brains ([RULES.md R53](RULES.md)): a skill can train with an app's objects and get extra inputs.
+
+- **`apps/pobasketballunreal_dribble.json`**, the first scene: a FIBA size-7 ball (0.1205 m, 0.62 kg) for
+  PoBasketballUnreal on `unitree_r1_a5`, contacts condim 3 (envelope), floor damping tuned at the R1's 5 ms step (a
+  1.80 m drop rebounds 1.23 m, inside FIBA's 1.20-1.40 m), and a standing right-hand dribble task (apex 0.55 m, spot
+  0.12 m ahead and 0.27 m right). In 40% of training episodes (never the eval) the ball starts just under the right
+  hand, rising into it (the grandma dribble's assist spawn): without it the warm-started R1 never touched the ball in
+  30M steps (`r1_dribble_v2`). Rewards follow PoBasketballUnreal's legacy grandma dribble levels (spot, hand on the
+  ball, touch, rising-apex, bounce, clean bounce, drift, ball lost), scaled to the core terms.
+- **Skill `dribble`** (catalog, `"app_scene"`): `unite_train.py --skill dribble` trains it on `--backend warp` or
+  `cpu` with no new flag. Brains are 148 -> 28 (131 + 17), `portable: false`, `app_ready` for PoBasketballUnreal.
+- **`tools/unite_app.py`**: the scene (ball, pairs, excludes, keyframes), reset, the 17 inputs and the task terms,
+  one batched code path for numpy and torch (`--selftest` parity 5e-17); `--probe` and `--tune-bounce`. CPU and GPU
+  ball physics agree to 1e-4 m (floor and hand drops). GPU cost: 25.3k vs 27.0k env steps/s on the RTX 2060.
+- **Warm start from the creature's own brain:** `--resume-from` a checkpoint of the same creature without the app
+  inputs (the R1 stand brain) widens the actor's and critic's first layer with zero columns for the 17 inputs, so the
+  app brain starts as that brain (from scratch the R1 falls in 1.1 s and the first hours go to standing). The
+  pipeline scores an app brain on clean bounces per minute, not corners (an idle robot passes every corner).
+- **Hooks:** `unite_eval._build_eval_model(app=)` and `app_scene_of(skill)`, `RealEarthEnv`, `WarpEnvPool` (body
+  poses recomputed after each step for the hand inputs), the card's `app_scene` block, `verify_policy.py
+  --require-app`, and `brains.py` checking an app brain as its app does.
+
+---
+
 ## v3.2 — 2026-12-03 *(Compatible — same interfaces and hashes; every v3 brain still loads)*
 
 Safe hardware postures and measured values for the R1 ([RULES.md R49–R51](RULES.md), numbers in
 [`postures.json`](postures.json)).
 
+- **R44: brains carry their model (2026-12-08, no contract change).** `brains.py publish` also stores a snapshot of
+  `creatures/<id>/` under `_models/<id>/<model_sha256>/` and links it from the brain's `brains.json` entry;
+  `fetch --with-model` and `restore-model` bring it back. A model deleted on Step 1 no longer strands its brains.
 - **R43: the first bring-up stage measures `sim_real_diff` (2026-12-07, no contract change).** Before, PoRobotTrain's
   deploy gate wanted a `sim_real_diff` before any stage, and a diff needs a real run of that brain, so no brain could
   ever start. Now the first stage (`gantry` on the stand, or a posture brain's one stage) may start once the load

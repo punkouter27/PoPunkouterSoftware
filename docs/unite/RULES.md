@@ -26,7 +26,7 @@ interface run in any app. Let the R1's policies reach the physical robot.
 **"Use the UNITE framework" means: train a model and its brain once, so that both can be used in every Po app
 without retraining.** A brain has done that only when all six hold:
 
-1. the model (creature) comes from UNITE `creatures/`, pinned by hash, with no repo-local copy (R1–R5, R26–R28);
+1. the model (creature) comes from UNITE `creatures/`, pinned by hash; an app runs it from its own deployed copy (R1–R5, R26–R28);
 2. the brain uses the shared 131-in / 28-out role interface, as a plain MLP with no normalisation in the graph (R6–R9);
 3. it ships a sidecar and a training card (R10–R14, R39);
 4. it is trained across the real-Earth envelope and passes all 10 eval corners: tier `release`, `portable: true`
@@ -100,7 +100,7 @@ The R1 is compatible and not yet fidelity-verified (§9).
 
 ## 3a. Core rules — UNITE v3.0
 
-The eight rules you follow (owner, 2026-12-01: "simplify"). Everything in §4 (R1–R52) is how the tools check them:
+The eight rules you follow (owner, 2026-12-01: "simplify"). Everything in §4 (R1–R53) is how the tools check them:
 each core rule names the checks that enforce it, and those run automatically (the creature checks, the export guard,
 the loader, the eval, the brain store). The Unreal render rules (R29–R34) and the legacy rules (R22–R23) are an
 appendix for the apps that need them.
@@ -121,14 +121,16 @@ appendix for the apps that need them.
 - **C5.** **A brain is done at release tier** (≥ 10M env steps) **when it passes all 10 test conditions.**
   *Checked by R40, R41.*
 - **C6.** **Finished brains go to the shared brain store** with a plain-language run report, and reach an app (an
-  Unreal app or PoRobotTrain only) as one package in its `unite/brains/<brain>/`. *Checked by R44, R45, R52.*
+  Unreal app or PoRobotTrain only) as one package in its `unite/brains/<brain>/`, with the model it was trained on in `unite/models/<id>/`.
+  *Checked by R26, R27, R44, R45, R52.*
 - **C7.** **Apps load only brains that match:** same contract major, same hashes, portable; never patched to fit; no
-  shared code between repos. *Checked by R13, R14, R16, R20, R26, R27.*
+  shared code between repos; an app runs only its own deployed copy of the model and brain, never files read from
+  PoPunkouterSoftware. *Checked by R13, R14, R16, R20, R26, R27.*
 - **C8.** **The real robot only through its deploy gate** (calibrated twin, staged bring-up). *Checked by R21, R43.*
 
 ---
 
-## 4. The rules — R1 to R52
+## 4. The rules — R1 to R53
 
 ### Creature
 
@@ -205,13 +207,25 @@ appendix for the apps that need them.
 
 - **R25.** `PoPunkouterSoftware/docs/unite` is a registry and generator, **not a monorepo**. No app code, builds, or
   per-game configuration lives there.
-- **R26.** No shared code between repos. An app may **read** UNITE data at the local path
-  `<workspace>/PoPunkouterSoftware/docs/unite`. That access is optional: CI and a fresh clone run from
-  `contracts.lock.json` alone. An app never imports UNITE code into its build. It may shell out to a UNITE
-  tool locally, as the export guard does. Every reference is pinned by hash in `contracts.lock.json`, so
-  drift shows in the diff.
-- **R27.** Never copy `PoPunkouterSoftware/docs/unite` files into a repo. Never hand-edit a `contract.json`. To change a
-  contract, change the source and regenerate.
+- **R26.** **A finished model and behaviour are physically deployed into the app; the app never reads
+  PoPunkouterSoftware at run time** (owner, 2026-12-08; replaces "read UNITE by path"). When a model (creature) and its
+  behaviour (brain) are Complete and deployed to an app, the app gets a committed copy of everything it needs to run
+  them, and runs from that copy only:
+  - the brain package in `unite/brains/<brain>/` (R52);
+  - the model in `unite/models/<creature_id>/`: the store snapshot `_models/<id>/<model_sha256>/` the brain was trained
+    on (`contract.json`, MJCF, meshes, `measured.json`, `model.json` file list) plus the UNITE data the app's runtime
+    uses for it (e.g. `postures.json`);
+  - `contracts.lock.json` pins the hashes of that copy, so a fresh clone, CI and the robot run with no
+    PoPunkouterSoftware beside them.
+  Later changes in PoPunkouterSoftware (a regenerated contract, new physics, new tools) do not reach an app until it is
+  deployed again on purpose through Step 6. Repos still share no code: an app never imports UNITE code into its build
+  and keeps its own loaders. Training and evaluation stay in PoPunkouterSoftware (C4). An app may still *list* the brain
+  store when PoPunkouterSoftware is beside it, but nothing it runs comes from there.
+- **R27.** **Only the deploy makes the copy.** Step 6 "Export to repo" (or by hand `brains.py fetch <name> --with-model
+  --out <repo>/unite/brains`) writes the brain and model byte for byte from the store, with
+  `.gitattributes` `unite/** -text`. Never hand-edit a deployed `contract.json`, model or brain, and never copy files out
+  of a training run folder or a working `creatures/<id>/`. To change a contract, change the source in
+  PoPunkouterSoftware, regenerate, retrain if needed, and deploy again; the app's copy is replaced as a whole.
 - **R28.** If a repo needs a creature `PoPunkouterSoftware/docs/unite` does not have, stop and report it. Do not invent
   one.
 
@@ -288,7 +302,12 @@ appendix for the apps that need them.
   - another app gets a brain with `tools/brains.py fetch` (re-hashed, sidecar re-checked) and still loads it
     only with `--require-portable` (R41);
   - the store is private: Azure sign-in only, no keys and no public access. An app's own copy in its repo stays
-    the source for its own build; the store is how a brain reaches another app.
+    the source for its own build; the store is how a brain reaches another app;
+  - every brain points at the model it was trained on (2026-12-08): publish stores a snapshot of `creatures/<id>/`
+    under `_models/<id>/<model_sha256>/` (one per content hash, with a `model.json` file list) and writes `model`
+    in its `brains.json` entry. `fetch --with-model` downloads it beside the brain; `restore-model` puts a deleted
+    `creatures/<id>/` back. The same snapshot is what an app receives in `unite/models/<id>/` when the brain is
+    deployed (R26, R27).
 - **R45.** **Every exported brain gets a plain-language run report.** The export step runs
   `tools/run_report.py <brain>.training.json --before <previous best>.training.json`. It writes one page to the
   PoPunkouterSoftware site (Training reports, `/global/rl?view=runs`) for a non-technical reader: the UNITE verdict,
@@ -424,12 +443,37 @@ appendix for the apps that need them.
     never rewrites a byte the sidecar hashes. Generated runtimes stay where the build needs them (`out_dir`, e.g.
     `Source/<App>/Unite`), and legacy brains stay where they are (R22).
   - **The package:** `policy.onnx`, `policy.json` (sidecar, R10), `policy.training.json` (card, R39) and
-    `train_log.csv` (R39), byte for byte as the store holds them (R44). Step 6 may add `ue_*.json` presets for an
+    `train_log.csv` (R39), byte for byte as the store holds them (R44), deployed together with its model in
+    `unite/models/<id>/` (R26). Step 6 may add `ue_*.json` presets for an
     Unreal app. The trainer checkpoint (`latest.pt`) stays in the store.
   - **How:** pick the brain and the repo in the dropdown on Step 6 (it adopts the creature into the repo's lock if
     missing, fetches with `brains.py fetch`, lists the brain in the repo's index where it has one, and can prove it in
     the app with `accept_app.py`). By hand: `brains.py fetch <name> --out <repo>/unite/brains`. Never copy a brain
     out of a training run folder.
+
+### App scenes and app brains (v3.3)
+
+- **R53.** **A skill that needs an object (a ball) trains in an app scene and makes an app brain: trained in UNITE,
+  never portable, loaded only by its own app** (owner, 2026-12-08: the person and the basketball train in UNITE).
+  - **Scene:** `apps/<id>.json` names the app, the creatures it fits, the objects (the ball: size, mass, condim 3
+    contact pairs inside the envelope, damping tuned at the creature's step with `unite_app.py --tune-bounce`) and the
+    task. A catalog skill points at it with `"app_scene": "<id>"`; the trainer, the GPU env and the eval read it from
+    the skill. Objects are appended after the creature, so its qpos/qvel addresses and every hash are unchanged.
+  - **Inputs:** the contract's observation, then the scene's fixed extra block (`unite_app.OBS_NAMES`, 17 for the
+    ball: ball, hands and spot in the heading frame, plus the dribble cycle state), so the brain is
+    `[n_obs + n_extra] -> [n_action]`. This is the one exception to R6/R48's fixed inputs, and only for app brains:
+    the creature's interface, action map and portable brains do not change.
+  - **Code:** `tools/unite_app.py` is the one implementation (numpy and torch, checked equal by `--selftest`). It
+    places the objects on reset, builds the extra inputs, and scores the task (`task_*` terms); losing the object
+    ends the episode as terminated, not as a fall. The app's runtime ports the inputs from it and checks parity.
+  - **Card and sidecar:** the card carries `app_scene` (id, app, `n_extra`, input names, scene sha256) and the
+    task's weights; `verify_policy.py` sizes the input from it, writes `portable: false` with the reason and
+    `app_ready` (no card errors). The 10 eval corners still run (with the ball, plus bounces/clean/lost per minute) and
+    are recorded, but decide nothing about portability.
+  - **Loading:** an app's runtime checks with `verify_policy.py --verify-sidecar --require-app <App>`: it accepts that
+    app's app-ready brains and, as `--require-portable` does, portable ones; any other app's brain is refused, and a
+    plain or `--require-portable` check refuses every app brain. `brains.py publish/fetch` check an app brain as its
+    own app does.
 ---
 
 ## 5. What to change in this repo
@@ -602,6 +646,12 @@ render or physics behaviour changed.
    Until that changes, the PoRobotTrain twin can run portable brains, but its `world.json` fails
    `check_training.py world`.
 
+10. **Not every app runs from a deployed copy yet (2026-12-08).** R26 says a deployed model is copied into the app.
+   `brains.py deploy-model` writes `unite/models/<id>/`, `unite/data/` and `unite/deployed.json`, and Step 6 runs it
+   after every fetch. PoRobotTrain is migrated (contract, postures and envelope load from its copies). Still open: its
+   `robot_gate.py` and `unite_play.py` shell out to UNITE's `verify_policy.py` (a laptop-side check, not something the
+   robot runs), and the Unreal apps have not had their models deployed or their loaders switched.
+
 The only sim-to-real evidence that counts: `sim_real_diff` at **<5° max per-joint at every 20 ms tick**.
 
 ---
@@ -655,7 +705,7 @@ All under `PoPunkouterSoftware/docs/unite/` unless marked otherwise:
 | [`tools/role_agent.py`](tools/role_agent.py) | **the runtime**: sidecar refusal, any creature in MuJoCo, and the R1's 31-slot `unitree_hg` command vector (`--hardware`) |
 | [`tools/check_training.py`](tools/check_training.py) | **the training standard** (R35–R43): validates a training card and an app `world.json` against [`training-envelope.json`](training-envelope.json); `example` prints a card template |
 | [`tools/run_report.py`](tools/run_report.py) | **the run report** (R45): a plain-language before/after page per exported brain, published on the site |
-| [`tools/brains.py`](tools/brains.py) + [`brains.json`](brains.json) | **the shared brain store** (R44): publish (with optional `--checkpoint`, `--parent`, `--curriculum-stage`), fetch (`--with-checkpoint`), lineage, list, check; blobs in `stpobrains/brains`, the index in git |
+| [`tools/brains.py`](tools/brains.py) + [`brains.json`](brains.json) | **the shared brain store** (R44): publish (with optional `--checkpoint`, `--parent`, `--curriculum-stage`; stores the model snapshot), fetch (`--with-checkpoint`, `--with-model`), restore-model, lineage, list, check; blobs in `stpobrains/brains`, the index in git |
 | [`docs/EYES.md`](docs/EYES.md) + [`eyes.json`](eyes.json) + [`tools/unite_eyes.py`](tools/unite_eyes.py) + `eyes_golden/` | eyes v1 (R48): the standard ray-cast vision for the app-level policy, its reference implementation and goldens |
 | [`docs/INTERFACE-V2.md`](docs/INTERFACE-V2.md) + [`tools/morphology_descriptors.py`](tools/morphology_descriptors.py) | superseded `interface_v2` draft (background only; v3 uses per-archetype role sockets) |
 | [`docs/TRAINING-ENV.md`](docs/TRAINING-ENV.md) | the real-Earth training standard: envelope, env, reward, logs, eval, tiers, robot tier |
