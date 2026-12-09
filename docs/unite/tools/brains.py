@@ -473,7 +473,8 @@ def cmd_restore_model(a) -> int:
     return 0
 
 
-# Files the app's runtime reads besides the model (R26): copied into <repo>/unite/data/ unless unite.app.json lists its own.
+# Files the app's runtime reads besides the model (R26): copied into <repo>/unite/data/ unless unite.app.json lists
+# its own.
 DEFAULT_UNITE_DATA = ("training-envelope.json", "postures.json", "postures.history.json")
 
 
@@ -534,7 +535,8 @@ def cmd_deploy_model(a) -> int:
         if side.get("posture") and side.get("postures_sha256_16") not in postures_ok:
             bad.append(f"{name}: its postures.json is neither today's nor in postures.history.json")
     if not brains:
-        print(f"REFUSED: {brains_dir} holds no brain for {creature}: deploy a finished brain first (Step 6)", file=sys.stderr)
+        print(f"REFUSED: {brains_dir} holds no brain for {creature}: deploy a finished brain first (Step 6)",
+              file=sys.stderr)
         return 1
     if bad:
         print("REFUSED: this is not the model those brains were trained on:\n  " + "\n  ".join(bad), file=sys.stderr)
@@ -543,12 +545,20 @@ def cmd_deploy_model(a) -> int:
     lock = repo / "contracts.lock.json"
     if lock.is_file():
         lk = json.loads(lock.read_text(encoding="utf-8"))
-        entries = [lk] if lk.get("creature") else list((lk.get("creatures") or {}).values()) if isinstance(lk.get("creatures"), dict) else list(lk.get("creatures") or [])
+        creatures = lk.get("creatures")
+        if lk.get("creature"):
+            entries = [lk]
+        elif isinstance(creatures, dict):
+            entries = list(creatures.values())
+        else:
+            entries = list(creatures or [])
         for e in entries:
             name = e.get("creature") or e.get("name")
             h = e.get("hashes") or {}
-            if name == creature and h.get("interface_sha256") and h["interface_sha256"][:16] != manifest["interface_sha256_16"]:
-                print(f"REFUSED: {lock.name} pins another interface for {creature}: re-pin the app first", file=sys.stderr)
+            pinned = h.get("interface_sha256")
+            if name == creature and pinned and pinned[:16] != manifest["interface_sha256_16"]:
+                print(f"REFUSED: {lock.name} pins another interface for {creature}: re-pin the app first",
+                      file=sys.stderr)
                 return 1
 
     models_root = repo / "unite" / "models"
@@ -580,9 +590,9 @@ def cmd_deploy_model(a) -> int:
     record_path = repo / "unite" / "deployed.json"
     record = json.loads(record_path.read_text(encoding="utf-8")) if record_path.is_file() else {}
     record["_comment"] = (
-        "Written by PoPunkouterSoftware docs/unite/tools/brains.py deploy-model (UNITE R26/R27). This repo runs its UNITE "
-        "models and brains from these committed copies only; changes in PoPunkouterSoftware reach it only when deployed "
-        "again. Do not hand-edit."
+        "Written by PoPunkouterSoftware docs/unite/tools/brains.py deploy-model (UNITE R26/R27). This repo runs its "
+        "UNITE models and brains from these committed copies only; changes in PoPunkouterSoftware reach it only when "
+        "deployed again. Do not hand-edit."
     )
     record.setdefault("models", {})[creature] = {
         "model_sha256": manifest["model_sha256"],
@@ -771,7 +781,8 @@ def main() -> int:
     if a.selftest:
         return cmd_selftest()
     if not a.cmd:
-        ap.error("a subcommand (list, publish, fetch, restore-model, deploy-model, lineage, check, remove) or --selftest is required")
+        ap.error("a subcommand (list, publish, fetch, restore-model, deploy-model, lineage, check, remove) "
+                 "or --selftest is required")
     return {
         "list": cmd_list,
         "publish": cmd_publish,

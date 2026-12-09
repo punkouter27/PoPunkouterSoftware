@@ -64,7 +64,7 @@ public class MicrosoftAuthenticationTests
         var home = await client.GetStringAsync("/");
         home.Should().Contain(">Unite<").And.Contain("Local fleet")
             .And.Contain("href=\"/azure\"").And.NotContain("Sign out").And.NotContain("Sign in with Microsoft");
-        (await client.GetAsync("/global")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.GetAsync("/global/home")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.GetAsync("/global/fleet")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.GetAsync("/azure")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.GetAsync("/api/global/summary")).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -140,7 +140,7 @@ public class MicrosoftAuthenticationTests
                 response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, api);
         }
 
-        foreach (var page in new[] { "/azure", "/users", "/global", "/global/home" })
+        foreach (var page in new[] { "/azure", "/users", "/global/home", "/global/brains" })
         {
             var response = await client.GetAsync(page);
             response.StatusCode.Should().Be(allowed ? HttpStatusCode.OK : HttpStatusCode.Redirect, page);

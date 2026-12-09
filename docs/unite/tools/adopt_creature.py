@@ -68,7 +68,8 @@ def adopt(repo: Path, creatures: list[str], langs: list[str], out_dir: Path, che
     retired = [cid for cid in have if not _known(cid)]
     preserved = {cid: existing_entries[cid] for cid in retired}
     if retired:
-        print(f"adopt_creature: preserving already-locked retired creature(s) not in {L.CREATURES}: {', '.join(retired)}")
+        print(f"adopt_creature: preserving already-locked retired creature(s) not in {L.CREATURES}: "
+              f"{', '.join(retired)}")
 
     ids = list(dict.fromkeys([*have, *creatures]))
     if not ids:

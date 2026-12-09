@@ -110,7 +110,8 @@ def _load_runtime(creature: str, py: Path | None, tmp: Path):
 
 
 def drive(brain_dir: Path, sidecar: dict, card: dict, runtime, seconds: float, out: Path,
-          width: int = 480, height: int = 300, fps: float = 12.5, *, allow_dev: bool = False) -> tuple[list[dict], dict]:
+          width: int = 480, height: int = 300, fps: float = 12.5, *,
+          allow_dev: bool = False) -> tuple[list[dict], dict]:
     """Roll the brain out with the runtime's observation; (checks, numbers)."""
     import mujoco
     import onnxruntime as ort

@@ -65,7 +65,7 @@ public sealed partial class ModelPrimitiveGenerator(
                   $"Fix the MJCF error and return ONLY the full corrected JSON object.\n" +
                   $"Previous output excerpt:\n{TextFormat.Truncate(lastOutput ?? "", 3000)}";
 
-            var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: 8000, DeploymentOverride, imageDataUrl: null, ct);
+            var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: 8000, DeploymentOverride, imageDataUrl: null, ct: ct);
             if (!completion.Available || string.IsNullOrWhiteSpace(completion.Summary))
             {
                 return (null, completion.Reason switch
