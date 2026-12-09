@@ -11,35 +11,34 @@ pages and held the UNITE creature prefabs. This app took that over (owner approv
 | --- | --- |
 | `UNITE/` (rules, contract schema, prefabs, tools) | [`docs/unite/`](unite/README.md) |
 | `station/scripts/`, `rl_training/scripts/` crawlers | [`scripts/global/`](../scripts/global/README.md): data only, no HTML |
-| `station/*.html`, `rl_training/*.html`, `index.html` hub | Blazor pages under `/global` (the two RL reports stay GLOBAL's HTML, framed on Step 6, `/global/brains?view=report` and `?view=history`) |
+| `station/*.html`, `rl_training/*.html`, `index.html` hub | Blazor pages under `/global` (the two RL reports stay GLOBAL's HTML, framed on Brains, `/global/brains?view=report` and `?view=history`) |
 | `RUN_ME.bat`, the 07:00 task "CODEMATT Morning Briefing" | `scripts/global/refresh_and_push.ps1` (`register_daily_refresh.ps1` points the task at it) |
 | `rl_training/gpu_queue/run_gpu_queue.ps1`, `BENCHMARK.ps1` | `scripts/global/run_gpu_queue.ps1`, `scripts/global/run_benchmarks.ps1` (run from a terminal) |
 | `station/config/*.json` | `src/PoPunkouterSoftware.Api/App_Data/global/config/` |
 
 ## The Unite workflow
 
-`/global` is Step 1 of a numbered stepper (`GlobalTabs.razor`, steps in `UniteStepper.cs`). The picks ride in the URL
-(`?model=<creature id>&behaviour=<behaviour id>&run=<run>`), so any step opens directly.
+The whole UNITE workflow is one page, **0 · UNITE Home** (`/global/home`, `GlobalUniteHome.razor` with
+`UniteHomeInspector.razor`): models, generated objects, behaviours, training, the live 3D viewer, Mark Complete and
+Export to repos. `/global` and the old step URLs (`/global/discover`, `/global/behaviours`, `/global/start`,
+`/global/training`, `/global/results`, `/global/unite/live`, `/global/export`) redirect there with their query
+(`?model=&behaviour=&run=`) kept.
 
-| Step | Route | What it does |
+Beside Home in the bar (`GlobalTabs.razor`):
+
+| Link | Route | What it does |
 | --- | --- | --- |
-| 1 Pick model | `/global` (also `/global/discover`) | Every UNITE model with a contract, and the top 5 of *What to train next*; Pick opens Step 2 |
-| 2 Pick behaviour | `/global/behaviours` | The model's behaviours; Add / Edit in a drawer |
-| 3 Start training | `/global/start` | Start, stop, continue on the laptop or Google Cloud Spot; the live monitor and speed & cost per machine |
-| 4 Training status | `/global/training` | Finished runs with a brain that plays; picking one opens Step 5 |
-| 5 View finished behaviour | `/global/results?run=` (`/global/unite/live` lands here) | Training numbers, the 10 environments, the 3D player, Mark Complete |
-| 6 Brains & export | `/global/brains` | Views: Complete · export (default; `brains.py fetch` into `<repo>/unite/brains/<brain>/`, PC only), Store, Gallery, By repo (brains, benchmarks and data-quality flags per RL repo), History and the full report |
-
-Beside the stepper: the **training jobs pill** (`ActiveJobsPill.razor`: what is training on Google Cloud and the PC
-queue, refreshed every 30 s) and **Reference** (`/global/contract`: the contract, adoption by repo, the documents).
+| Brains | `/global/brains` | Views: Store (default), Gallery, By repo (what to train next, brains, benchmarks and data-quality flags per RL repo), Speed & cost (where to train), History and the full report |
+| Deployed packages | `/global/deployed` | Which UNITE packages each app has deployed |
+| Reference | `/global/contract` | The contract, adoption by repo, the documents |
 
 The workspace-wide pages are the **Fleet** section, with their own header link and tabs (`FleetNav.cs`): Repos & CI
 (`/global/fleet`), Ship board (`/global/readiness`) and Showroom (`/global/showroom`). They stay under `/global`, so
 the owner-only sign-in covers them.
 
-Merged pages redirect on the server (`Program.cs`): `/global/export` → `/global/brains`, `/global/rl` and
-`/global/benchmarks` → `/global/brains?view=repos` (`?view=full|history` → `report|history`), `/global/unite` →
-`/global/contract#adoption`.
+Merged pages redirect on the server (`Program.cs`): `/global/rl` → `/global/brains?view=repos`
+(`?view=full|history` → `report|history`), `/global/benchmarks` → `/global/brains?view=speed`, `/global/unite` →
+`/global/contract#adoption`, `/global/unite/gallery` → `/global/brains?view=gallery`.
 
 ## How the data gets there
 
