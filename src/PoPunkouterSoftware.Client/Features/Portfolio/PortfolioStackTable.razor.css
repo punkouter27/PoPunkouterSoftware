@@ -242,7 +242,8 @@
 }
 
 .portfolio-stack__shared dt {
-    color: var(--app-text-soft);
+    /* --app-text, not --app-text-soft: the soft grey on the accent wash failed axe colour-contrast. */
+    color: var(--app-text);
     font-size: var(--app-step--2);
     font-weight: 600;
     letter-spacing: .04em;

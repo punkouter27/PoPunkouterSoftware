@@ -554,7 +554,9 @@ a.global-card h3 { color: var(--po-accent); }
         white-space: nowrap;
     }
     .global-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-    .global-extras { margin-left: 0; }
+    /* The Unite tabs (The Playground, Brains, Deployed packages, Reference) wrap too: as one unshrinkable row they were
+       ~40px wider than a 390px phone and scrolled every Unite page sideways. */
+    .global-extras { margin-left: 0; flex: 1 1 100%; min-width: 0; flex-wrap: wrap; }
     .global-views { flex-wrap: wrap; }
 }
 .discover-contract { text-decoration: none; display: inline-flex; }

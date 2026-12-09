@@ -66,6 +66,9 @@ try {
         try { $ok = (Invoke-WebRequest "$baseUrl/health/live" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { $ok = $false }
     } until ($ok -or (Get-Date) -gt $deadline)
     if (-not $ok) { throw "The published app did not answer $baseUrl/health/live (see $publish\app.err.log)" }
+    # Warm the scan summary: its first call on a cold app took ~6.6 s, past the tests' 5 s probe (LiveApp), which then
+    # skipped the whole tier as "no app". Later calls answer in under a second.
+    try { Invoke-WebRequest "$baseUrl/api/diag/summary" -Headers @{ 'X-Fake-User' = 'browser-test' } -UseBasicParsing -TimeoutSec 60 | Out-Null } catch { }
 
     $env:BASE_URL = $baseUrl
     $code = 0
