@@ -12,12 +12,16 @@ internal static class GlobalPlaywrightHelper
     internal const string DefaultWorkspace = @"C:\work\_CODEMATT";
     private static readonly Dictionary<string, string> CorsHeaders = new() { ["Access-Control-Allow-Origin"] = "*" };
 
-    internal static async Task RouteFakeUserAsync(IPage page, string baseUrl, string user = "browser-test")
+    /// <param name="stubRefreshHub">False keeps the real hub: the socket then fails and SignalR falls back to long polling,
+    /// which carries the header (the full workflow test needs live pushes).</param>
+    internal static async Task RouteFakeUserAsync(IPage page, string baseUrl, string user = "browser-test", bool stubRefreshHub = true)
     {
         await page.RouteAsync($"{baseUrl}/**", route => route.ContinueAsync(new()
         {
             Headers = new Dictionary<string, string>(route.Request.Headers) { ["X-Fake-User"] = user },
         }));
+        if (stubRefreshHub)
+            await page.RouteWebSocketAsync(RefreshHubSocket, AnswerRefreshHub);
     }
 
     internal static async Task RouteFakeUserAsync(IBrowserContext context, string baseUrl, string user = "browser-test")
@@ -26,6 +30,33 @@ internal static class GlobalPlaywrightHelper
         {
             Headers = new Dictionary<string, string>(route.Request.Headers) { ["X-Fake-User"] = user },
         }));
+        await context.RouteWebSocketAsync(RefreshHubSocket, AnswerRefreshHub);
+    }
+
+    /// <summary>The live-update SignalR socket (<c>/hubs/refresh</c>) pages such as UNITE Home open on load.</summary>
+    internal static readonly System.Text.RegularExpressions.Regex RefreshHubSocket = new(@"/hubs/refresh(\?|$)");
+
+    /// <summary>
+    /// Stands in for the <c>/hubs/refresh</c> WebSocket under the fake-auth header. Playwright's <c>RouteAsync</c> does
+    /// not see WebSocket handshakes, so the negotiate POST went out as <c>X-Fake-User</c> while the socket went out
+    /// without it (the "Local fleet" user on loopback); SignalR refuses a connection whose user changed with a 403,
+    /// which the error guard reported and which kept the page from going network-idle. Real sign-ins send the same
+    /// cookie on both requests. The stand-in completes the JSON-protocol handshake and answers pings, so the page
+    /// keeps a quiet, connected hub; it never pushes an update (pages still load their data over HTTP).
+    /// </summary>
+    internal static void AnswerRefreshHub(IWebSocketRoute ws)
+    {
+        const char Separator = '\u001e';
+        ws.OnMessage(frame =>
+        {
+            foreach (var record in (frame.Text ?? "").Split(Separator, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (record.Contains("\"protocol\"", StringComparison.Ordinal))
+                    ws.Send("{}" + Separator);
+                else if (record.Contains("\"type\":6", StringComparison.Ordinal))
+                    ws.Send("{\"type\":6}" + Separator);
+            }
+        });
     }
 
     /// <summary>

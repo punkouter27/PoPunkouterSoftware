@@ -81,11 +81,12 @@ public class GlobalUiTests : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/global/home$"), new() { Timeout = 40_000 });
 
-        // Unite opens on 0 Home and stays lit on every Unite page; Fleet on the workspace pages; The Playground on /playground.
-        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Unite", "/global/home"), ("Fleet", "/global/fleet"), ("The Playground", "/playground") })
+        // Unite opens on Home and stays lit on every Unite page (The Playground is a Unite tab, not a header link); Fleet on the workspace pages.
+        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Unite", "/global/home"), ("Fleet", "/global/fleet") })
             await Assertions.Expect(page.Locator($".po-header a.po-header__link[href='{href}']")).ToHaveTextAsync(label);
+        await Assertions.Expect(page.Locator(".po-header a.po-header__link[href='/playground']")).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(".po-header a.po-header__link.is-active")).ToHaveTextAsync("Unite");
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("0 · UNITE Home", new() { Timeout = 40_000 });
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("UNITE Home", new() { Timeout = 40_000 });
 
         // The single UNITE page (0 Home), then The Playground, Brains, Deployed packages and Reference beside it: no More menu, no views row.
         var steps = page.Locator("nav.global-steps a.global-step");

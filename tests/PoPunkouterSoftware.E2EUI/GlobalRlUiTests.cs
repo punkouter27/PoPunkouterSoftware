@@ -47,6 +47,7 @@ public class GlobalRlUiTests : IAsyncLifetime
         {
             Headers = new Dictionary<string, string>(route.Request.Headers) { ["X-Fake-User"] = "browser-test" },
         }));
+        await page.RouteWebSocketAsync(GlobalPlaywrightHelper.RefreshHubSocket, GlobalPlaywrightHelper.AnswerRefreshHub);
         await page.RouteAsync("https://raw.githubusercontent.com/**", route => route.FulfillAsync(new()
         {
             Status = 200,

@@ -18,18 +18,16 @@
             @* One line on every /global page (it was a three-line box at the top of each, a quarter of a phone screen):
                where you are and whether anything is missing; the full lists open on demand. *@
             <details class="global-hostbar" data-env="@(host.IsLocalPc ? "local" : "azure")" aria-label="What this host can do">
-                <summary>
+                <summary title="What this host can do">
                     @if (host.IsLocalPc)
                     {
                         <SeverityBadge Tone="StatusTone.Good" Text="Local PC" />
-                        <span class="global-hostbar__text">Every action is available here.</span>
                     }
                     else
                     {
                         <SeverityBadge Tone="StatusTone.Warn" Text="Azure · Cloud mode" />
                         <span class="global-hostbar__text">A few actions need your PC.</span>
                     }
-                    <span class="global-hostbar__more">What's where?</span>
                 </summary>
                 <div class="global-hostbar__body">
                     @if (host.IsLocalPc)

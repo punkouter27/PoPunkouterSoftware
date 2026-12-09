@@ -5,8 +5,61 @@
     gap: var(--po-space-2);
 }
 
-.unite-home-kpis {
-    margin-bottom: var(--po-space-3);
+/* Overflow menu for rare and destructive actions */
+.unite-more {
+    position: relative;
+}
+
+.unite-more__menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 20;
+    min-width: 12rem;
+    padding: 4px;
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius-sm);
+    background: var(--po-surface);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+}
+
+/* Result toast under the header: closable, hides itself */
+.unite-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--po-space-2);
+    padding: 6px 10px;
+    border: 1px solid var(--po-border);
+    border-left: 4px solid var(--po-success);
+    border-radius: var(--po-radius-sm);
+    background: var(--po-surface);
+    font-size: var(--po-text-sm);
+}
+
+.unite-toast > span {
+    flex: 1 1 auto;
+}
+
+/* Totals that are also the filters */
+::deep .unite-count-chip strong {
+    font-variant-numeric: tabular-nums;
+}
+
+.unite-count-chip__note {
+    color: var(--po-text-muted);
+}
+
+.unite-deployed-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--po-success);
+}
+
+.unite-next-hint {
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
 }
 
 .unite-home-toolbar {
@@ -161,6 +214,7 @@
 .unite-model-apps {
     display: flex;
     flex-wrap: wrap;
+    max-width: 100%;
     align-items: center;
     gap: 4px;
     margin-top: 6px;
@@ -295,24 +349,21 @@
     border: 1px solid var(--po-border);
 }
 
+/* The colour is on the border only: status colours as text on --po-surface-2 failed axe colour-contrast. */
 .unite-home-cat[data-cat="model"] {
     border-color: var(--po-accent);
-    color: var(--po-accent);
 }
 
 .unite-home-cat[data-cat="generated"] {
     border-color: var(--po-info);
-    color: var(--po-info);
 }
 
 .unite-home-cat[data-cat="training"] {
     border-color: var(--po-warning);
-    color: var(--po-warning);
 }
 
 .unite-home-cat[data-cat="brain"] {
     border-color: var(--po-success);
-    color: var(--po-success);
 }
 
 .unite-home-name {

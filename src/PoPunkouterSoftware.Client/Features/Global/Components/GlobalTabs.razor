@@ -29,7 +29,11 @@ else
                 <li>
                     <a href="@step.Path" class="global-step @(active ? "is-active" : null)"
                        aria-current="@(active ? "step" : null)">
-                        <span class="global-step__n" aria-hidden="true">@step.Number</span>
+                        @if (UniteStepper.Steps.Length > 1)
+                        {
+                            @* A lone "0" before the only step read as a counter (UI cleanup 2026-12-08). *@
+                            <span class="global-step__n" aria-hidden="true">@step.Number</span>
+                        }
                         <span class="global-step__label">@step.Label</span>
                     </a>
                 </li>

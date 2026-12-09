@@ -12,13 +12,14 @@
                     var active = IsActive(section);
                     <a href="@href" class="po-header__link @(active ? "is-active" : null)" aria-current="@(active ? "page" : null)">@label</a>
                 }
-                <span class="po-header__email">@session.User.Identity?.Name</span>
                 @if (session.User.IsInRole(LocalFleetAccess.Role))
                 {
-                    @* Localhost needs no sign-in (owner's decision 2026-12-01): nothing to sign in or out of. *@
+                    @* Localhost needs no sign-in (owner's decision 2026-12-01): no email to show and nothing to sign out of
+                       (the "Local fleet" placeholder name read like a second nav link, UI cleanup 2026-12-08). *@
                 }
                 else
                 {
+                    <span class="po-header__email">@session.User.Identity?.Name</span>
                     <form method="post" action="/auth/logout" data-enhance="false">
                         <AntiforgeryToken />
                         <RadzenButton ButtonType="ButtonType.Submit" ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat"
@@ -39,9 +40,12 @@
 
 @code {
     // Unite opens on UNITE Home (every model, behaviour, run and brain on one page) and stays lit on every /global page except
-    // the Fleet pages (FleetNav, owner 2026-12-08), which light Fleet instead.
+    // the Fleet pages (FleetNav, owner 2026-12-08), which light Fleet instead. The Playground is a Unite tab (GlobalTabs), not a
+    // second top link (UI cleanup 2026-12-08), so Unite stays lit there too.
     private static readonly (string Href, string Section, string Label)[] Links =
-        [("/azure", "/azure", "Azure"), ("/users", "/users", "Users"), (UniteStepper.HomePath, "/global", "Unite"), (FleetNav.HomePath, FleetSection, "Fleet"), ("/playground", "/playground", "The Playground")];
+        [("/azure", "/azure", "Azure"), ("/users", "/users", "Users"), (UniteStepper.HomePath, "/global", "Unite"), (FleetNav.HomePath, FleetSection, "Fleet")];
+
+    private const string PlaygroundPath = "/playground";
 
     private const string FleetSection = "fleet";
 
@@ -56,6 +60,8 @@
         var current = new Uri(Nav.Uri).AbsolutePath.TrimEnd('/');
         if (href == FleetSection || FleetNav.IsFleet(current))
             return href == FleetSection && FleetNav.IsFleet(current);
+        if (href == "/global" && current.Equals(PlaygroundPath, StringComparison.OrdinalIgnoreCase))
+            return true;
         return string.Equals(current, href, StringComparison.OrdinalIgnoreCase)
             || current.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase);
     }

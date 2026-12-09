@@ -652,6 +652,8 @@ a.global-card h3 { color: var(--po-accent); }
     line-height: 1.4;
 }
 .global-hostbar[data-env="local"] { border-left-color: var(--po-success); }
+/* Closed on the PC it is just the "Local PC" badge: nothing is missing, so no box. */
+.global-hostbar[data-env="local"]:not([open]) { display: inline-block; padding: 0; border: 0; background: none; }
 .global-hostbar[data-env="azure"] { border-left-color: var(--po-warning); }
 .global-hostbar > summary {
     display: flex;
@@ -662,9 +664,9 @@ a.global-card h3 { color: var(--po-accent); }
     list-style: none;
 }
 .global-hostbar > summary::-webkit-details-marker { display: none; }
-.global-hostbar__text { flex: 1 1 auto; }
-.global-hostbar__more { color: var(--po-accent); text-decoration: underline; white-space: nowrap; }
-.global-hostbar[open] .global-hostbar__more { display: none; }
+.global-hostbar__text { flex: 1 1 0; min-width: 0; }
+.global-hostbar > summary::after { content: "▾"; color: var(--po-text-muted); font-size: 0.75rem; }
+.global-hostbar[open] > summary::after { content: "▴"; }
 .global-hostbar__body { padding-top: 6px; }
 .global-hostbar__body p { margin: 0 0 4px; }
 .global-step__pc-only {

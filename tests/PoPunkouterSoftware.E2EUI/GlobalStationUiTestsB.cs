@@ -110,7 +110,7 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await CaptureAsync(page, "global-brains-mobile.png");
 
         // The local helper is retired: the page hands over a fetch command naming the brain's hash, and runs nothing itself.
-        await brain.GetByRole(AriaRole.Button, new() { NameRegex = new("^Copy the fetch command for ") }).ClickAsync();
+        await brain.GetByRole(AriaRole.Button, new() { NameRegex = new("^Copy command: fetch ") }).ClickAsync();
         var output = page.Locator(".global-output");
         await Assertions.Expect(output).ToContainTextAsync($"brains.py fetch {sha}");
         _actions.Should().BeEmpty("nothing is sent to a helper");

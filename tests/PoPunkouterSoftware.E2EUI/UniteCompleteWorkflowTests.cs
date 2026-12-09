@@ -30,7 +30,7 @@ public sealed class UniteWorkflowFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// Complete single-page UNITE workflow driven purely through Chrome (Playwright) on <c>/global/home</c> (0 · UNITE Home)
+/// Complete single-page UNITE workflow driven purely through Chrome (Playwright) on <c>/global/home</c> (UNITE Home)
 /// against the local PC dev server, using a programmatically generated 3-segment worm that learns to move forward:
 ///   1. Create model  — + Add model drawer -> 3-segment worm preset -> live 3D preview -> build UNITE contract
 ///   2. Add behaviour — + Behaviour drawer under the worm model -> "Move forward" (crawl)
@@ -80,7 +80,7 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
         {
             ViewportSize = new() { Width = 1440, Height = 1000 },
         });
-        await GlobalPlaywrightHelper.RouteFakeUserAsync(page, BaseUrl);
+        await GlobalPlaywrightHelper.RouteFakeUserAsync(page, BaseUrl, stubRefreshHub: false);
 
         string? runId = null;
         string? brainName = null;
@@ -94,9 +94,9 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
         try
         {
             // ── 1. /global/home — Create non-skinned 3-segment worm from code + live 3D preview + build UNITE contract ──
-            Log("Step 1: Opening /global/home (0 · UNITE Home) and creating 3-segment worm model...");
+            Log("Step 1: Opening /global/home (UNITE Home) and creating 3-segment worm model...");
             await page.GotoAsync($"{BaseUrl}/global/home", new() { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 60_000 });
-            await page.GetByRole(AriaRole.Heading, new() { Name = "0 · UNITE Home" }).WaitForAsync(new() { Timeout = 30_000 });
+            await page.GetByRole(AriaRole.Heading, new() { Name = "UNITE Home", Exact = true }).WaitForAsync(new() { Timeout = 30_000 });
 
             var addModelBtn = page.Locator(".unite-home-head-actions").GetByRole(AriaRole.Button, new() { Name = "Add model" });
             await addModelBtn.WaitForAsync(new() { Timeout = 15_000 });
@@ -136,7 +136,7 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
             var modelCard = page.Locator($"article[aria-label='Robot model {ModelId}']");
             await modelCard.WaitForAsync(new() { Timeout = 180_000 });
             Log($"  3-segment worm '{ModelId}' created and visible on /global/home.");
-            page.Url.Should().Contain("/global/home", "workflow stays on the single 0 · UNITE Home page");
+            page.Url.Should().Contain("/global/home", "workflow stays on the single UNITE Home page");
 
             // ── 2. Add "Move forward" (crawl) behaviour under the worm model via the slide-over drawer ──
             Log("Step 2: Adding 'Move forward' (crawl) behaviour under e2e_chrome_worm...");

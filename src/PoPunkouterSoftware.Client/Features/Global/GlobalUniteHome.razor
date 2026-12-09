@@ -20,12 +20,7 @@
    Note: Every Radzen Icon name here is verified against scripts/build_icon_font_subset.py. *@
 <GlobalPageShell Title="UNITE Home" CssClass="unite-home-page" OnHostLoaded="OnHostLoaded">
     <Header>
-        <div>
-            <h1>0 · UNITE Home</h1>
-            <p class="app-note">
-                Complete UNITE studio on one page — models, generated objects, behaviours, live training, 3D eval, compare and multi-app export.
-            </p>
-        </div>
+        <h1 title="Models, behaviours, training, 3D eval and export on one page">UNITE Home</h1>
         <div class="unite-home-head-actions">
             @if (_data is { } d)
             {
@@ -40,8 +35,19 @@
             }
             <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
                           class="unite-btn-subtle" Click="LoadAsync" Disabled="@(_loading || _deleting)" />
-            <RadzenButton Text="Delete non-deployed…" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.Small"
-                          Click="@(() => { _confirmWipe = !_confirmWipe; _deleteProblem = null; })" Disabled="@_deleting" />
+            @* Bulk delete lives in an overflow menu, not beside Add and Refresh (UI cleanup 2026-12-08). *@
+            <div class="unite-more">
+                <RadzenButton Icon="more_vert" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="unite-btn-subtle"
+                              Click="@(() => _moreOpen = !_moreOpen)" Disabled="@_deleting"
+                              AriaLabel="More actions" title="More actions" aria-expanded="@(_moreOpen ? "true" : "false")" />
+                @if (_moreOpen)
+                {
+                    <div class="unite-more__menu" role="menu">
+                        <RadzenButton Text="Delete non-deployed…" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text" Size="ButtonSize.Small"
+                                      role="menuitem" Click="@(() => { _moreOpen = false; _confirmWipe = true; _deleteProblem = null; })" />
+                    </div>
+                }
+            </div>
         </div>
     </Header>
     <ChildContent>
@@ -63,7 +69,11 @@
 
         @if (_statusMessage is not null)
         {
-            <p class="discover-delete-done" role="status">@_statusMessage</p>
+            <div class="discover-delete-done unite-toast" role="status">
+                <span>@_statusMessage</span>
+                <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" Size="ButtonSize.ExtraSmall"
+                              class="ppk-plain unite-toast__close" Click="@(() => StatusMessage = null)" AriaLabel="Dismiss" title="Dismiss" />
+            </div>
         }
         @if (_deleteProblem is not null)
         {
@@ -88,21 +98,6 @@
             {
                 <p class="global-note" role="status">@note</p>
             }
-
-            <section class="global-kpis unite-home-kpis" aria-label="UNITE totals">
-                <KpiTile Value="@($"{inv.ModelCount}")" Label="models"
-                         Tone="@(inv.ModelCount > 0 ? StatusTone.Good : StatusTone.Muted)" />
-                <KpiTile Value="@($"{inv.GeneratedObjectCount}")" Label="generated objects"
-                         Tone="@(inv.GeneratedObjectCount > 0 ? StatusTone.Info : StatusTone.Muted)" />
-                <KpiTile Value="@($"{inv.BehaviourCount}")" Label="behaviours"
-                         Tone="@(inv.BehaviourCount > 0 ? StatusTone.Info : StatusTone.Muted)" />
-                <KpiTile Value="@($"{inv.TrainingRunCount}")"
-                         Label="@(inv.RunningTrainingCount > 0 ? $"training ({inv.RunningTrainingCount} running)" : inv.OrphanRunCount > 0 ? $"training ({inv.OrphanRunCount} orphan)" : "training runs")"
-                         Tone="@(inv.RunningTrainingCount > 0 ? StatusTone.Info : inv.OrphanRunCount > 0 ? StatusTone.Warn : StatusTone.Muted)" />
-                <KpiTile Value="@($"{inv.PublishedBrainCount}")"
-                         Label="@($"published brains ({inv.DeployedBrainCount} deployed)")"
-                         Tone="@(inv.DeployedBrainCount > 0 ? StatusTone.Good : inv.PublishedBrainCount > 0 ? StatusTone.Warn : StatusTone.Muted)" />
-            </section>
 
             @* #3 Pinned Live Training Strip whenever any run is actively training *@
             @if (RunningRuns.Count > 0)
@@ -147,16 +142,32 @@
                 </section>
             }
 
-            <div class="global-toolbar unite-home-toolbar">
-                <RadzenTextBox Name="unite-home-search" type="search" class="global-search"
-                               Placeholder="Filter models, behaviours, runs, brains or apps…" Immediate="true"
-                               @bind-Value="_search" @bind-Value:after="RebuildTree" aria-label="Filter UNITE workspace" />
-                @foreach (var (key, label) in Filters)
+            @* The totals are the filters (UI cleanup 2026-12-08): one chip per kind with its count, zero kinds hidden.
+               Search and the deployed / not-deployed chips appear only once there are enough models to need them. *@
+            <div class="global-toolbar unite-home-toolbar" role="group" aria-label="Filter UNITE workspace">
+                @foreach (var f in CountFilters(inv))
                 {
-                    var k = key;
-                    <FilterChip On="@(_filter == k)" Click="@(() => SetFilter(k))">@label</FilterChip>
+                    var k = f.Key;
+                    <FilterChip On="@(_filter == k)" Click="@(() => SetFilter(k))" Class="unite-count-chip">
+                        <strong>@f.Count</strong>&nbsp;@f.Label
+                        @if (f.Note is { } fnote)
+                        {
+                            <span class="unite-count-chip__note">&nbsp;· @fnote</span>
+                        }
+                    </FilterChip>
                 }
-                <span class="global-count">@_groups.Count @(_groups.Count == 1 ? "model" : "models") · @_matchedChildren items</span>
+                @if (ShowSearch(inv))
+                {
+                    <FilterChip On="@(_filter == "deployed")" Click="@(() => SetFilter("deployed"))">Deployed</FilterChip>
+                    <FilterChip On="@(_filter == "unused")" Click="@(() => SetFilter("unused"))">Not deployed</FilterChip>
+                    <RadzenTextBox Name="unite-home-search" type="search" class="global-search"
+                                   Placeholder="Filter models, behaviours, runs, brains or apps…" Immediate="true"
+                                   @bind-Value="_search" @bind-Value:after="RebuildTree" aria-label="Filter UNITE workspace" />
+                }
+                @if (_filter != "all" || !string.IsNullOrWhiteSpace(_search))
+                {
+                    <span class="global-count">Showing @Plural(_groups.Count, "model") · @ChildSummary(_groups.SelectMany(g => g.Children), "nothing else")</span>
+                }
             </div>
 
             <div class="unite-wb @(_selectedItem is null ? "is-single" : null)">
@@ -185,11 +196,11 @@
                             <article class="unite-model-row @(isSelectedModel ? "is-selected" : null)" aria-label="@($"Robot model {modelId}")">
                                 <div class="unite-model-parent">
                                     <RadzenButton Icon="@(expanded ? "keyboard_arrow_up" : "keyboard_arrow_down")"
-                                                  Text="@(expanded ? $"Hide ({group.Children.Count})" : $"Expand ({group.Children.Count})")"
+                                                  Text="@ChildSummary(group.Children, "Details")"
                                                   ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                                   class="unite-btn-subtle unite-expand-btn"
                                                   Click="@(() => ToggleExpand(modelId))"
-                                                  aria-label="@($"{(expanded ? "Hide" : "Expand")} behaviours and brains for {group.Model.Name}")" />
+                                                  AriaLabel="@($"{ChildSummary(group.Children, "Details")}: {(expanded ? "hide" : "show")} for {group.Model.Name}")" />
 
                                     @if (StillUrl(modelId) is { } thumb && !_brokenImages.Contains(modelId))
                                     {
@@ -206,7 +217,14 @@
                                             <strong class="unite-model-name">@group.Model.Name</strong>
                                             <span class="global-mono global-note">@modelId</span>
                                             <span class="unite-home-cat" data-cat="@group.Model.Category">@group.Model.CategoryLabel</span>
-                                            <SeverityBadge Tone="@ParseTone(group.Model.Tone)" Text="@group.Model.Status" />
+                                            @if (group.Model.DeployedTo.Count > 0 && group.Model.Status == "Deployed")
+                                            {
+                                                <span class="unite-deployed-dot" title="Deployed" role="img" aria-label="Deployed"></span>
+                                            }
+                                            else
+                                            {
+                                                <SeverityBadge Tone="@ParseTone(group.Model.Tone)" Text="@group.Model.Status" />
+                                            }
                                         </div>
                                         <div class="unite-model-sub">
                                             <span>@group.Model.Details</span>
@@ -214,24 +232,48 @@
                                             {
                                                 <span> · @group.Model.Where</span>
                                             }
-                                            <span> · <strong>@group.BehaviourCount</strong> beh · <strong>@group.RunCount</strong> runs · <strong>@group.BrainCount</strong> brains</span>
+                                            @if (CountsLine(group) is { Length: > 0 } counts)
+                                            {
+                                                <span> · @counts</span>
+                                            }
                                         </div>
                                         @if (group.Model.DeployedTo.Count > 0)
                                         {
                                             <div class="unite-model-apps" aria-label="@($"Apps using {group.Model.Name}")">
-                                                <span class="unite-model-apps__label">Deployed in (@group.Model.DeployedTo.Count):</span>
-                                                @foreach (var app in group.Model.DeployedTo)
+                                                <span class="unite-model-apps__label">Deployed in:</span>
+                                                @{ var showAll = _allAppsModels.Contains(modelId) || group.Model.DeployedTo.Count <= AppsShown + 1; }
+                                                @foreach (var app in showAll ? group.Model.DeployedTo : group.Model.DeployedTo.Take(AppsShown))
                                                 {
                                                     <SeverityBadge Tone="StatusTone.Good" Text="@app" />
+                                                }
+                                                @if (!showAll)
+                                                {
+                                                    <span @onclick:stopPropagation="true">
+                                                        <FilterChip Click="@(() => _allAppsModels.Add(modelId))" Class="unite-apps-more"
+                                                                    Title="@string.Join(", ", group.Model.DeployedTo.Skip(AppsShown))">
+                                                            +@(group.Model.DeployedTo.Count - AppsShown) more
+                                                        </FilterChip>
+                                                    </span>
                                                 }
                                             </div>
                                         }
                                     </div>
 
                                     <div class="unite-model-actions">
-                                        <RadzenButton Text="Behaviour" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                      class="unite-btn-subtle" Click="@(() => OpenAddBehaviourDrawerAsync(modelId))" Disabled="@_deleting"
-                                                      aria-label="@($"Add behaviour for {group.Model.Name}")" />
+                                        @if (group.BehaviourCount == 0)
+                                        {
+                                            @* Nothing to train yet: the next step is the card's main button (UI cleanup 2026-12-08). *@
+                                            <span class="unite-next-hint">No behaviours yet →</span>
+                                            <RadzenButton Text="Add behaviour" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall"
+                                                          Click="@(() => OpenAddBehaviourDrawerAsync(modelId))" Disabled="@_deleting"
+                                                          aria-label="@($"Add behaviour for {group.Model.Name}")" />
+                                        }
+                                        else
+                                        {
+                                            <RadzenButton Text="Behaviour" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                          class="unite-btn-subtle" Click="@(() => OpenAddBehaviourDrawerAsync(modelId))" Disabled="@_deleting"
+                                                          aria-label="@($"Add behaviour for {group.Model.Name}")" />
+                                        }
                                         @if (CanDeleteModel(group.Model))
                                         {
                                             <RadzenButton Text="Delete" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
@@ -495,22 +537,71 @@
 
     private static readonly string[] QuickTargets = [TrainingTargets.Laptop, TrainingTargets.Cloud];
 
-    private static readonly (string Key, string Label)[] BaseFilters =
-    [
-        ("all", "All"),
-        (UniteInventoryCategories.Model, "Models"),
-        (UniteInventoryCategories.GeneratedObject, "Generated objects"),
-        (UniteInventoryCategories.Behaviour, "Behaviours"),
-        (UniteInventoryCategories.Training, "Training runs"),
-        (UniteInventoryCategories.Brain, "Published brains"),
-        ("deployed", "Deployed"),
-        ("unused", "Not deployed"),
-    ];
+    private sealed record CountFilter(string Key, string Label, int Count, string? Note = null);
 
-    private IEnumerable<(string Key, string Label)> Filters =>
-        _data is { SkillCount: > 0 }
-            ? [.. BaseFilters, (UniteInventoryCategories.Skill, "AI skills")]
-            : BaseFilters;
+    /// <summary>Apps listed on a model card before the "+N more" chip.</summary>
+    private const int AppsShown = 3;
+
+    /// <summary>Search and the deployed chips appear past this many models.</summary>
+    private const int SearchFromModels = 4;
+
+    /// <summary>The totals row, which is also the filter row: zero kinds are left out unless selected.</summary>
+    private IEnumerable<CountFilter> CountFilters(UniteInventoryDto inv)
+    {
+        var runNote = inv.RunningTrainingCount > 0 ? $"{inv.RunningTrainingCount} running"
+            : inv.OrphanRunCount > 0 ? $"{inv.OrphanRunCount} orphan" : null;
+        var brainNote = inv.PublishedBrainCount == 0 ? null
+            : inv.DeployedBrainCount == inv.PublishedBrainCount ? "all deployed" : $"{inv.DeployedBrainCount} deployed";
+        CountFilter[] all =
+        [
+            new("all", "All", inv.Items.Count),
+            new(UniteInventoryCategories.Model, Noun(inv.ModelCount, "Model"), inv.ModelCount),
+            new(UniteInventoryCategories.GeneratedObject, Noun(inv.GeneratedObjectCount, "Generated object"), inv.GeneratedObjectCount),
+            new(UniteInventoryCategories.Behaviour, Noun(inv.BehaviourCount, "Behaviour"), inv.BehaviourCount),
+            new(UniteInventoryCategories.Training, Noun(inv.TrainingRunCount, "Training run"), inv.TrainingRunCount, runNote),
+            new(UniteInventoryCategories.Brain, Noun(inv.PublishedBrainCount, "Brain"), inv.PublishedBrainCount, brainNote),
+            new(UniteInventoryCategories.Skill, Noun(inv.SkillCount, "AI skill"), inv.SkillCount),
+        ];
+        return all.Where(f => f.Key == "all" || f.Count > 0 || f.Key == _filter);
+    }
+
+    private bool ShowSearch(UniteInventoryDto inv) =>
+        inv.ModelCount + inv.GeneratedObjectCount > SearchFromModels
+        || !string.IsNullOrWhiteSpace(_search)
+        || _filter is "deployed" or "unused";
+
+    private static string Noun(int n, string singular) => n == 1 ? singular : singular + "s";
+
+    private static string Plural(int n, string singular) => $"{n} {Noun(n, singular)}";
+
+    /// <summary>"1 behaviour · 2 runs · 15 brains", zero kinds left out; <paramref name="empty"/> when there is nothing.</summary>
+    private static string ChildSummary(IEnumerable<UniteInventoryItemDto> children, string empty)
+    {
+        var list = children as IReadOnlyCollection<UniteInventoryItemDto> ?? [.. children];
+        var parts = new List<string>(4);
+        void Add(string cat, string noun)
+        {
+            var n = list.Count(c => c.Category == cat);
+            if (n > 0)
+                parts.Add(Plural(n, noun));
+        }
+        Add(UniteInventoryCategories.Behaviour, "behaviour");
+        Add(UniteInventoryCategories.Training, "run");
+        Add(UniteInventoryCategories.Brain, "brain");
+        var other = list.Count(c => c.Category is not (UniteInventoryCategories.Behaviour or UniteInventoryCategories.Training or UniteInventoryCategories.Brain));
+        if (other > 0)
+            parts.Add(Plural(other, "other item"));
+        return parts.Count == 0 ? empty : string.Join(" · ", parts);
+    }
+
+    private static string CountsLine(ModelGroup g)
+    {
+        var parts = new List<string>(3);
+        if (g.BehaviourCount > 0) parts.Add(Plural(g.BehaviourCount, "behaviour"));
+        if (g.RunCount > 0) parts.Add(Plural(g.RunCount, "run"));
+        if (g.BrainCount > 0) parts.Add(Plural(g.BrainCount, "brain"));
+        return string.Join(" · ", parts);
+    }
 
     private List<UniteInventoryItemDto> RunningRuns =>
         _data?.Items.Where(i => i.Category == UniteInventoryCategories.Training && i.Status.StartsWith("Running", StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
@@ -550,9 +641,49 @@
 
     // Delete & status state
     private bool _confirmWipe;
+    private bool _moreOpen;
+    private readonly HashSet<string> _allAppsModels = new(StringComparer.Ordinal);
     private string? _confirmDeleteModel;
     private bool _deleting;
     private string? _statusMessage;
+    private CancellationTokenSource? _statusTimer;
+
+    /// <summary>The result line under the header: a toast that hides itself after <see cref="StatusSeconds"/> (UI cleanup 2026-12-08).</summary>
+    private string? StatusMessage
+    {
+        get => _statusMessage;
+        set
+        {
+            _statusTimer?.Cancel();
+            _statusTimer = null;
+            _statusMessage = value;
+            if (value is null)
+                return;
+            var cts = _statusTimer = new CancellationTokenSource();
+            _ = HideStatusLaterAsync(cts.Token);
+        }
+    }
+
+    private const int StatusSeconds = 8;
+
+    private async Task HideStatusLaterAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(StatusSeconds), ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        if (_disposed)
+            return;
+        await InvokeAsync(() =>
+        {
+            _statusMessage = null;
+            StateHasChanged();
+        });
+    }
     private string? _deleteProblem;
 
     // Slide-over drawer state
@@ -773,7 +904,7 @@
     {
         _seedBrain = brain;
         if (brain is not null)
-            _statusMessage = $"Set {brain.Name} as warm-start seed.";
+            StatusMessage = $"Set {brain.Name} as warm-start seed.";
     }
 
     private void OnChildRowClick(UniteInventoryItemDto? item)
@@ -828,7 +959,7 @@
             return;
 
         _quickBusyModel = modelId;
-        _statusMessage = null;
+        StatusMessage = null;
         _deleteProblem = null;
         try
         {
@@ -875,7 +1006,7 @@
             if (_data?.Items.FirstOrDefault(i => i.Category == UniteInventoryCategories.Behaviour && i.Id == saved.Id) is { } created)
                 SelectItem(created, "train");
             if (train.Ok)
-                _statusMessage = $"Created '{saved.Title}' and started training on {TrainingTargets.Label(target)}.";
+                StatusMessage = $"Created '{saved.Title}' and started training on {TrainingTargets.Label(target)}.";
             else
                 _deleteProblem = $"Created '{saved.Title}', but training did not start: {train.Output}";
         }
@@ -897,7 +1028,7 @@
         {
             var resp = await Api.StopBehaviourAsync(behaviourId);
             if (resp.Ok)
-                _statusMessage = resp.Output;
+                StatusMessage = resp.Output;
             else
                 _deleteProblem = resp.Output;
             await LoadAsync();
@@ -971,7 +1102,7 @@
     {
         CloseDrawer();
         _expandedModels.Add(modelId);
-        _statusMessage = $"Added model {UniteStepper.ModelName(modelId)}.";
+        StatusMessage = $"Added model {UniteStepper.ModelName(modelId)}.";
         Api.InvalidateGlobal();
         await LoadAsync();
     }
@@ -981,7 +1112,7 @@
         CloseDrawer();
         var modelId = string.IsNullOrWhiteSpace(saved.Behaviour.Creature) ? GlobalBrainStore.DefaultCreature : saved.Behaviour.Creature;
         _expandedModels.Add(modelId);
-        _statusMessage = string.IsNullOrWhiteSpace(saved.Note) ? $"Saved {saved.Behaviour.Title}." : $"Saved {saved.Behaviour.Title}. {saved.Note}";
+        StatusMessage = string.IsNullOrWhiteSpace(saved.Note) ? $"Saved {saved.Behaviour.Title}." : $"Saved {saved.Behaviour.Title}. {saved.Note}";
         Api.InvalidateGlobal();
         await LoadAsync();
         if (_data?.Items.FirstOrDefault(i => i.Category == UniteInventoryCategories.Behaviour && i.Id == saved.Behaviour.Id) is { } item)
@@ -991,7 +1122,7 @@
     private async Task OnBehaviourRemovedAsync(string message)
     {
         CloseDrawer();
-        _statusMessage = message;
+        StatusMessage = message;
         Api.InvalidateGlobal();
         await LoadAsync();
     }
@@ -1006,7 +1137,7 @@
         {
             _expandedModels.Add(brain.ModelId);
             SelectItem(brain, "ship");
-            _statusMessage = $"Published {brain.Name} to the brain store — ready to export in 4. Ship.";
+            StatusMessage = $"Published {brain.Name} to the brain store — ready to export in 4. Ship.";
         }
     }
 
@@ -1025,7 +1156,7 @@
     private async Task RunDeleteAsync(Func<Task<(TrainingDeleteResultDto? Result, string? Problem)>> delete, string lead)
     {
         _deleting = true;
-        _statusMessage = null;
+        StatusMessage = null;
         _deleteProblem = null;
         try
         {
@@ -1039,7 +1170,7 @@
             _confirmWipe = false;
             Api.InvalidateGlobal();
             await LoadAsync();
-            _statusMessage = TrainingDeleteText.Describe(result, lead);
+            StatusMessage = TrainingDeleteText.Describe(result, lead);
         }
         catch (Exception ex)
         {
@@ -1113,6 +1244,7 @@
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        _statusTimer?.Cancel();
         if (_hub is not null)
         {
             try { await _hub.DisposeAsync(); } catch { }
