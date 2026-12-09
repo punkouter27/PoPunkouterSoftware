@@ -69,7 +69,7 @@
 <body>
 <div class="wrap">
   <header>
-    <div class="eyebrow">Time-Series Training Log · Auto-Updated Every Run · Last Snapshot 2026-12-07 07:02</div>
+    <div class="eyebrow">Time-Series Training Log · Auto-Updated Every Run · Last Snapshot 2026-12-09 10:04</div>
     <h1>RL Agent Progress Over Time</h1>
     <p class="subtitle">
       Tracks how your agents grow across every training session: newly learned <code>.onnx</code> skills, training speed gains,
@@ -79,27 +79,27 @@
 
   <section class="kpis">
     <div class="kpi green">
-      <div class="val">159</div>
-      <div class="lbl">Shipped <code>.onnx</code> Brains (243 total on disk)</div>
-      <span class="delta down">-47 vs last run</span>
+      <div class="val">37</div>
+      <div class="lbl">Shipped <code>.onnx</code> Brains (42 total on disk)</div>
+      <span class="delta down">-122 vs last run</span>
     </div>
     <div class="kpi cyan">
-      <div class="val">127</div>
+      <div class="val">22</div>
       <div class="lbl">Brains Trained or Updated in Last 7 Days</div>
       <span class="delta up">Active training velocity</span>
     </div>
     <div class="kpi">
-      <div class="val">38,206 sps</div>
-      <div class="lbl">Peak Fleet Training Speed (Avg 9,671 sps)</div>
-      <span class="delta down">-22767 sps vs last run</span>
+      <div class="val">0 sps</div>
+      <div class="lbl">Peak Fleet Training Speed (Avg 0 sps)</div>
+      <span class="delta down">-38206 sps vs last run</span>
     </div>
     <div class="kpi purple">
-      <div class="val">~167 h · ~11.4B</div>
+      <div class="val">~53 h · ~4.2B</div>
       <div class="lbl">Estimated Cumulative Training Time &amp; Steps</div>
-      <span class="delta flat">No change vs last run</span>
+      <span class="delta down">-114 h vs last run</span>
     </div>
     <div class="kpi">
-      <div class="val">28</div>
+      <div class="val">29</div>
       <div class="lbl">Recorded Progress Snapshots in <code>rl_timeline.jsonl</code></div>
       <span class="delta flat">Appends on every crawl</span>
     </div>
@@ -109,7 +109,7 @@
     <div class="chart-card">
       <h3>1. Brains &amp; Learned Skills Growing Over Time</h3>
       <p class="chart-sub">Cumulative <code>.onnx</code> brains across your fleet by modification date (hover dots for exact counts).</p>
-      <div class="lg-row"><span><i class="lg-dot" style="background:var(--gold)"></i>Total Fleet</span><span><i class="lg-dot" style="background:var(--green)"></i>Unity + MuJoCo</span><span><i class="lg-dot" style="background:var(--cyan)"></i>Unreal + MuJoCo</span><span><i class="lg-dot" style="background:var(--purple)"></i>Unity ML-Agents</span></div><svg viewBox="0 0 760 270" class="chart-svg"><line x1="54" y1="226.0" x2="736" y2="226.0" stroke="var(--panel2)" stroke-dasharray="3,3"/><text x="46" y="230.0" text-anchor="end" fill="var(--muted)" font-size="11">0</text><line x1="54" y1="184.8" x2="736" y2="184.8" stroke="var(--panel2)" stroke-dasharray="3,3"/><text x="46" y="188.8" text-anchor="end" fill="var(--muted)" font-size="11">50</text><line x1="54" y1="143.6" x2="736" y2="143.6" stroke="var(--panel2)" stroke-dasharray="3,3"/><text x="46" y="147.6" text-anchor="end" fill="var(--muted)" font-size="11">100</text><line x1="54" y1="102.4" x2="736" y2="102.4" stroke="var(--panel2)" stroke-dasharray="3,3"/><text x="46" y="106.4" text-anchor="end" fill="var(--muted)" font-size="11">150</text><line x1="54" y1="61.2" x2="736" y2="61.2" stroke="var(--panel2)" stroke-dasharray="3,3"/><text x="46" y="65.2" text-anchor="end" fill="var(--muted)" font-size="11">200</text><line x1="54" y1="20.0" x2="736" y2="20.0" stroke="var(--panel2)" stroke-dasharray="3,3"/><text x="46" y="24.0" text-anchor="end" fill="var(--muted)" font-size="11">250</text><text x="54.0" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">11-15</text><text x="116.0" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">11-21</text><text x="178.0" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">11-22</text><text x="240.0" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">11-23</text><text x="302.0" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">11-25</text><text x="364.0" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">11-27</text><text x="426.0" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">11-30</text><text x="488.0" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">12-01</text><text x="550.0" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">12-03</text><text x="612.0" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">12-04</text><text x="674.0" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">12-06</text><text x="736.0" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">12-07</text><polyline fill="none" stroke="var(--gold)" stroke-width="3.0" points="54.0,225.2 116.0,221.9 178.0,140.3 240.0,139.5 302.0,136.2 364.0,130.4 426.0,128.8 488.0,65.3 550.0,61.2 612.0,58.7 674.0,29.1 736.0,25.8"/><circle cx="54.0" cy="225.2" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-11-15: 1 brains</title></circle><circle cx="116.0" cy="221.9" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-11-21: 5 brains</title></circle><circle cx="178.0" cy="140.3" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-11-22: 104 brains</title></circle><circle cx="240.0" cy="139.5" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-11-23: 105 brains</title></circle><circle cx="302.0" cy="136.2" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-11-25: 109 brains</title></circle><circle cx="364.0" cy="130.4" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-11-27: 116 brains</title></circle><circle cx="426.0" cy="128.8" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-11-30: 118 brains</title></circle><circle cx="488.0" cy="65.3" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-12-01: 195 brains</title></circle><circle cx="550.0" cy="61.2" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-12-03: 200 brains</title></circle><circle cx="612.0" cy="58.7" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-12-04: 203 brains</title></circle><circle cx="674.0" cy="29.1" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-12-06: 239 brains</title></circle><circle cx="736.0" cy="25.8" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-12-07: 243 brains</title></circle><polyline fill="none" stroke="var(--green)" stroke-width="2.2" points="54.0,226.0 116.0,226.0 178.0,181.5 240.0,180.7 302.0,177.4 364.0,177.4 426.0,177.4 488.0,177.4 550.0,173.3 612.0,173.3 674.0,155.1 736.0,155.1"/><circle cx="54.0" cy="226.0" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-11-15: 0 brains</title></circle><circle cx="116.0" cy="226.0" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-11-21: 0 brains</title></circle><circle cx="178.0" cy="181.5" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-11-22: 54 brains</title></circle><circle cx="240.0" cy="180.7" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-11-23: 55 brains</title></circle><circle cx="302.0" cy="177.4" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-11-25: 59 brains</title></circle><circle cx="364.0" cy="177.4" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-11-27: 59 brains</title></circle><circle cx="426.0" cy="177.4" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-11-30: 59 brains</title></circle><circle cx="488.0" cy="177.4" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-12-01: 59 brains</title></circle><circle cx="550.0" cy="173.3" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-12-03: 64 brains</title></circle><circle cx="612.0" cy="173.3" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-12-04: 64 brains</title></circle><circle cx="674.0" cy="155.1" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-12-06: 86 brains</title></circle><circle cx="736.0" cy="155.1" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-12-07: 86 brains</title></circle><polyline fill="none" stroke="var(--cyan)" stroke-width="2.2" points="54.0,225.2 116.0,221.9 178.0,216.1 240.0,216.1 302.0,216.1 364.0,210.3 426.0,209.5 488.0,209.5 550.0,209.5 612.0,207.0 674.0,195.5 736.0,192.2"/><circle cx="54.0" cy="225.2" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-11-15: 1 brains</title></circle><circle cx="116.0" cy="221.9" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-11-21: 5 brains</title></circle><circle cx="178.0" cy="216.1" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-11-22: 12 brains</title></circle><circle cx="240.0" cy="216.1" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-11-23: 12 brains</title></circle><circle cx="302.0" cy="216.1" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-11-25: 12 brains</title></circle><circle cx="364.0" cy="210.3" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-11-27: 19 brains</title></circle><circle cx="426.0" cy="209.5" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-11-30: 20 brains</title></circle><circle cx="488.0" cy="209.5" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-12-01: 20 brains</title></circle><circle cx="550.0" cy="209.5" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-12-03: 20 brains</title></circle><circle cx="612.0" cy="207.0" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-12-04: 23 brains</title></circle><circle cx="674.0" cy="195.5" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-12-06: 37 brains</title></circle><circle cx="736.0" cy="192.2" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-12-07: 41 brains</title></circle><polyline fill="none" stroke="var(--purple)" stroke-width="2.0" points="54.0,226.0 116.0,226.0 178.0,194.7 240.0,194.7 302.0,194.7 364.0,194.7 426.0,193.9 488.0,130.4 550.0,130.4 612.0,130.4 674.0,130.4 736.0,130.4"/><circle cx="54.0" cy="226.0" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-11-15: 0 brains</title></circle><circle cx="116.0" cy="226.0" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-11-21: 0 brains</title></circle><circle cx="178.0" cy="194.7" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-11-22: 38 brains</title></circle><circle cx="240.0" cy="194.7" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-11-23: 38 brains</title></circle><circle cx="302.0" cy="194.7" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-11-25: 38 brains</title></circle><circle cx="364.0" cy="194.7" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-11-27: 38 brains</title></circle><circle cx="426.0" cy="193.9" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-11-30: 39 brains</title></circle><circle cx="488.0" cy="130.4" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-12-01: 116 brains</title></circle><circle cx="550.0" cy="130.4" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-12-03: 116 brains</title></circle><circle cx="612.0" cy="130.4" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-12-04: 116 brains</title></circle><circle cx="674.0" cy="130.4" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-12-06: 116 brains</title></circle><circle cx="736.0" cy="130.4" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-12-07: 116 brains</title></circle></svg>
+      <div class="lg-row"><span><i class="lg-dot" style="background:var(--gold)"></i>Total Fleet</span><span><i class="lg-dot" style="background:var(--green)"></i>Unity + MuJoCo</span><span><i class="lg-dot" style="background:var(--cyan)"></i>Unreal + MuJoCo</span><span><i class="lg-dot" style="background:var(--purple)"></i>Unity ML-Agents</span></div><svg viewBox="0 0 760 270" class="chart-svg"><line x1="54" y1="226.0" x2="736" y2="226.0" stroke="var(--panel2)" stroke-dasharray="3,3"/><text x="46" y="230.0" text-anchor="end" fill="var(--muted)" font-size="11">0</text><line x1="54" y1="20.0" x2="736" y2="20.0" stroke="var(--panel2)" stroke-dasharray="3,3"/><text x="46" y="24.0" text-anchor="end" fill="var(--muted)" font-size="11">50</text><text x="54.0" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">11-15</text><text x="139.2" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">11-21</text><text x="224.5" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">11-22</text><text x="309.8" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">11-27</text><text x="395.0" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">11-30</text><text x="480.2" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">12-04</text><text x="565.5" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">12-06</text><text x="650.8" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">12-07</text><text x="736.0" y="254" text-anchor="middle" fill="var(--muted)" font-size="11">12-08</text><polyline fill="none" stroke="var(--gold)" stroke-width="3.0" points="54.0,221.9 139.2,205.4 224.5,176.6 309.8,147.7 395.0,143.6 480.2,131.2 565.5,73.6 650.8,57.1 736.0,53.0"/><circle cx="54.0" cy="221.9" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-11-15: 1 brains</title></circle><circle cx="139.2" cy="205.4" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-11-21: 5 brains</title></circle><circle cx="224.5" cy="176.6" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-11-22: 12 brains</title></circle><circle cx="309.8" cy="147.7" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-11-27: 19 brains</title></circle><circle cx="395.0" cy="143.6" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-11-30: 20 brains</title></circle><circle cx="480.2" cy="131.2" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-12-04: 23 brains</title></circle><circle cx="565.5" cy="73.6" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-12-06: 37 brains</title></circle><circle cx="650.8" cy="57.1" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-12-07: 41 brains</title></circle><circle cx="736.0" cy="53.0" r="3.5" fill="var(--gold)"><title>Total Fleet on 2026-12-08: 42 brains</title></circle><polyline fill="none" stroke="var(--green)" stroke-width="2.2" points="54.0,226.0 139.2,226.0 224.5,226.0 309.8,226.0 395.0,226.0 480.2,226.0 565.5,226.0 650.8,226.0 736.0,226.0"/><circle cx="54.0" cy="226.0" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-11-15: 0 brains</title></circle><circle cx="139.2" cy="226.0" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-11-21: 0 brains</title></circle><circle cx="224.5" cy="226.0" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-11-22: 0 brains</title></circle><circle cx="309.8" cy="226.0" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-11-27: 0 brains</title></circle><circle cx="395.0" cy="226.0" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-11-30: 0 brains</title></circle><circle cx="480.2" cy="226.0" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-12-04: 0 brains</title></circle><circle cx="565.5" cy="226.0" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-12-06: 0 brains</title></circle><circle cx="650.8" cy="226.0" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-12-07: 0 brains</title></circle><circle cx="736.0" cy="226.0" r="3.5" fill="var(--green)"><title>Unity + MuJoCo on 2026-12-08: 0 brains</title></circle><polyline fill="none" stroke="var(--cyan)" stroke-width="2.2" points="54.0,221.9 139.2,205.4 224.5,176.6 309.8,147.7 395.0,143.6 480.2,131.2 565.5,73.6 650.8,57.1 736.0,53.0"/><circle cx="54.0" cy="221.9" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-11-15: 1 brains</title></circle><circle cx="139.2" cy="205.4" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-11-21: 5 brains</title></circle><circle cx="224.5" cy="176.6" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-11-22: 12 brains</title></circle><circle cx="309.8" cy="147.7" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-11-27: 19 brains</title></circle><circle cx="395.0" cy="143.6" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-11-30: 20 brains</title></circle><circle cx="480.2" cy="131.2" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-12-04: 23 brains</title></circle><circle cx="565.5" cy="73.6" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-12-06: 37 brains</title></circle><circle cx="650.8" cy="57.1" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-12-07: 41 brains</title></circle><circle cx="736.0" cy="53.0" r="3.5" fill="var(--cyan)"><title>Unreal + MuJoCo on 2026-12-08: 42 brains</title></circle><polyline fill="none" stroke="var(--purple)" stroke-width="2.0" points="54.0,226.0 139.2,226.0 224.5,226.0 309.8,226.0 395.0,226.0 480.2,226.0 565.5,226.0 650.8,226.0 736.0,226.0"/><circle cx="54.0" cy="226.0" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-11-15: 0 brains</title></circle><circle cx="139.2" cy="226.0" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-11-21: 0 brains</title></circle><circle cx="224.5" cy="226.0" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-11-22: 0 brains</title></circle><circle cx="309.8" cy="226.0" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-11-27: 0 brains</title></circle><circle cx="395.0" cy="226.0" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-11-30: 0 brains</title></circle><circle cx="480.2" cy="226.0" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-12-04: 0 brains</title></circle><circle cx="565.5" cy="226.0" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-12-06: 0 brains</title></circle><circle cx="650.8" cy="226.0" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-12-07: 0 brains</title></circle><circle cx="736.0" cy="226.0" r="3.5" fill="var(--purple)"><title>Unity ML-Agents on 2026-12-08: 0 brains</title></circle></svg>
     </div>
     <div class="chart-card">
       <h3>2. Training Speed Improvement Over Time (<code>PoBox</code> 17 Benchmark Runs)</h3>
@@ -119,7 +119,7 @@
     <div class="chart-card full">
       <h3>3. Run-by-Run Snapshot History (<code>App_Data/global/rl/rl_timeline.jsonl</code>)</h3>
       <p class="chart-sub">Each bar is a snapshot recorded by <code>build_global_data.py --only rl</code>. Re-run after overnight training to watch your fleet grow over weeks and months.</p>
-      <svg viewBox="0 0 760 230" class="chart-svg"><line x1="54" y1="184.0" x2="736" y2="184.0" stroke="var(--panel2)" stroke-dasharray="3,3"/><text x="46" y="188.0" text-anchor="end" fill="var(--muted)" font-size="11">0</text><line x1="54" y1="104.0" x2="736" y2="104.0" stroke="var(--panel2)" stroke-dasharray="3,3"/><text x="46" y="108.0" text-anchor="end" fill="var(--muted)" font-size="11">175</text><line x1="54" y1="24.0" x2="736" y2="24.0" stroke="var(--panel2)" stroke-dasharray="3,3"/><text x="46" y="28.0" text-anchor="end" fill="var(--muted)" font-size="11">350</text><rect x="61.7" y="45.5" width="18.8" height="138.5" rx="5" fill="var(--green)"><title>2026-11-26 12:06: 303 shipped brains · ~189h · ~13.9B steps</title></rect><text x="71.0" y="39.5" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">303</text><text x="71.0" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-26 12:06</text><rect x="95.8" y="41.8" width="18.8" height="142.2" rx="5" fill="var(--green)"><title>2026-11-26 12:30: 311 shipped brains · ~189h · ~13.9B steps</title></rect><text x="105.2" y="35.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">311</text><text x="105.2" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-26 12:30</text><rect x="129.9" y="41.8" width="18.8" height="142.2" rx="5" fill="var(--green)"><title>2026-11-26 12:34: 311 shipped brains · ~189h · ~13.9B steps</title></rect><text x="139.2" y="35.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">311</text><text x="139.2" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-26 12:34</text><rect x="164.0" y="41.8" width="18.8" height="142.2" rx="5" fill="var(--green)"><title>2026-11-26 13:42: 311 shipped brains · ~189h · ~13.9B steps</title></rect><text x="173.4" y="35.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">311</text><text x="173.4" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-26 13:42</text><rect x="198.1" y="41.8" width="18.8" height="142.2" rx="5" fill="var(--green)"><title>2026-11-27 07:00: 311 shipped brains · ~189h · ~13.9B steps</title></rect><text x="207.5" y="35.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">311</text><text x="207.5" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-27 07:00</text><rect x="232.2" y="41.8" width="18.8" height="142.2" rx="5" fill="var(--green)"><title>2026-11-27 08:07: 311 shipped brains · ~189h · ~13.9B steps</title></rect><text x="241.6" y="35.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">311</text><text x="241.6" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-27 08:07</text><rect x="266.3" y="42.7" width="18.8" height="141.3" rx="5" fill="var(--green)"><title>2026-11-27 09:49: 309 shipped brains · ~189h · ~13.9B steps</title></rect><text x="275.6" y="36.7" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">309</text><text x="275.6" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-27 09:49</text><rect x="300.4" y="39.1" width="18.8" height="144.9" rx="5" fill="var(--green)"><title>2026-11-27 13:33: 317 shipped brains · ~189h · ~13.9B steps</title></rect><text x="309.8" y="33.1" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">317</text><text x="309.8" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-27 13:33</text><rect x="334.5" y="39.1" width="18.8" height="144.9" rx="5" fill="var(--green)"><title>2026-11-28 07:01: 317 shipped brains · ~189h · ~13.9B steps</title></rect><text x="343.9" y="33.1" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">317</text><text x="343.9" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-28 07:01</text><rect x="368.6" y="39.1" width="18.8" height="144.9" rx="5" fill="var(--green)"><title>2026-11-29 07:01: 317 shipped brains · ~189h · ~13.9B steps</title></rect><text x="377.9" y="33.1" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">317</text><text x="377.9" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-29 07:01</text><rect x="402.7" y="36.8" width="18.8" height="147.2" rx="5" fill="var(--green)"><title>2026-11-30 07:02: 322 shipped brains · ~189h · ~13.9B steps</title></rect><text x="412.1" y="30.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">322</text><text x="412.1" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-30 07:02</text><rect x="436.8" y="40.9" width="18.8" height="143.1" rx="5" fill="var(--green)"><title>2026-11-30 15:44: 313 shipped brains · ~189h · ~13.9B steps</title></rect><text x="446.2" y="34.9" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">313</text><text x="446.2" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-30 15:44</text><rect x="470.9" y="40.9" width="18.8" height="143.1" rx="5" fill="var(--green)"><title>2026-11-30 17:42: 313 shipped brains · ~189h · ~13.9B steps</title></rect><text x="480.2" y="34.9" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">313</text><text x="480.2" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-30 17:42</text><rect x="505.0" y="30.4" width="18.8" height="153.6" rx="5" fill="var(--green)"><title>2026-12-01 07:01: 336 shipped brains · ~189h · ~13.9B steps</title></rect><text x="514.4" y="24.4" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">336</text><text x="514.4" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">12-01 07:01</text><rect x="539.1" y="65.6" width="18.8" height="118.4" rx="5" fill="var(--green)"><title>2026-12-02 07:01: 259 shipped brains · ~189h · ~13.9B steps</title></rect><text x="548.5" y="59.6" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">259</text><text x="548.5" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">12-02 07:01</text><rect x="573.2" y="76.6" width="18.8" height="107.4" rx="5" fill="var(--green)"><title>2026-12-03 07:01: 235 shipped brains · ~189h · ~13.9B steps</title></rect><text x="582.6" y="70.6" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">235</text><text x="582.6" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">12-03 07:01</text><rect x="607.3" y="92.1" width="18.8" height="91.9" rx="5" fill="var(--green)"><title>2026-12-04 07:00: 201 shipped brains · ~167h · ~11.4B steps</title></rect><text x="616.6" y="86.1" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">201</text><text x="616.6" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">12-04 07:00</text><rect x="641.4" y="89.8" width="18.8" height="94.2" rx="5" fill="var(--green)"><title>2026-12-05 07:01: 206 shipped brains · ~167h · ~11.4B steps</title></rect><text x="650.8" y="83.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">206</text><text x="650.8" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">12-05 07:01</text><rect x="675.5" y="89.8" width="18.8" height="94.2" rx="5" fill="var(--green)"><title>2026-12-06 07:08: 206 shipped brains · ~167h · ~11.4B steps</title></rect><text x="684.9" y="83.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">206</text><text x="684.9" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">12-06 07:08</text><rect x="709.6" y="111.3" width="18.8" height="72.7" rx="5" fill="var(--green)"><title>2026-12-07 07:02: 159 shipped brains · ~167h · ~11.4B steps</title></rect><text x="719.0" y="105.3" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">159</text><text x="719.0" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">12-07 07:02</text></svg>
+      <svg viewBox="0 0 760 230" class="chart-svg"><line x1="54" y1="184.0" x2="736" y2="184.0" stroke="var(--panel2)" stroke-dasharray="3,3"/><text x="46" y="188.0" text-anchor="end" fill="var(--muted)" font-size="11">0</text><line x1="54" y1="104.0" x2="736" y2="104.0" stroke="var(--panel2)" stroke-dasharray="3,3"/><text x="46" y="108.0" text-anchor="end" fill="var(--muted)" font-size="11">175</text><line x1="54" y1="24.0" x2="736" y2="24.0" stroke="var(--panel2)" stroke-dasharray="3,3"/><text x="46" y="28.0" text-anchor="end" fill="var(--muted)" font-size="11">350</text><rect x="61.7" y="41.8" width="18.8" height="142.2" rx="5" fill="var(--green)"><title>2026-11-26 12:30: 311 shipped brains · ~189h · ~13.9B steps</title></rect><text x="71.0" y="35.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">311</text><text x="71.0" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-26 12:30</text><rect x="95.8" y="41.8" width="18.8" height="142.2" rx="5" fill="var(--green)"><title>2026-11-26 12:34: 311 shipped brains · ~189h · ~13.9B steps</title></rect><text x="105.2" y="35.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">311</text><text x="105.2" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-26 12:34</text><rect x="129.9" y="41.8" width="18.8" height="142.2" rx="5" fill="var(--green)"><title>2026-11-26 13:42: 311 shipped brains · ~189h · ~13.9B steps</title></rect><text x="139.2" y="35.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">311</text><text x="139.2" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-26 13:42</text><rect x="164.0" y="41.8" width="18.8" height="142.2" rx="5" fill="var(--green)"><title>2026-11-27 07:00: 311 shipped brains · ~189h · ~13.9B steps</title></rect><text x="173.4" y="35.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">311</text><text x="173.4" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-27 07:00</text><rect x="198.1" y="41.8" width="18.8" height="142.2" rx="5" fill="var(--green)"><title>2026-11-27 08:07: 311 shipped brains · ~189h · ~13.9B steps</title></rect><text x="207.5" y="35.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">311</text><text x="207.5" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-27 08:07</text><rect x="232.2" y="42.7" width="18.8" height="141.3" rx="5" fill="var(--green)"><title>2026-11-27 09:49: 309 shipped brains · ~189h · ~13.9B steps</title></rect><text x="241.6" y="36.7" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">309</text><text x="241.6" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-27 09:49</text><rect x="266.3" y="39.1" width="18.8" height="144.9" rx="5" fill="var(--green)"><title>2026-11-27 13:33: 317 shipped brains · ~189h · ~13.9B steps</title></rect><text x="275.6" y="33.1" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">317</text><text x="275.6" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-27 13:33</text><rect x="300.4" y="39.1" width="18.8" height="144.9" rx="5" fill="var(--green)"><title>2026-11-28 07:01: 317 shipped brains · ~189h · ~13.9B steps</title></rect><text x="309.8" y="33.1" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">317</text><text x="309.8" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-28 07:01</text><rect x="334.5" y="39.1" width="18.8" height="144.9" rx="5" fill="var(--green)"><title>2026-11-29 07:01: 317 shipped brains · ~189h · ~13.9B steps</title></rect><text x="343.9" y="33.1" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">317</text><text x="343.9" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-29 07:01</text><rect x="368.6" y="36.8" width="18.8" height="147.2" rx="5" fill="var(--green)"><title>2026-11-30 07:02: 322 shipped brains · ~189h · ~13.9B steps</title></rect><text x="377.9" y="30.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">322</text><text x="377.9" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-30 07:02</text><rect x="402.7" y="40.9" width="18.8" height="143.1" rx="5" fill="var(--green)"><title>2026-11-30 15:44: 313 shipped brains · ~189h · ~13.9B steps</title></rect><text x="412.1" y="34.9" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">313</text><text x="412.1" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-30 15:44</text><rect x="436.8" y="40.9" width="18.8" height="143.1" rx="5" fill="var(--green)"><title>2026-11-30 17:42: 313 shipped brains · ~189h · ~13.9B steps</title></rect><text x="446.2" y="34.9" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">313</text><text x="446.2" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">11-30 17:42</text><rect x="470.9" y="30.4" width="18.8" height="153.6" rx="5" fill="var(--green)"><title>2026-12-01 07:01: 336 shipped brains · ~189h · ~13.9B steps</title></rect><text x="480.2" y="24.4" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">336</text><text x="480.2" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">12-01 07:01</text><rect x="505.0" y="65.6" width="18.8" height="118.4" rx="5" fill="var(--green)"><title>2026-12-02 07:01: 259 shipped brains · ~189h · ~13.9B steps</title></rect><text x="514.4" y="59.6" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">259</text><text x="514.4" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">12-02 07:01</text><rect x="539.1" y="76.6" width="18.8" height="107.4" rx="5" fill="var(--green)"><title>2026-12-03 07:01: 235 shipped brains · ~189h · ~13.9B steps</title></rect><text x="548.5" y="70.6" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">235</text><text x="548.5" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">12-03 07:01</text><rect x="573.2" y="92.1" width="18.8" height="91.9" rx="5" fill="var(--green)"><title>2026-12-04 07:00: 201 shipped brains · ~167h · ~11.4B steps</title></rect><text x="582.6" y="86.1" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">201</text><text x="582.6" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">12-04 07:00</text><rect x="607.3" y="89.8" width="18.8" height="94.2" rx="5" fill="var(--green)"><title>2026-12-05 07:01: 206 shipped brains · ~167h · ~11.4B steps</title></rect><text x="616.6" y="83.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">206</text><text x="616.6" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">12-05 07:01</text><rect x="641.4" y="89.8" width="18.8" height="94.2" rx="5" fill="var(--green)"><title>2026-12-06 07:08: 206 shipped brains · ~167h · ~11.4B steps</title></rect><text x="650.8" y="83.8" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">206</text><text x="650.8" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">12-06 07:08</text><rect x="675.5" y="111.3" width="18.8" height="72.7" rx="5" fill="var(--green)"><title>2026-12-07 07:02: 159 shipped brains · ~167h · ~11.4B steps</title></rect><text x="684.9" y="105.3" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">159</text><text x="684.9" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">12-07 07:02</text><rect x="709.6" y="167.1" width="18.8" height="16.9" rx="5" fill="var(--green)"><title>2026-12-09 10:04: 37 shipped brains · ~53h · ~4.2B steps</title></rect><text x="719.0" y="161.1" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">37</text><text x="719.0" y="214" text-anchor="middle" fill="var(--muted)" font-size="10">12-09 10:04</text></svg>
     </div>
   </section>
 
@@ -136,48 +136,18 @@
         <tr>
           <td><strong>PoBasketballUnreal</strong></td>
           <td><span class="stack-pill unreal_mujoco">unreal mujoco</span></td>
-          <td><strong>2</strong> <span class="sub">(2 total)</span></td>
-          <td><span class="delta down">-23 vs last run</span></td>
-          <td><strong>2</strong> <span class="sub">in last 7d</span></td>
-          <td><code>2026-12-06</code> → <code>2026-12-06</code></td>
+          <td><strong>3</strong> <span class="sub">(3 total)</span></td>
+          <td><span class="delta up">+1 vs last run</span></td>
+          <td><strong>3</strong> <span class="sub">in last 7d</span></td>
+          <td><code>2026-12-06</code> → <code>2026-12-08</code></td>
           <td><strong>-</strong></td>
           <td>~18 h · ~2.0B</td>
-        </tr>
-        <tr>
-          <td><strong>PoBox</strong></td>
-          <td><span class="stack-pill unity_mujoco">unity mujoco</span></td>
-          <td><strong>28</strong> <span class="sub">(33 total)</span></td>
-          <td><span class="delta flat">No change vs last run</span></td>
-          <td><strong>27</strong> <span class="sub">in last 7d</span></td>
-          <td><code>2026-11-22</code> → <code>2026-12-06</code></td>
-          <td><strong>38,206 sps</strong></td>
-          <td>~30 h · ~3.0B</td>
-        </tr>
-        <tr>
-          <td><strong>PoFootball</strong></td>
-          <td><span class="stack-pill unity_mlagents">unity mlagents</span></td>
-          <td><strong>16</strong> <span class="sub">(90 total)</span></td>
-          <td><span class="delta flat">No change vs last run</span></td>
-          <td><strong>78</strong> <span class="sub">in last 7d</span></td>
-          <td><code>2026-11-22</code> → <code>2026-12-01</code></td>
-          <td><strong>9 sps</strong></td>
-          <td>~20 h · ~0.1B</td>
-        </tr>
-        <tr>
-          <td><strong>PoOlympic</strong></td>
-          <td><span class="stack-pill unity_mujoco">unity mujoco</span></td>
-          <td><strong>53</strong> <span class="sub">(53 total)</span></td>
-          <td><span class="delta flat">No change vs last run</span></td>
-          <td><strong>0</strong> <span class="sub">in last 7d</span></td>
-          <td><code>2026-11-22</code> → <code>2026-11-22</code></td>
-          <td><strong>-</strong></td>
-          <td>~40 h · ~4.0B</td>
         </tr>
         <tr>
           <td><strong>PoRaceUnreal</strong></td>
           <td><span class="stack-pill unreal_mujoco">unreal mujoco</span></td>
           <td><strong>2</strong> <span class="sub">(2 total)</span></td>
-          <td><span class="delta down">-6 vs last run</span></td>
+          <td><span class="delta flat">No change vs last run</span></td>
           <td><strong>2</strong> <span class="sub">in last 7d</span></td>
           <td><code>2026-12-06</code> → <code>2026-12-06</code></td>
           <td><strong>-</strong></td>
@@ -187,8 +157,8 @@
           <td><strong>PoRobotTrain</strong></td>
           <td><span class="stack-pill unreal_mujoco">unreal mujoco</span></td>
           <td><strong>30</strong> <span class="sub">(33 total)</span></td>
-          <td><span class="delta up">+10 vs last run</span></td>
-          <td><strong>14</strong> <span class="sub">in last 7d</span></td>
+          <td><span class="delta flat">No change vs last run</span></td>
+          <td><strong>13</strong> <span class="sub">in last 7d</span></td>
           <td><code>2026-11-15</code> → <code>2026-12-07</code></td>
           <td><strong>-</strong></td>
           <td>~5 h · ~0.2B</td>
@@ -197,31 +167,11 @@
           <td><strong>PoSlapUnreal</strong></td>
           <td><span class="stack-pill unreal_mujoco">unreal mujoco</span></td>
           <td><strong>2</strong> <span class="sub">(4 total)</span></td>
-          <td><span class="delta down">-28 vs last run</span></td>
+          <td><span class="delta flat">No change vs last run</span></td>
           <td><strong>4</strong> <span class="sub">in last 7d</span></td>
           <td><code>2026-12-06</code> → <code>2026-12-06</code></td>
           <td><strong>-</strong></td>
           <td>~18 h · ~1.5B</td>
-        </tr>
-        <tr>
-          <td><strong>PoSoccer</strong></td>
-          <td><span class="stack-pill unity_mlagents">unity mlagents</span></td>
-          <td><strong>10</strong> <span class="sub">(10 total)</span></td>
-          <td><span class="delta flat">No change vs last run</span></td>
-          <td><strong>0</strong> <span class="sub">in last 7d</span></td>
-          <td><code>2026-11-22</code> → <code>2026-11-22</code></td>
-          <td><strong>174 sps</strong></td>
-          <td>~14 h · ~0.05B</td>
-        </tr>
-        <tr>
-          <td><strong>PoSumo</strong></td>
-          <td><span class="stack-pill unity_mlagents">unity mlagents</span></td>
-          <td><strong>16</strong> <span class="sub">(16 total)</span></td>
-          <td><span class="delta flat">No change vs last run</span></td>
-          <td><strong>0</strong> <span class="sub">in last 7d</span></td>
-          <td><code>2026-11-22</code> → <code>2026-11-22</code></td>
-          <td><strong>294 sps</strong></td>
-          <td>~10 h · ~0.05B</td>
         </tr></tbody>
     </table>
   </div>
@@ -233,6 +183,13 @@
         <tr><th>Last Updated</th><th>Repo</th><th>Brain File</th><th>Size</th><th>Path</th></tr>
       </thead>
       <tbody>
+        <tr>
+          <td><code>2026-12-08 11:43</code></td>
+          <td><strong>PoBasketballUnreal</strong></td>
+          <td><code>policy.onnx</code></td>
+          <td>446.9 KB</td>
+          <td class="sub"><code>PoBasketballUnreal/unite/brains/folding_chair_walk/policy.onnx</code></td>
+        </tr>
         <tr>
           <td><code>2026-12-07 02:47</code></td>
           <td><strong>PoRobotTrain</strong></td>
@@ -360,53 +317,46 @@
           <td class="sub"><code>PoSlapUnreal/Web/dist/unite/brains/r1_stand_v5_portable/policy.onnx</code></td>
         </tr>
         <tr>
-          <td><code>2026-12-06 15:37</code></td>
-          <td><strong>PoBox</strong></td>
-          <td><code>zero_policy.onnx</code></td>
-          <td>862.4 KB</td>
-          <td class="sub"><code>PoBox/Assets/_Project/RL_Models/zero_policy.onnx</code></td>
-        </tr>
-        <tr>
-          <td><code>2026-12-06 15:37</code></td>
-          <td><strong>PoBox</strong></td>
+          <td><code>2026-12-04 14:16</code></td>
+          <td><strong>PoRobotTrain</strong></td>
           <td><code>policy.onnx</code></td>
-          <td>862.4 KB</td>
-          <td class="sub"><code>PoBox/Assets/_Project/RL_Models/Zombie/policy.onnx</code></td>
+          <td>532.5 KB</td>
+          <td class="sub"><code>PoRobotTrain/unite/brains/r1_arm_wave_v1/policy.onnx</code></td>
         </tr>
         <tr>
-          <td><code>2026-12-06 15:37</code></td>
-          <td><strong>PoBox</strong></td>
-          <td><code>getup.onnx</code></td>
-          <td>862.4 KB</td>
-          <td class="sub"><code>PoBox/Assets/_Project/RL_Models/Zombie/getup.onnx</code></td>
-        </tr>
-        <tr>
-          <td><code>2026-12-06 15:37</code></td>
-          <td><strong>PoBox</strong></td>
+          <td><code>2026-12-04 11:47</code></td>
+          <td><strong>PoRobotTrain</strong></td>
           <td><code>policy.onnx</code></td>
-          <td>862.4 KB</td>
-          <td class="sub"><code>PoBox/Assets/_Project/RL_Models/Trump/policy.onnx</code></td>
+          <td>532.5 KB</td>
+          <td class="sub"><code>PoRobotTrain/unite/brains/r1_supine_leg_cycle_v1/policy.onnx</code></td>
         </tr>
         <tr>
-          <td><code>2026-12-06 15:37</code></td>
-          <td><strong>PoBox</strong></td>
-          <td><code>getup.onnx</code></td>
-          <td>862.4 KB</td>
-          <td class="sub"><code>PoBox/Assets/_Project/RL_Models/Trump/getup.onnx</code></td>
-        </tr>
-        <tr>
-          <td><code>2026-12-06 15:37</code></td>
-          <td><strong>PoBox</strong></td>
+          <td><code>2026-12-04 11:28</code></td>
+          <td><strong>PoRobotTrain</strong></td>
           <td><code>policy.onnx</code></td>
-          <td>862.4 KB</td>
-          <td class="sub"><code>PoBox/Assets/_Project/RL_Models/Sokol/policy.onnx</code></td>
+          <td>532.5 KB</td>
+          <td class="sub"><code>PoRobotTrain/unite/brains/r1_leg_swing_v1/policy.onnx</code></td>
         </tr>
         <tr>
-          <td><code>2026-12-06 15:37</code></td>
-          <td><strong>PoBox</strong></td>
-          <td><code>getup.onnx</code></td>
-          <td>862.4 KB</td>
-          <td class="sub"><code>PoBox/Assets/_Project/RL_Models/Sokol/getup.onnx</code></td>
+          <td><code>2026-11-30 17:38</code></td>
+          <td><strong>PoRobotTrain</strong></td>
+          <td><code>policy.onnx</code></td>
+          <td>188.4 KB</td>
+          <td class="sub"><code>PoRobotTrain/src/PoRobotTrain.Client/wwwroot/twin/policy.onnx</code></td>
+        </tr>
+        <tr>
+          <td><code>2026-11-27 10:50</code></td>
+          <td><strong>PoRobotTrain</strong></td>
+          <td><code>policy.onnx</code></td>
+          <td>188.4 KB</td>
+          <td class="sub"><code>PoRobotTrain/RobotControl/models/r1_level0_upperbody/policy.onnx</code></td>
+        </tr>
+        <tr>
+          <td><code>2026-11-27 09:39</code></td>
+          <td><strong>PoRobotTrain</strong></td>
+          <td><code>policy.onnx</code></td>
+          <td>39.2 KB</td>
+          <td class="sub"><code>PoRobotTrain/logs/head_skills/staging/hold_centre_ndfcejs_/policy.onnx</code></td>
         </tr></tbody>
     </table>
   </div>
@@ -418,6 +368,15 @@
         <tr><th>Run #</th><th>Timestamp</th><th>Shipped Brains</th><th>Updated (7d)</th><th>Peak Speed</th><th>Est. Scale</th><th>Raw JSON Snapshot</th></tr>
       </thead>
       <tbody>
+        <tr>
+          <td>#29</td>
+          <td><code>2026-12-09 10:04</code></td>
+          <td><strong>37</strong> <span class="delta down">-122 vs last run</span></td>
+          <td>22</td>
+          <td>0 sps</td>
+          <td>~53 h · ~4.2B</td>
+          <td><a ><code>2026-12-09_100424.json</code></a></td>
+        </tr>
         <tr>
           <td>#28</td>
           <td><code>2026-12-07 07:02</code></td>

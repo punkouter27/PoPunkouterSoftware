@@ -722,7 +722,7 @@
 
   <section class="kpis">
     <div class="kpi"><div class="val">4</div><div class="lbl">Active RL Repositories (4 Unreal · 0 Unity+MJ · 0 ML-Agents)</div></div>
-    <div class="kpi cyan"><div class="val">36</div><div class="lbl">Shipped <code>.onnx</code> Brains Audited Directly via ONNX Runtime</div></div>
+    <div class="kpi cyan"><div class="val">37</div><div class="lbl">Shipped <code>.onnx</code> Brains Audited Directly via ONNX Runtime</div></div>
     <div class="kpi green"><div class="val">0 sps</div><div class="lbl">Peak Training Speed (<code>PoSlapUnreal</code>, 8,192 Warp envs)</div></div>
     <div class="kpi"><div class="val">~92+ h</div><div class="lbl">Estimated Cumulative Training Time (~12.7B+ Simulated Steps)</div></div>
     <div class="kpi purple"><div class="val">2 – 30 DoF</div><div class="lbl">Actuated Joint Range (Head Skills → 30-DoF Humanoids)</div></div>
@@ -827,7 +827,7 @@
 <div class="qa-match"><span class="qa-m qa-yes">body: yes</span><span class="qa-m qa-yes">physics: yes</span><span class="qa-m qa-check">senses: check</span><span class="qa-m qa-yes">file: yes</span></div>
 <div class="qa-why">The 12-joint Go2 MJCF exists in both PoRaceUnreal and PoRobotTrain.</div><div class="qa-why"><strong>How:</strong> Bring the Go2 race brain plus its controller code (obs builder) together; the arena only needs the same MJCF and a 50 Hz control loop.</div></div>
     <div class="qa-note">PoSumo&#x27;s ML-Agents fighters are Unity PhysX bodies, so they can&#x27;t swap brains with the MuJoCo games without rebuilding the body in MuJoCo. PoFootball and PoSoccer are 2D games and are left out of body transfer on purpose.</div>
-    <div class="qa-note">Live check from the Brain Vault: of 7 distinct policy sockets, <strong>1</strong> appear in more than one game: 131→28 (PoBasketballUnreal + PoRaceUnreal + PoRobotTrain + PoSlapUnreal). Moving a brain <em>inside</em> a game is easy; across games it usually needs an input adapter or a teacher run. <a >Open the vault →</a></div>
+    <div class="qa-note">Live check from the Brain Vault: of 8 distinct policy sockets, <strong>1</strong> appear in more than one game: 131→28 (PoBasketballUnreal + PoRaceUnreal + PoRobotTrain + PoSlapUnreal). Moving a brain <em>inside</em> a game is easy; across games it usually needs an input adapter or a teacher run. <a >Open the vault →</a></div>
   </div>
 </div>
 
@@ -1250,7 +1250,7 @@
           <p class="pe-sub">Notice how tiny these brains are (often <strong>&lt;1 MB</strong>!)—and why repos using <strong>Specialist Teams</strong> (separate Walk, Crawl, Get-Up, Punch files) are the easiest to reuse in new games.</p>
         </div>
       </div>
-      <svg viewBox="0 0 680 164" class="chart-svg"><text x="116" y="30" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoRobotTrain</text><rect x="126" y="14" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="14" width="344" height="24" rx="5" fill="var(--cyan)"/><text x="480" y="30" fill="var(--text)" font-size="11.5">30 brains · 166 KB avg · Skill Specialists</text><text x="116" y="64" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoSlapUnreal</text><rect x="126" y="48" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="48" width="22" height="24" rx="5" fill="var(--cyan)"/><text x="480" y="64" fill="var(--text)" font-size="11.5">2 brains · 532 KB avg · Specialist Team</text><text x="116" y="98" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoBasketballUnreal</text><rect x="126" y="82" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="82" width="22" height="24" rx="5" fill="var(--cyan)"/><text x="480" y="98" fill="var(--text)" font-size="11.5">2 brains · 532 KB avg · Role Specialists</text><text x="116" y="132" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoRaceUnreal</text><rect x="126" y="116" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="116" width="22" height="24" rx="5" fill="var(--cyan)"/><text x="480" y="132" fill="var(--text)" font-size="11.5">2 brains · 532 KB avg · Per-Racer Brains</text></svg>
+      <svg viewBox="0 0 680 164" class="chart-svg"><text x="116" y="30" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoRobotTrain</text><rect x="126" y="14" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="14" width="344" height="24" rx="5" fill="var(--cyan)"/><text x="480" y="30" fill="var(--text)" font-size="11.5">30 brains · 166 KB avg · Skill Specialists</text><text x="116" y="64" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoBasketballUnreal</text><rect x="126" y="48" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="48" width="34" height="24" rx="5" fill="var(--cyan)"/><text x="480" y="64" fill="var(--text)" font-size="11.5">3 brains · 504 KB avg · Role Specialists</text><text x="116" y="98" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoSlapUnreal</text><rect x="126" y="82" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="82" width="22" height="24" rx="5" fill="var(--cyan)"/><text x="480" y="98" fill="var(--text)" font-size="11.5">2 brains · 532 KB avg · Specialist Team</text><text x="116" y="132" text-anchor="end" fill="var(--text)" font-size="12.5" font-weight="600">PoRaceUnreal</text><rect x="126" y="116" width="344" height="24" rx="5" fill="var(--panel2)"/><rect x="126" y="116" width="22" height="24" rx="5" fill="var(--cyan)"/><text x="480" y="132" fill="var(--text)" font-size="11.5">2 brains · 532 KB avg · Per-Racer Brains</text></svg>
     </div>
       
     <div class="pe-card full-span" id="pe-passports">
@@ -1624,7 +1624,7 @@
           <td><span class="status-pill warn">In Progress (v5 queue 12/26)</span></td>
         </tr>
         <tr data-stack="unreal_mujoco" data-search="pobasketballunreal unreal 5.8 + urlab + mujoco warp custom ppo + horizon curriculum + anchor loss 1 humanoid (29-dof) · balance, locomotion, scramble, stationary dribble (l2a); moving dribble &amp; shot planned l2a dribble passed (100%)">
-          <td><a href="#repo-PoBasketballUnreal" class="repo-link"><strong>PoBasketballUnreal</strong></a><div class="sub">2 .onnx · 3 MJCF</div></td>
+          <td><a href="#repo-PoBasketballUnreal" class="repo-link"><strong>PoBasketballUnreal</strong></a><div class="sub">3 .onnx · 3 MJCF</div></td>
           <td><span class="stack-pill unreal_mujoco">Unreal 5.8 + URLab + MuJoCo Warp</span></td>
           <td>Custom PPO + Horizon Curriculum + Anchor Loss</td>
           <td data-sort="29">29 DoF (29 actuators, 18 bodies)</td>
@@ -1644,7 +1644,7 @@
           <td><span class="status-pill pass">Slices 0–5 + Stroller Done</span></td>
         </tr>
         <tr data-stack="unreal_mujoco" data-search="porobottrain unreal 5.8 + mujoco cpu/cuda + unitree r1 jetson custom pytorch ppo + safety-envelope validation gates unitree r1 humanoid · level 0 upper-body (stand), 5 head skills (hold/look/nod/shake/glance), level 2 walk sandbox l0 + 5 head skills validated">
-          <td><a href="#repo-PoRobotTrain" class="repo-link"><strong>PoRobotTrain</strong></a><div class="sub">30 .onnx · 10 MJCF</div></td>
+          <td><a href="#repo-PoRobotTrain" class="repo-link"><strong>PoRobotTrain</strong></a><div class="sub">30 .onnx · 11 MJCF</div></td>
           <td><span class="stack-pill unreal_mujoco">Unreal 5.8 + MuJoCo CPU/CUDA + Unitree R1 Jetson</span></td>
           <td>Custom PyTorch PPO + Safety-Envelope Validation Gates</td>
           <td data-sort="24">2 / 24 DoF (Head Skills / Level 2 Walk)</td>
@@ -1754,7 +1754,7 @@
                 <span class="status-pill pass">L2a Dribble Passed (100%)</span>
               </div>
               <div class="repo-meta">
-                <span><strong>2</strong> shipped <code>.onnx</code></span> ·
+                <span><strong>3</strong> shipped <code>.onnx</code></span> ·
                 <span><strong>29 DoF (29 actuators, 18 bodies)</strong></span> ·
                 <span>I/O <code>125 → 29</code></span> ·
                 <span>Runtime: <code>NNE ORT (.onnx) + Browser (onnxruntime-web)</code></span>
@@ -1951,7 +1951,7 @@
                 </div>
               </div>
               <div class="l1-thumb">
-                
+                <img src="https://raw.githubusercontent.com/punkouter27/PoRobotTrain/master/SCREENSHOTS/run_consolidated_after_dolibrary_1366x768.png" alt="PoRobotTrain preview" loading="lazy"><div class="thumb-cap"><code>run_consolidated_after_dolibrary_1366x768.png</code></div>
               </div>
             </div>
           </div>
@@ -1959,7 +1959,7 @@
           <!-- LEVEL 2 -->
           <div class="lvl-pane" data-pane="2">
             <div class="tier-label">Level 2 · Game Dev / Systems View (Behaviors, Senses, Rewards &amp; Live Media)</div>
-            
+            <div class="media-grid"><figure class="media-box"><span class="media-tag">CAPTURE</span><img src="https://raw.githubusercontent.com/punkouter27/PoRobotTrain/master/SCREENSHOTS/run_consolidated_after_dolibrary_1366x768.png" alt="PoRobotTrain run_consolidated_after_dolibrary_1366x768.png" loading="lazy"><figcaption><code>PoRobotTrain/SCREENSHOTS/run_consolidated_after_dolibrary_1366x768.png</code></figcaption></figure><figure class="media-box"><span class="media-tag">CAPTURE</span><img src="https://raw.githubusercontent.com/punkouter27/PoRobotTrain/master/SCREENSHOTS/run_consolidated_after_dolibrary_390x844.png" alt="PoRobotTrain run_consolidated_after_dolibrary_390x844.png" loading="lazy"><figcaption><code>PoRobotTrain/SCREENSHOTS/run_consolidated_after_dolibrary_390x844.png</code></figcaption></figure></div>
             <div class="two-col">
               <div class="subpanel">
                 <h4>Trained Skills &amp; Behaviors</h4>

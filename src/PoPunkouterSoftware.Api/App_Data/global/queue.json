@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-07T12:09:45+00:00",
+ "generated": "2026-12-09T15:04:27+00:00",
  "jobs": [
   {
    "id": "r1_stand_pipeline",
@@ -242,6 +242,13 @@
    "job_ids": []
   },
   {
+   "repo": "PoFootball",
+   "path": "Tools/train_coach_onnx.py",
+   "kind": "trainer",
+   "in_catalog": false,
+   "job_ids": []
+  },
+  {
    "repo": "PoOlympic",
    "path": "Training/tools/train_queue.ps1",
    "kind": "queue runner",
@@ -256,16 +263,16 @@
    "job_ids": []
   },
   {
-   "repo": "PoSumo",
-   "path": "Training/Run-Extended8h.ps1",
-   "kind": "queue runner",
+   "repo": "PoSoccer",
+   "path": "scripts/train_threaded_ab.py",
+   "kind": "trainer",
    "in_catalog": false,
    "job_ids": []
   },
   {
    "repo": "PoSumo",
-   "path": "cloud-train.ps1",
-   "kind": "cloud launcher",
+   "path": "Training/Run-Extended8h.ps1",
+   "kind": "queue runner",
    "in_catalog": false,
    "job_ids": []
   }

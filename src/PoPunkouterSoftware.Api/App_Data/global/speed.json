@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-07T07:12:37-05:00",
+ "generated": "2026-12-09T10:07:52-05:00",
  "ledger": "docs/unite/speed/runs.jsonl",
  "cloudUsdPerHour": 0.08,
  "places": [
@@ -20,7 +20,7 @@
    "bestStepsPerS": 176808.0,
    "hoursPer10M": 0.03,
    "usdPer10M": 0.0,
-   "lastUsed": "2026-12-07T12:02:38+00:00",
+   "lastUsed": "2026-12-07T13:34:00+00:00",
    "derivedRuns": 8
   },
   {
@@ -73,14 +73,14 @@
    "gpu": null,
    "cloudMachineType": "c2d-highcpu-8",
    "zone": "us-central1-a",
-   "runs": 6,
-   "envSteps": 62745600,
-   "hours": 4.69,
+   "runs": 8,
+   "envSteps": 73267200,
+   "hours": 5.3,
    "medianStepsPerS": 3588.3,
    "bestStepsPerS": 6505.0,
    "hoursPer10M": 0.77,
    "usdPer10M": 0.062,
-   "lastUsed": "2026-12-04T05:18:02+00:00",
+   "lastUsed": "2026-12-08T04:08:20+00:00",
    "derivedRuns": 0
   },
   {
@@ -671,9 +671,9 @@
    "skill": "walk",
    "numEnvs": 4096,
    "envSteps": 29491200,
-   "wallS": 452.3,
-   "stepsPerS": 65208.0,
-   "started": "2026-12-07T11:55:06+00:00",
+   "wallS": 457.7,
+   "stepsPerS": 64431.3,
+   "started": "2026-12-07T13:26:22+00:00",
    "derived": false,
    "source": "docs/unite/behaviour_runs/r1_walk_long_q1206c/speed.json"
   },
@@ -1126,6 +1126,20 @@
    "source": "gs://po-rl-training-7106-jobs/jobs/worm5_crawl_cloud/docs/unite/cloud_runs/worm5_crawl_cloud/worm_crawl/speed.json"
   },
   {
+   "runId": "bhv_worm3_jump_20261208_033319",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "worm3",
+   "skill": "jump",
+   "numEnvs": 40,
+   "envSteps": 10009600,
+   "wallS": 2031.0,
+   "stepsPerS": 4928.4,
+   "started": "2026-12-08T03:34:29+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/bhv_worm3_jump_20261208_033319/docs/unite/cloud_runs/bhv_worm3_jump_20261208_033319/speed.json"
+  },
+  {
    "runId": "grandma_balance_20261203_011647",
    "place": "WIN-C2ANEVBHN6Q",
    "backend": "cpu",
@@ -1516,6 +1530,20 @@
    "started": "2026-12-02T05:20:01+00:00",
    "derived": false,
    "source": "docs/unite/behaviour_runs/r1_stand_v2s0_20261202_0019/speed.json"
+  },
+  {
+   "runId": "bhv_r1_arm_wave_20261208_004250",
+   "place": "Google Cloud c2d-highcpu-8 (us-central1-a)",
+   "backend": "cpu",
+   "creature": "unitree_r1_a5",
+   "skill": "arm_wave",
+   "numEnvs": 40,
+   "envSteps": 512000,
+   "wallS": 179.4,
+   "stepsPerS": 2853.9,
+   "started": "2026-12-08T00:44:01+00:00",
+   "derived": false,
+   "source": "gs://po-rl-training-7106-jobs/jobs/bhv_r1_arm_wave_20261208_004250/docs/unite/cloud_runs/bhv_r1_arm_wave_20261208_004250/speed.json"
   },
   {
    "runId": "r1_arm_wave_v4",

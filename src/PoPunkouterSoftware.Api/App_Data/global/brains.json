@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-07T12:09:46+00:00",
+ "generated": "2026-12-09T15:04:28+00:00",
  "brains": [
   {
    "name": "r1_air_kick_q1206c",
@@ -168,7 +168,7 @@
    "corners_passed": 5,
    "corners_total": 5,
    "failing_corners": [],
-   "run_path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_arm_wave_v10/policy.json",
+   "run_path": "PoRobotTrain/unite/brains/r1_arm_wave_v1/policy.json",
    "contract_major": 3,
    "current_contract_major": 3
   },
@@ -283,7 +283,7 @@
    "corners_passed": 5,
    "corners_total": 5,
    "failing_corners": [],
-   "run_path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_leg_swing_v1/policy.json",
+   "run_path": "PoRobotTrain/unite/brains/r1_leg_swing_v1/policy.json",
    "contract_major": 3,
    "current_contract_major": 3
   },
@@ -347,7 +347,7 @@
    "corners_passed": 7,
    "corners_total": 7,
    "failing_corners": [],
-   "run_path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_supine_leg_cycle_v1/policy.json",
+   "run_path": "PoRobotTrain/unite/brains/r1_supine_leg_cycle_v1/policy.json",
    "contract_major": 3,
    "current_contract_major": 3
   },
@@ -466,46 +466,12 @@
    "corners_passed": 10,
    "corners_total": 10,
    "failing_corners": [],
-   "run_path": "PoPunkouterSoftware/docs/unite/behaviour_runs/worm3_crawl_20261205_172717/policy.json",
+   "run_path": "PoBoxUnreal/unite/brains/worm3_crawl_v1/policy.json",
    "contract_major": 3,
    "current_contract_major": 3
   }
  ],
  "runs": [
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_walk_long_q1206c/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_walk_long_q1206c",
-   "creature": "unitree_r1_a5",
-   "skill": "walk",
-   "tier": "release",
-   "portable": true,
-   "robot_ready": false,
-   "policy_sha256": "d58369d00a84ed9a9f280d3480021e6e2f7236282f82f01255eb6a334694ca3b",
-   "corners_passed": 10,
-   "corners_total": 10,
-   "failing_corners": [],
-   "in_store": false,
-   "modified": "2026-12-07"
-  },
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_footwork_q1206c/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_footwork_q1206c",
-   "creature": "unitree_r1_a5",
-   "skill": "footwork",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "7a6d95ebc8eed8fe5a33dd76f4b64bd04e81042c56a93fac4a53a4120d71da58",
-   "corners_passed": 9,
-   "corners_total": 10,
-   "failing_corners": [
-    "push"
-   ],
-   "in_store": false,
-   "modified": "2026-12-07"
-  },
   {
    "path": "PoRobotTrain/unite/brains/r1_air_kick_q1206c/policy.json",
    "repo": "PoRobotTrain",
@@ -536,72 +502,6 @@
    "corners_total": 5,
    "failing_corners": [],
    "in_store": true,
-   "modified": "2026-12-07"
-  },
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_supine_hold_q1206c/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_supine_hold_q1206c",
-   "creature": "unitree_r1_a5",
-   "skill": "supine_hold",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "9c41598c5a38a49f844d05f21889755e8d6196d3705f684fff0ed4e55585b0ba",
-   "corners_passed": 3,
-   "corners_total": 7,
-   "failing_corners": [
-    "friction_hi",
-    "motor_weak",
-    "nominal",
-    "sensor_noise"
-   ],
-   "in_store": false,
-   "modified": "2026-12-07"
-  },
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_cheer_q1206c/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_cheer_q1206c",
-   "creature": "unitree_r1_a5",
-   "skill": "cheer",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "bdc9cce1c927a37b8152e1a88d7ce426977d951a842bab640952a47c557fdd20",
-   "corners_passed": 1,
-   "corners_total": 5,
-   "failing_corners": [
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "sensor_noise"
-   ],
-   "in_store": false,
-   "modified": "2026-12-07"
-  },
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_supine_arm_raise_q1206c/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_supine_arm_raise_q1206c",
-   "creature": "unitree_r1_a5",
-   "skill": "supine_arm_raise",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "6a364e5ddb6cc84a66db08de3ed1c59d4664d350142c115153ac33ef0c451d35",
-   "corners_passed": 0,
-   "corners_total": 7,
-   "failing_corners": [
-    "friction_hi",
-    "friction_lo",
-    "latency_max",
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "sensor_noise"
-   ],
-   "in_store": false,
    "modified": "2026-12-07"
   },
   {
@@ -637,26 +537,6 @@
    "modified": "2026-12-07"
   },
   {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_arm_reach_q1206c/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_arm_reach_q1206c",
-   "creature": "unitree_r1_a5",
-   "skill": "arm_reach",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "a390672b65809f55716e6aa01f29bb7b8a17fd146702b710a23e3f5008aa0058",
-   "corners_passed": 2,
-   "corners_total": 5,
-   "failing_corners": [
-    "motor_weak",
-    "nominal",
-    "sensor_noise"
-   ],
-   "in_store": false,
-   "modified": "2026-12-07"
-  },
-  {
    "path": "PoRobotTrain/unite/brains/r1_ankle_flex_q1206b/policy.json",
    "repo": "PoRobotTrain",
    "name": "r1_ankle_flex_q1206b",
@@ -686,92 +566,6 @@
    "corners_total": 5,
    "failing_corners": [],
    "in_store": true,
-   "modified": "2026-12-07"
-  },
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_air_squat_q1206b/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_air_squat_q1206b",
-   "creature": "unitree_r1_a5",
-   "skill": "air_squat",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "f85daa58960bfa58c72b41a8dd4633bc08c66b50ea09b8d50b00211473182ec4",
-   "corners_passed": 0,
-   "corners_total": 5,
-   "failing_corners": [
-    "latency_max",
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "sensor_noise"
-   ],
-   "in_store": false,
-   "modified": "2026-12-07"
-  },
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_wrist_turn_q1206b/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_wrist_turn_q1206b",
-   "creature": "unitree_r1_a5",
-   "skill": "wrist_turn",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "b4b59e783011a1f2bad723c21560f7acb73cd54e12020d701edde81126e8a2a2",
-   "corners_passed": 2,
-   "corners_total": 5,
-   "failing_corners": [
-    "nominal",
-    "payload_hi",
-    "sensor_noise"
-   ],
-   "in_store": false,
-   "modified": "2026-12-07"
-  },
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_cheer_q1206b/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_cheer_q1206b",
-   "creature": "unitree_r1_a5",
-   "skill": "cheer",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "74a3cfb7c719d81281419b73e38a42768315c91ddc7a736b1698c1fd17ed6b24",
-   "corners_passed": 0,
-   "corners_total": 5,
-   "failing_corners": [
-    "latency_max",
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "sensor_noise"
-   ],
-   "in_store": false,
-   "modified": "2026-12-07"
-  },
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_arm_reach_q1206b/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_arm_reach_q1206b",
-   "creature": "unitree_r1_a5",
-   "skill": "arm_reach",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "c0b749ba96ea54feb9c027240d1c5a93eedc85a41421c97518c644a6b0de7706",
-   "corners_passed": 0,
-   "corners_total": 5,
-   "failing_corners": [
-    "latency_max",
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "sensor_noise"
-   ],
-   "in_store": false,
    "modified": "2026-12-07"
   },
   {
@@ -823,28 +617,6 @@
    "modified": "2026-12-07"
   },
   {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_arm_reach_q1206/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_arm_reach_q1206",
-   "creature": "unitree_r1_a5",
-   "skill": "arm_reach",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "8081e930bb210e624f8ceb18c87c71bc2e73d5d6097a816ad339b44163868e29",
-   "corners_passed": 0,
-   "corners_total": 5,
-   "failing_corners": [
-    "latency_max",
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "sensor_noise"
-   ],
-   "in_store": false,
-   "modified": "2026-12-07"
-  },
-  {
    "path": "PoRobotTrain/unite/brains/r1_gantry_hold_q1206/policy.json",
    "repo": "PoRobotTrain",
    "name": "r1_gantry_hold_q1206",
@@ -861,94 +633,9 @@
    "modified": "2026-12-07"
   },
   {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_head_look_q1206/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_head_look_q1206",
-   "creature": "unitree_r1_a5",
-   "skill": "head_look",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "c129ed1b5120e045ec0dfceb6b73562f5606cf7fed0818e80b2287c5a235742f",
-   "corners_passed": 3,
-   "corners_total": 5,
-   "failing_corners": [
-    "nominal",
-    "payload_hi"
-   ],
-   "in_store": false,
-   "modified": "2026-12-07"
-  },
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_head_look_v2/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_head_look_v2",
-   "creature": "unitree_r1_a5",
-   "skill": "head_look",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "8e7415c99b68d6d454e34204dacc5def0287929b449a05a778c8b9b9856072a0",
-   "corners_passed": 0,
-   "corners_total": 5,
-   "failing_corners": [
-    "latency_max",
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "sensor_noise"
-   ],
-   "in_store": false,
-   "modified": "2026-12-07"
-  },
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_head_look_v1/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_head_look_v1",
-   "creature": "unitree_r1_a5",
-   "skill": "head_look",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "56c658aee542437d70137e9f4b047136013f8c24ea3143d95f2102828f539d6d",
-   "corners_passed": 0,
-   "corners_total": 5,
-   "failing_corners": [
-    "latency_max",
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "sensor_noise"
-   ],
-   "in_store": false,
-   "modified": "2026-12-07"
-  },
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_gantry_hold_v1/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_gantry_hold_v1",
-   "creature": "unitree_r1_a5",
-   "skill": "gantry_hold",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "1f0237f8150ef0d8c112e22d2519c348ccb9b0af03626f25850dceb122aa7192",
-   "corners_passed": 0,
-   "corners_total": 5,
-   "failing_corners": [
-    "latency_max",
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "sensor_noise"
-   ],
-   "in_store": false,
-   "modified": "2026-12-07"
-  },
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/worm3_crawl_20261205_172717/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "worm3_crawl_20261205_172717",
+   "path": "PoBoxUnreal/unite/brains/worm3_crawl_v1/policy.json",
+   "repo": "PoBoxUnreal",
+   "name": "worm3_crawl_v1",
    "creature": "worm3",
    "skill": "crawl",
    "tier": "release",
@@ -962,26 +649,24 @@
    "modified": "2026-12-05"
   },
   {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_walk_v3/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_walk_v3",
+   "path": "PoRobotTrain/unite/brains/r1_arm_wave_v1/policy.json",
+   "repo": "PoRobotTrain",
+   "name": "r1_arm_wave_v1",
    "creature": "unitree_r1_a5",
-   "skill": "walk",
+   "skill": "arm_wave",
    "tier": "release",
    "portable": false,
    "robot_ready": false,
-   "policy_sha256": "25fbe1700c8eb4221ce2e8d7b5a267f8a7e63464a7c9213e5464a6f1967fa43a",
-   "corners_passed": 9,
-   "corners_total": 10,
-   "failing_corners": [
-    "push"
-   ],
-   "in_store": false,
-   "modified": "2026-12-05"
+   "policy_sha256": "59afff1c55e47cc3e70b6675054ce5a77096b6b4e49dacdf37c815d582a84c4f",
+   "corners_passed": 5,
+   "corners_total": 5,
+   "failing_corners": [],
+   "in_store": true,
+   "modified": "2026-12-04"
   },
   {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_supine_leg_cycle_v1/policy.json",
-   "repo": "PoPunkouterSoftware",
+   "path": "PoRobotTrain/unite/brains/r1_supine_leg_cycle_v1/policy.json",
+   "repo": "PoRobotTrain",
    "name": "r1_supine_leg_cycle_v1",
    "creature": "unitree_r1_a5",
    "skill": "supine_leg_cycle",
@@ -993,29 +678,11 @@
    "corners_total": 7,
    "failing_corners": [],
    "in_store": true,
-   "modified": "2026-12-05"
+   "modified": "2026-12-04"
   },
   {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_stand_v5/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_stand_v5",
-   "creature": "unitree_r1_a5",
-   "skill": "stand",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "b617c3da54583d14876852e0eb802ebbfd9b37d9b80420eee0442579031cd957",
-   "corners_passed": 9,
-   "corners_total": 10,
-   "failing_corners": [
-    "push"
-   ],
-   "in_store": false,
-   "modified": "2026-12-05"
-  },
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_leg_swing_v1/policy.json",
-   "repo": "PoPunkouterSoftware",
+   "path": "PoRobotTrain/unite/brains/r1_leg_swing_v1/policy.json",
+   "repo": "PoRobotTrain",
    "name": "r1_leg_swing_v1",
    "creature": "unitree_r1_a5",
    "skill": "leg_swing",
@@ -1027,180 +694,7 @@
    "corners_total": 5,
    "failing_corners": [],
    "in_store": true,
-   "modified": "2026-12-05"
-  },
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_arm_wave_v10/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_arm_wave_v10",
-   "creature": "unitree_r1_a5",
-   "skill": "arm_wave",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "59afff1c55e47cc3e70b6675054ce5a77096b6b4e49dacdf37c815d582a84c4f",
-   "corners_passed": 5,
-   "corners_total": 5,
-   "failing_corners": [],
-   "in_store": true,
-   "modified": "2026-12-05"
-  },
-  {
-   "path": "PoPunkouterSoftware/scripts/gcp/runs/r1_batch_a_20261203/artifacts/docs/unite/cloud_runs/r1_batch_a_20261203/r1_supine_hold/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_supine_hold",
-   "creature": "unitree_r1_a5",
-   "skill": "supine_hold",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "abbc30922425344dde78aab8091e4595493098e400a2629cd047c1afd52d2500",
-   "corners_passed": 6,
-   "corners_total": 7,
-   "failing_corners": [
-    "friction_hi"
-   ],
-   "in_store": false,
    "modified": "2026-12-04"
-  },
-  {
-   "path": "PoPunkouterSoftware/scripts/gcp/runs/r1_batch_a_20261203/artifacts/docs/unite/cloud_runs/r1_batch_a_20261203/r1_arm_wave/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_arm_wave",
-   "creature": "unitree_r1_a5",
-   "skill": "arm_wave",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "0148ce3b628e0694d1975c26af0e168ccc62adf5ef9050dafe29cd5ce5448d34",
-   "corners_passed": 0,
-   "corners_total": 5,
-   "failing_corners": [
-    "latency_max",
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "sensor_noise"
-   ],
-   "in_store": false,
-   "modified": "2026-12-04"
-  },
-  {
-   "path": "PoPunkouterSoftware/scripts/gcp/runs/r1_batch_b_20261203/artifacts/docs/unite/cloud_runs/r1_batch_b_20261203/r1_supine_arm_raise/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_supine_arm_raise",
-   "creature": "unitree_r1_a5",
-   "skill": "supine_arm_raise",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "75b3a6915949fc978daca315ad9812841ce575c60f5952cf6e6be96104f1fd8a",
-   "corners_passed": 0,
-   "corners_total": 7,
-   "failing_corners": [
-    "friction_hi",
-    "friction_lo",
-    "latency_max",
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "sensor_noise"
-   ],
-   "in_store": false,
-   "modified": "2026-12-04"
-  },
-  {
-   "path": "PoPunkouterSoftware/scripts/gcp/runs/r1_batch_a_20261203/artifacts/docs/unite/cloud_runs/r1_batch_a_20261203/r1_leg_swing/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_leg_swing",
-   "creature": "unitree_r1_a5",
-   "skill": "leg_swing",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "b615524d8b7e7609d69b69fa187c758f49d3820688589d7bc8cb9bccdcebe9f6",
-   "corners_passed": 4,
-   "corners_total": 5,
-   "failing_corners": [
-    "motor_weak"
-   ],
-   "in_store": false,
-   "modified": "2026-12-04"
-  },
-  {
-   "path": "PoPunkouterSoftware/scripts/gcp/runs/r1_batch_a_20261203/artifacts/docs/unite/cloud_runs/r1_batch_a_20261203/r1_air_step/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_air_step",
-   "creature": "unitree_r1_a5",
-   "skill": "air_step",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "46a913bc10677a90bf5c97b0aa8bf1a756c8db237f3c71d30f93ec5c5eb6aeae",
-   "corners_passed": 1,
-   "corners_total": 5,
-   "failing_corners": [
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "sensor_noise"
-   ],
-   "in_store": false,
-   "modified": "2026-12-04"
-  },
-  {
-   "path": "PoPunkouterSoftware/scripts/gcp/runs/r1_batch_a_20261203/artifacts/docs/unite/cloud_runs/r1_batch_a_20261203/r1_stand_gentle/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_stand_gentle",
-   "creature": "unitree_r1_a5",
-   "skill": "stand",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "6f8f12ad55233e0f40047b0bfb34d52dbeab9e938918b66e607c4cf57792129f",
-   "corners_passed": 9,
-   "corners_total": 10,
-   "failing_corners": [
-    "push"
-   ],
-   "in_store": false,
-   "modified": "2026-12-04"
-  },
-  {
-   "path": "PoPunkouterSoftware/scripts/gcp/runs/r1_batch_a_20261203/artifacts/docs/unite/cloud_runs/r1_batch_a_20261203/r1_walk_gentle/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "r1_walk_gentle",
-   "creature": "unitree_r1_a5",
-   "skill": "walk",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "dabfbd912d416a45629fd49405463b53e5bbe89b3f49a1d2c6a6c14d3fa667d2",
-   "corners_passed": 9,
-   "corners_total": 10,
-   "failing_corners": [
-    "push"
-   ],
-   "in_store": false,
-   "modified": "2026-12-04"
-  },
-  {
-   "path": "PoPunkouterSoftware/scripts/gcp/runs/r1_walk_backstep_cloud/artifacts/docs/unite/cloud_runs/r1_walk_backstep_cloud/walk/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "walk",
-   "creature": "unitree_r1_a5",
-   "skill": "walk",
-   "tier": "release",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "a797ead8df89e79c36f250203e7cfd4c91c6f1d04786891e05eb3a06ab94679d",
-   "corners_passed": 9,
-   "corners_total": 10,
-   "failing_corners": [
-    "push"
-   ],
-   "in_store": false,
-   "modified": "2026-12-03"
   }
  ],
  "skills": [
@@ -1239,7 +733,7 @@
    },
    "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
    "store_brains": 1,
-   "local_runs": 2
+   "local_runs": 0
   },
   {
    "id": "r1_arm_wave",
@@ -1267,12 +761,12 @@
     "corners_passed": 5,
     "corners_total": 5,
     "failing_corners": [],
-    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_arm_wave_v10/policy.json",
+    "path": "PoRobotTrain/unite/brains/r1_arm_wave_v1/policy.json",
     "date": "2026-12-04"
    },
    "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain with unite_r1_batch_a_cpu until all pass; then it is portable.",
    "store_brains": 1,
-   "local_runs": 1
+   "local_runs": 0
   },
   {
    "id": "r1_leg_swing",
@@ -1300,12 +794,12 @@
     "corners_passed": 5,
     "corners_total": 5,
     "failing_corners": [],
-    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_leg_swing_v1/policy.json",
+    "path": "PoRobotTrain/unite/brains/r1_leg_swing_v1/policy.json",
     "date": "2026-12-04"
    },
    "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain with unite_r1_batch_a_cpu until all pass; then it is portable.",
    "store_brains": 1,
-   "local_runs": 1
+   "local_runs": 0
   },
   {
    "id": "r1_walk",
@@ -1318,22 +812,22 @@
    "jobs": [],
    "status": "portable",
    "best": {
-    "name": "r1_walk_long_q1206c",
-    "policy_sha256": "d58369d00a84ed9a9f280d3480021e6e2f7236282f82f01255eb6a334694ca3b",
-    "source": "run",
+    "name": "r1_walk_v12_portable",
+    "policy_sha256": "fc0157c672e545768b50109ca119f835e4b824293f40a4e0f493f3de6f0b164a",
+    "source": "store",
     "tier": "release",
     "portable": true,
     "robot_ready": false,
-    "in_store": false,
-    "corners_passed": 10,
-    "corners_total": 10,
+    "in_store": true,
+    "corners_passed": null,
+    "corners_total": null,
     "failing_corners": [],
-    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_walk_long_q1206c/policy.json",
-    "date": "2026-12-07"
+    "path": null,
+    "date": "2026-12-04"
    },
-   "next_action": "Publish it to the brain store (brains.py publish) so other apps can fetch it.",
+   "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
    "store_brains": 1,
-   "local_runs": 4
+   "local_runs": 0
   },
   {
    "id": "r1_supine_leg_cycle",
@@ -1361,7 +855,7 @@
     "corners_passed": 7,
     "corners_total": 7,
     "failing_corners": [],
-    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_supine_leg_cycle_v1/policy.json",
+    "path": "PoRobotTrain/unite/brains/r1_supine_leg_cycle_v1/policy.json",
     "date": "2026-12-04"
    },
    "next_action": "Close the envelope: 7/7 corners pass (failing: none recorded). Retrain with unite_r1_batch_b_cpu until all pass; then it is portable.",
@@ -1450,7 +944,7 @@
    },
    "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
    "store_brains": 1,
-   "local_runs": 1
+   "local_runs": 0
   },
   {
    "id": "unitree_r1_a5_air_step",
@@ -1477,8 +971,8 @@
     "date": "2026-12-06"
    },
    "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
-   "store_brains": 2,
-   "local_runs": 1
+   "store_brains": 1,
+   "local_runs": 0
   },
   {
    "id": "unitree_r1_a5_ankle_flex",
@@ -1509,71 +1003,6 @@
    "local_runs": 0
   },
   {
-   "id": "unitree_r1_a5_arm_reach",
-   "creature": "unitree_r1_a5",
-   "skill": "arm_reach",
-   "title": "arm_reach",
-   "description": "",
-   "importance": 0,
-   "backlog": false,
-   "jobs": [],
-   "status": "release",
-   "best": {
-    "name": "r1_arm_reach_q1206c",
-    "policy_sha256": "a390672b65809f55716e6aa01f29bb7b8a17fd146702b710a23e3f5008aa0058",
-    "source": "run",
-    "tier": "release",
-    "portable": false,
-    "robot_ready": false,
-    "in_store": false,
-    "corners_passed": 2,
-    "corners_total": 5,
-    "failing_corners": [
-     "motor_weak",
-     "nominal",
-     "sensor_noise"
-    ],
-    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_arm_reach_q1206c/policy.json",
-    "date": "2026-12-07"
-   },
-   "next_action": "Close the envelope: 2/5 corners pass (failing: motor_weak, nominal, sensor_noise). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
-   "store_brains": 0,
-   "local_runs": 3
-  },
-  {
-   "id": "unitree_r1_a5_cheer",
-   "creature": "unitree_r1_a5",
-   "skill": "cheer",
-   "title": "cheer",
-   "description": "",
-   "importance": 0,
-   "backlog": false,
-   "jobs": [],
-   "status": "release",
-   "best": {
-    "name": "r1_cheer_q1206c",
-    "policy_sha256": "bdc9cce1c927a37b8152e1a88d7ce426977d951a842bab640952a47c557fdd20",
-    "source": "run",
-    "tier": "release",
-    "portable": false,
-    "robot_ready": false,
-    "in_store": false,
-    "corners_passed": 1,
-    "corners_total": 5,
-    "failing_corners": [
-     "motor_weak",
-     "nominal",
-     "payload_hi",
-     "sensor_noise"
-    ],
-    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_cheer_q1206c/policy.json",
-    "date": "2026-12-07"
-   },
-   "next_action": "Close the envelope: 1/5 corners pass (failing: motor_weak, nominal, payload_hi, sensor_noise). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
-   "store_brains": 0,
-   "local_runs": 2
-  },
-  {
    "id": "unitree_r1_a5_elbow_curl",
    "creature": "unitree_r1_a5",
    "skill": "elbow_curl",
@@ -1602,36 +1031,6 @@
    "local_runs": 0
   },
   {
-   "id": "unitree_r1_a5_footwork",
-   "creature": "unitree_r1_a5",
-   "skill": "footwork",
-   "title": "footwork",
-   "description": "",
-   "importance": 0,
-   "backlog": false,
-   "jobs": [],
-   "status": "release",
-   "best": {
-    "name": "r1_footwork_q1206c",
-    "policy_sha256": "7a6d95ebc8eed8fe5a33dd76f4b64bd04e81042c56a93fac4a53a4120d71da58",
-    "source": "run",
-    "tier": "release",
-    "portable": false,
-    "robot_ready": false,
-    "in_store": false,
-    "corners_passed": 9,
-    "corners_total": 10,
-    "failing_corners": [
-     "push"
-    ],
-    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_footwork_q1206c/policy.json",
-    "date": "2026-12-07"
-   },
-   "next_action": "Close the envelope: 9/10 corners pass (failing: push). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
-   "store_brains": 0,
-   "local_runs": 1
-  },
-  {
    "id": "unitree_r1_a5_gantry_hold",
    "creature": "unitree_r1_a5",
    "skill": "gantry_hold",
@@ -1657,7 +1056,7 @@
    },
    "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
    "store_brains": 1,
-   "local_runs": 1
+   "local_runs": 0
   },
   {
    "id": "unitree_r1_a5_head_look",
@@ -1685,73 +1084,7 @@
    },
    "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
    "store_brains": 1,
-   "local_runs": 3
-  },
-  {
-   "id": "unitree_r1_a5_supine_arm_raise",
-   "creature": "unitree_r1_a5",
-   "skill": "supine_arm_raise",
-   "title": "supine_arm_raise",
-   "description": "",
-   "importance": 0,
-   "backlog": false,
-   "jobs": [],
-   "status": "release",
-   "best": {
-    "name": "r1_supine_arm_raise_q1206c",
-    "policy_sha256": "6a364e5ddb6cc84a66db08de3ed1c59d4664d350142c115153ac33ef0c451d35",
-    "source": "run",
-    "tier": "release",
-    "portable": false,
-    "robot_ready": false,
-    "in_store": false,
-    "corners_passed": 0,
-    "corners_total": 7,
-    "failing_corners": [
-     "friction_hi",
-     "friction_lo",
-     "latency_max",
-     "motor_weak",
-     "nominal",
-     "payload_hi",
-     "sensor_noise"
-    ],
-    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/r1_supine_arm_raise_q1206c/policy.json",
-    "date": "2026-12-07"
-   },
-   "next_action": "Close the envelope: 0/7 corners pass (failing: friction_hi, friction_lo, latency_max, motor_weak, nominal, payload_hi, sensor_noise). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
-   "store_brains": 0,
-   "local_runs": 2
-  },
-  {
-   "id": "unitree_r1_a5_supine_hold",
-   "creature": "unitree_r1_a5",
-   "skill": "supine_hold",
-   "title": "supine_hold",
-   "description": "",
-   "importance": 0,
-   "backlog": false,
-   "jobs": [],
-   "status": "release",
-   "best": {
-    "name": "r1_supine_hold",
-    "policy_sha256": "abbc30922425344dde78aab8091e4595493098e400a2629cd047c1afd52d2500",
-    "source": "run",
-    "tier": "release",
-    "portable": false,
-    "robot_ready": false,
-    "in_store": false,
-    "corners_passed": 6,
-    "corners_total": 7,
-    "failing_corners": [
-     "friction_hi"
-    ],
-    "path": "PoPunkouterSoftware/scripts/gcp/runs/r1_batch_a_20261203/artifacts/docs/unite/cloud_runs/r1_batch_a_20261203/r1_supine_hold/policy.json",
-    "date": "2026-12-04"
-   },
-   "next_action": "Close the envelope: 6/7 corners pass (failing: friction_hi). Retrain until all pass; then it is portable. Then publish it to the brain store (brains.py publish).",
-   "store_brains": 0,
-   "local_runs": 2
+   "local_runs": 0
   },
   {
    "id": "unitree_r1_a5_waist_twist",
@@ -1807,7 +1140,7 @@
    },
    "next_action": "Close the envelope: 5/5 corners pass (failing: none recorded). Retrain until all pass; then it is portable.",
    "store_brains": 1,
-   "local_runs": 1
+   "local_runs": 0
   },
   {
    "id": "worm3_crawl",
@@ -1830,7 +1163,7 @@
     "corners_passed": 10,
     "corners_total": 10,
     "failing_corners": [],
-    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/worm3_crawl_20261205_172717/policy.json",
+    "path": "PoBoxUnreal/unite/brains/worm3_crawl_v1/policy.json",
     "date": "2026-12-05"
    },
    "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
