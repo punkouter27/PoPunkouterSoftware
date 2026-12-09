@@ -40,7 +40,7 @@
 @code {
     // Unite opens on 0 Home (live inventory of every UNITE model, generated object, training run and brain) and stays lit on every /global page.
     private static readonly (string Href, string Section, string Label)[] Links =
-        [("/azure", "/azure", "Azure"), ("/users", "/users", "Users"), ("/global/home", "/global", "Unite")];
+        [("/azure", "/azure", "Azure"), ("/users", "/users", "Users"), ("/global/home", "/global", "Unite"), ("/playground", "/playground", "The Playground")];
 
     protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
 

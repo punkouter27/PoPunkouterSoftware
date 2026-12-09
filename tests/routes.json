@@ -18,6 +18,7 @@
     { "path": "/global/readiness", "group": "global", "ready": "main h1" },
     { "path": "/global/rl", "group": "global", "ready": "main h1" },
     { "path": "/global/showroom", "group": "global", "ready": "main h1" },
-    { "path": "/global/unite", "group": "global", "ready": "main h1" }
+    { "path": "/global/unite", "group": "global", "ready": "main h1" },
+    { "path": "/playground", "group": "global", "ready": "main h1" }
   ]
 }

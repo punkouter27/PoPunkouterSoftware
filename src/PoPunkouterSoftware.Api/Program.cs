@@ -122,6 +122,7 @@ try
     builder.Services.AddSingleton<TrainingRunRegistry>();
     builder.Services.AddSingleton<ModelImporter>();
     builder.Services.AddSingleton<ModelPrimitiveGenerator>();
+    builder.Services.AddSingleton<PlaygroundStore>();
     builder.Services.AddSingleton<BehaviourPublisher>();
     builder.Services.AddSingleton<BrainRepoExporter>();
     builder.Services.AddSingleton<TrainingWiper>();
@@ -336,6 +337,7 @@ try
     app.MapGlobalEndpoints();
     app.MapGlobalShowroomEndpoints();
     app.MapGlobalUniteGalleryEndpoints();
+    app.MapPlaygroundEndpoints();
     app.MapGlobalBehaviourEndpoints();
     app.MapModelImportEndpoints();
     app.MapDeployedPackagesEndpoints();

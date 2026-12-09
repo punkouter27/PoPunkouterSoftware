@@ -81,15 +81,15 @@ public class GlobalUiTests : IAsyncLifetime
         await page.GotoAsync($"{BaseUrl}/global", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
         // Unite opens on 0 Home (/global/home) and stays lit on every /global page, the hub included.
-        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Unite", "/global/home") })
+        foreach (var (label, href) in new[] { ("Azure", "/azure"), ("Users", "/users"), ("Unite", "/global/home"), ("The Playground", "/playground") })
             await Assertions.Expect(page.Locator($".po-header a.po-header__link[href='{href}']")).ToHaveTextAsync(label);
         await Assertions.Expect(page.Locator(".po-header a.po-header__link.is-active")).ToHaveTextAsync("Unite");
 
-        // The consolidated single UNITE page (0 Home), plus UNITE Contract and More beside it.
+        // The consolidated single UNITE page (0 Home), plus The Playground, UNITE Contract and More beside it.
         var steps = page.Locator("nav.global-steps a.global-step");
         await Assertions.Expect(steps.First).ToBeVisibleAsync(new() { Timeout = 40_000 });
         (await page.Locator("nav.global-steps .global-step__label").AllInnerTextsAsync()).Should().Equal("Home");
-        (await page.Locator("nav.global-extras a.global-extra").AllInnerTextsAsync()).Should().Equal("UNITE Contract", "More");
+        (await page.Locator("nav.global-extras a.global-extra").AllInnerTextsAsync()).Should().Equal("The Playground", "UNITE Contract", "More");
         await Assertions.Expect(page.Locator("a.global-tile")).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator("nav.global-extras a.global-extra.is-active")).ToHaveTextAsync("More");
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global']")).ToHaveAttributeAsync("aria-current", "page");
@@ -102,8 +102,8 @@ public class GlobalUiTests : IAsyncLifetime
 
         // More groups everything else as views; every old URL is one of them.
         var views = page.Locator("nav.global-views a");
-        await Assertions.Expect(views).ToHaveCountAsync(8, new() { Timeout = 40_000 });
-        foreach (var href in new[] { "/global", "/global/benchmarks", "/global/fleet", "/global/brains", "/global/rl", "/global/unite", "/global/showroom", "/global/readiness" })
+        await Assertions.Expect(views).ToHaveCountAsync(9, new() { Timeout = 40_000 });
+        foreach (var href in new[] { "/global", "/global/benchmarks", "/global/fleet", "/global/brains", "/global/deployed", "/global/rl", "/global/unite", "/global/showroom", "/global/readiness" })
             await Assertions.Expect(page.Locator($"nav.global-views a[href='{href}']")).ToHaveCountAsync(1);
         await page.Locator("nav.global-views a[href='/global/rl']").ClickAsync();
         await Assertions.Expect(page.Locator("nav.global-views a[href='/global/rl']")).ToHaveAttributeAsync("aria-current", "page", new() { Timeout = 40_000 });
