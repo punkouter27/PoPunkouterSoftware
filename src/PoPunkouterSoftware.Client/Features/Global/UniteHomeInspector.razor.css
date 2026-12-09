@@ -1,6 +1,8 @@
 .unite-wb__inspector {
     position: sticky;
-    top: var(--po-space-3);
+    top: calc(var(--app-header-reserve, 3.5rem) + var(--po-space-3));
+    max-height: calc(100dvh - var(--app-header-reserve, 3.5rem) - var(--po-space-4));
+    overflow-y: auto;
     min-width: 0;
 }
 
