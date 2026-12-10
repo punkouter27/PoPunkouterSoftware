@@ -226,12 +226,12 @@ public sealed class BehaviourSkillGenerator(
         var unixVenvPython = Path.Combine(toolsDir, ".venv", "bin", "python");
         string exe;
         List<string> args;
-        if (File.Exists(venvPython))
+        if (File.Exists(venvPython) && UniteToolRunner.HasMujoco(venvPython))
         {
             exe = venvPython;
             args = [validator];
         }
-        else if (File.Exists(unixVenvPython))
+        else if (File.Exists(unixVenvPython) && UniteToolRunner.HasMujoco(unixVenvPython))
         {
             exe = unixVenvPython;
             args = [validator];

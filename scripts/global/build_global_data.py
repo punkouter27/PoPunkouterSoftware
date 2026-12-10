@@ -509,9 +509,18 @@ def main() -> int:
         if has_deps:
             _run("unite_gallery.py")
         elif shutil.which("uv"):
+            # Only what the gallery imports, not the tools project (whose torch has no win_arm64 wheel: a
+            # `--project` run there left an empty docs/unite/tools/.venv and skipped the gallery, so a new model
+            # never reached gallery.json). On Windows ARM the x64 Python, as the trainer and the app's tools use.
+            import platform
+            python = ("cpython-3.12-windows-x86_64-none"
+                      if sys.platform == "win32" and platform.machine().upper() == "ARM64" else "3.12")
+            packages = ["mujoco==4.1.0", "numpy==2.5.5", "onnxruntime==1.32.0", "pillow", "pyyaml==6.0.4",
+                        "jsonschema==4.26.0", "onnx==1.23.2"]
             print("\n== uv run unite_gallery.py", flush=True)
             subprocess.run(
-                ["uv", "run", "--project", str(UNITE / "tools"), "python",
+                ["uv", "run", "--no-project", "--python", python,
+                 *[arg for p in packages for arg in ("--with", p)], "python",
                  str(sc.REPO / "scripts" / "global" / "unite_gallery.py")],
                 cwd=sc.REPO, check=False,
             )
