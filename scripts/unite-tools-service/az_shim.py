@@ -9,6 +9,7 @@ signs in with the Container App's managed identity, like the service itself. Onl
     az storage blob upload-batch  -d C -s DIR --destination-path P
     az storage blob download      -c C -n NAME -f FILE [--overwrite true|false]
     az storage blob download-batch -s C -d DIR --pattern "P/*"
+    az storage blob delete-batch  -s C --pattern "P/*"          (brains.py remove)
 
 with --account-name A (--auth-mode, --only-show-errors are accepted and ignored). Exit 2 on anything else.
 """
@@ -112,6 +113,17 @@ def main(argv: list[str]) -> int:
                 target = dest.joinpath(*b.name.split("/"))
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(c.download_blob(b.name).readall())
+        return 0
+    if verb == "delete-batch":
+        c = container(opts, "-s")
+        pattern = opt(opts, "--pattern")
+        prefix = pattern.split("*", 1)[0]
+        if not prefix.strip("/"):
+            print("az shim: delete-batch needs a folder in --pattern", file=sys.stderr)
+            return 2
+        for b in list(c.list_blobs(name_starts_with=prefix)):
+            if fnmatch.fnmatchcase(b.name, pattern):
+                c.delete_blob(b.name, delete_snapshots="include")
         return 0
     print(f"az shim: unsupported command: az storage blob {verb}", file=sys.stderr)
     return 2

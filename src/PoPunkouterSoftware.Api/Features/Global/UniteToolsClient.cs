@@ -97,6 +97,31 @@ public sealed class UniteToolsClient(IHttpClientFactory factory, IConfiguration 
     }
 
     /// <summary>
+    /// Unpublishes a cloud model's brains (the ones Mark Complete put in the cloud index): the names removed, or why not.
+    /// </summary>
+    public async Task<(List<string> Removed, string? Problem)> RemoveBrainsAsync(string creature, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await Send(HttpMethod.Post, "/brains/remove", new { creature }, ct);
+            if (!response.IsSuccessStatusCode)
+                return ([], await ProblemAsync(response, ct));
+            var result = await response.Content.ReadFromJsonAsync<RemoveResult>(Web, ct);
+            return ([.. (result?.Removed ?? []).Where(n => !string.IsNullOrWhiteSpace(n))], null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            logger.LogWarning(ex, "The UNITE tools service could not unpublish the brains of {Creature}", creature);
+            return ([], "The UNITE tools service could not be reached to unpublish the brains.");
+        }
+    }
+
+    private sealed class RemoveResult
+    {
+        public List<string>? Removed { get; set; }
+    }
+
+    /// <summary>
     /// The PC's check of an AI-written reward plug-in (AST rules + 20 MuJoCo steps on <paramref name="creature"/>), run
     /// by the service. Ran is false when the service could not run it (busy, unreachable): the caller then skips it.
     /// </summary>
