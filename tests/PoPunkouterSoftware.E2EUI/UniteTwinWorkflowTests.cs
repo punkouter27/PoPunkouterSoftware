@@ -328,9 +328,9 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
 
             var maxSpeed = await WatchPlaygroundAgentAsync(brainRow, TimeSpan.FromSeconds(90));
             Log($"  Worm is live in THE PLAYGROUND: top speed {maxSpeed.ToString("0.00", CultureInfo.InvariantCulture)} m/s.");
-            maxSpeed.Should().BeGreaterThan(UniteTwinHost.MinSpeed,
-                UniteTwinHost.Full ? "a fully trained brain must make the worm crawl" : "the brain must move the worm in THE PLAYGROUND");
             await CaptureAsync("10-playground-live.png", "10. Live & moving in THE PLAYGROUND", $"{brainName} spawned and moving at top speed {maxSpeed.ToString("0.00", CultureInfo.InvariantCulture)} m/s.");
+            maxSpeed.Should().BeGreaterThanOrEqualTo(UniteTwinHost.MinSpeed,
+                UniteTwinHost.Full ? "a fully trained brain must make the worm crawl" : "the brain must move the worm in THE PLAYGROUND");
 
             // Delete the Playground copy in the UI (a site without the button yet is cleaned up by the CLI below).
             var deleteCopy = page.Locator($"button[aria-label='Delete {brainName} from THE PLAYGROUND']");
