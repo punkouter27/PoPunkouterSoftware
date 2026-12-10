@@ -63,7 +63,7 @@ public sealed partial class PortfolioApiClient
         }, GlobalJsonContext.Default.BrainExportRequest);
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var resp = await _http.PostAsync($"/api/global/brains/{Uri.EscapeDataString(brainName)}/export-to-repo", content, ct);
-        return await ReadTrainingResponseAsync(resp, "Export to repo", ct);
+        return await ReadTrainingResponseAsync(resp, "Copy to apps", ct);
     }
 
     /// <summary>The last acceptance check of <paramref name="brainName"/> for <paramref name="repo"/>, or null when none ran.</summary>

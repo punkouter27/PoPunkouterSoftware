@@ -336,7 +336,7 @@ public sealed class GlobalBrainsTests : IDisposable
         PoPunkouterSoftware.Client.TrainingDeleteText.Describe(
                 new TrainingDeleteResultDto { Behaviours = ["a", "b"], Runs = 3, Models = ["worm3"], Brains = ["worm3_v1"], Notes = ["Kept deployed model unitree_r1_a5."] },
                 "Deleted everything")
-            .Should().Be("Deleted everything: 2 behaviours, 3 training runs, 1 model (worm3), 1 published brain. Left in place: Kept deployed model unitree_r1_a5.");
+            .Should().Be("Deleted everything: 2 behaviours, 3 training runs, 1 model (worm3), 1 brain. Left in place: Kept deployed model unitree_r1_a5.");
 
         // DeployedUniteAssets detects deployed models and brains from lock files, registries and sidecars (no I/O).
         var deployed = new DeployedUniteAssets();

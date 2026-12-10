@@ -97,13 +97,10 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
             var (refreshed, refreshOut) = await RunPythonAsync(Path.Combine(root, "scripts", "global"),
                 ["-X", "utf8", "build_global_data.py", "--only", "brains"], ct);
             log.AppendLine(refreshed
-                ? "Brain list refreshed: Step 2 shows the new brain."
+                ? "Brain list refreshed: UNITE Home shows the new brain."
                 : $"note: the brain list could not be refreshed ({refreshOut.Trim().Split('\n').LastOrDefault()?.Trim()}); it updates at the next crawl, or run: python scripts/global/build_global_data.py --only brains");
 
             log.AppendLine("docs/unite/brains.json changed: commit it from the PC (git sync) so the site and other apps see the brain.");
-
-            log.AppendLine("Export to Playground copies it into THE PLAYGROUND.");
-
         }
         else
         {
@@ -167,7 +164,7 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
         var report = job.Result is { ValueKind: System.Text.Json.JsonValueKind.Object } r && r.TryGetProperty("report", out var slug)
             ? slug.GetString()
             : null;
-        log.AppendLine("The brain is in the shared brain store and its cloud index; the PC's sync copies it into docs/unite/brains.json. Export to Playground copies it into THE PLAYGROUND.");
+        log.AppendLine("The brain is in the shared brain store and its cloud index; the PC's sync copies it into docs/unite/brains.json.");
         return new Result(true, log.ToString(), report is null ? null : report + ".html");
     }
 

@@ -20,7 +20,7 @@ internal static partial class GlobalBehaviourEndpoints
         // ── Mark Complete and Improve (slice 6) ──
 
         behaviours.MapPost("/{id}/complete", async (string id, BehaviourCompleteRequest request, UniteBehaviourStore store,
-                BehaviourPublisher publisher, TimeProvider clock, CancellationToken ct) =>
+                BehaviourPublisher publisher, PlaygroundStore playground, TimeProvider clock, CancellationToken ct) =>
             {
                 var (found, record, etag) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -50,12 +50,22 @@ internal static partial class GlobalBehaviourEndpoints
                 }
 
                 var saved = await store.ReplaceAsync(BehaviourVersioning.Completed(record, version, now), etag, ct);
+
+                // Mark Complete also puts the brain in The Playground (owner, 2026-12-10: it was a second button, and
+                // the Playground page said it happened by itself). Best effort: the brain is Complete either way, and
+                // Add to the Playground on the Ship tab does the same copy by hand.
+                var copied = await playground.ExportBrainAsync(version.BrainName, ct);
                 return Results.Ok(new TrainActionResponse
                 {
                     Ok = true,
                     Mode = "complete",
                     RunId = candidate!.RunId,
+                    BrainName = version.BrainName,
+                    InPlayground = copied.Ok,
                     Output = $"{record.Title} v{next} is Complete: {version.BrainName} ({TextFormat.ShortSha(candidate.PolicySha256)}) is in the shared brain store." +
+                             (copied.Ok
+                                 ? "\nIt is in The Playground too."
+                                 : $"\nIt was not added to The Playground ({copied.Message}) Use Add to the Playground on the Ship tab.") +
                              (saved == UniteBehaviourWrite.Ok ? "" : "\nWARNING: the version is recorded but the behaviour's status could not be updated; reload.") +
                              "\n\n" + published.Output,
                 });
@@ -283,7 +293,7 @@ internal static partial class GlobalBehaviourEndpoints
                 if (BrainExportTargets.Find(request.Repo, targets) is not { } target)
                 {
                     return Results.Problem(
-                        $"'{request.Repo}' is not a repo Export to repo can write to. Choose one of: {string.Join(", ", targets.Select(t => t.Repo))}.",
+                        $"'{request.Repo}' is not an app Copy to apps can write to. Choose one of: {string.Join(", ", targets.Select(t => t.Repo))}.",
                         statusCode: StatusCodes.Status400BadRequest);
                 }
 

@@ -4,12 +4,16 @@
 @inject PortfolioApiClient Api
 @inject IJSRuntime Js
 
-@* Step 1 · Add a model (RULES.md C1):
+@* Add a model (RULES.md C1), in UNITE Home's drawer:
    1. Describe any non-skinned creature or object in plain English (AI -> MuJoCo compile -> live 3D preview -> save).
    2. Quick built-in presets from code (worm, spider, chair, cabinet) with live 3D preview.
    3. Upload a rigged skinned mesh (.glb or .fbx).
    All three run on the PC (localhost) with the repo's UNITE tools, or on the Azure site through the UNITE tools service,
-   which has Blender for 3 (models kept in the blob store; an upload is staged in the site's own blob store first). *@
+   which has Blender for 3 (models kept in the blob store; an upload is staged in the site's own blob store first).
+   2026-12-10 (owner's "do all 10"): the three ways are three chips, not a dropdown; the fields most people never
+   change (model id, replace, body plan, size) sit under "Advanced", which opens by itself when the id is the problem;
+   Save is the main button right under the preview; and when the build ends the panel stays, says what was built and
+   offers the next step, "Add a behaviour". *@
 <div class="model-import">
     @if (_status is null && _error is null)
     {
@@ -21,11 +25,15 @@
     }
     else if (_job is null)
     {
-        <div class="behaviour-field">
-            <RadzenLabel Component="mi-mode" Text="How to add it" />
-            <RadzenDropDown TValue="string" Name="mi-mode" Data="@Modes" TextProperty="Text" ValueProperty="Value"
-                            Value="@_mode" Change="@OnModeChangedAsync" Disabled="@(_busy || _previewBusy)"
-                            class="global-select" aria-label="How to add the model" />
+        <div class="model-import__modes" role="group" aria-label="How to add the model">
+            @foreach (var mode in Modes)
+            {
+                var value = mode.Value;
+                <FilterChip On="@(_mode == value)" Click="@(() => OnModeChangedAsync(value))" Title="@mode.Hint"
+                            Disabled="@(_busy || _previewBusy)">
+                    @mode.Text
+                </FilterChip>
+            }
         </div>
     }
 
@@ -33,15 +41,13 @@
     @if (_status is { Available: true } && _job is null && _mode == ModeDescribe)
     {
         <p class="app-note">
-            Describe any <strong>non-skinned creature or object</strong> in plain English — worms, spiders, quadrupeds,
-            chairs, cabinets, doors, rovers, or props. Azure AI writes MuJoCo primitive shapes, UNITE compiles and
-            stability-tests them in real MuJoCo, and you inspect the live 3D preview before saving.
+            Describe a creature or object in plain words: a worm, a spider, a chair, a cabinet, a rover.
+            AI builds it from simple shapes, UNITE checks it in the physics engine, and you see it in 3D before saving.
         </p>
         @if (!_status.AiAvailable)
         {
             <p class="global-note" role="status">
-                Azure AI generation is disabled on this host. Switch to <strong>Quick preset from code</strong> or
-                paste MJCF XML below to preview and build directly.
+                AI is off on this host. Use <strong>@Modes[1].Text</strong> instead.
             </p>
         }
         <form class="behaviour-form" @onsubmit="GeneratePreviewAsync" @onsubmit:preventDefault novalidate>
@@ -53,33 +59,50 @@
                 <div class="model-import__examples" role="group" aria-label="Example prompts">
                     @foreach (var ex in ExamplePrompts)
                     {
-                        <RadzenButton Text="@ex.Label" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
-                                      Variant="Variant.Outlined" Click="@(() => ApplyExample(ex))"
-                                      Disabled="@(_busy || _previewBusy)" aria-label="@($"Use example: {ex.Label}")" />
+                        <FilterChip Click="@(() => ApplyExample(ex))" Disabled="@(_busy || _previewBusy)"
+                                    aria-label="@($"Use example: {ex.Label}")">@ex.Label</FilterChip>
                     }
                 </div>
             </div>
-            <div class="behaviour-row">
-                <div class="behaviour-field">
-                    <RadzenLabel Component="mg-motion" Text="Type & motion" />
-                    <RadzenDropDown TValue="string" Name="mg-motion" Data="@MotionModes" TextProperty="Text" ValueProperty="Value"
-                                    @bind-Value="_motionMode" Disabled="@(_busy || _previewBusy)"
-                                    class="global-select" aria-label="Model type and motion" />
+            <details class="model-import__advanced">
+                <summary>Advanced: what kind of thing it is</summary>
+                <div class="behaviour-row">
+                    <div class="behaviour-field">
+                        <RadzenLabel Component="mg-motion" Text="Type & motion" />
+                        <RadzenDropDown TValue="string" Name="mg-motion" Data="@MotionModes" TextProperty="Text" ValueProperty="Value"
+                                        @bind-Value="_motionMode" Disabled="@(_busy || _previewBusy)"
+                                        class="global-select" aria-label="Model type and motion" />
+                    </div>
+                    <div class="behaviour-field">
+                        <RadzenLabel Component="mg-kind" Text="Body plan" />
+                        <RadzenDropDown TValue="string" Name="mg-kind" Data="@Archetypes" TextProperty="Text" ValueProperty="Value"
+                                        @bind-Value="_genKind" Disabled="@(_busy || _previewBusy)"
+                                        class="global-select" aria-label="Body plan" />
+                        <span class="global-note">Decides which skills it can train. Leave on Auto-detect unless the result is wrong.</span>
+                    </div>
                 </div>
-                <div class="behaviour-field">
-                    <RadzenLabel Component="mg-kind" Text="Archetype socket" />
-                    <RadzenDropDown TValue="string" Name="mg-kind" Data="@Archetypes" TextProperty="Text" ValueProperty="Value"
-                                    @bind-Value="_genKind" Disabled="@(_busy || _previewBusy)"
-                                    class="global-select" aria-label="UNITE archetype socket" />
-                </div>
-            </div>
+            </details>
             <div class="behaviour-actions">
-                <RadzenButton ButtonType="ButtonType.Submit" Text="@(_preview is null ? "Generate 3D preview" : "Regenerate from scratch")"
-                              Icon="auto_awesome" Disabled="@(_busy || _previewBusy || !_status.AiAvailable)" IsBusy="@_previewBusy" />
-                <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())"
-                              Disabled="@(_busy || _previewBusy)" />
+                @if (_preview is null)
+                {
+                    <RadzenButton ButtonType="ButtonType.Submit" Text="Generate 3D preview" Icon="auto_awesome"
+                                  Disabled="@(_busy || _previewBusy || !_status.AiAvailable)" IsBusy="@_previewBusy" />
+                    <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())"
+                                  Disabled="@(_busy || _previewBusy)" />
+                }
+                else
+                {
+                    @* With a preview on screen the main button is Save (under the preview); this one starts again. *@
+                    <RadzenButton ButtonType="ButtonType.Submit" Text="Start over from the description" Icon="refresh"
+                                  ButtonStyle="ButtonStyle.Light" class="unite-btn-subtle"
+                                  Disabled="@(_busy || _previewBusy || !_status.AiAvailable)" IsBusy="@_previewBusy" />
+                }
             </div>
         </form>
+        @if (_problem is not null && _preview is null)
+        {
+            <p class="behaviour-problem" role="alert">@_problem</p>
+        }
 
         @if (_preview is not null)
         {
@@ -124,6 +147,36 @@
                     </ul>
                 }
 
+                <form class="behaviour-form model-preview__save" @onsubmit="SaveCustomModelAsync" @onsubmit:preventDefault novalidate>
+                    <div class="behaviour-actions">
+                        <RadzenButton ButtonType="ButtonType.Submit" Text="Save to UNITE" Icon="save"
+                                      Disabled="@(_busy || _previewBusy)" IsBusy="@_busy" />
+                        <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())"
+                                      Disabled="@(_busy || _previewBusy)" />
+                        <span class="global-note">Happy with it? Save it. Not yet? Change it below.</span>
+                    </div>
+                    @if (_problem is not null)
+                    {
+                        <p class="behaviour-problem" role="alert">@_problem</p>
+                    }
+                    <details class="model-import__advanced" open="@_advancedOpen">
+                        <summary>Advanced: model id <code>@(string.IsNullOrWhiteSpace(_id) ? "not set" : _id)</code></summary>
+                        <div class="behaviour-row">
+                            <div class="behaviour-field">
+                                <RadzenLabel Component="mg-id" Text="Model id" />
+                                <RadzenTextBox Name="mg-id" @bind-Value="_id" MaxLength="32" Placeholder="spider8"
+                                               class="global-search" aria-label="Model id" />
+                                <span class="global-note">@IdHint</span>
+                            </div>
+                        </div>
+                        <div class="tp-quick">
+                            <RadzenCheckBox TValue="bool" Name="mg-force" @bind-Value="_force"
+                                            AriaLabel="Replace existing model with the same id" />
+                            <RadzenLabel Component="mg-force" Text="@ReplaceLabel" />
+                        </div>
+                    </details>
+                </form>
+
                 @if (_status.AiAvailable)
                 {
                     <div class="behaviour-row model-preview__refine">
@@ -156,31 +209,7 @@
                     </div>
                 </details>
 
-                <form class="behaviour-form model-preview__save" @onsubmit="SaveCustomModelAsync" @onsubmit:preventDefault novalidate>
-                    <div class="behaviour-row">
-                        <div class="behaviour-field">
-                            <RadzenLabel Component="mg-id" Text="Model id" />
-                            <RadzenTextBox Name="mg-id" @bind-Value="_id" MaxLength="32" Placeholder="spider8"
-                                           class="global-search" aria-label="Model id" />
-                            <span class="global-note">@IdHint</span>
-                        </div>
-                    </div>
-                    <div class="tp-quick">
-                        <RadzenCheckBox TValue="bool" Name="mg-force" @bind-Value="_force"
-                                        AriaLabel="Replace existing model with the same id" />
-                        <RadzenLabel Component="mg-force" Text="Replace an existing imported or generated model with the same id" />
-                    </div>
-                    <div class="behaviour-actions">
-                        <RadzenButton ButtonType="ButtonType.Submit" Text="Save to UNITE" Icon="save"
-                                      Disabled="@(_busy || _previewBusy)" IsBusy="@_busy" />
-                    </div>
-                </form>
             </section>
-        }
-
-        @if (_problem is not null)
-        {
-            <p class="behaviour-problem" role="alert">@_problem</p>
         }
     }
 
@@ -188,8 +217,7 @@
     else if (_status is { Available: true } && _job is null && _mode == ModePrimitive)
     {
         <p class="app-note">
-            UNITE builds a <strong>non-skinned creature or object from code</strong>: MuJoCo primitives with no rig
-            and no skinned mesh. Preview it in 3D or build directly into UNITE.
+            A ready-made creature or object built from simple shapes. Preview it in 3D, or build it straight away.
         </p>
         <form class="behaviour-form" @onsubmit="StartPrimitiveAsync" @onsubmit:preventDefault novalidate>
             <div class="behaviour-row">
@@ -244,17 +272,20 @@
                     </div>
                 }
             </div>
-            <div class="behaviour-row">
-                <div class="behaviour-field">
-                    <RadzenLabel Component="mp-id" Text="Model id" />
-                    <RadzenTextBox Name="mp-id" @bind-Value="_id" MaxLength="32" Placeholder="@SuggestedPresetId()" class="global-search" aria-label="Model id" />
-                    <span class="global-note">@IdHint</span>
+            <details class="model-import__advanced" open="@_advancedOpen">
+                <summary>Advanced: model id <code>@(string.IsNullOrWhiteSpace(_id) ? SuggestedPresetId() : _id)</code></summary>
+                <div class="behaviour-row">
+                    <div class="behaviour-field">
+                        <RadzenLabel Component="mp-id" Text="Model id" />
+                        <RadzenTextBox Name="mp-id" @bind-Value="_id" MaxLength="32" Placeholder="@SuggestedPresetId()" class="global-search" aria-label="Model id" />
+                        <span class="global-note">@IdHint</span>
+                    </div>
                 </div>
-            </div>
-            <div class="tp-quick">
-                <RadzenCheckBox TValue="bool" Name="mp-force" @bind-Value="_force" AriaLabel="Replace existing model with the same id" />
-                <RadzenLabel Component="mp-force" Text="Replace an existing imported or generated model with the same id" />
-            </div>
+                <div class="tp-quick">
+                    <RadzenCheckBox TValue="bool" Name="mp-force" @bind-Value="_force" AriaLabel="Replace existing model with the same id" />
+                    <RadzenLabel Component="mp-force" Text="@ReplaceLabel" />
+                </div>
+            </details>
             @if (_preview is not null)
             {
                 <section class="model-preview" aria-label="Preset 3D preview">
@@ -287,7 +318,7 @@
                 <p class="behaviour-problem" role="alert">@_problem</p>
             }
             <div class="behaviour-actions">
-                <RadzenButton Text="Preview in 3D" Icon="view_in_ar" ButtonStyle="ButtonStyle.Secondary"
+                <RadzenButton Text="Preview in 3D" Icon="visibility" ButtonStyle="ButtonStyle.Secondary"
                               Click="PreviewPresetAsync" Disabled="@(_busy || _previewBusy)" IsBusy="@_previewBusy" />
                 <RadzenButton ButtonType="ButtonType.Submit" Text="Build the model" Icon="add" Disabled="@(_busy || _previewBusy)" IsBusy="@_busy" />
                 <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())" Disabled="@(_busy || _previewBusy)" />
@@ -305,11 +336,11 @@
         <p class="app-note">
             Give UNITE a <strong>rigged</strong> mesh: a skeleton with skin weights. Rig humanoids to the <strong>UE5 Mannequin</strong>
             skeleton so they play Mannequin and MetaHuman animations in Unreal; give any other creature its own custom rig.
-            It works out where the MuJoCo bodies, joints, masses and motors go, binds your mesh as the model's skin, checks it, and adds it to Step 1.
+            UNITE works out the bodies, joints, masses and motors, binds your mesh as the model's skin and checks it.
         </p>
         <p class="global-note" role="note">
-            <strong>Only rigged meshes are accepted here.</strong> For non-skinned creatures or objects (worms, spiders, chairs, cabinets),
-            choose <strong>Describe a creature or object (AI, no mesh)</strong> or <strong>Quick preset from code</strong> above.
+            <strong>Only rigged meshes are accepted here.</strong> For anything without a rig (worms, spiders, chairs, cabinets),
+            use <strong>@Modes[0].Text</strong> or <strong>@Modes[1].Text</strong> above.
         </p>
         <form class="behaviour-form" @onsubmit="StartAsync" @onsubmit:preventDefault novalidate>
             <div class="behaviour-field">
@@ -322,42 +353,45 @@
             </div>
             <div class="behaviour-row">
                 <div class="behaviour-field">
-                    <RadzenLabel Component="mi-id" Text="Model id" />
-                    <RadzenTextBox Name="mi-id" @bind-Value="_id" MaxLength="32" Placeholder="my_robot" class="global-search" aria-label="Model id" />
-                    <span class="global-note">@IdHint</span>
-                </div>
-                <div class="behaviour-field">
                     <RadzenLabel Component="mi-skeleton" Text="Skeleton" />
                     <RadzenDropDown TValue="string" Name="mi-skeleton" Data="@Skeletons" TextProperty="Text" ValueProperty="Value"
                                     @bind-Value="_convention" class="global-select" aria-label="Skeleton naming" />
                 </div>
             </div>
-            <div class="behaviour-row">
-                <div class="behaviour-field">
-                    <RadzenLabel Component="mi-height" Text="Height (m, optional)" />
-                    <RadzenNumeric TValue="double?" Name="mi-height" @bind-Value="_heightM" Min="0.1m" Max="5m" Step="0.05" Format="0.##" class="global-num" AriaLabel="Height in metres" />
-                </div>
-                <div class="behaviour-field">
-                    <RadzenLabel Component="mi-mass" Text="Weight (kg, optional)" />
-                    <RadzenNumeric TValue="double?" Name="mi-mass" @bind-Value="_massKg" Min="1m" Max="500m" Step="1" Format="0.#" class="global-num" AriaLabel="Weight in kilograms" />
-                </div>
-                <div class="behaviour-field">
-                    <RadzenLabel Component="mi-forward" Text="Facing axis" />
-                    <RadzenDropDown TValue="string" Name="mi-forward" Data="@Forwards" TextProperty="Text" ValueProperty="Value"
-                                    @bind-Value="_forward" class="global-select" aria-label="Model forward axis" />
-                </div>
+            <div class="tp-quick">
+                <RadzenCheckBox TValue="bool" Name="mi-neutral" @bind-Value="_neutralPose" AriaLabel="Relax T-pose into neutral A-pose" />
+                <RadzenLabel Component="mi-neutral" Text="Relax T-pose into neutral A-pose (recommended for T-pose humanoids)" />
             </div>
-            <div class="behaviour-row">
-                <div class="tp-quick">
-                    <RadzenCheckBox TValue="bool" Name="mi-neutral" @bind-Value="_neutralPose" AriaLabel="Relax T-pose into neutral A-pose" />
-                    <RadzenLabel Component="mi-neutral" Text="Relax T-pose into neutral A-pose (recommended for T-pose humanoids)" />
+            <details class="model-import__advanced" open="@_advancedOpen">
+                <summary>Advanced: model id <code>@(string.IsNullOrWhiteSpace(_id) ? "from the file name" : _id)</code>, size, facing</summary>
+                <div class="behaviour-row">
+                    <div class="behaviour-field">
+                        <RadzenLabel Component="mi-id" Text="Model id" />
+                        <RadzenTextBox Name="mi-id" @bind-Value="_id" MaxLength="32" Placeholder="my_robot" class="global-search" aria-label="Model id" />
+                        <span class="global-note">@IdHint</span>
+                    </div>
+                    <div class="behaviour-field">
+                        <RadzenLabel Component="mi-forward" Text="Facing axis" />
+                        <RadzenDropDown TValue="string" Name="mi-forward" Data="@Forwards" TextProperty="Text" ValueProperty="Value"
+                                        @bind-Value="_forward" class="global-select" aria-label="Model forward axis" />
+                    </div>
                 </div>
-                <div class="tp-quick">
-                    <RadzenCheckBox TValue="bool" Name="mi-force" @bind-Value="_force" AriaLabel="Replace existing imported model" />
-                    <RadzenLabel Component="mi-force" Text="Replace existing imported model with the same id" />
+                <div class="behaviour-row">
+                    <div class="behaviour-field">
+                        <RadzenLabel Component="mi-height" Text="Height (m, optional)" />
+                        <RadzenNumeric TValue="double?" Name="mi-height" @bind-Value="_heightM" Min="0.1m" Max="5m" Step="0.05" Format="0.##" class="global-num" AriaLabel="Height in metres" />
+                    </div>
+                    <div class="behaviour-field">
+                        <RadzenLabel Component="mi-mass" Text="Weight (kg, optional)" />
+                        <RadzenNumeric TValue="double?" Name="mi-mass" @bind-Value="_massKg" Min="1m" Max="500m" Step="1" Format="0.#" class="global-num" AriaLabel="Weight in kilograms" />
+                    </div>
                 </div>
-            </div>
-            <p class="global-note">Leave height and weight empty to keep the mesh's own size and a human-like body density.</p>
+                <p class="global-note">Leave height and weight empty to keep the mesh's own size and a human-like body density.</p>
+                <div class="tp-quick">
+                    <RadzenCheckBox TValue="bool" Name="mi-force" @bind-Value="_force" AriaLabel="Replace existing model with the same id" />
+                    <RadzenLabel Component="mi-force" Text="@ReplaceLabel" />
+                </div>
+            </details>
             @if (_problem is not null)
             {
                 <p class="behaviour-problem" role="alert">@_problem</p>
@@ -371,6 +405,10 @@
     else if (_job is { } job)
     {
         <p class="app-note"><strong>@job.FileName</strong> → model <span class="global-mono">@job.ModelId</span></p>
+        @if (job.State == ModelImportStates.Running)
+        {
+            <p class="global-note" role="status">Building. You can close this drawer: the model appears in the list when it is ready.</p>
+        }
         <ol class="model-import__steps" aria-label="UNITE pipeline">
             @foreach (var step in job.Steps)
             {
@@ -412,14 +450,21 @@
                 }
                 @if (_status is { Cloud: true })
                 {
-                    <span class="global-note">Saved in the cloud model store (<code>creatures/@job.ModelId</code>): it is listed on Step 1 and plays in the 3D viewer now.</span>
+                    <span class="global-note">Saved in the cloud model store (<code>creatures/@job.ModelId</code>). It is in the list on UNITE Home now.</span>
                 }
                 else
                 {
                     <span class="global-note">Saved in <code>docs/unite/creatures/@job.ModelId</code>. Sync the repo to share it with your other machines and the cloud.</span>
                 }
+                <p class="model-import__next"><strong>Next:</strong> give it something to learn.</p>
                 <div class="behaviour-actions">
-                    <a class="po-link-btn" href="@UniteStepper.Href(UniteStepper.BehaviourPath, job.ModelId, null)">Pick this model ›</a>
+                    @if (OnAddBehaviour.HasDelegate)
+                    {
+                        <RadzenButton Text="Add a behaviour" Icon="add" ButtonStyle="ButtonStyle.Primary"
+                                      Click="@(() => OnAddBehaviour.InvokeAsync(job.ModelId))" />
+                    }
+                    <RadzenButton Text="Add another model" ButtonStyle="ButtonStyle.Light" Click="StartAnotherAsync" />
+                    <RadzenButton Text="Done" ButtonStyle="ButtonStyle.Light" Click="@(() => OnClose.InvokeAsync())" />
                 </div>
             </section>
         }
@@ -446,12 +491,25 @@
 </div>
 
 @code {
-    /// <summary>Raised when a model finished importing or building, so Step 1 reloads its list.</summary>
+    /// <summary>Raised when a model finished importing or building, so UNITE Home reloads its list.</summary>
     [Parameter] public EventCallback<string> OnImported { get; set; }
 
     [Parameter] public EventCallback OnClose { get; set; }
 
+    /// <summary>
+    /// Raised when a build starts (its job id and model id). This panel follows the build only while it is on screen;
+    /// the page takes over if the drawer is closed first.
+    /// </summary>
+    [Parameter] public EventCallback<(string JobId, string ModelId)> OnBuildStarted { get; set; }
+
+    /// <summary>Raised when a build failed: there is nothing left for the page to follow.</summary>
+    [Parameter] public EventCallback OnBuildFailed { get; set; }
+
+    /// <summary>"Add a behaviour" on the finished model (its id): the next step after adding a model.</summary>
+    [Parameter] public EventCallback<string> OnAddBehaviour { get; set; }
+
     private sealed record Choice(string Value, string Text);
+    private sealed record ModeChoice(string Value, string Text, string Hint);
     private sealed record IntChoice(int Value, string Text);
     private sealed record ExamplePrompt(string Label, string Prompt, string MotionMode, string Kind);
 
@@ -478,12 +536,14 @@
     private const string ModePrimitive = "primitive";
     private const string ModeUpload = "upload";
 
-    private static readonly Choice[] Modes =
+    private static readonly ModeChoice[] Modes =
     [
-        new(ModeDescribe, "Describe a creature or object (AI, no mesh)"),
-        new(ModePrimitive, "Quick preset from code (worm, spider, chair, cabinet)"),
-        new(ModeUpload, "Upload a rigged mesh (.glb or .fbx)"),
+        new(ModeDescribe, "Describe it (AI)", "Describe a creature or object in words; AI builds it from simple shapes"),
+        new(ModePrimitive, "Pick a preset", "A ready-made worm, spider, chair or cabinet"),
+        new(ModeUpload, "Upload a rigged mesh", "Your own .glb or .fbx with a skeleton"),
     ];
+
+    private const string ReplaceLabel = "Replace a model that already has this id";
 
     private static readonly Choice[] PrimitiveKinds =
     [
@@ -572,6 +632,9 @@
     private bool _busy;
     private string? _problem;
     private string? _error;
+
+    /// <summary>Opens "Advanced" when what is wrong is in there (the model id).</summary>
+    private bool _advancedOpen;
     private readonly CancellationTokenSource _stop = new();
     private Task? _poll;
 
@@ -614,19 +677,40 @@
         }
     }
 
-    private async Task OnModeChangedAsync(object? value)
+    private async Task OnModeChangedAsync(string next)
     {
-        var next = value?.ToString() ?? ModeDescribe;
         if (next == _mode)
             return;
         await DisposePreviewViewerAsync();
         _preview = null;
         _problem = null;
+        _advancedOpen = false;
+        // An id suggested for one way (a preset's "worm3", a file's name) is not the other way's.
+        _id = "";
         _mode = next;
+    }
+
+    /// <summary>A build was accepted: show its steps, tell the page, and follow it.</summary>
+    private async Task FollowAsync(ModelImportJobDto job)
+    {
+        _job = job;
+        _advancedOpen = false;
+        await OnBuildStarted.InvokeAsync((job.Id, job.ModelId));
+        _poll = PollAsync(job.Id);
+    }
+
+    /// <summary>A problem with the model id: say it and open the section the id is in.</summary>
+    private void IdProblem(string example)
+    {
+        _problem = $"The model id must be 2 to 32 lowercase letters, digits or _ (no -), starting with a letter, like {example}.";
+        _advancedOpen = true;
     }
 
     private void OnPresetKindChanged(object? value)
     {
+        // An id this form suggested for the last preset ("worm3") does not follow to the next one.
+        if (_id == SuggestedPresetId())
+            _id = "";
         _primitiveKind = value?.ToString() ?? ModelPrimitives.Worm;
         _problem = null;
     }
@@ -770,7 +854,7 @@
             return;
         if (!ModelPrimitives.IsValidModelId(_id))
         {
-            _problem = "Use a short lowercase id like spider8 or oak_chair: letters, digits or _, starting with a letter.";
+            IdProblem("spider8 or oak_chair");
             return;
         }
         var mjcf = string.IsNullOrWhiteSpace(_editableMjcf) ? _preview.Mjcf : _editableMjcf;
@@ -789,12 +873,11 @@
             }, _stop.Token);
             if (job is null)
             {
-                _problem = problem;
+                Refused(problem);
                 return;
             }
             await DisposePreviewViewerAsync();
-            _job = job;
-            _poll = PollAsync(job.Id);
+            await FollowAsync(job);
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
         {
@@ -860,9 +943,10 @@
             _problem = "Upload a rigged mesh as .glb or .fbx.";
             return;
         }
-        if (!BehaviourIds.IsValid(_id))
+        // The same rule the server and the 3D player use (no "-"): the form used to accept ids the server refused.
+        if (!ModelPrimitives.IsValidModelId(_id))
         {
-            _problem = "Use a short lowercase id like my_robot: letters, digits, _ or -, starting with a letter.";
+            IdProblem("my_robot");
             return;
         }
         var max = (_status?.MaxMegabytes ?? 200) * 1024L * 1024L;
@@ -878,11 +962,10 @@
             var (job, problem) = await Api.StartModelImportAsync(stream, _file.Name, _id, _heightM, _massKg, _convention, _forward, _force, _neutralPose, _stop.Token);
             if (job is null)
             {
-                _problem = problem;
+                Refused(problem);
                 return;
             }
-            _job = job;
-            _poll = PollAsync(job.Id);
+            await FollowAsync(job);
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or System.Text.Json.JsonException)
         {
@@ -902,7 +985,7 @@
             _id = SuggestedPresetId();
         if (!ModelPrimitives.IsValidModelId(_id))
         {
-            _problem = "Use a short lowercase id like worm3 or wood_chair: letters, digits or _, starting with a letter.";
+            IdProblem("worm3 or wood_chair");
             return;
         }
         if (_primitiveKind == ModelPrimitives.Worm && _segments is < ModelPrimitives.MinSegments or > ModelPrimitives.MaxSegments)
@@ -926,12 +1009,11 @@
             }, _stop.Token);
             if (job is null)
             {
-                _problem = problem;
+                Refused(problem);
                 return;
             }
             await DisposePreviewViewerAsync();
-            _job = job;
-            _poll = PollAsync(job.Id);
+            await FollowAsync(job);
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
         {
@@ -963,8 +1045,21 @@
             }
             if (_job is { State: ModelImportStates.Done } done)
                 await InvokeAsync(() => OnImported.InvokeAsync(done.ModelId));
+            else if (_job is { State: ModelImportStates.Failed })
+                await InvokeAsync(() => OnBuildFailed.InvokeAsync());
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+    }
+
+    /// <summary>
+    /// The server refused to start the build. Its usual reason is the id (taken, or not valid), and the id is under
+    /// "Advanced", so that opens.
+    /// </summary>
+    private void Refused(string? problem)
+    {
+        _problem = problem ?? "The build could not be started.";
+        if (_problem.Contains(" id", StringComparison.OrdinalIgnoreCase) || _problem.Contains("exists", StringComparison.OrdinalIgnoreCase))
+            _advancedOpen = true;
     }
 
     private async Task Reset()
@@ -975,6 +1070,19 @@
         _problem = null;
         if (_preview is not null)
             _previewDirty = true;
+    }
+
+    /// <summary>After a finished build: an empty form for the next model.</summary>
+    private async Task StartAnotherAsync()
+    {
+        await Reset();
+        _preview = null;
+        _previewDirty = false;
+        _id = "";
+        _prompt = "";
+        _feedback = "";
+        _force = false;
+        _advancedOpen = false;
     }
 
     private async Task DisposePreviewViewerAsync()

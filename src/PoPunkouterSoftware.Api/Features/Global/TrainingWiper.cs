@@ -34,7 +34,7 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
     public string? ModelDeleteUnavailable =>
         laptop.IsAvailable && local.RepoRoot is { } root && File.Exists(RemoverScript(root))
             ? null
-            : "Models and published brains are managed on your PC: open http://localhost:8000 there to delete them.";
+            : "Models and brains are managed on your PC: open http://localhost:8000 there to delete them.";
 
     /// <summary>Null when models made on the Azure site (the blob store) can be deleted here, else why not.</summary>
     public string? CloudModelDeleteUnavailable =>
@@ -229,7 +229,7 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
         var (removed, unpublishProblem) = await tools.RemoveBrainsAsync(id, ct);
         result.Brains.AddRange(removed);
         if (unpublishProblem is not null)
-            result.Notes.Add($"Its published brains were kept: {unpublishProblem}");
+            result.Notes.Add($"Its brains were kept: {unpublishProblem}");
         else if (removed.Count > 0)
             await cloudBrains.RefreshAsync(ct);
 
@@ -268,14 +268,14 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
 
         if (ModelDeleteUnavailable is { } why)
         {
-            result.Notes.Add($"Models and published brains were kept: {why} Press Delete ALL there to delete them.");
+            result.Notes.Add($"Models and brains were kept: {why} Press Delete ALL there to delete them.");
         }
         else
         {
             var deployed = ScanDeployed();
             if (deployed.AppsScanned == 0)
             {
-                result.Notes.Add("No sibling UNITE apps were found beside this repo, so models and published brains were kept to avoid deleting ones deployed to other apps.");
+                result.Notes.Add("No sibling UNITE apps were found beside this repo, so models and brains were kept to avoid deleting ones deployed to other apps.");
             }
             else
             {
@@ -330,7 +330,7 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
             return Outcome.Refused(StatusCodes.Status409Conflict, one);
         if (training.Count > 1)
             return Outcome.Refused(StatusCodes.Status409Conflict,
-                $"{string.Join(", ", training.Select(r => r.Title))} are training now. Stop them on Step 3 first, then delete. Nothing was deleted.");
+                $"{string.Join(", ", training.Select(r => r.Title))} are training now. Stop them on UNITE Home first, then delete. Nothing was deleted.");
 
         foreach (var record in records)
         {
@@ -386,7 +386,7 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
             return;
         if (deployed.AppsScanned == 0)
         {
-            result.Notes.Add("Published brains were kept because no sibling UNITE apps were found beside this repo.");
+            result.Notes.Add("Brains were kept because no sibling UNITE apps were found beside this repo.");
             return;
         }
 
@@ -431,14 +431,14 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
             else
             {
                 var tail = output.Trim().Split('\n').LastOrDefault()?.Trim();
-                result.Notes.Add($"Could not delete {toRemove.Count} non-deployed published brain{(toRemove.Count == 1 ? "" : "s")} ({tail}).");
+                result.Notes.Add($"Could not delete {toRemove.Count} non-deployed brain{(toRemove.Count == 1 ? "" : "s")} ({tail}).");
             }
         }
 
         if (kept.Count == 1)
             result.Notes.Add($"Kept deployed brain {kept[0].Brain.Name} ({FormatApps(kept[0].Apps)}).");
         else if (kept.Count > 1)
-            result.Notes.Add($"Kept {kept.Count} published brains deployed in other apps.");
+            result.Notes.Add($"Kept {kept.Count} brains deployed in other apps.");
     }
 
     private static string FormatApps(IReadOnlyList<string> apps) =>

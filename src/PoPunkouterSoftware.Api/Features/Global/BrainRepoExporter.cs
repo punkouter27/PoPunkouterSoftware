@@ -74,7 +74,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         if (!BrainExportTargets.IsUniteApp(target.Repo, repoDir))
             return Fail($"{target.Repo} is not a UNITE app: only the Unreal apps (with a .uproject) and PoRobotTrain receive brains (RULES.md R52).");
         if (BrainExportTargets.ResolveFolder(workspace, target.Repo, targets) is not { } folder)
-            return Fail($"{target.Repo} is not a target for Export to repo.");
+            return Fail($"{target.Repo} is not an app Copy to apps can write to.");
 
         var tools = UnitePaths.ToolsDir(root);
         var log = new StringBuilder();
@@ -354,7 +354,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         }
     }
 
-    public const string NotOnPc = "Export to repo runs on the PC (this app on localhost): it writes into the repos beside this one.";
+    public const string NotOnPc = "Copy to apps runs on the PC (this app on localhost): it writes into the repos beside this one.";
 
     private static TrainActionResponse Fail(string output) => new() { Ok = false, Mode = "export-to-repo", Output = output };
 }

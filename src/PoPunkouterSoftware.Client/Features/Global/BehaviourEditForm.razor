@@ -7,7 +7,7 @@
 @* Add / edit one behaviour: give it a name and describe what it should learn. "Trains with" lists the built-in and
    AI-generated skills for the model's body type, pre-selected from the words, plus "Something new": when saved, the
    site calls Azure AI to generate, AST-check and (on PC) MuJoCo smoke-test a reward plug-in immediately so it is ready
-   for Step 3 training with no manual coding. *@
+   for training with no manual coding. *@
 <form class="behaviour-form" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
     <div class="behaviour-field">
         <RadzenLabel Component="bf-title" Text="Name" />
@@ -47,7 +47,7 @@
                 {
                     @if (CanGenerateSkills)
                     {
-                        <text><strong>AI-generated skill.</strong> Saving will automatically write, safety-check, and (on PC) MuJoCo smoke-test a new reward plug-in so you can train it right away on Step 3 (CPU trainer).</text>
+                        <text><strong>AI-generated skill.</strong> Saving will automatically write, safety-check, and (on PC) MuJoCo smoke-test a new reward plug-in so you can train it right away.</text>
                     }
                     else
                     {
@@ -85,7 +85,7 @@
             @if (_confirmRemove)
             {
                 <span class="global-note" role="status">
-                    Delete @Request.Title, all its training (runs, results, versions and their files), and any published brains not deployed to another app? This cannot be undone.
+                    Delete @Request.Title, all its training (runs, results, versions and their files), and any of its brains not deployed to another app? This cannot be undone.
                     Brains deployed to other apps are kept.
                 </span>
                 <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Yes, delete"

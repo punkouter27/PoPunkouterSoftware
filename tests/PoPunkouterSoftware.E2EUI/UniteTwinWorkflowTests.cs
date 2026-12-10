@@ -26,7 +26,7 @@ public sealed record UniteTwinHost(
     /// </summary>
     public static bool Full => Environment.GetEnvironmentVariable("E2E_TWIN_FULL") == "1";
 
-    /// <summary>The slowest the worm may be in THE PLAYGROUND: it moves at all (Quick test) or it crawls (Full).</summary>
+    /// <summary>The slowest the worm may be in The Playground: it moves at all (Quick test) or it crawls (Full).</summary>
     public static double MinSpeed =>
         double.TryParse(Environment.GetEnvironmentVariable("E2E_TWIN_MIN_SPEED"), NumberStyles.Float, CultureInfo.InvariantCulture, out var s)
             ? s
@@ -108,8 +108,8 @@ public sealed class UniteTwinFactAttribute : FactAttribute
 ///   2. Add a "Move forward" behaviour.
 ///   3. Train it: on the laptop (local twin) or on Google Cloud (Azure twin), until Finished.
 ///   4. Watch it in the 3D player, then Mark Complete (publish the brain).
-///   5. Export to Playground.
-///   6. In THE PLAYGROUND: the brain is listed, spawns, loads without error and the worm moves; then Delete copy.
+///   5. Mark Complete adds it to The Playground; 4. Ship links there.
+///   6. In The Playground: the link lands on the brain (spawned, selected), it loads without error and the worm moves; then Delete copy.
 ///   7. Delete the model in the UI (which also unpublishes its brain), then a CLI backstop for anything left.
 /// By default training is a Quick test, too short to learn: the twins prove the pipeline works on each host. With
 /// <c>E2E_TWIN_FULL=1</c> (<c>-Full</c>) it trains for real and the worm must crawl (≥ 0.05 m/s).
@@ -214,13 +214,15 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
 
             var panel = page.Locator(".model-import");
             await panel.WaitForAsync(new() { Timeout = 15_000 });
-            var modeDropdown = panel.Locator(".rz-dropdown[aria-label='How to add the model']");
-            await modeDropdown.WaitForAsync(new() { Timeout = 15_000 });
-            await RadzenUi.PickAsync(page, modeDropdown, "Quick preset from code (worm, spider, chair, cabinet)");
+            // The three ways to add a model are chips (2026-12-10), not a dropdown.
+            var presetChip = panel.GetByRole(AriaRole.Button, new() { Name = "Pick a preset", Exact = true });
+            await presetChip.WaitForAsync(new() { Timeout = 15_000 });
+            await presetChip.ClickAsync();
             var presetDropdown = panel.Locator(".rz-dropdown[aria-label='Kind of non-skinned preset']");
             await presetDropdown.WaitForAsync(new() { Timeout = 15_000 });
             await RadzenUi.PickAsync(page, presetDropdown, "Worm (capsule segments)");
             await panel.Locator("input[name='mp-segments']").FillAsync("3");
+            await panel.Locator("details.model-import__advanced > summary").ClickAsync(); // the id and "replace" sit under Advanced
             await panel.Locator("input[name='mp-id']").FillAsync(host.ModelId);
             await panel.Locator("label[for='mp-force']").ClickAsync(); // replace a model left by an interrupted run
 
@@ -231,15 +233,18 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             previewStats.Should().Contain("worm").And.Contain("4 motors");
             await CaptureAsync("02-model-preview-3d.png", "2. Live 3D MuJoCo preview", previewStats.Replace('\n', ' ').Trim());
 
+            // The drawer stays open when the build ends: it says what was built and offers "Add a behaviour".
             await panel.GetByRole(AriaRole.Button, new() { Name = "Build the model" }).ClickAsync();
+            var addBehaviour = panel.GetByRole(AriaRole.Button, new() { Name = "Add a behaviour", Exact = true });
+            await addBehaviour.WaitForAsync(new() { Timeout = 300_000 });
             var modelCard = page.Locator($"article[aria-label='Robot model {host.ModelId}']");
-            await modelCard.WaitForAsync(new() { Timeout = 300_000 });
+            await modelCard.WaitForAsync(new() { Timeout = 60_000 });
             Log($"  Worm '{host.ModelId}' built.");
             await CaptureAsync("03-model-built.png", "3. Model built & validated", $"Model '{host.ModelId}' passed UNITE checks and appeared on UNITE Home.");
 
             // ── 2. Add the "Move forward" behaviour ──
             Log("Step 2: Adding 'Move forward'...");
-            await modelCard.Locator("button[aria-label^='Add behaviour for']").ClickAsync();
+            await addBehaviour.ClickAsync();
             var behForm = page.Locator("form.behaviour-form");
             await behForm.WaitForAsync(new() { Timeout = 15_000 });
             await behForm.Locator("input[name='bf-title']").FillAsync("Move forward");
@@ -284,40 +289,31 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             simTime.Should().BeGreaterThanOrEqualTo(0.25);
             await CaptureAsync("07-watch-3d-eval.png", "7. Live 3D WASM + ONNX playback", $"Browser MuJoCo 4.1.0 WASM + ONNX player running at t = {simTime.ToString("0.00", CultureInfo.InvariantCulture)} s.");
 
-            var markComplete = inspector.GetByRole(AriaRole.Button, new() { Name = "Mark Complete (publish brain)" });
+            var markComplete = inspector.GetByRole(AriaRole.Button, new() { Name = "Mark Complete", Exact = true });
             await markComplete.WaitForAsync(new() { Timeout = 15_000 });
             await markComplete.ClickAsync();
-            await inspector.GetByRole(AriaRole.Heading, new() { Name = "Export to sibling UNITE apps" })
-                .WaitForAsync(new() { Timeout = 600_000 }); // the cloud publish fetches the run from the bucket first
-            Log("  Published.");
-            await CaptureAsync("08-published-ship.png", "8. Published to brain store (Mark Complete)", $"Brain published to stpobrains; 4. Ship tab open with Export to Playground.");
+            // 4. Ship opens on the same row, which now carries its Complete brain (the cloud publish fetches the run from the bucket first).
+            await inspector.GetByRole(AriaRole.Heading, new() { Name = "Copy to apps", Exact = true })
+                .WaitForAsync(new() { Timeout = 600_000 });
+            brainName = (await inspector.Locator(".ui-ship-brain").First.InnerTextAsync()).Trim();
+            brainName.Should().NotBeNullOrWhiteSpace("4. Ship names the brain that was just marked Complete");
+            Log($"  Marked Complete: {brainName}");
+            await CaptureAsync("08-published-ship.png", "8. Marked Complete", $"{brainName} is in the brain store; 4. Ship is open on the same row.");
 
-            // ── 5. Export to Playground (the approved version's button on 2. Train) ──
-            Log("Step 5: Exporting to THE PLAYGROUND...");
-            await behaviourRow.Locator("td").First.ClickAsync();
-            await inspector.GetByRole(AriaRole.Button, new() { Name = "2. Train" }).ClickAsync();
-            var exportBtn = inspector.Locator("button[aria-label^='Export '][aria-label$=' to THE PLAYGROUND']").First;
-            await exportBtn.WaitForAsync(new() { Timeout = 60_000 });
-            var exportLabel = await exportBtn.GetAttributeAsync("aria-label") ?? "";
-            brainName = Regex.Match(exportLabel, "^Export (.+) to THE PLAYGROUND$").Groups[1].Value;
-            brainName.Should().NotBeNullOrWhiteSpace("the approved version names its brain");
-            Log($"  Brain: {brainName}");
-            await exportBtn.ClickAsync();
+            // ── 5. Mark Complete put it in The Playground by itself: one link from 4. Ship ──
+            Log("Step 5: Following 'Watch it in The Playground'...");
+            var watchLink = inspector.Locator($"a[href='/playground?brain={Uri.EscapeDataString(brainName)}']").First;
+            await watchLink.WaitForAsync(new() { Timeout = 60_000 });
+            await CaptureAsync("09-in-playground.png", "9. In The Playground after Mark Complete", $"{brainName} and {host.ModelId} were added to The Playground by Mark Complete.");
 
-            var exportOutput = inspector.Locator("pre.global-output");
-            await Assertions.Expect(exportOutput).Not.ToContainTextAsync("Copying", new() { Timeout = 300_000 });
-            var exportText = (await exportOutput.InnerTextAsync()).Trim();
-            Log($"  {exportText}");
-            exportText.Should().Contain("Open /playground", "Export to Playground must succeed");
-            await CaptureAsync("09-exported-playground.png", "9. Exported to THE PLAYGROUND", $"Exported {brainName} and {host.ModelId} into PoPunkouterSoftware Playground.");
-
-            // ── 6. THE PLAYGROUND: listed, spawned, loaded, moving ── (page load 2 of 3 on Azure)
-            Log("Step 6: Checking the worm in THE PLAYGROUND...");
-            await page.GotoAsync($"{host.BaseUrl}/playground", new() { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 120_000 });
-            await page.GetByRole(AriaRole.Heading, new() { Name = "THE PLAYGROUND", Exact = true }).WaitForAsync(new() { Timeout = 60_000 });
+            // ── 6. The Playground: the link lands on the brain, spawned and followed; it loads and moves ──
+            Log("Step 6: Checking the worm in The Playground...");
+            await watchLink.ClickAsync();
+            await page.GetByRole(AriaRole.Heading, new() { Name = "The Playground", Exact = true }).WaitForAsync(new() { Timeout = 120_000 });
             await page.Locator("canvas.pg-canvas").WaitForAsync(new() { Timeout = 60_000 });
             var brainRow = page.Locator(".pg-brain-row", new() { HasText = brainName }).First;
             await brainRow.WaitForAsync(new() { Timeout = 60_000 });
+            await Assertions.Expect(brainRow).ToHaveClassAsync(new Regex("is-selected"), new() { Timeout = 60_000 });
 
             var spawn = page.Locator($"button[aria-label='Spawn {brainName} in Playground']:not([disabled])");
             var remove = page.Locator($"button[aria-label='Remove {brainName} in Playground']");
@@ -327,13 +323,13 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             await remove.WaitForAsync(new() { Timeout = 30_000 });
 
             var maxSpeed = await WatchPlaygroundAgentAsync(brainRow, TimeSpan.FromSeconds(90));
-            Log($"  Worm is live in THE PLAYGROUND: top speed {maxSpeed.ToString("0.00", CultureInfo.InvariantCulture)} m/s.");
-            await CaptureAsync("10-playground-live.png", "10. Live & moving in THE PLAYGROUND", $"{brainName} spawned and moving at top speed {maxSpeed.ToString("0.00", CultureInfo.InvariantCulture)} m/s.");
+            Log($"  Worm is live in The Playground: top speed {maxSpeed.ToString("0.00", CultureInfo.InvariantCulture)} m/s.");
+            await CaptureAsync("10-playground-live.png", "10. Live & moving in The Playground", $"{brainName} spawned and moving at top speed {maxSpeed.ToString("0.00", CultureInfo.InvariantCulture)} m/s.");
             maxSpeed.Should().BeGreaterThanOrEqualTo(UniteTwinHost.MinSpeed,
-                UniteTwinHost.Full ? "a fully trained brain must make the worm crawl" : "the brain must move the worm in THE PLAYGROUND");
+                UniteTwinHost.Full ? "a fully trained brain must make the worm crawl" : "the brain must move the worm in The Playground");
 
             // Delete the Playground copy in the UI (a site without the button yet is cleaned up by the CLI below).
-            var deleteCopy = page.Locator($"button[aria-label='Delete {brainName} from THE PLAYGROUND']");
+            var deleteCopy = page.Locator($"button[aria-label='Delete {brainName} from The Playground']");
             if (!keepArtifacts && await deleteCopy.CountAsync() > 0)
             {
                 await deleteCopy.ClickAsync();
@@ -437,7 +433,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             {
                 var text = (await tel.InnerTextAsync()).Replace('\n', ' ').Trim();
                 if (text.Contains("Error", StringComparison.Ordinal))
-                    throw new InvalidOperationException($"THE PLAYGROUND could not run the brain: {text}");
+                    throw new InvalidOperationException($"The Playground could not run the brain: {text}");
                 var m = Regex.Match(text, @"([0-9]+(?:\.[0-9]+)?)\s*m/s");
                 if (!text.Contains("Loading", StringComparison.Ordinal) && m.Success)
                 {
@@ -457,7 +453,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             await Task.Delay(500);
         }
 
-        ready.Should().BeTrue("the spawned brain must finish loading in THE PLAYGROUND");
+        ready.Should().BeTrue("the spawned brain must finish loading in The Playground");
         return max;
     }
 

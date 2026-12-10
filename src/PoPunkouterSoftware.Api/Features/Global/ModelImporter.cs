@@ -457,7 +457,7 @@ public sealed class ModelImporter(
                     // the container restarted (a new revision, or it scaled in): its in-memory job is gone
                     if (++misses >= 15)
                     {
-                        job.Fail("Lost track of the build on the UNITE tools service. Check Step 1, then try again.");
+                        job.Fail("Lost track of the build on the UNITE tools service. Check UNITE Home, then try again.");
                         return;
                     }
                     continue;

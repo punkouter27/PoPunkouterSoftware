@@ -18,7 +18,7 @@ public static class TrainingDeleteText
         if (result.Models.Count > 0)
             parts.Add(Count(result.Models.Count, "model") + $" ({string.Join(", ", result.Models)})");
         if (result.Brains.Count > 0)
-            parts.Add(Count(result.Brains.Count, "published brain"));
+            parts.Add(Count(result.Brains.Count, "brain"));
 
         var text = parts.Count == 0 ? lead + "." : $"{lead}: {string.Join(", ", parts)}.";
         if (result.Notes.Count > 0)

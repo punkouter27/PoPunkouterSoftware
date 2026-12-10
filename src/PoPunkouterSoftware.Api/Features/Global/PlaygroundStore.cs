@@ -7,12 +7,13 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Api;
 
 /// <summary>
-/// Manages THE PLAYGROUND's standalone extra copy of finished UNITE models and brains (<c>manifest.json</c>,
+/// Manages The Playground's standalone extra copy of finished UNITE models and brains (<c>manifest.json</c>,
 /// <c>models/&lt;id&gt;/…</c>, <c>brains/&lt;name&gt;/…</c>) in <see cref="IPlaygroundFiles"/>: the blob container
 /// <c>playground</c> on the site's account in Azure, a folder under <c>App_Data/global/playground/</c> otherwise.
-/// A brain gets there by <b>Export to Playground</b> on a Complete behaviour (<see cref="ExportBrainAsync"/>, owner
-/// 2026-12-09: a manual button) or by <see cref="SyncAllAsync"/>. Once copied, THE PLAYGROUND serves it from its own
-/// copy even if the original creature or brain is later removed or edited.
+/// A brain gets there when its behaviour is marked Complete (the complete endpoint calls <see cref="ExportBrainAsync"/>,
+/// owner 2026-12-10), by <b>Add to the Playground</b> on a published brain (the same call), or by
+/// <see cref="SyncAllAsync"/>. Once copied, The Playground serves it from its own copy even if the original creature or
+/// brain is later removed or edited.
 /// </summary>
 public sealed class PlaygroundStore(
     IWebHostEnvironment env,
@@ -28,8 +29,11 @@ public sealed class PlaygroundStore(
     private const string Manifest = "manifest.json";
     private static readonly string[] PackageFiles = ["scene.xml", "creature.xml", "contract.json", "skin.glb"];
 
+    private static readonly TimeSpan NamesTtl = TimeSpan.FromSeconds(60);
+
     private readonly SemaphoreSlim _gate = new(1, 1);
     private IPlaygroundFiles? _files;
+    private (DateTimeOffset At, HashSet<string> Names)? _names;
 
     public void Dispose() => _gate.Dispose();
 
@@ -48,6 +52,25 @@ public sealed class PlaygroundStore(
 
         var synced = await SyncAllAsync(ct);
         return synced.Manifest;
+    }
+
+    /// <summary>
+    /// The names of the brains that have a copy here, for UNITE Home's "In the Playground" mark. Never syncs, and is
+    /// remembered for a minute (and refreshed by every write), so the inventory does not read the manifest on each load.
+    /// </summary>
+    public async Task<IReadOnlySet<string>> BrainNamesAsync(CancellationToken ct = default)
+    {
+        if (_names is { } cached && clock.GetUtcNow() - cached.At < NamesTtl)
+            return cached.Names;
+        var manifest = await ReadManifestAsync(ct);
+        return Remember(manifest);
+    }
+
+    private HashSet<string> Remember(PlaygroundManifestDto manifest)
+    {
+        var names = manifest.Brains.Select(b => b.Name).ToHashSet(StringComparer.Ordinal);
+        _names = (clock.GetUtcNow(), names);
+        return names;
     }
 
     /// <summary>
@@ -126,7 +149,7 @@ public sealed class PlaygroundStore(
                 .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)];
 
             await WriteManifestAsync(manifest, ct);
-            var msg = $"Playground synced: {manifest.Models.Count} model(s), {manifest.Brains.Count} finished brain(s) in its own store" +
+            var msg = $"The Playground now holds {manifest.Models.Count} model(s) and {manifest.Brains.Count} brain(s)" +
                 (brainsCopied > 0 ? $" (+{brainsCopied} newly copied)" : "") +
                 (skipped > 0 ? $" ({skipped} could not be read)" : "") + ".";
             return new PlaygroundSyncResponseDto
@@ -210,20 +233,20 @@ public sealed class PlaygroundStore(
                 .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)];
             manifest.SyncedAtUtc = now;
             await WriteManifestAsync(manifest, ct);
-            logger.LogInformation("Exported brain {Brain} ({Creature}) to THE PLAYGROUND ({Where})", brain.Name, model.Id, Files.Where);
+            logger.LogInformation("Exported brain {Brain} ({Creature}) to The Playground ({Where})", brain.Name, model.Id, Files.Where);
             return new PlaygroundSyncResponseDto
             {
                 Ok = true,
                 ModelsCopied = 1,
                 BrainsCopied = 1,
-                Message = $"{brain.Name} and the {model.Name} model are in THE PLAYGROUND.",
+                Message = $"{brain.Name} and the {model.Name} model are in The Playground.",
                 Manifest = manifest,
             };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or Azure.RequestFailedException)
         {
-            logger.LogWarning(ex, "Could not export brain {Brain} to THE PLAYGROUND", brainName);
-            return Refused($"{brainName} could not be written to THE PLAYGROUND's store.");
+            logger.LogWarning(ex, "Could not export brain {Brain} to The Playground", brainName);
+            return Refused($"{brainName} could not be written to The Playground's store.");
         }
         finally
         {
@@ -232,7 +255,7 @@ public sealed class PlaygroundStore(
     }
 
     /// <summary>
-    /// Remove from THE PLAYGROUND: drops one brain's copy, and its model's copy when no other copied brain uses that
+    /// Remove from The Playground: drops one brain's copy, and its model's copy when no other copied brain uses that
     /// model. The original brain and model are not touched (a removed copy can be exported again).
     /// </summary>
     public async Task<PlaygroundSyncResponseDto> RemoveBrainAsync(string brainName, CancellationToken ct = default)
@@ -246,7 +269,7 @@ public sealed class PlaygroundStore(
             var manifest = await ReadManifestAsync(ct);
             var brain = manifest.Brains.FirstOrDefault(b => string.Equals(b.Name, brainName, StringComparison.Ordinal));
             if (brain is null)
-                return Refused($"{brainName} is not in THE PLAYGROUND.");
+                return Refused($"{brainName} is not in The Playground.");
 
             manifest.Brains.Remove(brain);
             await Files.DeleteFolderAsync($"brains/{brain.Name}", ct);
@@ -258,20 +281,20 @@ public sealed class PlaygroundStore(
             }
 
             await WriteManifestAsync(manifest, ct);
-            logger.LogInformation("Removed brain {Brain} from THE PLAYGROUND ({Where})", brain.Name, Files.Where);
+            logger.LogInformation("Removed brain {Brain} from The Playground ({Where})", brain.Name, Files.Where);
             return new PlaygroundSyncResponseDto
             {
                 Ok = true,
                 Message = modelGone
-                    ? $"{brain.Name} and its model {brain.CreatureId} were removed from THE PLAYGROUND."
-                    : $"{brain.Name} was removed from THE PLAYGROUND.",
+                    ? $"{brain.Name} and its model {brain.CreatureId} were removed from The Playground."
+                    : $"{brain.Name} was removed from The Playground.",
                 Manifest = manifest,
             };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or Azure.RequestFailedException)
         {
-            logger.LogWarning(ex, "Could not remove brain {Brain} from THE PLAYGROUND", brainName);
-            return Refused($"{brainName} could not be removed from THE PLAYGROUND's store.");
+            logger.LogWarning(ex, "Could not remove brain {Brain} from The Playground", brainName);
+            return Refused($"{brainName} could not be removed from The Playground's store.");
         }
         finally
         {
@@ -427,8 +450,11 @@ public sealed class PlaygroundStore(
         }
     }
 
-    private Task WriteManifestAsync(PlaygroundManifestDto manifest, CancellationToken ct) =>
-        Files.WriteAsync(Manifest, JsonSerializer.SerializeToUtf8Bytes(manifest, GlobalJsonContext.Default.PlaygroundManifestDto), ct);
+    private async Task WriteManifestAsync(PlaygroundManifestDto manifest, CancellationToken ct)
+    {
+        await Files.WriteAsync(Manifest, JsonSerializer.SerializeToUtf8Bytes(manifest, GlobalJsonContext.Default.PlaygroundManifestDto), ct);
+        Remember(manifest);
+    }
 
     private string Now() => clock.GetUtcNow().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 

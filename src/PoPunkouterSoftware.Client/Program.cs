@@ -25,6 +25,8 @@ builder.Services.AddScoped(_ =>
 });
 builder.Services.AddScoped<PortfolioApiClient>();
 builder.Services.AddScoped<BrowserStorageService>();
+// One autopilot per tab: it outlives the UNITE Home inspector that starts it (see UniteAutopilot).
+builder.Services.AddScoped<UniteAutopilot>();
 // Registered one by one, never by assembly scan: the published WASM bundle is trimmed, and a scan
 // reaches each validator only through reflection, so the trimmer dropped SignInSearchFilterValidator's
 // constructor and /users rendered nothing in production ("NoConstructorMatch"). A generic registration

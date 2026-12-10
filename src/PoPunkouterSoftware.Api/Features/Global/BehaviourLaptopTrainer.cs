@@ -165,7 +165,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
     public TrainActionResponse Export(UniteBehaviourRecord behaviour, UniteBehaviourSession stopped, bool dry)
     {
         if (!IsAvailable)
-            return new TrainActionResponse { Ok = false, Mode = "export", Output = "Export now works only when this app runs on the laptop (http://localhost:8000)." };
+            return new TrainActionResponse { Ok = false, Mode = "export", Output = "Make a brain now works only when this app runs on the laptop (http://localhost:8000)." };
 
         var folder = RunFolder(stopped.RunId);
         if (!File.Exists(Path.Combine(folder, "checkpoint.pt")))
@@ -205,7 +205,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             Mode = "export",
             RunId = stopped.RunId,
             Output = $"Exporting {stopped.RunId}: ONNX, then the 10-environment check (streaming to train.log).\n" +
-                     "Step 4 updates live as soon as the brain is ready.",
+                     "UNITE Home updates as soon as the brain is ready.",
         };
     }
 

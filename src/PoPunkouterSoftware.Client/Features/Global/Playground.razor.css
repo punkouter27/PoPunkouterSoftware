@@ -256,6 +256,45 @@
     padding: var(--po-space-2) var(--po-space-3);
 }
 
+.pg-copy-meta > summary {
+    cursor: pointer;
+    font-size: var(--po-text-sm);
+    color: var(--po-text-muted);
+}
+
+.pg-copy-meta[open] > summary {
+    margin-bottom: var(--po-space-2);
+}
+
+/* What is selected, or how to select: the controls beside it need a selected creature. */
+.pg-hint {
+    margin: 0;
+    padding: 6px var(--po-space-3);
+    border-radius: var(--po-radius-sm);
+    background: var(--po-surface);
+    border: 1px solid var(--po-border);
+    font-size: var(--po-text-sm);
+    color: var(--po-text-muted);
+}
+
+.pg-empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--po-space-2);
+    margin-top: var(--po-space-2);
+}
+
+.pg-brain-file {
+    font-size: var(--po-text-xs);
+    overflow-wrap: anywhere;
+}
+
+.pg-improve {
+    font-size: var(--po-text-xs);
+    font-weight: 600;
+}
+
 @media (max-width: 1080px) {
     .pg-layout {
         grid-template-columns: minmax(0, 1fr);

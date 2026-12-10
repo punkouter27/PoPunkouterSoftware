@@ -13,18 +13,34 @@
      page class (e.g. `<div class="app-page azure-ops-page app-drawer__body">`), so that element carries
      the page's scope attribute and every `.azure-ops-page ::deep …` rule still reaches the content.
    Radzen supplies the rest: the mask, focus inside the panel, Escape, the close button and the
-   overlay click. *@
+   overlay click.
+   2026-12-10: a page whose drawer holds work in progress (UNITE Home's Add model) turns the overlay click off
+   (CloseOnOverlayClick), hears when the drawer closed (OnClosed), and may change the title while it is open. *@
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
+    /// <summary>False keeps the drawer open on a click beside it: a half-typed form or a running build is not lost to a stray click.</summary>
+    [Parameter] public bool CloseOnOverlayClick { get; set; } = true;
+
+    /// <summary>Raised when the drawer closed, however it was closed.</summary>
+    [Parameter] public EventCallback OnClosed { get; set; }
+
     private bool _open;
+    private bool _disposed;
+    private SideDialogOptions? _options;
 
     /// <summary>Raised on every page render; the open dialog's <see cref="AppDrawerContent"/> re-renders.</summary>
     public event Action? Changed;
 
-    protected override void OnParametersSet() => Changed?.Invoke();
+    protected override void OnParametersSet()
+    {
+        // The page changed what the open drawer shows (Add model -> Add behaviour): its title follows.
+        if (_open && _options is { } options && options.Title != Title)
+            options.Title = Title;
+        Changed?.Invoke();
+    }
 
     /// <summary>Opens the drawer and returns at once (not when it closes), so the caller can load into it.</summary>
     public ValueTask OpenAsync()
@@ -32,16 +48,17 @@
         if (_open)
             return ValueTask.CompletedTask;
         _open = true;
-        var closed = Dialogs.OpenSideAsync<AppDrawerContent>(Title,
-            new Dictionary<string, object?> { [nameof(AppDrawerContent.Drawer)] = this }, new SideDialogOptions
+        _options = new SideDialogOptions
         {
             Position = DialogPosition.Right,
             Width = "min(46rem, 100vw)",
             Height = "100dvh",
             ShowMask = true,
-            CloseDialogOnOverlayClick = true,
+            CloseDialogOnOverlayClick = CloseOnOverlayClick,
             CssClass = "app-drawer",
-        });
+        };
+        var closed = Dialogs.OpenSideAsync<AppDrawerContent>(Title,
+            new Dictionary<string, object?> { [nameof(AppDrawerContent.Drawer)] = this }, _options);
         _ = WhenClosedAsync(closed);
         return ValueTask.CompletedTask;
     }
@@ -55,11 +72,15 @@
         finally
         {
             _open = false;
+            _options = null;
         }
+        if (!_disposed && OnClosed.HasDelegate)
+            await InvokeAsync(() => OnClosed.InvokeAsync());
     }
 
     public void Dispose()
     {
+        _disposed = true;
         if (_open)
             Dialogs.CloseSide();
     }

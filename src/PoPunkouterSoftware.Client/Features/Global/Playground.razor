@@ -6,22 +6,31 @@
 @inject PortfolioApiClient Api
 @inject IJSRuntime JS
 
-<GlobalPageShell Title="THE PLAYGROUND" CssClass="playground-page">
+@* The Playground: a 3D park where brains that were marked Complete run together.
+   2026-12-10 (owner's "do all 10"):
+   - /playground?brain=<name> (the "Watch it in The Playground" links on UNITE Home) spawns that brain, selects it and
+     follows it, so the owner lands on the creature they just finished.
+   - A line under the toolbar says what is selected, or how to select: the controls that need a selection were
+     disabled with no reason given.
+   - The list names a brain by its behaviour ("Crawl forward v2"), and the selected one links back to UNITE Home to
+     fix and re-train it.
+   - Buttons whose icon said something else (a cross on Pause, a speedometer on Shove) carry no icon now.
+   - Storage details and "copy everything again" are folded away: Mark Complete puts a brain here by itself. *@
+<GlobalPageShell Title="The Playground" CssClass="playground-page">
     <Header>
         <div>
-            <h1>THE PLAYGROUND</h1>
+            <h1>The Playground</h1>
             <p class="app-note">
-                Multi-agent 3D testing park powered by its own standalone copy of every finished UNITE model &amp; brain — flat plaza, bumpy hills, 8°–12° ramps, stairs &amp; interactive physics props.
+                A 3D park where your Complete brains run together: a flat plaza, bumpy hills, ramps, stairs and things to push around.
             </p>
         </div>
         <div class="pg-head-actions">
-            <RadzenButton Text="@(_playing ? "Pause" : "Play")" Icon="@(_playing ? "close" : "speed")"
+            <RadzenButton Text="@(_playing ? "Pause" : "Play")"
                           ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="pg-btn-subtle"
                           Click="TogglePlayAsync" Disabled="@(_pgId is null)" />
             <RadzenButton Text="Reset all" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
-                          class="pg-btn-subtle" Click="ResetAllAsync" Disabled="@(_pgId is null)" />
-            <RadzenButton Text="Sync finished brains" Icon="sync" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
-                          Click="SyncAsync" Disabled="@_syncing" IsBusy="@_syncing" BusyText="Syncing…" />
+                          class="pg-btn-subtle" Click="ResetAllAsync" Disabled="@(_pgId is null)"
+                          title="Puts every creature back where it started" />
         </div>
     </Header>
 
@@ -43,6 +52,13 @@
         {
             <div class="pg-banner @( _syncOk ? "is-good" : "is-bad" )" role="status">@_syncMessage</div>
         }
+        @if (_missingBrain is { } missing)
+        {
+            <div class="pg-banner is-bad" role="status">
+                <code>@missing</code> is not in The Playground.
+                <a href="@HomeLinkFor(missing, UniteStages.Ship)">Open it on UNITE Home</a> and use <strong>Add to the Playground</strong> on 4. Ship.
+            </div>
+        }
 
         <div class="pg-layout">
             @* ── Left: Full-bleed Shared 3D World + Floating Controls ── *@
@@ -55,7 +71,8 @@
                                       Click="@(() => SetCameraAsync("overview"))" />
                         <RadzenButton Text="Follow" ButtonStyle="@(_cameraMode == "follow" ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Size="ButtonSize.ExtraSmall" class="@(_cameraMode == "follow" ? null : "pg-btn-subtle")"
-                                      Click="@(() => SetCameraAsync("follow"))" Disabled="@(_selectedAgentId is null)" />
+                                      Click="@(() => SetCameraAsync("follow"))" Disabled="@(_selectedAgentId is null)"
+                                      title="@NeedsSelection" />
                         <RadzenButton Text="Free Orbit" ButtonStyle="@(_cameraMode == "free" ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Size="ButtonSize.ExtraSmall" class="@(_cameraMode == "free" ? null : "pg-btn-subtle")"
                                       Click="@(() => SetCameraAsync("free"))" />
@@ -63,28 +80,44 @@
 
                     <div class="pg-tool-group">
                         <span class="pg-tool-label">Click</span>
-                        <RadzenButton Text="Select" Icon="visibility"
+                        <RadzenButton Text="Select" title="A click on a creature selects it"
                                       ButtonStyle="@(_clickMode == "select" ? ButtonStyle.Secondary : ButtonStyle.Light)"
                                       Size="ButtonSize.ExtraSmall" class="@(_clickMode == "select" ? null : "pg-btn-subtle")"
                                       Click="@(() => SetClickModeAsync("select"))" />
-                        <RadzenButton Text="Shove" Icon="speed"
+                        <RadzenButton Text="Shove"
                                       ButtonStyle="@(_clickMode == "shove" ? ButtonStyle.Danger : ButtonStyle.Light)"
                                       Size="ButtonSize.ExtraSmall" class="@(_clickMode == "shove" ? null : "pg-btn-subtle")"
-                                      Click="@(() => SetClickModeAsync("shove"))" />
+                                      Click="@(() => SetClickModeAsync("shove"))" title="A click on a creature pushes it" />
                     </div>
 
                     <div class="pg-tool-group">
                         <span class="pg-tool-label">Props</span>
-                        <RadzenButton Text="Drop Crate" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                        <RadzenButton Text="Drop crate" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       class="pg-btn-subtle" Click="@(() => DropPropAsync("box"))"
-                                      Disabled="@(_selectedAgentId is null)" />
-                        <RadzenButton Text="Roll Ball" Icon="auto_awesome" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                      Disabled="@(_selectedAgentId is null)" title="@NeedsSelection" />
+                        <RadzenButton Text="Roll ball" Icon="add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       class="pg-btn-subtle" Click="@(() => DropPropAsync("sphere"))"
-                                      Disabled="@(_selectedAgentId is null)" />
-                        <RadzenButton Text="Shove Now" Icon="speed" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.ExtraSmall"
-                                      Click="ShoveSelectedAsync" Disabled="@(_selectedAgentId is null)" />
+                                      Disabled="@(_selectedAgentId is null)" title="@NeedsSelection" />
+                        <RadzenButton Text="Shove it now" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.ExtraSmall"
+                                      Click="ShoveSelectedAsync" Disabled="@(_selectedAgentId is null)" title="@NeedsSelection" />
                     </div>
                 </div>
+
+                @* What is selected, or how to select: Follow, the props, Shove and Teleport all act on the selected creature. *@
+                <p class="pg-hint" role="status">
+                    @if (_selectedAgentId is { } selectedId)
+                    {
+                        <span>Selected: <strong>@DisplayName(selectedId)</strong>. Follow, the props, Shove and Teleport act on it.</span>
+                    }
+                    else if (_activeBrains.Count == 0)
+                    {
+                        <span>Nothing is in the park yet. Click <strong>Spawn</strong> beside a brain in the list.</span>
+                    }
+                    else
+                    {
+                        <span>Click a creature in the 3D view, or <strong>Follow</strong> beside its name, to select it. Follow, the props, Shove and Teleport need a selected creature.</span>
+                    }
+                </p>
 
                 <div class="pg-canvas-wrap">
                     <canvas @ref="_canvas" class="pg-canvas" aria-label="Interactive 3D multi-agent Playground canvas"></canvas>
@@ -93,41 +126,48 @@
                         <span>·</span>
                         <span>@(_manifest?.Models.Count ?? 0) models</span>
                         <span>·</span>
-                        <span>@(_manifest?.Brains.Count ?? 0) copied brains</span>
+                        <span>@(_manifest?.Brains.Count ?? 0) brains</span>
                     </div>
                 </div>
 
                 @* ── Zone Teleport Bar ── *@
                 <div class="pg-zones" role="group" aria-label="Teleport selected creature to terrain zone">
-                    <span class="pg-tool-label">Teleport selected to zone:</span>
+                    <span class="pg-tool-label">Teleport the selected creature to:</span>
                     @foreach (var z in Zones)
                     {
                         <RadzenButton Text="@z.Label" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       class="pg-btn-subtle" Click="@(() => TeleportAsync(z.Id))"
-                                      Disabled="@(_selectedAgentId is null)" />
+                                      Disabled="@(_selectedAgentId is null)" title="@NeedsSelection" />
                     }
                 </div>
             </section>
 
-            @* ── Right: Roster + Live Environment Controls + Copy Info ── *@
-            <aside class="pg-side" aria-label="Playground roster and environment controls">
-                <section class="pg-card" aria-label="Finished models and brains roster">
+            @* ── Right: the brains, the test conditions, and where the copies are kept ── *@
+            <aside class="pg-side" aria-label="Playground brains and test conditions">
+                <section class="pg-card" aria-label="Brains in The Playground">
                     <div class="pg-card__head">
-                        <h2>Finished Brains (Standalone Copy)</h2>
+                        <h2>Brains in The Playground</h2>
                         <SeverityBadge Tone="@(_activeBrains.Count > 0 ? StatusTone.Good : StatusTone.Muted)"
-                                       Text="@($"{_activeBrains.Count} spawned")" />
+                                       Text="@($"{_activeBrains.Count} in the park")" />
                     </div>
 
                     @if (_manifest is null || _manifest.Brains.Count == 0)
                     {
                         <p class="global-note">
-                            No finished brains copied yet. Click <strong>Sync finished brains</strong> above to pull an extra standalone copy of every published UNITE model and brain.
+                            No brains here yet. A brain arrives when you click <strong>Mark Complete</strong> on it
+                            (<a href="/global/home">UNITE Home</a>, 3. Test in 3D).
                         </p>
+                        <div class="pg-empty-actions">
+                            <a class="po-link-btn" href="/global/home">Open UNITE Home ›</a>
+                            <RadzenButton Text="Copy every Complete brain here" Icon="sync" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                                          class="pg-btn-subtle" Click="SyncAsync" Disabled="@_syncing" IsBusy="@_syncing" BusyText="Copying…" />
+                        </div>
                     }
                     else
                     {
                         <div class="pg-roster">
-                            @foreach (var grp in _manifest.Brains.GroupBy(b => b.CreatureId))
+                            @* The model of the brain the address asked for comes first, so the creature on screen is at the top. *@
+                            @foreach (var grp in _manifest.Brains.GroupBy(b => b.CreatureId).OrderByDescending(g => g.Any(b => IsRequested(b.Name))))
                             {
                                 var model = _manifest.Models.FirstOrDefault(m => m.Id == grp.Key);
                                 <div class="pg-creature-group">
@@ -139,11 +179,11 @@
                                         }
                                         <div>
                                             <strong>@(model?.Name ?? grp.Key)</strong>
-                                            <div class="global-note global-mono">@grp.Key · @grp.Count() brains</div>
+                                            <div class="global-note global-mono">@grp.Key · @grp.Count() brain@(grp.Count() == 1 ? "" : "s")</div>
                                         </div>
                                     </div>
 
-                                    @foreach (var brain in grp)
+                                    @foreach (var brain in grp.OrderByDescending(b => IsRequested(b.Name)))
                                     {
                                         var b = brain;
                                         var spawned = _activeBrains.Contains(b.Name);
@@ -152,9 +192,13 @@
                                         <div class="pg-brain-row @(selected ? "is-selected" : null)">
                                             <div class="pg-brain-meta">
                                                 <div class="pg-brain-name">
-                                                    <strong>@b.Name</strong>
+                                                    <strong>@DisplayName(b.Name)</strong>
                                                     <span class="global-note">@b.Skill</span>
                                                 </div>
+                                                @if (DisplayName(b.Name) != b.Name)
+                                                {
+                                                    <span class="global-note global-mono pg-brain-file">@b.Name</span>
+                                                }
                                                 @if (tel is not null)
                                                 {
                                                     <div class="pg-brain-tel">
@@ -177,16 +221,22 @@
                                                 }
                                                 else if (b.CornersTotal > 0)
                                                 {
-                                                    <div class="global-note">@b.CornersPassed/@b.CornersTotal eval corners</div>
+                                                    <div class="global-note">Passed @b.CornersPassed of @b.CornersTotal test conditions</div>
+                                                }
+                                                @if (selected && KnownBehaviour(b.Name) is not null)
+                                                {
+                                                    <a class="pg-improve" href="@HomeLinkFor(b.Name, UniteStages.Test)"
+                                                       title="Open this behaviour on UNITE Home to fix what you see and train it again">Improve this behaviour ›</a>
                                                 }
                                             </div>
                                             <div class="pg-brain-actions">
                                                 @if (spawned)
                                                 {
-                                                    <RadzenButton Icon="visibility" ButtonStyle="@(selected ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                                    <RadzenButton Text="@(selected ? "Following" : "Follow")" Icon="visibility"
+                                                                  ButtonStyle="@(selected ? ButtonStyle.Primary : ButtonStyle.Light)"
                                                                   Size="ButtonSize.ExtraSmall" class="@(selected ? null : "pg-btn-subtle")"
                                                                   Click="@(() => FollowAgentAsync(b.Name))"
-                                                                  aria-label="@($"Follow {b.Name}")" title="Follow in 3D" />
+                                                                  aria-label="@($"{(selected ? "Following" : "Follow")} {b.Name}")" title="Select it and follow it with the camera" />
                                                 }
                                                 <RadzenButton @key="@($"spawn-{b.Name}")"
                                                               Text="@(spawned ? "Remove" : "Spawn")"
@@ -199,8 +249,8 @@
                                                               aria-label="@($"{(spawned ? "Remove" : "Spawn")} {b.Name} in Playground")" />
                                                 <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                                               class="pg-btn-subtle" Click="@(() => DeleteCopyAsync(b))" Disabled="@_syncing"
-                                                              aria-label="@($"Delete {b.Name} from THE PLAYGROUND")"
-                                                              title="Delete this copy from THE PLAYGROUND (Export to Playground brings it back)" />
+                                                              aria-label="@($"Delete {b.Name} from The Playground")"
+                                                              title="Delete this copy from The Playground. The brain itself stays; Add to the Playground on UNITE Home brings it back." />
                                             </div>
                                         </div>
                                     }
@@ -210,22 +260,23 @@
                     }
                 </section>
 
-                @* ── Live Environment & 10-Corner Simulator ── *@
-                <section class="pg-card" aria-label="Live environment controls">
+                @* ── Test conditions: gravity, friction, wind, motor strength, sensor noise, for the whole park ── *@
+                <section class="pg-card" aria-label="Test conditions">
                     <div class="pg-card__head">
-                        <h2>Environment &amp; Eval Conditions</h2>
-                        <RadzenButton Text="Nominal" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                        <h2>Test conditions</h2>
+                        <RadzenButton Text="Back to normal" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       class="pg-btn-subtle" Click="@(() => ApplyPresetAsync("nominal"))" />
                     </div>
+                    <span class="global-note">Changes apply to every creature in the park at once.</span>
 
-                    <div class="pg-presets" role="group" aria-label="Environment condition presets">
-                        <RadzenButton Text="Low Friction (Ice)" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                    <div class="pg-presets" role="group" aria-label="Test condition presets">
+                        <RadzenButton Text="Ice (low friction)" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       class="pg-btn-subtle" Click="@(() => ApplyPresetAsync("ice"))" />
-                        <RadzenButton Text="Heavy Gravity" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                        <RadzenButton Text="Heavy gravity" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       class="pg-btn-subtle" Click="@(() => ApplyPresetAsync("heavy"))" />
-                        <RadzenButton Text="Wind Gusts" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                        <RadzenButton Text="Wind gusts" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       class="pg-btn-subtle" Click="@(() => ApplyPresetAsync("wind"))" />
-                        <RadzenButton Text="Weak Motors + Noise" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                        <RadzenButton Text="Weak motors + noise" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                       class="pg-btn-subtle" Click="@(() => ApplyPresetAsync("weak"))" />
                     </div>
 
@@ -260,12 +311,19 @@
 
                 @if (_manifest is not null)
                 {
-                    <section class="pg-card pg-copy-meta" aria-label="Standalone copy details">
+                    <details class="pg-card pg-copy-meta">
+                        <summary>Where these copies are kept</summary>
                         <div class="global-note">
-                            <strong>Standalone Copy:</strong> <code>@_manifest.StoragePath</code><br />
-                            Last synced: @(_manifest.SyncedAtUtc ?? "not yet") · Auto-updated on every <strong>Mark Complete</strong>.
+                            The Playground keeps its own copy of each brain and its model in <code>@_manifest.StoragePath</code>.
+                            <strong>Mark Complete</strong> adds a brain here; Delete removes only this copy.
+                            Everything was last copied together: @(_manifest.SyncedAtUtc ?? "never").
                         </div>
-                    </section>
+                        <div class="pg-empty-actions">
+                            <RadzenButton Text="Copy every Complete brain here again" Icon="sync" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                          class="pg-btn-subtle" Click="SyncAsync" Disabled="@_syncing" IsBusy="@_syncing" BusyText="Copying…"
+                                          title="For a brain that is missing here, or after its files changed" />
+                        </div>
+                    </details>
                 }
             </aside>
         </div>
@@ -297,6 +355,17 @@
         public bool Ready { get; set; }
         public string? Error { get; set; }
     }
+
+    /// <summary>The brain to land on: "Watch it in The Playground" on UNITE Home (PlaygroundLinks.For).</summary>
+    [SupplyParameterFromQuery(Name = "brain")] public string? BrainQuery { get; set; }
+
+    private const string NeedsSelection = "Acts on the selected creature: select one first";
+
+    /// <summary>The brain the address asked for, when it is not here.</summary>
+    private string? _missingBrain;
+
+    /// <summary>Behaviour id → its title, to name a brain as its owner does ("Crawl forward v2").</summary>
+    private Dictionary<string, string> _behaviourTitles = new(StringComparer.Ordinal);
 
     private ElementReference _canvas;
     private IJSObjectReference? _module;
@@ -344,7 +413,12 @@
             if (!_initialSpawnDone && _manifest is { Brains.Count: > 0 })
             {
                 _initialSpawnDone = true;
-                await SpawnDefaultAgentsAsync();
+                if (!await SpawnRequestedAsync())
+                    await SpawnDefaultAgentsAsync();
+            }
+            else if (!_initialSpawnDone && !string.IsNullOrWhiteSpace(BrainQuery))
+            {
+                _missingBrain = BrainQuery;
             }
             _ready = true;
             StateHasChanged();
@@ -366,7 +440,9 @@
         _error = null;
         try
         {
+            var titles = LoadTitlesAsync();
             _manifest = await Api.GetPlaygroundAsync();
+            _behaviourTitles = await titles;
         }
         catch (Exception ex)
         {
@@ -376,6 +452,62 @@
         {
             _loading = false;
         }
+    }
+
+    /// <summary>The behaviours' titles. Only for nicer names: without them the list shows the brain names.</summary>
+    private async Task<Dictionary<string, string>> LoadTitlesAsync()
+    {
+        try
+        {
+            var list = await Api.GetGlobalBehavioursAsync();
+            return list?.Behaviours.ToDictionary(b => b.Id, b => b.Title, StringComparer.Ordinal) ?? new(StringComparer.Ordinal);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException)
+        {
+            return new(StringComparer.Ordinal);
+        }
+    }
+
+    /// <summary>"crawl_worm3_v2" → "Crawl forward v2" when the behaviour is known, else the brain's own name.</summary>
+    private string DisplayName(string brainName) =>
+        PlaygroundLinks.Behaviour(brainName) is { } parsed && _behaviourTitles.TryGetValue(parsed.BehaviourId, out var title)
+            ? $"{title} v{parsed.Version}"
+            : brainName;
+
+    private bool IsRequested(string brainName) => string.Equals(brainName, BrainQuery, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The behaviour a brain belongs to, when UNITE Home has it. A name that only looks like a version's
+    /// ("worm3_crawl_v1", published another way) has none.
+    /// </summary>
+    private string? KnownBehaviour(string brainName) =>
+        PlaygroundLinks.Behaviour(brainName) is { } parsed && _behaviourTitles.ContainsKey(parsed.BehaviourId) ? parsed.BehaviourId : null;
+
+    /// <summary>The brain's behaviour on UNITE Home, on one stage; UNITE Home itself when it has none there.</summary>
+    private string HomeLinkFor(string brainName, string stage) =>
+        KnownBehaviour(brainName) is { } behaviourId
+            ? $"/global/home?behaviour={Uri.EscapeDataString(behaviourId)}&tab={stage}"
+            : "/global/home";
+
+    /// <summary>
+    /// Spawns the brain the address names, alone on the flat plaza, selected and followed. False when the address
+    /// names none, or one that is not here (the page says so and starts as usual).
+    /// </summary>
+    private async Task<bool> SpawnRequestedAsync()
+    {
+        if (string.IsNullOrWhiteSpace(BrainQuery) || _manifest is null)
+            return false;
+        var brain = _manifest.Brains.FirstOrDefault(b => string.Equals(b.Name, BrainQuery, StringComparison.OrdinalIgnoreCase));
+        if (brain is null)
+        {
+            _missingBrain = BrainQuery;
+            return false;
+        }
+        await SpawnBrainAsync(brain, Zones[0].Spawn, Zones[0].Yaw);
+        if (!_activeBrains.Contains(brain.Name))
+            return false;
+        await FollowAgentAsync(brain.Name);
+        return true;
     }
 
     private async Task DeleteCopyAsync(PlaygroundBrainDto brain)

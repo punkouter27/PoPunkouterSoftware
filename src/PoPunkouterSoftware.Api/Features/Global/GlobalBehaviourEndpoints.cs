@@ -94,7 +94,7 @@ internal static partial class GlobalBehaviourEndpoints
                 {
                     return Results.ValidationProblem(new Dictionary<string, string[]>
                     {
-                        [nameof(UniteBehaviourEditRequest.Creature)] = [$"'{creature}' is not a UNITE model. Pick one from Step 1."],
+                        [nameof(UniteBehaviourEditRequest.Creature)] = [$"'{creature}' is not a UNITE model. Pick one on UNITE Home."],
                     });
                 }
 

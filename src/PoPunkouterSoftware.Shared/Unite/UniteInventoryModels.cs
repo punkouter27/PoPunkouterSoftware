@@ -16,7 +16,7 @@ public static class UniteInventoryCategories
         GeneratedObject => "Generated object",
         Behaviour => "Behaviour",
         Training => "Training run",
-        Brain => "Published brain",
+        Brain => "Brain",
         Skill => "AI skill",
         _ => category,
     };
@@ -56,6 +56,19 @@ public sealed class UniteInventoryItemDto
     public string? ParentSha256 { get; set; }
     public string? Skill { get; set; }
     public bool InStore { get; set; }
+
+    /// <summary>
+    /// The brain in the shared brain store that belongs to this row: the brain's own name on a brain row, the latest
+    /// Complete version's brain on a behaviour row, the brain a run produced on a run row. Empty when there is none.
+    /// </summary>
+    public string PublishedBrain { get; set; } = "";
+
+    /// <summary>The policy hash of <see cref="PublishedBrain"/>, to tell whether this row's own brain is the published one.</summary>
+    public string PublishedSha256 { get; set; } = "";
+
+    /// <summary>True when <see cref="PublishedBrain"/> has a copy in The Playground.</summary>
+    public bool InPlayground { get; set; }
+
     public string Status { get; set; } = "";
 
     /// <summary>Severity badge tone slug: <c>good</c>, <c>info</c>, <c>warn</c>, <c>bad</c> or <c>muted</c>.</summary>

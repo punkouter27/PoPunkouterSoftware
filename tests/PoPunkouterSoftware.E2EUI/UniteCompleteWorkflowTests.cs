@@ -35,8 +35,8 @@ public sealed class UniteWorkflowFactAttribute : FactAttribute
 ///   1. Create model  — + Add model drawer -> 3-segment worm preset -> live 3D preview -> build UNITE contract
 ///   2. Add behaviour — + Behaviour drawer under the worm model -> "Move forward" (crawl)
 ///   3. Train         — 2. Train tab in right Inspector -> launch laptop training + monitor until Finished on /global/home
-///   4. Watch & Pack  — 3. 3D &amp; Eval tab -> verify live 3D WASM+ONNX player -> Mark Complete (publish brain)
-///   5. Deploy        — 4. Ship tab -> check PoBasketballUnreal -> Adopt, Export &amp; Prove + verify acceptance clip &amp; files
+///   4. Watch & Pack  — 3. Test in 3D -> verify live 3D WASM+ONNX player -> Mark Complete
+///   5. Deploy        — 4. Ship tab -> check PoBasketballUnreal -> Copy &amp; check + verify acceptance clip &amp; files
 ///   6. Cleanup       — Revert PoBasketballUnreal, delete worm model on /global/home UI, purge sandbox/test artifacts
 /// </summary>
 public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyncLifetime
@@ -105,9 +105,10 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
             var panel = page.Locator(".model-import");
             await panel.WaitForAsync(new() { Timeout = 15_000 });
 
-            var modeDropdown = panel.Locator(".rz-dropdown[aria-label='How to add the model']");
-            await modeDropdown.WaitForAsync(new() { Timeout = 15_000 });
-            await RadzenUi.PickAsync(page, modeDropdown, "Quick preset from code (worm, spider, chair, cabinet)");
+            // The three ways to add a model are chips (2026-12-10), not a dropdown.
+            var presetChip = panel.GetByRole(AriaRole.Button, new() { Name = "Pick a preset", Exact = true });
+            await presetChip.WaitForAsync(new() { Timeout = 15_000 });
+            await presetChip.ClickAsync();
 
             var presetDropdown = panel.Locator(".rz-dropdown[aria-label='Kind of non-skinned preset']");
             await presetDropdown.WaitForAsync(new() { Timeout = 15_000 });
@@ -117,6 +118,8 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
             await segInput.WaitForAsync(new() { Timeout = 15_000 });
             await segInput.FillAsync("3");
 
+            // The model id and "replace" sit under Advanced.
+            await panel.Locator("details.model-import__advanced > summary").ClickAsync();
             var idInput = panel.Locator("input[name='mp-id']");
             await idInput.WaitForAsync(new() { Timeout = 15_000 });
             await idInput.FillAsync(ModelId);
@@ -131,17 +134,17 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
             Log($"  3D preview rendered: {previewStats.Trim()}");
             previewStats.Should().Contain("worm").And.Contain("4 motors");
 
-            // Build the 3-segment worm into UNITE; OnImported closes the drawer, expands the model and selects it.
+            // Build the 3-segment worm into UNITE. The drawer stays open: it says what was built and offers the next step.
             await panel.GetByRole(AriaRole.Button, new() { Name = "Build the model" }).ClickAsync();
+            var addBehBtn = panel.GetByRole(AriaRole.Button, new() { Name = "Add a behaviour", Exact = true });
+            await addBehBtn.WaitForAsync(new() { Timeout = 180_000 });
             var modelCard = page.Locator($"article[aria-label='Robot model {ModelId}']");
-            await modelCard.WaitForAsync(new() { Timeout = 180_000 });
+            await modelCard.WaitForAsync(new() { Timeout = 30_000 });
             Log($"  3-segment worm '{ModelId}' created and visible on /global/home.");
             page.Url.Should().Contain("/global/home", "workflow stays on the single UNITE Home page");
 
-            // ── 2. Add "Move forward" (crawl) behaviour under the worm model via the slide-over drawer ──
+            // ── 2. Add "Move forward" (crawl) behaviour: "Add a behaviour" in the same drawer ──
             Log("Step 2: Adding 'Move forward' (crawl) behaviour under e2e_chrome_worm...");
-            var addBehBtn = modelCard.Locator("button[aria-label^='Add behaviour for']");
-            await addBehBtn.WaitForAsync(new() { Timeout = 15_000 });
             await addBehBtn.ClickAsync();
 
             var behForm = page.Locator("form.behaviour-form");
@@ -209,8 +212,8 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
 
             finished.Should().BeTrue($"Run '{runId}' must finish and expose Watch 3D before deadline");
 
-            // ── 4. Open 3. 3D & Eval tab, watch live 3D WASM+ONNX player, and Mark Complete (publish brain) ──
-            Log("Step 4: Opening 3. 3D & Eval, verifying live 3D simulation, and Marking Complete...");
+            // ── 4. Open 3. Test in 3D, watch the live 3D WASM+ONNX player, and Mark Complete ──
+            Log("Step 4: Opening 3. Test in 3D, verifying live 3D simulation, and Marking Complete...");
             var finishedRunRow = modelCard.Locator(".unite-child-grid tbody tr", new() { HasTextString = runId }).First;
             await finishedRunRow.GetByRole(AriaRole.Button, new() { Name = "Watch 3D" }).ClickAsync();
 
@@ -221,18 +224,18 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
             Log($"  Live 3D WASM+ONNX player running in Inspector: t = {simTime.ToString("0.00", CultureInfo.InvariantCulture)} s");
             simTime.Should().BeGreaterThanOrEqualTo(0.25);
 
-            var markCompleteBtn = inspector.GetByRole(AriaRole.Button, new() { Name = "Mark Complete (publish brain)" });
+            var markCompleteBtn = inspector.GetByRole(AriaRole.Button, new() { Name = "Mark Complete", Exact = true });
             await markCompleteBtn.WaitForAsync(new() { Timeout = 15_000 });
             await markCompleteBtn.ClickAsync();
 
-            // OnBrainPublishedAsync refreshes the grid, selects the new published Brain row, and switches to 4. Ship!
-            await inspector.GetByRole(AriaRole.Heading, new() { Name = "Export to sibling UNITE apps" })
+            // OnBrainPublishedAsync refreshes the grid and opens 4. Ship on the SAME row, which now carries its Complete brain.
+            await inspector.GetByRole(AriaRole.Heading, new() { Name = "Copy to apps", Exact = true })
                 .WaitForAsync(new() { Timeout = 180_000 });
-            brainName = (await inspector.Locator(".ui-head-text h2").InnerTextAsync()).Trim();
-            brainName.Should().NotBeNullOrWhiteSpace("4. Ship header must show the newly published brain name");
-            Log($"  Published brain '{brainName}' and auto-switched to 4. Ship on /global/home.");
+            brainName = (await inspector.Locator(".ui-ship-brain").First.InnerTextAsync()).Trim();
+            brainName.Should().NotBeNullOrWhiteSpace("4. Ship must name the brain that was just marked Complete");
+            Log($"  Marked '{brainName}' Complete and auto-switched to 4. Ship on /global/home.");
 
-            // ── 5. 4. Ship tab — Check PoBasketballUnreal -> Adopt, Export & Prove ──
+            // ── 5. 4. Ship tab — Check PoBasketballUnreal -> Copy & check ──
             Log($"Step 5: Exporting '{brainName}' to {TargetRepo} from 4. Ship tab...");
             // Uncheck any other pre-checked repo so we only export to TargetRepo.
             foreach (var row in await inspector.Locator(".ui-app-row").AllAsync())
@@ -248,13 +251,13 @@ public sealed class UniteCompleteWorkflowTests(ITestOutputHelper output) : IAsyn
                     await cb.ClickAsync();
             }
 
-            var exportBtn = inspector.Locator("button", new() { HasTextString = "Adopt, Export & Prove (1)" });
+            var exportBtn = inspector.Locator("button", new() { HasTextString = "Copy & check (1)" });
             await exportBtn.WaitForAsync(new() { Timeout = 15_000 });
             await exportBtn.ClickAsync();
 
             var acceptPanel = inspector.Locator(".ui-accept-panel");
-            var failLog = inspector.Locator(".ui-log.is-bad");
-            await inspector.Locator(".ui-accept-panel, .ui-log.is-bad").First.WaitForAsync(new() { Timeout = 240_000 });
+            var failLog = inspector.Locator(".action-result.is-bad");
+            await inspector.Locator(".ui-accept-panel, .action-result.is-bad").First.WaitForAsync(new() { Timeout = 240_000 });
             if (await acceptPanel.CountAsync() == 0)
             {
                 var errText = await failLog.CountAsync() > 0 ? (await failLog.First.InnerTextAsync()).Trim() : "(no log)";

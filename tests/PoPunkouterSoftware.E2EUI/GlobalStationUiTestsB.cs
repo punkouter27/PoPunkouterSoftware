@@ -100,11 +100,11 @@ public class GlobalStationUiTestsB : IAsyncLifetime
         await Assertions.Expect(page.Locator(".brains-skill")).ToHaveCountAsync(0);
         await Assertions.Expect(RadzenUi.Label(page.Locator(".brains-select"))).ToContainTextAsync("unitree_r1_a5");
 
-        var brain = page.Locator(".brains-brain").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { NameRegex = new(@"^Export to repo: .+ \(UNITE Home\)$") }) }).First;
+        var brain = page.Locator(".brains-brain").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { NameRegex = new(@"^Copy to apps: .+ \(UNITE Home\)$") }) }).First;
         var sha = await brain.Locator(".global-mono[title]").GetAttributeAsync("title");
         sha.Should().MatchRegex("^[0-9a-f]{64}$");
-        // Export to a repo has one home, UNITE Home; the store links there, narrowed to the brain's model.
-        await Assertions.Expect(brain.GetByRole(AriaRole.Link, new() { NameRegex = new(@"^Export to repo: .+ \(UNITE Home\)$") }))
+        // Copying a brain to an app has one home, UNITE Home; the store links there, narrowed to the brain's model.
+        await Assertions.Expect(brain.GetByRole(AriaRole.Link, new() { NameRegex = new(@"^Copy to apps: .+ \(UNITE Home\)$") }))
             .ToHaveAttributeAsync("href", new System.Text.RegularExpressions.Regex(@"^/global/home\?model=[a-z0-9_]+$"));
         (await SidewaysOverflowAsync(page)).Should().BeLessThanOrEqualTo(1, "/global/brains must not scroll sideways on a phone");
         await CaptureAsync(page, "global-brains-mobile.png");

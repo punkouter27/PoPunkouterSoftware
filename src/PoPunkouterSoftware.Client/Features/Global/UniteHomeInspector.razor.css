@@ -36,12 +36,63 @@
     word-break: break-word;
 }
 
-.ui-tabs {
+/* The stage strip: the four stages as chips, each with a mark for where the row stands. */
+.ui-stages {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
     padding-bottom: var(--po-space-2);
     border-bottom: 1px solid var(--po-border);
+}
+
+::deep .ui-stage .ui-stage__mark {
+    display: inline-block;
+    width: 1.1em;
+    margin-right: 2px;
+    text-align: center;
+    font-weight: 700;
+    color: var(--po-text-muted);
+}
+
+::deep .ui-stage.is-done .ui-stage__mark { color: var(--po-success); }
+::deep .ui-stage.is-current .ui-stage__mark { color: var(--po-accent); }
+::deep .ui-stage.is-problem .ui-stage__mark { color: var(--po-danger); }
+::deep .ui-stage.is-todo:not(.is-on) { opacity: 0.7; }
+
+::deep .ui-stage .ui-stage__note {
+    margin-left: 4px;
+    font-size: var(--po-text-xs);
+    font-weight: 400;
+    opacity: 0.85;
+}
+
+.ui-next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--po-space-2);
+    padding: 6px var(--po-space-2);
+    border-radius: var(--po-radius-sm);
+    background: var(--po-accent-soft);
+    font-size: var(--po-text-sm);
+}
+
+.ui-must {
+    margin: 0;
+    font-size: var(--po-text-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.ui-more > summary {
+    cursor: pointer;
+    font-size: var(--po-text-xs);
+    color: var(--po-text-muted);
+}
+
+.ui-more[open] > summary {
+    margin-bottom: var(--po-space-1);
 }
 
 .ui-preview {
@@ -75,49 +126,19 @@
     gap: var(--po-space-2);
 }
 
-.ui-seed-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--po-space-2);
-    padding: var(--po-space-2);
-    border-radius: var(--po-radius-sm);
-    background: var(--po-surface-2);
-    border: 1px solid var(--po-accent);
-    font-size: var(--po-text-xs);
-}
-
-.ui-tune-row,
-.ui-autopilot-row {
+.ui-tune-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--po-space-2);
 }
 
-.ui-autopilot-head,
 .ui-compare-head {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: var(--po-space-2);
-}
-
-.ui-auto-steps {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.ui-auto-step {
-    display: flex;
-    align-items: center;
-    gap: var(--po-space-2);
-    font-size: var(--po-text-xs);
 }
 
 .ui-app-checklist {
@@ -135,6 +156,10 @@
     border: 1px solid var(--po-border);
     background: var(--po-surface-2);
     font-size: var(--po-text-sm);
+}
+
+.ui-app-row__end {
+    margin-left: auto;
 }
 
 .ui-app-row.is-deployed {

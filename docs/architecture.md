@@ -491,9 +491,49 @@ workflow rolls the app to each new image.
   `models/<id>/…`, `brains/<name>/…`) in the blob container `playground` on the site's own account
   (`stpopunkoutersoftware2`, where the site is already Storage Blob Data Contributor), through `IPlaygroundFiles`;
   disk (`App_Data/global/playground/`) when `AzureBlobStorage:Endpoint` is blank (tests) or `Playground:Store=disk`
-  (Development: the owner's az account has no blob role there). **Export to Playground** on each approved version
+  (Development: the owner's az account has no blob role there). **Add to the Playground**
   (`POST /api/global/playground/export/{brain}`) copies the brain from the shared brain store (hash-checked) and its
-  model (repo copy, or a cloud model's blobs) into it; Mark Complete no longer copies by itself.
+  model (repo copy, or a cloud model's blobs) into it. **Mark Complete copies too (owner, 2026-12-10):** the
+  `/complete` endpoint calls `PlaygroundStore.ExportBrainAsync` after it records the version and answers with
+  `BrainName` and `InPlayground`; a failed copy does not fail Mark Complete (the brain is Complete, the answer says
+  why the copy did not happen, and Add to the Playground on 4. Ship retries it). Phase 4 had turned the copy off, and
+  the page still said "auto-updated on every Mark Complete".
+
+### UNITE Home journey (`/global/home`, 2026-12-10)
+
+One page takes a creature from a description to The Playground: the model tree, the inspector beside it, and the Add
+model / behaviour drawer. The owner's "do all 10" review fixed how the pieces hand over to each other.
+
+- **Stages, not tabs.** `UniteStages` (Client) names the four stages (keys `build`, `train`, `watch`, `ship`; labels
+  1. Describe, 2. Train, 3. Test in 3D, 4. Ship) and works out from an inventory row which are done, which one is
+  next, and whether a failed test condition needs fixing. The inspector draws that as its tab strip and one "Next"
+  line. Pure rules, unit-tested.
+- **A behaviour row carries its Complete brain.** `UniteInventoryItemDto.PublishedBrain`, `PublishedSha256` and
+  `InPlayground` are filled by `UniteInventoryService` for behaviour, run and brain rows (`PlaygroundStore.BrainNamesAsync`,
+  cached 60 s, never a sync), so 4. Ship works from the row the owner is on. After Mark Complete the page stays on
+  that row and opens 4. Ship; Mark Complete is hidden while the brain on screen is the Complete one.
+- **The address names what is open.** `?model=&behaviour=&tab=&corner=`: read on load (and when a link changes the
+  behaviour), written with `NavigateTo(replace: true)` on every selection. The Playground links back with
+  `?behaviour=<id>&tab=watch`; UNITE Home links there with `/playground?brain=<name>` (`PlaygroundLinks`), which
+  spawns that brain alone, selects it and follows it.
+- **One way to start training.** `UniteTrainingDefaults.Target` is the single rule for where a run starts (the
+  laptop when it can train and is not ARM64, where Google Cloud would refuse the skill, or where the last run was;
+  else Google Cloud) and `Describe` is the cost line beside every Start button. The training panel, the Create &
+  Train bar and "Fix what you see" all use it.
+- **Autopilot is a scoped service.** `UniteAutopilot` (Client DI, one per browser tab) runs Train, Test, Mark Complete
+  and an optional Copy to app for the behaviour it was STARTED on: the id is captured at start, the session must be
+  the run it started, and the candidate must come from that run. It used to live in the inspector and read the
+  selected row on every poll, so selecting another row re-aimed it. `AutopilotStatus` draws it in the behaviour's
+  training panel and in a strip on UNITE Home while another row is open. It still ends with the browser tab; a
+  server-side job is the complete fix and is not built.
+- **Results sit under their button.** `ActionResult` (one line, the full output folded under Details) replaced the
+  single log at the bottom of the inspector and the page-top problem line for single-model actions.
+- **Add model drawer.** Three chips instead of a mode dropdown, the rarely changed fields under Advanced (opens by
+  itself when the model id is the problem), Save right under the preview. When the build ends the drawer stays and
+  offers Add a behaviour. `AppDrawer` gained `CloseOnOverlayClick` (off here) and `OnClosed`; a build whose drawer
+  was closed is followed by the page (`OnBuildStarted` → `FollowBuildAsync`).
+- **Words.** model; behaviour; brain; test conditions (the code still says corners); Mark Complete; Add to the
+  Playground; Copy to apps; Make a brain now; The Playground.
 
 ### R1 behaviour workshop (`/global/behaviours`, 2026-11-30)
 

@@ -1,0 +1,79 @@
+@namespace PoPunkouterSoftware.Client
+@implements IDisposable
+@inject UniteAutopilot Autopilot
+
+@* The autopilot's progress, wherever it is shown (the training panel of its behaviour, and the strip at the top of
+   UNITE Home while another row is open). It draws the service's own state, so it is the same in both places. *@
+@if (Autopilot.HasState)
+{
+    <section class="autopilot-status" aria-label="Autopilot progress">
+        <div class="autopilot-status__head">
+            <SeverityBadge Tone="@(Autopilot.Running ? StatusTone.Info : StatusTone.Muted)" Text="@(Autopilot.Running ? "Autopilot running" : "Autopilot ended")" />
+            @if (ShowTitle)
+            {
+                <strong>@Autopilot.BehaviourTitle</strong>
+            }
+            @if (Autopilot.Running)
+            {
+                <span class="global-note">Keep this browser tab open.</span>
+            }
+            <span class="autopilot-status__actions">
+                @if (ShowTitle && OnOpen.HasDelegate)
+                {
+                    <RadzenButton Text="Open" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" class="unite-btn-subtle"
+                                  Click="@(() => OnOpen.InvokeAsync(Autopilot.BehaviourId))" aria-label="@($"Open {Autopilot.BehaviourTitle}")" />
+                }
+                @if (!Autopilot.Running && Autopilot.FailedCondition is { Length: > 0 } failed && OnWatchFailed.HasDelegate)
+                {
+                    <RadzenButton Text="Watch the failed test" Icon="visibility" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall"
+                                  Click="@(() => OnWatchFailed.InvokeAsync(failed))" />
+                }
+                @if (Autopilot.Running)
+                {
+                    <RadzenButton Text="Stop autopilot" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" class="unite-btn-subtle"
+                                  Click="@Autopilot.Stop" title="Stops watching. A run that is training keeps going." />
+                }
+                else
+                {
+                    <RadzenButton Text="Dismiss" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" class="unite-btn-subtle"
+                                  Click="@Autopilot.Dismiss" />
+                }
+            </span>
+        </div>
+        <ol class="autopilot-status__steps">
+            @foreach (var step in Autopilot.Steps)
+            {
+                <li data-tone="@step.Tone">
+                    <SeverityBadge Tone="@Tone(step.Tone)" Text="@step.State" />
+                    <span><strong>@step.Label:</strong> @step.Detail</span>
+                </li>
+            }
+        </ol>
+    </section>
+}
+
+@code {
+    /// <summary>Name the behaviour (the Home strip): the training panel is already on it.</summary>
+    [Parameter] public bool ShowTitle { get; set; }
+
+    /// <summary>Open the autopilot's behaviour (its id).</summary>
+    [Parameter] public EventCallback<string> OnOpen { get; set; }
+
+    /// <summary>Watch the test condition the brain failed (its key).</summary>
+    [Parameter] public EventCallback<string?> OnWatchFailed { get; set; }
+
+    protected override void OnInitialized() => Autopilot.Changed += OnAutopilotChanged;
+
+    private void OnAutopilotChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private static StatusTone Tone(string tone) => tone switch
+    {
+        "good" => StatusTone.Good,
+        "info" => StatusTone.Info,
+        "warn" => StatusTone.Warn,
+        "bad" => StatusTone.Bad,
+        _ => StatusTone.Muted,
+    };
+
+    public void Dispose() => Autopilot.Changed -= OnAutopilotChanged;
+}

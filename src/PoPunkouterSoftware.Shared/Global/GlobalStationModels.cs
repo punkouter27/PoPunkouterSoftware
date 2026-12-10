@@ -177,6 +177,12 @@ public sealed class TrainActionResponse
     public string Output { get; set; } = "";
     public string? RunId { get; set; }
     public string? Mode { get; set; }
+
+    /// <summary>Mark Complete: the name of the brain it put in the shared brain store.</summary>
+    public string? BrainName { get; set; }
+
+    /// <summary>Mark Complete: true when that brain was also copied into The Playground.</summary>
+    public bool InPlayground { get; set; }
 }
 
 /// <summary>Live state reported by a local queue or a Google Cloud training VM.</summary>

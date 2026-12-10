@@ -12,7 +12,7 @@ namespace PoPunkouterSoftware.Api;
 /// </summary>
 public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourStore store, GcpTrainingService cloud,
     BehaviourLaptopTrainer laptop, LocalTrainingService local, TrainingWiper wiper, UniteCloudCreatures cloudModels,
-    TimeProvider clock, IWebHostEnvironment env, ILogger<UniteInventoryService> logger)
+    PlaygroundStore playground, TimeProvider clock, IWebHostEnvironment env, ILogger<UniteInventoryService> logger)
 {
     private string? WorkspaceRoot => local.RepoRoot is { } root ? Directory.GetParent(root)?.FullName : null;
 
@@ -110,6 +110,19 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             });
         }
 
+        // The brains in the shared brain store, read before the behaviours: a behaviour row and a run row say which
+        // of them is theirs, so Ship works from the row the owner is already on (2026-12-10).
+        var publishedBrains = ReadPublishedBrains(crawlBrains);
+        var publishedByName = publishedBrains
+            .Where(p => !string.IsNullOrWhiteSpace(p.Name))
+            .GroupBy(p => p.Name, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var publishedBySha = publishedBrains
+            .Where(p => !string.IsNullOrWhiteSpace(p.PolicySha256))
+            .GroupBy(p => p.PolicySha256, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var inPlayground = await playground.BrainNamesAsync(ct);
+
         // ── 2. Behaviours & Training Runs ───────────────────────────────────────────────
         var trackedLaptopRuns = new HashSet<string>(StringComparer.Ordinal);
         var trackedCloudRuns = new HashSet<string>(StringComparer.Ordinal);
@@ -139,6 +152,10 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                     _ => ("Not trained", "muted"),
                 };
 
+            // The latest Complete version's brain: named by Mark Complete, so it exists even before the crawl lists it.
+            var latestBrain = b.LatestVersion is int latest and > 0 ? BehaviourVersioning.BrainName(b.Id, latest) : "";
+            publishedByName.TryGetValue(latestBrain, out var latestRow);
+
             var versionPart = b.LatestVersion > 0 ? $"v{b.LatestVersion}" : "no version yet";
             var runPart = sessions.Count == 1 ? "1 run" : $"{sessions.Count} runs";
             items.Add(new UniteInventoryItemDto
@@ -150,6 +167,10 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 ModelId = creature,
                 BehaviourId = b.Id,
                 PolicySha256 = newestCandidate?.PolicySha256 ?? "",
+                PublishedBrain = latestBrain,
+                PublishedSha256 = latestRow?.PolicySha256 ?? "",
+                InPlayground = latestBrain.Length > 0 && inPlayground.Contains(latestBrain),
+                DeployedTo = latestRow is null ? [] : [.. deployed.AppsUsingBrain(latestRow.PolicySha256, latestRow.Name)],
                 Skill = b.Skill,
                 Status = bStatus,
                 Tone = bTone,
@@ -206,6 +227,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
 
                 var runDetails = BuildRunDetails(s, progress);
                 candidateByRun.TryGetValue(s.RunId, out var runCandidate);
+                var runPublished = runCandidate is not null && publishedBySha.TryGetValue(runCandidate.PolicySha256, out var hit) ? hit : null;
                 items.Add(new UniteInventoryItemDto
                 {
                     Category = UniteInventoryCategories.Training,
@@ -215,6 +237,9 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                     ModelId = creature,
                     BehaviourId = b.Id,
                     PolicySha256 = runCandidate?.PolicySha256 ?? "",
+                    PublishedBrain = runPublished?.Name ?? "",
+                    PublishedSha256 = runPublished?.PolicySha256 ?? "",
+                    InPlayground = runPublished is not null && inPlayground.Contains(runPublished.Name),
                     Skill = b.Skill,
                     Status = runStatus,
                     Tone = runTone,
@@ -299,7 +324,6 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         }
 
         // ── 4. Published Brains ─────────────────────────────────────────────────────────
-        var publishedBrains = ReadPublishedBrains(crawlBrains);
         var deployedBrainCount = 0;
         foreach (var brain in publishedBrains)
         {
@@ -311,7 +335,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             var (status, tone) = apps.Count > 0 ? ("Deployed", "good")
                 : isLegacy ? ("Legacy (not deployed)", "muted")
                 : isLocal && deployed.AppsScanned > 0 ? ("Not deployed", "warn")
-                : ("Published", "info");
+                : ("Complete", "info");
 
             var detailParts = new List<string>();
             if (!string.IsNullOrWhiteSpace(brain.Skill))
@@ -338,6 +362,9 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 ParentSha256 = brain.ParentSha256,
                 Skill = brain.Skill,
                 InStore = true,
+                PublishedBrain = brain.Name,
+                PublishedSha256 = brain.PolicySha256,
+                InPlayground = inPlayground.Contains(brain.Name),
                 Status = status,
                 Tone = tone,
                 Corners = brainCorners is { Count: > 0 } ? new Dictionary<string, bool>(brainCorners, StringComparer.Ordinal) : [],

@@ -77,11 +77,6 @@
     border-color: var(--po-accent) !important;
 }
 
-::deep .unite-btn-subtle.is-seed-on.rz-button {
-    border-color: var(--po-warning) !important;
-    color: var(--po-warning) !important;
-}
-
 .unite-expand-btn {
     flex-shrink: 0;
 }
@@ -268,7 +263,17 @@
 }
 
 .unite-quick-train__target {
-    width: 7.5rem;
+    width: 9.5rem;
+}
+
+.unite-quick-train__note {
+    display: block;
+    margin-top: 4px;
+}
+
+/* A problem with one model, on its own card. */
+.unite-model-problem {
+    margin: var(--po-space-2) 0 0;
 }
 
 .unite-children-empty {

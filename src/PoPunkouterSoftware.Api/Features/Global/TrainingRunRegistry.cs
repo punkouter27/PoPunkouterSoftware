@@ -350,5 +350,5 @@ public sealed class TrainingRunRegistry(UniteBehaviourStore store, BehaviourLapt
         string.IsNullOrWhiteSpace(request.Source) ? "the command line" : request.Source.Trim();
 
     private static string NoBehaviour(string creature, string skill) =>
-        $"no behaviour trains {creature} + {skill}. Add one on Step 2 of /global/training, then adopt again.";
+        $"no behaviour trains {creature} + {skill}. Add one on UNITE Home (/global/home), then adopt again.";
 }

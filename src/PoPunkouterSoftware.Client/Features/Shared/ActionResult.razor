@@ -1,0 +1,41 @@
+@namespace PoPunkouterSoftware.Client
+
+@* What a button just did, shown right under that button (owner, 2026-12-10): one plain sentence, the next step when
+   there is one (ChildContent), and the server's full log behind "Details". It replaces a raw log printed at the bottom
+   of the card, far from the button that produced it. *@
+@if (!string.IsNullOrWhiteSpace(Summary))
+{
+    <div class="action-result @(Ok ? "is-ok" : "is-bad")" role="@(Ok ? "status" : "alert")" aria-live="polite">
+        <div class="action-result__line">
+            <span class="action-result__text">@Summary</span>
+            @ChildContent
+        </div>
+        @if (HasDetails)
+        {
+            <details class="action-result__details" open="@(OpenDetails ? true : null)">
+                <summary>Details</summary>
+                <pre class="global-code global-output" tabindex="0"><code>@Details</code></pre>
+            </details>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The verdict colour: green for done, red for refused or failed.</summary>
+    [Parameter] public bool Ok { get; set; } = true;
+
+    /// <summary>One sentence. Nothing renders while it is empty.</summary>
+    [Parameter] public string? Summary { get; set; }
+
+    /// <summary>The full output, when it says more than the summary.</summary>
+    [Parameter] public string? Details { get; set; }
+
+    /// <summary>Show the details open (a failure whose log is the explanation).</summary>
+    [Parameter] public bool OpenDetails { get; set; }
+
+    /// <summary>The next step: a link or a button beside the sentence.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool HasDetails =>
+        !string.IsNullOrWhiteSpace(Details) && !string.Equals(Details.Trim(), Summary?.Trim(), StringComparison.Ordinal);
+}
