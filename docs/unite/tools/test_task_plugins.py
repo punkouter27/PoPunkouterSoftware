@@ -20,7 +20,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import unite_eval as E  # noqa: E402
 
-KINDS = {"humanoid", "quadruped", "worm"}
+# Body types a skill may name: the creature kinds the contract schema allows.
+_SCHEMA = json.loads((E.L.UNITE / "pocontract.schema.json").read_text(encoding="utf-8"))
+KINDS = set(_SCHEMA["properties"]["kind"]["enum"])
 ID = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 HAS_MUJOCO = importlib.util.find_spec("mujoco") is not None
 
