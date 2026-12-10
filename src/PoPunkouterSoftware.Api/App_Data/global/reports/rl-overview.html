@@ -827,7 +827,7 @@
 <div class="qa-match"><span class="qa-m qa-yes">body: yes</span><span class="qa-m qa-yes">physics: yes</span><span class="qa-m qa-check">senses: check</span><span class="qa-m qa-yes">file: yes</span></div>
 <div class="qa-why">The 12-joint Go2 MJCF exists in both PoRaceUnreal and PoRobotTrain.</div><div class="qa-why"><strong>How:</strong> Bring the Go2 race brain plus its controller code (obs builder) together; the arena only needs the same MJCF and a 50 Hz control loop.</div></div>
     <div class="qa-note">PoSumo&#x27;s ML-Agents fighters are Unity PhysX bodies, so they can&#x27;t swap brains with the MuJoCo games without rebuilding the body in MuJoCo. PoFootball and PoSoccer are 2D games and are left out of body transfer on purpose.</div>
-    <div class="qa-note">Live check from the Brain Vault: of 8 distinct policy sockets, <strong>1</strong> appear in more than one game: 131→28 (PoBasketballUnreal + PoRaceUnreal + PoRobotTrain + PoSlapUnreal). Moving a brain <em>inside</em> a game is easy; across games it usually needs an input adapter or a teacher run. <a >Open the vault →</a></div>
+    <div class="qa-note">Live check from the Brain Vault: of 9 distinct policy sockets, <strong>1</strong> appear in more than one game: 131→28 (PoBasketballUnreal + PoRaceUnreal + PoRobotTrain + PoSlapUnreal). Moving a brain <em>inside</em> a game is easy; across games it usually needs an input adapter or a teacher run. <a >Open the vault →</a></div>
   </div>
 </div>
 

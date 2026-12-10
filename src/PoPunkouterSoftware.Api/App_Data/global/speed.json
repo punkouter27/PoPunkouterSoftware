@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-09T10:07:52-05:00",
+ "generated": "2026-12-10T07:07:02-05:00",
  "ledger": "docs/unite/speed/runs.jsonl",
  "cloudUsdPerHour": 0.08,
  "places": [
@@ -13,14 +13,14 @@
    "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
    "cloudMachineType": null,
    "zone": null,
-   "runs": 60,
-   "envSteps": 1804566528,
-   "hours": 10.29,
-   "medianStepsPerS": 82087.1,
+   "runs": 65,
+   "envSteps": 1989869568,
+   "hours": 11.61,
+   "medianStepsPerS": 69035.8,
    "bestStepsPerS": 176808.0,
-   "hoursPer10M": 0.03,
+   "hoursPer10M": 0.04,
    "usdPer10M": 0.0,
-   "lastUsed": "2026-12-07T13:34:00+00:00",
+   "lastUsed": "2026-12-10T01:13:42+00:00",
    "derivedRuns": 8
   },
   {
@@ -53,15 +53,15 @@
    "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
    "cloudMachineType": null,
    "zone": null,
-   "runs": 19,
-   "envSteps": 268211712,
-   "hours": 19.97,
-   "medianStepsPerS": 4332.9,
+   "runs": 20,
+   "envSteps": 276764160,
+   "hours": 20.02,
+   "medianStepsPerS": 4349.2,
    "bestStepsPerS": 112299.9,
    "hoursPer10M": 0.64,
    "usdPer10M": 0.0,
-   "lastUsed": "2026-12-07T03:21:45+00:00",
-   "derivedRuns": 11
+   "lastUsed": "2026-12-09T22:28:22+00:00",
+   "derivedRuns": 12
   },
   {
    "name": "Google Cloud c2d-highcpu-8 (us-central1-a)",
@@ -650,6 +650,34 @@
    "source": "docs/unite/behaviour_runs/r1_arm_wave_v5/speed.json"
   },
   {
+   "runId": "unitree_r1_a5_glute_bridge_20261209_235312",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "warp",
+   "creature": "unitree_r1_a5",
+   "skill": "supine_glute_bridge",
+   "numEnvs": 4096,
+   "envSteps": 29491200,
+   "wallS": 427.2,
+   "stepsPerS": 69035.8,
+   "started": "2026-12-10T00:21:58+00:00",
+   "derived": false,
+   "source": "docs/unite/behaviour_runs/unitree_r1_a5_glute_bridge_20261209_235312/speed.json"
+  },
+  {
+   "runId": "unitree_r1_a5_glute_bridge_20261209_232914",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "warp",
+   "creature": "unitree_r1_a5",
+   "skill": "supine_glute_bridge",
+   "numEnvs": 4096,
+   "envSteps": 29491200,
+   "wallS": 429.8,
+   "stepsPerS": 68613.6,
+   "started": "2026-12-09T23:41:14+00:00",
+   "derived": false,
+   "source": "docs/unite/behaviour_runs/unitree_r1_a5_glute_bridge_20261209_232914/speed.json"
+  },
+  {
    "runId": "r1_arm_wave_v1",
    "place": "WIN-C2ANEVBHN6Q",
    "backend": "warp",
@@ -662,6 +690,20 @@
    "started": "2026-12-04T15:26:10+00:00",
    "derived": false,
    "source": "docs/unite/behaviour_runs/r1_arm_wave_v1/speed.json"
+  },
+  {
+   "runId": "unitree_r1_a5_glute_bridge_20261209_231105",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "warp",
+   "creature": "unitree_r1_a5",
+   "skill": "supine_glute_bridge",
+   "numEnvs": 4096,
+   "envSteps": 44236800,
+   "wallS": 685.1,
+   "stepsPerS": 64571.8,
+   "started": "2026-12-09T23:11:20+00:00",
+   "derived": false,
+   "source": "docs/unite/behaviour_runs/unitree_r1_a5_glute_bridge_20261209_231105/speed.json"
   },
   {
    "runId": "r1_walk_long_q1206c",
@@ -774,6 +816,34 @@
    "started": "2026-12-04T19:06:38+00:00",
    "derived": false,
    "source": "docs/unite/behaviour_runs/r1_arm_wave_v9/speed.json"
+  },
+  {
+   "runId": "unitree_r1_a5_glute_bridge_20261209_221500",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "cpu",
+   "creature": null,
+   "skill": null,
+   "numEnvs": null,
+   "envSteps": 8552448,
+   "wallS": 157.5,
+   "stepsPerS": 58272.3,
+   "started": "2026-12-09T22:28:22+00:00",
+   "derived": true,
+   "source": "docs/unite/behaviour_runs/unitree_r1_a5_glute_bridge_20261209_221500/train_log.csv"
+  },
+  {
+   "runId": "unitree_r1_a5_glute_bridge_20261209_223854",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "warp",
+   "creature": "unitree_r1_a5",
+   "skill": "supine_glute_bridge",
+   "numEnvs": 4096,
+   "envSteps": 37847040,
+   "wallS": 696.2,
+   "stepsPerS": 54361.0,
+   "started": "2026-12-09T22:54:05+00:00",
+   "derived": false,
+   "source": "docs/unite/behaviour_runs/unitree_r1_a5_glute_bridge_20261209_223854/speed.json"
   },
   {
    "runId": "grandma_stand_gpu_release",
@@ -1040,6 +1110,20 @@
    "started": "2026-11-28T21:00:29+00:00",
    "derived": true,
    "source": "docs/unite/tasks/poboxunreal/runs/stand_r1_gpu10b/train_log.csv"
+  },
+  {
+   "runId": "unitree_r1_a5_dead_bug_20261210_003140",
+   "place": "WIN-C2ANEVBHN6Q",
+   "backend": "warp",
+   "creature": "unitree_r1_a5",
+   "skill": "supine_dead_bug",
+   "numEnvs": 4096,
+   "envSteps": 44236800,
+   "wallS": 2498.6,
+   "stepsPerS": 17704.7,
+   "started": "2026-12-10T00:32:03+00:00",
+   "derived": false,
+   "source": "docs/unite/behaviour_runs/unitree_r1_a5_dead_bug_20261210_003140/speed.json"
   },
   {
    "runId": "stand_r1_gpu120",
