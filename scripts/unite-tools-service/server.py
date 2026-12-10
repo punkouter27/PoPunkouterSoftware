@@ -639,6 +639,36 @@ def publish_brain(job: Job, body: dict) -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def remove_brains(body: dict) -> tuple[int, dict]:
+    """Delete model on the site: unpublish a cloud model's brains, as the PC's Delete model does (brains.py remove).
+
+    Only brains in the cloud index (published from the site) are removed; brains.py also prunes that index."""
+    creature = str(body.get("creature") or "")
+    if not ID_RE.match(creature) or built_in(creature):
+        return 400, {"error": "creature must be a cloud model id"}
+    if not _build_lock.acquire(timeout=90):
+        return 409, {"error": "A model or brain is being processed. Try again in a minute."}
+    try:
+        current = read_blob(brains_container(), CLOUD_INDEX)
+        brains = json.loads(current).get("brains", []) if current else []
+        shas = [b["policy_sha256"] for b in brains
+                if b.get("creature") == creature and SHA_RE.match(str(b.get("policy_sha256") or ""))]
+        if not shas:
+            return 200, {"creature": creature, "removed": []}
+        names = [b.get("name") for b in brains if b.get("policy_sha256") in shas]
+        with tempfile.TemporaryDirectory(prefix="unite-remove-") as tmp:
+            index = Path(tmp) / "brains.json"
+            index.write_bytes(current or b"{}")
+            env = {**tool_env(), "UNITE_BRAINS_INDEX": str(index), "UNITE_BRAINS_CACHE": str(Path(tmp) / "cache")}
+            r = subprocess.run([sys.executable, "brains.py", "remove", *shas], cwd=TOOLS, env=env,
+                               capture_output=True, text=True, timeout=300)
+        if r.returncode != 0:
+            return 502, {"error": f"brains.py remove exited {r.returncode}: {(r.stderr or r.stdout).strip()[-400:]}"}
+        return 200, {"creature": creature, "removed": names}
+    finally:
+        _build_lock.release()
+
+
 def upload_to(c, name: str, data: bytes, content_type_: str) -> None:
     from azure.storage.blob import ContentSettings
 
@@ -752,6 +782,8 @@ class Handler(BaseHTTPRequestHandler):
                 if problem := publish_problem(body):
                     return self.reply(400, {"error": problem})
                 return self.start(Job(str(body["name"]), ("fetch", "publish", "report")), publish_brain, body)
+            if path == "/brains/remove":
+                return self.reply(*remove_brains(body))
             if path == "/models":
                 cid = str(body.get("id") or "")
                 if not ID_RE.match(cid):

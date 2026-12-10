@@ -231,6 +231,54 @@ public sealed class PlaygroundStore(
         }
     }
 
+    /// <summary>
+    /// Remove from THE PLAYGROUND: drops one brain's copy, and its model's copy when no other copied brain uses that
+    /// model. The original brain and model are not touched (a removed copy can be exported again).
+    /// </summary>
+    public async Task<PlaygroundSyncResponseDto> RemoveBrainAsync(string brainName, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(brainName) || SanitizeName(brainName) != brainName)
+            return Refused("That is not a brain name.");
+
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var manifest = await ReadManifestAsync(ct);
+            var brain = manifest.Brains.FirstOrDefault(b => string.Equals(b.Name, brainName, StringComparison.Ordinal));
+            if (brain is null)
+                return Refused($"{brainName} is not in THE PLAYGROUND.");
+
+            manifest.Brains.Remove(brain);
+            await Files.DeleteFolderAsync($"brains/{brain.Name}", ct);
+            var modelGone = !manifest.Brains.Any(b => string.Equals(b.CreatureId, brain.CreatureId, StringComparison.OrdinalIgnoreCase));
+            if (modelGone && GlobalUniteGalleryEndpoints.CreatureId().IsMatch(brain.CreatureId))
+            {
+                manifest.Models.RemoveAll(m => string.Equals(m.Id, brain.CreatureId, StringComparison.OrdinalIgnoreCase));
+                await Files.DeleteFolderAsync($"models/{brain.CreatureId}", ct);
+            }
+
+            await WriteManifestAsync(manifest, ct);
+            logger.LogInformation("Removed brain {Brain} from THE PLAYGROUND ({Where})", brain.Name, Files.Where);
+            return new PlaygroundSyncResponseDto
+            {
+                Ok = true,
+                Message = modelGone
+                    ? $"{brain.Name} and its model {brain.CreatureId} were removed from THE PLAYGROUND."
+                    : $"{brain.Name} was removed from THE PLAYGROUND.",
+                Manifest = manifest,
+            };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or Azure.RequestFailedException)
+        {
+            logger.LogWarning(ex, "Could not remove brain {Brain} from THE PLAYGROUND", brainName);
+            return Refused($"{brainName} could not be removed from THE PLAYGROUND's store.");
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     /// <summary>A model file from the Playground's copy, or null (paths are matched by the endpoint's allow-list).</summary>
     public Task<byte[]?> ReadModelFileAsync(string creatureId, string relativePath, CancellationToken ct) =>
         GlobalUniteGalleryEndpoints.CreatureId().IsMatch(creatureId) && !relativePath.Contains("..", StringComparison.Ordinal)

@@ -5,8 +5,6 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Blazor / UI -->
-    <!-- Transitive pin (IdentityModel brings 10.0.2, flagged by GHSA-jhxf-6qff-p2jg) -->
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Azure.Monitor.Query" Version="1.7.1" />
     <PackageVersion Include="Azure.Data.Tables" Version="12.13.0" />
     <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.1" />
@@ -18,11 +16,17 @@
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
     <!-- SECURITY PIN, transitive via Microsoft.AspNetCore.SignalR.Client. 10.0.8 carries a
-         high-severity advisory; patched in the 10.0.13 servicing release (10.0.14 since 2026-11-07, when GHSA-g27p-qf6j-c96c hit WebAssembly.Server 10.0.13; 10.0.15 since 2026-11-17 to match SignalR.Client 10.0.15 — NU1109), forced across the
+         high-severity advisory; patched in the 10.0.13 servicing release (10.0.14 since 2026-11-07, when GHSA-g27p-qf6j-c96c hit WebAssembly.Server 10.0.13; 10.0.15 since 2026-11-17 to match SignalR.Client 10.0.15 — NU1109; 10.0.16 since 2026-12-10 with the 10.0.16 servicing release), forced across the
          graph by CentralPackageTransitivePinningEnabled (same pattern as Microsoft.OpenApi).
          The advisory also lists an 11.0.0-rc.2 fix, but that package ships only lib/net11.0
          and this solution targets net10.0 — do not bump past the 10.0.x line without a TFM upgrade. -->
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.Common" Version="10.0.16" />
+    <!-- SECURITY PINS, transitive (2026-12-10, the 10.0.16 servicing release). NuGetAudit failed restore on
+         GHSA-jhxf-6qff-p2jg (Microsoft.Bcl.Cryptography <= 10.0.15) and GHSA-rqwp-67g9-2w53
+         (Microsoft.Extensions.Validation < 10.0.16); both are fixed in 10.0.16 and forced across the graph by
+         CentralPackageTransitivePinningEnabled. Do not remove them because "nothing references them". -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Validation" Version="10.0.16" />
     <PackageVersion Include="Radzen.Blazor" Version="12.2.0" />
     <!-- Structured Logging (Serilog) — AppInsights sink removed; OTel Azure Monitor is the sole telemetry pipeline -->
     <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />

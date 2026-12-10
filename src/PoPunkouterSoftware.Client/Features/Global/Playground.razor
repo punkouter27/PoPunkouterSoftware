@@ -195,6 +195,10 @@
                                                               class="@(spawned ? "pg-btn-subtle" : null)"
                                                               Click="@(() => ToggleBrainSpawnAsync(b))"
                                                               aria-label="@($"{(spawned ? "Remove" : "Spawn")} {b.Name} in Playground")" />
+                                                <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                              class="pg-btn-subtle" Click="@(() => DeleteCopyAsync(b))" Disabled="@_syncing"
+                                                              aria-label="@($"Delete {b.Name} from THE PLAYGROUND")"
+                                                              title="Delete this copy from THE PLAYGROUND (Export to Playground brings it back)" />
                                             </div>
                                         </div>
                                     }
@@ -360,6 +364,31 @@
         finally
         {
             _loading = false;
+        }
+    }
+
+    private async Task DeleteCopyAsync(PlaygroundBrainDto brain)
+    {
+        _syncing = true;
+        _syncMessage = null;
+        try
+        {
+            if (_activeBrains.Remove(brain.Name) && _module is not null && _pgId is { } id)
+                await _module.InvokeVoidAsync("despawnAgent", id, brain.Name);
+            var resp = await Api.RemoveFromPlaygroundAsync(brain.Name);
+            _syncOk = resp.Ok;
+            _syncMessage = resp.Message;
+            if (resp.Ok)
+                _manifest = resp.Manifest;
+        }
+        catch (Exception ex)
+        {
+            _syncOk = false;
+            _syncMessage = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _syncing = false;
         }
     }
 

@@ -17,7 +17,8 @@ namespace PoPunkouterSoftware.Api;
 /// </list>
 /// </summary>
 public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
-    LocalTrainingService local, UniteCloudCreatures cloudModels, UniteToolsClient tools, TimeProvider clock, ILogger<TrainingWiper> logger)
+    LocalTrainingService local, UniteCloudCreatures cloudModels, UniteCloudBrains cloudBrains, UniteToolsClient tools, TimeProvider clock,
+    ILogger<TrainingWiper> logger)
 {
     /// <summary>An outcome the endpoint turns into a response: a result (200), or a status code and the reason.</summary>
     public sealed record Outcome(TrainingDeleteResultDto? Result, int Status, string? Problem)
@@ -198,7 +199,8 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
 
     /// <summary>
     /// Delete a model made on the Azure site: its behaviours (runs, candidates, versions, run files) first, then its
-    /// blobs through the UNITE tools service, which is the only writer of the cloud model store.
+    /// published brains (unpublished from the cloud index, as the PC's Delete model does), then its blobs through the
+    /// UNITE tools service, which is the only writer of the cloud model store.
     /// </summary>
     private async Task<Outcome> DeleteCloudModelAsync(string id, CancellationToken ct)
     {
@@ -211,6 +213,13 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
         var own = records.Where(r => UniteCreatures.OrDefault(r.Creature) == id).ToList();
         if (await DeleteBehavioursAsync(own, result, deleteRows: true, ct) is { } refused)
             return refused;
+
+        var (removed, unpublishProblem) = await tools.RemoveBrainsAsync(id, ct);
+        result.Brains.AddRange(removed);
+        if (unpublishProblem is not null)
+            result.Notes.Add($"Its published brains were kept: {unpublishProblem}");
+        else if (removed.Count > 0)
+            await cloudBrains.RefreshAsync(ct);
 
         var (status, problem) = await tools.DeleteAsync(id, ct);
         if (problem is not null && status != StatusCodes.Status404NotFound)

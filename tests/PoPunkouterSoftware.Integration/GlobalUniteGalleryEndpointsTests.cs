@@ -109,6 +109,47 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
         }
     }
 
+    private async Task RemoveFromPlayground_DropsTheBrainAndItsLastModel()
+    {
+        var store = app.Services.GetRequiredService<PoPunkouterSoftware.Api.PlaygroundStore>();
+        store.Files.Where.Should().StartWith("disk", "tests never write the live blob Playground");
+        var before = await store.Files.ReadAsync("manifest.json", CancellationToken.None);
+        var manifest = new PlaygroundManifestDto
+        {
+            Models = [new() { Id = "zz_pg_remove", Name = "zz" }],
+            Brains = [new() { Name = "zz_pg_remove_v1", CreatureId = "zz_pg_remove" }],
+        };
+        await store.Files.WriteAsync("manifest.json",
+            System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(manifest, GlobalJsonContext.Default.PlaygroundManifestDto), CancellationToken.None);
+        await store.Files.WriteAsync("models/zz_pg_remove/scene.xml", "<mujoco/>"u8.ToArray(), CancellationToken.None);
+        await store.Files.WriteAsync("brains/zz_pg_remove_v1/policy.json", "{}"u8.ToArray(), CancellationToken.None);
+        try
+        {
+            using var client = SignedIn();
+            client.DefaultRequestHeaders.Add("X-Management-Request", "1");
+
+            var removed = await client.DeleteAsync("/api/global/playground/brains/zz_pg_remove_v1");
+            var again = await client.DeleteAsync("/api/global/playground/brains/zz_pg_remove_v1");
+
+            removed.StatusCode.Should().Be(HttpStatusCode.OK);
+            var body = await removed.Content.ReadFromJsonAsync(GlobalJsonContext.Default.PlaygroundSyncResponseDto);
+            body!.Manifest.Brains.Should().BeEmpty();
+            body.Manifest.Models.Should().BeEmpty("no copied brain uses the model any more");
+            (await store.Files.ExistsAsync("models/zz_pg_remove/scene.xml", CancellationToken.None)).Should().BeFalse();
+            (await store.Files.ExistsAsync("brains/zz_pg_remove_v1/policy.json", CancellationToken.None)).Should().BeFalse();
+            again.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+        finally
+        {
+            if (before is not null)
+                await store.Files.WriteAsync("manifest.json", before, CancellationToken.None);
+            else
+                File.Delete(Path.Combine(store.RootDir, "manifest.json"));
+            await store.Files.DeleteFolderAsync("models/zz_pg_remove", CancellationToken.None);
+            await store.Files.DeleteFolderAsync("brains/zz_pg_remove_v1", CancellationToken.None);
+        }
+    }
+
     private async Task ExportToPlayground_RefusesABrainNotInTheStore()
     {
         using var client = SignedIn();
@@ -149,6 +190,7 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
         await Step.RunAsync("GalleryFiles_AreServedWithTheirType", () => GalleryFiles_AreServedWithTheirType());
         await Step.RunAsync("Playground_ServesOnlyWhatItsOwnStoreHolds", () => Playground_ServesOnlyWhatItsOwnStoreHolds());
         await Step.RunAsync("ExportToPlayground_RefusesABrainNotInTheStore", () => ExportToPlayground_RefusesABrainNotInTheStore());
+        await Step.RunAsync("RemoveFromPlayground_DropsTheBrainAndItsLastModel", () => RemoveFromPlayground_DropsTheBrainAndItsLastModel());
     }
 
     [Fact]

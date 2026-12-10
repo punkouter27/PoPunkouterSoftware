@@ -19,6 +19,9 @@ public interface IPlaygroundFiles
     Task WriteAsync(string path, byte[] bytes, CancellationToken ct);
 
     Task<bool> ExistsAsync(string path, CancellationToken ct);
+
+    /// <summary>Deletes every file under <paramref name="folder"/> (e.g. <c>brains/&lt;name&gt;</c>); a missing folder is not an error.</summary>
+    Task DeleteFolderAsync(string folder, CancellationToken ct);
 }
 
 /// <summary>Picks the Playground's store from configuration.</summary>
@@ -64,6 +67,13 @@ internal sealed class DiskPlaygroundFiles(string root) : IPlaygroundFiles
     public Task<bool> ExistsAsync(string path, CancellationToken ct) =>
         Task.FromResult(Full(path) is { } full && File.Exists(full));
 
+    public Task DeleteFolderAsync(string folder, CancellationToken ct)
+    {
+        if (Full(folder) is { } full && Directory.Exists(full))
+            Directory.Delete(full, recursive: true);
+        return Task.CompletedTask;
+    }
+
     private string? Full(string path) => GlobalUniteGalleryEndpoints.Inside(root, path);
 }
 
@@ -104,6 +114,21 @@ internal sealed class BlobPlaygroundFiles(BlobContainerClient container) : IPlay
         catch (Azure.RequestFailedException ex) when (ex.Status == 404)
         {
             return false;
+        }
+    }
+
+    public async Task DeleteFolderAsync(string folder, CancellationToken ct)
+    {
+        var prefix = folder.TrimEnd('/') + "/";
+        try
+        {
+            await foreach (var blob in container.GetBlobsAsync(Azure.Storage.Blobs.Models.BlobTraits.None,
+                               Azure.Storage.Blobs.Models.BlobStates.None, prefix, ct))
+                await container.DeleteBlobIfExistsAsync(blob.Name, cancellationToken: ct);
+        }
+        catch (Azure.RequestFailedException ex) when (ex.Status == 404)
+        {
+            // No container yet: nothing to delete.
         }
     }
 }

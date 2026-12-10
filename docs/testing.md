@@ -44,3 +44,9 @@ A tier that "passes" in a second skipped: read the skip reason.
   reports icon ligatures in names. Measure rendered boxes, not `scrollWidth`, for overflow checks (see
   "Things that will bite you" in [architecture.md](architecture.md)). Full runs on the shared machine hold the
   engine lock.
+- **UNITE twins** (`UniteTwinWorkflowTests`, opt-in, `pwsh ./scripts/e2e-unite-twins.ps1 -Local | -Azure`) — the
+  same flow on each host: build a worm from code, add Move forward, Quick-test train, Watch 3D, Mark Complete,
+  Export to Playground, then spawn it in THE PLAYGROUND and check it loads and moves. `-Local` trains on the
+  laptop; `-Azure` runs on the live site and trains on Google Cloud (a short Spot VM run, 3 page loads, a sign-in
+  saved by `-Login`). `-Full` trains for real and requires the worm to crawl. Each deletes its Playground copy and
+  model in the UI, with an Azure CLI backstop.

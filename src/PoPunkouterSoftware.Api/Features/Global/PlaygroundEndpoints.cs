@@ -32,6 +32,14 @@ internal static partial class PlaygroundEndpoints
             .WithName("ExportBrainToPlayground")
             .RequireSameOrigin();
 
+        group.MapDelete("/brains/{name}", async (string name, PlaygroundStore store, CancellationToken ct) =>
+            {
+                var result = await store.RemoveBrainAsync(name, ct);
+                return result.Ok ? Results.Ok(result) : Results.Problem(result.Message, statusCode: StatusCodes.Status409Conflict);
+            })
+            .WithName("RemoveBrainFromPlayground")
+            .RequireSameOrigin();
+
         group.MapGet("/models/{id}/{**path}", async (string id, string path, PlaygroundStore store, HttpContext http, CancellationToken ct) =>
             {
                 if (!PlaygroundModelFile().IsMatch(path) || await store.ReadModelFileAsync(id, path, ct) is not { } bytes)

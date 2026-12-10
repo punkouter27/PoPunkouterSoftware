@@ -46,6 +46,9 @@ class InputChecks(unittest.TestCase):
                     {"files": {**pub["files"], "latest.pt": "https://evil.example/x"}},
                     {"before": "file:///etc/passwd"}, {"parent": "x"}, {"token": ""}):
             self.assertIsNotNone(server.publish_problem({**pub, **bad}), bad)
+        # Delete model unpublishes only a cloud model's brains: never a built-in model's, never a bad id.
+        for bad in ({"creature": "unitree_r1_a5"}, {"creature": "../x"}, {"creature": ""}, {}):
+            self.assertEqual(server.remove_brains(bad)[0], 400, bad)
         # An upload is fetched only from the site's staging container, with known importer options.
         up = {"url": server.UPLOAD_PREFIX + "abc/my_bot.glb?sv=x&sig=y", "ext": ".glb", "convention": "ue5",
               "forward": "+y", "heightM": 1.2, "massKg": None}
