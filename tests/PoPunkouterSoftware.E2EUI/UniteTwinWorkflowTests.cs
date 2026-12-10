@@ -15,6 +15,7 @@ public sealed record UniteTwinHost(
     string BaseUrl,
     string ModelId,
     string TrainOn,
+    string RunsOn,
     TimeSpan TrainDeadline,
     TimeSpan PollEvery,
     string? StorageStatePath)
@@ -37,6 +38,7 @@ public sealed record UniteTwinHost(
         (Environment.GetEnvironmentVariable("E2E_LOCAL_URL") ?? "http://localhost:8000").TrimEnd('/'),
         "e2e_twin_laptop",
         "This laptop",
+        "Laptop",
         Full ? TimeSpan.FromHours(6) : TimeSpan.FromMinutes(25),
         Full ? TimeSpan.FromSeconds(60) : TimeSpan.FromSeconds(10),
         StorageStatePath: null);
@@ -49,6 +51,7 @@ public sealed record UniteTwinHost(
         "azure",
         (Environment.GetEnvironmentVariable("E2E_AZURE_URL") ?? "https://app-popunkoutersoftware2.azurewebsites.net").TrimEnd('/'),
         "e2e_twin_cloud",
+        "Google Cloud",
         "Google Cloud",
         Full ? TimeSpan.FromHours(8) : TimeSpan.FromMinutes(60),
         Full ? TimeSpan.FromMinutes(5) : TimeSpan.FromSeconds(60),
@@ -163,6 +166,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
 
         string? runId = null;
         string? brainName = null;
+        var modelDeleted = false;
         Exception? guardException = null;
         var guard = PlaywrightErrorGuard.Watch(page, "/hubs/refresh");
 
@@ -234,7 +238,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
 
             var runningSection = inspector.Locator(".training-now");
             await runningSection.WaitForAsync(new() { Timeout = 90_000 });
-            (await runningSection.InnerTextAsync()).Should().Contain($"on {host.TrainOn}", "the run must be on this twin's target");
+            (await runningSection.InnerTextAsync()).Should().Contain($"on {host.RunsOn}", "the run must be on this twin's target");
             runId = (await runningSection.Locator(".global-mono").First.InnerTextAsync()).Trim();
             runId.Should().NotBeNullOrWhiteSpace();
             Log($"  Training: runId={runId}");
@@ -307,6 +311,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             {
                 Log("Step 7: Deleting the model on /global/home...");
                 await DeleteModelViaUiAsync(page, host);
+                modelDeleted = true;
             }
         }
         finally
@@ -321,6 +326,19 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             }
             finally
             {
+                if (!keepArtifacts && !modelDeleted)
+                {
+                    try
+                    {
+                        Log("The run stopped early: deleting the model on /global/home...");
+                        await DeleteModelViaUiAsync(page, host);
+                    }
+                    catch (Exception ex) when (ex is PlaywrightException or TimeoutException)
+                    {
+                        Log($"  Could not delete the model in the UI: {ex.Message}");
+                    }
+                }
+
                 await page.CloseAsync();
                 if (!keepArtifacts)
                     CleanUp(host, runId, brainName);
@@ -401,8 +419,18 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
     private async Task DeleteModelViaUiAsync(IPage page, UniteTwinHost host)
     {
         await page.GotoAsync($"{host.BaseUrl}/global/home", new() { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 120_000 });
+        await page.GetByRole(AriaRole.Heading, new() { Name = "UNITE Home", Exact = true }).WaitForAsync(new() { Timeout = 60_000 });
         var card = page.Locator($"article[aria-label='Robot model {host.ModelId}']");
-        await card.WaitForAsync(new() { Timeout = 60_000 });
+        try
+        {
+            await card.WaitForAsync(new() { Timeout = 30_000 });
+        }
+        catch (TimeoutException)
+        {
+            Log("  No model to delete.");
+            return;
+        }
+
         await card.Locator("button[aria-label^='Delete model']").ClickAsync();
         await card.Locator("button", new() { HasText = "Yes, delete model" }).ClickAsync();
         await card.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 120_000 });
@@ -466,13 +494,22 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
 
     private void RemovePlaygroundCopy(string modelId, string? brainName)
     {
-        EditBlobJson(PlaygroundAccount, PlaygroundContainer, "manifest.json", root =>
-            RemoveWhere(root["models"], n => (string?)n?["id"] == modelId)
-            | RemoveWhere(root["brains"], n => (string?)n?["creatureId"] == modelId));
-        Az($"storage blob delete-batch -s {PlaygroundContainer} --pattern \"models/{modelId}/*\" --account-name {PlaygroundAccount} --auth-mode login --only-show-errors");
-        if (!string.IsNullOrWhiteSpace(brainName))
-            Az($"storage blob delete-batch -s {PlaygroundContainer} --pattern \"brains/{brainName}/*\" --account-name {PlaygroundAccount} --auth-mode login --only-show-errors");
+        if (!string.IsNullOrWhiteSpace(brainName) && EditBlobJson(PlaygroundAccount, PlaygroundContainer, "manifest.json", root =>
+                RemoveWhere(root["models"], n => (string?)n?["id"] == modelId)
+                | RemoveWhere(root["brains"], n => (string?)n?["creatureId"] == modelId)))
+            RemovePlaygroundBlobs(modelId, brainName);
 
+        RemoveDiskPlaygroundCopy(modelId, brainName);
+    }
+
+    private void RemovePlaygroundBlobs(string modelId, string brainName)
+    {
+        Az($"storage blob delete-batch -s {PlaygroundContainer} --pattern \"models/{modelId}/*\" --account-name {PlaygroundAccount} --auth-mode login --only-show-errors");
+        Az($"storage blob delete-batch -s {PlaygroundContainer} --pattern \"brains/{brainName}/*\" --account-name {PlaygroundAccount} --auth-mode login --only-show-errors");
+    }
+
+    private static void RemoveDiskPlaygroundCopy(string modelId, string? brainName)
+    {
         // A PC configured with Playground:Store=disk keeps the copy under App_Data instead.
         var disk = Path.Combine(FindRepoRoot(), "src", "PoPunkouterSoftware.Api", "App_Data", "global", "playground");
         var manifest = Path.Combine(disk, "manifest.json");
@@ -498,22 +535,29 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
         Az($"storage blob delete-batch -s {BrainContainer} --pattern \"_models/{modelId}/*\" --account-name {BrainAccount} --auth-mode login --only-show-errors");
     }
 
-    /// <summary>Downloads a JSON blob, applies <paramref name="edit"/> and uploads it back when it changed anything.</summary>
-    private void EditBlobJson(string account, string container, string blob, Func<JsonObject, bool> edit)
+    /// <summary>
+    /// Downloads a JSON blob, applies <paramref name="edit"/> and uploads it back when it changed anything. False when
+    /// the blob (or its container) does not exist: then there is nothing of the test's to remove.
+    /// </summary>
+    private bool EditBlobJson(string account, string container, string blob, Func<JsonObject, bool> edit)
     {
         var tmp = Path.Combine(Path.GetTempPath(), $"e2e-twin-{Guid.NewGuid():N}.json");
         try
         {
-            if (Az($"storage blob download -c {container} -n {blob} -f \"{tmp}\" --account-name {account} --auth-mode login --only-show-errors") != 0
-                || !File.Exists(tmp) || JsonNode.Parse(File.ReadAllText(tmp)) is not JsonObject root || !edit(root))
-                return;
+            if (Az($"storage blob download -c {container} -n {blob} -f \"{tmp}\" --account-name {account} --auth-mode login --only-show-errors", quietIfMissing: true) != 0
+                || !File.Exists(tmp) || JsonNode.Parse(File.ReadAllText(tmp)) is not JsonObject root)
+                return false;
+            if (!edit(root))
+                return true;
             File.WriteAllText(tmp, root.ToJsonString(PrettyJson));
             Az($"storage blob upload -c {container} -n {blob} -f \"{tmp}\" --overwrite --content-type application/json --account-name {account} --auth-mode login --only-show-errors");
             Log($"  Removed the test entries from {account}/{container}/{blob}.");
+            return true;
         }
         catch (Exception ex) when (ex is IOException or JsonException)
         {
             Log($"  Cleanup warning ({blob}): {ex.Message}");
+            return false;
         }
         finally
         {
@@ -538,9 +582,10 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
         return removed;
     }
 
-    private int Az(string arguments) => Run(FindOnPath("az.cmd") ?? FindOnPath("az") ?? "az", arguments, Path.GetTempPath());
+    private int Az(string arguments, bool quietIfMissing = false) =>
+        Run(FindOnPath("az.cmd") ?? FindOnPath("az") ?? "az", arguments, Path.GetTempPath(), quietIfMissing);
 
-    private int Run(string fileName, string arguments, string workingDir)
+    private int Run(string fileName, string arguments, string workingDir, bool quietIfMissing = false)
     {
         try
         {
@@ -557,7 +602,8 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             var stdout = p.StandardOutput.ReadToEndAsync();
             var stderr = p.StandardError.ReadToEnd();
             p.WaitForExit(180_000);
-            if (p.ExitCode != 0)
+            var missing = stderr.Contains("ContainerNotFound", StringComparison.Ordinal) || stderr.Contains("BlobNotFound", StringComparison.Ordinal);
+            if (p.ExitCode != 0 && !(quietIfMissing && missing))
                 Log($"  Cleanup command exited {p.ExitCode}: {Path.GetFileName(fileName)} {arguments}\n{stdout.Result}\n{stderr}");
             return p.ExitCode;
         }
