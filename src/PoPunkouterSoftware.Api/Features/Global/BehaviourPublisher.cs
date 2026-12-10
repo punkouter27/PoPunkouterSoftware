@@ -15,7 +15,7 @@ namespace PoPunkouterSoftware.Api;
 /// where the tools expect them. The .onnx is re-hashed before anything is published.
 /// </remarks>
 public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrainingService local, GcpTrainingService cloud,
-    PlaygroundStore playground, UniteToolsClient tools, UniteCloudBrains cloudBrains, ILogger<BehaviourPublisher> logger)
+    UniteToolsClient tools, UniteCloudBrains cloudBrains, ILogger<BehaviourPublisher> logger)
 {
     private static readonly TimeSpan PublishPoll = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan PublishLimit = TimeSpan.FromMinutes(15);
@@ -101,10 +101,8 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
 
             log.AppendLine("docs/unite/brains.json changed: commit it from the PC (git sync) so the site and other apps see the brain.");
 
-            var copiedToPlayground = await playground.CopyPublishedBrainAsync(
-                name, behaviour.Creature, behaviour.Skill, candidate.PolicySha256, folder, ct);
-            if (copiedToPlayground)
-                log.AppendLine("Copied finished model & brain into THE PLAYGROUND standalone store.");
+            log.AppendLine("Export to Playground copies it into THE PLAYGROUND.");
+
         }
         else
         {
@@ -168,7 +166,7 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
         var report = job.Result is { ValueKind: System.Text.Json.JsonValueKind.Object } r && r.TryGetProperty("report", out var slug)
             ? slug.GetString()
             : null;
-        log.AppendLine("The brain is in the shared brain store and its cloud index; the PC's sync copies it into docs/unite/brains.json.");
+        log.AppendLine("The brain is in the shared brain store and its cloud index; the PC's sync copies it into docs/unite/brains.json. Export to Playground copies it into THE PLAYGROUND.");
         return new Result(true, log.ToString(), report is null ? null : report + ".html");
     }
 

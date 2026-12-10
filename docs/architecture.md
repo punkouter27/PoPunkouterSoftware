@@ -480,7 +480,13 @@ workflow rolls the app to each new image.
   `UniteCloudBrains` reads both (5-minute refresh) and `GlobalDataStore` lays them over the crawl snapshot (repo
   entry wins for the same sha). The PC's 07:00 refresh runs `brains.py pull-cloud` first, so `docs/unite/brains.json`
   and the report files catch up in git. Deleting a behaviour (`TrainingWiper`) still needs the PC.
-- **Not yet in Azure:** the Playground export.
+- **THE PLAYGROUND in blob (phase 4, 2026-12-09):** `PlaygroundStore` keeps its own copy (`manifest.json`,
+  `models/<id>/…`, `brains/<name>/…`) in the blob container `playground` on the site's own account
+  (`stpopunkoutersoftware2`, where the site is already Storage Blob Data Contributor), through `IPlaygroundFiles`;
+  disk (`App_Data/global/playground/`) when `AzureBlobStorage:Endpoint` is blank (tests) or `Playground:Store=disk`
+  (Development: the owner's az account has no blob role there). **Export to Playground** on each approved version
+  (`POST /api/global/playground/export/{brain}`) copies the brain from the shared brain store (hash-checked) and its
+  model (repo copy, or a cloud model's blobs) into it; Mark Complete no longer copies by itself.
 
 ### R1 behaviour workshop (`/global/behaviours`, 2026-11-30)
 

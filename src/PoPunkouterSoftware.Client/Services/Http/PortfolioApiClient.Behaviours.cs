@@ -97,6 +97,23 @@ public sealed partial class PortfolioApiClient
             ?? new PlaygroundSyncResponseDto { Ok = false, Message = "Empty sync response." };
     }
 
+    /// <summary>Export to Playground: copies one published brain and its model into THE PLAYGROUND's own store.</summary>
+    public async Task<PlaygroundSyncResponseDto> ExportToPlaygroundAsync(string brainName, CancellationToken ct = default)
+    {
+        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync($"/api/global/playground/export/{Uri.EscapeDataString(brainName)}", content, ct);
+        if (!resp.IsSuccessStatusCode)
+        {
+            return new PlaygroundSyncResponseDto
+            {
+                Ok = false,
+                Message = await ProblemDetailsParser.TryReadDetailAsync(resp, ct) ?? $"Export failed ({(int)resp.StatusCode}).",
+            };
+        }
+        return await resp.Content.ReadFromJsonAsync(GlobalJsonContext.Default.PlaygroundSyncResponseDto, ct)
+            ?? new PlaygroundSyncResponseDto { Ok = false, Message = "Empty export response." };
+    }
+
     /// <summary>The URL of the filmed acceptance rollout (an &lt;img&gt; source; <paramref name="stamp"/> busts the cache).</summary>
     public static string BrainAcceptanceClipUrl(string brainName, string repo, DateTimeOffset stamp) =>
         $"/api/global/brains/{Uri.EscapeDataString(brainName)}/acceptance/clip?repo={Uri.EscapeDataString(repo)}&v={stamp.ToUnixTimeSeconds()}";

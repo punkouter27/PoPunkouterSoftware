@@ -56,7 +56,7 @@
     <Content Update="App_Data\global\config\behaviors.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
     <!-- Crawler input only (build_brains.py folds it into brains.json), so it stays out of the site too. -->
     <Content Update="App_Data\global\config\unite_skills.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
-    <!-- THE PLAYGROUND's store is a local, gitignored copy (PlaygroundStore). The *.json rule above shipped only its manifest and
+    <!-- THE PLAYGROUND's disk store (PlaygroundStore off Azure; Azure uses the blob container "playground") is a local, gitignored copy. The *.json rule above shipped only its manifest and
          contracts, without the thumb.gif / scene.xml / skin.glb / policy.onnx they name, so a local publish (E2E, screenshots)
          answered 404 for every model. Left out, a published site syncs its own complete store on first load, as Azure does. -->
     <Content Update="App_Data\global\playground\**\*" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />

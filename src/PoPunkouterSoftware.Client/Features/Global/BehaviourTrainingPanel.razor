@@ -311,6 +311,9 @@ else if (_detail is { } d)
                             }
                             <span class="global-note">approved @GlobalFormat.Ago(v.ApprovedAt)@(v.ImprovedFrom is { } f ? $" · improved v{f}" : "")</span>
                             <a class="po-link-btn small" href="@WatchUrlFor(v.RunId, v.PolicySha256, null)">Watch in 3D</a>
+                            <RadzenButton Text="Export to Playground" Icon="upload" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                          aria-label="@($"Export {v.BrainName} to THE PLAYGROUND")" Click="@(() => ExportToPlaygroundAsync(v.BrainName))"
+                                          Disabled="@_busy" />
                         </div>
                         <div class="text"><strong>Approved against:</strong> @v.Requirements</div>
                     </li>
@@ -668,6 +671,27 @@ else if (_detail is { } d)
                 _tuneFeedback = null;
             await LoadAsync();
             await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            _output = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ExportToPlaygroundAsync(string brainName)
+    {
+        if (_busy)
+            return;
+        _busy = true;
+        _output = $"Copying {brainName} and its model into THE PLAYGROUND…";
+        try
+        {
+            var result = await Api.ExportToPlaygroundAsync(brainName);
+            _output = result.Ok ? result.Message + " Open /playground to try it." : result.Message;
         }
         catch (Exception ex)
         {

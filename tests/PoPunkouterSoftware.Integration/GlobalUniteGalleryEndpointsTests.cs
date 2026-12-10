@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Integration;
@@ -83,6 +84,42 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    private async Task Playground_ServesOnlyWhatItsOwnStoreHolds()
+    {
+        var store = app.Services.GetRequiredService<PoPunkouterSoftware.Api.PlaygroundStore>();
+        store.Files.Where.Should().StartWith("disk", "tests never write the live blob Playground");
+        await store.Files.WriteAsync("models/zz_playground_test/scene.xml", "<mujoco/>"u8.ToArray(), CancellationToken.None);
+        try
+        {
+            using var client = SignedIn();
+
+            var scene = await client.GetAsync("/api/global/playground/models/zz_playground_test/scene.xml");
+            var unlisted = await client.GetAsync("/api/global/playground/models/zz_playground_test/role_map.json");
+            var missingBrain = await client.GetAsync("/api/global/playground/brains/no_such_brain_v1/onnx");
+
+            scene.StatusCode.Should().Be(HttpStatusCode.OK);
+            scene.Content.Headers.ContentType!.MediaType.Should().Be("application/xml");
+            (await scene.Content.ReadAsStringAsync()).Should().Be("<mujoco/>");
+            unlisted.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            missingBrain.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+        finally
+        {
+            Directory.Delete(Path.Combine(store.RootDir, "models", "zz_playground_test"), recursive: true);
+        }
+    }
+
+    private async Task ExportToPlayground_RefusesABrainNotInTheStore()
+    {
+        using var client = SignedIn();
+        client.DefaultRequestHeaders.Add("X-Management-Request", "1");
+
+        var response = await client.PostAsync("/api/global/playground/export/no_such_brain_v1", null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("not in the shared brain store");
+    }
+
     private async Task OnlyThePhysicsWorker_GetsTheLooserScriptPolicy()
     {
         using var client = app.CreateClient(new() { AllowAutoRedirect = false });
@@ -110,6 +147,8 @@ public class GlobalUniteGalleryEndpointsTests(TestWebApp app) : IClassFixture<Te
     public async Task GlobalUniteGalleryEndpointsTests_Group02()
     {
         await Step.RunAsync("GalleryFiles_AreServedWithTheirType", () => GalleryFiles_AreServedWithTheirType());
+        await Step.RunAsync("Playground_ServesOnlyWhatItsOwnStoreHolds", () => Playground_ServesOnlyWhatItsOwnStoreHolds());
+        await Step.RunAsync("ExportToPlayground_RefusesABrainNotInTheStore", () => ExportToPlayground_RefusesABrainNotInTheStore());
     }
 
     [Fact]

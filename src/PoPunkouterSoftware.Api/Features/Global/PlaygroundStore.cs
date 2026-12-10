@@ -1,81 +1,80 @@
 using System.Globalization;
 using System.Text.Json;
+using Azure.Core;
 using PoPunkouterSoftware.Infrastructure;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Api;
 
 /// <summary>
-/// Manages THE PLAYGROUND's standalone extra copy of finished UNITE models and brains under
-/// <c>App_Data/global/playground/</c>. Once a model and brain are copied here (automatically on
-/// Mark Complete or via <see cref="SyncAllAsync"/>), THE PLAYGROUND serves them from its own
+/// Manages THE PLAYGROUND's standalone extra copy of finished UNITE models and brains (<c>manifest.json</c>,
+/// <c>models/&lt;id&gt;/…</c>, <c>brains/&lt;name&gt;/…</c>) in <see cref="IPlaygroundFiles"/>: the blob container
+/// <c>playground</c> on the site's account in Azure, a folder under <c>App_Data/global/playground/</c> otherwise.
+/// A brain gets there by <b>Export to Playground</b> on a Complete behaviour (<see cref="ExportBrainAsync"/>, owner
+/// 2026-12-09: a manual button) or by <see cref="SyncAllAsync"/>. Once copied, THE PLAYGROUND serves it from its own
 /// copy even if the original creature or brain is later removed or edited.
 /// </summary>
 public sealed class PlaygroundStore(
     IWebHostEnvironment env,
+    IConfiguration config,
+    TokenCredential credential,
     GlobalDataStore data,
     UniteBrainStore brainStore,
+    UniteCloudCreatures cloudModels,
     LocalTrainingService local,
     TimeProvider clock,
     ILogger<PlaygroundStore> logger) : IDisposable
 {
+    private const string Manifest = "manifest.json";
+    private static readonly string[] PackageFiles = ["scene.xml", "creature.xml", "contract.json", "skin.glb"];
+
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private IPlaygroundFiles? _files;
 
     public void Dispose() => _gate.Dispose();
 
+    /// <summary>The disk folder used when the store is not blob (tests, a PC without Azure).</summary>
     public string RootDir => Path.Combine(env.ContentRootPath, "App_Data", "global", "playground");
-    public string ModelsDir => Path.Combine(RootDir, "models");
-    public string BrainsDir => Path.Combine(RootDir, "brains");
-    public string ManifestPath => Path.Combine(RootDir, "manifest.json");
 
-    /// <summary>Reads the current Playground manifest, auto-syncing once if the folder has never been populated.</summary>
+    /// <summary>The store in use (chosen once, from configuration).</summary>
+    public IPlaygroundFiles Files => _files ??= PlaygroundFiles.Create(config, credential, RootDir);
+
+    /// <summary>Reads the current Playground manifest, auto-syncing once if the store has never been populated.</summary>
     public async Task<PlaygroundManifestDto> GetManifestAsync(CancellationToken ct = default)
     {
-        if (File.Exists(ManifestPath))
-        {
-            var existing = ReadManifestUnsafe();
-            if (existing.Brains.Count > 0)
-                return existing;
-        }
+        var existing = await ReadManifestAsync(ct);
+        if (existing.Brains.Count > 0)
+            return existing;
 
         var synced = await SyncAllAsync(ct);
         return synced.Manifest;
     }
 
     /// <summary>
-    /// Copies all finished published brains and their creature models from the gallery, local
-    /// <c>docs/unite/creatures/</c>, and brain store into <c>App_Data/global/playground/</c>,
-    /// while preserving any previously copied Playground models/brains that no longer exist upstream.
+    /// Copies all finished published brains in the gallery and their creature models into the Playground's store, while
+    /// preserving any previously copied Playground models/brains that no longer exist upstream. A model already in the
+    /// store is not copied again (Export to Playground refreshes it).
     /// </summary>
     public async Task<PlaygroundSyncResponseDto> SyncAllAsync(CancellationToken ct = default)
     {
         await _gate.WaitAsync(ct);
         try
         {
-            Directory.CreateDirectory(ModelsDir);
-            Directory.CreateDirectory(BrainsDir);
-
-            var manifest = ReadManifestUnsafe();
+            var manifest = await ReadManifestAsync(ct);
             var modelsById = manifest.Models.ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
             var brainsByName = manifest.Brains.ToDictionary(b => b.Name, StringComparer.OrdinalIgnoreCase);
-
-            var gallery = data.LoadUniteGallery();
-            var creaturesRoot = UnitePaths.CreaturesRoot(env.ContentRootPath);
-            var galleryRoot = Path.Combine(env.ContentRootPath, "App_Data", "global", "unite_gallery");
-            var workspaceRoot = local.RepoRoot is { } r ? Directory.GetParent(r)?.FullName : null;
-            var now = clock.GetUtcNow().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+            var now = Now();
 
             var modelsCopied = 0;
             var brainsCopied = 0;
             var skipped = 0;
 
-            foreach (var creature in gallery.Creatures)
+            foreach (var creature in data.LoadUniteGallery().Creatures)
             {
                 if (!GlobalUniteGalleryEndpoints.CreatureId().IsMatch(creature.Id))
                     continue;
 
-                var copiedModel = CopyModelFiles(creature.Id, creature, creaturesRoot, galleryRoot, now);
-                if (copiedModel is not null)
+                if (!modelsById.ContainsKey(creature.Id) && await CopyModelAsync(creature.Id, creature, now, ct) is { } copiedModel)
                 {
                     modelsById[creature.Id] = copiedModel;
                     modelsCopied++;
@@ -83,36 +82,25 @@ public sealed class PlaygroundStore(
 
                 foreach (var brain in creature.Brains)
                 {
-                    if (string.IsNullOrWhiteSpace(brain.Name) || string.IsNullOrWhiteSpace(brain.PolicySha256))
+                    if (string.IsNullOrWhiteSpace(brain.Name) || string.IsNullOrWhiteSpace(brain.PolicySha256) || SanitizeName(brain.Name) != brain.Name)
                         continue;
 
-                    var brainDest = Path.Combine(BrainsDir, SanitizeName(brain.Name));
-                    var onnxDest = Path.Combine(brainDest, "policy.onnx");
-                    var sidecarDest = Path.Combine(brainDest, "policy.json");
-
-                    var hasCopy = File.Exists(onnxDest) && File.Exists(sidecarDest);
-                    if (!hasCopy)
+                    if (!await Files.ExistsAsync(BrainPath(brain.Name, "policy.onnx"), ct))
                     {
-                        var (onnxBytes, sidecarBytes) = await ResolveBrainBytesAsync(brain, workspaceRoot, ct);
-                        if (onnxBytes is not null && sidecarBytes is not null)
-                        {
-                            Directory.CreateDirectory(brainDest);
-                            await File.WriteAllBytesAsync(onnxDest, onnxBytes, ct);
-                            await File.WriteAllBytesAsync(sidecarDest, sidecarBytes, ct);
-                            hasCopy = true;
-                            brainsCopied++;
-                        }
-                        else
+                        var (onnx, sidecar) = await ResolveBrainBytesAsync(brain.Name, brain.PolicySha256,
+                            UniteBrainStore.BlobName(brain.Blob, brain.OnnxFile), UniteBrainStore.BlobName(brain.Blob, brain.SidecarFile), ct);
+                        if (onnx is null || sidecar is null)
                         {
                             skipped++;
                             continue;
                         }
+                        await Files.WriteAsync(BrainPath(brain.Name, "policy.json"), sidecar, ct);
+                        await Files.WriteAsync(BrainPath(brain.Name, "policy.onnx"), onnx, ct);
+                        brainsCopied++;
                     }
 
-                    if (hasCopy && modelsById.ContainsKey(creature.Id))
+                    if (modelsById.ContainsKey(creature.Id))
                     {
-                        var passed = brain.Corners?.Values.Count(c => c.Pass) ?? 0;
-                        var total = brain.Corners?.Count ?? 0;
                         brainsByName[brain.Name] = new PlaygroundBrainDto
                         {
                             Name = brain.Name,
@@ -123,8 +111,8 @@ public sealed class PlaygroundStore(
                             PolicySha256 = brain.PolicySha256,
                             Published = brain.Published ?? "",
                             CopiedAtUtc = brainsByName.TryGetValue(brain.Name, out var prev) ? prev.CopiedAtUtc : now,
-                            CornersPassed = passed,
-                            CornersTotal = total,
+                            CornersPassed = brain.Corners?.Values.Count(c => c.Pass) ?? 0,
+                            CornersTotal = brain.Corners?.Count ?? 0,
                         };
                     }
                 }
@@ -133,14 +121,14 @@ public sealed class PlaygroundStore(
             manifest.SyncedAtUtc = now;
             manifest.Models = [.. modelsById.Values.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)];
             manifest.Brains = [.. brainsByName.Values
-                .Where(b => modelsById.ContainsKey(b.CreatureId) && File.Exists(Path.Combine(BrainsDir, SanitizeName(b.Name), "policy.onnx")))
+                .Where(b => modelsById.ContainsKey(b.CreatureId))
                 .OrderBy(b => b.CreatureId, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)];
 
-            WriteManifestUnsafe(manifest);
-            var msg = $"Playground synced: {manifest.Models.Count} model(s), {manifest.Brains.Count} finished brain(s) stored locally" +
+            await WriteManifestAsync(manifest, ct);
+            var msg = $"Playground synced: {manifest.Models.Count} model(s), {manifest.Brains.Count} finished brain(s) in its own store" +
                 (brainsCopied > 0 ? $" (+{brainsCopied} newly copied)" : "") +
-                (skipped > 0 ? $" ({skipped} unavailable offline)" : "") + ".";
+                (skipped > 0 ? $" ({skipped} could not be read)" : "") + ".";
             return new PlaygroundSyncResponseDto
             {
                 Ok = true,
@@ -158,80 +146,84 @@ public sealed class PlaygroundStore(
     }
 
     /// <summary>
-    /// Auto-copies a newly published brain directly from its local run folder right after Mark Complete,
-    /// so THE PLAYGROUND receives an immediate standalone copy without waiting for a manual sync.
+    /// Export to Playground: copies one published brain (from the shared brain store, by hash) and its creature's model
+    /// (the repo's package or a cloud model's) into the Playground's store, replacing an older copy of either.
     /// </summary>
-    public async Task<bool> CopyPublishedBrainAsync(
-        string brainName,
-        string creatureId,
-        string skill,
-        string policySha256,
-        string runFolder,
-        CancellationToken ct = default)
+    public async Task<PlaygroundSyncResponseDto> ExportBrainAsync(string brainName, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(brainName)
-            || !GlobalUniteGalleryEndpoints.CreatureId().IsMatch(creatureId)
-            || !Directory.Exists(runFolder))
-        {
-            return false;
-        }
+        if (string.IsNullOrWhiteSpace(brainName) || SanitizeName(brainName) != brainName)
+            return Refused("That is not a brain name.");
+        var brain = data.LoadBrains().Brains
+            .FirstOrDefault(b => string.Equals(b.Name, brainName, StringComparison.Ordinal));
+        if (brain is null)
+            return Refused($"{brainName} is not in the shared brain store: mark it Complete first.");
+        if (!GlobalUniteGalleryEndpoints.CreatureId().IsMatch(brain.Creature))
+            return Refused($"{brainName} names no known creature.");
+
+        // brains.py publish keeps a brain in stpobrains/brains/<creature>/<sha>/ under the file names in its entry.
+        var folder = $"stpobrains/{UniteBrainStore.ContainerName}/{brain.Creature}/{brain.PolicySha256}/";
+        var onnxFile = brain.Files.FirstOrDefault(f => f.EndsWith(".onnx", StringComparison.OrdinalIgnoreCase)) ?? "policy.onnx";
+        var sidecarFile = brain.Files.FirstOrDefault(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                                                          && !f.EndsWith(".training.json", StringComparison.OrdinalIgnoreCase)) ?? "policy.json";
+        var cardFile = brain.Files.FirstOrDefault(f => f.EndsWith(".training.json", StringComparison.OrdinalIgnoreCase));
 
         await _gate.WaitAsync(ct);
         try
         {
-            Directory.CreateDirectory(ModelsDir);
-            Directory.CreateDirectory(BrainsDir);
+            var gallery = data.LoadUniteGallery().Creatures
+                .FirstOrDefault(c => string.Equals(c.Id, brain.Creature, StringComparison.OrdinalIgnoreCase));
+            var now = Now();
+            var model = await CopyModelAsync(brain.Creature, gallery, now, ct);
+            if (model is null)
+                return Refused($"The model {brain.Creature} could not be read (its scene and runtime are needed).");
 
-            var creaturesRoot = UnitePaths.CreaturesRoot(env.ContentRootPath);
-            var galleryRoot = Path.Combine(env.ContentRootPath, "App_Data", "global", "unite_gallery");
-            var galleryCreature = data.LoadUniteGallery().Creatures
-                .FirstOrDefault(c => string.Equals(c.Id, creatureId, StringComparison.OrdinalIgnoreCase));
-            var now = clock.GetUtcNow().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+            var (onnx, sidecar) = await ResolveBrainBytesAsync(brain.Name, brain.PolicySha256,
+                UniteBrainStore.BlobName(folder, onnxFile), UniteBrainStore.BlobName(folder, sidecarFile), ct);
+            if (onnx is null || sidecar is null)
+                return Refused($"{brainName} could not be read from the shared brain store (or it does not match its hash).");
 
-            var model = CopyModelFiles(creatureId, galleryCreature, creaturesRoot, galleryRoot, now);
-            var onnxSrc = Path.Combine(runFolder, "policy.onnx");
-            var sidecarSrc = Path.Combine(runFolder, "policy.json");
-            if (model is null || !File.Exists(onnxSrc) || !File.Exists(sidecarSrc))
-                return false;
+            await Files.WriteAsync(BrainPath(brain.Name, "policy.json"), sidecar, ct);
+            if (UniteBrainStore.BlobName(folder, cardFile) is { } cardBlob && await brainStore.GetAsync(cardBlob, ct) is { } card)
+                await Files.WriteAsync(BrainPath(brain.Name, "policy.training.json"), card, ct);
+            await Files.WriteAsync(BrainPath(brain.Name, "policy.onnx"), onnx, ct);
 
-            var safeBrain = SanitizeName(brainName);
-            var brainDest = Path.Combine(BrainsDir, safeBrain);
-            Directory.CreateDirectory(brainDest);
-            File.Copy(onnxSrc, Path.Combine(brainDest, "policy.onnx"), overwrite: true);
-            File.Copy(sidecarSrc, Path.Combine(brainDest, "policy.json"), overwrite: true);
-            var cardSrc = Path.Combine(runFolder, "policy.training.json");
-            if (File.Exists(cardSrc))
-                File.Copy(cardSrc, Path.Combine(brainDest, "policy.training.json"), overwrite: true);
-
-            var manifest = ReadManifestUnsafe();
-            manifest.Models.RemoveAll(m => string.Equals(m.Id, creatureId, StringComparison.OrdinalIgnoreCase));
+            var manifest = await ReadManifestAsync(ct);
+            manifest.Models.RemoveAll(m => string.Equals(m.Id, model.Id, StringComparison.OrdinalIgnoreCase));
             manifest.Models.Add(model);
             manifest.Models = [.. manifest.Models.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)];
-
-            manifest.Brains.RemoveAll(b => string.Equals(b.Name, brainName, StringComparison.OrdinalIgnoreCase));
+            manifest.Brains.RemoveAll(b => string.Equals(b.Name, brain.Name, StringComparison.OrdinalIgnoreCase));
             manifest.Brains.Add(new PlaygroundBrainDto
             {
-                Name = brainName,
-                CreatureId = creatureId,
-                Skill = string.IsNullOrWhiteSpace(skill) ? "stand" : skill,
-                Status = "release",
-                Portable = true,
-                PolicySha256 = policySha256,
-                Published = now[..10],
+                Name = brain.Name,
+                CreatureId = model.Id,
+                Skill = string.IsNullOrWhiteSpace(brain.Skill) ? "stand" : brain.Skill,
+                Status = string.IsNullOrWhiteSpace(brain.Status) ? "release" : brain.Status,
+                Portable = brain.Portable,
+                PolicySha256 = brain.PolicySha256,
+                Published = brain.Published ?? now[..10],
                 CopiedAtUtc = now,
+                CornersPassed = brain.CornersPassed ?? 0,
+                CornersTotal = brain.CornersTotal ?? 0,
             });
             manifest.Brains = [.. manifest.Brains
                 .OrderBy(b => b.CreatureId, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)];
             manifest.SyncedAtUtc = now;
-            WriteManifestUnsafe(manifest);
-            logger.LogInformation("Copied finished brain {Brain} ({Creature}) into THE PLAYGROUND", brainName, creatureId);
-            return true;
+            await WriteManifestAsync(manifest, ct);
+            logger.LogInformation("Exported brain {Brain} ({Creature}) to THE PLAYGROUND ({Where})", brain.Name, model.Id, Files.Where);
+            return new PlaygroundSyncResponseDto
+            {
+                Ok = true,
+                ModelsCopied = 1,
+                BrainsCopied = 1,
+                Message = $"{brain.Name} and the {model.Name} model are in THE PLAYGROUND.",
+                Manifest = manifest,
+            };
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or Azure.RequestFailedException)
         {
-            logger.LogWarning(ex, "Could not auto-copy brain {Brain} into THE PLAYGROUND", brainName);
-            return false;
+            logger.LogWarning(ex, "Could not export brain {Brain} to THE PLAYGROUND", brainName);
+            return Refused($"{brainName} could not be written to THE PLAYGROUND's store.");
         }
         finally
         {
@@ -239,91 +231,79 @@ public sealed class PlaygroundStore(
         }
     }
 
-    public string? ResolveModelFile(string creatureId, string relativePath)
-    {
-        if (!GlobalUniteGalleryEndpoints.CreatureId().IsMatch(creatureId))
-            return null;
-        var root = Path.Combine(ModelsDir, creatureId);
-        return GlobalUniteGalleryEndpoints.Inside(root, relativePath);
-    }
+    /// <summary>A model file from the Playground's copy, or null (paths are matched by the endpoint's allow-list).</summary>
+    public Task<byte[]?> ReadModelFileAsync(string creatureId, string relativePath, CancellationToken ct) =>
+        GlobalUniteGalleryEndpoints.CreatureId().IsMatch(creatureId) && !relativePath.Contains("..", StringComparison.Ordinal)
+            ? Files.ReadAsync($"models/{creatureId}/{relativePath}", ct)
+            : Task.FromResult<byte[]?>(null);
 
-    public string? ResolveBrainFile(string brainName, string kind)
+    /// <summary>A brain's <c>onnx</c> or <c>sidecar</c> from the Playground's copy, or null.</summary>
+    public Task<byte[]?> ReadBrainFileAsync(string brainName, string kind, CancellationToken ct)
     {
-        var safe = SanitizeName(brainName);
-        if (string.IsNullOrWhiteSpace(safe) || !string.Equals(safe, brainName, StringComparison.Ordinal))
-            return null;
-        var fileName = kind switch
+        var file = kind switch
         {
             "onnx" => "policy.onnx",
             "sidecar" => "policy.json",
             _ => null,
         };
-        if (fileName is null)
-            return null;
-        return GlobalUniteGalleryEndpoints.Inside(Path.Combine(BrainsDir, safe), fileName);
+        return file is null || string.IsNullOrWhiteSpace(brainName) || SanitizeName(brainName) != brainName
+            ? Task.FromResult<byte[]?>(null)
+            : Files.ReadAsync(BrainPath(brainName, file), ct);
     }
 
-    private PlaygroundModelDto? CopyModelFiles(
-        string creatureId,
-        GlobalUniteGalleryCreatureDto? galleryCreature,
-        string? creaturesRoot,
-        string galleryRoot,
-        string now)
+    /// <summary>
+    /// Copies a creature's package, runtime and thumbnail into <c>models/&lt;id&gt;/</c>: from the repo copy (disk) when it
+    /// has one, else from the cloud model store. Null when neither has its scene and runtime.
+    /// </summary>
+    private async Task<PlaygroundModelDto?> CopyModelAsync(string creatureId, GlobalUniteGalleryCreatureDto? galleryCreature, string now,
+        CancellationToken ct)
     {
-        var dest = Path.Combine(ModelsDir, creatureId);
+        var creaturesRoot = UnitePaths.CreaturesRoot(env.ContentRootPath);
+        var galleryRoot = Path.Combine(env.ContentRootPath, "App_Data", "global", "unite_gallery");
         var srcDir = creaturesRoot is null ? null : Path.Combine(creaturesRoot, creatureId);
-        var runtimeSrc = Path.Combine(galleryRoot, "runtime", $"{creatureId}.gen.js");
-        var thumbSrc = Path.Combine(galleryRoot, $"{creatureId}.gif");
+        var fromRepo = srcDir is not null && File.Exists(Path.Combine(srcDir, "scene.xml"));
+        var runtimeName = $"{creatureId}.gen.js";
 
-        if (srcDir is not null && Directory.Exists(srcDir) && File.Exists(Path.Combine(srcDir, "scene.xml")))
-        {
-            Directory.CreateDirectory(dest);
-            foreach (var name in new[] { "scene.xml", "creature.xml", "contract.json", "skin.glb" })
-            {
-                var src = Path.Combine(srcDir, name);
-                if (File.Exists(src))
-                    File.Copy(src, Path.Combine(dest, name), overwrite: true);
-            }
+        async Task<byte[]?> Package(string path) =>
+            fromRepo
+                ? GlobalUniteGalleryEndpoints.Inside(srcDir!, path) is { } full && File.Exists(full) ? await File.ReadAllBytesAsync(full, ct) : null
+                : await cloudModels.GetFileAsync(creatureId, "files", path, ct);
 
-            var meshSrc = Path.Combine(srcDir, "meshes");
-            if (Directory.Exists(meshSrc))
-            {
-                var meshDest = Path.Combine(dest, "meshes");
-                Directory.CreateDirectory(meshDest);
-                foreach (var f in Directory.EnumerateFiles(meshSrc))
-                {
-                    var ext = Path.GetExtension(f);
-                    if (ext.Equals(".stl", StringComparison.OrdinalIgnoreCase)
-                        || ext.Equals(".obj", StringComparison.OrdinalIgnoreCase)
-                        || ext.Equals(".png", StringComparison.OrdinalIgnoreCase))
-                    {
-                        File.Copy(f, Path.Combine(meshDest, Path.GetFileName(f)), overwrite: true);
-                    }
-                }
-            }
+        async Task<byte[]?> Gallery(string path) =>
+            GlobalUniteGalleryEndpoints.Inside(galleryRoot, path) is { } full && File.Exists(full)
+                ? await File.ReadAllBytesAsync(full, ct)
+                : await cloudModels.GetFileAsync(creatureId, "gallery", path, ct);
 
-            if (File.Exists(runtimeSrc))
-                File.Copy(runtimeSrc, Path.Combine(dest, $"{creatureId}.gen.js"), overwrite: true);
-            if (File.Exists(thumbSrc))
-                File.Copy(thumbSrc, Path.Combine(dest, "thumb.gif"), overwrite: true);
-        }
-
-        var runtimeDest = Path.Combine(dest, $"{creatureId}.gen.js");
-        if (!File.Exists(Path.Combine(dest, "scene.xml")) || !File.Exists(runtimeDest))
+        var scene = await Package("scene.xml");
+        var runtime = await Gallery($"runtime/{runtimeName}");
+        if (scene is null || runtime is null)
             return null;
 
+        var meshes = fromRepo
+            ? Directory.Exists(Path.Combine(srcDir!, "meshes"))
+                ? Directory.EnumerateFiles(Path.Combine(srcDir!, "meshes")).Select(f => $"meshes/{Path.GetFileName(f)}")
+                : []
+            : cloudModels.Current.Unite.FirstOrDefault(c => c.Id == creatureId)?.Files.Keys
+                  .Where(k => k.StartsWith("meshes/", StringComparison.Ordinal)) ?? [];
+
+        var dest = $"models/{creatureId}/";
         var files = new List<string>();
-        foreach (var f in new[] { "scene.xml", "creature.xml", "contract.json" })
+        string? skin = null;
+        foreach (var name in PackageFiles.Concat(meshes.Where(m => PlaygroundEndpoints.PlaygroundModelFile().IsMatch(m)).Order(StringComparer.Ordinal)))
         {
-            if (File.Exists(Path.Combine(dest, f)))
-                files.Add(f);
+            var bytes = name == "scene.xml" ? scene : await Package(name);
+            if (bytes is null)
+                continue;
+            await Files.WriteAsync(dest + name, bytes, ct);
+            if (name == "skin.glb")
+                skin = name;
+            else
+                files.Add(name);
         }
-        var destMeshes = Path.Combine(dest, "meshes");
-        if (Directory.Exists(destMeshes))
-        {
-            foreach (var f in Directory.EnumerateFiles(destMeshes).Order(StringComparer.Ordinal))
-                files.Add($"meshes/{Path.GetFileName(f)}");
-        }
+        await Files.WriteAsync(dest + runtimeName, runtime, ct);
+        var thumb = await Gallery($"{creatureId}.gif");
+        if (thumb is not null)
+            await Files.WriteAsync(dest + "thumb.gif", thumb, ct);
 
         return new PlaygroundModelDto
         {
@@ -331,85 +311,82 @@ public sealed class PlaygroundStore(
             Name = FriendlyModelName(creatureId),
             Kind = galleryCreature?.Kind ?? "creature",
             ControlDt = galleryCreature?.ControlDt is > 0 ? galleryCreature.ControlDt : 0.02,
-            RuntimeFile = $"{creatureId}.gen.js",
-            ThumbnailFile = File.Exists(Path.Combine(dest, "thumb.gif")) ? "thumb.gif" : null,
-            SkinFile = File.Exists(Path.Combine(dest, "skin.glb")) ? "skin.glb" : null,
+            RuntimeFile = runtimeName,
+            ThumbnailFile = thumb is null ? null : "thumb.gif",
+            SkinFile = skin,
             Files = files,
             Termination = galleryCreature?.Termination,
             CopiedAtUtc = now,
         };
     }
 
-    private async Task<(byte[]? Onnx, byte[]? Sidecar)> ResolveBrainBytesAsync(
-        GlobalUniteGalleryBrainDto brain,
-        string? workspaceRoot,
-        CancellationToken ct)
+    /// <summary>A published brain's .onnx and sidecar, hash-checked: a sibling deployed repo, the PC cache, then the store.</summary>
+    private async Task<(byte[]? Onnx, byte[]? Sidecar)> ResolveBrainBytesAsync(string name, string sha, string? onnxBlob,
+        string? sidecarBlob, CancellationToken ct)
     {
-        // 1. Check sibling deployed UNITE repos first (instant local disk copy, works even offline / without Azure az login).
+        // 1. Sibling deployed UNITE repos on the PC (instant, works without an az sign-in).
+        var workspaceRoot = local.RepoRoot is { } r ? Directory.GetParent(r)?.FullName : null;
         if (!string.IsNullOrWhiteSpace(workspaceRoot) && Directory.Exists(workspaceRoot))
         {
             foreach (var target in BrainExportTargets.Discover(workspaceRoot))
             {
-                var dir = Path.Combine(workspaceRoot, target.Repo, target.Folder, brain.Name);
-                var onnxPath = Path.Combine(dir, "policy.onnx");
-                var sidecarPath = Path.Combine(dir, "policy.json");
-                if (File.Exists(onnxPath) && File.Exists(sidecarPath))
-                {
-                    var onnx = await File.ReadAllBytesAsync(onnxPath, ct);
-                    if (UniteBrainStore.HashMatches(onnx, brain.PolicySha256))
-                        return (onnx, await File.ReadAllBytesAsync(sidecarPath, ct));
-                }
+                var dir = Path.Combine(workspaceRoot, target.Repo, target.Folder, name);
+                if (await ReadPairAsync(Path.Combine(dir, "policy.onnx"), Path.Combine(dir, "policy.json"), sha, ct) is { } hit)
+                    return hit;
             }
         }
 
-        // 2. Check local UNITE brain cache (%LOCALAPPDATA%/unite/brains or docs/unite/.cache).
+        // 2. The PC's UNITE brain cache.
         if (local.RepoRoot is { } root)
         {
-            var localCacheDir = Path.Combine(UnitePaths.UniteDir(root), ".brains_cache", brain.PolicySha256);
-            var onnxPath = Path.Combine(localCacheDir, "policy.onnx");
-            var sidecarPath = Path.Combine(localCacheDir, "policy.json");
-            if (File.Exists(onnxPath) && File.Exists(sidecarPath))
-            {
-                var onnx = await File.ReadAllBytesAsync(onnxPath, ct);
-                if (UniteBrainStore.HashMatches(onnx, brain.PolicySha256))
-                    return (onnx, await File.ReadAllBytesAsync(sidecarPath, ct));
-            }
+            var dir = Path.Combine(UnitePaths.UniteDir(root), ".brains_cache", sha);
+            if (await ReadPairAsync(Path.Combine(dir, "policy.onnx"), Path.Combine(dir, "policy.json"), sha, ct) is { } hit)
+                return hit;
         }
 
-        // 3. Fallback to private Azure brain store (stpobrains).
-        if (UniteBrainStore.BlobName(brain.Blob, brain.OnnxFile) is { } onnxBlob
-            && UniteBrainStore.BlobName(brain.Blob, brain.SidecarFile) is { } sidecarBlob)
+        // 3. The shared brain store (stpobrains/brains).
+        if (onnxBlob is not null && sidecarBlob is not null)
         {
             var onnx = await brainStore.GetAsync(onnxBlob, ct);
             var sidecar = await brainStore.GetAsync(sidecarBlob, ct);
-            if (onnx is not null && sidecar is not null && UniteBrainStore.HashMatches(onnx, brain.PolicySha256))
+            if (onnx is not null && sidecar is not null && UniteBrainStore.HashMatches(onnx, sha))
                 return (onnx, sidecar);
         }
 
         return (null, null);
     }
 
-    private PlaygroundManifestDto ReadManifestUnsafe()
+    private static async Task<(byte[]?, byte[]?)?> ReadPairAsync(string onnxPath, string sidecarPath, string sha, CancellationToken ct)
     {
-        if (!File.Exists(ManifestPath))
-            return new PlaygroundManifestDto();
+        if (!File.Exists(onnxPath) || !File.Exists(sidecarPath))
+            return null;
+        var onnx = await File.ReadAllBytesAsync(onnxPath, ct);
+        return UniteBrainStore.HashMatches(onnx, sha) ? (onnx, await File.ReadAllBytesAsync(sidecarPath, ct)) : null;
+    }
+
+    private async Task<PlaygroundManifestDto> ReadManifestAsync(CancellationToken ct)
+    {
         try
         {
-            return JsonSerializer.Deserialize(File.ReadAllText(ManifestPath), GlobalJsonContext.Default.PlaygroundManifestDto)
-                ?? new PlaygroundManifestDto();
+            return await Files.ReadAsync(Manifest, ct) is { } bytes
+                ? JsonSerializer.Deserialize(bytes, GlobalJsonContext.Default.PlaygroundManifestDto) ?? new PlaygroundManifestDto()
+                : new PlaygroundManifestDto();
         }
-        catch (Exception ex) when (ex is IOException or JsonException)
+        catch (Exception ex) when (ex is IOException or JsonException or Azure.RequestFailedException)
         {
-            logger.LogWarning(ex, "Could not read Playground manifest; starting fresh");
+            logger.LogWarning(ex, "Could not read the Playground manifest; starting fresh");
             return new PlaygroundManifestDto();
         }
     }
 
-    private void WriteManifestUnsafe(PlaygroundManifestDto manifest)
-    {
-        Directory.CreateDirectory(RootDir);
-        File.WriteAllText(ManifestPath, JsonSerializer.Serialize(manifest, GlobalJsonContext.Default.PlaygroundManifestDto));
-    }
+    private Task WriteManifestAsync(PlaygroundManifestDto manifest, CancellationToken ct) =>
+        Files.WriteAsync(Manifest, JsonSerializer.SerializeToUtf8Bytes(manifest, GlobalJsonContext.Default.PlaygroundManifestDto), ct);
+
+    private string Now() => clock.GetUtcNow().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+
+    private static string BrainPath(string name, string file) => $"brains/{name}/{file}";
+
+    private static PlaygroundSyncResponseDto Refused(string message) => new() { Ok = false, Message = message };
 
     private static string SanitizeName(string name) =>
         new([.. name.Where(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')]);
@@ -417,7 +394,6 @@ public sealed class PlaygroundStore(
     private static string FriendlyModelName(string id) => id switch
     {
         "unitree_r1_a5" => "Unitree R1",
-        "worm3" => "Worm3",
         _ => string.Join(' ', id.Split('_', StringSplitOptions.RemoveEmptyEntries)
             .Select(w => char.ToUpperInvariant(w[0]) + w[1..])),
     };

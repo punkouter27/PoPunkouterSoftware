@@ -4,7 +4,7 @@ namespace PoPunkouterSoftware.Api;
 
 /// <summary>
 /// Endpoints for THE PLAYGROUND (<c>/playground</c>): serves the standalone extra copy of
-/// finished UNITE models and brains under <c>App_Data/global/playground/</c>. Owner-authorized.
+/// finished UNITE models and brains (<see cref="PlaygroundStore"/>: blob in Azure, disk otherwise). Owner-authorized.
 /// </summary>
 internal static partial class PlaygroundEndpoints
 {
@@ -24,32 +24,31 @@ internal static partial class PlaygroundEndpoints
             .WithName("SyncPlaygroundCopies")
             .RequireSameOrigin();
 
-        group.MapGet("/models/{id}/{**path}", (string id, string path, PlaygroundStore store, HttpContext http) =>
+        group.MapPost("/export/{name}", async (string name, PlaygroundStore store, CancellationToken ct) =>
             {
-                if (!PlaygroundModelFile().IsMatch(path)
-                    || store.ResolveModelFile(id, path) is not { } full
-                    || !File.Exists(full))
-                {
+                var result = await store.ExportBrainAsync(name, ct);
+                return result.Ok ? Results.Ok(result) : Results.Problem(result.Message, statusCode: StatusCodes.Status409Conflict);
+            })
+            .WithName("ExportBrainToPlayground")
+            .RequireSameOrigin();
+
+        group.MapGet("/models/{id}/{**path}", async (string id, string path, PlaygroundStore store, HttpContext http, CancellationToken ct) =>
+            {
+                if (!PlaygroundModelFile().IsMatch(path) || await store.ReadModelFileAsync(id, path, ct) is not { } bytes)
                     return Results.NotFound();
-                }
 
                 http.Response.Headers.CacheControl = GlobalUniteGalleryEndpoints.ShortCache;
-                return Results.File(full, GlobalUniteGalleryEndpoints.ContentType(path));
+                return Results.Bytes(bytes, GlobalUniteGalleryEndpoints.ContentType(path));
             })
             .WithName("GetPlaygroundModelFile");
 
-        group.MapGet("/brains/{name}/{kind}", (string name, string kind, PlaygroundStore store, HttpContext http) =>
+        group.MapGet("/brains/{name}/{kind}", async (string name, string kind, PlaygroundStore store, HttpContext http, CancellationToken ct) =>
             {
-                if (kind is not ("onnx" or "sidecar")
-                    || store.ResolveBrainFile(name, kind) is not { } full
-                    || !File.Exists(full))
-                {
+                if (kind is not ("onnx" or "sidecar") || await store.ReadBrainFileAsync(name, kind, ct) is not { } bytes)
                     return Results.NotFound();
-                }
 
                 http.Response.Headers.CacheControl = GlobalUniteGalleryEndpoints.ShortCache;
-                var contentType = kind == "onnx" ? "application/octet-stream" : "application/json";
-                return Results.File(full, contentType);
+                return Results.Bytes(bytes, kind == "onnx" ? "application/octet-stream" : "application/json");
             })
             .WithName("GetPlaygroundBrainFile");
 
