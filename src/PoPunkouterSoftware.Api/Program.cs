@@ -132,6 +132,7 @@ try
     builder.Services.AddSingleton<ModelImporter>();
     builder.Services.AddSingleton<ModelPrimitiveGenerator>();
     builder.Services.AddSingleton<PlaygroundStore>();
+    builder.Services.AddSingleton<UniteUploadStaging>();
     builder.Services.AddSingleton<BehaviourPublisher>();
     builder.Services.AddSingleton<BrainRepoExporter>();
     builder.Services.AddSingleton<TrainingWiper>();

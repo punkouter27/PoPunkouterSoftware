@@ -46,6 +46,16 @@ class InputChecks(unittest.TestCase):
                     {"files": {**pub["files"], "latest.pt": "https://evil.example/x"}},
                     {"before": "file:///etc/passwd"}, {"parent": "x"}, {"token": ""}):
             self.assertIsNotNone(server.publish_problem({**pub, **bad}), bad)
+        # An upload is fetched only from the site's staging container, with known importer options.
+        up = {"url": server.UPLOAD_PREFIX + "abc/my_bot.glb?sv=x&sig=y", "ext": ".glb", "convention": "ue5",
+              "forward": "+y", "heightM": 1.2, "massKg": None}
+        self.assertIsNone(server.upload_problem(up))
+        for bad in ({"url": "https://evil.example/uploads/x.glb"}, {"url": server.UPLOAD_PREFIX + "../x"},
+                    {"url": "file:///etc/passwd"}, {"ext": ".exe"}, {"convention": "--force"},
+                    {"forward": "up"}, {"heightM": "1; rm"}, {"massKg": -3}, {"heightM": True}):
+            self.assertIsNotNone(server.upload_problem({**up, **bad}), bad)
+        self.assertEqual(server.import_args(up, "my_bot", Path("/t/my_bot.glb"))[-4:],
+                         ["+y", "--keep-textures", "--height-m", "1.2"])
 
     def test_last_json_line_is_the_tool_summary(self) -> None:
         self.assertEqual(server.last_json('STEP: physics\n{"ok": true}\nnot json\n'), {"ok": True})

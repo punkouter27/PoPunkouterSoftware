@@ -480,7 +480,14 @@ workflow rolls the app to each new image.
   `UniteCloudBrains` reads both (5-minute refresh) and `GlobalDataStore` lays them over the crawl snapshot (repo
   entry wins for the same sha). The PC's 07:00 refresh runs `brains.py pull-cloud` first, so `docs/unite/brains.json`
   and the report files catch up in git. Deleting a behaviour (`TrainingWiper`) still needs the PC.
-- **THE PLAYGROUND in blob (phase 4, 2026-12-09):** `PlaygroundStore` keeps its own copy (`manifest.json`,
+- **Uploading a rigged mesh on the Azure site (phase 5, 2026-12-09):** the tools image carries headless Blender 5.3.0
+  (the official Linux build, sha256-checked, started once at image build), and the app runs at 2 CPU / 4 GiB.
+  `ModelImporter` stages the upload in the site's own blob container `uploads` (`UniteUploadStaging`: one read-only,
+  https-only user delegation SAS link, 1 hour) and starts `POST /models {mode: "upload", url, ext, convention,
+  forward, heightM, massKg, neutralPose}`. The service accepts links into that container only, caps the file at 200 MB,
+  checks its header, runs `unite_import.py` (Blender for an .fbx), `unite_asset_opt.py`, the checks and the turntable,
+  and stores the model like one made from code. The site deletes the staged file when the job ends. `web.config` lifts
+  IIS's 30 MB request limit so the 200 MB upload reaches the endpoint.- **THE PLAYGROUND in blob (phase 4, 2026-12-09):** `PlaygroundStore` keeps its own copy (`manifest.json`,
   `models/<id>/…`, `brains/<name>/…`) in the blob container `playground` on the site's own account
   (`stpopunkoutersoftware2`, where the site is already Storage Blob Data Contributor), through `IPlaygroundFiles`;
   disk (`App_Data/global/playground/`) when `AzureBlobStorage:Endpoint` is blank (tests) or `Playground:Store=disk`

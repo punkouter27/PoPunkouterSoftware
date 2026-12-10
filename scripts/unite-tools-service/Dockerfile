@@ -1,20 +1,36 @@
-# UNITE tools service (owner, 2026-12-09): Python + MuJoCo + the repo's UNITE tools, run by an Azure Container App
+# UNITE tools service (owner, 2026-12-09): Python + MuJoCo + Blender + the repo's UNITE tools, run by an Azure Container App
 # that scales to zero. Built from the repo root by deploy.yml:
 #   docker build -f scripts/unite-tools-service/Dockerfile .
 # The allow-list of what goes in is Dockerfile.dockerignore next to this file.
 FROM python:3.12-slim-bookworm
 
 # libosmesa6: MuJoCo's software renderer for the turntable GIF (MUJOCO_GL=osmesa, as in CI).
+# The X/GL libraries are what headless Blender links against even with -b.
 RUN apt-get update -qq \
- && apt-get install -y --no-install-recommends libosmesa6 libgl1 \
+ && apt-get install -y --no-install-recommends libosmesa6 libgl1 libegl1 libx11-6 libxi6 libxxf86vm1 libxfixes3 \
+      libxrender1 libxkbcommon0 libsm6 libice6 xz-utils ca-certificates curl \
  && rm -rf /var/lib/apt/lists/*
+
+# Blender (phase 5, owner 2026-12-09): an uploaded .fbx is converted to .glb with headless Blender, as on the PC
+# (Blender 5.3). The official Linux build, checked against the release's published sha256, then started once so a
+# missing library fails the image build, not the first upload.
+ARG BLENDER_VERSION=5.3.0
+ARG BLENDER_SHA256=dacb8264197a3f7fda6001285a5a506fc97ee943881261c2c3bd63c882f22e05
+RUN curl -fsSL -o /tmp/blender.tar.xz \
+      "https://download.blender.org/release/Blender${BLENDER_VERSION%.*}/blender-${BLENDER_VERSION}-linux-x64.tar.xz" \
+ && echo "${BLENDER_SHA256}  /tmp/blender.tar.xz" | sha256sum -c - \
+ && mkdir -p /opt/blender \
+ && tar -xJf /tmp/blender.tar.xz -C /opt/blender --strip-components=1 \
+ && rm /tmp/blender.tar.xz \
+ && ln -s /opt/blender/blender /usr/local/bin/blender \
+ && blender -b --factory-startup --python-expr "import bpy; print('blender ok', bpy.app.version_string)" | grep "blender ok"
 
 # CPU torch only (render_brain.py imports unite_train); the rest pinned as in docs/unite/tools/pyproject.toml.
 RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.14.1 \
  && pip install --no-cache-dir jsonschema==4.26.0 mujoco==4.1.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 \
       pillow==13.0.0 pyyaml==6.0.4 azure-identity==1.27.1 azure-storage-blob==12.31.1
 
-ENV PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1 MUJOCO_GL=osmesa PORT=8080 UNITE_REPO=/app
+ENV PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1 MUJOCO_GL=osmesa PORT=8080 UNITE_REPO=/app BLENDER=/opt/blender/blender
 WORKDIR /app
 COPY docs/unite docs/unite
 COPY scripts/global scripts/global

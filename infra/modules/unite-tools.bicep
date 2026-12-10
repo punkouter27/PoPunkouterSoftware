@@ -70,8 +70,8 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'unite-tools'
           image: image
           resources: {
-            cpu: json('1.0')
-            memory: '2Gi'
+            cpu: json('2.0')
+            memory: '4Gi'
           }
           env: [
             { name: 'UNITE_TOOLS_KEY', secretRef: 'unite-tools-key' }

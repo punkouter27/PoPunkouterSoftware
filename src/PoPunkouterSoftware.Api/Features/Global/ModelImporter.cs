@@ -15,13 +15,16 @@ namespace PoPunkouterSoftware.Api;
 /// Every process gets its arguments as a list (no shell), and the model id is validated before it reaches one.
 /// On the Azure site (owner, 2026-12-09) a model made from code (preset or AI/custom MJCF) is built by the UNITE tools
 /// service (<see cref="UniteToolsClient"/>) into the blob store (<see cref="UniteCloudCreatures"/>); this class only
-/// follows its job so the page reads the same steps and log either way.
+/// follows its job so the page reads the same steps and log either way. An uploaded rigged mesh goes the same way
+/// (phase 5): the site stages the file in its own blob store (<see cref="UniteUploadStaging"/>) and the service, which
+/// has Blender, runs <c>unite_import.py</c> on it.
 /// </summary>
 public sealed class ModelImporter(
     IWebHostEnvironment env,
     LocalTrainingService local,
     UniteToolsClient tools,
     UniteCloudCreatures cloud,
+    UniteUploadStaging staging,
     GlobalDataStore data,
     TimeProvider clock,
     ILogger<ModelImporter> logger)
@@ -45,7 +48,9 @@ public sealed class ModelImporter(
     /// <summary>Null when a rigged mesh can be uploaded here, else why not (plain words for the page).</summary>
     public string? Unavailable =>
         !IsLocal
-            ? "Uploading a rigged mesh still runs on your PC (http://localhost:8000): it needs Blender. Models made from code or from a description work here."
+            ? tools.IsConfigured && staging.IsAvailable
+                ? null
+                : "Uploading a rigged mesh needs the UNITE tools service and the site's blob store, which are not set up on this host."
             : !File.Exists(Path.Combine(ToolsDir!, "unite_import.py"))
                 ? "The UNITE importer (docs/unite/tools/unite_import.py) is not in this copy of the repo yet: pull the latest master."
                 : null;
@@ -133,7 +138,7 @@ public sealed class ModelImporter(
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (!ModelImportFields.Extensions.Contains(ext))
             return (null, "Upload a rigged mesh as .glb or .fbx.");
-        if (ext == ".fbx" && !HasBlender())
+        if (ext == ".fbx" && IsLocal && !HasBlender())
             return (null, "Importing an .fbx requires Blender on this PC (not found in Program Files, PATH or BLENDER env var). Install Blender or export as .glb.");
         if (file.Length <= 0 || file.Length > MaxMegabytes * 1024L * 1024L)
             return (null, $"The file must be between 1 byte and {MaxMegabytes} MB.");
@@ -147,6 +152,8 @@ public sealed class ModelImporter(
             return (null, "Another model is being imported. Wait for it to finish.");
 
         var job = new Job(Guid.NewGuid().ToString("N")[..12], id, Path.GetFileName(file.FileName), file.Length, clock.GetUtcNow());
+        if (!IsLocal)
+            return await StartRemoteUploadAsync(job, file, ext, heightM, massKg, convention, forward, force, neutralPose, ct);
         try
         {
             var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "unite-import", job.Id)).FullName;
@@ -166,6 +173,59 @@ public sealed class ModelImporter(
             logger.LogWarning(ex, "Model upload {Id} failed", id);
             return (null, $"The upload could not be saved: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// The Azure site's upload: stage the file in the site's blob store, then follow the tools service's import of it
+    /// (Blender for an .fbx, unite_import.py, the checks and the turntable) like a model made from code.
+    /// </summary>
+    private async Task<(ModelImportJobDto? Job, string? Problem)> StartRemoteUploadAsync(Job job, IFormFile file, string ext,
+        double? heightM, double? massKg, string convention, string forward, bool force, bool neutralPose, CancellationToken ct)
+    {
+        string blob;
+        Uri link;
+        try
+        {
+            job.Begin(ModelImportSteps.Upload);
+            await using (var content = file.OpenReadStream())
+                (blob, link) = await staging.StageAsync(job.Id, $"{job.ModelId}{ext}", content, ct);
+            job.Finish(ModelImportSteps.Upload, ok: true);
+            _jobs[job.Id] = job;
+        }
+        catch (Exception ex) when (ex is Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException
+                                       or InvalidOperationException or IOException)
+        {
+            _one.Release();
+            logger.LogWarning(ex, "Staging the upload of {Id} failed", job.ModelId);
+            return (null, "The upload could not be saved in the site's blob store. Try again in a minute.");
+        }
+
+        var body = new
+        {
+            mode = "upload",
+            id = job.ModelId,
+            force,
+            url = link.ToString(),
+            ext,
+            convention,
+            forward,
+            heightM,
+            massKg,
+            neutralPose,
+        };
+        // the import outlives the upload request on purpose: the page polls the job
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await RunRemoteAsync(job, body);
+            }
+            finally
+            {
+                await staging.DeleteAsync(blob);
+            }
+        }, CancellationToken.None);
+        return (job.Snapshot(), null);
     }
 
     private async Task RunAsync(Job job, string path, double? heightM, double? massKg, string convention, string forward, bool force, bool neutralPose)
