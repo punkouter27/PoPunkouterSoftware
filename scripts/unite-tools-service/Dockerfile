@@ -16,9 +16,17 @@ RUN apt-get update -qq \
 # missing library fails the image build, not the first upload.
 ARG BLENDER_VERSION=5.3.0
 ARG BLENDER_SHA256=dacb8264197a3f7fda6001285a5a506fc97ee943881261c2c3bd63c882f22e05
-RUN curl -fsSL -o /tmp/blender.tar.xz \
-      "https://download.blender.org/release/Blender${BLENDER_VERSION%.*}/blender-${BLENDER_VERSION}-linux-x64.tar.xz" \
- && echo "${BLENDER_SHA256}  /tmp/blender.tar.xz" | sha256sum -c - \
+# download.blender.org refuses GitHub's runners (403, 2026-12-10), so the official mirrors are tried in turn; the
+# sha256 decides, whichever answers.
+RUN file="Blender${BLENDER_VERSION%.*}/blender-${BLENDER_VERSION}-linux-x64.tar.xz" \
+ && for base in https://download.blender.org/release https://mirrors.ocf.berkeley.edu/blender/release \
+      https://ftp.nluug.nl/pub/graphics/blender/release https://mirror.clarkson.edu/blender/release \
+      https://ftp.halifax.rwth-aachen.de/blender/release; do \
+      curl -fsSL --retry 2 -o /tmp/blender.tar.xz "$base/$file" \
+        && echo "${BLENDER_SHA256}  /tmp/blender.tar.xz" | sha256sum -c - && break; \
+      echo "no good copy from $base"; rm -f /tmp/blender.tar.xz; \
+    done \
+ && test -f /tmp/blender.tar.xz \
  && mkdir -p /opt/blender \
  && tar -xJf /tmp/blender.tar.xz -C /opt/blender --strip-components=1 \
  && rm /tmp/blender.tar.xz \
