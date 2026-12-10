@@ -193,6 +193,7 @@
                                                               ButtonStyle="@(spawned ? ButtonStyle.Light : ButtonStyle.Secondary)"
                                                               Size="ButtonSize.ExtraSmall"
                                                               class="@(spawned ? "pg-btn-subtle" : null)"
+                                                              Disabled="@(_pgId is null)"
                                                               Click="@(() => ToggleBrainSpawnAsync(b))"
                                                               aria-label="@($"{(spawned ? "Remove" : "Spawn")} {b.Name} in Playground")" />
                                                 <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
@@ -300,6 +301,7 @@
     private IJSObjectReference? _module;
     private DotNetObjectReference<Playground>? _self;
     private int? _pgId;
+    private bool _initializing;
     private bool _disposed;
 
     private PlaygroundManifestDto? _manifest;
@@ -328,9 +330,10 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_disposed || _loading || _error is not null || _pgId is not null)
+        if (_disposed || _loading || _error is not null || _pgId is not null || _initializing)
             return;
 
+        _initializing = true;
         try
         {
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/unite/unite-playground.js");
@@ -341,11 +344,16 @@
                 _initialSpawnDone = true;
                 await SpawnDefaultAgentsAsync();
             }
+            StateHasChanged();
         }
         catch (Exception ex) when (!_disposed)
         {
             _error = FriendlyError.Describe(ex);
             StateHasChanged();
+        }
+        finally
+        {
+            _initializing = false;
         }
     }
 
