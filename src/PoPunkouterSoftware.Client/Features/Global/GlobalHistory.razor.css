@@ -1,0 +1,171 @@
+/* History (/global/history): tiles, four chart cards, the action grid (cards on a phone) and the row drawer.
+   Every colour is a --po-* token. */
+
+.history-range {
+    margin-top: 0;
+}
+
+.history-charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    gap: var(--po-space-3);
+    margin: var(--po-space-3) 0 var(--po-space-4);
+}
+
+.history-chart {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--po-space-2);
+}
+
+.history-chart .app-note {
+    margin: 0;
+}
+
+.history-chart ::deep .rz-chart {
+    width: 100%;
+    height: 16rem;
+}
+
+.history-chart--tall ::deep .rz-chart {
+    height: 20rem;
+}
+
+.history-sub {
+    margin: var(--po-space-2) 0 0;
+    font-size: var(--po-text-sm);
+    color: var(--po-text-muted);
+}
+
+.history-actions h2 {
+    margin: 0;
+}
+
+.history-filters ::deep .history-select {
+    min-width: 9rem;
+}
+
+.history-grid ::deep .history-link {
+    padding: 0;
+    min-height: 0;
+    text-align: left;
+    white-space: normal;
+    font-weight: 600;
+    background: transparent;
+    box-shadow: none;
+}
+
+/* Cards: phones only. */
+.history-cards {
+    display: none;
+    list-style: none;
+    margin: var(--po-space-2) 0 0;
+    padding: 0;
+    gap: var(--po-space-2);
+    flex-direction: column;
+}
+
+.history-cards ::deep .history-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--po-space-1);
+    width: 100%;
+    padding: var(--po-space-3);
+    text-align: left;
+    white-space: normal;
+    background: var(--po-surface);
+    border: 1px solid var(--po-border);
+    border-radius: var(--po-radius);
+    box-shadow: none;
+    font-weight: 400;
+}
+
+/* The button's own content box is a centred row; a card reads top to bottom. */
+.history-cards ::deep .history-card > .rz-button-box {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--po-space-1);
+    width: 100%;
+}
+
+.history-card__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--po-space-2);
+}
+
+.history-card__meta {
+    color: var(--po-text-muted);
+    font-size: var(--po-text-xs);
+    overflow-wrap: anywhere;
+}
+
+.history-cards__more {
+    display: none;
+    justify-content: center;
+    margin-top: var(--po-space-3);
+}
+
+@media (max-width: 640px) {
+    .history-grid {
+        display: none;
+    }
+
+    .history-cards {
+        display: flex;
+    }
+
+    .history-cards__more {
+        display: flex;
+    }
+
+    .history-filters ::deep .history-select,
+    .history-filters ::deep .global-search {
+        flex: 1 1 100%;
+    }
+
+    /* Grouping needs the table, which a phone does not show. */
+    .history-filters ::deep .is-desktop-chip {
+        display: none;
+    }
+
+    .history-chart ::deep .rz-chart {
+        height: 13rem;
+    }
+
+    .history-chart--tall ::deep .rz-chart {
+        height: 19rem;
+    }
+}
+
+/* Drawer */
+.history-facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--po-space-1) var(--po-space-3);
+    margin: 0 0 var(--po-space-3);
+}
+
+.history-facts dt {
+    color: var(--po-text-muted);
+}
+
+.history-facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.history-details {
+    margin: var(--po-space-1) 0 var(--po-space-3);
+    padding-left: var(--po-space-4);
+}
+
+.history-details code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: var(--po-text-xs);
+}

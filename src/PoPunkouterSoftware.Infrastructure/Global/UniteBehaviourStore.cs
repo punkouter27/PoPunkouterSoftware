@@ -17,7 +17,7 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// (in Azure) and the laptop (localhost) must be able to write it, and the crawl output is regenerated.
 /// Storage trouble degrades to <c>null</c> ("not available"), never a 500: the page then shows the crawl seed read-only.
 /// </remarks>
-public sealed class UniteBehaviourStore : IDisposable
+public sealed partial class UniteBehaviourStore : IDisposable
 {
     public const string DefaultTableName = "UniteBehaviours";
     public const string DefaultCloudEndpoint = "https://stpopunkoutersoftware2.table.core.windows.net";

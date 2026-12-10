@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Api;
 
@@ -24,17 +25,23 @@ internal static partial class PlaygroundEndpoints
             .WithName("SyncPlaygroundCopies")
             .RequireSameOrigin();
 
-        group.MapPost("/export/{name}", async (string name, PlaygroundStore store, CancellationToken ct) =>
+        group.MapPost("/export/{name}", async (string name, PlaygroundStore store, UniteHistoryService history, CancellationToken ct) =>
             {
                 var result = await store.ExportBrainAsync(name, ct);
+                if (result.Ok)
+                    await history.RecordAsync(HistoryKinds.Export, $"playground:{name}", $"Sent {name} to The Playground", ct,
+                        details: [$"Brain: {name}"]);
                 return result.Ok ? Results.Ok(result) : Results.Problem(result.Message, statusCode: StatusCodes.Status409Conflict);
             })
             .WithName("ExportBrainToPlayground")
             .RequireSameOrigin();
 
-        group.MapDelete("/brains/{name}", async (string name, PlaygroundStore store, CancellationToken ct) =>
+        group.MapDelete("/brains/{name}", async (string name, PlaygroundStore store, UniteHistoryService history, CancellationToken ct) =>
             {
                 var result = await store.RemoveBrainAsync(name, ct);
+                if (result.Ok)
+                    await history.RecordAsync(HistoryKinds.Delete, $"playground:{name}", $"Removed {name} from The Playground", ct,
+                        details: [$"Brain: {name}"]);
                 return result.Ok ? Results.Ok(result) : Results.Problem(result.Message, statusCode: StatusCodes.Status409Conflict);
             })
             .WithName("RemoveBrainFromPlayground")

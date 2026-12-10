@@ -124,6 +124,9 @@ try
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteBrainStore>();
     // The owner's behaviour records (UniteBehaviours table): writable from Azure and from the laptop alike.
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteBehaviourStore>();
+    // The UNITE history log (UniteEvents table): exports, deletes and copies of deleted rows, for /global/history.
+    builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteEventLog>();
+    builder.Services.AddSingleton<UniteHistoryService>();
     builder.Services.AddSingleton<LocalTrainingService>();
     builder.Services.AddSingleton<GcpTrainingService>();
     builder.Services.AddSingleton<BehaviourLaptopTrainer>();
@@ -349,6 +352,7 @@ try
     app.MapGlobalUniteGalleryEndpoints();
     app.MapPlaygroundEndpoints();
     app.MapGlobalBehaviourEndpoints();
+    app.MapGlobalHistoryEndpoints();
     app.MapModelImportEndpoints();
     app.MapDeployedPackagesEndpoints();
     app.MapVisitEndpoints();

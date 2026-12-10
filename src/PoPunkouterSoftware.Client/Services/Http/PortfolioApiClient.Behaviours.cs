@@ -46,6 +46,10 @@ public sealed partial class PortfolioApiClient
     public Task<BehaviourProgressDto?> GetTrainingProgressAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/training/progress", GlobalJsonContext.Default.BehaviourProgressDto, ct);
 
+    /// <summary>Every UNITE action in the last <paramref name="days"/> days (0 = all time) with its stats and charts (History page).</summary>
+    public Task<UniteHistoryDto?> GetHistoryAsync(int days, CancellationToken ct = default) =>
+        _http.GetFromJsonAsync($"/api/global/history?days={days}", GlobalJsonContext.Default.UniteHistoryDto, ct);
+
     /// <summary>Every finished brain across the behaviours, newest first (the Results page).</summary>
     public Task<BehaviourResultsDto?> GetResultsAsync(CancellationToken ct = default) =>
         _http.GetFromJsonAsync("/api/global/results", GlobalJsonContext.Default.BehaviourResultsDto, ct);

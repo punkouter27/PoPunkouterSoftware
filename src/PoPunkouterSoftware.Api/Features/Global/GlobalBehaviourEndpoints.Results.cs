@@ -287,7 +287,7 @@ internal static partial class GlobalBehaviourEndpoints
         // Export to repo (Step 6): a brain from the shared brain store into a UNITE consumer repo beside this one, with
         // UNITE's own brains.py fetch (hash and sidecar re-checked). The repo is a name from BrainExportTargets, never a path.
         app.MapPost("/api/global/brains/{name}/export-to-repo", async (string name, BrainExportRequest request,
-                BrainRepoExporter exporter, CancellationToken ct) =>
+                BrainRepoExporter exporter, UniteHistoryService history, CancellationToken ct) =>
             {
                 var targets = exporter.Targets;
                 if (BrainExportTargets.Find(request.Repo, targets) is not { } target)
@@ -304,7 +304,12 @@ internal static partial class GlobalBehaviourEndpoints
                     return Results.Problem(BrainRepoExporter.NotOnPc, statusCode: StatusCodes.Status409Conflict);
 
                 var brain = BrainStoreIndex.Find(index, name)!;
-                return Results.Ok(await exporter.ExportAsync(brain, target, request.AdoptCreature, request.RunAccept, request.IncludeUe5Presets, ct));
+                var exported = await exporter.ExportAsync(brain, target, request.AdoptCreature, request.RunAccept, request.IncludeUe5Presets, ct);
+                await history.RecordAsync(HistoryKinds.Export, $"repo:{target.Repo}:{brain.Name}", $"Copied {brain.Name} to {target.Repo}", ct,
+                    outcome: exported.Ok ? HistoryOutcomes.Ok : HistoryOutcomes.Failed, creature: brain.Creature,
+                    details: [$"Brain: {brain.Name} ({brain.Status})", $"Repo: {target.Repo}", $"SHA-256: {brain.PolicySha256}",
+                        request.RunAccept ? "Acceptance check: requested" : ""]);
+                return Results.Ok(exported);
             })
             .WithTags("Global")
             .WithName("ExportGlobalBrainToRepo")

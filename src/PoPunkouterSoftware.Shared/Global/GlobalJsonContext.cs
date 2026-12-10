@@ -37,6 +37,7 @@ namespace PoPunkouterSoftware.Shared;
 [JsonSerializable(typeof(GlobalUniteDto))]
 [JsonSerializable(typeof(UniteInventoryDto))]
 [JsonSerializable(typeof(GlobalSpeedDto))]
+[JsonSerializable(typeof(UniteHistoryDto))]
 [JsonSerializable(typeof(ModelImportStatusDto))]
 [JsonSerializable(typeof(ModelImportJobDto))]
 [JsonSerializable(typeof(ModelPrimitiveRequest))]

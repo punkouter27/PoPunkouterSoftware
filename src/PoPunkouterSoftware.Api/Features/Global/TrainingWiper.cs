@@ -18,7 +18,7 @@ namespace PoPunkouterSoftware.Api;
 /// </summary>
 public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
     LocalTrainingService local, UniteCloudCreatures cloudModels, UniteCloudBrains cloudBrains, UniteToolsClient tools, TimeProvider clock,
-    ILogger<TrainingWiper> logger)
+    UniteHistoryService history, ILogger<TrainingWiper> logger)
 {
     /// <summary>An outcome the endpoint turns into a response: a result (200), or a status code and the reason.</summary>
     public sealed record Outcome(TrainingDeleteResultDto? Result, int Status, string? Problem)
@@ -168,6 +168,8 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
             }
         }
 
+        await history.RecordAsync(HistoryKinds.Delete, $"behaviour:{record.Id}", $"Deleted behaviour “{record.Title}”", ct,
+            behaviour: record, details: DeleteDetails(result));
         return Outcome.Done(result);
     }
 
@@ -206,6 +208,8 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
         await RemoveModelFilesAsync(id, result, ct);
         if (apps.Count > 0)
             result.Notes.Add($"Sibling app{(apps.Count == 1 ? "" : "s")} keep their own deployed copies: {string.Join(", ", apps)}.");
+        await history.RecordAsync(HistoryKinds.Delete, $"model:{id}", $"Deleted model {id}", ct, creature: id,
+            target: TrainingTargets.Laptop, details: DeleteDetails(result));
         return Outcome.Done(result);
     }
 
@@ -239,6 +243,8 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
         await cloudModels.RefreshAsync(ct);
         result.Models.Add(id);
         logger.LogInformation("Deleted cloud model {Id} and {Count} behaviour(s)", id, own.Count);
+        await history.RecordAsync(HistoryKinds.Delete, $"model:{id}", $"Deleted cloud model {id}", ct, creature: id,
+            target: TrainingTargets.Cloud, details: DeleteDetails(result));
         return Outcome.Done(result);
     }
 
@@ -261,6 +267,11 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
         result.Runs += orphans;
         result.Notes.AddRange(problems);
         DeletePulledCloudRuns(result);
+
+        // The history keeps what Delete ALL removes: every behaviour's runs and versions, the AI skills and the model builds.
+        foreach (var record in records)
+            await history.ArchiveBehaviourAsync(record, ct);
+        await history.ArchiveSharedRowsAsync(ct);
 
         if (await store.DeleteEverythingAsync(ct) is null)
             return TableUnavailable();
@@ -307,6 +318,8 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
 
         logger.LogWarning("Delete ALL: {Behaviours} behaviours, {Runs} runs, {Brains} brains, models {Models}",
             result.Behaviours.Count, result.Runs, result.Brains.Count, string.Join(", ", result.Models));
+        await history.RecordAsync(HistoryKinds.Wipe, "all", $"Deleted ALL: {result.Behaviours.Count} behaviour(s), {result.Runs} run(s)", ct,
+            details: DeleteDetails(result));
         return Outcome.Done(result);
     }
 
@@ -346,12 +359,24 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
 
             if (!deleteRows)
                 continue;
+            await history.ArchiveBehaviourAsync(record, ct);
             if (await store.DeleteBehaviourAsync(record.Id, ct) == UniteBehaviourWrite.Unavailable)
                 return TableUnavailable();
             result.Behaviours.Add(record.Title);
         }
 
         return null;
+    }
+
+    /// <summary>What a delete removed, one fact per line, for its History row.</summary>
+    private static IEnumerable<string> DeleteDetails(TrainingDeleteResultDto result)
+    {
+        if (result.Behaviours.Count > 0) yield return $"Behaviours: {string.Join(", ", result.Behaviours)}";
+        yield return $"Runs removed: {result.Runs}";
+        if (result.Brains.Count > 0) yield return $"Brains removed: {string.Join(", ", result.Brains)}";
+        if (result.Models.Count > 0) yield return $"Models removed: {string.Join(", ", result.Models)}";
+        foreach (var note in result.Notes)
+            yield return $"Note: {note}";
     }
 
     /// <summary>Reads the live published brain store index (<c>docs/unite/brains.json</c>, or sandbox index).</summary>

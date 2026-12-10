@@ -26,6 +26,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         "/api/global/run-reports",
         "/api/global/behaviours",
         "/api/global/results",
+        "/api/global/history",
     ];
 
     private static HttpClient SignedIn(TestWebApp app)
@@ -329,6 +330,7 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/run-reports"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/behaviours"));
         await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/results"));
+        await Step.RunAsync("GlobalEndpoints_RejectAnonymousRequests", () => GlobalEndpoints_RejectAnonymousRequests("/api/global/history"));
         await Step.RunAsync("Snapshot_IsCopiedNextToTheApp", () => Snapshot_IsCopiedNextToTheApp());
         await Step.RunAsync("EveryGlobalRoute_AnswersSignedIn", () => EveryGlobalRoute_AnswersSignedIn());
         await Step.RunAsync("Summary_ReportsTheCommittedFleet", () => Summary_ReportsTheCommittedFleet());
@@ -402,6 +404,31 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Step.RunAsync("Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved", () => Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved());
         await Step.RunAsync("Results_ListWithoutTheTable_AndExportToRepoRefusesBeforeRunningAnything", () => Results_ListWithoutTheTable_AndExportToRepoRefusesBeforeRunningAnything());
         await Step.RunAsync("Models_ProgrammaticEndpointsEnforceAuthValidationAndLocalPc", () => Models_ProgrammaticEndpointsEnforceAuthValidationAndLocalPc());
+        await Step.RunAsync("History_AnswersWithoutStorage_AndKeepsToItsRanges", () => History_AnswersWithoutStorage_AndKeepsToItsRanges());
+    }
+
+    // History (/global/history): the test host reaches neither the behaviour table nor the log, so the page still answers
+    // with an empty, explained history (never a 500); an unknown range falls back to 30 days; all time still plots the
+    // committed speed ledger.
+    private async Task History_AnswersWithoutStorage_AndKeepsToItsRanges()
+    {
+        using var client = SignedIn(app);
+
+        var week = await client.GetFromJsonAsync("/api/global/history?days=7", GlobalJsonContext.Default.UniteHistoryDto);
+        week.Should().NotBeNull();
+        week!.Days.Should().Be(7);
+        week.Since.Should().BeCloseTo(week.Generated.AddDays(-7), TimeSpan.FromSeconds(1));
+        week.Entries.Should().BeEmpty();
+        week.Note.Should().Contain("cannot be reached");
+        week.Summary.SuccessRate.Should().BeNull();
+
+        var odd = await client.GetFromJsonAsync("/api/global/history?days=13", GlobalJsonContext.Default.UniteHistoryDto);
+        odd!.Days.Should().Be(30);
+
+        var all = await client.GetFromJsonAsync("/api/global/history?days=0", GlobalJsonContext.Default.UniteHistoryDto);
+        all!.Since.Should().BeNull();
+        all.Speed.Should().NotBeEmpty("the committed speed ledger has runs with a date in their run id");
+        all.Speed.Should().OnlyContain(s => s.Points.Count > 0 && s.Points.All(p => p.StepsPerS > 0));
     }
 
     [Fact]
