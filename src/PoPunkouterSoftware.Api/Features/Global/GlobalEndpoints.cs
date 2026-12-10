@@ -98,8 +98,16 @@ internal static class GlobalEndpoints
         global.MapGet("/run-reports", (GlobalDataStore store) => Results.Ok(store.LoadRunReports()))
             .WithName("GetGlobalRunReports");
 
-        global.MapGet("/run-reports/{slug}", (string slug, GlobalDataStore store, HttpContext http) =>
-                ServeSandboxedReport(store.RunReportPath(slug), http))
+        global.MapGet("/run-reports/{slug}", async (string slug, GlobalDataStore store, UniteCloudBrains cloudBrains, HttpContext http,
+                CancellationToken ct) =>
+            {
+                if (store.RunReportPath(slug) is { } path)
+                    return ServeSandboxedReport(path, http);
+                // A brain marked Complete on the Azure site keeps its report in the brain store.
+                return store.IsCloudRunReport(slug) && await cloudBrains.GetReportAsync(slug, ct) is { } page
+                    ? ServeSandboxedReport(page, http)
+                    : Results.NotFound();
+            })
             .WithName("GetGlobalRunReport");
 
         global.MapGet("/unite", (GlobalDataStore store) => Results.Ok(store.LoadUnite()))
@@ -120,9 +128,20 @@ internal static class GlobalEndpoints
         if (path is null)
             return Results.NotFound();
 
+        LockDownReport(http);
+        return Results.File(path, "text/html; charset=utf-8");
+    }
+
+    private static IResult ServeSandboxedReport(byte[] page, HttpContext http)
+    {
+        LockDownReport(http);
+        return Results.Bytes(page, "text/html; charset=utf-8");
+    }
+
+    private static void LockDownReport(HttpContext http)
+    {
         http.Response.Headers["Content-Security-Policy"] = ReportContentSecurityPolicy;
         http.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
         http.Response.Headers.CacheControl = ReportCacheControl;
-        return Results.File(path, "text/html; charset=utf-8");
     }
 }

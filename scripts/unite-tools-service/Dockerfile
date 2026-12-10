@@ -20,6 +20,9 @@ COPY docs/unite docs/unite
 COPY scripts/global scripts/global
 COPY src/PoPunkouterSoftware.Api/App_Data/global/unite_gallery src/PoPunkouterSoftware.Api/App_Data/global/unite_gallery
 COPY scripts/unite-tools-service/server.py scripts/unite-tools-service/server.py
+# brains.py publishes with `az storage blob`: a small stand-in on the app's managed identity, not the whole CLI.
+COPY scripts/unite-tools-service/az_shim.py /usr/local/bin/az
+RUN chmod 755 /usr/local/bin/az
 
 RUN useradd --create-home --uid 10001 unite && chown -R unite /app
 USER unite

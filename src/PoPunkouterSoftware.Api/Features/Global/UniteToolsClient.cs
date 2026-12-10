@@ -44,18 +44,25 @@ public sealed class UniteToolsClient(IHttpClientFactory factory, IConfiguration 
         PreviewAsync("/preview/mjcf", new { mjcf, kind, category }, ct);
 
     /// <summary>Starts a build of a model made from code; the job is then read with <see cref="GetJobAsync"/>.</summary>
-    public async Task<(RemoteJob? Job, string? Problem)> StartBuildAsync(object body, CancellationToken ct)
+    public Task<(RemoteJob? Job, string? Problem)> StartBuildAsync(object body, CancellationToken ct) =>
+        StartJobAsync("/models", body, ct);
+
+    /// <summary>Starts Mark Complete of a finished cloud run (brains.py publish + run_report.py); read with <see cref="GetJobAsync"/>.</summary>
+    public Task<(RemoteJob? Job, string? Problem)> StartPublishAsync(object body, CancellationToken ct) =>
+        StartJobAsync("/brains/publish", body, ct);
+
+    private async Task<(RemoteJob? Job, string? Problem)> StartJobAsync(string path, object body, CancellationToken ct)
     {
         try
         {
-            using var response = await Send(HttpMethod.Post, "/models", body, ct);
+            using var response = await Send(HttpMethod.Post, path, body, ct);
             if (response.StatusCode == HttpStatusCode.Accepted)
                 return (await response.Content.ReadFromJsonAsync<RemoteJob>(Web, ct), null);
             return (null, await ProblemAsync(response, ct));
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            logger.LogWarning(ex, "The UNITE tools service could not start a build");
+            logger.LogWarning(ex, "The UNITE tools service could not start {Path}", path);
             return (null, "The UNITE tools service could not be reached. Try again in a minute.");
         }
     }

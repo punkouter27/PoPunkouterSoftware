@@ -92,9 +92,21 @@ public sealed partial class GlobalDataStore
     {
         var index = Load(Path.Combine("reports", "runs", "index.json"), GlobalJsonContext.Default.GlobalRunReportsDto,
             static () => new GlobalRunReportsDto());
-        index.Reports = (index.Reports ?? []).Where(r => r.Slug is { } slug && RunSlug().IsMatch(slug)).ToList();
-        return index;
+        var reports = (index.Reports ?? []).Where(r => r.Slug is { } slug && RunSlug().IsMatch(slug)).ToList();
+        if (CloudBrains is { } cloud)
+        {
+            var known = reports.Select(r => r.Slug).ToHashSet(StringComparer.Ordinal);
+            reports = [.. reports, .. cloud.Current.Reports.Where(r => RunSlug().IsMatch(r.Slug!) && !known.Contains(r.Slug))];
+            reports = [.. reports.OrderByDescending(r => r.Date, StringComparer.Ordinal).ThenByDescending(r => r.Slug, StringComparer.Ordinal)];
+        }
+
+        // A new object: the cached index keeps the files' own list, so cloud entries never pile up in it.
+        return new GlobalRunReportsDto { Reports = reports };
     }
+
+    /// <summary>True when <paramref name="slug"/> is a run report the cloud brain store holds (not the crawl's folder).</summary>
+    public bool IsCloudRunReport(string slug) =>
+        RunSlug().IsMatch(slug) && CloudBrains?.Current.Reports.Any(r => r.Slug == slug) == true;
 
     /// <summary>The path of a run report listed in the index, or null for anything else.</summary>
     public string? RunReportPath(string slug)

@@ -49,6 +49,9 @@ public sealed partial class GlobalDataStore
     /// <summary>The models made on the Azure site, laid over the repo's catalogue and gallery; null in tests.</summary>
     public UniteCloudCreatures? CloudCreatures { get; init; }
 
+    /// <summary>The brains marked Complete on the Azure site (and their run reports), laid over the crawl's; null in tests.</summary>
+    public UniteCloudBrains? CloudBrains { get; init; }
+
     private sealed record CacheEntry(DateTime LastWriteUtc, long Length, object Value);
 
     // ─── Raw snapshot reads ─────────────────────────────────────────────────

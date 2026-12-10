@@ -44,4 +44,41 @@ public sealed class UniteCloudCreaturesTests : IDisposable
         store.LoadUnite().Creatures.Select(c => c.Id).Should().Equal("worm3");
         store.LoadUniteGallery().Creatures.Select(c => c.Id).Should().Equal("worm3");
     }
+
+    [Fact]
+    public void CloudBrains_AreLaidOverTheBrainListAndRunReports_RepoEntryWinsForTheSameHash()
+    {
+        var repoSha = new string('a', 64);
+        var cloudSha = new string('b', 64);
+        File.WriteAllText(Path.Combine(_dir, "brains.json"), $$"""{"brains":[{"name":"r1_stand_v1","policy_sha256":"{{repoSha}}","status":"dev"}]}""");
+        Directory.CreateDirectory(Path.Combine(_dir, "reports", "runs"));
+        File.WriteAllText(Path.Combine(_dir, "reports", "runs", "index.json"), """{"reports":[{"slug":"r1-stand-v1","date":"2026-12-01"}]}""");
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["UniteCreatures:Enabled"] = "false" })
+            .Build();
+        using var cloud = new UniteCloudBrains(config, new DefaultAzureCredential(), NullLogger<UniteCloudBrains>.Instance);
+        var store = new GlobalDataStore(_dir) { CloudBrains = cloud };
+
+        // brains.py's own shape (snake_case), as the tools service writes the cloud index
+        var index = UniteCloudBrains.ParseIndex(System.Text.Encoding.UTF8.GetBytes($$"""
+            {"brains":[{"name":"spider_walk_v1","app":"UNITE","creature":"spider6","skill":"walk","status":"smoke","portable":true,
+                        "policy_sha256":"{{cloudSha}}","files":["policy.onnx","policy.json"],"published":"2026-12-10"},
+                       {"name":"dup","policy_sha256":"{{repoSha}}"},
+                       {"name":"broken","policy_sha256":"short"}]}
+            """));
+        index.Select(b => (b.Name, b.Cloud)).Should().Equal(("spider_walk_v1", true), ("dup", true));
+        index[0].Portable.Should().BeTrue();
+        index[0].Files.Should().Equal("policy.onnx", "policy.json");
+
+        cloud.Use(new UniteCloudBrains.Snapshot(index, [new GlobalRunReportDto { Slug = "spider-walk-v1", Date = "2026-12-10" }], DateTimeOffset.UtcNow));
+        store.LoadBrains();
+        store.LoadBrains().Brains.Select(b => b.Name).Should().Equal(["r1_stand_v1", "spider_walk_v1"], "the repo's entry wins for the same hash, without piling up");
+        store.LoadRunReports().Reports.Select(r => r.Slug).Should().Equal("spider-walk-v1", "r1-stand-v1");
+        store.IsCloudRunReport("spider-walk-v1").Should().BeTrue();
+        store.IsCloudRunReport("r1-stand-v1").Should().BeFalse();
+
+        cloud.Use(UniteCloudBrains.Snapshot.Empty);
+        store.LoadBrains().Brains.Select(b => b.Name).Should().Equal("r1_stand_v1");
+        store.LoadRunReports().Reports.Select(r => r.Slug).Should().Equal("r1-stand-v1");
+    }
 }

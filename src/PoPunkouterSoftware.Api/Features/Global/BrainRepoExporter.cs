@@ -44,7 +44,12 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
         {
             try
             {
-                return BrainStoreIndex.Parse(File.ReadAllText(indexPath));
+                // Plus the brains marked Complete on the Azure site, until the PC copies them into this file.
+                var entries = BrainStoreIndex.Parse(File.ReadAllText(indexPath));
+                var known = entries.Select(e => e.PolicySha256).ToHashSet(StringComparer.Ordinal);
+                var cloud = data.CloudBrains?.Current.Brains.Where(b => !known.Contains(b.PolicySha256))
+                    .Select(b => new BrainStoreIndex.Entry(b.Name, b.Status, b.PolicySha256, b.App, b.Creature)) ?? [];
+                return [.. entries, .. cloud];
             }
             catch (Exception ex) when (ex is IOException or JsonException)
             {

@@ -32,7 +32,7 @@ internal static partial class GlobalBehaviourEndpoints
                 if (BehaviourVersioning.CompleteProblem(record, candidate) is { } problem)
                     return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
                 if (!publisher.IsAvailable)
-                    return Results.Problem("Mark Complete runs on the PC (this app on localhost): it publishes to the shared brain store, and brains.json is committed from there.",
+                    return Results.Problem("Mark Complete needs the PC (this app on localhost) or the UNITE tools service with Google Cloud, and neither is set up here.",
                         statusCode: StatusCodes.Status409Conflict);
 
                 var versions = await store.ListVersionsAsync(id, ct) ?? [];

@@ -121,12 +121,28 @@ resource creatures 'Microsoft.Storage/storageAccounts/blobServices/containers@20
   }
 }
 
-// Write access to the creatures container only, never to the brains.
+// Write access to the creatures container (models made on the site) and, since phase 3 (2026-12-10), the brains
+// container: Mark Complete in Azure publishes brains there with brains.py and keeps their index in brains/_index/.
 var storageBlobDataContributorRoleId = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 
 resource creaturesWriter 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(creatures.id, app.id, storageBlobDataContributorRoleId)
   scope: creatures
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataContributorRoleId)
+    principalId: app.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource brainStore 'Microsoft.Storage/storageAccounts/blobServices/containers@2024-01-01' existing = {
+  parent: blobService
+  name: 'brains'
+}
+
+resource brainsWriter 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(brainStore.id, app.id, storageBlobDataContributorRoleId)
+  scope: brainStore
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataContributorRoleId)
     principalId: app.identity.principalId

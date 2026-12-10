@@ -16,6 +16,7 @@ Endpoints (all but /health need the X-Unite-Key header):
     POST   /preview/preset   {kind, segments, legs, armrests, doors, passive}
     POST   /preview/mjcf     {mjcf, kind, category}
     POST   /skills/smoke     {creature, skill, code, spec}   AI reward plug-in check: AST rules + 20 MuJoCo steps
+    POST   /brains/publish   {name, sha, creature, files, token, before, parent, note}  Mark Complete -> 202 {id}
     POST   /models           {mode: "preset"|"custom", id, force, ...}   -> 202 {id}
     GET    /models/jobs/<id>
     DELETE /models/<id>
@@ -76,20 +77,24 @@ _build_lock = threading.Lock()
 
 # ─── blob store ──────────────────────────────────────────────────────────────
 
-_container = None
+_service = None
 
 
-def container():
-    """The creatures container, signed in with the app's managed identity (or az login on a PC)."""
-    global _container
-    if _container is None:
+def blob_service():
+    """The stpobrains account, signed in with the app's managed identity (or az login on a PC)."""
+    global _service
+    if _service is None:
         from azure.identity import DefaultAzureCredential
         from azure.storage.blob import BlobServiceClient
 
         credential = DefaultAzureCredential(exclude_interactive_browser_credential=True)
-        service = BlobServiceClient(BLOB_URL, credential=credential)
-        _container = service.get_container_client(BLOB_CONTAINER)
-    return _container
+        _service = BlobServiceClient(BLOB_URL, credential=credential)
+    return _service
+
+
+def container():
+    """The creatures container (the model store)."""
+    return blob_service().get_container_client(BLOB_CONTAINER)
 
 
 def built_in(cid: str) -> bool:
@@ -225,11 +230,11 @@ def safe_category(value) -> str:
 # ─── build jobs ──────────────────────────────────────────────────────────────
 
 class Job:
-    def __init__(self, model_id: str):
+    def __init__(self, model_id: str, steps: tuple[str, ...] = ("physics", "checks", "catalogue")):
         self.id = uuid.uuid4().hex[:12]
         self.model_id = model_id
         self.state = "running"
-        self.steps = {s: "pending" for s in ("physics", "checks", "catalogue")}
+        self.steps = {s: "pending" for s in steps}
         self.log: collections.deque[str] = collections.deque(maxlen=LOG_LINES)
         self.result: dict | None = None
         self.error: str | None = None
@@ -273,9 +278,9 @@ class Job:
             }
 
 
-def run_step(job: Job, args: list[str], cwd: Path) -> tuple[int, dict | None]:
+def run_step(job: Job, args: list[str], cwd: Path, env: dict | None = None) -> tuple[int, dict | None]:
     """One tool run; every output line goes to the job log, STEP: lines move the job on."""
-    proc = subprocess.Popen([sys.executable, *args], cwd=cwd, env=tool_env(), stdout=subprocess.PIPE,
+    proc = subprocess.Popen([sys.executable, *args], cwd=cwd, env={**tool_env(), **(env or {})}, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     found = None
     deadline = time.time() + STEP_TIMEOUT_S
@@ -413,6 +418,161 @@ def delete_model(cid: str) -> tuple[int, dict]:
     return 200, {"id": cid, "blobs": removed}
 
 
+# ─── Mark Complete: publish a finished cloud run (phase 3, owner 2026-12-10) ─
+
+BRAINS_CONTAINER = os.environ.get("UNITE_BRAINS_CONTAINER", "brains")
+CLOUD_INDEX = "_index/brains.json"  # the brains published from the cloud; the PC's sync copies them into git
+REPORTS = "_reports"  # run reports (run_report.py) of those brains, and their index.json
+SITE_RUNS = REPO / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "reports" / "runs"
+RUN_FILES = ("policy.onnx", "policy.json", "policy.training.json", "train_log.csv", "eval.json", "latest.pt")
+NEEDED_FILES = ("policy.onnx", "policy.json", "policy.training.json")
+GCS = "https://storage.googleapis.com/"
+SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+BRAIN_RE = re.compile(r"^[a-z][a-z0-9_-]{0,79}_v[0-9]{1,4}$")
+MAX_RUN_FILE = 512 * 1024 * 1024
+
+def brains_container():
+    """The shared brain store's container (stpobrains/brains), with the same sign-in as the model store."""
+    return blob_service().get_container_client(BRAINS_CONTAINER)
+
+
+def read_blob(c, name: str) -> bytes | None:
+    from azure.core.exceptions import ResourceNotFoundError
+
+    try:
+        return c.download_blob(name).readall()
+    except ResourceNotFoundError:
+        return None
+
+
+def fetch_gcs(url: str, token: str, target: Path) -> bool:
+    """One run file from the bucket with the site's short-lived read token; False when it is not there."""
+    import urllib.error
+    import urllib.request
+
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as resp, target.open("wb") as out:  # noqa: S310 - https GCS only
+            total = 0
+            while chunk := resp.read(1 << 20):
+                total += len(chunk)
+                if total > MAX_RUN_FILE:
+                    raise RuntimeError(f"{target.name} is larger than {MAX_RUN_FILE >> 20} MB")
+                out.write(chunk)
+        return True
+    except urllib.error.HTTPError as ex:
+        target.unlink(missing_ok=True)
+        if ex.code == 404:
+            return False
+        raise RuntimeError(f"the bucket refused {target.name} ({ex.code})") from ex
+
+
+def publish_problem(body: dict) -> str | None:
+    files = body.get("files")
+    if not isinstance(files, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in files.items()):
+        return "files must map run file names to bucket links"
+    if any(k not in RUN_FILES or not v.startswith(GCS) for k, v in files.items()):
+        return "files may only name run files, linked from storage.googleapis.com"
+    if any(k not in files for k in NEEDED_FILES):
+        return "files must include policy.onnx, policy.json and policy.training.json"
+    before = body.get("before")
+    if before is not None and (not isinstance(before, str) or not before.startswith(GCS)):
+        return "before must be a storage.googleapis.com link"
+    if not isinstance(body.get("token"), str) or not body["token"]:
+        return "token is required"
+    if not SHA_RE.match(str(body.get("sha") or "")):
+        return "sha must be the brain's sha256"
+    if not BRAIN_RE.match(str(body.get("name") or "")):
+        return "name must look like <behaviour>_v<n>"
+    parent = body.get("parent")
+    if parent is not None and not SHA_RE.match(str(parent)):
+        return "parent must be a sha256"
+    if not re.fullmatch(r"[a-z][a-z0-9_-]{1,63}", str(body.get("creature") or "")):
+        return "creature is not a model id"
+    return None
+
+
+def publish_brain(job: Job, body: dict) -> None:
+    """Mark Complete for a cloud run, as BehaviourPublisher does on the PC: brains.py publish + run_report.py."""
+    tmp = Path(tempfile.mkdtemp(prefix="unite-publish-"))
+    try:
+        with _build_lock:
+            job.begin("fetch")
+            run = tmp / "run"
+            run.mkdir()
+            token = body["token"]
+            for name, url in body["files"].items():
+                got = fetch_gcs(url, token, run / name)
+                job.add(f"{'copied' if got else 'not in the run'}: {name}")
+                if not got and name in NEEDED_FILES:
+                    raise RuntimeError(f"The run has no {name} in the bucket.")
+            import hashlib
+
+            if hashlib.sha256((run / "policy.onnx").read_bytes()).hexdigest() != body["sha"]:
+                raise RuntimeError("REFUSED: the brain file does not match the result's hash.")
+            before = None
+            if body.get("before"):
+                (tmp / "before").mkdir()
+                before = tmp / "before" / "policy.training.json"
+                if not fetch_gcs(body["before"], token, before):
+                    before = None
+            creature = body["creature"]
+            if not built_in(creature) and not sync_one(creature):
+                raise RuntimeError(f"The model '{creature}' is not in the model store.")
+            job.finish("fetch")
+
+            job.begin("publish")
+            index = tmp / "brains.json"
+            current = read_blob(brains_container(), CLOUD_INDEX)
+            index.write_bytes(current or json.dumps(
+                {"_comment": "Brains published from the Azure site (UNITE tools service). The PC's sync copies them "
+                             "into docs/unite/brains.json.", "brains": []}).encode("utf-8"))
+            args = ["brains.py", "publish", str(run / "policy.onnx"), "--app", "UNITE", "--name", body["name"],
+                    "--note", str(body.get("note") or "")[:300]]
+            if (run / "latest.pt").is_file():
+                args += ["--checkpoint", str(run / "latest.pt")]
+            if body.get("parent"):
+                args += ["--parent", body["parent"]]
+            code, _ = run_step(job, args, TOOLS, {"UNITE_BRAINS_INDEX": str(index),
+                                                  "UNITE_BRAINS_CACHE": str(tmp / "cache")})
+            if code != 0:
+                raise RuntimeError("Not Complete: the shared brain store refused the brain. See the log.")
+            brains_container().upload_blob(CLOUD_INDEX, index.read_bytes(), overwrite=True)
+            job.finish("publish")
+
+            job.begin("report")
+            if SITE_RUNS.is_dir():
+                shutil.rmtree(SITE_RUNS)
+            SITE_RUNS.mkdir(parents=True)
+            if (ix := read_blob(brains_container(), f"{REPORTS}/index.json")) is not None:
+                (SITE_RUNS / "index.json").write_bytes(ix)
+            args = ["run_report.py", str(run / "policy.training.json")]
+            code, _ = run_step(job, [*args, "--before", str(before)] if before else args, TOOLS)
+            if code != 0 and before is not None:
+                job.add("note: the comparison with the previous version failed; writing the report without it.")
+                code, _ = run_step(job, args, TOOLS)
+            pages = sorted(SITE_RUNS.glob("*.html"))
+            if code != 0 or len(pages) != 1:
+                raise RuntimeError("Not Complete: the brain is in the store, but the run report failed. See the log.")
+            upload_to(brains_container(), f"{REPORTS}/{pages[0].name}", pages[0].read_bytes(), "text/html")
+            upload_to(brains_container(), f"{REPORTS}/index.json", (SITE_RUNS / "index.json").read_bytes(),
+                      "application/json")
+            job.finish("report")
+            job.result = {"name": body["name"], "sha": body["sha"], "report": pages[0].stem}
+            with job.lock:
+                job.state = "done"
+    except Exception as ex:  # noqa: BLE001 - every failure is reported on the job
+        job.fail(str(ex))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def upload_to(c, name: str, data: bytes, content_type_: str) -> None:
+    from azure.storage.blob import ContentSettings
+
+    c.upload_blob(name, data, overwrite=True, content_settings=ContentSettings(content_type=content_type_))
+
+
 # ─── reward plug-in smoke test ───────────────────────────────────────────────
 
 def smoke_skill(body: dict) -> tuple[int, dict]:
@@ -516,6 +676,10 @@ class Handler(BaseHTTPRequestHandler):
                                                     safe_category(body.get("category"))]))
             if path == "/skills/smoke":
                 return self.reply(*smoke_skill(body))
+            if path == "/brains/publish":
+                if problem := publish_problem(body):
+                    return self.reply(400, {"error": problem})
+                return self.start(Job(str(body["name"]), ("fetch", "publish", "report")), publish_brain, body)
             if path == "/models":
                 cid = str(body.get("id") or "")
                 if not ID_RE.match(cid):
@@ -525,18 +689,21 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(400, {"error": "mode must be preset or custom"})
                 if body.get("mode") == "preset":
                     preset_args(body)
-                if _build_lock.locked():
-                    return self.reply(409, {"error": "Another model is being built. Wait for it to finish."})
-                job = Job(cid)
-                with _jobs_lock:
-                    for old in [k for k, v in _jobs.items() if time.time() - v.started > 6 * 3600]:
-                        del _jobs[old]
-                    _jobs[job.id] = job
-                threading.Thread(target=build, args=(job, body), daemon=True).start()
-                return self.reply(202, job.snapshot())
+                return self.start(Job(cid), build, body)
         except (ValueError, TypeError) as ex:
             return self.reply(400, {"error": str(ex)})
         return self.reply(404, {"error": "not found"})
+
+    def start(self, job: Job, work, body: dict) -> None:
+        """Runs one build or publish in the background (one at a time) and answers 202 with the job to poll."""
+        if _build_lock.locked():
+            return self.reply(409, {"error": "Another model or brain is being processed. Wait for it to finish."})
+        with _jobs_lock:
+            for old in [k for k, v in _jobs.items() if time.time() - v.started > 6 * 3600]:
+                del _jobs[old]
+            _jobs[job.id] = job
+        threading.Thread(target=work, args=(job, body), daemon=True).start()
+        return self.reply(202, job.snapshot())
 
     def do_DELETE(self):  # noqa: N802
         if not self.authorized():

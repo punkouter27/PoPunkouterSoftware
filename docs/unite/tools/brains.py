@@ -33,6 +33,9 @@ from here (R26, R27, owner 2026-12-08): `deploy-model` writes it.
                                                                  # on into <repo>/unite/models/<creature>/ (+ the
                                                                  # UNITE data it runs with into <repo>/unite/data/)
     python tools/brains.py check [--remote]                      # index vs contracts (and vs the blobs)
+    python tools/brains.py pull-cloud                            # copy the brains marked Complete on the Azure site
+                                                                 # (the store's own _index/brains.json) and their run
+                                                                 # reports into git (the 07:00 refresh runs it)
     python tools/brains.py remove (<name | sha256 prefix> ... | --superseded) [--keep-blobs]
                                                                  # drop index entries and delete their blob folders
 
@@ -72,6 +75,11 @@ LOCAL_CACHE = (
 )
 ACCOUNT, CONTAINER = "stpobrains", "brains"
 MODELS = "_models"  # the model snapshots' top folder in the container; "_" keeps it apart from creature ids
+# Brains marked Complete on the Azure site (owner, 2026-12-10): the UNITE tools service cannot commit brains.json, so it
+# keeps their entries in the store (same shape) and their run reports under _reports/; pull-cloud copies both into git.
+CLOUD_INDEX = "_index/brains.json"
+CLOUD_REPORTS = "_reports"
+SITE_RUNS = UNITE.parent.parent / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "reports" / "runs"
 STATUSES = ("dev", "release", "robot", "smoke", "legacy")
 
 
@@ -644,6 +652,75 @@ def cmd_remove(a) -> int:
         blobs = "" if skip_remote else " + blobs " + prefix
         print(f"removed {b['app']}/{b['name']} ({b['policy_sha256'][:16]}){blobs}")
     save_index(ix)
+    if not (a.keep_blobs or getattr(a, "local_only", False) or _is_local_only_env()):
+        prune_cloud_index({b["policy_sha256"] for b in targets})
+    return 0
+
+
+def _cloud_index() -> dict | None:
+    """The store's own index of brains published from the Azure site, or None when there is none."""
+    if CLOUD_INDEX not in json.loads(az("blob", "list", "-c", CONTAINER, "--prefix", "_index/", "--query", "[].name")):
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp, "cloud.json")
+        az("blob", "download", "-c", CONTAINER, "-n", CLOUD_INDEX, "-f", str(path), "--overwrite", "true")
+        return json.loads(path.read_text(encoding="utf-8"))
+
+
+def prune_cloud_index(shas: set[str]) -> None:
+    """A brain removed here must not come back from the cloud index at the next pull-cloud."""
+    cloud = _cloud_index()
+    if cloud is None:
+        return
+    kept = [b for b in cloud.get("brains", []) if b.get("policy_sha256") not in shas]
+    if len(kept) == len(cloud.get("brains", [])):
+        return
+    cloud["brains"] = kept
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp, "cloud.json")
+        path.write_text(json.dumps(cloud, indent=2) + "\n", encoding="utf-8")
+        az("blob", "upload", "-c", CONTAINER, "-n", CLOUD_INDEX, "-f", str(path), "--overwrite", "true")
+    print(f"  dropped {len(shas)} brain(s) from the cloud index too")
+
+
+def cmd_pull_cloud(a) -> int:
+    """Copies the brains marked Complete on the Azure site into brains.json, and their run reports into the site's
+    reports/runs folder, so git holds them like brains published here (owner, 2026-12-10, option A). Idempotent."""
+    cloud = _cloud_index()
+    ix = load_index()
+    have = {b["policy_sha256"] for b in ix["brains"]}
+    new = [b for b in (cloud or {}).get("brains", []) if b.get("policy_sha256") and b["policy_sha256"] not in have]
+    if new:
+        ix["brains"] += new
+        save_index(ix)
+    print(f"pull-cloud: {len(new)} new brain(s) from the cloud index" + "".join(f"\n  + {b['name']}" for b in new))
+
+    names = set(json.loads(az("blob", "list", "-c", CONTAINER, "--prefix", CLOUD_REPORTS + "/", "--query", "[].name")))
+    if f"{CLOUD_REPORTS}/index.json" not in names:
+        return 0
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp, "index.json")
+        az("blob", "download", "-c", CONTAINER, "-n", f"{CLOUD_REPORTS}/index.json", "-f", str(path),
+           "--overwrite", "true")
+        reports = json.loads(path.read_text(encoding="utf-8")).get("reports", [])
+    ix_path = SITE_RUNS / "index.json"
+    site = json.loads(ix_path.read_text(encoding="utf-8")) if ix_path.is_file() else {"reports": []}
+    known = {r["slug"] for r in site["reports"]}
+    added = 0
+    for r in reports:
+        slug = str(r.get("slug") or "")
+        page = f"{CLOUD_REPORTS}/{slug}.html"
+        if slug in known or not slug.replace("-", "").isalnum() or page not in names:
+            continue
+        SITE_RUNS.mkdir(parents=True, exist_ok=True)
+        target = SITE_RUNS / f"{slug}.html"
+        az("blob", "download", "-c", CONTAINER, "-n", page, "-f", str(target), "--overwrite", "true")
+        site["reports"].append(r)
+        added += 1
+    if added:
+        site["reports"].sort(key=lambda r: (r["date"], r["slug"]), reverse=True)
+        ix_path.write_text(json.dumps(site, indent=2) + "\n", encoding="utf-8")
+    print(f"pull-cloud: {added} new run report(s)")
     return 0
 
 
@@ -775,6 +852,7 @@ def main() -> int:
     )
     p.add_argument("--keep-blobs", action="store_true", help="only drop the index entries")
     p.add_argument("--local-only", action="store_true", help="remove index and local cache without calling Azure")
+    sub.add_parser("pull-cloud")
     p = sub.add_parser("check")
     p.add_argument("--remote", action="store_true", help="also confirm every blob exists and hashes right")
     a = ap.parse_args()
@@ -790,6 +868,7 @@ def main() -> int:
         "lineage": cmd_lineage,
         "check": cmd_check,
         "remove": cmd_remove,
+        "pull-cloud": cmd_pull_cloud,
         "restore-model": cmd_restore_model,
         "deploy-model": cmd_deploy_model,
     }[a.cmd](a)

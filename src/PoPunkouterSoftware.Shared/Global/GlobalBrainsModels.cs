@@ -54,6 +54,9 @@ public sealed class GlobalStoreBrainDto
 
     /// <summary>The major of its creature's contract now; a brain of another major is refused by every v2 loader.</summary>
     public int? CurrentContractMajor { get; set; }
+
+    /// <summary>Published from the Azure site: listed in the brain store's own index, not yet in git's brains.json.</summary>
+    public bool Cloud { get; set; }
 }
 
 public sealed class GlobalBrainRunDto

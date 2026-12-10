@@ -103,7 +103,15 @@ public sealed partial class GlobalDataStore
     public GlobalBrainsDto LoadBrains()
     {
         var brains = Load("brains.json", GlobalCrawlerJsonContext.Default.GlobalBrainsDto, static () => new GlobalBrainsDto());
-        brains.Brains = (brains.Brains ?? []).Where(b => b is not null && !string.IsNullOrEmpty(b.PolicySha256)).ToList();
+        brains.Brains = (brains.Brains ?? []).Where(b => b is not null && !string.IsNullOrEmpty(b.PolicySha256) && !b.Cloud).ToList();
+
+        // Brains marked Complete on the Azure site are in the store's own index until the PC copies them into git.
+        if (CloudBrains is { } cloud)
+        {
+            var known = brains.Brains.Select(b => b.PolicySha256).ToHashSet(StringComparer.Ordinal);
+            brains.Brains.AddRange(cloud.Current.Brains.Where(b => !known.Contains(b.PolicySha256)));
+        }
+
         foreach (var brain in brains.Brains)
         {
             brain.Name ??= "";

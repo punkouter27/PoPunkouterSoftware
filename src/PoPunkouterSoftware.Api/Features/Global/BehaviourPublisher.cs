@@ -15,21 +15,33 @@ namespace PoPunkouterSoftware.Api;
 /// where the tools expect them. The .onnx is re-hashed before anything is published.
 /// </remarks>
 public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrainingService local, GcpTrainingService cloud,
-    PlaygroundStore playground, ILogger<BehaviourPublisher> logger)
+    PlaygroundStore playground, UniteToolsClient tools, UniteCloudBrains cloudBrains, ILogger<BehaviourPublisher> logger)
 {
+    private static readonly TimeSpan PublishPoll = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan PublishLimit = TimeSpan.FromMinutes(15);
+    private const int MaxMissedPolls = 20;
+
     private static readonly List<string> UvPython = UniteToolRunner.UvArgs();
     private static readonly string[] RunFiles = ["policy.onnx", "policy.json", "policy.training.json", "train_log.csv", "eval.json", "latest.pt"];
 
-    /// <summary>True only on the PC (the app on localhost with the repo beside it).</summary>
-    public bool IsAvailable => laptop.IsAvailable;
+    /// <summary>
+    /// True when this host can Mark Complete: on the PC (the repo tools, in-process), or wherever the UNITE tools service
+    /// and Google Cloud are configured (Azure, owner 2026-12-10), which publishes cloud runs.
+    /// </summary>
+    public bool IsAvailable => IsLocal || IsRemote;
+
+    private bool IsLocal => laptop.IsAvailable && !tools.UseOnPc;
+    private bool IsRemote => tools.IsConfigured && cloud.Mode != "unconfigured";
 
     public sealed record Result(bool Ok, string Output, string? ReportPath);
 
     public async Task<Result> PublishAsync(UniteBehaviourRecord behaviour, BehaviourCandidateDto candidate, int version,
         BehaviourVersionDto? previous, CancellationToken ct)
     {
-        if (!IsAvailable || local.RepoRoot is not { } root)
-            return new Result(false, "Mark Complete runs on the PC (this app on localhost): it publishes to the shared brain store and brains.json is committed from there.", null);
+        if (!IsLocal && IsRemote)
+            return await PublishRemoteAsync(behaviour, candidate, version, previous, ct);
+        if (!IsLocal || local.RepoRoot is not { } root)
+            return new Result(false, "Mark Complete needs the PC (this app on localhost) or the UNITE tools service with Google Cloud, and neither is set up here.", null);
 
         var log = new StringBuilder();
         var folder = await MaterialiseAsync(root, candidate, log, ct);
@@ -99,6 +111,65 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
             log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"Sandbox brain index updated at {UniteSandbox.BrainsIndexPath} (no Azure upload).");
         }
         return new Result(true, log.ToString(), report is null ? null : Path.GetFileName(report));
+    }
+
+    /// <summary>
+    /// Mark Complete in Azure: the tools service copies the run from the bucket (links and a read-only token from here),
+    /// publishes the brain with brains.py, keeps its entry in the store's own index (option A, owner 2026-12-10) and writes
+    /// the run report there. The PC's sync copies the entry into docs/unite/brains.json later.
+    /// </summary>
+    private async Task<Result> PublishRemoteAsync(UniteBehaviourRecord behaviour, BehaviourCandidateDto candidate, int version,
+        BehaviourVersionDto? previous, CancellationToken ct)
+    {
+        if (candidate.Target != TrainingTargets.Cloud)
+            return new Result(false, "This result was trained on the laptop, where its files are: mark it Complete from the app on the laptop.", null);
+        if (await cloud.RunFileLinksAsync(candidate.RunId, RunFiles, ct) is not { } run)
+            return new Result(false, $"The files of {candidate.RunId} in Google Cloud could not be reached. Try again in a minute.", null);
+
+        var before = previous is { Target: TrainingTargets.Cloud } ? await cloud.RunFileLinkAsync(previous.RunId, "policy.training.json", ct) : null;
+        var (job, problem) = await tools.StartPublishAsync(new
+        {
+            name = BehaviourVersioning.BrainName(behaviour.Id, version),
+            sha = candidate.PolicySha256,
+            creature = UniteCreatures.OrDefault(behaviour.Creature),
+            files = run.Links,
+            token = run.Token,
+            before,
+            parent = previous?.PolicySha256,
+            note = $"{behaviour.Title} v{version} (behaviour {behaviour.Id}, run {candidate.RunId})",
+        }, ct);
+        if (job is null)
+            return new Result(false, problem ?? "The UNITE tools service could not start Mark Complete.", null);
+
+        var deadline = DateTimeOffset.UtcNow + PublishLimit;
+        for (var missed = 0; job.State == "running" && DateTimeOffset.UtcNow < deadline && missed < MaxMissedPolls;)
+        {
+            await Task.Delay(PublishPoll, ct);
+            if (await tools.GetJobAsync(job.Id, ct) is { } next)
+            {
+                job = next;
+                missed = 0;
+            }
+            else
+            {
+                missed++;
+            }
+        }
+
+        var log = new StringBuilder(string.Join('\n', job.Log)).AppendLine();
+        if (job.State != "done")
+        {
+            return new Result(false, log.AppendLine(job.State == "running"
+                ? "Mark Complete is still running in the UNITE tools service, or it stopped answering: reload in a few minutes."
+                : job.Error ?? "Mark Complete failed in the UNITE tools service.").ToString(), null);
+        }
+
+        await cloudBrains.RefreshAsync(ct);
+        var report = job.Result is { ValueKind: System.Text.Json.JsonValueKind.Object } r && r.TryGetProperty("report", out var slug)
+            ? slug.GetString()
+            : null;
+        log.AppendLine("The brain is in the shared brain store and its cloud index; the PC's sync copies it into docs/unite/brains.json.");
+        return new Result(true, log.ToString(), report is null ? null : report + ".html");
     }
 
     /// <summary>The run's files on this PC: the laptop run folder, or copied from the bucket for a cloud run.</summary>

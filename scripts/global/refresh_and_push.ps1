@@ -5,8 +5,9 @@
 
 .DESCRIPTION
   0. uv run --script docs/unite/tools/recheck_brains.py run   (brains graded under older pass rules, at most 45 min)
+  0b. python docs/unite/tools/brains.py pull-cloud   (brains marked Complete on the Azure site, and their run reports)
   1. python scripts/global/build_global_data.py   (crawl of every repo, about 2 minutes)
-  2. commits ONLY src/PoPunkouterSoftware.Api/App_Data/global when it changed
+  2. commits ONLY src/PoPunkouterSoftware.Api/App_Data/global and docs/unite/brains.json when they changed
   3. git fetch, rebase onto origin/master, push   (the push deploys; about 5 minutes)
 
   It never touches other files: anything else that is modified or staged in the repo stays
@@ -25,6 +26,7 @@ param([switch]$NoPush, [switch]$NoCrawl)
 $ErrorActionPreference = 'Continue'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $snapshot = 'src/PoPunkouterSoftware.Api/App_Data/global'
+$brainIndex = 'docs/unite/brains.json'
 $logDir = Join-Path $PSScriptRoot '.local\logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $log = Join-Path $logDir 'refresh.log'
@@ -52,6 +54,13 @@ if (-not $NoCrawl) {
         Log "Brain re-check finished (exit $LASTEXITCODE)."
     }
 
+    # Brains marked Complete on the Azure site live in the brain store's own index until they are copied into git here
+    # (owner 2026-12-10, option A). Before the crawl, so it reads them. Best effort: a failure never stops the crawl.
+    Push-Location $repo
+    & $python docs/unite/tools/brains.py pull-cloud 2>&1 | ForEach-Object { Add-Content -LiteralPath $log -Value "  $_" }
+    Pop-Location
+    Log "Cloud brains pulled (exit $LASTEXITCODE)."
+
     & $python (Join-Path $PSScriptRoot 'build_global_data.py') 2>&1 | ForEach-Object { Add-Content -LiteralPath $log -Value "  $_" }
     if ($LASTEXITCODE -ne 0) { Log "Crawl failed with exit code $LASTEXITCODE - nothing committed."; exit 1 }
     Log 'Crawl finished.'
@@ -61,12 +70,12 @@ if ($NoPush) { Log 'Done (no push requested).'; exit 0 }
 $branch = (& git -C $repo rev-parse --abbrev-ref HEAD).Trim()
 if ($branch -ne 'master') { Log "Repo is on '$branch', not master - snapshot left uncommitted."; exit 1 }
 
-& git -C $repo add -- $snapshot
-& git -C $repo diff --cached --quiet -- $snapshot
+& git -C $repo add -- $snapshot $brainIndex
+& git -C $repo diff --cached --quiet -- $snapshot $brainIndex
 if ($LASTEXITCODE -eq 0) { Log 'Snapshot unchanged - nothing to commit.'; exit 0 }
 
 $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
-& git -C $repo commit --quiet -m "Refresh GLOBAL snapshot $stamp" -- $snapshot
+& git -C $repo commit --quiet -m "Refresh GLOBAL snapshot $stamp" -- $snapshot $brainIndex
 if ($LASTEXITCODE -ne 0) { Log 'Commit failed.'; exit 1 }
 
 & git -C $repo fetch --quiet origin

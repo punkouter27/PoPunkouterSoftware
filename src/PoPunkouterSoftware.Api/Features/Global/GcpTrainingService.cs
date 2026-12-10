@@ -392,6 +392,52 @@ public sealed class GcpTrainingService
         }
     }
 
+    /// <summary>
+    /// For the UNITE tools service, which publishes a finished cloud run (Mark Complete in Azure): each named file of the
+    /// run as its Cloud Storage download link, and a read-only token (<c>devstorage.read_only</c>, one hour) to fetch them
+    /// with. Null when GCP is not configured here or cannot be asked. The service checks the brain's hash itself.
+    /// </summary>
+    public async Task<(Dictionary<string, string> Links, string Token)?> RunFileLinksAsync(string runId, IEnumerable<string> files, CancellationToken ct)
+    {
+        if (!BehaviourRunAdoption.IsRunId(runId) || Mode == "unconfigured")
+            return null;
+        try
+        {
+            var dir = await RunDirAsync(await GetAccessTokenAsync(ct), runId, ct);
+            var links = files.ToDictionary(f => f, f => ObjectMediaUrl($"{dir}/{f}"), StringComparer.Ordinal);
+            var token = string.IsNullOrWhiteSpace(ServiceAccountJson)
+                ? await GetGcloudTokenAsync(ct)
+                : await GetServiceAccountTokenAsync(ReadOnlyStorageScope, ct);
+            return (links, token);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not prepare the files of cloud run {RunId} for publishing", runId);
+            return null;
+        }
+    }
+
+    /// <summary>A run's file in the bucket as a download link (the path the VM syncs it to).</summary>
+    public async Task<string?> RunFileLinkAsync(string runId, string file, CancellationToken ct)
+    {
+        if (!BehaviourRunAdoption.IsRunId(runId) || Mode == "unconfigured")
+            return null;
+        try
+        {
+            return ObjectMediaUrl($"{await RunDirAsync(await GetAccessTokenAsync(ct), runId, ct)}/{file}");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not find the folder of cloud run {RunId}", runId);
+            return null;
+        }
+    }
+
+    private string ObjectMediaUrl(string name) =>
+        $"https://storage.googleapis.com/storage/v1/b/{Uri.EscapeDataString(Bucket)}/o/{Uri.EscapeDataString(name)}?alt=media";
+
+    private const string ReadOnlyStorageScope = "https://www.googleapis.com/auth/devstorage.read_only";
+
     /// <summary>Run folders already found in the bucket: a run's layout never changes once its files exist.</summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _runDirs = new(StringComparer.Ordinal);
 
@@ -646,7 +692,11 @@ public sealed class GcpTrainingService
         return token;
     }
 
-    private async Task<string> GetServiceAccountTokenAsync(CancellationToken ct)
+    private async Task<string> GetServiceAccountTokenAsync(CancellationToken ct) => await GetServiceAccountTokenAsync(CloudPlatformScope, ct);
+
+    private const string CloudPlatformScope = "https://www.googleapis.com/auth/cloud-platform";
+
+    private async Task<string> GetServiceAccountTokenAsync(string scope, CancellationToken ct)
     {
         using var doc = JsonDocument.Parse(ServiceAccountJson!);
         var root = doc.RootElement;
@@ -661,8 +711,8 @@ public sealed class GcpTrainingService
         var claims = new JsonObject
         {
             ["iss"] = clientEmail,
-            // IAM roles (setup-gcp-training.ps1) limit what the key can do; the scope just doesn't narrow it further.
-            ["scope"] = "https://www.googleapis.com/auth/cloud-platform",
+            // IAM roles (setup-gcp-training.ps1) limit what the key can do; a token handed to another service is narrowed.
+            ["scope"] = scope,
             ["aud"] = tokenUri,
             ["iat"] = now,
             ["exp"] = now + 3600,

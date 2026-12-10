@@ -36,6 +36,16 @@ class InputChecks(unittest.TestCase):
         ok = {"creature": "spider6", "skill": "gen_wave", "code": "x = 1", "spec": "{}"}
         for bad in ({"creature": "../etc"}, {"skill": "--force"}, {"code": ""}, {"spec": 3}):
             self.assertEqual(server.smoke_skill({**ok, **bad})[0], 400, bad)
+        # Mark Complete takes only run files, from the GCS API, for a brain named <behaviour>_v<n>.
+        gcs = "https://storage.googleapis.com/storage/v1/b/b/o/x?alt=media"
+        pub = {"name": "spider_walk_v2", "sha": "a" * 64, "creature": "spider6", "token": "t",
+               "files": {f: gcs for f in server.NEEDED_FILES}}
+        self.assertIsNone(server.publish_problem(pub))
+        for bad in ({"name": "../x_v1"}, {"sha": "zz"}, {"files": {"policy.onnx": gcs}},
+                    {"files": {**pub["files"], "../../etc/passwd": gcs}},
+                    {"files": {**pub["files"], "latest.pt": "https://evil.example/x"}},
+                    {"before": "file:///etc/passwd"}, {"parent": "x"}, {"token": ""}):
+            self.assertIsNotNone(server.publish_problem({**pub, **bad}), bad)
 
     def test_last_json_line_is_the_tool_summary(self) -> None:
         self.assertEqual(server.last_json('STEP: physics\n{"ok": true}\nnot json\n'), {"ok": True})

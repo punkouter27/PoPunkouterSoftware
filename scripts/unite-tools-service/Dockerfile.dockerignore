@@ -4,6 +4,7 @@
 !scripts/global
 !src/PoPunkouterSoftware.Api/App_Data/global/unite_gallery
 !scripts/unite-tools-service/server.py
+!scripts/unite-tools-service/az_shim.py
 **/__pycache__
 **/.venv
 **/.local

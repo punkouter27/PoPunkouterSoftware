@@ -471,7 +471,16 @@ workflow rolls the app to each new image.
 - **Reward plug-in smoke test:** when the repo's Python is not here (Azure) or the model is a cloud one,
   `BehaviourSkillGenerator` asks the service (`/skills/smoke`), which fetches the model from the store and runs
   `validate_skill_plugin.py --smoke` (AST rules + 20 MuJoCo steps), as the PC does.
-- **Not yet in Azure:** adopting a finished run, Mark Complete, and the Playground export.
+- **Mark Complete in Azure (phase 3, option A, 2026-12-09):** the brain list's source of truth is the blob
+  `stpobrains/brains/_index/brains.json`. `BehaviourPublisher` (when the PC laptop is not here) asks GCP for the run's
+  files as media URLs plus a `devstorage.read_only` token (no GCP key in the container) and calls `/brains/publish`.
+  The service checks the onnx sha, runs `brains.py publish` against a temp copy of the cloud index (its `az` is
+  `az_shim.py`, managed identity, Storage Blob Data Contributor on `brains` only), uploads the index, then runs
+  `run_report.py` and stores the report under `brains/_reports/<slug>.html` + `_reports/index.json`.
+  `UniteCloudBrains` reads both (5-minute refresh) and `GlobalDataStore` lays them over the crawl snapshot (repo
+  entry wins for the same sha). The PC's 07:00 refresh runs `brains.py pull-cloud` first, so `docs/unite/brains.json`
+  and the report files catch up in git. Deleting a behaviour (`TrainingWiper`) still needs the PC.
+- **Not yet in Azure:** the Playground export.
 
 ### R1 behaviour workshop (`/global/behaviours`, 2026-11-30)
 
@@ -564,7 +573,7 @@ U1–U9 are read off the finished run's own files (slice 4, `CandidateEvaluator`
 when `verify_policy.py --check --write --require-card` passed, and carries the tier and the `portable` verdict with its
 reasons; the card carries the parity number; `eval.json` the 10 environments. **U10 and U11 are done by Mark Complete,
 not required before it** (decided 2026-12-01): only approved versions go to the shared store, and publishing updates the
-git-tracked `brains.json`, which only the PC can commit. So Mark Complete needs the PC (helper or localhost).
+git-tracked `brains.json`. Since 2026-12-09 the cloud index in blob is the source of truth and Mark Complete runs in Azure too (see "Models made on the Azure site").
 
 **Not required for Complete, shown as the `robot-ready` badge:** R43 (tier `robot`, calibrated twin, sim-vs-real
 < 5°, staged bring-up). Putting a version on the **physical R1** always goes through the robot app's own deploy path,

@@ -113,9 +113,12 @@ try
         Path.Combine(sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath, "App_Data", "global"))
     {
         CloudCreatures = sp.GetRequiredService<PoPunkouterSoftware.Infrastructure.UniteCloudCreatures>(),
+        CloudBrains = sp.GetRequiredService<PoPunkouterSoftware.Infrastructure.UniteCloudBrains>(),
     });
     // Models made on the Azure site live in the blob store (stpobrains/creatures), built by the UNITE tools service.
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteCloudCreatures>();
+    // Brains marked Complete on the Azure site are listed in the brain store's own index (stpobrains/brains/_index).
+    builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteCloudBrains>();
     builder.Services.AddSingleton<UniteToolsClient>();
     // The UNITE live player reads brains from the private brain store (stpobrains) with the site identity.
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteBrainStore>();
@@ -409,6 +412,7 @@ try
 
     // Read the cloud model list once at start-up, so Step 1 lists them on the first visit.
     _ = app.Services.GetRequiredService<PoPunkouterSoftware.Infrastructure.UniteCloudCreatures>().RefreshAsync(CancellationToken.None);
+    _ = app.Services.GetRequiredService<PoPunkouterSoftware.Infrastructure.UniteCloudBrains>().RefreshAsync(CancellationToken.None);
 
     app.Run();
 }
