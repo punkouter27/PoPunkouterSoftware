@@ -188,12 +188,13 @@
                                                                   Click="@(() => FollowAgentAsync(b.Name))"
                                                                   aria-label="@($"Follow {b.Name}")" title="Follow in 3D" />
                                                 }
-                                                <RadzenButton Text="@(spawned ? "Remove" : "Spawn")"
+                                                <RadzenButton @key="@($"spawn-{b.Name}")"
+                                                              Text="@(spawned ? "Remove" : "Spawn")"
                                                               Icon="@(spawned ? "remove" : "add")"
                                                               ButtonStyle="@(spawned ? ButtonStyle.Light : ButtonStyle.Secondary)"
                                                               Size="ButtonSize.ExtraSmall"
                                                               class="@(spawned ? "pg-btn-subtle" : null)"
-                                                              Disabled="@(_pgId is null)"
+                                                              Disabled="@(!_ready)"
                                                               Click="@(() => ToggleBrainSpawnAsync(b))"
                                                               aria-label="@($"{(spawned ? "Remove" : "Spawn")} {b.Name} in Playground")" />
                                                 <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
@@ -302,6 +303,7 @@
     private DotNetObjectReference<Playground>? _self;
     private int? _pgId;
     private bool _initializing;
+    private bool _ready;
     private bool _disposed;
 
     private PlaygroundManifestDto? _manifest;
@@ -344,6 +346,7 @@
                 _initialSpawnDone = true;
                 await SpawnDefaultAgentsAsync();
             }
+            _ready = true;
             StateHasChanged();
         }
         catch (Exception ex) when (!_disposed)

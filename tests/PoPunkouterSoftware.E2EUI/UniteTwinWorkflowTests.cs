@@ -319,10 +319,12 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             var brainRow = page.Locator(".pg-brain-row", new() { HasText = brainName }).First;
             await brainRow.WaitForAsync(new() { Timeout = 60_000 });
 
-            var spawn = page.Locator($"button[aria-label='Spawn {brainName} in Playground']");
-            if (await spawn.CountAsync() > 0)
+            var spawn = page.Locator($"button[aria-label='Spawn {brainName} in Playground']:not([disabled])");
+            var remove = page.Locator($"button[aria-label='Remove {brainName} in Playground']");
+            await spawn.Or(remove).First.WaitForAsync(new() { Timeout = 30_000 });
+            if (await remove.CountAsync() == 0)
                 await spawn.ClickAsync();
-            await page.Locator($"button[aria-label='Remove {brainName} in Playground']").WaitForAsync(new() { Timeout = 30_000 });
+            await remove.WaitForAsync(new() { Timeout = 30_000 });
 
             var maxSpeed = await WatchPlaygroundAgentAsync(brainRow, TimeSpan.FromSeconds(90));
             Log($"  Worm is live in THE PLAYGROUND: top speed {maxSpeed.ToString("0.00", CultureInfo.InvariantCulture)} m/s.");
