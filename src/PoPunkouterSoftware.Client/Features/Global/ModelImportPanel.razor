@@ -160,7 +160,7 @@
                     <div class="behaviour-row">
                         <div class="behaviour-field">
                             <RadzenLabel Component="mg-id" Text="Model id" />
-                            <RadzenTextBox Name="mg-id" @bind-Value="_id" MaxLength="41" Placeholder="spider8"
+                            <RadzenTextBox Name="mg-id" @bind-Value="_id" MaxLength="32" Placeholder="spider8"
                                            class="global-search" aria-label="Model id" />
                             <span class="global-note">@IdHint</span>
                         </div>
@@ -247,7 +247,7 @@
             <div class="behaviour-row">
                 <div class="behaviour-field">
                     <RadzenLabel Component="mp-id" Text="Model id" />
-                    <RadzenTextBox Name="mp-id" @bind-Value="_id" MaxLength="41" Placeholder="@SuggestedPresetId()" class="global-search" aria-label="Model id" />
+                    <RadzenTextBox Name="mp-id" @bind-Value="_id" MaxLength="32" Placeholder="@SuggestedPresetId()" class="global-search" aria-label="Model id" />
                     <span class="global-note">@IdHint</span>
                 </div>
             </div>
@@ -323,7 +323,7 @@
             <div class="behaviour-row">
                 <div class="behaviour-field">
                     <RadzenLabel Component="mi-id" Text="Model id" />
-                    <RadzenTextBox Name="mi-id" @bind-Value="_id" MaxLength="@BehaviourIds.MaxLength" Placeholder="my_robot" class="global-search" aria-label="Model id" />
+                    <RadzenTextBox Name="mi-id" @bind-Value="_id" MaxLength="32" Placeholder="my_robot" class="global-search" aria-label="Model id" />
                     <span class="global-note">@IdHint</span>
                 </div>
                 <div class="behaviour-field">
@@ -558,8 +558,8 @@
     private ModelImportStatusDto? _status;
 
     private string IdHint => _status is { Cloud: true }
-        ? $"Lowercase letters, digits or _; kept in the cloud model store as creatures/{(string.IsNullOrEmpty(_id) ? "<id>" : _id)}"
-        : $"Lowercase; becomes docs/unite/creatures/{(string.IsNullOrEmpty(_id) ? "<id>" : _id)}";
+        ? $"2–32 lowercase letters, digits or _ (no -); kept in the cloud model store as creatures/{(string.IsNullOrEmpty(_id) ? "<id>" : _id)}"
+        : $"2–32 lowercase letters, digits or _ (no -); becomes docs/unite/creatures/{(string.IsNullOrEmpty(_id) ? "<id>" : _id)}";
     private ModelImportJobDto? _job;
     private IBrowserFile? _file;
     private string _id = "";

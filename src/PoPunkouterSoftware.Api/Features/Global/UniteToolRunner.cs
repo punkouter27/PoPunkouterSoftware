@@ -48,10 +48,10 @@ internal static class UniteToolRunner
         for (var i = 0; i < 6 && dir is not null; i++, dir = dir.Parent)
         {
             var win = Path.Combine(dir.FullName, "scripts", "global", ".local", "envs", "robottrain", "Scripts", "python.exe");
-            if (File.Exists(win))
+            if (File.Exists(win) && HasMujoco(win))
                 return win;
             var unix = Path.Combine(dir.FullName, "scripts", "global", ".local", "envs", "robottrain", "bin", "python");
-            if (File.Exists(unix))
+            if (File.Exists(unix) && HasMujoco(unix))
                 return unix;
         }
 

@@ -202,6 +202,12 @@ public sealed class UniteBehaviourDetailDto
     /// <summary>True when "This laptop" trains on its NVIDIA GPU for this behaviour (a GPU is present and the skill runs there).</summary>
     public bool LaptopGpu { get; set; }
 
+    /// <summary>True when running locally on Windows ARM64 (no native ARM64 PyTorch/MuJoCo wheels or NVIDIA GPU).</summary>
+    public bool IsArm64 { get; set; }
+
+    /// <summary>Plain-English platform caveat for local training (e.g. ARM64 x64-emulation notice), or null.</summary>
+    public string? LaptopTrainingNote { get; set; }
+
     /// <summary>How cloud training would run from this host: gcp-api, gcloud-login or unconfigured.</summary>
     public string CloudMode { get; set; } = "unconfigured";
 

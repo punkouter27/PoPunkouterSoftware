@@ -11,12 +11,12 @@ internal static class ModelImportEndpoints
     {
         var models = app.MapGroup("/api/global/models").WithTags("Global").RequireAuthorization();
 
-        models.MapGet("/import", (ModelImporter importer, ModelPrimitiveGenerator generator) =>
-                Results.Ok(importer.Status(generator.IsAiAvailable)))
+        models.MapGet("/import", async (ModelImporter importer, ModelPrimitiveGenerator generator, CancellationToken ct) =>
+                Results.Ok(await importer.StatusAsync(generator.IsAiAvailable, ct)))
             .WithName("GetModelImports");
 
-        models.MapGet("/import/{id}", (string id, ModelImporter importer) =>
-                importer.Get(id) is { } job ? Results.Ok(job) : Results.NotFound())
+        models.MapGet("/import/{id}", async (string id, ModelImporter importer, CancellationToken ct) =>
+                await importer.GetAsync(id, ct) is { } job ? Results.Ok(job) : Results.NotFound())
             .WithName("GetModelImport");
 
         models.MapPost("/import", async (HttpRequest request, ModelImporter importer, CancellationToken ct) =>

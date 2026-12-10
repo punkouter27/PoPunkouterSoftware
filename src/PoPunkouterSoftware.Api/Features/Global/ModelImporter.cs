@@ -26,6 +26,7 @@ public sealed class ModelImporter(
     UniteCloudCreatures cloud,
     UniteUploadStaging staging,
     GlobalDataStore data,
+    UniteBehaviourStore store,
     TimeProvider clock,
     ILogger<ModelImporter> logger)
     : IDisposable
@@ -81,20 +82,43 @@ public sealed class ModelImporter(
         Jobs = _jobs.Values.Select(j => j.Snapshot()).OrderByDescending(j => j.StartedAt).Take(10).ToList(),
     };
 
+    /// <summary>Status merged with recent jobs persisted in Table Storage (survives Azure F1 recycles).</summary>
+    public async Task<ModelImportStatusDto> StatusAsync(bool aiAvailable = false, CancellationToken ct = default)
+    {
+        var status = Status(aiAvailable);
+        var byId = status.Jobs.ToDictionary(j => j.Id, StringComparer.Ordinal);
+        foreach (var persisted in await store.ListModelImportJobsAsync(10, ct))
+        {
+            if (byId.ContainsKey(persisted.Id))
+                continue;
+            var latest = await RefreshPersistedJobAsync(persisted, ct);
+            byId[latest.Id] = latest;
+        }
+        status.Jobs = [.. byId.Values.OrderByDescending(j => j.StartedAt).Take(10)];
+        return status;
+    }
+
     public ModelImportJobDto? Get(string id) => _jobs.TryGetValue(id, out var job) ? job.Snapshot() : null;
 
-    /// <summary>The model id rule (lowercase, starts with a letter) plus: never the R1, never a built-in model, and existing only when <paramref name="force"/> is set.</summary>
+    /// <summary>Gets one job from memory or Table Storage, resuming remote polling on demand after an F1 recycle.</summary>
+    public async Task<ModelImportJobDto?> GetAsync(string id, CancellationToken ct = default)
+    {
+        if (_jobs.TryGetValue(id, out var job))
+            return job.Snapshot();
+        if (await store.GetModelImportJobAsync(id, ct) is not { } persisted)
+            return null;
+        return await RefreshPersistedJobAsync(persisted, ct);
+    }
+
+    /// <summary>The model id rule (lowercase letters, digits or _, starting with a letter, 2–32 chars; matches the 3D live player and cloud store) plus: never the R1, never a built-in model, and existing only when <paramref name="force"/> is set.</summary>
     public string? ValidateId(string? id, bool force = false)
     {
-        if (!BehaviourIds.IsValid(id))
-            return "Use a short lowercase id like my_robot: letters, digits, _ or -, starting with a letter.";
+        if (!ModelPrimitives.IsValidModelId(id))
+            return "Use a short lowercase id like my_robot: 2–32 letters, digits or _ (no -), starting with a letter.";
         if (id == UniteCreatures.R1)
             return "The Unitree R1 keeps its measured physics; it is never imported from a mesh.";
         if (!IsLocal)
         {
-            // the live player serves /creatures/<id>/ for [a-z0-9_] ids only
-            if (id!.Contains('-', StringComparison.Ordinal))
-                return "Use letters, digits or _ (no -) for a model kept in the cloud model store.";
             if (data.LoadUnite().Creatures.Any(c => c.Id == id && !c.Cloud))
                 return $"'{id}' is a built-in model and cannot be replaced. Pick another id.";
             if (cloud.Current.Has(id!) && !force)
@@ -167,6 +191,7 @@ public sealed class ModelImporter(
                 await file.CopyToAsync(target, ct);
             job.Finish(ModelImportSteps.Upload, ok: true);
             _jobs[job.Id] = job;
+            await PersistAsync(job, ct);
             // the import outlives the upload request on purpose: the page polls the job
             _ = Task.Run(() => RunAsync(job, path, heightM, massKg, convention, forward, force, neutralPose), CancellationToken.None);
             return (job.Snapshot(), null);
@@ -195,6 +220,7 @@ public sealed class ModelImporter(
                 (blob, link) = await staging.StageAsync(job.Id, $"{job.ModelId}{ext}", content, ct);
             job.Finish(ModelImportSteps.Upload, ok: true);
             _jobs[job.Id] = job;
+            await PersistAsync(job, ct);
         }
         catch (Exception ex) when (ex is Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException
                                        or InvalidOperationException or IOException)
@@ -281,6 +307,7 @@ public sealed class ModelImporter(
         finally
         {
             job.EndedAt ??= clock.GetUtcNow();
+            await PersistAsync(job, CancellationToken.None);
             TryDeleteTempUploadDir(path);
             _one.Release();
         }
@@ -346,6 +373,7 @@ public sealed class ModelImporter(
         };
         var job = new Job(Guid.NewGuid().ToString("N")[..12], request.Id, label, 0, clock.GetUtcNow(), ModelImportSteps.Primitive, primitive: true);
         _jobs[job.Id] = job;
+        await PersistAsync(job, ct);
         // the build outlives the request on purpose: the page polls the job
         _ = IsLocal
             ? Task.Run(() => RunPrimitiveAsync(job, request), CancellationToken.None)
@@ -383,6 +411,7 @@ public sealed class ModelImporter(
         var job = new Job(Guid.NewGuid().ToString("N")[..12], request.Id, label, request.Mjcf.Length, clock.GetUtcNow(),
             ModelImportSteps.Primitive, primitive: true);
         _jobs[job.Id] = job;
+        await PersistAsync(job, ct);
         _ = IsLocal
             ? Task.Run(() => RunCustomPrimitiveAsync(job, request), CancellationToken.None)
             : Task.Run(() => RunRemoteAsync(job, new
@@ -414,9 +443,12 @@ public sealed class ModelImporter(
                 job.Fail(problem ?? "The UNITE tools service did not start the build.");
                 return;
             }
+            job.RemoteJobId = remote.Id;
+            await PersistAsync(job, CancellationToken.None);
 
             var deadline = clock.GetUtcNow() + TimeSpan.FromMinutes(25);
             var misses = 0;
+            var lastSaved = clock.GetUtcNow();
             while (clock.GetUtcNow() < deadline)
             {
                 await Task.Delay(TimeSpan.FromSeconds(2), clock);
@@ -446,6 +478,11 @@ public sealed class ModelImporter(
                     logger.LogInformation("Model {Id} built by the UNITE tools service", job.ModelId);
                     return;
                 }
+                if (clock.GetUtcNow() - lastSaved >= TimeSpan.FromSeconds(10))
+                {
+                    lastSaved = clock.GetUtcNow();
+                    await PersistAsync(job, CancellationToken.None);
+                }
             }
             job.Fail("The build took longer than 25 minutes.");
         }
@@ -457,9 +494,70 @@ public sealed class ModelImporter(
         finally
         {
             job.EndedAt ??= clock.GetUtcNow();
+            await PersistAsync(job, CancellationToken.None);
             _one.Release();
         }
     }
+
+    private async Task<ModelImportJobDto> RefreshPersistedJobAsync(ModelImportJobDto persisted, CancellationToken ct)
+    {
+        if (persisted.State != ModelImportStates.Running)
+            return persisted;
+
+        if (!string.IsNullOrWhiteSpace(persisted.RemoteJobId) && tools.IsConfigured)
+        {
+            if (await tools.GetJobAsync(persisted.RemoteJobId, ct) is { } now)
+            {
+                var stepMap = now.Steps.ToDictionary(s => s.Name, s => s.State, StringComparer.Ordinal);
+                foreach (var step in persisted.Steps)
+                    if (stepMap.TryGetValue(step.Name, out var st) && ModelImportStates.All.Contains(st))
+                        step.State = st;
+                persisted.Log = [.. now.Log.TakeLast(LogLines).Select(l => l.Length > 400 ? l[..400] + "…" : l)];
+                persisted.Result = now.ParsedResult ?? persisted.Result;
+                if (now.State == ModelImportStates.Failed)
+                {
+                    persisted.State = ModelImportStates.Failed;
+                    persisted.Error = now.Error ?? "The build failed. See the log.";
+                    persisted.EndedAt = clock.GetUtcNow();
+                }
+                else if (now.State == ModelImportStates.Done)
+                {
+                    await cloud.RefreshAsync(ct);
+                    persisted.State = ModelImportStates.Done;
+                    persisted.EndedAt = clock.GetUtcNow();
+                    persisted.Log.Add($"Saved in the cloud model store (creatures/{persisted.ModelId}).");
+                }
+                await store.SaveModelImportJobAsync(persisted, ct);
+                return persisted;
+            }
+        }
+
+        // If the host recycled and the remote job is gone (or expired past 25 minutes), check whether the model landed in the cloud store.
+        if (clock.GetUtcNow() - persisted.StartedAt > TimeSpan.FromMinutes(25)
+            || (!string.IsNullOrWhiteSpace(persisted.RemoteJobId) && tools.IsConfigured))
+        {
+            await cloud.RefreshAsync(ct);
+            if (cloud.Current.Has(persisted.ModelId))
+            {
+                foreach (var step in persisted.Steps)
+                    step.State = ModelImportStates.Done;
+                persisted.State = ModelImportStates.Done;
+                persisted.EndedAt = clock.GetUtcNow();
+                persisted.Log.Add($"Model '{persisted.ModelId}' is present in the cloud model store.");
+            }
+            else if (clock.GetUtcNow() - persisted.StartedAt > TimeSpan.FromMinutes(25))
+            {
+                persisted.State = ModelImportStates.Failed;
+                persisted.Error = "The host restarted while this build was running and the build did not finish. Try again.";
+                persisted.EndedAt = clock.GetUtcNow();
+            }
+            await store.SaveModelImportJobAsync(persisted, ct);
+        }
+        return persisted;
+    }
+
+    private Task PersistAsync(Job job, CancellationToken ct) =>
+        store.SaveModelImportJobAsync(job.Snapshot(), ct);
 
     private async Task RunPrimitiveAsync(Job job, ModelPrimitiveRequest request)
     {
@@ -502,6 +600,7 @@ public sealed class ModelImporter(
         finally
         {
             job.EndedAt ??= clock.GetUtcNow();
+            await PersistAsync(job, CancellationToken.None);
             _one.Release();
         }
     }
@@ -550,6 +649,7 @@ public sealed class ModelImporter(
         finally
         {
             job.EndedAt ??= clock.GetUtcNow();
+            await PersistAsync(job, CancellationToken.None);
             TryDeleteTempUploadDir(xmlPath);
             _one.Release();
         }
@@ -663,6 +763,7 @@ public sealed class ModelImporter(
         public string Id { get; } = id;
         public string ModelId { get; } = modelId;
         public string FileName { get; } = fileName;
+        public string? RemoteJobId { get; set; }
         public ModelImportResultDto? Result { get; set; }
         public DateTimeOffset? EndedAt { get; set; }
 
@@ -742,6 +843,7 @@ public sealed class ModelImporter(
                     FileName = FileName,
                     Bytes = bytes,
                     Primitive = primitive,
+                    RemoteJobId = RemoteJobId,
                     State = _state,
                     StartedAt = started,
                     EndedAt = EndedAt,

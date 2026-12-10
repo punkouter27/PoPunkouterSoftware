@@ -33,6 +33,9 @@ param brainsStorageAccountName string = 'stpobrains'
 @secure()
 param toolsKey string
 
+@description('Optional principalId of the web app managed identity; when set, grants Storage Blob Delegator on stpobrains so the site can sign short-lived read-only SAS links for GCP training VMs.')
+param sitePrincipalId string = ''
+
 resource managedEnv 'Microsoft.App/managedEnvironments@2024-03-01' = {
   name: environmentName
   location: location
@@ -146,6 +149,20 @@ resource brainsWriter 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataContributorRoleId)
     principalId: app.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// Storage Blob Delegator on stpobrains for the web app so UniteCloudCreatures.FileLinksAsync can call
+// GetUserDelegationKeyAsync when handing cloud-created model packages to GCP Spot training VMs.
+var storageBlobDelegatorRoleId = 'db58b8e5-c6ad-4a2a-8342-4190687cbf4a'
+
+resource siteBrainsDelegator 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(sitePrincipalId)) {
+  name: guid(brains.id, sitePrincipalId, storageBlobDelegatorRoleId)
+  scope: brains
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDelegatorRoleId)
+    principalId: sitePrincipalId
     principalType: 'ServicePrincipal'
   }
 }

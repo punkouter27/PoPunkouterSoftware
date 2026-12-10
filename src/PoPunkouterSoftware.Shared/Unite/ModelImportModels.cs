@@ -66,9 +66,9 @@ public static class ModelPrimitives
     /// <summary>Each spider leg has coxa, femur and tibia motors.</summary>
     public static int SpiderMotors(int legs) => 3 * legs;
 
-    /// <summary>Checks the UNITE model id rule for programmatic models (lowercase, digits or _, 2–41 chars).</summary>
+    /// <summary>Checks the UNITE model id rule (lowercase letters, digits or _, starting with a letter, 2–32 chars; matches the 3D live player and cloud store).</summary>
     public static bool IsValidModelId(string? id) =>
-        BehaviourIds.IsValid(id) && id!.Length is >= 2 and <= 41 && !id.Contains('-');
+        BehaviourIds.IsValid(id) && id!.Length is >= 2 and <= 32 && !id.Contains('-');
 }
 
 public sealed class ModelPrimitiveRequestValidator : AbstractValidator<ModelPrimitiveRequest>
@@ -140,7 +140,7 @@ public sealed class ModelGenerateRequestValidator : AbstractValidator<ModelGener
         When(x => !string.IsNullOrWhiteSpace(x.Id), () =>
             RuleFor(x => x.Id)
                 .Must(ModelPrimitives.IsValidModelId)
-                .WithMessage("Model id must be lowercase letters, digits or _, starting with a letter (2–41 chars)."));
+                .WithMessage("Model id must be lowercase letters, digits or _, starting with a letter (2–32 chars)."));
         When(x => !string.IsNullOrWhiteSpace(x.Feedback), () =>
             RuleFor(x => x.Feedback)
                 .MaximumLength(1000)
@@ -386,6 +386,9 @@ public sealed class ModelImportJobDto
 
     /// <summary>True for a model made from code (no upload, no skin): its steps are <see cref="ModelImportSteps.Primitive"/>.</summary>
     public bool Primitive { get; set; }
+
+    /// <summary>The UNITE tools service's own job id when built in Azure, persisted so App Service F1 recycles can keep polling it.</summary>
+    public string? RemoteJobId { get; set; }
     public string State { get; set; } = ModelImportStates.Running;
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? EndedAt { get; set; }
@@ -478,6 +481,12 @@ public sealed class GlobalHostCapabilitiesDto
     /// <summary>Step 3 · Laptop training (local PowerShell trainer / chunked pipeline).</summary>
     public bool CanTrainLaptop { get; set; }
     public bool HasLaptopGpu { get; set; }
+
+    /// <summary>True when running locally on Windows ARM64 (no native ARM64 PyTorch/MuJoCo wheels or NVIDIA GPU; CPU runs emulated).</summary>
+    public bool IsArm64 { get; set; }
+
+    /// <summary>Plain-English local platform caveat shown to the user (e.g. ARM64 x64-emulation notice), or null.</summary>
+    public string? LaptopTrainingNote { get; set; }
 
     /// <summary>Step 3 · Google Cloud Spot VM training.</summary>
     public bool CanTrainCloud { get; set; }

@@ -17,6 +17,7 @@ public sealed class BehaviourSkillGenerator(
     AiTriageService ai,
     LocalTrainingService local,
     UniteToolsClient tools,
+    UniteCloudCreatures cloudModels,
     IWebHostEnvironment env,
     IConfiguration config,
     TimeProvider clock,
@@ -50,7 +51,7 @@ public sealed class BehaviourSkillGenerator(
             return (null, "AI skill generation is disabled (FeatureFlags:EnableAiSummary is false).");
 
         var creature = UniteCreatures.OrDefault(behaviour.Creature);
-        var contractSummary = ReadContractSummary(creature, creatureKind);
+        var contractSummary = await ReadContractSummaryAsync(creature, creatureKind, ct);
         var validKeyframe = AiTriageService.IsValidImageDataUrl(keyframeDataUrl) ? keyframeDataUrl : null;
         var promptText = BuildUserPrompt(behaviour, existing, creature, creatureKind, contractSummary, feedback, telemetrySummary, validKeyframe);
 
@@ -121,16 +122,22 @@ public sealed class BehaviourSkillGenerator(
         return (null, $"Could not produce a valid reward after {MaxAttempts} attempts: {lastError ?? "unknown error"}");
     }
 
-    private string ReadContractSummary(string creature, string? creatureKind)
+    private async Task<string> ReadContractSummaryAsync(string creature, string? creatureKind, CancellationToken ct)
     {
         var root = UnitePaths.CreaturesRoot(env.ContentRootPath);
         var path = root is null || !BehaviourIds.IsValid(creature) ? null : Path.Combine(root, creature, "contract.json");
-        if (path is null || !File.Exists(path))
+        string? raw = path is not null && File.Exists(path) ? await File.ReadAllTextAsync(path, ct) : null;
+        if (raw is null && BehaviourIds.IsValid(creature)
+            && await cloudModels.GetFileAsync(creature, "files", "contract.json", ct) is { } cloudBytes)
+        {
+            raw = Encoding.UTF8.GetString(cloudBytes);
+        }
+        if (raw is null)
             return $"creature={creature}, kind={creatureKind ?? "humanoid"} (contract file not on this host; use standard UNITE roles and always guard with 'if role in env.jm[\"roles\"]:' and 'if idx in env.jm[\"qpos\"]:').";
 
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            using var doc = JsonDocument.Parse(raw);
             var r = doc.RootElement;
             var kind = r.TryGetProperty("kind", out var k) ? k.GetString() : creatureKind ?? "humanoid";
             var rootBody = r.TryGetProperty("morphology", out var morph) && morph.TryGetProperty("root_body", out var rb)

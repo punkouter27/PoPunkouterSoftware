@@ -219,8 +219,8 @@ internal static partial class GlobalBehaviourEndpoints
         // Results (Step 5 · View finished behaviour; Step 6 · Export lists its Complete rows): every finished brain across the behaviours, newest first. Sessions are re-checked and finished
         // runs ingested as on the drawer's read, so a run that finished since shows up here without opening Train.
         app.MapGet("/api/global/results", async (UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
-                BehaviourPublisher publisher, BrainRepoExporter exporter, TimeProvider clock, IWebHostEnvironment env,
-                GlobalDataStore data, CancellationToken ct) =>
+                BehaviourPublisher publisher, BrainRepoExporter exporter, UniteCloudCreatures cloudModels, TimeProvider clock,
+                IWebHostEnvironment env, GlobalDataStore data, CancellationToken ct) =>
             {
                 var dto = new BehaviourResultsDto
                 {
@@ -247,7 +247,7 @@ internal static partial class GlobalBehaviourEndpoints
                 {
                     var sessions = await RefreshAsync(await store.ListSessionsAsync(record.Id, ct) ?? [], store, cloud, laptop, clock, ct);
                     var candidates = await IngestAsync(record, sessions, await store.ListCandidatesAsync(record.Id, ct) ?? [],
-                        store, cloud, laptop, clock, env, ct);
+                        store, cloud, laptop, clock, env, ct, cloudModels);
                     var versions = await store.ListVersionsAsync(record.Id, ct) ?? [];
                     found.AddRange(BehaviourResults.Rows(record, sessions, candidates, versions, index.Select(b => b.Name), index.Select(b => b.PolicySha256)));
                 }

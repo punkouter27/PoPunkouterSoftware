@@ -203,6 +203,7 @@ module uniteTools 'modules/unite-tools.bicep' = {
     location: 'westus2'
     image: uniteToolsImage
     toolsKey: uniteToolsKey
+    sitePrincipalId: site.identity.principalId
   }
 }
 

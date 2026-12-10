@@ -24,8 +24,8 @@ internal static partial class GlobalBehaviourEndpoints
 
         behaviours.MapGet("/{id}", async (string id, GlobalDataStore data, UniteBehaviourStore store,
                 GcpTrainingService cloud, BehaviourLaptopTrainer laptop, BehaviourPublisher publisher,
-                BehaviourSkillGenerator generator, LocalTrainingService local, TimeProvider clock, IWebHostEnvironment env,
-                CancellationToken ct) =>
+                BehaviourSkillGenerator generator, LocalTrainingService local, UniteCloudCreatures cloudModels,
+                TimeProvider clock, IWebHostEnvironment env, CancellationToken ct) =>
             {
                 var (found, record, _) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -37,7 +37,7 @@ internal static partial class GlobalBehaviourEndpoints
                 var dynamicSkills = generatedSkill is null ? null : new[] { generatedSkill.ToSkillDto() };
                 var sessions = await RefreshAsync(await store.ListSessionsAsync(id, ct) ?? [], store, cloud, laptop, clock, ct);
                 var candidates = await store.ListCandidatesAsync(id, ct) ?? [];
-                candidates = await IngestAsync(record, sessions, candidates, store, cloud, laptop, clock, env, ct);
+                candidates = await IngestAsync(record, sessions, candidates, store, cloud, laptop, clock, env, ct, cloudModels);
                 var newest = sessions.MaxBy(s => s.StartedAt);
                 var resume = newest is null ? null : BehaviourTrainingPlan.ContinueSource(sessions, newest.Target);
                 var versions = await store.ListVersionsAsync(id, ct) ?? [];
@@ -57,6 +57,8 @@ internal static partial class GlobalBehaviourEndpoints
                     CanComplete = publisher.IsAvailable,
                     LaptopAvailable = laptop.IsAvailable,
                     LaptopGpu = laptop.UsesGpu(record.Skill, dynamicSkills),
+                    IsArm64 = laptop.IsArm64,
+                    LaptopTrainingNote = laptop.PlatformNote,
                     CloudMode = cloud.Mode,
                     CloudProblem = local.RepoRoot is { } repoRoot
                         ? UncommittedCreatureProblem(repoRoot, UniteCreatures.OrDefault(record.Creature))

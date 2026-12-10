@@ -92,6 +92,18 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
         if (existingModels.Count == 0)
             return 0;
 
+        // Models made on the Azure site live in stpobrains/creatures/, not on this PC's disk: never prune their behaviours.
+        if (cloudModels.IsEnabled)
+        {
+            var snap = cloudModels.Current.ReadAt == DateTimeOffset.MinValue
+                ? await cloudModels.RefreshAsync(ct)
+                : cloudModels.Current;
+            if (snap.Problem is not null)
+                return 0; // cloud store unreachable: skip pruning rather than risking cloud models' behaviours
+            foreach (var c in snap.Unite)
+                existingModels.Add(c.Id);
+        }
+
         if (await store.ListAsync(ct) is not { Count: > 0 } records)
             return 0;
 

@@ -61,6 +61,20 @@ if (-not $NoCrawl) {
     Pop-Location
     Log "Cloud brains pulled (exit $LASTEXITCODE)."
 
+    # Models created on the Azure site live in stpobrains/creatures/ until copied into docs/unite/creatures/ here.
+    $pulledModels = @()
+    Push-Location $repo
+    $pullModelOut = & $python docs/unite/tools/brains.py pull-cloud-models 2>&1
+    $pullModelExit = $LASTEXITCODE
+    Pop-Location
+    foreach ($line in $pullModelOut) {
+        Add-Content -LiteralPath $log -Value "  $line"
+        if ($line -match '^\s+\+\s+([a-z][a-z0-9_]{1,31})$') {
+            $pulledModels += "docs/unite/creatures/$($Matches[1])"
+        }
+    }
+    Log "Cloud models pulled ($($pulledModels.Count) new, exit $pullModelExit)."
+
     & $python (Join-Path $PSScriptRoot 'build_global_data.py') 2>&1 | ForEach-Object { Add-Content -LiteralPath $log -Value "  $_" }
     if ($LASTEXITCODE -ne 0) { Log "Crawl failed with exit code $LASTEXITCODE - nothing committed."; exit 1 }
     Log 'Crawl finished.'
@@ -70,12 +84,13 @@ if ($NoPush) { Log 'Done (no push requested).'; exit 0 }
 $branch = (& git -C $repo rev-parse --abbrev-ref HEAD).Trim()
 if ($branch -ne 'master') { Log "Repo is on '$branch', not master - snapshot left uncommitted."; exit 1 }
 
-& git -C $repo add -- $snapshot $brainIndex
-& git -C $repo diff --cached --quiet -- $snapshot $brainIndex
+$stagePaths = @($snapshot, $brainIndex) + $pulledModels
+& git -C $repo add -- @stagePaths
+& git -C $repo diff --cached --quiet -- @stagePaths
 if ($LASTEXITCODE -eq 0) { Log 'Snapshot unchanged - nothing to commit.'; exit 0 }
 
 $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
-& git -C $repo commit --quiet -m "Refresh GLOBAL snapshot $stamp" -- $snapshot $brainIndex
+& git -C $repo commit --quiet -m "Refresh GLOBAL snapshot $stamp" -- @stagePaths
 if ($LASTEXITCODE -ne 0) { Log 'Commit failed.'; exit 1 }
 
 & git -C $repo fetch --quiet origin

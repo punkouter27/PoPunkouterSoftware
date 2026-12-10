@@ -81,4 +81,46 @@ public sealed class UniteCloudCreaturesTests : IDisposable
         store.LoadBrains().Brains.Select(b => b.Name).Should().Equal("r1_stand_v1");
         store.LoadRunReports().Reports.Select(r => r.Slug).Should().Equal("r1-stand-v1");
     }
+
+    [Fact]
+    public void ModelImportJob_RoundTripsThroughTableEntity_WithRemoteJobId()
+    {
+        var started = new DateTimeOffset(2026, 12, 10, 18, 0, 0, TimeSpan.Zero);
+        var job = new ModelImportJobDto
+        {
+            Id = "abc123def456",
+            ModelId = "spider_test",
+            FileName = "8-legged spider (made from code)",
+            Primitive = true,
+            RemoteJobId = "9876543210ab",
+            State = ModelImportStates.Running,
+            StartedAt = started,
+            Steps = [new ModelImportStepDto { Name = ModelImportSteps.Physics, State = ModelImportStates.Running }],
+            Log = ["Building spider_test..."],
+        };
+
+        var entity = UniteBehaviourStore.ModelJobToEntity(job);
+        entity.PartitionKey.Should().Be(UniteBehaviourStore.ModelJobsPartition);
+        entity.RowKey.Should().Be(UniteBehaviourStore.ModelJobPrefix + job.Id);
+
+        var loaded = UniteBehaviourStore.ModelJobFromEntity(entity);
+        loaded.Should().NotBeNull();
+        loaded!.Id.Should().Be(job.Id);
+        loaded.ModelId.Should().Be(job.ModelId);
+        loaded.RemoteJobId.Should().Be("9876543210ab");
+        loaded.State.Should().Be(ModelImportStates.Running);
+        loaded.Steps.Should().ContainSingle(s => s.Name == ModelImportSteps.Physics && s.State == ModelImportStates.Running);
+        loaded.Log.Should().ContainSingle("Building spider_test...");
+    }
+
+    [Fact]
+    public void ModelIdRule_MatchesLivePlayerAndCloudStore_RejectsHyphensAndOver32Chars()
+    {
+        ModelPrimitives.IsValidModelId("my_robot_1").Should().BeTrue();
+        ModelPrimitives.IsValidModelId("ab").Should().BeTrue();
+        ModelPrimitives.IsValidModelId(new string('a', 32)).Should().BeTrue();
+        ModelPrimitives.IsValidModelId("my-robot").Should().BeFalse("3D live player and cloud store forbid hyphens");
+        ModelPrimitives.IsValidModelId(new string('a', 33)).Should().BeFalse("cloud store caps ids at 32 chars");
+        ModelPrimitives.IsValidModelId("a").Should().BeFalse("must be at least 2 chars");
+    }
 }

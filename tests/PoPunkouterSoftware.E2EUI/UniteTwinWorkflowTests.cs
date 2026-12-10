@@ -153,6 +153,11 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
     private async Task RunAsync(UniteTwinHost host)
     {
         var keepArtifacts = Environment.GetEnvironmentVariable("E2E_KEEP_ARTIFACTS") == "1";
+        var shotRoot = Environment.GetEnvironmentVariable("E2E_SCREENSHOT_DIR");
+        var shotDir = string.IsNullOrWhiteSpace(shotRoot) ? null : Path.Combine(shotRoot, host.Key);
+        if (shotDir is not null)
+            Directory.CreateDirectory(shotDir);
+        var shotLog = new List<JsonObject>();
         Log($"UNITE twin '{host.Key}' against {host.BaseUrl} (model {host.ModelId}, training on {host.TrainOn}).");
 
         await using var context = await _browser.NewContextAsync(new()
@@ -161,6 +166,22 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             StorageStatePath = host.StorageStatePath,
         });
         var page = await context.NewPageAsync();
+        async Task CaptureAsync(string file, string title, string note)
+        {
+            if (shotDir is null)
+                return;
+            var full = Path.Combine(shotDir, file);
+            await page.ScreenshotAsync(new() { Path = full, FullPage = false });
+            shotLog.Add(new JsonObject
+            {
+                ["file"] = $"{host.Key}/{file}",
+                ["title"] = title,
+                ["note"] = note,
+                ["atUtc"] = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+                ["url"] = page.Url,
+            });
+            File.WriteAllText(Path.Combine(shotDir, "steps.json"), new JsonArray(shotLog.Select(x => x.DeepClone()).ToArray()).ToJsonString(PrettyJson));
+        }
         if (!host.IsAzure)
             await GlobalPlaywrightHelper.RouteFakeUserAsync(page, host.BaseUrl, stubRefreshHub: false);
 
@@ -185,6 +206,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             await hostbar.WaitForAsync(new() { Timeout = 30_000 });
             (await hostbar.GetAttributeAsync("data-env")).Should().Be(host.IsAzure ? "azure" : "local",
                 "each twin must run on its own kind of host");
+            await CaptureAsync("01-home-loaded.png", "1. UNITE Home loaded", $"Host={host.Key} ({host.BaseUrl}), ready to create {host.ModelId}.");
 
             var addModelBtn = page.Locator(".unite-home-head-actions").GetByRole(AriaRole.Button, new() { Name = "Add model" });
             await addModelBtn.WaitForAsync(new() { Timeout = 15_000 });
@@ -207,11 +229,13 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             var previewStats = await panel.Locator(".model-preview__bar").InnerTextAsync();
             Log($"  3D preview: {previewStats.Trim()}");
             previewStats.Should().Contain("worm").And.Contain("4 motors");
+            await CaptureAsync("02-model-preview-3d.png", "2. Live 3D MuJoCo preview", previewStats.Replace('\n', ' ').Trim());
 
             await panel.GetByRole(AriaRole.Button, new() { Name = "Build the model" }).ClickAsync();
             var modelCard = page.Locator($"article[aria-label='Robot model {host.ModelId}']");
             await modelCard.WaitForAsync(new() { Timeout = 300_000 });
             Log($"  Worm '{host.ModelId}' built.");
+            await CaptureAsync("03-model-built.png", "3. Model built & validated", $"Model '{host.ModelId}' passed UNITE checks and appeared on UNITE Home.");
 
             // ── 2. Add the "Move forward" behaviour ──
             Log("Step 2: Adding 'Move forward'...");
@@ -228,6 +252,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             await startSection.WaitForAsync(new() { Timeout = 30_000 });
             var behaviourRow = modelCard.Locator(".unite-child-grid tbody tr", new() { HasText = "Move forward" }).First;
             await behaviourRow.WaitForAsync(new() { Timeout = 20_000 });
+            await CaptureAsync("04-behaviour-added.png", "4. Behaviour created & Train tab open", $"Created 'Move forward' (crawl) for {host.ModelId}; ready to train on {host.TrainOn}.");
 
             // ── 3. Train on this host's target (Quick test unless -Full) ──
             Log($"Step 3: {(UniteTwinHost.Full ? "Full" : "Quick-test")} training on {host.TrainOn}...");
@@ -244,8 +269,10 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             runId = (await runningSection.Locator(".global-mono").First.InnerTextAsync()).Trim();
             runId.Should().NotBeNullOrWhiteSpace();
             Log($"  Training: runId={runId}");
+            await CaptureAsync("05-training-running.png", "5. Training running", $"Run {runId} actively training on {host.RunsOn} ({(UniteTwinHost.Full ? "Full" : "Quick test")}).");
 
             await WaitForRunFinishedAsync(page, modelCard, runId, host);
+            await CaptureAsync("06-training-finished.png", "6. Training finished & candidate ingested", $"Run {runId} finished and candidate brain ingested with 10-corner results.");
 
             // ── 4. Watch it in 3D, then Mark Complete ──
             Log("Step 4: Watching in 3D and Marking Complete...");
@@ -255,6 +282,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             var simTime = await WaitForSimTimeAsync(inspector.Locator(".ul-hud-clock"), minSeconds: 0.25, timeoutSeconds: 60);
             Log($"  3D player running: t = {simTime.ToString("0.00", CultureInfo.InvariantCulture)} s");
             simTime.Should().BeGreaterThanOrEqualTo(0.25);
+            await CaptureAsync("07-watch-3d-eval.png", "7. Live 3D WASM + ONNX playback", $"Browser MuJoCo 4.1.0 WASM + ONNX player running at t = {simTime.ToString("0.00", CultureInfo.InvariantCulture)} s.");
 
             var markComplete = inspector.GetByRole(AriaRole.Button, new() { Name = "Mark Complete (publish brain)" });
             await markComplete.WaitForAsync(new() { Timeout = 15_000 });
@@ -262,6 +290,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             await inspector.GetByRole(AriaRole.Heading, new() { Name = "Export to sibling UNITE apps" })
                 .WaitForAsync(new() { Timeout = 600_000 }); // the cloud publish fetches the run from the bucket first
             Log("  Published.");
+            await CaptureAsync("08-published-ship.png", "8. Published to brain store (Mark Complete)", $"Brain published to stpobrains; 4. Ship tab open with Export to Playground.");
 
             // ── 5. Export to Playground (the approved version's button on 2. Train) ──
             Log("Step 5: Exporting to THE PLAYGROUND...");
@@ -280,6 +309,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             var exportText = (await exportOutput.InnerTextAsync()).Trim();
             Log($"  {exportText}");
             exportText.Should().Contain("Open /playground", "Export to Playground must succeed");
+            await CaptureAsync("09-exported-playground.png", "9. Exported to THE PLAYGROUND", $"Exported {brainName} and {host.ModelId} into PoPunkouterSoftware Playground.");
 
             // ── 6. THE PLAYGROUND: listed, spawned, loaded, moving ── (page load 2 of 3 on Azure)
             Log("Step 6: Checking the worm in THE PLAYGROUND...");
@@ -298,6 +328,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             Log($"  Worm is live in THE PLAYGROUND: top speed {maxSpeed.ToString("0.00", CultureInfo.InvariantCulture)} m/s.");
             maxSpeed.Should().BeGreaterThan(UniteTwinHost.MinSpeed,
                 UniteTwinHost.Full ? "a fully trained brain must make the worm crawl" : "the brain must move the worm in THE PLAYGROUND");
+            await CaptureAsync("10-playground-live.png", "10. Live & moving in THE PLAYGROUND", $"{brainName} spawned and moving at top speed {maxSpeed.ToString("0.00", CultureInfo.InvariantCulture)} m/s.");
 
             // Delete the Playground copy in the UI (a site without the button yet is cleaned up by the CLI below).
             var deleteCopy = page.Locator($"button[aria-label='Delete {brainName} from THE PLAYGROUND']");
@@ -314,6 +345,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
                 Log("Step 7: Deleting the model on /global/home...");
                 await DeleteModelViaUiAsync(page, host);
                 modelDeleted = true;
+                await CaptureAsync("11-cleanup-done.png", "11. Cleanup verified", $"Deleted {host.ModelId} and Playground copy cleanly via UI.");
             }
         }
         finally

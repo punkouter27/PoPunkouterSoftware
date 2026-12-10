@@ -94,6 +94,10 @@
             {
                 <p class="global-note" role="status">@_error Showing the last snapshot.</p>
             }
+            @if (_host?.LaptopTrainingNote is { Length: > 0 } platformNote)
+            {
+                <p class="global-note" role="status">@platformNote</p>
+            }
             @if (inv.Note is { } note)
             {
                 <p class="global-note" role="status">@note</p>
@@ -316,7 +320,7 @@
                                                                Placeholder="@($"Describe a new behaviour for {group.Model.Name} (e.g. Kick forward)…")"
                                                                class="global-search unite-quick-train__input"
                                                                aria-label="@($"Describe a new behaviour for {group.Model.Name}")" />
-                                                <RadzenDropDown TValue="string" Name="@($"qt-target-{modelId}")" Data="@QuickTargets"
+                                                <RadzenDropDown TValue="string" Name="@($"qt-target-{modelId}")" Data="@AvailableQuickTargets"
                                                                 Value="@GetQuickTarget(modelId)" Change="@(v => SetQuickTarget(modelId, v as string))"
                                                                 class="global-select unite-quick-train__target"
                                                                 aria-label="@($"Training target for {group.Model.Name}")" />
@@ -493,6 +497,7 @@
                                         ResultsData="_resultsData"
                                         CanPublish="CanPublish"
                                         CanExport="CanExport"
+                                        CanTrainLaptop="CanTrainLaptop"
                                         CanDeleteSelectedModel="@(_selectedItem is { Category: UniteInventoryCategories.Model or UniteInventoryCategories.GeneratedObject } m && CanDeleteModel(m))"
                                         OnAddBehaviour="OpenAddBehaviourDrawerAsync"
                                         OnEditBehaviour="OpenEditBehaviourDrawerAsync"
@@ -703,6 +708,9 @@
     private bool CanDeleteModels => _host is { CanDeleteModels: true };
     private bool CanPublish => _host is { CanPublish: true };
     private bool CanExport => _host is { CanExportToRepos: true };
+    private bool CanTrainLaptop => _host is { CanTrainLaptop: true };
+    private string DefaultQuickTarget => CanTrainLaptop && _host is not { IsArm64: true } ? TrainingTargets.Laptop : TrainingTargets.Cloud;
+    private string[] AvailableQuickTargets => CanTrainLaptop ? QuickTargets : [TrainingTargets.Cloud];
 
     private bool CanDeleteModel(UniteInventoryItemDto m) =>
         m.Id != GlobalBrainStore.DefaultCreature
@@ -949,8 +957,9 @@
     // #4 Quick Create & Train inline per model
     private string GetQuickPrompt(string modelId) => _quickPrompts.TryGetValue(modelId, out var p) ? p : "";
     private void SetQuickPrompt(string modelId, string? val) => _quickPrompts[modelId] = val ?? "";
-    private string GetQuickTarget(string modelId) => _quickTargets.TryGetValue(modelId, out var t) ? t : TrainingTargets.Laptop;
-    private void SetQuickTarget(string modelId, string? val) => _quickTargets[modelId] = string.IsNullOrWhiteSpace(val) ? TrainingTargets.Laptop : val;
+    private string GetQuickTarget(string modelId) =>
+        _quickTargets.TryGetValue(modelId, out var t) && (CanTrainLaptop || t != TrainingTargets.Laptop) ? t : DefaultQuickTarget;
+    private void SetQuickTarget(string modelId, string? val) => _quickTargets[modelId] = string.IsNullOrWhiteSpace(val) ? DefaultQuickTarget : val;
 
     private async Task QuickCreateAndTrainAsync(string modelId)
     {
@@ -998,7 +1007,7 @@
             var train = await Api.TrainBehaviourAsync(saved.Id, new BehaviourTrainRequest
             {
                 Target = target,
-                Pipeline = true,
+                Pipeline = target == TrainingTargets.Laptop,
             });
             _quickPrompts[modelId] = "";
             Api.InvalidateGlobal();

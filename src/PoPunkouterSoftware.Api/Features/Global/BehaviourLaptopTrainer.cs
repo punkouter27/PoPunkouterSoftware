@@ -28,6 +28,15 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
     /// <summary>True when this PC has an NVIDIA GPU (nvidia-smi lists one): the trainer's MuJoCo Warp backend can run.</summary>
     public bool HasGpu => IsAvailable && _gpu.Value;
 
+    /// <summary>True when this app runs locally on a Windows ARM64 CPU (no native ARM64 PyTorch/MuJoCo wheels or NVIDIA GPU).</summary>
+    public bool IsArm64 => IsAvailable && OperatingSystem.IsWindows()
+        && System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64;
+
+    /// <summary>Plain-English notice for local training constraints on this machine (ARM64), or null.</summary>
+    public string? PlatformNote => IsArm64
+        ? "This PC is Windows ARM64: native ARM64 PyTorch/MuJoCo wheels and NVIDIA GPU (Warp) training are not available. Local training runs via emulated x64 CPU (slow — fine for quick tests; use Google Cloud for full release runs)."
+        : null;
+
     /// <summary>Whether a fresh laptop run of <paramref name="skill"/> trains on the GPU.</summary>
     public bool UsesGpu(string? skill, IEnumerable<UniteSkillDto>? dynamicSkills = null) =>
         HasGpu && TrainingSchedule.GpuSupports(skill, dynamicSkills);

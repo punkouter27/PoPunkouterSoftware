@@ -127,11 +127,13 @@ else if (_detail is { } d)
                         {
                             <span class="global-note">@(d.LaptopGpu
                                 ? "Trains on the laptop's NVIDIA GPU (MuJoCo Warp)."
-                                : d.GeneratedSkill is not null
-                                    ? "Trains on the laptop's CPU: AI-generated reward plug-ins run on the CPU trainer."
-                                    : TrainingSchedule.GpuSupports(d.Behaviour.Skill)
-                                        ? "Trains on the laptop's CPU (no NVIDIA GPU found)."
-                                        : $"Trains on the laptop's CPU: the {d.Behaviour.Skill} task does not run on the GPU yet.")</span>
+                                : d.LaptopTrainingNote is { Length: > 0 } armNote
+                                    ? armNote
+                                    : d.GeneratedSkill is not null
+                                        ? "Trains on the laptop's CPU: AI-generated reward plug-ins run on the CPU trainer."
+                                        : TrainingSchedule.GpuSupports(d.Behaviour.Skill)
+                                            ? "Trains on the laptop's CPU (no NVIDIA GPU found)."
+                                            : $"Trains on the laptop's CPU: the {d.Behaviour.Skill} task does not run on the GPU yet.")</span>
                         }
                         else if (d.CloudMode == "unconfigured" && _request.Target == TrainingTargets.Cloud)
                         {
@@ -492,11 +494,11 @@ else if (_detail is { } d)
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             _detail = await Api.GetBehaviourAsync(BehaviourId, cts.Token);
-            // The laptop when the last run was there, or when Google Cloud would refuse this model (uncommitted files).
+            // The laptop when the last run was there (and not ARM64 without cloud problem), or when Google Cloud would refuse this model.
             if (_detail is { LaptopAvailable: true } d
-                && (d.Sessions.FirstOrDefault() is { Target: TrainingTargets.Laptop } || d.CloudProblem is not null))
+                && (d.CloudProblem is not null || (!d.IsArm64 && d.Sessions.FirstOrDefault() is { Target: TrainingTargets.Laptop })))
                 _request.Target = TrainingTargets.Laptop;
-            else if (_detail is { LaptopAvailable: false })
+            else if (_detail is { LaptopAvailable: false } || _detail is { IsArm64: true })
                 _request.Target = TrainingTargets.Cloud;
             try
             {

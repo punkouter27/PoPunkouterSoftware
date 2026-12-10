@@ -15,8 +15,10 @@ $MonthlyBudgetUsd = 0            # 0 = skip the budget step (see above)
 $AppRoles = @(                  # role | scope under the subscription ('' = the subscription itself)
     'Storage Table Data Contributor|/resourceGroups/PoShared/providers/Microsoft.Storage/storageAccounts/stpopunkoutersoftware2'
     'Storage Blob Data Contributor|/resourceGroups/PoShared/providers/Microsoft.Storage/storageAccounts/stpopunkoutersoftware2'
-    # read-only, the UNITE brain store: the owner-only /global/unite/live player streams brains from it (UNITE R44)
+    # read-only, the UNITE brain & cloud model store: the owner-only live player streams brains/models from it (UNITE R44)
     'Storage Blob Data Reader|/resourceGroups/PoShared/providers/Microsoft.Storage/storageAccounts/stpobrains'
+    # user-delegation SAS signing on stpobrains: lets the Azure site hand GCP Spot VMs short-lived read-only links to cloud-created models
+    'Storage Blob Delegator|/resourceGroups/PoShared/providers/Microsoft.Storage/storageAccounts/stpobrains'
     'Key Vault Secrets User|/resourceGroups/PoShared/providers/Microsoft.KeyVault/vaults/kv-poshared2'
     'Reader|'
     'Monitoring Reader|'

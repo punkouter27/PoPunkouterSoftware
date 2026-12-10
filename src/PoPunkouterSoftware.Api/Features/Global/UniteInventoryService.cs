@@ -11,8 +11,8 @@ namespace PoPunkouterSoftware.Api;
 /// published brain, and AI-generated skill with its current status and sibling-app deployment state.
 /// </summary>
 public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourStore store, GcpTrainingService cloud,
-    BehaviourLaptopTrainer laptop, LocalTrainingService local, TrainingWiper wiper, TimeProvider clock, IWebHostEnvironment env,
-    ILogger<UniteInventoryService> logger)
+    BehaviourLaptopTrainer laptop, LocalTrainingService local, TrainingWiper wiper, UniteCloudCreatures cloudModels,
+    TimeProvider clock, IWebHostEnvironment env, ILogger<UniteInventoryService> logger)
 {
     private string? WorkspaceRoot => local.RepoRoot is { } root ? Directory.GetParent(root)?.FullName : null;
 
@@ -102,7 +102,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 Status = status,
                 Tone = tone,
                 DeployedTo = [.. apps],
-                Where = apps.Count > 0 ? $"PC · {FormatApps(apps)}" : isLocal ? "PC repo (not deployed)" : "Repo catalog",
+                Where = apps.Count > 0 ? $"PC · {FormatApps(apps)}" : c?.Cloud == true ? "Azure blob store" : isLocal ? "PC repo (not deployed)" : "Repo catalog",
                 Details = details,
                 UpdatedAt = updatedAt ?? unite.Generated,
                 Href = $"/global/behaviours?model={Uri.EscapeDataString(id)}",
@@ -122,7 +122,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
             var stored = await store.ListSessionsAsync(b.Id, ct) ?? [];
             var sessions = await GlobalBehaviourEndpoints.RefreshAsync(stored, store, cloud, laptop, clock, ct);
             var storedCandidates = await store.ListCandidatesAsync(b.Id, ct) ?? [];
-            var candidates = await GlobalBehaviourEndpoints.IngestAsync(b, sessions, storedCandidates, store, cloud, laptop, clock, env, ct);
+            var candidates = await GlobalBehaviourEndpoints.IngestAsync(b, sessions, storedCandidates, store, cloud, laptop, clock, env, ct, cloudModels);
             var candidateByRun = candidates
                 .Where(c => !string.IsNullOrWhiteSpace(c.RunId))
                 .GroupBy(c => c.RunId, StringComparer.Ordinal)
@@ -163,6 +163,15 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 ActionLabel = hasRunning ? "Status" : "Train",
             });
 
+            var runningCloudLogs = new Dictionary<string, string?>(StringComparer.Ordinal);
+            var activeCloudSessions = sessions.Where(x => x.Target == TrainingTargets.Cloud && x.State == SessionStates.Running).ToList();
+            if (activeCloudSessions.Count > 0)
+            {
+                var fetched = await Task.WhenAll(activeCloudSessions.Select(x => cloud.ReadRunFileAsync(x.RunId, "train_log.csv", ct)));
+                for (var i = 0; i < activeCloudSessions.Count; i++)
+                    runningCloudLogs[activeCloudSessions[i].RunId] = fetched[i];
+            }
+
             foreach (var s in sessions.OrderByDescending(x => x.StartedAt))
             {
                 trainingRunCount++;
@@ -176,7 +185,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
 
                 var logCsv = s.Target == TrainingTargets.Laptop && laptop.IsAvailable
                     ? laptop.ReadRunFile(s.RunId, "train_log.csv")
-                    : null;
+                    : runningCloudLogs.GetValueOrDefault(s.RunId);
                 var launchTxt = s.Target == TrainingTargets.Laptop && laptop.IsAvailable
                     ? laptop.ReadRunFile(s.RunId, "launch.txt")
                     : null;
@@ -415,6 +424,20 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                                 el.TryGetProperty("portable", out var p) && p.ValueKind == JsonValueKind.True,
                                 Str(el, "published") is { Length: > 0 } pub ? pub : null,
                                 Str(el, "parent_sha256") is { Length: > 0 } par ? par : null));
+                        }
+                        // Also include brains marked Complete on the Azure site until pull-cloud copies them into git.
+                        if (data.CloudBrains is { } cb)
+                        {
+                            var seen = rows.Select(r => r.PolicySha256).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                            foreach (var b in cb.Current.Brains)
+                            {
+                                if (!string.IsNullOrWhiteSpace(b.PolicySha256) && seen.Add(b.PolicySha256))
+                                {
+                                    rows.Add(new PublishedBrainRow(
+                                        b.Name, b.Creature ?? "", b.Skill ?? "", b.Status ?? "",
+                                        b.PolicySha256, b.Portable, b.Published, null));
+                                }
+                            }
                         }
                         return rows;
                     }

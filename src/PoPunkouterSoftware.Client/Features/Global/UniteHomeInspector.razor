@@ -151,13 +151,16 @@
                     <section class="ui-section ui-autopilot" aria-label="One-click Autopilot full pipeline">
                         <div class="ui-autopilot-head">
                             <h3>Autopilot full pipeline</h3>
-                            <span class="global-note">Contract → Train → 10-Corner Eval → Publish → Export</span>
+                            <span class="global-note">@(CanExport ? "Contract → Train → 10-Corner Eval → Publish → Export" : "Contract → Train → 10-Corner Eval → Publish → Playground")</span>
                         </div>
                         <div class="ui-autopilot-row">
-                            <RadzenDropDown TValue="string" Name="ui-auto-target" Data="@TargetOptions" @bind-Value="_autoTarget"
+                            <RadzenDropDown TValue="string" Name="ui-auto-target" Data="@AvailableTargets" @bind-Value="_autoTarget"
                                             class="global-select" aria-label="Autopilot training target" />
-                            <RadzenDropDown TValue="string" Name="ui-auto-repo" Data="@ExportRepos" @bind-Value="_autoRepo"
-                                            class="global-select" aria-label="Autopilot export repo" />
+                            @if (CanExport)
+                            {
+                                <RadzenDropDown TValue="string" Name="ui-auto-repo" Data="@ExportRepos" @bind-Value="_autoRepo"
+                                                class="global-select" aria-label="Autopilot export repo" />
+                            }
                             <RadzenButton Text="@(_autoRunning ? "Stop autopilot" : "Run Full Pipeline")"
                                           Icon="@(_autoRunning ? "close" : "auto_awesome")"
                                           ButtonStyle="@(_autoRunning ? ButtonStyle.Danger : ButtonStyle.Primary)"
@@ -281,6 +284,14 @@
             {
                 @if (Item.InStore)
                 {
+                    <section class="ui-section" aria-label="Export to THE PLAYGROUND">
+                        <h3>Export to THE PLAYGROUND</h3>
+                        <p class="global-note">Copies <code>@Item.Name</code> and its model into THE PLAYGROUND inside PoPunkouterSoftware (works on Azure and PC).</p>
+                        <RadzenButton Text="Export to Playground" Icon="upload" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                      Click="ExportToPlaygroundAsync" Disabled="@_busy"
+                                      IsBusy="@(_busy && _busyKind == "playground")" BusyText="Exporting…" />
+                    </section>
+
                     <section class="ui-section" aria-label="Multi-app deployment checklist">
                         <h3>Export to sibling UNITE apps</h3>
                         <p class="global-note">Check one or more apps to adopt the model contract, copy <code>@Item.Name</code>, and verify it works in-app.</p>
@@ -397,6 +408,7 @@
     [Parameter] public BehaviourResultsDto? ResultsData { get; set; }
     [Parameter] public bool CanPublish { get; set; }
     [Parameter] public bool CanExport { get; set; }
+    [Parameter] public bool CanTrainLaptop { get; set; }
     [Parameter] public bool CanDeleteSelectedModel { get; set; }
     [Parameter] public EventCallback<string> OnAddBehaviour { get; set; }
     [Parameter] public EventCallback<string> OnEditBehaviour { get; set; }
@@ -406,6 +418,7 @@
     [Parameter] public EventCallback OnClose { get; set; }
 
     private static readonly string[] TargetOptions = [TrainingTargets.Laptop, TrainingTargets.Cloud];
+    private string[] AvailableTargets => CanTrainLaptop ? TargetOptions : [TrainingTargets.Cloud];
 
     private sealed record AutoStep(string Label, string State, string Tone, string Detail);
 
@@ -451,6 +464,8 @@
 
     protected override void OnParametersSet()
     {
+        if (!CanTrainLaptop && _autoTarget == TrainingTargets.Laptop)
+            _autoTarget = TrainingTargets.Cloud;
         var key = Item is null ? null : $"{Item.Category}:{Item.Id}";
         if (key != _lastItemKey)
         {
@@ -527,10 +542,11 @@
                 return;
             }
 
+            var target = CanTrainLaptop ? TrainingTargets.Laptop : TrainingTargets.Cloud;
             var train = await Api.TrainBehaviourAsync(BehaviourId, new BehaviourTrainRequest
             {
-                Target = TrainingTargets.Laptop,
-                Pipeline = true,
+                Target = target,
+                Pipeline = target == TrainingTargets.Laptop,
             });
             _logOk = train.Ok;
             _logOutput = $"[AI Reward Updated] {gen.Message}\n[Re-train] {train.Output}";
@@ -540,6 +556,32 @@
                 await OnChanged.InvokeAsync();
                 await SetTab("train");
             }
+        }
+        catch (Exception ex)
+        {
+            _logOk = false;
+            _logOutput = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _busy = false;
+            _busyKind = null;
+        }
+    }
+
+    private async Task ExportToPlaygroundAsync()
+    {
+        if (Item is null)
+            return;
+        _busy = true;
+        _busyKind = "playground";
+        _logOutput = null;
+        try
+        {
+            var resp = await Api.ExportToPlaygroundAsync(Item.Name);
+            _logOk = resp.Ok;
+            _logOutput = resp.Ok ? resp.Message + " Open /playground to try it." : resp.Message;
+            await OnChanged.InvokeAsync();
         }
         catch (Exception ex)
         {
@@ -640,16 +682,17 @@
             new("2. Train", "Starting", "info", $"Launching on {TrainingTargets.Label(_autoTarget)}…"),
             new("3. 10-Corner Eval", "Pending", "muted", "Waiting for training to finish"),
             new("4. Publish", "Pending", "muted", "Pending eval pass"),
-            new("5. Export & Prove", "Pending", "muted", $"Target: {_autoRepo}"),
+            new("5. Export & Prove", "Pending", "muted", CanExport ? $"Target: {_autoRepo}" : "Target: THE PLAYGROUND"),
         ];
         StateHasChanged();
 
         try
         {
+            var target = CanTrainLaptop ? _autoTarget : TrainingTargets.Cloud;
             var start = await Api.TrainBehaviourAsync(BehaviourId, new BehaviourTrainRequest
             {
-                Target = _autoTarget,
-                Pipeline = true,
+                Target = target,
+                Pipeline = target == TrainingTargets.Laptop,
             }, ct);
             if (!start.Ok)
             {
@@ -703,7 +746,7 @@
                     return;
                 }
                 _autoSteps[3] = new("4. Publish", "Done", "good", "Published to brain store");
-                _autoSteps[4] = new("5. Export & Prove", "Exporting", "info", $"Exporting to {_autoRepo}…");
+                _autoSteps[4] = new("5. Export & Prove", "Exporting", "info", CanExport ? $"Exporting to {_autoRepo}…" : "Exporting to THE PLAYGROUND…");
                 StateHasChanged();
 
                 var refreshed = await Api.GetBehaviourAsync(BehaviourId, ct);
@@ -713,8 +756,16 @@
                     _autoSteps[4] = new("5. Export & Prove", "Skipped", "warn", "Could not resolve published brain name.");
                     return;
                 }
-                var exp = await Api.ExportBrainToRepoAsync(brainName, _autoRepo, adoptCreature: true, runAccept: true, includeUe5Presets: _autoRepo.EndsWith("Unreal", StringComparison.Ordinal), ct);
-                _autoSteps[4] = new("5. Export & Prove", exp.Ok ? "Done" : "Failed", exp.Ok ? "good" : "bad", exp.Ok ? $"Exported & verified in {_autoRepo}" : exp.Output);
+                if (CanExport)
+                {
+                    var exp = await Api.ExportBrainToRepoAsync(brainName, _autoRepo, adoptCreature: true, runAccept: true, includeUe5Presets: _autoRepo.EndsWith("Unreal", StringComparison.Ordinal), ct);
+                    _autoSteps[4] = new("5. Export & Prove", exp.Ok ? "Done" : "Failed", exp.Ok ? "good" : "bad", exp.Ok ? $"Exported & verified in {_autoRepo}" : exp.Output);
+                }
+                else
+                {
+                    var pg = await Api.ExportToPlaygroundAsync(brainName, ct);
+                    _autoSteps[4] = new("5. Export & Prove", pg.Ok ? "Done" : "Failed", pg.Ok ? "good" : "bad", pg.Ok ? pg.Message : pg.Message);
+                }
                 await OnChanged.InvokeAsync();
                 return;
             }

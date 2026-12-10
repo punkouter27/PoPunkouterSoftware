@@ -79,7 +79,9 @@ MODELS = "_models"  # the model snapshots' top folder in the container; "_" keep
 # keeps their entries in the store (same shape) and their run reports under _reports/; pull-cloud copies both into git.
 CLOUD_INDEX = "_index/brains.json"
 CLOUD_REPORTS = "_reports"
+CREATURES_CONTAINER = "creatures"
 SITE_RUNS = UNITE.parent.parent / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "reports" / "runs"
+SITE_GALLERY = UNITE.parent.parent / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "unite_gallery"
 STATUSES = ("dev", "release", "robot", "smoke", "legacy")
 
 
@@ -724,6 +726,47 @@ def cmd_pull_cloud(a) -> int:
     return 0
 
 
+def cmd_pull_cloud_models(a) -> int:
+    """Copy models created on the Azure site (stpobrains/creatures/<id>/) into docs/unite/creatures/<id>/ and
+    App_Data/global/unite_gallery/ so git holds them beside built-in models. Never overwrites existing local models."""
+    import re
+
+    id_re = re.compile(r"^[a-z][a-z0-9_]{1,31}$")
+    names = json.loads(az("blob", "list", "-c", CREATURES_CONTAINER, "--query", "[].name"))
+    by_model: dict[str, list[str]] = {}
+    ready: set[str] = set()
+    for name in names:
+        parts = name.split("/", 2)
+        if len(parts) < 2 or not id_re.match(parts[0]):
+            continue
+        cid = parts[0]
+        if len(parts) == 2 and parts[1] == "unite.json":
+            ready.add(cid)
+        elif len(parts) == 3 and parts[1] in ("files", "gallery"):
+            by_model.setdefault(cid, []).append(name)
+
+    pulled = []
+    for cid in sorted(ready):
+        cdir = UNITE / "creatures" / cid
+        if (cdir / "contract.json").is_file() and not getattr(a, "force", False):
+            continue
+        blobs = by_model.get(cid, [])
+        if not any(b.endswith("/files/contract.json") for b in blobs):
+            continue
+        for bname in sorted(blobs):
+            _, area, rel = bname.split("/", 2)
+            if not rel or ".." in rel.split("/") or rel.startswith("/"):
+                continue
+            target = (cdir if area == "files" else SITE_GALLERY) / Path(*rel.split("/"))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            az("blob", "download", "-c", CREATURES_CONTAINER, "-n", bname, "-f", str(target), "--overwrite", "true")
+        pulled.append(cid)
+
+    listing = "".join(f"\n  + {cid}" for cid in pulled)
+    print(f"pull-cloud-models: {len(pulled)} new model(s) from {ACCOUNT}/{CREATURES_CONTAINER}{listing}")
+    return 0
+
+
 def cmd_check(a) -> int:
     ix, bad = load_index(), []
     seen = set()
@@ -853,6 +896,8 @@ def main() -> int:
     p.add_argument("--keep-blobs", action="store_true", help="only drop the index entries")
     p.add_argument("--local-only", action="store_true", help="remove index and local cache without calling Azure")
     sub.add_parser("pull-cloud")
+    p = sub.add_parser("pull-cloud-models")
+    p.add_argument("--force", action="store_true", help="overwrite existing local creature folders")
     p = sub.add_parser("check")
     p.add_argument("--remote", action="store_true", help="also confirm every blob exists and hashes right")
     a = ap.parse_args()
@@ -869,6 +914,7 @@ def main() -> int:
         "check": cmd_check,
         "remove": cmd_remove,
         "pull-cloud": cmd_pull_cloud,
+        "pull-cloud-models": cmd_pull_cloud_models,
         "restore-model": cmd_restore_model,
         "deploy-model": cmd_deploy_model,
     }[a.cmd](a)

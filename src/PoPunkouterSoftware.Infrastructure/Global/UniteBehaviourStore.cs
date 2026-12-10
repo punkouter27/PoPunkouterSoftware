@@ -27,6 +27,8 @@ public sealed class UniteBehaviourStore : IDisposable
     public const string VersionPrefix = "v-";
     public const string SkillsPartition = "_skills";
     public const string SkillPrefix = "skill-";
+    public const string ModelJobsPartition = "_model_jobs";
+    public const string ModelJobPrefix = "job-";
 
     private readonly ILogger<UniteBehaviourStore> _logger;
     private readonly TableClientProvider _tables;
@@ -701,6 +703,107 @@ public sealed class UniteBehaviourStore : IDisposable
                 SmokeTerms = dto.SmokeTerms,
                 UpdatedAt = dto.UpdatedAt,
             };
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Saves or updates a model import/build job so Azure F1 recycles do not lose active builds.</summary>
+    public Task<UniteBehaviourWrite> SaveModelImportJobAsync(ModelImportJobDto job, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(job.Id))
+            return Task.FromResult(UniteBehaviourWrite.Unavailable);
+        if (_sandbox)
+        {
+            var e = ModelJobToEntity(job);
+            _sandboxRows[SandboxKey(e.PartitionKey, e.RowKey)] = CloneEntity(e, NextSandboxETag());
+            return Task.FromResult(UniteBehaviourWrite.Ok);
+        }
+
+        return WriteAsync(table => table.UpsertEntityAsync(ModelJobToEntity(job), TableUpdateMode.Replace, ct), job.Id, ct);
+    }
+
+    /// <summary>Reads one persisted model import/build job by id, or null when missing or unavailable.</summary>
+    public async Task<ModelImportJobDto?> GetModelImportJobAsync(string jobId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(jobId) || !jobId.All(char.IsAsciiLetterOrDigit))
+            return null;
+        if (_sandbox)
+        {
+            return _sandboxRows.TryGetValue(SandboxKey(ModelJobsPartition, ModelJobPrefix + jobId), out var row)
+                ? ModelJobFromEntity(row)
+                : null;
+        }
+
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return null;
+
+        try
+        {
+            var row = await table.GetEntityIfExistsAsync<TableEntity>(ModelJobsPartition, ModelJobPrefix + jobId, cancellationToken: ct);
+            return row.HasValue ? ModelJobFromEntity(row.Value!) : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not read persisted model job {JobId}", jobId);
+            return null;
+        }
+    }
+
+    /// <summary>Reads the newest persisted model import/build jobs (best effort; empty when unavailable).</summary>
+    public async Task<List<ModelImportJobDto>> ListModelImportJobsAsync(int take = 10, CancellationToken ct = default)
+    {
+        if (_sandbox)
+        {
+            return [.. _sandboxRows.Values
+                .Where(e => e.PartitionKey == ModelJobsPartition && e.RowKey.StartsWith(ModelJobPrefix, StringComparison.Ordinal))
+                .Select(ModelJobFromEntity)
+                .OfType<ModelImportJobDto>()
+                .OrderByDescending(j => j.StartedAt)
+                .Take(take)];
+        }
+
+        var table = await _tables.GetAsync(ct);
+        if (table is null)
+            return [];
+
+        try
+        {
+            var filter = TableClient.CreateQueryFilter(
+                $"PartitionKey eq {ModelJobsPartition} and RowKey ge {ModelJobPrefix} and RowKey lt {"job."}");
+            var jobs = new List<ModelImportJobDto>();
+            await foreach (var entity in table.QueryAsync<TableEntity>(filter: filter, cancellationToken: ct))
+            {
+                if (ModelJobFromEntity(entity) is { } job)
+                    jobs.Add(job);
+            }
+            return [.. jobs.OrderByDescending(j => j.StartedAt).Take(take)];
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not list persisted model jobs");
+            return [];
+        }
+    }
+
+    public static TableEntity ModelJobToEntity(ModelImportJobDto job) => new(ModelJobsPartition, ModelJobPrefix + job.Id)
+    {
+        ["ModelId"] = job.ModelId,
+        ["State"] = job.State,
+        ["StartedAt"] = job.StartedAt,
+        ["Json"] = System.Text.Json.JsonSerializer.Serialize(job, GlobalJsonContext.Default.ModelImportJobDto),
+    };
+
+    public static ModelImportJobDto? ModelJobFromEntity(TableEntity e)
+    {
+        try
+        {
+            return e.GetString("Json") is { Length: > 0 } json
+                ? System.Text.Json.JsonSerializer.Deserialize(json, GlobalJsonContext.Default.ModelImportJobDto)
+                : null;
         }
         catch (System.Text.Json.JsonException)
         {

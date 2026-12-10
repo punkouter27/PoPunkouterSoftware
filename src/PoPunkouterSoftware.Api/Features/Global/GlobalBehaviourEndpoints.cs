@@ -36,6 +36,8 @@ internal static partial class GlobalBehaviourEndpoints
                     DeployedModels = wiper.DeployedModelIds(),
                     CanTrainLaptop = laptop.IsAvailable,
                     HasLaptopGpu = laptop.HasGpu,
+                    IsArm64 = laptop.IsArm64,
+                    LaptopTrainingNote = laptop.PlatformNote,
                     CanTrainCloud = cloud.Mode != "unconfigured",
                     CloudMode = cloud.Mode,
                     CanPublish = publisher.IsAvailable,
@@ -281,7 +283,7 @@ internal static partial class GlobalBehaviourEndpoints
     /// </summary>
     internal static async Task<List<BehaviourCandidateDto>> IngestAsync(UniteBehaviourRecord record, List<UniteBehaviourSession> sessions,
         List<BehaviourCandidateDto> candidates, UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
-        TimeProvider clock, IWebHostEnvironment env, CancellationToken ct)
+        TimeProvider clock, IWebHostEnvironment env, CancellationToken ct, UniteCloudCreatures? cloudModels = null)
     {
         // New finished runs, plus the laptop runs already ingested: their files are on this disk, so a brain evaluated again
         // (unite_eval.py --stamp-card, a changed pass rule) shows its verdict now, not the one stored when it finished
@@ -297,8 +299,15 @@ internal static partial class GlobalBehaviourEndpoints
         var envelopePath = root is null ? null : Path.Combine(Path.GetDirectoryName(root.TrimEnd('/', '\\'))!, "training-envelope.json");
         var envelopeVersion = CandidateEvaluator.ReadEnvelopeVersion(
             envelopePath is not null && File.Exists(envelopePath) ? await File.ReadAllTextAsync(envelopePath, ct) : null);
-        if (CandidateEvaluator.ReadContract(contractPath is not null && File.Exists(contractPath) ? await File.ReadAllTextAsync(contractPath, ct) : null,
-                envelopeVersion) is not { } contract)
+        string? contractJson = contractPath is not null && File.Exists(contractPath)
+            ? await File.ReadAllTextAsync(contractPath, ct)
+            : null;
+        if (contractJson is null && cloudModels is not null && BehaviourIds.IsValid(creature)
+            && await cloudModels.GetFileAsync(creature, "files", "contract.json", ct) is { } cloudBytes)
+        {
+            contractJson = System.Text.Encoding.UTF8.GetString(cloudBytes);
+        }
+        if (CandidateEvaluator.ReadContract(contractJson, envelopeVersion) is not { } contract)
             return candidates;
 
         var result = new List<BehaviourCandidateDto>(candidates);

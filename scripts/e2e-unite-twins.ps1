@@ -36,7 +36,8 @@ param(
     [switch]$Full,
     [switch]$Headed,
     [switch]$Chrome,
-    [switch]$KeepArtifacts
+    [switch]$KeepArtifacts,
+    [string]$ScreenshotDir
 )
 
 $ErrorActionPreference = 'Stop'
@@ -102,6 +103,7 @@ try {
     if ($Chrome) { $env:BROWSER_CHANNEL = 'chrome' } else { Remove-Item Env:BROWSER_CHANNEL -ErrorAction SilentlyContinue }
     if ($Full) { $env:E2E_TWIN_FULL = '1' } else { Remove-Item Env:E2E_TWIN_FULL -ErrorAction SilentlyContinue }
     if ($KeepArtifacts) { $env:E2E_KEEP_ARTIFACTS = '1' } else { Remove-Item Env:E2E_KEEP_ARTIFACTS -ErrorAction SilentlyContinue }
+    if ($ScreenshotDir) { $env:E2E_SCREENSHOT_DIR = $ScreenshotDir } else { Remove-Item Env:E2E_SCREENSHOT_DIR -ErrorAction SilentlyContinue }
 
     Write-Host "Running UNITE twin(s): $($env:E2E_UNITE_TWIN)" -ForegroundColor Cyan
     $lines = @()
@@ -114,7 +116,7 @@ try {
     Write-Host "UNITE twin(s) passed and cleaned up: $($env:E2E_UNITE_TWIN)" -ForegroundColor Green
 }
 finally {
-    'E2E_UNITE_TWIN', 'E2E_KEEP_ARTIFACTS', 'E2E_TWIN_FULL' | ForEach-Object { Remove-Item "Env:$_" -ErrorAction SilentlyContinue }
+    'E2E_UNITE_TWIN', 'E2E_KEEP_ARTIFACTS', 'E2E_TWIN_FULL', 'E2E_SCREENSHOT_DIR' | ForEach-Object { Remove-Item "Env:$_" -ErrorAction SilentlyContinue }
     if ($startedDev) { & pwsh -NoProfile -File (Join-Path $repoRoot 'scripts\run-dev.ps1') -Stop | Out-Null }
     Pop-Location
 }
