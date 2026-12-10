@@ -20,7 +20,12 @@ public static class TrainingPayloadBuilder
     /// side, runs setup then the trainer under a hard time limit, rsyncs the artifact folders to Cloud Storage every
     /// 5 minutes, writes SUMMARY.txt, and deletes its own VM (falling back to a shutdown).
     /// </summary>
-    public static string BuildGcpStartupScript(GlobalCloudJobDto job, string runId, double hours, string bucketUri)
+    /// <param name="files">
+    /// Files the VM downloads into its clone before setup: the package of a model kept in the cloud model store (never
+    /// in git), each as a path under the repo and a signed, read-only, short-lived link. A failed download ends the run.
+    /// </param>
+    public static string BuildGcpStartupScript(GlobalCloudJobDto job, string runId, double hours, string bucketUri,
+        IReadOnlyList<VmFile>? files = null)
     {
         var repo = RepoName(job);
         var gpu = IsGpu(job);
@@ -131,6 +136,7 @@ public static class TrainingPayloadBuilder
 
             """);
         script.Append(extraClones);
+        script.Append(DownloadFiles(repo, files));
         script.Append(CultureInfo.InvariantCulture, $$"""
             log "{{repo}} at $(git -C "$WORKDIR/{{repo}}" rev-parse --short HEAD)"
 
@@ -168,6 +174,30 @@ public static class TrainingPayloadBuilder
 
             """);
         return script.ToString().Replace("\r\n", "\n", StringComparison.Ordinal);
+    }
+
+    /// <summary>A file a training VM downloads into its clone: <paramref name="RepoPath"/> under the repo, from <paramref name="Url"/>.</summary>
+    public sealed record VmFile(string RepoPath, string Url);
+
+    /// <summary>Downloads <paramref name="files"/> into the clone; the run ends (exit 94) when one cannot be fetched.</summary>
+    private static string DownloadFiles(string repo, IReadOnlyList<VmFile>? files)
+    {
+        if (files is not { Count: > 0 })
+            return "";
+        var sb = new StringBuilder();
+        sb.Append(CultureInfo.InvariantCulture, $"log \"Downloading {files.Count} file(s) of the cloud model\"\n");
+        foreach (var file in files)
+        {
+            var path = file.RepoPath;
+            if (path.Length == 0 || path.StartsWith('/') || path.Contains('\\') || path.Split('/').Any(p => p is "" or "." or ".."))
+                throw new ArgumentException($"'{path}' is not a relative path inside the repo.", nameof(files));
+            if (!file.Url.StartsWith("https://", StringComparison.Ordinal))
+                throw new ArgumentException($"The link for '{path}' is not https.", nameof(files));
+            var dir = path.Contains('/') ? path[..path.LastIndexOf('/')] : ".";
+            sb.Append(CultureInfo.InvariantCulture,
+                $"mkdir -p \"$WORKDIR/{repo}/\"{ShellQuote(dir)} && curl -fsS --retry 3 --retry-delay 5 -o \"$WORKDIR/{repo}/\"{ShellQuote(path)} {ShellQuote(file.Url)} >>\"$LOG\" 2>&1 || finish 94 {ShellQuote($"cloud model download failed: {path}")}\n");
+        }
+        return sb.ToString();
     }
 
     /// <summary>

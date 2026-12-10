@@ -15,6 +15,7 @@ Endpoints (all but /health need the X-Unite-Key header):
     GET    /health
     POST   /preview/preset   {kind, segments, legs, armrests, doors, passive}
     POST   /preview/mjcf     {mjcf, kind, category}
+    POST   /skills/smoke     {creature, skill, code, spec}   AI reward plug-in check: AST rules + 20 MuJoCo steps
     POST   /models           {mode: "preset"|"custom", id, force, ...}   -> 202 {id}
     GET    /models/jobs/<id>
     DELETE /models/<id>
@@ -60,6 +61,8 @@ CONTRACT_KINDS = ("free", "worm", "arachnid", "quadruped", "wheeled")
 CATEGORIES = ("auto", "creature", "object")
 MAX_BODY = 512 * 1024
 PREVIEW_TIMEOUT_S = 45
+SMOKE_TIMEOUT_S = 45
+SKILL_RE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 STEP_TIMEOUT_S = 20 * 60
 LOG_LINES = 60
 # Files that stay on the PC: big, private or only used by checks that already ran here.
@@ -116,6 +119,25 @@ def sync_down() -> list[str]:
             target.write_bytes(container().download_blob(name).readall())
         (cdir / ".cloud").write_text("from the blob store\n", encoding="utf-8")
     return sorted(ids)
+
+
+def sync_one(cid: str) -> bool:
+    """Copies one cloud model into creatures/ (fresh); False when the store has no files for it."""
+    prefix = f"{cid}/files/"
+    names = [b.name for b in container().list_blobs(name_starts_with=prefix)]
+    cdir = CREATURES / cid
+    if cdir.is_dir():
+        shutil.rmtree(cdir)
+    for name in names:
+        rel = name[len(prefix):]
+        if not rel or ".." in rel.split("/"):
+            continue
+        target = cdir / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(container().download_blob(name).readall())
+    if names:
+        (cdir / ".cloud").write_text("from the blob store\n", encoding="utf-8")
+    return bool(names)
 
 
 def delete_prefix(cid: str) -> int:
@@ -391,6 +413,41 @@ def delete_model(cid: str) -> tuple[int, dict]:
     return 200, {"id": cid, "blobs": removed}
 
 
+# ─── reward plug-in smoke test ───────────────────────────────────────────────
+
+def smoke_skill(body: dict) -> tuple[int, dict]:
+    """The PC's check of an AI-written reward plug-in (AST rules + 20 MuJoCo steps) on any model, built-in or cloud."""
+    creature, skill = str(body.get("creature") or ""), str(body.get("skill") or "")
+    code, spec = body.get("code"), body.get("spec")
+    if not ID_RE.match(creature) and not re.fullmatch(r"[a-z][a-z0-9_-]{1,63}", creature):
+        return 400, {"error": "creature is not a model id"}
+    if not SKILL_RE.match(skill):
+        return 400, {"error": "skill must be a lowercase id"}
+    if not isinstance(code, str) or not isinstance(spec, str) or not code.strip() or not spec.strip():
+        return 400, {"error": "code and spec must be text"}
+    if not _build_lock.acquire(timeout=90):
+        return 409, {"error": "A model is being built. Try again in a minute."}
+    try:
+        if not built_in(creature) and not sync_one(creature):
+            return 404, {"error": f"There is no model '{creature}'."}
+        with tempfile.TemporaryDirectory(prefix="unite-smoke-") as tmp:
+            (Path(tmp) / f"{skill}.py").write_text(code, encoding="utf-8")
+            spec_path = Path(tmp) / f"{skill}.json"
+            spec_path.write_text(spec, encoding="utf-8")
+            r = subprocess.run([sys.executable, "validate_skill_plugin.py", "--smoke", "--creature", creature,
+                                "--skill", skill, "--spec", str(spec_path), "--json"],
+                               cwd=TOOLS, env=tool_env(), capture_output=True, text=True, timeout=SMOKE_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        return 200, {"ran": True, "ok": False, "error": f"MuJoCo smoke check timed out after {SMOKE_TIMEOUT_S} s."}
+    finally:
+        _build_lock.release()
+    dto = last_json(r.stdout)
+    if dto is not None:
+        return 200, {"ran": True, "ok": bool(dto.get("ok")), "terms": dto.get("terms") or [], "error": dto.get("error")}
+    tail = (r.stderr or r.stdout).strip()[-400:]
+    return 200, {"ran": True, "ok": False, "error": f"Smoke check exited {r.returncode}: {tail}"}
+
+
 # ─── HTTP ────────────────────────────────────────────────────────────────────
 
 class Handler(BaseHTTPRequestHandler):
@@ -457,6 +514,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(*run_preview(["--preview-mjcf", str(xml), "--contract-kind",
                                                     safe_kind(body.get("kind")), "--category",
                                                     safe_category(body.get("category"))]))
+            if path == "/skills/smoke":
+                return self.reply(*smoke_skill(body))
             if path == "/models":
                 cid = str(body.get("id") or "")
                 if not ID_RE.match(cid):

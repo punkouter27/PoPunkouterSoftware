@@ -15,6 +15,9 @@ namespace PoPunkouterSoftware.Api;
 /// </remarks>
 internal static partial class GlobalBehaviourEndpoints
 {
+    /// <summary>How long a training VM's links to a cloud model's files work: it downloads them within minutes of boot.</summary>
+    private static readonly TimeSpan CloudModelLinkLifetime = TimeSpan.FromHours(3);
+
     private static void MapTrainingRoutes(WebApplication app, RouteGroupBuilder behaviours)
     {
         // ── Training (slice 3): one session per run of the trainer; running sessions are re-checked on every read ──
@@ -70,7 +73,7 @@ internal static partial class GlobalBehaviourEndpoints
 
         behaviours.MapPost("/{id}/train", async (string id, BehaviourTrainRequest request, UniteBehaviourStore store,
                 GcpTrainingService cloud, BehaviourLaptopTrainer laptop, LocalTrainingService local, TimeProvider clock,
-                GlobalDataStore data, IWebHostEnvironment env, CancellationToken ct) =>
+                GlobalDataStore data, IWebHostEnvironment env, UniteCloudCreatures cloudModels, CancellationToken ct) =>
             {
                 var (found, record, etag) = await store.GetAsync(id, ct);
                 if (found == UniteBehaviourWrite.Missing)
@@ -128,9 +131,22 @@ internal static partial class GlobalBehaviourEndpoints
                 int planned;
                 if (request.Target == TrainingTargets.Cloud)
                 {
+                    // A model made on the site lives in the cloud model store, not in git: the VM downloads its package.
+                    IReadOnlyList<TrainingPayloadBuilder.VmFile>? modelFiles = null;
+                    var creatureId = UniteCreatures.OrDefault(record.Creature);
+                    if (cloudModels.Current.Has(creatureId))
+                    {
+                        modelFiles = await cloudModels.FileLinksAsync(creatureId, sign: !request.Dry, CloudModelLinkLifetime, ct);
+                        if (modelFiles is null)
+                        {
+                            return Results.Problem($"The files of the cloud model '{creatureId}' could not be read from the model store. Try again in a minute.",
+                                statusCode: StatusCodes.Status503ServiceUnavailable);
+                        }
+                    }
+
                     var job = BehaviourTrainingPlan.CloudJob(record, from?.Checkpoint, request.Hours, seed?.Checkpoint, quick, fullCurriculum, generatedSkill);
                     planned = TrainingSchedule.PlannedIterations(false, quick);
-                    launched = await cloud.LaunchBehaviourAsync(job, request.Dry, ct);
+                    launched = await cloud.LaunchBehaviourAsync(job, request.Dry, modelFiles, ct);
                     if (launched is { Ok: true, RunId: { } run })
                         checkpoint = BehaviourTrainingPlan.CloudCheckpoint(cloud.BucketRoot, run);
                 }

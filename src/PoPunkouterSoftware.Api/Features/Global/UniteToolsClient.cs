@@ -89,6 +89,43 @@ public sealed class UniteToolsClient(IHttpClientFactory factory, IConfiguration 
         }
     }
 
+    /// <summary>
+    /// The PC's check of an AI-written reward plug-in (AST rules + 20 MuJoCo steps on <paramref name="creature"/>), run
+    /// by the service. Ran is false when the service could not run it (busy, unreachable): the caller then skips it.
+    /// </summary>
+    public async Task<(bool Ran, bool Ok, List<string> Terms, string? Error)> SmokeSkillAsync(
+        string creature, string skill, string code, string spec, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await Send(HttpMethod.Post, "/skills/smoke", new { creature, skill, code, spec }, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogInformation("The UNITE tools service did not run the smoke check for {Skill}: {Problem}", skill, await ProblemAsync(response, ct));
+                return (false, false, [], null);
+            }
+            var result = await response.Content.ReadFromJsonAsync<SmokeResult>(Web, ct);
+            return result is null ? (false, false, [], null) : (result.Ran, result.Ok, result.Terms ?? [], result.Error);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return (false, false, [], null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException)
+        {
+            logger.LogWarning(ex, "The UNITE tools service smoke check for {Skill} failed", skill);
+            return (false, false, [], null);
+        }
+    }
+
+    private sealed class SmokeResult
+    {
+        public bool Ran { get; set; }
+        public bool Ok { get; set; }
+        public List<string>? Terms { get; set; }
+        public string? Error { get; set; }
+    }
+
     private async Task<(ModelGeneratePreviewDto? Preview, string? Problem)> PreviewAsync(string path, object body, CancellationToken ct)
     {
         try

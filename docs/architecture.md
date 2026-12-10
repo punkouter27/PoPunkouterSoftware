@@ -463,8 +463,15 @@ workflow rolls the app to each new image.
   Delete model on a cloud model deletes its behaviours, then its blobs through the service (the only writer).
 - **On the PC** the repo tools still run in-process. `UniteTools:UseOnPc=true` (with the URL and key) sends the PC
   through the service too, to test the Azure path.
-- **Not yet in Azure:** GCP training of a cloud model (the VM clones git, so it must fetch the model from the blob
-  store), adopting a finished run, Mark Complete, and the Playground export.
+- **Training a cloud model on GCP (phase 2, 2026-12-10):** the VM still clones git, which has no cloud model, so the
+  train endpoint asks `UniteCloudCreatures.FileLinksAsync` for the model's `files/…` as signed links (one read-only,
+  https-only user delegation SAS per blob, 3 hours) and `TrainingPayloadBuilder` writes a `curl` per file into the
+  startup script, right after the clone and before setup; a failed download ends the run (exit 94). Dry runs show the
+  plain URLs. The links sit in the VM's metadata for their 3 hours: they read one model's files and nothing else.
+- **Reward plug-in smoke test:** when the repo's Python is not here (Azure) or the model is a cloud one,
+  `BehaviourSkillGenerator` asks the service (`/skills/smoke`), which fetches the model from the store and runs
+  `validate_skill_plugin.py --smoke` (AST rules + 20 MuJoCo steps), as the PC does.
+- **Not yet in Azure:** adopting a finished run, Mark Complete, and the Playground export.
 
 ### R1 behaviour workshop (`/global/behaviours`, 2026-11-30)
 

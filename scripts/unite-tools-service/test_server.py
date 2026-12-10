@@ -32,6 +32,10 @@ class InputChecks(unittest.TestCase):
         self.assertEqual(server.safe_kind("--evil"), "free")
         self.assertEqual(server.safe_category("object"), "object")
         self.assertEqual(server.safe_category(None), "auto")
+        # The smoke check refuses bad input before it touches the store or runs anything.
+        ok = {"creature": "spider6", "skill": "gen_wave", "code": "x = 1", "spec": "{}"}
+        for bad in ({"creature": "../etc"}, {"skill": "--force"}, {"code": ""}, {"spec": 3}):
+            self.assertEqual(server.smoke_skill({**ok, **bad})[0], 400, bad)
 
     def test_last_json_line_is_the_tool_summary(self) -> None:
         self.assertEqual(server.last_json('STEP: physics\n{"ok": true}\nnot json\n'), {"ok": True})

@@ -16,6 +16,7 @@ namespace PoPunkouterSoftware.Api;
 public sealed class BehaviourSkillGenerator(
     AiTriageService ai,
     LocalTrainingService local,
+    UniteToolsClient tools,
     IWebHostEnvironment env,
     IConfiguration config,
     TimeProvider clock,
@@ -210,14 +211,16 @@ public sealed class BehaviourSkillGenerator(
     private async Task<(bool Ran, bool Ok, List<string> Terms, string? Error)> TrySmokeTestAsync(
         string creature, UniteGeneratedSkillRecord skill, CancellationToken ct)
     {
-        if (local.RepoRoot is not { } repoRoot)
-            return (false, false, [], null);
-
-        var toolsDir = UnitePaths.ToolsDir(repoRoot);
+        // On the PC the repo's Python runs it; in Azure (or for a cloud model, which is not in the repo) the tools service does.
+        var repoRoot = tools.UseOnPc ? null : local.RepoRoot;
+        var toolsDir = repoRoot is null ? "" : UnitePaths.ToolsDir(repoRoot);
         var validator = Path.Combine(toolsDir, "validate_skill_plugin.py");
-        var creatureDir = UnitePaths.CreatureDir(repoRoot, creature);
-        if (!File.Exists(validator) || !File.Exists(Path.Combine(creatureDir, "contract.json")))
-            return (false, false, [], null);
+        if (repoRoot is null || !File.Exists(validator) || !File.Exists(Path.Combine(UnitePaths.CreatureDir(repoRoot, creature), "contract.json")))
+        {
+            return tools.IsConfigured
+                ? await tools.SmokeSkillAsync(creature, skill.SkillId, skill.Code, skill.ToTrainerSpecJson($"{skill.SkillId}.py"), ct)
+                : (false, false, [], null);
+        }
 
         var venvPython = Path.Combine(toolsDir, ".venv", "Scripts", "python.exe");
         var unixVenvPython = Path.Combine(toolsDir, ".venv", "bin", "python");

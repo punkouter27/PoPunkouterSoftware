@@ -89,6 +89,32 @@ public sealed class TrainingServicesTests
         script.Should().Contain("|| finish 93 \"setup failed\"");
     }
 
+    private static void BuildStartupScript_CloudModel_DownloadsItsFilesIntoTheClone()
+    {
+        var files = new[]
+        {
+            new TrainingPayloadBuilder.VmFile("docs/unite/creatures/my_spider/contract.json", "https://stpobrains.blob.core.windows.net/creatures/my_spider/files/contract.json?sig=a'b"),
+            new TrainingPayloadBuilder.VmFile("docs/unite/creatures/my_spider/meshes/leg.stl", "https://stpobrains.blob.core.windows.net/creatures/my_spider/files/meshes/leg.stl?sig=c"),
+        };
+        var script = TrainingPayloadBuilder.BuildGcpStartupScript(SampleCpuJob, "r1", 1, "gs://demo-jobs/jobs/r1", files);
+
+        script.Should().Contain("Downloading 2 file(s) of the cloud model");
+        script.Should().Contain("mkdir -p \"$WORKDIR/PoBoxUnreal/\"'docs/unite/creatures/my_spider/meshes'");
+        script.Should().Contain("-o \"$WORKDIR/PoBoxUnreal/\"'docs/unite/creatures/my_spider/contract.json'");
+        script.Should().Contain("'https://stpobrains.blob.core.windows.net/creatures/my_spider/files/contract.json?sig=a'\"'\"'b'", "a link is one shell word");
+        script.Should().Contain("|| finish 94 'cloud model download failed: docs/unite/creatures/my_spider/meshes/leg.stl'");
+        script.IndexOf("Downloading 2 file(s)", StringComparison.Ordinal).Should()
+            .BeGreaterThan(script.IndexOf("git clone", StringComparison.Ordinal), "the files go into the clone")
+            .And.BeLessThan(script.IndexOf("Running setup", StringComparison.Ordinal));
+
+        var escape = () => TrainingPayloadBuilder.BuildGcpStartupScript(SampleCpuJob, "r1", 1, "gs://b/jobs/r1",
+            [new TrainingPayloadBuilder.VmFile("docs/../../etc/x", "https://a/b")]);
+        escape.Should().Throw<ArgumentException>();
+        var http = () => TrainingPayloadBuilder.BuildGcpStartupScript(SampleCpuJob, "r1", 1, "gs://b/jobs/r1",
+            [new TrainingPayloadBuilder.VmFile("docs/x", "http://a/b")]);
+        http.Should().Throw<ArgumentException>();
+    }
+
     private static void ExpandCommand_ReplacesEveryPlaceholder()
     {
         TrainingPayloadBuilder.ExpandCommand("a {hours} b {minutes} c {run_id}", "r1", 1.5)
@@ -210,6 +236,7 @@ public sealed class TrainingServicesTests
     {
         Step.Run("Versioning_CompleteFreezesTheNextVersion_AndImproveFineTunesIt", () => Versioning_CompleteFreezesTheNextVersion_AndImproveFineTunesIt());
         Step.Run("BuildStartupScript_CpuJob_ClonesTheExtraRepoAndFillsPlaceholders", () => BuildStartupScript_CpuJob_ClonesTheExtraRepoAndFillsPlaceholders());
+        Step.Run("BuildStartupScript_CloudModel_DownloadsItsFilesIntoTheClone", () => BuildStartupScript_CloudModel_DownloadsItsFilesIntoTheClone());
         Step.Run("ExpandCommand_ReplacesEveryPlaceholder", () => ExpandCommand_ReplacesEveryPlaceholder());
         Step.Run("BuildCreateInstanceJson_CpuJob_IsASpotVmThatDeletesItselfWithoutGpu", () => BuildCreateInstanceJson_CpuJob_IsASpotVmThatDeletesItselfWithoutGpu());
     }

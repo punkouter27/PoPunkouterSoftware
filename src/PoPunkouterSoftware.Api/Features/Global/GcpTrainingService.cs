@@ -84,10 +84,13 @@ public sealed class GcpTrainingService
     /// Starts (or, with <paramref name="dry"/>, previews) a job built outside the catalog: a behaviour's training run
     /// (<see cref="BehaviourTrainingPlan.CloudJob"/>). Same VM, bucket, budget and safety rules as a catalog job.
     /// </summary>
-    public Task<TrainActionResponse> LaunchBehaviourAsync(GlobalCloudJobDto job, bool dry, CancellationToken ct) =>
-        LaunchAsync(job, job.Hours, dry, ct);
+    /// <param name="files">A cloud model's package (signed links) the VM downloads into its clone before training.</param>
+    public Task<TrainActionResponse> LaunchBehaviourAsync(GlobalCloudJobDto job, bool dry,
+        IReadOnlyList<TrainingPayloadBuilder.VmFile>? files, CancellationToken ct) =>
+        LaunchAsync(job, job.Hours, dry, files, ct);
 
-    private async Task<TrainActionResponse> LaunchAsync(GlobalCloudJobDto job, double? requestedHours, bool dry, CancellationToken ct)
+    private async Task<TrainActionResponse> LaunchAsync(GlobalCloudJobDto job, double? requestedHours, bool dry,
+        IReadOnlyList<TrainingPayloadBuilder.VmFile>? files, CancellationToken ct)
     {
         var settings = _store.LoadQueue().CloudSettings ?? new GlobalCloudSettingsDto();
         var gpu = TrainingPayloadBuilder.IsGpu(job);
@@ -99,7 +102,7 @@ public sealed class GcpTrainingService
         var runId = $"{job.Id}_{now:yyyyMMdd_HHmmss}";
         var bucketUri = $"gs://{Bucket}/jobs/{runId}";
         var instance = TrainingPayloadBuilder.InstanceName(job, now);
-        var script = TrainingPayloadBuilder.BuildGcpStartupScript(job, runId, hours, bucketUri);
+        var script = TrainingPayloadBuilder.BuildGcpStartupScript(job, runId, hours, bucketUri, files);
         var maxSeconds = (int)Math.Ceiling((hours + 0.75) * 3600);
         var gpuBlocked = gpu && !settings.GpuEnabled;
 

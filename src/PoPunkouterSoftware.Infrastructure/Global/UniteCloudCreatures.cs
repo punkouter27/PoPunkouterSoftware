@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using Azure.Core;
 using Azure.Storage.Blobs;
+using Azure.Storage.Sas;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using PoPunkouterSoftware.Shared;
@@ -28,6 +29,7 @@ public sealed class UniteCloudCreatures(IConfiguration config, TokenCredential c
 
     private readonly SemaphoreSlim _refresh = new(1, 1);
     private readonly ConcurrentDictionary<string, byte[]> _files = new(StringComparer.Ordinal);
+    private BlobServiceClient? _service;
     private BlobContainerClient? _container;
     private Snapshot _current = Snapshot.Empty;
 
@@ -146,6 +148,62 @@ public sealed class UniteCloudCreatures(IConfiguration config, TokenCredential c
         }
     }
 
+    /// <summary>
+    /// The package of cloud model <paramref name="id"/> for a training VM to download beside its clone: each file as its
+    /// path under the repo (<c>docs/unite/creatures/&lt;id&gt;/…</c>) and a link. With <paramref name="sign"/> a link carries
+    /// a read-only user delegation SAS for that one blob, valid for <paramref name="validFor"/>; without (dry runs) it is
+    /// the plain blob URL. Null when the model has no files or the store cannot be read.
+    /// </summary>
+    public async Task<IReadOnlyList<TrainingPayloadBuilder.VmFile>?> FileLinksAsync(string id, bool sign, TimeSpan validFor, CancellationToken ct)
+    {
+        if (!IsEnabled || !BehaviourIds.IsValid(id))
+            return null;
+        try
+        {
+            var container = Container();
+            var prefix = $"{id}/files/";
+            var names = new List<string>();
+            await foreach (var blob in container.GetBlobsAsync(Azure.Storage.Blobs.Models.BlobTraits.None, Azure.Storage.Blobs.Models.BlobStates.None, prefix, ct))
+            {
+                var rel = blob.Name[prefix.Length..];
+                if (rel.Length > 0 && !rel.StartsWith('.') && !rel.Contains('\\') && !rel.Split('/').Any(p => p is "" or "." or ".."))
+                    names.Add(blob.Name);
+            }
+            if (names.Count == 0)
+                return null;
+
+            var now = DateTimeOffset.UtcNow;
+            var key = sign ? (await _service!.GetUserDelegationKeyAsync(now.AddMinutes(-5), now.Add(validFor), ct)).Value : null;
+            var links = new List<TrainingPayloadBuilder.VmFile>(names.Count);
+            foreach (var name in names)
+            {
+                var uri = container.GetBlobClient(name).Uri;
+                if (key is not null)
+                {
+                    var sas = new BlobSasBuilder
+                    {
+                        BlobContainerName = container.Name,
+                        BlobName = name,
+                        Resource = "b",
+                        StartsOn = now.AddMinutes(-5),
+                        ExpiresOn = now.Add(validFor),
+                        Protocol = SasProtocol.Https,
+                    };
+                    sas.SetPermissions(BlobSasPermissions.Read);
+                    uri = new BlobUriBuilder(uri) { Sas = sas.ToSasQueryParameters(key, container.AccountName) }.ToUri();
+                }
+                links.Add(new TrainingPayloadBuilder.VmFile($"docs/unite/creatures/{id}/{name[prefix.Length..]}", uri.ToString()));
+            }
+            return links;
+        }
+        catch (Exception ex) when (ex is Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException
+                                       or Azure.Identity.CredentialUnavailableException or HttpRequestException)
+        {
+            logger.LogWarning(ex, "Could not sign the files of cloud model {Id} for a training VM", id);
+            return null;
+        }
+    }
+
     private async Task<T?> ReadAsync<T>(string name, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type, CancellationToken ct)
         where T : class
     {
@@ -173,6 +231,7 @@ public sealed class UniteCloudCreatures(IConfiguration config, TokenCredential c
             return _container;
         var uri = config["UniteCreatures:BlobServiceUri"] is { Length: > 0 } u ? u : UniteBrainStore.DefaultServiceUri;
         var name = config["UniteCreatures:Container"] is { Length: > 0 } n ? n : DefaultContainer;
-        return _container = new BlobServiceClient(new Uri(uri), credential).GetBlobContainerClient(name);
+        _service = new BlobServiceClient(new Uri(uri), credential);
+        return _container = _service.GetBlobContainerClient(name);
     }
 }
