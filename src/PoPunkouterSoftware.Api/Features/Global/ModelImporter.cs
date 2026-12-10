@@ -37,6 +37,10 @@ public sealed class ModelImporter(
     private const string Uv = "uv";
     private static readonly string[] ToolPackages = ["mujoco==4.1.0", "numpy==2.5.5", "pyyaml==6.0.4", "pillow==13.0.0"];
 
+    /// <summary>unite_gallery.py also needs onnxruntime: without it the script prints "Skipped" and exits 0, so a new model
+    /// never reaches gallery.json and its 3D player says "no 3D build yet".</summary>
+    private static readonly string[] GalleryPackages = [.. ToolPackages, "onnxruntime==1.32.0"];
+
     private readonly ConcurrentDictionary<string, Job> _jobs = new();
     private readonly SemaphoreSlim _one = new(1, 1);
 
@@ -304,7 +308,7 @@ public sealed class ModelImporter(
         var gallery = Path.Combine(local.RepoRoot!, "scripts", "global", "unite_gallery.py");
         if (File.Exists(gallery))
         {
-            var (galCode, _) = await RunProcessAsync(job, Uv, [.. checkArgs, gallery, "--creature", job.ModelId], local.RepoRoot!);
+            var (galCode, _) = await RunProcessAsync(job, Uv, [.. UniteToolRunner.UvArgs(GalleryPackages), gallery, "--creature", job.ModelId], local.RepoRoot!);
             if (galCode != 0)
                 job.AddLog($"note: preview turntable skipped (unite_gallery.py exited {galCode}); the model itself is ready.");
         }

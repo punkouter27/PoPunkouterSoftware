@@ -179,6 +179,8 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
                 throw new InvalidOperationException($"The saved Azure sign-in has expired (landed on {page.Url}). Run: pwsh ./scripts/e2e-unite-twins.ps1 -Login");
             await page.GetByRole(AriaRole.Heading, new() { Name = "UNITE Home", Exact = true }).WaitForAsync(new() { Timeout = 60_000 });
 
+            await RemoveLeftoversAsync(page, host);
+
             var hostbar = page.Locator(".global-hostbar");
             await hostbar.WaitForAsync(new() { Timeout = 30_000 });
             (await hostbar.GetAttributeAsync("data-env")).Should().Be(host.IsAzure ? "azure" : "local",
@@ -337,6 +339,15 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
                     {
                         Log($"  Could not delete the model in the UI: {ex.Message}");
                     }
+
+                    try
+                    {
+                        await RemoveLeftoversAsync(page, host);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log($"  Could not remove the model with the API either: {ex.Message}");
+                    }
                 }
 
                 await page.CloseAsync();
@@ -416,6 +427,41 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
         return max;
     }
 
+    /// <summary>
+    /// Removes what an earlier (or this, stopped) run left of this twin's model, with the app's own API: each behaviour
+    /// (Stop, then Delete), then the model. Never by deleting folders: a model folder removed by hand leaves its behaviour
+    /// row and catalogue entry behind (the app only prunes orphans when the inventory loads), and rebuilding the same id
+    /// then brings the old behaviour back, so Add behaviour answers 409.
+    /// </summary>
+    private async Task RemoveLeftoversAsync(IPage page, UniteTwinHost host)
+    {
+        var headers = new Dictionary<string, string> { ["X-Management-Request"] = "1" };
+        if (!host.IsAzure)
+            headers["X-Fake-User"] = "browser-test";
+        var api = page.Context.APIRequest;
+        var list = await api.GetAsync($"{host.BaseUrl}/api/global/behaviours", new() { Headers = headers });
+        list.Ok.Should().BeTrue($"the behaviour list must load (HTTP {list.Status})");
+        var root = JsonNode.Parse(await list.TextAsync());
+        var items = root as JsonArray ?? root?["behaviours"] as JsonArray ?? [];
+        foreach (var b in items)
+        {
+            if (b?["creature"]?.GetValue<string>() != host.ModelId || b["id"]?.GetValue<string>() is not { } id)
+                continue;
+            var url = $"{host.BaseUrl}/api/global/behaviours/{Uri.EscapeDataString(id)}";
+            // Stop first: it refreshes the sessions, so a dead run stops counting as training (a run whose folder is gone
+            // still counts for its first 20 minutes, BehaviourLaptopTrainer.StartGrace).
+            await api.PostAsync($"{url}/stop", new() { Headers = headers });
+            var del = await api.DeleteAsync(url, new() { Headers = headers });
+            Log($"  Leftover behaviour {id} from an earlier run: delete answered HTTP {del.Status}.");
+            del.Ok.Should().BeTrue($"the leftover behaviour {id} must be deletable ({await del.TextAsync()})");
+        }
+
+        // Then the model itself, the same way the UI's Delete model does it (404: nothing left).
+        var model = await api.DeleteAsync($"{host.BaseUrl}/api/global/models/{Uri.EscapeDataString(host.ModelId)}", new() { Headers = headers });
+        if (model.Status != 404)
+            Log($"  Leftover model {host.ModelId}: delete answered HTTP {model.Status}.");
+    }
+
     private async Task DeleteModelViaUiAsync(IPage page, UniteTwinHost host)
     {
         await page.GotoAsync($"{host.BaseUrl}/global/home", new() { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 120_000 });
@@ -464,7 +510,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
     /// A backstop for what the UI should already have removed: the Playground copy (Delete copy) and, on Azure, the
     /// cloud-published brain (Delete model unpublishes it since 2026-12-10). A site deployed before those fixes, or a
     /// run that failed half-way, still leaves them, so they are removed here with the Azure CLI (idempotent).
-    /// On the PC the laptop run folder and the model folder are swept too, and the GLOBAL snapshots refreshed.
+    /// On the PC the laptop run folder and the model folder are swept too (the GLOBAL snapshots are left alone).
     /// </summary>
     private void CleanUp(UniteTwinHost host, string? runId, string? brainName)
     {
@@ -485,11 +531,9 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             TryDeleteDir(runDir);
         }
 
-        TryDeleteDir(Path.Combine(uniteDir, "creatures", host.ModelId));
-        var py = ResolvePython(repoRoot);
-        var build = Path.Combine(repoRoot, "scripts", "global", "build_global_data.py");
-        Run(py, $"-X utf8 \"{build}\" --only unite", repoRoot);
-        Run(py, $"-X utf8 \"{build}\" --only brains", repoRoot);
+        // The model folder is left to the app's Delete model (RemoveLeftoversAsync): deleting it here would orphan its
+        // behaviour and catalogue entry. Never rebuild the GLOBAL snapshots here (App_Data/global/*.json, creatures/INDEX.md): a PC without the full
+        // training history rebuilds them with runs missing (2026-12-10 that dropped all 19 runs from brains.json).
     }
 
     private void RemovePlaygroundCopy(string modelId, string? brainName)
@@ -612,12 +656,6 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             Log($"  Cleanup warning ({fileName}): {ex.Message}");
             return -1;
         }
-    }
-
-    private static string ResolvePython(string repoRoot)
-    {
-        var venvPy = Path.Combine(repoRoot, "scripts", "global", ".local", "envs", "robottrain", "Scripts", "python.exe");
-        return File.Exists(venvPy) ? venvPy : "python";
     }
 
     private static string FindRepoRoot()

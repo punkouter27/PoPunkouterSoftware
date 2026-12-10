@@ -1,7 +1,30 @@
 {
  "galleryVersion": 1,
- "generated": "2026-12-10T07:02:24-05:00",
+ "generated": "2026-12-10T12:49:57-05:00",
  "creatures": [
+  {
+   "id": "e2e_twin_laptop",
+   "kind": "worm",
+   "morphology16": "d2e37e9836d3c4cf",
+   "interface16": "63fc6fb1e7f0545b",
+   "mujocoVersion": "4.1.0",
+   "gif": "e2e_twin_laptop.gif",
+   "meshGif": null,
+   "runtime": "runtime/e2e_twin_laptop.gen.js",
+   "controlDt": 0.02,
+   "termination": {
+    "fallHeightFrac": 0.0,
+    "fallUprightMin": 0.0
+   },
+   "files": [
+    "scene.xml",
+    "creature.xml",
+    "contract.json"
+   ],
+   "skin": null,
+   "brains": [],
+   "contractMajor": 3
+  },
   {
    "id": "unitree_r1_a5",
    "kind": "humanoid",

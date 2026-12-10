@@ -266,7 +266,7 @@ public sealed partial class ModelPrimitiveGenerator(
         };
         foreach (var c in candidates)
         {
-            if (File.Exists(c))
+            if (File.Exists(c) && UniteToolRunner.HasMujoco(c))
                 return (c, []);
         }
         return ("uv", UniteToolRunner.UvArgs(ToolPackages));

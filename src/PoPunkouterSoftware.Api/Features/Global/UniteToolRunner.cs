@@ -24,6 +24,23 @@ internal static class UniteToolRunner
         return args;
     }
 
+    /// <summary>
+    /// True when the venv that <paramref name="venvPython"/> belongs to has mujoco installed. A half-made venv (say a
+    /// <c>uv sync</c> of <c>docs/unite/tools</c> with the ARM64 Python, which cannot install mujoco) still has a
+    /// python.exe; using it would fail every tool with "No module named numpy", so it is skipped for <c>uv</c>.
+    /// </summary>
+    internal static bool HasMujoco(string venvPython)
+    {
+        var bin = Path.GetDirectoryName(venvPython);
+        if (bin is null || Path.GetDirectoryName(bin) is not { } venv)
+            return false;
+        if (Directory.Exists(Path.Combine(venv, "Lib", "site-packages", "mujoco")))
+            return true;
+        var lib = Path.Combine(venv, "lib");
+        return Directory.Exists(lib) && Directory.EnumerateDirectories(lib, "python*")
+            .Any(py => Directory.Exists(Path.Combine(py, "site-packages", "mujoco")));
+    }
+
     /// <summary>Resolves the pre-installed local <c>robottrain</c> Python if present beside <paramref name="workingDirectory"/>.</summary>
     internal static string? FindLocalRobottrainPython(string workingDirectory)
     {
