@@ -44,6 +44,14 @@ param sharedKeyVaultResourceGroup string = 'PoShared'
 @description('Shared Azure AI Services account backing the /azure status narrative.')
 param sharedAiServicesAccountName string = 'po-aiservices-shared2'
 
+@description('UNITE tools service image (GHCR, public). deploy.yml pushes each commit and :latest, and rolls the app.')
+param uniteToolsImage string = 'ghcr.io/punkouter27/popunkoutersoftware-unite-tools:latest'
+
+@description('UNITE tools service key: the Key Vault secret PoPunkouterSoftware--UniteTools--ApiKey.')
+@secure()
+@minLength(32)
+param uniteToolsKey string
+
 @description('App Insights component the site is linked to, surfaced as the portal hidden-link tag.')
 param appInsightsResourceId string = '/subscriptions/14d963a2-badc-4a1f-9900-553bf01f8de2/resourceGroups/PoShared/providers/microsoft.insights/components/poappideinsights8f9c9a4e'
 
@@ -187,6 +195,18 @@ resource blobDataAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
+// The UNITE tools service (owner, 2026-12-09): builds models made from code for the Azure site into stpobrains/creatures.
+// West US 2 beside the site. The site reads its address from the app setting UniteTools__BaseUrl (set from this output).
+module uniteTools 'modules/unite-tools.bicep' = {
+  name: 'unite-tools'
+  params: {
+    location: 'westus2'
+    image: uniteToolsImage
+    toolsKey: uniteToolsKey
+  }
+}
+
 output appName string = site.name
 output appServicePlanId string = appServicePlan.id
 output sitePrincipalId string = site.identity.principalId
+output uniteToolsUrl string = 'https://${uniteTools.outputs.fqdn}'

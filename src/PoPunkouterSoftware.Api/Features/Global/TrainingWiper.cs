@@ -17,7 +17,7 @@ namespace PoPunkouterSoftware.Api;
 /// </list>
 /// </summary>
 public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService cloud, BehaviourLaptopTrainer laptop,
-    LocalTrainingService local, TimeProvider clock, ILogger<TrainingWiper> logger)
+    LocalTrainingService local, UniteCloudCreatures cloudModels, UniteToolsClient tools, TimeProvider clock, ILogger<TrainingWiper> logger)
 {
     /// <summary>An outcome the endpoint turns into a response: a result (200), or a status code and the reason.</summary>
     public sealed record Outcome(TrainingDeleteResultDto? Result, int Status, string? Problem)
@@ -34,6 +34,13 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
         laptop.IsAvailable && local.RepoRoot is { } root && File.Exists(RemoverScript(root))
             ? null
             : "Models and published brains are managed on your PC: open http://localhost:8000 there to delete them.";
+
+    /// <summary>Null when models made on the Azure site (the blob store) can be deleted here, else why not.</summary>
+    public string? CloudModelDeleteUnavailable =>
+        tools.IsConfigured ? null : "The UNITE tools service is not set up on this host, so cloud models cannot be deleted here.";
+
+    /// <summary>Ids of the models kept in the blob store (made on the Azure site).</summary>
+    public List<string> CloudModelIds() => [.. cloudModels.Current.Unite.Select(c => c.Id)];
 
     private string? WorkspaceRoot => local.RepoRoot is { } root ? Directory.GetParent(root)?.FullName : null;
 
@@ -156,6 +163,8 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
     {
         if (!BehaviourIds.IsValid(id))
             return Outcome.Refused(StatusCodes.Status400BadRequest, $"'{id}' is not a model id.");
+        if (id != UniteCreatures.R1 && cloudModels.Current.Has(id))
+            return await DeleteCloudModelAsync(id, ct);
         if (ModelDeleteUnavailable is { } why)
             return Outcome.Refused(StatusCodes.Status409Conflict, why);
 
@@ -184,6 +193,31 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
         await RemoveModelFilesAsync(id, result, ct);
         if (apps.Count > 0)
             result.Notes.Add($"Sibling app{(apps.Count == 1 ? "" : "s")} keep their own deployed copies: {string.Join(", ", apps)}.");
+        return Outcome.Done(result);
+    }
+
+    /// <summary>
+    /// Delete a model made on the Azure site: its behaviours (runs, candidates, versions, run files) first, then its
+    /// blobs through the UNITE tools service, which is the only writer of the cloud model store.
+    /// </summary>
+    private async Task<Outcome> DeleteCloudModelAsync(string id, CancellationToken ct)
+    {
+        if (CloudModelDeleteUnavailable is { } why)
+            return Outcome.Refused(StatusCodes.Status409Conflict, why);
+        if (await store.ListAsync(ct) is not { } records)
+            return TableUnavailable();
+
+        var result = new TrainingDeleteResultDto();
+        var own = records.Where(r => UniteCreatures.OrDefault(r.Creature) == id).ToList();
+        if (await DeleteBehavioursAsync(own, result, deleteRows: true, ct) is { } refused)
+            return refused;
+
+        var (status, problem) = await tools.DeleteAsync(id, ct);
+        if (problem is not null && status != StatusCodes.Status404NotFound)
+            return Outcome.Refused(status, problem);
+        await cloudModels.RefreshAsync(ct);
+        result.Models.Add(id);
+        logger.LogInformation("Deleted cloud model {Id} and {Count} behaviour(s)", id, own.Count);
         return Outcome.Done(result);
     }
 

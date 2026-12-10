@@ -1,0 +1,178 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using Azure.Core;
+using Azure.Storage.Blobs;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using PoPunkouterSoftware.Shared;
+
+namespace PoPunkouterSoftware.Infrastructure;
+
+/// <summary>
+/// The models made on the Azure site (owner, 2026-12-09): the UNITE tools service builds them and keeps them in the
+/// blob store, never in git. Container <c>creatures</c> on <c>stpobrains</c>, one folder per model:
+/// <c>&lt;id&gt;/files/…</c> (the package), <c>&lt;id&gt;/gallery/…</c> (turntable, browser runtime),
+/// <c>&lt;id&gt;/unite.json</c> and <c>&lt;id&gt;/gallery.json</c> (its catalogue and gallery entries, written last).
+/// </summary>
+/// <remarks>
+/// <see cref="GlobalDataStore"/> lays <see cref="Current"/> over the repo's catalogue, so Step 1, behaviours and the live
+/// player list a cloud model like a built-in one. The site only reads here (Storage Blob Data Reader); the tools
+/// service writes and deletes. The list is read at start-up, every few minutes, and right after a build or delete.
+/// </remarks>
+public sealed class UniteCloudCreatures(IConfiguration config, TokenCredential credential, ILogger<UniteCloudCreatures> logger)
+    : IDisposable
+{
+    public const string DefaultContainer = "creatures";
+    private const int MaxCachedFiles = 64;
+    private static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(5);
+
+    private readonly SemaphoreSlim _refresh = new(1, 1);
+    private readonly ConcurrentDictionary<string, byte[]> _files = new(StringComparer.Ordinal);
+    private BlobContainerClient? _container;
+    private Snapshot _current = Snapshot.Empty;
+
+    /// <summary>The cloud models last read; empty until the first read finishes or when the store is off.</summary>
+    public Snapshot Current
+    {
+        get
+        {
+            if (IsEnabled && DateTimeOffset.UtcNow - _current.ReadAt > MaxAge)
+                _ = RefreshAsync(CancellationToken.None);
+            return _current;
+        }
+    }
+
+    /// <summary>False when <c>UniteCreatures:Enabled</c> is false (tests, a PC without Azure access).</summary>
+    public bool IsEnabled => !string.Equals(config["UniteCreatures:Enabled"], "false", StringComparison.OrdinalIgnoreCase);
+
+    public sealed record Snapshot(
+        IReadOnlyList<GlobalCreatureDto> Unite,
+        IReadOnlyList<GlobalUniteGalleryCreatureDto> Gallery,
+        DateTimeOffset ReadAt,
+        string? Problem)
+    {
+        public static readonly Snapshot Empty = new([], [], DateTimeOffset.MinValue, null);
+
+        public bool Has(string id) => Unite.Any(c => c.Id == id);
+    }
+
+    /// <summary>Replaces the list without reading the store (unit tests).</summary>
+    internal void Use(Snapshot snapshot) => _current = snapshot;
+
+    /// <summary>Re-reads the list now (after a build or delete). Never throws: a failed read keeps the last list.</summary>
+    public async Task<Snapshot> RefreshAsync(CancellationToken ct)
+    {
+        if (!IsEnabled)
+            return _current;
+        if (!await _refresh.WaitAsync(0, ct))
+            return _current;
+        try
+        {
+            var unite = new List<GlobalCreatureDto>();
+            var gallery = new List<GlobalUniteGalleryCreatureDto>();
+            await foreach (var blob in Container().GetBlobsAsync(cancellationToken: ct))
+            {
+                var parts = blob.Name.Split('/');
+                if (parts.Length != 2 || !BehaviourIds.IsValid(parts[0]))
+                    continue;
+                if (parts[1] == "unite.json" && await ReadAsync(blob.Name, GlobalJsonContext.Default.GlobalCreatureDto, ct) is { } c)
+                {
+                    c.Id = parts[0];
+                    c.Cloud = true;
+                    c.Files ??= [];
+                    c.HeldOutside ??= [];
+                    c.Skinned ??= [];
+                    unite.Add(c);
+                }
+                else if (parts[1] == "gallery.json" && await ReadAsync(blob.Name, GlobalJsonContext.Default.GlobalUniteGalleryCreatureDto, ct) is { } g)
+                {
+                    g.Id = parts[0];
+                    g.Cloud = true;
+                    g.Files ??= [];
+                    g.Brains ??= [];
+                    g.Termination ??= new GlobalUniteTerminationDto();
+                    gallery.Add(g);
+                }
+            }
+
+            // A gallery entry counts only with its catalogue entry (written last by the tools service).
+            var ids = unite.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+            _current = new Snapshot(
+                [.. unite.OrderBy(c => c.Id, StringComparer.Ordinal)],
+                [.. gallery.Where(g => ids.Contains(g.Id)).OrderBy(g => g.Id, StringComparer.Ordinal)],
+                DateTimeOffset.UtcNow,
+                null);
+            _files.Clear();
+        }
+        catch (Exception ex) when (ex is Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException
+                                       or Azure.Identity.CredentialUnavailableException or HttpRequestException)
+        {
+            logger.LogWarning(ex, "Could not read the cloud models from the blob store");
+            _current = _current with { ReadAt = DateTimeOffset.UtcNow, Problem = "The cloud model store could not be read." };
+        }
+        finally
+        {
+            _refresh.Release();
+        }
+        return _current;
+    }
+
+    /// <summary>
+    /// One file of a cloud model: <paramref name="area"/> is <c>files</c> (the package) or <c>gallery</c>; null when
+    /// the model or file is not there. Paths are checked by the caller's route patterns and again here.
+    /// </summary>
+    public async Task<byte[]?> GetFileAsync(string id, string area, string path, CancellationToken ct)
+    {
+        if (!IsEnabled || !BehaviourIds.IsValid(id) || area is not ("files" or "gallery")
+            || path.Contains("..", StringComparison.Ordinal) || path.Contains('\\') || path.StartsWith('/'))
+            return null;
+        if (!_current.Has(id))
+            return null;
+
+        var name = $"{id}/{area}/{path}";
+        if (_files.TryGetValue(name, out var hit))
+            return hit;
+        try
+        {
+            var bytes = (await Container().GetBlobClient(name).DownloadContentAsync(ct)).Value.Content.ToArray();
+            if (_files.Count >= MaxCachedFiles)
+                _files.Clear();
+            _files[name] = bytes;
+            return bytes;
+        }
+        catch (Azure.RequestFailedException ex) when (ex.Status == 404)
+        {
+            return null;
+        }
+    }
+
+    private async Task<T?> ReadAsync<T>(string name, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type, CancellationToken ct)
+        where T : class
+    {
+        try
+        {
+            var content = (await Container().GetBlobClient(name).DownloadContentAsync(ct)).Value.Content;
+            return JsonSerializer.Deserialize(content.ToStream(), type);
+        }
+        catch (JsonException ex)
+        {
+            logger.LogWarning(ex, "Skipped the unreadable cloud model entry {Blob}", name);
+            return null;
+        }
+        catch (Azure.RequestFailedException ex) when (ex.Status == 404)
+        {
+            return null;
+        }
+    }
+
+    public void Dispose() => _refresh.Dispose();
+
+    private BlobContainerClient Container()
+    {
+        if (_container is not null)
+            return _container;
+        var uri = config["UniteCreatures:BlobServiceUri"] is { Length: > 0 } u ? u : UniteBrainStore.DefaultServiceUri;
+        var name = config["UniteCreatures:Container"] is { Length: > 0 } n ? n : DefaultContainer;
+        return _container = new BlobServiceClient(new Uri(uri), credential).GetBlobContainerClient(name);
+    }
+}

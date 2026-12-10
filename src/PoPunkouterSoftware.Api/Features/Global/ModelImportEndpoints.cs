@@ -53,7 +53,7 @@ internal static class ModelImportEndpoints
                 var (job, problem) = await importer.StartPrimitiveAsync(request, ct);
                 return job is not null
                     ? Results.Accepted($"/api/global/models/import/{job.Id}", job)
-                    : Results.Problem(problem, statusCode: importer.Unavailable is null ? StatusCodes.Status400BadRequest : StatusCodes.Status409Conflict);
+                    : Results.Problem(problem, statusCode: importer.PrimitiveUnavailable is null ? StatusCodes.Status400BadRequest : StatusCodes.Status409Conflict);
             })
             .WithName("StartModelPrimitive")
             .RequireSameOrigin()
@@ -112,7 +112,7 @@ internal static class ModelImportEndpoints
             .RequireSameOrigin()
             .ProducesValidationProblem();
 
-        // Save a previewed/approved programmatic MJCF model into docs/unite/creatures/<id> and run all UNITE checks.
+        // Save a previewed/approved programmatic MJCF model (docs/unite/creatures/<id> on the PC, the blob store on Azure) and run all UNITE checks.
         models.MapPost("/custom", async (ModelCustomCreateRequest request, IValidator<ModelCustomCreateRequest> validator,
                 ModelImporter importer, CancellationToken ct) =>
             {
@@ -122,7 +122,7 @@ internal static class ModelImportEndpoints
                 var (job, problem) = await importer.StartCustomPrimitiveAsync(request, ct);
                 return job is not null
                     ? Results.Accepted($"/api/global/models/import/{job.Id}", job)
-                    : Results.Problem(problem, statusCode: importer.Unavailable is null ? StatusCodes.Status400BadRequest : StatusCodes.Status409Conflict);
+                    : Results.Problem(problem, statusCode: importer.PrimitiveUnavailable is null ? StatusCodes.Status400BadRequest : StatusCodes.Status409Conflict);
             })
             .WithName("StartCustomModelPrimitive")
             .RequireSameOrigin()

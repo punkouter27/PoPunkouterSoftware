@@ -39,7 +39,7 @@
             <div class="unite-more">
                 <RadzenButton Icon="more_vert" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="unite-btn-subtle"
                               Click="@(() => _moreOpen = !_moreOpen)" Disabled="@_deleting"
-                              AriaLabel="More actions" title="More actions" aria-expanded="@(_moreOpen ? "true" : "false")" />
+                              aria-label="More actions" title="More actions" aria-expanded="@(_moreOpen ? "true" : "false")" />
                 @if (_moreOpen)
                 {
                     <div class="unite-more__menu" role="menu">
@@ -72,7 +72,7 @@
             <div class="discover-delete-done unite-toast" role="status">
                 <span>@_statusMessage</span>
                 <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" Size="ButtonSize.ExtraSmall"
-                              class="ppk-plain unite-toast__close" Click="@(() => StatusMessage = null)" AriaLabel="Dismiss" title="Dismiss" />
+                              class="ppk-plain unite-toast__close" Click="@(() => StatusMessage = null)" aria-label="Dismiss" title="Dismiss" />
             </div>
         }
         @if (_deleteProblem is not null)
@@ -200,7 +200,7 @@
                                                   ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                                   class="unite-btn-subtle unite-expand-btn"
                                                   Click="@(() => ToggleExpand(modelId))"
-                                                  AriaLabel="@($"{ChildSummary(group.Children, "Details")}: {(expanded ? "hide" : "show")} for {group.Model.Name}")" />
+                                                  aria-label="@($"{ChildSummary(group.Children, "Details")}: {(expanded ? "hide" : "show")} for {group.Model.Name}")" />
 
                                     @if (StillUrl(modelId) is { } thumb && !_brokenImages.Contains(modelId))
                                     {
@@ -705,8 +705,8 @@
     private bool CanExport => _host is { CanExportToRepos: true };
 
     private bool CanDeleteModel(UniteInventoryItemDto m) =>
-        CanDeleteModels
-        && m.Id != GlobalBrainStore.DefaultCreature;
+        m.Id != GlobalBrainStore.DefaultCreature
+        && (CanDeleteModels || (_host is { CanDeleteCloudModels: true } h && h.CloudModels.Contains(m.Id)));
 
     private void OnHostLoaded(GlobalHostCapabilitiesDto host) => _host = host;
 

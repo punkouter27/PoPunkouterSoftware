@@ -26,10 +26,13 @@ internal static partial class GlobalBehaviourEndpoints
                 {
                     IsLocalPc = isLocal,
                     EnvironmentLabel = isLocal ? "Local PC" : "Azure",
-                    CanImportModels = importer.Unavailable is null,
-                    ImportUnavailableReason = importer.Unavailable,
+                    // Step 1's Add model opens on Azure too: models made from code go through the UNITE tools service.
+                    CanImportModels = importer.PrimitiveUnavailable is null,
+                    ImportUnavailableReason = importer.PrimitiveUnavailable,
                     CanDeleteModels = wiper.ModelDeleteUnavailable is null,
                     DeleteModelsUnavailableReason = wiper.ModelDeleteUnavailable,
+                    CanDeleteCloudModels = wiper.CloudModelDeleteUnavailable is null,
+                    CloudModels = wiper.CloudModelIds(),
                     DeployedModels = wiper.DeployedModelIds(),
                     CanTrainLaptop = laptop.IsAvailable,
                     HasLaptopGpu = laptop.HasGpu,

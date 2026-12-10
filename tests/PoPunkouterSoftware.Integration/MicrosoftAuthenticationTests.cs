@@ -62,7 +62,8 @@ public class MicrosoftAuthenticationTests
 
         // Owner's decision 2026-12-01: on localhost nothing needs Microsoft sign-in.
         var home = await client.GetStringAsync("/");
-        home.Should().Contain(">Unite<").And.Contain("Local fleet")
+        // no "Local fleet" name in the header since the 2026-12-08 UI cleanup (PoHeader.razor)
+        home.Should().Contain(">Unite<")
             .And.Contain("href=\"/azure\"").And.NotContain("Sign out").And.NotContain("Sign in with Microsoft");
         (await client.GetAsync("/global/home")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.GetAsync("/global/fleet")).StatusCode.Should().Be(HttpStatusCode.OK);

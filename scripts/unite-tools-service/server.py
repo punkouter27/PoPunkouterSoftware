@@ -1,0 +1,500 @@
+"""UNITE tools service: the Python half of Step 1 when the site runs in Azure (owner, 2026-12-09).
+
+The site (F1 App Service) cannot run Python, MuJoCo or the GIF renderer, so this small HTTP service runs them in an
+Azure Container App that scales to zero. It wraps the same repo tools the PC uses (docs/unite/tools) and saves every
+finished model to the blob store, never to git:
+
+    stpobrains/creatures/<id>/files/<path>        the creature package (contract.json, creature.xml, scene.xml, ...)
+    stpobrains/creatures/<id>/gallery/<id>.gif    its turntable, and gallery/runtime/<id>.gen.js (the browser runtime)
+    stpobrains/creatures/<id>/unite.json          its catalogue entry (the shape build_global_data.py writes)
+    stpobrains/creatures/<id>/gallery.json        its gallery entry (the shape unite_gallery.py writes)
+
+The two entries are written last: a model is listed only once all its files are stored.
+
+Endpoints (all but /health need the X-Unite-Key header):
+    GET    /health
+    POST   /preview/preset   {kind, segments, legs, armrests, doors, passive}
+    POST   /preview/mjcf     {mjcf, kind, category}
+    POST   /models           {mode: "preset"|"custom", id, force, ...}   -> 202 {id}
+    GET    /models/jobs/<id>
+    DELETE /models/<id>
+
+Run locally:  python scripts/unite-tools-service/server.py   (UNITE_TOOLS_KEY, UNITE_BLOB_URL, UNITE_BLOB_CONTAINER)
+"""
+
+from __future__ import annotations
+
+import collections
+import hmac
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = Path(os.environ.get("UNITE_REPO") or HERE.parents[1])
+UNITE = REPO / "docs" / "unite"
+TOOLS = UNITE / "tools"
+CREATURES = UNITE / "creatures"
+GLOBAL_SCRIPTS = REPO / "scripts" / "global"
+GALLERY_OUT = REPO / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "unite_gallery"
+
+KEY = os.environ.get("UNITE_TOOLS_KEY", "")
+BLOB_URL = os.environ.get("UNITE_BLOB_URL", "https://stpobrains.blob.core.windows.net")
+BLOB_CONTAINER = os.environ.get("UNITE_BLOB_CONTAINER", "creatures")
+PORT = int(os.environ.get("PORT", "8080"))
+
+# The live player serves /creatures/<id>/ for [a-z0-9_] only, so a cloud model id has no "-".
+ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,31}$")
+PRESETS = ("worm", "spider", "chair", "cabinet")
+CONTRACT_KINDS = ("free", "worm", "arachnid", "quadruped", "wheeled")
+CATEGORIES = ("auto", "creature", "object")
+MAX_BODY = 512 * 1024
+PREVIEW_TIMEOUT_S = 45
+STEP_TIMEOUT_S = 20 * 60
+LOG_LINES = 60
+# Files that stay on the PC: big, private or only used by checks that already ran here.
+SKIP_SUFFIXES = (".md",)
+SKIP_NAMES = ("hardware.json",)
+
+_jobs: dict[str, dict] = {}
+_jobs_lock = threading.Lock()
+_build_lock = threading.Lock()
+
+
+# ─── blob store ──────────────────────────────────────────────────────────────
+
+_container = None
+
+
+def container():
+    """The creatures container, signed in with the app's managed identity (or az login on a PC)."""
+    global _container
+    if _container is None:
+        from azure.identity import DefaultAzureCredential
+        from azure.storage.blob import BlobServiceClient
+
+        credential = DefaultAzureCredential(exclude_interactive_browser_credential=True)
+        service = BlobServiceClient(BLOB_URL, credential=credential)
+        _container = service.get_container_client(BLOB_CONTAINER)
+    return _container
+
+
+def built_in(cid: str) -> bool:
+    """A model shipped in the repo (the R1, worm3, ...): never replaced or deleted from the cloud."""
+    return (CREATURES / cid / "contract.json").is_file() and not (CREATURES / cid / ".cloud").is_file()
+
+
+def sync_down() -> list[str]:
+    """Copies every cloud model into creatures/ so morphology slots and cross-model checks see all of them."""
+    ids: dict[str, list] = collections.defaultdict(list)
+    for blob in container().list_blobs():
+        parts = blob.name.split("/", 2)
+        if len(parts) == 3 and parts[1] == "files" and ID_RE.match(parts[0]):
+            ids[parts[0]].append(blob.name)
+    for cid, names in ids.items():
+        if built_in(cid):
+            continue
+        cdir = CREATURES / cid
+        if cdir.is_dir():
+            shutil.rmtree(cdir)
+        for name in names:
+            rel = name.split("/", 2)[2]
+            if ".." in rel.split("/"):
+                continue
+            target = cdir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(container().download_blob(name).readall())
+        (cdir / ".cloud").write_text("from the blob store\n", encoding="utf-8")
+    return sorted(ids)
+
+
+def delete_prefix(cid: str) -> int:
+    names = [b.name for b in container().list_blobs(name_starts_with=f"{cid}/")]
+    # the entries first, so a half-deleted model is never listed
+    names.sort(key=lambda n: 0 if n.endswith(("/unite.json", "/gallery.json")) else 1)
+    for name in names:
+        container().delete_blob(name)
+    return len(names)
+
+
+def upload(name: str, data: bytes, content_type: str) -> None:
+    from azure.storage.blob import ContentSettings
+
+    container().upload_blob(name, data, overwrite=True, content_settings=ContentSettings(content_type=content_type))
+
+
+def content_type(path: str) -> str:
+    return {
+        ".json": "application/json", ".xml": "application/xml", ".gif": "image/gif", ".js": "text/javascript",
+        ".glb": "model/gltf-binary", ".stl": "model/stl", ".png": "image/png",
+    }.get(Path(path).suffix.lower(), "application/octet-stream")
+
+
+# ─── running the repo tools ─────────────────────────────────────────────────
+
+def tool_env() -> dict:
+    env = dict(os.environ)
+    env["PYTHONUTF8"] = "1"
+    env.setdefault("MUJOCO_GL", "osmesa")
+    env["UNITE_PYTHON"] = sys.executable
+    return env
+
+
+def last_json(text: str) -> dict | None:
+    for line in reversed(text.splitlines()):
+        line = line.strip()
+        if line.startswith("{") and line.endswith("}"):
+            try:
+                return json.loads(line)
+            except ValueError:
+                return None
+    return None
+
+
+def run_preview(args: list[str]) -> tuple[int, dict]:
+    try:
+        r = subprocess.run([sys.executable, "unite_primitive.py", *args, "--json"], cwd=TOOLS, env=tool_env(),
+                           capture_output=True, text=True, timeout=PREVIEW_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        return 200, {"ok": False, "error": f"MuJoCo preview timed out after {PREVIEW_TIMEOUT_S} s."}
+    dto = last_json(r.stdout)
+    if dto is not None:
+        return 200, dto
+    tail = (r.stderr or r.stdout).strip()[-400:]
+    return 200, {"ok": False, "error": f"MuJoCo preview failed (exit {r.returncode}): {tail}"}
+
+
+def preset_args(body: dict) -> list[str]:
+    kind = body.get("kind")
+    if kind not in PRESETS:
+        raise ValueError("kind must be worm, spider, chair or cabinet")
+    args = [kind]
+    if kind == "worm":
+        args += ["--segments", str(int(body.get("segments", 3)))]
+    elif kind == "spider":
+        args += ["--legs", str(int(body.get("legs", 8)))]
+    elif kind == "chair" and body.get("armrests"):
+        args.append("--armrests")
+    elif kind == "cabinet":
+        args += ["--doors", str(int(body.get("doors", 2)))]
+        if body.get("passive"):
+            args.append("--passive")
+    return args
+
+
+def safe_kind(value) -> str:
+    return value if value in CONTRACT_KINDS else "free"
+
+
+def safe_category(value) -> str:
+    return value if value in CATEGORIES else "auto"
+
+
+# ─── build jobs ──────────────────────────────────────────────────────────────
+
+class Job:
+    def __init__(self, model_id: str):
+        self.id = uuid.uuid4().hex[:12]
+        self.model_id = model_id
+        self.state = "running"
+        self.steps = {s: "pending" for s in ("physics", "checks", "catalogue")}
+        self.log: collections.deque[str] = collections.deque(maxlen=LOG_LINES)
+        self.result: dict | None = None
+        self.error: str | None = None
+        self.started = time.time()
+        self.lock = threading.Lock()
+
+    def begin(self, step: str) -> None:
+        with self.lock:
+            if step not in self.steps:
+                return
+            for s in self.steps:
+                if s == step:
+                    break
+                if self.steps[s] in ("pending", "running"):
+                    self.steps[s] = "done"
+            self.steps[step] = "running"
+
+    def finish(self, step: str) -> None:
+        with self.lock:
+            self.steps[step] = "done"
+
+    def fail(self, error: str) -> None:
+        with self.lock:
+            for s, v in self.steps.items():
+                if v == "running":
+                    self.steps[s] = "failed"
+            self.state, self.error = "failed", error
+
+    def add(self, line: str) -> None:
+        line = line.rstrip()
+        if line:
+            with self.lock:
+                self.log.append(line if len(line) <= 400 else line[:400] + "…")
+
+    def snapshot(self) -> dict:
+        with self.lock:
+            return {
+                "id": self.id, "modelId": self.model_id, "state": self.state,
+                "steps": [{"name": k, "state": v} for k, v in self.steps.items()],
+                "log": list(self.log), "result": self.result, "error": self.error,
+            }
+
+
+def run_step(job: Job, args: list[str], cwd: Path) -> tuple[int, dict | None]:
+    """One tool run; every output line goes to the job log, STEP: lines move the job on."""
+    proc = subprocess.Popen([sys.executable, *args], cwd=cwd, env=tool_env(), stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    found = None
+    deadline = time.time() + STEP_TIMEOUT_S
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        t = line.strip()
+        if t.startswith("{") and t.endswith("}"):
+            try:
+                found = json.loads(t)
+            except ValueError:
+                pass
+        elif t.startswith("STEP:"):
+            job.begin(t[5:].strip())
+        job.add(t)
+        if time.time() > deadline:
+            proc.kill()
+            job.add("Stopped: took longer than 20 minutes.")
+            return 124, found
+    return proc.wait(), found
+
+
+def build(job: Job, body: dict) -> None:
+    cid = job.model_id
+    tmp = None
+    try:
+        with _build_lock:
+            job.add("Fetching the cloud models so this one gets its own morphology slot...")
+            sync_down()
+            if built_in(cid):
+                raise RuntimeError(f"'{cid}' is a built-in model; pick another id.")
+            exists = (CREATURES / cid).is_dir()
+            if exists and not body.get("force"):
+                raise RuntimeError(f"A model called '{cid}' already exists. Pick another id or tick Replace.")
+
+            job.begin("physics")
+            if body.get("mode") == "custom":
+                tmp = Path(tempfile.mkdtemp(prefix="unite-custom-"))
+                xml = tmp / f"{cid}.xml"
+                xml.write_text(str(body.get("mjcf") or ""), encoding="utf-8")
+                args = ["unite_primitive.py", "custom", "--id", cid, "--mjcf", str(xml),
+                        "--contract-kind", safe_kind(body.get("kind")),
+                        "--category", safe_category(body.get("category"))]
+                if body.get("description"):
+                    args += ["--description", str(body["description"])[:2000]]
+                if body.get("aiModel"):
+                    args += ["--ai-model", str(body["aiModel"])[:100]]
+            else:
+                args = ["unite_primitive.py", *preset_args(body), "--id", cid]
+            if exists:
+                args.append("--force")
+            code, result = run_step(job, [*args, "--json"], TOOLS)
+            job.result = result
+            if code != 0 or not (result or {}).get("ok"):
+                raise RuntimeError((result or {}).get("error") or f"The generator stopped (exit {code}). See the log.")
+            (CREATURES / cid / ".cloud").write_text("made by the UNITE tools service\n", encoding="utf-8")
+            job.finish("physics")
+
+            job.begin("checks")
+            for check in (["check_creatures.py", cid], ["build_skin.py", "--check", cid]):
+                if run_step(job, check, TOOLS)[0] != 0:
+                    raise RuntimeError("The new model did not pass the UNITE checks. See the log.")
+            job.finish("checks")
+
+            job.begin("catalogue")
+            code, _ = run_step(job, [str(GLOBAL_SCRIPTS / "unite_gallery.py"), "--creature", cid], GLOBAL_SCRIPTS)
+            if code != 0:
+                job.add(f"note: preview turntable skipped (unite_gallery.py exited {code}); the model itself is ready.")
+            store(job, cid)
+            job.finish("catalogue")
+            with job.lock:
+                job.state = "done"
+    except Exception as ex:  # noqa: BLE001 - every failure is reported on the job
+        job.fail(str(ex))
+    finally:
+        if tmp is not None:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def catalogue_entry(cid: str) -> dict:
+    sys.path.insert(0, str(GLOBAL_SCRIPTS))
+    import build_global_data  # noqa: E402
+
+    entry = build_global_data._creature(CREATURES / cid)
+    entry["files"] = {k: v for k, v in entry["files"].items() if not k.startswith(".")}
+    entry["cloud"] = True
+    return entry
+
+
+def gallery_entry(cid: str) -> dict | None:
+    try:
+        gallery = json.loads((GALLERY_OUT / "gallery.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    entry = next((c for c in gallery.get("creatures", []) if c.get("id") == cid), None)
+    if entry is not None:
+        entry["cloud"] = True
+    return entry
+
+
+def store(job: Job, cid: str) -> None:
+    cdir = CREATURES / cid
+    job.add("Saving the model to the blob store...")
+    delete_prefix(cid)
+    count = 0
+    for path in sorted(p for p in cdir.rglob("*") if p.is_file()):
+        rel = path.relative_to(cdir).as_posix()
+        if rel.startswith(".") or path.suffix.lower() in SKIP_SUFFIXES or path.name in SKIP_NAMES:
+            continue
+        upload(f"{cid}/files/{rel}", path.read_bytes(), content_type(rel))
+        count += 1
+    gallery = gallery_entry(cid)
+    for rel in (f"{cid}.gif", f"{cid}.mesh.gif", f"runtime/{cid}.gen.js"):
+        path = GALLERY_OUT / rel
+        if path.is_file():
+            upload(f"{cid}/gallery/{rel}", path.read_bytes(), content_type(rel))
+            count += 1
+    if gallery is not None:
+        upload(f"{cid}/gallery.json", json.dumps(gallery).encode("utf-8"), "application/json")
+    entry = catalogue_entry(cid)
+    entry["savedAt"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    upload(f"{cid}/unite.json", json.dumps(entry).encode("utf-8"), "application/json")
+    job.add(f"Saved {count} file(s) to {BLOB_CONTAINER}/{cid}/.")
+
+
+def delete_model(cid: str) -> tuple[int, dict]:
+    if built_in(cid):
+        return 409, {"error": f"'{cid}' is a built-in model; it is removed in the repo, not here."}
+    with _build_lock:
+        removed = delete_prefix(cid)
+        shutil.rmtree(CREATURES / cid, ignore_errors=True)
+        for rel in (f"{cid}.gif", f"{cid}.mesh.gif", f"runtime/{cid}.gen.js"):
+            (GALLERY_OUT / rel).unlink(missing_ok=True)
+    if removed == 0:
+        return 404, {"error": f"There is no cloud model '{cid}'."}
+    return 200, {"id": cid, "blobs": removed}
+
+
+# ─── HTTP ────────────────────────────────────────────────────────────────────
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "unite-tools/1"
+
+    def log_message(self, fmt, *args):  # one line per request, no bodies
+        sys.stderr.write(f"{self.command} {self.path.split('?')[0]} -> {args[1] if len(args) > 1 else ''}\n")
+
+    def reply(self, status: int, payload: dict) -> None:
+        data = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def authorized(self) -> bool:
+        given = self.headers.get("X-Unite-Key", "")
+        if not KEY or not hmac.compare_digest(given.encode(), KEY.encode()):
+            self.reply(401, {"error": "missing or wrong X-Unite-Key"})
+            return False
+        return True
+
+    def body(self) -> dict:
+        if "chunked" in (self.headers.get("Transfer-Encoding") or "").lower():
+            raise ValueError("send the body with a Content-Length, not chunked")
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_BODY:
+            raise ValueError("body too large")
+        raw = self.rfile.read(length) if length else b"{}"
+        data = json.loads(raw or b"{}")
+        if not isinstance(data, dict):
+            raise ValueError("body must be a JSON object")
+        return data
+
+    def do_GET(self):  # noqa: N802
+        path = self.path.split("?")[0]
+        if path == "/health":
+            return self.reply(200, {"ok": True, "tools": TOOLS.is_dir()})
+        if not self.authorized():
+            return None
+        m = re.fullmatch(r"/models/jobs/([0-9a-f]{12})", path)
+        if m:
+            with _jobs_lock:
+                job = _jobs.get(m.group(1))
+            return self.reply(200, job.snapshot()) if job else self.reply(404, {"error": "no such job"})
+        return self.reply(404, {"error": "not found"})
+
+    def do_POST(self):  # noqa: N802
+        if not self.authorized():
+            return None
+        path = self.path.split("?")[0]
+        try:
+            body = self.body()
+            if path == "/preview/preset":
+                return self.reply(*run_preview(["--preview-preset", *preset_args(body)]))
+            if path == "/preview/mjcf":
+                mjcf = str(body.get("mjcf") or "")
+                if "<mujoco" not in mjcf:
+                    return self.reply(400, {"error": "mjcf must be MuJoCo XML"})
+                with tempfile.TemporaryDirectory(prefix="unite-preview-") as tmp:
+                    xml = Path(tmp) / "draft.xml"
+                    xml.write_text(mjcf, encoding="utf-8")
+                    return self.reply(*run_preview(["--preview-mjcf", str(xml), "--contract-kind",
+                                                    safe_kind(body.get("kind")), "--category",
+                                                    safe_category(body.get("category"))]))
+            if path == "/models":
+                cid = str(body.get("id") or "")
+                if not ID_RE.match(cid):
+                    error = "id must be 2-32 lowercase letters, digits or _, starting with a letter"
+                    return self.reply(400, {"error": error})
+                if body.get("mode") not in ("preset", "custom"):
+                    return self.reply(400, {"error": "mode must be preset or custom"})
+                if body.get("mode") == "preset":
+                    preset_args(body)
+                if _build_lock.locked():
+                    return self.reply(409, {"error": "Another model is being built. Wait for it to finish."})
+                job = Job(cid)
+                with _jobs_lock:
+                    for old in [k for k, v in _jobs.items() if time.time() - v.started > 6 * 3600]:
+                        del _jobs[old]
+                    _jobs[job.id] = job
+                threading.Thread(target=build, args=(job, body), daemon=True).start()
+                return self.reply(202, job.snapshot())
+        except (ValueError, TypeError) as ex:
+            return self.reply(400, {"error": str(ex)})
+        return self.reply(404, {"error": "not found"})
+
+    def do_DELETE(self):  # noqa: N802
+        if not self.authorized():
+            return None
+        m = re.fullmatch(r"/models/([a-z][a-z0-9_]{1,31})", self.path.split("?")[0])
+        if not m:
+            return self.reply(404, {"error": "not found"})
+        return self.reply(*delete_model(m.group(1)))
+
+
+def main() -> int:
+    if not KEY:
+        print("UNITE_TOOLS_KEY is not set: every call but /health is refused.", file=sys.stderr)
+    print(f"unite-tools listening on :{PORT} (repo {REPO}, blob {BLOB_URL}/{BLOB_CONTAINER})", flush=True)
+    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

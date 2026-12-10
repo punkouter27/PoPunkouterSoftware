@@ -13,8 +13,18 @@ namespace PoPunkouterSoftware.Api;
 /// shows on Step 1. Only when this app runs on the PC (Development, the repo beside it): the importer needs Python,
 /// Blender for FBX and write access to <c>docs/unite/creatures</c>. One import at a time; jobs live in memory.
 /// Every process gets its arguments as a list (no shell), and the model id is validated before it reaches one.
+/// On the Azure site (owner, 2026-12-09) a model made from code (preset or AI/custom MJCF) is built by the UNITE tools
+/// service (<see cref="UniteToolsClient"/>) into the blob store (<see cref="UniteCloudCreatures"/>); this class only
+/// follows its job so the page reads the same steps and log either way.
 /// </summary>
-public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService local, TimeProvider clock, ILogger<ModelImporter> logger)
+public sealed class ModelImporter(
+    IWebHostEnvironment env,
+    LocalTrainingService local,
+    UniteToolsClient tools,
+    UniteCloudCreatures cloud,
+    GlobalDataStore data,
+    TimeProvider clock,
+    ILogger<ModelImporter> logger)
     : IDisposable
 {
     private static readonly JsonSerializerOptions SnakeCase = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
@@ -29,19 +39,35 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
 
     private string? ToolsDir => local.RepoRoot is { } root ? UnitePaths.ToolsDir(root) : null;
 
-    /// <summary>Null when imports can run here, else why not (plain words for the page).</summary>
+    /// <summary>True when the UNITE tools run on this PC (Development with the repo); otherwise the tools service runs them.</summary>
+    public bool IsLocal => env.IsDevelopment() && local.RepoRoot is not null && !tools.UseOnPc;
+
+    /// <summary>Null when a rigged mesh can be uploaded here, else why not (plain words for the page).</summary>
     public string? Unavailable =>
-        !env.IsDevelopment() || local.RepoRoot is null
-            ? "Adding a model runs on your PC: open this site there (http://localhost:8000). It needs Python, Blender and the repo's UNITE tools."
+        !IsLocal
+            ? "Uploading a rigged mesh still runs on your PC (http://localhost:8000): it needs Blender. Models made from code or from a description work here."
             : !File.Exists(Path.Combine(ToolsDir!, "unite_import.py"))
                 ? "The UNITE importer (docs/unite/tools/unite_import.py) is not in this copy of the repo yet: pull the latest master."
                 : null;
 
+    /// <summary>Null when a model can be made from code (preset or MJCF) here or through the tools service, else why not.</summary>
+    public string? PrimitiveUnavailable =>
+        IsLocal
+            ? File.Exists(Path.Combine(ToolsDir!, "unite_primitive.py"))
+                ? null
+                : "The UNITE creature generator (docs/unite/tools/unite_primitive.py) is not in this copy of the repo yet: pull the latest master."
+            : tools.IsConfigured
+                ? null
+                : "Adding a model needs the UNITE tools service, which is not set up on this host (UniteTools:BaseUrl, UniteTools:ApiKey).";
+
     public ModelImportStatusDto Status(bool aiAvailable = false) => new()
     {
-        Available = Unavailable is null,
+        Available = PrimitiveUnavailable is null,
         AiAvailable = aiAvailable,
-        Reason = Unavailable,
+        Reason = PrimitiveUnavailable,
+        UploadAvailable = Unavailable is null,
+        UploadReason = Unavailable,
+        Cloud = !IsLocal,
         MaxMegabytes = MaxMegabytes,
         Jobs = _jobs.Values.Select(j => j.Snapshot()).OrderByDescending(j => j.StartedAt).Take(10).ToList(),
     };
@@ -55,6 +81,17 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
             return "Use a short lowercase id like my_robot: letters, digits, _ or -, starting with a letter.";
         if (id == UniteCreatures.R1)
             return "The Unitree R1 keeps its measured physics; it is never imported from a mesh.";
+        if (!IsLocal)
+        {
+            // the live player serves /creatures/<id>/ for [a-z0-9_] ids only
+            if (id!.Contains('-', StringComparison.Ordinal))
+                return "Use letters, digits or _ (no -) for a model kept in the cloud model store.";
+            if (data.LoadUnite().Creatures.Any(c => c.Id == id && !c.Cloud))
+                return $"'{id}' is a built-in model and cannot be replaced. Pick another id.";
+            if (cloud.Current.Has(id!) && !force)
+                return $"A model called '{id}' already exists. Pick another id or check 'Replace existing model'.";
+            return null;
+        }
         if (local.RepoRoot is { } root)
         {
             var cdir = UnitePaths.CreatureDir(root, id!);
@@ -228,10 +265,8 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
     /// </summary>
     public async Task<(ModelImportJobDto? Job, string? Problem)> StartPrimitiveAsync(ModelPrimitiveRequest request, CancellationToken ct = default)
     {
-        if (Unavailable is { } why)
+        if (PrimitiveUnavailable is { } why)
             return (null, why);
-        if (!File.Exists(Path.Combine(ToolsDir!, "unite_primitive.py")))
-            return (null, "The UNITE creature generator (docs/unite/tools/unite_primitive.py) is not in this copy of the repo yet: pull the latest master.");
         if (ValidateId(request.Id, request.Force) is { } bad)
             return (null, bad);
         if (!await _one.WaitAsync(0, ct))
@@ -248,7 +283,20 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
         var job = new Job(Guid.NewGuid().ToString("N")[..12], request.Id, label, 0, clock.GetUtcNow(), ModelImportSteps.Primitive, primitive: true);
         _jobs[job.Id] = job;
         // the build outlives the request on purpose: the page polls the job
-        _ = Task.Run(() => RunPrimitiveAsync(job, request), CancellationToken.None);
+        _ = IsLocal
+            ? Task.Run(() => RunPrimitiveAsync(job, request), CancellationToken.None)
+            : Task.Run(() => RunRemoteAsync(job, new
+            {
+                mode = "preset",
+                id = request.Id,
+                force = request.Force,
+                kind = request.Kind,
+                segments = request.Segments,
+                legs = request.Legs,
+                armrests = request.Armrests,
+                doors = request.Doors,
+                passive = request.Passive,
+            }), CancellationToken.None);
         return (job.Snapshot(), null);
     }
 
@@ -258,10 +306,8 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
     /// </summary>
     public async Task<(ModelImportJobDto? Job, string? Problem)> StartCustomPrimitiveAsync(ModelCustomCreateRequest request, CancellationToken ct = default)
     {
-        if (Unavailable is { } why)
+        if (PrimitiveUnavailable is { } why)
             return (null, why);
-        if (!File.Exists(Path.Combine(ToolsDir!, "unite_primitive.py")))
-            return (null, "The UNITE primitive generator (docs/unite/tools/unite_primitive.py) is not in this copy of the repo yet: pull the latest master.");
         if (ValidateId(request.Id, request.Force) is { } bad)
             return (null, bad);
         if (!await _one.WaitAsync(0, ct))
@@ -273,8 +319,82 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
         var job = new Job(Guid.NewGuid().ToString("N")[..12], request.Id, label, request.Mjcf.Length, clock.GetUtcNow(),
             ModelImportSteps.Primitive, primitive: true);
         _jobs[job.Id] = job;
-        _ = Task.Run(() => RunCustomPrimitiveAsync(job, request), CancellationToken.None);
+        _ = IsLocal
+            ? Task.Run(() => RunCustomPrimitiveAsync(job, request), CancellationToken.None)
+            : Task.Run(() => RunRemoteAsync(job, new
+            {
+                mode = "custom",
+                id = request.Id,
+                force = request.Force,
+                mjcf = request.Mjcf,
+                kind = request.Kind,
+                category = request.Category,
+                description = request.Description,
+                aiModel = request.AiModel,
+            }), CancellationToken.None);
         return (job.Snapshot(), null);
+    }
+
+    /// <summary>
+    /// Follows a build on the UNITE tools service (the Azure site): mirrors its steps and log into <paramref name="job"/>
+    /// every two seconds, then re-reads the cloud model list so Step 1 shows the new model at once.
+    /// </summary>
+    private async Task RunRemoteAsync(Job job, object body)
+    {
+        try
+        {
+            job.AddLog("Starting the UNITE tools service (the first build after a quiet spell takes about half a minute)...");
+            var (remote, problem) = await tools.StartBuildAsync(body, CancellationToken.None);
+            if (remote is null)
+            {
+                job.Fail(problem ?? "The UNITE tools service did not start the build.");
+                return;
+            }
+
+            var deadline = clock.GetUtcNow() + TimeSpan.FromMinutes(25);
+            var misses = 0;
+            while (clock.GetUtcNow() < deadline)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), clock);
+                if (await tools.GetJobAsync(remote.Id, CancellationToken.None) is not { } now)
+                {
+                    // the container restarted (a new revision, or it scaled in): its in-memory job is gone
+                    if (++misses >= 15)
+                    {
+                        job.Fail("Lost track of the build on the UNITE tools service. Check Step 1, then try again.");
+                        return;
+                    }
+                    continue;
+                }
+                misses = 0;
+                job.Mirror(now.Steps.Select(s => (s.Name, s.State)), now.Log);
+                job.Result = now.ParsedResult ?? job.Result;
+                if (now.State == ModelImportStates.Failed)
+                {
+                    job.Fail(now.Error ?? "The build failed. See the log.");
+                    return;
+                }
+                if (now.State == ModelImportStates.Done)
+                {
+                    await cloud.RefreshAsync(CancellationToken.None);
+                    job.AddLog($"Saved in the cloud model store (creatures/{job.ModelId}).");
+                    job.Done(clock.GetUtcNow());
+                    logger.LogInformation("Model {Id} built by the UNITE tools service", job.ModelId);
+                    return;
+                }
+            }
+            job.Fail("The build took longer than 25 minutes.");
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Following the UNITE tools build of {Id} failed", job.ModelId);
+            job.Fail($"The model could not be built: {ex.Message}");
+        }
+        finally
+        {
+            job.EndedAt ??= clock.GetUtcNow();
+            _one.Release();
+        }
     }
 
     private async Task RunPrimitiveAsync(Job job, ModelPrimitiveRequest request)
@@ -520,6 +640,20 @@ public sealed class ModelImporter(IWebHostEnvironment env, LocalTrainingService 
             {
                 _state = ModelImportStates.Done;
                 EndedAt = at;
+            }
+        }
+
+        /// <summary>Copies a remote job's steps and log (the UNITE tools service) over this one's.</summary>
+        public void Mirror(IEnumerable<(string Name, string State)> steps, IEnumerable<string> log)
+        {
+            lock (_lock)
+            {
+                foreach (var (name, state) in steps)
+                    if (_steps.ContainsKey(name) && ModelImportStates.All.Contains(state))
+                        _steps[name] = state;
+                _log.Clear();
+                foreach (var line in log.TakeLast(LogLines))
+                    _log.Enqueue(line.Length > 400 ? line[..400] + "…" : line);
             }
         }
 

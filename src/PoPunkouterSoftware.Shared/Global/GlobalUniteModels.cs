@@ -95,6 +95,9 @@ public sealed class GlobalCreatureDto
     /// <summary>Rig + skinned mesh files (.fbx / .glb / .gltf) in the creature package, outside the rigid <c>meshes/</c>.</summary>
     public List<string> Skinned { get; set; } = [];
     public Dictionary<string, long> Files { get; set; } = [];
+
+    /// <summary>Made on the Azure site and kept in the blob store (stpobrains/creatures/&lt;id&gt;/), not in the repo.</summary>
+    public bool Cloud { get; set; }
 }
 
 
@@ -146,6 +149,9 @@ public sealed class GlobalUniteGalleryCreatureDto
     /// </summary>
     public string? Skin { get; set; }
     public List<GlobalUniteGalleryBrainDto> Brains { get; set; } = [];
+
+    /// <summary>Made on the Azure site and kept in the blob store; its files are served from there.</summary>
+    public bool Cloud { get; set; }
 }
 
 /// <summary>R36 termination thresholds from <c>training-envelope.json</c>.</summary>

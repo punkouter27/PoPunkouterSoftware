@@ -40,6 +40,13 @@ internal static partial class GlobalUniteGalleryEndpoints
     [GeneratedRegex(@"^(?:scene\.xml|creature\.xml|contract\.json|skin\.glb|meshes/[A-Za-z0-9_.-]{1,128}\.(?:obj|stl|STL|png))$")]
     internal static partial Regex CreatureFile();
 
+    /// <summary>The model a gallery file belongs to: <c>&lt;id&gt;.gif</c>, <c>&lt;id&gt;.mesh.gif</c>,
+    /// <c>runtime/&lt;id&gt;.gen.js</c> or <c>&lt;id&gt;/&lt;sha16&gt;.gif</c> (paths already matched by <see cref="GalleryFile"/>).</summary>
+    internal static string GalleryCreatureId(string path) =>
+        path.StartsWith("runtime/", StringComparison.Ordinal) ? path["runtime/".Length..^".gen.js".Length]
+        : path.Contains('/') ? path[..path.IndexOf('/')]
+        : path[..path.IndexOf('.')];
+
     internal static string ContentType(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".gif" => "image/gif",
@@ -76,27 +83,35 @@ internal static partial class GlobalUniteGalleryEndpoints
         unite.MapGet("/gallery", (GlobalDataStore store) => Results.Ok(store.LoadUniteGallery()))
             .WithName("GetGlobalUniteGallery");
 
-        unite.MapGet("/gallery/{**path}", (string path, HttpContext http) =>
+        unite.MapGet("/gallery/{**path}", async (string path, HttpContext http, UniteCloudCreatures cloud, CancellationToken ct) =>
             {
-                if (!GalleryFile().IsMatch(path) || Inside(galleryRoot, path) is not { } full || !File.Exists(full))
+                if (!GalleryFile().IsMatch(path))
                     return Results.NotFound();
-
                 http.Response.Headers.CacheControl = path.Contains('/') && !path.StartsWith("runtime/", StringComparison.Ordinal)
                     ? ImmutableCache
                     : ShortCache;
-                return Results.File(full, ContentType(path));
+                if (Inside(galleryRoot, path) is { } full && File.Exists(full))
+                    return Results.File(full, ContentType(path));
+
+                // A model made on the Azure site keeps its turntable and runtime in the blob store.
+                return await cloud.GetFileAsync(GalleryCreatureId(path), "gallery", path, ct) is { } bytes
+                    ? Results.Bytes(bytes, ContentType(path))
+                    : Results.NotFound();
             })
             .WithName("GetGlobalUniteGalleryFile");
 
-        unite.MapGet("/creatures/{id}/{**path}", (string id, string path, HttpContext http) =>
+        unite.MapGet("/creatures/{id}/{**path}", async (string id, string path, HttpContext http, UniteCloudCreatures cloud, CancellationToken ct) =>
             {
-                if (creaturesRoot is null || !CreatureId().IsMatch(id) || !CreatureFile().IsMatch(path))
+                if (!CreatureId().IsMatch(id) || !CreatureFile().IsMatch(path))
                     return Results.NotFound();
-                if (Inside(creaturesRoot, Path.Combine(id, path)) is not { } full || !File.Exists(full))
-                    return Results.NotFound();
-
                 http.Response.Headers.CacheControl = ShortCache;
-                return Results.File(full, ContentType(path));
+                if (creaturesRoot is not null && Inside(creaturesRoot, Path.Combine(id, path)) is { } full && File.Exists(full))
+                    return Results.File(full, ContentType(path));
+
+                // A model made on the Azure site: its package is in the blob store, not the deployed repo copy.
+                return await cloud.GetFileAsync(id, "files", path, ct) is { } bytes
+                    ? Results.Bytes(bytes, ContentType(path))
+                    : Results.NotFound();
             })
             .WithName("GetGlobalUniteCreatureFile");
 

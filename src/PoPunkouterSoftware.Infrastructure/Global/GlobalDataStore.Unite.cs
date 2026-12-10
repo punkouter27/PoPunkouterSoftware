@@ -19,6 +19,19 @@ public sealed partial class GlobalDataStore
         foreach (var creature in unite.Creatures)
             creature.Files ??= [];
 
+        // The cached file object is shared: rebuild the list from its repo models each time, then add the cloud ones.
+        // A repo model keeps its id: a cloud copy of the same id is ignored.
+        if (CloudCreatures?.Current is { Unite.Count: > 0 } cloud)
+        {
+            var repo = unite.Creatures.Where(c => !c.Cloud).ToList();
+            var ids = repo.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+            unite.Creatures = [.. repo, .. cloud.Unite.Where(c => !ids.Contains(c.Id))];
+        }
+        else if (unite.Creatures.Any(c => c.Cloud))
+        {
+            unite.Creatures = unite.Creatures.Where(c => !c.Cloud).ToList();
+        }
+
         // The brain list comes from the store index (brains.json, rewritten on every publish) rather than unite.json's
         // copy, which only the 07:00 crawl refreshes: otherwise /global/unite said "0 brains in the store" all day
         // after a publish while /global/brains listed them. The crawl's copy stays the fallback when the index is empty.
@@ -64,6 +77,17 @@ public sealed partial class GlobalDataStore
             creature.Files ??= [];
             creature.Brains ??= [];
             creature.Termination ??= new GlobalUniteTerminationDto();
+        }
+
+        if (CloudCreatures?.Current is { Gallery.Count: > 0 } cloud)
+        {
+            var repo = gallery.Creatures.Where(c => !c.Cloud).ToList();
+            var ids = repo.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+            gallery.Creatures = [.. repo, .. cloud.Gallery.Where(c => !ids.Contains(c.Id))];
+        }
+        else if (gallery.Creatures.Any(c => c.Cloud))
+        {
+            gallery.Creatures = gallery.Creatures.Where(c => !c.Cloud).ToList();
         }
 
         return gallery;

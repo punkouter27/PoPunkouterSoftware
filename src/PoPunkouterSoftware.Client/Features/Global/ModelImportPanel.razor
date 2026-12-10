@@ -8,7 +8,8 @@
    1. Describe any non-skinned creature or object in plain English (AI -> MuJoCo compile -> live 3D preview -> save).
    2. Quick built-in presets from code (worm, spider, chair, cabinet) with live 3D preview.
    3. Upload a rigged skinned mesh (.glb or .fbx).
-   Runs only on the PC (localhost) where Python + MuJoCo + the repo's UNITE tools live. *@
+   1 and 2 run on the PC (localhost) with the repo's UNITE tools, or on the Azure site through the UNITE tools service
+   (models kept in the blob store); 3 needs Blender, so it stays on the PC for now. *@
 <div class="model-import">
     @if (_status is null && _error is null)
     {
@@ -161,7 +162,7 @@
                             <RadzenLabel Component="mg-id" Text="Model id" />
                             <RadzenTextBox Name="mg-id" @bind-Value="_id" MaxLength="41" Placeholder="spider8"
                                            class="global-search" aria-label="Model id" />
-                            <span class="global-note">Lowercase; becomes docs/unite/creatures/@(string.IsNullOrEmpty(_id) ? "<id>" : _id)</span>
+                            <span class="global-note">@IdHint</span>
                         </div>
                     </div>
                     <div class="tp-quick">
@@ -247,7 +248,7 @@
                 <div class="behaviour-field">
                     <RadzenLabel Component="mp-id" Text="Model id" />
                     <RadzenTextBox Name="mp-id" @bind-Value="_id" MaxLength="41" Placeholder="@SuggestedPresetId()" class="global-search" aria-label="Model id" />
-                    <span class="global-note">Lowercase; becomes docs/unite/creatures/@(string.IsNullOrEmpty(_id) ? "<id>" : _id)</span>
+                    <span class="global-note">@IdHint</span>
                 </div>
             </div>
             <div class="tp-quick">
@@ -295,6 +296,10 @@
     }
 
     @* ─── Mode 3: Upload rigged skinned mesh (.glb / .fbx) ─── *@
+    else if (_status is { Available: true, UploadAvailable: false } noUpload && _job is null)
+    {
+        <p class="global-note" role="status">@noUpload.UploadReason</p>
+    }
     else if (_status is { Available: true } && _job is null)
     {
         <p class="app-note">
@@ -319,7 +324,7 @@
                 <div class="behaviour-field">
                     <RadzenLabel Component="mi-id" Text="Model id" />
                     <RadzenTextBox Name="mi-id" @bind-Value="_id" MaxLength="@BehaviourIds.MaxLength" Placeholder="my_robot" class="global-search" aria-label="Model id" />
-                    <span class="global-note">Lowercase; becomes docs/unite/creatures/@(string.IsNullOrEmpty(_id) ? "<id>" : _id)</span>
+                    <span class="global-note">@IdHint</span>
                 </div>
                 <div class="behaviour-field">
                     <RadzenLabel Component="mi-skeleton" Text="Skeleton" />
@@ -405,7 +410,14 @@
                         }
                     </ul>
                 }
-                <span class="global-note">Saved in <code>docs/unite/creatures/@job.ModelId</code>. Sync the repo to share it with your other machines and the cloud.</span>
+                @if (_status is { Cloud: true })
+                {
+                    <span class="global-note">Saved in the cloud model store (<code>creatures/@job.ModelId</code>): it is listed on Step 1 and plays in the 3D viewer now.</span>
+                }
+                else
+                {
+                    <span class="global-note">Saved in <code>docs/unite/creatures/@job.ModelId</code>. Sync the repo to share it with your other machines and the cloud.</span>
+                }
                 <div class="behaviour-actions">
                     <a class="po-link-btn" href="@UniteStepper.Href(UniteStepper.BehaviourPath, job.ModelId, null)">Pick this model ›</a>
                 </div>
@@ -544,6 +556,10 @@
     private bool _wireframe;
 
     private ModelImportStatusDto? _status;
+
+    private string IdHint => _status is { Cloud: true }
+        ? $"Lowercase letters, digits or _; kept in the cloud model store as creatures/{(string.IsNullOrEmpty(_id) ? "<id>" : _id)}"
+        : $"Lowercase; becomes docs/unite/creatures/{(string.IsNullOrEmpty(_id) ? "<id>" : _id)}";
     private ModelImportJobDto? _job;
     private IBrowserFile? _file;
     private string _id = "";

@@ -103,6 +103,15 @@ internal static class HttpClients
                 c.DefaultRequestHeaders.UserAgent.ParseAdd("PoPunkouterSoftware/1.0");
             });
 
+        // The UNITE tools service (Azure Container App, scales to zero): the first call wakes it (about 30 s), then a
+        // MuJoCo preview runs up to 45 s. No retry handler: a build start must not be sent twice.
+        services.AddHttpClient(UniteToolsClient.HttpClientName)
+            .ConfigureHttpClient(c =>
+            {
+                c.Timeout = TimeSpan.FromSeconds(120);
+                c.DefaultRequestHeaders.UserAgent.ParseAdd("PoPunkouterSoftware/1.0");
+            });
+
         // ntfy push alerts: best-effort, and a retry storm against a notification service during
         // an outage is the one thing worse than a missed notification.
         services.AddHttpClient(AlertNotifier.HttpClientName)

@@ -442,6 +442,30 @@ counts), and readiness suggests a stage from the crawl unless `config/readiness.
   Lite/MegaLights/MetaSounds/PCG export presets (`unite_ue_export.py`, bundled by `BrainRepoExporter`), R47-safe GLB
   optimization (`unite_asset_opt.py`, wired into `ModelImporter`), and MCAP binary diffing (`unite_mcap.py`).
 
+### Models made on the Azure site (UNITE tools service, 2026-12-09)
+
+The owner wants the whole UNITE flow (new model, behaviour, 3D viewer, Playground) to work on the Azure site, not only
+on localhost. The F1 site cannot run Python or MuJoCo, so the Python half of Step 1 runs in **`ca-unite-tools`**, an
+Azure Container App on the Consumption plan that scales to zero (about $0 a month inside the free grant), in PoShared
+(`infra/modules/unite-tools.bicep`). Its image (`scripts/unite-tools-service/`) packs the repo's `docs/unite/tools`
+and `scripts/global`, is pushed to GHCR (`popunkoutersoftware-unite-tools`, public) by `deploy.yml`, and the same
+workflow rolls the app to each new image.
+
+- **What it does:** MuJoCo previews (`/preview/preset`, `/preview/mjcf`) and builds of models made from code or from a
+  description (`/models`): `unite_primitive.py`, `check_creatures.py`, `build_skin.py --check`, `unite_gallery.py`, then
+  it saves the package to **`stpobrains/creatures/<id>/`** (`files/…`, `gallery/…`, then `unite.json` and
+  `gallery.json`, written last). Models made here never go into git. Mesh upload (Blender) still runs on the PC only.
+- **The site:** `UniteToolsClient` calls it with `X-Unite-Key` (`UniteTools:BaseUrl` app setting,
+  `PoPunkouterSoftware--UniteTools--ApiKey` in Key Vault). `ModelImporter` follows the remote job, so Step 1 shows the
+  same steps and log as on the PC. `UniteCloudCreatures` reads the store (Storage Blob Data Reader on stpobrains) and
+  `GlobalDataStore` lays it over `unite.json` and `gallery.json` (`Cloud = true`), so Step 1, behaviours and the live
+  player see a cloud model like a built-in one; the creature and gallery file routes fall back to the blob store.
+  Delete model on a cloud model deletes its behaviours, then its blobs through the service (the only writer).
+- **On the PC** the repo tools still run in-process. `UniteTools:UseOnPc=true` (with the URL and key) sends the PC
+  through the service too, to test the Azure path.
+- **Not yet in Azure:** GCP training of a cloud model (the VM clones git, so it must fetch the model from the blob
+  store), adopting a finished run, Mark Complete, and the Playground export.
+
 ### R1 behaviour workshop (`/global/behaviours`, 2026-11-30)
 
 Product: [docs/prd.md](prd.md). The contract checks, owner decisions and risks are at the end of this section

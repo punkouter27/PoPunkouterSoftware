@@ -17,6 +17,7 @@ namespace PoPunkouterSoftware.Api;
 public sealed partial class ModelPrimitiveGenerator(
     AiTriageService ai,
     LocalTrainingService local,
+    UniteToolsClient tools,
     IWebHostEnvironment env,
     IConfiguration config,
     ILogger<ModelPrimitiveGenerator> logger)
@@ -27,12 +28,17 @@ public sealed partial class ModelPrimitiveGenerator(
 
     public bool IsAiAvailable => ai.IsEnabled;
 
+    /// <summary>True when MuJoCo runs on this PC (Development with the repo); otherwise the UNITE tools service runs it.</summary>
+    public bool IsLocal => env.IsDevelopment() && local.RepoRoot is not null && !tools.UseOnPc;
+
     public string? PreviewUnavailable =>
-        !env.IsDevelopment() || local.RepoRoot is null
-            ? "Previewing and building models runs on your PC (http://localhost:8000) with Python and MuJoCo."
-            : !File.Exists(Path.Combine(UnitePaths.ToolsDir(local.RepoRoot), "unite_primitive.py"))
+        IsLocal
+            ? !File.Exists(Path.Combine(UnitePaths.ToolsDir(local.RepoRoot!), "unite_primitive.py"))
                 ? "The UNITE primitive generator (docs/unite/tools/unite_primitive.py) is missing from this repo checkout."
-                : null;
+                : null
+            : tools.IsConfigured
+                ? null
+                : "Previewing and building models needs the UNITE tools service (UniteTools:BaseUrl and UniteTools:ApiKey are not set on this host).";
 
     private string? DeploymentOverride =>
         config["ModelGenerator:Deployment"] is { Length: > 0 } dep
@@ -126,6 +132,13 @@ public sealed partial class ModelPrimitiveGenerator(
     {
         if (PreviewUnavailable is { } why)
             return (null, why);
+        if (!IsLocal)
+        {
+            var (remote, problem) = await tools.PreviewPresetAsync(request, ct);
+            if (remote is not null)
+                NamePreset(remote, request);
+            return (remote, problem);
+        }
 
         var args = new List<string> { "unite_primitive.py", "--preview-preset", request.Kind, "--json" };
         if (request.Kind == ModelPrimitives.Worm)
@@ -143,32 +156,38 @@ public sealed partial class ModelPrimitiveGenerator(
 
         var (preview, err) = await RunPreviewToolAsync(args, ct);
         if (preview is not null)
-        {
-            preview.SuggestedId = request.Kind switch
-            {
-                ModelPrimitives.Worm => $"worm{request.Segments}",
-                ModelPrimitives.Spider => $"spider{request.Legs}",
-                ModelPrimitives.Chair => request.Armrests ? "armchair" : "wood_chair",
-                ModelPrimitives.Cabinet => $"cabinet_{request.Doors}d",
-                _ => request.Kind,
-            };
-            preview.Title = preview.SuggestedId;
-            preview.Summary = $"{preview.Bodies} bodies, {preview.Joints} joints, {preview.Actuators} motors";
-        }
+            NamePreset(preview, request);
         return (preview, err);
+    }
+
+    private static void NamePreset(ModelGeneratePreviewDto preview, ModelPreviewPresetRequest request)
+    {
+        preview.SuggestedId = request.Kind switch
+        {
+            ModelPrimitives.Worm => $"worm{request.Segments}",
+            ModelPrimitives.Spider => $"spider{request.Legs}",
+            ModelPrimitives.Chair => request.Armrests ? "armchair" : "wood_chair",
+            ModelPrimitives.Cabinet => $"cabinet_{request.Doors}d",
+            _ => request.Kind,
+        };
+        preview.Title = preview.SuggestedId;
+        preview.Summary = $"{preview.Bodies} bodies, {preview.Joints} joints, {preview.Actuators} motors";
     }
 
     private async Task<(ModelGeneratePreviewDto? Preview, string? Problem)> CompileMjcfPreviewAsync(
         string mjcf, string kind, string category, CancellationToken ct)
     {
+        var safeKind = ModelPrimitives.SaveContractKinds.Contains(kind) ? kind : "free";
+        var safeCat = ModelPrimitives.Categories.Contains(category) ? category : "auto";
+        if (!IsLocal)
+            return await tools.PreviewMjcfAsync(mjcf, safeKind, safeCat, ct);
+
         var tmpDir = Directory.CreateDirectory(
             Path.Combine(Path.GetTempPath(), "unite-primitive-preview", Guid.NewGuid().ToString("N")[..12])).FullName;
         var xmlPath = Path.Combine(tmpDir, "draft.xml");
         try
         {
             await File.WriteAllTextAsync(xmlPath, mjcf, Encoding.UTF8, ct);
-            var safeKind = ModelPrimitives.SaveContractKinds.Contains(kind) ? kind : "free";
-            var safeCat = ModelPrimitives.Categories.Contains(category) ? category : "auto";
             return await RunPreviewToolAsync(
                 ["unite_primitive.py", "--preview-mjcf", xmlPath, "--contract-kind", safeKind, "--category", safeCat, "--json"],
                 ct);

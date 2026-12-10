@@ -46,6 +46,9 @@ public sealed partial class GlobalDataStore
     /// <param name="dataDirectory">Usually <c>App_Data/global</c> under the content root.</param>
     public GlobalDataStore(string dataDirectory) => _dir = dataDirectory;
 
+    /// <summary>The models made on the Azure site, laid over the repo's catalogue and gallery; null in tests.</summary>
+    public UniteCloudCreatures? CloudCreatures { get; init; }
+
     private sealed record CacheEntry(DateTime LastWriteUtc, long Length, object Value);
 
     // ─── Raw snapshot reads ─────────────────────────────────────────────────

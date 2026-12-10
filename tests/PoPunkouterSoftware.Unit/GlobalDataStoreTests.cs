@@ -54,7 +54,8 @@ public sealed class GlobalDataStoreTests
             GlobalCrawlerJsonContext.Default.DictionaryStringGlobalRlRepoFactDto);
 
         facts.Should().NotBeNull();
-        facts!.Should().HaveCount(9);
+        // the 2026-12-09 crawl lists the six Unreal apps and PoRobotTrain (rl_facts.json)
+        facts!.Should().HaveCount(7);
     }
 
     private static void Fleet_ReadsEveryRepoWithItsNameAndGitState()
@@ -109,9 +110,10 @@ public sealed class GlobalDataStoreTests
     {
         var rl = Store().LoadRl();
 
-        rl.Repos.Should().HaveCount(9);
+        rl.Repos.Should().HaveCount(7);
         rl.History.Should().NotBeEmpty();
-        rl.Repos.Should().OnlyContain(r => r.Found > 0);
+        // a repo may have no brain right now (PoHillKingUnreal after the v1/v2 brains were removed, 2026-12)
+        rl.Repos.Should().Contain(r => r.Found > 0);
         rl.ShippedBrains.Should().BePositive();
     }
 

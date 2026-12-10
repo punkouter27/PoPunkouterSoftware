@@ -8,7 +8,9 @@ $Repo = 'PoPunkouterSoftware'; $Branch = 'master'; $ResourceGroup = 'PoShared'; 
 $Identity = 'system'          # 'system', or the name of a user-assigned identity in PoShared
 $KeyVaultAccess = $true
 $DeployResourceGroups = @()
-$DeployRoles = @('Website Contributor|/resourceGroups/PoShared/providers/Microsoft.Web/sites/app-popunkoutersoftware2')
+$DeployRoles = @('Website Contributor|/resourceGroups/PoShared/providers/Microsoft.Web/sites/app-popunkoutersoftware2'
+    # deploy.yml rolls the UNITE tools service to each new image (az containerapp update): that ONE app, nothing else
+    'Contributor|/resourceGroups/PoShared/providers/Microsoft.App/containerApps/ca-unite-tools')
 $MonthlyBudgetUsd = 0            # 0 = skip the budget step (see above)
 $AppRoles = @(                  # role | scope under the subscription ('' = the subscription itself)
     'Storage Table Data Contributor|/resourceGroups/PoShared/providers/Microsoft.Storage/storageAccounts/stpopunkoutersoftware2'

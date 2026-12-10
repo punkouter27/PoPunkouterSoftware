@@ -110,7 +110,13 @@ try
     // The GLOBAL snapshot written by scripts/global. App_Data is under the content root, so
     // these files are never served statically; /api/global/* is the only way in.
     builder.Services.AddSingleton(sp => new PoPunkouterSoftware.Infrastructure.GlobalDataStore(
-        Path.Combine(sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath, "App_Data", "global")));
+        Path.Combine(sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath, "App_Data", "global"))
+    {
+        CloudCreatures = sp.GetRequiredService<PoPunkouterSoftware.Infrastructure.UniteCloudCreatures>(),
+    });
+    // Models made on the Azure site live in the blob store (stpobrains/creatures), built by the UNITE tools service.
+    builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteCloudCreatures>();
+    builder.Services.AddSingleton<UniteToolsClient>();
     // The UNITE live player reads brains from the private brain store (stpobrains) with the site identity.
     builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteBrainStore>();
     // The owner's behaviour records (UniteBehaviours table): writable from Azure and from the laptop alike.
@@ -400,6 +406,9 @@ try
         });
     })
     .ExcludeFromDescription();
+
+    // Read the cloud model list once at start-up, so Step 1 lists them on the first visit.
+    _ = app.Services.GetRequiredService<PoPunkouterSoftware.Infrastructure.UniteCloudCreatures>().RefreshAsync(CancellationToken.None);
 
     app.Run();
 }

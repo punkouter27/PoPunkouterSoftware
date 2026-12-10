@@ -302,7 +302,7 @@ public sealed class ModelGeneratePreviewDto
 /// <summary><c>GET /api/global/models/import</c>: whether this host can import models, and the recent imports.</summary>
 public sealed class ModelImportStatusDto
 {
-    /// <summary>True only when this app runs on the PC with docs/unite/tools/unite_import.py beside it.</summary>
+    /// <summary>True when models can be added here: on the PC with the repo tools, or on Azure through the UNITE tools service.</summary>
     public bool Available { get; set; }
 
     /// <summary>True when Azure AI Foundry is enabled for plain-English model generation.</summary>
@@ -313,6 +313,15 @@ public sealed class ModelImportStatusDto
 
     /// <summary>Largest file accepted, in megabytes.</summary>
     public int MaxMegabytes { get; set; }
+
+    /// <summary>True when a rigged mesh can be uploaded on this host (the PC with Blender); models made from code may still work.</summary>
+    public bool UploadAvailable { get; set; }
+
+    /// <summary>Why a mesh upload is not available here, in plain words.</summary>
+    public string? UploadReason { get; set; }
+
+    /// <summary>True on the Azure site: new models are built by the UNITE tools service and kept in the blob store.</summary>
+    public bool Cloud { get; set; }
 
     /// <summary>Newest first.</summary>
     public List<ModelImportJobDto> Jobs { get; set; } = [];
@@ -361,6 +370,8 @@ public static class ModelImportStates
     public const string Running = "running";
     public const string Done = "done";
     public const string Failed = "failed";
+
+    public static readonly string[] All = [Pending, Running, Done, Failed];
 }
 
 /// <summary>One upload or programmatic build and its trip through the pipeline.</summary>
@@ -454,6 +465,12 @@ public sealed class GlobalHostCapabilitiesDto
     /// <summary>Step 1 · Delete model (and the models/brains part of Delete ALL): on the PC only, models are repo files.</summary>
     public bool CanDeleteModels { get; set; }
     public string? DeleteModelsUnavailableReason { get; set; }
+
+    /// <summary>True when models made on the Azure site (the blob store) can be deleted here.</summary>
+    public bool CanDeleteCloudModels { get; set; }
+
+    /// <summary>Ids of the models kept in the blob store rather than the repo.</summary>
+    public List<string> CloudModels { get; set; } = [];
 
     /// <summary>Model ids currently deployed in sibling UNITE apps (protected from deletion).</summary>
     public List<string> DeployedModels { get; set; } = [];
