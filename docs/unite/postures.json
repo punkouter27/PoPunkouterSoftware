@@ -310,6 +310,39 @@
       "motion": {"amplitude_from": null, "variants": [{"when": null, "terms": {}}]},
       "limits": {"max_joint_speed_rad_s": 1.0, "max_torque_frac": 0.5},
       "pass": {"track_rms_rad_max": 0.08}
+    },
+    "supine_glute_bridge": {
+      "posture": "supine",
+      "label": "Lying on the back: bend knees with feet planted on the mat, lift hips into a glute bridge, lower (head lifted clear)",
+      "why": "Loads hips, knees and ankles through real foot-to-floor contact while the shoulders stay safely on the mat and the head carries zero weight: the safest floor-contact bridge toward standing.",
+      "command": {"vx": [0.12, 0.22], "vy": [0.5, 1.0], "wz": [0.0, 0.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz (plant feet, lift hips, lower)", "vy": "amplitude fraction (0..1) of the declared amplitude", "wz": "unused (0)", "zero": "lie still in the rest pose"}},
+      "motion": {"amplitude_from": 1, "variants": [
+        {"when": null, "terms": {
+          "knee_l": [["bump", 0.55, 0.0, 1.0]], "knee_r": [["bump", 0.55, 0.0, 1.0]],
+          "hip_pitch_l": [["bump", -0.4, 0.0, 0.5], ["bump", 0.2, 0.45, 0.9]],
+          "hip_pitch_r": [["bump", -0.4, 0.0, 0.5], ["bump", 0.2, 0.45, 0.9]],
+          "ankle_pitch_l": [["bump", -0.25, 0.15, 0.85]], "ankle_pitch_r": [["bump", -0.25, 0.15, 0.85]],
+          "head_pitch": [["bump", 0.15, 0.15, 0.85]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 2.5, "max_torque_frac": 0.65},
+      "pass": {"track_rms_rad_max": 0.15}
+    },
+    "supine_dead_bug": {
+      "posture": "supine",
+      "label": "Lying on the back: dead bug (raise opposite arm and leg together, alternating left and right)",
+      "why": "Coordinates opposite shoulder, elbow, hip pitch and knee on one clock under gravity while the back stays safely flat on the mat.",
+      "command": {"vx": [0.18, 0.32], "vy": [0.5, 1.0], "wz": [0.0, 0.0], "still_prob": 0.15,
+                  "meaning": {"vx": "cycle frequency in Hz (left arm + right leg, then right arm + left leg)", "vy": "amplitude fraction (0..1) of the declared amplitude", "wz": "unused (0)", "zero": "lie still in the rest pose"}},
+      "motion": {"amplitude_from": 1, "variants": [
+        {"when": null, "terms": {
+          "shoulder_pitch_l": [["bump", -1.1, 0.0, 0.5]], "elbow_l": [["bump", -0.45, 0.0, 0.5]],
+          "hip_pitch_r": [["bump", -0.6, 0.0, 0.5]], "knee_r": [["bump", 0.6, 0.0, 0.45]],
+          "shoulder_pitch_r": [["bump", -1.1, 0.5, 1.0]], "elbow_r": [["bump", -0.45, 0.5, 1.0]],
+          "hip_pitch_l": [["bump", -0.6, 0.5, 1.0]], "knee_l": [["bump", 0.6, 0.5, 0.95]]}}
+      ]},
+      "limits": {"max_joint_speed_rad_s": 3.0, "max_torque_frac": 0.6},
+      "pass": {"track_rms_rad_max": 0.15}
     }
   },
 

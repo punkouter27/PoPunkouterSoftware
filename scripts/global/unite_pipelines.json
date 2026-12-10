@@ -1019,6 +1019,106 @@
       "consumers": [
         "PoRobotTrain"
       ]
+    },
+    {
+      "id": "r1_supine_glute_bridge",
+      "label": "Unitree R1 lying on its BACK (UNITE v3.2 posture, R49): plant feet and lift hips into a glute bridge, keeping head clear of the mat. Joint speed <= 2.5 rad/s, torque <= 65%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "creature": "unitree_r1_a5",
+      "skill": "supine_glute_bridge",
+      "repo": "PoPunkouterSoftware",
+      "cwd": ".",
+      "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
+      "train": [
+        "-u",
+        "docs/unite/tools/unite_train.py",
+        "--creature",
+        "unitree_r1_a5",
+        "--skill",
+        "supine_glute_bridge",
+        "--app",
+        "UNITE",
+        "--backend",
+        "warp",
+        "--curriculum",
+        "full",
+        "--reference-warmup",
+        "150",
+        "--init-std",
+        "0.2"
+      ],
+      "out_flag": "--out",
+      "iters_flag": "--iters",
+      "iters_mode": "chunk",
+      "resume": [
+        "--resume-from",
+        "{out}/latest.pt"
+      ],
+      "out": "docs/unite/behaviour_runs/{run}",
+      "first_iters": 300,
+      "chunk_iters": 300,
+      "max_iters": 1500,
+      "patience": 2,
+      "device": "gpu",
+      "app": "UNITE",
+      "files": {
+        "onnx": "policy.onnx",
+        "sidecar": "policy.json",
+        "card": "policy.training.json",
+        "eval": "eval.json"
+      },
+      "consumers": [
+        "PoRobotTrain"
+      ]
+    },
+    {
+      "id": "r1_supine_dead_bug",
+      "label": "Unitree R1 lying on its BACK (UNITE v3.2 posture, R49): dead bug (raise opposite arm and leg together, alternating left and right). Joint speed <= 3 rad/s, torque <= 60%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "creature": "unitree_r1_a5",
+      "skill": "supine_dead_bug",
+      "repo": "PoPunkouterSoftware",
+      "cwd": ".",
+      "python": "scripts/global/.local/envs/robottrain/Scripts/python.exe",
+      "train": [
+        "-u",
+        "docs/unite/tools/unite_train.py",
+        "--creature",
+        "unitree_r1_a5",
+        "--skill",
+        "supine_dead_bug",
+        "--app",
+        "UNITE",
+        "--backend",
+        "warp",
+        "--curriculum",
+        "full",
+        "--reference-warmup",
+        "150",
+        "--init-std",
+        "0.2"
+      ],
+      "out_flag": "--out",
+      "iters_flag": "--iters",
+      "iters_mode": "chunk",
+      "resume": [
+        "--resume-from",
+        "{out}/latest.pt"
+      ],
+      "out": "docs/unite/behaviour_runs/{run}",
+      "first_iters": 300,
+      "chunk_iters": 300,
+      "max_iters": 1500,
+      "patience": 2,
+      "device": "gpu",
+      "app": "UNITE",
+      "files": {
+        "onnx": "policy.onnx",
+        "sidecar": "policy.json",
+        "card": "policy.training.json",
+        "eval": "eval.json"
+      },
+      "consumers": [
+        "PoRobotTrain"
+      ]
     }
   ]
 }

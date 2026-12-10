@@ -134,6 +134,18 @@
    "words": ["lie down", "lying", "on its back", "on the back"]
   },
   {
+   "id": "supine_glute_bridge",
+   "label": "lying on the back, plant feet and lift hips into a glute bridge",
+   "body_types": ["humanoid"],
+   "words": ["glute bridge", "bridge", "hip lift", "hip thrust"]
+  },
+  {
+   "id": "supine_dead_bug",
+   "label": "lying on the back, dead bug (opposite arm and leg reach)",
+   "body_types": ["humanoid"],
+   "words": ["dead bug", "opposite arm", "core", "supine exercise"]
+  },
+  {
    "id": "dribble",
    "label": "dribble a basketball with the right hand, standing (app brain for PoBasketballUnreal)",
    "body_types": ["humanoid"],

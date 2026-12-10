@@ -291,6 +291,10 @@ def dynamic_job(creature: str, skill: str, device: str = "gpu", resume_from: str
                 consumers: list[str] | None = None, python_override: str | None = None) -> dict:
     """Build a chunked UNITE job on the fly for any creature (including custom imported FBXs) and any skill."""
     gpu = device == "gpu"
+    postures = read_json(REPO / "docs" / "unite" / "postures.json") or {}
+    posture = ((postures.get("skills") or {}).get(skill) or {}).get("posture")
+    is_posture = bool(posture and posture != "standing")
+    eff_curriculum = curriculum or ("full" if is_posture else None)
     train = ["-u", "docs/unite/tools/unite_train.py", "--creature", creature, "--skill", skill, "--app", "UNITE"]
     if gpu:
         train += ["--backend", "warp"]
@@ -298,8 +302,11 @@ def dynamic_job(creature: str, skill: str, device: str = "gpu", resume_from: str
         train += ["--cpu", "--workers", "8"]
     if resume_from:
         train += ["--resume-from", resume_from]
-    if curriculum:
-        train += ["--curriculum", curriculum]
+    if eff_curriculum:
+        train += ["--curriculum", eff_curriculum]
+    if is_posture:
+        init_std = "0.08" if posture == "supine" else "0.2"
+        train += ["--reference-warmup", "150", "--init-std", init_std]
     if skill_spec:
         train += ["--skill-spec", skill_spec]
 
@@ -340,9 +347,9 @@ def dynamic_job(creature: str, skill: str, device: str = "gpu", resume_from: str
         "iters_mode": "chunk",
         "resume": ["--resume-from", "{out}/latest.pt", "--curriculum", "full"],
         "out": "docs/unite/behaviour_runs/{run}",
-        "first_iters": first_iters or (500 if gpu else 1000),
-        "chunk_iters": chunk_iters_n or (500 if gpu else 1000),
-        "max_iters": max_iters or (3000 if gpu else 4000),
+        "first_iters": first_iters or (300 if (gpu and is_posture) else (500 if gpu else 1000)),
+        "chunk_iters": chunk_iters_n or (300 if (gpu and is_posture) else (500 if gpu else 1000)),
+        "max_iters": max_iters or (1500 if (gpu and is_posture) else (3000 if gpu else 4000)),
         "patience": patience,
         "device": device,
         "app": "UNITE",
@@ -389,6 +396,7 @@ def pipeline(job: dict, run: str, a) -> int:
     while verdict is None:
         if (out / "STOP").exists():
             verdict = "stopped"
+            tell_site(job, run, "stopped", st)
             break
         target = min(max_iters, it + (job["first_iters"] if it == 0 else job["chunk_iters"]))
         if job.get("device") == "gpu":
@@ -430,11 +438,16 @@ def pipeline(job: dict, run: str, a) -> int:
         print(f"[chunk] iter {it}: {what}, portable={chunk['portable']}  best=it{best['iter'] if best else '-'}",
               flush=True)
         st.save(iter=it, best=best, stale=stale)
-        if chunk["portable"] or stale >= job["patience"] or it >= max_iters:
+        if (out / "STOP").exists():
+            verdict = "stopped"
+            tell_site(job, run, "stopped", st)
+        elif chunk["portable"] or stale >= job["patience"] or it >= max_iters:
             tell_site(job, run, "finished", st)
         else:
             tell_site(job, run, "running", st, chunk_iters(job, it, max_iters))
-        if chunk["portable"]:
+        if verdict is not None:
+            pass
+        elif chunk["portable"]:
             verdict = "portable"
         elif stale >= job["patience"]:
             verdict = "plateau"
