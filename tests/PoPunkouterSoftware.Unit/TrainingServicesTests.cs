@@ -195,6 +195,18 @@ public sealed class TrainingServicesTests
 
         BehaviourVersioning.CompleteProblem(walk, good).Should().BeNull();
         BehaviourVersioning.CompleteProblem(walk, bad).Should().Contain("U8").And.Contain("fell in push");
+        BehaviourVersioning.CompleteProblem(walk, bad, allowDraft: true).Should().BeNull("conforming smoke/dev brains with only U8/U9 failing can be published as drafts for THE PLAYGROUND");
+        var brokenU5 = new BehaviourCandidateDto
+        {
+            PolicySha256 = new string('e', 64),
+            MeetsContract = false,
+            Checks =
+            [
+                new ContractCheckDto { Id = "U5", Label = "ONNX parity", State = ContractChecks.Fail, Reason = "diff > 1e-5" },
+                new ContractCheckDto { Id = "U9", Label = "Portable", State = ContractChecks.Fail, Reason = "smoke tier" },
+            ],
+        };
+        BehaviourVersioning.CompleteProblem(walk, brokenU5, allowDraft: true).Should().Contain("U5", "U1–U7 failures are never waived even for drafts");
         BehaviourVersioning.CompleteProblem(walk, null).Should().Contain("not one of this behaviour's");
         BehaviourVersioning.CompleteProblem(walk with { Status = BehaviourStatuses.NotTrained }, good).Should().Contain("no training result");
         BehaviourVersioning.CompleteProblem(walk with { Status = BehaviourStatuses.Complete, LatestVersion = 1 }, good).Should().Contain("Improve");

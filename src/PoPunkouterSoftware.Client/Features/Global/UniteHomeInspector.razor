@@ -245,7 +245,14 @@
                     {
                         <section class="ui-section" aria-label="Approve and publish">
                             <h3>Approve &amp; publish</h3>
-                            <p class="global-note">Publishes to <code>stpobrains</code> + <code>docs/unite/brains.json</code> so it can be exported to apps.</p>
+                            @if (CurrentResult?.Result.MeetsContract == false)
+                            {
+                                <p class="global-note">Draft/smoke run (not yet portable for external apps): publishes to <code>stpobrains</code> so you can try it in THE PLAYGROUND.</p>
+                            }
+                            else
+                            {
+                                <p class="global-note">Publishes to <code>stpobrains</code> + <code>docs/unite/brains.json</code> so it can be exported to apps.</p>
+                            }
                             <RadzenButton Text="Mark Complete (publish brain)" Icon="check_circle" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small"
                                           Click="CompleteSelectedAsync" Disabled="@(_busy || !CanPublish)"
                                           IsBusy="@(_busy && _busyKind == "complete")" BusyText="Publishing…" />
@@ -502,7 +509,8 @@
         _logOutput = null;
         try
         {
-            var resp = await Api.CompleteBehaviourAsync(BehaviourId, publishedSha);
+            var allowDraft = CurrentResult is null || !CurrentResult.Result.MeetsContract;
+            var resp = await Api.CompleteBehaviourAsync(BehaviourId, publishedSha, allowDraft: allowDraft);
             _logOk = resp.Ok;
             _logOutput = resp.Output;
             if (resp.Ok)
@@ -739,7 +747,7 @@
                 _autoSteps[3] = new("4. Publish", "Publishing", "info", "Publishing to stpobrains…");
                 StateHasChanged();
 
-                var pub = await Api.CompleteBehaviourAsync(BehaviourId, cand.PolicySha256, ct);
+                var pub = await Api.CompleteBehaviourAsync(BehaviourId, cand.PolicySha256, allowDraft: false, ct);
                 if (!pub.Ok)
                 {
                     _autoSteps[3] = new("4. Publish", "Failed", "bad", pub.Output);

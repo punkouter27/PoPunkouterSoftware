@@ -32,6 +32,12 @@ public sealed class BehaviourVersionDto
 public sealed class BehaviourCompleteRequest
 {
     public string PolicySha256 { get; set; } = "";
+
+    /// <summary>
+    /// When true, allows publishing a conforming <c>smoke</c>/<c>dev</c> brain whose U1–U7 contract checks all pass
+    /// even when U8 (10-corner eval) or U9 (release portability) has not passed yet, so it can be tried in THE PLAYGROUND.
+    /// </summary>
+    public bool AllowDraft { get; set; }
 }
 
 /// <summary>Body of <c>POST /api/global/behaviours/{id}/improve</c>: what the next version must do.</summary>

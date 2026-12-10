@@ -59,7 +59,7 @@ try {
     if ($Login) {
         New-Item -ItemType Directory -Force (Split-Path $statePath) | Out-Null
         Write-Host "Sign in on the Azure site in the browser that opens, wait for UNITE Home, then CLOSE the browser." -ForegroundColor Cyan
-        & pwsh -NoProfile -File $playwright codegen --save-storage=$statePath "$azureUrl/global/home"
+        & pwsh -NoProfile -File $playwright codegen '--save-storage' $statePath "$azureUrl/global/home"
         if (-not (Test-Path $statePath)) { throw "No sign-in was saved to $statePath." }
         Write-Host "Saved the Azure sign-in to $statePath" -ForegroundColor Green
     }

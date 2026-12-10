@@ -256,7 +256,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
 
             // ── 3. Train on this host's target (Quick test unless -Full) ──
             Log($"Step 3: {(UniteTwinHost.Full ? "Full" : "Quick-test")} training on {host.TrainOn}...");
-            await startSection.GetByText(host.TrainOn, new() { Exact = true }).ClickAsync();
+            await startSection.Locator(".rz-radiobutton-label", new() { HasText = host.TrainOn }).ClickAsync();
             if (!UniteTwinHost.Full)
                 await startSection.Locator("label[for='tp-quick']").ClickAsync();
             var startBtn = startSection.Locator(".behaviour-actions").First.Locator("button").First;

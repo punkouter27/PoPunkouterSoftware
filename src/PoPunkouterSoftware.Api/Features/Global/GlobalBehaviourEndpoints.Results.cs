@@ -29,7 +29,7 @@ internal static partial class GlobalBehaviourEndpoints
                     return Unavailable();
 
                 var candidate = (await store.ListCandidatesAsync(id, ct))?.FirstOrDefault(c => c.PolicySha256 == request.PolicySha256);
-                if (BehaviourVersioning.CompleteProblem(record, candidate) is { } problem)
+                if (BehaviourVersioning.CompleteProblem(record, candidate, request.AllowDraft) is { } problem)
                     return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
                 if (!publisher.IsAvailable)
                     return Results.Problem("Mark Complete needs the PC (this app on localhost) or the UNITE tools service with Google Cloud, and neither is set up here.",

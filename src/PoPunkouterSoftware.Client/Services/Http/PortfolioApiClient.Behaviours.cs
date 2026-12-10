@@ -23,9 +23,12 @@ public sealed partial class PortfolioApiClient
     }
 
     /// <summary>Mark Complete: publish the result as the next version (refusals come back as Ok = false with the reason).</summary>
-    public async Task<TrainActionResponse> CompleteBehaviourAsync(string id, string policySha256, CancellationToken ct = default)
+    public async Task<TrainActionResponse> CompleteBehaviourAsync(string id, string policySha256,
+        bool allowDraft = false, CancellationToken ct = default)
     {
-        var payload = JsonSerializer.Serialize(new BehaviourCompleteRequest { PolicySha256 = policySha256 }, GlobalJsonContext.Default.BehaviourCompleteRequest);
+        var payload = JsonSerializer.Serialize(
+            new BehaviourCompleteRequest { PolicySha256 = policySha256, AllowDraft = allowDraft },
+            GlobalJsonContext.Default.BehaviourCompleteRequest);
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var resp = await _http.PostAsync($"/api/global/behaviours/{Uri.EscapeDataString(id)}/complete", content, ct);
         return await ReadTrainingResponseAsync(resp, "Complete", ct);

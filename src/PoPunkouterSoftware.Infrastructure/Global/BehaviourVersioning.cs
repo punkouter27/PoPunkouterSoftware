@@ -8,8 +8,11 @@ namespace PoPunkouterSoftware.Infrastructure;
 /// </summary>
 public static class BehaviourVersioning
 {
+    /// <summary>Checks waived when <c>allowDraft</c> is set (conforming smoke/dev brains published for THE PLAYGROUND).</summary>
+    private static readonly HashSet<string> DraftWaivedChecks = new(StringComparer.OrdinalIgnoreCase) { "U8", "U9" };
+
     /// <summary>Why <paramref name="candidate"/> cannot become the next version of <paramref name="b"/>, or null.</summary>
-    public static string? CompleteProblem(UniteBehaviourRecord b, BehaviourCandidateDto? candidate)
+    public static string? CompleteProblem(UniteBehaviourRecord b, BehaviourCandidateDto? candidate, bool allowDraft = false)
     {
         if (b.Retired)
             return $"{b.Title} is retired.";
@@ -21,8 +24,17 @@ public static class BehaviourVersioning
             return "That result is not one of this behaviour's finished runs.";
         if (!candidate.MeetsContract)
         {
-            var failed = candidate.Checks.Where(c => c.State == ContractChecks.Fail).Select(c => $"{c.Id} {c.Label}: {c.Reason}");
-            return "This result does not meet the UNITE contract yet, so it cannot be Complete:\n" + string.Join("\n", failed);
+            var blocking = candidate.Checks
+                .Where(c => c.State == ContractChecks.Fail && (!allowDraft || !DraftWaivedChecks.Contains(c.Id)))
+                .Select(c => $"{c.Id} {c.Label}: {c.Reason}")
+                .ToList();
+            if (!allowDraft || candidate.Checks.Count == 0 || blocking.Count > 0)
+            {
+                var failed = blocking.Count > 0
+                    ? blocking
+                    : candidate.Checks.Where(c => c.State == ContractChecks.Fail).Select(c => $"{c.Id} {c.Label}: {c.Reason}").ToList();
+                return "This result does not meet the UNITE contract yet, so it cannot be Complete:\n" + string.Join("\n", failed);
+            }
         }
 
         return null;
