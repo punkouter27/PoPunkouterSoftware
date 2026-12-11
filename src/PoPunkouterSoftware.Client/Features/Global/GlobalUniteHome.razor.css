@@ -336,7 +336,7 @@
 ::deep .unite-child-grid table {
     table-layout: fixed;
     width: 100%;
-    min-width: 30rem; /* on a phone the grid scrolls sideways rather than squeezing Item to nothing */
+    min-width: 32.5rem; /* on a phone the grid scrolls sideways rather than squeezing Item: it keeps 12rem beside Status + Next step */
 }
 
 ::deep .unite-child-grid td {
