@@ -630,7 +630,6 @@ export class UniteSim {
     this.prevAction.fill(0);
     this.lastAction.fill(0);
     this.jitterEma = 0;
-    this.actionBuf.reset();
     this.safeStopActive = false;
     this._bioEnergyJ = 0;
     this._bioDistM = 0;

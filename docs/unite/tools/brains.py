@@ -87,8 +87,10 @@ MODELS = "_models"  # the model snapshots' top folder in the container; "_" keep
 # service; "canonical": true once push-cloud has copied brains.json into it. Run reports of brains marked Complete on
 # the Azure site sit under _reports/; pull-cloud copies both into git.
 CLOUD_INDEX = "_index/brains.json"
-CLOUD_COMMENT = ("The one index of published brains (R44). Written only by tools/brains.py (publish, remove) with an ETag "
-                 "check; docs/unite/brains.json is its committed snapshot. Do not hand-edit.")
+CLOUD_COMMENT = (
+    "The one index of published brains (R44). Written only by tools/brains.py (publish, remove) with an ETag "
+    "check; docs/unite/brains.json is its committed snapshot. Do not hand-edit."
+)
 CONFLICT = ("ConditionNotMet", "BlobAlreadyExists")  # the ETag check failed: someone else wrote the index first
 CLOUD_REPORTS = "_reports"
 CREATURES_CONTAINER = "creatures"
