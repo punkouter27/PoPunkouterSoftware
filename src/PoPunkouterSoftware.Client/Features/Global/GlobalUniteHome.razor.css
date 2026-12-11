@@ -509,3 +509,17 @@
         padding-left: var(--po-space-2);
     }
 }
+
+/* Copy pack (owner, 2026-12-11): the brains in the pack, then one checkbox per app, wrapping on a phone. */
+.unite-pack__brains {
+    margin: 0 0 var(--po-space-2);
+    padding-left: 1.25rem;
+    font-size: var(--po-text-sm);
+}
+
+.unite-pack__repos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--po-space-2) var(--po-space-4);
+    margin-bottom: var(--po-space-2);
+}

@@ -313,6 +313,85 @@ public partial class GlobalUniteHome
         }
     }
 
+    /// <summary>The brains a model pack copies, from the whole inventory so a search or filter on the page never leaves one out.</summary>
+    private List<string> PackBrains(string modelId) => UniteModelPack.Brains(_data?.Items ?? [], modelId);
+
+    private void TogglePack(string modelId)
+    {
+        _confirmDeleteModel = null;
+        _confirmDeleteBehaviour = null;
+        if (_packModel == modelId)
+        {
+            _packModel = null;
+            return;
+        }
+        _packModel = modelId;
+        _packProgress = null;
+        if (_packResult?.ModelId != modelId)
+            _packResult = null;
+    }
+
+    private void TogglePackRepo(string repo, bool on)
+    {
+        if (on)
+            _packRepos.Add(repo);
+        else
+            _packRepos.Remove(repo);
+    }
+
+    /// <summary>
+    /// Copy pack: for each ticked app, every brain of the model through the same export as Copy to apps. The first one sets
+    /// the model up in the app (adopt + deploy-model); the rest find it there and add their brain to the app's index.
+    /// </summary>
+    private async Task CopyPackAsync(string modelId)
+    {
+        var brains = PackBrains(modelId);
+        var repos = _exportRepos.Where(r => _packRepos.Contains(r)).ToList();
+        if (brains.Count == 0 || repos.Count == 0)
+            return;
+        var name = UniteStepper.ModelName(modelId);
+        _packBusy = true;
+        _packResult = null;
+        var log = new System.Text.StringBuilder();
+        var failed = new List<string>();
+        var total = brains.Count * repos.Count;
+        var done = 0;
+        try
+        {
+            foreach (var repo in repos)
+            {
+                foreach (var brain in brains)
+                {
+                    _packProgress = $"Copying {done + 1} of {total}: {brain} → {repo}…";
+                    StateHasChanged();
+                    var resp = await Api.ExportBrainToRepoAsync(brain, repo, adoptCreature: true, runAccept: _packAccept,
+                        includeUe5Presets: repo.EndsWith("Unreal", StringComparison.Ordinal));
+                    done++;
+                    log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"=== {brain} → {repo}: {(resp.Ok ? "OK" : "FAILED")} ===");
+                    log.AppendLine(resp.Output);
+                    log.AppendLine();
+                    if (!resp.Ok)
+                        failed.Add($"{brain} → {repo}");
+                }
+            }
+            var summary = failed.Count == 0
+                ? $"Copied {name} and {Plural(brains.Count, "brain")} to {string.Join(", ", repos)}{(_packAccept ? ", and checked each one there" : "")}."
+                : $"{failed.Count} of {total} copies failed ({string.Join("; ", failed)}); the others worked. See Details.";
+            _packResult = (modelId, failed.Count == 0, summary, log.ToString().Trim());
+            Api.InvalidateGlobal();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _packResult = (modelId, false, FriendlyError.Describe(ex), log.ToString().Trim());
+        }
+        finally
+        {
+            _packBusy = false;
+            _packProgress = null;
+        }
+    }
+
     private void PromptDeleteBehaviour(string modelId, UniteInventoryItemDto item)
     {
         if (string.IsNullOrWhiteSpace(item.BehaviourId))

@@ -259,6 +259,11 @@
                                                       class="@(group.BehaviourCount == 0 ? null : "unite-btn-subtle")"
                                                       Click="@(() => OpenAddBehaviourDrawerAsync(modelId))" Disabled="@_deleting"
                                                       aria-label="@($"Add behaviour for {group.Model.Name}")" />
+                                        <RadzenButton Text="Copy pack" Icon="content_copy" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                      class="unite-btn-subtle" Click="@(() => TogglePack(modelId))" Disabled="@(_deleting || _packBusy)"
+                                                      title="Copy this model and a brain for each of its skills into apps"
+                                                      aria-expanded="@(_packModel == modelId ? "true" : "false")"
+                                                      aria-label="@($"Copy model pack for {group.Model.Name}")" />
                                         @if (CanDeleteModel(group.Model))
                                         {
                                             <RadzenButton Text="Delete" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
@@ -303,6 +308,74 @@
                                             <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Cancel" class="unite-btn-subtle"
                                                           Click="@(() => _confirmDeleteBehaviour = null)" Disabled="@_deleting" />
                                         </div>
+                                    </div>
+                                }
+
+                                @if (_packModel == modelId)
+                                {
+                                    var packBrains = PackBrains(modelId);
+                                    <div class="unite-inline-confirm unite-pack" role="group" aria-label="@($"Copy model pack for {group.Model.Name}")">
+                                        <p>
+                                            Copy <strong>@group.Model.Name</strong> and one brain for each of its skills into the apps you tick: a behaviour's
+                                            Complete brain, else the newest brain in the store (never legacy). The model is set up in each app once; every
+                                            brain is then copied (hash checked) and listed in that app.
+                                        </p>
+                                        @if (packBrains.Count == 0)
+                                        {
+                                            <p class="global-note">@group.Model.Name has no brain in the store yet: open a behaviour and Mark Complete first.</p>
+                                        }
+                                        else
+                                        {
+                                            <p class="global-note">In the pack (@Plural(packBrains.Count, "brain")):</p>
+                                            <ul class="unite-pack__brains">
+                                                @foreach (var b in packBrains)
+                                                {
+                                                    <li><code>@b</code></li>
+                                                }
+                                            </ul>
+                                        }
+                                        @if (!CanExport)
+                                        {
+                                            <p class="global-note">Copying to apps runs on your PC: open <code>localhost:8000</code> there.</p>
+                                        }
+                                        else if (packBrains.Count > 0)
+                                        {
+                                            <div class="unite-pack__repos" role="group" aria-label="Apps to copy the pack into">
+                                                @foreach (var repo in _exportRepos)
+                                                {
+                                                    var rName = repo;
+                                                    var boxName = $"pack-{modelId}-{rName}".ToLowerInvariant();
+                                                    <span class="tp-quick">
+                                                        <RadzenCheckBox TValue="bool" Name="@boxName" Value="@_packRepos.Contains(rName)"
+                                                                        Change="@(v => TogglePackRepo(rName, v))" Disabled="@_packBusy"
+                                                                        AriaLabel="@($"Copy the pack to {rName}")" />
+                                                        <RadzenLabel Component="@boxName" Text="@rName" />
+                                                    </span>
+                                                }
+                                            </div>
+                                            <span class="tp-quick">
+                                                <RadzenCheckBox TValue="bool" Name="@($"pack-accept-{modelId}")" @bind-Value="_packAccept" Disabled="@_packBusy"
+                                                                AriaLabel="Check that each brain works in the app (slower)" />
+                                                <RadzenLabel Component="@($"pack-accept-{modelId}")" Text="Check that each brain works in the app (slower)" />
+                                            </span>
+                                            <div class="unite-inline-actions">
+                                                <RadzenButton ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Icon="download"
+                                                              Text="@($"Copy pack ({Plural(packBrains.Count, "brain")} → {Plural(_packRepos.Count(r => _exportRepos.Contains(r)), "app")})")"
+                                                              Click="@(() => CopyPackAsync(modelId))"
+                                                              Disabled="@(_packBusy || !_exportRepos.Any(r => _packRepos.Contains(r)))"
+                                                              IsBusy="@_packBusy" BusyText="Copying…" />
+                                                <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Close" class="unite-btn-subtle"
+                                                              Click="@(() => _packModel = null)" Disabled="@_packBusy" />
+                                            </div>
+                                        }
+                                        @if (_packProgress is { } progress)
+                                        {
+                                            <p class="global-note" role="status">@progress</p>
+                                        }
+                                        @if (_packResult is { } packResult && packResult.ModelId == modelId)
+                                        {
+                                            <ActionResult Ok="@packResult.Ok" Summary="@packResult.Summary" Details="@packResult.Details" OpenDetails="@(!packResult.Ok)" />
+                                        }
                                     </div>
                                 }
 

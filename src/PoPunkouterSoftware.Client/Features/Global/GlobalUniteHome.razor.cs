@@ -80,6 +80,14 @@ public partial class GlobalUniteHome
 
     /// <summary>The behaviour whose row Delete icon was clicked (owner, 2026-12-11): asked once more under its model.</summary>
     private (string ModelId, string BehaviourId, string Name)? _confirmDeleteBehaviour;
+
+    /// <summary>The model whose Copy pack panel is open (owner, 2026-12-11): the model and every behaviour's brain, to apps.</summary>
+    private string? _packModel;
+    private readonly HashSet<string> _packRepos = new(StringComparer.OrdinalIgnoreCase);
+    private bool _packAccept;
+    private bool _packBusy;
+    private string? _packProgress;
+    private (string ModelId, bool Ok, string Summary, string Details)? _packResult;
     private UniteInventoryItemDto? _confirmDeleteBrain;
     private bool _confirmDeleteAllOrphans;
     private bool _unlinkedOpen;
