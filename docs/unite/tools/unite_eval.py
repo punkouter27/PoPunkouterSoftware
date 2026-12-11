@@ -30,7 +30,6 @@ Exit codes: 0 = all corners pass (or --selftest OK), 1 = one or more corners fai
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -63,7 +62,7 @@ SKILL_TASKS = {
 
 
 def _posture_skill_tasks() -> dict:
-    """The posture skills of postures.json (UNITE v3.2, R49): their command ranges in SKILL_TASKS form. Read as plain
+    """The posture skills of postures.json (R49): their command ranges in SKILL_TASKS form. Read as plain
     JSON here (unite_posture imports this module); their command is the skill's (vx = cycle Hz, ...), not a velocity."""
     p = L.UNITE / "postures.json"
     if not p.is_file():
@@ -151,16 +150,16 @@ def skill_task(skill: str) -> dict:
 
 
 # What passes a corner, as a version: bump it when the pass logic itself changes (the skill's task and the envelope's
-# eval block are hashed in as they are). Kept at 2 (2026-12-05) when the crawl skill and its progress rule were removed
-# (v3.4): no remaining skill used it, so no fingerprint changes.
-EVAL_RULES_VERSION = 2
+# eval block are hashed in with L.fingerprint). 3 (v4.0, 2026-12-11) names the new fingerprint recipe only: the pass
+# logic is the same as in version 2, so a v3 brain is re-certified (recheck_brains.py migrate), not retrained.
+EVAL_RULES_VERSION = 3
 
 
 def rules_sha256(command_mode: str) -> str:
     """The fingerprint of the rules a brain's 10 corners were graded under (card eval.rules_sha256). A card whose
     fingerprint differs from today's was graded under older rules: recheck_brains.py grades it again."""
     blob = {"version": EVAL_RULES_VERSION, "task": skill_task(command_mode), "eval": T.load_envelope()["eval"]}
-    return hashlib.sha256(json.dumps(blob, sort_keys=True).encode("utf-8")).hexdigest()
+    return L.fingerprint(blob)
 
 
 TRACK_SIGMA_MPS = 0.5  # the speed-tracking reward's tolerance: exp(-err^2 / sigma^2), sigma^2 = 0.25 (R38)
@@ -194,7 +193,7 @@ def gravity_in_body(quat, gravity_world) -> np.ndarray:
 
 
 def app_scene_of(skill: str | None) -> str | None:
-    """The app scene (docs/unite/apps/<id>.json, UNITE v3.3 R53) a skill trains in, or None for a portable skill."""
+    """The app scene (docs/unite/apps/<id>.json, UNITE R53) a skill trains in, or None for a portable skill."""
     if not skill:
         return None
     if skill in _DYNAMIC_SPECS and _DYNAMIC_SPECS[skill].get("app_scene"):
@@ -208,8 +207,8 @@ def app_scene_of(skill: str | None) -> str | None:
 def _build_eval_model(creature: str, terrain: bool = True, posture: str | None = None, app: str | None = None):
     """scene.xml + the contract's physics options (R15), plus the rocky terrain (unite_terrain.py), parked under the
     floor until an episode's roughness raises it. terrain=False is the bare scene (the terrain selftest's reference).
-    posture (UNITE v3.2, R49): 'gantry' adds the gantry anchor + weld (unite_posture.add_to_spec); None, 'standing'
-    and 'supine' build the unchanged scene. app (UNITE v3.3, R53): an app scene id; its objects (the ball) are
+    posture (R49): 'gantry' adds the gantry anchor + weld (unite_posture.add_to_spec); None, 'standing'
+    and 'supine' build the unchanged scene. app (R53): an app scene id; its objects (the ball) are
     appended last, so the creature's addresses do not move (unite_app.add_to_spec)."""
     import mujoco
 
@@ -257,7 +256,6 @@ def _apply_corner(
     base_gravity,
     spec: dict,
     rng: np.random.Generator,
-    size_scale: float = 1.0,
 ):
     """Perturb MuJoCo model in-place for one envelope corner."""
     m.geom_friction[:] = base_friction
@@ -289,7 +287,7 @@ def _apply_corner(
         elif k == "action_latency_ms":
             latency_ms = float(v)
         elif k == "push_max_mps":
-            push_mps = float(v) * size_scale
+            push_mps = float(v)
         elif k == "terrain_slope_max_deg":
             # Equivalent tilted gravity for a flat plane sloped at deg in a random heading
             rad = math.radians(float(v))
@@ -301,7 +299,7 @@ def _apply_corner(
                 -g * math.cos(rad),
             ]
         elif k == "terrain_rough_max_m":
-            rough_m = float(v) * size_scale
+            rough_m = float(v)
         elif k == "obs_noise":
             noise_on = True
         elif k == "imu_gyro_bias_rad_s":
@@ -396,7 +394,7 @@ def evaluate_policy(
     import mujoco
     import onnxruntime as ort
 
-    if skill_task(command_mode).get("kind") == "posture":  # UNITE v3.2 (R50): the posture's corners and pass rule
+    if skill_task(command_mode).get("kind") == "posture":  # (R50) the posture's corners and pass rule
         import unite_posture as P  # noqa: PLC0415
 
         return P.evaluate_posture_policy(policy, creature, command_mode, episodes=episodes, episode_s=episode_s,
@@ -435,9 +433,7 @@ def evaluate_policy(
     mujoco.mj_forward(m, d)
     home_z = float(d.qpos[2]) if m.nq >= 3 else 0.7
 
-    loco = L.resolve_locomotion(c, env_def)
-    term = loco["termination"]
-    size_scale = loco["size_scale"]
+    term = env_def["env"]["termination"]
     fall_h = float(term["fall_height_frac"]) * home_z
     fall_gz = float(term["fall_upright_min"])
     noise_std = env_def["obs_noise_min_std"]
@@ -449,9 +445,7 @@ def evaluate_policy(
 
     results = {}
     for corner_name, spec in env_def["eval"]["corners"].items():
-        cfg = _apply_corner(
-            m, base_friction, base_mass, base_forcerange, base_gravity, spec, rng, size_scale=size_scale
-        )
+        cfg = _apply_corner(m, base_friction, base_mass, base_forcerange, base_gravity, spec, rng)
         delay_steps = int(round(cfg["latency_ms"] / (control_dt * 1000.0)))
         push_every = max(1, int(round(5.0 / control_dt)))
 

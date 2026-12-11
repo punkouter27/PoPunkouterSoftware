@@ -1,5 +1,5 @@
 {
-  "_readme": "UNITE app scene (v3.3, RULES.md R53), read by tools/unite_app.py. The ball and task for PoBasketballUnreal's dribble brain. Ball: FIBA size 7 (radius 0.1205 m, 0.62 kg, as PoBasketballUnreal court.xml); contacts are condim 3 (envelope world_limits) and the floor damping is tuned at the creature's 5 ms step by `unite_app.py --tune-bounce` (a 1.80 m drop rebounds 1.30 m). The app must use the same ball and pairs for its dribble brain.",
+  "_readme": "UNITE app scene (RULES.md R53), read by tools/unite_app.py. The ball and task for PoBasketballUnreal's dribble brain. Ball: FIBA size 7 (radius 0.1205 m, 0.62 kg, as PoBasketballUnreal court.xml); contacts are condim 3 (envelope world_limits) and the floor damping is tuned at the creature's 5 ms step by `unite_app.py --tune-bounce` (a 1.80 m drop rebounds 1.30 m). The app must use the same ball and pairs for its dribble brain.",
   "id": "pobasketballunreal_dribble",
   "app": "PoBasketballUnreal",
   "creatures": ["unitree_r1_a5"],

@@ -31,6 +31,8 @@ public sealed partial class GlobalDataStore
                 Skill = b.Skill,
                 Status = b.Status,
                 Portable = b.Portable,
+                Scope = b.Scope,
+                Ready = b.Ready,
                 Published = b.Published,
                 File = b.Files.FirstOrDefault(f => f.EndsWith(".onnx", StringComparison.OrdinalIgnoreCase)),
                 ContractMajor = b.ContractMajor,

@@ -485,11 +485,11 @@ public sealed class TrainingServicesTests
         smoke.Checks.Single(c => c.Id == "U9").Reason.Should().Contain("smoke is never portable");
         State(smoke, "U10").Should().Be(ContractChecks.AtComplete);
         smoke.MeetsContract.Should().BeFalse();
-        // R46: the fixture was trained under UNITE v1 (MuJoCo 4.0.0, no contract_version); the R1 contract is v3 now, so the
+        // R46: the fixture was trained under UNITE v1 (MuJoCo 4.0.0, no contract_version); the R1 contract is v4 now, so the
         // pages mark it "retrain to play" and offer no Watch in 3D. A v3 sidecar (or one naming its major) plays.
-        (smoke.ContractMajor, smoke.CurrentContractMajor).Should().Be((1, 3));
-        UniteContractMajors.Problem(smoke.ContractMajor, smoke.CurrentContractMajor).Should().Be("Built for UNITE v1 — retrain to play");
-        UniteContractMajors.FromSidecar(null, "4.1.0").Should().Be(2);
+        (smoke.ContractMajor, smoke.CurrentContractMajor).Should().Be((1, 4));
+        UniteContractMajors.Problem(smoke.ContractMajor, smoke.CurrentContractMajor).Should().Be("Built for UNITE v1 — re-certify to play");
+        UniteContractMajors.FromSidecar(null, "4.1.0").Should().Be(3);
         UniteContractMajors.FromSidecar(2, "4.0.0").Should().Be(2);
         UniteContractMajors.FromSidecar(null, null).Should().Be(1);
         UniteContractMajors.Plays(null, 2).Should().BeTrue("a snapshot crawled before majors were recorded stays playable");
@@ -502,18 +502,21 @@ public sealed class TrainingServicesTests
         sidecar["portable"] = true;
         sidecar["tier"] = "release";
         sidecar["not_portable_reasons"] = new System.Text.Json.Nodes.JsonArray();
+        CandidateEvaluator.Evaluate(session, at, sidecar.ToJsonString(), Fixture("policy.training.json"), Fixture("eval.json"), contract)!
+            .Should().Match<BehaviourCandidateDto>(c => c.Scope == "portable" && c.Ready == true, "a v3 sidecar is read the old way");
         var eval = System.Text.Json.Nodes.JsonNode.Parse(Fixture("eval.json"))!.AsObject();
         foreach (var (_, corner) in eval)
             corner!["episodes"] = 20;
         var release = CandidateEvaluator.Evaluate(session, at, sidecar.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), contract)!;
         release.MeetsContract.Should().BeTrue(string.Join("; ", release.Checks.Where(c => c.State == ContractChecks.Fail).Select(c => $"{c.Id}: {c.Reason}")));
 
-        // UNITE v3.3 (R53): an app brain (131 + 17 inputs) passes U2 with its scene's extra block and U9 by app_ready,
-        // never by portable; the same 148 inputs without a scene are not the contract's interface.
+        // UNITE v4: an app brain (131 + 17 inputs) passes U2 with its scene's extra block and U9 by ready in its
+        // scope, never by portable; the same 148 inputs without a scene are not the contract's interface.
         var app = System.Text.Json.Nodes.JsonNode.Parse(sidecar.ToJsonString())!;
         app["n_obs"] = contract.NObs + 17;
         app["portable"] = false;
-        app["app_ready"] = true;
+        app["scope"] = "app";
+        app["ready"] = true;
         app["app_scene"] = new System.Text.Json.Nodes.JsonObject
         {
             ["id"] = "pobasketballunreal_dribble",
@@ -524,10 +527,24 @@ public sealed class TrainingServicesTests
             CandidateEvaluator.Evaluate(session, at, app.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), contract)!;
         State(AppCandidate(), "U2").Should().Be(ContractChecks.Pass);
         State(AppCandidate(), "U9").Should().Be(ContractChecks.Pass);
-        app["app_ready"] = false;
+        app["ready"] = false;
         AppCandidate().Checks.Single(c => c.Id == "U9").Reason.Should().Contain("PoBasketballUnreal");
         app.AsObject().Remove("app_scene");
         State(AppCandidate(), "U2").Should().Be(ContractChecks.Fail);
+
+        // v4 sidecars say scope + ready: a posture brain is judged by ready, and the badge words follow the scope.
+        var v4 = System.Text.Json.Nodes.JsonNode.Parse(sidecar.ToJsonString())!;
+        v4["scope"] = "portable";
+        v4["ready"] = false;
+        v4["portable"] = true;
+        v4["not_ready_reasons"] = new System.Text.Json.Nodes.JsonArray("eval push: falls_per_min 4 > 1.0");
+        var notReady = CandidateEvaluator.Evaluate(session, at, v4.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), contract)!;
+        (notReady.Scope, notReady.Ready).Should().Be(("portable", false));
+        notReady.Checks.Single(c => c.Id == "U9").Reason.Should().Contain("falls_per_min");
+        UniteBrainScope.Describe("portable", true, false).Should().Be("Portable, ready");
+        UniteBrainScope.Describe("posture", true, true, "gantry").Should().Be("Gantry posture, ready for the robot");
+        UniteBrainScope.Describe("app", true, false, null, "PoBasketballUnreal").Should().Be("App brain (PoBasketballUnreal), ready");
+        UniteBrainScope.Of(null, null, true).Should().Be(("portable", true), "a v3 index entry has no scope");
 
         eval["push"]!["pass"] = false;
         CandidateEvaluator.Evaluate(session, at, sidecar.ToJsonString(), Fixture("policy.training.json"), eval.ToJsonString(), contract)!

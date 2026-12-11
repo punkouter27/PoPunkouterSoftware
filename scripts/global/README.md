@@ -50,7 +50,7 @@ Brains are copied into an app only through Step 6 on the site (`/global/export`)
 | `test_brains.py` | `python -m pytest -q scripts/global/test_brains.py` (the `brains` step's statuses and corner counts) |
 | `test_unite_adoption.py` | `python -m pytest -q scripts/global/test_unite_adoption.py` (the `adoption` step on fake repos: each class, stale and v1 locks, refusal without a test, a repo's own non-UNITE contract) |
 | `test_build_rl_reports.py` | `python -m unittest scripts/global/test_build_rl_reports.py` (link rewriting in the RL reports) |
-| `test_unite_plugins.py`, `test_unite_pipeline.py`, `test_unite_primitive.py` | UNITE plug-in modules, pipeline and primitive-creature checks (stdlib unittest) |
+| `test_unite_plugins.py`, `test_unite_pipeline.py`, `test_unite_gallery.py` | UNITE plug-in modules, pipeline and gallery checks (stdlib unittest; the gallery test fails when a posture skill is missing from the live player) |
 
 `.local/` (git-ignored) holds the `robottrain` Python environment, saved queues, queue runs,
 benchmark logs and the refresh log.

@@ -11,14 +11,13 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-TOOL_VERSION = "0.3.0"
+TOOL_VERSION = "4.0.0"
 
 # UNITE contract version (RULES.md R46). The MAJOR is the integer `contract_version` written into every contract.json,
-# lock and generated runtime: brains, apps and locks work together only within one major. A new major (2, 3, 4, ...)
-# may be incompatible with every earlier one and gets its own schema, creatures and brains. The MINOR records
-# compatible changes (same interface, same hashes) and is never written into a contract.
-CONTRACT_MAJOR = 3
-CONTRACT_MINOR = 4  # v3.4 (2026-12-11): cut down to the Unitree R1 (humanoid only; model import, code-made creatures and the non-humanoid archetypes removed); v3.3 (2026-12-08): app scenes and app brains (R53); v3.2 (2026-12-03): postures (gantry, supine) + measured.json (R49-R51); v3.1 (2026-12-03): eyes v1 for the app-level policy (R48); v3.0 (2026-12-02): multi-archetype sockets + body-relative envelope (archetypes since removed)  # noqa: E501
+# lock, generated runtime and sidecar: brains, apps and locks work together only within one major. The MINOR records
+# compatible changes (same interface, same hashes) and is never written into a contract. History: CHANGELOG.md.
+CONTRACT_MAJOR = 4
+CONTRACT_MINOR = 0  # v4.0 (2026-12-11): one fingerprint recipe, hashes cover exactly what a brain depends on, slimmer contract, sidecar scope  # noqa: E501
 CONTRACT_VERSION_LABEL = f"v{CONTRACT_MAJOR}.{CONTRACT_MINOR}"
 
 UNITE = Path(__file__).resolve().parent.parent
@@ -49,44 +48,34 @@ def canonical_roles_for(kind: str, joint_names=None) -> list[str]:
     return list(CANONICAL_ROLES)
 
 
-def locomotion_profile_for(kind: str, body_mass_kg: float, body_scale_m: float) -> dict:
+def locomotion_block(kind: str, body_mass_kg: float, body_scale_m: float) -> dict:
+    """The contract's locomotion block: what the trainer needs to know about the body besides its joints. When an
+    episode ends (termination) is a training rule, so it lives in training-envelope.json (env.termination), not here."""
     archetype_for(kind)
     return {
-        "profile": "upright_legged",
         "default_skill": "stand",
         "body_mass_kg": round(float(body_mass_kg), 6),
         "body_scale_m": round(float(body_scale_m), 6),
-        "termination": {
-            "fall_height_frac": 0.55,
-            "fall_upright_min": 0.3,
-            "timeout_is_truncation": True,
-        },
     }
 
 
 def resolve_locomotion(contract: dict | None, env_def: dict) -> dict:
-    """Single source of truth for per-creature termination, upright scaling, and body-relative factor scaling.
+    """Termination (from the envelope) and body size (from the contract), in one place.
 
-    Used by unite_train.py, unite_warp_env.py, unite_eval.py, check_training.py, and unite_gallery.py so CPU,
-    Warp GPU, evaluator, card validator, and browser viewer always agree.
+    Used by unite_train.py, unite_warp_env.py, unite_eval.py, unite_posture.py, check_training.py and
+    unite_gallery.py, so the CPU trainer, the GPU trainer, the evaluator, the card validator and the browser viewer
+    always agree.
     """
-    ee = env_def["env"]
     loco = (contract or {}).get("locomotion") or {}
-    profile = loco.get("profile", "upright_legged")
-    prof_def = (ee.get("profiles") or {}).get(profile) or {}
-    term = loco.get("termination") or prof_def.get("termination") or ee["termination"]
-    body_mass_kg = float(loco.get("body_mass_kg") or 29.0)
     body_scale_m = float(loco.get("body_scale_m") or 0.7)
-    # 1.0 for humanoid-scale bodies (>= 0.5 m), scaled down to [0.15, 1.0] for smaller bodies.
-    size_scale = min(1.0, max(0.15, body_scale_m / 0.5))
     return {
-        "profile": profile,
-        "termination": dict(term),
-        "upright_reward_scale": float(prof_def.get("upright_reward_scale", 1.0)),
-        "body_mass_kg": body_mass_kg,
+        "termination": dict(env_def["env"]["termination"]),
+        "body_mass_kg": float(loco.get("body_mass_kg") or 29.0),
         "body_scale_m": body_scale_m,
-        "size_scale": size_scale,
+        # 1.0 for humanoid-scale bodies (>= 0.5 m), scaled down to [0.15, 1.0] for smaller bodies.
+        "size_scale": min(1.0, max(0.15, body_scale_m / 0.5)),
     }
+
 
 OPT_SCALARS = [
     "timestep", "impratio", "tolerance", "ls_tolerance", "noslip_tolerance", "ccd_tolerance",
@@ -282,12 +271,30 @@ def sha(obj):
     return hashlib.sha256(canonical(obj).encode("utf-8")).hexdigest()
 
 
+def without_notes(obj):
+    """obj without any key that starts with '_' (comments and readme text), at every depth."""
+    if isinstance(obj, dict):
+        return {k: without_notes(v) for k, v in obj.items() if not str(k).startswith("_")}
+    if isinstance(obj, list):
+        return [without_notes(v) for v in obj]
+    return obj
+
+
+def fingerprint(obj) -> str:
+    """THE fingerprint of a piece of UNITE data (v4): sha256 of its canonical JSON (sorted keys, compact separators,
+    UTF-8) with every '_...' key left out. The contract's three hashes, the envelope, the eval rules, a posture
+    skill and an app scene all use this one recipe, so editing a comment never invalidates a brain."""
+    return sha(without_notes(obj))
+
+
 # ---------------------------------------------------------------- the contract
 
 def build_contract(*, cid, xml_path, role_map, kind, mujoco_version, root_body=None,
-                   decimation=None, hardware=None, notes="", source_label=None,
-                   morphology_id=0, legacy=None):
-    """Compile xml_path with MuJoCo and emit a v1 contract dict.
+                   decimation=None, hardware=None, notes="", source_label=None):
+    """Compile xml_path with MuJoCo and emit a contract dict (contract_version CONTRACT_MAJOR).
+
+    hardware: the robot's bus map (hardware.json), copied into the contract unhashed: wiring is not part of what a
+    brain was trained on, so rewiring a motor slot never invalidates a brain.
 
     role_map: {joint_name: role or None}. Joints absent from the map are auto-mapped.
     """
@@ -347,8 +354,6 @@ def build_contract(*, cid, xml_path, role_map, kind, mujoco_version, root_body=N
             ),
             "actuator": act_name,
             "gear": gear,
-            "motor_slot": None,
-            "hardware_sign": 1,
         })
 
     present = {j["role"] for j in joints if j["role"]}
@@ -407,8 +412,6 @@ def build_contract(*, cid, xml_path, role_map, kind, mujoco_version, root_body=N
         "archetype": archetype,
         "canonical_order": canonical_order,
         "mask": mask,
-        "morphology_id": morphology_id,
-        "morphology_onehot_size": 8,
         "morphology_desc": morphology_desc,
         "held_outside_brain": sorted({j["name"] for j in joints if not j["role"]}),
     }
@@ -421,10 +424,9 @@ def build_contract(*, cid, xml_path, role_map, kind, mujoco_version, root_body=N
         "soft_limit_factor": 0.9,
     }
     body_scale = max(0.05, home_z)
-    locomotion = locomotion_profile_for(kind, total_mass, body_scale)
+    locomotion = locomotion_block(kind, total_mass, body_scale)
     morphology = {
         "root_body": root_body,
-        "imu_site": None,
         "qpos_names": qpos_names(m),
         "joints": joints,
         "bodies": bodies,
@@ -434,7 +436,6 @@ def build_contract(*, cid, xml_path, role_map, kind, mujoco_version, root_body=N
             for s in range(m.nsite)
             if mujoco.mj_id2name(m, T.mjOBJ_SITE, s)
         },
-        "geoms": [],
         "frame": {"sim": "metres, right-handed, Z-up, creature faces +X at qpos=0"},
     }
 
@@ -456,34 +457,34 @@ def build_contract(*, cid, xml_path, role_map, kind, mujoco_version, root_body=N
         "observation": observation,
         "action": action,
         "locomotion": locomotion,
-        "hashes": {
-            "morphology_sha256": sha(morphology),
-            "interface_sha256": sha({"archetype": archetype, "observation": observation, "action": action,
-                                     "roles": canonical_order, "obs_rules": [s.get("rule") for s in slots]}),
-            "physics_sha256": sha(physics),
-        },
     }
-    contract["hashes"]["interface_sha256_16"] = contract["hashes"]["interface_sha256"][:16]
-    if legacy:
-        contract["legacy_interfaces"] = legacy
+    contract["hashes"] = recompute_hashes(contract)
     if hardware:
         contract["hardware"] = hardware
     return contract
 
 
 def recompute_hashes(contract: dict) -> dict:
-    """The three hashes of a contract, recomputed in pure Python from its own blocks (no MuJoCo, no source MJCF).
-    The same recipe as build_contract: morphology and physics are hashed whole; the interface hash covers the
-    archetype, the observation and action blocks, the canonical role order and each slot's rule. check_creatures.py
-    compares this with the stored hashes, so a hand-edited contract.json is caught."""
+    """The three hashes of a contract, from its own blocks (pure Python: no MuJoCo, no source MJCF). The one recipe:
+    build_contract writes these, check_creatures.py recomputes them, so a hand-edited contract.json is caught.
+
+      morphology_sha256  the whole morphology block: the body a brain was trained on (joints with their roles,
+                         defaults, gains, limits; bodies; actuators; sites).
+      interface_sha256   what goes in and out of a brain: archetype, the observation and action blocks, the canonical
+                         role order, this creature's role mask and its 8 morphology descriptors.
+      physics_sha256     the whole physics block: MuJoCo version, timestep, decimation, solver options, and the
+                         fingerprint of measured.json once robot measurements are applied (R51).
+
+    Not hashed: notes, generated, locomotion (body size for the trainer), hardware (the robot's wiring)."""
     roles = contract["roles"]
-    obs = contract["observation"]
-    iface = sha({"archetype": roles["archetype"], "observation": obs, "action": contract["action"],
-                 "roles": roles["canonical_order"], "obs_rules": [s.get("rule") for s in obs["slots"]]})
+    iface = fingerprint({"archetype": roles["archetype"], "observation": contract["observation"],
+                         "action": contract["action"],
+                         "roles": {"canonical_order": roles["canonical_order"], "mask": roles["mask"],
+                                   "morphology_desc": roles["morphology_desc"]}})
     return {
-        "morphology_sha256": sha(contract["morphology"]),
+        "morphology_sha256": fingerprint(contract["morphology"]),
         "interface_sha256": iface,
-        "physics_sha256": sha(contract["physics"]),
+        "physics_sha256": fingerprint(contract["physics"]),
         "interface_sha256_16": iface[:16],
     }
 

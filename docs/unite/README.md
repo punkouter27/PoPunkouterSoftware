@@ -1,6 +1,6 @@
 # UNITE — one contract for the Unitree R1's brains, in every app and on the real robot
 
-**Current contract: UNITE v3.4** (`contract_version: 3`, MuJoCo 4.1.0, envelope v3). Releases are in
+**Current contract: UNITE v4.0** (`contract_version: 4`, MuJoCo 4.1.0, envelope v4). Releases are in
 [`CHANGELOG.md`](CHANGELOG.md); the rules are in [`RULES.md`](RULES.md).
 
 UNITE is how a trained policy (a **brain**) is described, trained, checked and shared, so that one brain runs
@@ -22,16 +22,17 @@ made from code and the non-humanoid body types were removed.
 | 1 | **The model comes from UNITE.** The creature is `creatures/unitree_r1_a5/`, pinned by hash in the app's `contracts.lock.json`; the app runs its own deployed copy. | R1–R5, R26–R28 | `tools/adopt_creature.py --check` |
 | 2 | **The brain uses the shared interface.** 131 role-ordered observations in, 28 actions out, a plain MLP with no normalisation in the graph. | R6–R9 | the export guard: `tools/verify_policy.py --check` |
 | 3 | **The brain carries its proof.** A sidecar with the interface, morphology and physics hashes, and a training card. | R10–R14, R39 | `tools/verify_policy.py --write --require-card` |
-| 4 | **The brain is trained for every app's world.** Across the real-Earth envelope, passing all 10 eval corners: tier `release`, `portable: true`. | R35–R42 | `tools/check_training.py card` |
+| 4 | **The brain is trained for every app's world.** Across the real-Earth envelope, passing all 10 eval corners: tier `release`, sidecar `scope: "portable"`, `ready: true`. | R35–R42 | `tools/check_training.py card` |
 | 5 | **The brain is shared.** Published to the brain store, where apps fetch it by hash. | R44 | `tools/brains.py publish`, `tools/brains.py check --remote` |
 | 6 | **Every other app loads it unchanged.** | R13, R41 | `tools/verify_policy.py --verify-sidecar --require-portable` |
 
-Two kinds of brain are finished without being portable, each only in its own place:
+Every sidecar says where its brain may run in one field, `scope`, and whether it passed in `ready`. Two kinds of
+brain are finished without being portable, each only in its own place:
 
 - a **posture brain**: the R1 on its stand (`gantry`) or on its back (`supine`), the safe first trials on the real
-  robot. It earns `posture_portable` (R49–R50, [`postures.json`](postures.json));
-- an **app brain**: a skill with an app's object, such as dribbling a ball. It is trained here in an app scene and
-  loaded only by its own app (R53, [`apps/README.md`](apps/README.md)).
+  robot. `scope: "posture"`, and `ready` on that posture (R49–R50, [`postures.json`](postures.json));
+- an **app brain**: a skill with an app's object, such as dribbling a ball. `scope: "app"`: trained here in an app
+  scene and loaded only by its own app (R53, [`apps/README.md`](apps/README.md)).
 
 ---
 
@@ -61,8 +62,9 @@ Almost every "it broke between engines" bug is a mix-up of four things. UNITE se
 | **Physics** | At what rate, with what solver and MuJoCo version? | `contract.physics` | `physics_sha256` |
 | **Behaviour** | What has it learned? | the `.onnx` | `policy_sha256` |
 
-A sidecar pins all of them, and a runtime refuses a brain whose hashes are not its own (R14). What exactly each hash
-covers is in [`docs/GOVERNANCE.md`](docs/GOVERNANCE.md).
+A sidecar pins all of them, and a runtime refuses a brain whose hashes are not its own (R14). Each hash covers exactly
+what a brain depends on, and nothing else: the robot's wiring (`hardware`) and every comment are outside them. The
+details are in [`docs/GOVERNANCE.md`](docs/GOVERNANCE.md).
 
 ---
 
@@ -77,7 +79,7 @@ arms     shoulder_pitch shoulder_roll shoulder_yaw elbow wrist               (_l
 head     head_pitch head_yaw
 ```
 
-The contract maps each role to the creature's joint and, on hardware, to its `motor_slot`. A role the creature lacks
+The contract maps each role to the creature's joint and, in its `hardware` block, each joint to its motor slot. A role the creature lacks
 is zero-filled, flagged in `role_mask` and PD-held at nominal: the R1 maps 26 of 28 (no `toe_l`, `toe_r`).
 
 The observation is 131 floats: `joint_pos_rel` 28, `joint_vel` 28, `prev_action` 28, `base_ang_vel` 3,
@@ -118,7 +120,7 @@ Three rules, each proven by `tools/check_creatures.py`:
 One consumer note: **URLab drops the included `<option>`**. Reapply `contract.json` → `physics.option` at bind time
 (R15).
 
-The contract carries a `hardware` block (bus, 31-slot map, 50 Hz, deploy gate) and a `motor_slot` on every joint, so
+The contract carries a `hardware` block (bus, 31-slot map, 50 Hz, deploy gate; a copy of `hardware.json`), so
 a sim action vector and a `LowCmd_` command vector are the same index space. MuJoCo owns the physics everywhere;
 Unreal renders and observes, and never simulates the creature (R16, R33).
 
@@ -146,13 +148,14 @@ receives brains only through Step 6 "Export to repo" (R52).
 | [`pocontract.schema.json`](pocontract.schema.json), [`contracts-lock.schema.json`](contracts-lock.schema.json) | the contract schema and the app lock schema |
 | [`creatures/`](creatures/INDEX.md) | the R1: prefab, contract, hardware block, goldens, skin |
 | [`training-envelope.json`](training-envelope.json) | the real-Earth envelope: randomisation, world limits, the 10 eval corners |
-| [`postures.json`](postures.json), [`postures.history.json`](postures.history.json) | the gantry and supine postures and their skills |
+| [`postures.json`](postures.json) | the gantry and supine postures and their skills |
+| [`migrations/`](migrations/v3-to-v4.json) | for each major that re-certifies instead of retraining: the old and new fingerprints (R46) |
 | [`skills/`](skills/README.md) | the skill catalog and reward plug-ins |
 | [`apps/`](apps/README.md) | app scenes (objects and tasks for app brains) |
 | [`brains.json`](brains.json) | committed snapshot of the brain store's index |
 | `speed/runs.jsonl` | the training-speed ledger |
 | `behaviour_runs/` | local training run folders (not committed) |
-| [`docs/`](docs/GOVERNANCE.md) | [governance](docs/GOVERNANCE.md), [roadmap](docs/ROADMAP.md), [training standard](docs/TRAINING-ENV.md), [portability](docs/PORTABILITY.md), [vision](docs/VISION.md), [Unreal render standard](docs/UNREAL-HUMANOID.md), [the AGENTS.md section for apps](docs/AGENTS-SECTION.md) |
+| [`docs/`](docs/GOVERNANCE.md) | [governance](docs/GOVERNANCE.md), [roadmap](docs/ROADMAP.md), [moving to v4](docs/MIGRATE-V4.md), [training standard](docs/TRAINING-ENV.md), [portability](docs/PORTABILITY.md), [vision](docs/VISION.md), [Unreal render standard](docs/UNREAL-HUMANOID.md), [the AGENTS.md section for apps](docs/AGENTS-SECTION.md) |
 | [`prompts/`](prompts/PROMPT-UnrealApp.md) | session prompts: a new Unreal app, the fleet audit's Profile C |
 | `tools/` | the tools below |
 
@@ -180,13 +183,13 @@ receives brains only through Step 6 "Export to repo" (R52).
 | `tools/unite_terrain.py` | the rocky terrain behind the roughness factor and the `rough` corner |
 | `tools/unite_world_model.py` | experimental: a learned world model for short-horizon actor-critic training |
 | `tools/validate_skill_plugin.py` | safety checks and a smoke run for a reward plug-in |
-| `tools/recheck_brains.py` | grades stored brains again when the pass rules change |
+| `tools/recheck_brains.py` | grades stored brains again when the pass rules change (`run`), and re-certifies them for a new major that does not change what a brain computes (`migrate`, R46) |
 | `tools/speed_ledger.py`, `tools/machine_info.py` | the training-speed ledger and the machine description it records |
 | `tools/unite_cloud_table.py` | syncs a run's record to the site's cloud table |
 | **Guards, store and apps** | |
 | `tools/verify_policy.py` | the export guard and sidecar writer (R10, R11) and the load checks (`--verify-sidecar`, `--require-portable`, `--require-posture`, `--require-app`, `--require-robot-ready`) |
 | `tools/check_training.py` | validates a training card and an app's `world.json` against the envelope (R35–R43) |
-| `tools/brains.py` | the brain store client: `publish`, `fetch`, `deploy-model`, `restore-model`, `lineage`, `list`, `check` |
+| `tools/brains.py` | the brain store client: `publish` (`--recertify` for a brain graded again), `fetch`, `deploy-model`, `restore-model`, `lineage`, `list`, `check` |
 | `tools/run_report.py` | the plain-language run report (R45) |
 | `tools/accept_app.py` | proves an exported brain with the app's own lock and runtime; writes `clip.gif` and `verdict.json` |
 | `tools/render_brain.py` | films the creature or a brain, and writes the reference trajectory the live player must reproduce |

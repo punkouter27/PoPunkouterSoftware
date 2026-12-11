@@ -61,13 +61,19 @@ public static class CandidateEvaluator
         var parity = card?["trainer"]?["ort_vs_torch_max_abs_diff"]?.GetValue<double>();
         var portable = Bool(sc, "portable");
         var posture = Str(sc, "posture") ?? "standing";
-        var isPosture = !string.Equals(posture, "standing", StringComparison.OrdinalIgnoreCase);
-        var posturePortable = Bool(sc, "posture_portable");
-        var notPortable = Strings(sc?[isPosture ? "not_posture_portable_reasons" : "not_portable_reasons"]);
-        var conforming = Str(sc, "status") == "conforming";
-        // UNITE v3.3 (R53): an app brain has the contract's inputs plus its scene's extra block, and is app_ready for
-        // its own app instead of portable.
         var appScene = sc?["app_scene"];
+        // UNITE v4: scope (portable / posture / app) + ready replace the per-scope flags. A v3 sidecar has no scope,
+        // so it is read the old way until its brain is re-certified.
+        var scope = Str(sc, "scope")
+            ?? (appScene is not null ? "app" : !string.Equals(posture, "standing", StringComparison.OrdinalIgnoreCase) ? "posture" : "portable");
+        var isPosture = scope == "posture";
+        var ready = sc?["ready"] is not null ? Bool(sc, "ready")
+            : scope == "app" ? Bool(sc, "app_ready")
+            : isPosture ? Bool(sc, "posture_portable")
+            : portable;
+        var notPortable = Strings(sc?["not_ready_reasons"] ?? sc?[isPosture ? "posture_not_portable_reasons" : "not_portable_reasons"]);
+        var conforming = Str(sc, "status") == "conforming";
+        // An app brain has the contract's inputs plus its scene's extra block, and is ready for its own app.
         var appExtra = appScene is null ? 0 : Int(appScene, "n_extra") ?? 0;
         var appName = appScene is null ? null : Str(appScene, "app");
 
@@ -100,14 +106,11 @@ public static class CandidateEvaluator
             corners.Count < needCorners ? $"only {corners.Count} of {needCorners} environments were checked"
             : failed.Count > 0 ? $"failed in {string.Join(", ", failed)}"
             : $"only {minEpisodes} episode(s) per environment; R40 needs at least {MinEpisodes}");
-        var u9Ok = sandbox ? conforming
-            : isPosture ? posturePortable
-            : appScene is not null ? Bool(sc, "app_ready")
-            : portable;
+        var u9Ok = sandbox ? conforming : ready;
         Add("U9", u9Ok,
-            appScene is not null && !sandbox ? $"app brain for {appName}: the card has errors (not app_ready)"
+            appScene is not null && !sandbox ? $"app brain for {appName}: the card has errors (not ready)"
             : notPortable.Count > 0 ? string.Join("; ", notPortable.Take(3))
-            : isPosture ? $"the sidecar does not say posture_portable ({posture})" : "the sidecar does not say portable");
+            : isPosture ? $"the sidecar does not say ready ({posture})" : "the sidecar does not say ready");
         checks.Add(Check("U10", ContractChecks.AtComplete, "Mark Complete publishes it (brains.py publish)."));
         checks.Add(Check("U11", ContractChecks.AtComplete, "Mark Complete writes it (run_report.py)."));
 
@@ -119,6 +122,8 @@ public static class CandidateEvaluator
             ProducedAt = producedAt,
             Tier = tier,
             Portable = portable,
+            Scope = scope,
+            Ready = ready,
             RobotReady = Bool(sc, "robot_ready"),
             EnvSteps = steps,
             Corners = corners,
@@ -135,7 +140,7 @@ public static class CandidateEvaluator
     /// environment. A stored candidate is rewritten only when its run folder now says otherwise (evaluated again).
     /// </summary>
     public static bool SameVerdict(BehaviourCandidateDto a, BehaviourCandidateDto b) =>
-        a.Tier == b.Tier && a.Portable == b.Portable && a.RobotReady == b.RobotReady && a.MeetsContract == b.MeetsContract
+        a.Tier == b.Tier && a.Portable == b.Portable && a.Scope == b.Scope && a.Ready == b.Ready && a.RobotReady == b.RobotReady && a.MeetsContract == b.MeetsContract
         && a.Corners.Count == b.Corners.Count
         && a.Corners.All(kv => b.Corners.TryGetValue(kv.Key, out var held) && held == kv.Value);
 

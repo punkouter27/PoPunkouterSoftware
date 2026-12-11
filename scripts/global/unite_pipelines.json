@@ -1,5 +1,5 @@
 {
-  "_readme": "UNITE train-until-portable jobs for scripts/global/unite_pipeline.py. UNITE trains only with docs/unite/tools/unite_train.py in this repo (RULES.md, AGENTS.md), so every job runs it here (\"repo\": \"PoPunkouterSoftware\" = this checkout) with the job's Python; apps only load the result. Paths are relative to the repo. {run} is the run name, {out} the run folder. The driver trains in chunks (first chunk first_iters, then chunk_iters; with iters_mode \"chunk\" --iters is the chunk's length and later chunks warm-start from the previous chunk's latest.pt), reads the 10-corner eval after each chunk, keeps the best chunk, and stops when the sidecar says portable, when patience chunks bring no improvement, or at max_iters. On the GPU (--backend warp, 4096 worlds x 24 steps) every chunk of 102+ iterations is 10M+ env steps on its own, the release tier (R41). R1 only: the owner's robot is a Unitree R1. Posture jobs (UNITE v3.2, R49-R51: r1_air_step, r1_leg_swing, r1_arm_wave on the gantry; r1_supine_* lying on the back) stop when the sidecar is posture_portable (portable on that posture only, never a free-standing brain).",
+  "_readme": "UNITE train-until-ready jobs for scripts/global/unite_pipeline.py. UNITE trains only with docs/unite/tools/unite_train.py in this repo (RULES.md, AGENTS.md), so every job runs it here (\"repo\": \"PoPunkouterSoftware\" = this checkout) with the job's Python; apps only load the result. Paths are relative to the repo. {run} is the run name, {out} the run folder. The driver trains in chunks (first chunk first_iters, then chunk_iters; with iters_mode \"chunk\" --iters is the chunk's length and later chunks warm-start from the previous chunk's latest.pt), reads the 10-corner eval after each chunk, keeps the best chunk, and stops when the sidecar says ready (v4; portable on a v3 sidecar), when patience chunks bring no improvement, or at max_iters. On the GPU (--backend warp, 4096 worlds x 24 steps) every chunk of 102+ iterations is 10M+ env steps on its own, the release tier (R41). R1 only: the owner's robot is a Unitree R1. Posture jobs (UNITE v3.2, R49-R51: r1_air_step, r1_leg_swing, r1_arm_wave on the gantry; r1_supine_* lying on the back) stop when the sidecar is ready (v4: ready on that posture only, never a free-standing brain). A job whose first --resume-from file does not exist trains a new brain instead.",
   "jobs": [
     {
       "id": "r1_stand",
@@ -82,7 +82,9 @@
         "--backend",
         "warp",
         "--resume-from",
-        "docs/unite/behaviour_runs/r1_stand_release/latest.pt"
+        "docs/unite/behaviour_runs/r1_stand_release/latest.pt",
+        "--curriculum",
+        "full"
       ],
       "out_flag": "--out",
       "iters_flag": "--iters",
@@ -110,7 +112,7 @@
     },
     {
       "id": "r1_supine_hold",
-      "label": "Unitree R1 lying on its BACK (UNITE v3.2 posture, R49): lying on the back, relaxed: hold the rest pose with low torque. Joint speed <= 1 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 lying on its BACK (UNITE posture, R49): lying on the back, relaxed: hold the rest pose with low torque. Joint speed <= 1 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is ready (R50)",
       "creature": "unitree_r1_a5",
       "skill": "supine_hold",
       "repo": "PoPunkouterSoftware",
@@ -160,7 +162,7 @@
     },
     {
       "id": "r1_supine_arm_raise",
-      "label": "Unitree R1 lying on its BACK (UNITE v3.2 posture, R49): lying on the back: raise an arm (or both) toward the ceiling, hold, lower. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 lying on its BACK (UNITE posture, R49): lying on the back: raise an arm (or both) toward the ceiling, hold, lower. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is ready (R50)",
       "creature": "unitree_r1_a5",
       "skill": "supine_arm_raise",
       "repo": "PoPunkouterSoftware",
@@ -210,7 +212,7 @@
     },
     {
       "id": "r1_arm_reach",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): reach an arm (or both) forward on the stand, hold, lower. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE posture, R49): reach an arm (or both) forward on the stand, hold, lower. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is ready (R50)",
       "creature": "unitree_r1_a5",
       "skill": "arm_reach",
       "repo": "PoPunkouterSoftware",
@@ -260,7 +262,7 @@
     },
     {
       "id": "r1_cheer",
-      "label": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): raise both arms sideways on the stand, wave both twice, lower them. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 on the GANTRY (UNITE posture, R49): raise both arms sideways on the stand, wave both twice, lower them. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is ready (R50)",
       "creature": "unitree_r1_a5",
       "skill": "cheer",
       "repo": "PoPunkouterSoftware",
@@ -310,7 +312,7 @@
     },
     {
       "id": "r1_supine_glute_bridge",
-      "label": "Unitree R1 lying on its BACK (UNITE v3.2 posture, R49): plant feet and lift hips into a glute bridge, keeping head clear of the mat. Joint speed <= 2.5 rad/s, torque <= 65%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 lying on its BACK (UNITE posture, R49): plant feet and lift hips into a glute bridge, keeping head clear of the mat. Joint speed <= 2.5 rad/s, torque <= 65%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is ready (R50)",
       "creature": "unitree_r1_a5",
       "skill": "supine_glute_bridge",
       "repo": "PoPunkouterSoftware",
@@ -360,7 +362,7 @@
     },
     {
       "id": "r1_supine_dead_bug",
-      "label": "Unitree R1 lying on its BACK (UNITE v3.2 posture, R49): dead bug (raise opposite arm and leg together, alternating left and right). Joint speed <= 3 rad/s, torque <= 60%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50)",
+      "label": "Unitree R1 lying on its BACK (UNITE posture, R49): dead bug (raise opposite arm and leg together, alternating left and right). Joint speed <= 3 rad/s, torque <= 60%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is ready (R50)",
       "creature": "unitree_r1_a5",
       "skill": "supine_dead_bug",
       "repo": "PoPunkouterSoftware",

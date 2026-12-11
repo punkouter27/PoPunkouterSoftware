@@ -33,6 +33,10 @@ public sealed class GlobalUniteBrainDto
 
     /// <summary>Passed all 10 test conditions: every app may load it unchanged.</summary>
     public bool Portable { get; set; }
+
+    /// <summary>UNITE v4 scope and ready; null in a v3 entry.</summary>
+    public string? Scope { get; set; }
+    public bool? Ready { get; set; }
     public string? Published { get; set; }
 
     /// <summary>The <c>.onnx</c> file name in the store.</summary>
@@ -76,7 +80,6 @@ public sealed class GlobalCreatureDto
     /// <summary>The UNITE contract major this model is built for (<c>contract_version</c> in its contract.json, R46).</summary>
     public int? ContractVersion { get; set; }
     public string Kind { get; set; } = "";
-    public int? MorphologyId { get; set; }
     public int Joints { get; set; }
     public int RolesTotal { get; set; }
     public int RolesMapped { get; set; }

@@ -22,16 +22,6 @@ public static class GlobalBrainStore
             .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-    /// <summary>The creature choices: every creature in the store, the default one first even when it has no brains.</summary>
-    public static List<string> Creatures(IEnumerable<GlobalStoreBrainDto> brains) =>
-        brains.Select(b => b.Creature)
-            .Append(DefaultCreature)
-            .Where(c => c.Length > 0)
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(c => c == DefaultCreature ? 0 : 1)
-            .ThenBy(c => c, StringComparer.Ordinal)
-            .ToList();
-
     /// <summary>Plain-English name of an evaluation corner ("friction_lo" → "Slippery").</summary>
     public static string CornerLabel(string corner) => corner switch
     {

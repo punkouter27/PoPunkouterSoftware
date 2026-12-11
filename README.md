@@ -80,7 +80,7 @@ their dependency versions are not necessarily compatible with this one.
   The GLOBAL/RL pages moved into this app on 2026-11-27 and sit behind the same boundary
   (`/global` and `/api/global/*`). See [docs/global-migration.md](docs/global-migration.md).
 - `/global/home` (0 · UNITE Home) is the whole UNITE workflow on one page; `/global/brains` shows the UNITE brain store and gallery (`/global/unite/gallery`). The 3D player
-  (the old `/global/results` and `/global/unite/live` URLs land on Home) runs a picked brain on its body in the browser (MuJoCo WASM 4.1.0, the UNITE v3 pin, + onnxruntime-web in a worker, three.js on the page) and checks
+  (the old `/global/results` and `/global/unite/live` URLs land on Home) runs a picked brain on its body in the browser (MuJoCo WASM 4.1.0, the UNITE v4 pin, + onnxruntime-web in a worker, three.js on the page) and checks
   it against the trainer's own trajectory before it plays. Brains stream from the private store through
   `/api/global/unite/brains/{sha}/onnx|sidecar` with the site identity (Storage Blob Data Reader on `stpobrains`);
   they are never committed here. `scripts/unite-live/parity.mjs` runs the same check headless for every brain.

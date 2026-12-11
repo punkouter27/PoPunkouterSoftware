@@ -69,9 +69,13 @@ def check_lock(repo: Path, sidecar: dict, *, allow_dev: bool = False) -> dict:
     wrong = [k for k in ("interface_sha256", "morphology_sha256", "physics_sha256") if hashes.get(k) != sidecar.get(k)]
     if wrong:
         return _check("lock", False, f"the brain was trained on another '{creature}': {', '.join(wrong)} differ")
-    if sidecar.get("portable") is not True and not allow_dev:
-        return _check("lock", False, "the brain is not portable (R41), so an app other than its trainer refuses it")
-    note = "portable" if sidecar.get("portable") is True else "dev/sandbox (--allow-dev)"
+    portable = sidecar.get("scope") == "portable" and sidecar.get("ready") is True and sidecar.get("portable") is True
+    if not portable and not allow_dev:
+        why = (f"its scope is {sidecar.get('scope')!r}, not 'portable'" if sidecar.get("scope") != "portable"
+               else "it is not ready")
+        return _check("lock", False, f"the brain is not portable (R41, v4 scope/ready: {why}), so an app other than "
+                                     "its trainer refuses it")
+    note = "portable" if portable else "dev/sandbox (--allow-dev)"
     return _check("lock", True, f"{repo.name} lists '{creature}' with this brain's three hashes; {note}")
 
 
@@ -231,7 +235,7 @@ def selftest() -> int:
         brain.mkdir(parents=True)
         E._zero_policy(creature, brain / "policy.onnx")
         c = EC.load_contract(creature)
-        sidecar = {"creature": creature, "portable": True, **{k: c["hashes"][k] for k in
+        sidecar = {"creature": creature, "scope": "portable", "ready": True, "portable": True, **{k: c["hashes"][k] for k in
                    ("interface_sha256", "morphology_sha256", "physics_sha256")}}
         (brain / "policy.json").write_text(json.dumps(sidecar), encoding="utf-8")
         (brain / "policy.training.json").write_text(json.dumps({"skill": {"name": "stand"}}), encoding="utf-8")
@@ -246,7 +250,7 @@ def selftest() -> int:
         (repo / "unite" / AC._runtime_name(creature, "cpp")).write_text("// edited\n", encoding="utf-8")
         v = accept(repo, brain, repo / "unite", root / "out", 1.0)
         assert not v["accepted"] and "differ from the contract" in v["refused"], v
-        sidecar["portable"] = False
+        sidecar["portable"], sidecar["ready"] = False, False
         (brain / "policy.json").write_text(json.dumps(sidecar), encoding="utf-8")
         v = accept(repo, brain, repo / "unite", root / "out", 1.0)
         assert not v["accepted"] and "not portable" in v["refused"], v

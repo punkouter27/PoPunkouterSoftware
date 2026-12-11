@@ -70,7 +70,7 @@ class Workspace(unittest.TestCase):
         side = _write(run / "policy.json", {"policy_name": "policy", "creature": "unitree_r1_a5", "skill": skill,
                                             "tier": tier, "portable": portable, "robot_ready": robot_ready,
                                             "policy_sha256": sha, "training_card": "policy.training.json",
-                                            "not_portable_reasons": ["eval push: falls_per_min 4 > 1.0"]})
+                                            "not_ready_reasons": ["eval push: falls_per_min 4 > 1.0"]})
         _write(run / "policy.training.json", {"eval": {"corners": {c: {"falls_per_min": 0.0} for c in CORNERS}}})
         if passing is not None:
             _write(run / "eval.json", {c: {"pass": i < passing} for i, c in enumerate(CORNERS)})
@@ -123,13 +123,20 @@ class CrawlerTests(Workspace):
         walk = next(s for s in self.build()["skills"] if s["id"] == "r1_walk")
         self.assertEqual(walk["status"], "robot-ready")
 
+    def test_scope_and_ready_read_v4_and_fall_back_to_v3_flags(self):
+        self.assertEqual((bb.scope_of({"scope": "app"}), bb.ready_of({"scope": "app", "ready": True})), ("app", True))
+        self.assertEqual((bb.scope_of({"posture": "gantry"}), bb.ready_of({"posture": "gantry", "posture_portable": True})),
+                         ("posture", True))
+        self.assertEqual((bb.scope_of({"app_scene": {"app": "X"}}), bb.ready_of({"app_scene": {"app": "X"}, "app_ready": False})), ("app", False))
+        self.assertEqual((bb.scope_of({"portable": True}), bb.ready_of({"portable": True})), ("portable", True))
+
     def test_run_rows_link_to_the_store_and_drop_the_blob_path(self):
         self.run_sidecar("stand_run", SHA_A, "stand", "dev")
         data = self.build()
         run = data["runs"][0]
         self.assertTrue(run["in_store"])
         self.assertEqual(run["name"], "stand_run", "a sidecar named policy.json takes its folder's name")
-        self.assertEqual(run["corners_passed"], 9, "no eval.json: corners named in not_portable_reasons fail")
+        self.assertEqual(run["corners_passed"], 9, "no eval.json: corners named in not_ready_reasons fail")
         brain = next(b for b in data["brains"] if b["policy_sha256"] == SHA_A)
         self.assertNotIn("blob", brain)
         self.assertEqual(brain["corners_total"], 10)
@@ -152,20 +159,27 @@ class CrawlerTests(Workspace):
 
 
 class ContractMajorTest(unittest.TestCase):
-    """R46: which UNITE major a brain was built for, so the pages can say "retrain to play" for an older one."""
+    """R46: which UNITE major a brain was built for, so the pages can say "re-certify to play" for an older one."""
 
-    CONTRACT = {"contract_version": 2, "hashes": {"physics_sha256": "ab" * 32}}
+    CONTRACT = {"contract_version": 2, "hashes": {"physics_sha256": "ab" * 32, "interface_sha256": "cd" * 32,
+                                                  "morphology_sha256": "ef" * 32}}
 
     def test_sidecar_wins_then_its_mujoco_pin(self):
         self.assertEqual(bgd.brain_contract_major({"contract_version": 2, "mujoco": "4.0.0"}), 2)
         self.assertEqual(bgd.brain_contract_major({"mujoco": "4.0.0"}, contract=self.CONTRACT), 1)
-        self.assertEqual(bgd.brain_contract_major({"mujoco": "4.1.0"}), 2)
+        self.assertEqual(bgd.brain_contract_major({"mujoco": "4.1.0"}), 3)
         self.assertEqual(bgd.brain_contract_major({}), 1)
 
-    def test_without_a_sidecar_the_store_entry_decides(self):
+    def test_the_store_entry_decides_before_a_cached_sidecar(self):
+        current = {k: self.CONTRACT["hashes"][f"{k}_sha256"][:16] for k in ("interface", "morphology", "physics")}
+        entry = {f"{k}_sha256_16": v for k, v in current.items()}
         self.assertEqual(bgd.brain_contract_major(None, {"contract_version": 2}), 2)
-        self.assertEqual(bgd.brain_contract_major(None, {"physics_sha256_16": "ab" * 8}, self.CONTRACT), 2)
-        self.assertEqual(bgd.brain_contract_major(None, {"physics_sha256_16": "cd" * 8}, self.CONTRACT), 1)
+        # every hash is the current contract's: the current major, even with an old sidecar still cached on this PC
+        self.assertEqual(bgd.brain_contract_major({"contract_version": 1}, entry, self.CONTRACT), 2)
+        # one hash differs (the physics alone is not enough): the sidecar decides, and without one it is 1
+        other = {**entry, "interface_sha256_16": "ee" * 8}
+        self.assertEqual(bgd.brain_contract_major({"contract_version": 1}, other, self.CONTRACT), 1)
+        self.assertEqual(bgd.brain_contract_major(None, other, self.CONTRACT), 1)
         self.assertEqual(bgd.brain_contract_major(None, None, None), 1)
 
 

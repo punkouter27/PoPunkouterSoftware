@@ -77,6 +77,11 @@ public sealed class DeployedPackageDto
     public bool? RobotReady { get; set; }
     public string? Posture { get; set; }
 
+    /// <summary>UNITE v4: portable, posture or app, and whether it passed that scope's gate (a v3 sidecar: read from the old flags).</summary>
+    public string? Scope { get; set; }
+    public bool? Ready { get; set; }
+    public string? AppName { get; set; }
+
     /// <summary>The <c>policy_sha256</c> the sidecar claims.</summary>
     public string? PolicySha256 { get; set; }
 
@@ -96,7 +101,7 @@ public sealed class DeployedPackageDto
     public long TotalBytes { get; set; }
     public DateTimeOffset? Modified { get; set; }
     public List<DeployedFileDto> Files { get; set; } = [];
-    public List<string> NotPortableReasons { get; set; } = [];
+    public List<string> NotReadyReasons { get; set; } = [];
 
     /// <summary>Audit findings; empty means the package is healthy.</summary>
     public List<string> Problems { get; set; } = [];

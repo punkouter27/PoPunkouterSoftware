@@ -55,12 +55,12 @@ async function fetchOk(url, as = "json") {
 }
 
 function isLocomotionSkill(s) {
-  return s === "walk" || s === "crawl" || s === "run" || s === "trot" || s === "sprint" || s === "move_forward";
+  return s === "walk" || s === "run" || s === "trot" || s === "sprint" || s === "move_forward";
 }
 
 function defaultCommandFor(s) {
   if (POSTURE_COMMANDS[s]?.default) return POSTURE_COMMANDS[s].default.slice();
-  if (s === "crawl" || s === "move_forward") return [0.35, 0, 0];
+  if (s === "move_forward") return [0.35, 0, 0];
   if (s === "walk" || s === "trot") return [0.55, 0, 0];
   if (s === "run" || s === "sprint") return [0.9, 0, 0];
   return [0, 0, 0];

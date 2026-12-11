@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Single-command UNITE v3 verification gate (the one creature is the Unitree R1; model import and creation are gone).
+    Single-command UNITE v4 verification gate (the one creature is the Unitree R1; model import and creation are gone).
     1. Ensures scripts/unite-live MuJoCo WASM deps are installed (using npm.cmd safely on Windows).
     2. Runs the skill plug-in checks (docs/unite/tools/test_task_plugins.py).
 #>

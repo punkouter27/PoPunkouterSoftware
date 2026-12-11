@@ -7,9 +7,9 @@
 #   "onnx==1.23.2",
 # ]
 # ///
-"""UNITE postures (UNITE v3.2, RULES.md R49-R51, numbers in ../postures.json).
+"""UNITE postures (UNITE, RULES.md R49-R51, numbers in ../postures.json).
 
-A posture is the situation a skill is trained and certified in. `standing` is every pre-v3.2 skill, unchanged. The
+A posture is the situation a skill is trained and certified in. `standing` is every earlier skill, unchanged. The
 safe hardware postures:
 
   * gantry - the pelvis is welded to a mocap anchor hang_clearance_m above the standing keyframe (feet in the air);
@@ -29,7 +29,6 @@ the two envs cannot drift: `--selftest` checks numpy against torch-on-CPU.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import sys
@@ -55,58 +54,26 @@ def load(path: Path = POSTURES_PATH) -> dict:
     return _CACHE[key]
 
 
-def postures_sha256(defs: dict | None = None) -> str:
-    canon = json.dumps(defs or load(), sort_keys=True, separators=(",", ":")).encode("utf-8")
-    return hashlib.sha256(canon).hexdigest()
-
-
-HISTORY_PATH = L.UNITE / "postures.history.json"
-
-
-def _no_notes(x):
-    """x without its '_...' keys (comments), at every depth: a reworded comment is not a changed definition."""
-    if isinstance(x, dict):
-        return {k: _no_notes(v) for k, v in x.items() if not k.startswith("_")}
-    if isinstance(x, list):
-        return [_no_notes(v) for v in x]
-    return x
-
-
 def skill_sha256(skill: str, defs: dict | None = None) -> str:
-    """The fingerprint of everything in postures.json that one skill is trained and certified under: its own
-    definition, its posture, and the shared pass rule, task weights and profiles. Another skill's definition is not in
-    it, so adding or changing a skill leaves every other skill's brains valid (R50). Comments ('_...') do not count."""
+    """The fingerprint (L.fingerprint) of everything in postures.json that one skill is trained and certified under:
+    its own definition, its posture, and the shared pass rule, task weights and profiles. Another skill's definition is
+    not in it, so adding or changing a skill leaves every other skill's brains valid (R50). Comments ('_...') do not
+    count."""
     defs = defs or load()
     sd = defs["skills"][skill]
-    part = _no_notes({"skill": sd, "posture": defs["postures"][sd["posture"]], "pass": defs["pass"],
-                      "task_weights": defs["task_weights"], "profiles": defs["profiles"]})
-    return hashlib.sha256(json.dumps(part, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
-
-
-def history() -> dict:
-    """postures.history.json: for each earlier postures.json (by its whole-file sha256), the skill fingerprints it
-    held. A card written before cards pinned skill_sha256 names only the whole file; this says what that file defined
-    for the card's skill, so the card stays valid exactly while that definition is today's."""
-    key = ("history", str(HISTORY_PATH))
-    if key not in _CACHE:
-        _CACHE[key] = json.loads(HISTORY_PATH.read_text(encoding="utf-8")) if HISTORY_PATH.is_file() else {"files": {}}
-    return _CACHE[key]
+    return L.fingerprint({"skill": sd, "posture": defs["postures"][sd["posture"]], "pass": defs["pass"],
+                          "task_weights": defs["task_weights"], "profiles": defs["profiles"]})
 
 
 def card_pin_error(pb: dict, skill: str) -> str | None:
-    """Why a card's posture block does not pin today's definition of its skill (None = it does). R50."""
+    """Why a card's posture block does not pin today's definition of its skill (None = it does). R50. A v4 card pins
+    the skill by posture.skill_sha256 only; there is no whole-file pin."""
     if skill not in load()["skills"]:
         return f"skill {skill!r} is not in postures.json"
     now = skill_sha256(skill)
     pin = pb.get("skill_sha256")
-    if pin is None:  # a card from before skill_sha256: only the whole file is named
-        rec = (history().get("files") or {}).get(str(pb.get("postures_sha256")))
-        if rec is None:
-            return (f"card pins postures v{pb.get('posture_version')} {str(pb.get('postures_sha256'))[:16]}..., which "
-                    "is not a known postures.json (postures.history.json)")
-        pin = (rec.get("skills") or {}).get(skill)
-        if pin is None:
-            return f"postures v{rec.get('posture_version')} did not define skill {skill!r}"
+    if pin is None:
+        return f"card has no posture.skill_sha256 for {skill!r} (a v3 card: run recheck_brains.py migrate)"
     if pin != now:
         return (f"card pins {skill} definition {str(pin)[:16]}... (postures v{pb.get('posture_version')}), "
                 f"current is {now[:16]}...: the skill, its posture or the pass rule changed since")
@@ -185,7 +152,7 @@ def card_block(skill: str) -> dict:
     limits and pass rule, so a robot-side runner can enforce the same limits."""
     sd = skill_def(skill)
     name = posture_of(skill)
-    block = {"name": name, "posture_version": load()["posture_version"], "postures_sha256": postures_sha256()}
+    block = {"name": name, "posture_version": load()["posture_version"]}
     if sd:
         block.update({"skill": skill, "skill_sha256": skill_sha256(skill),
                       "command_meaning": dict(sd["command"]["meaning"]),
@@ -496,7 +463,6 @@ def evaluate_posture_policy(policy: Path, creature: str, skill: str, *, episodes
     control_dt = float(c["physics"]["control_dt"])
     decimation = int(c["physics"]["decimation"])
     steps_per_ep = max(1, int(round(episode_s / control_dt)))
-    loco = L.resolve_locomotion(c, env_def)
     noise_std = env_def["obs_noise_min_std"]
     rules = pass_rules(skill)
     sd = skill_def(skill)
@@ -527,8 +493,7 @@ def evaluate_posture_policy(policy: Path, creature: str, skill: str, *, episodes
 
     results = {}
     for corner_name, spec in corners(posture, env_def).items():
-        cfg = E._apply_corner(m, base_friction, base_mass, base_forcerange, base_gravity, spec, rng,
-                              size_scale=loco["size_scale"])
+        cfg = E._apply_corner(m, base_friction, base_mass, base_forcerange, base_gravity, spec, rng)
         delay_steps = int(round(cfg["latency_ms"] / (control_dt * 1000.0)))
         falls = limit_hits = 0
         err_sum, err_n, trk_sum, trk_n = 0.0, 0, 0.0, 0
@@ -768,27 +733,9 @@ def main() -> int:
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--show", help="a posture skill: its command meaning, limits, pass rule and reference speed")
     ap.add_argument("--creature", default="unitree_r1_a5")
-    ap.add_argument("--record-history", nargs="?", const=str(POSTURES_PATH), metavar="POSTURES_JSON",
-                    help="add a postures.json (default: the current one) to postures.history.json; run it before "
-                         "editing postures.json so cards that name only that file stay checkable")
     a = ap.parse_args()
     if a.selftest:
         return selftest()
-    if a.record_history:
-        defs = json.loads(Path(a.record_history).read_text(encoding="utf-8"))
-        hist = json.loads(HISTORY_PATH.read_text(encoding="utf-8")) if HISTORY_PATH.is_file() else {
-            "_comment": "Written by tools/unite_posture.py --record-history. For each earlier postures.json (key: its "
-                        "whole-file sha256, as older cards pin it in posture.postures_sha256): the fingerprint "
-                        "(unite_posture.skill_sha256) of every skill it defined. A card without posture.skill_sha256 "
-                        "is valid while its file's fingerprint of its skill is today's (R50). Do not hand-edit.",
-            "files": {}}
-        sha = postures_sha256(defs)
-        hist["files"][sha] = {"posture_version": defs["posture_version"],
-                              "skills": {sid: skill_sha256(sid, defs) for sid in sorted(defs["skills"])}}
-        HISTORY_PATH.write_text(json.dumps(hist, indent=2) + "\n", encoding="utf-8")
-        print(f"recorded postures v{defs['posture_version']} {sha[:16]}... ({len(defs['skills'])} skills) in "
-              f"{HISTORY_PATH.name}")
-        return 0
     if a.show:
         c = json.loads((L.CREATURES / a.creature / "contract.json").read_text(encoding="utf-8"))
         roles = list(c["roles"]["canonical_order"])

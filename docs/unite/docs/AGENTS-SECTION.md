@@ -22,7 +22,7 @@ guidance exists.
   the site's Step 6 "Export to repo" (pick the repo in its dropdown) or `tools/brains.py fetch <name> --out unite/brains`;
   the repo's `unite.app.json` says `"brains_dir": "unite/brains"`. Generated C++ runtime headers stay under `Source/`
   (Unreal's build only compiles there); legacy brains stay where they are.
-- The v3 interface is role-ordered: 131 observations and 28 actions. Get ordering, scales, timing,
+- The v4 interface is role-ordered: 131 observations and 28 actions. Get ordering, scales, timing,
   mappings and physics from the contract and the app's contract loader, not hand-written constants.
   Export a plain MLP without in-graph normalisation and verify the policy and sidecar.
 - A common interface alone does not prove a behavior works across bodies or apps. Sidecar and lock hashes
@@ -49,7 +49,7 @@ Adjust the two repo-local paths; everything else is verbatim. Keep it short — 
 ### Cross-app agent format (applies to every policy trained from now on)
 
 **"Use the UNITE framework" means: train a model and its brain once, so that both can be used in every Po app
-without retraining.** A brain is done only when it is tier `release` or `robot`, `portable: true`, published to the shared
+without retraining.** A brain is done only when it is tier `release` or `robot`, `scope: "portable"` and `ready: true`, published to the shared
 brain store (R44), and loads unchanged in every other app (`--verify-sidecar --require-portable`). The six checks
 are in `PoPunkouterSoftware/docs/unite/RULES.md` §0.
 
@@ -70,12 +70,13 @@ whether a brain can be used anywhere else, and all four are enforced, not docume
   declared in `contract.observation.normalizer`. Shipped policies that bake it in are legacy and cannot
   be ported — only retrained.
 - **Portable is earned, not assumed** (R35–R43, `docs/TRAINING-ENV.md`):
-  - Train across the **real-Earth** envelope in `training-envelope.json` (v3): real floors, motors,
+  - Train across the **real-Earth** envelope in `training-envelope.json` (v4): real floors, motors,
     sensors and latency.
   - Use the standard termination and core reward terms.
   - Write `<policy>.training.json` and `train_log.csv` beside every `.onnx`, and export with
     `--require-card`.
-  - Only `release` or `robot` brains that pass every eval corner can get `portable: true`.
+  - Only `release` or `robot` brains that pass every eval corner get `ready: true` (and, free-standing,
+    `portable: true`).
   - A brain from another app loads only with `--require-portable`.
   - This app's `world.json` must pass `check_training.py world`.
   - Nothing reaches a physical robot unless its card is tier `robot` and `--require-robot-ready` passes

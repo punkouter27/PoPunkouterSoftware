@@ -7,6 +7,95 @@ removed since; the v3.4 entry lists what was.
 
 ---
 
+## v4.0 — 2026-12-11 *(MAJOR — stored v3 brains are refused until re-certified; no retraining)*
+
+One purpose, stated by the owner: a brain trained on the site runs unchanged in the Unreal apps, in the site
+Playground, and in PoRobotTrain on the virtual R1 and then the physical one. v4 removes what stood in the way of
+that or added nothing to it. It changes how a brain is identified and described, **not what a brain computes**: the
+131 / 28 layout, the physics, the envelope's numbers and the pass rules are the same, and the regenerated golden
+observations are bit-identical.
+
+**Contract (`contract_version: 4`)**
+
+- **Hashes cover exactly what a brain depends on.**
+  - `morphology_sha256` no longer covers the robot's wiring. `motor_slot` and `hardware_sign` are gone from
+    `morphology.joints`; the motor slots are only in the unhashed `hardware` block (a copy of `hardware.json`). A
+    wiring fix found during bring-up no longer refuses every brain.
+  - `interface_sha256` now also covers `roles.mask` and `roles.morphology_desc` (both are inputs of every brain and
+    were in no hash), and each slot's rule is hashed once instead of twice.
+  - `physics_sha256` is unchanged (`04910ad7…`), MuJoCo version included (R17).
+  - New values for `unitree_r1_a5`: morphology `e3390c0543a0f42b…`, interface `bc754c0dd849d42e…`.
+- **One fingerprint recipe** (`pocontract_lib.fingerprint`): sorted-key compact JSON without any `_...` key. The
+  contract hashes, the envelope, the eval rules, a posture skill and an app scene all use it; before, there were
+  four recipes, and editing a comment in the envelope made every card stale.
+- **Removed from the contract:** the always-empty `morphology.geoms`, the always-null `morphology.imu_site`,
+  `roles.morphology_id` and `roles.morphology_onehot_size` (the one-hot era), `legacy_interfaces`, and
+  `locomotion.profile` / `locomotion.termination` (when an episode ends is a training rule: it lives only in
+  `training-envelope.json`, `env.termination`). The schema lost its unused optional properties and now rejects
+  unknown ones in `morphology`, `roles` and `locomotion`.
+- **Generated runtimes** (`emit_contract.py`) read the motor slots from `hardware` and no longer emit a morphology
+  id.
+- **`tools/build_creatures.py --vendored`** re-emits `contract.json` from the files already in the creature folder,
+  for a version change on a machine without the source MJCF. `--check` proved the vendored files reproduce the v3.4
+  contract exactly before the change.
+
+**Brains**
+
+- **Sidecar: one `scope`, one `ready`.** `scope` is `portable`, `posture` or `app`; `ready` says it passed the gate
+  of its scope; `robot_ready` says it may drive the real robot within that scope. `portable` stays and means exactly
+  `scope == "portable"` and `ready`. Removed: `posture_portable`, `posture_robot_ready`, `app_ready` and their
+  reason lists.
+- **Re-certification instead of retraining** (R46). [`migrations/v3-to-v4.json`](migrations/v3-to-v4.json) lists
+  every v3 fingerprint and the v4 fingerprint of the same content. `tools/recheck_brains.py migrate` accepts a brain
+  only when every pin in its card and sidecar is a v3 value in that table, rewrites the pins, grades the brain again
+  on its corners and writes the v4 sidecar. The ONNX is never touched. Steps: [`docs/MIGRATE-V4.md`](docs/MIGRATE-V4.md).
+  All 15 stored brains were re-certified this way on 2026-12-11, on a laptop CPU in about 12 minutes of grading,
+  each with the verdict it had under v3 (2 portable, 13 posture).
+- **Index entries** carry `contract_version`, `scope` and `ready`. The site decides a brain's major from its index
+  entry first, because a sidecar cached on a PC can be older than a re-certification.
+- **Posture cards pin the skill only** (`posture.skill_sha256`). The whole-file pin and `postures.history.json` are
+  gone.
+- **Envelope v4:** the same numbers (new fingerprint `67971e4d8bc3…`). Removed, each after proving no code reads it:
+  `env.profiles` (its `upright_legged` termination was a copy of `env.termination`), the `earth` block (gravity is
+  enforced by `world_limits.gravity` and the contract's physics) and `robot.deploy_gate` (the check reads the card's
+  own). The multi-archetype wording is gone.
+- **Skill and scene fingerprints:** all 19 posture skill fingerprints are the same in v3 and v4; the 24 eval-rule
+  fingerprints (`EVAL_RULES_VERSION = 3`, same pass logic) and the app scene fingerprint (content, no longer file
+  bytes) change.
+- **`tools/brains.py publish --recertify`** replaces a stored brain's sidecar, card and log and keeps its name, app,
+  note and lineage; the ONNX is never uploaded again. `fetch --no-verify` downloads a brain of an older major for
+  `migrate`.
+- **`tools/verify_policy.py`** checks the scope before any flag, and refuses a sidecar whose scope disagrees with
+  the card beside it. `--require-robot-ready` passes a posture brain only together with `--require-posture`.
+- **Trainer:** removed the cross-creature warm start, the body-size and upright scales that were always 1.0 for the
+  R1, and the one-hot fallback. No default the R1 was trained with changed.
+
+**Site and fixes**
+
+- Brain status is shown in words from `scope` and `ready` ("Portable, ready", "Gantry posture, ready for the
+  robot"); a brain of an older major reads "re-certify to play". v3 entries are still read until the store is
+  re-certified.
+- The Playground's default command for `supine_glute_bridge` and `supine_dead_bug` was missing, and
+  `supine_arm_raise` defaulted outside its trained range; the gallery now derives the defaults from `postures.json`
+  and a test compares the player's table with it.
+- The gallery bake names its pictures `.webp`, as the stored ones are.
+- Training jobs: `r1_stand_hard` gets `--curriculum full`; supine jobs made on the site use the same starting action
+  noise (0.2) as the committed ones; a warm start whose checkpoint is missing stops the job at once with the missing
+  path, before any training.
+- The daily data refresh no longer rewrites a snapshot when only its timestamp changed.
+- Removed: the one-entry model filter on the brains page, the `crawl` special cases in the Playground worker, two
+  result fields nothing wrote, and the two end-to-end scripts for the deleted model-import flows.
+
+**What each consumer has to do**
+
+| Consumer | Change |
+|---|---|
+| Site Playground | nothing in the repo beyond this release; it plays a brain again once its v4 sidecar is published |
+| Unreal apps | re-adopt (`tools/adopt_creature.py unitree_r1_a5 --lang cpp`), re-export model and brains (Step 6); the loader reads `scope` and `ready` |
+| PoRobotTrain | the same, and read motor slots from the contract's `hardware.motor_slot` (or its own joint map) instead of `morphology.joints[].motor_slot`; a posture brain's `robot_ready` counts only with `--require-posture` |
+
+---
+
 ## v3.4 — 2026-12-11 *(Compatible — same interface and hashes; every v3 R1 brain still loads)*
 
 UNITE is cut down to its one creature, the Unitree R1 (owner, 2026-12-11).
@@ -28,8 +117,7 @@ UNITE is cut down to its one creature, the Unitree R1 (owner, 2026-12-11).
   train), `README.md`, `docs/GOVERNANCE.md` (what each hash covers) and `docs/ROADMAP.md` (open work, and the list
   for the next major). A test fails when a UNITE doc names a tool or links a file that does not exist, or states a
   version other than `CONTRACT_MAJOR.CONTRACT_MINOR`.
-- **No major.** The hash-coverage fixes that need one are banked in `docs/ROADMAP.md` for the rebuild that the
-  first `measured.json` forces anyway, so the R1's brains are retrained once, not twice.
+- **No major in this release.** The hash-coverage fixes that need one followed the same day as v4.0.
 
 ---
 

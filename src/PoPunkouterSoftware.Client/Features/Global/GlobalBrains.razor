@@ -76,8 +76,6 @@
         </p>
 
         <div class="global-toolbar">
-            <RadzenDropDown TValue="string" Name="brains-creature" Data="@_creatureChoices" TextProperty="Text" ValueProperty="Value" @bind-Value="_creature"
-                            class="global-select brains-select" aria-label="Filter by robot model" />
             <span class="global-field">
                 <RadzenCheckBox TValue="bool" Name="brains-portable" @bind-Value="_portableOnly" AriaLabel="Portable brains only" />
                 <RadzenLabel Component="brains-portable" Text="Portable only" />
@@ -93,7 +91,7 @@
         @if (Visible.Count == 0)
         {
             <p class="global-note">
-                No brain matches. @(_portableOnly ? "No brain of this creature is portable yet." : "Pick another creature.")
+                No brain matches. @(_portableOnly ? "No brain is portable yet." : "The store holds no Unitree R1 brain yet.")
             </p>
         }
         else
@@ -107,11 +105,8 @@
                         <div class="brains-row">
                             <strong class="brains-name">@brain.Name</strong>
                             <SeverityBadge Tone="@GlobalBrainStore.TierTone(brain.Status)" Text="@brain.Status" />
-                            <SeverityBadge Tone="@(brain.Portable ? StatusTone.Good : StatusTone.Muted)" Text="@(brain.Portable ? "portable" : "not portable")" />
-                            @if (brain.RobotReady)
-                            {
-                                <SeverityBadge Tone="StatusTone.Good" Text="robot-ready" />
-                            }
+                            <SeverityBadge Tone="@(Scoped(brain).Ready ? StatusTone.Good : StatusTone.Muted)"
+                                           Text="@UniteBrainScope.Describe(Scoped(brain).Scope, Scoped(brain).Ready, brain.RobotReady, null, brain.App)" />
                             @if (UniteContractMajors.Problem(brain.ContractMajor, brain.CurrentContractMajor) is { } retrain)
                             {
                                 <SeverityBadge Tone="StatusTone.Warn" Text="@retrain"
@@ -177,9 +172,10 @@
     private string? _error;
     private string? _output;
 
-    private string _creature = GlobalBrainStore.DefaultCreature;
+    private const string OnlyCreature = GlobalBrainStore.DefaultCreature;
     private bool _portableOnly;
-    private List<Choice> _creatureChoices = [];
+
+    private static (string Scope, bool Ready) Scoped(GlobalStoreBrainDto b) => UniteBrainScope.Of(b.Scope, b.Ready, b.Portable);
 
     private GlobalUniteGalleryDto? _gallery;
     private readonly HashSet<string> _brokenImages = new(StringComparer.Ordinal);
@@ -201,7 +197,7 @@
         }
     }
 
-    private List<GlobalStoreBrainDto> Visible => GlobalBrainStore.Filter(_data?.Brains ?? [], _creature, _portableOnly);
+    private List<GlobalStoreBrainDto> Visible => GlobalBrainStore.Filter(_data?.Brains ?? [], OnlyCreature, _portableOnly);
 
     private async Task CopyCommand(string sha)
     {
@@ -270,14 +266,6 @@
             var gallery = LoadGalleryAsync(cts.Token);
             _data = await Api.GetGlobalBrainsAsync(cts.Token);
             _gallery = await gallery;
-            if (_data is not null)
-            {
-                _creatureChoices =
-                [
-                    new("", "All robot models"),
-                    .. GlobalBrainStore.Creatures(_data.Brains).Select(c => new Choice(c, $"{UniteStepper.ModelName(c)} ({c})")),
-                ];
-            }
         }
         catch (Exception ex)
         {

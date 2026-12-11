@@ -50,7 +50,7 @@ and no submodules. Vendor third-party plugins the way PoRaceUnreal does.
   - The numbers come only from the generated contract loader. The app's observation builder reproduces
     `golden_role_obs.npz` to 1e-5.
   - Actions use `clip(default + a*action_scale, soft_lo, hi)`. Masked roles are PD-held.
-- **Earth and timing:** gravity `[0,0,-9.81]`, SI units, MuJoCo 4.1.0 (UNITE v3), `0.005 s × 4 = 0.02 s`
+- **Earth and timing:** gravity `[0,0,-9.81]`, SI units, MuJoCo 4.1.0 (UNITE v4), `0.005 s × 4 = 0.02 s`
   (50 Hz), all from `contract.physics`.
 - **Brains (R52):** each is one package in `unite/brains/<brain>/` (`policy.onnx`, `policy.json`,
   `policy.training.json`, `train_log.csv`), written only by the PoPunkouterSoftware site's Step 6 "Export to
@@ -65,7 +65,8 @@ and no submodules. Vendor third-party plugins the way PoRaceUnreal does.
 - **Runtime (R14, R41):**
   - The NNE loader (ONNX Runtime CPU) refuses a sidecar that doesn't match the contract and lock, or whose
     contract major is not the app's.
-  - It loads only `portable` brains, plus this app's own app brains (R53).
+  - It reads the sidecar's `scope` and `ready`: it loads only ready `portable` brains, plus this app's own ready
+    app brains (`scope: "app"`, R53). A posture brain is for the robot on its stand, never for an app.
   - It shows the status on `/diag`.
 - **World:** `world.json` is a piece of Earth inside the envelope's `world_limits` (`condim` 3). It must
   pass `tools/check_training.py world`.

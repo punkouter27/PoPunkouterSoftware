@@ -452,6 +452,17 @@ counts), and readiness suggests a stage from the crawl unless `config/readiness.
   R47-safe GLB optimisation (`unite_asset_opt.py`). The browser Lab modules added the same day (render FX, audio,
   MCAP, capture, eval pool, local triage) were removed in the 2026-12-10 cleanup.
 
+### UNITE v4 on the site (2026-12-11)
+
+- **One reader for where a brain may run.** `UniteBrainScope` (Shared) turns a sidecar's or index entry's `scope`
+  (`portable`, `posture`, `app`) and `ready` into the words every page shows. A v3 entry without `scope` falls back
+  to its old flags, so the pages work before and after the stored brains are re-certified.
+- **The current major is never typed in.** C# reads it from the deployed `contract.json`; the scripts read
+  `CONTRACT_MAJOR` from `docs/unite/tools/pocontract_lib.py`. A brain of another major shows "re-certify to play".
+- **Order when the contract's hashes change:** re-certify and publish the brains, run
+  `build_global_data.py --only unite`, then deploy (`docs/unite/docs/MIGRATE-V4.md`). The gallery bake drops the
+  picture of a brain that does not fit the current contract, so it must not run while the store holds old sidecars.
+
 ### The UNITE tools service (2026-12-09; model creation removed in v3.4, 2026-12-11)
 
 The F1 site cannot run Python or MuJoCo, so the Python the Azure site needs runs in **`ca-unite-tools`**, an

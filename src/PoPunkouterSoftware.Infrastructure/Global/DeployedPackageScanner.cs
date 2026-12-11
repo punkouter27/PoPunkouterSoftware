@@ -219,8 +219,16 @@ public static class DeployedPackageScanner
                 p.Posture = Text(r, "posture");
                 p.PolicySha256 = Text(r, "policy_sha256");
                 sidecarInterface = Text(r, "interface_sha256");
-                if (r.TryGetProperty("not_portable_reasons", out var reasons) && reasons.ValueKind == JsonValueKind.Array)
-                    p.NotPortableReasons = [.. reasons.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!)];
+                // UNITE v4 says scope + ready; a v3 sidecar is read from its per-scope flags until it is re-certified.
+                var appName = r.TryGetProperty("app_scene", out var scene) && scene.ValueKind == JsonValueKind.Object ? Text(scene, "app") : null;
+                p.AppName = appName;
+                p.Scope = Text(r, "scope") ?? (appName is not null ? UniteBrainScope.App : p.Posture is not null ? UniteBrainScope.Posture : UniteBrainScope.Portable);
+                p.Ready = r.TryGetProperty("ready", out _) ? Bool(r, "ready")
+                    : Bool(r, p.Scope switch { UniteBrainScope.App => "app_ready", UniteBrainScope.Posture => "posture_portable", _ => "portable" });
+                var reasonsKey = r.TryGetProperty("not_ready_reasons", out _) ? "not_ready_reasons"
+                    : p.Scope == UniteBrainScope.Posture ? "posture_not_portable_reasons" : "not_portable_reasons";
+                if (r.TryGetProperty(reasonsKey, out var reasons) && reasons.ValueKind == JsonValueKind.Array)
+                    p.NotReadyReasons = [.. reasons.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!)];
             }
         }
         else

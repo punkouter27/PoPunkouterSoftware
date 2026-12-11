@@ -153,7 +153,7 @@
         "obj",
         "node_modules"
       ],
-      "notes": "UNITE v3.2 posture example (RULES.md R49-R51): the R1 lying on its back holds still with low torque under the supine corners. 2500 iters x 64 envs x 64 steps = 10.2M env steps (release tier) on CPU MuJoCo 4.1.0, then the supine posture eval (7 corners), card (posture block) and sidecar (posture_portable). Pipeline twin of the GPU job r1_supine_hold."
+      "notes": "UNITE v3.2 posture example (RULES.md R49-R51): the R1 lying on its back holds still with low torque under the supine corners. 2500 iters x 64 envs x 64 steps = 10.2M env steps (release tier) on CPU MuJoCo 4.1.0, then the supine posture eval (7 corners), card (posture block) and sidecar (scope posture, ready). Pipeline twin of the GPU job r1_supine_hold."
     }
   ]
 }

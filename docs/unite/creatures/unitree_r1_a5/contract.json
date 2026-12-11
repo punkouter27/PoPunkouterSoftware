@@ -1,14 +1,14 @@
 {
-  "contract_version": 3,
+  "contract_version": 4,
   "name": "unitree_r1_a5",
   "creature": "unitree_r1_a5",
   "kind": "humanoid",
   "notes": "Hardware-backed: this contract is the one the physical Unitree R1 A5 is driven with. Blueprints and the deploy gate live in PoRobotTrain; this folder is the portable twin. Any brain exported here must pass pocontract verify + the PoRobotTrain gate before it is copied on. Earth and timing verified: gravity [0,0,-9.81], SI metres/radians, 5 ms implicitfast, 50 Hz policy. KNOWN GAPS vs the physical A5 (from PoRobotTrain/docs/level2_walk.md and configs/sim_calibration.yaml, tracked in this folder's README): twin mass set to Unitree's published 'about 29 kg with battery' (source MJCF 30.15 kg incl. head links, scaled uniformly; the robot itself is still unweighed); contacts condim 6 / friction 1.0 vs training condim 3 / 0.6 randomised 0.3-1.6; sim_calibration last_calibrated_at is null and parity_rms_deg is null, so the actuator chain has never been identified against the robot; the twin applies no domain randomisation. Do not treat this contract alone as proof of sim-to-real fidelity.",
   "generated": {
     "tool": "pocontract",
-    "tool_version": "0.3.0",
+    "tool_version": "4.0.0",
     "source": "PoRobotTrain/mjcf/r1_twin.xml",
-    "written_at": "2026-12-02T16:21:50Z",
+    "written_at": "2026-12-11T18:07:09Z",
     "source_sha256": "c49585752fdfff46c637fb5d03304561f94d1b6ff67e1f47682ec8c0c3621455"
   },
   "physics": {
@@ -53,7 +53,6 @@
   },
   "morphology": {
     "root_body": "pelvis",
-    "imu_site": null,
     "qpos_names": [
       "floating_base_joint[0]",
       "floating_base_joint[1]",
@@ -109,9 +108,7 @@
         "effort": 60.0,
         "action_scale": 0.15,
         "actuator": "left_hip_pitch",
-        "gear": 1.0,
-        "motor_slot": 0,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "left_hip_roll_joint",
@@ -132,9 +129,7 @@
         "effort": 60.0,
         "action_scale": 0.15,
         "actuator": "left_hip_roll",
-        "gear": 1.0,
-        "motor_slot": 1,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "left_hip_yaw_joint",
@@ -155,9 +150,7 @@
         "effort": 60.0,
         "action_scale": 0.15,
         "actuator": "left_hip_yaw",
-        "gear": 1.0,
-        "motor_slot": 2,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "left_knee_joint",
@@ -178,9 +171,7 @@
         "effort": 60.0,
         "action_scale": 0.15,
         "actuator": "left_knee",
-        "gear": 1.0,
-        "motor_slot": 3,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "left_ankle_pitch_joint",
@@ -201,9 +192,7 @@
         "effort": 50.0,
         "action_scale": 0.3125,
         "actuator": "left_ankle_pitch",
-        "gear": 1.0,
-        "motor_slot": 4,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "left_ankle_roll_joint",
@@ -224,9 +213,7 @@
         "effort": 50.0,
         "action_scale": 0.3125,
         "actuator": "left_ankle_roll",
-        "gear": 1.0,
-        "motor_slot": 5,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "right_hip_pitch_joint",
@@ -247,9 +234,7 @@
         "effort": 60.0,
         "action_scale": 0.15,
         "actuator": "right_hip_pitch",
-        "gear": 1.0,
-        "motor_slot": 6,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "right_hip_roll_joint",
@@ -270,9 +255,7 @@
         "effort": 60.0,
         "action_scale": 0.15,
         "actuator": "right_hip_roll",
-        "gear": 1.0,
-        "motor_slot": 7,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "right_hip_yaw_joint",
@@ -293,9 +276,7 @@
         "effort": 60.0,
         "action_scale": 0.15,
         "actuator": "right_hip_yaw",
-        "gear": 1.0,
-        "motor_slot": 8,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "right_knee_joint",
@@ -316,9 +297,7 @@
         "effort": 60.0,
         "action_scale": 0.15,
         "actuator": "right_knee",
-        "gear": 1.0,
-        "motor_slot": 9,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "right_ankle_pitch_joint",
@@ -339,9 +318,7 @@
         "effort": 50.0,
         "action_scale": 0.3125,
         "actuator": "right_ankle_pitch",
-        "gear": 1.0,
-        "motor_slot": 10,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "right_ankle_roll_joint",
@@ -362,9 +339,7 @@
         "effort": 50.0,
         "action_scale": 0.3125,
         "actuator": "right_ankle_roll",
-        "gear": 1.0,
-        "motor_slot": 11,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "waist_roll_joint",
@@ -385,9 +360,7 @@
         "effort": 60.0,
         "action_scale": 0.15,
         "actuator": "waist_roll",
-        "gear": 1.0,
-        "motor_slot": 12,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "waist_yaw_joint",
@@ -408,9 +381,7 @@
         "effort": 60.0,
         "action_scale": 0.15,
         "actuator": "waist_yaw",
-        "gear": 1.0,
-        "motor_slot": 13,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "left_shoulder_pitch_joint",
@@ -431,9 +402,7 @@
         "effort": 60.0,
         "action_scale": 0.375,
         "actuator": "left_shoulder_pitch",
-        "gear": 1.0,
-        "motor_slot": 15,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "left_shoulder_roll_joint",
@@ -454,9 +423,7 @@
         "effort": 60.0,
         "action_scale": 0.375,
         "actuator": "left_shoulder_roll",
-        "gear": 1.0,
-        "motor_slot": 16,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "left_shoulder_yaw_joint",
@@ -477,9 +444,7 @@
         "effort": 33.0,
         "action_scale": 0.4125,
         "actuator": "left_shoulder_yaw",
-        "gear": 1.0,
-        "motor_slot": 17,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "left_elbow_joint",
@@ -500,9 +465,7 @@
         "effort": 33.0,
         "action_scale": 0.4125,
         "actuator": "left_elbow",
-        "gear": 1.0,
-        "motor_slot": 18,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "left_wrist_roll_joint",
@@ -523,9 +486,7 @@
         "effort": 33.0,
         "action_scale": 0.4125,
         "actuator": "left_wrist_roll",
-        "gear": 1.0,
-        "motor_slot": 19,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "right_shoulder_pitch_joint",
@@ -546,9 +507,7 @@
         "effort": 60.0,
         "action_scale": 0.375,
         "actuator": "right_shoulder_pitch",
-        "gear": 1.0,
-        "motor_slot": 22,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "right_shoulder_roll_joint",
@@ -569,9 +528,7 @@
         "effort": 60.0,
         "action_scale": 0.375,
         "actuator": "right_shoulder_roll",
-        "gear": 1.0,
-        "motor_slot": 23,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "right_shoulder_yaw_joint",
@@ -592,9 +549,7 @@
         "effort": 33.0,
         "action_scale": 0.4125,
         "actuator": "right_shoulder_yaw",
-        "gear": 1.0,
-        "motor_slot": 24,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "right_elbow_joint",
@@ -615,9 +570,7 @@
         "effort": 33.0,
         "action_scale": 0.4125,
         "actuator": "right_elbow",
-        "gear": 1.0,
-        "motor_slot": 25,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "right_wrist_roll_joint",
@@ -638,9 +591,7 @@
         "effort": 33.0,
         "action_scale": 0.4125,
         "actuator": "right_wrist_roll",
-        "gear": 1.0,
-        "motor_slot": 26,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "head_pitch_joint",
@@ -661,9 +612,7 @@
         "effort": 33.0,
         "action_scale": 0.3,
         "actuator": "head_pitch",
-        "gear": 1.0,
-        "motor_slot": 29,
-        "hardware_sign": 1
+        "gear": 1.0
       },
       {
         "name": "head_yaw_joint",
@@ -684,9 +633,7 @@
         "effort": 0.86,
         "action_scale": 0.25,
         "actuator": "head_yaw",
-        "gear": 1.0,
-        "motor_slot": 30,
-        "hardware_sign": 1
+        "gear": 1.0
       }
     ],
     "bodies": {
@@ -2359,7 +2306,6 @@
       "right_palm": {},
       "head_camera": {}
     },
-    "geoms": [],
     "frame": {
       "sim": "metres, right-handed, Z-up, creature faces +X at qpos=0"
     }
@@ -2426,8 +2372,6 @@
       1,
       1
     ],
-    "morphology_id": 5,
-    "morphology_onehot_size": 8,
     "morphology_desc": [
       0.58,
       0.7332,
@@ -2532,52 +2476,16 @@
     "soft_limit_factor": 0.9
   },
   "locomotion": {
-    "profile": "upright_legged",
     "default_skill": "stand",
     "body_mass_kg": 29.0,
-    "body_scale_m": 0.7332,
-    "termination": {
-      "fall_height_frac": 0.55,
-      "fall_upright_min": 0.3,
-      "timeout_is_truncation": true
-    }
+    "body_scale_m": 0.7332
   },
   "hashes": {
-    "morphology_sha256": "b49bb36630232e25eebfd43e76bfb3f81b9d738fbd7f0bc7e48e4eb105a13ca3",
-    "interface_sha256": "baa53c0e2ab34bc8bf5b02ed6d4b7a068ecd28f399c12f9bf98358c23c0f5c6b",
+    "morphology_sha256": "e3390c0543a0f42b7e24a4bf1b6872014af8f0c7b6b749955bb2bd85a7c00bde",
+    "interface_sha256": "bc754c0dd849d42ed1d5e71be2109c88e52c5044886a7a2b311e17a8d71a0b0d",
     "physics_sha256": "04910ad7bdb703e54af793cc61def6275c23f15a83b4cc36fd47ef6b506b694e",
-    "interface_sha256_16": "baa53c0e2ab34bc8"
+    "interface_sha256_16": "bc754c0dd849d42e"
   },
-  "legacy_interfaces": [
-    {
-      "name": "r1_level0_upperbody",
-      "n_obs": 23,
-      "n_action": 7,
-      "source": "PoRobotTrain/RobotControl/models/r1_level0_upperbody/deploy.yaml",
-      "status": "live"
-    },
-    {
-      "name": "r1_head_skill",
-      "n_obs": 9,
-      "n_action": 2,
-      "source": "PoRobotTrain/RobotControl/models/head_skills/look_at/deploy.json",
-      "status": "live"
-    },
-    {
-      "name": "r1_head_skill_single",
-      "n_obs": 6,
-      "n_action": 1,
-      "source": "PoRobotTrain/RobotControl/models/head_skills/nod_yes/deploy.json",
-      "status": "live"
-    },
-    {
-      "name": "r1_level2_velocity",
-      "n_obs": 83,
-      "n_action": 24,
-      "source": "PoRobotTrain/docs/level2_walk.md (mjlab sandbox, MuJoCo 3.5.0)",
-      "status": "bridge"
-    }
-  ],
   "hardware": {
     "_comment": "Physical bus contract for the Unitree R1 A5. Generated from PoRobotTrain/RobotControl/configs/r1_joint_map.yaml, which stays the source of truth.",
     "robot": "unitree_r1_a5",

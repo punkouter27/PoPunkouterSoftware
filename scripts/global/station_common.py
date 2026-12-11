@@ -35,7 +35,22 @@ def load_json(path: Path, default):
         return default
 
 
+def _same_but_generated(path: Path, obj) -> bool:
+    """True when `path` already holds `obj` apart from its top-level `generated` timestamp (a re-crawl that found
+    nothing new), so the daily refresh does not rewrite and re-commit a file whose only change is the clock."""
+    if not isinstance(obj, dict) or "generated" not in obj or not path.is_file():
+        return False
+    try:
+        old = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    strip = lambda d: {k: v for k, v in d.items() if k != "generated"}  # noqa: E731
+    return isinstance(old, dict) and strip(old) == strip(json.loads(json.dumps(obj, ensure_ascii=False)))
+
+
 def write_json(path: Path, obj, indent: int | None = 1) -> Path:
+    if _same_but_generated(path, obj):
+        return path
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(obj, indent=indent, ensure_ascii=False), encoding="utf-8")
     return path

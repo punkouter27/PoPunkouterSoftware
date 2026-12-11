@@ -47,7 +47,7 @@ Same semantics as RealEarthEnv, per world, in torch on the GPU:
   * Roughness: the rocky terrain of unite_terrain.py on its mocap body (dw.mocap_pos is per world), risen through the
     floor by the episode's roughness at a random shift, parked under it otherwise -- as RealEarthEnv and the eval.
   * Critic extras (N_PRIV = 11): RealEarthEnv.privileged, batched.
-  * Postures (UNITE v3.2, R49): the model, reset pose, cycle clock, command latch, reference motion, posture task terms
+  * Postures (R49): the model, reset pose, cycle clock, command latch, reference motion, posture task terms
     and posture termination come from unite_posture.py (the same numpy/torch code RealEarthEnv runs); the gantry anchor
     is per world (dw.mocap_pos / dw.mocap_quat), push / slope / roughness are drawn and then zeroed, as on the CPU.
 Not supported on this backend: --task-reward plugins (they take a CPU RealEarthEnv instance).
@@ -164,9 +164,9 @@ class WarpEnvPool:
         self.gen = torch.Generator(device=dev).manual_seed(int(seed))
 
         self.env_def = T.load_envelope()
-        self.posture = P.posture_of(skill)  # UNITE v3.2 (R49): standing, gantry or supine, as RealEarthEnv
+        self.posture = P.posture_of(skill)  # (R49) standing, gantry or supine, as RealEarthEnv
         self.posture_on = self.posture != P.STANDING
-        self.app_id = E.app_scene_of(skill)  # UNITE v3.3 (R53): the app's objects and extra inputs, as RealEarthEnv
+        self.app_id = E.app_scene_of(skill)  # (R53) the app's objects and extra inputs, as RealEarthEnv
         self.m, self.c = E._build_eval_model(creature, posture=self.posture, app=self.app_id)
         m, c = self.m, self.c
         self.app = A.AppScene(m, A.load(self.app_id)) if self.app_id else None
@@ -190,8 +190,7 @@ class WarpEnvPool:
             mujoco.mj_resetDataKeyframe(m, d0, 0)
         mujoco.mj_forward(m, d0)
         self.home_z = float(d0.qpos[2])
-        loco = L.resolve_locomotion(self.c, self.env_def)
-        term = loco["termination"]
+        term = self.env_def["env"]["termination"]
         self.fall_h = float(term["fall_height_frac"]) * self.home_z
         self.fall_gz = float(term["fall_upright_min"])
         self.anchor = P.anchor_mocap_id(m)
@@ -204,8 +203,6 @@ class WarpEnvPool:
             self.fall_h, self.fall_gz = 0.0, 0.0
             self.motion = P.Motion(skill, E._joint_maps(m, c)["roles"])
             self.limits = dict(P.skill_def(skill)["limits"])
-        self.upright_scale = loco["upright_reward_scale"]
-        self.size_scale = loco["size_scale"]
         # From the model, not self.base_mass: that tensor is only built further down (from the Warp model), and
         # reading it here crashed every --backend warp run. Same sum as pocontract_lib / unite_eval (world excluded).
         self.total_mass = float(np.sum(m.body_mass[1:])) if m.nbody > 1 else 1.0
@@ -242,13 +239,7 @@ class WarpEnvPool:
                                         or 0.0)
         self.obs_default = f64(default_of_role)
         self.role_mask_f32 = torch.as_tensor(np.asarray(c["roles"]["mask"], dtype=np.float32), device=dev)
-        if "morphology_desc" in c["roles"]:
-            morph = np.asarray(c["roles"]["morphology_desc"], dtype=np.float32)
-        else:
-            morph = np.zeros(int(c["roles"].get("morphology_onehot_size", 8)), dtype=np.float32)
-            mid = int(c["roles"].get("morphology_id", 0))
-            if 0 <= mid < morph.size:
-                morph[mid] = 1.0
+        morph = np.asarray(c["roles"]["morphology_desc"], dtype=np.float32)
         self.morph_desc = torch.as_tensor(morph, device=dev)
         self.default = f64(jm["default"])
         self.scale = f64(jm["scale"])
@@ -417,7 +408,7 @@ class WarpEnvPool:
             grav = torch.where((slope > 0.0)[:, None], tilted, grav)
             lat_ms = float(dr["action_latency_ms"][1]) * strength()
             delay = torch.round(lat_ms / (self.control_dt * 1000.0)).long().clamp(0, self.max_delay)
-            push = float(dr["push_max_mps"][1]) * strength(self.push_on_prob) * self.size_scale
+            push = float(dr["push_max_mps"][1]) * strength(self.push_on_prob)
             gb = float(dr["imu_gyro_bias_rad_s"][1]) * strength()
             gyro = (2.0 * torch_rand(self, k, 3) - 1.0) * gb[:, None]
             # the rest of R37, as RealEarthEnv.reset: position servos kp = gainprm[0] = -biasprm[1], kv = -biasprm[2]
@@ -428,11 +419,11 @@ class WarpEnvPool:
             floss = (floss.double() * two_sided("joint_friction_scale", 1.0)[:, None]).to(floss.dtype)
             arm = (arm.double() * two_sided("armature_scale", 1.0)[:, None]).to(arm.dtype)
             if ipos.shape[1] > 1:
-                com = float(dr["com_offset_m"][1]) * strength() * self.size_scale
+                com = float(dr["com_offset_m"][1]) * strength()
                 ipos[:, 1] = (ipos[:, 1].double() + (2.0 * torch_rand(self, k, 3) - 1.0) * com[:, None]).to(ipos.dtype)
             jo = float(dr["joint_offset_rad"][1]) * strength()
             joff = (2.0 * torch_rand(self, k, joff.shape[1]) - 1.0) * jo[:, None]
-            rough = float(dr["terrain_rough_max_m"][1]) * strength() * self.size_scale
+            rough = float(dr["terrain_rough_max_m"][1]) * strength()
         else:
             delay = torch.zeros(k, dtype=torch.long, device=dev)
             push = torch.zeros(k, dtype=torch.float64, device=dev)
@@ -700,7 +691,7 @@ class WarpEnvPool:
             "alive": w["alive"] * (1.0 - term_f),
             "track_lin_vel_xy": w["track_lin_vel_xy"] * torch.exp(-lin_err2 / E.track_sigma_sq(self.skill)),
             "track_ang_vel_z": w["track_ang_vel_z"] * torch.exp(-ang_err2 / 0.25),
-            "upright": w["upright"] * self.upright_scale * (-gz).clamp(0.0, 1.0),
+            "upright": w["upright"] * (-gz).clamp(0.0, 1.0),
             "ang_vel_xy": w["ang_vel_xy"] * (wx * wx + wy * wy),
             "action_l2": w["action_l2"] * (actd * actd).sum(-1),
             "action_rate": w["action_rate"] * ((actd - prevd) ** 2).sum(-1),

@@ -196,7 +196,8 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
     posture = sc.get("posture") or (card.get("posture") or {}).get("name")
     is_posture = bool(posture and posture != "standing")
     n_corners = len(corners) if is_posture and corners else len(CORNERS)
-    portable = bool(sc.get("posture_portable")) if is_posture else bool(sc.get("portable"))
+    scope = sc.get("scope") or ("posture" if is_posture else "portable")
+    portable = bool(sc.get("ready"))  # v4: the brain passes the gate of its scope
     h = contract_hashes(creature)
 
     checks = [
@@ -218,11 +219,13 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
         ),
         ("It is in the shared brain store", published(sc.get("policy_sha256")), "where other apps fetch it by hash"),
         (
-            f"Other apps can load it ({posture} posture)" if is_posture else "Other apps can load it as it is",
+            f"Its runner can load it ({posture} posture)" if is_posture
+            else "Its app can load it as it is" if scope == "app" else "Other apps can load it as it is",
             portable,
-            f"they check 'posture_portable' for {posture} and refuse anything else"
+            f"they check scope 'posture' and posture '{posture}' and refuse anything else"
             if is_posture
-            else "they check 'portable' and refuse anything else",
+            else "they check scope 'app' and its own app, and refuse anything else" if scope == "app"
+            else "they check scope 'portable' and refuse anything else",
         ),
     ]
     unite_ok = all(c[1] for c in checks)
@@ -230,7 +233,7 @@ def build(card_path: Path, before_path: Path | None) -> tuple[str, dict]:
     skill_words = SKILLS.get(skill, f"do '{skill}'")
     if unite_ok:
         verdict = (
-            f"Meets UNITE v3.2 ({posture} posture): ready for {posture} runners, no retraining."
+            f"Meets UNITE ({posture} posture): ready for {posture} runners, no retraining."
             if is_posture
             else "Meets the UNITE framework: ready for every app, no retraining."
         )

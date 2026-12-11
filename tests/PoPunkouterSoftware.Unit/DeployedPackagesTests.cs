@@ -42,6 +42,7 @@ public sealed class DeployedPackagesTests
             good.TrainIterations.Should().Be(250);
             good.FinalMeanReturn.Should().Be(12.5);
             good.Problems.Should().BeEmpty();
+            (good.Scope, good.Ready).Should().Be(("portable", true));
 
             var tampered = app.Packages.Single(p => p.Name == "tampered");
             tampered.HashMatches.Should().BeFalse();
@@ -63,7 +64,7 @@ public sealed class DeployedPackagesTests
         Directory.CreateDirectory(dir);
         File.WriteAllBytes(Path.Combine(dir, "policy.onnx"), onnx);
         Write(Path.Combine(dir, "policy.json"),
-            $$$"""{"creature":"bot1","tier":"release","policy_sha256":"{{{claimedSha}}}","interface_sha256":"{{{Interface}}}","portable":true}""");
+            $$$"""{"creature":"bot1","tier":"release","policy_sha256":"{{{claimedSha}}}","interface_sha256":"{{{Interface}}}","portable":true,"scope":"portable","ready":true}""");
         Write(Path.Combine(dir, "train_log.csv"), "iter,env_steps,mean_return\n1,100,1.0\n250,25000,12.5\n");
     }
 

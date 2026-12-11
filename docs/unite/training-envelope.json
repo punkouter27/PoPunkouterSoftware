@@ -1,13 +1,6 @@
 {
-  "_comment": "UNITE training standard v3 - REAL EARTH (multi-archetype, body-relative scaling; RULES.md R35-R43, docs/TRAINING-ENV.md). The envelope is set by the physical world a policy may meet (indoor/outdoor floors, real motors, real sensors, real latency), scaled relative to body mass and size so both a 0.6 kg worm and a 29 kg humanoid train realistically. Machine-checked by tools/check_training.py. Change only with an envelope_version bump.",
-  "envelope_version": 3,
-
-  "earth": {
-    "_comment": "Fixed physical constants. Local g varies 9.78-9.83 m/s^2 (<0.3%), far inside the mass randomisation, so it is pinned.",
-    "gravity": [0.0, 0.0, -9.81],
-    "units": "SI (m, kg, s, rad)",
-    "air_drag": "neglected (< 1% of body forces below 2 m/s)"
-  },
+  "_comment": "UNITE training standard v4 - REAL EARTH, for the Unitree R1 (RULES.md R35-R43, docs/TRAINING-ENV.md). The envelope is set by the physical world a policy may meet (indoor/outdoor floors, real motors, real sensors, real latency). Units are SI (m, kg, s, rad); air drag is neglected. Machine-checked by tools/check_training.py. Change only with an envelope_version bump. Comments ('_...' keys) are not part of its fingerprint.",
+  "envelope_version": 4,
 
   "randomisation_min": {
     "_comment": "A card's declared range must CONTAIN each range. Sources: rubber feet on wet tile (~0.3) to dry concrete/carpet (~1.5); battery and accessory payloads; motor torque sag with bus voltage; gearbox friction spread; measured DDS + Jetson latency (10 ms) plus jitter; real IMU gyro bias; door thresholds, cables and ramps.",
@@ -37,7 +30,7 @@
   },
 
   "world_limits": {
-    "_comment": "Every app world (game or twin) must be a piece of real Earth inside the trained envelope, with margin.",
+    "_comment": "Every app world (game or twin) must be a piece of real Earth inside the trained envelope, with margin. Local g varies 9.78-9.83 m/s^2 (<0.3%), far inside the mass randomisation, so it is pinned.",
     "floor_friction":        [0.4, 1.2],
     "terrain_rough_max_m":   0.03,
     "terrain_slope_max_deg": 8.0,
@@ -52,24 +45,6 @@
       "fall_height_frac":      0.55,
       "fall_upright_min":      0.3,
       "timeout_is_truncation": true
-    },
-    "profiles": {
-      "upright_legged": {
-        "termination": {
-          "fall_height_frac":      0.55,
-          "fall_upright_min":      0.3,
-          "timeout_is_truncation": true
-        },
-        "upright_reward_scale": 1.0
-      },
-      "limbless_crawler": {
-        "termination": {
-          "fall_height_frac":      0.0,
-          "fall_upright_min":      0.0,
-          "timeout_is_truncation": true
-        },
-        "upright_reward_scale": 0.0
-      }
     },
     "reset": {
       "yaw_rad":            [-3.141593, 3.141593],
@@ -147,7 +122,6 @@
     "_comment": "Tier 'robot': the extra evidence before an ONNX may go to a physical robot. Only a creature whose contract has a hardware block (R21). Deployment itself always goes through the owner app's deploy gate, never by copying the file.",
     "calibration": {"parity_rms_deg_max": 2.0, "parity_max_deg_max": 5.0},
     "sim_real_diff": {"max_deg_max": 5.0, "min_ticks": 500},
-    "deploy_gate": {"passed": true},
     "bringup_required": ["gantry", "low_gain"],
     "bringup_order": ["gantry", "low_gain", "supported_floor", "free"]
   },

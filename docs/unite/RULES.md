@@ -6,8 +6,10 @@
 > ([`../training-rule.md`](../training-rule.md)), never inside the app's own repo. This includes `PoRobotTrain`. Apps
 > only load the finished brain.
 
-> **Scope since v3.4 (owner, 2026-12-11):** UNITE has one creature, the Unitree R1 (`unitree_r1_a5`). Model import,
-> creatures made from code and the non-humanoid body types were removed. Every brain is an R1 brain.
+> **Scope (owner, 2026-12-11):** UNITE has one creature, the Unitree R1 (`unitree_r1_a5`). Model import, creatures
+> made from code and the non-humanoid body types were removed in v3.4. Every brain is an R1 brain. Its job: a brain
+> trained on the site runs unchanged in the Unreal apps, in the site Playground, and in PoRobotTrain on the virtual
+> R1 and then the physical one.
 
 Paste this whole file at the start of a session **inside one UNITE app repo**. It aligns the session with the rules and
 tells it what to change so the repo loads UNITE brains correctly.
@@ -31,13 +33,15 @@ without retraining.** A brain has done that only when all six hold:
 1. the model (creature) comes from UNITE `creatures/`, pinned by hash; an app runs it from its own deployed copy (R1–R5, R26–R28);
 2. the brain uses the shared role interface (131 in, 28 out), as a plain MLP with no normalisation in the graph (R6–R9);
 3. it ships a sidecar and a training card (R10–R14, R39);
-4. it is trained across the real-Earth envelope and passes all 10 eval corners: tier `release`, `portable: true`
-   (R35–R42). A `dev` brain is not finished;
+4. it is trained across the real-Earth envelope and passes all 10 eval corners: tier `release`, sidecar
+   `scope: "portable"` and `ready: true` (R35–R42). A `dev` brain is not finished;
 5. it is published to the shared brain store (R44);
 6. every other app loads it unchanged with `--verify-sidecar --require-portable` (R13, R41).
 
-Two kinds of brain are finished without being portable, each only in its own place: a **posture brain** (the R1 on
-its stand or on its back, R49–R50) and an **app brain** (a skill with an app's object, such as dribbling, R53).
+Two kinds of brain are finished without being portable, each only in its own place: a **posture brain** (`scope:
+"posture"`: the R1 on its stand or on its back, R49–R50) and an **app brain** (`scope: "app"`: a skill with an app's
+object, such as dribbling, R53). Every sidecar says which of the three it is in `scope`, and whether it passed in
+`ready`.
 
 If a step cannot be met, stop and report it. Do not work around it.
 
@@ -79,7 +83,7 @@ If a step cannot be met, stop and report it. Do not work around it.
 | 3 | Body | masses, inertias, joint axes/ranges/damping/armature, actuator gains | — |
 | 4 | Timing | physics dt, decimation, policy rate, latency | — |
 | 5 | Interface | slot order/size/scale/frame, action rule, clip, normalisation placement | — |
-| 6 | Mapping | which actuator drives which joint, PD law, `motor_slot` | — |
+| 6 | Mapping | which actuator drives which joint, PD law; on the robot, the motor slot (`hardware`) | — |
 
 > **Contracts must be identical. Worlds must sit inside the trained distribution.**
 
@@ -103,7 +107,7 @@ store). The Unreal render rules (R29–R34) and the legacy rules (R22–R23) are
   *Checked by R1–R5, R21, R28, R47.*
 - **C2.** **Every brain speaks one interface:** 131 inputs → 28 outputs, role-ordered by the contract, a plain MLP
   ONNX with a sidecar of hashes. *Checked by R6–R13.*
-- **C3.** **One physics per major version:** UNITE v3 is MuJoCo 4.1.0 on real Earth (gravity, SI units, fixed control
+- **C3.** **One physics per major version:** UNITE v4 is MuJoCo 4.1.0 on real Earth (gravity, SI units, fixed control
   rate); MuJoCo steps the model, the app only renders it. *Checked by R15–R19, R46.*
 - **C4.** **Train only with the UNITE trainer** (`tools/unite_train.py`, CPU or `--backend warp` GPU) in
   PoPunkouterSoftware, on the real-Earth envelope; every brain gets a training card, a log and a speed record.
@@ -113,7 +117,8 @@ store). The Unreal render rules (R29–R34) and the legacy rules (R22–R23) are
 - **C6.** **Finished brains go to the shared brain store** with a plain-language run report, and reach an app (an
   Unreal app or PoRobotTrain only) as one package in its `unite/brains/<brain>/`, with the model it was trained on in
   `unite/models/<id>/`. *Checked by R26, R27, R44, R45, R52.*
-- **C7.** **Apps load only brains that match:** same contract major, same hashes, portable; never patched to fit; no
+- **C7.** **Apps load only brains that match:** same contract major, same hashes, a `scope` the app may run, and
+  `ready`; never patched to fit; no
   shared code between repos; an app runs only its own deployed copy of the model and brain, never files read from
   PoPunkouterSoftware. *Checked by R13, R14, R16, R20, R26, R27.*
 - **C8.** **The real robot only through its deploy gate** (calibrated twin, staged bring-up). *Checked by R21, R43.*
@@ -152,12 +157,14 @@ number.
   construction.
 - **R10.** Every `.onnx` ships a sidecar: `policy_name`, `n_obs`, `n_action`, `opset`, `input`,
   `output`, `interface_sha256`, `morphology_sha256`, `physics_sha256`, `policy_sha256`, `mujoco`,
-  `ort_vs_torch_max_abs_diff`, and training provenance.
+  `contract_version`, and where it may run: `scope` (`portable`, `posture` or `app`), `ready` and `robot_ready`, each
+  with its reasons, earned through the training card (R41, R43, R50, R53). The full list is in
+  [`docs/GOVERNANCE.md`](docs/GOVERNANCE.md).
 - **R11.** **The export entrypoint aborts** when the layout it would produce differs from
   `contract.hashes.interface_sha256`, printing both and the first differing slot. This guard, not a
   comment, is what makes every future brain conform.
-- **R12.** Parity before shipping: observations against the contract goldens within
-  `contract.references.tolerance`; ONNX vs trainer actions ≤ 1e-5. A screenshot of the creature moving
+- **R12.** Parity before shipping: observations against the creature's golden (`golden_role_obs.npz`,
+  `tools/role_obs.py --verify`) within 1e-5; ONNX vs trainer actions ≤ 1e-5. A screenshot of the creature moving
   is not evidence.
 - **R13.** A policy may be adopted by another app only if its sidecar `interface_sha256` matches a
   creature contract. Otherwise: re-export (no retrain), add an explicit translator, or retrain. Never
@@ -182,7 +189,8 @@ number.
 - **R19.** Earth parameters are asserted, not assumed: gravity `[0, 0, -9.81]`, SI metres/radians/kg,
   and `timestep × decimation == control_dt`.
 - **R20.** Compatibility ≠ fidelity. State which one you have actually established.
-- **R21.** `unitree_r1_a5` carries `hardware` and `motor_slot`. Its policies additionally need
+- **R21.** `unitree_r1_a5` carries a `hardware` block (bus topics and each joint's motor slot; a copy of
+  `hardware.json`, outside every hash, so rewiring never invalidates a brain). Its policies additionally need
   the PoRobotTrain deploy gate and a matching `policy_sha256`. No other app may promote one.
 
 ### Legacy
@@ -241,10 +249,12 @@ number.
 
 ### Training & environment: real Earth (details in [`docs/TRAINING-ENV.md`](docs/TRAINING-ENV.md), numbers in [`training-envelope.json`](training-envelope.json))
 
-- **R35.** One world envelope for the fleet, and it is **the real Earth** (`training-envelope.json`, envelope v3).
+- **R35.** One world envelope for the fleet, and it is **the real Earth** (`training-envelope.json`, envelope v4).
   - Gravity `[0,0,-9.81]`, SI units, and real floors, motors, sensors and latency.
-  - Every training card pins the envelope's version and hash.
-  - Changing the envelope bumps the version; old cards stop being portable until they are re-checked.
+  - Every training card pins the envelope's version and fingerprint (comments do not count).
+  - Changing an envelope value bumps the version; old cards stop being `ready` until they are re-checked.
+  - It also holds when an episode ends (`env.termination`: fall height, upright limit), for the trainer, the
+    evaluator and the player alike.
   - Games that need non-Earth physics use app-specific brains. They never bend the envelope.
 - **R36.** The env follows the standard:
   - observations and actions only through the contract;
@@ -263,9 +273,10 @@ number.
   the export guard at any tier.
 - **R40.** Before release, evaluate on all 10 envelope corners (≥ 20 episodes each). Every corner must
   pass: ≤ 1 fall/min, ≤ 0.25 m/s velocity error, peak torque ≤ 90% of the limit, and zero joint-limit hits.
-- **R41.** `portable` is earned: a valid card, tier `release` or `robot` (≥ 10⁷ steps), every corner
-  passing, and a benchmark. A brain from another app loads only with `--verify-sidecar
-  --require-portable`, and the Unreal NNE loader enforces the same check.
+- **R41.** `ready` is earned: a valid card, tier `release` or `robot` (≥ 10⁷ steps), every corner
+  passing, and a benchmark. A free-standing brain that earned it is **portable** (`scope: "portable"`, `ready: true`;
+  the sidecar also writes `portable: true`, which means exactly that). A brain from another app loads only with
+  `--verify-sidecar --require-portable`, and the Unreal NNE loader enforces the same check.
 - **R42.** Release and robot cards record `steps_per_s` (the trainer writes it; `tools/speed_ledger.py` keeps the
   history in `speed/runs.jsonl`).
 - **R43.** **Physical robot.** An ONNX reaches a robot only if it meets all of these:
@@ -307,22 +318,32 @@ number.
 
 ### Contract versions
 
-- **R46.** **Contract versions are MAJOR.MINOR; the current contract is UNITE v3.4** (2026-12-11). Every release and
+- **R46.** **Contract versions are MAJOR.MINOR; the current contract is UNITE v4.0** (2026-12-11). Every release and
   what it changed is in [`CHANGELOG.md`](CHANGELOG.md); what the hashes cover and what forces a major is in
   [`docs/GOVERNANCE.md`](docs/GOVERNANCE.md).
-  - The **major** is the integer `contract_version` in every `contract.json`, lock and generated runtime
-    (`CONTRACT_MAJOR` in `tools/pocontract_lib.py`; the schema pins it with `"const"`, now 3). Brains, creatures,
+  - The **major** is the integer `contract_version` in every `contract.json`, lock, sidecar and generated runtime
+    (`CONTRACT_MAJOR` in `tools/pocontract_lib.py`; the schema pins it with `"const"`, now 4). Brains, creatures,
     locks and apps are compatible **only within one major**. A loader refuses a brain, contract or lock whose major
     differs from its own (R14), with no conversion and no fallback.
-  - A **new major** is allowed to be incompatible with every earlier one: a new observation or action layout, new
-    roles, new physics, a new envelope meaning, or a change to what a hash covers. It gets its own schema `const`, a
-    regenerated creature and freshly trained brains; older brains keep their major and are never relabelled. Apps move
-    to it one at a time, each re-pinning its lock.
+  - A **new major** is allowed to be incompatible with every earlier one. It gets its own schema `const` and a
+    regenerated creature; apps move to it one at a time, each re-pinning its lock. What happens to the stored brains
+    depends on what changed:
+    - **what a brain computes** (the observation or action layout, the roles, the physics, an envelope number, a
+      pass rule): every brain is **retrained**;
+    - **only how a brain is identified or described** (what a hash covers, the fingerprint recipe, removed fields):
+      every brain is **re-certified** with `tools/recheck_brains.py migrate`. The major ships a table
+      (`migrations/v<old>-to-v<new>.json`) of each old fingerprint and the new fingerprint of the same content; a
+      brain is accepted only when every one of its pins is an old value in that table, is then graded again on its
+      corners, and gets a new sidecar. Its ONNX is never touched. A brain with any other pin is retrained.
+    v4.0 is of the second kind.
   - A **minor** is a compatible change: the same interface, `interface_sha256` and contract hashes, so every brain of
     the major still loads. It is recorded in `CHANGELOG.md` and in `CONTRACT_MINOR`, and written into each new sidecar
     and card as `unite_version`.
   - Fixes to the trainer or eval tools that change neither the contract nor the brain interface do not change the
     version.
+  - **One fingerprint recipe** (`fingerprint` in `tools/pocontract_lib.py`): sorted-key compact JSON without any
+    `_...` key, SHA-256. The contract hashes, the envelope, the eval rules, a posture skill and an app scene all use
+    it. A comment is never part of a fingerprint.
 
 ### Rig + skinned mesh
 
@@ -373,19 +394,16 @@ number.
     motor_weak, latency_max, sensor_noise; supine: those plus friction_lo/hi), ≥ 20 episodes each. Every corner must
     pass: **no termination**, base velocity ≤ 0.25 m/s, peak torque ≤ the skill's `max_torque_frac`, peak joint speed
     ≤ its `max_joint_speed_rad_s`, zero joint-limit hits, tracking RMS ≤ its limit.
-  - The card carries a `posture` block (name, `posture_version`, `postures_sha256`, `skill_sha256`, command meaning,
-    limits, pass rule). `skill_sha256` fingerprints what that one skill is trained and certified under: its own
-    definition, its posture, the shared pass rule, task weights and profiles (comments excluded). A card whose
-    `skill_sha256` is not today's is an error. Another skill's definition is not in it, so adding or changing a skill
-    leaves every other skill's brains valid. A card written before 2026-12-06 names only the whole file: it is valid
-    while [`postures.history.json`](postures.history.json) knows that file and its fingerprint of the skill is
-    today's. Record every `postures.json` there (`tools/unite_posture.py --record-history`, before and after an edit).
-  - `portable` (R41) keeps its meaning, a free-standing real-Earth brain: a posture brain is always `portable: false`,
-    so every loader that asks for a portable brain refuses it. Instead it earns `posture_portable` (valid card, tier
-    release or robot, every posture corner passing, a benchmark) and loads only with `tools/verify_policy.py
-    --verify-sidecar --require-posture <posture>`, in a runner that holds the robot in that posture and enforces the
-    skill's limits. For the robot, `--require-posture` with `--require-robot-ready` asks for `posture_robot_ready`
-    (R43's evidence plus posture-portable).
+  - The card carries a `posture` block (name, `skill_sha256`, command meaning, limits, pass rule). `skill_sha256`
+    fingerprints what that one skill is trained and certified under: its own definition, its posture, the shared pass
+    rule, task weights and profiles (comments excluded). A card whose `skill_sha256` is not today's is an error.
+    Another skill's definition is not in it, so adding or changing a skill leaves every other skill's brains valid.
+  - A posture brain's sidecar says `scope: "posture"` and names the `posture`, so every loader that asks for a
+    portable brain refuses it. It earns `ready` on its posture (valid card, tier release or robot, every posture
+    corner passing, a benchmark) and loads only with `tools/verify_policy.py --verify-sidecar --require-posture
+    <posture>`, in a runner that holds the robot in that posture and enforces the skill's limits. Its `robot_ready`
+    (R43's evidence plus `ready`) counts only for a robot held in that posture: `--require-robot-ready` passes a
+    posture brain only together with `--require-posture <its posture>`.
 - **R51.** **Measured values come in through one file per creature, with their source.** `creatures/<id>/measured.json`
   (`measured_version: 1`; `provenance`: date, source tool, source file, robot log) holds what was measured on the
   real robot: per-joint `armature`, `damping`, `frictionloss` (written onto the joint in `creature.xml`),
@@ -429,12 +447,12 @@ number.
   - **Code:** `tools/unite_app.py` is the one implementation (numpy and torch, checked equal by `--selftest`). It
     places the objects on reset, builds the extra inputs, and scores the task (`task_*` terms); losing the object
     ends the episode as terminated, not as a fall. The app's runtime ports the inputs from it and checks parity.
-  - **Card and sidecar:** the card carries `app_scene` (id, app, `n_extra`, input names, scene sha256) and the
-    task's weights; `tools/verify_policy.py` sizes the input from it, writes `portable: false` with the reason and
-    `app_ready` (no card errors). The 10 eval corners still run and are recorded, but decide nothing about
-    portability.
+  - **Card and sidecar:** the card carries `app_scene` (id, app, `n_extra`, input names, scene fingerprint) and the
+    task's weights; `tools/verify_policy.py` sizes the input from it and writes `scope: "app"` with the scene, and
+    `ready` when the card has no errors. The 10 eval corners still run and are recorded (`eval_notes`), but decide
+    nothing. An app brain is never `robot_ready`.
   - **Loading:** an app's runtime checks with `tools/verify_policy.py --verify-sidecar --require-app <App>`: it accepts
-    that app's app-ready brains and portable ones; any other app's brain is refused, and a plain or
+    that app's ready app brains and portable ones; any other app's brain is refused, and a plain or
     `--require-portable` check refuses every app brain.
 
 ---
@@ -508,7 +526,7 @@ Status is PASS / FAIL / N/A / NOT VERIFIED. Flaky is FAIL.
 | Runtime refuses | the corrupt-sidecar test passes |
 | App lock and runtime current | `tools/adopt_creature.py --check` inside the app repo |
 | Training card valid | `tools/check_training.py card <policy>.training.json` → `CARD OK` (R39) |
-| Policy portable | sidecar `portable: true`; `tools/verify_policy.py … --verify-sidecar --require-portable` → OK (R41) |
+| Policy portable | sidecar `scope: "portable"`, `ready: true`; `tools/verify_policy.py … --verify-sidecar --require-portable` → OK (R41) |
 | App world inside envelope | `tools/check_training.py world world.json` → `WORLD INSIDE ENVELOPE` (R37) |
 | App runs the brain | `tools/accept_app.py --repo <repo> --brain-dir <dir>` → `verdict.json` passes |
 | Robot-ready | card tier `robot`; `tools/verify_policy.py … --require-robot-ready` → OK; PoRobotTrain deploy gate passed (R43) |
@@ -554,8 +572,8 @@ registered and untouched. Existing tests are green, and no render or physics beh
    `measured.json` has been applied.
 4. **No randomisation in the twin**, while training randomises encoder bias, CoM and pushes. The twin is the easier
    test.
-5. **No brain is robot-ready.** The store holds portable standing brains and posture-portable stand and supine
-   brains ([`brains.json`](brains.json)); none has R43's evidence yet.
+5. **No brain is robot-ready.** The store holds portable standing brains and ready posture brains (gantry and
+   supine) ([`brains.json`](brains.json)); none has R43's evidence yet.
 6. **Not every app runs from a deployed copy yet.** PoRobotTrain is migrated (contract, postures and envelope load
    from its copies); its `robot_gate.py` and `unite_play.py` still shell out to UNITE's `verify_policy.py` on the
    laptop, and the Unreal apps have not had the model deployed or their loaders switched (R26).

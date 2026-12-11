@@ -227,10 +227,10 @@ class RealEarthEnv:
         self.creature = creature
         self.skill = skill
         self.env_def = T.load_envelope()
-        # UNITE v3.2 postures (R49): standing (every pre-v3.2 skill, untouched), gantry or supine
+        # UNITE postures (R49): standing (every earlier skill, untouched), gantry or supine
         self.posture = P.posture_of(skill)
         self.posture_on = self.posture != P.STANDING
-        # UNITE v3.3 (R53): an app skill (catalog "app_scene") trains with the app's objects and extra inputs
+        # (R53) an app skill (catalog "app_scene") trains with the app's objects and extra inputs
         self.app_id = E.app_scene_of(skill)
         self.m, self.c = E._build_eval_model(creature, posture=self.posture, app=self.app_id)
         self.d = mujoco.MjData(self.m)
@@ -270,8 +270,7 @@ class RealEarthEnv:
         mujoco.mj_forward(self.m, self.d)
         self.home_z = float(self.d.qpos[2]) if self.m.nq >= 3 else 0.7
 
-        loco = L.resolve_locomotion(self.c, self.env_def)
-        term = loco["termination"]
+        term = self.env_def["env"]["termination"]
         self.fall_h = float(term["fall_height_frac"]) * self.home_z
         self.fall_gz = float(term["fall_upright_min"])
         self.pending_cmd = None
@@ -290,8 +289,6 @@ class RealEarthEnv:
             self._t_adr = np.array([jm["qpos"][ri] for ri in t_ri], dtype=np.int64)
             self._t_vadr = np.array([jm["qvel"][ri] for ri in t_ri], dtype=np.int64)
             self._t_move = np.asarray(P.move_mask(self.motion, t_ri), dtype=np.float64)
-        self.upright_scale = loco["upright_reward_scale"]
-        self.size_scale = loco["size_scale"]
         self.total_mass = float(np.sum(self.base_mass[1:])) if self.m.nbody > 1 else 1.0
         self.dr_scale = 0.0
         self.step_count = 0
@@ -368,7 +365,7 @@ class RealEarthEnv:
                     g * math.sin(rad) * math.cos(hdg), g * math.sin(rad) * math.sin(hdg), -g * math.cos(rad)]
             lat_ms = dr["action_latency_ms"][1] * strength()
             delay_steps = int(round(lat_ms / (self.control_dt * 1000.0)))
-            self.push_mps = dr["push_max_mps"][1] * strength(self.push_on_prob) * self.size_scale
+            self.push_mps = dr["push_max_mps"][1] * strength(self.push_on_prob)
             gb = dr["imu_gyro_bias_rad_s"][1] * strength()
             self.gyro_bias = self.rng.uniform(-gb, gb, size=3)
             # Position servos: kp = gainprm[0] = -biasprm[1], kv = -biasprm[2]
@@ -379,11 +376,11 @@ class RealEarthEnv:
             self.m.dof_frictionloss[:] = self.base_frictionloss * two_sided("joint_friction_scale", 1.0)
             self.m.dof_armature[:] = self.base_armature * two_sided("armature_scale", 1.0)
             if self.m.nbody > 1:
-                com = dr["com_offset_m"][1] * strength() * self.size_scale
+                com = dr["com_offset_m"][1] * strength()
                 self.m.body_ipos[1] = self.base_ipos[1] + self.rng.uniform(-com, com, size=3)
             jo = dr["joint_offset_rad"][1] * strength()
             self.joint_offset[:] = self.rng.uniform(-jo, jo, size=len(self.joint_offset))
-            rough_m = dr["terrain_rough_max_m"][1] * strength() * self.size_scale
+            rough_m = dr["terrain_rough_max_m"][1] * strength()
         else:
             delay_steps = 0
             self.push_mps = 0.0
@@ -553,7 +550,7 @@ class RealEarthEnv:
             "alive": float(rw["alive"]) * (0.0 if terminated else 1.0),
             "track_lin_vel_xy": float(rw["track_lin_vel_xy"]) * math.exp(-lin_err2 / E.track_sigma_sq(self.skill)),
             "track_ang_vel_z": float(rw["track_ang_vel_z"]) * math.exp(-ang_err2 / 0.25),
-            "upright": float(rw["upright"]) * self.upright_scale * float(np.clip(-gz, 0.0, 1.0)),
+            "upright": float(rw["upright"]) * float(np.clip(-gz, 0.0, 1.0)),
             "ang_vel_xy": float(rw["ang_vel_xy"]) * (wx * wx + wy * wy),
             "action_l2": float(rw["action_l2"]) * float(np.sum(act * act)),
             "action_rate": float(rw["action_rate"]) * float(np.sum((act - prev) ** 2)),
@@ -1101,14 +1098,10 @@ def train(args) -> int:
                 f"{tuple(sd.get(actor_first_key, torch.empty(0)).shape)}/{tuple(sd['log_std'].shape)} for "
                 f"{args.creature} ({actor_first_shape}/{tuple(model.log_std.shape)})"
             )
-        cross_creature = bool(ckpt.get("creature") and ckpt.get("creature") != args.creature)
-        if cross_creature:
-            # Cross-creature warm-start within the same UNITE archetype socket: transfer the role-ordered policy,
-            # start a fresh critic and fresh optimisers so value estimates adapt to the new body's dynamics.
-            sd = {k: v for k, v in sd.items() if not k.startswith("critic.")}
-            print(f"[UNITE] cross-creature warm-start ({ckpt.get('creature')} -> {args.creature}): "
-                  "policy loaded, critic and optimisers start fresh", flush=True)
-        elif tuple(sd["critic.0.weight"].shape) != tuple(model.critic[0].weight.shape):
+        if ckpt.get("creature") and ckpt.get("creature") != args.creature:
+            raise SystemExit(f"--resume-from checkpoint is for {ckpt.get('creature')}, not {args.creature}: UNITE has "
+                             "one creature, the Unitree R1")
+        if tuple(sd["critic.0.weight"].shape) != tuple(model.critic[0].weight.shape):
             # older checkpoint (critic without the privileged extras): keep its policy, start a fresh critic
             sd = {k: v for k, v in sd.items() if not k.startswith("critic.")}
             print("[UNITE] checkpoint critic has no privileged inputs: policy loaded, critic starts fresh", flush=True)
@@ -1118,7 +1111,7 @@ def train(args) -> int:
                 p.requires_grad_(False)
             model.actor.base.eval()
         # (older checkpoints had one shared optimiser, or a critic of another shape: their optimisers start fresh)
-        if (not cross_creature and not widened and "optimizer_v" in ckpt and not args.reset_optimizer
+        if (not widened and "optimizer_v" in ckpt and not args.reset_optimizer
                 and len(sd) == len(ckpt["model"])):
             opt.load_state_dict(ckpt["optimizer"])
             opt_v.load_state_dict(ckpt["optimizer_v"])
@@ -1691,7 +1684,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
     wall_total = max(0.01, time.time() - t0)
     card = {
         "card_version": 1,
-        "unite_version": L.CONTRACT_VERSION_LABEL,  # R46 MAJOR.MINOR of the tools that trained it (v3.2: postures)
+        "unite_version": L.CONTRACT_VERSION_LABEL,  # R46 MAJOR.MINOR of the tools that trained it
         "envelope_version": env_def["envelope_version"],
         "envelope_sha256": T.envelope_sha256(env_def),
         "creature": args.creature,
@@ -1713,8 +1706,7 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
         },
         "env": {
             "episode_s": RealEarthEnv.episode_s,
-            "termination": (P.termination(posture) if posture != P.STANDING else
-                            dict((c.get("locomotion") or {}).get("termination") or env_def["env"]["termination"])),
+            "termination": P.termination(posture) if posture != P.STANDING else dict(env_def["env"]["termination"]),
             "reset": declared_reset(warp),
             "command_resample_s": list(env_def["env"]["command_resample_s"]),
             "terrain": TR.describe(float(env_def["randomisation_min"]["terrain_rough_max_m"][1])),
@@ -1805,6 +1797,8 @@ def selftest() -> int:
         assert (out / "policy.onnx").is_file()
         assert (out / "policy.json").is_file()
         assert (out / "policy.training.json").is_file()
+        std_side = json.loads((out / "policy.json").read_text(encoding="utf-8"))
+        assert std_side["scope"] == "portable" and std_side["contract_version"] == L.CONTRACT_MAJOR, std_side
         assert (out / "latest.pt").is_file()
         assert (out / "train_log.csv").is_file()
         assert (out / "eval.json").is_file()
@@ -1849,7 +1843,7 @@ def selftest() -> int:
         assert (part / "policy.onnx").is_file() and (part / "policy.json").is_file() and (part / "eval.json").is_file()
         assert (part / "train_log.csv").read_bytes() == log_before
 
-        # UNITE v3.2 postures (R49-R51): a gantry and a supine skill through the same pipeline; the card records the
+        # UNITE postures (R49-R51): a gantry and a supine skill through the same pipeline; the card records the
         # posture, declares push/slope/roughness nominal, carries the posture task terms and the posture's corners
         env_def = T.load_envelope()
         for sk in ("air_step", "supine_leg_cycle"):
@@ -1867,7 +1861,8 @@ def selftest() -> int:
             cols = (out / sk / "train_log.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
             assert all(f"r_{k}" in cols for k in P.task_weights()), cols
             side = json.loads((out / sk / "policy.json").read_text(encoding="utf-8"))
-            assert side["posture"] == posture and side["portable"] is False, side
+            assert (side["scope"] == "posture" and side["posture"] == posture and side["portable"] is False
+                    and side["skill_sha256_16"] == pc["posture"]["skill_sha256"][:16]), side
             _, errs, _n, _r = T.check_card_file(out / sk / "policy.training.json")
             assert not errs, errs
     print("UNITE_TRAIN SELFTEST OK (train -> ckpt -> fine-tune -> stop -> continue -> export stopped -> onnx "
@@ -1890,7 +1885,7 @@ def selftest_warp() -> int:
     phys = W.physics_parity("unitree_r1_a5", n=4, steps=1)
     print(f"[warp selftest] one control step vs CPU MuJoCo: {json.dumps(phys)}", flush=True)
     assert phys["qpos_max_abs_diff_step1"] < 1e-3 and phys["reward_max_abs_diff_step1"] < 1e-3, phys
-    for sk in ("air_step", "supine_leg_cycle"):  # UNITE v3.2 postures (R49): gantry weld per world, supine reset
+    for sk in ("air_step", "supine_leg_cycle"):  # UNITE postures (R49): gantry weld per world, supine reset
         phys = W.physics_parity("unitree_r1_a5", n=4, steps=1, skill=sk)
         print(f"[warp selftest] {sk}: one control step vs CPU MuJoCo: {json.dumps(phys)}", flush=True)
         assert phys["qpos_max_abs_diff_step1"] < 1e-3 and phys["reward_max_abs_diff_step1"] < 1e-3, phys

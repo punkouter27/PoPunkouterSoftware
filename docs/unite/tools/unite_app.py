@@ -1,4 +1,4 @@
-"""UNITE app scenes (v3.3, RULES.md R53): app objects (a basketball) and the extra inputs of an app brain.
+"""UNITE app scenes (RULES.md R53): app objects (a basketball) and the extra inputs of an app brain.
 
 A portable UNITE brain sees only its own body (the creature's 131 / 67 inputs). Some skills need the world: a dribble
 needs the ball. An *app scene* adds those objects to the training world and appends a fixed block of extra inputs
@@ -30,7 +30,6 @@ Apps rebuild exactly these (golden: `--selftest` writes nothing; parity is the a
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import sys
@@ -39,6 +38,8 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import pocontract_lib as L  # noqa: E402
 UNITE = HERE.parent
 APPS = UNITE / "apps"
 G = 9.81
@@ -68,7 +69,7 @@ def load(app_id: str) -> dict:
         raise SystemExit(f"unite_app: {p.name} has id {spec.get('id')!r}, expected {app_id!r}")
     if list(spec["obs"]["names"]) != OBS_NAMES:
         raise SystemExit(f"unite_app: {p.name} obs.names differ from unite_app.OBS_NAMES (the inputs are fixed code)")
-    spec["_sha256"] = hashlib.sha256(p.read_bytes()).hexdigest()
+    spec["_sha256"] = L.fingerprint(spec)  # the scene's content (comments left out), not the file's bytes
     return spec
 
 

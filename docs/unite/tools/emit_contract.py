@@ -44,7 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_training as T  # noqa: E402
 import pocontract_lib as L  # noqa: E402
 
-EMIT_VERSION = "1.0.0"
+EMIT_VERSION = "4.0.0"
 LOCK_SCHEMA_PATH = L.UNITE / "contracts-lock.schema.json"
 
 
@@ -74,6 +74,8 @@ def _role_arrays(c: dict) -> dict:
     soft_lo = [-3.14159265] * n_roles
     soft_hi = [3.14159265] * n_roles
     motor_slots = [-1] * n_roles
+    # The robot's bus wiring lives in the contract's unhashed hardware block (v4), not on the joint.
+    hw_slots = (c.get("hardware") or {}).get("motor_slot") or {}
 
     for j in c["morphology"]["joints"]:
         r = j.get("role")
@@ -92,8 +94,9 @@ def _role_arrays(c: dict) -> dict:
                 half = 0.5 * (hi - lo) * soft_factor
                 soft_lo[idx] = mid - half
                 soft_hi[idx] = mid + half
-            if j.get("motor_slot") is not None:
-                motor_slots[idx] = int(j["motor_slot"])
+            slot = hw_slots.get(j["name"])
+            if slot is not None:
+                motor_slots[idx] = int(slot)
 
     slots = {s["name"]: (int(s["start"]), int(s["size"]), float(s["scale"]))
              for s in c["observation"]["slots"]}
@@ -114,9 +117,7 @@ def _role_arrays(c: dict) -> dict:
         "slots": slots,
         "n_obs": int(c["observation"]["n_obs"]),
         "n_action": int(c["action"]["n_action"]),
-        "morphology_id": int(c["roles"].get("morphology_id", 0)),
-        "onehot_size": int(c["roles"].get("morphology_onehot_size", 8)),
-        "morphology_desc": [float(x) for x in c["roles"].get("morphology_desc", [0.0] * 8)],
+        "morphology_desc": [float(x) for x in c["roles"]["morphology_desc"]],
     }
 
 
@@ -210,7 +211,6 @@ CONTROL_DT = {float(p["control_dt"])!r}
 N_OBS = {r["n_obs"]}
 N_ACTION = {r["n_action"]}
 N_ROLES = {r["n_roles"]}
-MORPHOLOGY_ID = {r["morphology_id"]}
 MORPHOLOGY_DESC: Tuple[float, ...] = {tuple(r["morphology_desc"])!r}
 ACTION_CLIP_LO = {r["clip_lo"]!r}
 ACTION_CLIP_HI = {r["clip_hi"]!r}
@@ -392,7 +392,6 @@ inline constexpr float kControlDt = {_cpp_f(p["control_dt"])};
 inline constexpr int kNObs = {r["n_obs"]};
 inline constexpr int kNAction = {r["n_action"]};
 inline constexpr int kNRoles = {r["n_roles"]};
-inline constexpr int kMorphologyId = {r["morphology_id"]};
 inline constexpr int kMorphologyDescSize = {len(r["morphology_desc"])};
 inline constexpr std::array<float, kMorphologyDescSize> kMorphologyDesc = {{{", ".join(_cpp_f(x, 6) for x in r["morphology_desc"])}}};
 inline constexpr float kActionClipLo = {_cpp_f(r["clip_lo"])};
@@ -539,7 +538,6 @@ namespace Unite.Contracts
         public const int NObs = {r["n_obs"]};
         public const int NAction = {r["n_action"]};
         public const int NRoles = {r["n_roles"]};
-        public const int MorphologyId = {r["morphology_id"]};
         public static readonly float[] MorphologyDesc = {{{", ".join(f"{x:.6g}f" for x in r["morphology_desc"])}}};
         public const float ActionClipLo = {r["clip_lo"]:.8g}f;
         public const float ActionClipHi = {r["clip_hi"]:.8g}f;
@@ -634,7 +632,6 @@ export const CONTROL_DT = {float(p["control_dt"])};
 export const N_OBS = {r["n_obs"]};
 export const N_ACTION = {r["n_action"]};
 export const N_ROLES = {r["n_roles"]};
-export const MORPHOLOGY_ID = {r["morphology_id"]};
 export const MORPHOLOGY_DESC = new Float32Array([{", ".join(f"{x:.6g}" for x in r["morphology_desc"])}]);
 export const ACTION_CLIP = [{r["clip_lo"]}, {r["clip_hi"]}];
 

@@ -65,19 +65,6 @@ REGISTRY = {
         source=MJCF / "r1_twin.xml", kind="humanoid", root_body="pelvis", hardware=True,
         hardware_yaml=ROOT / "PoRobotTrain" / "RobotControl" / "configs" / "r1_joint_map.yaml",
         label="PoRobotTrain/mjcf/r1_twin.xml",
-        legacy=[
-            {"name": "r1_level0_upperbody", "n_obs": 23, "n_action": 7,
-             "source": "PoRobotTrain/RobotControl/models/r1_level0_upperbody/deploy.yaml", "status": "live"},
-            {"name": "r1_head_skill", "n_obs": 9, "n_action": 2,
-             "source": "PoRobotTrain/RobotControl/models/head_skills/look_at/deploy.json", "status": "live"},
-            {"name": "r1_head_skill_single", "n_obs": 6, "n_action": 1,
-             "source": "PoRobotTrain/RobotControl/models/head_skills/nod_yes/deploy.json", "status": "live"},
-            {"name": "r1_level2_velocity", "n_obs": 83, "n_action": 24,
-             "source": "PoRobotTrain/docs/level2_walk.md (mjlab sandbox, MuJoCo 3.5.0)", "status": "bridge"},
-        ],
-        # Pinned: the id R1 was built with when other creatures were also registered (removed 2026-12-04).
-        # Every R1 brain carries it in its observation, so it must never change.
-        morphology_id=5,
         mass_target_kg=29.0,
         mass_source="Unitree R1 / R1 EDU official spec (26 DoF, 2-DoF head): 'Weight (With Battery) About 29kg', "
         "https://www.unitree.com/R1, read 2026-11-28; the owner chose the manufacturer figure (robot not weighed)",
@@ -423,17 +410,15 @@ def _emit_contract(cid, spec, cdir, role_map, hardware, measured_sha=None):
         hardware=hardware,
         notes=spec.get("notes", ""),
         source_label=spec.get("label", str(spec["source"])),
-        morphology_id=spec.get("morphology_id", 0),
-        legacy=spec.get("legacy"),
     )
     if hardware:
-        _apply_motor_slots(contract, hardware)
+        _apply_hardware_gains(contract, hardware)
     if measured_sha:
         # R51: the measurements are part of the physics identity. The hashed model numbers do not cover armature or
         # frictionloss, so the measured.json hash goes into the physics block: every brain of the creature is refused
         # until retrained. Absent / empty measured.json: no key, every hash as before.
         contract["physics"]["measured_sha256"] = measured_sha
-        contract["hashes"]["physics_sha256"] = L.sha(contract["physics"])
+    contract["hashes"] = L.recompute_hashes(contract)
     return contract
 
 
@@ -524,13 +509,10 @@ def _r1_hardware(yaml_path):
     }
 
 
-def _apply_motor_slots(contract, hardware):
-    """Attach the physical bus index to each joint so a sim and the robot share one action vector."""
-    slots = hardware.get("motor_slot", {})
-    for j in contract["morphology"]["joints"]:
-        if j["name"] in slots:
-            j["motor_slot"] = int(slots[j["name"]])
-    # defaults + gains come from the hardware joint map, which is the source of truth on hardware
+def _apply_hardware_gains(contract, hardware):
+    """Per-joint default pose, gains, effort and action scale come from the hardware joint map, which is the source
+    of truth on the robot: sim and robot then share one action vector. The bus wiring itself (motor_slot) stays in
+    the unhashed hardware block; the caller re-hashes."""
     for j in contract["morphology"]["joints"]:
         hw = hardware.get("joints", {}).get(j["name"])
         if not hw:
@@ -539,7 +521,24 @@ def _apply_motor_slots(contract, hardware):
         for k in ("kp", "kd", "effort", "action_scale"):
             if hw.get(k) is not None:
                 j[k] = float(hw[k])
-    contract["hashes"]["morphology_sha256"] = L.sha(contract["morphology"])
+
+
+def rebuild_vendored(cid, spec):
+    """Re-emit contract.json from the files already in the creature folder (creature.xml via scene.xml,
+    role_map.json, hardware.json, measured.json). For a UNITE version change on a machine without the source MJCF:
+    the body is the same, only the contract's format and hashes change. The record of where the body came from
+    (generated.source, source_sha256, measured) is carried over."""
+    cdir = L.CREATURES / cid
+    old = json.loads((cdir / "contract.json").read_text(encoding="utf-8"))
+    rm = json.loads((cdir / "role_map.json").read_text(encoding="utf-8"))
+    hw = json.loads((cdir / "hardware.json").read_text(encoding="utf-8")) if spec.get("hardware") else None
+    measured = load_measured(cid, spec)
+    new = _emit_contract(cid, spec, cdir, rm["roles"], hw, measured["sha256"] if measured else None)
+    for key in ("source", "source_sha256", "measured"):
+        if key in old.get("generated", {}):
+            new["generated"][key] = old["generated"][key]
+    L.write_json(cdir / "contract.json", new)
+    return old, new
 
 
 def _prepend_note(path, cid, what):
@@ -685,7 +684,7 @@ def index_text(contracts):
         "  `meshdir`, which is why every mesh is referenced as `meshes/<basename>` with no meshdir.",
         "- URLab drops the included `<option>` block; reapply `contract.json` -> `physics.option` at bind time.",
         "",
-        "## The agent interface (UNITE v3)",
+        f"## The agent interface (UNITE v{L.CONTRACT_MAJOR})",
         "",
         "The Unitree R1 uses the `humanoid` role socket (131 observations, 28 actions; declared in "
         "`contract.roles.archetype`). `tools/role_obs.py` is the reference builder and writes `golden_role_obs.npz` "
@@ -849,6 +848,10 @@ def main(argv=None):
     ap.add_argument("only", nargs="*", help="creature ids (default: all)")
     ap.add_argument("--check", action="store_true",
                     help="read-only: build into a temp dir and diff; 0 OK, 1 STALE/FAIL, 2 source drift only")
+    ap.add_argument("--vendored", action="store_true",
+                    help="re-emit contract.json from the files already in the creature folder (no source MJCF "
+                         "needed): for a UNITE version change, where the body is the same and only the contract's "
+                         "format and hashes change")
     ap.add_argument("--measured-from", type=Path,
                     help="write creatures/<id>/measured.json from PoRobotTrain's sim_calibration.yaml (R51), then "
                          "stop; review it, then rebuild the creature to apply it")
@@ -875,6 +878,18 @@ def main(argv=None):
 
     if a.check:
         return check(ids)
+
+    if a.vendored:
+        for cid in ids:
+            old, new = rebuild_vendored(cid, REGISTRY[cid])
+            print(f"{cid:20s} {_summary(new)}  contract v{old.get('contract_version')} -> v{new['contract_version']}")
+            for k in ("morphology_sha256", "interface_sha256", "physics_sha256"):
+                a_, b_ = old["hashes"][k], new["hashes"][k]
+                print(f"  {k:18s} {a_[:16]} -> {b_[:16]}{'' if a_ != b_ else '  (unchanged)'}")
+        allc = _disk_contracts()
+        (L.CREATURES / "INDEX.md").write_text(index_text(allc), encoding="utf-8", newline="\n")
+        print(f"wrote creatures/INDEX.md ({len(allc)} creatures)")
+        return 0
 
     drift = False
     for cid in ids:

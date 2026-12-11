@@ -133,12 +133,6 @@ public sealed class GlobalBrainsTests : IDisposable
         GlobalBrainStore.Filter(all, "", portableOnly: false).Should().HaveCount(5);
     }
 
-    private static void Creatures_PutTheR1FirstEvenWithoutBrains()
-    {
-        GlobalBrainStore.Creatures([Brain("a", creature: "go2"), Brain("b", creature: "go2"), Brain("c", creature: "")])
-            .Should().Equal(GlobalBrainStore.DefaultCreature, "go2");
-    }
-
     private static void CornersTone_ByShareOfCornersPassed(int? passed, int? total, StatusTone tone) =>
         GlobalBrainStore.CornersTone(passed, total).Should().Be(tone);
 
@@ -186,13 +180,13 @@ public sealed class GlobalBrainsTests : IDisposable
         list.Should().NotContain(b => b.Id == "r1_old");
         list.Single(b => b.Id == "r1_stand").Tier.Should().Be(skills.Single(s => s.Id == "r1_stand").Status);
 
-        // A model the R1 backlog does not list (worm3, 2026-12-05): the crawl adds its creature + skill as backlog: false,
-        // the behaviour finds it by model + skill whatever its id, and it is never seeded as a behaviour.
-        var found = new GlobalUniteSkillDto { Id = "worm3_crawl", Creature = "worm3", Skill = "crawl", Status = "portable", StoreBrains = 1, Backlog = false };
+        // A skill the R1 backlog does not list: the crawl adds its creature + skill as backlog: false, the behaviour
+        // finds it by model + skill whatever its id, and it is never seeded as a behaviour.
+        var found = new GlobalUniteSkillDto { Id = "unitree_r1_a5_cheer", Creature = UniteBehaviourCatalog.R1, Skill = "cheer", Status = "portable", StoreBrains = 1, Backlog = false };
         var supine = new GlobalUniteSkillDto { Id = "unitree_r1_a5_supine_hold", Creature = UniteBehaviourCatalog.R1, Skill = "supine_hold", Backlog = false };
         UniteBehaviourCatalog.Seed([found, supine], now).Should().BeEmpty("only the backlog is seeded");
-        var crawl = new UniteBehaviourRecord { Id = "worm3_my_crawl", Title = "Crawl", Creature = "worm3", Skill = "crawl", Status = BehaviourStatuses.Complete };
-        var projected = UniteBehaviourCatalog.Project([crawl], [.. skills, found]).Single();
+        var cheer = new UniteBehaviourRecord { Id = "r1_my_cheer", Title = "Cheer", Creature = UniteBehaviourCatalog.R1, Skill = "cheer", Status = BehaviourStatuses.Complete };
+        var projected = UniteBehaviourCatalog.Project([cheer], [.. skills, found]).Single();
         projected.Tier.Should().Be("portable");
         projected.StoreBrains.Should().Be(1);
 
@@ -317,10 +311,10 @@ public sealed class GlobalBrainsTests : IDisposable
         ];
         BehaviourRunAdoption.Match(records, "unitree_r1_a5", "stand")!.Id.Should().Be("r1_stand", "one still training wins over a Complete one");
         BehaviourRunAdoption.Match(records, "unitree_r1_a5", "walk")!.Id.Should().Be("r1_walk", "a retired behaviour never gets runs");
-        BehaviourRunAdoption.Match(records, "worm", "crawl").Should().BeNull();
+        BehaviourRunAdoption.Match(records, "other_model", "stand").Should().BeNull();
 
-        BehaviourRunAdoption.ReadSidecar("""{"creature":"unitree_r1_a5","skill":"walk","contract_version":3}""")
-            .Should().Be(new BehaviourRunAdoption.RunIdentity("unitree_r1_a5", "walk", 3));
+        BehaviourRunAdoption.ReadSidecar("""{"creature":"unitree_r1_a5","skill":"walk","contract_version":4}""")
+            .Should().Be(new BehaviourRunAdoption.RunIdentity("unitree_r1_a5", "walk", 4));
         BehaviourRunAdoption.ReadSidecar("""{"creature":"r1","skill":"walk"}""").Should().BeNull("a sidecar without a contract version is not UNITE");
         BehaviourRunAdoption.ReadSidecar("not json").Should().BeNull();
 
@@ -400,7 +394,6 @@ public sealed class GlobalBrainsTests : IDisposable
     {
         Step.Run("TargetRepos_AreThePoGitReposOfTheFleetCrawl", () => TargetRepos_AreThePoGitReposOfTheFleetCrawl());
         Step.Run("Filter_DefaultsToTheR1_AndPortableOnlyHidesTheRest", () => Filter_DefaultsToTheR1_AndPortableOnlyHidesTheRest());
-        Step.Run("Creatures_PutTheR1FirstEvenWithoutBrains", () => Creatures_PutTheR1FirstEvenWithoutBrains());
     }
 
     [Fact]

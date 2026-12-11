@@ -5,7 +5,7 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Api;
 
 /// <summary>
-/// Single source of truth for pinned UNITE v3 Python packages and subprocess execution on the PC.
+/// Single source of truth for pinned UNITE Python packages and subprocess execution on the PC.
 /// Prefers the pre-installed <c>scripts/global/.local/envs/robottrain</c> (or <c>docs/unite/tools/.venv</c>)
 /// Python when present, falling back to <c>uv run --no-project --python 3.12 [--with …] python …</c>.
 /// </summary>

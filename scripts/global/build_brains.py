@@ -44,11 +44,27 @@ def level(tier: str | None, portable: bool, robot_ready: bool) -> int:
     return 0
 
 
+def scope_of(sidecar: dict) -> str:
+    """UNITE v4 scope (portable / posture / app); a v3 sidecar has none, so it is read the old way."""
+    if sidecar.get("scope"):
+        return str(sidecar["scope"])
+    return "app" if sidecar.get("app_scene") else "posture" if sidecar.get("posture") else "portable"
+
+
+def ready_of(sidecar: dict) -> bool:
+    """UNITE v4 `ready` (passes the gate of its scope); a v3 sidecar is read by its old per-scope flag."""
+    if "ready" in sidecar:
+        return bool(sidecar["ready"])
+    scope = scope_of(sidecar)
+    flag = {"app": "app_ready", "posture": "posture_portable"}.get(scope, "portable")
+    return bool(sidecar.get(flag))
+
+
 def corners(sidecar_path: Path, sidecar: dict) -> tuple[int | None, int | None, list[str]]:
     """(passed, total, failing corner names) of the 10-corner envelope eval, or (None, None, []) when unknown.
 
     Prefers eval.json beside the sidecar (it carries `pass` per corner), then the training card's eval.corners
-    (`pass` when present), then the card's corner list minus the corners named in not_portable_reasons.
+    (`pass` when present), then the card's corner list minus the corners named in not_ready_reasons (v3 sidecars: not_portable_reasons).
     """
     evals = sc.load_json(sidecar_path.parent / "eval.json", None)
     if isinstance(evals, dict):
@@ -65,7 +81,7 @@ def corners(sidecar_path: Path, sidecar: dict) -> tuple[int | None, int | None, 
         failing = sorted(k for k, v in rows.items() if not v.get("pass"))
     else:
         named = set()
-        for reason in sidecar.get("not_portable_reasons") or []:
+        for reason in sidecar.get("not_ready_reasons") or sidecar.get("not_portable_reasons") or []:
             match = _EVAL_REASON.match(str(reason))
             if match:
                 named.add(match.group(1))
@@ -102,6 +118,8 @@ def scan_runs(workspace: Path, globs: list[str], store_shas: set[str]) -> list[d
                 "creature": side.get("creature"),
                 "skill": side.get("skill"),
                 "tier": side.get("tier") or "dev",
+                "scope": scope_of(side),
+                "ready": ready_of(side),
                 "portable": bool(side.get("portable")),
                 "robot_ready": bool(side.get("robot_ready")),
                 "policy_sha256": sha,
@@ -182,6 +200,7 @@ def _skill_row(item: dict, backlog: bool, brains: list[dict], runs: list[dict], 
         if b.get("creature") == creature and b.get("skill") == skill:
             evidence.append({"name": b.get("name"), "policy_sha256": b.get("policy_sha256"), "source": "store",
                              "tier": b.get("status"), "portable": bool(b.get("portable")),
+                             "scope": b.get("scope") or "portable", "ready": bool(b.get("ready", b.get("portable"))),
                              "robot_ready": bool(b.get("robot_ready")), "in_store": True,
                              "corners_passed": b.get("corners_passed"), "corners_total": b.get("corners_total"),
                              "failing_corners": b.get("failing_corners") or [], "path": b.get("run_path"),
@@ -190,6 +209,7 @@ def _skill_row(item: dict, backlog: bool, brains: list[dict], runs: list[dict], 
         if r.get("creature") == creature and r.get("skill") == skill and not r.get("in_store"):
             evidence.append({"name": r["name"], "policy_sha256": r["policy_sha256"], "source": "run",
                              "tier": r["tier"], "portable": r["portable"], "robot_ready": r["robot_ready"],
+                             "scope": r["scope"], "ready": r["ready"],
                              "in_store": False, "corners_passed": r["corners_passed"],
                              "corners_total": r["corners_total"], "failing_corners": r["failing_corners"],
                              "path": r["path"], "date": r["modified"]})

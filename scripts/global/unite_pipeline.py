@@ -14,8 +14,9 @@ the cumulative iteration to train to, resumed with the bare "resume_flag") or "c
 with "resume" args such as ["--resume-from", "{out}/latest.pt"], a warm start from the previous chunk's export).
 It stops on the first of:
 
-  * portable   - the sidecar says portable: true (all 10 corners passed at release tier, R41), or, for a posture
-                 skill (UNITE v3.2, R50: gantry / supine), posture_portable: true (every corner of its posture passed);
+  * portable   - the sidecar says ready: true (v4: it passed the gate of its scope: all 10 corners at release tier
+                 for a portable brain, R41; every corner of its posture for a posture skill, R50). A v3 sidecar says
+                 portable / posture_portable instead;
   * plateau    - `patience` chunks in a row did not beat the best corner count / total falls;
   * budget     - max_iters reached.
 
@@ -69,7 +70,10 @@ def load_jobs() -> dict[str, dict]:
 
 
 def is_portable(sc: dict) -> bool:
-    """The stop condition: portable (R41), or posture-portable for a posture brain (R50, never portable itself)."""
+    """The stop condition: the sidecar is `ready` (UNITE v4: it passes the gate of its scope). A v3 sidecar has no
+    `ready`: portable (R41), or posture_portable for a posture brain."""
+    if "ready" in sc:
+        return bool(sc["ready"])
     return bool(sc.get("portable") or (sc.get("posture") and sc.get("posture_portable")))
 
 
@@ -244,12 +248,24 @@ def repo_dir(job: dict) -> Path:
     return REPO if job["repo"] == "PoPunkouterSoftware" else WORKSPACE / job["repo"]
 
 
-def train_argv(job: dict, py: Path | list[str], run: str, it: int, target: int) -> list:
+def require_warm_start(argv: list, cwd: Path) -> None:
+    """Fail loudly when a first-chunk `--resume-from <file>` names a checkpoint that is not there (owner,
+    2026-12-11): a job that was meant to fine-tune a brain must never quietly train a new one instead."""
+    for i, tok in enumerate(argv):
+        if str(tok) == "--resume-from" and i + 1 < len(argv) and not (cwd / str(argv[i + 1])).is_file():
+            raise SystemExit(f"[warm start] checkpoint {argv[i + 1]} does not exist (looked in {cwd}). This job "
+                             "fine-tunes an existing brain: fetch its checkpoint (tools/brains.py fetch "
+                             "--with-checkpoint) or remove --resume-from from the job to train a new brain.")
+
+
+def train_argv(job: dict, py: Path | list[str], run: str, it: int, target: int, cwd: Path | None = None) -> list:
     """The trainer command for the chunk from iteration `it` to `target`."""
     out_rel = job["out"].format(run=run)
     chunk = job.get("iters_mode", "target") == "chunk"
     prefix = list(py) if isinstance(py, (list, tuple)) else [py]
     argv = [*prefix, *job["train"], job["out_flag"], out_rel, job["iters_flag"], str(target - it if chunk else target)]
+    if it == 0 and cwd is not None:
+        require_warm_start(argv, cwd)
     if it > 0:
         if "resume" in job:
             # Drop any chunk-0 init flags (--resume-from, --continue-from, --base-policy, --residual-scale, --wm-load)
@@ -328,8 +344,7 @@ def dynamic_job(creature: str, skill: str, device: str = "gpu", resume_from: str
     if eff_curriculum:
         train += ["--curriculum", eff_curriculum]
     if is_posture:
-        init_std = "0.08" if posture == "supine" else "0.2"
-        train += ["--reference-warmup", "150", "--init-std", init_std]
+        train += ["--reference-warmup", "150", "--init-std", "0.2"]  # the same for every posture job (CHANGELOG v3.2)
     if skill_spec:
         train += ["--skill-spec", skill_spec]
 
@@ -425,7 +440,7 @@ def pipeline(job: dict, run: str, a) -> int:
         if job.get("device") == "gpu":
             wait_cool(a.cool_temp)
         st.save(state="training", target=target)
-        rc = run_cmd(train_argv(job, py, run, it, target), cwd, log)
+        rc = run_cmd(train_argv(job, py, run, it, target, cwd), cwd, log)
         if rc != 0:
             st.save(state="failed", error=f"trainer exited {rc} at chunk to {target}")
             notify(f"UNITE {run} failed", f"trainer exited {rc}; log {log}")

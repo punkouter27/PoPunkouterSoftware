@@ -52,6 +52,33 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(up.score(ev), (1, 2.5))
 
 
+class StopConditionTest(unittest.TestCase):
+    def test_ready_stops_a_v4_sidecar_and_v3_flags_still_work(self):
+        self.assertTrue(up.is_portable({"scope": "posture", "ready": True, "portable": False}))
+        self.assertFalse(up.is_portable({"scope": "portable", "ready": False, "portable": False}))
+        self.assertTrue(up.is_portable({"portable": True}))
+        self.assertTrue(up.is_portable({"posture": "gantry", "posture_portable": True}))
+        self.assertFalse(up.is_portable({"posture": "gantry"}))
+
+
+class WarmStartTest(unittest.TestCase):
+    def test_missing_checkpoint_fails_loudly_and_present_one_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "have.pt").write_bytes(b"x")
+            with self.assertRaises(SystemExit) as stop:
+                up.require_warm_start(["py", "--resume-from", "gone.pt", "--curriculum", "full"], Path(tmp))
+            self.assertIn("gone.pt", str(stop.exception))
+            up.require_warm_start(["py", "--resume-from", "have.pt"], Path(tmp))
+
+    def test_committed_stand_jobs_use_the_full_curriculum_and_postures_one_init_std(self):
+        jobs = up.load_jobs()
+        for job_id in ("r1_stand", "r1_stand_hard"):
+            self.assertIn("full", jobs[job_id]["train"], job_id)
+        for skill in ("supine_hold", "arm_wave"):
+            train = up.dynamic_job("unitree_r1_a5", skill)["train"]
+            self.assertEqual(train[train.index("--init-std") + 1], "0.2", skill)
+
+
 class ConfigurationTest(unittest.TestCase):
     def test_queue_and_r1_pipelines_use_the_same_python(self):
         config = up.REPO / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "config" / "train_jobs.json"

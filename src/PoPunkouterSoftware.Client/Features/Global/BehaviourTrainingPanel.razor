@@ -313,14 +313,9 @@ else if (_detail is { } d)
                             <strong>v@(v.Version)</strong>
                             <span class="global-mono">@v.BrainName</span>
                             <SeverityBadge Tone="@GlobalBrainStore.TierTone(v.Result.Tier)" Text="@v.Result.Tier" />
-                            @if (v.Result.Portable)
-                            {
-                                <SeverityBadge Tone="StatusTone.Good" Text="portable" />
-                            }
-                            @if (v.Result.RobotReady)
-                            {
-                                <SeverityBadge Tone="StatusTone.Good" Text="robot-ready" />
-                            }
+                            @{ var (scope, ready) = UniteBrainScope.Of(v.Result.Scope, v.Result.Ready, v.Result.Portable); }
+                            <SeverityBadge Tone="@(ready ? StatusTone.Good : StatusTone.Muted)"
+                                           Text="@UniteBrainScope.Describe(scope, ready, v.Result.RobotReady)" />
                             <span class="global-note">marked Complete @GlobalFormat.Ago(v.ApprovedAt)@(v.ImprovedFrom is { } f ? $" · improved v{f}" : "")</span>
                             @if (OnWatch.HasDelegate)
                             {

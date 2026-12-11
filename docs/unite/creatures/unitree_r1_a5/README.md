@@ -8,8 +8,7 @@ A5 in the room.
 | | `unitree_r1_a5` |
 |---|---|
 | Interface | 131 / 28 role-vector (26 of 28 roles; `toe_l` / `toe_r` masked) |
-| `motor_slot` per joint | the real index into `LowCmd_.motor_cmd[]` |
-| `hardware` block | bus, slot map, deploy gate, 50 Hz |
+| `hardware` block | bus, deploy gate, 50 Hz, and each joint's motor slot: the real index into `LowCmd_.motor_cmd[]`. Outside every hash, so rewiring never invalidates a brain |
 | Gains / defaults | from `r1_joint_map.yaml` (hardware truth) |
 | Gate before the robot | `PoRobotTrain`'s `deploy.json` + SHA match, mandatory (R21, R43) |
 | Owner app | **`PoRobotTrain`** |
@@ -55,10 +54,10 @@ train (MuJoCo, this creature)                     tools/unite_train.py, started 
 
 Two facts that make this work and must not drift:
 
-1. **One action vector.** The role-vector is 28 wide and the slot map is on the joints, so the
+1. **One action vector.** The role-vector is 28 wide and the `hardware` block maps each joint to its slot, so the
    sim action and the hardware command are the same index space. 26 of 28 roles are populated;
    `toe_l` / `toe_r` are masked because the R1 has no toe joint.
-2. **One physics version per contract.** This contract records MuJoCo **4.1.0** (UNITE v3; the URLab/twin
+2. **One physics version per contract.** This contract records MuJoCo **4.1.0** (UNITE v4; the URLab/twin
    pin). PoRobotTrain's older mjlab walk sandbox (MuJoCo 3.5.0, a model without the head links) is a different
    body and a different physics: its policies are legacy, not this creature's brains.
 

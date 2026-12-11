@@ -1,8 +1,8 @@
-# UNITE app scenes (v3.3, RULES.md R53)
+# UNITE app scenes (RULES.md R53)
 
 An app scene adds an app's objects to the training world and gives the brain a fixed block of extra inputs after the
 creature's observation. The brain it makes is an **app brain**: trained, evaluated and published in UNITE like any
-other brain, on the same creature contract, but never portable and loaded only by its own app
+other brain, on the same creature contract, but never portable (sidecar `scope: "app"`) and loaded only by its own app
 (`verify_policy.py --verify-sidecar --require-app <App>`).
 
 | Scene | App | Creature | Skill | Extra inputs |

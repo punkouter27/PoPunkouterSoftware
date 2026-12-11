@@ -18,7 +18,7 @@ A card has two outcomes, kept apart on purpose:
   `release`, too few env steps, an eval corner missing or failing, or no benchmark. Such a policy may
   run in the app that trained it, never in another (R41).
 
-A posture card (UNITE v3.2, R49-R51: the card has a `posture` block other than `standing`) is checked against
+A posture card (R49-R51: the card has a `posture` block other than `standing`) is checked against
 postures.json instead where the posture differs: its own termination rule, the R37 factors that do not apply declared
 at nominal (and the rest still covering the envelope), its own eval corners and the skill's pass rule. Its second
 outcome is **posture-portable**: portable on that posture only (a runner holding the robot on the gantry, or lying it
@@ -30,7 +30,6 @@ Exit codes: 0 = valid (card: and portable, or posture-portable), 1 = errors, 3 =
 
 import argparse
 import csv
-import hashlib
 import json
 import os
 import sys
@@ -77,8 +76,8 @@ def reward_weights(env) -> dict:
 
 
 def envelope_sha256(env):
-    canon = json.dumps(env, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    return hashlib.sha256(canon).hexdigest()
+    """The envelope's fingerprint (L.fingerprint): comments ('_...' keys) do not count."""
+    return L.fingerprint(env)
 
 
 def card_path_for(policy):
@@ -97,7 +96,7 @@ def _contains(have, need):
 # ---------------------------------------------------------------- card
 
 def card_posture(card):
-    """The card's posture name: 'standing' for every card without a posture block (all pre-v3.2 cards)."""
+    """The card's posture name: 'standing' for every card without a posture block (all earlier cards)."""
     return (card.get("posture") or {}).get("name") or P.STANDING
 
 
@@ -192,8 +191,7 @@ def _validate_card(card, card_dir, env, contract, E, N):
     if not (lo <= float(e.get("episode_s", -1)) <= hi):
         E.append(f"env.episode_s {e.get('episode_s')} outside [{lo}, {hi}]")
     t = e.get("termination", {})
-    want_term = (P.termination(posture) if posture != P.STANDING
-                 else L.resolve_locomotion(contract, env)["termination"])
+    want_term = P.termination(posture) if posture != P.STANDING else ee["termination"]
     for k, v in want_term.items():
         if t.get(k) != v:
             E.append(f"env.termination.{k} = {t.get(k)!r}, standard is {v!r}")
@@ -537,12 +535,11 @@ def selftest():
     c["posture"]["skill_sha256"] = "0" * 64  # the skill's definition changed since the card was written
     run("posture_stale_defs", c, True, True)
     c = example_posture_card(env, contract)
-    c["posture"].pop("skill_sha256")  # an older card names only the whole file: valid while postures.history.json
-    run("posture_file_pin_known", c, False, True)  # knows that file and its definition of the skill is today's
-    c = example_posture_card(env, contract)
-    c["posture"].pop("skill_sha256")
-    c["posture"]["postures_sha256"] = "0" * 64
-    run("posture_file_pin_unknown", c, True, True)
+    c["posture"].pop("skill_sha256")  # a v4 card pins its skill by skill_sha256 only; a v3 card is migrated first
+    run("posture_no_skill_pin", c, True, True)
+    good = "postures_sha256" not in example_posture_card(env, contract)["posture"]  # no whole-file pin in a v4 card
+    print(f"{'posture_no_file_pin':22s} {'PASS' if good else 'FAIL'}")
+    ok &= good
     c = example_posture_card(env, contract)
     c["posture"]["name"] = "supine"
     run("posture_wrong_skill", c, True, True)

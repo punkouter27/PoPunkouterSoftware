@@ -177,7 +177,8 @@ public sealed class PlaygroundStore(
         if (string.IsNullOrWhiteSpace(brainName) || SanitizeName(brainName) != brainName)
             return Refused("That is not a brain name.");
         var brain = data.LoadBrains().Brains
-            .FirstOrDefault(b => string.Equals(b.Name, brainName, StringComparison.Ordinal));
+                        .FirstOrDefault(b => string.Equals(b.Name, brainName, StringComparison.Ordinal))
+                    ?? SandboxBrain(brainName);
         if (brain is null)
             return Refused($"{brainName} is not in the shared brain store: mark it Complete first.");
         if (!GlobalUniteGalleryEndpoints.CreatureId().IsMatch(brain.Creature))
@@ -426,6 +427,16 @@ public sealed class PlaygroundStore(
             }
         }
 
+        // 1b. The hermetic sandbox's own cache (UNITE_SANDBOX=1): a brain marked Complete there never reaches the shared store.
+        if (UniteSandbox.IsEnabled && Directory.Exists(UniteSandbox.BrainsCacheDir))
+        {
+            foreach (var dir in Directory.EnumerateDirectories(UniteSandbox.BrainsCacheDir, sha, SearchOption.AllDirectories))
+            {
+                if (await ReadPairAsync(Path.Combine(dir, "policy.onnx"), Path.Combine(dir, "policy.json"), sha, ct) is { } hit)
+                    return hit;
+            }
+        }
+
         // 2. The PC's UNITE brain cache.
         if (local.RepoRoot is { } root)
         {
@@ -444,6 +455,25 @@ public sealed class PlaygroundStore(
         }
 
         return (null, null);
+    }
+
+    /// <summary>
+    /// A brain published in the hermetic sandbox (<c>UNITE_SANDBOX=1</c>), which keeps its own index outside the shared store's
+    /// snapshot so a test never writes to Azure; null outside the sandbox or when it holds no such brain.
+    /// </summary>
+    private static GlobalStoreBrainDto? SandboxBrain(string name)
+    {
+        if (!UniteSandbox.IsEnabled || !File.Exists(UniteSandbox.BrainsIndexPath))
+            return null;
+        try
+        {
+            var index = JsonSerializer.Deserialize(File.ReadAllText(UniteSandbox.BrainsIndexPath), GlobalCrawlerJsonContext.Default.GlobalBrainsDto);
+            return index?.Brains?.FirstOrDefault(b => string.Equals(b.Name, name, StringComparison.Ordinal));
+        }
+        catch (Exception ex) when (ex is IOException or JsonException)
+        {
+            return null;
+        }
     }
 
     private static async Task<(byte[]?, byte[]?)?> ReadPairAsync(string onnxPath, string sidecarPath, string sha, CancellationToken ct)

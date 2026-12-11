@@ -3,7 +3,6 @@
   "protectedPaths": [
     "scripts/global/.local/envs/robottrain",
     "docs/unite/creatures/unitree_r1_a5",
-    "docs/unite/creatures/worm3",
     "docs/unite/tools/pyproject.toml",
     "docs/unite/tools/uv.lock",
     "docs/unite/brains.json",

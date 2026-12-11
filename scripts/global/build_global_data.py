@@ -72,7 +72,6 @@ def _creature(cdir: Path) -> dict:
         "id": cdir.name,
         "contractVersion": contract.get("contract_version"),  # the R46 major this model is built for
         "kind": contract.get("kind") or role_map.get("kind") or "",
-        "morphologyId": roles.get("morphology_id"),
         "joints": len(morph.get("joints") or []),
         "rolesTotal": len(roles.get("canonical_order") or []),
         "rolesMapped": len(mapped),
@@ -126,7 +125,7 @@ def build_unite() -> Path:
     # The brain store index (R44, tools/brains.py publish): which brains are published, and which
     # of them are portable. The UNITE page lists the ones that count; the vault tags each brain.
     brains = [
-        {key: b.get(key) for key in ("name", "app", "creature", "skill", "status", "portable", "published")}
+        {key: b.get(key) for key in ("name", "app", "creature", "skill", "status", "portable", "scope", "ready", "published")}
         | {"file": next((f for f in b.get("files") or [] if f.endswith(".onnx")), None),
            "contractMajor": _store_brain_major(b)}
         for b in sc.load_json(UNITE / "brains.json", {}).get("brains", [])
@@ -154,24 +153,27 @@ def build_unite() -> Path:
 
 # A brain loads only under the contract major it was built for (RULES.md R46): v1 = MuJoCo 4.0.0, v2 = MuJoCo 4.1.0.
 # Sidecars written before v2 carry no contract_version, so their MuJoCo pin says which major they are.
-MAJOR_BY_MUJOCO = {"4.0.0": 1, "4.1.0": 2}
+MAJOR_BY_MUJOCO = {"4.0.0": 1, "4.1.0": 3}  # v2 and v3 share MuJoCo 4.1.0; both record contract_version
 BRAIN_CACHE = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") / "PoPunkouterSoftware" / "brains"
 
 
 def brain_contract_major(sidecar: dict | None, entry: dict | None = None, contract: dict | None = None) -> int:
-    """The contract major a brain was built for: the sidecar's contract_version, else its MuJoCo pin (4.0.0 = 1);
-    without a sidecar, the store entry's contract_version, else its physics hash (the current contract's hash means
-    the current major); anything else is 1, the only older major."""
+    """The contract major a brain was built for. The store's index entry decides first, because it is rewritten when
+    a brain is re-certified while a sidecar cached on this PC can be the old one: its contract_version, else its three
+    hashes (all equal to the current contract's means the current major). Then the sidecar: its contract_version,
+    else its MuJoCo pin (4.0.0 = 1). Anything else is 1, the oldest major."""
+    entry = entry or {}
+    if isinstance(entry.get("contract_version"), int):
+        return entry["contract_version"]
+    hashes = (contract or {}).get("hashes") or {}
+    pins = [(entry.get(f"{k}_sha256_16"), str(hashes.get(f"{k}_sha256") or "")[:16])
+            for k in ("interface", "morphology", "physics")]
+    if all(have and want and have == want for have, want in pins):
+        return int((contract or {}).get("contract_version") or 1)
     if isinstance(sidecar, dict):
         if isinstance(sidecar.get("contract_version"), int):
             return sidecar["contract_version"]
         return MAJOR_BY_MUJOCO.get(str(sidecar.get("mujoco") or ""), 1)
-    entry = entry or {}
-    if isinstance(entry.get("contract_version"), int):
-        return entry["contract_version"]
-    physics = ((contract or {}).get("hashes") or {}).get("physics_sha256") or ""
-    if physics and entry.get("physics_sha256_16") == physics[:16]:
-        return int((contract or {}).get("contract_version") or 1)
     return 1
 
 
@@ -202,7 +204,7 @@ def _store_brain_major(entry: dict) -> int:
 
 def annotate_contract_majors() -> None:
     """Write each brain's contract major (and each creature's current one) into gallery.json and brains.json, so the
-    pages can mark a brain built for an older major as "retrain to play" instead of offering it to the 3D viewer."""
+    pages can mark a brain built for an older major as "re-certify to play" instead of offering it to the 3D viewer."""
     index = {b.get("policy_sha256"): b for b in sc.load_json(UNITE / "brains.json", {}).get("brains", [])
              if isinstance(b, dict)}
     gallery_path = sc.OUT / "unite_gallery" / "gallery.json"
@@ -228,7 +230,7 @@ def annotate_contract_majors() -> None:
         brains_path.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8", newline="\n")
     old = [b for b in (payload or {}).get("brains") or []
            if b.get("contract_major") != b.get("current_contract_major")]
-    print(f"  contract majors: {len(old)} brain(s) built for an older UNITE major (retrain to play)")
+    print(f"  contract majors: {len(old)} brain(s) built for an older UNITE major (re-certify to play)")
 
 
 def _read_json_bom(path: Path, default):

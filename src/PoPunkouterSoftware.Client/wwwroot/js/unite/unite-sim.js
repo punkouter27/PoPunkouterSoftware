@@ -20,7 +20,7 @@
 // noise (min_std on joints, gyro and gravity, plus a gyro bias). Nominal is the untouched path the parity
 // check measures; the eval draws random headings and noise, so a corner here is one sample of it.
 
-// training-envelope.json env.termination (v3); overridden per creature by contract.locomotion.termination.
+// training-envelope.json env.termination (the same for every creature in v4; callers pass it from the gallery).
 const FALL_DEFAULTS = { fallHeightFrac: 0.55, fallUprightMin: 0.3 };
 
 /** Nominal Earth: every condition off. */
@@ -64,13 +64,13 @@ export function conditionsFromCorner(spec) {
 export const TERRAIN_NAME = "unite_terrain";
 export const GANTRY_BODY = "unite_gantry";
 
-// UNITE v3.2 posture physics constants (docs/unite/postures.json, posture_version 3).
+// UNITE posture physics constants (docs/unite/postures.json, posture_version 3).
 const POSTURE_DEFAULTS = Object.freeze({
   gantry: { hangClearanceM: 0.18, weldSolref: [0.03, 1.0], anchorDriftMaxM: 0.05 },
   supine: { dropClearanceM: 0.02, settleS: 1.5, upMin: 0.5 },
 });
 
-/** Default commands and live-player presets for UNITE v3.2 posture skills (docs/unite/postures.json). */
+/** Default commands and live-player presets for UNITE posture skills (docs/unite/postures.json; scripts/global/test_unite_gallery.py fails when one is missing or off). */
 export const POSTURE_COMMANDS = Object.freeze({
   arm_wave: {
     default: [0.225, 0.5, 0.0],
@@ -188,10 +188,26 @@ export const POSTURE_COMMANDS = Object.freeze({
     ],
   },
   supine_arm_raise: {
-    default: [0.275, 0.5, 0.0],
+    default: [0.17, 0.5, 0.0],
     presets: [
-      { label: "Right arm", cmd: [0.275, 0.5, 0.0] },
-      { label: "Left arm", cmd: [0.275, -0.5, 0.0] },
+      { label: "Right arm", cmd: [0.17, 0.5, 0.0] },
+      { label: "Left arm", cmd: [0.17, -0.5, 0.0] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  supine_glute_bridge: {
+    default: [0.17, 0.75, 0.0],
+    presets: [
+      { label: "Bridge", cmd: [0.17, 0.75, 0.0] },
+      { label: "Full bridge", cmd: [0.17, 1.0, 0.0] },
+      { label: "Still", cmd: [0.0, 0.0, 0.0] },
+    ],
+  },
+  supine_dead_bug: {
+    default: [0.25, 0.75, 0.0],
+    presets: [
+      { label: "Dead bug", cmd: [0.25, 0.75, 0.0] },
+      { label: "Full reach", cmd: [0.25, 1.0, 0.0] },
       { label: "Still", cmd: [0.0, 0.0, 0.0] },
     ],
   },
@@ -444,10 +460,7 @@ export class UniteSim {
     this.policy = policy;
     this.posture = posture || "standing";
     this.command = Float64Array.from(command);
-    const locoTerm = contract.locomotion?.termination;
-    this.term = locoTerm
-      ? { fallHeightFrac: Number(locoTerm.fall_height_frac), fallUprightMin: Number(locoTerm.fall_upright_min) }
-      : termination;
+    this.term = termination;
     applyContractPhysics(model, contract);
     this.data = new mujoco.MjData(model);
     this.maps = jointMaps(mujoco, model, contract);

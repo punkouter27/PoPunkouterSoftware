@@ -7,18 +7,18 @@
 #   "pillow>=10.0.0",
 # ]
 # ///
-"""Bake the UNITE gallery for /global/unite/gallery: GIFs per creature and per brain, plus what the live player needs.
+"""Bake the UNITE gallery for /global/unite/gallery: animated WebP pictures per creature and per brain, plus what the live player needs.
 
 For every creature in docs/unite/creatures it writes:
 
-  App_Data/global/unite_gallery/<creature>.gif               turntable of the body (render_brain.py, no brain)
-  App_Data/global/unite_gallery/<creature>.mesh.gif          turntable of skin.glb from the front (Step 1 model card)
+  App_Data/global/unite_gallery/<creature>.webp               turntable of the body (render_brain.py, no brain)
+  App_Data/global/unite_gallery/<creature>.mesh.webp          turntable of skin.glb from the front (Step 1 model card)
   App_Data/global/unite_gallery/runtime/<creature>.gen.js    the browser runtime emit_contract.py generates
                                                               (buildObs + the contract constants), for the live player
 
 and for every brain in docs/unite/brains.json:
 
-  App_Data/global/unite_gallery/<creature>/<sha16>.gif       6 s of the brain on nominal Earth
+  App_Data/global/unite_gallery/<creature>/<sha16>.webp       6 s of the brain on nominal Earth
   App_Data/global/unite_gallery/<creature>/<sha16>.ref.json  the trainer-side trajectory the live player must track
 
 then gallery.json, the index the page reads. Brains are fetched from the private store with
@@ -26,7 +26,7 @@ then gallery.json, the index the page reads. Brains are fetched from the private
 written into this public repo (UNITE R44). The live player streams them through the owner-only
 /api/global/unite/brains/{sha} endpoint instead.
 
-Work is keyed by hash: a brain's folder in the store never changes, so an existing GIF for a sha is
+Work is keyed by hash: a brain's folder in the store never changes, so an existing picture for a sha is
 kept; a creature's turntable is redone when its morphology hash changes.
 
 Usage:  python scripts/global/unite_gallery.py [--creature unitree_r1_a5] [--force]
@@ -124,25 +124,22 @@ def _corner_results(py: str, brain: dict, creature: str, onnx: Path) -> tuple[di
     return _corner_summary(corners), "unite_eval"
 
 
-_POSTURE_DEFAULT_CMD = {
-    "arm_wave": ["0.225", "0.5", "0"],
-    "leg_swing": ["0.425", "0.7", "0"],
-    "air_step": ["0.45", "0", "0"],
-    "gantry_hold": ["0", "0", "0"],
-    "head_look": ["0.12", "0.7", "0"],
-    "waist_twist": ["0.3", "0.7", "0"],
-    "arm_reach": ["0.17", "0.5", "0"],
-    "cheer": ["0.225", "0", "0"],
-    "elbow_curl": ["0.3", "0.7", "0"],
-    "wrist_turn": ["0.3", "0.7", "0"],
-    "air_squat": ["0.3", "0.75", "0"],
-    "ankle_flex": ["0.375", "0.7", "0"],
-    "air_march": ["0.45", "0", "0"],
-    "air_kick": ["0.3", "0.5", "0"],
-    "supine_leg_cycle": ["0.275", "0.75", "0"],
-    "supine_arm_raise": ["0.275", "0.5", "0"],
-    "supine_hold": ["0", "0", "0"],
-}
+def posture_default_cmd(command: dict) -> list[float]:
+    """The default command of a posture skill, from its `command` block in docs/unite/postures.json: the middle of the
+    frequency range (vx), the middle of the amplitude range (vy; half the top for a left/right range), 0 for the axis."""
+    vx_lo, vx_hi = command["vx"]
+    vy_lo, vy_hi = command["vy"]
+    vy = vy_hi / 2 if vy_lo < 0 < vy_hi else (vy_lo + vy_hi) / 2
+    return [round((vx_lo + vx_hi) / 2, 4), round(vy, 4), 0.0]
+
+
+def _posture_defaults() -> dict[str, list[str]]:
+    """Every posture skill's default command as render_brain.py --cmd strings, so a new posture skill cannot be forgotten."""
+    skills = json.loads((UNITE / "postures.json").read_text(encoding="utf-8"))["skills"]
+    return {name: [f"{v:g}" for v in posture_default_cmd(spec["command"])] for name, spec in skills.items()}
+
+
+_POSTURE_DEFAULT_CMD = _posture_defaults()
 
 
 def _default_cmd(skill: str | None) -> list[str]:
@@ -184,13 +181,13 @@ def main() -> int:
         morph16 = c["hashes"]["morphology_sha256"][:16]
         print(f"{cid}:")
 
-        gif = OUT / f"{cid}.gif"
+        gif = OUT / f"{cid}.webp"
         if a.force or not gif.is_file() or old_creatures.get(cid, {}).get("morphology16") != morph16:
             r = _run(py, "render_brain.py", "--creature", cid, "--gif", str(gif), "--seconds", "4", "--fps", "12",
                      "--width", "240", "--height", "180")
             print("  turntable:", (r.stdout or r.stderr).strip().splitlines()[-1:])
 
-        mesh_gif = OUT / f"{cid}.mesh.gif"
+        mesh_gif = OUT / f"{cid}.mesh.webp"
         skin = cdir / "skin.glb"
         if not skin.is_file():
             mesh_gif.unlink(missing_ok=True)
@@ -213,11 +210,12 @@ def main() -> int:
                 continue
             sha = b["policy_sha256"]
             sha16 = sha[:16]
-            bgif = OUT / cid / f"{sha16}.gif"
+            bgif = OUT / cid / f"{sha16}.webp"
             bref = OUT / cid / f"{sha16}.ref.json"
             entry = {
                 "name": b["name"], "app": b.get("app"), "skill": b.get("skill"), "status": b.get("status"),
-                "portable": bool(b.get("portable")), "published": b.get("published"),
+                "portable": bool(b.get("portable")), "scope": b.get("scope"), "ready": b.get("ready"),
+                "published": b.get("published"),
                 "policySha256": sha, "gif": None, "ref": None, "fellAtSeconds": None, "problem": None,
                 "corners": None, "cornersSource": None,
                 # where the owner-only /api/global/unite/brains/{sha} endpoint streams the brain from
@@ -252,11 +250,11 @@ def main() -> int:
             elif entry["problem"] is None and (onnx := _fetch(py, b)) is not None:
                 entry["corners"], entry["cornersSource"] = _corner_results(py, b, cid, onnx)
             if entry["problem"] is not None:
-                for stale in (bgif, bref):  # a brain that no longer fits its body keeps no GIF or reference
+                for stale in (bgif, bref):  # a brain that no longer fits its body keeps no picture or reference
                     stale.unlink(missing_ok=True)
             if bgif.is_file() and bref.is_file():
                 ref = json.loads(bref.read_text(encoding="utf-8"))
-                entry["gif"] = f"{cid}/{sha16}.gif"
+                entry["gif"] = f"{cid}/{sha16}.webp"
                 entry["ref"] = f"{cid}/{sha16}.ref.json"
                 if ref.get("fell_at_step") is not None:
                     entry["fellAtSeconds"] = round(ref["fell_at_step"] * ref["control_dt"], 2)
@@ -274,9 +272,9 @@ def main() -> int:
             "morphology16": morph16,
             "interface16": c["hashes"]["interface_sha256"][:16],
             "mujocoVersion": c["physics"].get("mujoco"),
-            "gif": f"{cid}.gif" if gif.is_file() else None,
+            "gif": f"{cid}.webp" if gif.is_file() else None,
             # the Step 1 model card picture: a turntable of skin.glb (bind pose = home), starting at the front
-            "meshGif": f"{cid}.mesh.gif" if mesh_gif.is_file() else None,
+            "meshGif": f"{cid}.mesh.webp" if mesh_gif.is_file() else None,
             "runtime": f"runtime/{cid}.gen.js" if runtime.is_file() else None,
             "controlDt": c["physics"]["control_dt"],
             "termination": {"fallHeightFrac": cterm["fall_height_frac"], "fallUprightMin": cterm["fall_upright_min"]},

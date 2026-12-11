@@ -334,15 +334,15 @@ public sealed class BrainExportTests
         new BrainExportRequest().RunAccept.Should().BeTrue("proving it works is the default");
 
         const string verdict = """
-            {"app":"PoBoxUnreal","mode":"runtime","brain":"worm3_crawl_v1","accepted":true,"refused":null,
-             "checks":[{"name":"lock","ok":true,"detail":"lists worm3"},{"name":"does its skill","ok":true,"detail":"69%"}],
-             "skill":"crawl","seconds":8.0,"moved_m":0.638,"progress_frac":0.694,"progress_frac_min":0.5,"clip":"clip.gif"}
+            {"app":"PoBoxUnreal","mode":"runtime","brain":"r1_stand_v1","accepted":true,"refused":null,
+             "checks":[{"name":"lock","ok":true,"detail":"lists unitree_r1_a5"},{"name":"does its skill","ok":true,"detail":"69%"}],
+             "skill":"stand","seconds":8.0,"moved_m":0.638,"clip":"clip.gif"}
             """;
         var at = new DateTimeOffset(2026, 12, 5, 18, 0, 0, TimeSpan.Zero);
         var a = BrainAcceptance.Parse(verdict, "PoBoxUnreal", at)!;
         a.Accepted.Should().BeTrue();
         a.Checks.Select(c => c.Name).Should().Equal("lock", "does its skill");
-        (a.MovedMeters, a.ProgressFraction, a.ProgressNeeded, a.HasClip, a.EngineAccepted).Should().Be((0.638, 0.694, 0.5, true, (bool?)null));
+        (a.MovedMeters, a.HasClip, a.EngineAccepted).Should().Be((0.638, true, (bool?)null));
         BrainAcceptance.Parse(verdict, "PoBoxUnreal", at, engineAccepted: false)!.Accepted.Should().BeFalse("the in-game test failed it");
         BrainAcceptance.Parse("""{"accepted":false,"refused":"not portable","checks":[]}""", "X", at)!.Refused.Should().Be("not portable");
         BrainAcceptance.Parse("not json", "X", at).Should().BeNull();

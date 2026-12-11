@@ -52,7 +52,7 @@
             </div>
             <ul class="contract-version-points">
                 <li><strong>Major</strong> (v1, v2, v3, …): the <code>contract_version</code> in every robot model. Brains, models and
-                    apps work together only within one major. A new major may be incompatible with every earlier one, and its brains are retrained.</li>
+                    apps work together only within one major. A new major may be incompatible with every earlier one, and its brains must be re-certified (or retrained).</li>
                 <li><strong>Minor</strong> (v1.1, v1.2, …): a compatible change. Same archetype interface and hashes, so
                     every brain of that major still loads.</li>
                 <li>Trainer and test fixes that change neither leave the version as it is (<a href="/global/contract#R46" @onclick="@(() => JumpToRuleAsync("R46"))" @onclick:preventDefault>R46</a>).</li>

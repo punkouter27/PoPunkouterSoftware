@@ -124,7 +124,7 @@
                                         <th scope="col">Package</th>
                                         <th scope="col">Model · skill</th>
                                         <th scope="col">Tier</th>
-                                        <th scope="col">Portable · robot</th>
+                                        <th scope="col">Status</th>
                                         <th scope="col">Policy hash</th>
                                         <th scope="col">Brain store</th>
                                         <th scope="col">Training</th>
@@ -154,13 +154,13 @@
                                             </td>
                                             <td>@(p.Tier.Length > 0 ? p.Tier : "—")</td>
                                             <td>
-                                                @YesNo(p.Portable) · @YesNo(p.RobotReady)
-                                                @if (p.NotPortableReasons.Count > 0)
+                                                @UniteBrainScope.Describe(p.Scope, p.Ready == true, p.RobotReady == true, p.Posture, p.AppName)
+                                                @if (p.NotReadyReasons.Count > 0)
                                                 {
                                                     <details class="deployed-more">
                                                         <summary>why</summary>
                                                         <ul>
-                                                            @foreach (var reason in p.NotPortableReasons)
+                                                            @foreach (var reason in p.NotReadyReasons)
                                                             {
                                                                 <li>@reason</li>
                                                             }
@@ -336,7 +336,6 @@
 
     private static bool Contains(string? text, string q) => text?.Contains(q, StringComparison.OrdinalIgnoreCase) == true;
 
-    private static string YesNo(bool? value) => value switch { true => "yes", false => "no", null => "?" };
 
     private static string Short(string? sha) => sha is { Length: > 12 } ? sha[..12] : sha ?? "—";
 

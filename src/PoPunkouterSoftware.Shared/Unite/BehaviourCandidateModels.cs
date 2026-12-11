@@ -19,7 +19,7 @@ public static class ContractChecks
         new("U6", "Trained in the current real-Earth envelope", "R35–R38"),
         new("U7", "Has its training card and log", "R39"),
         new("U8", "Held up in all 10 environments", "R40"),
-        new("U9", "Portable: usable in every UNITE app (release tier, ≥ 10M steps)", "R41, R42"),
+        new("U9", "Ready: passes the gate of its scope (release tier, ≥ 10M steps)", "R41, R42"),
         new("U10", "Stored in the shared brain store", "R44"),
         new("U11", "Has a plain-language run report", "R45"),
     ];
@@ -54,6 +54,12 @@ public sealed class BehaviourCandidateDto
     /// <summary>UNITE's tier from the card: smoke, dev, release or robot.</summary>
     public string Tier { get; set; } = "";
     public bool Portable { get; set; }
+
+    /// <summary>Where the brain may run (UNITE v4): "portable", "posture" or "app"; null in a result stored before v4 (then <see cref="Portable"/> says it).</summary>
+    public string? Scope { get; set; }
+
+    /// <summary>The brain passes the gate of its scope.</summary>
+    public bool? Ready { get; set; }
     public bool RobotReady { get; set; }
     public long EnvSteps { get; set; }
 

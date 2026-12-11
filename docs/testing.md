@@ -44,9 +44,12 @@ A tier that "passes" in a second skipped: read the skip reason.
   reports icon ligatures in names. Measure rendered boxes, not `scrollWidth`, for overflow checks (see
   "Things that will bite you" in [architecture.md](architecture.md)). Full runs on the shared machine hold the
   engine lock.
-- **UNITE twins** (`UniteTwinWorkflowTests`, opt-in, `pwsh ./scripts/e2e-unite-twins.ps1 -Local | -Azure`) — the
-  same flow on each host: build a worm from code, add Move forward, Quick-test train, Watch 3D, Mark Complete
-  (which adds it to The Playground), then follow 4. Ship's link there and check it is selected, loads and moves. `-Local` trains on the
-  laptop; `-Azure` runs on the live site and trains on Google Cloud (a short Spot VM run, 3 page loads, a sign-in
-  saved by `-Login`). `-Full` trains for real and requires the worm to crawl. Each deletes its Playground copy and
-  model in the UI, with an Azure CLI backstop.
+- **UNITE twins** (`UniteTwinWorkflowTests`, 2 of the 25, opt-in, `pwsh ./scripts/e2e-unite-twins.ps1 -Local | -Azure`) — the
+  one end-to-end test of the whole UNITE workflow, on the Unitree R1 (the only model: it is never created or deleted).
+  It adds a behaviour "E2E TEST twin <host>" (arm_wave), Quick-test trains it, watches it in 3D, Marks Complete (which adds
+  it to The Playground), follows 4. Ship's link there and checks the R1 loads and steps, then cleans up. The R1 holds the
+  owner's real behaviours and brains, so every name carries `e2e_test` and cleanup is by exact name only (the Playground
+  copy, then that one behaviour with its runs and brain): never a model delete or a wipe. `-Local` starts the dev server in the
+  hermetic sandbox (`UNITE_SANDBOX=1`, no Azure writes) and trains on this PC with the Python in
+  `scripts/global/.local/envs/robottrain`; `-Azure` runs on the live site and trains on Google Cloud (one Quick-test Spot
+  run, 3 page loads, a sign-in saved by `-Login`, `az login` to remove the published brain at the end).

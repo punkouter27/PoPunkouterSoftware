@@ -28,6 +28,8 @@ from here (R26, R27, owner 2026-12-08): `deploy-model` writes it.
 
     python tools/brains.py list                                  # the index
     python tools/brains.py publish <policy.onnx> --app PoBoxUnreal [--legacy] [--name N] [--note TEXT]
+    python tools/brains.py publish <policy.onnx> --recertify      # the same ONNX graded again (R46): replace its
+                                                                 # sidecar, card and log; keep name, app and note
     python tools/brains.py fetch <name | sha256 prefix> --out <dir> [--with-model]
                                                                  # download + hash check + sidecar check
                                                                  # (--with-model: its model in <dir>/<name>/model/)
@@ -69,6 +71,10 @@ import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pocontract_lib as L  # noqa: E402
+import unite_posture as P  # noqa: E402
 
 UNITE = Path(__file__).resolve().parent.parent
 INDEX = (
@@ -378,7 +384,7 @@ def download_model(b: dict, dest: Path) -> list[str]:
 def cmd_list(a) -> int:
     ix = load_index()
     for b in ix["brains"]:
-        port = "portable" if b.get("portable") else "-"
+        port = ("portable" if b.get("portable") else b.get("scope") or "-") + ("" if b.get("ready", True) else "!")
         ckpt = "ckpt" if b.get("checkpoint") else "-"
         parent = (b.get("parent_sha256") or "")[:8] or "-"
         print(
@@ -464,6 +470,22 @@ def cmd_publish(a) -> int:
         files.append(ckpt_path)
 
     ix = load_index()
+    # --recertify (R46): the same ONNX, graded again (recheck_brains.py run / migrate). Its folder is its hash, so
+    # the ONNX is already stored and never changes; only the sidecar, the card and the log are replaced, and the
+    # index entry keeps its name, app, note and lineage.
+    stored = next((b for b in ix["brains"] if b["policy_sha256"] == sha), None)
+    recertify = bool(getattr(a, "recertify", False))
+    if recertify and stored is None:
+        print(f"REFUSED: --recertify needs a brain already in the index with policy_sha256 {sha[:12]}", file=sys.stderr)
+        return 1
+    if recertify:
+        a.app = a.app or stored.get("app")
+        a.name = a.name or stored.get("name")
+        a.note = a.note or stored.get("note")
+        a.curriculum_stage = a.curriculum_stage or stored.get("curriculum_stage")
+    if not a.app:
+        print("brains: publish needs --app (the repo that trained it)", file=sys.stderr)
+        return 2
     parent_sha = resolve_parent_sha(ix, a.parent) if a.parent else None
 
     prefix = f"{creature}/{sha}"
@@ -482,11 +504,12 @@ def cmd_publish(a) -> int:
         existing = set(json.loads(az("blob", "list", "-c", CONTAINER, "--prefix", prefix + "/", "--query", "[].name")))
         for f in files:
             name = f"{prefix}/{f.name}"
-            if name in existing:
+            replace = recertify and f.suffix != ".onnx" and f != ckpt_path
+            if name in existing and not replace:
                 print(f"  already stored: {name}")
                 continue
-            az("blob", "upload", "-c", CONTAINER, "-n", name, "-f", str(f), "--overwrite", "false")
-            print(f"  uploaded {name}")
+            az("blob", "upload", "-c", CONTAINER, "-n", name, "-f", str(f), "--overwrite", "true" if replace else "false")
+            print(f"  {'replaced' if name in existing else 'uploaded'} {name}")
     status = "legacy" if a.legacy else (sc.get("tier") or "dev")
     entry = {
         "name": a.name or sc.get("policy_name") or onnx.stem,
@@ -494,9 +517,12 @@ def cmd_publish(a) -> int:
         "creature": creature,
         "skill": sc.get("skill"),
         "status": status if status in STATUSES else "dev",
+        "scope": sc.get("scope") or "portable",  # v4: where it may run; ready: it passes that scope's gate
+        "ready": bool(sc.get("ready")) and not a.legacy,
         "portable": bool(sc.get("portable")) and not a.legacy,
         "robot_ready": bool(sc.get("robot_ready")) and not a.legacy,
         "policy_sha256": sha,
+        "contract_version": int(sc.get("contract_version") or 1),  # R46: the major this brain is certified for
         "interface_sha256_16": sc["interface_sha256"][:16],
         "morphology_sha256_16": sc["morphology_sha256"][:16],
         "physics_sha256_16": sc["physics_sha256"][:16],
@@ -512,6 +538,12 @@ def cmd_publish(a) -> int:
         entry["checkpoint_sha256"] = ckpt_sha
     if parent_sha:
         entry["parent_sha256"] = parent_sha
+    if recertify:
+        for key in ("checkpoint", "checkpoint_sha256", "parent_sha256", "local_only"):
+            if key not in entry and key in stored:
+                entry[key] = stored[key]
+        entry["files"] = list(stored.get("files") or []) + [f for f in entry["files"] if f not in (stored.get("files") or [])]
+        entry["recertified"] = dt.date.today().isoformat()
     if a.curriculum_stage:
         entry["curriculum_stage"] = a.curriculum_stage
     if a.note:
@@ -563,7 +595,7 @@ def cmd_fetch(a) -> int:
             print(f"REFUSED: downloaded checkpoint {ckpt_name} hash mismatch", file=sys.stderr)
             return 1
     ok, text = verify_sidecar(onnx, b["creature"])
-    if not ok and b["status"] != "legacy":
+    if not ok and b["status"] != "legacy" and not getattr(a, "no_verify", False):
         print(f"REFUSED: the sidecar check failed\n{text}", file=sys.stderr)
         return 1
     src_note = "  [local cache]" if used_cache else ""
@@ -602,11 +634,7 @@ def cmd_restore_model(a) -> int:
 
 # Files the app's runtime reads besides the model (R26): copied into <repo>/unite/data/ unless unite.app.json lists
 # its own.
-DEFAULT_UNITE_DATA = ("training-envelope.json", "postures.json", "postures.history.json")
-
-
-def _canon16(obj) -> str:
-    return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()[:16]
+DEFAULT_UNITE_DATA = ("training-envelope.json", "postures.json")
 
 
 def _git_head(folder: Path) -> tuple[str, bool]:
@@ -638,14 +666,8 @@ def cmd_deploy_model(a) -> int:
         return 2
     manifest = model_manifest(src, creature)
     data_names = list(app.get("unite_data") or DEFAULT_UNITE_DATA)
-    envelope16 = _canon16(json.loads((UNITE / "training-envelope.json").read_text(encoding="utf-8")))
-    postures = UNITE / "postures.json"
-    postures_ok = set()
-    if postures.is_file():
-        postures_ok.add(_canon16(json.loads(postures.read_text(encoding="utf-8"))))
-        hist = UNITE / "postures.history.json"
-        if hist.is_file():
-            postures_ok |= {k[:16] for k in json.loads(hist.read_text(encoding="utf-8")).get("files", {})}
+    envelope16 = L.fingerprint(json.loads((UNITE / "training-envelope.json").read_text(encoding="utf-8")))[:16]
+    skills = P.load()["skills"]
 
     brains_dir = repo / (app.get("brains_dir") or "unite/brains")
     brains, bad = [], []
@@ -659,8 +681,10 @@ def cmd_deploy_model(a) -> int:
             bad.append(f"{name}: trained on another model (interface/morphology/physics hash differs)")
         if side.get("envelope_sha256_16") and side["envelope_sha256_16"] != envelope16:
             bad.append(f"{name}: trained under another training-envelope.json")
-        if side.get("posture") and side.get("postures_sha256_16") not in postures_ok:
-            bad.append(f"{name}: its postures.json is neither today's nor in postures.history.json")
+        if side.get("scope") == "posture" and (
+            side.get("skill") not in skills or side.get("skill_sha256_16") != P.skill_sha256(side["skill"])[:16]
+        ):
+            bad.append(f"{name}: trained under another definition of the posture skill {side.get('skill')!r}")
     if not brains:
         print(f"REFUSED: {brains_dir} holds no brain for {creature}: deploy a finished brain first (Step 6)",
               file=sys.stderr)
@@ -919,6 +943,10 @@ def cmd_check(a) -> int:
             bad.append(f"{tag}: trained against an older {b['creature']} contract; republish it with --legacy")
         if b["portable"] and b["status"] not in ("release", "robot"):
             bad.append(f"{tag}: portable but tier {b['status']} (R41)")
+        if "scope" in b and (b["scope"] not in ("portable", "posture", "app")
+                             or b["portable"] != (b["scope"] == "portable" and b.get("ready") is True)
+                             or (b.get("robot_ready") and (not b.get("ready") or b["scope"] == "app"))):
+            bad.append(f"{tag}: scope {b['scope']!r}, ready {b.get('ready')!r}, portable and robot_ready disagree (v4)")
         if (m := b.get("model")) and m.get(
             "blob"
         ) != f"{ACCOUNT}/{CONTAINER}/{model_prefix(b['creature'], m.get('sha256', ''))}/":
@@ -949,34 +977,40 @@ def cmd_check(a) -> int:
 
 
 def cmd_selftest() -> int:
-    """Offline selftest for lineage resolution, checkpoint indexing, and existing index checks."""
+    """Offline selftest for lineage resolution, checkpoint indexing, and the index checks (a temporary index, never
+    brains.json)."""
+    global INDEX
+    h = contract_hashes("unitree_r1_a5")
+    base = {"app": "UNITE", "creature": "unitree_r1_a5", "status": "release", "scope": "portable", "ready": True,
+            "portable": True, "robot_ready": False, "interface_sha256_16": h["interface_sha256"][:16],
+            "morphology_sha256_16": h["morphology_sha256"][:16], "physics_sha256_16": h["physics_sha256"][:16]}
     ix = {
         "brains": [
-            {
-                "name": "base_stand",
-                "policy_sha256": "a" * 64,
-                "status": "release",
-                "checkpoint": "latest.pt",
-                "checkpoint_sha256": "c" * 64,
-                "curriculum_stage": "full_earth",
-            },
-            {
-                "name": "box_footwork",
-                "policy_sha256": "b" * 64,
-                "status": "release",
-                "parent_sha256": "a" * 64,
-                "checkpoint": "latest.pt",
-                "checkpoint_sha256": "d" * 64,
-                "curriculum_stage": "finetune",
-            },
+            {**base, "name": "base_stand", "policy_sha256": "a" * 64, "checkpoint": "latest.pt",
+             "checkpoint_sha256": "c" * 64, "curriculum_stage": "full_earth"},
+            {**base, "name": "box_footwork", "policy_sha256": "b" * 64, "parent_sha256": "a" * 64,
+             "checkpoint": "latest.pt", "checkpoint_sha256": "d" * 64, "curriculum_stage": "finetune"},
+            {**base, "name": "gantry_march", "policy_sha256": "e" * 64, "scope": "posture", "portable": False,
+             "robot_ready": True},
+            {**base, "name": "dribble", "policy_sha256": "f" * 64, "scope": "app", "portable": False},
         ]
     }
     assert resolve_parent_sha(ix, "base_stand") == "a" * 64
     assert resolve_parent_sha(ix, "aaaa") == "a" * 64
-    assert resolve_parent_sha(ix, "e" * 64) == "e" * 64
-    rc = cmd_check(argparse.Namespace(remote=False))
-    if rc != 0:
-        return rc
+    assert resolve_parent_sha(ix, "9" * 64) == "9" * 64
+    with tempfile.TemporaryDirectory() as tmp:
+        INDEX = Path(tmp) / "brains.json"
+        INDEX.write_text(json.dumps(ix), encoding="utf-8")
+        rc = cmd_check(argparse.Namespace(remote=False))
+        if rc != 0:
+            return rc
+        # a posture brain claiming portable, and an app brain claiming robot_ready, are inconsistent
+        ix["brains"][2]["portable"] = True
+        ix["brains"][3]["robot_ready"] = True
+        INDEX.write_text(json.dumps(ix), encoding="utf-8")
+        if cmd_check(argparse.Namespace(remote=False)) == 0:
+            print("selftest: an inconsistent scope/portable/robot_ready was not flagged")
+            return 1
     print("BRAINS SELFTEST OK")
     return 0
 
@@ -988,7 +1022,10 @@ def main() -> int:
     sub.add_parser("list")
     p = sub.add_parser("publish")
     p.add_argument("policy", help="the .onnx; its sidecar (.json) and training card sit beside it")
-    p.add_argument("--app", required=True, help="the repo that trained it, e.g. PoBoxUnreal")
+    p.add_argument("--app", help="the repo that trained it, e.g. PoBoxUnreal (required unless --recertify)")
+    p.add_argument("--recertify", action="store_true",
+                   help="the brain is already stored and was graded again (recheck_brains.py run / migrate): replace "
+                        "its sidecar, card and log in the store and refresh its index entry; the ONNX is not touched")
     p.add_argument("--legacy", action="store_true", help="store a refused-by-design brain as evidence")
     p.add_argument(
         "--checkpoint", help="optional .pt training checkpoint (actor+critic+optimizer) for warm-start/fine-tuning"
@@ -1010,6 +1047,9 @@ def main() -> int:
     p.add_argument(
         "--with-model", action="store_true", help="also download its model snapshot into <out>/<name>/model/"
     )
+    p.add_argument("--no-verify", action="store_true",
+                   help="keep the files even when the sidecar check fails (a v3 brain, to run recheck_brains.py "
+                        "migrate on); the hash of the onnx is still checked")
     p = sub.add_parser("restore-model")
     p.add_argument("key", help="brain name or policy_sha256 prefix whose model to put back in creatures/")
     p = sub.add_parser("deploy-model")

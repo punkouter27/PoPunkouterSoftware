@@ -10,7 +10,6 @@
 
 .brains-name { overflow-wrap: anywhere; }
 .brains-brain .meta { overflow-wrap: anywhere; }
-::deep .brains-select { flex: 0 1 260px; min-width: 0; }
 
 /* The brain's model on the right of its row. */
 .brains-brain { display: flex; align-items: flex-start; gap: var(--po-space-3, 12px); }

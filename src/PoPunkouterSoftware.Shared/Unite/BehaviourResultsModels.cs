@@ -198,9 +198,6 @@ public sealed class BrainAcceptanceDto
     public double? Seconds { get; set; }
     public double? MovedMeters { get; set; }
 
-    /// <summary>The share of the commanded distance the brain covered (locomotion skills), and the share it needs.</summary>
-    public double? ProgressFraction { get; set; }
-    public double? ProgressNeeded { get; set; }
     public bool HasClip { get; set; }
     public DateTimeOffset CheckedAt { get; set; }
 
@@ -237,8 +234,6 @@ public static class BrainAcceptance
                 Skill = Str(r, "skill"),
                 Seconds = Num(r, "seconds"),
                 MovedMeters = Num(r, "moved_m"),
-                ProgressFraction = Num(r, "progress_frac"),
-                ProgressNeeded = Num(r, "progress_frac_min"),
                 HasClip = Str(r, "clip") is not null,
                 CheckedAt = checkedAt,
                 EngineAccepted = engineAccepted,

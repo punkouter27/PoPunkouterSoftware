@@ -68,7 +68,7 @@ function getOrtStats() {
 
 // The UNITE contract major (RULES.md R46) each MuJoCo pin belongs to. Sidecars written before v2 carry no
 // contract_version, so their MuJoCo pin says which major they are; a sidecar with neither is v1.
-const MAJOR_BY_MUJOCO = { "4.0.0": 1, "4.1.0": 2 };
+const MAJOR_BY_MUJOCO = { "4.0.0": 1, "4.1.0": 3 };
 const sidecarMajor = (sidecar) =>
   Number.isInteger(sidecar.contract_version) ? sidecar.contract_version : (MAJOR_BY_MUJOCO[sidecar.mujoco] ?? 1);
 
@@ -201,7 +201,7 @@ async function init({ creature, gallery, brain, noiseStd, skipParity = false, ea
     if (got !== want) {
       throw new Error(
         `Built for UNITE v${got} (MuJoCo ${sidecar.mujoco ?? "unknown"}); this viewer runs UNITE v${want} ` +
-          `(MuJoCo ${contract.physics?.mujoco ?? "unknown"}). Retrain it under v${want} to play it (R46).`,
+          `(MuJoCo ${contract.physics?.mujoco ?? "unknown"}). Re-certify it under v${want} (recheck_brains.py migrate), or retrain it, to play it (R46).`,
       );
     }
     if (!runtime.verifySidecarHashes(sidecar)) {

@@ -1,7 +1,7 @@
 # Training & environment standard — real Earth
 
 `RULES.md` R35–R43 point here. The numbers live in [`../training-envelope.json`](../training-envelope.json)
-(**envelope v3, real Earth**), and [`../tools/check_training.py`](../tools/check_training.py) checks them.
+(**envelope v4, real Earth**), and [`../tools/check_training.py`](../tools/check_training.py) checks them.
 This page explains the reasoning. The JSON file is authoritative.
 
 **The rule behind everything here:** every environment, game or twin, is a piece of the real Earth. A
@@ -19,6 +19,7 @@ uses app-specific brains. It never bends the envelope.
 | Means | right interface; loads anywhere | trained across real Earth; correct in every app | portable, and proven against the calibrated twin and the real robot |
 | Proven by | sidecar hashes (R10–R14) | a valid card, tier `release`, all 10 eval corners (R39–R41) | tier `robot`: calibration, `sim_real_diff`, deploy gate, staged bring-up (R43) |
 | May run | in its own app | in any app | on the physical robot, through the owner app's deploy gate |
+| Sidecar | hashes match | `scope: "portable"`, `ready: true` | `robot_ready: true` |
 | Load check | `--verify-sidecar` | `--require-portable` | `--require-robot-ready` + PoRobotTrain gate |
 
 ## 2. Earth (fixed)
@@ -178,6 +179,6 @@ speed per machine into `speed/runs.jsonl`.
 ## 10. What this does not cover
 
 - **Other bodies.** A brain is correct on the creature it was trained for, and UNITE has one: the R1.
-- **Walking anywhere on Earth.** Stairs, ice, sand, deep grass and steep hills are outside v3. A skill
+- **Walking anywhere on Earth.** Stairs, ice, sand, deep grass and steep hills are outside v4. A skill
   for them is app-specific until a later envelope covers them.
 - **Unity apps (`PoSumo`, `PoFootball`, `PoSoccer`, `PoBox`, `PoOlympic`) and other non-Unreal Po apps.** Out of UNITE scope entirely — they neither train with nor consume UNITE brains; only Unreal apps and `PoRobotTrain` use UNITE.

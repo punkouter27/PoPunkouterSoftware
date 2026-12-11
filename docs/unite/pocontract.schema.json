@@ -1,262 +1,545 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://poshared.invalid/schemas/pocontract-3.json",
-  "title": "PoContract v3 - creature + interface + timing contract for every runtime",
-  "description": "UNITE v3 contract for the humanoid creature (the Unitree R1) with its role socket and body-relative real-Earth envelope. Every runtime (MuJoCo trainer, Warp GPU, URLab/Unreal, browser WASM, physical robot) is a CONSUMER of this file and never a definer.",
+  "$id": "https://poshared.invalid/schemas/pocontract-4.json",
+  "title": "PoContract v4 - creature + interface + timing contract for every runtime",
+  "description": "UNITE v4 contract for the humanoid creature (the Unitree R1). Every runtime (MuJoCo trainer, Warp GPU, URLab/Unreal, browser WASM, physical robot) is a CONSUMER of this file and never a definer. Hashed: morphology, physics, and the interface (observation, action, role order, role mask, morphology descriptors). Not hashed: notes, generated, locomotion, hardware.",
   "type": "object",
-  "required": ["contract_version", "name", "creature", "physics", "morphology", "roles", "observation", "action", "locomotion", "hashes"],
+  "required": [
+    "contract_version",
+    "name",
+    "creature",
+    "physics",
+    "morphology",
+    "roles",
+    "observation",
+    "action",
+    "locomotion",
+    "hashes"
+  ],
   "additionalProperties": false,
   "properties": {
-    "contract_version": { "const": 3 },
-    "name": { "type": "string", "pattern": "^[a-z0-9_]+$" },
-    "creature": { "type": "string", "description": "e.g. unitree_r1_a5" },
-    "kind": { "enum": ["humanoid"] },
-    "notes": { "type": "string" },
+    "contract_version": {
+      "const": 4
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "creature": {
+      "type": "string",
+      "description": "e.g. unitree_r1_a5"
+    },
+    "kind": {
+      "enum": [
+        "humanoid"
+      ]
+    },
+    "notes": {
+      "type": "string"
+    },
     "generated": {
       "type": "object",
-      "required": ["tool", "tool_version", "source", "written_at"],
+      "required": [
+        "tool",
+        "tool_version",
+        "source",
+        "written_at"
+      ],
       "properties": {
-        "tool": { "const": "pocontract" },
-        "tool_version": { "type": "string" },
-        "source": { "type": "string", "description": "path of the MJCF/spec that produced this file" },
-        "written_at": { "type": "string", "format": "date-time" }
+        "tool": {
+          "const": "pocontract"
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "description": "path of the MJCF/spec that produced this file"
+        },
+        "written_at": {
+          "type": "string",
+          "format": "date-time"
+        }
       }
     },
     "physics": {
       "type": "object",
-      "required": ["mujoco", "timestep", "decimation", "control_dt", "option"],
+      "required": [
+        "mujoco",
+        "timestep",
+        "decimation",
+        "control_dt",
+        "option"
+      ],
       "description": "Copied from the compiled mjModel. URLab drops the MJCF <option> block when it attaches a child spec, so these must be applied by hand at bind time.",
       "properties": {
-        "mujoco": { "type": "string" },
-        "timestep": { "type": "number", "description": "seconds per physics step" },
-        "decimation": { "type": "integer", "description": "physics steps per policy decision" },
-        "control_dt": { "type": "number", "description": "timestep * decimation; the policy rate" },
+        "mujoco": {
+          "type": "string"
+        },
+        "timestep": {
+          "type": "number",
+          "description": "seconds per physics step"
+        },
+        "decimation": {
+          "type": "integer",
+          "description": "physics steps per policy decision"
+        },
+        "control_dt": {
+          "type": "number",
+          "description": "timestep * decimation; the policy rate"
+        },
         "option": {
           "type": "object",
           "description": "mjOption scalars and vectors: integrator, solver, iterations, cone, gravity, ...",
-          "additionalProperties": { "type": ["number", "integer", "string", "array"] }
+          "additionalProperties": {
+            "type": [
+              "number",
+              "integer",
+              "string",
+              "array"
+            ]
+          }
         }
       }
     },
     "morphology": {
       "type": "object",
-      "required": ["root_body", "joints", "bodies"],
+      "required": [
+        "root_body",
+        "qpos_names",
+        "joints",
+        "bodies",
+        "actuators",
+        "sites",
+        "frame"
+      ],
       "description": "The creature as MuJoCo sees it, by name, so Unreal rebuilds an exact twin rather than an approximation.",
       "properties": {
-        "root_body": { "type": "string" },
-        "imu_site": { "type": ["string", "null"] },
-        "qpos_home": { "type": "array", "items": { "type": "number" } },
-        "qpos_names": { "type": "array", "items": { "type": "string" } },
+        "root_body": {
+          "type": "string"
+        },
+        "qpos_names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "joints": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["name", "role", "axis", "range", "default"],
+            "required": [
+              "name",
+              "role",
+              "axis",
+              "range",
+              "default"
+            ],
             "properties": {
-              "name": { "type": "string" },
+              "name": {
+                "type": "string"
+              },
               "role": {
-                "type": ["string", "null"],
+                "type": [
+                  "string",
+                  "null"
+                ],
                 "description": "Adapter key from roles.canonical_order, or null when this joint is held outside the brain. Suffix _l/_r where paired.",
                 "pattern": "^[a-z0-9_]+(_[lr])?$"
               },
-              "parent": { "type": ["string", "null"] },
-              "axis": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
-              "range": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
-              "default": { "type": "number" },
-              "kp": { "type": ["number", "null"] },
-              "kd": { "type": ["number", "null"] },
-              "effort": { "type": ["number", "null"], "description": "Nm" },
-              "action_scale": { "type": ["number", "null"], "description": "rad per unit action" },
-              "gear": { "type": ["number", "null"] },
-              "actuator": { "type": ["string", "null"] },
-              "motor_slot": {
-                "type": ["integer", "null"],
-                "description": "Index into the physical bus command array (Unitree LowCmd_.motor_cmd[] on the R1). Null for creatures with no hardware."
+              "parent": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
-              "hardware_sign": { "enum": [1, -1], "default": 1, "description": "Flips a joint when the real actuator turns the other way from the MJCF axis." }
-            }
+              "axis": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "range": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "default": {
+                "type": "number"
+              },
+              "kp": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "kd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "effort": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Nm"
+              },
+              "action_scale": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "rad per unit action"
+              },
+              "gear": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "actuator": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
           }
         },
-        "bodies": { "type": "object", "additionalProperties": { "type": "object" } },
+        "bodies": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object"
+          }
+        },
         "actuators": {
           "type": "object",
           "description": "Actuator name -> gainprm/biasprm/ctrlrange/forcerange/gear. URLab rebuilds these approximately, so the runtime writes these back over its rebuild.",
-          "additionalProperties": { "type": "object" }
+          "additionalProperties": {
+            "type": "object"
+          }
         },
-        "sites": { "type": "object", "additionalProperties": { "type": "object" } },
-        "geoms": { "type": "array", "items": { "type": "object" } },
-        "bone_map": {
+        "sites": {
           "type": "object",
-          "description": "Role or joint -> engine skeleton bone(s), with a rule for rigid/slerp/blend. Copied from PoBasketballUnreal humanoid_spec.json body_bone_map; lets one retargeter drive UE, Unity and the browser.",
-          "additionalProperties": { "type": "object" }
+          "additionalProperties": {
+            "type": "object"
+          }
         },
         "frame": {
           "type": "object",
           "description": "Coordinate space declarations, e.g. sim Z-up right-handed metres vs UE Z-up left-handed centimetres, with the exact transform.",
-          "additionalProperties": { "type": "string" }
-        },
-        "masses_kg": { "type": "object", "additionalProperties": { "type": "number" } }
-      }
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "roles": {
       "type": "object",
-      "description": "Archetype role socket order. The humanoid archetype defines the pinned role order; missing roles are zero-filled and masked.",
-      "required": ["archetype", "canonical_order", "mask"],
+      "description": "The role socket: the pinned humanoid role order, which roles this creature has (mask), and its 8 morphology descriptors. Order, mask and descriptors are part of interface_sha256.",
+      "required": [
+        "archetype",
+        "canonical_order",
+        "mask",
+        "morphology_desc",
+        "held_outside_brain"
+      ],
       "properties": {
-        "archetype": { "type": "string", "enum": ["humanoid"] },
-        "canonical_order": { "type": "array", "items": { "type": "string" } },
-        "mask": { "type": "array", "items": { "type": "integer", "enum": [0, 1] }, "description": "1 = this creature has the role, 0 = padded" },
-        "morphology_id": { "type": "integer", "description": "Legacy registry index (kept for provenance)" },
-        "morphology_onehot_size": { "type": "integer" },
+        "archetype": {
+          "type": "string",
+          "enum": [
+            "humanoid"
+          ]
+        },
+        "canonical_order": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mask": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "description": "1 = this creature has the role, 0 = padded"
+        },
         "morphology_desc": {
           "type": "array",
-          "items": { "type": "number" },
+          "items": {
+            "type": "number"
+          },
           "minItems": 8,
           "maxItems": 8,
           "description": "8 continuous normalized physical descriptors fed to the policy (supports unlimited creatures)"
         },
         "held_outside_brain": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "Joints the runtime PD-holds at their nominal pose instead of letting the policy drive them."
         }
-      }
+      },
+      "additionalProperties": false
     },
     "observation": {
       "type": "object",
-      "required": ["n_obs", "slots"],
+      "required": [
+        "n_obs",
+        "slots"
+      ],
       "properties": {
-        "n_obs": { "type": "integer" },
+        "n_obs": {
+          "type": "integer"
+        },
         "slots": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["name", "start", "size", "scale"],
+            "required": [
+              "name",
+              "start",
+              "size",
+              "scale"
+            ],
             "properties": {
-              "name": { "type": "string" },
-              "start": { "type": "integer" },
-              "size": { "type": "integer" },
-              "scale": { "type": "number" },
-              "frame": { "type": "string", "description": "e.g. pelvis, heading, world" },
-              "rule": { "type": "string", "description": "prose definition; hashed into interface_sha256 so a text-only edit still changes the hash" }
+              "name": {
+                "type": "string"
+              },
+              "start": {
+                "type": "integer"
+              },
+              "size": {
+                "type": "integer"
+              },
+              "scale": {
+                "type": "number"
+              },
+              "frame": {
+                "type": "string",
+                "description": "e.g. pelvis, heading, world"
+              },
+              "rule": {
+                "type": "string",
+                "description": "prose definition; hashed into interface_sha256 so a text-only edit still changes the hash"
+              }
             }
           }
         },
-        "order": { "enum": ["roles", "joints"], "default": "roles" },
+        "order": {
+          "enum": [
+            "roles",
+            "joints"
+          ],
+          "default": "roles"
+        },
         "normalizer": {
           "type": "object",
           "description": "If the ONNX graph carries its own normaliser, say so here; otherwise the runtime applies mean/std outside the graph. Never let a framework bake this in.",
           "properties": {
-            "kind": { "enum": ["none", "mean_std", "empirical"] },
-            "path": { "type": ["string", "null"] }
+            "kind": {
+              "enum": [
+                "none",
+                "mean_std",
+                "empirical"
+              ]
+            },
+            "path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         }
       }
     },
     "action": {
       "type": "object",
-      "required": ["n_action", "rule", "clip"],
+      "required": [
+        "n_action",
+        "rule",
+        "clip"
+      ],
       "properties": {
-        "n_action": { "type": "integer" },
-        "rule": { "type": "string", "description": "e.g. 'ctrl = clip(default + a*action_scale, limit_lo, limit_hi)'" },
-        "clip": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
-        "soft_limit_factor": { "type": "number" },
-        "held_joints": { "type": "array", "items": { "type": "string" } },
-        "passive_joints": { "type": "array", "items": { "type": "string" } },
-        "passive_kd": { "type": "number" }
+        "n_action": {
+          "type": "integer"
+        },
+        "rule": {
+          "type": "string",
+          "description": "e.g. 'ctrl = clip(default + a*action_scale, limit_lo, limit_hi)'"
+        },
+        "clip": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "soft_limit_factor": {
+          "type": "number"
+        },
+        "held_joints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "passive_joints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "passive_kd": {
+          "type": "number"
+        }
       }
     },
     "locomotion": {
       "type": "object",
-      "required": ["profile", "default_skill", "body_mass_kg", "body_scale_m", "termination"],
-      "description": "Locomotion, termination, and body-scaling profile used by trainer, evaluator, and live player.",
+      "required": [
+        "default_skill",
+        "body_mass_kg",
+        "body_scale_m"
+      ],
+      "description": "Body size for the trainer, evaluator and live player. When an episode ends is a training rule: training-envelope.json env.termination.",
       "properties": {
-        "profile": { "enum": ["upright_legged"] },
-        "default_skill": { "type": "string" },
-        "body_mass_kg": { "type": "number", "exclusiveMinimum": 0 },
-        "body_scale_m": { "type": "number", "exclusiveMinimum": 0 },
-        "termination": {
-          "type": "object",
-          "required": ["fall_height_frac", "fall_upright_min", "timeout_is_truncation"],
-          "properties": {
-            "fall_height_frac": { "type": "number", "minimum": 0 },
-            "fall_upright_min": { "type": "number", "minimum": 0 },
-            "timeout_is_truncation": { "type": "boolean" }
-          }
+        "default_skill": {
+          "type": "string"
+        },
+        "body_mass_kg": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "body_scale_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
         }
-      }
-    },
-    "commands": {
-      "type": "object",
-      "description": "The task channel, named with explicit units, so every trainer and runtime agrees.",
-      "additionalProperties": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
-    },
-    "references": {
-      "type": "object",
-      "description": "Parity fixtures. Golden observations are what prove Unreal/Unity/browser/robot agree with the trainer.",
-      "properties": {
-        "golden_obs": { "type": ["string", "null"] },
-        "golden_act": { "type": ["string", "null"] },
-        "tolerance": { "type": "number", "default": 0.0001 }
-      }
+      },
+      "additionalProperties": false
     },
     "hardware": {
       "type": "object",
-      "description": "Present only for a creature that is also a physical robot. Declares the bus, the motor-slot map and the deploy gate, so a sim action vector and a hardware command vector are the same thing.",
+      "description": "The robot's bus map (a copy of hardware.json). Not hashed: wiring is not part of what a brain was trained on.",
       "properties": {
-        "robot": { "type": "string" },
-        "kind": { "const": "hardware" },
-        "owner_app": { "type": "string", "description": "The app that owns deployment and the gate (PoRobotTrain for the R1)." },
-        "num_joints": { "type": "integer" },
+        "robot": {
+          "type": "string"
+        },
+        "kind": {
+          "const": "hardware"
+        },
+        "owner_app": {
+          "type": "string",
+          "description": "The app that owns deployment and the gate (PoRobotTrain for the R1)."
+        },
+        "num_joints": {
+          "type": "integer"
+        },
         "bus": {
           "type": "object",
           "properties": {
-            "msg_type": { "type": "string" },
-            "lowcmd_topic": { "type": "string" },
-            "lowstate_topic": { "type": "string" },
-            "num_slots": { "type": "integer" },
-            "unused_slots": { "type": "array", "items": { "type": "integer" } },
-            "imu_body": { "type": "string" }
+            "msg_type": {
+              "type": "string"
+            },
+            "lowcmd_topic": {
+              "type": "string"
+            },
+            "lowstate_topic": {
+              "type": "string"
+            },
+            "num_slots": {
+              "type": "integer"
+            },
+            "unused_slots": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            },
+            "imu_body": {
+              "type": "string"
+            }
           }
         },
         "deploy_gate": {
           "type": "object",
           "properties": {
-            "required": { "type": "boolean" },
-            "app": { "type": "string" },
-            "sidecar": { "type": "string" },
-            "checks": { "type": "array", "items": { "type": "string" } }
+            "required": {
+              "type": "boolean"
+            },
+            "app": {
+              "type": "string"
+            },
+            "sidecar": {
+              "type": "string"
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         },
-        "policy_rate_hz": { "type": "number" },
-        "motor_slot": { "type": "object", "additionalProperties": { "type": "integer" } },
-        "joints": { "type": "object", "additionalProperties": { "type": "object" } }
-      }
-    },
-    "legacy_interfaces": {
-      "type": "array",
-      "description": "Interfaces that existed before UNITE, recorded so they are never lost and can be bridged or retired deliberately.",
-      "items": {
-        "type": "object",
-        "required": ["name", "n_obs", "n_action"],
-        "properties": {
-          "name": { "type": "string" },
-          "n_obs": { "type": "integer" },
-          "n_action": { "type": "integer" },
-          "source": { "type": "string" },
-          "status": { "enum": ["live", "bridge", "retired"] }
+        "policy_rate_hz": {
+          "type": "number"
+        },
+        "motor_slot": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "joints": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object"
+          }
         }
       }
     },
     "hashes": {
       "type": "object",
-      "required": ["morphology_sha256", "interface_sha256", "physics_sha256"],
+      "required": [
+        "morphology_sha256",
+        "interface_sha256",
+        "physics_sha256",
+        "interface_sha256_16"
+      ],
       "description": "Policy sidecars pin these three. Unreal refuses to load a policy whose sidecar does not match the contract it was built against.",
       "properties": {
-        "morphology_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-        "interface_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-        "physics_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-        "interface_sha256_16": { "type": "string", "pattern": "^[0-9a-f]{16}$" }
+        "morphology_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "interface_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "physics_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "interface_sha256_16": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        }
       }
     }
   }

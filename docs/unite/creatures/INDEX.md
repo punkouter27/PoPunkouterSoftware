@@ -27,7 +27,7 @@ Rules that make a creature portable (all verified by `tools/check_creatures.py`)
   `meshdir`, which is why every mesh is referenced as `meshes/<basename>` with no meshdir.
 - URLab drops the included `<option>` block; reapply `contract.json` -> `physics.option` at bind time.
 
-## The agent interface (UNITE v3)
+## The agent interface (UNITE v4)
 
 The Unitree R1 uses the `humanoid` role socket (131 observations, 28 actions; declared in `contract.roles.archetype`). `tools/role_obs.py` is the reference builder and writes `golden_role_obs.npz` beside the contract: 100 random states with the inputs and the expected vector.
 

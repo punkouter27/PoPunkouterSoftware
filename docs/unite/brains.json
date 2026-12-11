@@ -7,13 +7,15 @@
       "creature": "unitree_r1_a5",
       "skill": "air_kick",
       "status": "release",
+      "scope": "posture",
+      "ready": true,
       "portable": false,
       "robot_ready": false,
       "policy_sha256": "da085bd6d19a403a64c42153f94a99dbeaf461fbdb0503f291123d1acc9ccdfe",
-      "interface_sha256_16": "baa53c0e2ab34bc8",
-      "morphology_sha256_16": "b49bb36630232e25",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
       "physics_sha256_16": "04910ad7bdb703e5",
-      "envelope_version": 3,
+      "envelope_version": 4,
       "blob": "stpobrains/brains/unitree_r1_a5/da085bd6d19a403a64c42153f94a99dbeaf461fbdb0503f291123d1acc9ccdfe/",
       "files": [
         "policy.onnx",
@@ -22,7 +24,13 @@
         "train_log.csv"
       ],
       "published": "2026-12-07",
-      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): kick one leg forward on the stand: knee bends, the leg swings forward and straightens, returns. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 900)"
+      "recertified": "2026-12-11",
+      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): kick one leg forward on the stand: knee bends, the leg swings forward and straightens, returns. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 900)",
+      "model": {
+        "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
     },
     {
       "name": "r1_air_march_q1206c",
@@ -30,13 +38,15 @@
       "creature": "unitree_r1_a5",
       "skill": "air_march",
       "status": "release",
+      "scope": "posture",
+      "ready": true,
       "portable": false,
       "robot_ready": false,
       "policy_sha256": "f5f37f2ad52e44ceefd6af377de19704006e6a1ee8afdffe766924682a209951",
-      "interface_sha256_16": "baa53c0e2ab34bc8",
-      "morphology_sha256_16": "b49bb36630232e25",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
       "physics_sha256_16": "04910ad7bdb703e5",
-      "envelope_version": 3,
+      "envelope_version": 4,
       "blob": "stpobrains/brains/unitree_r1_a5/f5f37f2ad52e44ceefd6af377de19704006e6a1ee8afdffe766924682a209951/",
       "files": [
         "policy.onnx",
@@ -45,7 +55,13 @@
         "train_log.csv"
       ],
       "published": "2026-12-07",
-      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): march in the air on the stand: knees up left then right, the opposite arm swinging forward. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 300)"
+      "recertified": "2026-12-11",
+      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): march in the air on the stand: knees up left then right, the opposite arm swinging forward. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 300)",
+      "model": {
+        "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
     },
     {
       "name": "r1_air_squat_q1206c",
@@ -53,13 +69,15 @@
       "creature": "unitree_r1_a5",
       "skill": "air_squat",
       "status": "release",
+      "scope": "posture",
+      "ready": true,
       "portable": false,
       "robot_ready": false,
       "policy_sha256": "6737e0a03cbba0c63c61d135ff61e8ebfe0106c72dea243049ede7cc8ee955a1",
-      "interface_sha256_16": "baa53c0e2ab34bc8",
-      "morphology_sha256_16": "b49bb36630232e25",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
       "physics_sha256_16": "04910ad7bdb703e5",
-      "envelope_version": 3,
+      "envelope_version": 4,
       "blob": "stpobrains/brains/unitree_r1_a5/6737e0a03cbba0c63c61d135ff61e8ebfe0106c72dea243049ede7cc8ee955a1/",
       "files": [
         "policy.onnx",
@@ -68,7 +86,13 @@
         "train_log.csv"
       ],
       "published": "2026-12-07",
-      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): tuck both knees up together on the stand and lower them (a squat in the air). Joint speed <= 2.5 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 900)"
+      "recertified": "2026-12-11",
+      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): tuck both knees up together on the stand and lower them (a squat in the air). Joint speed <= 2.5 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 900)",
+      "model": {
+        "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
     },
     {
       "name": "r1_air_step_q1206",
@@ -76,13 +100,15 @@
       "creature": "unitree_r1_a5",
       "skill": "air_step",
       "status": "release",
+      "scope": "posture",
+      "ready": true,
       "portable": false,
       "robot_ready": false,
       "policy_sha256": "52faf4a4685ce116312fc8f91de64674a7ee121992961d312d0d829affb83e8e",
-      "interface_sha256_16": "baa53c0e2ab34bc8",
-      "morphology_sha256_16": "b49bb36630232e25",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
       "physics_sha256_16": "04910ad7bdb703e5",
-      "envelope_version": 3,
+      "envelope_version": 4,
       "blob": "stpobrains/brains/unitree_r1_a5/52faf4a4685ce116312fc8f91de64674a7ee121992961d312d0d829affb83e8e/",
       "files": [
         "policy.onnx",
@@ -91,7 +117,13 @@
         "train_log.csv"
       ],
       "published": "2026-12-06",
-      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): step in the air on the stand: left knee up, right knee up, at the commanded rate. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 300)"
+      "recertified": "2026-12-11",
+      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): step in the air on the stand: left knee up, right knee up, at the commanded rate. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 300)",
+      "model": {
+        "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
     },
     {
       "name": "r1_ankle_flex_q1206b",
@@ -99,13 +131,15 @@
       "creature": "unitree_r1_a5",
       "skill": "ankle_flex",
       "status": "release",
+      "scope": "posture",
+      "ready": true,
       "portable": false,
       "robot_ready": false,
       "policy_sha256": "63cac3cc4f47759a8767833878c0b048bb100a9403f0e4886d2318c4d8373944",
-      "interface_sha256_16": "baa53c0e2ab34bc8",
-      "morphology_sha256_16": "b49bb36630232e25",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
       "physics_sha256_16": "04910ad7bdb703e5",
-      "envelope_version": 3,
+      "envelope_version": 4,
       "blob": "stpobrains/brains/unitree_r1_a5/63cac3cc4f47759a8767833878c0b048bb100a9403f0e4886d2318c4d8373944/",
       "files": [
         "policy.onnx",
@@ -114,7 +148,13 @@
         "train_log.csv"
       ],
       "published": "2026-12-06",
-      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): point and flex both feet on the stand (ankle pitch), or tilt them side to side (ankle roll). Joint speed <= 2 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 300)"
+      "recertified": "2026-12-11",
+      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): point and flex both feet on the stand (ankle pitch), or tilt them side to side (ankle roll). Joint speed <= 2 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 300)",
+      "model": {
+        "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
     },
     {
       "name": "r1_arm_wave_v1",
@@ -122,13 +162,15 @@
       "creature": "unitree_r1_a5",
       "skill": "arm_wave",
       "status": "release",
+      "scope": "posture",
+      "ready": true,
       "portable": false,
       "robot_ready": false,
       "policy_sha256": "59afff1c55e47cc3e70b6675054ce5a77096b6b4e49dacdf37c815d582a84c4f",
-      "interface_sha256_16": "baa53c0e2ab34bc8",
-      "morphology_sha256_16": "b49bb36630232e25",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
       "physics_sha256_16": "04910ad7bdb703e5",
-      "envelope_version": 3,
+      "envelope_version": 4,
       "blob": "stpobrains/brains/unitree_r1_a5/59afff1c55e47cc3e70b6675054ce5a77096b6b4e49dacdf37c815d582a84c4f/",
       "files": [
         "policy.onnx",
@@ -140,7 +182,13 @@
       "published": "2026-12-04",
       "checkpoint": "latest.pt",
       "checkpoint_sha256": "663b63a1cdc0341a4b94c15943852c5582a45456fd893332219ac1d9223fc94f",
-      "note": "UNITE v3.2 gantry arm_wave (5/5 corners, posture_portable=true, torque<=0.45, speed<=2.04, track<=0.093 rad)"
+      "recertified": "2026-12-11",
+      "note": "UNITE v3.2 gantry arm_wave (5/5 corners, posture_portable=true, torque<=0.45, speed<=2.04, track<=0.093 rad)",
+      "model": {
+        "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
     },
     {
       "name": "r1_elbow_curl_q1206b",
@@ -148,13 +196,15 @@
       "creature": "unitree_r1_a5",
       "skill": "elbow_curl",
       "status": "release",
+      "scope": "posture",
+      "ready": true,
       "portable": false,
       "robot_ready": false,
       "policy_sha256": "cc2a40313218bc851345026c6e302efc23fc74d29c4f28fe10b36cf0025aa60c",
-      "interface_sha256_16": "baa53c0e2ab34bc8",
-      "morphology_sha256_16": "b49bb36630232e25",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
       "physics_sha256_16": "04910ad7bdb703e5",
-      "envelope_version": 3,
+      "envelope_version": 4,
       "blob": "stpobrains/brains/unitree_r1_a5/cc2a40313218bc851345026c6e302efc23fc74d29c4f28fe10b36cf0025aa60c/",
       "files": [
         "policy.onnx",
@@ -163,7 +213,13 @@
         "train_log.csv"
       ],
       "published": "2026-12-06",
-      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): bend one elbow and straighten it, then the other, on the stand. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 300)"
+      "recertified": "2026-12-11",
+      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): bend one elbow and straighten it, then the other, on the stand. Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 300)",
+      "model": {
+        "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
     },
     {
       "name": "r1_gantry_hold_q1206",
@@ -171,13 +227,15 @@
       "creature": "unitree_r1_a5",
       "skill": "gantry_hold",
       "status": "release",
+      "scope": "posture",
+      "ready": true,
       "portable": false,
       "robot_ready": false,
       "policy_sha256": "4adff9426f9c35680c3f72b81f0521b0bacb6a0921ce544da3c4ef9d6ff0a360",
-      "interface_sha256_16": "baa53c0e2ab34bc8",
-      "morphology_sha256_16": "b49bb36630232e25",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
       "physics_sha256_16": "04910ad7bdb703e5",
-      "envelope_version": 3,
+      "envelope_version": 4,
       "blob": "stpobrains/brains/unitree_r1_a5/4adff9426f9c35680c3f72b81f0521b0bacb6a0921ce544da3c4ef9d6ff0a360/",
       "files": [
         "policy.onnx",
@@ -186,7 +244,13 @@
         "train_log.csv"
       ],
       "published": "2026-12-06",
-      "note": "UNITE v3.2 gantry_hold: hold the rest pose on the stand (5/5 corners, posture_portable, torque<=0.47, track<=0.069 rad; new brain with --reference-warmup 40, 300 iterations)"
+      "recertified": "2026-12-11",
+      "note": "UNITE v3.2 gantry_hold: hold the rest pose on the stand (5/5 corners, posture_portable, torque<=0.47, track<=0.069 rad; new brain with --reference-warmup 40, 300 iterations)",
+      "model": {
+        "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
     },
     {
       "name": "r1_head_look_q1206b",
@@ -194,13 +258,15 @@
       "creature": "unitree_r1_a5",
       "skill": "head_look",
       "status": "release",
+      "scope": "posture",
+      "ready": true,
       "portable": false,
       "robot_ready": false,
       "policy_sha256": "88b2940c7996d035282a97889739e8e4d715f96f5abe889ed6ac9ff05ffc1394",
-      "interface_sha256_16": "baa53c0e2ab34bc8",
-      "morphology_sha256_16": "b49bb36630232e25",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
       "physics_sha256_16": "04910ad7bdb703e5",
-      "envelope_version": 3,
+      "envelope_version": 4,
       "blob": "stpobrains/brains/unitree_r1_a5/88b2940c7996d035282a97889739e8e4d715f96f5abe889ed6ac9ff05ffc1394/",
       "files": [
         "policy.onnx",
@@ -209,7 +275,13 @@
         "train_log.csv"
       ],
       "published": "2026-12-06",
-      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): move the head on the stand: nod (head pitch) or look left and right (head yaw). Joint speed <= 2 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 300)"
+      "recertified": "2026-12-11",
+      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): move the head on the stand: nod (head pitch) or look left and right (head yaw). Joint speed <= 2 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 300)",
+      "model": {
+        "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
     },
     {
       "name": "r1_leg_swing_v1",
@@ -217,13 +289,15 @@
       "creature": "unitree_r1_a5",
       "skill": "leg_swing",
       "status": "release",
+      "scope": "posture",
+      "ready": true,
       "portable": false,
       "robot_ready": false,
       "policy_sha256": "c6e1731cc2b37bc732febeb90d26ea80cfa9389b95c19ca57ae10fda73f5e7cf",
-      "interface_sha256_16": "baa53c0e2ab34bc8",
-      "morphology_sha256_16": "b49bb36630232e25",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
       "physics_sha256_16": "04910ad7bdb703e5",
-      "envelope_version": 3,
+      "envelope_version": 4,
       "blob": "stpobrains/brains/unitree_r1_a5/c6e1731cc2b37bc732febeb90d26ea80cfa9389b95c19ca57ae10fda73f5e7cf/",
       "files": [
         "policy.onnx",
@@ -235,7 +309,13 @@
       "published": "2026-12-04",
       "checkpoint": "latest.pt",
       "checkpoint_sha256": "078574749a839352d78d5ec75f89b8a07d9720f2c68fde37ea532782cec1fb35",
-      "note": "UNITE v3.2 gantry hip sweep (5/5 corners, posture_portable, torque<=0.48, track<=0.029 rad)"
+      "recertified": "2026-12-11",
+      "note": "UNITE v3.2 gantry hip sweep (5/5 corners, posture_portable, torque<=0.48, track<=0.029 rad)",
+      "model": {
+        "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
     },
     {
       "name": "r1_stand_v5_portable",
@@ -243,13 +323,15 @@
       "creature": "unitree_r1_a5",
       "skill": "stand",
       "status": "release",
+      "scope": "portable",
+      "ready": true,
       "portable": true,
       "robot_ready": false,
       "policy_sha256": "effa1edd71771c16d4608bc8ed1f90ccfa121035eccf0bc1e61986f3ff16c5cb",
-      "interface_sha256_16": "baa53c0e2ab34bc8",
-      "morphology_sha256_16": "b49bb36630232e25",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
       "physics_sha256_16": "04910ad7bdb703e5",
-      "envelope_version": 3,
+      "envelope_version": 4,
       "blob": "stpobrains/brains/unitree_r1_a5/effa1edd71771c16d4608bc8ed1f90ccfa121035eccf0bc1e61986f3ff16c5cb/",
       "files": [
         "policy.onnx",
@@ -262,8 +344,14 @@
       "checkpoint": "latest.pt",
       "checkpoint_sha256": "7d2872d21ea14be47916080806362781134c83a14ab9680083aba567a3a27465",
       "parent_sha256": "fc0157c672e545768b50109ca119f835e4b824293f40a4e0f493f3de6f0b164a",
+      "recertified": "2026-12-11",
       "curriculum_stage": "full_earth",
-      "note": "10/10 portable R1 stand (0.00 falls/min all 10 corners, 0.70 push torque, 0.00 limit hits)"
+      "note": "10/10 portable R1 stand (0.00 falls/min all 10 corners, 0.70 push torque, 0.00 limit hits)",
+      "model": {
+        "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
     },
     {
       "name": "r1_supine_leg_cycle_v1",
@@ -271,13 +359,15 @@
       "creature": "unitree_r1_a5",
       "skill": "supine_leg_cycle",
       "status": "release",
+      "scope": "posture",
+      "ready": true,
       "portable": false,
       "robot_ready": false,
       "policy_sha256": "821da724446d939b84834f9d7de824955a55fe2cffc588bb738fdbd8ac3fdd77",
-      "interface_sha256_16": "baa53c0e2ab34bc8",
-      "morphology_sha256_16": "b49bb36630232e25",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
       "physics_sha256_16": "04910ad7bdb703e5",
-      "envelope_version": 3,
+      "envelope_version": 4,
       "blob": "stpobrains/brains/unitree_r1_a5/821da724446d939b84834f9d7de824955a55fe2cffc588bb738fdbd8ac3fdd77/",
       "files": [
         "policy.onnx",
@@ -289,7 +379,13 @@
       "published": "2026-12-04",
       "checkpoint": "latest.pt",
       "checkpoint_sha256": "31cda41d513b45d538d4358e5b8294c9f0a8a74a1068b5595c9e104048c2a92c",
-      "note": "UNITE v3.2 supine_leg_cycle (7/7 corners, posture_portable=true, 30.7M release from r1_batch_b_20261203)"
+      "recertified": "2026-12-11",
+      "note": "UNITE v3.2 supine_leg_cycle (7/7 corners, posture_portable=true, 30.7M release from r1_batch_b_20261203)",
+      "model": {
+        "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
     },
     {
       "name": "r1_waist_twist_q1206b",
@@ -297,13 +393,15 @@
       "creature": "unitree_r1_a5",
       "skill": "waist_twist",
       "status": "release",
+      "scope": "posture",
+      "ready": true,
       "portable": false,
       "robot_ready": false,
       "policy_sha256": "55e16e13c49593d9ddc9b6262e73f4b211bce0f1a6db5f3bb23f8c4c7c49aeb1",
-      "interface_sha256_16": "baa53c0e2ab34bc8",
-      "morphology_sha256_16": "b49bb36630232e25",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
       "physics_sha256_16": "04910ad7bdb703e5",
-      "envelope_version": 3,
+      "envelope_version": 4,
       "blob": "stpobrains/brains/unitree_r1_a5/55e16e13c49593d9ddc9b6262e73f4b211bce0f1a6db5f3bb23f8c4c7c49aeb1/",
       "files": [
         "policy.onnx",
@@ -312,7 +410,13 @@
         "train_log.csv"
       ],
       "published": "2026-12-06",
-      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): twist the upper body left and right on the stand (waist yaw), or lean it side to side (waist roll). Joint speed <= 2 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 300)"
+      "recertified": "2026-12-11",
+      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): twist the upper body left and right on the stand (waist yaw), or lean it side to side (waist roll). Joint speed <= 2 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 40, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 300)",
+      "model": {
+        "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
     },
     {
       "name": "r1_walk_v12_portable",
@@ -320,13 +424,15 @@
       "creature": "unitree_r1_a5",
       "skill": "walk",
       "status": "release",
+      "scope": "portable",
+      "ready": true,
       "portable": true,
       "robot_ready": false,
       "policy_sha256": "fc0157c672e545768b50109ca119f835e4b824293f40a4e0f493f3de6f0b164a",
-      "interface_sha256_16": "baa53c0e2ab34bc8",
-      "morphology_sha256_16": "b49bb36630232e25",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
       "physics_sha256_16": "04910ad7bdb703e5",
-      "envelope_version": 3,
+      "envelope_version": 4,
       "blob": "stpobrains/brains/unitree_r1_a5/fc0157c672e545768b50109ca119f835e4b824293f40a4e0f493f3de6f0b164a/",
       "files": [
         "policy.onnx",
@@ -338,8 +444,14 @@
       "published": "2026-12-04",
       "checkpoint": "latest.pt",
       "checkpoint_sha256": "e4cba3bef220e876c0a462a20379f2afb45180371cdb55f46cb4e7a28778edf8",
+      "recertified": "2026-12-11",
       "curriculum_stage": "full_earth",
-      "note": "10/10 portable R1 walk (push 0.90 falls/min, 0.72 torque, 0.00 limit hits)"
+      "note": "10/10 portable R1 walk (push 0.90 falls/min, 0.72 torque, 0.00 limit hits)",
+      "model": {
+        "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
     },
     {
       "name": "r1_wrist_turn_q1206c",
@@ -347,13 +459,15 @@
       "creature": "unitree_r1_a5",
       "skill": "wrist_turn",
       "status": "release",
+      "scope": "posture",
+      "ready": true,
       "portable": false,
       "robot_ready": false,
       "policy_sha256": "4c1b4fd4feeddcbee3643da983ae846396a57c8dbfec5088be455dce27b31719",
-      "interface_sha256_16": "baa53c0e2ab34bc8",
-      "morphology_sha256_16": "b49bb36630232e25",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
       "physics_sha256_16": "04910ad7bdb703e5",
-      "envelope_version": 3,
+      "envelope_version": 4,
       "blob": "stpobrains/brains/unitree_r1_a5/4c1b4fd4feeddcbee3643da983ae846396a57c8dbfec5088be455dce27b31719/",
       "files": [
         "policy.onnx",
@@ -362,7 +476,13 @@
         "train_log.csv"
       ],
       "published": "2026-12-07",
-      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): turn both wrists on the stand, or turn both upper arms outward and back (shoulder yaw). Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 300)"
+      "recertified": "2026-12-11",
+      "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): turn both wrists on the stand, or turn both upper arms outward and back (shoulder yaw). Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 300)",
+      "model": {
+        "sha256": "2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f",
+        "blob": "stpobrains/brains/_models/unitree_r1_a5/2817d4c9569620ce103ebe29e5f371ea6345e0baf4cad319cb8cd7ad54fc9b4f/",
+        "files": 40
+      }
     }
   ]
 }

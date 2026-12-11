@@ -34,6 +34,10 @@ public sealed class GlobalStoreBrainDto
     /// <summary>The tier: dev, release, robot, smoke or legacy.</summary>
     public string Status { get; set; } = "";
     public bool Portable { get; set; }
+
+    /// <summary>UNITE v4: portable / posture / app, and whether it passed that scope's gate; null in a v3 index entry (read <see cref="Portable"/>).</summary>
+    public string? Scope { get; set; }
+    public bool? Ready { get; set; }
     public bool RobotReady { get; set; }
     public string PolicySha256 { get; set; } = "";
     public int? EnvelopeVersion { get; set; }

@@ -22,17 +22,21 @@ this instead of writing its own check, so "conforms" means one thing everywhere.
     # build a synthetic conforming policy, to test the tool itself
     python verify_policy.py --selftest
 
-Training standard (R35-R43): a `<policy>.training.json` card beside the onnx is validated by
-`check_training.py`. A card that breaks the standard fails the guard. `--require-card` makes a missing card
-fatal (every new app passes it). The sidecar records `portable`; a runtime loading a brain from another app
-passes `--require-portable` and refuses anything that is not (R41). Before anything goes to a physical
-robot, `--require-robot-ready` refuses unless the card is tier `robot` with calibration, sim_real_diff,
-deploy-gate and staged bring-up evidence (R43); the owner app's deploy gate still runs on top.
+Training standard (R35-R43): a `<policy>.training.json` card beside the onnx is validated by `check_training.py`. A
+card that breaks the standard fails the guard. `--require-card` makes a missing card fatal (every new app passes it).
 
-Postures (UNITE v3.2, R50): a brain trained in a safe posture (gantry, supine) is never `portable` (that means a
-free-standing real-Earth brain, and every existing loader that asks for it refuses a posture brain). Its sidecar says
-`posture`, `posture_portable` and `posture_robot_ready`; a runner that holds the robot in that posture loads it with
-`--require-posture <name>` (with `--require-robot-ready` it then asks for `posture_robot_ready`).
+The v4 sidecar says where a brain may run in one field and two flags: `scope` ("portable" = free-standing, any
+conforming app; "posture" = only a robot held in `posture`; "app" = only the app scene `app_scene`), `ready` (it passes
+the gate of its scope) and `robot_ready` (it may drive the real robot, within its scope; never for an app brain).
+`portable` is kept and is exactly `scope == "portable" and ready`. A loader checks the scope before any flag:
+
+  --require-portable          refuses everything but a ready portable brain (R41).
+  --require-posture NAME      the runner holds the robot in NAME: only a ready posture brain of NAME (R50).
+  --require-app APP           the runtime is APP: its ready app brain, or a ready portable brain (R53).
+  --require-robot-ready       the brain may drive the real robot (R43: card tier `robot` with calibration,
+                              sim_real_diff, deploy-gate and staged bring-up evidence; the owner app's deploy gate
+                              still runs on top). A posture brain passes it only together with --require-posture
+                              <its posture>; an app brain never passes it.
 
 Exit codes: 0 = OK, 1 = the policy does not conform, 2 = the tool cannot decide (missing file, etc).
 
@@ -49,8 +53,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_training as T  # noqa: E402
 import pocontract_lib as L  # noqa: E402
+import unite_posture as P  # noqa: E402
 
 SIDECAR_SUFFIX = ".json"
+SCOPES = ("portable", "posture", "app")
 
 
 # ---------------------------------------------------------------- inspection
@@ -149,7 +155,7 @@ def load_contract(creature):
 
 
 def app_scene_of_card(policy):
-    """The card's app_scene block (UNITE v3.3, R53) or None. An app brain's input is the contract's observation plus
+    """The card's app_scene block (R53) or None. An app brain's input is the contract's observation plus
     app_scene.n_extra inputs; everything else (interface, hashes, actions) is the contract's."""
     card_path = T.card_path_for(policy)
     if not card_path.exists():
@@ -206,55 +212,20 @@ def check(policy, creature, allow_baked_norm=False, require_card=False):
 
 
 def training_status(policy, contract, require_card=False):
-    """(problems, block). problems fail the guard; block goes into the sidecar (R39/R41)."""
+    """(problems, block). problems fail the guard; block goes into the sidecar (R39/R41/R50/R53).
+
+    v4: where a brain may run is one field, `scope` ("portable", "posture" or "app"), plus two flags: `ready` (it passes
+    the gate of its scope) and `robot_ready` (it may drive the real robot, within its scope; never for an app brain).
+    `portable` is kept and is exactly `scope == "portable" and ready`."""
     card_path = T.card_path_for(policy)
     if not card_path.exists():
         msg = f"no training card {card_path.name} (R39); the policy cannot be portable"
-        return ([msg] if require_card else []), {"training_card": None, "portable": False,
-                                                 "not_portable_reasons": [msg], "robot_ready": False,
-                                                 "not_robot_ready_reasons": [msg]}
+        return ([msg] if require_card else []), {"training_card": None, "scope": "portable", "ready": False,
+                                                 "not_ready_reasons": [msg], "portable": False,
+                                                 "robot_ready": False, "not_robot_ready_reasons": [msg]}
     card, errors, notp, notr = T.check_card_file(card_path, contract=contract)
     env = T.load_envelope()
     posture = T.card_posture(card)
-    if posture != "standing":  # R50: posture-portable at most, never portable / robot_ready
-        block = {
-            "training_card": card_path.name,
-            "training_card_sha256": sha256_file(card_path),
-            "envelope_version": env["envelope_version"],
-            "envelope_sha256_16": T.envelope_sha256(env)[:16],
-            "tier": card.get("tier"),
-            "skill": card.get("skill", {}).get("name"),
-            "posture": posture,
-            "postures_sha256_16": str((card.get("posture") or {}).get("postures_sha256"))[:16],
-            "portable": False,
-            "not_portable_reasons": [f"posture brain ({posture}): runs only on a robot held in that posture "
-                                     f"(--require-posture {posture}, R50)"] + errors + notp,
-            "posture_portable": not errors and not notp,
-            "posture_not_portable_reasons": errors + notp,
-            "robot_ready": False,
-            "not_robot_ready_reasons": [f"posture brain ({posture}): see posture_robot_ready"] + errors + notr,
-            "posture_robot_ready": not errors and not notp and not notr,
-        }
-        return [f"training standard: {e}" for e in errors], block
-    app = card.get("app_scene")
-    if app:  # R53: an app brain is never portable; it is app_ready for its own app when its card has no errors
-        block = {
-            "training_card": card_path.name,
-            "training_card_sha256": sha256_file(card_path),
-            "envelope_version": env["envelope_version"],
-            "envelope_sha256_16": T.envelope_sha256(env)[:16],
-            "tier": card.get("tier"),
-            "skill": card.get("skill", {}).get("name"),
-            "app_scene": {k: app.get(k) for k in ("id", "app", "n_extra", "obs_names", "scene_sha256", "path")},
-            "portable": False,
-            "not_portable_reasons": [f"app brain ({app.get('app')}, scene {app.get('id')}): needs the app's objects "
-                                     f"and {app_extra(app)} extra inputs (R53)"] + errors + notp,
-            "app_ready": not errors,
-            "app_eval_notes": notp,
-            "robot_ready": False,
-            "not_robot_ready_reasons": ["app brain (R53)"] + errors + notr,
-        }
-        return [f"training standard: {e}" for e in errors], block
     block = {
         "training_card": card_path.name,
         "training_card_sha256": sha256_file(card_path),
@@ -262,11 +233,42 @@ def training_status(policy, contract, require_card=False):
         "envelope_sha256_16": T.envelope_sha256(env)[:16],
         "tier": card.get("tier"),
         "skill": card.get("skill", {}).get("name"),
-        "portable": not errors and not notp,
-        "not_portable_reasons": errors + notp,
-        "robot_ready": not errors and not notp and not notr,
-        "not_robot_ready_reasons": errors + notr,
     }
+    app = card.get("app_scene")
+    if posture != "standing":  # R50: ready on its posture only, never portable
+        ready = not errors and not notp
+        block.update({
+            "scope": "posture",
+            "posture": posture,
+            "skill_sha256_16": str((card.get("posture") or {}).get("skill_sha256"))[:16],
+            "ready": ready,
+            "not_ready_reasons": errors + notp,
+            "portable": False,
+            "robot_ready": ready and not notr,
+            "not_robot_ready_reasons": errors + notp + notr,
+        })
+    elif app:  # R53: an app brain is ready for its own app when its card has no errors; never robot-ready
+        block.update({
+            "scope": "app",
+            "app_scene": {k: app.get(k) for k in ("id", "app", "n_extra", "obs_names", "scene_sha256", "path")},
+            "ready": not errors,
+            "not_ready_reasons": errors,
+            "eval_notes": notp,
+            "portable": False,
+            "robot_ready": False,
+            "not_robot_ready_reasons": [f"app brain ({app.get('app')}, scene {app.get('id')}): needs the app's objects "
+                                        f"and {app_extra(app)} extra inputs (R53)"],
+        })
+    else:
+        ready = not errors and not notp
+        block.update({
+            "scope": "portable",
+            "ready": ready,
+            "not_ready_reasons": errors + notp,
+            "portable": ready,
+            "robot_ready": ready and not notr,
+            "not_robot_ready_reasons": errors + notr,
+        })
     return [f"training standard: {e}" for e in errors], block
 
 
@@ -286,12 +288,14 @@ def sidecar_for(policy, creature, info, contract, extra=None):
         "physics_sha256": contract["hashes"]["physics_sha256"],
         "policy_sha256": sha256_file(policy),
         "mujoco": contract["physics"]["mujoco"],
-        "contract_version": int(contract.get("contract_version", 1)),  # R46 major
+        "contract_version": int(contract["contract_version"]),  # R46 major
         "unite_version": L.CONTRACT_VERSION_LABEL,  # R46 MAJOR.MINOR of the tools that exported it
         "contract_path": f"PoPunkouterSoftware/docs/unite/creatures/{creature}/contract.json",
         "status": "conforming",
     }
-    sc.update(info.get("training") or {"training_card": None, "portable": False, "robot_ready": False})
+    sc.update(info.get("training") or {"training_card": None, "scope": "portable", "ready": False,
+                                       "not_ready_reasons": [], "portable": False, "robot_ready": False,
+                                       "not_robot_ready_reasons": []})
     if extra:
         sc.update(extra)
     return sc
@@ -299,15 +303,21 @@ def sidecar_for(policy, creature, info, contract, extra=None):
 
 def verify_sidecar(policy, creature, contract, info, require_portable=False, require_robot_ready=False,
                    require_posture=None, require_app=None):
-    """What a runtime does at load time (R14, R41, R50). Returns a list of problems. require_posture: the runner holds
-    the robot in this posture (gantry, supine) and loads only a posture-portable brain of that posture."""
+    """What a runtime does at load time (R14, R41, R43, R50, R53). Returns a list of problems.
+
+    The scope is checked before any flag (v4): a brain runs only where its `scope` says.
+      require_portable   the brain is free-standing and ready (scope portable, ready).
+      require_posture P  the runner holds the robot in posture P: only a ready brain of scope posture and posture P.
+      require_app A      the runtime is app A: only that app's ready app brain, or a ready portable brain.
+      require_robot_ready  the brain may drive the real robot. A posture brain needs --require-posture <its posture>
+                         with it; an app brain never passes."""
     path = policy.with_suffix(SIDECAR_SUFFIX)
     if not path.exists():
         return [f"no sidecar beside {policy.name}; R10 requires one"]
     sc = json.loads(path.read_text(encoding="utf-8"))
     problems = []
-    # R46: compatible only within one contract major. Sidecars written before R46 carry no version; they are v1.
-    c_major = int(contract.get("contract_version", 1))
+    # R46: compatible only within one contract major.
+    c_major = int(contract.get("contract_version", 0))
     b_major = int(sc.get("contract_version", 1))
     if c_major != L.CONTRACT_MAJOR:
         problems.append(f"contract is UNITE v{c_major} but these tools are {L.CONTRACT_VERSION_LABEL}; "
@@ -337,34 +347,74 @@ def verify_sidecar(policy, creature, contract, info, require_portable=False, req
     card = T.card_path_for(policy)
     if sc.get("training_card_sha256") and (not card.exists() or sha256_file(card) != sc["training_card_sha256"]):
         problems.append(f"{card.name} changed or is missing since the sidecar was written")
+
+    # the scope first, and the flags must agree with it (a hand-edited sidecar cannot widen where a brain runs)
+    scope, ready = sc.get("scope"), sc.get("ready") is True
+    if scope not in SCOPES:
+        problems.append(f"sidecar scope is {scope!r}, must be one of {list(SCOPES)}")
+        return problems
+    if bool(sc.get("portable")) != (scope == "portable" and ready):
+        problems.append("sidecar says portable but its scope and ready flag do not (portable = scope portable and ready)")
+    if sc.get("robot_ready") and (not ready or scope == "app"):
+        problems.append(f"sidecar says robot_ready for a {'not ready' if not ready else 'app'} brain")
+    if scope == "posture" and sc.get("posture") not in (set(P.load()["postures"]) - {P.STANDING}):
+        problems.append(f"posture brain names posture {sc.get('posture')!r}, not one of postures.json")
+    if scope == "app" and not sc_app:
+        problems.append("app brain has no app_scene block")
+    if scope != "app" and sc_app:
+        problems.append(f"scope {scope} must not carry an app_scene block")
+    why_not = "; ".join(sc.get("not_ready_reasons") or ["no certification"])
+    if card.exists():  # the card beside the sidecar says what the brain is: the scope cannot be edited past it
+        try:
+            cj = json.loads(card.read_text(encoding="utf-8"))
+        except ValueError:
+            cj = {}
+        card_posture = T.card_posture(cj)
+        card_scope = "posture" if card_posture != P.STANDING else "app" if cj.get("app_scene") else "portable"
+        if scope != card_scope or (scope == "posture" and sc.get("posture") != card_posture):
+            problems.append(f"sidecar scope {scope}{'/' + str(sc.get('posture')) if scope == 'posture' else ''} but "
+                            f"its training card is {card_scope}{'/' + card_posture if card_scope == 'posture' else ''}")
+
     if require_app:  # R53: this app loads its own app brains (and portable ones); never another app's
-        if sc_app:
+        if scope == "app":
             if sc_app.get("app") != require_app:
                 problems.append(f"app brain for {sc_app.get('app')}, not {require_app} (R53)")
-            elif not sc.get("app_ready"):
-                why = "; ".join(sc.get("not_portable_reasons") or ["no app certification"])
-                problems.append(f"not app-ready (R53): {why}")
+            elif not ready:
+                problems.append(f"not app-ready (R53): {why_not}")
+            if require_robot_ready:
+                problems.append("an app brain is never robot-ready (R53)")
             return problems
         require_portable = True  # a non-app brain in an app runtime must be portable as usual
-    elif sc_app and not require_portable:
-        problems.append(f"app brain for {sc_app.get('app')}: load it with --require-app {sc_app.get('app')} (R53)")
-    if require_portable and not sc.get("portable"):
-        why = "; ".join(sc.get("not_portable_reasons") or ["sidecar predates the training standard"])
-        problems.append(f"not portable (R41): {why}")
+    elif scope == "app":
+        problems.append(f"app brain for {sc_app.get('app') if sc_app else '?'}: load it with --require-app "
+                        f"{sc_app.get('app') if sc_app else '<App>'} (R53)")
+        if require_robot_ready:
+            problems.append("an app brain is never robot-ready (R53)")
+        return problems
     if require_posture:
-        if sc.get("posture", "standing") != require_posture:
-            problems.append(f"brain is for the {sc.get('posture', 'standing')} posture, the runner holds the robot "
-                            f"{require_posture} (R50)")
-        elif not sc.get("posture_portable"):
-            why = "; ".join(sc.get("posture_not_portable_reasons") or ["no posture certification"])
-            problems.append(f"not posture-portable (R50): {why}")
-        if require_robot_ready and not sc.get("posture_robot_ready"):
-            why = "; ".join(sc.get("not_robot_ready_reasons") or ["sidecar predates the robot tier"])
+        if scope != "posture" or sc.get("posture") != require_posture:
+            problems.append(f"brain is for {'the ' + str(sc.get('posture')) + ' posture' if scope == 'posture' else 'scope ' + str(scope)}"
+                            f", the runner holds the robot {require_posture} (R50)")
+            return problems
+        if not ready:
+            problems.append(f"not ready on the {require_posture} posture (R50): {why_not}")
+        if require_robot_ready and not sc.get("robot_ready"):
+            why = "; ".join(sc.get("not_robot_ready_reasons") or ["no robot-tier evidence"])
             problems.append(f"not robot-ready on the {require_posture} posture (R43, R50): {why}")
         return problems
-    if require_robot_ready and not sc.get("robot_ready"):
-        why = "; ".join(sc.get("not_robot_ready_reasons") or ["sidecar predates the robot tier"])
-        problems.append(f"not robot-ready (R43): {why}")
+    if require_portable and not (scope == "portable" and ready and sc.get("portable")):
+        if scope == "posture":
+            problems.append(f"posture brain ({sc.get('posture')}): runs only on a robot held in that posture "
+                            f"(--require-posture {sc.get('posture')}, R50)")
+        else:
+            problems.append(f"not portable (R41): {why_not}")
+    if require_robot_ready:
+        if scope == "posture":
+            problems.append(f"posture brain ({sc.get('posture')}): ask with --require-posture {sc.get('posture')} "
+                            f"--require-robot-ready; a robot not held in that posture must not run it (R50)")
+        elif not sc.get("robot_ready"):
+            why = "; ".join(sc.get("not_robot_ready_reasons") or ["no robot-tier evidence"])
+            problems.append(f"not robot-ready (R43): {why}")
     return problems
 
 
@@ -483,7 +533,7 @@ def selftest():
     print(f"robot card -> robot-ready:  {'PASS' if passed else 'FAIL ' + str((problems or vp)[:1])}")
     ok &= passed
 
-    # a posture card (R50): posture-portable on its posture only, refused as a free-standing brain
+    # a posture card (R50): ready on its posture only, refused as a free-standing brain
     pcard = T.example_posture_card(env, c, "air_step")
     T.card_path_for(good).write_text(json.dumps(pcard, indent=2) + "\n", encoding="utf-8")
     T.write_example_log(tmp, env, pcard["reward"]["terms"])
@@ -493,9 +543,45 @@ def selftest():
     refused = bool(verify_sidecar(good, "unitree_r1_a5", c, info4, require_portable=True))
     on_gantry = verify_sidecar(good, "unitree_r1_a5", c, info4, require_posture="gantry")
     supine = bool(verify_sidecar(good, "unitree_r1_a5", c, info4, require_posture="supine"))
-    passed = (not problems and refused and not on_gantry and supine and sc["posture_portable"]
-              and not sc["portable"] and not sc["robot_ready"])
+    passed = (not problems and refused and not on_gantry and supine and sc["scope"] == "posture" and sc["ready"]
+              and not sc["portable"] and not sc["robot_ready"] and sc["posture"] == "gantry"
+              and sc["skill_sha256_16"] == pcard["posture"]["skill_sha256"][:16] and "postures_sha256_16" not in sc)
     print(f"posture card -> gantry only: {'PASS' if passed else 'FAIL ' + str((problems or on_gantry)[:1])}")
+    ok &= passed
+    # a robot-tier posture card: robot_ready, but only with --require-posture <its posture>
+    prcard = T.example_posture_card(env, c, "air_step", tier="robot")
+    T.card_path_for(good).write_text(json.dumps(prcard, indent=2) + "\n", encoding="utf-8")
+    problems, info5, _c = check(good, "unitree_r1_a5", require_card=True)
+    sc = sidecar_for(good, "unitree_r1_a5", info5, c)
+    good.with_suffix(".json").write_text(json.dumps(sc, indent=2) + "\n", encoding="utf-8")
+    bare = bool(verify_sidecar(good, "unitree_r1_a5", c, info5, require_robot_ready=True))
+    both = verify_sidecar(good, "unitree_r1_a5", c, info5, require_posture="gantry", require_robot_ready=True)
+    other = bool(verify_sidecar(good, "unitree_r1_a5", c, info5, require_posture="supine", require_robot_ready=True))
+    passed = not problems and sc["robot_ready"] and bare and not both and other
+    print(f"posture robot card:          {'PASS' if passed else 'FAIL ' + str((problems or both)[:1])}")
+    ok &= passed
+    # a hand-edited sidecar cannot widen where a brain runs: a posture brain relabelled portable is refused
+    forged = dict(sc, scope="portable", portable=True)
+    good.with_suffix(".json").write_text(json.dumps(forged, indent=2) + "\n", encoding="utf-8")
+    passed = bool(verify_sidecar(good, "unitree_r1_a5", c, info5, require_portable=True))
+    print(f"posture sidecar forged:      {'correctly refused' if passed else 'MISSED'}")
+    ok &= passed
+    # an app brain: ready for its app only, never robot-ready
+    acard = T.example_card(env, c)
+    acard["app_scene"] = {"id": "demo", "app": "PoDemoUnreal", "n_extra": 17, "obs_names": [], "scene_sha256": "0" * 64}
+    T.card_path_for(good).write_text(json.dumps(acard, indent=2) + "\n", encoding="utf-8")
+    T.write_example_log(tmp, env, acard["reward"]["terms"])
+    problems, info6, _c = check(good, "unitree_r1_a5", require_card=True)
+    sc = sidecar_for(good, "unitree_r1_a5", info6, c)
+    good.with_suffix(".json").write_text(json.dumps(sc, indent=2) + "\n", encoding="utf-8")
+    own = not verify_sidecar(good, "unitree_r1_a5", c, info6, require_app="PoDemoUnreal")
+    other_app = bool(verify_sidecar(good, "unitree_r1_a5", c, info6, require_app="PoOtherUnreal"))
+    as_portable = bool(verify_sidecar(good, "unitree_r1_a5", c, info6, require_portable=True))
+    robot = bool(verify_sidecar(good, "unitree_r1_a5", c, info6, require_app="PoDemoUnreal", require_robot_ready=True))
+    robot2 = bool(verify_sidecar(good, "unitree_r1_a5", c, info6, require_robot_ready=True))
+    passed = (sc["scope"] == "app" and sc["ready"] and not sc["portable"] and not sc["robot_ready"]
+              and own and other_app and as_portable and robot and robot2 and "app_ready" not in sc)
+    print(f"app card -> own app only:    {'PASS' if passed else 'FAIL'}")
     ok &= passed
     T.card_path_for(good).write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
     T.write_example_log(tmp, env, card["reward"]["terms"])
@@ -528,10 +614,10 @@ def main():
                     help="R43 (with --verify-sidecar): refuse unless the card is tier robot with sim-to-real evidence")
     ap.add_argument("--require-posture", choices=["gantry", "supine"],
                     help="R50 (with --verify-sidecar): the runner holds the robot in this posture; load only a "
-                         "posture-portable brain of that posture")
+                         "ready posture brain of that posture")
     ap.add_argument("--require-app", metavar="APP",
                     help="R53 (with --verify-sidecar): the runtime is this app (e.g. PoBasketballUnreal); accept its "
-                         "app-ready app brains, and portable brains as --require-portable does")
+                         "ready app brains, and portable brains as --require-portable does")
     ap.add_argument("--selftest", action="store_true", help="test the tool itself and exit")
     a = ap.parse_args()
 
@@ -581,11 +667,11 @@ def main():
         sc = sidecar_for(policy, a.creature, info, contract)
         out = policy.with_suffix(SIDECAR_SUFFIX)
         out.write_text(json.dumps(sc, indent=2) + "\n", encoding="utf-8")
-        print(f"\nwrote {out.name}  policy_sha256 {sc['policy_sha256'][:16]}...  portable={sc['portable']}"
-              + (f"  posture={sc['posture']} posture_portable={sc['posture_portable']}" if "posture" in sc else ""))
-        whys = sc.get("posture_not_portable_reasons") if "posture" in sc else sc.get("not_portable_reasons")
-        for why in whys or []:
-            print(f"  not {'posture-' if 'posture' in sc else ''}portable: {why}")
+        print(f"\nwrote {out.name}  policy_sha256 {sc['policy_sha256'][:16]}...  scope={sc['scope']} "
+              f"ready={sc['ready']} portable={sc['portable']} robot_ready={sc['robot_ready']}"
+              + (f"  posture={sc['posture']}" if "posture" in sc else ""))
+        for why in sc.get("not_ready_reasons") or []:
+            print(f"  not ready: {why}")
 
     if not problems and not a.verify_sidecar and not a.write:
         print("\nCONFORMS")
