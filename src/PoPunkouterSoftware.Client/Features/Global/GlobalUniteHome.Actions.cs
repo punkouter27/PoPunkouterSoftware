@@ -313,6 +313,18 @@ public partial class GlobalUniteHome
         }
     }
 
+    private void PromptDeleteBehaviour(string modelId, UniteInventoryItemDto item)
+    {
+        if (string.IsNullOrWhiteSpace(item.BehaviourId))
+            return;
+        _confirmDeleteModel = null;
+        _modelProblem = null;
+        _confirmDeleteBehaviour = (modelId, item.BehaviourId, item.Name);
+    }
+
+    private async Task DeleteBehaviourAsync(string modelId, string behaviourId, string name) =>
+        await RunDeleteAsync(() => Api.RemoveBehaviourAsync(behaviourId), $"Deleted {name}", modelId);
+
     private async Task DeleteModelAsync(string modelId, bool force = false) =>
         await RunDeleteAsync(() => Api.DeleteModelAsync(modelId, force), $"Deleted {UniteStepper.ModelName(modelId)}", modelId);
 
@@ -342,6 +354,7 @@ public partial class GlobalUniteHome
                 return;
             }
             _confirmDeleteModel = null;
+            _confirmDeleteBehaviour = null;
             _confirmWipe = false;
             Api.InvalidateGlobal();
             await LoadAsync();

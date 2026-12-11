@@ -158,6 +158,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
         if (shotDir is not null)
             Directory.CreateDirectory(shotDir);
         var shotLog = new List<JsonObject>();
+        var playgroundTrace = new System.Collections.Concurrent.ConcurrentQueue<string>();
         Log($"UNITE twin '{host.Key}' against {host.BaseUrl} (model {host.ModelId}, training on {host.TrainOn}).");
 
         await using var context = await _browser.NewContextAsync(new()
@@ -318,6 +319,23 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             await brainRow.WaitForAsync(new() { Timeout = 60_000 });
             await Assertions.Expect(brainRow).ToHaveClassAsync(new Regex("is-selected"), new() { Timeout = 60_000 });
 
+            // Trace what the Playground worker fetches and logs (its console reaches the page's), with timings.
+            var traceClock = Stopwatch.StartNew();
+            string Stamp() => $"{traceClock.Elapsed.TotalSeconds,6:0.0}s";
+            static bool IsPlaygroundUrl(string url) =>
+                url.Contains("/api/global/playground", StringComparison.Ordinal) || url.Contains("/lib/unite/", StringComparison.Ordinal)
+                || url.Contains("/js/unite/", StringComparison.Ordinal);
+            page.Console += (_, msg) => playgroundTrace.Enqueue($"{Stamp()} console.{msg.Type}: {msg.Text}");
+            page.Worker += (_, w) => playgroundTrace.Enqueue($"{Stamp()} worker started: {w.Url}");
+            page.Request += (_, r) => { if (IsPlaygroundUrl(r.Url)) playgroundTrace.Enqueue($"{Stamp()} → {r.Method} {r.Url}"); };
+            page.RequestFinished += (_, r) =>
+            {
+                if (IsPlaygroundUrl(r.Url))
+                    playgroundTrace.Enqueue($"{Stamp()} ✓ {r.Url} ({r.Timing.ResponseEnd:0} ms)");
+            };
+            page.RequestFailed += (_, r) => playgroundTrace.Enqueue($"{Stamp()} ✗ {r.Url}: {r.Failure}");
+            page.Response += (_, r) => { if (r.Status >= 400) playgroundTrace.Enqueue($"{Stamp()} HTTP {r.Status}: {r.Url}"); };
+
             var spawn = page.Locator($"button[aria-label='Spawn {brainName} in Playground']:not([disabled])");
             var remove = page.Locator($"button[aria-label='Remove {brainName} in Playground']");
             await spawn.Or(remove).First.WaitForAsync(new() { Timeout = 30_000 });
@@ -325,7 +343,25 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
                 await spawn.ClickAsync();
             await remove.WaitForAsync(new() { Timeout = 30_000 });
 
-            var maxSpeed = await WatchPlaygroundAgentAsync(brainRow, TimeSpan.FromSeconds(90));
+            double maxSpeed;
+            try
+            {
+                maxSpeed = await WatchPlaygroundAgentAsync(brainRow, TimeSpan.FromSeconds(90));
+            }
+            catch (Exception)
+            {
+                // Step 6 once hung on "Loading" with no error (2026-12-11): say what the Playground fetched and logged.
+                var tel = brainRow.Locator(".pg-brain-tel");
+                var telText = await tel.CountAsync() > 0 ? (await tel.InnerTextAsync()).Replace('\n', ' ') : "(no telemetry)";
+                Log($"  Playground row: {telText}");
+                Log($"  Playground trace ({playgroundTrace.Count} lines, last 60):");
+                foreach (var line in playgroundTrace.ToArray().TakeLast(60))
+                    Log($"    {line}");
+                var failShot = Path.Combine(shotDir ?? Path.GetTempPath(), $"{host.Key}-playground-fail.png");
+                await page.ScreenshotAsync(new() { Path = failShot, FullPage = false });
+                Log($"  Screenshot: {failShot}");
+                throw;
+            }
             Log($"  Worm is live in The Playground: top speed {maxSpeed.ToString("0.00", CultureInfo.InvariantCulture)} m/s.");
             await CaptureAsync("10-playground-live.png", "10. Live & moving in The Playground", $"{brainName} spawned and moving at top speed {maxSpeed.ToString("0.00", CultureInfo.InvariantCulture)} m/s.");
             maxSpeed.Should().BeGreaterThanOrEqualTo(UniteTwinHost.MinSpeed,
@@ -685,7 +721,8 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             var stdout = p.StandardOutput.ReadToEndAsync();
             var stderr = p.StandardError.ReadToEnd();
             p.WaitForExit(180_000);
-            var missing = stderr.Contains("ContainerNotFound", StringComparison.Ordinal) || stderr.Contains("BlobNotFound", StringComparison.Ordinal);
+            var missing = stderr.Contains("ContainerNotFound", StringComparison.Ordinal) || stderr.Contains("BlobNotFound", StringComparison.Ordinal)
+                || stderr.Contains("matches 0 brains", StringComparison.Ordinal); // brains.py remove: the UI already deleted it
             if (p.ExitCode != 0 && !(quietIfMissing && missing))
                 Log($"  Cleanup command exited {p.ExitCode}: {Path.GetFileName(fileName)} {arguments}\n{stdout.Result}\n{stderr}");
             return p.ExitCode;

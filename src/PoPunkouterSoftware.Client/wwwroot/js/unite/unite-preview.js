@@ -166,6 +166,7 @@ export function mount(canvas, data) {
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
   keyLight.shadow.bias = -0.0005;
+  keyLight.shadow.normalBias = 0.01; // no self-shadow specks (shadow acne) on curved meshes
   scene.add(keyLight);
   scene.add(keyLight.target);
 

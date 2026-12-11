@@ -77,6 +77,9 @@ public partial class GlobalUniteHome
     private bool _moreOpen;
     private readonly HashSet<string> _allAppsModels = new(StringComparer.Ordinal);
     private string? _confirmDeleteModel;
+
+    /// <summary>The behaviour whose row Delete icon was clicked (owner, 2026-12-11): asked once more under its model.</summary>
+    private (string ModelId, string BehaviourId, string Name)? _confirmDeleteBehaviour;
     private UniteInventoryItemDto? _confirmDeleteBrain;
     private bool _confirmDeleteAllOrphans;
     private bool _unlinkedOpen;

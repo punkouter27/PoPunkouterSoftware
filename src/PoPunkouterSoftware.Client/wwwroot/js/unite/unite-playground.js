@@ -372,6 +372,9 @@ export function createPlayground(canvas, dotNetRef) {
   sun.shadow.camera.top = 24;
   sun.shadow.camera.bottom = -24;
   sun.shadow.bias = -0.0005;
+  // Shadow acne (owner, 2026-12-11: "lots of small holes" on the R1): a 48 m frustum on 2048 px is ~2.3 cm a texel, so
+  // curved meshes shadow themselves in specks. Offsetting along the normal by about one texel clears it.
+  sun.shadow.normalBias = 0.03;
   scene.add(sun);
 
   // World group rotated -90° on X so MuJoCo Z-up maps directly to Three Y-up

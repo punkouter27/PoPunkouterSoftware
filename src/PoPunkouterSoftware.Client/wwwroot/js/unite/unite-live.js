@@ -274,6 +274,9 @@ export function start(canvas, opts, dotnet) {
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 22 });
+  // No self-shadow specks (shadow acne) on curved meshes such as the R1: ~0.8 cm a texel here.
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.01;
   scene.add(sun, sun.target);
 
   const world = new THREE.Group();

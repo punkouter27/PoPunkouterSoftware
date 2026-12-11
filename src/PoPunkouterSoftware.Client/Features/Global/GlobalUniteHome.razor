@@ -262,7 +262,7 @@
                                         @if (CanDeleteModel(group.Model))
                                         {
                                             <RadzenButton Text="Delete" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
-                                                          Click="@(() => { _confirmDeleteModel = modelId; _modelProblem = null; })" Disabled="@_deleting"
+                                                          Click="@(() => { _confirmDeleteModel = modelId; _confirmDeleteBehaviour = null; _modelProblem = null; })" Disabled="@_deleting"
                                                           aria-label="@($"Delete model {group.Model.Name}")" />
                                         }
                                     </div>
@@ -285,6 +285,23 @@
                                                           Click="@(() => DeleteModelAsync(modelId, isDeployed))" Disabled="@_deleting" IsBusy="@_deleting" BusyText="Deleting…" />
                                             <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Cancel" class="unite-btn-subtle"
                                                           Click="@(() => _confirmDeleteModel = null)" Disabled="@_deleting" />
+                                        </div>
+                                    </div>
+                                }
+
+                                @if (_confirmDeleteBehaviour is { } behaviourToDelete && behaviourToDelete.ModelId == modelId)
+                                {
+                                    <div class="discover-delete-confirm unite-inline-confirm" role="group" aria-label="@($"Confirm deleting {behaviourToDelete.Name}")">
+                                        <p>
+                                            Delete <strong>@behaviourToDelete.Name</strong>, all its training (runs, results, versions and their files),
+                                            and any of its brains not deployed to another app? Brains deployed to other apps are kept. This cannot be undone.
+                                        </p>
+                                        <div class="unite-inline-actions">
+                                            <RadzenButton ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Yes, delete behaviour"
+                                                          Click="@(() => DeleteBehaviourAsync(behaviourToDelete.ModelId, behaviourToDelete.BehaviourId, behaviourToDelete.Name))"
+                                                          Disabled="@_deleting" IsBusy="@_deleting" BusyText="Deleting…" />
+                                            <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Cancel" class="unite-btn-subtle"
+                                                          Click="@(() => _confirmDeleteBehaviour = null)" Disabled="@_deleting" />
                                         </div>
                                     </div>
                                 }
@@ -373,7 +390,7 @@
                                                                     <SeverityBadge Tone="@ParseTone(item.Tone)" Text="@item.Status" />
                                                                 </Template>
                                                             </RadzenDataGridColumn>
-                                                            <RadzenDataGridColumn Title="Next step" Sortable="false" Width="10.5rem">
+                                                            <RadzenDataGridColumn Title="Next step" Sortable="false" Width="13rem">
                                                                 <Template Context="item">
                                                                     @{ var next = NextStepFor(item); }
                                                                     <div class="unite-row-btns" @onclick:stopPropagation="true">
@@ -386,6 +403,9 @@
                                                                             <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
                                                                                           class="unite-btn-subtle" Click="@(() => OpenEditBehaviourDrawerAsync(item.BehaviourId))"
                                                                                           aria-label="@($"Edit {item.Name}")" title="Edit behaviour" />
+                                                                            <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
+                                                                                          Click="@(() => PromptDeleteBehaviour(modelId, item))" Disabled="@_deleting"
+                                                                                          aria-label="@($"Delete {item.Name}")" title="Delete behaviour" />
                                                                         }
                                                                         @if (UniteStages.HasPublished(item))
                                                                         {
