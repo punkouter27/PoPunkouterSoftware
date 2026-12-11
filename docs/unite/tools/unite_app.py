@@ -40,6 +40,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import pocontract_lib as L  # noqa: E402
+
 UNITE = HERE.parent
 APPS = UNITE / "apps"
 G = 9.81

@@ -7,7 +7,8 @@
 #   "pillow>=10.0.0",
 # ]
 # ///
-"""Bake the UNITE gallery for /global/unite/gallery: animated WebP pictures per creature and per brain, plus what the live player needs.
+"""Bake the UNITE gallery for /global/unite/gallery: animated WebP pictures per creature and per brain, plus what the
+live player needs.
 
 For every creature in docs/unite/creatures it writes:
 
@@ -125,8 +126,9 @@ def _corner_results(py: str, brain: dict, creature: str, onnx: Path) -> tuple[di
 
 
 def posture_default_cmd(command: dict) -> list[float]:
-    """The default command of a posture skill, from its `command` block in docs/unite/postures.json: the middle of the
-    frequency range (vx), the middle of the amplitude range (vy; half the top for a left/right range), 0 for the axis."""
+    """The default command of a posture skill, from its `command` block in docs/unite/postures.json: the middle of
+    the frequency range (vx), the middle of the amplitude range (vy; half the top for a left/right range), 0 for the
+    axis."""
     vx_lo, vx_hi = command["vx"]
     vy_lo, vy_hi = command["vy"]
     vy = vy_hi / 2 if vy_lo < 0 < vy_hi else (vy_lo + vy_hi) / 2
@@ -134,7 +136,8 @@ def posture_default_cmd(command: dict) -> list[float]:
 
 
 def _posture_defaults() -> dict[str, list[str]]:
-    """Every posture skill's default command as render_brain.py --cmd strings, so a new posture skill cannot be forgotten."""
+    """Every posture skill's default command as render_brain.py --cmd strings, so a new posture skill cannot be
+    forgotten."""
     skills = json.loads((UNITE / "postures.json").read_text(encoding="utf-8"))["skills"]
     return {name: [f"{v:g}" for v in posture_default_cmd(spec["command"])] for name, spec in skills.items()}
 
@@ -146,6 +149,18 @@ def _default_cmd(skill: str | None) -> list[str]:
     if skill in _POSTURE_DEFAULT_CMD:
         return _POSTURE_DEFAULT_CMD[skill]
     return ["0", "0", "0"] if skill in (None, "stand") else ["0.5", "0", "0"]
+
+
+def ref_is_stale(ref_path: Path, contract: dict) -> bool:
+    """A reference trajectory is stale when it was recorded against another contract: the live player compares it
+    with the current one, so a re-certified brain (same ONNX, new interface hash) needs its reference re-recorded."""
+    try:
+        ref = json.loads(ref_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    hashes = contract["hashes"]
+    return (ref.get("interface_sha256") != hashes["interface_sha256"]
+            or ref.get("physics_sha256") != hashes["physics_sha256"])
 
 
 def _contract(creature: str) -> dict:
@@ -228,7 +243,7 @@ def main() -> int:
             elif b.get("morphology_sha256_16") not in (None, c["hashes"]["morphology_sha256"][:16]):
                 # trained on an earlier version of this body: loaders refuse it (R14), so it is not filmed on this one
                 entry["problem"] = "trained on an earlier version of this body; kept as evidence, not rendered"
-            elif a.force or not (bgif.is_file() and bref.is_file()):
+            elif a.force or not (bgif.is_file() and bref.is_file()) or ref_is_stale(bref, c):
                 onnx = _fetch(py, b)
                 if onnx is None:
                     entry["problem"] = "could not fetch from the brain store (az login?)"

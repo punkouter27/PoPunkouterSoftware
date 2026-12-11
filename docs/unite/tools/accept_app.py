@@ -235,8 +235,8 @@ def selftest() -> int:
         brain.mkdir(parents=True)
         E._zero_policy(creature, brain / "policy.onnx")
         c = EC.load_contract(creature)
-        sidecar = {"creature": creature, "scope": "portable", "ready": True, "portable": True, **{k: c["hashes"][k] for k in
-                   ("interface_sha256", "morphology_sha256", "physics_sha256")}}
+        sidecar = {"creature": creature, "scope": "portable", "ready": True, "portable": True,
+                   **{k: c["hashes"][k] for k in ("interface_sha256", "morphology_sha256", "physics_sha256")}}
         (brain / "policy.json").write_text(json.dumps(sidecar), encoding="utf-8")
         (brain / "policy.training.json").write_text(json.dumps({"skill": {"name": "stand"}}), encoding="utf-8")
 

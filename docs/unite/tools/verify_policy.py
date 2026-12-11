@@ -354,7 +354,8 @@ def verify_sidecar(policy, creature, contract, info, require_portable=False, req
         problems.append(f"sidecar scope is {scope!r}, must be one of {list(SCOPES)}")
         return problems
     if bool(sc.get("portable")) != (scope == "portable" and ready):
-        problems.append("sidecar says portable but its scope and ready flag do not (portable = scope portable and ready)")
+        problems.append("sidecar says portable but its scope and ready flag do not "
+                        "(portable = scope portable and ready)")
     if sc.get("robot_ready") and (not ready or scope == "app"):
         problems.append(f"sidecar says robot_ready for a {'not ready' if not ready else 'app'} brain")
     if scope == "posture" and sc.get("posture") not in (set(P.load()["postures"]) - {P.STANDING}):
@@ -393,8 +394,8 @@ def verify_sidecar(policy, creature, contract, info, require_portable=False, req
         return problems
     if require_posture:
         if scope != "posture" or sc.get("posture") != require_posture:
-            problems.append(f"brain is for {'the ' + str(sc.get('posture')) + ' posture' if scope == 'posture' else 'scope ' + str(scope)}"
-                            f", the runner holds the robot {require_posture} (R50)")
+            what = 'the ' + str(sc.get('posture')) + ' posture' if scope == 'posture' else 'scope ' + str(scope)
+            problems.append(f"brain is for {what}, the runner holds the robot {require_posture} (R50)")
             return problems
         if not ready:
             problems.append(f"not ready on the {require_posture} posture (R50): {why_not}")

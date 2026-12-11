@@ -31,11 +31,11 @@ sidecar's scope/ready), not what a brain computes: observation and action layout
 same. So the stored v3 brains are re-certified, not retrained. `migration-table` writes migrations/v3-to-v4.json: the v3
 and the v4 value of every fingerprint a card or sidecar pins (contract hashes, envelope, posture skills, eval rules,
 app scenes). `migrate <folder>` takes a brain folder as `brains.py fetch --no-verify` downloads it (policy.onnx,
-policy.json, policy.training.json, train_log.csv) and, for a brain whose every pin is the table's v3 value, rewrites the
-pins to the v4 values (recording the old ones in the card's `migrated` block), grades the brain again on its corners with
-the same code as `run`, and writes the v4 sidecar. A pin that is not the table's v3 value means the brain was trained
-under an older state: it is refused (retrain). The ONNX file is never modified, so policy_sha256 and the store path stay
-the same. --dry-run does all of it in a scratch copy and writes nothing into the folder.
+policy.json, policy.training.json, train_log.csv) and, for a brain whose every pin is the table's v3 value, rewrites
+the pins to the v4 values (recording the old ones in the card's `migrated` block), grades the brain again on its
+corners with the same code as `run`, and writes the v4 sidecar. A pin that is not the table's v3 value means the brain
+was trained under an older state: it is refused (retrain). The ONNX file is never modified, so policy_sha256 and the
+store path stay the same. --dry-run does all of it in a scratch copy and writes nothing into the folder.
 """
 
 from __future__ import annotations
@@ -215,7 +215,8 @@ def run(rows: list[dict], status_path: Path | None, max_minutes: float | None, o
         status["state"] = "done"
     status["current"] = None
     status["finished"] = now()
-    status["counts"] = {s: sum(1 for r in scan() if r["state"] == s) for s in ("current", "stale", "removed", "migrate")}
+    status["counts"] = {s: sum(1 for r in scan() if r["state"] == s)
+                        for s in ("current", "stale", "removed", "migrate")}
     save()
     return status
 
@@ -235,14 +236,16 @@ def migration_table(v3: dict, creature: str = "unitree_r1_a5") -> dict:
     env = T.load_envelope()
     table = {
         "_comment": (
-            "UNITE v3 -> v4 migration table, written by `recheck_brains.py migration-table`; do not hand-edit. For every "
-            "fingerprint a v3 card or sidecar pins: its v3 value (captured from the last v3 tree) and its v4 value (computed "
-            "by these tools). v4 changed recipes and metadata only: one fingerprint recipe (L.fingerprint), a slimmer "
-            "contract, the sidecar's scope/ready. What a brain computes (observation and action layout, physics, the pass "
-            "logic) is the same, so `recheck_brains.py migrate` re-certifies a v3 brain whose every pin is a v3 value here "
-            "and refuses any other (it was trained under an older state and needs a retrain)."),
+            "UNITE v3 -> v4 migration table, written by `recheck_brains.py migration-table`; do not hand-edit. For "
+            "every fingerprint a v3 card or sidecar pins: its v3 value (captured from the last v3 tree) and its v4 "
+            "value (computed by these tools). v4 changed recipes and metadata only: one fingerprint recipe "
+            "(L.fingerprint), a slimmer contract, the sidecar's scope/ready. What a brain computes (observation and "
+            "action layout, physics, the pass logic) is the same, so `recheck_brains.py migrate` re-certifies a v3 "
+            "brain whose every pin is a v3 value here and refuses any other (it was trained under an older state and "
+            "needs a retrain)."),
         "creature": creature,
-        "from": {"unite_version": v3.get("unite", "3.4"), "contract_version": 3, "envelope_version": v3["envelope_version"]},
+        "from": {"unite_version": v3.get("unite", "3.4"), "contract_version": 3,
+                 "envelope_version": v3["envelope_version"]},
         "to": {"unite_version": L.CONTRACT_VERSION_LABEL, "contract_version": int(contract["contract_version"]),
                "envelope_version": env["envelope_version"], "eval_rules_version": E.EVAL_RULES_VERSION},
         "contract": {k: {"v3": v3["contract"][k], "v4": contract["hashes"][k]}
@@ -262,7 +265,8 @@ def migration_table(v3: dict, creature: str = "unitree_r1_a5") -> dict:
     if v3.get("scene_sha256"):
         import unite_app as A  # noqa: PLC0415 - numpy only when a scene is listed
 
-        table["app_scenes"] = {sid: {"v3": fp, "v4": A.load(sid)["_sha256"]} for sid, fp in sorted(v3["scene_sha256"].items())}
+        table["app_scenes"] = {sid: {"v3": fp, "v4": A.load(sid)["_sha256"]}
+                               for sid, fp in sorted(v3["scene_sha256"].items())}
     return table
 
 
@@ -277,14 +281,15 @@ def _state(have, pair: dict) -> str:
 
 def plan_migration(card: dict, side: dict, folder: Path, table: dict) -> dict:
     """Check every pin of a brain against the table. {"problems": [...], "state": "v3" | "v4", "old_pins": {...},
-    "new": {card key path: v4 value}, "notes": [...]}. Any pin that is not the table's value for its place is a problem."""
+    "new": {card key path: v4 value}, "notes": [...]}. Any pin that is not the table's value for its place is a
+    problem."""
     problems, old, new, states, notes = [], {}, {}, {}, []
 
     def pin(label, have, pair, card_path=None):
         st = _state(have, pair)
         if st == "other":
-            problems.append(f"{label} is {str(have)[:16]}..., neither the v3 value {str(pair['v3'])[:16]}... nor the v4 "
-                            f"value {str(pair['v4'])[:16]}...: trained under an older state, retrain")
+            problems.append(f"{label} is {str(have)[:16]}..., neither the v3 value {str(pair['v3'])[:16]}... "
+                            f"nor the v4 value {str(pair['v4'])[:16]}...: trained under an older state, retrain")
             return
         states[label] = st
         if st == "v3":
@@ -311,8 +316,9 @@ def plan_migration(card: dict, side: dict, folder: Path, table: dict) -> dict:
     if rules is None:
         problems.append(f"no v3 eval-rules record for skill {skill!r} (command mode {mode!r}) in the table")
     elif (card.get("eval") or {}).get("rules_sha256") is None:
-        # graded before the card recorded its rules fingerprint: there is nothing to compare, and migrate grades the brain
-        # again under today's rules anyway, so the missing pin is noted (in the card's migrated block), not refused
+        # graded before the card recorded its rules fingerprint: there is nothing to compare, and migrate grades the
+        # brain again under today's rules anyway, so the missing pin is noted (in the card's migrated block), not
+        # refused
         notes.append("the card has no eval.rules_sha256 (graded before it was recorded); graded again by migrate")
     else:
         pin("card eval.rules_sha256", (card.get("eval") or {}).get("rules_sha256"), rules, "eval.rules_sha256")
@@ -351,14 +357,16 @@ def plan_migration(card: dict, side: dict, folder: Path, table: dict) -> dict:
     # the pair of files must be what the sidecar was written for
     onnx, card_p = folder / "policy.onnx", folder / "policy.training.json"
     if side.get("policy_sha256") != V.sha256_file(onnx):
-        problems.append("policy_sha256 in the sidecar is not the onnx's: the onnx changed after the sidecar was written")
+        problems.append("policy_sha256 in the sidecar is not the onnx's: "
+                        "the onnx changed after the sidecar was written")
     if side.get("training_card_sha256") and side["training_card_sha256"] != V.sha256_file(card_p):
         problems.append("the card changed after the sidecar was written")
     kinds = set(states.values())
     if not problems and kinds <= {"v4", "same"}:
         state = "v4"
     elif not problems and "v4" in kinds and kinds & {"v3"}:
-        problems.append("pins are a mix of v3 and v4 values: " + ", ".join(sorted(k for k, v in states.items() if v == "v4")))
+        problems.append("pins are a mix of v3 and v4 values: "
+                        + ", ".join(sorted(k for k, v in states.items() if v == "v4")))
         state = "mixed"
     else:
         state = "v3"
@@ -409,13 +417,15 @@ def migrate_one(folder: Path, table: dict, dry_run: bool = False) -> dict:
             "from": side.get("unite_version") or f"v{side.get('contract_version', 3)}",
             "to": L.CONTRACT_VERSION_LABEL, "date": now(), "tool": "recheck_brains.py migrate",
             "note": "v4 changed recipes and metadata only; the onnx is unchanged and was graded again on its corners",
-            "policy_sha256": onnx_sha, "old_pins": plan["old_pins"], **({"notes": plan["notes"]} if plan["notes"] else {}),
+            "policy_sha256": onnx_sha, "old_pins": plan["old_pins"],
+            **({"notes": plan["notes"]} if plan["notes"] else {}),
             "v3_verdict": {k: row["v3"][k] for k in ("passed", "total", "portable")},
         }
         (stage / "policy.training.json").write_text(json.dumps(new, indent=2) + "\n", encoding="utf-8")
         t0 = time.monotonic()
         try:
-            after = recheck({"folder": str(stage), "creature": creature, "skill": (card.get("skill") or {}).get("name") or ""})
+            recheck({"folder": str(stage), "creature": creature,
+                     "skill": (card.get("skill") or {}).get("name") or ""})
         except Exception as ex:  # noqa: BLE001 - one brain that cannot be graded is reported, not fatal
             return {**row, "reason": f"could not grade: {ex}"[:400]}
         row["grade_s"] = round(time.monotonic() - t0, 1)
@@ -515,7 +525,8 @@ def _fake_v3(table: dict) -> dict:
         pair["v3"] = fake(sk)
     for mode, pair in t["eval_rules"].items():
         pair["v3"] = fake("rules" + mode)
-    t["postures_files_v3"] = {"d" * 64: {"posture_version": 1, "skills": {sk: p["v3"] for sk, p in t["posture_skills"].items()}}}
+    t["postures_files_v3"] = {"d" * 64: {"posture_version": 1,
+                                         "skills": {sk: p["v3"] for sk, p in t["posture_skills"].items()}}}
     return t
 
 
@@ -557,8 +568,10 @@ def selftest_migration() -> None:
     """migrate: a synthetic v3 standing brain and a v3 posture brain (whole-file pin) are re-certified; a brain that
     was trained under another state is refused; --dry-run writes nothing; the onnx is never touched."""
     real = migration_table({"envelope_version": 3, "envelope_sha256": "0" * 64, "postures_sha256": "1" * 64,
-                            "contract": {k: "2" * 64 for k in ("morphology_sha256", "interface_sha256", "physics_sha256")},
-                            "skill_sha256": {"air_step": "3" * 64}, "rules_sha256": {"walk": "4" * 64, "air_step": "5" * 64}})
+                            "contract": {k: "2" * 64
+                                         for k in ("morphology_sha256", "interface_sha256", "physics_sha256")},
+                            "skill_sha256": {"air_step": "3" * 64},
+                            "rules_sha256": {"walk": "4" * 64, "air_step": "5" * 64}})
     assert set(real["contract"]) == {"morphology_sha256", "interface_sha256", "physics_sha256"} and real["eval_rules"]
     table = _fake_v3(real)
     with tempfile.TemporaryDirectory() as tmp:
@@ -595,7 +608,8 @@ def selftest_migration() -> None:
         r = migrate_one(posture, table)
         assert r["ok"], r
         pcard, pside = _read(posture / "policy.training.json"), _read(posture / "policy.json")
-        assert pcard["posture"]["skill_sha256"] == P.skill_sha256("air_step") and "postures_sha256" not in pcard["posture"]
+        assert (pcard["posture"]["skill_sha256"] == P.skill_sha256("air_step")
+                and "postures_sha256" not in pcard["posture"])
         assert pcard["migrated"]["old_pins"]["card posture.postures_sha256"] == "d" * 64
         assert pside["scope"] == "posture" and pside["posture"] == "gantry" and pside["portable"] is False
         assert pside["skill_sha256_16"] == P.skill_sha256("air_step")[:16] and "postures_sha256_16" not in pside

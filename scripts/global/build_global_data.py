@@ -125,7 +125,8 @@ def build_unite() -> Path:
     # The brain store index (R44, tools/brains.py publish): which brains are published, and which
     # of them are portable. The UNITE page lists the ones that count; the vault tags each brain.
     brains = [
-        {key: b.get(key) for key in ("name", "app", "creature", "skill", "status", "portable", "scope", "ready", "published")}
+        {key: b.get(key)
+         for key in ("name", "app", "creature", "skill", "status", "portable", "scope", "ready", "published")}
         | {"file": next((f for f in b.get("files") or [] if f.endswith(".onnx")), None),
            "contractMajor": _store_brain_major(b)}
         for b in sc.load_json(UNITE / "brains.json", {}).get("brains", [])

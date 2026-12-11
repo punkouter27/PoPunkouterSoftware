@@ -125,9 +125,11 @@ class CrawlerTests(Workspace):
 
     def test_scope_and_ready_read_v4_and_fall_back_to_v3_flags(self):
         self.assertEqual((bb.scope_of({"scope": "app"}), bb.ready_of({"scope": "app", "ready": True})), ("app", True))
-        self.assertEqual((bb.scope_of({"posture": "gantry"}), bb.ready_of({"posture": "gantry", "posture_portable": True})),
+        self.assertEqual((bb.scope_of({"posture": "gantry"}),
+                          bb.ready_of({"posture": "gantry", "posture_portable": True})),
                          ("posture", True))
-        self.assertEqual((bb.scope_of({"app_scene": {"app": "X"}}), bb.ready_of({"app_scene": {"app": "X"}, "app_ready": False})), ("app", False))
+        self.assertEqual((bb.scope_of({"app_scene": {"app": "X"}}),
+                          bb.ready_of({"app_scene": {"app": "X"}, "app_ready": False})), ("app", False))
         self.assertEqual((bb.scope_of({"portable": True}), bb.ready_of({"portable": True})), ("portable", True))
 
     def test_run_rows_link_to_the_store_and_drop_the_blob_path(self):

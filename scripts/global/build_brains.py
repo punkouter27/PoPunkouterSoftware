@@ -64,7 +64,8 @@ def corners(sidecar_path: Path, sidecar: dict) -> tuple[int | None, int | None, 
     """(passed, total, failing corner names) of the 10-corner envelope eval, or (None, None, []) when unknown.
 
     Prefers eval.json beside the sidecar (it carries `pass` per corner), then the training card's eval.corners
-    (`pass` when present), then the card's corner list minus the corners named in not_ready_reasons (v3 sidecars: not_portable_reasons).
+    (`pass` when present), then the card's corner list minus the corners named in not_ready_reasons (v3 sidecars:
+    not_portable_reasons).
     """
     evals = sc.load_json(sidecar_path.parent / "eval.json", None)
     if isinstance(evals, dict):

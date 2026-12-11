@@ -508,7 +508,8 @@ def cmd_publish(a) -> int:
             if name in existing and not replace:
                 print(f"  already stored: {name}")
                 continue
-            az("blob", "upload", "-c", CONTAINER, "-n", name, "-f", str(f), "--overwrite", "true" if replace else "false")
+            az("blob", "upload", "-c", CONTAINER, "-n", name, "-f", str(f),
+               "--overwrite", "true" if replace else "false")
             print(f"  {'replaced' if name in existing else 'uploaded'} {name}")
     status = "legacy" if a.legacy else (sc.get("tier") or "dev")
     entry = {
@@ -542,7 +543,8 @@ def cmd_publish(a) -> int:
         for key in ("checkpoint", "checkpoint_sha256", "parent_sha256", "local_only"):
             if key not in entry and key in stored:
                 entry[key] = stored[key]
-        entry["files"] = list(stored.get("files") or []) + [f for f in entry["files"] if f not in (stored.get("files") or [])]
+        entry["files"] = list(stored.get("files") or []) + [
+            f for f in entry["files"] if f not in (stored.get("files") or [])]
         entry["recertified"] = dt.date.today().isoformat()
     if a.curriculum_stage:
         entry["curriculum_stage"] = a.curriculum_stage

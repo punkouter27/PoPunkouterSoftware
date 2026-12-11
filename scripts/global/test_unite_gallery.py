@@ -18,7 +18,8 @@ import unite_gallery as ug  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 SKILLS = json.loads((REPO / "docs" / "unite" / "postures.json").read_text(encoding="utf-8"))["skills"]
-SIM_JS = (REPO / "src" / "PoPunkouterSoftware.Client" / "wwwroot" / "js" / "unite" / "unite-sim.js").read_text(encoding="utf-8")
+SIM_JS = (REPO / "src" / "PoPunkouterSoftware.Client" / "wwwroot" / "js" / "unite" / "unite-sim.js").read_text(
+    encoding="utf-8")
 
 
 def _js_defaults() -> dict[str, list[float]]:
@@ -43,6 +44,21 @@ class PostureDefaultsTest(unittest.TestCase):
         self.assertEqual(set(js), set(SKILLS), "unite-sim.js POSTURE_COMMANDS must list every posture skill")
         for name, cmd in js.items():
             self.assertEqual(cmd, [float(x) for x in ug._default_cmd(name)], name)
+
+
+class ReferenceStalenessTest(unittest.TestCase):
+    CONTRACT = {"hashes": {"interface_sha256": "i" * 64, "physics_sha256": "p" * 64}}
+
+    def test_a_reference_recorded_for_another_contract_is_recorded_again(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            ref = Path(tmp) / "x.ref.json"
+            ref.write_text(json.dumps({"interface_sha256": "i" * 64, "physics_sha256": "p" * 64}), encoding="utf-8")
+            self.assertFalse(ug.ref_is_stale(ref, self.CONTRACT))
+            ref.write_text(json.dumps({"interface_sha256": "old", "physics_sha256": "p" * 64}), encoding="utf-8")
+            self.assertTrue(ug.ref_is_stale(ref, self.CONTRACT), "re-certified brain: same ONNX, new interface hash")
+            ref.write_text("not json", encoding="utf-8")
+            self.assertTrue(ug.ref_is_stale(ref, self.CONTRACT))
 
 
 if __name__ == "__main__":
