@@ -73,6 +73,9 @@
                                       Size="ButtonSize.ExtraSmall" class="@(_cameraMode == "follow" ? null : "pg-btn-subtle")"
                                       Click="@(() => SetCameraAsync("follow"))" Disabled="@(_selectedAgentId is null)"
                                       title="@NeedsSelection" />
+                        <RadzenButton Text="Zoom in" Icon="zoom_in" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                      class="pg-btn-subtle" Click="ZoomInAsync" Disabled="@(_selectedAgentId is null)"
+                                      title="@(_selectedAgentId is null ? NeedsSelection : "Fill the view with the selected creature and follow it")" />
                         <RadzenButton Text="Free Orbit" ButtonStyle="@(_cameraMode == "free" ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Size="ButtonSize.ExtraSmall" class="@(_cameraMode == "free" ? null : "pg-btn-subtle")"
                                       Click="@(() => SetCameraAsync("free"))" />
@@ -617,6 +620,15 @@
         _selectedAgentId = agentId;
         _cameraMode = "follow";
         await _module.InvokeVoidAsync("selectAgent", _pgId.Value, agentId, true);
+    }
+
+    /// <summary>Zoom in: the selected creature fills the 3D view, and the camera follows it from there.</summary>
+    private async Task ZoomInAsync()
+    {
+        if (_pgId is null || _module is null || _selectedAgentId is null)
+            return;
+        if (await _module.InvokeAsync<bool>("zoomToSelected", _pgId.Value))
+            _cameraMode = "follow";
     }
 
     private async Task SetCameraAsync(string mode)

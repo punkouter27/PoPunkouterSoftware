@@ -1,53 +1,6 @@
 {
- "generated": "2026-12-10T20:58:17+00:00",
+ "generated": "2026-12-11T00:32:40+00:00",
  "brains": [
-  {
-   "name": "e2e_twin_laptop_move_forward_v1",
-   "app": "UNITE",
-   "creature": "e2e_twin_laptop",
-   "skill": "crawl",
-   "status": "smoke",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "36673fc85b3a12d31d4003d84d93fd9c72831216f458a294ed45778ff1be5f76",
-   "interface_sha256_16": "63fc6fb1e7f0545b",
-   "morphology_sha256_16": "d2e37e9836d3c4cf",
-   "physics_sha256_16": "1a51633ee6bd284b",
-   "envelope_version": 3,
-   "files": [
-    "policy.onnx",
-    "policy.json",
-    "policy.training.json",
-    "train_log.csv",
-    "latest.pt"
-   ],
-   "published": "2026-12-10",
-   "checkpoint": "latest.pt",
-   "checkpoint_sha256": "d1da0b7fb2f8ba321a5ac61b8bf5ed85fd21203a4a66dfb73d901e77ef93b84b",
-   "note": "Move forward v1 (behaviour e2e_twin_laptop_move_forward, run e2e_twin_laptop_move_forward_20261210_205031)",
-   "model": {
-    "sha256": "c086a0c75f573fc7fe84665873f541b20f13961ca79fca091bb426ee6f7a6c48",
-    "blob": "stpobrains/brains/_models/e2e_twin_laptop/c086a0c75f573fc7fe84665873f541b20f13961ca79fca091bb426ee6f7a6c48/",
-    "files": 7
-   },
-   "corners_passed": 0,
-   "corners_total": 10,
-   "failing_corners": [
-    "friction_hi",
-    "friction_lo",
-    "latency_max",
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "push",
-    "rough",
-    "sensor_noise",
-    "slope"
-   ],
-   "run_path": "PoPunkouterSoftware/docs/unite/behaviour_runs/e2e_twin_laptop_move_forward_20261210_205031/policy.json",
-   "contract_major": 3,
-   "current_contract_major": 3
-  },
   {
    "name": "r1_air_kick_q1206c",
    "app": "UNITE",
@@ -518,35 +471,7 @@
    "current_contract_major": 3
   }
  ],
- "runs": [
-  {
-   "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/e2e_twin_laptop_move_forward_20261210_205031/policy.json",
-   "repo": "PoPunkouterSoftware",
-   "name": "e2e_twin_laptop_move_forward_20261210_205031",
-   "creature": "e2e_twin_laptop",
-   "skill": "crawl",
-   "tier": "smoke",
-   "portable": false,
-   "robot_ready": false,
-   "policy_sha256": "36673fc85b3a12d31d4003d84d93fd9c72831216f458a294ed45778ff1be5f76",
-   "corners_passed": 0,
-   "corners_total": 10,
-   "failing_corners": [
-    "friction_hi",
-    "friction_lo",
-    "latency_max",
-    "motor_weak",
-    "nominal",
-    "payload_hi",
-    "push",
-    "rough",
-    "sensor_noise",
-    "slope"
-   ],
-   "in_store": true,
-   "modified": "2026-12-10"
-  }
- ],
+ "runs": [],
  "skills": [
   {
    "id": "r1_stand",
@@ -709,45 +634,6 @@
     "date": "2026-12-04"
    },
    "next_action": "Run the 10-corner envelope eval and retrain with unite_r1_batch_b_cpu until all corners pass.",
-   "store_brains": 1,
-   "local_runs": 0
-  },
-  {
-   "id": "e2e_twin_laptop_crawl",
-   "creature": "e2e_twin_laptop",
-   "skill": "crawl",
-   "title": "crawl",
-   "description": "",
-   "importance": 0,
-   "backlog": false,
-   "jobs": [],
-   "status": "dev",
-   "best": {
-    "name": "e2e_twin_laptop_move_forward_v1",
-    "policy_sha256": "36673fc85b3a12d31d4003d84d93fd9c72831216f458a294ed45778ff1be5f76",
-    "source": "store",
-    "tier": "smoke",
-    "portable": false,
-    "robot_ready": false,
-    "in_store": true,
-    "corners_passed": 0,
-    "corners_total": 10,
-    "failing_corners": [
-     "friction_hi",
-     "friction_lo",
-     "latency_max",
-     "motor_weak",
-     "nominal",
-     "payload_hi",
-     "push",
-     "rough",
-     "sensor_noise",
-     "slope"
-    ],
-    "path": "PoPunkouterSoftware/docs/unite/behaviour_runs/e2e_twin_laptop_move_forward_20261210_205031/policy.json",
-    "date": "2026-12-10"
-   },
-   "next_action": "Retrain at release tier (at least 10,000,000 steps); dev brains are never portable.",
    "store_brains": 1,
    "local_runs": 0
   },

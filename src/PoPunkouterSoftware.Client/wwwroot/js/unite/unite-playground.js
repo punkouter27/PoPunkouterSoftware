@@ -401,7 +401,7 @@ export function createPlayground(canvas, dotNetRef) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.maxPolarAngle = Math.PI * 0.485;
-  controls.minDistance = 2.0;
+  controls.minDistance = 0.25; // close enough for Zoom in to fill the view with a small creature
   controls.maxDistance = 52;
   controls.target.set(0, 0.6, 0);
   controls.update();
@@ -410,6 +410,7 @@ export function createPlayground(canvas, dotNetRef) {
     id, canvas, dotNetRef, renderer, scene, world, camera, controls,
     selectRing, shoveArrow, shoveHideAt: 0,
     agents: new Map(), // agentId -> { worker, objects, skin, propMeshes, badge, rootPos, ... }
+    followOffset: new THREE.Vector3(), // Follow aims at rootPos + this (scene space); Zoom in sets it to the body's centre
     selectedAgentId: null,
     cameraMode: "overview", // "overview" | "follow" | "free"
     clickMode: "select", // "select" | "shove"
@@ -458,6 +459,7 @@ export function createPlayground(canvas, dotNetRef) {
       }
     }
     if (!hitAgentId) return;
+    if (pg.selectedAgentId !== hitAgentId) pg.followOffset.set(0, 0, 0);
     pg.selectedAgentId = hitAgentId;
     if (pg.clickMode === "shove") {
       const ag = pg.agents.get(hitAgentId);
@@ -498,8 +500,12 @@ export function createPlayground(canvas, dotNetRef) {
       selectRing.visible = true;
       selectRing.position.set(sel.rootPos.x, sel.rootPos.y, Math.max(0.02, sel.rootPos.z - sel.homeZ + 0.02));
       if (pg.cameraMode === "follow") {
-        tmpPos.copy(sel.rootPos).applyQuaternion(world.quaternion);
+        // Follow carries the camera along with the creature, so the view keeps its distance (and a zoomed-in
+        // creature keeps filling the screen) instead of only turning to watch it walk away.
+        tmpPos.copy(sel.rootPos).applyQuaternion(world.quaternion).add(pg.followOffset);
+        tmpV.copy(controls.target);
         controls.target.lerp(tmpPos, 0.12);
+        camera.position.add(tmpV.subVectors(controls.target, tmpV));
       }
     } else {
       selectRing.visible = false;
@@ -647,14 +653,77 @@ export function selectAgent(instanceId, agentId, follow = true) {
   const pg = instances.get(instanceId);
   if (!pg || !pg.agents.has(agentId)) return;
   pg.selectedAgentId = agentId;
+  pg.followOffset.set(0, 0, 0);
   if (follow) pg.cameraMode = "follow";
   pushTelemetry(pg, true);
+}
+
+/** The selected creature's bounding box in scene space, from its physics geoms (posed every frame, even under a skin). */
+function selectedBox(pg, ag) {
+  const box = new THREE.Box3();
+  pg.world.updateMatrixWorld(true);
+  for (const obj of ag.objects.values()) box.expandByObject(obj);
+  if (box.isEmpty()) {
+    const c = ag.rootPos.clone().applyQuaternion(pg.world.quaternion);
+    box.setFromCenterAndSize(c, new THREE.Vector3(0.6, 0.6, 0.6));
+  }
+  return box;
+}
+
+/**
+ * Zoom in: moves the camera, along its current viewing direction, to the distance at which the selected creature's
+ * bounding box just fills the viewport (the tighter of width and height, with a small margin), then follows it.
+ */
+export function zoomToSelected(instanceId) {
+  const pg = instances.get(instanceId);
+  if (!pg || !pg.selectedAgentId) return false;
+  const ag = pg.agents.get(pg.selectedAgentId);
+  if (!ag) return false;
+  const { camera, controls } = pg;
+
+  const box = selectedBox(pg, ag);
+  const center = box.getCenter(new THREE.Vector3());
+
+  // Keep the angle the owner is looking from; fall back to a raised three-quarter view when it is degenerate.
+  const back = new THREE.Vector3().subVectors(camera.position, controls.target);
+  if (back.lengthSq() < 1e-6) back.set(1, 0.8, 1);
+  back.normalize();
+  const forward = back.clone().negate();
+  const right = new THREE.Vector3().crossVectors(forward, camera.up);
+  if (right.lengthSq() < 1e-6) right.set(1, 0, 0);
+  right.normalize();
+  const up = new THREE.Vector3().crossVectors(right, forward).normalize();
+
+  // Every corner must lie inside the frustum: dist >= depth + |x| / tan(halfFovX) and dist >= depth + |y| / tan(halfFovY).
+  const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const tanX = tanY * camera.aspect;
+  const margin = 1.08;
+  const corner = new THREE.Vector3();
+  let dist = 0;
+  for (let i = 0; i < 8; i++) {
+    corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(center);
+    const x = Math.abs(corner.dot(right)) * margin;
+    const y = Math.abs(corner.dot(up)) * margin;
+    const depth = corner.dot(back);
+    dist = Math.max(dist, depth + x / tanX, depth + y / tanY);
+  }
+  dist = Math.max(dist, controls.minDistance, camera.near * 4);
+
+  const root = ag.rootPos.clone().applyQuaternion(pg.world.quaternion);
+  pg.followOffset.subVectors(center, root);
+  controls.target.copy(center);
+  camera.position.copy(center).addScaledVector(back, dist);
+  controls.update();
+  pg.cameraMode = "follow";
+  pushTelemetry(pg, true);
+  return true;
 }
 
 export function setCameraMode(instanceId, mode) {
   const pg = instances.get(instanceId);
   if (!pg) return;
   pg.cameraMode = mode;
+  pg.followOffset.set(0, 0, 0);
   if (mode === "overview") {
     pg.camera.position.set(16, 15, 20);
     pg.controls.target.set(0, 0.5, 0);
@@ -703,6 +772,7 @@ export function teleportSelected(instanceId, zoneId) {
   if (!ag || !z) return;
   ag.worker.postMessage({ type: "teleport", pos: z.spawn, yaw: z.yaw });
   pg.cameraMode = "follow";
+  pg.followOffset.set(0, 0, 0);
   tmpPos.set(z.spawn[0], z.spawn[1], z.spawn[2] + 0.6).applyQuaternion(pg.world.quaternion);
   pg.controls.target.copy(tmpPos);
   pg.camera.position.set(tmpPos.x + 4.5, tmpPos.y + 3.6, tmpPos.z + 4.5);
