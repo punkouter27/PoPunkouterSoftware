@@ -11,14 +11,14 @@ Hosts all RL/MuJoCo work. **UNITE comes from this repo; all UNITE training start
 - [docs/global-migration.md](docs/global-migration.md), [docs/gcp-training.md](docs/gcp-training.md): `/global` pages, Spot training.
 
 ## Build & Test
-- Never `dotnet run`; use `pwsh ./scripts/run-dev.ps1` (stop it with `-Stop`) and check `/health/live` is `200`.
-- Local gate: `pwsh ./scripts/verify.ps1` (format, ruff, Python, build with 0 warnings, conventions, Unit, Integration, E2E). UI audit: `pwsh ./scripts/audit-ui.ps1`.
+- Never `dotnet run`; use `pwsh ./scripts/run-dev.ps1` (`-Stop` to stop) and verify `/health/live` is `200`.
+- Local gate: `pwsh ./scripts/verify.ps1`; UI audit: `pwsh ./scripts/audit-ui.ps1`.
 - Every `@page` goes in `tests/routes.json`. Radzen controls take `AriaLabel=`, not `aria-label`.
 - Never test against live (F1 quota). Live checks: ≤6 page loads, `/diag`, `X-Commit`.
 
 ## Rules
-- `master` only. `git fetch origin && git rebase --autostash origin/master` before commit. Push only when asked (`pwsh ./scripts/sync.ps1`). Never `git stash`; use your scratchpad.
-- One workflow: `.github/workflows/deploy.yml`. No `dotnet user-secrets` (use `appsettings*.json` or `kv-poshared2`).
-- Shell: `.po-header` (title left, email right), `.po-version` `vYYMMDD` bottom-right, in-flow on phones. Radzen-only controls (read-only tables excepted), FluentValidation by type, no `alert()`/`confirm()`, nav hidden when signed out.
+- `master` only; `git fetch origin && git rebase --autostash origin/master` before commit; push only when asked (`pwsh ./scripts/sync.ps1`). Never `git stash`.
+- One workflow: `.github/workflows/deploy.yml`. No `dotnet user-secrets` (`appsettings*.json` or `kv-poshared2`).
+- Shell: `.po-header` (title left, email right), `.po-version` `vYYMMDD` bottom-right (in-flow on phones). Radzen-only controls, FluentValidation by type, no `alert()`/`confirm()`, nav hidden when signed out.
 - Owner exceptions: Entra owner-only auth (`f1c45f3`, `3fb4b98`, `15fd1bb`, `5e3a052`) on `/azure`, `/users`, `/global` (`/` and `/diag` public; localhost exempt: `ad1797d`); UNITE live player (`7424e1c`, `ed02827`).
-- Only run tests related to recently changed functionality; never run ALL tests. UI changes ship `SCREENSHOTS/YYMMDD-<name>.html` + `.png` via `scripts/screenshots.ps1`.
+- Only run tests related to recently changed functionality; never run ALL tests. Always ask 3 follow-up questions on the work just done. Any answer over 100 words must include a simple TL;DR of 20 words or less. UI changes ship `SCREENSHOTS/YYMMDD-<name>.html` + `.png`.
