@@ -24,7 +24,6 @@
      spawning the folding chair's MuJoCo primitive geoms on the UE5 basketball court driven by NNE CPU.
 
 Usage:
-    pwsh ./scripts/e2e-folding-chair.ps1
     python docs/unite/tools/test_folding_chair_e2e.py [--release] [--cleanup] [--skip-ue]
 """
 
