@@ -743,27 +743,58 @@ class _EnvPool:
 
 
 def _make_mlp(n_obs: int, n_act: int, hidden: tuple[int, ...] = (256, 256, 128), init_std: float = 0.45,
-              n_priv: int = N_PRIV):
-    """Actor: plain MLP over the contract's n_obs floats (this is all that is exported). Critic: MLP over the same
-    floats plus n_priv privileged extras; it exists only during training. Both take the full row (obs + extras)."""
+              n_priv: int = N_PRIV, residual_base_dim: int | None = None, residual_scale: float = 1.0):
+    """Actor: plain MLP over the contract's n_obs floats (or CURRY frozen-base + zero-init residual MLP when
+    residual_base_dim is set; this is all that is exported). Critic: MLP over the same floats plus n_priv privileged
+    extras; it exists only during training. Both take the full row (obs + extras)."""
     import torch
     import torch.nn as nn
+
+    def _build_branch(in_dim: int, zero_last: bool) -> nn.Sequential:
+        layers: list[nn.Module] = []
+        d = in_dim
+        for h in hidden:
+            layers += [nn.Linear(d, h), nn.ELU()]
+            d = h
+        layers.append(nn.Linear(d, n_act))
+        seq = nn.Sequential(*layers)
+        with torch.no_grad():
+            if zero_last:
+                seq[-1].weight.zero_()
+            else:
+                seq[-1].weight.mul_(0.01)
+            seq[-1].bias.zero_()
+        return seq
+
+    class ResidualActor(nn.Module):
+        """CURRY frozen-base + trainable residual actor: a(o) = pi_base(o[:base_obs_dim]) + scale * delta_pi(o)."""
+
+        def __init__(self, base_obs_dim: int, scale: float):
+            super().__init__()
+            self.base_obs_dim = int(base_obs_dim)
+            self.residual_scale = float(scale)
+            self.base = _build_branch(self.base_obs_dim, zero_last=False)
+            self.residual = _build_branch(n_obs, zero_last=True)
+            for p in self.base.parameters():
+                p.requires_grad_(False)
+            self.base.eval()
+
+        def forward(self, obs):
+            base_out = self.base(obs[:, : self.base_obs_dim])
+            res_out = self.residual(obs)
+            if self.residual_scale == 1.0:
+                return base_out + res_out
+            return base_out + self.residual_scale * res_out
 
     class ActorCritic(nn.Module):
         def __init__(self):
             super().__init__()
-            layers = []
-            d = n_obs
-            for h in hidden:
-                layers += [nn.Linear(d, h), nn.ELU()]
-                d = h
-            layers.append(nn.Linear(d, n_act))
-            self.actor = nn.Sequential(*layers)
-            # Small last layer: the untrained policy outputs ~0, i.e. holds the default pose (PD targets = defaults)
-            # instead of random joint targets that throw the robot over before it can learn anything.
-            with torch.no_grad():
-                self.actor[-1].weight.mul_(0.01)
-                self.actor[-1].bias.zero_()
+            if residual_base_dim is not None:
+                self.actor: nn.Module = ResidualActor(residual_base_dim, residual_scale)
+            else:
+                # Small last layer: the untrained policy outputs ~0, i.e. holds the default pose (PD targets = defaults)
+                # instead of random joint targets that throw the robot over before it can learn anything.
+                self.actor = _build_branch(n_obs, zero_last=False)
             self.log_std = nn.Parameter(torch.full((n_act,), math.log(init_std)))
 
             clayers = []
@@ -940,19 +971,116 @@ def train(args) -> int:
     # The nets are small: a few threads are fastest, and more only fight the env workers for the cores. The count
     # does not depend on --workers, so the policy stays the same for any worker count.
     torch.set_num_threads(max(1, args.torch_threads))
-    model = _make_mlp(n_obs, n_act, init_std=args.init_std).to(device)
-    # Policy (actor + log_std) and critic get separate optimisers: the policy lr adapts to the KL target, the
-    # critic keeps a fixed one.
-    opt = torch.optim.Adam(list(model.actor.parameters()) + [model.log_std], lr=args.lr)
+
+    base_policy_path = getattr(args, "base_policy", None)
+    residual_scale = float(getattr(args, "residual_scale", 1.0) or 1.0)
+    residual_meta: dict | None = None
+    export_only = getattr(args, "export_from", None) is not None
+    if export_only:
+        if args.resume_from or getattr(args, "continue_from", None) or base_policy_path:
+            raise SystemExit("--export-from cannot be combined with --resume-from, --continue-from, or --base-policy")
+        args.continue_from = args.export_from
+    if base_policy_path and (args.resume_from or getattr(args, "continue_from", None)):
+        raise SystemExit("--base-policy cannot be combined with --resume-from or --continue-from")
+
+    # Peek at --continue-from / --export-from / --resume-from metadata so a CURRY ResidualActor is reconstructed
+    # before state_dict load and optimizer creation.
+    cont_ckpt = None
+    resume_ckpt = None
+    if getattr(args, "continue_from", None):
+        if args.resume_from:
+            raise SystemExit("--continue-from and --resume-from are exclusive: continue resumes, resume fine-tunes")
+        cont_ckpt = torch.load(str(args.continue_from), map_location=device, weights_only=False)
+        if cont_ckpt.get("residual_base"):
+            residual_meta = dict(cont_ckpt["residual_base"])
+    elif args.resume_from:
+        resume_ckpt = torch.load(str(args.resume_from), map_location=device, weights_only=False)
+        if resume_ckpt.get("residual_base"):
+            residual_meta = dict(resume_ckpt["residual_base"])
+
+    base_ckpt = None
+    if base_policy_path:
+        base_ckpt = torch.load(str(base_policy_path), map_location=device, weights_only=False)
+        bsd = base_ckpt["model"]
+        if "actor.0.weight" not in bsd:
+            raise SystemExit(
+                f"--base-policy {base_policy_path} must be a plain UNITE actor checkpoint (missing actor.0.weight)"
+            )
+        base_obs_dim = int(bsd["actor.0.weight"].shape[1])
+        base_act_dim = int(bsd["log_std"].shape[0])
+        if base_act_dim != n_act or not (1 <= base_obs_dim <= n_obs):
+            raise SystemExit(
+                f"--base-policy ({base_ckpt.get('creature', '?')}) has shape ({base_obs_dim}->{base_act_dim}), "
+                f"incompatible with {args.creature}/{args.skill} ({n_obs}->{n_act})"
+            )
+        residual_meta = {
+            "base_obs_dim": base_obs_dim,
+            "residual_scale": residual_scale,
+            "base_sha256": base_ckpt.get("policy_sha256") or args.parent_sha,
+            "base_skill": base_ckpt.get("skill"),
+            "base_policy": str(base_policy_path),
+        }
+
+    model = _make_mlp(
+        n_obs,
+        n_act,
+        init_std=args.init_std,
+        residual_base_dim=(int(residual_meta["base_obs_dim"]) if residual_meta else None),
+        residual_scale=(float(residual_meta["residual_scale"]) if residual_meta else 1.0),
+    ).to(device)
+    # Policy (trainable actor weights + log_std) and critic get separate optimisers: the policy lr adapts to the KL
+    # target, the critic keeps a fixed one. For CURRY residual mode, model.actor.base stays strictly frozen.
+    trainable_actor_only = [p for p in model.actor.parameters() if p.requires_grad]
+    opt = torch.optim.Adam(trainable_actor_only + [model.log_std], lr=args.lr)
     opt_v = torch.optim.Adam(model.critic.parameters(), lr=args.critic_lr)
     lr = float(args.lr)
 
     parent_sha = None
+    if base_ckpt is not None and residual_meta is not None:
+        bsd = base_ckpt["model"]
+        base_actor_sd = {k[len("actor."):]: v for k, v in bsd.items() if k.startswith("actor.")}
+        model.actor.base.load_state_dict(base_actor_sd)
+        for p in model.actor.base.parameters():
+            p.requires_grad_(False)
+        model.actor.base.eval()
+        # Inherit the base brain's exploration noise so rollout perturbations do not saturate torques on step 0.
+        if "log_std" in bsd and tuple(bsd["log_std"].shape) == tuple(model.log_std.shape):
+            with torch.no_grad():
+                model.log_std.copy_(bsd["log_std"].to(model.log_std.device))
+        # Warm-start critic from base checkpoint (widening with zero columns if app scene adds extra obs).
+        base_obs_dim = int(residual_meta["base_obs_dim"])
+        extra_obs = n_obs - base_obs_dim
+        csd = {k[len("critic."):]: v for k, v in bsd.items() if k.startswith("critic.")}
+        if csd and "0.weight" in csd:
+            cw = csd["0.weight"]
+            if extra_obs > 0 and cw.shape[1] == base_obs_dim + N_PRIV:
+                csd["0.weight"] = torch.cat(
+                    [cw[:, :base_obs_dim], torch.zeros(cw.shape[0], extra_obs, dtype=cw.dtype, device=cw.device),
+                     cw[:, base_obs_dim:]],
+                    dim=1,
+                )
+            if tuple(csd["0.weight"].shape) == tuple(model.critic[0].weight.shape):
+                model.critic.load_state_dict(csd)
+        parent_sha = residual_meta["base_sha256"]
+        print(
+            f"[UNITE CURRY] frozen base ({base_obs_dim}->{n_act}) + zero-init residual ({n_obs}->{n_act}, "
+            f"scale={residual_meta['residual_scale']:g}) from {base_policy_path} (parent_sha={parent_sha})",
+            flush=True,
+        )
+
     if args.resume_from:
-        ckpt = torch.load(str(args.resume_from), map_location=device, weights_only=False)
+        ckpt = resume_ckpt if resume_ckpt is not None else torch.load(
+            str(args.resume_from), map_location=device, weights_only=False
+        )
         sd = ckpt["model"]
         widened = False
-        if app_id and tuple(sd["actor.0.weight"].shape) == (model.actor[0].weight.shape[0], n_obs - A.N_EXTRA):
+        is_res_ckpt = bool(ckpt.get("residual_base"))
+        actor_first_key = "actor.residual.0.weight" if is_res_ckpt else "actor.0.weight"
+        actor_first_shape = (
+            tuple(model.actor.residual[0].weight.shape) if is_res_ckpt else tuple(model.actor[0].weight.shape)
+        )
+        if (not is_res_ckpt and app_id
+                and tuple(sd["actor.0.weight"].shape) == (model.actor[0].weight.shape[0], n_obs - A.N_EXTRA)):
             # R53 warm start of an app brain from a brain of the same creature without the app inputs (e.g. the R1
             # stand brain): the app's input columns start at zero in the actor's and the critic's first layer, so the
             # policy starts out exactly as that brain and learns to use the object; the optimisers start fresh.
@@ -965,12 +1093,13 @@ def train(args) -> int:
             widened = True
             print(f"[UNITE R53] warm start from a {base}-input brain: +{A.N_EXTRA} app input columns at zero",
                   flush=True)
-        if (tuple(sd["actor.0.weight"].shape) != tuple(model.actor[0].weight.shape)
+        if (actor_first_key not in sd
+                or tuple(sd[actor_first_key].shape) != actor_first_shape
                 or tuple(sd["log_std"].shape) != tuple(model.log_std.shape)):
             raise SystemExit(
                 f"--resume-from checkpoint ({ckpt.get('creature', '?')}) has incompatible actor shape "
-                f"{tuple(sd['actor.0.weight'].shape)}/{tuple(sd['log_std'].shape)} for {args.creature} "
-                f"({tuple(model.actor[0].weight.shape)}/{tuple(model.log_std.shape)})"
+                f"{tuple(sd.get(actor_first_key, torch.empty(0)).shape)}/{tuple(sd['log_std'].shape)} for "
+                f"{args.creature} ({actor_first_shape}/{tuple(model.log_std.shape)})"
             )
         cross_creature = bool(ckpt.get("creature") and ckpt.get("creature") != args.creature)
         if cross_creature:
@@ -984,6 +1113,10 @@ def train(args) -> int:
             sd = {k: v for k, v in sd.items() if not k.startswith("critic.")}
             print("[UNITE] checkpoint critic has no privileged inputs: policy loaded, critic starts fresh", flush=True)
         model.load_state_dict(sd, strict=False)
+        if is_res_ckpt:
+            for p in model.actor.base.parameters():
+                p.requires_grad_(False)
+            model.actor.base.eval()
         # (older checkpoints had one shared optimiser, or a critic of another shape: their optimisers start fresh)
         if (not cross_creature and not widened and "optimizer_v" in ckpt and not args.reset_optimizer
                 and len(sd) == len(ckpt["model"])):
@@ -995,20 +1128,18 @@ def train(args) -> int:
 
     # Continue a stopped run: same schedule, same lineage, env steps carried over so the tier counts every session.
     # Export a stopped run (--export-from): the same load, then no training at all, straight to export, eval and card.
-    export_only = getattr(args, "export_from", None) is not None
-    if export_only:
-        if args.resume_from or getattr(args, "continue_from", None):
-            raise SystemExit("--export-from cannot be combined with --resume-from or --continue-from")
-        args.continue_from = args.export_from
     start_iter, carried_steps, schedule_iters = 0, 0, None
-    if getattr(args, "continue_from", None):
-        if args.resume_from:
-            raise SystemExit("--continue-from and --resume-from are exclusive: continue resumes, resume fine-tunes")
-        ckpt = torch.load(str(args.continue_from), map_location=device, weights_only=False)
+    cont_wm_path = None
+    if cont_ckpt is not None:
+        ckpt = cont_ckpt
         if ckpt.get("creature") != args.creature or ckpt.get("skill") != args.skill:
             raise SystemExit(f"--continue-from is a {ckpt.get('creature')}/{ckpt.get('skill')} checkpoint, "
                              f"not {args.creature}/{args.skill}")
         model.load_state_dict(ckpt["model"])
+        if residual_meta is not None:
+            for p in model.actor.base.parameters():
+                p.requires_grad_(False)
+            model.actor.base.eval()
         opt.load_state_dict(ckpt["optimizer"])
         opt_v.load_state_dict(ckpt["optimizer_v"])
         lr = float(ckpt.get("lr", opt.param_groups[0]["lr"]))
@@ -1020,9 +1151,22 @@ def train(args) -> int:
         args.steps = int(ckpt.get("steps_per_env", args.steps))
         args.seed = int(ckpt.get("seed", args.seed))
         parent_sha = ckpt.get("parent_sha256")
+        if ckpt.get("world_model_shac") and not getattr(args, "wm_shac", False):
+            args.wm_shac = True
+            wm_cfg = ckpt["world_model_shac"]
+            args.wm_horizon = int(wm_cfg.get("horizon", getattr(args, "wm_horizon", 8)))
+            args.wm_branches = int(wm_cfg.get("branches", getattr(args, "wm_branches", 256)))
+            args.wm_coef = float(wm_cfg.get("coef", getattr(args, "wm_coef", 0.25)))
+            args.wm_steps = int(wm_cfg.get("wm_steps", getattr(args, "wm_steps", 4)))
+        cand_wm = Path(args.continue_from).parent / "world_model.pt"
+        if cand_wm.is_file():
+            cont_wm_path = cand_wm
         verb = "exporting" if export_only else "continuing"
         print(f"[UNITE] {verb} {args.continue_from}: iter {start_iter}/{schedule_iters}, "
               f"{carried_steps} env steps so far", flush=True)
+
+    args.residual_meta = residual_meta
+    args.wm_shac_meta = (cont_ckpt.get("world_model_shac") if cont_ckpt is not None else None)
 
     if export_only:
         last_stage = ckpt.get("curriculum_stage") or "nominal"
@@ -1088,7 +1232,7 @@ def train(args) -> int:
         """checkpoint.pt, written to a temp file and swapped in, so a kill mid-write keeps the previous one."""
         path = out / "checkpoint.pt"
         tmp_path = out / "checkpoint.pt.tmp"
-        torch.save({
+        payload = {
             "model": model.state_dict(), "optimizer": opt.state_dict(), "optimizer_v": opt_v.state_dict(),
             "creature": args.creature, "skill": args.skill, "app": args.app, "seed": args.seed,
             "iter": it_done, "iters": iters, "env_steps": total_env_steps, "lr": lr_box["lr"],
@@ -1096,14 +1240,71 @@ def train(args) -> int:
             "num_envs": args.num_envs, "steps_per_env": steps_per_env,
             "backend": {**args.backend_info, "steps_per_s": round((total_env_steps - carried_steps)
                                                                   / max(1e-6, time.time() - t0), 1)},
-        }, str(tmp_path))
+        }
+        if residual_meta is not None:
+            payload["residual_base"] = residual_meta
+        if wm_shac_meta is not None:
+            payload["world_model_shac"] = wm_shac_meta
+        torch.save(payload, str(tmp_path))
         os.replace(tmp_path, path)
+        if wm_shac is not None:
+            wm_shac.save(out / "world_model.pt")
         return path
 
     stopped_at = None
     use_gpu_rollout = hasattr(pool, "step_tensor") and hasattr(pool, "reset_tensor")
-    actor_params = list(model.actor.parameters()) + [model.log_std]
+    actor_params = trainable_actor_only + [model.log_std]
     critic_params = list(model.critic.parameters())
+
+    # Optional SuperMimic differentiable world-model + SHAC BPTT booster (unite_world_model.py).
+    wm_shac = None
+    wm_shac_meta: dict | None = None
+    if getattr(args, "wm_shac", False) or getattr(args, "wm_load", None):
+        import unite_world_model as WM
+
+        wm_horizon = max(1, int(getattr(args, "wm_horizon", 8) or 8))
+        wm_branches = max(8, int(getattr(args, "wm_branches", 256) or 256))
+        wm_coef = float(getattr(args, "wm_coef", 0.25) or 0.25)
+        wm_steps = max(1, int(getattr(args, "wm_steps", 4) or 4))
+        wm_shac = WM.UniteSHACTrainer(
+            n_obs,
+            n_act,
+            device=device,
+            horizon=wm_horizon,
+            branches=wm_branches,
+            coef=wm_coef,
+            wm_steps=wm_steps,
+            meta={
+                "creature": args.creature,
+                "skill": args.skill,
+                "interface_sha256": c["hashes"]["interface_sha256"],
+                "morphology_sha256": c["hashes"]["morphology_sha256"],
+                "physics_sha256": c["hashes"]["physics_sha256"],
+            },
+        )
+        wm_load_path = getattr(args, "wm_load", None) or cont_wm_path
+        if wm_load_path:
+            wm_shac.load_file(
+                Path(wm_load_path),
+                load_critic=(cont_wm_path is not None and not getattr(args, "wm_load", None)),
+                expected_creature=args.creature,
+                expected_morphology_sha=c["hashes"]["morphology_sha256"],
+                expected_physics_sha=c["hashes"]["physics_sha256"],
+            )
+            print(f"[UNITE SuperMimic] loaded shared world model from {wm_load_path}", flush=True)
+        wm_shac_meta = {
+            "horizon": wm_horizon,
+            "branches": wm_branches,
+            "coef": wm_coef,
+            "wm_steps": wm_steps,
+            "loaded_from": str(wm_load_path) if wm_load_path else None,
+        }
+        args.wm_shac_meta = wm_shac_meta
+        print(
+            f"[UNITE SuperMimic] world-model SHAC active: H={wm_horizon}, B={wm_branches}, "
+            f"coef={wm_coef:g}, wm_steps={wm_steps}",
+            flush=True,
+        )
     early_stop_on = bool(getattr(args, "early_stop", False))
     early_hist_ret: deque[float] = deque(maxlen=12)
     early_hist_fall: deque[float] = deque(maxlen=12)
@@ -1177,6 +1378,8 @@ def train(args) -> int:
                     next_obs, rews_t, dones_t, truncs_t, n_falls_t, t_names, t_sums, dr_t, dl_t = pool.step_tensor(
                         a, dr_scale
                     )
+                    if wm_shac is not None:
+                        wm_shac.observe(obs_t_cur, a, next_obs, rews_t, dones_t)
                     falls_acc += n_falls_t
                     if term_acc is None:
                         term_acc = t_sums.clone()
@@ -1233,6 +1436,14 @@ def train(args) -> int:
                     val_np = val.cpu().numpy()
                     next_obs, rews, dones, n_falls, step_terms, done_rets, done_lens, truncs = pool.step(a_np, dr_scale)
                     next_obs = next_obs.astype(obs_buf.dtype, copy=False)
+                    if wm_shac is not None:
+                        wm_shac.observe(
+                            ot,
+                            a,
+                            torch.as_tensor(next_obs, dtype=torch.float32, device=device),
+                            torch.as_tensor(rews, dtype=torch.float32, device=device),
+                            torch.as_tensor(dones, dtype=torch.float32, device=device),
+                        )
                     falls += n_falls
                     for k, v in step_terms.items():
                         term_sums[k] = term_sums.get(k, 0.0) + v
@@ -1319,6 +1530,15 @@ def train(args) -> int:
                     ent_acc += ent.detach().mean()
                     n_upd += 1
             st = {"loss_v": float(loss_v_acc.item()), "entropy": float(ent_acc.item())}
+            if wm_shac is not None:
+                wm_shac.fit_imagined_critic(f_obs, f_ret, epochs=2)
+                wm_shac.shac_actor_step(
+                    model.actor,
+                    trainable_actor_only,
+                    opt,
+                    gamma=GAMMA,
+                    update_actor=(not critic_only),
+                )
             if args.desired_kl > 0 and not critic_only:
                 if kl > 2.0 * args.desired_kl:
                     lr = max(1e-5, lr / 1.5)
@@ -1399,6 +1619,8 @@ def train(args) -> int:
               f"{out / 'checkpoint.pt'} (continue with --continue-from)", flush=True)
         return 0
 
+    if wm_shac is not None:
+        wm_shac.save(out / "world_model.pt")
     return _finish(args, c, env_def, model, opt, opt_v, n_obs, out, device, parent_sha, last_stage,
                    total_env_steps, iters, steps_per_env, t0)
 
@@ -1426,22 +1648,24 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
 
     # Save .pt checkpoint with lineage metadata
     ckpt_path = out / "latest.pt"
-    torch.save(
-        {
-            "model": model.state_dict(),
-            "optimizer": opt.state_dict(),
-            "optimizer_v": opt_v.state_dict(),
-            "creature": args.creature,
-            "skill": args.skill,
-            "policy_sha256": policy_sha,
-            "parent_sha256": parent_sha,
-            "curriculum_stage": last_stage,
-            "env_steps": total_env_steps,
-            "iter": iters,
-            "iters": iters,
-        },
-        str(ckpt_path),
-    )
+    latest_payload = {
+        "model": model.state_dict(),
+        "optimizer": opt.state_dict(),
+        "optimizer_v": opt_v.state_dict(),
+        "creature": args.creature,
+        "skill": args.skill,
+        "policy_sha256": policy_sha,
+        "parent_sha256": parent_sha,
+        "curriculum_stage": last_stage,
+        "env_steps": total_env_steps,
+        "iter": iters,
+        "iters": iters,
+    }
+    if getattr(args, "residual_meta", None):
+        latest_payload["residual_base"] = args.residual_meta
+    if getattr(args, "wm_shac_meta", None):
+        latest_payload["world_model_shac"] = args.wm_shac_meta
+    torch.save(latest_payload, str(ckpt_path))
 
     # 10-corner evaluation (R40)
     eval_eps = 1 if args.smoke else max(20, args.eval_episodes)
@@ -1513,6 +1737,8 @@ def _finish(args, c, env_def, model, opt, opt_v, n_obs: int, out: Path, device, 
                 "push_back_frac": _push_back_frac(args),
                 "reference_warmup_iters": int(getattr(args, "reference_warmup_done", 0) or 0),
                 "reward_scale": T.reward_scale() or None,
+                **({"curry_residual": args.residual_meta} if getattr(args, "residual_meta", None) else {}),
+                **({"world_model_shac": args.wm_shac_meta} if getattr(args, "wm_shac_meta", None) else {}),
             },
             "network": {"kind": "mlp", "hidden": [256, 256, 128], "export": "deterministic_mean"},
             "hardware": f"{device} ({platform.machine()})",
@@ -1744,6 +1970,20 @@ def main() -> int:
                          "this many iterations before PPO (skipped when the run starts from a checkpoint)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--resume-from", type=Path, help="warm-start from a saved .pt checkpoint")
+    ap.add_argument("--base-policy", type=Path,
+                    help="CURRY frozen-base residual mode: freeze the base actor from this .pt checkpoint and train "
+                         "only a zero-initialised residual MLP on top (e.g. stand -> pobasketballunreal_dribble)")
+    ap.add_argument("--residual-scale", type=float, default=1.0,
+                    help="CURRY residual action multiplier applied to delta_pi (default 1.0)")
+    ap.add_argument("--wm-shac", action="store_true",
+                    help="SuperMimic mode: fit a differentiable creature world model online and run H-step SHAC "
+                         "analytic BPTT with soft survival weights alongside PPO (saves world_model.pt)")
+    ap.add_argument("--wm-horizon", type=int, default=8, help="--wm-shac: imagined rollout horizon H")
+    ap.add_argument("--wm-branches", type=int, default=256, help="--wm-shac: parallel imagined branches B")
+    ap.add_argument("--wm-coef", type=float, default=0.25, help="--wm-shac: SHAC actor loss weight")
+    ap.add_argument("--wm-steps", type=int, default=4, help="--wm-shac: world-model fit steps per iteration")
+    ap.add_argument("--wm-load", type=Path,
+                    help="--wm-shac: preload a shared creature world_model.pt (verifies creature/morphology/physics)")
     ap.add_argument("--start-stage", choices=["nominal", "mild_dr", "full_earth"], default="nominal",
                     help="curriculum starting stage (use full_earth when polishing an already-trained checkpoint)")
     ap.add_argument("--parent-sha", help="override parent policy_sha256 if checkpoint has none")

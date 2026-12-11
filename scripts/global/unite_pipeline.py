@@ -252,18 +252,22 @@ def train_argv(job: dict, py: Path | list[str], run: str, it: int, target: int) 
     argv = [*prefix, *job["train"], job["out_flag"], out_rel, job["iters_flag"], str(target - it if chunk else target)]
     if it > 0:
         if "resume" in job:
-            # Drop any initial --resume-from / --continue-from so later chunks resume from {out}/latest.pt
+            # Drop any chunk-0 init flags (--resume-from, --continue-from, --base-policy, --residual-scale, --wm-load)
+            # so later chunks resume from {out}/latest.pt (and carry forward {out}/world_model.pt when --wm-shac is on).
             cleaned = []
             skip_next = False
+            has_wm_shac = "--wm-shac" in [str(t) for t in argv]
             for tok in argv:
                 if skip_next:
                     skip_next = False
                     continue
-                if str(tok) in ("--resume-from", "--continue-from"):
+                if str(tok) in ("--resume-from", "--continue-from", "--base-policy", "--residual-scale", "--wm-load"):
                     skip_next = True
                     continue
                 cleaned.append(tok)
             argv = cleaned + [str(x).format(out=out_rel, run=run) for x in job["resume"]]
+            if has_wm_shac:
+                argv += ["--wm-load", f"{out_rel}/world_model.pt"]
         else:
             argv.append(job["resume_flag"])
     return argv
@@ -285,6 +289,9 @@ def chunk_iters(job: dict, it: int, max_iters: int) -> int:
 
 
 def dynamic_job(creature: str, skill: str, device: str = "gpu", resume_from: str | None = None,
+                base_policy: str | None = None, residual_scale: float | None = None,
+                wm_shac: bool = False, wm_horizon: int | None = None, wm_branches: int | None = None,
+                wm_coef: float | None = None, wm_steps: int | None = None, wm_load: str | None = None,
                 curriculum: str | None = None, skill_spec: str | None = None,
                 first_iters: int | None = None, chunk_iters_n: int | None = None,
                 max_iters: int | None = None, patience: int = 3,
@@ -300,8 +307,24 @@ def dynamic_job(creature: str, skill: str, device: str = "gpu", resume_from: str
         train += ["--backend", "warp"]
     else:
         train += ["--cpu", "--workers", "8"]
-    if resume_from:
+    if base_policy:
+        train += ["--base-policy", base_policy]
+        if residual_scale is not None:
+            train += ["--residual-scale", str(residual_scale)]
+    elif resume_from:
         train += ["--resume-from", resume_from]
+    if wm_shac or wm_load:
+        train += ["--wm-shac"]
+        if wm_horizon is not None:
+            train += ["--wm-horizon", str(wm_horizon)]
+        if wm_branches is not None:
+            train += ["--wm-branches", str(wm_branches)]
+        if wm_coef is not None:
+            train += ["--wm-coef", str(wm_coef)]
+        if wm_steps is not None:
+            train += ["--wm-steps", str(wm_steps)]
+        if wm_load:
+            train += ["--wm-load", wm_load]
     if eff_curriculum:
         train += ["--curriculum", eff_curriculum]
     if is_posture:
@@ -525,6 +548,16 @@ def main(argv=None) -> int:
     r.add_argument("--skill", help="dynamic run: built-in or plugin skill id")
     r.add_argument("--device", choices=["gpu", "cpu"], default="gpu", help="dynamic run device (default gpu)")
     r.add_argument("--resume-from", help="dynamic run: initial checkpoint (.pt) for warm-start / cross-model transfer")
+    r.add_argument("--base-policy", help="dynamic run: CURRY frozen-base checkpoint (.pt) for residual training")
+    r.add_argument("--residual-scale", type=float, help="dynamic run: CURRY residual action scale (default 1.0)")
+    r.add_argument(
+        "--wm-shac", action="store_true", help="dynamic run: enable SuperMimic differentiable world-model SHAC"
+    )
+    r.add_argument("--wm-horizon", type=int, help="dynamic run: --wm-shac imagined rollout horizon H")
+    r.add_argument("--wm-branches", type=int, help="dynamic run: --wm-shac parallel imagined branches B")
+    r.add_argument("--wm-coef", type=float, help="dynamic run: --wm-shac actor loss weight")
+    r.add_argument("--wm-steps", type=int, help="dynamic run: --wm-shac world-model fit steps per iter")
+    r.add_argument("--wm-load", help="dynamic run: preload shared creature world_model.pt")
     r.add_argument("--curriculum", choices=["staged", "full"], help="dynamic run: initial curriculum mode")
     r.add_argument("--skill-spec", help="dynamic run: path to dynamic skill_spec.json")
     r.add_argument("--first-iters", type=int, help="dynamic run: iterations in the first chunk")
@@ -551,6 +584,9 @@ def main(argv=None) -> int:
     if a.creature and a.skill:
         job = dynamic_job(
             a.creature, a.skill, device=a.device, resume_from=a.resume_from,
+            base_policy=a.base_policy, residual_scale=a.residual_scale,
+            wm_shac=a.wm_shac, wm_horizon=a.wm_horizon, wm_branches=a.wm_branches,
+            wm_coef=a.wm_coef, wm_steps=a.wm_steps, wm_load=a.wm_load,
             curriculum=a.curriculum, skill_spec=a.skill_spec,
             first_iters=a.first_iters, chunk_iters_n=a.chunk_iters,
             max_iters=a.max_iters, patience=a.patience,
@@ -564,8 +600,27 @@ def main(argv=None) -> int:
             file=sys.stderr,
         )
         return 2
+    job = dict(jobs[a.job])
+    job["train"] = list(job["train"])
+    if a.base_policy:
+        job["train"] += ["--base-policy", a.base_policy]
+        if a.residual_scale is not None:
+            job["train"] += ["--residual-scale", str(a.residual_scale)]
+    if a.wm_shac or a.wm_load:
+        if "--wm-shac" not in job["train"]:
+            job["train"].append("--wm-shac")
+        if a.wm_horizon is not None:
+            job["train"] += ["--wm-horizon", str(a.wm_horizon)]
+        if a.wm_branches is not None:
+            job["train"] += ["--wm-branches", str(a.wm_branches)]
+        if a.wm_coef is not None:
+            job["train"] += ["--wm-coef", str(a.wm_coef)]
+        if a.wm_steps is not None:
+            job["train"] += ["--wm-steps", str(a.wm_steps)]
+        if a.wm_load:
+            job["train"] += ["--wm-load", a.wm_load]
     run = a.run or f"{a.job}_{dt.datetime.now():%y%m%d_%H%M}"
-    return pipeline(jobs[a.job], run, a)
+    return pipeline(job, run, a)
 
 
 if __name__ == "__main__":
