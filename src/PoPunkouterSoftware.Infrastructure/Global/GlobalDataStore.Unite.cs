@@ -88,16 +88,34 @@ public sealed partial class GlobalDataStore
             .FirstOrDefault(b => string.Equals(b.PolicySha256, sha256, StringComparison.OrdinalIgnoreCase));
 
 
+    // The crawl's own brain list for the cached brains.json: LoadBrains rebuilds Brains from it on every call, because a
+    // canonical cloud index can hide crawl entries and the cached object must not lose them for good.
+    private (GlobalBrainsDto Dto, List<GlobalStoreBrainDto> Crawl)? _crawlBrains;
+
     public GlobalBrainsDto LoadBrains()
     {
         var brains = Load("brains.json", GlobalCrawlerJsonContext.Default.GlobalBrainsDto, static () => new GlobalBrainsDto());
-        brains.Brains = (brains.Brains ?? []).Where(b => b is not null && !string.IsNullOrEmpty(b.PolicySha256) && !b.Cloud).ToList();
+        var saved = _crawlBrains;
+        List<GlobalStoreBrainDto> crawl;
+        if (saved is { } s && ReferenceEquals(s.Dto, brains))
+        {
+            crawl = s.Crawl;
+        }
+        else
+        {
+            crawl = (brains.Brains ?? []).Where(b => b is not null && !string.IsNullOrEmpty(b.PolicySha256) && !b.Cloud).ToList();
+            _crawlBrains = (brains, crawl);
+        }
+        brains.Brains = [.. crawl];
 
-        // Brains marked Complete on the Azure site are in the store's own index until the PC copies them into git.
+        // The cloud index is the one list of published brains (UniteCloudBrains): once canonical it decides which exist
+        // (the crawl adds only details), and the brains it has that the deployed crawl lacks are added either way.
         if (CloudBrains is { } cloud)
         {
+            var snapshot = cloud.Current;
+            brains.Brains = [.. UniteCloudBrains.Existing(snapshot, brains.Brains, b => b.PolicySha256)];
             var known = brains.Brains.Select(b => b.PolicySha256).ToHashSet(StringComparer.Ordinal);
-            brains.Brains.AddRange(cloud.Current.Brains.Where(b => !known.Contains(b.PolicySha256)));
+            brains.Brains.AddRange(snapshot.Brains.Where(b => !known.Contains(b.PolicySha256)));
         }
 
         foreach (var brain in brains.Brains)

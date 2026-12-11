@@ -295,8 +295,9 @@ appendix for the apps that need them.
 
 - **R44.** **Brains are shared through one store.** The robot models stay in git here (`creatures/`). Every
   brain worth keeping goes to the blob store with `tools/brains.py publish`: account `stpobrains` (PoShared
-  resource group), container `brains`, folder `<creature>/<policy_sha256>/`. `brains.json` is the index,
-  committed here and written only by the tool.
+  resource group), container `brains`, folder `<creature>/<policy_sha256>/`. The index is the store's own
+  `_index/brains.json`, written only by the tool with an ETag check, so the laptop and the Azure site share one
+  list (owner, 2026-12-10); `brains.json` here is its committed snapshot.
   - publish refuses a brain whose sidecar check fails (R14), unless `--legacy` stores it as evidence;
   - a stored brain never changes (its folder is its hash), and the container keeps 30 days of deleted versions;
   - another app gets a brain with `tools/brains.py fetch` (re-hashed, sidecar re-checked) and still loads it
@@ -705,7 +706,7 @@ All under `PoPunkouterSoftware/docs/unite/` unless marked otherwise:
 | [`tools/role_agent.py`](tools/role_agent.py) | **the runtime**: sidecar refusal, any creature in MuJoCo, and the R1's 31-slot `unitree_hg` command vector (`--hardware`) |
 | [`tools/check_training.py`](tools/check_training.py) | **the training standard** (R35–R43): validates a training card and an app `world.json` against [`training-envelope.json`](training-envelope.json); `example` prints a card template |
 | [`tools/run_report.py`](tools/run_report.py) | **the run report** (R45): a plain-language before/after page per exported brain, published on the site |
-| [`tools/brains.py`](tools/brains.py) + [`brains.json`](brains.json) | **the shared brain store** (R44): publish (with optional `--checkpoint`, `--parent`, `--curriculum-stage`; stores the model snapshot), fetch (`--with-checkpoint`, `--with-model`), restore-model, lineage, list, check; blobs in `stpobrains/brains`, the index in git |
+| [`tools/brains.py`](tools/brains.py) + [`brains.json`](brains.json) | **the shared brain store** (R44): publish (with optional `--checkpoint`, `--parent`, `--curriculum-stage`; stores the model snapshot), fetch (`--with-checkpoint`, `--with-model`), restore-model, lineage, list, check, pull-cloud; blobs and the index in `stpobrains/brains`, its snapshot in git |
 | [`docs/EYES.md`](docs/EYES.md) + [`eyes.json`](eyes.json) + [`tools/unite_eyes.py`](tools/unite_eyes.py) + `eyes_golden/` | eyes v1 (R48): the standard ray-cast vision for the app-level policy, its reference implementation and goldens |
 | [`docs/INTERFACE-V2.md`](docs/INTERFACE-V2.md) + [`tools/morphology_descriptors.py`](tools/morphology_descriptors.py) | superseded `interface_v2` draft (background only; v3 uses per-archetype role sockets) |
 | [`docs/TRAINING-ENV.md`](docs/TRAINING-ENV.md) | the real-Earth training standard: envelope, env, reward, logs, eval, tiers, robot tier |

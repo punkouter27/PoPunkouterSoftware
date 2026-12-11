@@ -204,11 +204,11 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                 if (s.State == SessionStates.Running)
                     runningCount++;
 
-                var logCsv = s.Target == TrainingTargets.Laptop && laptop.IsAvailable
-                    ? laptop.ReadRunFile(s.RunId, "train_log.csv")
+                var logCsv = s.Target == TrainingTargets.Laptop
+                    ? await laptop.ReadRunFileAsync(s.RunId, "train_log.csv", ct)
                     : runningCloudLogs.GetValueOrDefault(s.RunId);
-                var launchTxt = s.Target == TrainingTargets.Laptop && laptop.IsAvailable
-                    ? laptop.ReadRunFile(s.RunId, "launch.txt")
+                var launchTxt = s.Target == TrainingTargets.Laptop
+                    ? await laptop.ReadRunFileAsync(s.RunId, "launch.txt", ct)
                     : null;
                 var progress = BehaviourProgress.Build(b, s, logCsv, launchTxt);
 
@@ -420,7 +420,7 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
         };
     }
 
-    private sealed record PublishedBrainRow(string Name, string Creature, string Skill, string Status, string PolicySha256, bool Portable, string? Published, string? ParentSha256);
+    private sealed record PublishedBrainRow(string Name, string Creature, string Skill, string Status, string PolicySha256, bool Portable, string? Published, string? ParentSha256, bool LocalOnly = false);
 
     private List<PublishedBrainRow> ReadPublishedBrains(GlobalBrainsDto fallback)
     {
@@ -450,13 +450,17 @@ public sealed class UniteInventoryService(GlobalDataStore data, UniteBehaviourSt
                                 Str(el, "policy_sha256"),
                                 el.TryGetProperty("portable", out var p) && p.ValueKind == JsonValueKind.True,
                                 Str(el, "published") is { Length: > 0 } pub ? pub : null,
-                                Str(el, "parent_sha256") is { Length: > 0 } par ? par : null));
+                                Str(el, "parent_sha256") is { Length: > 0 } par ? par : null,
+                                el.TryGetProperty("local_only", out var lo) && lo.ValueKind == JsonValueKind.True));
                         }
-                        // Also include brains marked Complete on the Azure site until pull-cloud copies them into git.
+                        // brains.json is the snapshot of the cloud index (the one list, UniteCloudBrains): once that is
+                        // canonical it decides which brains exist; its brains the snapshot lacks are added either way.
                         if (data.CloudBrains is { } cb)
                         {
+                            var snapshot = cb.Current;
+                            rows = [.. UniteCloudBrains.Existing(snapshot, rows, r => r.PolicySha256, r => r.LocalOnly)];
                             var seen = rows.Select(r => r.PolicySha256).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                            foreach (var b in cb.Current.Brains)
+                            foreach (var b in snapshot.Brains)
                             {
                                 if (!string.IsNullOrWhiteSpace(b.PolicySha256) && seen.Add(b.PolicySha256))
                                 {

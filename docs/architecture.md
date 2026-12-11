@@ -488,12 +488,20 @@ workflow rolls the app to each new image.
 - **Mark Complete in Azure (phase 3, option A, 2026-12-09):** the brain list's source of truth is the blob
   `stpobrains/brains/_index/brains.json`. `BehaviourPublisher` (when the PC laptop is not here) asks GCP for the run's
   files as media URLs plus a `devstorage.read_only` token (no GCP key in the container) and calls `/brains/publish`.
-  The service checks the onnx sha, runs `brains.py publish` against a temp copy of the cloud index (its `az` is
-  `az_shim.py`, managed identity, Storage Blob Data Contributor on `brains` only), uploads the index, then runs
-  `run_report.py` and stores the report under `brains/_reports/<slug>.html` + `_reports/index.json`.
-  `UniteCloudBrains` reads both (5-minute refresh) and `GlobalDataStore` lays them over the crawl snapshot (repo
-  entry wins for the same sha). The PC's 07:00 refresh runs `brains.py pull-cloud` first, so `docs/unite/brains.json`
-  and the report files catch up in git. Deleting a behaviour (`TrainingWiper`) still needs the PC.
+  The service checks the onnx sha, runs `brains.py publish` (its `az` is `az_shim.py`, managed identity, Storage
+  Blob Data Contributor on `brains` only), which writes the cloud index itself, then runs `run_report.py` and stores
+  the report under `brains/_reports/<slug>.html` + `_reports/index.json`. Deleting a behaviour (`TrainingWiper`)
+  still needs the PC.
+- **One brain index for the laptop and the Azure site (owner, 2026-12-10):** training runs on the laptop some days
+  and on the Azure site on others, so the list of published brains has one home, `stpobrains/brains/_index/brains.json`.
+  Only `brains.py publish/remove` write it, on either machine, read-modify-write with an ETag check (`--if-match`,
+  `--if-none-match "*"` for the first write; retried on `ConditionNotMet`), so two publishes at once cannot lose
+  one. `docs/unite/brains.json` is its committed snapshot (publish, remove and `pull-cloud` rewrite it; the 07:00
+  refresh runs `pull-cloud`), so every change is still reviewed in git. `brains.py push-cloud` copied the git list in
+  once and set `"canonical": true`; from then on `UniteCloudBrains` (5-minute refresh) decides which brains exist and
+  the crawl only adds details, so a brain published or removed on either machine shows on both sites without a
+  deploy. If the index cannot be read, the sites fall back to the crawl list. A `--local-only` brain lives only in
+  the snapshot.
 - **Uploading a rigged mesh on the Azure site (phase 5, 2026-12-09):** the tools image carries headless Blender 5.3.0
   (the official Linux build, sha256-checked, started once at image build), and the app runs at 2 CPU / 4 GiB.
   `ModelImporter` stages the upload in the site's own blob container `uploads` (`UniteUploadStaging`: one read-only,
@@ -553,6 +561,22 @@ model / behaviour drawer. The owner's "do all 10" review fixed how the pieces ha
 
 Product: [docs/prd.md](prd.md). The contract checks, owner decisions and risks are at the end of this section
 (they moved here from the retired `SPEC.md`, 2026-11-30).
+
+- **Where UNITE data lives (owner, 2026-12-10).** Rule: anything both the laptop and the Azure site must see is in
+  the cloud; the PC's disk is scratch and cache; git holds code, contracts and reviewed snapshots.
+
+  | Data | Home | Notes |
+  | --- | --- | --- |
+  | Behaviours, runs, candidates, versions, skills, model jobs | Table `UniteBehaviours` (`stpopunkoutersoftware2`) | ETag-checked rows, shared by every machine; never Azurite |
+  | History / events | Table `UniteEvents` | same account |
+  | Brain files (`.onnx`, sidecar, card, log), model snapshots | Blob `stpobrains/brains/<creature>/<sha>/`, `_models/` | content-addressed, never change |
+  | Brain list | Blob `stpobrains/brains/_index/brains.json` | the one index; `docs/unite/brains.json` is its git snapshot |
+  | Models made on the PC | Git `docs/unite/creatures/<id>/` | code-like (contract hashes pin every brain), reviewed in git; reach Azure and GCP with a push |
+  | Models made on the Azure site | Blob `stpobrains/creatures/<id>/` | the cloud cannot commit; `brains.py pull-cloud-models` copies them into git |
+  | Playground copy | Blob `playground` (`stpopunkoutersoftware2`) | the PC uses it too (`Playground:Store=blob`); disk only in tests |
+  | Laptop run files | Blob `unite-runs/<run>/` (`stpopunkoutersoftware2`) | `UniteRunArchive`: uploaded when a run stops (changed files only), read when the PC folder is not there |
+  | Laptop run working copy | Disk `docs/unite/behaviour_runs/<run>/` (git-ignored) | scratch and cache while training |
+  | Google Cloud run files | GCS bucket; pulled copies in `scripts/gcp/runs/` | the pulled copies are a cache |
 
 - **Owner state is in Table Storage, not in `App_Data/global`.** `UniteBehaviourStore` keeps one partition per
   behaviour in its own table `UniteBehaviours` (config `UniteBehaviours:TableName`, same account and credential

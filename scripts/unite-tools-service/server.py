@@ -493,7 +493,7 @@ def delete_model(cid: str) -> tuple[int, dict]:
 # ─── Mark Complete: publish a finished cloud run (phase 3, owner 2026-12-10) ─
 
 BRAINS_CONTAINER = os.environ.get("UNITE_BRAINS_CONTAINER", "brains")
-CLOUD_INDEX = "_index/brains.json"  # the brains published from the cloud; the PC's sync copies them into git
+CLOUD_INDEX = "_index/brains.json"  # the one index of published brains; brains.py writes it (ETag-checked)
 REPORTS = "_reports"  # run reports (run_report.py) of those brains, and their index.json
 SITE_RUNS = REPO / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "reports" / "runs"
 RUN_FILES = ("policy.onnx", "policy.json", "policy.training.json", "train_log.csv", "eval.json", "latest.pt")
@@ -594,11 +594,11 @@ def publish_brain(job: Job, body: dict) -> None:
             job.finish("fetch")
 
             job.begin("publish")
+            # brains.py publish writes the cloud index itself, with an ETag check (owner, 2026-12-10): this copy is
+            # only its scratch snapshot (it resolves --parent), never uploaded over the index.
             index = tmp / "brains.json"
             current = read_blob(brains_container(), CLOUD_INDEX)
-            index.write_bytes(current or json.dumps(
-                {"_comment": "Brains published from the Azure site (UNITE tools service). The PC's sync copies them "
-                             "into docs/unite/brains.json.", "brains": []}).encode("utf-8"))
+            index.write_bytes(current or b'{"brains": []}')
             args = ["brains.py", "publish", str(run / "policy.onnx"), "--app", "UNITE", "--name", body["name"],
                     "--note", str(body.get("note") or "")[:300]]
             if (run / "latest.pt").is_file():
@@ -609,7 +609,6 @@ def publish_brain(job: Job, body: dict) -> None:
                                                   "UNITE_BRAINS_CACHE": str(tmp / "cache")})
             if code != 0:
                 raise RuntimeError("Not Complete: the shared brain store refused the brain. See the log.")
-            brains_container().upload_blob(CLOUD_INDEX, index.read_bytes(), overwrite=True)
             job.finish("publish")
 
             job.begin("report")

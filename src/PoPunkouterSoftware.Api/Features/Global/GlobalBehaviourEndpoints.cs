@@ -269,6 +269,8 @@ internal static partial class GlobalBehaviourEndpoints
                 EndedAt = probe.State == SessionStates.Running ? null : probe.At ?? clock.GetUtcNow(),
             };
             await store.SaveSessionAsync(moved, ct);
+            if (moved.Target == TrainingTargets.Laptop && moved.State != SessionStates.Running)
+                laptop.Archive(moved.RunId);
             result.Add(moved);
         }
 
@@ -315,7 +317,9 @@ internal static partial class GlobalBehaviourEndpoints
         {
             async Task<string?> Read(string file) => session.Target == TrainingTargets.Cloud
                 ? await cloud.ReadRunFileAsync(session.RunId, file, ct)
-                : laptop.ReadRunFile(session.RunId, file);
+                : await laptop.ReadRunFileAsync(session.RunId, file, ct);
+            if (session.Target == TrainingTargets.Laptop)
+                laptop.Archive(session.RunId);
 
             var candidate = CandidateEvaluator.Evaluate(session, session.EndedAt ?? clock.GetUtcNow(),
                 await Read("policy.json"), await Read("policy.training.json"), await Read("eval.json"), contract, creature);

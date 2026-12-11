@@ -46,7 +46,7 @@ public sealed class UniteCloudCreaturesTests : IDisposable
     }
 
     [Fact]
-    public void CloudBrains_AreLaidOverTheBrainListAndRunReports_RepoEntryWinsForTheSameHash()
+    public void CloudBrains_AreLaidOverTheBrainList_UntilTheIndexIsCanonical_ThenItDecidesWhichExist()
     {
         var repoSha = new string('a', 64);
         var cloudSha = new string('b', 64);
@@ -73,6 +73,13 @@ public sealed class UniteCloudCreaturesTests : IDisposable
         cloud.Use(new UniteCloudBrains.Snapshot(index, DateTimeOffset.UtcNow));
         store.LoadBrains();
         store.LoadBrains().Brains.Select(b => b.Name).Should().Equal(["r1_stand_v1", "spider_walk_v1"], "the repo's entry wins for the same hash, without piling up");
+
+        // After brains.py push-cloud the index is the one list: a brain removed on the other machine is gone here too,
+        // without a deploy, and the cached crawl keeps it for when the index cannot be read.
+        UniteCloudBrains.IsCanonical("""{"canonical":true,"brains":[]}"""u8.ToArray()).Should().BeTrue();
+        UniteCloudBrains.IsCanonical("""{"brains":[]}"""u8.ToArray()).Should().BeFalse();
+        cloud.Use(new UniteCloudBrains.Snapshot([index[0]], DateTimeOffset.UtcNow, Canonical: true));
+        store.LoadBrains().Brains.Select(b => b.Name).Should().Equal(["spider_walk_v1"], "r1_stand_v1 is not in the canonical index");
 
         cloud.Use(UniteCloudBrains.Snapshot.Empty);
         store.LoadBrains().Brains.Select(b => b.Name).Should().Equal("r1_stand_v1");

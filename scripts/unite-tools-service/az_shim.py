@@ -5,13 +5,15 @@ The UNITE tools service has no Azure CLI (it would double the image): it is inst
 signs in with the Container App's managed identity, like the service itself. Only what brains.py calls is here:
 
     az storage blob list          -c C --prefix P [--query "[].name"]
-    az storage blob upload        -c C -n NAME -f FILE [--overwrite true|false]
+    az storage blob show          -c C -n NAME --query properties.etag [-o tsv]
+    az storage blob upload        -c C -n NAME -f FILE [--overwrite true|false] [--if-match ETAG | --if-none-match "*"]
     az storage blob upload-batch  -d C -s DIR --destination-path P
-    az storage blob download      -c C -n NAME -f FILE [--overwrite true|false]
+    az storage blob download      -c C -n NAME -f FILE [--overwrite true|false] [--if-match ETAG]
     az storage blob download-batch -s C -d DIR --pattern "P/*"
     az storage blob delete-batch  -s C --pattern "P/*"          (brains.py remove)
 
-with --account-name A (--auth-mode, --only-show-errors are accepted and ignored). Exit 2 on anything else.
+with --account-name A (--auth-mode, --only-show-errors are accepted and ignored). Exit 2 on anything else. A failed
+ETag check prints the service's error code (ConditionNotMet, BlobAlreadyExists) like az does, so brains.py retries it.
 """
 
 from __future__ import annotations
@@ -65,6 +67,15 @@ def opt(opts: dict[str, str], *keys: str) -> str:
     raise SystemExit(f"az shim: {keys[0]} is required")
 
 
+def conditions(opts: dict[str, str]) -> dict:
+    """The ETag check of --if-match, as azure-storage-blob keyword arguments."""
+    from azure.core import MatchConditions
+
+    if etag := opts.get("--if-match"):
+        return {"etag": etag, "match_condition": MatchConditions.IfNotModified}
+    return {}
+
+
 def main(argv: list[str]) -> int:
     words, opts = parse(argv)
     if words[:2] != ["storage", "blob"] or len(words) != 3:
@@ -79,11 +90,20 @@ def main(argv: list[str]) -> int:
         else:
             print(json.dumps([{"name": n} for n in names]))
         return 0
+    if verb == "show":
+        if opts.get("--query") != "properties.etag":
+            print("az shim: blob show supports only --query properties.etag", file=sys.stderr)
+            return 2
+        c = container(opts, "-c")
+        print(c.get_blob_client(opt(opts, "-n", "--name")).get_blob_properties().etag)
+        return 0
     if verb == "upload":
         c = container(opts, "-c")
         overwrite = opts.get("--overwrite", "false").lower() == "true"
+        if opts.get("--if-none-match") == "*":
+            overwrite = False  # create only: fails with BlobAlreadyExists when it is there
         with open(opt(opts, "-f", "--file"), "rb") as f:
-            c.upload_blob(opt(opts, "-n", "--name"), f, overwrite=overwrite)
+            c.upload_blob(opt(opts, "-n", "--name"), f, overwrite=overwrite, **conditions(opts))
         return 0
     if verb == "upload-batch":
         c = container(opts, "-d")
@@ -101,7 +121,7 @@ def main(argv: list[str]) -> int:
             print(f"az shim: {target} exists", file=sys.stderr)
             return 1
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(c.download_blob(opt(opts, "-n", "--name")).readall())
+        target.write_bytes(c.download_blob(opt(opts, "-n", "--name"), **conditions(opts)).readall())
         return 0
     if verb == "download-batch":
         c = container(opts, "-s")

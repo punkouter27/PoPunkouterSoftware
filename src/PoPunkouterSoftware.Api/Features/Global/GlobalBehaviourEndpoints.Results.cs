@@ -113,7 +113,7 @@ internal static partial class GlobalBehaviourEndpoints
                 var file = kind == "onnx" ? "policy.onnx" : "policy.json";
                 var bytes = candidate.Target == TrainingTargets.Cloud
                     ? await cloud.ReadRunBytesAsync(candidate.RunId, file, ct)
-                    : laptop.ReadRunBytes(candidate.RunId, file);
+                    : await laptop.ReadRunBytesAsync(candidate.RunId, file, ct);
                 if (bytes is null)
                 {
                     // Best effort: a host without brain-store access (403, no credential) falls through to the
@@ -172,11 +172,13 @@ internal static partial class GlobalBehaviourEndpoints
                 var newest = runs.OrderByDescending(r => r.Session.StartedAt).Take(MaxProgressRows).ToList();
                 var logs = await Task.WhenAll(newest.Select(r => r.Session.Target == TrainingTargets.Cloud
                     ? cloud.ReadRunFileAsync(r.Session.RunId, "train_log.csv", ct)
-                    : Task.FromResult(laptop.ReadRunFile(r.Session.RunId, "train_log.csv"))));
+                    : laptop.ReadRunFileAsync(r.Session.RunId, "train_log.csv", ct)));
 
                 // a laptop run's launch.txt holds its own --iters (GPU 102, CPU 3910); a cloud run uses the default schedule
-                var rows = newest.Select((r, i) => BehaviourProgress.Build(r.Behaviour, r.Session, logs[i],
-                    r.Session.Target == TrainingTargets.Cloud ? null : laptop.ReadRunFile(r.Session.RunId, "launch.txt"))).ToList();
+                var launches = await Task.WhenAll(newest.Select(r => r.Session.Target == TrainingTargets.Cloud
+                    ? Task.FromResult<string?>(null)
+                    : laptop.ReadRunFileAsync(r.Session.RunId, "launch.txt", ct)));
+                var rows = newest.Select((r, i) => BehaviourProgress.Build(r.Behaviour, r.Session, logs[i], launches[i])).ToList();
                 return Results.Ok(new BehaviourProgressDto
                 {
                     Generated = clock.GetUtcNow(),
@@ -265,10 +267,10 @@ internal static partial class GlobalBehaviourEndpoints
                 var newest = found.OrderByDescending(r => r.Row.FinishedAt).Take(MaxResultRows).ToList();
                 var logs = await Task.WhenAll(newest.Select(r => r.Row.Result.Target == TrainingTargets.Cloud
                     ? cloud.ReadRunFileAsync(r.Row.Result.RunId, "train_log.csv", ct)
-                    : Task.FromResult(laptop.ReadRunFile(r.Row.Result.RunId, "train_log.csv"))));
+                    : laptop.ReadRunFileAsync(r.Row.Result.RunId, "train_log.csv", ct)));
                 var evals = await Task.WhenAll(newest.Select(r => r.Row.Result.Target == TrainingTargets.Cloud
                     ? cloud.ReadRunFileAsync(r.Row.Result.RunId, "eval.json", ct)
-                    : Task.FromResult(laptop.ReadRunFile(r.Row.Result.RunId, "eval.json"))));
+                    : laptop.ReadRunFileAsync(r.Row.Result.RunId, "eval.json", ct)));
                 for (var i = 0; i < newest.Count; i++)
                 {
                     BehaviourResults.AddTraining(newest[i].Row, newest[i].Session, logs[i]);

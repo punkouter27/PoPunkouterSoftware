@@ -349,7 +349,7 @@ app runs from those copies only, so later changes here never reach it until it i
 | [`docs/AGENTS-SECTION.md`](./docs/AGENTS-SECTION.md) | the cross-app section to paste into a repo's `AGENTS.md` |
 | [`docs/UNREAL-HUMANOID.md`](./docs/UNREAL-HUMANOID.md) | **the Unreal render standard** (R29–R34): sim proxy → IK Retargeter → Mannequin, role→chain map, no Chaos, verification |
 | [`docs/TRAINING-ENV.md`](./docs/TRAINING-ENV.md) + [`training-envelope.json`](./training-envelope.json) | **the real-Earth training standard** (R35–R43): Earth envelope, env, reward, logs, eval, tiers, robot tier; checked by `tools/check_training.py` |
-| [`tools/brains.py`](./tools/brains.py) + [`brains.json`](./brains.json) | **the shared brain store** (R44): every app's brains in blob storage (`stpobrains/brains`, PoShared), found by hash; the index lives here in git |
+| [`tools/brains.py`](./tools/brains.py) + [`brains.json`](./brains.json) | **the shared brain store** (R44): every app's brains in blob storage (`stpobrains/brains`, PoShared), found by hash; the index is `stpobrains/brains/_index/brains.json`, with its snapshot here in git |
 | **prompts/** | one prompt per job, never mixed |
 | [`prompts/PROMPT-ProfileC.md`](./prompts/PROMPT-ProfileC.md) | the **fleet-wide** Profile C replacement: scope gate (C0/C1/C2/N/A) + the fix pass for CODECONSISTANT |
 | [`prompts/CODECONSISTANT-v5.md`](./prompts/CODECONSISTANT-v5.md) | the **whole** audit prompt, v4 with Profile C already swapped in — paste this one |

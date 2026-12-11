@@ -100,7 +100,7 @@ public sealed class BehaviourPublisher(BehaviourLaptopTrainer laptop, LocalTrain
                 ? "Brain list refreshed: UNITE Home shows the new brain."
                 : $"note: the brain list could not be refreshed ({refreshOut.Trim().Split('\n').LastOrDefault()?.Trim()}); it updates at the next crawl, or run: python scripts/global/build_global_data.py --only brains");
 
-            log.AppendLine("docs/unite/brains.json changed: commit it from the PC (git sync) so the site and other apps see the brain.");
+            log.AppendLine("The brain is in the shared brain store's index: the Azure site shows it now. docs/unite/brains.json (its git snapshot) changed: commit it with the next git sync.");
         }
         else
         {

@@ -128,6 +128,7 @@ try
     builder.Services.AddSingleton<UniteHistoryService>();
     builder.Services.AddSingleton<LocalTrainingService>();
     builder.Services.AddSingleton<GcpTrainingService>();
+    builder.Services.AddSingleton<PoPunkouterSoftware.Infrastructure.UniteRunArchive>();
     builder.Services.AddSingleton<BehaviourLaptopTrainer>();
     builder.Services.AddSingleton<BehaviourSkillGenerator>();
     builder.Services.AddSingleton<TrainingRunRegistry>();

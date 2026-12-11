@@ -9,10 +9,11 @@ namespace PoPunkouterSoftware.Api;
 /// Trains a behaviour on the owner's laptop when this app runs there (localhost, Development): runs the UNITE trainer
 /// directly with the local <c>robottrain</c> Python (falling back to <c>uv</c>), streaming output into
 /// <c>docs/unite/behaviour_runs/&lt;run&gt;/train.log</c> and broadcasting live updates over SignalR (<see cref="RefreshHub"/>).
-/// Stop writes a <c>STOP</c> file the trainer checks after every iteration.
+/// Stop writes a <c>STOP</c> file the trainer checks after every iteration. A run that stops running is copied to the
+/// cloud run archive (<see cref="UniteRunArchive"/>), which is where the Azure site reads it.
 /// </summary>
 public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainingService local, TimeProvider clock,
-    IHubContext<RefreshHub> hub, ILogger<BehaviourLaptopTrainer> logger)
+    IHubContext<RefreshHub> hub, UniteRunArchive archive, ILogger<BehaviourLaptopTrainer> logger)
 {
     /// <summary>A run that has not written its log this long after starting is presumed dead (uv's first install included).</summary>
     public static readonly TimeSpan StartGrace = TimeSpan.FromMinutes(20);
@@ -319,6 +320,46 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         };
     }
 
+    /// <summary>
+    /// Copies a laptop run's files to the cloud run archive in the background (only the files that changed); nothing when
+    /// this app is not on the laptop. Called when a run stops running and whenever a finished run is read again, so a
+    /// re-evaluated card reaches the archive too and runs from before the archive existed are copied once.
+    /// </summary>
+    public void Archive(string runId)
+    {
+        if (!IsAvailable || !archive.IsEnabled || !BehaviourRunAdoption.IsRunId(runId))
+            return;
+        var folder = RunFolder(runId);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await archive.UploadAsync(runId, folder, CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                logger.LogWarning(ex, "Archiving laptop run {RunId} failed", runId);
+            }
+        });
+    }
+
+    /// <summary>
+    /// A text file of a laptop run: from this PC's run folder while it is here, else from the cloud run archive (the Azure
+    /// site, or a PC that did not train it). Null when neither has it.
+    /// </summary>
+    public async Task<string?> ReadRunFileAsync(string runId, string fileName, CancellationToken ct) =>
+        await ReadRunBytesAsync(runId, fileName, ct) is { } bytes ? System.Text.Encoding.UTF8.GetString(bytes) : null;
+
+    /// <summary>A file of a laptop run (the .onnx for the live player): this PC's run folder, else the cloud run archive.</summary>
+    public async Task<byte[]?> ReadRunBytesAsync(string runId, string fileName, CancellationToken ct)
+    {
+        if (!BehaviourRunAdoption.IsRunId(runId))
+            return null;
+        if (IsAvailable && Directory.Exists(RunFolder(runId)))
+            return ReadRunBytes(runId, fileName);
+        return await archive.ReadAsync(runId, fileName, ct);
+    }
+
     /// <summary>A small text file of a laptop run (sidecar, card, eval); null when absent or this app is not on the laptop.</summary>
     public string? ReadRunFile(string runId, string fileName) =>
         ReadRunBytes(runId, fileName) is { } bytes ? System.Text.Encoding.UTF8.GetString(bytes) : null;
@@ -498,6 +539,8 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             }
         }
 
+        if (problem is null)
+            _ = archive.DeleteAsync(runId, CancellationToken.None);
         return problem;
     }
 
@@ -531,6 +574,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
             }
         }
 
+        _ = archive.DeleteAllAsync(CancellationToken.None);
         return (deleted, problems);
     }
 

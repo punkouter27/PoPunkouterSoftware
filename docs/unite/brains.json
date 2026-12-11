@@ -363,32 +363,6 @@
       ],
       "published": "2026-12-07",
       "note": "Unitree R1 on the GANTRY (UNITE v3.2 posture, R49): turn both wrists on the stand, or turn both upper arms outward and back (shoulder yaw). Joint speed <= 3 rad/s, torque <= 50%. A new brain, started on the skill's reference motion (--reference-warmup 150, action std 0.2), then PPO over the posture's envelope; stops when the sidecar is posture_portable (R50) (unite_pipeline, iter 300)"
-    },
-    {
-      "name": "worm3_crawl_v1",
-      "app": "UNITE",
-      "creature": "worm3",
-      "skill": "crawl",
-      "status": "release",
-      "portable": true,
-      "robot_ready": false,
-      "policy_sha256": "ed58c3056bc6364727617296aac22dbac54b33725cb049917fa8280feb7af1a4",
-      "interface_sha256_16": "63fc6fb1e7f0545b",
-      "morphology_sha256_16": "d2e37e9836d3c4cf",
-      "physics_sha256_16": "1a51633ee6bd284b",
-      "envelope_version": 3,
-      "blob": "stpobrains/brains/worm3/ed58c3056bc6364727617296aac22dbac54b33725cb049917fa8280feb7af1a4/",
-      "files": [
-        "policy.onnx",
-        "policy.json",
-        "policy.training.json",
-        "train_log.csv",
-        "latest.pt"
-      ],
-      "published": "2026-12-05",
-      "checkpoint": "latest.pt",
-      "checkpoint_sha256": "2b8a0fa345a2f7224e9146b4b020b29eabf33a0aa96a74dd3eecd07eb8a5cbd5",
-      "note": "Crawl v1 (behaviour worm3_crawl, run worm3_crawl_20261205_172717)"
     }
   ]
 }

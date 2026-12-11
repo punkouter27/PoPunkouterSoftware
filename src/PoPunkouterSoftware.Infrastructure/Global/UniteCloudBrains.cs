@@ -9,15 +9,16 @@ using PoPunkouterSoftware.Shared;
 namespace PoPunkouterSoftware.Infrastructure;
 
 /// <summary>
-/// The brains marked Complete on the Azure site (owner, 2026-12-10, option A): the UNITE tools service publishes them to
-/// the shared brain store like <c>brains.py publish</c> on the PC, but a cloud service cannot commit
-/// <c>docs/unite/brains.json</c>, so it keeps their entries in the store itself: <c>stpobrains/brains/_index/brains.json</c>
-/// (the same shape), and their run reports in <c>_reports/&lt;slug&gt;.html</c> with <c>_reports/index.json</c>.
+/// The one index of published brains (owner, 2026-12-10: training runs on the laptop some days and on the Azure site on
+/// others): <c>stpobrains/brains/_index/brains.json</c>, written only by <c>brains.py publish/remove</c> (on the PC and in
+/// the UNITE tools service) with an ETag check. <c>docs/unite/brains.json</c> in git is its committed snapshot. Run
+/// reports of brains marked Complete on the Azure site are in <c>_reports/&lt;slug&gt;.html</c> with <c>_reports/index.json</c>.
 /// </summary>
 /// <remarks>
-/// <see cref="GlobalDataStore"/> lays these over the crawl's brain list and run reports (the repo's entry wins for the same
-/// hash), so Step 2, Results and the brain pages see a brain the moment it is published. The PC's sync copies them into
-/// git (<c>brains.py</c> index). Off with <c>UniteCreatures:Enabled=false</c>, like the cloud model store.
+/// Once <c>brains.py push-cloud</c> has run, the index says <c>"canonical": true</c> and decides which brains exist:
+/// <see cref="GlobalDataStore"/> keeps the crawl's details only for the brains it lists, so a brain published or removed
+/// on either machine shows on both sites without a deploy. Before that, or while it cannot be read, its entries are only
+/// laid over the crawl's list. Off with <c>UniteCreatures:Enabled=false</c>, like the cloud model store.
 /// </remarks>
 public sealed class UniteCloudBrains(IConfiguration config, TokenCredential credential, ILogger<UniteCloudBrains> logger)
     : IDisposable
@@ -31,7 +32,8 @@ public sealed class UniteCloudBrains(IConfiguration config, TokenCredential cred
 
     public bool IsEnabled => !string.Equals(config["UniteCreatures:Enabled"], "false", StringComparison.OrdinalIgnoreCase);
 
-    public sealed record Snapshot(IReadOnlyList<GlobalStoreBrainDto> Brains, DateTimeOffset ReadAt)
+    /// <param name="Canonical">The index is the one list of published brains (<c>"canonical": true</c>), not an overlay.</param>
+    public sealed record Snapshot(IReadOnlyList<GlobalStoreBrainDto> Brains, DateTimeOffset ReadAt, bool Canonical = false)
     {
         public static readonly Snapshot Empty = new([], DateTimeOffset.MinValue);
     }
@@ -57,8 +59,8 @@ public sealed class UniteCloudBrains(IConfiguration config, TokenCredential cred
             return _current;
         try
         {
-            var brains = ParseIndex(await ReadAsync(IndexBlob, ct));
-            _current = new Snapshot(brains, DateTimeOffset.UtcNow);
+            var json = await ReadAsync(IndexBlob, ct);
+            _current = new Snapshot(ParseIndex(json), DateTimeOffset.UtcNow, IsCanonical(json));
         }
         catch (Exception ex) when (ex is Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException
                                        or Azure.Identity.CredentialUnavailableException or HttpRequestException or JsonException)
@@ -102,6 +104,23 @@ public sealed class UniteCloudBrains(IConfiguration config, TokenCredential cred
             });
         }
         return brains;
+    }
+
+    /// <summary>True when the index says it is the one list of published brains (<c>brains.py push-cloud</c>).</summary>
+    public static bool IsCanonical(byte[]? json) =>
+        json is not null && JsonNode.Parse(json) is JsonObject o && o["canonical"] is JsonValue v
+        && v.TryGetValue<bool>(out var canonical) && canonical;
+
+    /// <summary>
+    /// Which of <paramref name="listed"/> to show: every one while the index is only an overlay; once it is canonical,
+    /// only those it lists (a brain removed on either machine is gone on both sites) plus this PC's --local-only ones.
+    /// </summary>
+    public static IEnumerable<T> Existing<T>(Snapshot cloud, IEnumerable<T> listed, Func<T, string> sha, Func<T, bool>? localOnly = null)
+    {
+        if (!cloud.Canonical)
+            return listed;
+        var shas = cloud.Brains.Select(b => b.PolicySha256).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return listed.Where(x => shas.Contains(sha(x)) || (localOnly?.Invoke(x) ?? false));
     }
 
     private static string? Text(JsonObject o, string key) =>

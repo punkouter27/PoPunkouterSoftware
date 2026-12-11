@@ -9,8 +9,13 @@ storage, account `stpobrains` in the PoShared resource group, container `brains`
 
     <creature>/<policy_sha256>/<name>.onnx | <name>.json | <name>.training.json | train_log.csv
 
-A blob folder is named by the brain's own hash, so a published brain never changes. `brains.json` (beside this
-folder) is the index, committed to git so every change to it is reviewed.
+A blob folder is named by the brain's own hash, so a published brain never changes.
+
+The index has one home (owner, 2026-12-10: train on the laptop sometimes, on the Azure site other times): the store's
+own `_index/brains.json`. publish and remove change it with an ETag check, so a publish on the laptop and one on the
+Azure site at the same moment cannot overwrite each other, and both sites see a brain the moment it is published.
+`brains.json` (beside this folder) is its committed snapshot, so every change to it is still reviewed in git: publish,
+remove and pull-cloud rewrite it from the cloud index. A --local-only brain is the one kind kept only in the snapshot.
 
 Each brain also points at the exact model it was trained on (owner, 2026-12-08): publish stores a snapshot of
 `creatures/<creature>/` once per content hash, so a model deleted or changed here later never strands its brains:
@@ -33,9 +38,10 @@ from here (R26, R27, owner 2026-12-08): `deploy-model` writes it.
                                                                  # on into <repo>/unite/models/<creature>/ (+ the
                                                                  # UNITE data it runs with into <repo>/unite/data/)
     python tools/brains.py check [--remote]                      # index vs contracts (and vs the blobs)
-    python tools/brains.py pull-cloud                            # copy the brains marked Complete on the Azure site
-                                                                 # (the store's own _index/brains.json) and their run
-                                                                 # reports into git (the 07:00 refresh runs it)
+    python tools/brains.py pull-cloud                            # rewrite brains.json from the cloud index and copy
+                                                                 # the cloud's run reports into git (07:00 refresh)
+    python tools/brains.py push-cloud                            # once: copy brains.json's brains into the cloud
+                                                                 # index and make it the one index
     python tools/brains.py remove (<name | sha256 prefix> ... | --superseded) [--keep-blobs]
                                                                  # drop index entries and delete their blob folders
 
@@ -60,6 +66,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 UNITE = Path(__file__).resolve().parent.parent
@@ -75,9 +83,13 @@ LOCAL_CACHE = (
 )
 ACCOUNT, CONTAINER = "stpobrains", "brains"
 MODELS = "_models"  # the model snapshots' top folder in the container; "_" keeps it apart from creature ids
-# Brains marked Complete on the Azure site (owner, 2026-12-10): the UNITE tools service cannot commit brains.json, so it
-# keeps their entries in the store (same shape) and their run reports under _reports/; pull-cloud copies both into git.
+# The one index of published brains (owner, 2026-12-10), written by brains.py on the laptop and in the UNITE tools
+# service; "canonical": true once push-cloud has copied brains.json into it. Run reports of brains marked Complete on
+# the Azure site sit under _reports/; pull-cloud copies both into git.
 CLOUD_INDEX = "_index/brains.json"
+CLOUD_COMMENT = ("The one index of published brains (R44). Written only by tools/brains.py (publish, remove) with an ETag "
+                 "check; docs/unite/brains.json is its committed snapshot. Do not hand-edit.")
+CONFLICT = ("ConditionNotMet", "BlobAlreadyExists")  # the ETag check failed: someone else wrote the index first
 CLOUD_REPORTS = "_reports"
 CREATURES_CONTAINER = "creatures"
 SITE_RUNS = UNITE.parent.parent / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "reports" / "runs"
@@ -89,16 +101,22 @@ def sha256(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def az(*args: str) -> str:
+def az_try(*args: str) -> tuple[int, str, str]:
+    """`az storage ...` on the brain store: (exit code, stdout, stderr), without exiting on a failure."""
     exe = shutil.which("az") or shutil.which("az.cmd")
     if not exe:
         sys.exit("brains: the Azure CLI (az) is not installed")
     cmd = [exe, "storage", *args, "--account-name", ACCOUNT, "--auth-mode", "login", "--only-show-errors"]
     r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode:
-        print(r.stderr.strip() or r.stdout.strip(), file=sys.stderr)
+    return r.returncode, r.stdout, r.stderr
+
+
+def az(*args: str) -> str:
+    code, out, err = az_try(*args)
+    if code:
+        print(err.strip() or out.strip(), file=sys.stderr)
         sys.exit(2)
-    return r.stdout
+    return out
 
 
 def load_index() -> dict:
@@ -133,11 +151,104 @@ def verify_sidecar(onnx: Path, creature: str) -> tuple[bool, str]:
     return r.returncode == 0, (r.stdout + r.stderr).strip()
 
 
+def _hits(ix: dict, key: str) -> list[dict]:
+    return [b for b in ix["brains"] if b["name"] == key or b["policy_sha256"].startswith(key.lower())]
+
+
 def find(ix: dict, key: str) -> dict:
-    hits = [b for b in ix["brains"] if b["name"] == key or b["policy_sha256"].startswith(key.lower())]
+    hits = _hits(ix, key)
     if len(hits) != 1:
         sys.exit(f"brains: '{key}' matches {len(hits)} brains (give a longer sha256 prefix or the exact name)")
     return hits[0]
+
+
+def lookup(key: str) -> dict:
+    """A brain by name or sha256 prefix: from brains.json, else from the cloud index (published on the other machine
+    since this snapshot was last pulled)."""
+    hits = _hits(load_index(), key)
+    if not hits and not _is_local_only_env():
+        hits = _hits(_cloud_index() or {"brains": []}, key)
+    if len(hits) != 1:
+        sys.exit(f"brains: '{key}' matches {len(hits)} brains (give a longer sha256 prefix or the exact name)")
+    return hits[0]
+
+
+# ---------------------------------------------------------------------------------------------- the cloud index
+def _sort_key(b: dict) -> tuple[str, str, str]:
+    return (str(b.get("creature") or ""), str(b.get("app") or ""), str(b.get("name") or ""))
+
+
+def _conflict(text: str) -> bool:
+    return any(c in text for c in CONFLICT)
+
+
+def _cloud_index() -> dict | None:
+    """The cloud index as it is now, or None when there is none yet."""
+    for _ in range(3):
+        try:
+            return _cloud_read()[0]
+        except _Changed:
+            continue
+    sys.exit("brains: the cloud index kept changing while it was read; try again")
+
+
+class _Changed(Exception):
+    """The cloud index changed between reading its ETag and reading or writing it."""
+
+
+def _cloud_read() -> tuple[dict | None, str | None]:
+    """The cloud index and its ETag; (None, None) when there is none yet."""
+    if CLOUD_INDEX not in json.loads(az("blob", "list", "-c", CONTAINER, "--prefix", "_index/", "--query", "[].name")):
+        return None, None
+    etag = az("blob", "show", "-c", CONTAINER, "-n", CLOUD_INDEX, "--query", "properties.etag", "-o", "tsv").strip()
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp, "cloud.json")
+        code, out, err = az_try("blob", "download", "-c", CONTAINER, "-n", CLOUD_INDEX, "-f", str(path),
+                                "--overwrite", "true", "--if-match", etag)
+        if code:
+            if _conflict(err + out):
+                raise _Changed
+            print(err.strip() or out.strip(), file=sys.stderr)
+            sys.exit(2)
+        return json.loads(path.read_text(encoding="utf-8")), etag
+
+
+def update_cloud_index(change: Callable[[list[dict]], list[dict]], *, canonical: bool | None = None) -> dict:
+    """Read the cloud index, apply change to its brains and write it back only if nobody wrote it in between (ETag);
+    retried on a conflict. The index as written."""
+    for attempt in range(8):
+        try:
+            cloud, etag = _cloud_read()
+        except _Changed:
+            time.sleep(0.5 * (attempt + 1))
+            continue
+        ix = cloud or {"brains": []}
+        ix["_comment"] = CLOUD_COMMENT
+        ix["brains"] = sorted(change([dict(b) for b in ix.get("brains", [])]), key=_sort_key)
+        if canonical is not None:
+            ix["canonical"] = canonical
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "brains.json")
+            path.write_text(json.dumps(ix, indent=2) + "\n", encoding="utf-8")
+            only_if = ["--if-match", etag] if etag else ["--if-none-match", "*"]
+            code, out, err = az_try("blob", "upload", "-c", CONTAINER, "-n", CLOUD_INDEX, "-f", str(path),
+                                    "--overwrite", "true", *only_if)
+        if code == 0:
+            return ix
+        if not _conflict(err + out):
+            print(err.strip() or out.strip(), file=sys.stderr)
+            sys.exit(2)
+        time.sleep(0.5 * (attempt + 1))
+    sys.exit("brains: the cloud index kept changing while it was written; nothing was lost, try again")
+
+
+def mirror(cloud: dict, local: dict) -> dict:
+    """brains.json as the snapshot of a canonical cloud index: its brains, plus this machine's --local-only ones."""
+    shas = {b["policy_sha256"] for b in cloud.get("brains", [])}
+    kept = [b for b in local.get("brains", []) if b.get("local_only") and b["policy_sha256"] not in shas]
+    out = {k: v for k, v in local.items() if k != "brains"}
+    out["brains"] = [dict(b) for b in cloud.get("brains", [])] + kept
+    return out
 
 
 # ---------------------------------------------------------------------------------------------- model snapshots
@@ -409,6 +520,10 @@ def cmd_publish(a) -> int:
     if old:
         entry["published"] = old[0]["published"]
     ix["brains"] = [b for b in ix["brains"] if b["policy_sha256"] != sha] + [entry]
+    if not local_only:
+        cloud = update_cloud_index(lambda brains: [b for b in brains if b.get("policy_sha256") != sha] + [entry])
+        if cloud.get("canonical"):
+            ix = mirror(cloud, ix)
     save_index(ix)
     where = "local cache" if local_only else entry["blob"]
     print(f"PUBLISHED {entry['name']} ({entry['status']}, sha {sha[:12]}) -> {where}")
@@ -416,7 +531,7 @@ def cmd_publish(a) -> int:
 
 
 def cmd_fetch(a) -> int:
-    b = find(load_index(), a.key)
+    b = lookup(a.key)
     out = Path(a.out).resolve() / b["name"]
     out.mkdir(parents=True, exist_ok=True)
     prefix = b["blob"].removeprefix(f"{ACCOUNT}/{CONTAINER}/")
@@ -467,7 +582,7 @@ def cmd_fetch(a) -> int:
 
 def cmd_restore_model(a) -> int:
     """Put a brain's model back in creatures/<id>/ when that folder is gone (Delete model on Step 1, a fresh clone)."""
-    b = find(load_index(), a.key)
+    b = lookup(a.key)
     dest = UNITE / "creatures" / b["creature"]
     if dest.exists():
         print(f"OK: creatures/{b['creature']}/ is here; nothing to restore")
@@ -638,7 +753,7 @@ def cmd_remove(a) -> int:
             if h is None or b["interface_sha256_16"] != h["interface_sha256"][:16]:
                 targets.append(b)
     else:
-        targets = [find(ix, k) for k in a.keys]
+        targets = [lookup(k) for k in a.keys]
     if not targets:
         print("nothing to remove")
         return 0
@@ -653,49 +768,42 @@ def cmd_remove(a) -> int:
         ix["brains"] = [x for x in ix["brains"] if x["policy_sha256"] != b["policy_sha256"]]
         blobs = "" if skip_remote else " + blobs " + prefix
         print(f"removed {b['app']}/{b['name']} ({b['policy_sha256'][:16]}){blobs}")
-    save_index(ix)
     if not (a.keep_blobs or getattr(a, "local_only", False) or _is_local_only_env()):
-        prune_cloud_index({b["policy_sha256"] for b in targets})
+        cloud = prune_cloud_index({b["policy_sha256"] for b in targets})
+        if cloud is not None and cloud.get("canonical"):
+            ix = mirror(cloud, ix)
+    save_index(ix)
     return 0
 
 
-def _cloud_index() -> dict | None:
-    """The store's own index of brains published from the Azure site, or None when there is none."""
-    if CLOUD_INDEX not in json.loads(az("blob", "list", "-c", CONTAINER, "--prefix", "_index/", "--query", "[].name")):
+def prune_cloud_index(shas: set[str]) -> dict | None:
+    """Drop removed brains from the cloud index, so they do not come back at the next pull-cloud. The index as
+    written, or None when there is no cloud index."""
+    if _cloud_index() is None:
         return None
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp, "cloud.json")
-        az("blob", "download", "-c", CONTAINER, "-n", CLOUD_INDEX, "-f", str(path), "--overwrite", "true")
-        return json.loads(path.read_text(encoding="utf-8"))
-
-
-def prune_cloud_index(shas: set[str]) -> None:
-    """A brain removed here must not come back from the cloud index at the next pull-cloud."""
-    cloud = _cloud_index()
-    if cloud is None:
-        return
-    kept = [b for b in cloud.get("brains", []) if b.get("policy_sha256") not in shas]
-    if len(kept) == len(cloud.get("brains", [])):
-        return
-    cloud["brains"] = kept
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp, "cloud.json")
-        path.write_text(json.dumps(cloud, indent=2) + "\n", encoding="utf-8")
-        az("blob", "upload", "-c", CONTAINER, "-n", CLOUD_INDEX, "-f", str(path), "--overwrite", "true")
+    cloud = update_cloud_index(lambda brains: [b for b in brains if b.get("policy_sha256") not in shas])
     print(f"  dropped {len(shas)} brain(s) from the cloud index too")
+    return cloud
 
 
 def cmd_pull_cloud(a) -> int:
-    """Copies the brains marked Complete on the Azure site into brains.json, and their run reports into the site's
-    reports/runs folder, so git holds them like brains published here (owner, 2026-12-10, option A). Idempotent."""
+    """Rewrites brains.json from the cloud index (adds and removes, once it is canonical; before push-cloud it only
+    adds), and copies the cloud's run reports into the site's reports/runs folder, so git holds them. Idempotent."""
     cloud = _cloud_index()
     ix = load_index()
-    have = {b["policy_sha256"] for b in ix["brains"]}
-    new = [b for b in (cloud or {}).get("brains", []) if b.get("policy_sha256") and b["policy_sha256"] not in have]
-    if new:
-        ix["brains"] += new
+    have = {b["policy_sha256"]: b["name"] for b in ix["brains"]}
+    if cloud is not None and cloud.get("canonical"):
+        ix = mirror(cloud, ix)
+    else:
+        ix["brains"] += [b for b in (cloud or {}).get("brains", [])
+                         if b.get("policy_sha256") and b["policy_sha256"] not in have]
+    now = {b["policy_sha256"]: b["name"] for b in ix["brains"]}
+    new = [n for s, n in now.items() if s not in have]
+    gone = [n for s, n in have.items() if s not in now]
+    if new or gone:
         save_index(ix)
-    print(f"pull-cloud: {len(new)} new brain(s) from the cloud index" + "".join(f"\n  + {b['name']}" for b in new))
+    print(f"pull-cloud: {len(new)} new, {len(gone)} removed brain(s) from the cloud index"
+          + "".join(f"\n  + {n}" for n in new) + "".join(f"\n  - {n}" for n in gone))
 
     names = set(json.loads(az("blob", "list", "-c", CONTAINER, "--prefix", CLOUD_REPORTS + "/", "--query", "[].name")))
     if f"{CLOUD_REPORTS}/index.json" not in names:
@@ -723,6 +831,25 @@ def cmd_pull_cloud(a) -> int:
         site["reports"].sort(key=lambda r: (r["date"], r["slug"]), reverse=True)
         ix_path.write_text(json.dumps(site, indent=2) + "\n", encoding="utf-8")
     print(f"pull-cloud: {added} new run report(s)")
+    return 0
+
+
+def cmd_push_cloud(a) -> int:
+    """Once (owner, 2026-12-10): copies every brain in brains.json that the cloud index lacks into it and marks it
+    canonical, so the cloud index becomes the one index and brains.json its snapshot. Idempotent."""
+    ix = load_index()
+    mine = [b for b in ix["brains"] if not b.get("local_only")]
+
+    def add_missing(brains: list[dict]) -> list[dict]:
+        have = {b.get("policy_sha256") for b in brains}
+        return brains + [dict(b) for b in mine if b["policy_sha256"] not in have]
+
+    before = _cloud_index() or {"brains": []}
+    cloud = update_cloud_index(add_missing, canonical=True)
+    save_index(mirror(cloud, ix))
+    added = len(cloud["brains"]) - len(before.get("brains", []))
+    print(f"push-cloud: {added} brain(s) copied into the cloud index; it now holds {len(cloud['brains'])} and is the "
+          "one index (brains.json is its snapshot)")
     return 0
 
 
@@ -896,6 +1023,7 @@ def main() -> int:
     p.add_argument("--keep-blobs", action="store_true", help="only drop the index entries")
     p.add_argument("--local-only", action="store_true", help="remove index and local cache without calling Azure")
     sub.add_parser("pull-cloud")
+    sub.add_parser("push-cloud")
     p = sub.add_parser("pull-cloud-models")
     p.add_argument("--force", action="store_true", help="overwrite existing local creature folders")
     p = sub.add_parser("check")
@@ -914,6 +1042,7 @@ def main() -> int:
         "check": cmd_check,
         "remove": cmd_remove,
         "pull-cloud": cmd_pull_cloud,
+        "push-cloud": cmd_push_cloud,
         "pull-cloud-models": cmd_pull_cloud_models,
         "restore-model": cmd_restore_model,
         "deploy-model": cmd_deploy_model,

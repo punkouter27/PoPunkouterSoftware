@@ -120,7 +120,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
     private const string PlaygroundContainer = "playground";
     private const string BrainAccount = "stpobrains";
     private const string BrainContainer = "brains";
-    private const string CloudBrainIndex = "_index/brains.json";
+    private const string RunArchiveContainer = "unite-runs";
     private static readonly JsonSerializerOptions PrettyJson = new() { WriteIndented = true };
 
     private IPlaywright _pw = null!;
@@ -283,16 +283,19 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             Log("Step 4: Watching in 3D and Marking Complete...");
             var finishedRow = modelCard.Locator(".unite-child-grid tbody tr", new() { HasText = runId }).First;
             await finishedRow.GetByRole(AriaRole.Button, new() { Name = "Watch 3D" }).ClickAsync();
-            await inspector.Locator("canvas.ul-canvas").WaitForAsync(new() { Timeout = 90_000 });
-            var simTime = await WaitForSimTimeAsync(inspector.Locator(".ul-hud-clock"), minSeconds: 0.25, timeoutSeconds: 60);
+            // Watch 3D opens the centred viewer (UniteWatch3DModal, 2026-12-10): the player and Mark Complete are in it.
+            var watch = page.Locator(".uwm");
+            await watch.Locator("canvas.ul-canvas").WaitForAsync(new() { Timeout = 90_000 });
+            var simTime = await WaitForSimTimeAsync(watch.Locator(".ul-hud-clock"), minSeconds: 0.25, timeoutSeconds: 60);
             Log($"  3D player running: t = {simTime.ToString("0.00", CultureInfo.InvariantCulture)} s");
             simTime.Should().BeGreaterThanOrEqualTo(0.25);
             await CaptureAsync("07-watch-3d-eval.png", "7. Live 3D WASM + ONNX playback", $"Browser MuJoCo 4.1.0 WASM + ONNX player running at t = {simTime.ToString("0.00", CultureInfo.InvariantCulture)} s.");
 
-            var markComplete = inspector.GetByRole(AriaRole.Button, new() { Name = "Mark Complete", Exact = true });
+            var markComplete = watch.GetByRole(AriaRole.Button, new() { Name = "Mark Complete", Exact = true });
             await markComplete.WaitForAsync(new() { Timeout = 15_000 });
             await markComplete.ClickAsync();
-            // 4. Ship opens on the same row, which now carries its Complete brain (the cloud publish fetches the run from the bucket first).
+            // The viewer closes and 4. Ship opens in the inspector on the same row, which now carries its Complete brain (the
+            // cloud publish fetches the run from the bucket first).
             await inspector.GetByRole(AriaRole.Heading, new() { Name = "Copy to apps", Exact = true })
                 .WaitForAsync(new() { Timeout = 600_000 });
             brainName = (await inspector.Locator(".ui-ship-brain").First.InnerTextAsync()).Trim();
@@ -537,20 +540,19 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
     // ── Cleanup: what the app itself cannot remove ───────────────────────────────────────────────
 
     /// <summary>
-    /// A backstop for what the UI should already have removed: the Playground copy (Delete copy) and, on Azure, the
-    /// cloud-published brain (Delete model unpublishes it since 2026-12-10). A site deployed before those fixes, or a
-    /// run that failed half-way, still leaves them, so they are removed here with the Azure CLI (idempotent).
-    /// On the PC the laptop run folder and the model folder are swept too (the GLOBAL snapshots are left alone).
+    /// A backstop for what the UI should already have removed: the Playground copy (Delete copy) and the published brain
+    /// (Delete model unpublishes it). Since 2026-12-10 the brain index has one home in the cloud, which a laptop Mark
+    /// Complete writes too, so both twins remove the brain there (brains.py, ETag-checked) and the laptop twin also
+    /// removes its run from the cloud run archive. A run that failed half-way still leaves them (idempotent).
+    /// On the PC the laptop run folder is swept too (the GLOBAL snapshots are left alone).
     /// </summary>
     private void CleanUp(UniteTwinHost host, string? runId, string? brainName)
     {
         Log($"Cleanup ({host.Key})...");
         RemovePlaygroundCopy(host.ModelId, brainName);
+        RemoveCloudBrain(host.ModelId, brainName);
         if (host.IsAzure)
-        {
-            RemoveCloudBrain(host.ModelId, brainName);
             return;
-        }
 
         var repoRoot = FindRepoRoot();
         var uniteDir = Path.Combine(repoRoot, "docs", "unite");
@@ -559,6 +561,7 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
             var runDir = Path.Combine(uniteDir, "behaviour_runs", runId);
             Try(() => File.WriteAllText(Path.Combine(runDir, "STOP"), "e2e-cleanup"));
             TryDeleteDir(runDir);
+            Az($"storage blob delete-batch -s {RunArchiveContainer} --pattern \"{runId}/*\" --account-name {PlaygroundAccount} --auth-mode login --only-show-errors", quietIfMissing: true);
         }
 
         // The model folder is left to the app's Delete model (RemoveLeftoversAsync): deleting it here would orphan its
@@ -603,8 +606,14 @@ public sealed class UniteTwinWorkflowTests(ITestOutputHelper output) : IAsyncLif
 
     private void RemoveCloudBrain(string modelId, string? brainName)
     {
+        // brains.py remove takes it out of the one index (ETag-checked, never overwriting another machine's publish), its
+        // git snapshot and its blob folder; it exits non-zero when the UI already removed it.
         if (!string.IsNullOrWhiteSpace(brainName))
-            EditBlobJson(BrainAccount, BrainContainer, CloudBrainIndex, root => RemoveWhere(root["brains"], n => (string?)n?["name"] == brainName));
+        {
+            var repoRoot = FindRepoRoot();
+            Run(FindOnPath("python.exe") ?? FindOnPath("python") ?? "python",
+                $"\"{Path.Combine(repoRoot, "docs", "unite", "tools", "brains.py")}\" remove {brainName}", repoRoot, quietIfMissing: true);
+        }
         Az($"storage blob delete-batch -s {BrainContainer} --pattern \"{modelId}/*\" --account-name {BrainAccount} --auth-mode login --only-show-errors");
         Az($"storage blob delete-batch -s {BrainContainer} --pattern \"_models/{modelId}/*\" --account-name {BrainAccount} --auth-mode login --only-show-errors");
     }

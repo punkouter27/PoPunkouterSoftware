@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-11T00:32:40+00:00",
+ "generated": "2026-12-11T02:28:53+00:00",
  "brains": [
   {
    "name": "r1_air_kick_q1206c",
@@ -438,37 +438,6 @@
    "run_path": null,
    "contract_major": 3,
    "current_contract_major": 3
-  },
-  {
-   "name": "worm3_crawl_v1",
-   "app": "UNITE",
-   "creature": "worm3",
-   "skill": "crawl",
-   "status": "release",
-   "portable": true,
-   "robot_ready": false,
-   "policy_sha256": "ed58c3056bc6364727617296aac22dbac54b33725cb049917fa8280feb7af1a4",
-   "interface_sha256_16": "63fc6fb1e7f0545b",
-   "morphology_sha256_16": "d2e37e9836d3c4cf",
-   "physics_sha256_16": "1a51633ee6bd284b",
-   "envelope_version": 3,
-   "files": [
-    "policy.onnx",
-    "policy.json",
-    "policy.training.json",
-    "train_log.csv",
-    "latest.pt"
-   ],
-   "published": "2026-12-05",
-   "checkpoint": "latest.pt",
-   "checkpoint_sha256": "2b8a0fa345a2f7224e9146b4b020b29eabf33a0aa96a74dd3eecd07eb8a5cbd5",
-   "note": "Crawl v1 (behaviour worm3_crawl, run worm3_crawl_20261205_172717)",
-   "corners_passed": null,
-   "corners_total": null,
-   "failing_corners": [],
-   "run_path": null,
-   "contract_major": 3,
-   "current_contract_major": 3
   }
  ],
  "runs": [],
@@ -518,12 +487,7 @@
    "description": "Raise one arm sideways on the stand, wave twice with the elbow, lower it (UNITE v3.2 gantry posture).",
    "importance": 9,
    "backlog": true,
-   "jobs": [
-    {
-     "id": "unite_r1_batch_a_cpu",
-     "catalog": "cloud"
-    }
-   ],
+   "jobs": [],
    "status": "release",
    "best": {
     "name": "r1_arm_wave_v1",
@@ -539,7 +503,7 @@
     "path": null,
     "date": "2026-12-04"
    },
-   "next_action": "Run the 10-corner envelope eval and retrain with unite_r1_batch_a_cpu until all corners pass.",
+   "next_action": "Run the 10-corner envelope eval and retrain until all corners pass.",
    "store_brains": 1,
    "local_runs": 0
   },
@@ -551,12 +515,7 @@
    "description": "Single-axis sweeps of the three hip joints on the stand with feet in the air (UNITE v3.2 gantry posture).",
    "importance": 9,
    "backlog": true,
-   "jobs": [
-    {
-     "id": "unite_r1_batch_a_cpu",
-     "catalog": "cloud"
-    }
-   ],
+   "jobs": [],
    "status": "release",
    "best": {
     "name": "r1_leg_swing_v1",
@@ -572,7 +531,7 @@
     "path": null,
     "date": "2026-12-04"
    },
-   "next_action": "Run the 10-corner envelope eval and retrain with unite_r1_batch_a_cpu until all corners pass.",
+   "next_action": "Run the 10-corner envelope eval and retrain until all corners pass.",
    "store_brains": 1,
    "local_runs": 0
   },
@@ -584,7 +543,12 @@
    "description": "Follow a velocity command (forward, sideways, turn) on the ground, so the physical R1 can leave the stand.",
    "importance": 9,
    "backlog": true,
-   "jobs": [],
+   "jobs": [
+    {
+     "id": "unite_r1_walk_backstep_cpu",
+     "catalog": "cloud"
+    }
+   ],
    "status": "portable",
    "best": {
     "name": "r1_walk_v12_portable",
@@ -612,12 +576,7 @@
    "description": "Lying flat on the back: pedal left leg then right leg against gravity (UNITE v3.2 supine posture).",
    "importance": 8,
    "backlog": true,
-   "jobs": [
-    {
-     "id": "unite_r1_batch_b_cpu",
-     "catalog": "cloud"
-    }
-   ],
+   "jobs": [],
    "status": "release",
    "best": {
     "name": "r1_supine_leg_cycle_v1",
@@ -633,7 +592,7 @@
     "path": null,
     "date": "2026-12-04"
    },
-   "next_action": "Run the 10-corner envelope eval and retrain with unite_r1_batch_b_cpu until all corners pass.",
+   "next_action": "Run the 10-corner envelope eval and retrain until all corners pass.",
    "store_brains": 1,
    "local_runs": 0
   },
@@ -914,34 +873,6 @@
     "date": "2026-12-07"
    },
    "next_action": "Run the 10-corner envelope eval and retrain until all corners pass.",
-   "store_brains": 1,
-   "local_runs": 0
-  },
-  {
-   "id": "worm3_crawl",
-   "creature": "worm3",
-   "skill": "crawl",
-   "title": "crawl",
-   "description": "",
-   "importance": 0,
-   "backlog": false,
-   "jobs": [],
-   "status": "portable",
-   "best": {
-    "name": "worm3_crawl_v1",
-    "policy_sha256": "ed58c3056bc6364727617296aac22dbac54b33725cb049917fa8280feb7af1a4",
-    "source": "store",
-    "tier": "release",
-    "portable": true,
-    "robot_ready": false,
-    "in_store": true,
-    "corners_passed": null,
-    "corners_total": null,
-    "failing_corners": [],
-    "path": null,
-    "date": "2026-12-05"
-   },
-   "next_action": "Promote it to robot tier (R43) and clear the robot-ready checks before the physical R1.",
    "store_brains": 1,
    "local_runs": 0
   }
