@@ -49,6 +49,7 @@ import unite_posture as P  # noqa: E402
 import unite_train as U  # noqa: E402
 
 REF_VERSION = 1
+WEBP_QUALITY = 70  # gallery clips: Pillow's default (80, fast method) doubles the file for no visible gain
 
 
 def _sha256(p: Path) -> str:
@@ -101,10 +102,17 @@ def _save_gif(frames: list[np.ndarray], path: Path, fps: int) -> None:
     from PIL import Image
 
     imgs = [Image.fromarray(f) for f in frames]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.suffix.lower() == ".webp":
+        # The site's gallery clips. Pillow's WebP defaults make a clip twice the size for no visible gain; these
+        # settings match the committed clips (about 240 KB for 6 s at 240x180).
+        rgb = [im.convert("RGB") for im in imgs]
+        rgb[0].save(path, save_all=True, append_images=rgb[1:], duration=int(round(1000 / fps)), loop=0,
+                    quality=WEBP_QUALITY, method=6)
+        return
     # One shared palette keeps the file small and stops the floor checker from flickering.
     pal = imgs[len(imgs) // 2].quantize(colors=128, method=Image.Quantize.MEDIANCUT)
     q = [im.quantize(palette=pal, dither=Image.Dither.NONE) for im in imgs]
-    path.parent.mkdir(parents=True, exist_ok=True)
     q[0].save(path, save_all=True, append_images=q[1:], duration=int(round(1000 / fps)), loop=0,
               optimize=True, disposal=1)
 
