@@ -21,15 +21,15 @@
         "signIn": "Microsoft",
         "delivery": "GitHub Actions",
         "realtime": "SignalR",
-        "extras": "WebLLM + WebGPU",
+        "extras": "WebLLM + WebGPU + Playwright",
         "details": {
           "frontend": "The C# arena, built with Radzen components, shows both generated pages side by side in sandboxed frames and runs the browser contestant's model in a web worker",
           "backend": "Minimal API groups run duels, tournaments, the model catalog and the leaderboard; background services execute queued duels, resume interrupted tournaments and call the AI judge",
           "data": "Tables hold duels, results, models, Elo history, tournaments and a daily spend ledger; Azure Blob Storage holds generated pages too large for a table row",
           "signIn": "Any Microsoft account, work or personal, through a server-side cookie session, so the browser never holds tokens",
-          "delivery": "GitHub Actions builds, tests and deploys every push to Azure",
+          "delivery": "GitHub Actions builds, tests and deploys every push to master to Azure",
           "realtime": "One SignalR hub tells your browser when to start its model and streams each side's progress and the final verdict to everyone watching the duel",
-          "extras": "WebLLM runs small open models entirely in your browser on the GPU (WebGPU), downloaded once and cached, racing the cloud models"
+          "extras": "WebLLM runs small open models entirely in your browser on the GPU (WebGPU), downloaded once and cached, racing the cloud models; a Playwright (Chromium) service on Azure Container Apps takes the screenshots the judge reads"
         },
         "aiServices": [
           {
@@ -79,15 +79,23 @@
         "data": "Azure Table Storage + Azure Blob Storage",
         "delivery": "GitHub Actions",
         "realtime": "SignalR",
-        "extras": "three.js + cannon-es + SharpGLTF + QRCoder",
+        "extras": "three.js + Rapier + SharpGLTF + QRCoder",
         "details": {
           "frontend": "The C# shell hosts 14 games; most game loops and 3D scenes run in JavaScript modules it loads on demand",
           "backend": "Minimal APIs serve scores, leaderboards, match history and invites, while server-side game loops run the multiplayer lobbies, races and matches",
           "data": "Azure Table Storage holds high scores, ladders, Elo ratings, match history and verified results; Azure Blob Storage holds saved PoEcosystem worlds and the keys that sign anti-cheat score tokens",
-          "delivery": "GitHub Actions builds, tests and deploys every push to Azure",
-          "realtime": "18 SignalR hubs run lobbies, server-ticked races (up to 50 Hz), lockstep and rollback matches, live quizzes and board games; invite QR codes bring a second device straight into the lobby",
-          "extras": "three.js draws the 3D games, cannon-es gives them physics, SharpGLTF turns 3D models into destructible voxels on the server and QRCoder makes invite QR codes"
-        }
+          "delivery": "GitHub Actions builds, tests and deploys every push to master to Azure",
+          "realtime": "18 SignalR hubs run lobbies, server-ticked races (up to 50 Hz), relayed marble races, lockstep and rollback matches, live quizzes and board games; invite QR codes bring a second device straight into the lobby",
+          "extras": "three.js draws the 3D games, Rapier gives them physics, SharpGLTF turns 3D models into destructible voxels on the server and QRCoder makes invite QR codes"
+        },
+        "aiServices": [
+          {
+            "cloud": "In-app",
+            "name": "SmolLM2 360M",
+            "use": "Writes the opening line of the PoCapitol after-action debrief in your browser (Transformers.js on WebGPU or WASM); a local Ollama model is the other choice",
+            "optional": true
+          }
+        ]
       }
     },
     {
@@ -113,10 +121,10 @@
         "realtime": "SignalR + Server-sent events + Web Push",
         "extras": "ONNX Runtime + Whisper.net + AcoustID + DryWetMidi + tus uploads",
         "details": {
-          "frontend": "The C# client, built with Radzen components, plays the stems, draws pitch, chords and beats over the song, records your humming for practice, and can split stems or run a language model in your browser when your device can",
+          "frontend": "The C# client, built with Radzen components, plays the stems, draws pitch, chords and beats over the song, records your humming for practice, and can split stems, track notes or run a language model in your browser when your device can",
           "backend": "Minimal APIs take uploads and serve results, while a background worker queue runs each song through separation, pitch, beat, chord, mode and lyrics stages",
           "data": "Azure Blob Storage mirrors each analysis job's folder, the upload and every result, so jobs survive a restart. No tables",
-          "delivery": "GitHub Actions builds, tests and deploys every push to Azure",
+          "delivery": "GitHub Actions builds, tests and deploys every push to master to Azure",
           "realtime": "One SignalR hub pushes each job's progress, server-sent events stream the written interpretation of the song and answers to your questions, and Web Push says when a job finishes",
           "extras": "ONNX Runtime runs the audio models, Whisper.net transcribes the separated vocals, AcoustID can name the song from its fingerprint, DryWetMidi writes the MIDI export and tus makes big uploads resumable"
         },
@@ -130,12 +138,12 @@
           {
             "cloud": "In-app",
             "name": "Whisper.net",
-            "use": "Transcribes the lyrics from the separated vocal on the server"
+            "use": "Transcribes the lyrics from the separated vocal when the server can run it; otherwise published lyrics come from LRCLIB"
           },
           {
             "cloud": "In-app",
             "name": "ONNX audio models",
-            "use": "Split stems (HTDemucs where the server can run it, otherwise MDX-Net in your browser), track notes, vocal pitch, beats and chords, and power sound search (CLAP)"
+            "use": "Split stems (HTDemucs or MDX-Net on a server that can run them, MDX-Net in your browser otherwise), track notes and vocal pitch, find beats and chords, and power sound search (CLAP); the live site runs the browser models and falls back to classic signal processing for the rest"
           },
           {
             "cloud": "In-app",
@@ -175,7 +183,7 @@
           "signIn": "Sign in with GitHub; the same token lets the app list and clone your repositories",
           "realtime": "A SignalR hub streams analysis progress only to the repository's owner",
           "extras": "The git command line clones each repository and walks its history; Roslyn parses C# files for Visual Studio-style code metrics; the GitHub API lists your repositories and registers push webhooks, so new commits are analysed automatically",
-          "delivery": "GitHub Actions builds, tests and deploys every push to Azure"
+          "delivery": "GitHub Actions builds, tests and deploys every push to master to Azure"
         }
       }
     },
@@ -207,7 +215,7 @@
           "signIn": "Sign in with a Microsoft account",
           "realtime": "Web Push sends heavier-than-usual, route-changed and time-to-leave alerts plus a Monday digest; routes are polled every 5 minutes, easing to 15 when traffic is steady",
           "extras": "The Google Maps API supplies live travel times, road shapes, geocoding and address suggestions; Leaflet draws the route on free OpenStreetMap tiles; Open-Meteo adds the weather to each sample, so you can see what rain costs your commute",
-          "delivery": "GitHub Actions builds, tests and deploys every push to Azure"
+          "delivery": "GitHub Actions builds, tests and deploys every push to master to Azure"
         }
       }
     },
@@ -229,31 +237,31 @@
         "frontend": "Blazor WASM",
         "backend": "ASP.NET Core",
         "data": "Azure Table Storage + Azure Blob Storage",
-        "ai": "OpenAI / Gemini",
+        "ai": "Azure OpenAI / Gemini",
         "signIn": "Microsoft",
         "delivery": "GitHub Actions",
         "realtime": "SignalR",
-        "extras": "transformers.js + QuestPDF",
+        "extras": "transformers.js + MediaPipe + QuestPDF",
         "details": {
           "frontend": "The browser app does the watching: it reads the webcam and microphone, runs the detection, captioning and listening models in web workers, and uploads only counts, captions and chosen snapshots",
-          "backend": "An API ingests each session's batches, rolls them into stats, serves recaps and share cards, and runs background jobs for six-hourly data retention and the weekly digest",
+          "backend": "An API ingests each session's batches, rolls them into stats, serves recaps and share cards, and runs a background job that clears old data every six hours",
           "data": "Azure Table Storage holds sessions, events, stats rollups, regular visitors, stories and settings; Azure Blob Storage holds the snapshot images and the sign-in encryption keys",
           "signIn": "Sign in with a Microsoft account",
           "realtime": "A SignalR hub tells every open tab when new data lands, so the stats pages refresh without polling",
-          "extras": "transformers.js runs object detection, Florence-2 captions, Whisper speech and sound recognition in your browser; QuestPDF renders the session and day recap PDFs",
-          "delivery": "GitHub Actions builds, tests and deploys every push to Azure"
+          "extras": "transformers.js runs object detection, Florence-2 captions, Whisper speech and sound recognition in your browser; MediaPipe tracks faces and body pose for the overlays and motion capture; QuestPDF renders the session and day recap PDFs",
+          "delivery": "GitHub Actions builds, tests and deploys every push to master to Azure"
         },
         "aiServices": [
           {
             "cloud": "Azure",
             "name": "GPT-5.4 nano",
-            "use": "Writes session stories and recaps and answers Ask PoWatch questions from your own stats; production uses a built-in template unless switched on",
+            "use": "Writes session stories, day recaps and week or month stories, and drafts a watch rule from a sentence; production uses a built-in template unless switched on",
             "optional": true
           },
           {
             "cloud": "Google",
             "name": "Gemini Flash-Lite",
-            "use": "The alternative writer for the same recaps and answers",
+            "use": "The alternative writer for the same stories and recaps",
             "optional": true
           },
           {
@@ -265,6 +273,12 @@
             "cloud": "In-app",
             "name": "Whisper and AudioSet",
             "use": "Turn speech into words and name sounds like a knock or a dog barking, on your device"
+          },
+          {
+            "cloud": "In-app",
+            "name": "Browser writer",
+            "use": "Gemini Nano built into Chrome, or a small Qwen model, can reword recaps on your device instead",
+            "optional": true
           }
         ]
       }
@@ -298,7 +312,7 @@
           "signIn": "Sign in with a Microsoft account",
           "realtime": "Comic generation streams its real stages to the page as server-sent events",
           "extras": "SkiaSharp letters the captions onto the art and builds share cards; the Google Places API finds restaurants and their reviews; MapLibre shows them on free OpenFreeMap tiles",
-          "delivery": "GitHub Actions builds, tests and deploys every push to Azure"
+          "delivery": "GitHub Actions builds, tests and deploys every push to master to Azure"
         },
         "aiServices": [
           {
@@ -337,7 +351,7 @@
     {
       "id": "pobasketballunreal",
       "name": "PoBasketballUnreal",
-      "description": "An autonomous streetball humanoid gym in Unreal Engine whose players learn balance, running, dribbling and loose-ball scrambles with reinforcement learning; watch baked replays in the browser.",
+      "description": "An autonomous streetball court in Unreal Engine where a MuJoCo-simulated Unitree R1 humanoid, driven by brains learned with reinforcement learning, stands and walks; ball skills are coming. Watch baked replays in the browser.",
       "category": "rl-training",
       "status": "active",
       "technologies": [
@@ -352,20 +366,19 @@
         "frontend": "Unreal Engine 5.8",
         "ai": "RL agents",
         "physics": "MuJoCo 4.1",
-        "training": "MuJoCo Warp + PPO (PyTorch)",
-        "trainingPath": "sim",
+        "training": "UNITE PyTorch PPO",
         "extras": "NNE (ONNX Runtime) + three.js",
         "details": {
-          "frontend": "The full showcase runs in Unreal Engine 5.8 with Chaos disabled on gameplay actors; the website is a three.js replay viewer baked from golden simulation frames",
-          "physics": "MuJoCo 4.1 steps the 29-joint mannequin, basketball, court and rims at 500 Hz in both the trainer and Unreal's MuJoCoRuntime plugin",
-          "training": "Trained on GPU with MuJoCo Warp and PyTorch PPO across five stages (balance, court traversal, stationary and moving dribble, loose-ball scramble, plus a jump-shot stage still in training), reading 125 observations and driving 29 joints",
-          "extras": "Unreal's NNE (ONNX Runtime) runs the 50 Hz ONNX skill policies on CPU in the gym, while three.js renders the baked replay trajectories in the browser"
+          "frontend": "The full showcase runs in Unreal Engine 5.8 with Chaos disabled on gameplay actors; the website is a three.js viewer that replays recorded simulation frames",
+          "physics": "MuJoCo 4.1 steps the Unitree R1, basketball, court and rims 200 times a second in both the UNITE trainer and Unreal's MuJoCoRuntime plugin",
+          "training": "Brains are trained centrally by the UNITE trainer in PoPunkouterSoftware (PyTorch PPO on MuJoCo Warp) and copied in; today the court runs the shared Unitree R1 stand and walk brains, and ball skills are planned as UNITE brains",
+          "extras": "Unreal's NNE (ONNX Runtime) runs the UNITE brains on the CPU 50 times a second, while three.js renders the recorded replays in the browser"
         },
         "aiServices": [
           {
             "cloud": "In-app",
             "name": "Reinforcement-learning agents",
-            "use": "Four ONNX skill policies (balance, locomotion, dribble and scramble) run at 50 Hz via Unreal's NNE, reading 125 observations and driving 29 joints"
+            "use": "The UNITE Unitree R1 stand and walk brains run 50 times a second via Unreal's NNE on the court, reading 131 observations and driving 28 joints"
           }
         ]
       }
@@ -395,14 +408,14 @@
         "details": {
           "frontend": "Built on Unity 6000.6 for the browser in a portrait broadcast layout, with URP renderers tuned separately for phone and PC",
           "physics": "MuJoCo 4.1, compiled to WebAssembly for the browser, simulates both boxers' bodies at 200 steps a second; the ring has no Unity physics objects at all",
-          "training": "Each boxer learns in stages (footwork, sparring, getting up off the canvas) with the repo's own PPO trainer in PyTorch while MuJoCo Warp runs 4,096 copies of the fight at once on the GPU; every brain is then re-checked in the same MuJoCo 4.1 the game uses",
-          "extras": "Eleven Cinemachine cameras are cut like a TV broadcast, jumping to a close-up just before a heavy punch lands and going overhead for a knockdown count; glTFast imports the eight boxers' 3D models in the editor"
+          "training": "Each boxer learns in stages (footwork, sparring, getting up off the canvas) with the repo's own PPO trainer in PyTorch while MuJoCo Warp runs 4,096 copies of the fight at once on the GPU; brains are then checked in plain MuJoCo, the same version the game runs (now 4.1)",
+          "extras": "Twelve Cinemachine cameras (eleven fixed shots and a dolly) are cut like a TV broadcast, jumping to a close-up just before a heavy punch lands and going overhead for a knockdown count; glTFast imports the eight boxers' 3D models in the editor"
         },
         "aiServices": [
           {
             "cloud": "In-app",
             "name": "Reinforcement-learning agents",
-            "use": "Each of the eight boxers carries three small neural networks (footwork, fighting and getting up), run by Unity's Inference Engine 50 times a second: each reads 103 numbers about its body and opponent and sets targets for 21 joints"
+            "use": "Each of the eight boxers carries three small neural networks (footwork, fighting and getting up), run by Unity's Inference Engine 50 times a second: each reads about 100 numbers about its body and opponent and sets targets for 21 joints"
           }
         ]
       }
@@ -439,7 +452,7 @@
           {
             "cloud": "In-app",
             "name": "Reinforcement-learning agents",
-            "use": "Four trained brains (offense, defense, quarterback and the defensive play-caller) run in the browser through Unity's Inference Engine; each player sees through 2D ray sensors plus a summary of the ball and field, and the call sheet samples the play-caller brain to show its odds"
+            "use": "Four brains (offense, defense, quarterback and the defensive play-caller) are being retrained for the new rules; until they ship, players run scripted play. Each player sees through 2D ray sensors plus a summary of the ball and field"
           }
         ]
       }
@@ -467,16 +480,16 @@
         "trainingPath": "Training",
         "extras": "Cinemachine + glTFast + VFX Graph + PrimeTween",
         "details": {
-          "frontend": "Built on Unity 6000.6 for the browser as a portrait sports broadcast, with URP drawing the stadium and 11 event arenas",
+          "frontend": "Built on Unity 6000.6 for the browser as a portrait sports broadcast, with URP drawing the stadium and 16 event arenas",
           "physics": "MuJoCo 3.11, compiled to WebAssembly, simulates up to eight athletes plus the event props and obstacles at 200 steps a second",
-          "training": "Trained with mjlab on MuJoCo Warp and rsl_rl PPO in PyTorch, one skill at a time (standing, running, crawling, slopes, getting up) for each of the four bodies, then checked against the game's MuJoCo before shipping",
+          "training": "Trained with mjlab on MuJoCo Warp and rsl_rl PPO in PyTorch, one skill at a time (standing, running, crawling, slopes, getting up) for each of the five bodies, then checked against the game's MuJoCo before shipping",
           "extras": "Cinemachine cuts follow the race's tension, closing in on the leader or on an athlete about to fall; glTFast imports the athletes and stadium in the editor; VFX Graph makes the impact sparks on Android, while the web build swaps in ordinary particles; PrimeTween animates the scoreboard captions"
         },
         "aiServices": [
           {
             "cloud": "In-app",
             "name": "Reinforcement-learning agents",
-            "use": "About 30 small skill brains (stand, run, crawl, climb slopes, get up) for four athletes run in Unity's Inference Engine 50 times a second; each reads 84 numbers about its body and a speed command, and sets targets for 23 joints"
+            "use": "About 30 small skill brains (stand, run, crawl, climb slopes, get up) for five athletes run in Unity's Inference Engine 50 times a second; each reads 84 or more numbers about its body and a speed command, and sets targets for 23 joints"
           }
         ]
       }
@@ -484,7 +497,7 @@
     {
       "id": "poolympicunreal",
       "name": "PoOlympicUnreal",
-      "description": "An autonomous athletics stadium in Unreal Engine where MuJoCo-simulated athletes driven by UNITE brains race made-up Olympic-style events; watch the replays in a 3D viewer in the browser.",
+      "description": "An autonomous athletics stadium in Unreal Engine where MuJoCo-simulated athletes driven by UNITE brains (today the Unitree R1's stand and walk brains) race made-up Olympic-style events; watch the replays in a 3D viewer in the browser.",
       "category": "rl-training",
       "status": "active",
       "technologies": [
@@ -541,7 +554,7 @@
         "details": {
           "frontend": "A top-down 2D pitch drawn with URP's 2D Renderer and built for WebGL for portrait play in the browser",
           "physics": "Each player and the ball are 2D rigidbodies and all ball control is physical contact: heavier players win collisions, and a hard hit briefly costs a player control",
-          "training": "Each character has its own PPO brain and reward table, trained in stages against a rule-based bot, with a curriculum that narrows the goal and toughens the bot; trained with an embedded copy of ML-Agents 4.1",
+          "training": "Each character has its own PPO brain and reward table, trained in stages against a rule-based bot that earlier runs made progressively tougher; trained with an embedded copy of ML-Agents 4.1",
           "extras": "UniTask times the kickoff countdown, halftime and hit effects"
         },
         "aiServices": [
@@ -578,14 +591,14 @@
         "details": {
           "frontend": "A side-on 2D arena drawn with URP's 2D Renderer and built for WebGL, so bouts play in the browser",
           "physics": "Each wrestler is a 14-part 2D ragdoll held together by motorised hinge joints whose strength drops with speed like real muscle, so every shove, grip and stumble is simulated",
-          "training": "Each wrestler has its own PPO brain trained by self-play against past versions of itself, with the ring width, starting gap and shrinking ring randomised between rounds",
+          "training": "Each wrestler has its own PPO brain trained by self-play against past versions of itself, with the ring width and mat friction randomised between rounds, and the ring shrinking to force a result",
           "extras": "ML-Agents is built from a patched copy of its source kept in the repo; Timeline sequences the opening face-off ceremony"
         },
         "aiServices": [
           {
             "cloud": "In-app",
             "name": "Reinforcement-learning agents",
-            "use": "Sixteen trained wrestler brains run in the browser through Unity's Inference Engine; each reads 53 body and contact measurements, mirrored so one brain works facing either way, and drives the ragdoll's joint motors"
+            "use": "Eight trained wrestler brains run in the browser through Unity's Inference Engine; each reads 53 body and contact measurements, mirrored so one brain works facing either way, and drives the ragdoll's joint motors"
           }
         ]
       }
@@ -609,19 +622,19 @@
         "frontend": "Unreal Engine 5.8",
         "ai": "RL agents",
         "physics": "MuJoCo 4.1",
-        "training": "MuJoCo Warp + PyTorch",
+        "training": "MuJoCo Warp + PyTorch, now UNITE",
         "extras": "Unreal Robotics Lab + NNE (ONNX Runtime) + three.js + Pixel Streaming 2",
         "details": {
-          "frontend": "The full game is Unreal Engine 5.8, which only draws the slappers while its Chaos physics is switched off on everything; the website is a separate three.js version of the same match that runs MuJoCo's WebAssembly build in the browser",
+          "frontend": "The full game is Unreal Engine 5.8, which only draws the slappers while its Chaos physics is switched off on everything; the website is a separate three.js version of the match that runs MuJoCo's WebAssembly build in the browser",
           "physics": "MuJoCo 4.1 steps both fighters' bodies, the arena and every slap contact 200 times a second, with the same physics in the trainer, the Unreal game and the browser",
-          "training": "Each character climbed a ladder of levels on the GPU (walk in, stand, hold guard, land a slap, absorb one, then a self-play duel and a full-match exam) while PyTorch PPO learned a policy that reads about 140 numbers and moves 30 joints; new brains come from the UNITE trainer in PoPunkouterSoftware",
-          "extras": "Unreal Robotics Lab runs MuJoCo inside Unreal and NNE runs each fighter's ONNX brain on the CPU 50 times a second; the browser runs the same brains with ONNX Runtime Web and draws them with three.js; Pixel Streaming 2 is only a local script that streams an Unreal match to phones on the same network"
+          "training": "Each character climbed a ladder of levels on the GPU (walk in, stand, hold guard, land a slap, absorb one, then a self-play duel and a full-match exam) while PyTorch PPO learned a policy that reads 136 numbers and moves 30 joints; the Unreal game still runs those brains, the website now runs the shared UNITE Unitree R1 brains, and new brains come from the UNITE trainer in PoPunkouterSoftware",
+          "extras": "Unreal Robotics Lab runs MuJoCo inside Unreal and NNE runs each fighter's ONNX brain on the CPU 50 times a second; the browser runs UNITE brains with ONNX Runtime Web and draws them with three.js; Pixel Streaming 2 is only a local script that streams an Unreal match to phones on the same network"
         },
         "aiServices": [
           {
             "cloud": "In-app",
             "name": "Reinforcement-learning agents",
-            "use": "Each fighter is a trained ONNX brain that picks joint targets 50 times a second: Unreal's NNE runs it in the game, and ONNX Runtime Web runs it on the website, where you predict who lands the next slap"
+            "use": "Each fighter is driven by an ONNX brain that picks joint targets 50 times a second: Unreal's NNE runs the trained slap brains in the game, and ONNX Runtime Web runs the shared UNITE brains on the website, where you predict who lands the next slap"
           }
         ]
       }
@@ -648,15 +661,15 @@
         "signIn": "Microsoft",
         "delivery": "GitHub Actions",
         "realtime": "SignalR + WebSockets",
-        "extras": "Opus audio (Concentus) + transformers.js + MessagePack",
+        "extras": "Opus audio (Concentus) + MessagePack",
         "details": {
           "frontend": "The C# client, built with Radzen components, runs the debate stage, plays the voices with animated effects and captures your microphone for spoken turns",
           "backend": "Minimal API modules (Carter) start and end fights and serve profiles, history and the leaderboard, while background workers transcribe, judge and fact-check finished fights",
           "data": "Nine tables hold profiles, matches, turns, analyses, results and share links; Azure Blob Storage holds the recorded fight audio, profile faces and cached speech",
           "signIn": "Sign in with a Microsoft account; your fights, history and profile are tied to it",
-          "delivery": "GitHub Actions builds, tests and deploys every push to Azure",
+          "delivery": "GitHub Actions builds, tests and deploys every push to master to Azure",
           "realtime": "One SignalR hub, using MessagePack, carries raw microphone audio up and the host's voice, captions and snapshots down; the server talks to the GPT-Realtime host over its own WebSocket",
-          "extras": "Concentus compresses each recorded fight to Opus before it is stored; transformers.js can transcribe a spoken turn in your browser; MessagePack keeps the audio-heavy SignalR traffic compact"
+          "extras": "Concentus compresses each recorded fight to Opus before it is stored; MessagePack keeps the audio-heavy SignalR traffic compact"
         },
         "aiServices": [
           {
@@ -681,7 +694,7 @@
           },
           {
             "cloud": "Azure",
-            "name": "GPT-4o Transcribe",
+            "name": "GPT-4o Transcribe Diarize",
             "use": "Transcribes the recorded fight with speaker labels, and each live turn as it is spoken"
           },
           {
@@ -694,12 +707,6 @@
             "cloud": "Google",
             "name": "Gemini Live, TTS and Search",
             "use": "The original provider: live host, voices and Search-grounded fact checks. Used only when no Azure endpoint is set",
-            "optional": true
-          },
-          {
-            "cloud": "In-app",
-            "name": "Whisper tiny",
-            "use": "A Settings switch, off by default: transcribes a spoken turn in your browser (WebGPU or WASM) before falling back to the server",
             "optional": true
           }
         ]
@@ -729,23 +736,28 @@
         "extras": "SkiaSharp + FFmpeg + transformers.js",
         "details": {
           "frontend": "The browser app, built with Radzen components, uploads your media, lets you tick the AI functions to run with a cost estimate, edits movies, and can describe pictures on your own device",
-          "backend": "An API queues each run's steps in a background dispatcher, calls the image, video, music and speech models, renders video, and deletes media after 30 days",
+          "backend": "An API queues each run's steps in a background dispatcher, calls the image, video, music and speech models, renders video, and deletes unpinned media after 30 days",
           "data": "Azure Table Storage holds your media list, runs, share links, preferences and daily render allowance; Azure Blob Storage holds every picture, clip and render, and the sound-effect library",
           "signIn": "Sign in with a Microsoft account",
           "realtime": "A SignalR hub shows each run's progress live, to its owner only",
           "extras": "SkiaSharp letters memes and captions onto images; FFmpeg renders the edited videos, movies, GIFs and social exports; transformers.js can run Florence-2 and Whisper in your browser",
-          "delivery": "GitHub Actions builds, tests and deploys every push to Azure"
+          "delivery": "GitHub Actions builds, tests and deploys every push to master to Azure"
         },
         "aiServices": [
           {
             "cloud": "Azure",
+            "name": "GPT-5.4",
+            "use": "Writes the jokes for video roasts"
+          },
+          {
+            "cloud": "Azure",
             "name": "GPT-5.4 nano",
-            "use": "Writes captions, roast lyrics, titles and movie scripts, picks the sound effects, and looks at pictures when Gemini cannot"
+            "use": "Writes captions, picture-roast lyrics, titles and movie scripts, picks the sound effects, and looks at pictures when Gemini cannot"
           },
           {
             "cloud": "Azure",
             "name": "GPT-5.4 mini",
-            "use": "Labels video frames when Gemini cannot watch a clip, and retries the sound-effect script"
+            "use": "Watches the clips picked for a movie, labels video frames when Gemini cannot watch a clip, and retries the sound-effect script"
           },
           {
             "cloud": "Azure",
@@ -814,11 +826,11 @@
         "frontend": "Unreal Engine 5.8",
         "ai": "RL agents",
         "physics": "MuJoCo 4.1",
-        "training": "Brax PPO (JAX), now UNITE PyTorch PPO",
+        "training": "UNITE PyTorch PPO",
         "details": {
-          "frontend": "Unreal Engine 5.8 renders and presents the race; the website is a lighter static spectator version",
+          "frontend": "Unreal Engine 5.8 renders and presents the race; the website is a lighter static spectator version that runs the brain in the browser with ONNX Runtime Web",
           "physics": "MuJoCo is the only physics authority: MuJoCo 4.1 in the UNITE trainer and in Unreal through the pinned, patched URLab plugin",
-          "training": "The shipped racer brains were trained with Brax PPO on MuJoCo Playground (JAX) and exported to ONNX; new brains come from the UNITE trainer in PoPunkouterSoftware (PyTorch PPO)"
+          "training": "Racers now run UNITE brains (the Unitree R1 stand and walk brains today), trained centrally with PyTorch PPO by the UNITE trainer in PoPunkouterSoftware; the earlier Brax PPO (MuJoCo Playground) racer brains have been retired"
         },
         "aiServices": [
           {

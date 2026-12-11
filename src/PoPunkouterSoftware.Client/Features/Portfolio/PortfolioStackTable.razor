@@ -108,7 +108,7 @@
                                 {
                                     <span class="portfolio-stack__streak">
                                         <RadzenIcon Icon="local_fire_department" /><span aria-hidden="true">@(days >= 30 ? "30d+" : $"{days}d")</span>
-                                        <span class="app-sr-only">@(days >= 30 ? "No outage in 30 days" : $"{days} days without an outage")</span>
+                                        <span class="app-sr-only">@(days >= 30 ? "No outage in 30 days" : $"{days} {(days == 1 ? "day" : "days")} without an outage")</span>
                                     </span>
                                 }
                             </div>

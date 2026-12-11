@@ -10,6 +10,9 @@ public static class PortfolioIdentity
     {
         "apppopunkoutersoftware", "popunkoutersoftware",
         "apppopunkoutersoftware2", "popunkoutersoftware2",
+        // ca-unite-tools (PoShared): this site's own UNITE Python backend, key-protected, not a
+        // public app. The scan names it PoUniteTools; without this it showed on the home page as Down.
+        "caunitetools", "pounitetools",
     };
 
     /// <summary>True when any of the candidate names is this site.</summary>
