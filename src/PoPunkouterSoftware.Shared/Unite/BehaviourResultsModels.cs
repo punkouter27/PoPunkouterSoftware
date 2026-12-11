@@ -130,7 +130,7 @@ public static class BrainExportTargets
 
     /// <summary>
     /// True when <paramref name="target"/>'s in-engine self-test can play <paramref name="creature"/>: PoBoxUnreal's ring has
-    /// two R1s, so a worm brain gets only the runtime acceptance check (<c>accept_app.py</c>), never the game's own test.
+    /// two R1s, so a brain for any other model gets only the runtime acceptance check (<c>accept_app.py</c>), never the game's own test.
     /// </summary>
     public static bool EngineTestCovers(Target target, string? creature) =>
         !string.IsNullOrEmpty(target.AcceptScript)

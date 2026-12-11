@@ -188,7 +188,7 @@ def selftest() -> int:
     assert lumpy > 0.4, f"lump cover {lumpy:.3f} too low: not lumpy"
 
     failures = 0
-    for creature in ("unitree_r1_a5", "worm3"):
+    for creature in ("unitree_r1_a5",):
         m, c = E._build_eval_model(creature)
         top = max_rough_m(m)
         mid = mocap_id(m)

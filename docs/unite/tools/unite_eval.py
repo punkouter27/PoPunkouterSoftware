@@ -58,16 +58,6 @@ SKILL_TASKS = {
     "stand": {"kind": "balance", "vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0},
     "hold_centre": {"kind": "balance", "vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0},
     "walk": {"kind": "locomotion", "vx": [-0.4, 0.8], "vy": [-0.3, 0.3], "wz": [-0.5, 0.5], "still_prob": 0.0},
-    # Simple straight-ahead crawl (2026-12-02): slow enough for a worm (a 2-segment worm's open-loop sine gait tops out
-    # at ~0.15 m/s) and no turning. The old 0.15-0.5 m/s +-0.4 rad/s range was beyond the small worms, so every brain
-    # learned to lie still.
-    # Sized for those speeds (2026-12-05): the speed-tracking reward's tolerance and the eval's 0.25 m/s error limit
-    # are a walking humanoid's, so at 0.08-0.15 m/s a worm that never moved kept ~94% of the tracking reward and
-    # passed all 10 corners (worm3: x = -0.008 m after 10 s, card "portable"). track_sigma_mps narrows the reward to
-    # the crawl's speeds; progress_frac_min makes a corner pass only if the body really covers that share of the
-    # commanded distance.
-    "crawl": {"kind": "locomotion", "vx": [0.08, 0.15], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 0.0,
-              "track_sigma_mps": 0.06, "progress_frac_min": 0.5},
     "footwork": {"kind": "footwork", "vx": [-0.3, 0.3], "vy": [-0.3, 0.3], "wz": [-0.6, 0.6], "still_prob": 0.25},
 }
 
@@ -161,7 +151,8 @@ def skill_task(skill: str) -> dict:
 
 
 # What passes a corner, as a version: bump it when the pass logic itself changes (the skill's task and the envelope's
-# eval block are hashed in as they are). 2 (2026-12-05): a locomotion corner needs progress_frac_min of the distance.
+# eval block are hashed in as they are). Kept at 2 (2026-12-05) when the crawl skill and its progress rule were removed
+# (v3.4): no remaining skill used it, so no fingerprint changes.
 EVAL_RULES_VERSION = 2
 
 
@@ -176,9 +167,9 @@ TRACK_SIGMA_MPS = 0.5  # the speed-tracking reward's tolerance: exp(-err^2 / sig
 
 
 def track_sigma_sq(skill: str) -> float:
-    """sigma^2 of the linear speed-tracking reward for a skill: 0.25 unless the skill sets track_sigma_mps (a slow
-    skill such as crawl, whose commands are far below 0.5 m/s). One number for the CPU and the GPU trainer."""
-    return float(skill_task(skill).get("track_sigma_mps", TRACK_SIGMA_MPS)) ** 2
+    """sigma^2 of the linear speed-tracking reward: 0.25 (TRACK_SIGMA_MPS squared) for every skill. One number for
+    the CPU and the GPU trainer."""
+    return TRACK_SIGMA_MPS ** 2
 
 
 def sample_command(skill: str, rng: np.random.Generator) -> np.ndarray:
@@ -451,8 +442,6 @@ def evaluate_policy(
     fall_gz = float(term["fall_upright_min"])
     noise_std = env_def["obs_noise_min_std"]
     passing = env_def["eval"]["pass"]
-    # a skill may ask for real progress on top of the envelope's rule (crawl): the share of the commanded distance
-    progress_min = skill_task(command_mode).get("progress_frac_min")
 
     sess = ort.InferenceSession(str(policy), providers=["CPUExecutionProvider"])
     inp_name = sess.get_inputs()[0].name
@@ -470,8 +459,6 @@ def evaluate_policy(
         limit_hits = 0
         err_sum = 0.0
         err_n = 0
-        along_sum = 0.0  # speed along the commanded direction, summed over the same steps as the error
-        cmd_sum = 0.0    # commanded speed, summed over those steps
         peak_torque = 0.0
         total_steps = episodes * steps_per_ep
         app_tot = {"bounces": 0.0, "clean": 0.0, "touches": 0.0, "lost": 0}
@@ -582,7 +569,7 @@ def evaluate_policy(
                 limit_hits += int(np.sum(cur_hit & ~prev_hit))
                 prev_hit = cur_hit
 
-                # Check fall (R36; disabled when fall_h == 0 and fall_gz == 0, e.g. limbless_crawler)
+                # Check fall (R36; disabled when fall_h == 0 and fall_gz == 0)
                 gz = float(gravity_in_body(d.qpos[3:7], m.opt.gravity)[2]) if m.nq >= 7 else -1.0
                 z = float(d.qpos[2]) if m.nq >= 3 else home_z
                 fallen = (
@@ -599,10 +586,6 @@ def evaluate_policy(
                         vx, vy = math.cos(yaw) * vx + math.sin(yaw) * vy, -math.sin(yaw) * vx + math.cos(yaw) * vy
                     err_sum += math.hypot(cmd[0] - vx, cmd[1] - vy)
                     err_n += 1
-                    speed = math.hypot(cmd[0], cmd[1])
-                    if speed > 1e-6:
-                        along_sum += (vx * cmd[0] + vy * cmd[1]) / speed
-                        cmd_sum += speed
 
                 if fallen:
                     falls += 1
@@ -628,10 +611,6 @@ def evaluate_policy(
             and peak_t <= passing["peak_torque_frac_max"]
             and hits_pm <= passing["joint_limit_hits_per_min_max"]
         )
-        # distance covered along the command / distance commanded (1 = on speed, 0 = never moved, < 0 = backwards)
-        progress = round(along_sum / cmd_sum, 4) if cmd_sum > 0.0 else None
-        if progress_min is not None:
-            ok = ok and progress is not None and progress >= float(progress_min)
         results[corner_name] = {
             "episodes": int(episodes),
             "falls_per_min": falls_pm,
@@ -642,8 +621,6 @@ def evaluate_policy(
             "sim_minutes": round(minutes, 3),
             "pass": bool(ok),
         }
-        if progress is not None:
-            results[corner_name]["progress_frac"] = progress
         if capp is not None:
             app_reset()
             results[corner_name]["app"] = {
@@ -656,8 +633,6 @@ def evaluate_policy(
             f"  {corner_name:13s} {'PASS' if ok else 'FAIL'}  "
             f"falls/min={falls_pm:.2f}  vel_err={vel_err:.3f}  "
             f"torque={peak_t:.2f}  limit_hits/min={hits_pm:.2f}"
-            + ("" if progress is None else f"  progress={progress:.2f}")
-            + ("" if progress_min is None else f" (needs {float(progress_min):.2f})")
             + ("" if capp is None else "  bounces/min={bounces_per_min:.1f} clean/min={clean_bounces_per_min:.1f} "
                "lost/min={ball_lost_per_min:.2f}".format(**results[corner_name]["app"])),
             flush=True,
@@ -668,7 +643,7 @@ def evaluate_policy(
 
 def _zero_policy(creature: str, out: Path) -> Path:
     """A plain-MLP ONNX of the creature's current interface that always outputs 0 (hold the default pose): exercises
-    the evaluator without depending on a trained brain (the v2 runs/ppo-go2 it used was removed with UNITE v3)."""
+    the evaluator without depending on a trained brain."""
     import onnx
     from onnx import TensorProto, helper, numpy_helper
 

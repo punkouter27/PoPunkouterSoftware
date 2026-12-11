@@ -14,7 +14,7 @@
      the page's scope attribute and every `.azure-ops-page ::deep …` rule still reaches the content.
    Radzen supplies the rest: the mask, focus inside the panel, Escape, the close button and the
    overlay click.
-   2026-12-10: a page whose drawer holds work in progress (UNITE Home's Add model) turns the overlay click off
+   2026-12-10: a page whose drawer holds work in progress (UNITE Home's behaviour form) turns the overlay click off
    (CloseOnOverlayClick), hears when the drawer closed (OnClosed), and may change the title while it is open. *@
 
 @code {
@@ -36,7 +36,7 @@
 
     protected override void OnParametersSet()
     {
-        // The page changed what the open drawer shows (Add model -> Add behaviour): its title follows.
+        // The page changed what the open drawer shows (Add behaviour -> Edit behaviour): its title follows.
         if (_open && _options is { } options && options.Title != Title)
             options.Title = Title;
         Changed?.Invoke();

@@ -277,7 +277,7 @@ public sealed class BehaviourSkillGenerator(
         Return ONLY a valid JSON object (no markdown fences, no commentary) with this exact shape:
         {
           "label": "short plain-English phrase (<= 80 chars)",
-          "base": "stand" | "walk" | "footwork" | "crawl" | "hold_centre",
+          "base": "stand" | "walk" | "footwork" | "hold_centre",
           "body_types": ["humanoid"],
           "words": ["keyword1", "keyword2"],
           "command": { "vx": [0.0, 0.0], "vy": [0.0, 0.0], "wz": [0.0, 0.0], "still_prob": 1.0 },

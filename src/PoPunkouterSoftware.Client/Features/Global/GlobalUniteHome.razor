@@ -24,11 +24,6 @@
                     Updated @GlobalFormat.Stamp(d.Generated)@(d.AppsScanned > 0 ? $" · {d.AppsScanned} apps" : "")@(_hub?.State == HubConnectionState.Connected ? " · live" : "")
                 </span>
             }
-            @if (CanImport)
-            {
-                <RadzenButton Text="Add model" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
-                              Click="OpenAddModelDrawerAsync" Disabled="@_deleting" />
-            }
             <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
                           class="unite-btn-subtle" Click="LoadAsync" Disabled="@(_loading || _deleting)" />
             <div class="unite-more">
@@ -170,7 +165,7 @@
                         <EmptyState>
                             @if (inv.Items.Count == 0)
                             {
-                                <span>Nothing in UNITE yet. Click <strong>Add model</strong> above to create or upload one.</span>
+                                <span>Nothing in UNITE yet.</span>
                             }
                             else
                             {
@@ -656,15 +651,7 @@
         </AppModal>
 
         <AppDrawer @ref="_drawer" Title="@_drawerTitle" CloseOnOverlayClick="false" OnClosed="OnDrawerClosed">
-            @if (_drawerMode == DrawerMode.AddModel)
-            {
-                <div class="app-page global-page app-drawer__body">
-                    <ModelImportPanel @key="_drawerKey" OnImported="OnModelImportedAsync" OnClose="CloseDrawer"
-                                      OnBuildStarted="OnModelBuildStarted" OnBuildFailed="@(() => _pendingBuild = null)"
-                                      OnAddBehaviour="OpenAddBehaviourDrawerAsync" />
-                </div>
-            }
-            else if (_drawerMode == DrawerMode.EditBehaviour && _editForm is not null)
+            @if (_drawerMode == DrawerMode.EditBehaviour && _editForm is not null)
             {
                 <div class="app-page global-page app-drawer__body">
                     <BehaviourEditForm @key="_drawerKey" Request="_editForm" IsNew="@(_editingBehaviour is null)"

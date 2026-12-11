@@ -18,7 +18,7 @@ For each creature:
   4. Split fidelity: the creature's joints, axes, ranges and body masses match the ORIGINAL source
      model, so the scene/creature split changed no physics.
   5. The contract agrees with the model: mask matches the mapped roles, slot offsets are contiguous,
-     n_obs sums correctly, hashes are well formed.
+     n_obs sums correctly, hashes are well formed and equal the hashes of the contract's own blocks.
 """
 
 import json
@@ -151,6 +151,12 @@ def check(cid, spec):
     for k in ("morphology_sha256", "interface_sha256", "physics_sha256"):
         if len(contract["hashes"][k]) != 64:
             errs.append(f"{k} malformed")
+    # the stored hashes are the hashes of the stored blocks: a hand-edited contract.json is caught here (no MuJoCo, no
+    # source MJCF needed)
+    for k, want in L.recompute_hashes(contract).items():
+        if contract["hashes"].get(k) != want:
+            have = str(contract["hashes"].get(k))
+            errs.append(f"{k} is {have[:16]}..., the contract's own blocks hash to {want[:16]}...")
 
     # Earth and timing: the two things an ONNX trained for a real robot depends on most.
     g = contract["physics"]["option"]["gravity"]

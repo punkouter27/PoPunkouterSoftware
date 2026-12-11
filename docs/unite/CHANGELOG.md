@@ -2,6 +2,35 @@
 
 Every UNITE contract release (`MAJOR.MINOR`, [RULES.md R46](RULES.md)). Brains, creatures, and apps work together only within one **major** version; **minor** versions keep the same interface and hashes.
 
+Entries describe UNITE as it was on their date. Tools, creatures and files named in an older entry may have been
+removed since; the v3.4 entry lists what was.
+
+---
+
+## v3.4 — 2026-12-11 *(Compatible — same interface and hashes; every v3 R1 brain still loads)*
+
+UNITE is cut down to its one creature, the Unitree R1 (owner, 2026-12-11).
+
+- **Scope:** `unitree_r1_a5` (humanoid, 131 / 28) is the only creature. The schema's `kind` and `roles.archetype`
+  accept `humanoid` only and `locomotion.profile` accepts `upright_legged` only. The R1's `contract.json`, its three
+  hashes, its goldens, `training-envelope.json` and `postures.json` are unchanged, so no stored brain goes stale.
+- **Removed:** model import from a rigged mesh (`unite_import.py`, `unite_rig_io.py`), creatures made from code
+  (`unite_primitive.py`), their end-to-end test, the quadruped / arachnid / worm / free role sockets, the
+  `limbless_crawler` profile and the `crawl` skill. On the site: the "add a model" flows (upload, presets,
+  AI-generated and custom MJCF) and their preview; in the tools service: `/preview/*` and `POST /models`.
+- **Already gone before this release, now also gone from the docs:** `unite.py`, `validate.py`, `role_env.py`,
+  `role_ppo.py`, `role_agent.py`, `check_cross_app.py`, `morphology_descriptors.py`, the eyes v1 reference
+  (`unite_eyes.py`, `eyes.json`, `eyes_golden/`; R48 is retired), `contract-adapter-example.json`, and the creatures
+  `streetball_humanoid`, `matthew`, `grandma`, `g1`, `go2`, `kim`, `zombie`, `worm`, `worm3`.
+- **`tools/check_creatures.py` recomputes the three hashes** from the stored contract
+  (`pocontract_lib.recompute_hashes`), so a hand-edited `contract.json` is caught without the source MJCF.
+- **Docs rewritten:** `RULES.md` (same rule numbers; §5 is now what an app repo changes, since apps no longer
+  train), `README.md`, `docs/GOVERNANCE.md` (what each hash covers) and `docs/ROADMAP.md` (open work, and the list
+  for the next major). A test fails when a UNITE doc names a tool or links a file that does not exist, or states a
+  version other than `CONTRACT_MAJOR.CONTRACT_MINOR`.
+- **No major.** The hash-coverage fixes that need one are banked in `docs/ROADMAP.md` for the rebuild that the
+  first `measured.json` forces anyway, so the R1's brains are retrained once, not twice.
+
 ---
 
 ## v3.3 — 2026-12-08 *(Compatible — same interfaces and hashes; every v3 brain still loads)*

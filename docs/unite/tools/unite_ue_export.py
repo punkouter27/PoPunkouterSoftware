@@ -89,10 +89,10 @@ def build_ue5_metasounds_preset(creature_id: str, contract: dict[str, Any]) -> d
     roles = [str(j.get("role")) for j in joints if isinstance(j, dict) and j.get("role")]
     foot_roles = [r for r in roles if any(k in r.lower() for k in ("ankle", "foot", "calf"))]
     contact_targets = foot_sites or foot_roles
-    if not contact_targets and contract.get("kind") != "worm":
+    if not contact_targets:
         contact_targets = roles[:4]
 
-    is_robot = _is_hardware_creature(contract) or contract.get("kind") == "quadruped"
+    is_robot = _is_hardware_creature(contract)
     return {
         "schema": "unite.ue5.metasounds.v1",
         "creature": creature_id,

@@ -1,15 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using PoPunkouterSoftware.Shared;
 
 namespace PoPunkouterSoftware.Api;
 
 /// <summary>
 /// Calls the UNITE tools service (scripts/unite-tools-service, an Azure Container App that scales to zero; owner,
-/// 2026-12-09) for the Python half of Step 1 when the site runs in Azure: MuJoCo previews, and building a model made
-/// from code into the blob store. Configured by <c>UniteTools:BaseUrl</c> and <c>UniteTools:ApiKey</c> (Key Vault).
+/// 2026-12-09) for the Python half of the work when the site runs in Azure: the skill smoke check, Mark Complete
+/// (brains publish), unpublishing brains and deleting a model. Configured by <c>UniteTools:BaseUrl</c> and <c>UniteTools:ApiKey</c> (Key Vault).
 /// </summary>
 /// <remarks>The first call after a quiet spell wakes the container, which takes up to about half a minute.</remarks>
 public sealed class UniteToolsClient(IHttpClientFactory factory, IConfiguration config, ILogger<UniteToolsClient> logger)
@@ -18,7 +17,6 @@ public sealed class UniteToolsClient(IHttpClientFactory factory, IConfiguration 
     private const string KeyHeader = "X-Unite-Key";
 
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
-    private static readonly JsonSerializerOptions SnakeCase = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     private string? BaseUrl => config["UniteTools:BaseUrl"] is { Length: > 0 } u ? u.TrimEnd('/') : null;
     private string? ApiKey => config["UniteTools:ApiKey"] is { Length: > 0 } k ? k : null;
@@ -28,24 +26,6 @@ public sealed class UniteToolsClient(IHttpClientFactory factory, IConfiguration 
 
     /// <summary><c>UniteTools:UseOnPc</c>: on the PC, build through the service as Azure does (to test that path).</summary>
     public bool UseOnPc => IsConfigured && string.Equals(config["UniteTools:UseOnPc"], "true", StringComparison.OrdinalIgnoreCase);
-
-    public Task<(ModelGeneratePreviewDto? Preview, string? Problem)> PreviewPresetAsync(ModelPreviewPresetRequest request, CancellationToken ct) =>
-        PreviewAsync("/preview/preset", new
-        {
-            kind = request.Kind,
-            segments = request.Segments,
-            legs = request.Legs,
-            armrests = request.Armrests,
-            doors = request.Doors,
-            passive = request.Passive,
-        }, ct);
-
-    public Task<(ModelGeneratePreviewDto? Preview, string? Problem)> PreviewMjcfAsync(string mjcf, string kind, string category, CancellationToken ct) =>
-        PreviewAsync("/preview/mjcf", new { mjcf, kind, category }, ct);
-
-    /// <summary>Starts a build of a model made from code; the job is then read with <see cref="GetJobAsync"/>.</summary>
-    public Task<(RemoteJob? Job, string? Problem)> StartBuildAsync(object body, CancellationToken ct) =>
-        StartJobAsync("/models", body, ct);
 
     /// <summary>Starts Mark Complete of a finished cloud run (brains.py publish + run_report.py); read with <see cref="GetJobAsync"/>.</summary>
     public Task<(RemoteJob? Job, string? Problem)> StartPublishAsync(object body, CancellationToken ct) =>
@@ -158,27 +138,6 @@ public sealed class UniteToolsClient(IHttpClientFactory factory, IConfiguration 
         public string? Error { get; set; }
     }
 
-    private async Task<(ModelGeneratePreviewDto? Preview, string? Problem)> PreviewAsync(string path, object body, CancellationToken ct)
-    {
-        try
-        {
-            using var response = await Send(HttpMethod.Post, path, body, ct);
-            if (!response.IsSuccessStatusCode)
-                return (null, await ProblemAsync(response, ct));
-            var dto = JsonSerializer.Deserialize<ModelGeneratePreviewDto>(await response.Content.ReadAsStringAsync(ct), SnakeCase);
-            return dto is { Ok: true } ? (dto, null) : (null, dto?.Error ?? "MuJoCo preview check failed.");
-        }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return (null, "The MuJoCo preview took too long (the tools service may still be starting). Try again.");
-        }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException)
-        {
-            logger.LogWarning(ex, "UNITE tools preview {Path} failed", path);
-            return (null, "The UNITE tools service could not be reached. Try again in a minute.");
-        }
-    }
-
     private async Task<HttpResponseMessage> Send(HttpMethod method, string path, object? body, CancellationToken ct)
     {
         if (!IsConfigured)
@@ -211,7 +170,7 @@ public sealed class UniteToolsClient(IHttpClientFactory factory, IConfiguration 
         public string? Error { get; set; }
     }
 
-    /// <summary>A build job as the tools service reports it.</summary>
+    /// <summary>A job (Mark Complete) as the tools service reports it.</summary>
     public sealed class RemoteJob
     {
         public string Id { get; set; } = "";
@@ -220,13 +179,10 @@ public sealed class UniteToolsClient(IHttpClientFactory factory, IConfiguration 
         public List<RemoteStep> Steps { get; set; } = [];
         public List<string> Log { get; set; } = [];
 
-        /// <summary>The generator's summary (snake_case, as unite_primitive.py prints it).</summary>
+        /// <summary>The job's summary as the service prints it.</summary>
         public JsonElement? Result { get; set; }
         public string? Error { get; set; }
 
-        [JsonIgnore]
-        public ModelImportResultDto? ParsedResult =>
-            Result is { ValueKind: JsonValueKind.Object } r ? r.Deserialize<ModelImportResultDto>(SnakeCase) : null;
     }
 
     public sealed class RemoteStep

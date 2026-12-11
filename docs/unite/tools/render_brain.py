@@ -264,7 +264,7 @@ def read_skin(path: Path) -> tuple[np.ndarray, np.ndarray, list[float], np.ndarr
 
     UNITE skins (R47) are glTF 2.0 binary, metres, Y-up, vertices stored in the bind pose; every primitive is
     concatenated. POSITION, indices, the material's baseColorFactor and, when every primitive has TEXCOORD_0 and
-    one embedded base-colour texture is shared (unite_import.py --keep-textures), the UVs and that image's bytes.
+    one embedded base-colour texture is shared, the UVs and that image's bytes.
     """
     import struct
 

@@ -1,22 +1,22 @@
 {
- "_readme": "Every skill the UNITE trainer can train (owner, 2026-12-03). One file, read by the trainer (tools/unite_eval.py, tools/unite_train.py) and compiled into the site (PoPunkouterSoftware.Shared, embedded resource), so Step 2 offers exactly what the trainer runs. body_types are the contract.json 'kind' values the skill fits. words pre-select the skill in the Add form. A skill with 'reward' is a plug-in written for a behaviour requested on Step 2: its task is the 'base' skill's (command ranges, built-in terms) with 'command' overrides, plus the reward function in this folder (CPU trainer only). A behaviour whose skill is not listed here 'needs code': see README.md.",
+ "_readme": "Every skill the UNITE trainer can train (owner, 2026-12-03). One file, read by the trainer (tools/unite_eval.py, tools/unite_train.py) and compiled into the site (PoPunkouterSoftware.Shared, embedded resource), so Step 2 offers exactly what the trainer runs. body_types is always [\"humanoid\"] (the Unitree R1 is UNITE's one creature; the field is kept so the site's reader and the checks need no change). words pre-select the skill in the Add form. A skill with 'reward' is a plug-in written for a behaviour requested on Step 2: its task is the 'base' skill's (command ranges, built-in terms) with 'command' overrides, plus the reward function in this folder (CPU trainer only). A behaviour whose skill is not listed here 'needs code': see README.md.",
  "skills": [
   {
    "id": "stand",
    "label": "stand up and stay upright",
-   "body_types": ["humanoid", "quadruped", "arachnid", "free"],
+   "body_types": ["humanoid"],
    "words": ["stand", "upright", "still", "idle", "pose"]
   },
   {
    "id": "hold_centre",
    "label": "stay balanced on the spot when pushed",
-   "body_types": ["humanoid", "quadruped", "arachnid", "free"],
+   "body_types": ["humanoid"],
    "words": ["centre", "center", "on the spot", "push", "shove", "recover", "balance", "steady"]
   },
   {
    "id": "walk",
    "label": "walk to commanded speeds",
-   "body_types": ["humanoid", "quadruped", "arachnid", "free"],
+   "body_types": ["humanoid"],
    "words": ["walk", "go forward", "backward", "stroll", "run", "jog", "travel", "follow", "locomot"]
   },
   {
@@ -24,12 +24,6 @@
    "label": "step around in place",
    "body_types": ["humanoid"],
    "words": ["footwork", "shuffle", "sidestep", "side step", "pivot", "boxing"]
-  },
-  {
-   "id": "crawl",
-   "label": "crawl slowly forward",
-   "body_types": ["worm"],
-   "words": ["crawl", "creep", "inch forward", "slither"]
   },
   {
    "id": "air_step",

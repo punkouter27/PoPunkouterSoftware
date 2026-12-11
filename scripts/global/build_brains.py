@@ -153,8 +153,8 @@ def build_skills(skills: list[dict], brains: list[dict], runs: list[dict], local
                  cloud_ids: set[str]) -> list[dict]:
     """The backlog's skills, then (backlog: false) every other creature + skill a brain or a run was found for.
 
-    The second part exists because the backlog is hand-edited and lists only R1 skills: a behaviour of another model
-    (worm3 crawl, 2026-12-05) had a published, portable brain and Step 2 still said "none in the store yet"."""
+    The second part exists because the backlog is hand-edited and lists only some R1 skills: a skill
+    it never listed had a published, portable brain and Step 2 still said "none in the store yet"."""
     out = []
     covered = set()
     for item in skills:

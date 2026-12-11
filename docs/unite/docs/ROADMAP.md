@@ -1,178 +1,70 @@
 # UNITE roadmap
 
-Order matters. Each phase produces something that runs and is verified before the next
-starts. Do not begin an engine migration while its contract is still ambiguous — you
-would retrain twice.
-
-Legend: **[P]** = python, **[C++]** = Unreal/URLab, **[doc]**, **[CI]** (Unity apps are out of UNITE scope; see Phase 5).
+What is open, in the order it should be done. The original five-phase plan (freeze the contract, one generator, the
+role socket, a training env behind URLab, one gate) is finished or superseded; its history is in
+[`../CHANGELOG.md`](../CHANGELOG.md).
 
 ---
 
-## Phase 0 — Freeze the dialect (2–4 days)
+## 1. Get the R1 onto the real robot
 
-Goal: one file that describes a creature, an interface and a timing, and nothing else.
+This is the goal everything else serves ([RULES.md §9](../RULES.md)).
 
-1. Add `PoPunkouterSoftware/docs/unite/pocontract.schema.json` (done) as the only schema. No second schema.
-1b. `PoPunkouterSoftware/docs/unite/creatures/` (done) holds six mounted prefabs; `tools/check_creatures.py`
-   proves each one loads in isolation and through `<include>` from a foreign directory.
-2. Run the existing generators and capture what each emits today, so nothing is lost:
-   - `PoBasketballUnreal/sim/streetball/obs.py::write_spec_and_golden` → `obs_spec.json`
-   - `PoRaceUnreal/tools/racesim/contract.py --check` → `go2_fingerprint.json`
-   - `PoSlapUnreal/tools/gen_constants.py --check` → `SlapShared.gen.h`
-   - `PoRobotTrain/RobotControl/configs/joint_map.py` → `r1_joint_map.yaml`
-3. Record each in the contract's `legacy_interfaces` block. **Nothing is deleted.**
-4. Decide the one open question: is the canonical role list 28 wide (this proposal) or
-   per-kind (humanoid 28 / quadruped 12)? Ship 28 with masks; it is the only variant that
-   lets one file describe a Quadruped and a Humanoid at once.
-
-**Exit criteria**
-- Every `creatures/*/contract.json` validates against the schema (`tools/validate.py`).
-- `tools/check_creatures.py` passes for all six: identical joint tables standalone vs. foreign include,
-  split fidelity against the original source model.
-- The same generator emits `go2` and `humanoid_bball` with `n_obs == 131` for both.
-- A diff against the four legacy artifacts shows every field accounted for.
+1. Weigh the robot and calibrate the twin (`calibrate_sim.py` in PoRobotTrain: parity RMS ≤ 2°, max ≤ 5°).
+2. Bring the result in through `creatures/unitree_r1_a5/measured.json` (R51). This changes `physics_sha256`, so
+   **every R1 brain is retrained**.
+3. Run the gantry posture brains through PoRobotTrain's deploy gate; the first stage measures `sim_real_diff` (R43).
+4. Move the PoRobotTrain twin's world to `condim 3` so it passes `tools/check_training.py world`.
 
 ---
 
-## Phase 1 — One generator, vendored everywhere (1 week)
+## 2. The next major (v4): do it in the same rebuild as step 1.2
 
-Goal: `pocontract`, a dependency-free-ish Python tool that writes every downstream form.
+A major refuses every stored brain, so it is only worth taking when a retrain is already forced. Applying
+`measured.json` is that moment: one retrain then covers both. Nothing below is wrong with any brain today; each item
+removes a way for a harmless edit to refuse every brain, or closes a gap in what the hashes prove
+([GOVERNANCE.md §2](GOVERNANCE.md)).
 
-**[P] Outputs of `pocontract emit <source>`**
-
-| Output | Consumed by | Modeled on |
-|---|---|---|
-| `contract.json` | every runtime | `obs_spec.json` + `<creature>_fingerprint.json` |
-| `Contract.gen.h` | UE modules | `RaceContract.gen.h`, `SlapShared.gen.h` |
-| `contract.py` | trainers | `training/constants.py` |
-| `Contract.g.cs` | C# runtimes *(unused — Unity out of UNITE scope)* | `PoOlympic/Assets/_Project/Core` |
-| `contract.gen.js` | browser twin | `PoSlapUnreal/Web/shared.gen.js` |
-| `golden_obs.npz` / `.bin` | every runtime's parity test | `shared/golden/obs_golden.*` |
-
-**[P] Rules**
-- `pocontract emit` writes; `pocontract --check` exits 1 when a file on disk differs.
-  `PoRaceUnreal/tools/racesim/contract.py` and `PoSlapUnreal/tools/gen_constants.py`
-  already implement this contract-test pattern — keep it verbatim.
-- Float comparison with 1e-12 relative tolerance across Windows/Linux libm
-  (`PoRaceUnreal/tools/racesim/contract.py::_json_equal` already does this).
-- Hashes: `interface_sha256` covers slot names, sizes, scales, frames and `rule` prose
-  (a text-only edit must change the hash — `PoBasketballUnreal` learned this on 2026-11-20).
-
-**[CI] Per repo**
-- Vendor at `third_party/pocontract/<version>/` + `third_party/pocontract/VERSION`.
-- One test: `pocontract --check` is clean, and the vendored version is on an allowlist.
-
-**Exit criteria**
-- `poemittwice` regeneration is byte-identical in `PoRobotTrain`, `PoBasketballUnreal` and
-  `PoRaceUnreal`.
-- Each repo's existing contract test still passes, now driving the new generator.
-
----
-
-## Phase 2 — The role socket, proven by transfer (1–2 weeks)
-
-Goal: one locomotion brain, four bodies, measured transfer.
-
-1. **[P]** `roles.py`: canonical order, `mask`, `morphology_onehot`, and
-   `roles_to_joints(creature)` / `joints_to_roles(creature)`.
-2. **[P]** Extend the observation builder so ordering is by role, not by joint index.
-   Start from `PoBasketballUnreal/sim/streetball/obs.py::compute_obs` (it already separates
-   `joint_order` from slot layout) and `PoRobotTrain/RobotControl/walk/policy.py`.
-3. **[P]** Pad/mask + `held_outside_brain` PD-hold. `deploy.yaml`'s `passive_joints` /
-   `passive_kd` / `held_joints` is already the mechanism; generalize it.
-4. **[P]** Retarget the nominal pose across morphologies — `PoBasketballUnreal/sim/tools/retarget_loco_mujoco.py`
-   is the seed.
-5. Train one velocity-tracking brain on R1 legs (12 roles), then evaluate the **same
-   weights** on the basketball humanoid and Matt in MuJoCo, reporting per-creature
-   fall rate and tracking error.
-
-**Exit criteria**
-- One `.onnx` loads in three MuJoCo scenes without re-export.
-- The gate records a per-creature pass/fail table, not a single number.
-- Documented honest result: transfer works, transfers partially, or needs an adapter
-  MLP. A partial result written down beats a claim.
-
----
-
-## Phase 3 — `pogym`: URLab as a training environment (1–2 weeks)
-
-Goal: the trainer does not care which engine stepped the world.
-
-1. **[P]** `pogym` — a Gymnasium-style `Env` whose `reset`/`step` speak
-   `contract.json` (obs slots, action rule, clip) and whose transport is pluggable:
-   - `mujoco://` — direct `mujoco` step, N parallel envs (today's path, unchanged)
-   - `urlab://` — MuJoCo inside Unreal through `UnrealRoboticsLab`
-   - `unity://` — removed (Unity apps are out of UNITE scope)
-2. **[C++]** Transport. `PoRobotTrain` already has the pieces:
-   `RobotControl/interfaces/urlab_interface.py`, `UnrealProject/Saved/URLabShm`
-   (shared memory) and the direct-mode step RPC. Promote the shared-memory path to the
-   supported one; it is the only one that survives render-rate coupling — the documented
-   `step5_runtime.md` finding that "policy is paced by the game thread" is the reason.
-3. **[C++]** Never let UE drive physics. Keep the existing handoff: the in-engine NNE
-   policy releases actuators while a Python client steps URLab.
-4. **[P]** `potrain` env registry: `mujoco://go2`, `urlab://go2`, `mujoco://r1`,
-   `urlab://r1`. Same PPO, same config keys, one `--env` flag.
-
-**Exit criteria**
-- The same policy, run for 500 steps in `mujoco://` and `urlab://`, matches within the
-  documented tolerance, with the numbers pasted into the contract's `references`.
-- The trainer's iteration time on `urlab://` is measured and documented, so the
-  throughput trade-off is explicit.
-
----
-
-## Phase 4 — One gate, sim to real (1 week)
-
-Goal: no policy reaches the robot, UE or a showcase without the same proof.
-
-1. **[P]** `pocontract verify <policy.onnx>` → `validation.json` with the checks every
-   repo already does somewhere:
-   - ONNX vs trainer parity (`ort_vs_torch_max_abs_diff`, `PoBasketballUnreal`)
-   - observation parity on goldens, ≤ `references.tolerance`
-   - `policy_sha256` + three contract hashes recorded
-   - gains/defaults/action scale match the joint map (`PoRobotTrain`'s gate checks this)
-2. **[C++]** Load-time precondition: UE refuses a policy whose sidecar does not match the
-   contract it was built against. `PoRobotTrain` already does this for head skills;
-   `PoBasketballUnreal`'s `ObsBuilder` already checks `n_obs` at init. Make it a hard failure
-   everywhere, including `PoBasketballUnreal` and `PoRaceUnreal`.
-3. **[P]** Real-telemetry replay: feed recorded `PoRobotTrain` telemetry through the
-   policy and diff actions against what the robot did. `telemetry_log.py` has the data;
-   this is the only test that catches an encoder-sign or unit error before hardware.
-4. **[P]** Actuator model in the contract (`motor_model.json`, `sim_calibration.yaml`)
-   so sim and hardware share one torque/current curve.
-
-**Exit criteria**
-- `verify` is the only path to a deployable policy, in every repo.
-- A deliberately corrupted sidecar is rejected by UE, `PoRobotTrain` and the service.
-
----
-
-## Phase 5 — Engine consolidation (ongoing)
-
-Do this **last**, contract by contract, not repo by repo.
-
-UNITE's consumers are the Unreal apps and `PoRobotTrain` (owner, 2026-12-02). The Unity projects
-(`PoBox`, `PoOlympic`, `PoSumo`, `PoSoccer`, `PoFootball`) are out of scope and keep their own training;
-their Unreal successors (`PoBoxUnreal`, `PoOlympicUnreal`, …) adopt UNITE directly.
-
----
-
-## Sequencing rationale
-
-- **Contract before engine.** Engine work without a frozen contract is a rewrite that
-  must be redone when the contract settles.
-- **Roles before transfer.** Transferring a joint-indexed policy is a remap script that
-  will be thrown away.
-- **`pogym` after transfer.** Otherwise you validate `pogym` on a policy that already
-  cannot move between bodies, and learn nothing.
-- **Gate before hardware.** The gate is cheap; a bad policy on a 60 Nm knee is not.
-
-## Risks, stated
-
-| Risk | Mitigation |
+| Change | Why |
 |---|---|
-| Over-unification: forcing a Go2 into humanoid slots wastes network capacity | masks + morphology one-hot; measure a quadruped-trained brain both ways before committing |
-| `urlab://` transport becomes the bottleneck and is unfixable upstream | keep `mujoco://` as the default training path; URLab is for validation and demo, not sample generation |
-| Vendored generator drift across 10+ repos | version allowlist + `--check` in every repo's one workflow |
-| Contract churn retrains everything | freeze `interface_sha256` per project; a change is a new `legacy_interfaces` entry, not an edit in place |
-| Physics-version mismatch (MuJoCo 4.0.0 vs 3.5.0 inside `PoRobotTrain`) | one contract per physics pin; never average them |
+| Take `motor_slot` and `hardware_sign` out of `morphology_sha256`; `hardware.json` becomes their only home | a wiring or sign fix found during bring-up would otherwise refuse every brain, with no change to the body |
+| Hash `roles.mask`, `roles.morphology_desc` and `locomotion.termination` | they reach the brain or the training and are in no hash today |
+| Drop the always-empty `morphology.geoms` and always-null `morphology.imu_site`, and the per-joint copies of the actuator gains | hashed dead weight that cannot be removed inside a major |
+| Hash each slot's rule once (`obs_rules` repeats `observation.slots[*].rule`) | simpler recipe, same guarantee |
+| One canonical-JSON recipe for every fingerprint (contract hashes, envelope, posture skill, eval rules), with `_comment` keys excluded | today a wording edit to the envelope makes every card stale |
+| Replace `portable` / `robot_ready` / `posture_*` / `app_*` in the sidecar with one `scope` and one `ready` | one question ("where may this brain load?") has six fields and four `--require-*` flags |
+| Drop `roles.morphology_onehot_size`, `legacy_interfaces` and the copied `hardware` block from the contract | unused or duplicated |
+
+Not on the list: the MuJoCo version stays inside `physics_sha256` (R17).
+
+---
+
+## 3. Cleanup that needs no version change
+
+From the 2026-12-11 review. None of it touches a contract, sidecar or card.
+
+**Training and evaluation**
+
+- One implementation of the reward terms, randomisation draws and termination for the CPU and GPU envs, the way
+  `tools/unite_posture.py` and `tools/unite_app.py` already do it. Today they are written twice and have drifted
+  (`arm_wave` command oversampling is GPU-only; `hold_centre` is CPU-only).
+- One eval loop for standing and posture skills.
+- A faster eval: vectorise the observation build and the limit checks (bit-identical), then run corners in parallel.
+- Fewer trainer flags: per-skill presets in `skills/catalog.json`, one `--device` in place of `--cpu` /
+  `--backend` / `--workers`.
+- `r1_stand_hard` in `scripts/global/unite_pipelines.json` lacks `--curriculum full`, and `dynamic_job` uses a
+  different `--init-std` for supine skills than the committed supine jobs.
+
+**Tools**
+
+- One place for the Python pins (`tools/pyproject.toml`); `mujoco==4.1.0` is typed in more than twenty files.
+- One `sha256_file`, one `load_contract`, one exit-code table across the CLIs.
+- Fewer round-trips in `tools/brains.py` (batch uploads, in-process sidecar check).
+
+**Site**
+
+- The posture default commands are hand-typed in `unite-sim.js` and `scripts/global/unite_gallery.py` and are
+  missing `supine_glute_bridge` and `supine_dead_bug`; generate them from `postures.json`.
+- Stop re-committing the data snapshots when only their timestamp changed.
+- Serve the rules text only to the contract page; cache the creature's meshes as immutable.
+- One typed reader for the brain index in place of eight.

@@ -4,8 +4,11 @@ The one-page statement of what this folder is for. Everything else here is mecha
 
 ## The goal, in one sentence
 
-Train RL agents in MuJoCo; let any creature go into any Po game; let any brain that was trained
-against the shared interface go with it; and let the R1 creature's brains reach the physical robot.
+Train the Unitree R1's brains in MuJoCo; let any brain that was trained against the shared interface run in
+every UNITE app; and let those brains reach the physical robot.
+
+Since v3.4 the R1 is UNITE's only creature. The role interface below is still what makes a second body possible
+later without changing any brain's inputs.
 
 When the owner says **"use the UNITE framework"**, this is what they mean: train a model and its brain once, so
 that both can be used in every Po app without retraining. The six checks that make a brain count are in
@@ -19,7 +22,7 @@ This is the distinction that decides what is already true and what is still work
 |---|---|---|
 | Means | this body loads and runs correctly in any MuJoCo app | this trained policy produces correct actions in any app |
 | Requires | portable prefab + contract hashes | the policy was *trained against the role interface* |
-| Status today | **done** — 6 prefabs, verified standalone and via foreign `<include>` | **in progress** — only new training produces portable brains |
+| Status today | **done** — the R1 prefab, verified standalone and via foreign `<include>` | **done for standing and walking** — portable brains are in the store; posture and app brains are finished in their own place |
 | Drop a creature in | works now | — |
 | Drop a *brain* in | — | needs re-export (no retrain) or retrain |
 
@@ -28,15 +31,17 @@ free; swapping brains is a migration.
 
 ## What is already true (measured, not planned)
 
-- Six creatures load standalone **and** when included from a different directory, with identical
+- The creature loads standalone **and** when included from a different directory, with identical
   joint tables (`tools/check_creatures.py`).
-- All six share one interface: `interface_sha256_16 = 94377ebae772ff6c`, 131 observations,
-  28 actions. One ONNX input/output spec for the whole family.
+- One interface: 131 observations, 28 actions, one ONNX input/output spec. Its hash is in
+  [`../creatures/INDEX.md`](../creatures/INDEX.md).
+- Portable standing and walking brains, and posture brains for the stand and the floor, are in the brain store
+  ([`../brains.json`](../brains.json)).
 - Earth parameters are asserted, not assumed: gravity `[0,0,-9.81]`, SI units, and a
   `timestep × decimation == control_dt` check on every build.
 - The R1 carries a hardware contract: 26 joints into the 31-slot `unitree_hg` bus, 50 Hz, a deploy
   gate, and its policies gated by `policy_sha256`.
-- PoRobotTrain already has the sim-to-real proof: `sim_real_diff` at <5° max per-joint per 20 ms tick.
+- PoRobotTrain has the sim-to-real gate: `sim_real_diff` at <5° max per-joint per 20 ms tick. No brain has passed it yet.
 
 ## What "same environment" should mean
 
@@ -57,29 +62,21 @@ Two separate requirements, tracked separately:
 1. **Compatibility** — same interface, same role order, same motor-slot map, same 50 Hz. This makes
    a brain *loadable* on the robot. Largely done.
 2. **Fidelity** — the simulated robot behaves like the real one. This makes a brain *correct* on the
-   robot. Not done: the robot's mass is unweighed (twin 30.15 kg with head, mjlab 28.93 kg without), contacts differ, and `sim_calibration.yaml` has
-   never been filled in.
+   robot. Not done: the robot's mass is unweighed (the creature uses the manufacturer's 29 kg), contacts differ,
+   and `sim_calibration.yaml` has never been filled in.
 
 Masses and inertias belong to **links**; limits, torque and gains belong to **joints**. Sim-to-real
 needs both sets, and they are separate fields in the contract for that reason.
 
 ## What this folder is, and is not
 
-**Is:** the registry and the generator. Creatures, contracts, brains-in-adoption, and the tools that
-build and verify them.
+**Is:** the registry, the generator and the trainer. The creature, its contract, the brain store's index, and the
+tools that build, train and verify them.
 
 **Is not:** a monorepo. No app code, no builds, no per-game configuration, no assets that belong to a
-game. It lives inside PoPunkouterSoftware's docs. Apps may *read* its data at a local path, optionally:
-CI runs from `contracts.lock.json` alone. Apps never build against its code (R26), and every reference is
-pinned by hash so drift is visible.
-
-Three subfolders only:
-
-```
-creatures/   bodies + contracts (done)
-agents/      trained policies + sidecars, by adoption tier (next)
-tools/       builders and verifiers (done)
-```
+game. It lives inside PoPunkouterSoftware's docs. An app runs from its own deployed copy of the model and brain,
+pinned by hash in its `contracts.lock.json`; it never reads this folder at run time and never builds against its
+code (R26). The folder map is in [`../README.md`](../README.md).
 
 ## What would make this fail
 
@@ -94,7 +91,7 @@ tools/       builders and verifiers (done)
 
 ## The honest summary
 
-The concept is correct and the hard mechanism already works: creatures are portable today. The
-remaining work is not architectural, it is two disciplines — train against the shared interface, and
-calibrate the R1 against the real robot. Everything in this folder exists to make both of those
+The concept is correct and the hard mechanism already works: the creature is portable and its brains load
+unchanged across apps. The remaining work is not architectural, it is one discipline — calibrate the R1 against the
+real robot. Everything in this folder exists to make both of those
 measurable instead of aspirational.

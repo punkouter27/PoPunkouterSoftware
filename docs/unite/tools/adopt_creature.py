@@ -7,7 +7,7 @@
 Run it FROM the app repo (it writes only under --repo, the current directory by default):
 
     python ../PoPunkouterSoftware/docs/unite/tools/adopt_creature.py unitree_r1_a5 --lang py
-    python ../PoPunkouterSoftware/docs/unite/tools/adopt_creature.py unitree_r1_a5 worm3 --lang js cs --out-dir unite
+    python ../PoPunkouterSoftware/docs/unite/tools/adopt_creature.py unitree_r1_a5 --lang js cs --out-dir unite
     python ../PoPunkouterSoftware/docs/unite/tools/adopt_creature.py --check          # CI: exit 1 when stale
 
 What it writes in that repo:
@@ -130,10 +130,10 @@ def selftest() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp)
-        first = sorted(p.name for p in L.CREATURES.iterdir() if (p / "contract.json").is_file())[:2]
+        first = ["unitree_r1_a5"]  # the one creature
         out = repo / "unite"
-        assert adopt(repo, first[:1], ["py", "js"], out, check=False) == 0
-        assert adopt(repo, first[1:], ["cs"], out, check=False) == 0
+        assert adopt(repo, first, ["py", "js"], out, check=False) == 0
+        assert adopt(repo, first, ["cs"], out, check=False) == 0  # adopting again refreshes the lock entry
         lock = json.loads((repo / LOCK).read_text(encoding="utf-8"))
         assert [c["id"] for c in lock["creatures"]] == first, lock["creatures"]
         assert adopt(repo, [], ["py"], out, check=True) == 0  # fresh: clean

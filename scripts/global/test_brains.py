@@ -96,15 +96,14 @@ class CrawlerTests(Workspace):
         self.assertIn("Retrain at release tier", skills["r1_stand"]["next_action"])
 
     def test_a_skill_outside_the_backlog_still_gets_its_status(self):
-        # worm3 crawl, 2026-12-05: published and portable, but not in the R1 backlog, so Step 2 said "none".
-        side = self.run_sidecar("worm", "9" * 64, "crawl", "release", passing=10, portable=True)
-        side.write_text(side.read_text(encoding="utf-8").replace("unitree_r1_a5", "worm3"), encoding="utf-8")
+        # a portable R1 arm_wave brain that the backlog does not list: Step 2 used to say "none".
+        self.run_sidecar("wave", "9" * 64, "arm_wave", "release", passing=10, portable=True)
         skills = {s["id"]: s for s in self.build()["skills"]}
-        self.assertEqual(skills["worm3_crawl"]["status"], "portable")
-        self.assertFalse(skills["worm3_crawl"]["backlog"])
-        self.assertEqual(skills["worm3_crawl"]["local_runs"], 1)
+        self.assertEqual(skills["unitree_r1_a5_arm_wave"]["status"], "portable")
+        self.assertFalse(skills["unitree_r1_a5_arm_wave"]["backlog"])
+        self.assertEqual(skills["unitree_r1_a5_arm_wave"]["local_runs"], 1)
         self.assertTrue(skills["r1_stand"]["backlog"])
-        self.assertEqual(list(skills)[-1], "worm3_crawl", "the backlog comes first")
+        self.assertEqual(list(skills)[-1], "unitree_r1_a5_arm_wave", "the backlog comes first")
         self.assertNotIn("unitree_r1_a5_stand", skills, "a pair the backlog covers is not listed twice")
 
     def test_skills_are_ordered_by_importance_and_jobs_are_checked(self):

@@ -1,7 +1,7 @@
 # Training & environment standard — real Earth
 
 `RULES.md` R35–R43 point here. The numbers live in [`../training-envelope.json`](../training-envelope.json)
-(**envelope v2, real Earth**), and [`../tools/check_training.py`](../tools/check_training.py) checks them.
+(**envelope v3, real Earth**), and [`../tools/check_training.py`](../tools/check_training.py) checks them.
 This page explains the reasoning. The JSON file is authoritative.
 
 **The rule behind everything here:** every environment, game or twin, is a piece of the real Earth. A
@@ -38,7 +38,7 @@ A card's range must **contain** each range below. Wider is fine.
 |---|---|---|
 | floor friction | 0.3 – 1.5 | rubber feet on wet tile, up to dry concrete or carpet |
 | body mass scale | 0.9 – 1.1 | manufacturing spread, cables, wear |
-| base payload | −1 – +3 kg | battery and Jetson, accessories; covers the unmeasured R1 mass (twin 30.15 kg vs mjlab 28.93 kg, the head links) |
+| base payload | −5% – +15% of body mass (R1: about −1.5 to +4.4 kg) | battery and Jetson, accessories; covers the unweighed R1 |
 | CoM offset | ±3 cm | payload placement |
 | PD `kp` / `kd` scale | 0.85 – 1.15 / 0.7 – 1.3 | firmware gains vs the sim model |
 | motor strength | 0.8 – 1.0 | torque sag as the battery voltage drops |
@@ -69,7 +69,7 @@ with margin:
 
 ## 4. Environment (R36)
 
-- **Observation and action** come only through the contract (131 → 28). Masked roles are PD-held at
+- **Observation and action** come only through the contract (131 → 28; an app brain adds its scene's extra inputs, R53). Masked roles are PD-held at
   default.
 - **Episode** length is 10–30 s. A **timeout is a truncation**, not a termination.
 - **Fall** = base height < 0.55 × home, or `|projected_gravity.z|` < 0.3.
@@ -124,7 +124,7 @@ App-specific terms are named `task_*`.
 Run ≥ 20 episodes on the policy's own creature at **10 corners**:
 - `nominal`;
 - `friction_lo` (0.3) and `friction_hi` (1.5);
-- `payload_hi` (+3 kg);
+- `payload_hi` (+15% of body mass);
 - `motor_weak` (×0.8);
 - `latency_max` (25 ms);
 - `push` (0.8 m/s);
@@ -172,11 +172,12 @@ anything less.
 
 ## 9. Benchmark (R42)
 
-Release and robot cards carry `steps_per_s` from the repo's `benchmark.ps1` kit.
+Release and robot cards carry `steps_per_s`, written by the trainer. `tools/speed_ledger.py` collects every run's
+speed per machine into `speed/runs.jsonl`.
 
 ## 10. What this does not cover
 
-- **Cross-creature correctness.** A brain is correct on the creature it was trained for.
-- **Walking anywhere on Earth.** Stairs, ice, sand, deep grass and steep hills are outside v2. A skill
+- **Other bodies.** A brain is correct on the creature it was trained for, and UNITE has one: the R1.
+- **Walking anywhere on Earth.** Stairs, ice, sand, deep grass and steep hills are outside v3. A skill
   for them is app-specific until a later envelope covers them.
 - **Unity apps (`PoSumo`, `PoFootball`, `PoSoccer`, `PoBox`, `PoOlympic`) and other non-Unreal Po apps.** Out of UNITE scope entirely — they neither train with nor consume UNITE brains; only Unreal apps and `PoRobotTrain` use UNITE.

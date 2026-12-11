@@ -64,7 +64,7 @@ public static class BehaviourTrainingPlan
     /// What a new run of <paramref name="b"/> on <paramref name="target"/> starts from when the owner does not pick
     /// "from scratch": the Complete version Improve trains from (<paramref name="basis"/>), else the behaviour's own best
     /// brain, else the best brain of another behaviour of the same model, else (when <paramref name="bodyType"/> is a
-    /// shared UNITE archetype like humanoid/quadruped/arachnid/worm) the best brain of another model sharing that
+    /// shared UNITE archetype like humanoid) the best brain of another model sharing that
     /// archetype socket so newly imported FBXs do not have to train from random weights.
     /// </summary>
     public static BehaviourSeedDto? Seed(UniteBehaviourRecord b, string target, BehaviourVersionDto? basis, IEnumerable<SeedBrain> brains,

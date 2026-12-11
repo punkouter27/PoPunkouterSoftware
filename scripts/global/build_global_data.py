@@ -76,7 +76,7 @@ def _creature(cdir: Path) -> dict:
         "joints": len(morph.get("joints") or []),
         "rolesTotal": len(roles.get("canonical_order") or []),
         "rolesMapped": len(mapped),
-        "heldOutside": roles.get("held_outside") or [],
+        "heldOutside": roles.get("held_outside_brain") or [],
         "obs": (contract.get("observation") or {}).get("n_obs"),
         "action": (contract.get("action") or {}).get("n_action"),
         "timestep": physics.get("timestep"),

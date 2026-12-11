@@ -11,8 +11,8 @@
 """App acceptance check for any UNITE brain, run outside the app's engine: does the app's own copy of the contract
 load this brain, and does the brain then do its skill? (owner, 2026-12-05: "prove it works inside the game")
 
-    python accept_app.py --repo ../PoBoxUnreal --brain-dir ../PoBoxUnreal/unite/brains/worm3_crawl_v1 \
-        --runtime-dir ../PoBoxUnreal/Source/PoBoxUnreal/Unite --out accept_runs/PoBoxUnreal/worm3_crawl_v1
+    python accept_app.py --repo ../PoBoxUnreal --brain-dir ../PoBoxUnreal/unite/brains/r1_walk_v1 \
+        --runtime-dir ../PoBoxUnreal/Source/PoBoxUnreal/Unite --out accept_runs/PoBoxUnreal/r1_walk_v1
 
 An app's in-engine self-test (PoBoxUnreal's Scripts/accept_brain.ps1) only knows the creatures that app plays. This
 check works for every creature, from what the export put in the app repo:
@@ -23,8 +23,8 @@ check works for every creature, from what the export put in the app repo:
               renders today: the app builds the brain's observation from exactly these numbers.
   3. drive    the brain runs in the contract physics on nominal Earth for --seconds, its observation built by the
               generated runtime (the Python rendering of the same contract), and compared with the trainer's own
-              observation every control step. Locomotion skills get the middle of the skill's command range and must
-              cover the eval's progress_frac_min share of the commanded distance; no skill may fall.
+              observation every control step. Locomotion skills get the middle of the skill's command range; no skill
+              may fall.
 
 Writes into --out: clip.gif (the rollout, filmed) and verdict.json. Prints the log lines, then ONE JSON line
 (the same shape as accept_brain.ps1's): {"app", "mode": "runtime", "accepted", "refused", "checks": [...], ...}.
@@ -36,7 +36,6 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
-import math
 import sys
 import tempfile
 from pathlib import Path
@@ -151,8 +150,6 @@ def drive(brain_dir: Path, sidecar: dict, card: dict, runtime, seconds: float, o
     worst_obs = 0.0
     worst_ctrl = 0.0
     fell_at = None
-    along_sum = cmd_sum = 0.0
-    speed = float(np.hypot(cmd[0], cmd[1]))
     start = env.d.qpos[0:2].copy()
     prev_act = None
     for t in range(steps):
@@ -174,13 +171,6 @@ def drive(brain_dir: Path, sidecar: dict, card: dict, runtime, seconds: float, o
         prev_act = act
         if term and fell_at is None:
             fell_at = round((t + 1) * env.control_dt, 2)
-        if speed > 0.0 and env.m.nq >= 7:
-            w, x, y, z = (float(v) for v in env.d.qpos[3:7])
-            yaw = math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
-            vxw, vyw = float(env.d.qvel[0]), float(env.d.qvel[1])
-            vx, vy = math.cos(yaw) * vxw + math.sin(yaw) * vyw, -math.sin(yaw) * vxw + math.cos(yaw) * vyw
-            along_sum += (vx * cmd[0] + vy * cmd[1]) / speed
-            cmd_sum += speed
         if t % every == 0:
             renderer.update_scene(env.d, cam)
             frames.append(renderer.render().copy())
@@ -188,8 +178,6 @@ def drive(brain_dir: Path, sidecar: dict, card: dict, runtime, seconds: float, o
     RB._save_gif(frames, out / "clip.gif", int(round(1.0 / (every * env.control_dt))))
 
     moved = float(np.linalg.norm(env.d.qpos[0:2] - start))
-    progress = round(along_sum / cmd_sum, 3) if cmd_sum > 0.0 else None
-    need = task.get("progress_frac_min") if speed > 0.0 else None
     checks = [
         _check("observation", worst_obs <= OBS_TOLERANCE,
                f"the app's runtime builds the observation the brain trained on (largest difference {worst_obs:.1e})"),
@@ -198,16 +186,8 @@ def drive(brain_dir: Path, sidecar: dict, card: dict, runtime, seconds: float, o
         _check("stays up", fell_at is None,
                "no fall in " + f"{seconds:g} s" if fell_at is None else f"fell after {fell_at} s"),
     ]
-    if need is not None:
-        skill_ok = progress is not None and (progress >= need or allow_dev)
-        detail = (
-            f"covered {progress:.0%} of the commanded distance (needs {need:.0%}), {moved:.2f} m"
-            + (" (dev/sandbox --allow-dev)" if allow_dev and progress < need else "")
-            if progress is not None else "no progress measured"
-        )
-        checks.append(_check("does its skill", skill_ok, detail))
     numbers = {"skill": skill, "command": [round(float(v), 3) for v in cmd], "seconds": seconds,
-               "moved_m": round(moved, 3), "progress_frac": progress, "progress_frac_min": need, "fell_at_s": fell_at,
+               "moved_m": round(moved, 3), "fell_at_s": fell_at,
                "obs_max_diff": worst_obs, "ctrl_max_diff": worst_ctrl}
     return checks, numbers
 
@@ -241,12 +221,10 @@ def accept(
 
 
 def selftest() -> int:
-    """A zero-action brain for the first creature with no hardware: lock + runtime pass, a lock without it refuses."""
-    import pocontract_lib as L
+    """A zero-action brain for the R1: lock + runtime pass, a lock without it refuses."""
     import unite_eval as E
 
-    creature = next(p.name for p in sorted(L.CREATURES.iterdir())
-                    if (p / "contract.json").is_file() and p.name.startswith("worm"))
+    creature = "unitree_r1_a5"
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         repo, brain = root / "App", root / "App" / "data" / "models" / "zero"

@@ -114,7 +114,7 @@ public sealed class UniteSkillDto
     public string Id { get; set; } = "";
     public string Label { get; set; } = "";
 
-    /// <summary>The contract.json <c>kind</c> values it fits: humanoid, quadruped, worm, free.</summary>
+    /// <summary>The contract.json <c>kind</c> values it fits: always humanoid (the Unitree R1).</summary>
     public List<string> BodyTypes { get; set; } = [];
     public List<string> Words { get; set; } = [];
 
@@ -200,7 +200,7 @@ public static class BehaviourSkills
     public const string Stand = "stand";
 
     /// <summary>Built-in standing base skills that a plug-in reward may extend.</summary>
-    public static readonly IReadOnlyList<string> StandingBases = ["stand", "walk", "footwork", "crawl", "hold_centre"];
+    public static readonly IReadOnlyList<string> StandingBases = ["stand", "walk", "footwork", "hold_centre"];
 
     private static readonly Lazy<IReadOnlyList<UniteSkillDto>> CatalogValue = new(Load);
 
@@ -259,7 +259,7 @@ public static class BehaviourSkills
     /// <summary>The skill id of a new behaviour described on Step 2: its name as a slug (the plug-in will use it).</summary>
     public static string NewSkillId(string? name) => MakeId(null, name);
 
-    /// <summary>A behaviour id from the model and the name: <c>rigged_grandma_walk_slowly</c>.</summary>
+    /// <summary>A behaviour id from the model and the name: <c>unitree_r1_a5_walk_slowly</c>.</summary>
     public static string MakeId(string? creature, string? name)
     {
         var slug = new string((name ?? "").ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '_').ToArray());

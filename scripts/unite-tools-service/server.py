@@ -1,24 +1,21 @@
-"""UNITE tools service: the Python half of Step 1 when the site runs in Azure (owner, 2026-12-09).
+"""UNITE tools service: the Python half of the site's brain publishing and skill checks when it runs in Azure.
 
-The site (F1 App Service) cannot run Python, MuJoCo or the GIF renderer, so this small HTTP service runs them in an
-Azure Container App that scales to zero. It wraps the same repo tools the PC uses (docs/unite/tools) and saves every
-finished model to the blob store, never to git:
+The site (F1 App Service) cannot run Python or MuJoCo, so this small HTTP service runs them in an Azure Container App
+that scales to zero. It wraps the same repo tools the PC uses (docs/unite/tools). UNITE has one creature, the
+Unitree R1, which ships in the repo; this service no longer makes or imports models (v3.4). It publishes finished
+cloud runs to the brain store, unpublishes brains, checks AI-written reward plug-ins, and deletes any leftover cloud
+model from the blob store:
 
-    stpobrains/creatures/<id>/files/<path>        the creature package (contract.json, creature.xml, scene.xml, ...)
-    stpobrains/creatures/<id>/gallery/<id>.gif    its turntable, and gallery/runtime/<id>.gen.js (the browser runtime)
-    stpobrains/creatures/<id>/unite.json          its catalogue entry (the shape build_global_data.py writes)
-    stpobrains/creatures/<id>/gallery.json        its gallery entry (the shape unite_gallery.py writes)
-
-The two entries are written last: a model is listed only once all its files are stored.
+    stpobrains/creatures/<id>/...                 a cloud model's files (DELETE /models/<id> removes them)
+    stpobrains/brains/_index/brains.json          the published brains (brains.py writes it, ETag-checked)
+    stpobrains/brains/_reports/                   their run reports
 
 Endpoints (all but /health need the X-Unite-Key header):
     GET    /health
-    POST   /preview/preset   {kind, segments, legs, armrests, doors, passive}
-    POST   /preview/mjcf     {mjcf, kind, category}
     POST   /skills/smoke     {creature, skill, code, spec}   AI reward plug-in check: AST rules + 20 MuJoCo steps
     POST   /brains/publish   {name, sha, creature, files, token, before, parent, note}  Mark Complete -> 202 {id}
-    POST   /models           {mode: "preset"|"custom"|"upload", id, force, ...}   -> 202 {id}
-    GET    /models/jobs/<id>
+    POST   /brains/remove    {creature}                      unpublish a cloud model's brains
+    GET    /models/jobs/<id>                                 the publish job, polled by the site
     DELETE /models/<id>
 
 Run locally:  python scripts/unite-tools-service/server.py   (UNITE_TOOLS_KEY, UNITE_BLOB_URL, UNITE_BLOB_CONTAINER)
@@ -38,7 +35,6 @@ import tempfile
 import threading
 import time
 import uuid
-from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -47,7 +43,6 @@ REPO = Path(os.environ.get("UNITE_REPO") or HERE.parents[1])
 UNITE = REPO / "docs" / "unite"
 TOOLS = UNITE / "tools"
 CREATURES = UNITE / "creatures"
-GLOBAL_SCRIPTS = REPO / "scripts" / "global"
 GALLERY_OUT = REPO / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "unite_gallery"
 
 KEY = os.environ.get("UNITE_TOOLS_KEY", "")
@@ -57,24 +52,11 @@ PORT = int(os.environ.get("PORT", "8080"))
 
 # The live player serves /creatures/<id>/ for [a-z0-9_] only, so a cloud model id has no "-".
 ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,31}$")
-PRESETS = ("worm", "spider", "chair", "cabinet")
-CONTRACT_KINDS = ("free", "worm", "arachnid", "quadruped", "wheeled")
-CATEGORIES = ("auto", "creature", "object")
 MAX_BODY = 512 * 1024
-PREVIEW_TIMEOUT_S = 45
 SMOKE_TIMEOUT_S = 45
 SKILL_RE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
-# A rigged mesh uploaded on the site (phase 5): staged in the site's own blob store and linked here for an hour.
-UPLOAD_PREFIX = os.environ.get("UNITE_UPLOAD_PREFIX", "https://stpopunkoutersoftware2.blob.core.windows.net/uploads/")
-MAX_UPLOAD = 200 * 1024 * 1024
-UPLOAD_STEPS = ("upload", "convert", "physics", "skin", "checks", "catalogue")
-CONVENTIONS = ("auto", "mixamo", "ue5", "generic")
-FORWARDS = ("auto", "+x", "-x", "+y", "-y", "+z", "-z")
 STEP_TIMEOUT_S = 20 * 60
 LOG_LINES = 60
-# Files that stay on the PC: big, private or only used by checks that already ran here.
-SKIP_SUFFIXES = (".md",)
-SKIP_NAMES = ("hardware.json",)
 
 _jobs: dict[str, dict] = {}
 _jobs_lock = threading.Lock()
@@ -104,32 +86,8 @@ def container():
 
 
 def built_in(cid: str) -> bool:
-    """A model shipped in the repo (the R1, worm3, ...): never replaced or deleted from the cloud."""
+    """A model shipped in the repo (the R1): never deleted from the cloud."""
     return (CREATURES / cid / "contract.json").is_file() and not (CREATURES / cid / ".cloud").is_file()
-
-
-def sync_down() -> list[str]:
-    """Copies every cloud model into creatures/ so morphology slots and cross-model checks see all of them."""
-    ids: dict[str, list] = collections.defaultdict(list)
-    for blob in container().list_blobs():
-        parts = blob.name.split("/", 2)
-        if len(parts) == 3 and parts[1] == "files" and ID_RE.match(parts[0]):
-            ids[parts[0]].append(blob.name)
-    for cid, names in ids.items():
-        if built_in(cid):
-            continue
-        cdir = CREATURES / cid
-        if cdir.is_dir():
-            shutil.rmtree(cdir)
-        for name in names:
-            rel = name.split("/", 2)[2]
-            if ".." in rel.split("/"):
-                continue
-            target = cdir / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(container().download_blob(name).readall())
-        (cdir / ".cloud").write_text("from the blob store\n", encoding="utf-8")
-    return sorted(ids)
 
 
 def sync_one(cid: str) -> bool:
@@ -160,19 +118,6 @@ def delete_prefix(cid: str) -> int:
     return len(names)
 
 
-def upload(name: str, data: bytes, content_type: str) -> None:
-    from azure.storage.blob import ContentSettings
-
-    container().upload_blob(name, data, overwrite=True, content_settings=ContentSettings(content_type=content_type))
-
-
-def content_type(path: str) -> str:
-    return {
-        ".json": "application/json", ".xml": "application/xml", ".gif": "image/gif", ".js": "text/javascript",
-        ".glb": "model/gltf-binary", ".stl": "model/stl", ".png": "image/png",
-    }.get(Path(path).suffix.lower(), "application/octet-stream")
-
-
 # ─── running the repo tools ─────────────────────────────────────────────────
 
 def tool_env() -> dict:
@@ -194,98 +139,10 @@ def last_json(text: str) -> dict | None:
     return None
 
 
-def run_preview(args: list[str]) -> tuple[int, dict]:
-    try:
-        r = subprocess.run([sys.executable, "unite_primitive.py", *args, "--json"], cwd=TOOLS, env=tool_env(),
-                           capture_output=True, text=True, timeout=PREVIEW_TIMEOUT_S)
-    except subprocess.TimeoutExpired:
-        return 200, {"ok": False, "error": f"MuJoCo preview timed out after {PREVIEW_TIMEOUT_S} s."}
-    dto = last_json(r.stdout)
-    if dto is not None:
-        return 200, dto
-    tail = (r.stderr or r.stdout).strip()[-400:]
-    return 200, {"ok": False, "error": f"MuJoCo preview failed (exit {r.returncode}): {tail}"}
-
-
-def preset_args(body: dict) -> list[str]:
-    kind = body.get("kind")
-    if kind not in PRESETS:
-        raise ValueError("kind must be worm, spider, chair or cabinet")
-    args = [kind]
-    if kind == "worm":
-        args += ["--segments", str(int(body.get("segments", 3)))]
-    elif kind == "spider":
-        args += ["--legs", str(int(body.get("legs", 8)))]
-    elif kind == "chair" and body.get("armrests"):
-        args.append("--armrests")
-    elif kind == "cabinet":
-        args += ["--doors", str(int(body.get("doors", 2)))]
-        if body.get("passive"):
-            args.append("--passive")
-    return args
-
-
-def upload_problem(body: dict) -> str | None:
-    """Why an upload request is refused, or None. The link must be the site's staging container, over https."""
-    url = body.get("url")
-    if not isinstance(url, str) or not url.startswith(UPLOAD_PREFIX) or ".." in url or "#" in url:
-        return "url must be a link into the site's uploads container"
-    if body.get("ext") not in (".glb", ".fbx"):
-        return "ext must be .glb or .fbx"
-    if body.get("convention", "auto") not in CONVENTIONS:
-        return "convention must be auto, mixamo, ue5 or generic"
-    if body.get("forward", "auto") not in FORWARDS:
-        return "forward must be auto, +x, -x, +y, -y, +z or -z"
-    for key in ("heightM", "massKg"):
-        value = body.get(key)
-        number = isinstance(value, (int, float)) and not isinstance(value, bool)
-        if value is not None and (not number or not 0 < value < 1000):
-            return f"{key} must be a positive number"
-    return None
-
-
-def fetch_upload(url: str, target: Path) -> None:
-    """The staged mesh, through its signed link; refuses more than MAX_UPLOAD and a file without its format's header."""
-    import urllib.request
-
-    with urllib.request.urlopen(url, timeout=600) as resp, target.open("wb") as out:  # noqa: S310 - checked prefix
-        total = 0
-        while chunk := resp.read(1 << 20):
-            total += len(chunk)
-            if total > MAX_UPLOAD:
-                raise RuntimeError(f"The upload is larger than {MAX_UPLOAD >> 20} MB.")
-            out.write(chunk)
-    head = target.read_bytes()[:24]
-    ok = head[:4] == b"glTF" if target.suffix == ".glb" else (
-        head.startswith(b"Kaydara FBX Binary") or head.lstrip().startswith(b";"))
-    if not ok:
-        raise RuntimeError(f"The uploaded file does not have a valid {target.suffix} header.")
-
-
-def import_args(body: dict, cid: str, path: Path) -> list[str]:
-    """unite_import.py's arguments, as ModelImporter passes them on the PC."""
-    args = ["unite_import.py", str(path), "--id", cid, "--convention", body.get("convention", "auto"),
-            "--forward", body.get("forward", "auto"), "--keep-textures"]
-    if body.get("heightM") is not None:
-        args += ["--height-m", repr(float(body["heightM"]))]
-    if body.get("massKg") is not None:
-        args += ["--mass-kg", repr(float(body["massKg"]))]
-    if body.get("neutralPose"):
-        args.append("--neutral-pose")
-    return args
-
-def safe_kind(value) -> str:
-    return value if value in CONTRACT_KINDS else "free"
-
-
-def safe_category(value) -> str:
-    return value if value in CATEGORIES else "auto"
-
-
-# ─── build jobs ──────────────────────────────────────────────────────────────
+# ─── jobs ────────────────────────────────────────────────────────────────────
 
 class Job:
-    def __init__(self, model_id: str, steps: tuple[str, ...] = ("physics", "checks", "catalogue")):
+    def __init__(self, model_id: str, steps: tuple[str, ...]):
         self.id = uuid.uuid4().hex[:12]
         self.model_id = model_id
         self.state = "running"
@@ -355,126 +212,6 @@ def run_step(job: Job, args: list[str], cwd: Path, env: dict | None = None) -> t
             job.add("Stopped: took longer than 20 minutes.")
             return 124, found
     return proc.wait(), found
-
-
-def build(job: Job, body: dict) -> None:
-    cid = job.model_id
-    tmp = None
-    try:
-        with _build_lock:
-            job.add("Fetching the cloud models so this one gets its own morphology slot...")
-            sync_down()
-            if built_in(cid):
-                raise RuntimeError(f"'{cid}' is a built-in model; pick another id.")
-            exists = (CREATURES / cid).is_dir()
-            if exists and not body.get("force"):
-                raise RuntimeError(f"A model called '{cid}' already exists. Pick another id or tick Replace.")
-
-            if body.get("mode") == "upload":
-                job.begin("upload")
-                tmp = Path(tempfile.mkdtemp(prefix="unite-upload-"))
-                mesh = tmp / f"{cid}{body['ext']}"
-                fetch_upload(body["url"], mesh)
-                job.add(f"Fetched the upload ({mesh.stat().st_size >> 10} KB).")
-                job.finish("upload")
-                job.begin("convert")
-                args = import_args(body, cid, mesh)
-            elif body.get("mode") == "custom":
-                job.begin("physics")
-                tmp = Path(tempfile.mkdtemp(prefix="unite-custom-"))
-                xml = tmp / f"{cid}.xml"
-                xml.write_text(str(body.get("mjcf") or ""), encoding="utf-8")
-                args = ["unite_primitive.py", "custom", "--id", cid, "--mjcf", str(xml),
-                        "--contract-kind", safe_kind(body.get("kind")),
-                        "--category", safe_category(body.get("category"))]
-                if body.get("description"):
-                    args += ["--description", str(body["description"])[:2000]]
-                if body.get("aiModel"):
-                    args += ["--ai-model", str(body["aiModel"])[:100]]
-            else:
-                job.begin("physics")
-                args = ["unite_primitive.py", *preset_args(body), "--id", cid]
-            if exists:
-                args.append("--force")
-            code, result = run_step(job, [*args, "--json"], TOOLS)
-            job.result = result
-            if code != 0 or not (result or {}).get("ok"):
-                raise RuntimeError((result or {}).get("error") or f"The generator stopped (exit {code}). See the log.")
-            (CREATURES / cid / ".cloud").write_text("made by the UNITE tools service\n", encoding="utf-8")
-            if body.get("mode") == "upload":
-                for step in ("convert", "physics", "skin"):
-                    job.finish(step)
-                skin = CREATURES / cid / "skin.glb"
-                if skin.is_file() and run_step(job, ["unite_asset_opt.py", str(skin), "--no-cli"], TOOLS)[0] != 0:
-                    job.add("note: skin.glb optimization skipped; the model itself is ready.")
-            else:
-                job.finish("physics")
-
-            job.begin("checks")
-            for check in (["check_creatures.py", cid], ["build_skin.py", "--check", cid]):
-                if run_step(job, check, TOOLS)[0] != 0:
-                    raise RuntimeError("The new model did not pass the UNITE checks. See the log.")
-            job.finish("checks")
-
-            job.begin("catalogue")
-            code, _ = run_step(job, [str(GLOBAL_SCRIPTS / "unite_gallery.py"), "--creature", cid], GLOBAL_SCRIPTS)
-            if code != 0:
-                job.add(f"note: preview turntable skipped (unite_gallery.py exited {code}); the model itself is ready.")
-            store(job, cid)
-            job.finish("catalogue")
-            with job.lock:
-                job.state = "done"
-    except Exception as ex:  # noqa: BLE001 - every failure is reported on the job
-        job.fail(str(ex))
-    finally:
-        if tmp is not None:
-            shutil.rmtree(tmp, ignore_errors=True)
-
-
-def catalogue_entry(cid: str) -> dict:
-    sys.path.insert(0, str(GLOBAL_SCRIPTS))
-    import build_global_data  # noqa: E402
-
-    entry = build_global_data._creature(CREATURES / cid)
-    entry["files"] = {k: v for k, v in entry["files"].items() if not k.startswith(".")}
-    entry["cloud"] = True
-    return entry
-
-
-def gallery_entry(cid: str) -> dict | None:
-    try:
-        gallery = json.loads((GALLERY_OUT / "gallery.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    entry = next((c for c in gallery.get("creatures", []) if c.get("id") == cid), None)
-    if entry is not None:
-        entry["cloud"] = True
-    return entry
-
-
-def store(job: Job, cid: str) -> None:
-    cdir = CREATURES / cid
-    job.add("Saving the model to the blob store...")
-    delete_prefix(cid)
-    count = 0
-    for path in sorted(p for p in cdir.rglob("*") if p.is_file()):
-        rel = path.relative_to(cdir).as_posix()
-        if rel.startswith(".") or path.suffix.lower() in SKIP_SUFFIXES or path.name in SKIP_NAMES:
-            continue
-        upload(f"{cid}/files/{rel}", path.read_bytes(), content_type(rel))
-        count += 1
-    gallery = gallery_entry(cid)
-    for rel in (f"{cid}.gif", f"{cid}.mesh.gif", f"runtime/{cid}.gen.js"):
-        path = GALLERY_OUT / rel
-        if path.is_file():
-            upload(f"{cid}/gallery/{rel}", path.read_bytes(), content_type(rel))
-            count += 1
-    if gallery is not None:
-        upload(f"{cid}/gallery.json", json.dumps(gallery).encode("utf-8"), "application/json")
-    entry = catalogue_entry(cid)
-    entry["savedAt"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    upload(f"{cid}/unite.json", json.dumps(entry).encode("utf-8"), "application/json")
-    job.add(f"Saved {count} file(s) to {BLOB_CONTAINER}/{cid}/.")
 
 
 def delete_model(cid: str) -> tuple[int, dict]:
@@ -646,7 +383,7 @@ def remove_brains(body: dict) -> tuple[int, dict]:
     if not ID_RE.match(creature) or built_in(creature):
         return 400, {"error": "creature must be a cloud model id"}
     if not _build_lock.acquire(timeout=90):
-        return 409, {"error": "A model or brain is being processed. Try again in a minute."}
+        return 409, {"error": "A brain is being processed. Try again in a minute."}
     try:
         current = read_blob(brains_container(), CLOUD_INDEX)
         brains = json.loads(current).get("brains", []) if current else []
@@ -687,7 +424,7 @@ def smoke_skill(body: dict) -> tuple[int, dict]:
     if not isinstance(code, str) or not isinstance(spec, str) or not code.strip() or not spec.strip():
         return 400, {"error": "code and spec must be text"}
     if not _build_lock.acquire(timeout=90):
-        return 409, {"error": "A model is being built. Try again in a minute."}
+        return 409, {"error": "A brain is being processed. Try again in a minute."}
     try:
         if not built_in(creature) and not sync_one(creature):
             return 404, {"error": f"There is no model '{creature}'."}
@@ -763,18 +500,6 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         try:
             body = self.body()
-            if path == "/preview/preset":
-                return self.reply(*run_preview(["--preview-preset", *preset_args(body)]))
-            if path == "/preview/mjcf":
-                mjcf = str(body.get("mjcf") or "")
-                if "<mujoco" not in mjcf:
-                    return self.reply(400, {"error": "mjcf must be MuJoCo XML"})
-                with tempfile.TemporaryDirectory(prefix="unite-preview-") as tmp:
-                    xml = Path(tmp) / "draft.xml"
-                    xml.write_text(mjcf, encoding="utf-8")
-                    return self.reply(*run_preview(["--preview-mjcf", str(xml), "--contract-kind",
-                                                    safe_kind(body.get("kind")), "--category",
-                                                    safe_category(body.get("category"))]))
             if path == "/skills/smoke":
                 return self.reply(*smoke_skill(body))
             if path == "/brains/publish":
@@ -783,28 +508,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.start(Job(str(body["name"]), ("fetch", "publish", "report")), publish_brain, body)
             if path == "/brains/remove":
                 return self.reply(*remove_brains(body))
-            if path == "/models":
-                cid = str(body.get("id") or "")
-                if not ID_RE.match(cid):
-                    error = "id must be 2-32 lowercase letters, digits or _, starting with a letter"
-                    return self.reply(400, {"error": error})
-                if body.get("mode") not in ("preset", "custom", "upload"):
-                    return self.reply(400, {"error": "mode must be preset, custom or upload"})
-                if body.get("mode") == "preset":
-                    preset_args(body)
-                if body.get("mode") == "upload":
-                    if problem := upload_problem(body):
-                        return self.reply(400, {"error": problem})
-                    return self.start(Job(cid, UPLOAD_STEPS), build, body)
-                return self.start(Job(cid), build, body)
         except (ValueError, TypeError) as ex:
             return self.reply(400, {"error": str(ex)})
         return self.reply(404, {"error": "not found"})
 
     def start(self, job: Job, work, body: dict) -> None:
-        """Runs one build or publish in the background (one at a time) and answers 202 with the job to poll."""
+        """Runs one publish in the background (one at a time) and answers 202 with the job to poll."""
         if _build_lock.locked():
-            return self.reply(409, {"error": "Another model or brain is being processed. Wait for it to finish."})
+            return self.reply(409, {"error": "Another brain is being processed. Wait for it to finish."})
         with _jobs_lock:
             for old in [k for k, v in _jobs.items() if time.time() - v.started > 6 * 3600]:
                 del _jobs[old]

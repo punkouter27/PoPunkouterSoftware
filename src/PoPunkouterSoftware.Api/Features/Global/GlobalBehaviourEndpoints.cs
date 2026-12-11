@@ -17,7 +17,7 @@ internal static partial class GlobalBehaviourEndpoints
 {
     internal static WebApplication MapGlobalBehaviourEndpoints(this WebApplication app)
     {
-        app.MapGet("/api/global/host", (IWebHostEnvironment env, LocalTrainingService local, ModelImporter importer,
+        app.MapGet("/api/global/host", (IWebHostEnvironment env, LocalTrainingService local,
                 BehaviourLaptopTrainer laptop, GcpTrainingService cloud, BehaviourPublisher publisher,
                 BrainRepoExporter exporter, BehaviourSkillGenerator generator, TrainingWiper wiper) =>
             {
@@ -26,9 +26,6 @@ internal static partial class GlobalBehaviourEndpoints
                 {
                     IsLocalPc = isLocal,
                     EnvironmentLabel = isLocal ? "Local PC" : "Azure",
-                    // Step 1's Add model opens on Azure too: models made from code go through the UNITE tools service.
-                    CanImportModels = importer.PrimitiveUnavailable is null,
-                    ImportUnavailableReason = importer.PrimitiveUnavailable,
                     CanDeleteModels = wiper.ModelDeleteUnavailable is null,
                     DeleteModelsUnavailableReason = wiper.ModelDeleteUnavailable,
                     CanDeleteCloudModels = wiper.CloudModelDeleteUnavailable is null,
@@ -289,7 +286,7 @@ internal static partial class GlobalBehaviourEndpoints
     {
         // New finished runs, plus the laptop runs already ingested: their files are on this disk, so a brain evaluated again
         // (unite_eval.py --stamp-card, a changed pass rule) shows its verdict now, not the one stored when it finished
-        // (2026-12-05: a worm brain that never moved stayed "10/10" and Step 3 kept offering it as the best to start from).
+        // (2026-12-05: a brain that never moved stayed "10/10" and Step 3 kept offering it as the best to start from).
         var pending = sessions.Where(s => s.State == SessionStates.Finished
             && (candidates.All(c => c.RunId != s.RunId) || (s.Target == TrainingTargets.Laptop && laptop.IsAvailable))).ToList();
         if (pending.Count == 0)
@@ -382,7 +379,7 @@ internal static partial class GlobalBehaviourEndpoints
 
     /// <summary>A creature UNITE knows: the R1, one in the catalogue (unite.json), or one with a contract.json in the creatures folder.</summary>
     /// <summary>
-    /// A model's body type (its contract.json <c>kind</c>: humanoid, quadruped, worm), from the crawl's catalogue or
+    /// A model's body type (its contract.json <c>kind</c>: humanoid for the R1), from the crawl's catalogue or
     /// the creatures folder; null when neither knows it.
     /// </summary>
     private static string? BodyType(string creature, GlobalDataStore data, IWebHostEnvironment env)

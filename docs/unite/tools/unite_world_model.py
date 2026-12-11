@@ -7,7 +7,7 @@
 # ///
 """SuperMimic differentiable world model + SHAC analytic BPTT for UNITE (PoPunkouterSoftware/docs/unite).
 
-Learns one shared differentiable residual dynamics surrogate per UNITE creature (`unitree_r1_a5`, `worm3`, ...)
+Learns one shared differentiable residual dynamics surrogate per UNITE creature (`unitree_r1_a5`)
 from MuJoCo / MuJoCo Warp rollout transitions, then runs Short-Horizon Actor-Critic (SHAC) backpropagation-through-
 time over H imagined steps with SuperMimic soft termination weights `c_{t+1} = c_t * (1 - sigmoid(fall_logit_t))`
 and direct obs-only critic bootstrapping (no EMA target network).
@@ -502,7 +502,7 @@ def selftest() -> int:
         for x1, x2 in zip(o1, o2, strict=True):
             assert torch.allclose(x1, x2, atol=1e-6)
         try:
-            t2.load_file(wm_path, expected_creature="worm3")
+            t2.load_file(wm_path, expected_creature="other_creature")
         except ValueError:
             pass
         else:

@@ -1,23 +1,22 @@
-# unitree_r1_a5 — the hardware-backed creature
+# unitree_r1_a5 — the creature
 
-This is the only creature in the library that is also a **physical robot**. Everything else is
-simulation-only; a brain trained on them never leaves MuJoCo. A brain trained on this one is
-expected to eventually be copied onto the Unitree R1 A5 in the room.
+UNITE's one creature (since v3.4), and a **physical robot**: a brain trained on it is meant to reach the Unitree R1
+A5 in the room.
 
-## What makes it different
+## What it carries
 
-| | Simulation-only creatures | `unitree_r1_a5` |
-|---|---|---|
-| Interface | 131 / 28 role-vector | same |
-| `motor_slot` per joint | `null` | real index into `LowCmd_.motor_cmd[]` |
-| `hardware` block | absent | present: bus, slot map, deploy gate, 50 Hz |
-| Gains / defaults | from the MJCF actuator | from `r1_joint_map.yaml` (hardware truth) |
-| Gate before use | none | `PoRobotTrain`'s `deploy.json` + SHA match, mandatory |
-| Owner app | each repo | **`PoRobotTrain`** |
+| | `unitree_r1_a5` |
+|---|---|
+| Interface | 131 / 28 role-vector (26 of 28 roles; `toe_l` / `toe_r` masked) |
+| `motor_slot` per joint | the real index into `LowCmd_.motor_cmd[]` |
+| `hardware` block | bus, slot map, deploy gate, 50 Hz |
+| Gains / defaults | from `r1_joint_map.yaml` (hardware truth) |
+| Gate before the robot | `PoRobotTrain`'s `deploy.json` + SHA match, mandatory (R21, R43) |
+| Owner app | **`PoRobotTrain`** |
 
-The contract here is the portable twin. It is *not* the deployment authority — `PoRobotTrain`
-keeps that. This folder exists so any other MuJoCo app (a game, a scenario lab, a benchmark) can
-load the same body, the same interface and the same slot map without copying the robot's config.
+The contract here is the portable twin. It is *not* the deployment authority: `PoRobotTrain` keeps that. An app
+(a game, a scenario lab, the browser player) loads the same body, the same interface and the same slot map from its
+own deployed copy of this folder (R26).
 
 ## Files
 
@@ -26,46 +25,29 @@ load the same body, the same interface and the same slot map without copying the
 | `creature.xml` | flat, self-contained twin body: `r1_twin.xml` minus option/floor/keyframe, meshes vendored |
 | `scene.xml` | the twin on a floor, with the twin's own solver block and stand-free keyframe |
 | `role_map.json` | joint → canonical role, the editable input |
-| `contract.json` | emitted contract, incl. `hardware` and the legacy interfaces |
+| `contract.json` | the emitted contract, with the three hashes |
 | `hardware.json` | the bus contract, generated from `r1_joint_map.yaml` |
-| `meshes/` | 42 STL meshes, basenames only |
+| `golden_role_obs.npz` | 100 states with the expected 131-float observation, for every runtime's parity test |
+| `skin.glb` | the rig and skinned mesh, one bone per body (R47) |
+| `meshes/` | the STL meshes, basenames only |
 
-## The first agent in the library
+## Its brains
 
-The real R1 brains (16 v3 releases) are trained with `tools/unite_train.py` and live in the shared brain store
-(`tools/brains.py list`). The first seed, `runs/ppo-r1-edu-stand` (v2), was removed on 2026-12-02. Rebuild that seed with the recipe in [`../../README.md`](../../README.md#the-first-agent-in-the-library)
-(it writes `runs/ppo-r1-stand`), then:
+The R1's brains are trained with `tools/unite_train.py`, started from the site, and live in the shared brain store
+(`tools/brains.py list`; snapshot in [`../../brains.json`](../../brains.json)): portable `stand` and `walk` brains,
+and posture brains for the stand (`gantry`) and the floor (`supine`).
 
-```powershell
-$py = 'PoRobotTrain\.venv\Scripts\python.exe'
-& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-stand --hardware
-& $py PoPunkouterSoftware\docs\unite\tools\role_agent.py PoPunkouterSoftware\docs\unite\runs\ppo-r1-stand --all-creatures
-```
-
-`--hardware` loads the policy only if its sidecar still matches this contract (R14), runs one control
-step in the twin, and prints the same action as a 31-slot `unitree_hg` command: `mode 1` and
-`kp`/`kd` on the 26 mapped slots, `mode 0` on 14/20/21/27/28, `tau 0`, `q` inside the soft limits.
-It also asserts that the sim's own ctrl targets and the bus angles agree on every mapped joint — the
-one check that proves a sim action vector and a `LowCmd_` command vector are the same index space.
-
-What it deliberately does **not** do: publish to `rt/lowcmd`. Reaching the robot still needs
-`PoRobotTrain`'s deploy gate — `RobotControl/models/<skill>/deploy.json`, `validation.passed`, and a
-`policy_sha256` that matches the `.onnx` (R21).
-
-`--all-creatures` runs the same weights on every body in the library. They are *loadable* everywhere
-and *correct* only here; the report labels each row `own` or `foreign` rather than calling it working.
-
-Behaviour is the weak part, and it is stated: 920k PPO steps on CPU hold the stance for under two seconds in this
-twin before tipping over. The training budget for a real walking policy is two orders of magnitude larger
-(`docs/level2_walk.md`, mjlab). What this checkpoint proves is the chain, and the chain is what every later brain
-reuses.
+Loading one for the robot goes through `tools/verify_policy.py --verify-sidecar` with `--require-portable`, or
+`--require-posture gantry` for a stand brain, and then PoRobotTrain's deploy gate:
+`RobotControl/models/<skill>/deploy.json`, `validation.passed`, and a `policy_sha256` that matches the `.onnx`
+(R21, R43). Nothing here publishes to `rt/lowcmd`.
 
 ## The sim-to-real path this enables
 
 ```
-train (MuJoCo, this creature)                     PoRobotTrain or any trainer using contract.json
-   -> .onnx + sidecar (interface/morphology/physics sha256)
-   -> pocontract verify     observation parity, ONNX/torch parity, gains match the joint map
+train (MuJoCo, this creature)                     tools/unite_train.py, started from the site
+   -> .onnx + sidecar + card (interface/morphology/physics sha256)
+   -> tools/verify_policy.py   layout guard, ONNX/torch parity, card and corners
    -> PoRobotTrain gate     RobotControl/models/<skill>/deploy.json, validation.passed, policy_sha256
    -> UE NNE (R1Twin)       load only when the sha matches           sim only, never hardware
    -> Unitree R1 A5         motor_slot -> LowCmd_.motor_cmd[], 50 Hz
@@ -77,9 +59,8 @@ Two facts that make this work and must not drift:
    sim action and the hardware command are the same index space. 26 of 28 roles are populated;
    `toe_l` / `toe_r` are masked because the R1 has no toe joint.
 2. **One physics version per contract.** This contract records MuJoCo **4.1.0** (UNITE v3; the URLab/twin
-   pin). The Level 2 walk sandbox trains on mjlab with MuJoCo **3.5.0** — that is a different
-   contract, recorded as a `legacy_interfaces` bridge, and its policy must be re-gated against
-   this contract before it is considered deployable here.
+   pin). PoRobotTrain's older mjlab walk sandbox (MuJoCo 3.5.0, a model without the head links) is a different
+   body and a different physics: its policies are legacy, not this creature's brains.
 
 ## Verified Earth behaviour, and what is still unproven
 
@@ -88,7 +69,7 @@ Measured from the emitted contract and `PoRobotTrain`'s own config on 2026-11-26
 
 | Property | Value | Status |
 |---|---|---|
-| Gravity | `[0, 0, -9.81]` m/s² | **verified**, asserted for every creature |
+| Gravity | `[0, 0, -9.81]` m/s² | **verified**, asserted |
 | Units | SI metres, radians, kg, right-handed Z-up | **verified** |
 | Physics step | 0.005 s (200 Hz), integrator `implicitfast` (3), 10 iterations, 20 line-search | **verified** from the training `<option>` |
 | Policy rate | 50 Hz (decimation 4), `timestep * decimation == control_dt` | **verified**, asserted |
@@ -129,14 +110,21 @@ the stand, then `sim_real_diff` on the same command log. Pass/fail at 5° per jo
 evidence that counts. Everything in this folder is a precondition for that test, not a substitute.
 
 
+## The bus
 
 - `msg_type` `unitree_hg`, topics `rt/lowcmd` / `rt/lowstate`, 31 command slots
 - 26 joints mapped; slots 14, 20, 21, 27, 28 unused on the A5 arm variant
 - 50 Hz policy rate (5 ms physics step, decimation 4)
 
-Regenerate everything with:
+## Regenerating
+
+The source MJCF is `PoRobotTrain/mjcf/r1_twin.xml`, so PoRobotTrain must be checked out beside this repo:
 
 ```powershell
-& PoRobotTrain\.venv\Scripts\python.exe PoPunkouterSoftware\docs\unite\tools\build_creatures.py unitree_r1_a5
-& PoRobotTrain\.venv\Scripts\python.exe PoPunkouterSoftware\docs\unite\tools\check_creatures.py
+uv run --project docs/unite/tools python docs/unite/tools/build_creatures.py unitree_r1_a5
+uv run --project docs/unite/tools python docs/unite/tools/check_creatures.py
+uv run --project docs/unite/tools python docs/unite/tools/role_obs.py --verify
 ```
+
+A rebuild that moves a hash is a new major, or for `measured.json` a retrain of every brain
+([`../../docs/GOVERNANCE.md`](../../docs/GOVERNANCE.md)).

@@ -15,7 +15,7 @@ namespace PoPunkouterSoftware.Infrastructure;
 public static partial class SkillPluginValidator
 {
     public const int MaxCodeBytes = 16384;
-    private static readonly HashSet<string> AllowedKinds = ["humanoid", "quadruped", "worm", "free"];
+    private static readonly HashSet<string> AllowedKinds = ["humanoid"];
     private static readonly HashSet<string> AllowedImports = ["numpy", "math", "mujoco", "torch", "__future__"];
     private static readonly string[] ForbiddenCalls =
     [

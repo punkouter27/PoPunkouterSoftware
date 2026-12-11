@@ -32,14 +32,14 @@
                     @if (host.IsLocalPc)
                     {
                         <p>
-                            Import FBX/GLB models, train on @(host.HasLaptopGpu ? "the NVIDIA GPU on this laptop" : "this laptop's CPU")@(host.CanTrainCloud ? " or Google Cloud" : ""),
+                            Train on @(host.HasLaptopGpu ? "the NVIDIA GPU on this laptop" : "this laptop's CPU")@(host.CanTrainCloud ? " or Google Cloud" : ""),
                             Mark Complete, and copy brains into the other repos on this PC.
                         </p>
                     }
                     else
                     {
                         <p>
-                            <strong>Here:</strong> browse models, @(host.CanImportModels ? "add a model (from code or an FBX/GLB upload), " : "")edit or AI-generate behaviours,
+                            <strong>Here:</strong> browse the R1, edit or AI-generate behaviours,
                             @(host.CanTrainCloud ? "start and watch Google Cloud training, " : "watch training, ")@(host.CanPublish ? "Mark Complete on cloud runs, " : "")watch brains in The Playground,
                             @(host.CanDeleteCloudModels ? "delete cloud models, " : "")and view cloud brains in 3D.
                         </p>

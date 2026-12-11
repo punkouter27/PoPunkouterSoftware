@@ -219,16 +219,16 @@ class SiteRegistrationTest(unittest.TestCase):
     def test_a_refusal_or_no_site_never_fails_the_run(self):
         site = FakeSite(status=404)
         try:
-            self.assertFalse(site_runs.register_run("r1", "laptop", "worm", "crawl"))
+            self.assertFalse(site_runs.register_run("r1", "laptop", "unitree_r1_a5", "stand"))
         finally:
             site.close()
         os.environ["PO_SITE_URL"] = "http://127.0.0.1:9"  # nothing listens there
         try:
-            self.assertFalse(site_runs.register_run("r1", "laptop", "worm", "crawl"))
+            self.assertFalse(site_runs.register_run("r1", "laptop", "unitree_r1_a5", "stand"))
             os.environ["PO_SITE_URL"] = "http://example.com"  # never a remote host
             self.assertIsNone(site_runs.site_url())
             os.environ["PO_SITE_URL"] = ""  # switched off
-            self.assertFalse(site_runs.register_run("r1", "laptop", "worm", "crawl"))
+            self.assertFalse(site_runs.register_run("r1", "laptop", "unitree_r1_a5", "stand"))
         finally:
             os.environ.pop("PO_SITE_URL", None)
 

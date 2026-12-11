@@ -8,7 +8,7 @@ namespace PoPunkouterSoftware.Client;
 
 public partial class GlobalUniteHome
 {
-    private enum DrawerMode { None, AddModel, EditBehaviour }
+    private enum DrawerMode { None, EditBehaviour }
 
     private sealed record NextStep(string Label, string Icon, ButtonStyle Style, string Tab);
 
@@ -68,7 +68,6 @@ public partial class GlobalUniteHome
 
     // Quick-train, delete & drawer state
     private (string ModelId, string Text)? _modelProblem;
-    private (string JobId, string ModelId)? _pendingBuild;
     private readonly Dictionary<string, string> _quickPrompts = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _quickTargets = new(StringComparer.Ordinal);
     private string? _quickBusyModel;
@@ -109,7 +108,6 @@ public partial class GlobalUniteHome
     private bool _disposed;
     private string? _syncedUrl;
 
-    private bool CanImport => _host is { CanImportModels: true };
     private bool CanDeleteModels => _host is { CanDeleteModels: true };
     private bool CanDeleteBrains => CanDeleteModels || (_host is { CanDeleteCloudModels: true });
     private bool CanPublish => _host is { CanPublish: true };

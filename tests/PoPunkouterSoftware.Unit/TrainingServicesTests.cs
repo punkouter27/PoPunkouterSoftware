@@ -331,7 +331,7 @@ public sealed class TrainingServicesTests
     {
         var stand = new UniteBehaviourRecord { Id = "r1_stand", Title = "Stand", Creature = UniteBehaviourCatalog.R1, Skill = "stand" };
         var walk = stand with { Id = "r1_walk", Title = "Walk", Skill = "walk" };
-        var worm = stand with { Id = "worm_crawl", Title = "Crawl", Creature = "worm", Skill = "crawl" };
+        var other = stand with { Id = "other_walk", Title = "Walk", Creature = "other_model", Skill = "walk" };
         BehaviourCandidateDto C(string run, string target, int held, int major = 3, int day = 1) => new()
         {
             RunId = run,
@@ -355,7 +355,7 @@ public sealed class TrainingServicesTests
             new(walk, C("r1_walk_backstep_cloud", TrainingTargets.Cloud, 9),
                 S("r1_walk", "r1_walk_backstep_cloud", "gs://b/jobs/r1_walk_backstep_cloud/docs/unite/cloud_runs/r1_walk_backstep_cloud/walk/checkpoint.pt")),
             new(walk, C("r1_walk_v1", TrainingTargets.Laptop, 10, major: 1), null),
-            new(worm, C("worm_v3", TrainingTargets.Laptop, 10), null),
+            new(other, C("other_v3", TrainingTargets.Laptop, 10), null),
         };
 
         var fromWalk = BehaviourTrainingPlan.Seed(stand, TrainingTargets.Laptop, null, brains, "gs://b")!;
@@ -371,7 +371,7 @@ public sealed class TrainingServicesTests
         brains.Add(new(stand, C("r1_stand_scratch", TrainingTargets.Laptop, 6, day: 3), null));
         var own = BehaviourTrainingPlan.Seed(stand, TrainingTargets.Laptop, null, brains, "gs://b")!;
         (own.Kind, own.RunId).Should().Be(("own", "r1_stand_v4"), "the behaviour's own best brain, not its newest");
-        BehaviourTrainingPlan.Seed(worm with { Id = "worm_new" }, TrainingTargets.Cloud, null, brains, "gs://b").Should().BeNull("nothing to start from: scratch");
+        BehaviourTrainingPlan.Seed(other with { Id = "other_new" }, TrainingTargets.Cloud, null, brains, "gs://b").Should().BeNull("nothing to start from: scratch");
 
         var v2 = new BehaviourVersionDto { Version = 2, RunId = "r1_stand_v2run", Target = TrainingTargets.Laptop, Result = C("r1_stand_v2run", TrainingTargets.Laptop, 10) };
         var version = BehaviourTrainingPlan.Seed(stand, TrainingTargets.Laptop, v2, brains, "gs://b")!;
@@ -635,19 +635,18 @@ public sealed class TrainingServicesTests
     [Fact]
     public void BehaviourSkills_catalog_fit_and_needs_code()
     {
-        BehaviourSkills.Catalog.Select(s => s.Id).Should().Contain(["stand", "walk", "hold_centre", "footwork", "crawl", "arm_wave"])
+        BehaviourSkills.Catalog.Select(s => s.Id).Should().Contain(["stand", "walk", "hold_centre", "footwork", "arm_wave"])
             .And.OnlyHaveUniqueItems();
         BehaviourSkills.Catalog.Should().OnlyContain(s => BehaviourIds.IsValid(s.Id) && s.BodyTypes.Count > 0 && s.Label.Length > 0);
 
-        BehaviourSkills.For("worm").Select(s => s.Id).Should().Equal("crawl");
-        BehaviourSkills.For("humanoid").Select(s => s.Id).Should().Contain("footwork").And.NotContain("crawl");
-        BehaviourSkills.Fits("walk", "quadruped").Should().BeTrue();
-        BehaviourSkills.Fits("footwork", "quadruped").Should().BeFalse();
+        BehaviourSkills.Catalog.Should().OnlyContain(s => s.BodyTypes.Count == 1 && s.BodyTypes[0] == "humanoid", "UNITE is the Unitree R1 only");
+        BehaviourSkills.Catalog.Select(s => s.Id).Should().NotContain("crawl", "the crawl skill was for the removed worm");
+        BehaviourSkills.For("humanoid").Select(s => s.Id).Should().Contain(["walk", "footwork"]);
+        BehaviourSkills.Fits("walk", "humanoid").Should().BeTrue();
         BehaviourSkills.Fits("walk", null).Should().BeTrue("an unknown body type is not held against a skill");
 
         BehaviourSkills.Infer("Walk across the room", "humanoid").Should().Be("walk");
-        BehaviourSkills.Infer("creep along the floor", "worm").Should().Be("crawl");
-        BehaviourSkills.Infer("creep along the floor", "humanoid").Should().BeNull("crawl is not a humanoid skill");
+        BehaviourSkills.Infer("creep along the floor", "humanoid").Should().BeNull("crawl is not a skill any more");
         BehaviourSkills.Infer("juggle three balls", "humanoid").Should().BeNull("nothing matches: it is new and needs code");
         BehaviourSkills.NewSkillId("Juggle 3 balls!").Should().Be("juggle_3_balls");
 
@@ -659,7 +658,6 @@ public sealed class TrainingServicesTests
         var juggle = new UniteBehaviourRecord { Id = "r1_juggle", Title = "Juggle", Creature = UniteBehaviourCatalog.R1, Skill = "juggle_3_balls" };
         BehaviourTrainingPlan.StartProblem(juggle, [], cloud).Should().Contain("needs code");
         BehaviourTrainingPlan.StartProblem(juggle with { Skill = "footwork" }, [], cloud, "humanoid").Should().BeNull();
-        BehaviourTrainingPlan.StartProblem(juggle with { Skill = "footwork" }, [], cloud, "worm").Should().Contain("not a skill for a worm");
 
         var projected = UniteBehaviourCatalog.Project([juggle, juggle with { Id = "r1_walk2", Skill = "walk" }], []);
         projected.Single(b => b.Id == "r1_juggle").NeedsCode.Should().BeTrue();
@@ -689,7 +687,6 @@ public sealed class TrainingServicesTests
         BehaviourSkills.IsPlugin("juggle_3_balls", dyn).Should().BeTrue();
         TrainingSchedule.GpuSupports("juggle_3_balls", dyn).Should().BeFalse("AI-generated plug-ins run on CPU");
         BehaviourTrainingPlan.StartProblem(juggle, [], cloud, "humanoid", dyn).Should().BeNull();
-        BehaviourTrainingPlan.StartProblem(juggle, [], cloud, "worm", dyn).Should().Contain("not a skill for a worm");
 
         var dynProjected = UniteBehaviourCatalog.Project([juggle], [], dyn).Single();
         dynProjected.NeedsCode.Should().BeFalse();

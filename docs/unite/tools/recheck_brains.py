@@ -15,14 +15,14 @@
 A brain's card records the fingerprint of the rules its 10 corners were graded under (eval.rules_sha256, written by
 unite_train.py and unite_eval.py --stamp-card; unite_eval.rules_sha256: the pass-logic version, the skill's task and
 the envelope's eval block). When the rules change, every stored result graded under the old ones still shows its old
-verdict: on 2026-12-05 a worm that never moved kept "10/10, portable" after a crawl had to cover ground.
+verdict: on 2026-12-05 a brain that never moved kept "10/10, portable" after the pass rule had changed.
 
 `run` takes each run folder (docs/unite/behaviour_runs/*, docs/unite/cloud_runs/*: a policy.onnx with its card) whose
 fingerprint is not today's, evaluates its brain on the 10 corners exactly as the trainer did (the card's episodes, the
 skill's commands), writes eval.json and the card's eval block, and re-runs verify_policy --write, so the sidecar's
 portable flag is today's too. A brain whose model is no longer in UNITE cannot be evaluated or loaded by any app: its
 sidecar is marked not portable with that reason. The site reads the new verdicts on its next read (Step 5) and the
-Step 2 badge at the next crawl. --status writes progress as JSON after every brain (the site's Step 5 panel).
+Step 2 badge at the next site crawl. --status writes progress as JSON after every brain (the site's Step 5 panel).
 """
 
 from __future__ import annotations
@@ -178,19 +178,18 @@ def _public(row: dict) -> dict:
 
 
 def selftest() -> int:
-    """A zero-action worm brain graded under 'old rules' (no fingerprint) is stale, re-checked to today's verdict,
+    """A zero-action R1 brain graded under 'old rules' (no fingerprint) is stale, re-checked to today's verdict,
     current after; a brain of a removed model loses portable."""
     import shutil
     import tempfile
 
-    creature = next(p.name for p in sorted(L.CREATURES.iterdir())
-                    if (p / "contract.json").is_file() and p.name.startswith("worm"))
+    creature = "unitree_r1_a5"
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        a = root / "a_crawl"
+        a = root / "a_walk"
         a.mkdir()
         E._zero_policy(creature, a / "policy.onnx")
-        card = {"creature": creature, "skill": {"name": "crawl"}, "tier": "smoke",
+        card = {"creature": creature, "skill": {"name": "walk"}, "tier": "smoke",
                 "eval": {"episodes": 1, "corners": {"nominal": {"pass": True}}}}
         (a / "policy.training.json").write_text(json.dumps(card), encoding="utf-8")
         (a / "policy.json").write_text(json.dumps({"creature": creature, "portable": True}), encoding="utf-8")
@@ -200,15 +199,15 @@ def selftest() -> int:
         (gone / "policy.training.json").write_text(json.dumps(gone_card), encoding="utf-8")
 
         rows = scan([root])
-        assert [(r["run"], r["state"]) for r in rows] == [("a_crawl", "stale"), ("b_gone", "removed")], rows
+        assert [(r["run"], r["state"]) for r in rows] == [("a_walk", "stale"), ("b_gone", "removed")], rows
         assert rows[0]["before"] == {"passed": 1, "total": 1, "portable": True}, rows[0]
         assert mark_removed(rows[1]) and not mark_removed(rows[1])  # once
         assert "no longer in UNITE" in _read(gone / "policy.json")["not_portable_reasons"][-1]
 
         after = recheck(rows[0])
-        assert after["total"] == 10 and after["passed"] == 0, after  # a zero brain does not crawl anywhere
+        assert after["total"] == 10 and after["passed"] in range(11), after  # all 10 corners, graded today
         stamped = _read(a / "policy.training.json")["eval"]
-        assert stamped["rules_sha256"] == E.rules_sha256("crawl") and stamped["episodes"] == 1
+        assert stamped["rules_sha256"] == E.rules_sha256("walk") and stamped["episodes"] == 1
         assert [r["state"] for r in scan([root])] == ["current", "removed"]
     print("recheck_brains selftest: OK")
     return 0

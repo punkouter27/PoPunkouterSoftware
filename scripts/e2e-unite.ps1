@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
-    Single-command UNITE v3 end-to-end verification gate (~20 s).
+    Single-command UNITE v3 verification gate (the one creature is the Unitree R1; model import and creation are gone).
     1. Ensures scripts/unite-live MuJoCo WASM deps are installed (using npm.cmd safely on Windows).
-    2. Runs the custom model lifecycle pipeline (docs/unite/tools/test_custom_model_e2e.py).
+    2. Runs the skill plug-in checks (docs/unite/tools/test_task_plugins.py).
 #>
 $ErrorActionPreference = "Stop"
 $Repo = Split-Path -Parent $PSScriptRoot
@@ -19,13 +19,13 @@ try {
         } finally { Pop-Location }
     }
 
-    Write-Host "== Running UNITE v3 custom model lifecycle E2E pipeline ==" -ForegroundColor Cyan
+    Write-Host "== Running the UNITE skill plug-in checks ==" -ForegroundColor Cyan
     # Reuse the training env (same pins as docs/unite/tools/pyproject.toml) so a second 0.8 GB
     # docs/unite/tools/.venv is not built on this PC; machines without it (CI) fall back to uv.
     $py = Join-Path $Repo "scripts\global\.local\envs\robottrain\Scripts\python.exe"
-    if (Test-Path $py) { & $py docs\unite\tools\test_custom_model_e2e.py }
-    else { & uv run --project docs\unite\tools python docs\unite\tools\test_custom_model_e2e.py }
-    if ($LASTEXITCODE -ne 0) { throw "test_custom_model_e2e.py failed ($LASTEXITCODE)" }
+    if (Test-Path $py) { & $py docs\unite\tools\test_task_plugins.py }
+    else { & uv run --project docs\unite\tools python docs\unite\tools\test_task_plugins.py }
+    if ($LASTEXITCODE -ne 0) { throw "test_task_plugins.py failed ($LASTEXITCODE)" }
 
     Write-Host "UNITE E2E GATE OK" -ForegroundColor Green
 } finally {

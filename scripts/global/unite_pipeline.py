@@ -296,7 +296,7 @@ def dynamic_job(creature: str, skill: str, device: str = "gpu", resume_from: str
                 first_iters: int | None = None, chunk_iters_n: int | None = None,
                 max_iters: int | None = None, patience: int = 3,
                 consumers: list[str] | None = None, python_override: str | None = None) -> dict:
-    """Build a chunked UNITE job on the fly for any creature (including custom imported FBXs) and any skill."""
+    """Build a chunked UNITE job on the fly for any UNITE creature and any skill."""
     gpu = device == "gpu"
     postures = read_json(REPO / "docs" / "unite" / "postures.json") or {}
     posture = ((postures.get("skills") or {}).get(skill) or {}).get("posture")
@@ -544,7 +544,7 @@ def main(argv=None) -> int:
     sub.add_parser("list")
     r = sub.add_parser("run")
     r.add_argument("job", nargs="?", help="job id from unite_pipelines.json (omit when passing --creature and --skill)")
-    r.add_argument("--creature", help="dynamic run: any UNITE creature id (including custom imported FBXs)")
+    r.add_argument("--creature", help="dynamic run: a UNITE creature id")
     r.add_argument("--skill", help="dynamic run: built-in or plugin skill id")
     r.add_argument("--device", choices=["gpu", "cpu"], default="gpu", help="dynamic run device (default gpu)")
     r.add_argument("--resume-from", help="dynamic run: initial checkpoint (.pt) for warm-start / cross-model transfer")

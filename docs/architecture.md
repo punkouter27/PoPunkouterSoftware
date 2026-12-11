@@ -447,33 +447,27 @@ counts), and readiness suggests a stage from the crawl unless `config/readiness.
   `parity.mjs --corners` plays every corner headless.
 - **Adopting a creature elsewhere** is not a copy (R27): `docs/unite/tools/adopt_creature.py`, run inside the
   app repo, writes its `contracts.lock.json` entry and generated runtime; the gallery shows the command.
-- **Step 5 Inspection Deck & UNITE Plug-in Modules (2026-12-04):** Browser modules under `wwwroot/js/unite/` add
-  arena lighting & procedural IBL/contact AO (`unite-render-fx.js`), opt-in spatial `AudioWorklet` physics sound
-  (`unite-audio.js`, `unite-audio-worklet.js`, strictly off by default), Foxglove MCAP v0 DVR & R43 sim-to-real
-  diffing (`unite-mcap.js`), 60 FPS WebM & keyframe capture (`unite-capture.js`), parallel 10-corner browser
-  evaluation (`unite-eval-pool.js`), and offline zero-cost triage (`unite-local-triage.js`). Matching Python modules
-  under `docs/unite/tools/` add PCG arenas & `<flexcomp>` softbody/cloth (`unite_pcg.py`), UE5 Lumen
-  Lite/MegaLights/MetaSounds/PCG export presets (`unite_ue_export.py`, bundled by `BrainRepoExporter`), R47-safe GLB
-  optimization (`unite_asset_opt.py`, wired into `ModelImporter`), and MCAP binary diffing (`unite_mcap.py`).
+- **UNITE plug-in modules (2026-12-04).** Python modules under `docs/unite/tools/` add PCG arenas and `<flexcomp>`
+  softbody/cloth (`unite_pcg.py`), UE5 export presets (`unite_ue_export.py`, bundled by `BrainRepoExporter`) and
+  R47-safe GLB optimisation (`unite_asset_opt.py`). The browser Lab modules added the same day (render FX, audio,
+  MCAP, capture, eval pool, local triage) were removed in the 2026-12-10 cleanup.
 
-### Models made on the Azure site (UNITE tools service, 2026-12-09)
+### The UNITE tools service (2026-12-09; model creation removed in v3.4, 2026-12-11)
 
-The owner wants the whole UNITE flow (new model, behaviour, 3D viewer, Playground) to work on the Azure site, not only
-on localhost. The F1 site cannot run Python or MuJoCo, so the Python half of Step 1 runs in **`ca-unite-tools`**, an
+The F1 site cannot run Python or MuJoCo, so the Python the Azure site needs runs in **`ca-unite-tools`**, an
 Azure Container App on the Consumption plan that scales to zero (about $0 a month inside the free grant), in PoShared
 (`infra/modules/unite-tools.bicep`). Its image (`scripts/unite-tools-service/`) packs the repo's `docs/unite/tools`
 and `scripts/global`, is pushed to GHCR (`popunkoutersoftware-unite-tools`, public) by `deploy.yml`, and the same
 workflow rolls the app to each new image.
 
-- **What it does:** MuJoCo previews (`/preview/preset`, `/preview/mjcf`) and builds of models made from code or from a
-  description (`/models`): `unite_primitive.py`, `check_creatures.py`, `build_skin.py --check`, `unite_gallery.py`, then
-  it saves the package to **`stpobrains/creatures/<id>/`** (`files/…`, `gallery/…`, then `unite.json` and
-  `gallery.json`, written last). Models made here never go into git. Mesh upload (Blender) still runs on the PC only.
+- **What it does:** the reward plug-in smoke test (`/skills/smoke`), Mark Complete (`/brains/publish`, polled through
+  `/models/jobs/<id>`), brain removal (`/brains/remove`) and deleting a cloud model (`DELETE /models/<id>`). Until
+  v3.4 it also previewed and built new models (`/preview/*`, `POST /models`); UNITE is now the R1 only, so those
+  routes, the model-creation UI and the import tools are gone.
 - **The site:** `UniteToolsClient` calls it with `X-Unite-Key` (`UniteTools:BaseUrl` app setting,
-  `PoPunkouterSoftware--UniteTools--ApiKey` in Key Vault). `ModelImporter` follows the remote job, so Step 1 shows the
-  same steps and log as on the PC. `UniteCloudCreatures` reads the store (Storage Blob Data Reader on stpobrains) and
-  `GlobalDataStore` lays it over `unite.json` and `gallery.json` (`Cloud = true`), so Step 1, behaviours and the live
-  player see a cloud model like a built-in one; the creature and gallery file routes fall back to the blob store.
+  `PoPunkouterSoftware--UniteTools--ApiKey` in Key Vault). `UniteCloudCreatures` reads the store (Storage Blob Data Reader on stpobrains) and
+  `GlobalDataStore` lays it over `unite.json` and `gallery.json` (`Cloud = true`), so behaviours and the live
+  player see a model held in the store like the one in git; the creature and gallery file routes fall back to the blob store.
   Delete model on a cloud model deletes its behaviours, then its blobs through the service (the only writer).
 - **On the PC** the repo tools still run in-process. `UniteTools:UseOnPc=true` (with the URL and key) sends the PC
   through the service too, to test the Azure path.
@@ -502,14 +496,7 @@ workflow rolls the app to each new image.
   the crawl only adds details, so a brain published or removed on either machine shows on both sites without a
   deploy. If the index cannot be read, the sites fall back to the crawl list. A `--local-only` brain lives only in
   the snapshot.
-- **Uploading a rigged mesh on the Azure site (phase 5, 2026-12-09):** the tools image carries headless Blender 5.3.0
-  (the official Linux build, sha256-checked, started once at image build), and the app runs at 2 CPU / 4 GiB.
-  `ModelImporter` stages the upload in the site's own blob container `uploads` (`UniteUploadStaging`: one read-only,
-  https-only user delegation SAS link, 1 hour) and starts `POST /models {mode: "upload", url, ext, convention,
-  forward, heightM, massKg, neutralPose}`. The service accepts links into that container only, caps the file at 200 MB,
-  checks its header, runs `unite_import.py` (Blender for an .fbx), `unite_asset_opt.py`, the checks and the turntable,
-  and stores the model like one made from code. The site deletes the staged file when the job ends. `web.config` lifts
-  IIS's 30 MB request limit so the 200 MB upload reaches the endpoint.- **THE PLAYGROUND in blob (phase 4, 2026-12-09):** `PlaygroundStore` keeps its own copy (`manifest.json`,
+- **THE PLAYGROUND in blob (phase 4, 2026-12-09):** `PlaygroundStore` keeps its own copy (`manifest.json`,
   `models/<id>/…`, `brains/<name>/…`) in the blob container `playground` on the site's own account
   (`stpopunkoutersoftware2`, where the site is already Storage Blob Data Contributor), through `IPlaygroundFiles`;
   disk (`App_Data/global/playground/`) when `AzureBlobStorage:Endpoint` is blank (tests) or `Playground:Store=disk`
@@ -523,8 +510,8 @@ workflow rolls the app to each new image.
 
 ### UNITE Home journey (`/global/home`, 2026-12-10)
 
-One page takes a creature from a description to The Playground: the model tree, the inspector beside it, and the Add
-model / behaviour drawer. The owner's "do all 10" review fixed how the pieces hand over to each other.
+One page takes a behaviour from a description to The Playground: the model tree, the inspector beside it, and the Add
+behaviour drawer. The owner's "do all 10" review fixed how the pieces hand over to each other.
 
 - **Stages, not tabs.** `UniteStages` (Client) names the four stages (keys `build`, `train`, `watch`, `ship`; labels
   1. Describe, 2. Train, 3. Test in 3D, 4. Ship) and works out from an inventory row which are done, which one is
@@ -550,10 +537,7 @@ model / behaviour drawer. The owner's "do all 10" review fixed how the pieces ha
   server-side job is the complete fix and is not built.
 - **Results sit under their button.** `ActionResult` (one line, the full output folded under Details) replaced the
   single log at the bottom of the inspector and the page-top problem line for single-model actions.
-- **Add model drawer.** Three chips instead of a mode dropdown, the rarely changed fields under Advanced (opens by
-  itself when the model id is the problem), Save right under the preview. When the build ends the drawer stays and
-  offers Add a behaviour. `AppDrawer` gained `CloseOnOverlayClick` (off here) and `OnClosed`; a build whose drawer
-  was closed is followed by the page (`OnBuildStarted` → `FollowBuildAsync`).
+- **No Add model drawer (v3.4, 2026-12-11).** UNITE is the R1 only; the drawer adds a behaviour.
 - **Words.** model; behaviour; brain; test conditions (the code still says corners); Mark Complete; Add to the
   Playground; Copy to apps; Make a brain now; The Playground.
 
@@ -571,8 +555,8 @@ Product: [docs/prd.md](prd.md). The contract checks, owner decisions and risks a
   | History / events | Table `UniteEvents` | same account |
   | Brain files (`.onnx`, sidecar, card, log), model snapshots | Blob `stpobrains/brains/<creature>/<sha>/`, `_models/` | content-addressed, never change |
   | Brain list | Blob `stpobrains/brains/_index/brains.json` | the one index; `docs/unite/brains.json` is its git snapshot |
-  | Models made on the PC | Git `docs/unite/creatures/<id>/` | code-like (contract hashes pin every brain), reviewed in git; reach Azure and GCP with a push |
-  | Models made on the Azure site | Blob `stpobrains/creatures/<id>/` | the cloud cannot commit; `brains.py pull-cloud-models` copies them into git |
+  | The model (the R1) | Git `docs/unite/creatures/unitree_r1_a5/` | code-like (contract hashes pin every brain), reviewed in git; reaches Azure and GCP with a push |
+  | Model files for the Azure site | Blob `stpobrains/creatures/<id>/` | read by `UniteCloudCreatures`; nothing creates a model there since v3.4 |
   | Playground copy | Blob `playground` (`stpopunkoutersoftware2`) | the PC uses it too (`Playground:Store=blob`); disk only in tests |
   | Laptop run files | Blob `unite-runs/<run>/` (`stpopunkoutersoftware2`) | `UniteRunArchive`: uploaded when a run stops (changed files only), read when the PC folder is not there |
   | Laptop run working copy | Disk `docs/unite/behaviour_runs/<run>/` (git-ignored) | scratch and cache while training |
@@ -656,7 +640,7 @@ never a mystery why the button is off. Rule numbers are [docs/unite/RULES.md](un
 | U6 | **Trained in the real-Earth envelope v2**: friction 0.3–1.5, payload −1/+3 kg, pushes 0.8 m/s, 8° slopes, 3 cm roughness, 0–25 ms latency, sensor noise | R35–R38 | card + `check_training.py` |
 | U7 | **Has its training card and log** (`policy.training.json`, `train_log.csv`) | R39 | `verify_policy.py --require-card` |
 | U8 | **Passes all 10 environment corners** (≥ 20 episodes each: ≤ 1 fall/min, ≤ 0.25 m/s velocity error, torque ≤ 90 % of limit, 0 joint-limit hits) | R40 | `unite_eval.py` |
-| U9 | **Portable / cross-app**: tier `release` or `robot`, ≥ 10⁷ training steps, U8 passed, benchmark recorded | R41, R42 | `verify_policy.py --require-portable`, `check_cross_app.py --policy` |
+| U9 | **Portable / cross-app**: tier `release` or `robot`, ≥ 10⁷ training steps, U8 passed, benchmark recorded | R41, R42 | `verify_policy.py --require-portable`, `accept_app.py` |
 | U10 | **Stored in the shared brain store** (hash-addressed, sidecar re-checked on publish) | R44 | `brains.py publish`, run by Mark Complete |
 | U11 | **Has a plain-language run report** against the previous version | R45 | `run_report.py --before`, run by Mark Complete |
 

@@ -1,7 +1,7 @@
 # UNITE skills: the trainable skills, and how new behaviours get their reward plug-in
 
-Step 2 (`/global/behaviours`) shows the built-in skills in [catalog.json](catalog.json) plus any AI-generated skills
-stored in `UniteBehaviours` (`_skills` partition) that fit the picked model's body type, and lets the owner
+Step 2 shows the built-in skills in [catalog.json](catalog.json) plus any AI-generated skills
+stored in `UniteBehaviours` (`_skills` partition), and lets the owner
 **describe a new behaviour** in plain English. On save, the site calls Azure AI (`POST /api/global/behaviours/{id}/generate-skill`)
 to write a bounded MuJoCo reward plug-in, runs static safety checks (`SkillPluginValidator` + `validate_skill_plugin.py`)
 and a 20-step MuJoCo smoke test on the PC, and saves it immediately so Step 3 can train it on Laptop or Google Cloud
@@ -12,17 +12,16 @@ skill** button or coded by hand in `docs/unite/skills/` following the manual gui
 
 ## The owner's flow, end to end
 
-1. **Model.** Rig the mesh (humanoids: AccuRig, exported as the UE5 Mannequin; see the rig convention policy) and
-   import it on Step 1 (`tools/unite_import.py`): `creatures/<id>/`, whose contract `kind` is its body type.
+1. **Model.** The Unitree R1 (`creatures/unitree_r1_a5/`), UNITE's one creature since v3.4.
 2. **Behaviour.** Pick a matching skill from **Ready to add**, or **Describe a behaviour** and select
    *"Something new: generate reward with AI"*. The site generates, safety-checks, and (on PC) MuJoCo smoke-tests the
    reward plug-in automatically, storing it in `UniteBehaviours` so it is immediately pickable.
 3. **Train & tune** on Steps 3–4 (Step 3 also lets you inspect and iteratively tune an AI-generated reward with
    plain-English feedback), **review** on Step 5, **export** to the app on Step 6.
 
-Behaviour definitions are shared by body type: a plug-in written for one humanoid (via UNITE roles, not bone
-names) is offered for every humanoid. Brains are not: each model trains its own brain per behaviour (its
-physics and morphology hashes are in the sidecar, and apps refuse a mismatch).
+A plug-in addresses joints by UNITE role, not by joint name, so it stays valid if the body's joint names change.
+A brain is tied to the model it was trained on: its physics and morphology hashes are in the sidecar, and apps
+refuse a mismatch.
 
 ## The catalog
 
@@ -34,13 +33,14 @@ resource), so a skill is offered on Step 2 exactly when the trainer can run it.
 |---|---|
 | `id` | the trainer's `--skill`; for a request it is the behaviour's Skill (shown on Step 2), unchanged |
 | `label` | short phrase the site shows ("raise one arm on the stand and wave") |
-| `body_types` | contract.json `kind` values it fits: `humanoid`, `quadruped`, `worm` |
+| `body_types` | contract.json `kind` values it fits: `humanoid` (the only kind since v3.4) |
 | `words` | pre-select this skill when the owner's description contains one |
-| `base` | plug-ins only: the built-in standing skill whose task it extends (`stand`, `walk`, `footwork`, `crawl`, `hold_centre`); default `stand` |
+| `base` | plug-ins only: the built-in standing skill whose task it extends (`stand`, `walk`, `footwork`, `hold_centre`); default `stand` |
 | `command` | plug-ins only, optional: overrides of the base's `vx` / `vy` / `wz` ranges and `still_prob` |
 | `reward` | plug-ins only: `<file>.py:<fn>` in this folder |
 
-Built-in skills (no `reward`) are the five hand-written tasks and the posture skills of `postures.json`.
+Built-in skills (no `reward`) are the four hand-written tasks, the posture skills of `postures.json`, and `dribble`
+(an app scene, [`../apps/README.md`](../apps/README.md)).
 
 ## Building a requested behaviour (Claude Code)
 
@@ -64,7 +64,7 @@ Built-in skills (no `reward`) are the five hand-written tasks and the posture sk
    reward really works for), `words`, `base`, optional `command`, `reward`.
 5. **Prove it runs:**
    `python docs/unite/tools/test_task_plugins.py` (catalog and every plug-in load and return finite terms
-   on each model they claim), then a short real run from `docs/unite/tools`:
+   on the model), then a short real run from `docs/unite/tools`:
    `.venv/Scripts/python.exe -u unite_train.py --creature <model> --skill <skill> --cpu --smoke --iters 2 --num-envs 2 --steps 16 --eval-episodes 1 --out <scratch dir>`.
    Always pass `--smoke`: without it the run is synced to the shared UniteBehaviours cloud table. The trainer picks
    the plug-in up from the catalog by itself; the card's `skill` block records the file and its sha256.

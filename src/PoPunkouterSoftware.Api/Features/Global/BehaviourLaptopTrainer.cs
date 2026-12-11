@@ -93,7 +93,7 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
         var dynamicSkills = generatedSkill is null ? null : new[] { generatedSkill.ToSkillDto() };
         var useGpu = continueFrom is not null ? WasGpuRun(continueFrom.RunId) : UsesGpu(behaviour.Skill, dynamicSkills);
         var usePipeline = !sandbox && pipeline && continueFrom is null && !quick;
-        var effectiveImprove = improveFrom ?? (sandbox ? FindSandboxSeedCheckpoint(behaviour) : null);
+        var effectiveImprove = improveFrom;
         var command = usePipeline
             ? BehaviourTrainingPlan.LaptopPipelineCommand(behaviour, runId, effectiveImprove, useGpu, fullCurriculum, skillSpecArg, localPy)
             : BehaviourTrainingPlan.LaptopCommand(behaviour, runId, checkpoint, effectiveImprove, BehaviourTrainingPlan.LaptopPython(), quick,
@@ -145,15 +145,6 @@ public sealed class BehaviourLaptopTrainer(IWebHostEnvironment env, LocalTrainin
                      + $"Run folder: {BehaviourTrainingPlan.LaptopRunFolder(runId)}"
                      + (continueFrom is null ? "" : $"\nContinuing {continueFrom.RunId}."),
         };
-    }
-
-    /// <summary>In sandbox mode, reuses a matching archetype checkpoint already on disk if present so smoke runs still demonstrate the skill.</summary>
-    private string? FindSandboxSeedCheckpoint(UniteBehaviourRecord b)
-    {
-        if (!string.Equals(b.Skill, "crawl", StringComparison.Ordinal))
-            return null;
-        var wormSeed = Path.Combine(RunsRoot, "worm3_crawl_20261205_172717", "latest.pt");
-        return File.Exists(wormSeed) ? "../behaviour_runs/worm3_crawl_20261205_172717/latest.pt" : null;
     }
 
     /// <summary>An export that has not produced its card this long after starting is presumed dead (uv's first install included).</summary>

@@ -98,7 +98,7 @@ public sealed class UniteCloudCreaturesTests : IDisposable
             RemoteJobId = "9876543210ab",
             State = ModelImportStates.Running,
             StartedAt = started,
-            Steps = [new ModelImportStepDto { Name = ModelImportSteps.Physics, State = ModelImportStates.Running }],
+            Steps = [new ModelImportStepDto { Name = "physics", State = ModelImportStates.Running }],
             Log = ["Building spider_test..."],
         };
 
@@ -112,18 +112,7 @@ public sealed class UniteCloudCreaturesTests : IDisposable
         loaded.ModelId.Should().Be(job.ModelId);
         loaded.RemoteJobId.Should().Be("9876543210ab");
         loaded.State.Should().Be(ModelImportStates.Running);
-        loaded.Steps.Should().ContainSingle(s => s.Name == ModelImportSteps.Physics && s.State == ModelImportStates.Running);
+        loaded.Steps.Should().ContainSingle(s => s.Name == "physics" && s.State == ModelImportStates.Running);
         loaded.Log.Should().ContainSingle("Building spider_test...");
-    }
-
-    [Fact]
-    public void ModelIdRule_MatchesLivePlayerAndCloudStore_RejectsHyphensAndOver32Chars()
-    {
-        ModelPrimitives.IsValidModelId("my_robot_1").Should().BeTrue();
-        ModelPrimitives.IsValidModelId("ab").Should().BeTrue();
-        ModelPrimitives.IsValidModelId(new string('a', 32)).Should().BeTrue();
-        ModelPrimitives.IsValidModelId("my-robot").Should().BeFalse("3D live player and cloud store forbid hyphens");
-        ModelPrimitives.IsValidModelId(new string('a', 33)).Should().BeFalse("cloud store caps ids at 32 chars");
-        ModelPrimitives.IsValidModelId("a").Should().BeFalse("must be at least 2 chars");
     }
 }

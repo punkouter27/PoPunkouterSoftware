@@ -101,15 +101,6 @@ public partial class GlobalUniteHome
         }
     }
 
-    private async Task OpenAddModelDrawerAsync()
-    {
-        _drawerMode = DrawerMode.AddModel;
-        _drawerTitle = "Add a model";
-        _drawerKey++;
-        if (_drawer is not null)
-            await _drawer.OpenAsync();
-    }
-
     private async Task OpenAddBehaviourDrawerAsync(string modelId)
     {
         _editingBehaviour = null;
@@ -159,57 +150,6 @@ public partial class GlobalUniteHome
     private void OnDrawerClosed()
     {
         _drawerMode = DrawerMode.None;
-        if (_pendingBuild is { } build)
-        {
-            _pendingBuild = null;
-            StatusMessage = $"Still building {UniteStepper.ModelName(build.ModelId)}. It appears in the list when it is ready.";
-            _ = FollowBuildAsync(build.JobId, build.ModelId);
-        }
-    }
-
-    private void OnModelBuildStarted((string JobId, string ModelId) build) => _pendingBuild = build;
-
-    private async Task FollowBuildAsync(string jobId, string modelId)
-    {
-        try
-        {
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
-            for (var i = 0; i < 800 && !_disposed && await timer.WaitForNextTickAsync(); i++)
-            {
-                ModelImportJobDto? job;
-                try
-                {
-                    job = await Api.GetModelImportAsync(jobId);
-                }
-                catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
-                {
-                    continue;
-                }
-                if (job is { State: ModelImportStates.Running })
-                    continue;
-                if (_disposed)
-                    return;
-                if (job is { State: ModelImportStates.Done })
-                    await OnModelImportedAsync(modelId);
-                else
-                    _deleteProblem = $"Building {UniteStepper.ModelName(modelId)} failed: {job?.Error ?? "the build was lost."} Use Add model to try again.";
-                await InvokeAsync(StateHasChanged);
-                return;
-            }
-        }
-        catch (ObjectDisposedException)
-        {
-            // The page went away mid-wait.
-        }
-    }
-
-    private async Task OnModelImportedAsync(string modelId)
-    {
-        _pendingBuild = null;
-        _expandedModels.Add(modelId);
-        StatusMessage = $"Added model {UniteStepper.ModelName(modelId)}.";
-        Api.InvalidateGlobal();
-        await LoadAsync();
     }
 
     private async Task OnBehaviourSavedAsync((UniteBehaviourDto Behaviour, string? Note) saved)

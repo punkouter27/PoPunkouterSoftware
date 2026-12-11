@@ -258,7 +258,7 @@ public sealed class BrainExportTests
             if (Directory.Exists(tmp)) Directory.Delete(tmp, recursive: true);
         }
 
-        // Cross-creature warm-start: a newly imported humanoid FBX seeds from an R1 humanoid brain
+        // Cross-creature warm-start: a another humanoid model seeds from an R1 humanoid brain
         var r1Walk = new UniteBehaviourRecord { Id = "r1_walk", Title = "Walk", Creature = "unitree_r1_a5", Skill = "walk" };
         var kimWalk = new UniteBehaviourRecord { Id = "kim_walk", Title = "Kim Walk", Creature = "kim", Skill = "walk" };
         var cand = new BehaviourCandidateDto

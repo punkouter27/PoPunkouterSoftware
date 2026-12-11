@@ -2,7 +2,7 @@
 
 Removes everything that makes a model show on Step 1, on this PC (the files are in the repo; commit the removal):
 
-  docs/unite/creatures/<id>/                                     the model (MJCF, contract, meshes, import record)
+  docs/unite/creatures/<id>/                                     the model (MJCF, contract, meshes)
   docs/unite/creatures/INDEX.md                                  its row
   src/PoPunkouterSoftware.Api/App_Data/global/unite.json         its entry in "creatures"
   src/PoPunkouterSoftware.Api/App_Data/global/unite_gallery/     <id>.gif, <id>.mesh.gif, runtime/<id>.gen.js,

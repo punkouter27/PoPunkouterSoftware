@@ -5,11 +5,11 @@ named and parented identically to `creature.xml`. Running this script inside any
 skin into the app's exact sim-proxy skeletal mesh and query-only physics asset with zero manual bone wiring:
 
     UnrealEditor-Cmd.exe <Project>.uproject -run=pythonscript \
-        -script="PoPunkouterSoftware/docs/unite/tools/ue_import_skin.py --creature kim"
+        -script="PoPunkouterSoftware/docs/unite/tools/ue_import_skin.py --creature unitree_r1_a5"
 
 Or inside the UE5 Python console:
     import sys; sys.path.insert(0, r"<workspace>/PoPunkouterSoftware/docs/unite/tools")
-    import ue_import_skin; ue_import_skin.import_creature("kim")
+    import ue_import_skin; ue_import_skin.import_creature("unitree_r1_a5")
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def resolve_creature(cid: str) -> tuple[Path, dict]:
     if not contract_path.is_file():
         raise FileNotFoundError(f"No UNITE contract at {contract_path}")
     if not skin.is_file():
-        raise FileNotFoundError(f"No skin.glb at {skin} (run build_skin.py {cid} or unite_import.py)")
+        raise FileNotFoundError(f"No skin.glb at {skin} (run build_skin.py {cid})")
     return skin, json.loads(contract_path.read_text(encoding="utf-8"))
 
 

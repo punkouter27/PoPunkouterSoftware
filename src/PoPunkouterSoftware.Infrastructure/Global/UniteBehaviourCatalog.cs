@@ -42,7 +42,7 @@ public static class UniteBehaviourCatalog
 
     /// <summary>
     /// The list the page shows: live (not retired) records joined to the crawl's skill evidence by id, else by model +
-    /// skill (a behaviour the R1 backlog does not list, such as worm3 crawl), grouped Complete → In progress → Not trained,
+    /// skill (a behaviour the R1 backlog does not list, such as one saved before the backlog was cut to the R1), grouped Complete → In progress → Not trained,
     /// most important first within a group.
     /// </summary>
     public static List<UniteBehaviourDto> Project(IEnumerable<UniteBehaviourRecord> records, IEnumerable<GlobalUniteSkillDto> skills,

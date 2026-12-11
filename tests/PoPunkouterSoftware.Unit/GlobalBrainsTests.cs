@@ -238,61 +238,6 @@ public sealed class GlobalBrainsTests : IDisposable
             validator.Validate(request).Errors.Should().ContainSingle(e => e.PropertyName == field);
         }
 
-        // Step 1 · non-skinned creatures & objects made from code: presets (worm, spider, chair, cabinet), AI generation, and custom MJCF.
-        var primitive = new ModelPrimitiveRequestValidator();
-        primitive.Validate(new ModelPrimitiveRequest { Id = "worm3", Kind = ModelPrimitives.Worm, Segments = 3 }).IsValid.Should().BeTrue();
-        primitive.Validate(new ModelPrimitiveRequest { Id = "spider8", Kind = ModelPrimitives.Spider, Legs = 8 }).IsValid.Should().BeTrue();
-        primitive.Validate(new ModelPrimitiveRequest { Id = "wood_chair", Kind = ModelPrimitives.Chair, Armrests = true }).IsValid.Should().BeTrue();
-        primitive.Validate(new ModelPrimitiveRequest { Id = "lab_cab", Kind = ModelPrimitives.Cabinet, Doors = 2, Passive = true }).IsValid.Should().BeTrue();
-        foreach (var bad in new ModelPrimitiveRequest[]
-                 {
-                     new() { Id = "Worm 3" }, new() { Id = "w" }, new() { Id = "worm-3" }, new() { Id = "worm3", Kind = "dragon" },
-                     new() { Id = "worm3", Segments = ModelPrimitives.MinSegments - 1 }, new() { Id = "worm3", Segments = ModelPrimitives.MaxSegments + 1 },
-                     new() { Id = "spider5", Kind = ModelPrimitives.Spider, Legs = 5 },
-                     new() { Id = "cab3", Kind = ModelPrimitives.Cabinet, Doors = 3 },
-                 })
-            primitive.Validate(bad).Errors.Should().ContainSingle();
-        ModelPrimitives.Motors(3).Should().Be(4);
-        ModelPrimitives.SpiderMotors(8).Should().Be(24);
-        ModelImportSteps.Label(ModelImportSteps.Physics, primitive: true).Should().NotBe(ModelImportSteps.Label(ModelImportSteps.Physics));
-        ModelImportSteps.Primitive.Should().NotContain(ModelImportSteps.Skin).And.NotContain(ModelImportSteps.Upload);
-
-        // AI description-to-model, MJCF preview, preset preview & custom save validators.
-        var genVal = new ModelGenerateRequestValidator();
-        genVal.Validate(new ModelGenerateRequest { Prompt = "A wooden dining chair with 4 legs" }).IsValid.Should().BeTrue();
-        genVal.Validate(new ModelGenerateRequest { Prompt = "hi" }).IsValid.Should().BeFalse();
-        genVal.Validate(new ModelGenerateRequest { Prompt = "A spider", Category = "alien" }).IsValid.Should().BeFalse();
-        genVal.Validate(new ModelGenerateRequest { Prompt = "A spider", Id = "Bad-Id" }).IsValid.Should().BeFalse();
-
-        var customVal = new ModelCustomCreateRequestValidator();
-        customVal.Validate(new ModelCustomCreateRequest { Id = "oak_chair", Kind = "free", Category = "object", Mjcf = "<mujoco/>" }).IsValid.Should().BeTrue();
-        customVal.Validate(new ModelCustomCreateRequest { Id = "bad-id", Kind = "free", Category = "object", Mjcf = "<mujoco/>" }).IsValid.Should().BeFalse();
-        customVal.Validate(new ModelCustomCreateRequest { Id = "oak_chair", Kind = "free", Category = "object", Mjcf = "" }).IsValid.Should().BeFalse();
-
-        var mjcfVal = new ModelPreviewMjcfRequestValidator();
-        mjcfVal.Validate(new ModelPreviewMjcfRequest { Mjcf = "<mujoco/>" }).IsValid.Should().BeTrue();
-        mjcfVal.Validate(new ModelPreviewMjcfRequest { Mjcf = "  " }).IsValid.Should().BeFalse();
-
-        var presetPreviewVal = new ModelPreviewPresetRequestValidator();
-        presetPreviewVal.Validate(new ModelPreviewPresetRequest { Kind = ModelPrimitives.Spider, Legs = 6 }).IsValid.Should().BeTrue();
-        presetPreviewVal.Validate(new ModelPreviewPresetRequest { Kind = ModelPrimitives.Spider, Legs = 7 }).IsValid.Should().BeFalse();
-
-        // Source-generated JSON round-trip for live 3D preview payload (trimmed WASM compatibility).
-        var previewSample = new ModelGeneratePreviewDto
-        {
-            Ok = true,
-            SuggestedId = "wood_chair",
-            Title = "Oak Chair",
-            Kind = "free",
-            Category = "object",
-            Geoms = [new ModelPreviewGeomDto { Name = "seat", Body = "chair_root", Type = "box" }],
-        };
-        var roundTrip = System.Text.Json.JsonSerializer.Deserialize(
-            System.Text.Json.JsonSerializer.Serialize(previewSample, GlobalJsonContext.Default.ModelGeneratePreviewDto),
-            GlobalJsonContext.Default.ModelGeneratePreviewDto);
-        roundTrip!.SuggestedId.Should().Be("wood_chair");
-        roundTrip.Geoms.Should().ContainSingle(g => g.Name == "seat" && g.Type == "box");
-
         var now = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
         var padded = Valid();
         padded.Title = "  Wave  ";

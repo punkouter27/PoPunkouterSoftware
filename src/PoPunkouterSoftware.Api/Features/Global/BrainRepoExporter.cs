@@ -112,7 +112,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
                     Output = log.AppendLine(inv, $"Stopped before fetching brain: could not adopt creature '{brain.Creature}' into {target.Repo}.").ToString(),
                 };
             }
-            // a creature made from code (unite_primitive.py) has no skin.glb to import
+            // a creature with no skin.glb has nothing to import
             if (target.Repo.EndsWith("Unreal", StringComparison.Ordinal)
                 && File.Exists(Path.Combine(tools, "..", "creatures", brain.Creature, "skin.glb")))
             {
@@ -181,7 +181,7 @@ public sealed class BrainRepoExporter(BehaviourLaptopTrainer laptop, LocalTraini
 
         // 3. Acceptance (owner, 2026-12-05: "prove it works inside the game"): accept_app.py for every app and creature (the
         //    app's lock and generated runtime drive the brain in the contract physics, filmed), then the app's own in-engine
-        //    self-test when it plays this creature (PoBoxUnreal's ring has two R1s: a worm gets the first check only).
+        //    self-test when it plays this creature (PoBoxUnreal's ring has two R1s: any other model gets the first check only).
         if (runAccept)
             ok &= await AcceptAsync(brain, target, workspace, repoDir, brainDir, tools, root, log, ct);
         return new TrainActionResponse

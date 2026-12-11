@@ -122,7 +122,7 @@ jobs:
           path: scripts/unite-live/node_modules
           key: npm-unite-live-${{ runner.os }}-${{ hashFiles('scripts/unite-live/package-lock.json') }}
 
-      - name: Custom model UNITE E2E (import, train, 3D WASM, adopt & rollout)
+      - name: UNITE tool checks (skill plug-ins)
         if: steps.unite-changed.outputs.run == 'true'
         env:
           MUJOCO_GL: osmesa
@@ -132,7 +132,6 @@ jobs:
             npm ci --prefix scripts/unite-live --no-audit --no-fund
           fi
           command -v uv >/dev/null 2>&1 || pipx install uv
-          uv run --project docs/unite/tools python docs/unite/tools/test_custom_model_e2e.py
           uv run --project docs/unite/tools python docs/unite/tools/test_task_plugins.py
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73   # v6

@@ -39,7 +39,8 @@ PC's disk casing when it packs.
 | Job | Device | Trainer | Writes back |
 | --- | --- | --- | --- |
 | `unite_r1_stand_release` | cpu | `PoPunkouterSoftware/docs/unite/tools`: `unite_train.py --creature unitree_r1_a5 --skill stand --iters 4900 --num-envs 16 --steps 128 --cpu`, 4 seeds in parallel (release tier) | `docs/unite/cloud_runs` |
-| `unite_worm_crawl_cpu` | cpu | `PoPunkouterSoftware/docs/unite/tools`: `unite_train.py --creature worm --skill crawl --iters 2500 --num-envs 64 --steps 64 --workers 8 --cpu` (release tier) | `docs/unite/cloud_runs` |
+| `unite_r1_walk_backstep_cpu` | cpu | `PoPunkouterSoftware/docs/unite/tools`: `unite_train.py --creature unitree_r1_a5 --skill walk --cpu --workers 8 --num-envs 64 --steps 64 --iters 2500 --resume-from … --curriculum full` (fine-tune from the walk brain) | `docs/unite/cloud_runs` |
+| `unite_r1_supine_hold_cpu` | cpu | `PoPunkouterSoftware/docs/unite/tools`: `unite_train.py --creature unitree_r1_a5 --skill supine_hold --curriculum full --iters 2500 --num-envs 64 --steps 64 --workers 8 --cpu` (posture skill) | `docs/unite/cloud_runs` |
 
 Every job is a CPU job. The per-app jobs (`boxunreal_stand_cpu`, `slap_queue`) went with the task
 trainers retired on 2026-12-02, and the non-UNITE GPU jobs were pruned in the 2026-12-02 audit.

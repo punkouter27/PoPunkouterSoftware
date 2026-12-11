@@ -19,8 +19,8 @@ class RemoveModelTests(unittest.TestCase):
     def test_the_r1_and_bad_ids_are_refused(self):
         self.assertIn("physical robot twin", M.refusal(M.R1))
         self.assertIsNotNone(M.refusal("../etc"))
-        self.assertIsNotNone(M.refusal("Worm"))
-        self.assertIsNone(M.refusal("worm3"))
+        self.assertIsNotNone(M.refusal("Demo"))
+        self.assertIsNone(M.refusal("demo3"))
         self.assertEqual(M.main([M.R1, "--repo", str(HERE)]), 2)
 
     def test_removes_the_model_and_only_its_entries_in_the_crawl_style(self):
@@ -28,20 +28,20 @@ class RemoveModelTests(unittest.TestCase):
             repo = Path(tmp)
             creatures = repo / "docs" / "unite" / "creatures"
             gallery = repo / "src" / "PoPunkouterSoftware.Api" / "App_Data" / "global" / "unite_gallery"
-            (creatures / "worm3" / "meshes").mkdir(parents=True)
-            (creatures / "worm3" / "contract.json").write_text("{}", encoding="utf-8")
+            (creatures / "demo3" / "meshes").mkdir(parents=True)
+            (creatures / "demo3" / "contract.json").write_text("{}", encoding="utf-8")
             (creatures / M.R1).mkdir()
             (creatures / "INDEX.md").write_text(
-                "| id |\n|---|\n| [unitree_r1_a5](./unitree_r1_a5/creature.xml) |\n| [worm3](./worm3/creature.xml) |\n",
+                "| id |\n|---|\n| [unitree_r1_a5](./unitree_r1_a5/creature.xml) |\n| [demo3](./demo3/creature.xml) |\n",
                 encoding="utf-8",
             )
             (gallery / "runtime").mkdir(parents=True)
-            (gallery / "worm3").mkdir()
-            for f in ("worm3.gif", "runtime/worm3.gen.js", "worm3/abc.gif", f"{M.R1}.gif"):
+            (gallery / "demo3").mkdir()
+            for f in ("demo3.gif", "runtime/demo3.gen.js", "demo3/abc.gif", f"{M.R1}.gif"):
                 (gallery / f).write_text("x", encoding="utf-8")
             both = {
-                "creatures": [{"id": M.R1, "note": "R1 — twin"}, {"id": "worm3"}],
-                "brains": [{"creature": "worm3"}],
+                "creatures": [{"id": M.R1, "note": "R1 — twin"}, {"id": "demo3"}],
+                "brains": [{"creature": "demo3"}],
             }
             (gallery / "gallery.json").write_text(
                 json.dumps(both, indent=2, ensure_ascii=True) + "\n", encoding="utf-8"
@@ -50,24 +50,24 @@ class RemoveModelTests(unittest.TestCase):
                 json.dumps(both, indent=2, ensure_ascii=True) + "\n", encoding="utf-8"
             )
 
-            result = M.remove(repo, "worm3")
+            result = M.remove(repo, "demo3")
 
             self.assertEqual(result["problems"], [])
-            self.assertFalse((creatures / "worm3").exists())
+            self.assertFalse((creatures / "demo3").exists())
             self.assertTrue((creatures / M.R1).is_dir(), "other models stay")
-            self.assertNotIn("worm3", (creatures / "INDEX.md").read_text(encoding="utf-8"))
+            self.assertNotIn("demo3", (creatures / "INDEX.md").read_text(encoding="utf-8"))
             self.assertIn(M.R1, (creatures / "INDEX.md").read_text(encoding="utf-8"))
-            for f in ("worm3.gif", "runtime/worm3.gen.js", "worm3"):
+            for f in ("demo3.gif", "runtime/demo3.gen.js", "demo3"):
                 self.assertFalse((gallery / f).exists(), f)
             self.assertTrue((gallery / f"{M.R1}.gif").exists())
             text = (gallery.parent / "unite.json").read_text(encoding="utf-8")
             data = json.loads(text)
             self.assertEqual([c["id"] for c in data["creatures"]], [M.R1])
-            self.assertEqual(data["brains"], [{"creature": "worm3"}], "published brains are kept")
+            self.assertEqual(data["brains"], [{"creature": "demo3"}], "published brains are kept")
             # written the way the crawl writes it: 2-space indent, ASCII escapes, final newline
             self.assertEqual(text, json.dumps(data, indent=2, ensure_ascii=True) + "\n")
             # a second run finds nothing left to do
-            self.assertEqual(M.remove(repo, "worm3")["removed"], [])
+            self.assertEqual(M.remove(repo, "demo3")["removed"], [])
 
 
 if __name__ == "__main__":

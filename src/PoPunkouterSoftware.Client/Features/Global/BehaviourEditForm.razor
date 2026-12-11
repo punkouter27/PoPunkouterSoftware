@@ -112,7 +112,7 @@
     [Parameter] public bool SkillLocked { get; set; }
     [Parameter] public bool RequirementsLocked { get; set; }
 
-    /// <summary>The model's contract kind (humanoid, quadruped, worm, free); empty while unknown, then every skill is listed.</summary>
+    /// <summary>The model's contract kind (humanoid, the Unitree R1); empty while unknown, then every skill is listed.</summary>
     [Parameter] public string? BodyType { get; set; }
 
     /// <summary>Merged catalog + AI-generated skills from the server.</summary>
@@ -129,14 +129,8 @@
 
     private bool _confirmRemove;
 
-    /// <summary>Example words for the model's body type: a worm does not walk across a room.</summary>
-    private (string Name, string Learn) Example => BodyType switch
-    {
-        "worm" => ("Crawl forward", "Crawl slowly forward in a straight line"),
-        "quadruped" => ("Trot across the room", "Trot forward on four legs without falling over"),
-        "arachnid" => ("Scuttle forward", "Walk forward on all legs without tipping over"),
-        _ => ("Walk across the room", "Stand up and walk forward without falling over"),
-    };
+    /// <summary>Example words shown as placeholders: the R1 is a humanoid.</summary>
+    private static readonly (string Name, string Learn) Example = ("Walk across the room", "Stand up and walk forward without falling over");
 
     private async Task RemoveAsync()
     {

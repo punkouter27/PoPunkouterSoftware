@@ -319,63 +319,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Step.RunAsync("Fleet_ReturnsTheRepoList", () => Fleet_ReturnsTheRepoList());
     }
 
-    // Step 1 · programmatic non-skinned model endpoints: anonymous calls get 401, invalid inputs get 400 before anything runs,
-    // and valid requests outside Development return 409 (PC-only).
-    private async Task Models_ProgrammaticEndpointsEnforceAuthValidationAndLocalPc()
-    {
-        using var anonymous = app.CreateClient(new() { AllowAutoRedirect = false });
-        var validGen = new ModelGenerateRequest { Prompt = "A wooden dining chair with 4 legs" };
-        var validMjcf = new ModelPreviewMjcfRequest { Mjcf = "<mujoco><worldbody><body name='b'/></worldbody></mujoco>" };
-        var validPreset = new ModelPreviewPresetRequest { Kind = ModelPrimitives.Chair };
-        var validCustom = new ModelCustomCreateRequest { Id = "wood_chair", Kind = "free", Category = "object", Mjcf = validMjcf.Mjcf };
-
-        (await anonymous.PostAsJsonAsync("/api/global/models/generate", validGen, GlobalJsonContext.Default.ModelGenerateRequest))
-            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        (await anonymous.PostAsJsonAsync("/api/global/models/preview-mjcf", validMjcf, GlobalJsonContext.Default.ModelPreviewMjcfRequest))
-            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        (await anonymous.PostAsJsonAsync("/api/global/models/preview-preset", validPreset, GlobalJsonContext.Default.ModelPreviewPresetRequest))
-            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        (await anonymous.PostAsJsonAsync("/api/global/models/custom", validCustom, GlobalJsonContext.Default.ModelCustomCreateRequest))
-            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-
-        using var client = SignedIn(app);
-        var badGen = new ModelGenerateRequest { Prompt = "x" };
-        (await client.PostAsJsonAsync("/api/global/models/generate", badGen, GlobalJsonContext.Default.ModelGenerateRequest))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var badCustom = new ModelCustomCreateRequest { Id = "Bad Id", Mjcf = "" };
-        (await client.PostAsJsonAsync("/api/global/models/custom", badCustom, GlobalJsonContext.Default.ModelCustomCreateRequest))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-
-        // Testing host is not Development: valid calls cleanly refuse with 409 without executing Python.
-        (await client.PostAsJsonAsync("/api/global/models/generate", validGen, GlobalJsonContext.Default.ModelGenerateRequest))
-            .StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await client.PostAsJsonAsync("/api/global/models/preview-mjcf", validMjcf, GlobalJsonContext.Default.ModelPreviewMjcfRequest))
-            .StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await client.PostAsJsonAsync("/api/global/models/preview-preset", validPreset, GlobalJsonContext.Default.ModelPreviewPresetRequest))
-            .StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await client.PostAsJsonAsync("/api/global/models/custom", validCustom, GlobalJsonContext.Default.ModelCustomCreateRequest))
-            .StatusCode.Should().Be(HttpStatusCode.Conflict);
-
-        // AI response parser, id sanitizer, and prompt builder.
-        var fenced = "```json\n{\"id\":\"Wood Chair!\",\"title\":\"Oak Chair\",\"kind\":\"free\",\"category\":\"object\",\"summary\":\"4 legs\",\"mjcf\":\"<mujoco model='c'><worldbody/></mujoco>\"}\n```";
-        var (parsed, parseErr) = PoPunkouterSoftware.Api.ModelPrimitiveGenerator.ParseAiResponse(fenced);
-        parseErr.Should().BeNull();
-        parsed!.Kind.Should().Be("free");
-        parsed.Category.Should().Be("object");
-        PoPunkouterSoftware.Api.ModelPrimitiveGenerator.SanitizeId(parsed.Id).Should().Be("wood_chair");
-        PoPunkouterSoftware.Api.ModelPrimitiveGenerator.SanitizeId("123__Test!!").Should().Be("test");
-        PoPunkouterSoftware.Api.ModelPrimitiveGenerator.ParseAiResponse("{\"id\":\"x\",\"mjcf\":\"not xml\"}").Draft.Should().BeNull();
-        var promptText = PoPunkouterSoftware.Api.ModelPrimitiveGenerator.BuildUserPrompt(new ModelGenerateRequest
-        {
-            Prompt = "A tall cabinet",
-            Category = "object",
-            Actuated = false,
-            PreviousMjcf = "<mujoco/>",
-            Feedback = "Add a top shelf",
-        });
-        promptText.Should().Contain("A tall cabinet").And.Contain("Add a top shelf").And.Contain("do NOT add <actuator>");
-    }
-
     [Fact]
     public async Task GlobalEndpointsTests_Group02()
     {
@@ -385,7 +328,6 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Step.RunAsync("Behaviours_FallBackToTheR1SeedWhenTheTableIsUnreachable", () => Behaviours_FallBackToTheR1SeedWhenTheTableIsUnreachable());
         await Step.RunAsync("Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved", () => Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved());
         await Step.RunAsync("Results_ListWithoutTheTable_AndExportToRepoRefusesBeforeRunningAnything", () => Results_ListWithoutTheTable_AndExportToRepoRefusesBeforeRunningAnything());
-        await Step.RunAsync("Models_ProgrammaticEndpointsEnforceAuthValidationAndLocalPc", () => Models_ProgrammaticEndpointsEnforceAuthValidationAndLocalPc());
         await Step.RunAsync("Brains_DeleteEndpointsEnforceAuthSameOriginAndNotFound", () => Brains_DeleteEndpointsEnforceAuthSameOriginAndNotFound());
         await Step.RunAsync("History_AnswersWithoutStorage_AndKeepsToItsRanges", () => History_AnswersWithoutStorage_AndKeepsToItsRanges());
     }

@@ -9,11 +9,11 @@
 
     python role_obs.py --selftest
     python role_obs.py --golden            # write creatures/<id>/golden_role_obs.npz for every creature
-    python role_obs.py --golden worm3      # just one
+    python role_obs.py --golden unitree_r1_a5   # just one
     python role_obs.py --verify            # recompute from the stored inputs, compare to the stored obs
 
-This is the *reference* implementation. Each runtime reimplements it -- the C++ twin, the web twin, a
-Unity plugin -- and proves itself by reproducing the golden file. That is why the goldens are shared
+This is the *reference* implementation. Each runtime reimplements it -- the C++ twin, the web twin -- and
+proves itself by reproducing the golden file. That is why the goldens are shared
 data while the code is not: two independent implementations agreeing to 1e-5 is evidence; one library
 called from two places is not.
 

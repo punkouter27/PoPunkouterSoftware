@@ -494,40 +494,10 @@ a.global-card h3 { color: var(--po-accent); }
 .training-history > summary { cursor: pointer; font-weight: 600; font-size: var(--po-text-md); }
 .training-history[open] > summary { margin-bottom: var(--po-space-2); }
 
-/* Add a model (ModelImportPanel, in UNITE Home's drawer) */
-.model-import__file { max-width: 100%; width: fit-content; font: inherit; font-size: var(--po-text-sm); color: var(--po-text-muted); }
-.model-import__file::file-selector-button {
-    margin-right: var(--po-space-2);
-    min-height: 36px;
-    padding: 0 var(--po-space-3);
-    border: 1px solid var(--po-accent);
-    border-radius: var(--po-radius-pill);
-    background: transparent;
-    color: var(--po-accent);
-    font: 600 var(--po-text-sm)/1 var(--po-font);
-    cursor: pointer;
-}
-.model-import__file::file-selector-button:hover { background: var(--po-accent-soft); }
-.model-import__steps { list-style: none; margin: var(--po-space-2) 0; padding: 0; display: grid; gap: 6px; }
-.model-import__steps li { display: flex; gap: 8px; align-items: baseline; color: var(--po-text-muted); }
-.model-import__steps li[data-state="running"] { color: var(--po-text); font-weight: 600; }
-.model-import__steps li[data-state="done"] { color: var(--po-text); }
-.model-import__steps li[data-state="failed"] { color: var(--po-danger); font-weight: 600; }
-.model-import__mark { width: 1.2em; text-align: center; }
-.model-import__steps li[data-state="done"] .model-import__mark { color: var(--po-success); }
-.model-import__done { display: flex; flex-direction: column; gap: 6px; padding: var(--po-space-3); border: 1px solid var(--po-border);
-    border-left: 4px solid var(--po-success); border-radius: var(--po-radius-sm); background: var(--po-surface); }
-.model-import__log pre { max-height: 18rem; overflow: auto; }
-.model-import__textarea { width: 100%; font-family: inherit; }
-.model-import__code { width: 100%; font-family: var(--po-font-mono); font-size: var(--po-text-xs); }
-.model-import__examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.model-import__modes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--po-space-2); }
-.model-import__advanced, .training-more { border: 1px solid var(--po-border); border-radius: var(--po-radius-sm); padding: 6px var(--po-space-3); background: var(--po-surface); }
-.model-import__advanced > summary, .training-more > summary { cursor: pointer; font-size: var(--po-text-sm); font-weight: 600; color: var(--po-text-muted); }
-.model-import__advanced[open] > summary, .training-more[open] > summary { margin-bottom: var(--po-space-2); color: var(--po-text); }
-.model-import__advanced > summary code { font-weight: 400; }
-.model-import__advanced[open], .training-more[open] { display: flex; flex-direction: column; gap: var(--po-space-2); }
-.model-import__next { margin: var(--po-space-1) 0 0; font-size: var(--po-text-sm); }
+.training-more { border: 1px solid var(--po-border); border-radius: var(--po-radius-sm); padding: 6px var(--po-space-3); background: var(--po-surface); }
+.training-more > summary { cursor: pointer; font-size: var(--po-text-sm); font-weight: 600; color: var(--po-text-muted); }
+.training-more[open] > summary { margin-bottom: var(--po-space-2); color: var(--po-text); }
+.training-more[open] { display: flex; flex-direction: column; gap: var(--po-space-2); }
 
 /* What a button did, under that button (ActionResult): one line, and the full output folded under "Details". */
 .action-result { display: flex; flex-direction: column; gap: 4px; padding: 6px var(--po-space-3); border: 1px solid var(--po-border);
@@ -547,23 +517,9 @@ a.global-card h3 { color: var(--po-accent); }
 .autopilot-status__steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--po-text-xs); }
 .autopilot-status__steps li { display: flex; align-items: baseline; gap: var(--po-space-2); }
 .training-plan { display: flex; flex-direction: column; gap: 2px; font-size: var(--po-text-sm); }
-.model-preview { display: flex; flex-direction: column; gap: var(--po-space-2); margin-top: var(--po-space-3); padding: var(--po-space-3);
-    border: 1px solid var(--po-border); border-radius: var(--po-radius-sm); background: var(--po-surface); }
-.model-preview__stage { width: 100%; aspect-ratio: 3 / 2; border-radius: var(--po-radius-sm); overflow: hidden;
-    border: 1px solid var(--po-border); background: var(--po-bg-subtle); }
-.model-preview__canvas { display: block; width: 100%; height: 100%; cursor: grab; }
-.model-preview__canvas:active { cursor: grabbing; }
-.model-preview__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--po-space-2); }
-.model-preview__stats { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.model-preview__toggles { display: inline-flex; align-items: center; gap: var(--po-space-3); }
-.model-preview__warnings { margin: 0; padding-left: 1.2rem; }
-.model-preview__refine { align-items: flex-end; }
-.model-preview__refine-btn { flex: 0 0 auto; padding-bottom: 2px; }
-.model-preview__xml summary { cursor: pointer; font-weight: 600; font-size: var(--po-text-sm); margin-bottom: var(--po-space-2); }
-.model-preview__save { padding-top: var(--po-space-2); border-top: 1px solid var(--po-border); }
 .tp-quick { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 
-/* Shared form layout used by Add a model (Step 1), Edit behaviour (Step 2), and Start training (Step 3) */
+/* Shared form layout used by Edit behaviour (Step 2) and Start training (Step 3) */
 .behaviour-form { display: flex; flex-direction: column; gap: var(--po-space-3, 12px); }
 .behaviour-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .behaviour-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--po-space-3, 12px); }

@@ -228,7 +228,7 @@ public partial class Playground
             return;
         var picks = _manifest.Brains
             .GroupBy(b => b.CreatureId)
-            .Select(g => g.OrderByDescending(b => b.Skill is "walk" or "crawl" ? 2 : b.Skill == "stand" ? 1 : 0)
+            .Select(g => g.OrderByDescending(b => b.Skill == "walk" ? 2 : b.Skill == "stand" ? 1 : 0)
                 .ThenByDescending(b => b.CornersPassed)
                 .First())
             .Take(4)
