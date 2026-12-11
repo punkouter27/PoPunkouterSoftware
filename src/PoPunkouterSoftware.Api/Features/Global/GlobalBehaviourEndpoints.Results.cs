@@ -331,5 +331,20 @@ internal static partial class GlobalBehaviourEndpoints
             .WithName("GetGlobalBrainAcceptanceClip")
             .RequireAuthorization();
 
+        // Delete one non-deployed published brain, or all non-deployed brains without a local model.
+        app.MapDelete("/api/global/brains/orphans", async (TrainingWiper wiper, CancellationToken ct) =>
+                ToResult(await wiper.DeleteOrphanBrainsAsync(ct)))
+            .WithTags("Global")
+            .WithName("DeleteOrphanGlobalBrains")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
+        app.MapDelete("/api/global/brains/{key}", async (string key, TrainingWiper wiper, CancellationToken ct) =>
+                ToResult(await wiper.DeletePublishedBrainAsync(key, ct)))
+            .WithTags("Global")
+            .WithName("DeleteGlobalBrain")
+            .RequireAuthorization()
+            .RequireSameOrigin();
+
     }
 }

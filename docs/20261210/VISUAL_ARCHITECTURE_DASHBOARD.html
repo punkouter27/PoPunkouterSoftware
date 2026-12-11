@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en" data-level="2"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Data, Plumbing, Configs &amp; Rewards</title><script>(function(){try{var q=new URLSearchParams(location.search).get('level');var h=(location.hash.match(/level=(\d)/)||[])[1];
+var l=parseInt(q||h||localStorage.getItem('podocs.level')||'2',10);if(!(l>=1&&l<=5))l=2;document.documentElement.dataset.level=l;}catch(e){document.documentElement.dataset.level=2;}})();</script><style>
+:root{--bg:#f7f8fb;--panel:#fff;--ink:#1b2230;--soft:#556070;--line:#dde2ea;--accent:#2b59c3;--code:#f0f2f7;
+--t1:#1f9d55;--t2:#0f8b8d;--t3:#2b59c3;--t4:#7a3fc2;--t5:#c2570c;--warnbg:#fff6e5;--notebg:#eef4ff;--okbg:#eaf7ef;--badbg:#fdecec}
+@media (prefers-color-scheme:dark){:root{--bg:#11151c;--panel:#181e28;--ink:#e6e9ef;--soft:#a2abba;--line:#2a3342;--accent:#7aa2ff;--code:#0e131a;
+--warnbg:#2e2614;--notebg:#16223a;--okbg:#14291d;--badbg:#341a1a}}
+*{box-sizing:border-box}html{scroll-padding-top:9rem}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+a{color:var(--accent)}code,pre{font:13px/1.5 ui-monospace,Consolas,"Cascadia Mono",monospace}
+header.top{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.bar{max-width:1180px;margin:0 auto;padding:.5rem 1rem;display:flex;flex-wrap:wrap;gap:.25rem .9rem;align-items:center}
+.brand{font-weight:700;text-decoration:none;color:var(--ink);margin-right:.5rem}
+nav.pages{display:flex;flex-wrap:wrap;gap:.15rem .6rem;font-size:.9rem}
+nav.pages a{text-decoration:none;padding:.1rem .35rem;border-radius:6px}nav.pages a[aria-current=page]{background:var(--accent);color:#fff}
+nav.pages details{position:relative}nav.pages summary{cursor:pointer;color:var(--accent);padding:.1rem .35rem;list-style:none}
+nav.pages summary::after{content:" ▾"}nav.pages details[open] .menu{position:absolute;top:1.8rem;left:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.4rem;display:flex;flex-direction:column;min-width:14rem;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.levelbar{border-top:1px solid var(--line)}.levelbar .bar{gap:.5rem}
+.levels{display:flex;gap:.25rem;flex-wrap:wrap}.levels button{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:.2rem .7rem;cursor:pointer}
+.levels button[aria-pressed=true]{color:#fff;border-color:transparent}
+.levels button[data-l="1"][aria-pressed=true]{background:var(--t1)}.levels button[data-l="2"][aria-pressed=true]{background:var(--t2)}
+.levels button[data-l="3"][aria-pressed=true]{background:var(--t3)}.levels button[data-l="4"][aria-pressed=true]{background:var(--t4)}.levels button[data-l="5"][aria-pressed=true]{background:var(--t5)}
+.leveldesc{font-size:.85rem;color:var(--soft)}input[type=range]{accent-color:var(--accent);width:8rem}
+main{max-width:1180px;margin:0 auto;padding:1rem}
+.hero h1{margin:.6rem 0 .2rem;font-size:1.9rem;line-height:1.2}.hero p.sub{color:var(--soft);margin:0 0 1rem}
+section[data-tier]{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--t1);border-radius:10px;padding:.6rem 1.2rem 1rem;margin:1rem 0;position:relative}
+section[data-tier="2"]{border-left-color:var(--t2)}section[data-tier="3"]{border-left-color:var(--t3)}section[data-tier="4"]{border-left-color:var(--t4)}section[data-tier="5"]{border-left-color:var(--t5)}
+.tier-badge{position:absolute;top:.6rem;right:.8rem;font-size:.72rem;font-weight:700;color:#fff;border-radius:999px;padding:.05rem .55rem}
+.tier-badge.t1{background:var(--t1)}.tier-badge.t2{background:var(--t2)}.tier-badge.t3{background:var(--t3)}.tier-badge.t4{background:var(--t4)}.tier-badge.t5{background:var(--t5)}
+h2{font-size:1.35rem;margin:.4rem 6rem .5rem 0}h3{font-size:1.08rem;margin:1rem 0 .4rem}
+html[data-level="1"] [data-tier="2"],html[data-level="1"] [data-tier="3"],html[data-level="1"] [data-tier="4"],html[data-level="1"] [data-tier="5"],
+html[data-level="2"] [data-tier="3"],html[data-level="2"] [data-tier="4"],html[data-level="2"] [data-tier="5"],
+html[data-level="3"] [data-tier="4"],html[data-level="3"] [data-tier="5"],html[data-level="4"] [data-tier="5"]{display:none!important}
+table{border-collapse:collapse;width:100%;margin:.5rem 0;font-size:.92rem}th,td{border:1px solid var(--line);padding:.35rem .5rem;text-align:left;vertical-align:top}
+th{background:var(--bg)}.scroll{overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.8rem;margin:.6rem 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:.7rem .9rem;background:var(--bg)}.card h3{margin:.1rem 0 .3rem}.card p{margin:.3rem 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:.7rem;margin:.6rem 0}
+.tile{border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;background:var(--bg)}.tile b{display:block;font-size:1.5rem;line-height:1.2}.tile span{color:var(--soft);font-size:.85rem}
+.note,.warn,.ok,.bad{border-radius:8px;padding:.55rem .8rem;margin:.6rem 0}.note{background:var(--notebg)}.warn{background:var(--warnbg)}.ok{background:var(--okbg)}.bad{background:var(--badbg)}
+.steps{counter-reset:s;list-style:none;padding-left:0}.steps>li{counter-increment:s;position:relative;padding-left:2.3rem;margin:.45rem 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--accent);color:#fff;font-size:.85rem;display:grid;place-items:center}
+pre.mermaid{background:transparent;text-align:center;overflow-x:auto}html.no-mermaid pre.mermaid{text-align:left;background:var(--code);padding:.6rem;border-radius:8px}
+html.no-mermaid pre.mermaid::before{content:"Diagram (text form — mermaid.min.js not found beside this page):\A";white-space:pre;color:var(--soft)}
+a.cite{text-decoration:none}a.cite code{background:var(--code);border:1px solid var(--line);border-radius:5px;padding:0 .3rem;font-size:12px}
+details.src{border:1px solid var(--line);border-radius:8px;margin:.5rem 0;background:var(--bg)}details.src summary{cursor:pointer;padding:.45rem .7rem}
+.src-title{font-weight:600;margin-right:.4rem}details.src pre{margin:0;padding:.7rem;overflow-x:auto;background:var(--code);border-top:1px solid var(--line);max-height:34rem}
+.pill{display:inline-block;font-size:.78rem;border-radius:999px;padding:0 .5rem;border:1px solid var(--line);background:var(--bg)}
+.pill.good{background:var(--okbg)}.pill.badp{background:var(--badbg)}.pill.mid{background:var(--warnbg)}
+.toolbar{display:flex;gap:.5rem;justify-content:flex-end}.toolbar button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:.15rem .6rem;cursor:pointer}
+footer{max-width:1180px;margin:2rem auto;padding:0 1rem;color:var(--soft);font-size:.85rem}
+@media (max-width:700px){h2{margin-right:4.5rem}.hero h1{font-size:1.5rem}}
+</style></head>
+<body><a href="#main" style="position:absolute;left:-999px">Skip to content</a>
+<header class="top"><div class="bar"><a class="brand" href="index.html">PoPunkouterSoftware docs</a><nav class="pages" aria-label="Pages"><a href="index.html">Control Room</a><a href="USER_WORKFLOW.html">Journeys</a><a href="VISUAL_ARCHITECTURE_DASHBOARD.html" aria-current="page">Architecture</a><details><summary>Subsystems</summary><div class="menu"><a href="SUBSYSTEM_AZURE_SCAN.html">Azure Scan &amp; Ops</a><a href="SUBSYSTEM_PORTFOLIO_USERS.html">Portfolio &amp; Users</a><a href="SUBSYSTEM_GLOBAL_FLEET.html">GLOBAL Fleet</a><a href="SUBSYSTEM_UNITE_TRAINING.html">UNITE Training</a><a href="SUBSYSTEM_UNITE_PLAYER.html">UNITE Player</a></div></details><a href="GAME_AUDIT_REPORT.html">Behaviour Audit</a><a href="AI_SERVICES_REPORT.html">AI &amp; RL</a><a href="AUTH_SECURITY_REPORT.html">Auth &amp; Security</a></nav></div><div class="levelbar"><div class="bar"><strong>Detail:</strong><input id="lvlrange" type="range" min="1" max="5" step="1" aria-label="Detail level 1 to 5"><div class="levels" role="group" aria-label="Detail level"><button type="button" data-l="1" aria-pressed="false" title="Plain English, no jargon">Level 1</button><button type="button" data-l="2" aria-pressed="false" title="Journeys, maps and boundaries">Level 2</button><button type="button" data-l="3" aria-pressed="false" title="Mechanics, storage, rules — still plain English">Level 3</button><button type="button" data-l="4" aria-pressed="false" title="Contracts, schemas, formulas, file:line">Level 4</button><button type="button" data-l="5" aria-pressed="false" title="Source excerpts, bounds, edge cases">Level 5</button></div><span id="lvldesc" class="leveldesc" aria-live="polite"></span></div></div></header>
+<main id="main"><div class="hero"><h1>Data, Plumbing, Configs &amp; Rewards</h1><p class="sub">How the parts connect, where every piece of information is kept, which settings change behaviour, and what habits the robot brains are rewarded for.</p></div><div class="toolbar" data-tier="5"><button type="button" id="expandall">Expand all code</button></div>
+
+<section data-tier="1" id="l1"><span class="tier-badge t1" aria-hidden="true">Level 1</span>
+<h2>The whole machine on one page</h2>
+<p>There are three moving parts. A <strong>website</strong> (what you see), a <strong>server</strong> behind it (which reads reports and talks to the cloud), and a set of <strong>helper scripts</strong> on the owner's computer (which crawl projects and train robots). Information is kept in a handful of labelled boxes in Microsoft's cloud — reports, sign-in logs, robot brains — plus a snapshot file shipped with the website.</p>
+<pre class="mermaid">
+flowchart LR
+  B["Your browser"] <--> W["Website + server"]
+  W <--> C[("Cloud storage boxes")]
+  W <--> AI["AI writing service"]
+  PC["Owner's computer: crawl + train"] --> C
+  PC --> S[("Snapshot shipped with the site")]
+  S --> W
+  G["Rented cloud trainers"] --> C
+</pre>
+</section>
+
+<section data-tier="2" id="l2"><span class="tier-badge t2" aria-hidden="true">Level 2</span>
+<h2>Containers and connections</h2>
+<pre class="mermaid">
+flowchart TB
+  subgraph Browser
+    UI["Blazor WebAssembly app"]
+    JS["3D player + physics workers"]
+  end
+  subgraph AppService["Azure App Service (Windows)"]
+    API["ASP.NET Core server: pages, web API, live progress hub"]
+    BG["Background jobs: uptime watchman, scan runner"]
+  end
+  subgraph Azure
+    T[("Table Storage: reports, behaviours, history")]
+    BL[("Blob Storage: screenshots, brains, models, playground")]
+    KV["Key Vault: secrets"]
+    AIN["Application Insights: logs, sign-ins, visits"]
+    OAI["Azure OpenAI"]
+    ARM["Azure Resource Manager"]
+    CA["UNITE tools container (MuJoCo for the live site)"]
+  end
+  GCP["Google Cloud Spot VMs (training)"]
+  Laptop["Owner's PC: crawler + laptop trainer"]
+  UI <--> API
+  JS --> API
+  API --> T & BL & KV & AIN & OAI & ARM & CA
+  BG --> T
+  API --> GCP
+  GCP --> BL
+  Laptop --> BL
+  Laptop --> T
+</pre>
+<div class="cards">
+<div class="card"><h3>Website</h3><p>One app does both the pages and the data. Pages run in the browser; the server answers their questions.</p></div>
+<div class="card"><h3>Reports, not live calls</h3><p>Almost every page reads a stored report instead of asking the cloud live — fast and cheap.</p></div>
+<div class="card"><h3>Trainers</h3><p>Robots train on the owner's PC or on cloud machines rented by the hour; results land in the brain store.</p></div>
+</div>
+</section>
+
+<section data-tier="3" id="l3"><span class="tier-badge t3" aria-hidden="true">Level 3</span>
+<h2>Storage map, settings guide and reward guide (plain English)</h2>
+<h3>What gets saved, and why</h3>
+<table><tr><th>Box</th><th>What is in it</th><th>Why it exists</th></tr>
+<tr><td>Report table</td><td>The latest cloud inspection, 30 days of history, daily up/down tallies</td><td>Draws the ops dashboard and home-page status</td></tr>
+<tr><td>Behaviours table</td><td>Each robot behaviour, its training sessions, candidate brains, versions, generated skills</td><td>The training workshop's memory, shared by the live site and the laptop</td></tr>
+<tr><td>History table</td><td>A log of exports, deletes and copies of deleted rows</td><td>"What happened to my brains?" and undo evidence</td></tr>
+<tr><td>Brain store</td><td>Every published brain, filed by body and fingerprint</td><td>The single library other apps load from</td></tr>
+<tr><td>Model, screenshot and Playground stores</td><td>Robot bodies made on the site; app pictures; the Playground's own copies</td><td>Pictures and 3D assets</td></tr>
+<tr><td>Log service</td><td>Sign-ins of every Po app and anonymous visits</td><td>The guest book</td></tr>
+<tr><td>Snapshot folder</td><td>The fleet crawl from the owner's PC</td><td>The GLOBAL pages</td></tr>
+<tr><td>Your browser</td><td>Your chosen guest-book window and an anonymous visit id</td><td>Remembers small preferences</td></tr></table>
+<h3>Knobs that change behaviour</h3>
+<table><tr><th>Knob</th><th>What it changes</th></tr>
+<tr><td>Management actions on/off</td><td>Whether Rescan / Restart buttons work</td></tr>
+<tr><td>Auto inventory refresh</td><td>Whether a stale report triggers a background rescan</td></tr>
+<tr><td>AI summary on/off, AI model choice</td><td>Whether the dashboard note is AI-written, and by which model</td></tr>
+<tr><td>Uptime interval (10 min) and history days (30)</td><td>How often sites are checked and how long history is kept</td></tr>
+<tr><td>Monthly budget ($40)</td><td>When the budget alert fires</td></tr>
+<tr><td>Rate limits</td><td>How often public pages, visits, the guest book and the AI button can be hit</td></tr>
+<tr><td>Training hours, quick test, from-scratch, laptop vs cloud</td><td>How long and where a robot trains</td></tr></table>
+<h3 id="rewards">Reward & training guide — the habits brains are taught</h3>
+<div class="cards">
+<div class="card"><h3>Encouraged</h3><ul><li>Staying on its feet (a small reward every moment)</li><li>Going the speed and direction it was asked (biggest reward)</li><li>Turning at the asked rate</li><li>Keeping its body level</li><li>Reaching and holding target poses (posture skills)</li></ul></div>
+<div class="card"><h3>Discouraged</h3><ul><li>Falling (round ends, penalty)</li><li>Wobbling and spinning sideways</li><li>Big, jerky motor commands</li><li>Overworking motors (beyond ¾ strength)</li><li>Banging joints against their limits</li><li>Wandering off (hold-centre skill)</li></ul></div>
+<div class="card"><h3>Toughening up</h3><p>Practice starts on a perfect floor, then gradually adds slippery or grippy floors, extra weight, weaker motors, delays, shoves, bumps and slopes — so brains do not depend on a perfect world.</p></div>
+</div>
+</section>
+
+<section data-tier="4" id="l4"><span class="tier-badge t4" aria-hidden="true">Level 4</span>
+<h2>Engineering blueprint</h2>
+<h3>Dependency-injection map (all in <code>Program.cs</code>)</h3>
+<pre class="mermaid">
+flowchart LR
+  subgraph Singletons
+    Cred["TokenCredential (DefaultAzureCredential)"] --> Arm["ArmClient"]
+    Store["AzureReportStore"]; Up["UptimeSampleStore"]; GDS["GlobalDataStore"]
+    UCC["UniteCloudCreatures"]; UCB["UniteCloudBrains"]; UBS["UniteBrainStore"]
+    UBeh["UniteBehaviourStore"]; UEv["UniteEventLog"]
+    Gcp["GcpTrainingService"]; Lap["BehaviourLaptopTrainer"]; Reg["TrainingRunRegistry"]
+    Run["ReportRefreshRunner"]; AiT["AiTriageService"]; Sig["SignInQueryService"]
+    Ping["ServicePingerService (hosted)"]; Snap["DiagSnapshotCache"]
+  end
+  subgraph Transient
+    ARS["AzureReportService"]; DDS["DowntimeDiagnosisService"]
+  end
+  GDS --> UCC & UCB
+  Run --> ARS --> Arm
+  ARS --> DDS
+  Run --> AiT & Store
+  Ping --> Up
+  Snap --> HC["HealthCheckService"]
+</pre>
+<p>Credential + ARM singletons <a class="cite" href="../../src/PoPunkouterSoftware.Api/Program.cs" title="builder.Services.AddSingleton&lt;TokenCredential&gt;(_ =&gt; new DefaultAzureCredential());"><code>src/PoPunkouterSoftware.Api/Program.cs:104</code></a>; GLOBAL store over <code>App_Data/global</code> <a class="cite" href="../../src/PoPunkouterSoftware.Api/Program.cs" title="Path.Combine(sp.GetRequiredService&lt;IWebHostEnvironment&gt;().ContentRootPath, &quot;App_Data&quot;, &quot;global&quot;))"><code>src/PoPunkouterSoftware.Api/Program.cs:113</code></a>; scan service transient <a class="cite" href="../../src/PoPunkouterSoftware.Api/Program.cs" title="builder.Services.AddTransient&lt;AzureReportService&gt;();"><code>src/PoPunkouterSoftware.Api/Program.cs:145</code></a>; pinger hosted <a class="cite" href="../../src/PoPunkouterSoftware.Api/Program.cs" title="builder.Services.AddHostedService(sp =&gt; sp.GetRequiredService&lt;ServicePingerService&gt;());"><code>src/PoPunkouterSoftware.Api/Program.cs:148</code></a>; validators registered by type, not assembly scan <a class="cite" href="../../src/PoPunkouterSoftware.Api/Program.cs" title="// Validators by type, not an assembly scan"><code>src/PoPunkouterSoftware.Api/Program.cs:61</code></a>. Feature slices mapped <a class="cite" href="../../src/PoPunkouterSoftware.Api/Program.cs" title="app.MapConfigEndpoints();"><code>src/PoPunkouterSoftware.Api/Program.cs:341</code></a>…<a class="cite" href="../../src/PoPunkouterSoftware.Api/Program.cs" title="app.MapVisitEndpoints();"><code>src/PoPunkouterSoftware.Api/Program.cs:358</code></a>.</p>
+
+<h3>Storage schemas</h3>
+<div class="scroll"><table><tr><th>Store</th><th>Partition / container</th><th>Row / blob key</th><th>Code</th></tr>
+<tr><td>Table <code>PoPunkouterSoftwareReport</code></td><td><code>report</code>, <code>history</code>, <code>history-summary</code>, <code>uptime-samples</code></td><td><code>latest</code>; inverse ticks D20; <code>yyyyMMdd-&lt;sha16&gt;</code></td><td><a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Storage/TableStorageVocabulary.cs" title="public const string UptimeSamples = &quot;uptime-samples&quot;;"><code>src/PoPunkouterSoftware.Infrastructure/Storage/TableStorageVocabulary.cs:20</code></a> (detail: <a href="SUBSYSTEM_AZURE_SCAN.html#l4">Azure Scan</a>)</td></tr>
+<tr><td>Table <code>UniteBehaviours</code></td><td>behaviour id; <code>_skills</code>; <code>_model_jobs</code>; <code>_state</code></td><td><code>meta</code>; <code>session-&lt;reverse-chrono&gt;</code>; <code>cand-…</code>; <code>v-…</code>; <code>skill-…</code>; <code>job-…</code>; <code>seeded</code></td><td><a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/UniteBehaviourStore.cs" title="public const string SessionPrefix = &quot;session-&quot;;"><code>src/PoPunkouterSoftware.Infrastructure/Global/UniteBehaviourStore.cs:25</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/UniteBehaviourStore.cs" title="public static string SessionRowKey(DateTimeOffset startedAt) =&gt; SessionPrefix + new ReverseChronoRowKey(startedAt);"><code>src/PoPunkouterSoftware.Infrastructure/Global/UniteBehaviourStore.cs:822</code></a></td></tr>
+<tr><td>Table <code>UniteEvents</code></td><td><code>h</code></td><td><code>&lt;reverse-chrono&gt;-&lt;sha8&gt;</code></td><td><a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/UniteEventLog.cs" title="public const string Partition = &quot;h&quot;;"><code>src/PoPunkouterSoftware.Infrastructure/Global/UniteEventLog.cs:26</code></a></td></tr>
+<tr><td>Blob <code>stpobrains/brains</code></td><td><code>&lt;creature&gt;/&lt;policy_sha256&gt;/</code></td><td><code>policy.onnx, policy.json, policy.training.json, train_log.csv, latest.pt</code>; <code>_models/…</code>; <code>_index</code></td><td><a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/UniteBrainStore.cs" title="public const string ContainerName = &quot;brains&quot;;"><code>src/PoPunkouterSoftware.Infrastructure/Global/UniteBrainStore.cs:23</code></a></td></tr>
+<tr><td>Blob <code>creatures</code></td><td>models made on the site</td><td>scene/creature/contract/skin</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/UniteCloudCreatures.cs" title="public const string DefaultContainer = &quot;creatures&quot;;"><code>src/PoPunkouterSoftware.Infrastructure/Global/UniteCloudCreatures.cs:26</code></a></td></tr>
+<tr><td>Blob <code>app-screenshots</code></td><td>—</td><td><code>{host}.png</code></td><td><a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Screenshots/AppScreenshotStore.cs" title="private const string ContainerName = &quot;app-screenshots&quot;;"><code>src/PoPunkouterSoftware.Infrastructure/Screenshots/AppScreenshotStore.cs:28</code></a></td></tr>
+<tr><td>Playground (blob or disk)</td><td><code>manifest.json</code>, <code>models/&lt;id&gt;/</code>, <code>brains/&lt;name&gt;/</code></td><td></td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/PlaygroundStore.cs" title="private static string BrainPath(string name, string file) =&gt; $&quot;brains/{name}/{file}&quot;;"><code>src/PoPunkouterSoftware.Api/Features/Global/PlaygroundStore.cs:461</code></a></td></tr>
+<tr><td>App Insights <code>traces</code></td><td>EventName <code>UserSignedIn</code></td><td>App, UserId, Email, DisplayName, Provider, ClientInfo, ClientIp</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/appsettings.json" title="&quot;EventName&quot;: &quot;UserSignedIn&quot;,"><code>src/PoPunkouterSoftware.Api/appsettings.json:65</code></a></td></tr>
+<tr><td>Disk <code>App_Data/</code></td><td><code>azure-full-report.json</code>, <code>global/…</code></td><td>never under <code>wwwroot</code></td><td><a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Storage/ReportFileCache.cs" title="public const string ReportFileName = &quot;azure-full-report.json&quot;;"><code>src/PoPunkouterSoftware.Infrastructure/Storage/ReportFileCache.cs:15</code></a></td></tr>
+<tr><td>Browser <code>localStorage</code></td><td><code>po:visitor-id</code>, <code>po:visit-day</code>, <code>popunkoutersoftware:signin-days</code></td><td></td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/Features/SignIns/SignIns.razor.cs" title="private const string WindowKey = &quot;popunkoutersoftware:signin-days&quot;;"><code>src/PoPunkouterSoftware.Client/Features/SignIns/SignIns.razor.cs:107</code></a></td></tr>
+</table></div>
+<p>No EF Core or SQL database: all persistence is Azure Table/Blob Storage, App Insights and files.</p>
+
+<h3>Configuration & secrets matrix</h3>
+<div class="scroll"><table><tr><th>Key</th><th>Default (<code>appsettings.json</code>)</th><th>Dev override</th><th>Source of secrets</th><th>Code</th></tr>
+<tr><td><code>FeatureFlags:EnableManagementActions</code></td><td>false</td><td>true</td><td>—</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/appsettings.json" title="&quot;EnableManagementActions&quot;: false,"><code>src/PoPunkouterSoftware.Api/appsettings.json:47</code></a></td></tr>
+<tr><td><code>FeatureFlags:EnableAutoInventoryRefresh</code></td><td>true</td><td>false</td><td>—</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/appsettings.json" title="&quot;EnableAutoInventoryRefresh&quot;: true,"><code>src/PoPunkouterSoftware.Api/appsettings.json:48</code></a></td></tr>
+<tr><td><code>FeatureFlags:EnableAiSummary</code></td><td>true</td><td>—</td><td>—</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/appsettings.json" title="&quot;EnableAiSummary&quot;: true"><code>src/PoPunkouterSoftware.Api/appsettings.json:49</code></a></td></tr>
+<tr><td><code>StatusNarrator:{Endpoint,Deployment,ApiVersion,ApiKey}</code></td><td>po-aiservices-shared2 · gpt-5.4-nano · 2024-10-21 · ""</td><td>—</td><td>ApiKey from Key Vault or Entra</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/appsettings.json" title="&quot;Endpoint&quot;: &quot;https://po-aiservices-shared2.cognitiveservices.azure.com/&quot;,"><code>src/PoPunkouterSoftware.Api/appsettings.json:52</code></a></td></tr>
+<tr><td><code>ModelGenerator:Deployment</code>, <code>BehaviourGenerator:Deployment</code></td><td>gpt-5.4</td><td>—</td><td>—</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/appsettings.json" title="&quot;ModelGenerator&quot;: {"><code>src/PoPunkouterSoftware.Api/appsettings.json:57</code></a></td></tr>
+<tr><td><code>AzureTableStorage:{ConnectionString,Endpoint,TableName}</code></td><td>"" · "" · PoPunkouterSoftwareReport</td><td>Endpoint stpopunkoutersoftware2</td><td>managed identity</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/appsettings.json" title="&quot;TableName&quot;: &quot;PoPunkouterSoftwareReport&quot;"><code>src/PoPunkouterSoftware.Api/appsettings.json:28</code></a></td></tr>
+<tr><td><code>SignIns:{ResourceId,EventName,WindowDays}</code></td><td>PoShared App Insights · UserSignedIn · 30</td><td>—</td><td>—</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/appsettings.json" title="&quot;WindowDays&quot;: 30"><code>src/PoPunkouterSoftware.Api/appsettings.json:66</code></a></td></tr>
+<tr><td><code>Budget:MonthlyUsd</code></td><td>40</td><td>—</td><td>—</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/appsettings.json" title="&quot;MonthlyUsd&quot;: 40"><code>src/PoPunkouterSoftware.Api/appsettings.json:69</code></a></td></tr>
+<tr><td><code>RateLimits:*</code></td><td>SignIns 30/min · AiRewrites 20/h (code defaults: Visits 60, PublicRead 120)</td><td>—</td><td>—</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/appsettings.json" title="&quot;SignInsPerMinute&quot;: 30,"><code>src/PoPunkouterSoftware.Api/appsettings.json:77</code></a></td></tr>
+<tr><td><code>Retention:HistoryDays</code>, <code>Pinger:{IntervalMinutes,Enabled}</code></td><td>30 · 10 · true</td><td>—</td><td>—</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/appsettings.json" title="&quot;IntervalMinutes&quot;: 10,"><code>src/PoPunkouterSoftware.Api/appsettings.json:84</code></a></td></tr>
+<tr><td><code>Alerts:{NtfyServer,NtfyTopic,SiteUrl}</code></td><td>ntfy.sh · "" · live URL</td><td>—</td><td>topic from Key Vault</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/appsettings.json" title="&quot;NtfyServer&quot;: &quot;https://ntfy.sh&quot;,"><code>src/PoPunkouterSoftware.Api/appsettings.json:72</code></a></td></tr>
+<tr><td><code>KeyVault:Uri</code></td><td>kv-poshared2</td><td>same</td><td>—</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/appsettings.json" title="&quot;Uri&quot;: &quot;https://kv-poshared2.vault.azure.net/&quot;"><code>src/PoPunkouterSoftware.Api/appsettings.json:88</code></a></td></tr>
+<tr><td><code>UniteTools:{BaseUrl,ApiKey}</code></td><td>—</td><td>container app URL</td><td>ApiKey from Key Vault</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/appsettings.Development.json" title="&quot;BaseUrl&quot;: &quot;https://ca-unite-tools."><code>src/PoPunkouterSoftware.Api/appsettings.Development.json:33</code></a></td></tr>
+<tr><td><code>MicrosoftAuth:{ClientId,ClientSecret,TenantId,OwnerEmail}</code></td><td>— (not in files)</td><td>—</td><td>Key Vault</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs" title="var config = builder.Configuration.GetSection(&quot;MicrosoftAuth&quot;);"><code>src/PoPunkouterSoftware.Api/Host/MicrosoftAuthentication.cs:70</code></a></td></tr>
+</table></div>
+<p>Training CLI defaults (<code>unite_train.py</code>): <code>--lr 1e-3</code>, epochs 5, minibatches 4, desired KL 0.01, init std 0.8, entropy 0.005, <code>--ckpt-every 25</code>, envs 40 (CPU) / 4096 (Warp) <a class="cite" href="../../docs/unite/tools/unite_train.py" title="ap.add_argument(&quot;--lr&quot;, type=float, default=1e-3"><code>docs/unite/tools/unite_train.py:1734</code></a>. No <code>.env</code> files; <code>dotnet user-secrets</code> is forbidden by repo rule.</p>
+
+<h3>Physics & reward constants</h3>
+<p>Timestep 0.005 s × decimation 4 = 50 Hz policy; implicitfast / Newton / pyramidal; R1 iterations 10 (ls 20) <a class="cite" href="../../docs/unite/creatures/unitree_r1_a5/scene.xml" title="&lt;option timestep=&quot;0.005&quot; integrator=&quot;implicitfast&quot; iterations=&quot;10&quot; ls_iterations=&quot;20&quot; /&gt;"><code>docs/unite/creatures/unitree_r1_a5/scene.xml:6</code></a>. Reward weights: alive +0.6, track_lin_vel_xy +1.6, track_ang_vel_z +0.4, upright +0.5, ang_vel_xy −0.05, action_l2 −0.02, action_rate −0.01, torque_l2 −1e-5, joint_limit −1, fall −1, task_torque_sat −2, task_joint_stop −2 <a class="cite" href="../../docs/unite/training-envelope.json" title="&quot;alive&quot;: 0.6, &quot;track_lin_vel_xy&quot;: 1.6, &quot;track_ang_vel_z&quot;: 0.4, &quot;upright&quot;: 0.5,"><code>docs/unite/training-envelope.json:98</code></a>. Full formulas: <a href="SUBSYSTEM_UNITE_TRAINING.html#l4">UNITE Training</a>.</p>
+</section>
+
+<section data-tier="5" id="l5"><span class="tier-badge t5" aria-hidden="true">Level 5</span>
+<h2>Developer X-ray</h2>
+<h3>Load-bearing code</h3>
+<details class="src"><summary><span class="src-title">Program.cs — service registrations and health checks</span> <a class="cite" href="../../src/PoPunkouterSoftware.Api/Program.cs"><code>src/PoPunkouterSoftware.Api/Program.cs:104–165</code></a></summary><pre><code>104      builder.Services.AddSingleton&lt;TokenCredential&gt;(_ =&gt; new DefaultAzureCredential());
+105      builder.Services.AddSingleton&lt;ArmClient&gt;(sp =&gt;
+106          new ArmClient(sp.GetRequiredService&lt;TokenCredential&gt;()));
+107  
+108      builder.Services.AddSingleton&lt;AzureReportStore&gt;();
+109      builder.Services.AddSingleton&lt;UptimeSampleStore&gt;();
+110      // The GLOBAL snapshot written by scripts/global. App_Data is under the content root, so
+111      // these files are never served statically; /api/global/* is the only way in.
+112      builder.Services.AddSingleton(sp =&gt; new PoPunkouterSoftware.Infrastructure.GlobalDataStore(
+113          Path.Combine(sp.GetRequiredService&lt;IWebHostEnvironment&gt;().ContentRootPath, &quot;App_Data&quot;, &quot;global&quot;))
+114      {
+115          CloudCreatures = sp.GetRequiredService&lt;PoPunkouterSoftware.Infrastructure.UniteCloudCreatures&gt;(),
+116          CloudBrains = sp.GetRequiredService&lt;PoPunkouterSoftware.Infrastructure.UniteCloudBrains&gt;(),
+117      });
+118      // Models made on the Azure site live in the blob store (stpobrains/creatures), built by the UNITE tools service.
+119      builder.Services.AddSingleton&lt;PoPunkouterSoftware.Infrastructure.UniteCloudCreatures&gt;();
+120      // Brains marked Complete on the Azure site are listed in the brain store&#x27;s own index (stpobrains/brains/_index).
+121      builder.Services.AddSingleton&lt;PoPunkouterSoftware.Infrastructure.UniteCloudBrains&gt;();
+122      builder.Services.AddSingleton&lt;UniteToolsClient&gt;();
+123      // The UNITE live player reads brains from the private brain store (stpobrains) with the site identity.
+124      builder.Services.AddSingleton&lt;PoPunkouterSoftware.Infrastructure.UniteBrainStore&gt;();
+125      // The owner&#x27;s behaviour records (UniteBehaviours table): writable from Azure and from the laptop alike.
+126      builder.Services.AddSingleton&lt;PoPunkouterSoftware.Infrastructure.UniteBehaviourStore&gt;();
+127      // The UNITE history log (UniteEvents table): exports, deletes and copies of deleted rows, for /global/history.
+128      builder.Services.AddSingleton&lt;PoPunkouterSoftware.Infrastructure.UniteEventLog&gt;();
+129      builder.Services.AddSingleton&lt;UniteHistoryService&gt;();
+130      builder.Services.AddSingleton&lt;LocalTrainingService&gt;();
+131      builder.Services.AddSingleton&lt;GcpTrainingService&gt;();
+132      builder.Services.AddSingleton&lt;BehaviourLaptopTrainer&gt;();
+133      builder.Services.AddSingleton&lt;BehaviourSkillGenerator&gt;();
+134      builder.Services.AddSingleton&lt;TrainingRunRegistry&gt;();
+135      builder.Services.AddSingleton&lt;ModelImporter&gt;();
+136      builder.Services.AddSingleton&lt;ModelPrimitiveGenerator&gt;();
+137      builder.Services.AddSingleton&lt;PlaygroundStore&gt;();
+138      builder.Services.AddSingleton&lt;UniteUploadStaging&gt;();
+139      builder.Services.AddSingleton&lt;BehaviourPublisher&gt;();
+140      builder.Services.AddSingleton&lt;BrainRepoExporter&gt;();
+141      builder.Services.AddSingleton&lt;TrainingWiper&gt;();
+142      builder.Services.AddSingleton&lt;UniteInventoryService&gt;();
+143      builder.Services.AddSingleton&lt;DeployedPackagesService&gt;();
+144      builder.Services.AddSingleton&lt;AppScreenshotStore&gt;();
+145      builder.Services.AddTransient&lt;AzureReportService&gt;();
+146      builder.Services.AddTransient&lt;DowntimeDiagnosisService&gt;();
+147      builder.Services.AddSingleton&lt;ServicePingerService&gt;();
+148      builder.Services.AddHostedService(sp =&gt; sp.GetRequiredService&lt;ServicePingerService&gt;());
+149      builder.Services.AddSingleton&lt;HubRateLimitFilter&gt;();
+150      builder.Services.AddSignalR(o =&gt; o.AddFilter&lt;HubRateLimitFilter&gt;());
+151      builder.Services.AddSingleton&lt;ReportRefreshRunner&gt;();
+152      builder.Services.AddSingleton&lt;AiTriageService&gt;();
+153      builder.Services.AddSingleton&lt;AlertNotifier&gt;();
+154      builder.Services.AddAppRateLimits(builder.Configuration);
+155      // Singleton: LogsQueryClient walks the credential chain on construction, and /users is a
+156      // live read on every page load. Reused instance, one chain walk for the lifetime of the app.
+157      builder.Services.AddSingleton&lt;SignInQueryService&gt;();
+158      // /api/diag&#x27;s live probes of every outside service without a health check of its own.
+159      builder.Services.AddSingleton&lt;ExternalServiceProbes&gt;();
+160      // One round of checks (health checks + probes) shared by /health and /api/diag, kept 60 s.
+161      builder.Services.AddSingleton(sp =&gt; new DiagSnapshotCache(
+162          ct =&gt; sp.GetRequiredService&lt;Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckService&gt;().CheckHealthAsync(ct),
+163          ct =&gt; sp.GetRequiredService&lt;ExternalServiceProbes&gt;().RunAsync(ct),
+164          sp.GetRequiredService&lt;TimeProvider&gt;()));
+165  </code></pre></details>
+<details class="src"><summary><span class="src-title">TableStorageVocabulary — report table keys</span> <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Storage/TableStorageVocabulary.cs"><code>src/PoPunkouterSoftware.Infrastructure/Storage/TableStorageVocabulary.cs:11–39</code></a></summary><pre><code>11      public const string Report = &quot;report&quot;;
+12      public const string History = &quot;history&quot;;
+13      public const string HistorySummary = &quot;history-summary&quot;;
+14  
+15      /// &lt;summary&gt;
+16      /// Per-service, per-day reachability tallies written by &lt;c&gt;ServicePingerService&lt;/c&gt;.
+17      /// One row per service per day, so a 30-day window over ~8 services is ~240 rows —
+18      /// small enough to read whole, unlike a row per sweep (which would be ~35,000).
+19      /// &lt;/summary&gt;
+20      public const string UptimeSamples = &quot;uptime-samples&quot;;
+21  }
+22  
+23  public static class TableRowKeys
+24  {
+25      public const string Latest = &quot;latest&quot;;
+26  }
+27  
+28  /// &lt;summary&gt;
+29  /// Row key that sorts newest-first under Table Storage&#x27;s lexical ordering by encoding the
+30  /// inverse of the timestamp&#x27;s ticks, zero-padded to a fixed 20 digits.
+31  /// This is the single source of truth for the format: two call sites previously hand-rolled
+32  /// it with different pad widths (D19 vs D20) and different MaxValue bases, which silently
+33  /// breaks ordering once encodings mix in one partition.
+34  /// &lt;/summary&gt;
+35  public readonly record struct ReverseChronoRowKey(DateTimeOffset At)
+36  {
+37      public override string ToString() =&gt;
+38          (DateTimeOffset.MaxValue.UtcTicks - At.UtcTicks).ToString(&quot;D20&quot;, System.Globalization.CultureInfo.InvariantCulture);
+39  }</code></pre></details>
+<details class="src"><summary><span class="src-title">training-envelope.json — domain randomisation envelope</span> <a class="cite" href="../../docs/unite/training-envelope.json"><code>docs/unite/training-envelope.json:12–41</code></a></summary><pre><code>12    &quot;randomisation_min&quot;: {
+13      &quot;_comment&quot;: &quot;A card&#x27;s declared range must CONTAIN each range. Sources: rubber feet on wet tile (~0.3) to dry concrete/carpet (~1.5); battery and accessory payloads; motor torque sag with bus voltage; gearbox friction spread; measured DDS + Jetson latency (10 ms) plus jitter; real IMU gyro bias; door thresholds, cables and ramps.&quot;,
+14      &quot;floor_friction&quot;:          [0.3, 1.5],
+15      &quot;body_mass_scale&quot;:         [0.9, 1.1],
+16      &quot;base_payload_mass_frac&quot;:  [-0.05, 0.15],
+17      &quot;com_offset_m&quot;:            [-0.03, 0.03],
+18      &quot;kp_scale&quot;:                [0.85, 1.15],
+19      &quot;kd_scale&quot;:                [0.7, 1.3],
+20      &quot;motor_strength_scale&quot;:    [0.8, 1.0],
+21      &quot;joint_friction_scale&quot;:    [0.5, 2.0],
+22      &quot;armature_scale&quot;:          [0.8, 1.2],
+23      &quot;joint_offset_rad&quot;:        [-0.03, 0.03],
+24      &quot;action_latency_ms&quot;:       [0.0, 25.0],
+25      &quot;imu_gyro_bias_rad_s&quot;:     [-0.02, 0.02],
+26      &quot;push_max_mps&quot;:            [0.0, 0.8],
+27      &quot;push_interval_s&quot;:         [4.0, 10.0],
+28      &quot;terrain_rough_max_m&quot;:     [0.0, 0.03],
+29      &quot;terrain_slope_max_deg&quot;:   [0.0, 8.0]
+30    },
+31    &quot;obs_noise_min_std&quot;: {
+32      &quot;_comment&quot;: &quot;At least the real sensor noise, with margin (R1 encoder 0.0012 rad, IMU 0.003 rad measured in sim_calibration.yaml).&quot;,
+33      &quot;joint_pos_rel&quot;:     0.01,
+34      &quot;joint_vel&quot;:         0.15,
+35      &quot;base_ang_vel&quot;:      0.2,
+36      &quot;projected_gravity&quot;: 0.05
+37    },
+38  
+39    &quot;world_limits&quot;: {
+40      &quot;_comment&quot;: &quot;Every app world (game or twin) must be a piece of real Earth inside the trained envelope, with margin.&quot;,
+41      &quot;floor_friction&quot;:        [0.4, 1.2],</code></pre></details>
+<h3>Edge cases and invariants</h3>
+<ul><li><strong>Two JSON naming policies on purpose:</strong> crawler files <code>snake_case</code>, wire <code>camelCase</code>, each with a source-generated context (no reflection in Release/trimmed WASM).</li>
+<li><strong>Report size:</strong> compressed report ~11 KB of the 64 KiB Table property cap; warning above 60,000 bytes.</li>
+<li><strong>Thread pool floor</strong> raised to 32 workers / 32 IOCP at startup to survive bursts of Azure SDK calls <a class="cite" href="../../src/PoPunkouterSoftware.Api/Program.cs" title="builder.Configuration.GetValue(&quot;ThreadPool:MinWorkerThreads&quot;, 32)"><code>src/PoPunkouterSoftware.Api/Program.cs:27</code></a>.</li>
+<li><strong>Sandbox mode</strong> refuses to start in Production <a class="cite" href="../../src/PoPunkouterSoftware.Api/Program.cs" title="PoPunkouterSoftware.Shared.UniteSandbox.ThrowIfProduction(builder.Environment.IsProduction());"><code>src/PoPunkouterSoftware.Api/Program.cs:24</code></a>; the UNITE stores keep in-memory <code>_sandboxRows</code> for tests.</li>
+<li><strong>Startup warm-up:</strong> cloud creature and brain lists are read once at boot so the first visit is not empty <a class="cite" href="../../src/PoPunkouterSoftware.Api/Program.cs" title="_ = app.Services.GetRequiredService&lt;PoPunkouterSoftware.Infrastructure.UniteCloudCreatures&gt;().RefreshAsync(CancellationToken.None);"><code>src/PoPunkouterSoftware.Api/Program.cs:419</code></a>.</li>
+<li><strong>Deploy budget:</strong> CI fails if the WASM <code>_framework</code> payload exceeds 35 MB <a class="cite" href="../../.github/workflows/deploy.yml" title="- name: Enforce WASM _framework payload budget (&lt;= 35 MB)"><code>.github/workflows/deploy.yml:171</code></a>.</li></ul>
+</section>
+
+</main>
+<footer>Generated 20261210 from the working tree at commit <code>b132eed</code> (<code>master</code>, including uncommitted edits present at build time); <code>file:line</code> citations were resolved by exact-text search at build time. Offline, self-contained; diagrams use the bundled <code>mermaid.min.js</code> (v12.4.1) beside this file and fall back to text without it.
+Keys <kbd>1</kbd>–<kbd>5</kbd> switch level; the choice is remembered in this browser.</footer>
+<script src="mermaid.min.js"></script><script>(function(){
+var LV={"1": ["60-second overview", "Plain English, no jargon"], "2": ["Big-picture flows", "Journeys, maps and boundaries"], "3": ["How it works inside", "Mechanics, storage, rules \u2014 still plain English"], "4": ["Engineering blueprint", "Contracts, schemas, formulas, file:line"], "5": ["Developer & hardware X-ray", "Source excerpts, bounds, edge cases"]};var root=document.documentElement;
+function renderMermaid(){if(!window.mermaid)return;var n=[].slice.call(document.querySelectorAll('pre.mermaid:not([data-processed])')).filter(function(e){return e.offsetParent!==null;});
+if(n.length){try{window.mermaid.run({nodes:n});}catch(e){console.error(e);}}}
+function apply(l,save){root.dataset.level=l;if(save){try{localStorage.setItem('podocs.level',l);}catch(e){}}
+document.querySelectorAll('.levels button').forEach(function(b){b.setAttribute('aria-pressed',String(+b.dataset.l===l));});
+var r=document.getElementById('lvlrange');if(r)r.value=l;var d=document.getElementById('lvldesc');if(d)d.textContent='Showing Levels 1–'+l+': '+LV[l][0]+' — '+LV[l][1];
+setTimeout(renderMermaid,0);}
+document.querySelectorAll('.levels button').forEach(function(b){b.addEventListener('click',function(){apply(+b.dataset.l,true);});});
+var r=document.getElementById('lvlrange');if(r)r.addEventListener('input',function(){apply(+r.value,true);});
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT')return;if(e.key>='1'&&e.key<='5'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)apply(+e.key,true);});
+var ex=document.getElementById('expandall');if(ex)ex.addEventListener('click',function(){var ds=document.querySelectorAll('details.src');var open=[].some.call(ds,function(d){return !d.open;});ds.forEach(function(d){d.open=open;});ex.textContent=open?'Collapse all code':'Expand all code';});
+if(window.mermaid){var dark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
+window.mermaid.initialize({startOnLoad:false,theme:dark?'dark':'default',securityLevel:'strict',flowchart:{htmlLabels:true,useMaxWidth:true}});}
+else{root.classList.add('no-mermaid');}
+apply(+root.dataset.level,false);
+document.querySelectorAll('details').forEach(function(d){d.addEventListener('toggle',function(){setTimeout(renderMermaid,0);});});
+})();</script>
+</body></html>

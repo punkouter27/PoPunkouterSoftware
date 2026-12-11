@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en" data-level="2"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Subsystem: Portfolio Catalog, Visits &amp; Users</title><script>(function(){try{var q=new URLSearchParams(location.search).get('level');var h=(location.hash.match(/level=(\d)/)||[])[1];
+var l=parseInt(q||h||localStorage.getItem('podocs.level')||'2',10);if(!(l>=1&&l<=5))l=2;document.documentElement.dataset.level=l;}catch(e){document.documentElement.dataset.level=2;}})();</script><style>
+:root{--bg:#f7f8fb;--panel:#fff;--ink:#1b2230;--soft:#556070;--line:#dde2ea;--accent:#2b59c3;--code:#f0f2f7;
+--t1:#1f9d55;--t2:#0f8b8d;--t3:#2b59c3;--t4:#7a3fc2;--t5:#c2570c;--warnbg:#fff6e5;--notebg:#eef4ff;--okbg:#eaf7ef;--badbg:#fdecec}
+@media (prefers-color-scheme:dark){:root{--bg:#11151c;--panel:#181e28;--ink:#e6e9ef;--soft:#a2abba;--line:#2a3342;--accent:#7aa2ff;--code:#0e131a;
+--warnbg:#2e2614;--notebg:#16223a;--okbg:#14291d;--badbg:#341a1a}}
+*{box-sizing:border-box}html{scroll-padding-top:9rem}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+a{color:var(--accent)}code,pre{font:13px/1.5 ui-monospace,Consolas,"Cascadia Mono",monospace}
+header.top{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.bar{max-width:1180px;margin:0 auto;padding:.5rem 1rem;display:flex;flex-wrap:wrap;gap:.25rem .9rem;align-items:center}
+.brand{font-weight:700;text-decoration:none;color:var(--ink);margin-right:.5rem}
+nav.pages{display:flex;flex-wrap:wrap;gap:.15rem .6rem;font-size:.9rem}
+nav.pages a{text-decoration:none;padding:.1rem .35rem;border-radius:6px}nav.pages a[aria-current=page]{background:var(--accent);color:#fff}
+nav.pages details{position:relative}nav.pages summary{cursor:pointer;color:var(--accent);padding:.1rem .35rem;list-style:none}
+nav.pages summary::after{content:" ▾"}nav.pages details[open] .menu{position:absolute;top:1.8rem;left:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.4rem;display:flex;flex-direction:column;min-width:14rem;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.levelbar{border-top:1px solid var(--line)}.levelbar .bar{gap:.5rem}
+.levels{display:flex;gap:.25rem;flex-wrap:wrap}.levels button{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:.2rem .7rem;cursor:pointer}
+.levels button[aria-pressed=true]{color:#fff;border-color:transparent}
+.levels button[data-l="1"][aria-pressed=true]{background:var(--t1)}.levels button[data-l="2"][aria-pressed=true]{background:var(--t2)}
+.levels button[data-l="3"][aria-pressed=true]{background:var(--t3)}.levels button[data-l="4"][aria-pressed=true]{background:var(--t4)}.levels button[data-l="5"][aria-pressed=true]{background:var(--t5)}
+.leveldesc{font-size:.85rem;color:var(--soft)}input[type=range]{accent-color:var(--accent);width:8rem}
+main{max-width:1180px;margin:0 auto;padding:1rem}
+.hero h1{margin:.6rem 0 .2rem;font-size:1.9rem;line-height:1.2}.hero p.sub{color:var(--soft);margin:0 0 1rem}
+section[data-tier]{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--t1);border-radius:10px;padding:.6rem 1.2rem 1rem;margin:1rem 0;position:relative}
+section[data-tier="2"]{border-left-color:var(--t2)}section[data-tier="3"]{border-left-color:var(--t3)}section[data-tier="4"]{border-left-color:var(--t4)}section[data-tier="5"]{border-left-color:var(--t5)}
+.tier-badge{position:absolute;top:.6rem;right:.8rem;font-size:.72rem;font-weight:700;color:#fff;border-radius:999px;padding:.05rem .55rem}
+.tier-badge.t1{background:var(--t1)}.tier-badge.t2{background:var(--t2)}.tier-badge.t3{background:var(--t3)}.tier-badge.t4{background:var(--t4)}.tier-badge.t5{background:var(--t5)}
+h2{font-size:1.35rem;margin:.4rem 6rem .5rem 0}h3{font-size:1.08rem;margin:1rem 0 .4rem}
+html[data-level="1"] [data-tier="2"],html[data-level="1"] [data-tier="3"],html[data-level="1"] [data-tier="4"],html[data-level="1"] [data-tier="5"],
+html[data-level="2"] [data-tier="3"],html[data-level="2"] [data-tier="4"],html[data-level="2"] [data-tier="5"],
+html[data-level="3"] [data-tier="4"],html[data-level="3"] [data-tier="5"],html[data-level="4"] [data-tier="5"]{display:none!important}
+table{border-collapse:collapse;width:100%;margin:.5rem 0;font-size:.92rem}th,td{border:1px solid var(--line);padding:.35rem .5rem;text-align:left;vertical-align:top}
+th{background:var(--bg)}.scroll{overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.8rem;margin:.6rem 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:.7rem .9rem;background:var(--bg)}.card h3{margin:.1rem 0 .3rem}.card p{margin:.3rem 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:.7rem;margin:.6rem 0}
+.tile{border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;background:var(--bg)}.tile b{display:block;font-size:1.5rem;line-height:1.2}.tile span{color:var(--soft);font-size:.85rem}
+.note,.warn,.ok,.bad{border-radius:8px;padding:.55rem .8rem;margin:.6rem 0}.note{background:var(--notebg)}.warn{background:var(--warnbg)}.ok{background:var(--okbg)}.bad{background:var(--badbg)}
+.steps{counter-reset:s;list-style:none;padding-left:0}.steps>li{counter-increment:s;position:relative;padding-left:2.3rem;margin:.45rem 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--accent);color:#fff;font-size:.85rem;display:grid;place-items:center}
+pre.mermaid{background:transparent;text-align:center;overflow-x:auto}html.no-mermaid pre.mermaid{text-align:left;background:var(--code);padding:.6rem;border-radius:8px}
+html.no-mermaid pre.mermaid::before{content:"Diagram (text form — mermaid.min.js not found beside this page):\A";white-space:pre;color:var(--soft)}
+a.cite{text-decoration:none}a.cite code{background:var(--code);border:1px solid var(--line);border-radius:5px;padding:0 .3rem;font-size:12px}
+details.src{border:1px solid var(--line);border-radius:8px;margin:.5rem 0;background:var(--bg)}details.src summary{cursor:pointer;padding:.45rem .7rem}
+.src-title{font-weight:600;margin-right:.4rem}details.src pre{margin:0;padding:.7rem;overflow-x:auto;background:var(--code);border-top:1px solid var(--line);max-height:34rem}
+.pill{display:inline-block;font-size:.78rem;border-radius:999px;padding:0 .5rem;border:1px solid var(--line);background:var(--bg)}
+.pill.good{background:var(--okbg)}.pill.badp{background:var(--badbg)}.pill.mid{background:var(--warnbg)}
+.toolbar{display:flex;gap:.5rem;justify-content:flex-end}.toolbar button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:.15rem .6rem;cursor:pointer}
+footer{max-width:1180px;margin:2rem auto;padding:0 1rem;color:var(--soft);font-size:.85rem}
+@media (max-width:700px){h2{margin-right:4.5rem}.hero h1{font-size:1.5rem}}
+</style></head>
+<body><a href="#main" style="position:absolute;left:-999px">Skip to content</a>
+<header class="top"><div class="bar"><a class="brand" href="index.html">PoPunkouterSoftware docs</a><nav class="pages" aria-label="Pages"><a href="index.html">Control Room</a><a href="USER_WORKFLOW.html">Journeys</a><a href="VISUAL_ARCHITECTURE_DASHBOARD.html">Architecture</a><details><summary>Subsystems</summary><div class="menu"><a href="SUBSYSTEM_AZURE_SCAN.html">Azure Scan &amp; Ops</a><a href="SUBSYSTEM_PORTFOLIO_USERS.html" aria-current="page">Portfolio &amp; Users</a><a href="SUBSYSTEM_GLOBAL_FLEET.html">GLOBAL Fleet</a><a href="SUBSYSTEM_UNITE_TRAINING.html">UNITE Training</a><a href="SUBSYSTEM_UNITE_PLAYER.html">UNITE Player</a></div></details><a href="GAME_AUDIT_REPORT.html">Behaviour Audit</a><a href="AI_SERVICES_REPORT.html">AI &amp; RL</a><a href="AUTH_SECURITY_REPORT.html">Auth &amp; Security</a></nav></div><div class="levelbar"><div class="bar"><strong>Detail:</strong><input id="lvlrange" type="range" min="1" max="5" step="1" aria-label="Detail level 1 to 5"><div class="levels" role="group" aria-label="Detail level"><button type="button" data-l="1" aria-pressed="false" title="Plain English, no jargon">Level 1</button><button type="button" data-l="2" aria-pressed="false" title="Journeys, maps and boundaries">Level 2</button><button type="button" data-l="3" aria-pressed="false" title="Mechanics, storage, rules — still plain English">Level 3</button><button type="button" data-l="4" aria-pressed="false" title="Contracts, schemas, formulas, file:line">Level 4</button><button type="button" data-l="5" aria-pressed="false" title="Source excerpts, bounds, edge cases">Level 5</button></div><span id="lvldesc" class="leveldesc" aria-live="polite"></span></div></div></header>
+<main id="main"><div class="hero"><h1>Subsystem: Portfolio Catalog, Visits &amp; Users</h1><p class="sub">The public home page that lists every Po app, the anonymous visit counter, and the owner-only "who signed in" roster.</p></div><div class="toolbar" data-tier="5"><button type="button" id="expandall">Expand all code</button></div>
+
+<section data-tier="1" id="l1"><span class="tier-badge t1" aria-hidden="true">Level 1</span>
+<h2>In one minute</h2>
+<p>The home page is a <strong>shop window</strong>: one row for every app the owner has built — 19 of them, from productivity tools to robot-training games — with a picture, what it is for and how it is built. Anyone can look.</p>
+<p>The window stays full even when the cloud has a bad day. The list comes from a hand-written catalogue; live checks only add details like "healthy" or "days without trouble". A failed check never removes an app.</p>
+<p>Behind the counter, the owner has a <strong>guest book</strong> (the Users page): who signed in to which app and when, with email addresses partly hidden. Anonymous visitors to the home page are counted at most once a day per browser.</p>
+<div class="tiles"><div class="tile"><b>19</b><span>apps in the catalogue</span></div><div class="tile"><b>10</b><span>of them are robot-training (RL) projects</span></div><div class="tile"><b>1/day</b><span>visit counted per browser</span></div><div class="tile"><b>90 days</b><span>furthest back the guest book can look</span></div></div>
+</section>
+
+<section data-tier="2" id="l2"><span class="tier-badge t2" aria-hidden="true">Level 2</span>
+<h2>Boundaries and journeys</h2>
+<div class="cards">
+<div class="card"><h3>Owns</h3><p>The app catalogue and how it is merged with the latest scan; app screenshots and status badges; the visit counter; the sign-in roster and its cost-per-person column.</p></div>
+<div class="card"><h3>Leaves to others</h3><p>Running the cloud scan (Azure Scan), deciding who may sign in (Auth), and the training/robot pages (GLOBAL, UNITE).</p></div>
+<div class="card"><h3>Public vs private</h3><p>The home page, screenshots and badges are public. The guest book is the owner's only.</p></div>
+</div>
+<pre class="mermaid">
+flowchart LR
+  V["Visitor"] --> Home["Home page"]
+  Home --> Cat["Hand-written catalogue"]
+  Home --> Rep["Latest stored scan"]
+  Home --> Shots["Screenshot store"]
+  Home -. "once a day" .-> Visit["Visit note in the log"]
+  Owner --> Users["Users page"]
+  Users --> Log["Shared sign-in log of all Po apps"]
+  Users --> Rep
+</pre>
+<h3>A visitor's journey</h3>
+<ol class="steps"><li>The page asks the server for the portfolio. The server reads the catalogue, the last scan, screenshot versions and uptime <em>at the same time</em>.</li>
+<li>It merges them: catalogue first, scan adds status. If the scan is older than 12 hours, a fresh scan quietly starts in the background.</li>
+<li>The visitor sees the overview (cards) or switches to "How it's built" — a comparison table of each app's tech stack and AI services.</li>
+<li>Once per day, the browser sends a tiny anonymous "someone visited" note.</li></ol>
+<h3>The owner's journey on Users</h3>
+<ol class="steps"><li>The owner picks a window: 7, 30 or 90 days.</li><li>The server asks the shared log "who signed in?" (up to 5,000 records, 20-second limit).</li><li>It groups records by person, hides most of each email, and adds what each app costs per person.</li></ol>
+</section>
+
+<section data-tier="3" id="l3"><span class="tier-badge t3" aria-hidden="true">Level 3</span>
+<h2>How it works inside (plain English)</h2>
+<pre class="mermaid">
+flowchart TD
+  A["Request for the portfolio"] --> B{"Read 4 sources at once"}
+  B --> C["Catalogue: 19 apps"]
+  B --> D["Last scan"]
+  B --> E["Screenshot versions"]
+  B --> F["Uptime grid"]
+  D --> G{"Older than 12 h?"}
+  G -- yes --> H["Start background rescan"]
+  C & D --> I["Merge: scan entry wins, catalogue fills gaps, this site left out"]
+  I --> J["Add links only when proven public: GitHub not 404, Play Store listing live"]
+  F --> K["Days since last bad day"]
+  J & K & E --> L["Answer to the page"]
+</pre>
+<h3>Rules worth knowing</h3>
+<ul>
+<li><strong>Prove before you link.</strong> A "Source" link is hidden when GitHub said the repo is private; a "Google Play" link appears only after the store listing actually answers.</li>
+<li><strong>Duplicates do not break the page.</strong> If two cloud services share a name, the one at the catalogue's address wins, then a running one. (A clash took the whole home page down once; this rule is the fix.)</li>
+<li><strong>A broken catalogue file</strong> means "show the scan without extra details", not an error page.</li>
+<li><strong>Visits are counted gently:</strong> a random id kept in the browser, one note per day, robots and test browsers skipped, and the IP address shortened before display.</li>
+<li><strong>The guest book is live on purpose.</strong> Everything else is read from stored reports, but "who signed in an hour ago" is worthless a day late, so this page asks the log each time.</li>
+<li><strong>Hiding emails:</strong> keep the first one or two letters and the last letter of the name part, and the whole domain; short names become stars.</li>
+</ul>
+<h3>Where things are kept</h3>
+<table><tr><th>What</th><th>Where</th><th>Why</th></tr>
+<tr><td>App catalogue</td><td>A file shipped with the site</td><td>The single source of truth for what is listed</td></tr>
+<tr><td>Screenshots</td><td>Cloud picture storage, one picture per app address</td><td>Cards and table thumbnails</td></tr>
+<tr><td>Visits and sign-ins</td><td>The shared Application Insights log (kept 90 days) — nothing stored by this app</td><td>One log every Po app already writes to</td></tr>
+</table>
+</section>
+
+<section data-tier="4" id="l4"><span class="tier-badge t4" aria-hidden="true">Level 4</span>
+<h2>Engineering blueprint</h2>
+<h3>Endpoints</h3>
+<div class="scroll"><table><tr><th>Method</th><th>Path</th><th>Guard</th><th>Code</th></tr>
+<tr><td>GET</td><td><code>/api/portfolio</code></td><td>anonymous, <code>public-read</code> 120/min/IP</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs" title="portfolio.MapGet(&quot;&quot;, GetPortfolio)"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:18</code></a></td></tr>
+<tr><td>GET</td><td><code>/api/portfolio/screenshots/{host}</code></td><td>anonymous; host regex; 1 h cache</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs" title="portfolio.MapGet(&quot;/screenshots/{host}&quot;, GetScreenshot)"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:22</code></a></td></tr>
+<tr><td>GET</td><td><code>/api/portfolio/badge/{id}.svg</code></td><td>anonymous; 5 min cache; no side effects</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs" title="portfolio.MapGet(&quot;/badge/{id}.svg&quot;, GetBadge)"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:27</code></a></td></tr>
+<tr><td>POST</td><td><code>/api/visit</code></td><td>anonymous, <code>visits</code> 60/min/IP</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Visits/VisitEndpoints.cs" title="app.MapPost(&quot;/api/visit&quot;, ("><code>src/PoPunkouterSoftware.Api/Features/Visits/VisitEndpoints.cs:38</code></a></td></tr>
+<tr><td>GET</td><td><code>/api/signins?days=N</code></td><td>owner; global 30/min</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/SignIns/SignInEndpoints.cs" title="app.MapGet(&quot;/api/signins&quot;, async ("><code>src/PoPunkouterSoftware.Api/Features/SignIns/SignInEndpoints.cs:14</code></a></td></tr>
+</table></div>
+<h3>Portfolio pipeline</h3>
+<ul>
+<li>Parallel reads <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs" title="await Task.WhenAll(inventoryTask, metadataTask, screenshotVersionsTask, uptimeTask);"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:42</code></a>; staleness rule <a class="cite" href="../../src/PoPunkouterSoftware.Shared/Portfolio/PortfolioResponse.cs" title="generatedAtUtc is not DateTime generated || utcNow - generated &gt; StaleAfter"><code>src/PoPunkouterSoftware.Shared/Portfolio/PortfolioResponse.cs:34</code></a>; auto refresh flag defaults off locally <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs" title="config.GetValue(&quot;FeatureFlags:EnableAutoInventoryRefresh&quot;, !env.IsLocal())"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:52</code></a>.</li>
+<li>Merge: self excluded <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs" title=".Where(s =&gt; !PortfolioIdentity.IsSelf(s.FriendlyName, s.Name))"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:107</code></a>, duplicate resolution <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs" title="internal static WebService PickLiveService(IEnumerable&lt;WebService&gt; candidates, string? catalogUrl)"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:136</code></a>, catalog fills gaps <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs" title="appsByName.TryAdd(key, ToPortfolioApp(meta, null, screenshotVersions, storageGroups, links));"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:126</code></a>.</li>
+<li>Status vocabulary <code>not-monitored | healthy | unavailable</code> <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs" title="var status = service is null ? &quot;not-monitored&quot; :"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:277</code></a>; Play Store gate <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs" title="?.PlayStoreLive == true"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:298</code></a>; CleanDays <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs" title=".Select(a =&gt; a with { CleanDays = RowFor(uptimeTask.Result, a)?.CleanDays })"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:61</code></a>.</li>
+<li><code>AppStackBuilder</code>: Data inferred as "Azure Storage" from the resource group <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/AppStackBuilder.cs" title="data = &quot;Azure Storage&quot;;"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/AppStackBuilder.cs:24</code></a>, missing sign-in reads "None" <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/AppStackBuilder.cs" title="signIn = &quot;None&quot;;"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/AppStackBuilder.cs:33</code></a>.</li>
+<li>Catalog location <code>wwwroot/data/apps.json</code> <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Storage/ReportFileCache.cs" title="public static string GetCatalogDir(IWebHostEnvironment env) =&gt; Path.Combine(GetWebRoot(env), &quot;data&quot;);"><code>src/PoPunkouterSoftware.Infrastructure/Storage/ReportFileCache.cs:38</code></a>; malformed → empty catalog <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs" title="apps.json is malformed — serving portfolio without catalog metadata"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:261</code></a>.</li>
+<li>Screenshots: blob container <code>app-screenshots</code>, <code>{host}.png</code>, version = LastModified <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Screenshots/AppScreenshotStore.cs" title="private const string ContainerName = &quot;app-screenshots&quot;;"><code>src/PoPunkouterSoftware.Infrastructure/Screenshots/AppScreenshotStore.cs:28</code></a>.</li>
+</ul>
+<h3><code>apps.json</code> shape (19 entries, all <code>status: active</code>)</h3>
+<p>Categories: rl-training 10 · productivity 5 · creative 3 · games 1. Fields: <code>id, name, description, category, status, technologies, url, githubRepo, stack{frontend, backend, data, ai, aiServices[{cloud,name,use}], signIn, delivery, realtime, extras, physics, training, trainingPath, details{}}</code>, optional <code>expect</code> (content check, 18 apps) and <code>androidPackage</code> (6 apps). <a class="cite" href="../../src/PoPunkouterSoftware.Client/wwwroot/data/apps.json"><code>src/PoPunkouterSoftware.Client/wwwroot/data/apps.json</code></a></p>
+<h3>Users pipeline</h3>
+<ul>
+<li>Window clamp, max 90 <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs" title="public const int MaxWindowDays = 90;"><code>src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs:39</code></a>; 20 s budget <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs" title="private static readonly TimeSpan QueryBudget = TimeSpan.FromSeconds(20);"><code>src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs:56</code></a>; row cap 5000 <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs" title="private const int MaxRows = 5000;"><code>src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs:48</code></a>.</li>
+<li>KQL: <code>traces | where customDimensions.EventName == "&lt;event&gt;" | project timestamp, App, UserId, Email, DisplayName, Provider, ClientInfo | order by timestamp desc | take 5000</code> <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs" title="| where customDimensions.EventName == &quot;{{eventName}}&quot;"><code>src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs:163</code></a>; event name regex-guarded against injection <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs" title="[GeneratedRegex(@&quot;^[A-Za-z0-9_.\-]{1,64}$&quot;)"><code>src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs:197</code></a>].</li>
+<li>Identity key email → <code>id:</code> → <code>name:</code> <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/SignIns/SignInReportBuilder.cs" title="!Blank(r.Email) ? r.Email.ToLowerInvariant()"><code>src/PoPunkouterSoftware.Infrastructure/SignIns/SignInReportBuilder.cs:128</code></a>; masking <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/SecretMasking.cs" title="_ =&gt; local[..2] + new string(&#x27;*&#x27;, Math.Min(local.Length - 3, 8)) + local[^1..],"><code>src/PoPunkouterSoftware.Infrastructure/SecretMasking.cs:58</code></a>; trend top 6 + Other <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/SignIns/SignInReportBuilder.cs" title="private const int MaxTrendSeries = 6;"><code>src/PoPunkouterSoftware.Infrastructure/SignIns/SignInReportBuilder.cs:14</code></a>.</li>
+<li>Cost join: resource-group 30-day cost ÷ people <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/SignIns/SignInReportBuilder.cs" title="CostPerPerson = a.People &gt; 0 ? Math.Round(cost / a.People, 2) : null,"><code>src/PoPunkouterSoftware.Infrastructure/SignIns/SignInReportBuilder.cs:99</code></a>.</li>
+</ul>
+<h3>Visit record (Application Insights <code>traces</code>, EventId 6002 <code>UserSignedIn</code>)</h3>
+<p>Id shape <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Visits/VisitEndpoints.cs" title="[GeneratedRegex(&quot;^[a-f0-9]{16,32}$&quot;)"><code>src/PoPunkouterSoftware.Api/Features/Visits/VisitEndpoints.cs:244</code></a>]; skipped outside Production and for bots <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Visits/VisitEndpoints.cs" title="if (!env.IsProduction() || IsAutomatedAgent(userAgent))"><code>src/PoPunkouterSoftware.Api/Features/Visits/VisitEndpoints.cs:48</code></a>; IPv4 masked to two octets <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Visits/VisitEndpoints.cs" title="return $&quot;{bytes[0]}.{bytes[1]}.*.*&quot;;"><code>src/PoPunkouterSoftware.Api/Features/Visits/VisitEndpoints.cs:172</code></a>. Browser side: <code>localStorage</code> keys <code>po:visitor-id</code>, <code>po:visit-day</code> <a class="cite" href="../../src/PoPunkouterSoftware.Client/wwwroot/js/visit.js" title="var ID_KEY = &#x27;po:visitor-id&#x27;, DAY_KEY = &#x27;po:visit-day&#x27;;"><code>src/PoPunkouterSoftware.Client/wwwroot/js/visit.js:9</code></a>.</p>
+</section>
+
+<section data-tier="5" id="l5"><span class="tier-badge t5" aria-hidden="true">Level 5</span>
+<h2>Developer X-ray</h2>
+<h3>Edge cases</h3>
+<table><tr><th>Case</th><th>Behaviour</th></tr>
+<tr><td>Two live services with one name</td><td>Catalog URL → running → first by name (fix for the 2026-11-21 outage) <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs" title="took the whole home page down with a 400 on 2026-11-21"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:104</code></a></td></tr>
+<tr><td>Sign-in telemetry unconfigured / timeout / no role</td><td>Returns an "unavailable" report with a reason; only caller cancellation rethrows <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs" title="catch (OperationCanceledException) when (ct.IsCancellationRequested)"><code>src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs:118</code></a></td></tr>
+<tr><td>Visit sampling</td><td>Record written outside the request trace so 10% sampling cannot drop it <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Visits/VisitEndpoints.cs" title="Writes the record OUTSIDE the request&#x27;s trace"><code>src/PoPunkouterSoftware.Api/Features/Visits/VisitEndpoints.cs:256</code></a></td></tr>
+<tr><td>Full IP</td><td>Stored as <code>ClientIp</code> in the trace but deliberately not projected by the Users query <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs" title="deliberately omitting &lt;c&gt;ClientIp&lt;/c&gt;"><code>src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs:156</code></a></td></tr>
+<tr><td>Client caching</td><td><code>/api/portfolio</code> and <code>/api/signins</code> are never cached by the browser client; the home page re-reads weekly and shows a banner when the server build changes <a class="cite" href="../../src/PoPunkouterSoftware.Client/Features/Portfolio/Index.razor" title="&amp;&amp; data.BuildId != _buildIdAtLoad"><code>src/PoPunkouterSoftware.Client/Features/Portfolio/Index.razor:42</code></a></td></tr>
+</table>
+<h3>Doc drift found while verifying</h3>
+<ul><li><code>docs/architecture.md</code> places <code>PortfolioIdentity</code> in <code>Features/Portfolio</code>; it lives at <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Portfolio/PortfolioIdentity.cs" title="&quot;apppopunkoutersoftware2&quot;, &quot;popunkoutersoftware2&quot;,"><code>src/PoPunkouterSoftware.Infrastructure/Portfolio/PortfolioIdentity.cs:12</code></a>.</li>
+<li>A comment in <code>Index.razor</code> still says the auto-refresh runs "every five minutes"; the interval is 7 days <a class="cite" href="../../src/PoPunkouterSoftware.Client/Features/Portfolio/Index.razor" title="private static readonly TimeSpan AutoRefreshEvery = TimeSpan.FromDays(7);"><code>src/PoPunkouterSoftware.Client/Features/Portfolio/Index.razor:132</code></a>.</li></ul>
+<h3>Core source</h3>
+<details class="src"><summary><span class="src-title">PortfolioEndpoints.BuildApps — catalogue × scan merge</span> <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:82–130</code></a></summary><pre><code> 82      private static List&lt;PortfolioApp&gt; BuildApps(
+ 83          List&lt;WebService&gt; services, List&lt;AppMeta&gt; metadata,
+ 84          IReadOnlyDictionary&lt;string, long&gt; screenshotVersions,
+ 85          IReadOnlySet&lt;string&gt;? storageGroups = null, IReadOnlyList&lt;PublicLinkCheck&gt;? publicLinks = null)
+ 86      {
+ 87          storageGroups ??= NoGroups;
+ 88          var links = (publicLinks ?? [])
+ 89              .GroupBy(l =&gt; NameMatching.Normalize(l.App), StringComparer.OrdinalIgnoreCase)
+ 90              .ToDictionary(g =&gt; g.Key, g =&gt; g.First(), StringComparer.OrdinalIgnoreCase);
+ 91          var metaByName = metadata
+ 92              .GroupBy(m =&gt; NameMatching.Normalize(m.Name), StringComparer.OrdinalIgnoreCase)
+ 93              .ToDictionary(g =&gt; g.Key, g =&gt; g.OrderBy(m =&gt; StatusRank(m.Status)).First(), StringComparer.OrdinalIgnoreCase);
+ 94  
+ 95          // One dictionary per source — services as the primary list (live inventory wins on
+ 96          // overlap), catalog filling in apps that have no live presence yet. The previous
+ 97          // shape did the same merge with two imperative loops and a `ContainsKey` guard, but
+ 98          // the precedence it implemented — Azure overwrites catalog when both exist — was
+ 99          // implicit in the loop order and easy to invert by accident. Build the live list
+100          // first, then add catalog entries for keys nothing else claimed.
+101          //
+102          // Two live services can share one friendly name (an app moving to a new App Service keeps
+103          // both sites in its resource group for a while). A plain ToDictionary threw on that and
+104          // took the whole home page down with a 400 on 2026-11-21, so each key keeps ONE service:
+105          // the one the catalog URL points at, else a running one, else the first by name.
+106          var appsByName = services
+107              .Where(s =&gt; !PortfolioIdentity.IsSelf(s.FriendlyName, s.Name))
+108              .GroupBy(LiveKey, StringComparer.OrdinalIgnoreCase)
+109              .ToDictionary(
+110                  g =&gt; g.Key,
+111                  g =&gt;
+112                  {
+113                      metaByName.TryGetValue(g.Key, out var meta);
+114                      return ToPortfolioApp(meta, PickLiveService(g, meta), screenshotVersions, storageGroups, links);
+115                  },
+116                  StringComparer.OrdinalIgnoreCase);
+117  
+118          foreach (var meta in metadata
+119                       .Where(m =&gt; string.Equals(m.Status, &quot;active&quot;, StringComparison.OrdinalIgnoreCase))
+120                       .Where(m =&gt; !PortfolioIdentity.IsSelf(m.Name)))
+121          {
+122              var key = NameMatching.Normalize(meta.Name);
+123              // Catalog entries marked active are the stable showcase, visible even when
+124              // Azure inventory is stale or unavailable. Only added when no live service
+125              // already claimed the key — otherwise the live entry&#x27;s status wins.
+126              appsByName.TryAdd(key, ToPortfolioApp(meta, null, screenshotVersions, storageGroups, links));
+127          }
+128  
+129          return appsByName.Values.OrderBy(a =&gt; a.Name, StringComparer.OrdinalIgnoreCase).ToList();
+130      }</code></pre></details>
+<details class="src"><summary><span class="src-title">SignInQueryService.GetAsync — live Log Analytics read</span> <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs"><code>src/PoPunkouterSoftware.Infrastructure/SignIns/SignInQueryService.cs:84–137</code></a></summary><pre><code> 84      public async Task&lt;SignInReport&gt; GetAsync(int windowDays, CancellationToken ct)
+ 85      {
+ 86          windowDays = ClampWindow(windowDays);
+ 87          var now = _clock.GetUtcNow();
+ 88  
+ 89          var resourceId = _config[&quot;SignIns:ResourceId&quot;];
+ 90          if (string.IsNullOrWhiteSpace(resourceId))
+ 91          {
+ 92              return SignInReportBuilder.Unavailable(now, windowDays,
+ 93                  &quot;Sign-in telemetry is not configured on this deployment (SignIns:ResourceId is unset).&quot;);
+ 94          }
+ 95  
+ 96          // The service owns its own deadline so every timeout degrades identically, wherever
+ 97          // it is called from. Only the CALLER cancelling is a real cancellation — a visitor who
+ 98          // navigated away wants no response at all, not an &quot;unavailable&quot; one.
+ 99          using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+100          budget.CancelAfter(QueryBudget);
+101  
+102          try
+103          {
+104              var client = _client ??= new LogsQueryClient(_credential);
+105  
+106              var response = await client.QueryResourceAsync(
+107                  new ResourceIdentifier(resourceId),
+108                  BuildQuery(EventName),
+109                  new QueryTimeRange(TimeSpan.FromDays(windowDays)),
+110                  cancellationToken: budget.Token);
+111  
+112              var records = ReadRows(response.Value.Table);
+113              _logger.LogInformation(
+114                  &quot;Sign-in query returned {Rows} rows over {Days} days&quot;, records.Count, windowDays);
+115  
+116              return SignInReportBuilder.Build(records, now, windowDays, truncated: records.Count &gt;= MaxRows);
+117          }
+118          catch (OperationCanceledException) when (ct.IsCancellationRequested)
+119          {
+120              throw;
+121          }
+122          catch (OperationCanceledException)
+123          {
+124              _logger.LogWarning(&quot;Sign-in query exceeded its {Seconds}s budget&quot;, QueryBudget.TotalSeconds);
+125              return SignInReportBuilder.Unavailable(now, windowDays,
+126                  $&quot;Application Insights did not answer within {QueryBudget.TotalSeconds:N0} seconds.&quot;);
+127          }
+128          catch (Exception ex)
+129          {
+130              // Expected without a credential (a local run with no `az login`) and without the
+131              // Monitoring Reader role, both of which must read as &quot;no data yet&quot;, not as a fault
+132              // in the page.
+133              _logger.LogWarning(ex, &quot;Sign-in query failed against {ResourceId}&quot;, resourceId);
+134              return SignInReportBuilder.Unavailable(now, windowDays,
+135                  $&quot;Application Insights could not be queried: {ex.Message}&quot;);
+136          }
+137      }</code></pre></details>
+<details class="src"><summary><span class="src-title">SignInReportBuilder.AttachCosts — cost per person</span> <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/SignIns/SignInReportBuilder.cs"><code>src/PoPunkouterSoftware.Infrastructure/SignIns/SignInReportBuilder.cs:72–103</code></a></summary><pre><code> 72      public static SignInReport AttachCosts(SignInReport signIns, AzureReport? inventory)
+ 73      {
+ 74          var groups = inventory?.Cost?.ResourceGroups;
+ 75          var services = inventory?.WebServices?.Services;
+ 76          if (!signIns.Available || groups is not { Count: &gt; 0 } || services is not { Count: &gt; 0 })
+ 77              return signIns;
+ 78  
+ 79          var costByGroup = groups
+ 80              .GroupBy(g =&gt; g.Name, StringComparer.OrdinalIgnoreCase)
+ 81              .ToDictionary(g =&gt; g.Key, g =&gt; g.Sum(x =&gt; x.Total), StringComparer.OrdinalIgnoreCase);
+ 82  
+ 83          return signIns with
+ 84          {
+ 85              Apps = signIns.Apps.Select(a =&gt;
+ 86              {
+ 87                  var key = NameMatching.Normalize(a.App);
+ 88                  var service = services.FirstOrDefault(s =&gt;
+ 89                      NameMatching.Normalize(s.FriendlyName) == key
+ 90                      || NameMatching.Normalize(s.Name) == key
+ 91                      || NameMatching.Normalize(s.Name) == &quot;app&quot; + key);
+ 92                  if (service is null || string.IsNullOrWhiteSpace(service.ResourceGroup))
+ 93                      return a;
+ 94  
+ 95                  var cost = Math.Round(costByGroup.GetValueOrDefault(service.ResourceGroup), 2);
+ 96                  return a with
+ 97                  {
+ 98                      Cost30Days = cost,
+ 99                      CostPerPerson = a.People &gt; 0 ? Math.Round(cost / a.People, 2) : null,
+100                  };
+101              }).ToList(),
+102          };
+103      }</code></pre></details>
+<details class="src"><summary><span class="src-title">VisitEndpoints.Describe — what a visit is</span> <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Visits/VisitEndpoints.cs"><code>src/PoPunkouterSoftware.Api/Features/Visits/VisitEndpoints.cs:72–91</code></a></summary><pre><code>72      internal static VisitRecord? Describe(string? visitorId, string? initials)
+73      {
+74          // The id is the only thing that tells visitors apart, so it must be exactly the shape
+75          // js/visit.js makes; anything else is junk or a probe and is never logged.
+76          if (visitorId is null || !VisitorIdShape().IsMatch(visitorId))
+77              return null;
+78  
+79          // Initials are optional (this site never asks), but when sent they must be three letters.
+80          string? letters = null;
+81          if (!string.IsNullOrWhiteSpace(initials))
+82          {
+83              letters = initials.Trim().ToUpperInvariant();
+84              if (!InitialsShape().IsMatch(letters))
+85                  return null;
+86          }
+87  
+88          // A short id slice keeps /users readable without exposing the whole browser id.
+89          var name = letters ?? $&quot;Visitor {visitorId[..6]}&quot;;
+90          return new VisitRecord($&quot;visitor:{visitorId}&quot;, name, &quot;anonymous&quot;);
+91      }</code></pre></details>
+</section>
+
+</main>
+<footer>Generated 20261210 from the working tree at commit <code>b132eed</code> (<code>master</code>, including uncommitted edits present at build time); <code>file:line</code> citations were resolved by exact-text search at build time. Offline, self-contained; diagrams use the bundled <code>mermaid.min.js</code> (v12.4.1) beside this file and fall back to text without it.
+Keys <kbd>1</kbd>–<kbd>5</kbd> switch level; the choice is remembered in this browser.</footer>
+<script src="mermaid.min.js"></script><script>(function(){
+var LV={"1": ["60-second overview", "Plain English, no jargon"], "2": ["Big-picture flows", "Journeys, maps and boundaries"], "3": ["How it works inside", "Mechanics, storage, rules \u2014 still plain English"], "4": ["Engineering blueprint", "Contracts, schemas, formulas, file:line"], "5": ["Developer & hardware X-ray", "Source excerpts, bounds, edge cases"]};var root=document.documentElement;
+function renderMermaid(){if(!window.mermaid)return;var n=[].slice.call(document.querySelectorAll('pre.mermaid:not([data-processed])')).filter(function(e){return e.offsetParent!==null;});
+if(n.length){try{window.mermaid.run({nodes:n});}catch(e){console.error(e);}}}
+function apply(l,save){root.dataset.level=l;if(save){try{localStorage.setItem('podocs.level',l);}catch(e){}}
+document.querySelectorAll('.levels button').forEach(function(b){b.setAttribute('aria-pressed',String(+b.dataset.l===l));});
+var r=document.getElementById('lvlrange');if(r)r.value=l;var d=document.getElementById('lvldesc');if(d)d.textContent='Showing Levels 1–'+l+': '+LV[l][0]+' — '+LV[l][1];
+setTimeout(renderMermaid,0);}
+document.querySelectorAll('.levels button').forEach(function(b){b.addEventListener('click',function(){apply(+b.dataset.l,true);});});
+var r=document.getElementById('lvlrange');if(r)r.addEventListener('input',function(){apply(+r.value,true);});
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT')return;if(e.key>='1'&&e.key<='5'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)apply(+e.key,true);});
+var ex=document.getElementById('expandall');if(ex)ex.addEventListener('click',function(){var ds=document.querySelectorAll('details.src');var open=[].some.call(ds,function(d){return !d.open;});ds.forEach(function(d){d.open=open;});ex.textContent=open?'Collapse all code':'Expand all code';});
+if(window.mermaid){var dark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
+window.mermaid.initialize({startOnLoad:false,theme:dark?'dark':'default',securityLevel:'strict',flowchart:{htmlLabels:true,useMaxWidth:true}});}
+else{root.classList.add('no-mermaid');}
+apply(+root.dataset.level,false);
+document.querySelectorAll('details').forEach(function(d){d.addEventListener('toggle',function(){setTimeout(renderMermaid,0);});});
+})();</script>
+</body></html>

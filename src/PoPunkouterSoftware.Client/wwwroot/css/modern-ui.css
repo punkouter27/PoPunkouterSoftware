@@ -973,6 +973,50 @@ a.app-kpi.is-link:focus-visible {
     animation: none;
 }
 
+/* AppModal: Radzen's centered dialog (CssClass app-modal) for wide focused views like Watch 3D. */
+.rz-dialog.app-modal {
+    max-width: min(1100px, 94vw);
+    max-height: 92dvh;
+    border: 1px solid var(--app-border-strong);
+    border-radius: var(--app-radius-lg);
+    background: linear-gradient(var(--app-surface-strong), var(--app-surface-strong)) var(--app-bg);
+    color: var(--app-text);
+    box-shadow: var(--app-shadow-lg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.rz-dialog.app-modal .rz-dialog-titlebar {
+    border-bottom: 1px solid var(--app-border);
+    background: transparent;
+    padding: var(--app-space-sm) var(--app-space-md);
+}
+
+.rz-dialog.app-modal .rz-dialog-title {
+    margin: 0;
+    color: var(--app-text);
+    font-family: var(--app-headline-font);
+    font-size: var(--app-step-2);
+    letter-spacing: -.02em;
+}
+
+.rz-dialog.app-modal .rz-dialog-content {
+    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.app-modal__body.app-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--app-space-md);
+    width: auto;
+    margin: 0;
+    padding: var(--app-space-md);
+    animation: none;
+}
+
 /* Inline code takes the main text colour: inherited from a muted note it read 4.26:1 on the wash
    (axe color-contrast, audit 2026-12-01, eight /global pages). */
 .app-page code {

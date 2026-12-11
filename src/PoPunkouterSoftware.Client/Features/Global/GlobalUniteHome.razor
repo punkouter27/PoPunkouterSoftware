@@ -452,51 +452,123 @@
 
                         @if (_unlinked.Count > 0)
                         {
-                            <details class="unite-unlinked" open>
-                                <summary>Deployed brains without a local model &amp; other items (@_unlinked.Count)</summary>
-                                <RadzenDataGrid TItem="UniteInventoryItemDto" Data="@_unlinked" class="global-datagrid unite-child-grid"
-                                                Density="Density.Compact" AllowSorting="true"
-                                                RowClick="@(args => OnChildRowClick(args.Data))"
-                                                RowRender="@OnChildRowRender"
-                                                AriaLabel="Deployed brains without a local model and other items">
-                                    <Columns>
-                                        <RadzenDataGridColumn Property="CategoryLabel" Title="Type" Width="5.5rem">
-                                            <Template Context="item"><span class="unite-home-cat" data-cat="@item.Category">@ShortCat(item.Category)</span></Template>
-                                        </RadzenDataGridColumn>
-                                        <RadzenDataGridColumn Property="Name" Title="Item">
-                                            <Template Context="item">
-                                                <span class="unite-home-name">@item.Name</span>
-                                                <span class="unite-home-details">@item.Details</span>
-                                            </Template>
-                                        </RadzenDataGridColumn>
-                                        <RadzenDataGridColumn Property="Status" Title="Status" Width="6.75rem">
-                                            <Template Context="item"><SeverityBadge Tone="@ParseTone(item.Tone)" Text="@item.Status" /></Template>
-                                        </RadzenDataGridColumn>
-                                        <RadzenDataGridColumn Property="Where" Title="Where" Width="7.5rem">
-                                            <Template Context="item">
-                                                <span class="unite-home-details" title="@(item.DeployedTo.Count > 0 ? string.Join(", ", item.DeployedTo) : item.Where)">@item.Where</span>
-                                            </Template>
-                                        </RadzenDataGridColumn>
-                                        <RadzenDataGridColumn Title="Next step" Sortable="false" Width="10rem">
-                                            <Template Context="item">
-                                                @{ var next = NextStepFor(item); }
-                                                <div class="unite-row-btns" @onclick:stopPropagation="true">
-                                                    <RadzenButton Text="@next.Label" Icon="@next.Icon" ButtonStyle="@next.Style" Size="ButtonSize.ExtraSmall"
-                                                                  class="@(next.Style == ButtonStyle.Light ? "unite-btn-subtle" : null)"
-                                                                  Click="@(() => SelectItem(item, next.Tab))"
-                                                                  aria-label="@($"{next.Label} for {item.Name}")" />
-                                                    @if (UniteStages.HasPublished(item))
-                                                    {
-                                                        <RadzenButton Icon="download" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                                      class="unite-btn-subtle" Click="@(() => SelectItem(item, UniteStages.Ship))"
-                                                                      aria-label="@($"Ship {item.Name}")" title="Ship: The Playground and apps" />
-                                                    }
-                                                </div>
-                                            </Template>
-                                        </RadzenDataGridColumn>
-                                    </Columns>
-                                </RadzenDataGrid>
-                            </details>
+                            var deletableOrphans = DeletableUnlinkedBrains;
+                            var deployedOrphans = _unlinked.Count(i => i.Category == UniteInventoryCategories.Brain && i.DeployedTo.Count > 0);
+                            <section class="unite-unlinked" aria-label="Deployed brains without a local model and other items">
+                                <div class="unite-unlinked__head">
+                                    <RadzenButton Icon="@(_unlinkedOpen ? "expand_more" : "chevron_right")"
+                                                  Text="@($"Deployed brains without a local model & other items ({_unlinked.Count})")"
+                                                  ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" Size="ButtonSize.ExtraSmall"
+                                                  class="ppk-plain unite-unlinked__toggle"
+                                                  Click="@(() => _unlinkedOpen = !_unlinkedOpen)"
+                                                  aria-expanded="@(_unlinkedOpen ? "true" : "false")" />
+                                    @if (CanDeleteBrains && deletableOrphans.Count > 0)
+                                    {
+                                        <span class="unite-unlinked__head-actions">
+                                            <RadzenButton Text="@($"Delete all ({deletableOrphans.Count})")" Icon="delete_sweep"
+                                                          ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
+                                                          Click="PromptDeleteAllOrphans" Disabled="@_deleting"
+                                                          aria-label="@($"Delete all {deletableOrphans.Count} brains without a local model")" />
+                                        </span>
+                                    }
+                                </div>
+                                @if (_unlinkedOpen)
+                                {
+                                    @if (_confirmDeleteBrain is { } brainToDelete)
+                                    {
+                                        <div class="behaviour-confirm unite-inline-confirm unite-unlinked__confirm" role="region" aria-label="Confirm delete brain">
+                                            <p>
+                                                Delete <strong>@brainToDelete.Name</strong>
+                                                @if (brainToDelete.PolicySha256.Length >= 8)
+                                                {
+                                                    <span> (<code>@brainToDelete.PolicySha256[..8]</code>)</span>
+                                                }
+                                                from the brain store (<code>stpobrains</code>)? This removes its stored files and cannot be undone.
+                                            </p>
+                                            <div class="unite-inline-actions">
+                                                <RadzenButton ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Text="Delete brain"
+                                                              Click="@(() => DeleteUnlinkedBrainAsync(brainToDelete))" Disabled="@_deleting" IsBusy="@_deleting" BusyText="Deleting…" />
+                                                <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Cancel" class="unite-btn-subtle"
+                                                              Click="@(() => _confirmDeleteBrain = null)" Disabled="@_deleting" />
+                                            </div>
+                                        </div>
+                                    }
+                                    else if (_confirmDeleteAllOrphans && deletableOrphans.Count > 0)
+                                    {
+                                        <div class="behaviour-confirm unite-inline-confirm unite-unlinked__confirm" role="region" aria-label="Confirm delete all brains without a local model">
+                                            <p>
+                                                Delete all <strong>@Plural(deletableOrphans.Count, "non-deployed brain")</strong> without a local model from <code>stpobrains</code>?
+                                                @if (deployedOrphans > 0)
+                                                {
+                                                    <span> @Plural(deployedOrphans, "deployed brain") used by sibling apps will be kept.</span>
+                                                }
+                                                This cannot be undone.
+                                            </p>
+                                            <div class="unite-inline-actions">
+                                                <RadzenButton ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small"
+                                                              Text="@($"Delete {Plural(deletableOrphans.Count, "brain")}")"
+                                                              Click="DeleteAllOrphanBrainsAsync" Disabled="@_deleting" IsBusy="@_deleting" BusyText="Deleting…" />
+                                                <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="Cancel" class="unite-btn-subtle"
+                                                              Click="@(() => _confirmDeleteAllOrphans = false)" Disabled="@_deleting" />
+                                            </div>
+                                        </div>
+                                    }
+                                    @if (_unlinkedProblem is not null)
+                                    {
+                                        <p class="behaviour-problem unite-model-problem" role="alert">@_unlinkedProblem</p>
+                                    }
+                                    <RadzenDataGrid TItem="UniteInventoryItemDto" Data="@_unlinked" class="global-datagrid unite-child-grid"
+                                                    Density="Density.Compact" AllowSorting="true"
+                                                    RowClick="@(args => OnChildRowClick(args.Data))"
+                                                    RowRender="@OnChildRowRender"
+                                                    AriaLabel="Deployed brains without a local model and other items">
+                                        <Columns>
+                                            <RadzenDataGridColumn Property="CategoryLabel" Title="Type" Width="5.5rem">
+                                                <Template Context="item"><span class="unite-home-cat" data-cat="@item.Category">@ShortCat(item.Category)</span></Template>
+                                            </RadzenDataGridColumn>
+                                            <RadzenDataGridColumn Property="Name" Title="Item">
+                                                <Template Context="item">
+                                                    <span class="unite-home-name">@item.Name</span>
+                                                    <span class="unite-home-details">@item.Details</span>
+                                                </Template>
+                                            </RadzenDataGridColumn>
+                                            <RadzenDataGridColumn Property="Status" Title="Status" Width="6.75rem">
+                                                <Template Context="item"><SeverityBadge Tone="@ParseTone(item.Tone)" Text="@item.Status" /></Template>
+                                            </RadzenDataGridColumn>
+                                            <RadzenDataGridColumn Property="Where" Title="Where" Width="7.5rem">
+                                                <Template Context="item">
+                                                    <span class="unite-home-details" title="@(item.DeployedTo.Count > 0 ? string.Join(", ", item.DeployedTo) : item.Where)">@item.Where</span>
+                                                </Template>
+                                            </RadzenDataGridColumn>
+                                            <RadzenDataGridColumn Title="Next step" Sortable="false" Width="12.5rem">
+                                                <Template Context="item">
+                                                    @{ var next = NextStepFor(item); }
+                                                    <div class="unite-row-btns" @onclick:stopPropagation="true">
+                                                        <RadzenButton Text="@next.Label" Icon="@next.Icon" ButtonStyle="@next.Style" Size="ButtonSize.ExtraSmall"
+                                                                      class="@(next.Style == ButtonStyle.Light ? "unite-btn-subtle" : null)"
+                                                                      Click="@(() => SelectItem(item, next.Tab))"
+                                                                      aria-label="@($"{next.Label} for {item.Name}")" />
+                                                        @if (UniteStages.HasPublished(item))
+                                                        {
+                                                            <RadzenButton Icon="download" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                                          class="unite-btn-subtle" Click="@(() => SelectItem(item, UniteStages.Ship))"
+                                                                          aria-label="@($"Ship {item.Name}")" title="Ship: The Playground and apps" />
+                                                        }
+                                                        @if (CanDeleteBrains && item.Category == UniteInventoryCategories.Brain)
+                                                        {
+                                                            var blocked = item.DeployedTo.Count > 0;
+                                                            <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall"
+                                                                          Click="@(() => PromptDeleteBrain(item))" Disabled="@(_deleting || blocked)"
+                                                                          aria-label="@($"Delete {item.Name}")"
+                                                                          title="@(blocked ? $"Deployed in {string.Join(", ", item.DeployedTo)} — cannot be deleted" : $"Delete {item.Name}")" />
+                                                        }
+                                                    </div>
+                                                </Template>
+                                            </RadzenDataGridColumn>
+                                        </Columns>
+                                    </RadzenDataGrid>
+                                }
+                            </section>
                         }
                     }
                 </section>
@@ -525,6 +597,24 @@
                 }
             </div>
         }
+
+        @* ── Centered Watch 3D Modal (focused 3D viewer + test conditions + Mark Complete & Fix what you see) ── *@
+        <AppModal @ref="_watchModal" Title="@WatchModalTitle" Width="min(1100px, 92vw)" CloseOnOverlayClick="true" OnClosed="OnWatchModalClosed">
+            @if (_watchItem is not null)
+            {
+                <div class="app-page global-page app-modal__body">
+                    <UniteWatch3DModal @key="_watchKey"
+                                       Item="_watchItem"
+                                       SelectedCorner="@_watchCorner"
+                                       OnSelectCorner="SetWatchCorner"
+                                       ResultsData="_resultsData"
+                                       CanPublish="CanPublish"
+                                       OnPublished="OnBrainPublishedAsync"
+                                       OnChanged="OnWorkbenchChangedAsync"
+                                       OnOpenStage="OpenStageFromWatchModal" />
+                </div>
+            }
+        </AppModal>
 
         @* ── Contextual Slide-Over Drawer (Add Model / Add or Edit Behaviour) ── *@
         <AppDrawer @ref="_drawer" Title="@_drawerTitle" CloseOnOverlayClick="false" OnClosed="OnDrawerClosed">
@@ -670,6 +760,13 @@
     private string _inspectorTab = UniteStages.Describe;
     private string? _selectedCorner;
 
+    // Centered Watch 3D modal state
+    private AppModal? _watchModal;
+    private UniteInventoryItemDto? _watchItem;
+    private string? _watchCorner;
+    private int _watchKey;
+    private string WatchModalTitle => _watchItem is null ? "Watch 3D" : $"Watch 3D · {_watchItem.Name}";
+
     /// <summary>What the selected row's behaviour must learn, for the inspector's 1. Describe.</summary>
     private UniteBehaviourDto? SelectedBehaviour =>
         _selectedItem is { BehaviourId.Length: > 0 } sel ? _behavioursList?.Behaviours.FirstOrDefault(b => b.Id == sel.BehaviourId) : null;
@@ -694,6 +791,10 @@
     private bool _moreOpen;
     private readonly HashSet<string> _allAppsModels = new(StringComparer.Ordinal);
     private string? _confirmDeleteModel;
+    private UniteInventoryItemDto? _confirmDeleteBrain;
+    private bool _confirmDeleteAllOrphans;
+    private bool _unlinkedOpen = true;
+    private string? _unlinkedProblem;
     private bool _deleting;
     private string? _statusMessage;
     private CancellationTokenSource? _statusTimer;
@@ -751,9 +852,12 @@
 
     private bool CanImport => _host is { CanImportModels: true };
     private bool CanDeleteModels => _host is { CanDeleteModels: true };
+    private bool CanDeleteBrains => CanDeleteModels || (_host is { CanDeleteCloudModels: true });
     private bool CanPublish => _host is { CanPublish: true };
     private bool CanExport => _host is { CanExportToRepos: true };
     private bool CanTrainLaptop => _host is { CanTrainLaptop: true };
+    private List<UniteInventoryItemDto> DeletableUnlinkedBrains =>
+        _unlinked.Where(i => i.Category == UniteInventoryCategories.Brain && i.DeployedTo.Count == 0).ToList();
     private string DefaultQuickTarget => UniteTrainingDefaults.Target(CanTrainLaptop, _host is { IsArm64: true });
     private TargetChoice[] AvailableQuickTargets => CanTrainLaptop ? QuickTargets : [QuickTargets[1]];
 
@@ -792,28 +896,38 @@
     {
         if (_data is null || string.IsNullOrWhiteSpace(BehaviourQuery))
             return;
-        if (_selectedItem is { } open && string.Equals(open.BehaviourId, BehaviourQuery, StringComparison.Ordinal))
+        if ((_selectedItem is { } open && string.Equals(open.BehaviourId, BehaviourQuery, StringComparison.Ordinal))
+            || (_watchItem is { } watching && string.Equals(watching.BehaviourId, BehaviourQuery, StringComparison.Ordinal)))
             return;
         var row = _data.Items.FirstOrDefault(i => i.Category == UniteInventoryCategories.Behaviour
             && string.Equals(i.Id, BehaviourQuery, StringComparison.Ordinal));
         if (row is null)
             return;
         _expandedModels.Add(row.ModelId);
+        var tab = UniteStages.IsKnown(TabQuery) ? TabQuery! : UniteStages.Next(row);
+        var corner = string.IsNullOrWhiteSpace(CornerQuery) ? null : CornerQuery;
+        if (tab == UniteStages.Test)
+        {
+            _ = OpenWatchModalAsync(row, corner);
+            return;
+        }
         _selectedItem = row;
-        _inspectorTab = UniteStages.IsKnown(TabQuery) ? TabQuery! : UniteStages.Next(row);
-        _selectedCorner = string.IsNullOrWhiteSpace(CornerQuery) ? null : CornerQuery;
+        _inspectorTab = tab;
+        _selectedCorner = corner;
     }
 
     /// <summary>Writes what is open into the address (replacing the entry: no history step per click).</summary>
     private void SyncUrl()
     {
-        var sel = _selectedItem;
+        var sel = _watchItem ?? _selectedItem;
+        var tab = _watchItem is not null ? UniteStages.Test : _inspectorTab;
+        var corner = _watchItem is not null ? _watchCorner : _selectedCorner;
         var url = Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
             ["model"] = sel is { ModelId.Length: > 0 } ? sel.ModelId : null,
             ["behaviour"] = sel is { BehaviourId.Length: > 0 } ? sel.BehaviourId : null,
-            ["tab"] = sel is null ? null : _inspectorTab,
-            ["corner"] = sel is null || string.IsNullOrWhiteSpace(_selectedCorner) ? null : _selectedCorner,
+            ["tab"] = sel is null ? null : tab,
+            ["corner"] = sel is null || string.IsNullOrWhiteSpace(corner) ? null : corner,
         });
         if (!string.Equals(url, Nav.Uri, StringComparison.Ordinal))
             Nav.NavigateTo(url, replace: true);
@@ -982,6 +1096,13 @@
             var refreshed = _data.Items.FirstOrDefault(i => i.Category == _selectedItem.Category && i.Id == _selectedItem.Id);
             _selectedItem = refreshed;
         }
+        if (_watchItem is not null)
+        {
+            var refreshedWatch = _data.Items.FirstOrDefault(i => i.Category == _watchItem.Category && i.Id == _watchItem.Id);
+            _watchItem = refreshedWatch;
+            if (_watchItem is null)
+                _watchModal?.Close();
+        }
     }
 
     private void CloseInspector()
@@ -991,24 +1112,65 @@
         SyncUrl();
     }
 
+    private async Task OpenWatchModalAsync(UniteInventoryItemDto item, string? corner = null)
+    {
+        _watchItem = item;
+        _watchCorner = corner;
+        _watchKey++;
+        SyncUrl();
+        StateHasChanged();
+        if (_watchModal is not null)
+            await _watchModal.OpenAsync(WatchModalTitle);
+    }
+
+    private void OnWatchModalClosed()
+    {
+        _watchItem = null;
+        _watchCorner = null;
+        SyncUrl();
+    }
+
+    private void SetWatchCorner(string? corner)
+    {
+        _watchCorner = corner;
+        SyncUrl();
+    }
+
+    private void OpenStageFromWatchModal(string stage)
+    {
+        var item = _watchItem;
+        _watchModal?.Close();
+        if (item is null)
+            return;
+        _selectedItem = item;
+        _inspectorTab = stage;
+        _selectedCorner = null;
+        SyncUrl();
+    }
+
     private void SelectItem(UniteInventoryItemDto item, string tab)
     {
+        if (tab == UniteStages.Test)
+        {
+            _ = OpenWatchModalAsync(item);
+            return;
+        }
         _selectedItem = item;
         _inspectorTab = tab;
         _selectedCorner = null;
         SyncUrl();
     }
 
-    private void SelectCornerIn3D(UniteInventoryItemDto item, string corner)
-    {
-        _selectedItem = item;
-        _inspectorTab = UniteStages.Test;
-        _selectedCorner = corner;
-        SyncUrl();
-    }
+    private void SelectCornerIn3D(UniteInventoryItemDto item, string corner) =>
+        _ = OpenWatchModalAsync(item, corner);
 
     private void SetInspectorTab(string tab)
     {
+        if (tab == UniteStages.Test && _selectedItem is not null)
+        {
+            _ = OpenWatchModalAsync(_selectedItem, _selectedCorner);
+            return;
+        }
         _inspectorTab = tab;
         SyncUrl();
     }
@@ -1027,6 +1189,11 @@
         if (row is null)
             return false;
         _expandedModels.Add(row.ModelId);
+        if (tab == UniteStages.Test)
+        {
+            _ = OpenWatchModalAsync(row, corner);
+            return true;
+        }
         _selectedItem = row;
         _inspectorTab = tab;
         _selectedCorner = corner;
@@ -1038,7 +1205,7 @@
 
     private void WatchAutopilotFailure(string? condition) => OpenBehaviour(Autopilot.BehaviourId, UniteStages.Test, condition);
 
-    /// <summary>"Watch 3D" on a version in the training panel: that brain's own row, on 3. Test in 3D.</summary>
+    /// <summary>"Watch 3D" on a version in the training panel: that brain's own row in the centered Watch 3D modal.</summary>
     private void WatchBrain(string policySha256)
     {
         var rows = _data?.Items
@@ -1052,7 +1219,7 @@
             return;
         }
         _expandedModels.Add(row.ModelId);
-        SelectItem(row, UniteStages.Test);
+        _ = OpenWatchModalAsync(row);
     }
 
     private void OnChildRowClick(UniteInventoryItemDto? item)
@@ -1333,10 +1500,11 @@
     /// </summary>
     private async Task OnBrainPublishedAsync(string policySha256)
     {
-        var behaviourId = _selectedItem?.BehaviourId;
+        var behaviourId = _watchItem?.BehaviourId ?? _selectedItem?.BehaviourId;
+        _watchModal?.Close();
         Api.InvalidateGlobal();
         await LoadAsync();
-        if (_selectedItem is not null)
+        if (_selectedItem is not null && (string.IsNullOrWhiteSpace(behaviourId) || string.Equals(_selectedItem.BehaviourId, behaviourId, StringComparison.Ordinal)))
         {
             _inspectorTab = UniteStages.Ship;
             SyncUrl();
@@ -1358,6 +1526,59 @@
     {
         Api.InvalidateGlobal();
         await LoadAsync();
+    }
+
+    private void PromptDeleteBrain(UniteInventoryItemDto brain)
+    {
+        _confirmDeleteAllOrphans = false;
+        _unlinkedProblem = null;
+        _confirmDeleteBrain = brain;
+    }
+
+    private void PromptDeleteAllOrphans()
+    {
+        _unlinkedOpen = true;
+        _confirmDeleteBrain = null;
+        _unlinkedProblem = null;
+        _confirmDeleteAllOrphans = true;
+    }
+
+    private async Task DeleteUnlinkedBrainAsync(UniteInventoryItemDto brain)
+    {
+        var key = !string.IsNullOrWhiteSpace(brain.PolicySha256) ? brain.PolicySha256 : brain.Name;
+        await RunUnlinkedDeleteAsync(() => Api.DeletePublishedBrainAsync(key), $"Deleted brain {brain.Name}");
+    }
+
+    private async Task DeleteAllOrphanBrainsAsync() =>
+        await RunUnlinkedDeleteAsync(() => Api.DeleteOrphanBrainsAsync(), "Deleted brains without a local model");
+
+    private async Task RunUnlinkedDeleteAsync(Func<Task<(TrainingDeleteResultDto? Result, string? Problem)>> delete, string lead)
+    {
+        _deleting = true;
+        StatusMessage = null;
+        _unlinkedProblem = null;
+        try
+        {
+            var (result, problem) = await delete();
+            if (problem is not null)
+            {
+                _unlinkedProblem = problem;
+                return;
+            }
+            _confirmDeleteBrain = null;
+            _confirmDeleteAllOrphans = false;
+            Api.InvalidateGlobal();
+            await LoadAsync();
+            StatusMessage = TrainingDeleteText.Describe(result, lead);
+        }
+        catch (Exception ex)
+        {
+            _unlinkedProblem = FriendlyError.Describe(ex);
+        }
+        finally
+        {
+            _deleting = false;
+        }
     }
 
     private async Task DeleteModelAsync(string modelId, bool force = false) =>

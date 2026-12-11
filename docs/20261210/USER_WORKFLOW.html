@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en" data-level="2"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Journeys, Runtime Loops &amp; Golden Paths</title><script>(function(){try{var q=new URLSearchParams(location.search).get('level');var h=(location.hash.match(/level=(\d)/)||[])[1];
+var l=parseInt(q||h||localStorage.getItem('podocs.level')||'2',10);if(!(l>=1&&l<=5))l=2;document.documentElement.dataset.level=l;}catch(e){document.documentElement.dataset.level=2;}})();</script><style>
+:root{--bg:#f7f8fb;--panel:#fff;--ink:#1b2230;--soft:#556070;--line:#dde2ea;--accent:#2b59c3;--code:#f0f2f7;
+--t1:#1f9d55;--t2:#0f8b8d;--t3:#2b59c3;--t4:#7a3fc2;--t5:#c2570c;--warnbg:#fff6e5;--notebg:#eef4ff;--okbg:#eaf7ef;--badbg:#fdecec}
+@media (prefers-color-scheme:dark){:root{--bg:#11151c;--panel:#181e28;--ink:#e6e9ef;--soft:#a2abba;--line:#2a3342;--accent:#7aa2ff;--code:#0e131a;
+--warnbg:#2e2614;--notebg:#16223a;--okbg:#14291d;--badbg:#341a1a}}
+*{box-sizing:border-box}html{scroll-padding-top:9rem}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+a{color:var(--accent)}code,pre{font:13px/1.5 ui-monospace,Consolas,"Cascadia Mono",monospace}
+header.top{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.bar{max-width:1180px;margin:0 auto;padding:.5rem 1rem;display:flex;flex-wrap:wrap;gap:.25rem .9rem;align-items:center}
+.brand{font-weight:700;text-decoration:none;color:var(--ink);margin-right:.5rem}
+nav.pages{display:flex;flex-wrap:wrap;gap:.15rem .6rem;font-size:.9rem}
+nav.pages a{text-decoration:none;padding:.1rem .35rem;border-radius:6px}nav.pages a[aria-current=page]{background:var(--accent);color:#fff}
+nav.pages details{position:relative}nav.pages summary{cursor:pointer;color:var(--accent);padding:.1rem .35rem;list-style:none}
+nav.pages summary::after{content:" ▾"}nav.pages details[open] .menu{position:absolute;top:1.8rem;left:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.4rem;display:flex;flex-direction:column;min-width:14rem;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.levelbar{border-top:1px solid var(--line)}.levelbar .bar{gap:.5rem}
+.levels{display:flex;gap:.25rem;flex-wrap:wrap}.levels button{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:.2rem .7rem;cursor:pointer}
+.levels button[aria-pressed=true]{color:#fff;border-color:transparent}
+.levels button[data-l="1"][aria-pressed=true]{background:var(--t1)}.levels button[data-l="2"][aria-pressed=true]{background:var(--t2)}
+.levels button[data-l="3"][aria-pressed=true]{background:var(--t3)}.levels button[data-l="4"][aria-pressed=true]{background:var(--t4)}.levels button[data-l="5"][aria-pressed=true]{background:var(--t5)}
+.leveldesc{font-size:.85rem;color:var(--soft)}input[type=range]{accent-color:var(--accent);width:8rem}
+main{max-width:1180px;margin:0 auto;padding:1rem}
+.hero h1{margin:.6rem 0 .2rem;font-size:1.9rem;line-height:1.2}.hero p.sub{color:var(--soft);margin:0 0 1rem}
+section[data-tier]{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--t1);border-radius:10px;padding:.6rem 1.2rem 1rem;margin:1rem 0;position:relative}
+section[data-tier="2"]{border-left-color:var(--t2)}section[data-tier="3"]{border-left-color:var(--t3)}section[data-tier="4"]{border-left-color:var(--t4)}section[data-tier="5"]{border-left-color:var(--t5)}
+.tier-badge{position:absolute;top:.6rem;right:.8rem;font-size:.72rem;font-weight:700;color:#fff;border-radius:999px;padding:.05rem .55rem}
+.tier-badge.t1{background:var(--t1)}.tier-badge.t2{background:var(--t2)}.tier-badge.t3{background:var(--t3)}.tier-badge.t4{background:var(--t4)}.tier-badge.t5{background:var(--t5)}
+h2{font-size:1.35rem;margin:.4rem 6rem .5rem 0}h3{font-size:1.08rem;margin:1rem 0 .4rem}
+html[data-level="1"] [data-tier="2"],html[data-level="1"] [data-tier="3"],html[data-level="1"] [data-tier="4"],html[data-level="1"] [data-tier="5"],
+html[data-level="2"] [data-tier="3"],html[data-level="2"] [data-tier="4"],html[data-level="2"] [data-tier="5"],
+html[data-level="3"] [data-tier="4"],html[data-level="3"] [data-tier="5"],html[data-level="4"] [data-tier="5"]{display:none!important}
+table{border-collapse:collapse;width:100%;margin:.5rem 0;font-size:.92rem}th,td{border:1px solid var(--line);padding:.35rem .5rem;text-align:left;vertical-align:top}
+th{background:var(--bg)}.scroll{overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.8rem;margin:.6rem 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:.7rem .9rem;background:var(--bg)}.card h3{margin:.1rem 0 .3rem}.card p{margin:.3rem 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:.7rem;margin:.6rem 0}
+.tile{border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;background:var(--bg)}.tile b{display:block;font-size:1.5rem;line-height:1.2}.tile span{color:var(--soft);font-size:.85rem}
+.note,.warn,.ok,.bad{border-radius:8px;padding:.55rem .8rem;margin:.6rem 0}.note{background:var(--notebg)}.warn{background:var(--warnbg)}.ok{background:var(--okbg)}.bad{background:var(--badbg)}
+.steps{counter-reset:s;list-style:none;padding-left:0}.steps>li{counter-increment:s;position:relative;padding-left:2.3rem;margin:.45rem 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--accent);color:#fff;font-size:.85rem;display:grid;place-items:center}
+pre.mermaid{background:transparent;text-align:center;overflow-x:auto}html.no-mermaid pre.mermaid{text-align:left;background:var(--code);padding:.6rem;border-radius:8px}
+html.no-mermaid pre.mermaid::before{content:"Diagram (text form — mermaid.min.js not found beside this page):\A";white-space:pre;color:var(--soft)}
+a.cite{text-decoration:none}a.cite code{background:var(--code);border:1px solid var(--line);border-radius:5px;padding:0 .3rem;font-size:12px}
+details.src{border:1px solid var(--line);border-radius:8px;margin:.5rem 0;background:var(--bg)}details.src summary{cursor:pointer;padding:.45rem .7rem}
+.src-title{font-weight:600;margin-right:.4rem}details.src pre{margin:0;padding:.7rem;overflow-x:auto;background:var(--code);border-top:1px solid var(--line);max-height:34rem}
+.pill{display:inline-block;font-size:.78rem;border-radius:999px;padding:0 .5rem;border:1px solid var(--line);background:var(--bg)}
+.pill.good{background:var(--okbg)}.pill.badp{background:var(--badbg)}.pill.mid{background:var(--warnbg)}
+.toolbar{display:flex;gap:.5rem;justify-content:flex-end}.toolbar button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:.15rem .6rem;cursor:pointer}
+footer{max-width:1180px;margin:2rem auto;padding:0 1rem;color:var(--soft);font-size:.85rem}
+@media (max-width:700px){h2{margin-right:4.5rem}.hero h1{font-size:1.5rem}}
+</style></head>
+<body><a href="#main" style="position:absolute;left:-999px">Skip to content</a>
+<header class="top"><div class="bar"><a class="brand" href="index.html">PoPunkouterSoftware docs</a><nav class="pages" aria-label="Pages"><a href="index.html">Control Room</a><a href="USER_WORKFLOW.html" aria-current="page">Journeys</a><a href="VISUAL_ARCHITECTURE_DASHBOARD.html">Architecture</a><details><summary>Subsystems</summary><div class="menu"><a href="SUBSYSTEM_AZURE_SCAN.html">Azure Scan &amp; Ops</a><a href="SUBSYSTEM_PORTFOLIO_USERS.html">Portfolio &amp; Users</a><a href="SUBSYSTEM_GLOBAL_FLEET.html">GLOBAL Fleet</a><a href="SUBSYSTEM_UNITE_TRAINING.html">UNITE Training</a><a href="SUBSYSTEM_UNITE_PLAYER.html">UNITE Player</a></div></details><a href="GAME_AUDIT_REPORT.html">Behaviour Audit</a><a href="AI_SERVICES_REPORT.html">AI &amp; RL</a><a href="AUTH_SECURITY_REPORT.html">Auth &amp; Security</a></nav></div><div class="levelbar"><div class="bar"><strong>Detail:</strong><input id="lvlrange" type="range" min="1" max="5" step="1" aria-label="Detail level 1 to 5"><div class="levels" role="group" aria-label="Detail level"><button type="button" data-l="1" aria-pressed="false" title="Plain English, no jargon">Level 1</button><button type="button" data-l="2" aria-pressed="false" title="Journeys, maps and boundaries">Level 2</button><button type="button" data-l="3" aria-pressed="false" title="Mechanics, storage, rules — still plain English">Level 3</button><button type="button" data-l="4" aria-pressed="false" title="Contracts, schemas, formulas, file:line">Level 4</button><button type="button" data-l="5" aria-pressed="false" title="Source excerpts, bounds, edge cases">Level 5</button></div><span id="lvldesc" class="leveldesc" aria-live="polite"></span></div></div></header>
+<main id="main"><div class="hero"><h1>Journeys, Runtime Loops &amp; Golden Paths</h1><p class="sub">Who uses the site, what they do from start to finish, and what the robot "arena" does each tick — traced through three golden paths.</p></div><div class="toolbar" data-tier="5"><button type="button" id="expandall">Expand all code</button></div>
+
+<section data-tier="1" id="l1"><span class="tier-badge t1" aria-hidden="true">Level 1</span>
+<h2>Who uses it</h2>
+<div class="cards">
+<div class="card"><h3>The curious visitor</h3><p>Opens the home page to see what the owner has built, looks at screenshots, maybe follows a link to an app or its code. Never signs in.</p></div>
+<div class="card"><h3>The owner as operator</h3><p>Checks whether every app is up, what the month is costing, and who has been signing in.</p></div>
+<div class="card"><h3>The owner as robot coach</h3><p>Picks a robot body and a skill, trains it, watches the result in 3D, and approves the brain for use elsewhere.</p></div>
+<div class="card"><h3>The robot app</h3><p>A separate app (PoRobotTrain) that never trains here — it only downloads approved brains and drives the real Unitree R1.</p></div>
+</div>
+</section>
+
+<section data-tier="2" id="l2"><span class="tier-badge t2" aria-hidden="true">Level 2</span>
+<h2>Step-by-step journeys</h2>
+<h3>Visitor</h3>
+<ol class="steps"><li>Open the home page → see one row per app (picture, purpose, status).</li><li>Switch to "How it's built" to compare tech stacks side by side.</li><li>Open an app, its source, or its Google Play page — links appear only once they are known to be public.</li></ol>
+<h3>Owner as operator</h3>
+<ol class="steps"><li>Sign in with Microsoft (only the owner's account is accepted).</li><li>Open the Azure dashboard: health, cost, AI-written status note, "needs attention" list, 30-day uptime calendar.</li><li>Press Rescan if needed; watch live progress; the page refreshes itself when done.</li><li>Open Users to see who signed in to which app recently.</li></ol>
+<h3>Owner as robot coach</h3>
+<ol class="steps"><li>Open UNITE Home and choose a body (worm, humanoid, or a model generated from a description).</li><li>Choose or write a behaviour ("walk forward") — an AI can draft its scoring rules.</li><li>Press Train: laptop (local runs) or a rented cloud machine; choose hours, or a quick test.</li><li>Watch progress; when the run ends, open the candidate brain in the 3D player and run the ten tough-condition tests.</li><li>Mark Complete → the brain is fingerprinted, published to the brain store and copied to the Playground.</li><li>Export it to an app repository if it should ship.</li></ol>
+<h3>How a training "round" runs in the arena</h3>
+<pre class="mermaid">
+stateDiagram-v2
+  [*] --> Spawn: resting pose + tiny random wiggle, random facing
+  Spawn --> Acting
+  Acting --> Acting: every 1/50 s — sense, decide, move, score
+  Acting --> NewOrder: every 4–10 s a new speed/turn request
+  NewOrder --> Acting
+  Acting --> Shoved: random push
+  Shoved --> Acting
+  Acting --> Fallen: hips too low or tipped too far
+  Acting --> TimeUp: 15 seconds
+  Fallen --> [*]: penalty, round over
+  TimeUp --> [*]: round over, no penalty
+</pre>
+<p>There is no winner: a round is "good" when the robot collected many points (stayed up, did as asked, moved smoothly). The worm cannot fall, so its rounds always run the full 15 seconds.</p>
+</section>
+
+<section data-tier="3" id="l3"><span class="tier-badge t3" aria-hidden="true">Level 3</span>
+<h2>Golden paths (plain English, end to end)</h2>
+<h3>Golden path A — a visitor loads the home page while the report is stale</h3>
+<pre class="mermaid">
+sequenceDiagram
+  participant V as Visitor
+  participant S as Server
+  participant R as Background runner
+  V->>S: give me the portfolio
+  par
+    S->>S: read catalogue
+    S->>S: read last report
+    S->>S: read screenshot versions
+    S->>S: read uptime
+  end
+  S->>R: report is 13 h old — start a quiet rescan (at most once per 30 min)
+  S-->>V: 19 apps, marked "stale", with status and clean-day streaks
+  R->>R: scan Azure (~30 s), save report
+  Note over V: next visit sees fresh status
+</pre>
+<h3>Golden path B — the owner presses Rescan on the dashboard</h3>
+<ol class="steps"><li>The page first fetched only a compact summary, so it drew quickly.</li><li>Rescan → server answers "accepted" immediately; a background runner takes the single scan slot.</li><li>Progress ticks stream over a live connection; the page also polls every couple of seconds in case the live link drops.</li><li>When the scan saves, an AI note is written (or a template if AI is down), alerts go out for anything newly wrong, and the page shows the new numbers.</li><li>If the browser waits more than two minutes it gives up and asks the server to cancel.</li></ol>
+<h3>Golden path C — training "walk forward" in the cloud and playing it</h3>
+<ol class="steps"><li>The owner presses Train on a humanoid "walk forward" behaviour with a 2-hour budget.</li><li>The server checks it may start (not already running, scoring rules exist, body type fits), picks the best existing walk brain to continue from, and rents an 8-core cloud machine at the cheap interruptible price.</li><li>The machine downloads the code, trains ~10 million steps, uploads progress every 5 minutes, and deletes itself at the end (or when the owner presses Stop).</li><li>The site notices the finished brain, reads its report card and shows it as a candidate.</li><li>The owner opens it in the 3D player: the browser builds the body, checks the brain fits, replays a reference clip to confirm the physics match, then lets the brain walk. A shove tests recovery.</li><li>Mark Complete publishes it to the brain store; the robot app can now download it — though it must still pass the robot app's own safety gate.</li></ol>
+</section>
+
+<section data-tier="4" id="l4"><span class="tier-badge t4" aria-hidden="true">Level 4</span>
+<h2>Routes, handlers and triggers</h2>
+<h3>UI routes</h3>
+<div class="scroll"><table><tr><th>Route</th><th>Access</th><th>Component</th></tr>
+<tr><td><code>/</code> (<code>?view=built</code>)</td><td>public</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/Features/Portfolio/Index.razor" title="@page &quot;/&quot;"><code>src/PoPunkouterSoftware.Client/Features/Portfolio/Index.razor:2</code></a></td></tr>
+<tr><td><code>/diag</code></td><td>public</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/Features/Diag/Diag.razor" title="@page &quot;/diag&quot;"><code>src/PoPunkouterSoftware.Client/Features/Diag/Diag.razor:2</code></a></td></tr>
+<tr><td><code>/signin</code>, <code>/not-found</code></td><td>public</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/SignInPage.razor" title="@page &quot;/signin&quot;"><code>src/PoPunkouterSoftware.Api/SignInPage.razor:1</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Api/NotFoundPage.razor" title="@page &quot;/not-found&quot;"><code>src/PoPunkouterSoftware.Api/NotFoundPage.razor:1</code></a></td></tr>
+<tr><td><code>/azure</code></td><td>owner</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/Features/Azure/AzureDashboard.razor" title="@page &quot;/azure&quot;"><code>src/PoPunkouterSoftware.Client/Features/Azure/AzureDashboard.razor:2</code></a></td></tr>
+<tr><td><code>/users</code></td><td>owner</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/Features/SignIns/SignIns.razor" title="@page &quot;/users&quot;"><code>src/PoPunkouterSoftware.Client/Features/SignIns/SignIns.razor:2</code></a></td></tr>
+<tr><td><code>/global/home</code> (UNITE Home: <code>?model=&amp;behaviour=&amp;run=</code>)</td><td>owner</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/Features/Global/GlobalUniteHome.razor" title="@page &quot;/global/home&quot;"><code>src/PoPunkouterSoftware.Client/Features/Global/GlobalUniteHome.razor:1</code></a></td></tr>
+<tr><td><code>/global/{fleet,readiness,showroom,brains,contract,deployed,history}</code></td><td>owner</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/Features/Global/GlobalBrains.razor" title="@page &quot;/global/brains&quot;"><code>src/PoPunkouterSoftware.Client/Features/Global/GlobalBrains.razor:1</code></a> …</td></tr>
+<tr><td><code>/playground</code></td><td>owner</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/Features/Global/Playground.razor" title="@page &quot;/playground&quot;"><code>src/PoPunkouterSoftware.Client/Features/Global/Playground.razor:1</code></a></td></tr>
+<tr><td>Legacy <code>/global, /global/start, /global/training, /global/results…</code></td><td>owner</td><td>redirect to <code>/global/home</code> keeping the query <a class="cite" href="../../src/PoPunkouterSoftware.Api/Program.cs" title="// The six step pages and the hub are one page now, UNITE Home (owner, 2026-12-08)"><code>src/PoPunkouterSoftware.Api/Program.cs:362</code></a></td></tr></table></div>
+<h3>Handlers along the golden paths</h3>
+<table><tr><th>Path</th><th>Handler</th></tr>
+<tr><td>A — portfolio + stale auto-rescan</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs" title="if (refreshRunner.TryStartAuto())"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:54</code></a></td></tr>
+<tr><td>B — rescan / progress / cancel</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Diag/DiagEndpoints.cs" title="diag.MapPost(&quot;/refresh&quot;, (ReportRefreshRunner runner) =&gt;"><code>src/PoPunkouterSoftware.Api/Features/Diag/DiagEndpoints.cs:94</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Api/Host/ReportRefreshRunner.cs" title="_ = hubCtx.Clients.All.SendAsync(&quot;RefreshProgress&quot;,"><code>src/PoPunkouterSoftware.Api/Host/ReportRefreshRunner.cs:129</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Client/Features/Azure/AzureDashboard.razor.cs" title="private const int RefreshTimeoutSeconds = 120;"><code>src/PoPunkouterSoftware.Client/Features/Azure/AzureDashboard.razor.cs:95</code></a></td></tr>
+<tr><td>C — train / refuse / seed / cloud job</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs" title="behaviours.MapPost(&quot;/{id}/train&quot;"><code>src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs:76</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs" title="public static string? StartProblem("><code>src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs:295</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs" title="public static GlobalCloudJobDto CloudJob("><code>src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs:153</code></a></td></tr>
+<tr><td>C — complete / publish</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Results.cs" title="behaviours.MapPost(&quot;/{id}/complete&quot;"><code>src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Results.cs:22</code></a></td></tr></table>
+<h3>Collision / termination triggers</h3>
+<ul><li>Fall: base height below 0.55 × home height, |g<sub>z</sub>| &lt; 0.3, or non-finite state <a class="cite" href="../../docs/unite/tools/unite_train.py" title="(self.fall_h &gt; 0.0 and z &lt; self.fall_h)"><code>docs/unite/tools/unite_train.py:519</code></a>; gantry ends on anchor drift &gt; 0.05 m; supine ends when its up-score &lt; 0.5.</li>
+<li>Episode cap 15 s = truncation (value-bootstrapped, not penalised) <a class="cite" href="../../docs/unite/tools/unite_train.py" title="b_rew.append(rews + GAMMA * val_np * truncs)"><code>docs/unite/tools/unite_train.py:1247</code></a>.</li>
+<li>Browser player records a fall but keeps simulating <a class="cite" href="../../src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js" title="if (this.fellAtStep === null &amp;&amp; this.fallen()) this.fellAtStep = this.steps;"><code>src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:747</code></a>.</li></ul>
+<h3>Tick order (one 20 ms control step)</h3>
+<ol><li>Build observation from joint state, IMU, previous action, command, gait phase.</li><li>Policy forward pass (actor mean).</li><li>Latency queue: apply the action from <em>delay</em> steps ago.</li><li>Clip ±5 → target = default + a·scale → clamp to soft limits → write <code>ctrl</code>.</li><li>4 × <code>mj_step</code> (5 ms each).</li><li>Advance gait phase; compute reward terms; check termination; maybe push / resample command.</li></ol>
+<p>Python: <a class="cite" href="../../docs/unite/tools/unite_train.py" title="def step(self, raw_action: np.ndarray) -&gt; tuple[np.ndarray, float, bool, bool, dict]:"><code>docs/unite/tools/unite_train.py:474</code></a> · Browser: <a class="cite" href="../../src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js" title="/** One control step: observe, ask the brain, write the PD targets"><code>src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-sim.js:653</code></a></p>
+</section>
+
+<section data-tier="5" id="l5"><span class="tier-badge t5" aria-hidden="true">Level 5</span>
+<h2>Source walk-through</h2>
+<details class="src"><summary><span class="src-title">GetPortfolio — parallel reads, stale rescan, response</span> <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs"><code>src/PoPunkouterSoftware.Api/Features/Portfolio/PortfolioEndpoints.cs:42–73</code></a></summary><pre><code>42          await Task.WhenAll(inventoryTask, metadataTask, screenshotVersionsTask, uptimeTask);
+43          var (report, services) = inventoryTask.Result;
+44          var metadata = metadataTask.Result;
+45          var screenshotVersions = screenshotVersionsTask.Result;
+46  
+47          var stale = PortfolioFreshness.IsStale(report?.GeneratedAt, DateTime.UtcNow);
+48  
+49          // Self-healing inventory: a visitor who is not the owner cannot start a rescan (management
+50          // actions need the owner&#x27;s session), so a stale report schedules its own background rescan. Off in
+51          // Development/Testing — local runs and test suites must never start real ARM scans.
+52          if (stale &amp;&amp; config.GetValue(&quot;FeatureFlags:EnableAutoInventoryRefresh&quot;, !env.IsLocal()))
+53          {
+54              if (refreshRunner.TryStartAuto())
+55                  logger.LogInformation(&quot;Inventory is stale — background Azure rescan started&quot;);
+56          }
+57          // The streak chip: days since each card&#x27;s last bad day on the /azure uptime grid —
+58          // the same row, so the card can never claim a streak the grid contradicts.
+59          var apps = BuildApps(services, metadata, screenshotVersions,
+60                  StorageGroups(report), report?.PublicLinks)
+61              .Select(a =&gt; a with { CleanDays = RowFor(uptimeTask.Result, a)?.CleanDays })
+62              .ToList();
+63  
+64          return Results.Json(new PortfolioResponse
+65          {
+66              GeneratedAt = report?.GeneratedAt,
+67              Stale = stale,
+68              RefreshInProgress = refreshRunner.IsRunning,
+69              // Stable for the lifetime of the server process; lets the client detect
+70              // &quot;this WASM bundle was built against inventory that is older than the API&quot;.
+71              BuildId = (long)(System.Reflection.Assembly.GetEntryAssembly()?.Location is { } loc &amp;&amp; File.Exists(loc)
+72                  ? new DateTimeOffset(File.GetLastWriteTimeUtc(loc)).ToUnixTimeSeconds()
+73                  : DateTimeOffset.UtcNow.ToUnixTimeSeconds()),</code></pre></details>
+<details class="src"><summary><span class="src-title">DiagEndpoints — refresh, restart, cancel</span> <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Diag/DiagEndpoints.cs"><code>src/PoPunkouterSoftware.Api/Features/Diag/DiagEndpoints.cs:94–153</code></a></summary><pre><code> 94          diag.MapPost(&quot;/refresh&quot;, (ReportRefreshRunner runner) =&gt;
+ 95              runner.TryStart(&quot;manual&quot;)
+ 96                  ? Results.Accepted()
+ 97                  : Results.Problem(detail: &quot;Refresh already in progress.&quot;, statusCode: 409))
+ 98          .RequireManagementActions();
+ 99  
+100          // ── Restart (or start) one App Service ───────────────────────────────
+101          // Consumer: the Restart/Start button on Reliability rows of the priority queue. The
+102          // resource id comes from the stored report, never from the caller, so this can only
+103          // ever touch a site the scan already found. Management-gated like refresh; in Azure it
+104          // also needs the site&#x27;s identity to hold Website Contributor, which infra does not
+105          // grant — so in Production it answers 403 until someone deliberately grants it.
+106          diag.MapPost(&quot;/restart/{name}&quot;, async (
+107              string name, IWebHostEnvironment env, AzureReportStore store, ArmClient arm,
+108              ILogger&lt;Program&gt; logger, CancellationToken ct) =&gt;
+109          {
+110              var report = await LoadLatestReportAsync(env, store, logger, ct);
+111              var key = NameMatching.Normalize(name);
+112              var svc = (report?.WebServices?.Services ?? [])
+113                  .FirstOrDefault(s =&gt; s.ResourceType == &quot;Microsoft.Web/sites&quot; &amp;&amp; s.ResourceId is not null
+114                      &amp;&amp; (NameMatching.Normalize(s.Name) == key || NameMatching.Normalize(s.FriendlyName) == key));
+115              if (svc is null)
+116                  return Results.Problem(detail: $&quot;No App Service named &#x27;{name}&#x27; in the latest scan.&quot;, statusCode: StatusCodes.Status404NotFound);
+117  
+118              var site = arm.GetWebSiteResource(new ResourceIdentifier(svc.ResourceId!));
+119              var start = string.Equals(svc.PlatformState, &quot;Stopped&quot;, StringComparison.OrdinalIgnoreCase);
+120              try
+121              {
+122                  if (start)
+123                      await site.StartAsync(ct);
+124                  else
+125                      await site.RestartAsync(cancellationToken: ct);
+126              }
+127              catch (RequestFailedException ex) when (ex.Status is 401 or 403)
+128              {
+129                  return Results.Problem(
+130                      detail: &quot;This deployment&#x27;s Azure identity is not allowed to restart sites (needs Website Contributor).&quot;,
+131                      statusCode: StatusCodes.Status403Forbidden);
+132              }
+133  
+134              logger.LogInformation(&quot;{Action} requested for {Site}&quot;, start ? &quot;Start&quot; : &quot;Restart&quot;, svc.Name);
+135              return Results.Json(new { action = start ? &quot;started&quot; : &quot;restarted&quot;, site = svc.Name });
+136          })
+137          .RequireManagementActions()
+138          .WithName(&quot;RestartSite&quot;);
+139  
+140          // ── Cancel in-progress refresh ───────────────────────────────────────
+141          diag.MapPost(&quot;/cancel-refresh&quot;, (ReportRefreshRunner runner) =&gt;
+142          {
+143              runner.Cancel();
+144              return Results.Ok(new { cancelled = true });
+145          })
+146          .RequireManagementActions()
+147          .WithName(&quot;CancelDiagRefresh&quot;);
+148  
+149          // ── AI triage ─────────────────────────────────────────────────────────
+150          // NET_RULES UPDATE: cheapest viable AI service. The /api/diag/ai
+151          // endpoint takes a list of attention items and returns a
+152          // one-paragraph plain-English triage. Disabled by default; the
+153          // FeatureFlags:EnableAiSummary switch controls availability. The</code></pre></details>
+<details class="src"><summary><span class="src-title">POST /api/global/behaviours/{id}/train — start a run</span> <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs"><code>src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs:76–201</code></a></summary><pre><code> 76          behaviours.MapPost(&quot;/{id}/train&quot;, async (string id, BehaviourTrainRequest request, UniteBehaviourStore store,
+ 77                  GcpTrainingService cloud, BehaviourLaptopTrainer laptop, LocalTrainingService local, TimeProvider clock,
+ 78                  GlobalDataStore data, IWebHostEnvironment env, UniteCloudCreatures cloudModels, CancellationToken ct) =&gt;
+ 79              {
+ 80                  var (found, record, etag) = await store.GetAsync(id, ct);
+ 81                  if (found == UniteBehaviourWrite.Missing)
+ 82                      return Results.Problem($&quot;There is no behaviour &#x27;{id}&#x27;.&quot;, statusCode: StatusCodes.Status404NotFound);
+ 83                  if (record is null)
+ 84                      return Unavailable();
+ 85                  var stored = await store.ListSessionsAsync(id, ct);
+ 86                  if (stored is null)
+ 87                      return Unavailable();
+ 88  
+ 89                  var (_, generatedSkill) = await store.GetSkillAsync(record.Skill, ct);
+ 90                  var dynamicSkills = generatedSkill is null ? null : new[] { generatedSkill.ToSkillDto() };
+ 91                  var sessions = await RefreshAsync(stored, store, cloud, laptop, clock, ct);
+ 92                  if (BehaviourTrainingPlan.StartProblem(record, sessions, request, BodyType(record.Creature, data, env), dynamicSkills) is { } problem)
+ 93                      return Results.Problem(problem, statusCode: StatusCodes.Status409Conflict);
+ 94  
+ 95                  // Cloud VMs clone the git repo: refuse to launch a Spot VM if a newly imported creature has uncommitted files locally.
+ 96                  if (request.Target == TrainingTargets.Cloud &amp;&amp; !request.Dry &amp;&amp; local.RepoRoot is { } repoRoot)
+ 97                  {
+ 98                      var creatureId = UniteCreatures.OrDefault(record.Creature);
+ 99                      if (UncommittedCreatureProblem(repoRoot, creatureId) is { } dirty)
+100                          return Results.Problem(dirty, statusCode: StatusCodes.Status409Conflict);
+101                  }
+102  
+103                  var from = request.Continue ? BehaviourTrainingPlan.ContinueSource(sessions, request.Target) : null;
+104                  var now = clock.GetUtcNow();
+105  
+106                  // A new run fine-tunes the best brain it can start from (owner, 2026-12-03: 10M steps from scratch barely
+107                  // taught the R1 to stand): after Improve the Complete version it improves, else the behaviour&#x27;s own best
+108                  // brain, else the best brain of the same model (the R1 stand from the walk). &quot;From scratch&quot; opts out.
+109                  BehaviourVersionDto? basis = null;
+110                  if (from is null &amp;&amp; !request.Scratch &amp;&amp; record.BasedOnVersion is { } basedOn)
+111                  {
+112                      basis = (await store.ListVersionsAsync(id, ct) ?? []).FirstOrDefault(v =&gt; v.Version == basedOn);
+113                      if (basis is not null &amp;&amp; basis.Target != request.Target)
+114                      {
+115                          return Results.Problem($&quot;v{basedOn} was trained on {TrainingTargets.Label(basis.Target)}; improve it there, where its checkpoint is.&quot;,
+116                              statusCode: StatusCodes.Status409Conflict);
+117                      }
+118                  }
+119  
+120                  BehaviourSeedDto? seed = null;
+121                  if (from is null &amp;&amp; !request.Scratch)
+122                  {
+123                      var bodyType = BodyType(record.Creature, data, env);
+124                      var brains = await SeedBrainsAsync(record, await store.ListCandidatesAsync(id, ct) ?? [], sessions, store, data, env, bodyType, ct);
+125                      seed = BehaviourTrainingPlan.Seed(record, request.Target, basis, brains, cloud.BucketRoot, laptop.HasLatestCheckpoint, bodyType);
+126                  }
+127  
+128                  // A Continue keeps its checkpoint&#x27;s schedule and curriculum (unite_train.py takes the iterations from the checkpoint).
+129                  var quick = request.Quick &amp;&amp; from is null;
+130                  var fullCurriculum = from?.StartedFrom is not null;
+131                  TrainActionResponse launched;
+132                  string? checkpoint = null;
+133                  int planned;
+134                  if (request.Target == TrainingTargets.Cloud)
+135                  {
+136                      // A model made on the site lives in the cloud model store, not in git: the VM downloads its package.
+137                      IReadOnlyList&lt;TrainingPayloadBuilder.VmFile&gt;? modelFiles = null;
+138                      var creatureId = UniteCreatures.OrDefault(record.Creature);
+139                      if (cloudModels.Current.Has(creatureId))
+140                      {
+141                          modelFiles = await cloudModels.FileLinksAsync(creatureId, sign: !request.Dry, CloudModelLinkLifetime, ct);
+142                          if (modelFiles is null)
+143                          {
+144                              return Results.Problem($&quot;The files of the cloud model &#x27;{creatureId}&#x27; could not be read from the model store. Try again in a minute.&quot;,
+145                                  statusCode: StatusCodes.Status503ServiceUnavailable);
+146                          }
+147                      }
+148  
+149                      var job = BehaviourTrainingPlan.CloudJob(record, from?.Checkpoint, request.Hours, seed?.Checkpoint, quick, fullCurriculum, generatedSkill);
+150                      planned = TrainingSchedule.PlannedIterations(false, quick);
+151                      launched = await cloud.LaunchBehaviourAsync(job, request.Dry, modelFiles, ct);
+152                      if (launched is { Ok: true, RunId: { } run })
+153                          checkpoint = BehaviourTrainingPlan.CloudCheckpoint(cloud.BucketRoot, run);
+154                  }
+155                  else
+156                  {
+157                      planned = TrainingSchedule.PlannedIterations(laptop.UsesGpu(record.Skill, dynamicSkills), quick);
+158                      launched = laptop.Start(record, BehaviourTrainingPlan.RunId(record.Id, now), from, request.Dry, seed?.Checkpoint, quick, fullCurriculum, generatedSkill, request.Pipeline);
+159                      if (launched is { Ok: true, RunId: { } run })
+160                          checkpoint = $&quot;{BehaviourTrainingPlan.LaptopRunFolder(run)}/checkpoint.pt&quot;;
+161                  }
+162  
+163                  if (from is not null)
+164                      planned = from.PlannedIterations ?? BehaviourProgress.PlannedIterations(from.Target == TrainingTargets.Laptop
+165                          ? laptop.ReadRunFile(from.RunId, &quot;launch.txt&quot;) : null) ?? planned;
+166                  var startedFrom = from?.StartedFrom ?? (seed is null ? null : seed.Version is { } v ? $&quot;v{v}&quot; : seed.RunId);
+167                  if (launched.Ok)
+168                  {
+169                      launched.Output = (from is not null
+170                          ? $&quot;Continues {from.RunId}{(startedFrom is null ? &quot;&quot; : $&quot; (fine-tuned from {startedFrom})&quot;)}.&quot;
+171                          : seed is not null
+172                              ? $&quot;Starts from {SeedLabel(seed)}, on the full envelope (--curriculum full).&quot;
+173                              : &quot;Starts from scratch (random weights).&quot;) + $&quot; {planned} iterations.\n&quot; + launched.Output;
+174                  }
+175  
+176                  if (request.Dry || !launched.Ok || launched.RunId is null || checkpoint is null)
+177                      return Results.Ok(launched);
+178  
+179                  var saved = await store.SaveSessionAsync(new UniteBehaviourSession
+180                  {
+181                      BehaviourId = record.Id,
+182                      RunId = launched.RunId,
+183                      Target = request.Target,
+184                      StartedAt = now,
+185                      ContinuedFrom = from?.RunId,
+186                      Checkpoint = checkpoint,
+187                      PlannedIterations = planned,
+188                      StartedFrom = startedFrom,
+189                  }, ct);
+190                  if (saved != UniteBehaviourWrite.Ok)
+191                      launched.Output += &quot;\nWARNING: the run started but its session could not be recorded; check the table before starting another.&quot;;
+192  
+193                  // PRD C1: starting moves a Not trained behaviour to In progress. The ETag keeps an edit made meanwhile.
+194                  if (record.Status == BehaviourStatuses.NotTrained)
+195                      await store.ReplaceAsync(record with { Status = BehaviourStatuses.InProgress, UpdatedAt = now }, etag, ct);
+196  
+197                  return Results.Ok(launched);
+198              })
+199              .WithName(&quot;TrainGlobalBehaviour&quot;)
+200              .RequireSameOrigin();
+201  </code></pre></details>
+<details class="src"><summary><span class="src-title">BehaviourTrainingPlan.StartProblem — why a start is refused</span> <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs"><code>src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs:295–315</code></a></summary><pre><code>295      public static string? StartProblem(UniteBehaviourRecord b, IReadOnlyCollection&lt;UniteBehaviourSession&gt; sessions,
+296          BehaviourTrainRequest request, string? bodyType = null, IEnumerable&lt;UniteSkillDto&gt;? dynamicSkills = null)
+297      {
+298          if (b.Retired)
+299              return $&quot;{b.Title} is retired.&quot;;
+300          if (b.Status == BehaviourStatuses.Complete)
+301              return $&quot;{b.Title} is Complete (v{b.LatestVersion}). Improve it to train a new version.&quot;;
+302          if (BehaviourSkills.NeedsCode(b.Skill, dynamicSkills))
+303              return $&quot;{b.Title} needs code first: no trainer reward exists for &#x27;{b.Skill}&#x27; yet. Generate its reward with AI on Step 2 (or add its plug-in per docs/unite/skills/README.md).&quot;;
+304          if (!BehaviourSkills.Fits(b.Skill, bodyType, dynamicSkills))
+305              return $&quot;{b.Title} trains &#x27;{b.Skill}&#x27; ({BehaviourSkills.Label(b.Skill, dynamicSkills)}), which is not a skill for a {bodyType}.&quot;;
+306          if (!TrainingTargets.IsKnown(request.Target))
+307              return $&quot;Unknown training target &#x27;{request.Target}&#x27;.&quot;;
+308          if (sessions.FirstOrDefault(s =&gt; s.State == SessionStates.Running) is { } running)
+309              return $&quot;{b.Title} is already training ({running.RunId}, {TrainingTargets.Label(running.Target)}). Stop it first.&quot;;
+310          if (request.Continue &amp;&amp; ContinueSource(sessions, request.Target) is null)
+311              return $&quot;There is no stopped {TrainingTargets.Label(request.Target)} session with a checkpoint to continue.&quot;;
+312          return null;
+313      }
+314  
+315      private static string Quote(string path) =&gt; $&quot;&#x27;{path.Replace(&quot;&#x27;&quot;, &quot;&#x27;&#x27;&quot;, StringComparison.Ordinal)}&#x27;&quot;;</code></pre></details>
+<h3>Edge notes</h3>
+<ul><li>Stopping a laptop run writes a <code>STOP</code> file; stopping a cloud run writes a <code>STOP</code> object the VM polls every 20 s.</li>
+<li>Cloud starts are refused while a newly imported creature has uncommitted files (the VM clones from GitHub) <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs" title="refuse to launch a Spot VM if a newly imported creature"><code>src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs:95</code></a>.</li>
+<li><code>docs/training-rule.md</code> still describes the six-step wizard; since 2026-12-08 the steps are one page, UNITE Home.</li></ul>
+</section>
+
+</main>
+<footer>Generated 20261210 from the working tree at commit <code>b132eed</code> (<code>master</code>, including uncommitted edits present at build time); <code>file:line</code> citations were resolved by exact-text search at build time. Offline, self-contained; diagrams use the bundled <code>mermaid.min.js</code> (v12.4.1) beside this file and fall back to text without it.
+Keys <kbd>1</kbd>–<kbd>5</kbd> switch level; the choice is remembered in this browser.</footer>
+<script src="mermaid.min.js"></script><script>(function(){
+var LV={"1": ["60-second overview", "Plain English, no jargon"], "2": ["Big-picture flows", "Journeys, maps and boundaries"], "3": ["How it works inside", "Mechanics, storage, rules \u2014 still plain English"], "4": ["Engineering blueprint", "Contracts, schemas, formulas, file:line"], "5": ["Developer & hardware X-ray", "Source excerpts, bounds, edge cases"]};var root=document.documentElement;
+function renderMermaid(){if(!window.mermaid)return;var n=[].slice.call(document.querySelectorAll('pre.mermaid:not([data-processed])')).filter(function(e){return e.offsetParent!==null;});
+if(n.length){try{window.mermaid.run({nodes:n});}catch(e){console.error(e);}}}
+function apply(l,save){root.dataset.level=l;if(save){try{localStorage.setItem('podocs.level',l);}catch(e){}}
+document.querySelectorAll('.levels button').forEach(function(b){b.setAttribute('aria-pressed',String(+b.dataset.l===l));});
+var r=document.getElementById('lvlrange');if(r)r.value=l;var d=document.getElementById('lvldesc');if(d)d.textContent='Showing Levels 1–'+l+': '+LV[l][0]+' — '+LV[l][1];
+setTimeout(renderMermaid,0);}
+document.querySelectorAll('.levels button').forEach(function(b){b.addEventListener('click',function(){apply(+b.dataset.l,true);});});
+var r=document.getElementById('lvlrange');if(r)r.addEventListener('input',function(){apply(+r.value,true);});
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT')return;if(e.key>='1'&&e.key<='5'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)apply(+e.key,true);});
+var ex=document.getElementById('expandall');if(ex)ex.addEventListener('click',function(){var ds=document.querySelectorAll('details.src');var open=[].some.call(ds,function(d){return !d.open;});ds.forEach(function(d){d.open=open;});ex.textContent=open?'Collapse all code':'Expand all code';});
+if(window.mermaid){var dark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
+window.mermaid.initialize({startOnLoad:false,theme:dark?'dark':'default',securityLevel:'strict',flowchart:{htmlLabels:true,useMaxWidth:true}});}
+else{root.classList.add('no-mermaid');}
+apply(+root.dataset.level,false);
+document.querySelectorAll('details').forEach(function(d){d.addEventListener('toggle',function(){setTimeout(renderMermaid,0);});});
+})();</script>
+</body></html>

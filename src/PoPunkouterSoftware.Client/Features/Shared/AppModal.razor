@@ -1,0 +1,83 @@
+@namespace PoPunkouterSoftware.Client
+@implements IDisposable
+@inject DialogService Dialogs
+@* A centered modal dialog: Radzen's DialogService.OpenAsync, following the same reactive page-state pattern
+   as AppDrawer (the component stays inside the page so every parent re-render pushes fresh ChildContent into
+   the open dialog, and scoped CSS stays attached via the page wrapper). *@
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string Width { get; set; } = "min(1100px, 92vw)";
+    [Parameter] public bool CloseOnOverlayClick { get; set; } = true;
+    [Parameter] public string CssClass { get; set; } = "app-modal";
+
+    /// <summary>Raised when the modal closed, however it was closed (X, Escape, overlay click, or Close).</summary>
+    [Parameter] public EventCallback OnClosed { get; set; }
+
+    private bool _open;
+    private bool _disposed;
+    private DialogOptions? _options;
+
+    /// <summary>Raised on every page render; the open dialog's <see cref="AppModalContent"/> re-renders.</summary>
+    public event Action? Changed;
+
+    protected override void OnParametersSet()
+    {
+        Changed?.Invoke();
+    }
+
+    /// <summary>Opens the centered modal and returns at once; <see cref="OnClosed"/> fires when it closes.</summary>
+    public ValueTask OpenAsync(string? title = null)
+    {
+        if (_open)
+        {
+            Changed?.Invoke();
+            return ValueTask.CompletedTask;
+        }
+        _open = true;
+        _options = new DialogOptions
+        {
+            Width = Width,
+            ShowTitle = true,
+            ShowClose = true,
+            CloseDialogOnEsc = true,
+            CloseDialogOnOverlayClick = CloseOnOverlayClick,
+            Draggable = false,
+            Resizable = false,
+            CssClass = CssClass,
+        };
+        var closed = Dialogs.OpenAsync<AppModalContent>(title ?? Title,
+            new Dictionary<string, object?> { [nameof(AppModalContent.Modal)] = this }, _options);
+        _ = WhenClosedAsync(closed);
+        return ValueTask.CompletedTask;
+    }
+
+    public void Close()
+    {
+        if (_open)
+            Dialogs.Close();
+    }
+
+    private async Task WhenClosedAsync(Task closed)
+    {
+        try
+        {
+            await closed;
+        }
+        finally
+        {
+            _open = false;
+            _options = null;
+        }
+        if (!_disposed && OnClosed.HasDelegate)
+            await InvokeAsync(() => OnClosed.InvokeAsync());
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        if (_open)
+            Dialogs.Close();
+    }
+}

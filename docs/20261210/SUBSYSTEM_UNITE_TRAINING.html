@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en" data-level="2"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Subsystem: UNITE Training (MuJoCo RL)</title><script>(function(){try{var q=new URLSearchParams(location.search).get('level');var h=(location.hash.match(/level=(\d)/)||[])[1];
+var l=parseInt(q||h||localStorage.getItem('podocs.level')||'2',10);if(!(l>=1&&l<=5))l=2;document.documentElement.dataset.level=l;}catch(e){document.documentElement.dataset.level=2;}})();</script><style>
+:root{--bg:#f7f8fb;--panel:#fff;--ink:#1b2230;--soft:#556070;--line:#dde2ea;--accent:#2b59c3;--code:#f0f2f7;
+--t1:#1f9d55;--t2:#0f8b8d;--t3:#2b59c3;--t4:#7a3fc2;--t5:#c2570c;--warnbg:#fff6e5;--notebg:#eef4ff;--okbg:#eaf7ef;--badbg:#fdecec}
+@media (prefers-color-scheme:dark){:root{--bg:#11151c;--panel:#181e28;--ink:#e6e9ef;--soft:#a2abba;--line:#2a3342;--accent:#7aa2ff;--code:#0e131a;
+--warnbg:#2e2614;--notebg:#16223a;--okbg:#14291d;--badbg:#341a1a}}
+*{box-sizing:border-box}html{scroll-padding-top:9rem}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+a{color:var(--accent)}code,pre{font:13px/1.5 ui-monospace,Consolas,"Cascadia Mono",monospace}
+header.top{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.bar{max-width:1180px;margin:0 auto;padding:.5rem 1rem;display:flex;flex-wrap:wrap;gap:.25rem .9rem;align-items:center}
+.brand{font-weight:700;text-decoration:none;color:var(--ink);margin-right:.5rem}
+nav.pages{display:flex;flex-wrap:wrap;gap:.15rem .6rem;font-size:.9rem}
+nav.pages a{text-decoration:none;padding:.1rem .35rem;border-radius:6px}nav.pages a[aria-current=page]{background:var(--accent);color:#fff}
+nav.pages details{position:relative}nav.pages summary{cursor:pointer;color:var(--accent);padding:.1rem .35rem;list-style:none}
+nav.pages summary::after{content:" ▾"}nav.pages details[open] .menu{position:absolute;top:1.8rem;left:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.4rem;display:flex;flex-direction:column;min-width:14rem;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.levelbar{border-top:1px solid var(--line)}.levelbar .bar{gap:.5rem}
+.levels{display:flex;gap:.25rem;flex-wrap:wrap}.levels button{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:.2rem .7rem;cursor:pointer}
+.levels button[aria-pressed=true]{color:#fff;border-color:transparent}
+.levels button[data-l="1"][aria-pressed=true]{background:var(--t1)}.levels button[data-l="2"][aria-pressed=true]{background:var(--t2)}
+.levels button[data-l="3"][aria-pressed=true]{background:var(--t3)}.levels button[data-l="4"][aria-pressed=true]{background:var(--t4)}.levels button[data-l="5"][aria-pressed=true]{background:var(--t5)}
+.leveldesc{font-size:.85rem;color:var(--soft)}input[type=range]{accent-color:var(--accent);width:8rem}
+main{max-width:1180px;margin:0 auto;padding:1rem}
+.hero h1{margin:.6rem 0 .2rem;font-size:1.9rem;line-height:1.2}.hero p.sub{color:var(--soft);margin:0 0 1rem}
+section[data-tier]{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--t1);border-radius:10px;padding:.6rem 1.2rem 1rem;margin:1rem 0;position:relative}
+section[data-tier="2"]{border-left-color:var(--t2)}section[data-tier="3"]{border-left-color:var(--t3)}section[data-tier="4"]{border-left-color:var(--t4)}section[data-tier="5"]{border-left-color:var(--t5)}
+.tier-badge{position:absolute;top:.6rem;right:.8rem;font-size:.72rem;font-weight:700;color:#fff;border-radius:999px;padding:.05rem .55rem}
+.tier-badge.t1{background:var(--t1)}.tier-badge.t2{background:var(--t2)}.tier-badge.t3{background:var(--t3)}.tier-badge.t4{background:var(--t4)}.tier-badge.t5{background:var(--t5)}
+h2{font-size:1.35rem;margin:.4rem 6rem .5rem 0}h3{font-size:1.08rem;margin:1rem 0 .4rem}
+html[data-level="1"] [data-tier="2"],html[data-level="1"] [data-tier="3"],html[data-level="1"] [data-tier="4"],html[data-level="1"] [data-tier="5"],
+html[data-level="2"] [data-tier="3"],html[data-level="2"] [data-tier="4"],html[data-level="2"] [data-tier="5"],
+html[data-level="3"] [data-tier="4"],html[data-level="3"] [data-tier="5"],html[data-level="4"] [data-tier="5"]{display:none!important}
+table{border-collapse:collapse;width:100%;margin:.5rem 0;font-size:.92rem}th,td{border:1px solid var(--line);padding:.35rem .5rem;text-align:left;vertical-align:top}
+th{background:var(--bg)}.scroll{overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.8rem;margin:.6rem 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:.7rem .9rem;background:var(--bg)}.card h3{margin:.1rem 0 .3rem}.card p{margin:.3rem 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:.7rem;margin:.6rem 0}
+.tile{border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;background:var(--bg)}.tile b{display:block;font-size:1.5rem;line-height:1.2}.tile span{color:var(--soft);font-size:.85rem}
+.note,.warn,.ok,.bad{border-radius:8px;padding:.55rem .8rem;margin:.6rem 0}.note{background:var(--notebg)}.warn{background:var(--warnbg)}.ok{background:var(--okbg)}.bad{background:var(--badbg)}
+.steps{counter-reset:s;list-style:none;padding-left:0}.steps>li{counter-increment:s;position:relative;padding-left:2.3rem;margin:.45rem 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--accent);color:#fff;font-size:.85rem;display:grid;place-items:center}
+pre.mermaid{background:transparent;text-align:center;overflow-x:auto}html.no-mermaid pre.mermaid{text-align:left;background:var(--code);padding:.6rem;border-radius:8px}
+html.no-mermaid pre.mermaid::before{content:"Diagram (text form — mermaid.min.js not found beside this page):\A";white-space:pre;color:var(--soft)}
+a.cite{text-decoration:none}a.cite code{background:var(--code);border:1px solid var(--line);border-radius:5px;padding:0 .3rem;font-size:12px}
+details.src{border:1px solid var(--line);border-radius:8px;margin:.5rem 0;background:var(--bg)}details.src summary{cursor:pointer;padding:.45rem .7rem}
+.src-title{font-weight:600;margin-right:.4rem}details.src pre{margin:0;padding:.7rem;overflow-x:auto;background:var(--code);border-top:1px solid var(--line);max-height:34rem}
+.pill{display:inline-block;font-size:.78rem;border-radius:999px;padding:0 .5rem;border:1px solid var(--line);background:var(--bg)}
+.pill.good{background:var(--okbg)}.pill.badp{background:var(--badbg)}.pill.mid{background:var(--warnbg)}
+.toolbar{display:flex;gap:.5rem;justify-content:flex-end}.toolbar button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:.15rem .6rem;cursor:pointer}
+footer{max-width:1180px;margin:2rem auto;padding:0 1rem;color:var(--soft);font-size:.85rem}
+@media (max-width:700px){h2{margin-right:4.5rem}.hero h1{font-size:1.5rem}}
+</style></head>
+<body><a href="#main" style="position:absolute;left:-999px">Skip to content</a>
+<header class="top"><div class="bar"><a class="brand" href="index.html">PoPunkouterSoftware docs</a><nav class="pages" aria-label="Pages"><a href="index.html">Control Room</a><a href="USER_WORKFLOW.html">Journeys</a><a href="VISUAL_ARCHITECTURE_DASHBOARD.html">Architecture</a><details><summary>Subsystems</summary><div class="menu"><a href="SUBSYSTEM_AZURE_SCAN.html">Azure Scan &amp; Ops</a><a href="SUBSYSTEM_PORTFOLIO_USERS.html">Portfolio &amp; Users</a><a href="SUBSYSTEM_GLOBAL_FLEET.html">GLOBAL Fleet</a><a href="SUBSYSTEM_UNITE_TRAINING.html" aria-current="page">UNITE Training</a><a href="SUBSYSTEM_UNITE_PLAYER.html">UNITE Player</a></div></details><a href="GAME_AUDIT_REPORT.html">Behaviour Audit</a><a href="AI_SERVICES_REPORT.html">AI &amp; RL</a><a href="AUTH_SECURITY_REPORT.html">Auth &amp; Security</a></nav></div><div class="levelbar"><div class="bar"><strong>Detail:</strong><input id="lvlrange" type="range" min="1" max="5" step="1" aria-label="Detail level 1 to 5"><div class="levels" role="group" aria-label="Detail level"><button type="button" data-l="1" aria-pressed="false" title="Plain English, no jargon">Level 1</button><button type="button" data-l="2" aria-pressed="false" title="Journeys, maps and boundaries">Level 2</button><button type="button" data-l="3" aria-pressed="false" title="Mechanics, storage, rules — still plain English">Level 3</button><button type="button" data-l="4" aria-pressed="false" title="Contracts, schemas, formulas, file:line">Level 4</button><button type="button" data-l="5" aria-pressed="false" title="Source excerpts, bounds, edge cases">Level 5</button></div><span id="lvldesc" class="leveldesc" aria-live="polite"></span></div></div></header>
+<main id="main"><div class="hero"><h1>Subsystem: UNITE Training (MuJoCo RL)</h1><p class="sub">How a robot "behaviour" is trained by trial and error in a physics simulator — on the owner's laptop or a rented Google Cloud machine — and turned into a small brain file other apps can load.</p></div><div class="toolbar" data-tier="5"><button type="button" id="expandall">Expand all code</button></div>
+
+<section data-tier="1" id="l1"><span class="tier-badge t1" aria-hidden="true">Level 1</span>
+<h2>In one minute</h2>
+<p>UNITE teaches virtual robots new skills — stand, walk, crawl, hold a pose — the way you might train a dog with treats, only <strong>millions of times faster</strong>. A simulated robot tries something, a scorekeeper hands out points for good habits (staying upright, moving at the asked-for speed) and takes points away for bad ones (falling, jerky moves, straining the motors). Over millions of tries, the robot's "brain" learns what earns points.</p>
+<p>The finished brain is a <strong>small file</strong>. The website can play it in 3D, and the owner's other apps — including the one that drives a real Unitree R1 humanoid — can load it. Training always starts and ends on this website; the other apps only load brains.</p>
+<div class="tiles"><div class="tile"><b>2</b><span>robot bodies kept in the project (a 3-segment worm and the R1 humanoid); more can be designed on the site</span></div><div class="tile"><b>10–49 M</b><span>practice steps per full training run</span></div><div class="tile"><b>50×/s</b><span>the brain makes a decision</span></div><div class="tile"><b>12 h</b><span>longest cloud run allowed</span></div></div>
+<table><tr><th>Training idea</th><th>Everyday picture</th></tr>
+<tr><td>Simulator</td><td>A flight simulator, but for a robot's body</td></tr>
+<tr><td>Reward</td><td>Treats and "no!"s from a dog trainer</td></tr>
+<tr><td>Brain / policy</td><td>The robot's learned reflexes, saved as a file</td></tr>
+<tr><td>Randomised practice</td><td>Practising on ice, gravel and with a backpack so the real world holds no surprises</td></tr></table>
+</section>
+
+<section data-tier="2" id="l2"><span class="tier-badge t2" aria-hidden="true">Level 2</span>
+<h2>Boundaries and the training journey</h2>
+<div class="cards"><div class="card"><h3>Owns</h3><p>Behaviour records (what to learn), starting/stopping runs, the laptop and cloud launchers, the trainer program, grading the result, and publishing finished brains to cloud storage.</p></div>
+<div class="card"><h3>Leaves to others</h3><p>Playing brains in 3D (UNITE Player), the fleet overview (GLOBAL), and actually driving the physical robot (the separate PoRobotTrain app).</p></div>
+<div class="card"><h3>Hard rule</h3><p>Only the Unreal apps and PoRobotTrain use UNITE brains. Unity games and other apps keep their own training.</p></div></div>
+<pre class="mermaid">
+flowchart TD
+  A["Owner picks a body + a skill"] --> B["Press Train"]
+  B --> C{"Where?"}
+  C -- "laptop (local only)" --> D["Laptop GPU or CPU"]
+  C -- "cloud" --> E["Rented Google Cloud machine (cheap 'spot' price)"]
+  D --> F["Practice in simulator, millions of tries"]
+  E --> F
+  F --> G["Brain file + report card"]
+  G --> H["Grade under 10 tough conditions"]
+  H --> I["Owner marks Complete"]
+  I --> J[("Brain store in the cloud")]
+  J --> K["3D player, Playground, robot app"]
+</pre>
+<ol class="steps">
+<li><strong>Pick.</strong> The owner chooses a body (worm or humanoid) and a behaviour such as "walk forward".</li>
+<li><strong>Train.</strong> The site starts a run on the laptop (only when running locally) or rents a Google Cloud machine that switches itself off when done. A new run usually continues from the best existing brain instead of starting from zero.</li>
+<li><strong>Watch.</strong> Progress is checked whenever the page reads it; a laptop run that writes nothing for 10 minutes is treated as dead.</li>
+<li><strong>Grade.</strong> The finished brain is tested under ten "corners" — slippery floor, heavy load, slow motors, shoves — and gets a report card.</li>
+<li><strong>Publish.</strong> "Mark Complete" fingerprints the brain, uploads it to the brain store and copies it to the Playground.</li>
+</ol>
+</section>
+
+<section data-tier="3" id="l3"><span class="tier-badge t3" aria-hidden="true">Level 3</span>
+<h2>How it works inside (plain English)</h2>
+<h3>What the robot senses</h3>
+<p>Every 1/50 of a second the brain receives a list of numbers describing: where each joint is compared with its resting pose, how fast each joint moves, what it did last time, how fast its body is spinning, which way is "down", what speed it has been asked to go, a ticking "step rhythm" clock, which joints it is allowed to use, and a short description of its body shape. For the humanoid that is 131 numbers; for the worm, 67.</p>
+<h3>What it controls</h3>
+<p>For each joint, the brain says "move a little from your resting angle in this direction". The answer is limited to a safe range (90% of how far each joint can bend) and handed to a spring-like motor controller, just as servo motors work on the real robot.</p>
+<h3>Treats and penalties</h3>
+<table><tr><th>Earns points</th><th>Loses points</th></tr>
+<tr><td>Staying alive (not fallen) each moment<br>Moving at the requested speed and direction<br>Turning at the requested rate<br>Keeping the body upright<br>(posture skills) matching the target pose and holding it</td>
+<td>Falling over (and the attempt ends)<br>Wobbling side to side<br>Big or jittery motor commands<br>Hot, straining motors (using more than ¾ of their strength)<br>Slamming joints into their end stops<br>(hold-centre skill) drifting away from the start spot</td></tr></table>
+<p>An attempt lasts at most 15 seconds. For upright bodies it ends early if the hips drop to about half their normal height or the body tips too far. The worm cannot "fall", so it has no such rule.</p>
+<h3>Practising for the real world</h3>
+<p>Each attempt randomly changes the world a little: floor grip from icy to grippy, ±10% body weight, a backpack of up to 15% extra, weaker or stiffer motors, joint sensors slightly off, a delay of up to 25 ms before commands arrive, random shoves, and bumpy or sloped ground. Training starts on easy settings and ramps up to the full mix — like learning to ride a bike on a quiet street before the busy road.</p>
+<h3>Laptop vs. cloud</h3>
+<table><tr><th></th><th>Laptop</th><th>Google Cloud</th></tr>
+<tr><td>When</td><td>Only when the site runs on the owner's PC</td><td>From the live site</td></tr>
+<tr><td>Hardware</td><td>Graphics card if present (4,096 simulations at once)</td><td>8-core CPU machine (40 simulations at once)</td></tr>
+<tr><td>Practice steps</td><td>~49 million</td><td>~10 million</td></tr>
+<tr><td>Stop</td><td>Drops a STOP note in the run folder</td><td>Drops a STOP note in cloud storage; the machine deletes itself</td></tr></table>
+<div class="warn"><strong>Reality check:</strong> the physical R1 has never been weighed, and the step that tunes the simulator to the real robot has not been run yet, so "works on the real robot" is not yet proven. See the <a href="AI_SERVICES_REPORT.html#sim2real">sim-to-real check</a>.</div>
+</section>
+
+<section data-tier="4" id="l4"><span class="tier-badge t4" aria-hidden="true">Level 4</span>
+<h2>Engineering blueprint</h2>
+<h3>Job lifecycle (<code>file:line</code>)</h3>
+<div class="scroll"><table><tr><th>Stage</th><th>Code</th></tr>
+<tr><td>Behaviour API group (owner)</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.cs" title="var behaviours = app.MapGroup(&quot;/api/global/behaviours&quot;)"><code>src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.cs:52</code></a></td></tr>
+<tr><td>Start / stop / export</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs" title="behaviours.MapPost(&quot;/{id}/train&quot;"><code>src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs:76</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs" title="behaviours.MapPost(&quot;/{id}/stop&quot;"><code>src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs:202</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs" title="behaviours.MapPost(&quot;/{id}/export&quot;"><code>src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Training.cs:222</code></a></td></tr>
+<tr><td>Refusal rules (retired, complete, no reward, wrong body, running)</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs" title="public static string? StartProblem("><code>src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs:295</code></a></td></tr>
+<tr><td>Fine-tune seed ranking</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs" title="public static BehaviourSeedDto? Seed("><code>src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs:70</code></a></td></tr>
+<tr><td>Trainer arguments (both targets)</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs" title="public static string TrainerArgs("><code>src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs:48</code></a></td></tr>
+<tr><td>Laptop: availability, GPU sniff, command, stop</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/BehaviourLaptopTrainer.cs" title="public bool IsAvailable =&gt; env.IsDevelopment()"><code>src/PoPunkouterSoftware.Api/Features/Global/BehaviourLaptopTrainer.cs:68</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/BehaviourLaptopTrainer.cs" title="new ProcessStartInfo(&quot;nvidia-smi&quot;, &quot;-L&quot;)"><code>src/PoPunkouterSoftware.Api/Features/Global/BehaviourLaptopTrainer.cs:48</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs" title="public static string LaptopCommand("><code>src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs:205</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/BehaviourLaptopTrainer.cs" title="File.WriteAllText(Path.Combine(folder, &quot;STOP&quot;)"><code>src/PoPunkouterSoftware.Api/Features/Global/BehaviourLaptopTrainer.cs:312</code></a></td></tr>
+<tr><td>Laptop silence limit 10 min</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/BehaviourLaptopTrainer.cs" title="SilenceLimit = TimeSpan.FromMinutes(10);"><code>src/PoPunkouterSoftware.Api/Features/Global/BehaviourLaptopTrainer.cs:21</code></a></td></tr>
+<tr><td>Cloud: project, machine types, GPU gate, max runtime</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/GcpTrainingService.cs" title="DefaultProject = &quot;po-rl-training-7106&quot;"><code>src/PoPunkouterSoftware.Api/Features/Global/GcpTrainingService.cs:34</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/GcpTrainingService.cs" title="MachineTypes = [&quot;c2d-highcpu-8&quot;, &quot;n2d-highcpu-8&quot;, &quot;e2-highcpu-8&quot;"><code>src/PoPunkouterSoftware.Api/Features/Global/GcpTrainingService.cs:786</code></a>] · <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/GcpTrainingService.cs" title="var gpuBlocked = gpu &amp;&amp; !settings.GpuEnabled;"><code>src/PoPunkouterSoftware.Api/Features/Global/GcpTrainingService.cs:107</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/GcpTrainingService.cs" title="var maxSeconds = (int)Math.Ceiling((hours + 0.75) * 3600);"><code>src/PoPunkouterSoftware.Api/Features/Global/GcpTrainingService.cs:106</code></a></td></tr>
+<tr><td>Spot VM, self-delete, 5-min rsync, STOP poll, SIGINT timeout</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/TrainingPayloadBuilder.cs" title="[&quot;provisioningModel&quot;] = &quot;SPOT&quot;,"><code>src/PoPunkouterSoftware.Infrastructure/Global/TrainingPayloadBuilder.cs:231</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/TrainingPayloadBuilder.cs" title="[&quot;instanceTerminationAction&quot;] = &quot;DELETE&quot;,"><code>src/PoPunkouterSoftware.Infrastructure/Global/TrainingPayloadBuilder.cs:232</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/TrainingPayloadBuilder.cs" title="( while :; do sleep 300; sync_once; done ) &amp;"><code>src/PoPunkouterSoftware.Infrastructure/Global/TrainingPayloadBuilder.cs:143</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/TrainingPayloadBuilder.cs" title="timeout -s INT -k 180"><code>src/PoPunkouterSoftware.Infrastructure/Global/TrainingPayloadBuilder.cs:156</code></a></td></tr>
+<tr><td>Schedules: CPU 3910 iters (40×64), GPU 500 iters (4096×24)</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Shared/Unite/BehaviourTrainingModels.cs" title="public const int Iterations = 3910;"><code>src/PoPunkouterSoftware.Shared/Unite/BehaviourTrainingModels.cs:24</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Shared/Unite/BehaviourTrainingModels.cs" title="public const int GpuIterations = 500;"><code>src/PoPunkouterSoftware.Shared/Unite/BehaviourTrainingModels.cs:41</code></a></td></tr>
+<tr><td>Session refresh / ingest</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.cs" title="internal static async Task&lt;List&lt;UniteBehaviourSession&gt;&gt; RefreshAsync("><code>src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.cs:239</code></a></td></tr>
+<tr><td>Mark Complete → publish</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Results.cs" title="behaviours.MapPost(&quot;/{id}/complete&quot;"><code>src/PoPunkouterSoftware.Api/Features/Global/GlobalBehaviourEndpoints.Results.cs:22</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/BehaviourPublisher.cs" title="&quot;brains.py&quot;, &quot;publish&quot;, onnx, &quot;--app&quot;, &quot;UNITE&quot;, &quot;--name&quot;, name,"><code>src/PoPunkouterSoftware.Api/Features/Global/BehaviourPublisher.cs:60</code></a></td></tr>
+<tr><td>Brain store <code>stpobrains/brains/&lt;creature&gt;/&lt;sha256&gt;/</code></td><td><a class="cite" href="../../docs/unite/tools/brains.py" title="ACCOUNT, CONTAINER = &quot;stpobrains&quot;, &quot;brains&quot;"><code>docs/unite/tools/brains.py:76</code></a> · index <a class="cite" href="../../docs/unite/brains.json"><code>docs/unite/brains.json</code></a></td></tr>
+<tr><td>CLI pipeline (train-until-portable)</td><td><a class="cite" href="../../scripts/global/unite_pipeline.py" title="It stops on the first of:"><code>scripts/global/unite_pipeline.py:15</code></a></td></tr>
+</table></div>
+
+<h3>PPO (production trainer <code>unite_train.py</code>)</h3>
+<div class="scroll"><table><tr><th>Hyperparameter</th><th>Value</th><th>Code</th></tr>
+<tr><td>γ, λ, clip, value coef</td><td>0.99, 0.95, 0.2, 1.0</td><td><a class="cite" href="../../docs/unite/tools/unite_train.py" title="GAMMA, LAM, CLIP, VALUE_COEF = 0.99, 0.95, 0.2, 1.0"><code>docs/unite/tools/unite_train.py:89</code></a></td></tr>
+<tr><td>Actor / critic lr</td><td>1e-3 / 1e-3, adaptive on KL (target 0.01, ÷1.5 / ×1.5, clamp [1e-5, 1e-2])</td><td><a class="cite" href="../../docs/unite/tools/unite_train.py" title="ap.add_argument(&quot;--lr&quot;, type=float, default=1e-3"><code>docs/unite/tools/unite_train.py:1734</code></a> · <a class="cite" href="../../docs/unite/tools/unite_train.py" title="lr = max(1e-5, lr / 1.5)"><code>docs/unite/tools/unite_train.py:1324</code></a></td></tr>
+<tr><td>Epochs × minibatches</td><td>5 × 4; entropy 0.005; init action std 0.8; grad-clip 1.0</td><td><a class="cite" href="../../docs/unite/tools/unite_train.py" title="torch.nn.utils.clip_grad_norm_(actor_params, 1.0)"><code>docs/unite/tools/unite_train.py:1313</code></a></td></tr>
+<tr><td>Envs × horizon</td><td>CPU 40 × 64 · Warp 4096 × 24</td><td><a class="cite" href="../../docs/unite/tools/unite_train.py" title="a.num_envs = a.num_envs if a.num_envs is not None else (4096 if gpu else 40)"><code>docs/unite/tools/unite_train.py:1796</code></a></td></tr>
+<tr><td>Network</td><td>MLP 256-256-128, ELU, last layer ×0.01, state-independent log σ; separate Adam for actor and critic</td><td><a class="cite" href="../../docs/unite/tools/unite_train.py" title="def _make_mlp(n_obs: int, n_act: int, hidden: tuple[int, ...] = (256, 256, 128)"><code>docs/unite/tools/unite_train.py:745</code></a></td></tr>
+<tr><td>Asymmetric critic</td><td>obs + 11 privileged: body-frame gravity(3), lin vel(3), height offset, friction, latency steps, motor strength−1, 0.25·payload</td><td><a class="cite" href="../../docs/unite/tools/unite_train.py" title="N_PRIV = 11"><code>docs/unite/tools/unite_train.py:96</code></a></td></tr>
+<tr><td>Timeout bootstrap</td><td>r + γ·V·trunc</td><td><a class="cite" href="../../docs/unite/tools/unite_train.py" title="b_rew.append(rews + GAMMA * val_np * truncs)"><code>docs/unite/tools/unite_train.py:1247</code></a></td></tr>
+<tr><td>Curriculum</td><td>nominal 0–25% → mild_dr to 0.5 by 45% → full_earth to 1.0 by 60%</td><td><a class="cite" href="../../docs/unite/tools/unite_train.py" title="(&quot;mild_dr&quot;, 0.5, 0.45),"><code>docs/unite/tools/unite_train.py:100</code></a></td></tr>
+<tr><td>Checkpoint</td><td>every 25 iters, atomic replace</td><td><a class="cite" href="../../docs/unite/tools/unite_train.py" title="os.replace(tmp_path, path)"><code>docs/unite/tools/unite_train.py:1100</code></a></td></tr>
+</table></div>
+
+<h3>Observation tensor (R1: <code>n_obs = 131</code>; worm3: 67)</h3>
+<div class="scroll"><table><tr><th>Slot</th><th>Index (R1)</th><th>Size</th><th>Scale</th><th>Units / rule</th></tr>
+<tr><td>joint_pos_rel</td><td>0–27</td><td>28</td><td>1.0</td><td>q − q<sub>default</sub> (rad), masked roles 0</td></tr>
+<tr><td>joint_vel</td><td>28–55</td><td>28</td><td>0.1</td><td>rad/s</td></tr>
+<tr><td>prev_action</td><td>56–83</td><td>28</td><td>1.0</td><td>raw policy output</td></tr>
+<tr><td>base_ang_vel</td><td>84–86</td><td>3</td><td>0.25</td><td>body-frame gyro, rad/s</td></tr>
+<tr><td>projected_gravity</td><td>87–89</td><td>3</td><td>1.0</td><td>unit vector in pelvis frame (tilted on slopes)</td></tr>
+<tr><td>velocity_commands</td><td>90–92</td><td>3</td><td>1.0</td><td>v<sub>x</sub>, v<sub>y</sub> (m/s), ω<sub>z</sub> (rad/s)</td></tr>
+<tr><td>gait_phase</td><td>93–94</td><td>2</td><td>1.0</td><td>[sin 2πp, cos 2πp], period 0.8 s, zero when |cmd| &lt; 0.1</td></tr>
+<tr><td>role_mask</td><td>95–122</td><td>28</td><td>1.0</td><td>1/0 (26 active; toes masked)</td></tr>
+<tr><td>morphology_desc</td><td>123–130</td><td>8</td><td>1.0</td><td>normalized body descriptors</td></tr></table></div>
+<p>Contract: <a class="cite" href="../../docs/unite/creatures/unitree_r1_a5/contract.json" title="&quot;n_obs&quot;: 131,"><code>docs/unite/creatures/unitree_r1_a5/contract.json:2444</code></a> · <a class="cite" href="../../docs/unite/creatures/worm3/contract.json" title="&quot;n_obs&quot;: 67,"><code>docs/unite/creatures/worm3/contract.json:451</code></a>; builder <a class="cite" href="../../docs/unite/tools/role_obs.py" title="def build(self, *, joint_pos, joint_vel, pelvis_quat, pelvis_angvel, prev_action,"><code>docs/unite/tools/role_obs.py:100</code></a>; gait rule <a class="cite" href="../../docs/unite/creatures/unitree_r1_a5/contract.json" title="&quot;rule&quot;: &quot;[sin 2*pi*p, cos 2*pi*p]; both 0 while |command| &lt; 0.1&quot;"><code>docs/unite/creatures/unitree_r1_a5/contract.json:2501</code></a>. No normaliser (<code>kind: none</code>); obs noise σ joint_pos 0.01, joint_vel 0.15, ang_vel 0.2, gravity 0.05, scaled by curriculum <a class="cite" href="../../docs/unite/training-envelope.json" title="&quot;joint_vel&quot;:         0.15,"><code>docs/unite/training-envelope.json:34</code></a>.</p>
+
+<h3>Action tensor (R1: 28; worm3: 12, 4 active)</h3>
+<p><code>ctrl = clip(default + a · action_scale, soft_lo, soft_hi)</code>, raw <code>a</code> clipped to [−5, 5], soft limit = 0.9 × joint range about its midpoint <a class="cite" href="../../docs/unite/creatures/unitree_r1_a5/contract.json" title="&quot;rule&quot;: &quot;ctrl = clip(default + a * action_scale, soft_limit_lo, soft_limit_hi)"><code>docs/unite/creatures/unitree_r1_a5/contract.json:2527</code></a> · <a class="cite" href="../../docs/unite/tools/unite_train.py" title="q_star = np.clip(jm[&quot;default&quot;][ri] + a * jm[&quot;scale&quot;][ri], jm[&quot;soft_lo&quot;][ri], jm[&quot;soft_hi&quot;][ri])"><code>docs/unite/tools/unite_train.py:485</code></a>. Scales (R1): hips/knees/waist 0.15, ankles 0.3125, shoulder pitch/roll 0.375, shoulder yaw/elbows/wrists 0.4125, head pitch 0.3, head yaw 0.25. Position servos ⇒ PD with k<sub>p</sub> = gainprm[0], k<sub>v</sub> = −biasprm[2] <a class="cite" href="../../docs/unite/tools/unite_train.py" title="# Position servos: kp = gainprm[0] = -biasprm[1], kv = -biasprm[2"><code>docs/unite/tools/unite_train.py:374</code></a>].</p>
+
+<h3>Reward (per control step)</h3>
+<p>Core weights <a class="cite" href="../../docs/unite/training-envelope.json" title="&quot;alive&quot;: 0.6, &quot;track_lin_vel_xy&quot;: 1.6, &quot;track_ang_vel_z&quot;: 0.4, &quot;upright&quot;: 0.5,"><code>docs/unite/training-envelope.json:98</code></a>; computed in <a class="cite" href="../../docs/unite/tools/unite_train.py" title="&quot;track_lin_vel_xy&quot;: float(rw[&quot;track_lin_vel_xy&quot;]) * math.exp(-lin_err2 / E.track_sigma_sq(self.skill)),"><code>docs/unite/tools/unite_train.py:554</code></a>; task penalties <a class="cite" href="../../docs/unite/tools/unite_train.py" title="TASK_WEIGHTS = {&quot;task_torque_sat&quot;: -2.0, &quot;task_joint_stop&quot;: -2.0}"><code>docs/unite/tools/unite_train.py:93</code></a>; posture extras <a class="cite" href="../../docs/unite/postures.json" title="&quot;task_track&quot;: 2.0,"><code>docs/unite/postures.json:56</code></a>.</p>
+<div class="scroll"><table><tr><th>Term</th><th>Weight</th><th>Formula</th></tr>
+<tr><td>alive</td><td>+0.6</td><td>1 per non-terminal step</td></tr>
+<tr><td>track_lin_vel_xy</td><td>+1.6</td><td>exp(−‖v<sub>xy</sub>−c<sub>xy</sub>‖²/σ²), σ² = 0.25 (crawl σ = 0.06 m/s)</td></tr>
+<tr><td>track_ang_vel_z</td><td>+0.4</td><td>exp(−(ω<sub>z</sub>−c<sub>ω</sub>)²/0.25)</td></tr>
+<tr><td>upright</td><td>+0.5·s</td><td>clip(−g<sub>z</sub>, 0, 1); s = 0 for the worm</td></tr>
+<tr><td>ang_vel_xy</td><td>−0.05</td><td>‖ω<sub>xy</sub>‖²</td></tr>
+<tr><td>action_l2 / action_rate</td><td>−0.02 / −0.01</td><td>‖a‖² / ‖a−a<sub>prev</sub>‖²</td></tr>
+<tr><td>torque_l2</td><td>−1e-5</td><td>‖τ‖²</td></tr>
+<tr><td>joint_limit / fall</td><td>−1.0 / −1.0</td><td>count past soft limit / on termination</td></tr>
+<tr><td>task_torque_sat / task_joint_stop</td><td>−2.0 / −2.0</td><td>quadratic above 75% force limit / within 0.04 rad of a stop</td></tr>
+<tr><td>task_hold_centre</td><td>−1.0</td><td>min(dist from spawn, 1 m)², hold_centre only</td></tr>
+<tr><td>posture: task_track / task_hold / task_joint_speed / task_torque_cap</td><td>+2.0 / +1.0 / −0.2 / −2.0</td><td>posture skills only</td></tr></table></div>
+<p>Termination (standing): z &lt; 0.55·h<sub>home</sub> or |g<sub>z</sub>| &lt; 0.3 or non-finite <a class="cite" href="../../docs/unite/tools/unite_train.py" title="(self.fall_h &gt; 0.0 and z &lt; self.fall_h)"><code>docs/unite/tools/unite_train.py:519</code></a>; episode 15 s (truncation) <a class="cite" href="../../docs/unite/tools/unite_train.py" title="episode_s = 15.0"><code>docs/unite/tools/unite_train.py:216</code></a>; reset joint noise σ = 0.03 <a class="cite" href="../../docs/unite/tools/unite_train.py" title="RESET_JOINT_STD = 0.03"><code>docs/unite/tools/unite_train.py:128</code></a>. Skill command ranges <a class="cite" href="../../docs/unite/tools/unite_eval.py" title="SKILL_TASKS = {"><code>docs/unite/tools/unite_eval.py:57</code></a>.</p>
+
+<h3>Physics</h3>
+<p>Timestep 0.005 s, decimation 4 → 200 Hz physics, 50 Hz policy <a class="cite" href="../../docs/unite/creatures/unitree_r1_a5/contract.json" title="&quot;decimation&quot;: 4,"><code>docs/unite/creatures/unitree_r1_a5/contract.json:17</code></a>; implicitfast + Newton + pyramidal cone; R1 iterations 10 / ls 20 <a class="cite" href="../../docs/unite/creatures/unitree_r1_a5/scene.xml" title="&lt;option timestep=&quot;0.005&quot; integrator=&quot;implicitfast&quot; iterations=&quot;10&quot; ls_iterations=&quot;20&quot; /&gt;"><code>docs/unite/creatures/unitree_r1_a5/scene.xml:6</code></a>; worm3 iterations 100 <a class="cite" href="../../docs/unite/creatures/worm3/contract.json" title="&quot;iterations&quot;: 100,"><code>docs/unite/creatures/worm3/contract.json:25</code></a>. Training backend MuJoCo Warp 4.1.0 (GPU, float32) or CPU MuJoCo.</p>
+</section>
+
+<section data-tier="5" id="l5"><span class="tier-badge t5" aria-hidden="true">Level 5</span>
+<h2>Developer & hardware X-ray</h2>
+<h3>Actuators and limits (R1, 26 hinge joints + free base, 29 kg, home pelvis 0.7332 m)</h3>
+<div class="scroll"><table><tr><th>Group</th><th>k<sub>p</sub> / k<sub>v</sub></th><th>Force limit (N·m)</th></tr>
+<tr><td>Hips, knees, waist</td><td>100 / 2</td><td>±60</td></tr><tr><td>Ankles</td><td>40</td><td>±50</td></tr><tr><td>Shoulder pitch/roll</td><td>40</td><td>±60</td></tr>
+<tr><td>Shoulder yaw, elbows, wrists</td><td>20 / 1</td><td>±33</td></tr><tr><td>Head pitch</td><td>50</td><td>±33</td></tr><tr><td>Head yaw</td><td>10 / 0.1</td><td>±0.86</td></tr></table></div>
+<p>Example <a class="cite" href="../../docs/unite/creatures/unitree_r1_a5/creature.xml" title="&lt;position name=&quot;left_hip_pitch&quot; joint=&quot;left_hip_pitch_joint&quot; kp=&quot;100&quot; kv=&quot;2&quot;"><code>docs/unite/creatures/unitree_r1_a5/creature.xml:329</code></a>; joint defaults damping 0.05, armature 0.01, frictionloss 0.2 <a class="cite" href="../../docs/unite/creatures/unitree_r1_a5/creature.xml" title="&lt;joint damping=&quot;0.05&quot; armature=&quot;0.01&quot; frictionloss=&quot;0.2&quot; /&gt;"><code>docs/unite/creatures/unitree_r1_a5/creature.xml:10</code></a>. Worm3: 3 capsules, 4 hinges ±1.1 rad, kp 3, kv 0.15, force ±2.5 <a class="cite" href="../../docs/unite/creatures/worm3/creature.xml" title="&lt;position name=&quot;act_seg1_pitch&quot; joint=&quot;seg1_pitch&quot; kp=&quot;3.0&quot; kv=&quot;0.15&quot; ctrlrange=&quot;-1.1 1.1&quot; forcerange=&quot;-2.5 2.5&quot; /&gt;"><code>docs/unite/creatures/worm3/creature.xml:35</code></a>.</p>
+<h3>Domain randomisation (envelope v3)</h3>
+<p>Friction 0.3–1.5 · mass ×0.9–1.1 · payload −5…+15% · CoM ±3 cm · k<sub>p</sub> ×0.85–1.15 · k<sub>d</sub> ×0.7–1.3 · motor strength 0.8–1.0 · joint friction ×0.5–2 · armature ×0.8–1.2 · encoder ±0.03 rad · latency 0–25 ms · gyro bias ±0.02 rad/s · pushes ≤0.8 m/s every 4–10 s · rocky ≤3 cm · slope ≤8° <a class="cite" href="../../docs/unite/training-envelope.json" title="&quot;randomisation_min&quot;: {"><code>docs/unite/training-envelope.json:12</code></a>. Each factor on with p = 0.6 <a class="cite" href="../../docs/unite/tools/unite_train.py" title="FACTOR_ON_PROB = 0.6"><code>docs/unite/tools/unite_train.py:122</code></a>. Latency is quantised to whole 20 ms policy steps <a class="cite" href="../../docs/unite/tools/unite_train.py" title="delay_steps = int(round(lat_ms / (self.control_dt * 1000.0)))"><code>docs/unite/tools/unite_train.py:370</code></a> — so the 25 ms corner trains as a 1-step (20 ms) delay.</p>
+<h3>Edge cases and drift</h3>
+<ul><li>Unknown skill silently trains as walk <a class="cite" href="../../docs/unite/tools/unite_train.py" title="it trains as walk"><code>docs/unite/tools/unite_train.py:1795</code></a>.</li>
+<li>Envelope JSON is v3 <a class="cite" href="../../docs/unite/training-envelope.json" title="&quot;envelope_version&quot;: 3,"><code>docs/unite/training-envelope.json:3</code></a>, but TRAINING-ENV.md and RULES.md still say v2; docs state payload as "−1 – +3 kg" while the JSON uses mass fraction <code>[-0.05, 0.15]</code>.</li>
+<li><code>docs/gcp-training.md</code> says VMs get the <code>cloud-platform</code> scope; code uses least-privilege scopes <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/TrainingPayloadBuilder.cs" title="Least-privilege OAuth scopes"><code>src/PoPunkouterSoftware.Infrastructure/Global/TrainingPayloadBuilder.cs:273</code></a>.</li>
+<li>R1 README references <code>tools/role_agent.py</code>, which does not exist; it quotes friction 0.3–1.6 vs envelope 0.3–1.5.</li>
+<li><code>_make_mlp</code> default <code>init_std</code> 0.45 is always overridden by CLI 0.8.</li>
+<li>Legacy trainer <code>role_ppo.py</code> (tanh 128-128, exports <code>tanh(μ)</code>) is not used by the server; production exports the linear mean.</li></ul>
+<h3>Core source</h3>
+<details class="src"><summary><span class="src-title">UniteEnv.step — action→PD target, latency, push, reward, termination</span> <a class="cite" href="../../docs/unite/tools/unite_train.py"><code>docs/unite/tools/unite_train.py:474–595</code></a></summary><pre><code>474      def step(self, raw_action: np.ndarray) -&gt; tuple[np.ndarray, float, bool, bool, dict]:
+475          import mujoco
+476  
+477          act = np.asarray(raw_action, dtype=np.float32).reshape(-1)
+478          prev = self.prev_act.copy()
+479          self.act_queue.append(act.copy())
+480          applied = self.act_queue[0]
+481          self.prev_act = act
+482  
+483          jm, ri = self.jm, self._act_ri
+484          a = np.clip(applied[ri], jm[&quot;clip_lo&quot;], jm[&quot;clip_hi&quot;]).astype(np.float64)
+485          q_star = np.clip(jm[&quot;default&quot;][ri] + a * jm[&quot;scale&quot;][ri], jm[&quot;soft_lo&quot;][ri], jm[&quot;soft_hi&quot;][ri])
+486          self.d.ctrl[self._act_ai] = np.where(self._act_on, q_star, jm[&quot;default&quot;][ri])
+487  
+488          self.push_timer -= 1
+489          if self.push_mps &gt; 0.0 and self.push_timer &lt;= 0 and self.m.nv &gt;= 2:
+490              ang = float(self.rng.uniform(-math.pi, math.pi))
+491              if self.push_back_frac is not None and self.m.nq &gt;= 7 and self.rng.random() &lt; self.push_back_frac:
+492                  qw, qx, qy, qz = (float(v) for v in self.d.qpos[3:7])
+493                  yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
+494                  ang = yaw + math.pi + 0.5 * ang  # into the rear half: facing + 180 deg +- 90 deg
+495              self.d.qvel[0] += self.push_mps * math.cos(ang)
+496              self.d.qvel[1] += self.push_mps * math.sin(ang)
+497              self.push_timer = int(round(self.rng.uniform(4.0, 10.0) / self.control_dt))
+498  
+499          for _ in range(self.decimation):
+500              mujoco.mj_step(self.m, self.d)
+501  
+502          self.step_count += 1
+503          wrapped = False
+504          if self.posture_on:  # the skill&#x27;s cycle clock (cmd[0] Hz while active, 0 while still)
+505              ph, wr = P.advance_phase(np.array([self.gait_phase]), self.cmd[None, :], self.control_dt, np)
+506              self.gait_phase, wrapped = float(ph[0]), bool(wr[0])
+507          else:
+508              self.gait_phase = (self.gait_phase + self.control_dt / 0.8) % 1.0
+509          self.cmd_timer -= 1
+510          if self.cmd_timer &lt;= 0:
+511              self._sample_cmd(latch=True)
+512          if self.pending_cmd is not None and (wrapped or not bool(P.cmd_active(self.cmd[None, :], np)[0])):
+513              self.cmd, self.pending_cmd = self.pending_cmd, None
+514  
+515          # R36 termination vs truncation
+516          gz = float(gravity_in_body(self.d.qpos[3:7], self.m.opt.gravity)[2]) if self.m.nq &gt;= 7 else -1.0
+517          z = float(self.d.qpos[2]) if self.m.nq &gt;= 3 else self.home_z
+518          terminated = (
+519              (self.fall_h &gt; 0.0 and z &lt; self.fall_h)
+520              or (self.fall_gz &gt; 0.0 and abs(gz) &lt; self.fall_gz)
+521              or (not np.isfinite(self.d.qpos).all())
+522          )
+523          if self.posture_on:  # R49: no fall rule; gantry anchor drift / supine roll-over
+524              g_body = gravity_in_body(self.d.qpos[3:7], self.m.opt.gravity)[None, :]
+525              up = P.up_score(g_body, self.up_body[None, :], np)
+526              drift = (np.array([float(np.linalg.norm(self.d.qpos[0:3] - self.d.mocap_pos[self.anchor]))])
+527                       if self.anchor &gt;= 0 else np.zeros(1))
+528              terminated = terminated or bool(P.terminated(self.posture, up, drift, np)[0])
+529              gz = -float(np.clip(up[0], -1.0, 1.0))  # the upright reward reads the posture&#x27;s own up axis
+530          truncated = (not terminated) and (self.step_count &gt;= self.max_steps)
+531  
+532          # R38 10 core reward terms
+533          rw = T.reward_weights(self.env_def)
+534          vx = float(self.d.qvel[0]) if self.m.nv &gt;= 1 else 0.0
+535          vy = float(self.d.qvel[1]) if self.m.nv &gt;= 2 else 0.0
+536          if self.m.nq &gt;= 7:  # the command is in the robot&#x27;s heading frame (the reset yaw is random)
+537              w, x, y, z = (float(v) for v in self.d.qpos[3:7])
+538              yaw = math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+539              vx, vy = math.cos(yaw) * vx + math.sin(yaw) * vy, -math.sin(yaw) * vx + math.cos(yaw) * vy
+540          wz = float(self.d.qvel[5]) if self.m.nv &gt;= 6 else 0.0
+541          wx = float(self.d.qvel[3]) if self.m.nv &gt;= 4 else 0.0
+542          wy = float(self.d.qvel[4]) if self.m.nv &gt;= 5 else 0.0
+543  
+544          lin_err2 = (self.cmd[0] - vx) ** 2 + (self.cmd[1] - vy) ** 2
+545          ang_err2 = (self.cmd[2] - wz) ** 2
+546          if self.posture_on:  # a posture command is the skill&#x27;s, never a velocity: the base target is 0
+547              lin_err2, ang_err2 = vx * vx + vy * vy, wz * wz
+548          tau_sq = float(np.sum(self.d.actuator_force ** 2)) if self.m.nu &gt; 0 else 0.0
+549          q = self.d.qpos[self._q_adr]
+550          over_lim = float(np.sum((q &lt; self.jm[&quot;soft_lo&quot;][self._q_ri]) | (q &gt; self.jm[&quot;soft_hi&quot;][self._q_ri])))
+551  
+552          terms = {
+553              &quot;alive&quot;: float(rw[&quot;alive&quot;]) * (0.0 if terminated else 1.0),
+554              &quot;track_lin_vel_xy&quot;: float(rw[&quot;track_lin_vel_xy&quot;]) * math.exp(-lin_err2 / E.track_sigma_sq(self.skill)),
+555              &quot;track_ang_vel_z&quot;: float(rw[&quot;track_ang_vel_z&quot;]) * math.exp(-ang_err2 / 0.25),
+556              &quot;upright&quot;: float(rw[&quot;upright&quot;]) * self.upright_scale * float(np.clip(-gz, 0.0, 1.0)),
+557              &quot;ang_vel_xy&quot;: float(rw[&quot;ang_vel_xy&quot;]) * (wx * wx + wy * wy),
+558              &quot;action_l2&quot;: float(rw[&quot;action_l2&quot;]) * float(np.sum(act * act)),
+559              &quot;action_rate&quot;: float(rw[&quot;action_rate&quot;]) * float(np.sum((act - prev) ** 2)),
+560              &quot;torque_l2&quot;: float(rw[&quot;torque_l2&quot;]) * tau_sq,
+561              &quot;joint_limit&quot;: float(rw[&quot;joint_limit&quot;]) * over_lim,
+562              &quot;fall&quot;: float(rw[&quot;fall&quot;]) if terminated else 0.0,
+563          }
+564          frac = np.abs(self.d.actuator_force) / np.maximum(np.abs(self.m.actuator_forcerange[:, 1]), 1e-6)
+565          sat = np.clip((frac - TORQUE_SOFT_FRAC) / (1.0 - TORQUE_SOFT_FRAC), 0.0, None)
+566          to_stop = np.minimum(self.jm[&quot;hard_hi&quot;][self._q_ri] - q, q - self.jm[&quot;hard_lo&quot;][self._q_ri])
+567          stop = np.clip((STOP_MARGIN_RAD - to_stop) / STOP_MARGIN_RAD, 0.0, None)
+568          terms[&quot;task_torque_sat&quot;] = TASK_WEIGHTS[&quot;task_torque_sat&quot;] * float(np.sum(sat * sat))
+569          terms[&quot;task_joint_stop&quot;] = TASK_WEIGHTS[&quot;task_joint_stop&quot;] * float(np.sum(stop * stop))
+570          if self.skill == &quot;hold_centre&quot; and self.m.nq &gt;= 2:  # stay on the spawn spot (pushes move it away)
+571              off = float(np.hypot(self.d.qpos[0] - self.spawn_xy[0], self.d.qpos[1] - self.spawn_xy[1]))
+572              terms[&quot;task_hold_centre&quot;] = HOLD_CENTRE_WEIGHT * min(off, 1.0) ** 2
+573          if self.posture_on:  # R49 posture task terms: follow the reference, inside the skill&#x27;s speed/torque caps
+574              jm, t_ri = self.jm, self._t_ri
+575              q_ref = np.clip(jm[&quot;default&quot;][t_ri] + self.motion.delta(np.array([self.gait_phase]), self.cmd[None, :],
+576                                                                      np)[0, t_ri], jm[&quot;soft_lo&quot;][t_ri],
+577                              jm[&quot;soft_hi&quot;][t_ri])
+578              moved = P.command_move_mask(self.motion, t_ri, self.cmd[None, :], self._t_move, np)
+579              pt = P.task_terms(self.d.qpos[self._t_adr][None, :], self.d.qvel[self._t_vadr][None, :], q_ref[None, :],
+580                                frac[None, :], self.limits, moved, np)
+581              for k, v in pt.items():
+582                  terms[k] = float(v[0])
+583          if self.task_reward_fn is not None:
+584              extra = self.task_reward_fn(self) or {}
+585              for k, v in extra.items():
+586                  name = k if k.startswith(&quot;task_&quot;) else f&quot;task_{k}&quot;
+587                  terms[name] = float(v)
+588          if self.app is not None:  # R53: the app task&#x27;s terms; losing the object ends the episode (not a fall)
+589              app_terms, lost = self.app.update(self.d, self.control_dt)
+590              terms.update(app_terms)
+591              if lost and not terminated:
+592                  terminated, truncated = True, False
+593  
+594          total_r = sum(terms.values())
+595          return self._obs(), float(total_r), terminated, truncated, {&quot;terms&quot;: terms}</code></pre></details>
+<details class="src"><summary><span class="src-title">RoleObs.build — the observation vector</span> <a class="cite" href="../../docs/unite/tools/role_obs.py"><code>docs/unite/tools/role_obs.py:100–140</code></a></summary><pre><code>100      def build(self, *, joint_pos, joint_vel, pelvis_quat, pelvis_angvel, prev_action,
+101                command=(0.0, 0.0, 0.0), gait_phase=0.0):
+102          &quot;&quot;&quot;joint_pos / joint_vel: {joint_name: value}. prev_action: 28 floats, role order.&quot;&quot;&quot;
+103          obs = np.zeros(self.n_obs, dtype=np.float32)
+104  
+105          # 1-3: per-role blocks. Masked roles stay exactly 0.
+106          pos = np.zeros(self.n_roles, dtype=np.float64)
+107          vel = np.zeros(self.n_roles, dtype=np.float64)
+108          act = np.zeros(self.n_roles, dtype=np.float64)
+109          for i, role in enumerate(self.roles):
+110              if self.mask[i] == 0:
+111                  continue
+112              jn = self.joint_of_role.get(role)
+113              if jn is None:
+114                  continue
+115              pos[i] = float(joint_pos.get(jn, 0.0)) - self.default_of_role[i]
+116              vel[i] = float(joint_vel.get(jn, 0.0))
+117              act[i] = float(prev_action[i]) if prev_action is not None else 0.0
+118  
+119          cmd = np.asarray(command, dtype=np.float64).reshape(-1)
+120          moved = float(np.linalg.norm(cmd)) &gt;= 0.1
+121          phase = np.array([np.sin(2 * np.pi * gait_phase), np.cos(2 * np.pi * gait_phase)]) if moved else np.zeros(2)
+122  
+123          morph_slot = &quot;morphology_desc&quot; if &quot;morphology_desc&quot; in self.slots else &quot;morphology_onehot&quot;
+124          blocks = {
+125              &quot;joint_pos_rel&quot;: pos,
+126              &quot;joint_vel&quot;: vel * self.slots[&quot;joint_vel&quot;][2],
+127              &quot;prev_action&quot;: act,
+128              &quot;base_ang_vel&quot;: np.asarray(pelvis_angvel, dtype=np.float64).reshape(3) * self.slots[&quot;base_ang_vel&quot;][2],
+129              &quot;projected_gravity&quot;: projected_gravity(pelvis_quat),
+130              &quot;velocity_commands&quot;: cmd,
+131              &quot;gait_phase&quot;: phase,
+132              &quot;role_mask&quot;: self.mask,
+133              morph_slot: self.morphology_desc,
+134          }
+135          for name, values in blocks.items():
+136              start, size, _scale = self.slots[name]
+137              if len(values) != size:
+138                  raise SystemExit(f&quot;slot {name}: built {len(values)} values, contract says {size}&quot;)
+139              obs[start:start + size] = values
+140          return obs</code></pre></details>
+<details class="src"><summary><span class="src-title">_make_mlp + _export_onnx — network and ONNX export</span> <a class="cite" href="../../docs/unite/tools/unite_train.py"><code>docs/unite/tools/unite_train.py:745–814</code></a></summary><pre><code>745  def _make_mlp(n_obs: int, n_act: int, hidden: tuple[int, ...] = (256, 256, 128), init_std: float = 0.45,
+746                n_priv: int = N_PRIV):
+747      &quot;&quot;&quot;Actor: plain MLP over the contract&#x27;s n_obs floats (this is all that is exported). Critic: MLP over the same
+748      floats plus n_priv privileged extras; it exists only during training. Both take the full row (obs + extras).&quot;&quot;&quot;
+749      import torch
+750      import torch.nn as nn
+751  
+752      class ActorCritic(nn.Module):
+753          def __init__(self):
+754              super().__init__()
+755              layers = []
+756              d = n_obs
+757              for h in hidden:
+758                  layers += [nn.Linear(d, h), nn.ELU()]
+759                  d = h
+760              layers.append(nn.Linear(d, n_act))
+761              self.actor = nn.Sequential(*layers)
+762              # Small last layer: the untrained policy outputs ~0, i.e. holds the default pose (PD targets = defaults)
+763              # instead of random joint targets that throw the robot over before it can learn anything.
+764              with torch.no_grad():
+765                  self.actor[-1].weight.mul_(0.01)
+766                  self.actor[-1].bias.zero_()
+767              self.log_std = nn.Parameter(torch.full((n_act,), math.log(init_std)))
+768  
+769              clayers = []
+770              d = n_obs + n_priv
+771              for h in hidden:
+772                  clayers += [nn.Linear(d, h), nn.ELU()]
+773                  d = h
+774              clayers.append(nn.Linear(d, 1))
+775              self.critic = nn.Sequential(*clayers)
+776  
+777          def value(self, full):
+778              return self.critic(full).squeeze(-1)
+779  
+780          def act(self, full):
+781              mean = self.actor(full[:, :n_obs])
+782              std = self.log_std.exp().expand_as(mean)
+783              dist = torch.distributions.Normal(mean, std)
+784              a = dist.sample()
+785              return a, dist.log_prob(a).sum(-1), self.value(full), mean
+786  
+787          def evaluate(self, full, act):
+788              mean = self.actor(full[:, :n_obs])
+789              std = self.log_std.exp().expand_as(mean)
+790              dist = torch.distributions.Normal(mean, std)
+791              return dist.log_prob(act).sum(-1), dist.entropy().sum(-1), self.value(full), mean, std
+792  
+793      return ActorCritic()
+794  
+795  
+796  def _export_onnx(model, n_obs: int, path: Path) -&gt; float:
+797      import onnxruntime as ort
+798      import torch
+799  
+800      actor = model.actor.cpu().eval()
+801      dummy = torch.zeros(1, n_obs, dtype=torch.float32)
+802      torch.onnx.export(
+803          actor, dummy, str(path),
+804          input_names=[&quot;obs&quot;], output_names=[&quot;actions&quot;],
+805          opset_version=17,
+806          dynamic_axes={&quot;obs&quot;: {0: &quot;batch&quot;}, &quot;actions&quot;: {0: &quot;batch&quot;}},
+807          dynamo=False,
+808      )
+809      x = torch.randn(64, n_obs, dtype=torch.float32) * 0.5
+810      with torch.no_grad():
+811          want = actor(x).numpy()
+812      got = ort.InferenceSession(str(path), providers=[&quot;CPUExecutionProvider&quot;]).run(None, {&quot;obs&quot;: x.numpy()})[0]
+813      return float(np.abs(got - want).max())
+814  </code></pre></details>
+<details class="src"><summary><span class="src-title">BehaviourTrainingPlan.CloudJob — the cloud job spec</span> <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs"><code>src/PoPunkouterSoftware.Infrastructure/Global/BehaviourTrainingPlan.cs:153–189</code></a></summary><pre><code>153      public static GlobalCloudJobDto CloudJob(UniteBehaviourRecord b, string? continueCheckpointUri, double hours, string? improveCheckpointUri = null,
+154          bool quick = false, bool fullCurriculum = false, UniteGeneratedSkillRecord? generatedSkill = null)
+155      {
+156          var source = continueCheckpointUri ?? improveCheckpointUri;
+157          var fetch = source is null
+158              ? &quot;&quot;
+159              : $&quot;gcloud storage cp --quiet {Quote(source)} ../cloud_runs/{{run_id}}.from.pt &amp;&amp; &quot;;
+160          var skillSetup = &quot;&quot;;
+161          string? skillSpecArg = null;
+162          if (generatedSkill is not null)
+163          {
+164              var pyFile = $&quot;{generatedSkill.SkillId}.py&quot;;
+165              var codeB64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(generatedSkill.Code));
+166              var specB64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(generatedSkill.ToTrainerSpecJson(pyFile)));
+167              var skillDir = &quot;../cloud_runs/{run_id}_skill&quot;;
+168              skillSetup = $&quot;mkdir -p {skillDir} &amp;&amp; printf &#x27;%s&#x27; &#x27;{codeB64}&#x27; | base64 -d &gt; {skillDir}/{pyFile} &amp;&amp; &quot; +
+169                           $&quot;printf &#x27;%s&#x27; &#x27;{specB64}&#x27; | base64 -d &gt; {skillDir}/skill.json &amp;&amp; &quot;;
+170              skillSpecArg = $&quot;{skillDir}/skill.json&quot;;
+171          }
+172          var resume = continueCheckpointUri is null ? null : &quot;../cloud_runs/{run_id}.from.pt&quot;;
+173          var improve = continueCheckpointUri is null &amp;&amp; improveCheckpointUri is not null ? &quot;../cloud_runs/{run_id}.from.pt&quot; : null;
+174          return new GlobalCloudJobDto
+175          {
+176              Id = $&quot;bhv_{b.Id}&quot;,
+177              Label = $&quot;Behaviour {b.Title} (UNITE {b.Creature}, {b.Skill})&quot;,
+178              Repo = &quot;PoPunkouterSoftware&quot;,
+179              Source = &quot;PoPunkouterSoftware&quot;,
+180              Device = &quot;cpu&quot;,
+181              Cwd = TrainerDir,
+182              Setup = $&quot;uv venv --python 3.12 .venv &amp;&amp; uv pip install --python .venv/bin/python {Packages} --torch-backend=cpu&quot;,
+183              Command = $&quot;mkdir -p ../cloud_runs &amp;&amp; {skillSetup}{fetch}.venv/bin/python -u unite_train.py {TrainerArgs(b, &quot;../cloud_runs/{run_id}&quot;, resume, improve, quick, fullCurriculum: fullCurriculum, skillSpecPath: skillSpecArg)}&quot;,
+184              Hours = quick ? MinHours : ClampHours(hours),
+185              TimeoutGraceMinutes = 10,
+186              SelfLimiting = true,
+187              Artifacts = [CloudRunsDir],
+188          };
+189      }</code></pre></details>
+<h3>Setup notes</h3>
+<ul><li>Local env: <code>uv venv scripts\global\.local\envs\robottrain --python 3.12</code> then the pinned <code>mujoco==4.1.0 mujoco-warp==4.1.0 warp-lang==1.19.0 torch==2.14.1+cu130 onnx==1.23.2 onnxruntime==1.32.0</code> (README).</li>
+<li>Brains never go in git; <code>docs/unite/brains.json</code> is the git-tracked index (generated by <code>brains.py publish</code>, do not hand-edit).</li></ul>
+</section>
+
+</main>
+<footer>Generated 20261210 from the working tree at commit <code>b132eed</code> (<code>master</code>, including uncommitted edits present at build time); <code>file:line</code> citations were resolved by exact-text search at build time. Offline, self-contained; diagrams use the bundled <code>mermaid.min.js</code> (v12.4.1) beside this file and fall back to text without it.
+Keys <kbd>1</kbd>–<kbd>5</kbd> switch level; the choice is remembered in this browser.</footer>
+<script src="mermaid.min.js"></script><script>(function(){
+var LV={"1": ["60-second overview", "Plain English, no jargon"], "2": ["Big-picture flows", "Journeys, maps and boundaries"], "3": ["How it works inside", "Mechanics, storage, rules \u2014 still plain English"], "4": ["Engineering blueprint", "Contracts, schemas, formulas, file:line"], "5": ["Developer & hardware X-ray", "Source excerpts, bounds, edge cases"]};var root=document.documentElement;
+function renderMermaid(){if(!window.mermaid)return;var n=[].slice.call(document.querySelectorAll('pre.mermaid:not([data-processed])')).filter(function(e){return e.offsetParent!==null;});
+if(n.length){try{window.mermaid.run({nodes:n});}catch(e){console.error(e);}}}
+function apply(l,save){root.dataset.level=l;if(save){try{localStorage.setItem('podocs.level',l);}catch(e){}}
+document.querySelectorAll('.levels button').forEach(function(b){b.setAttribute('aria-pressed',String(+b.dataset.l===l));});
+var r=document.getElementById('lvlrange');if(r)r.value=l;var d=document.getElementById('lvldesc');if(d)d.textContent='Showing Levels 1–'+l+': '+LV[l][0]+' — '+LV[l][1];
+setTimeout(renderMermaid,0);}
+document.querySelectorAll('.levels button').forEach(function(b){b.addEventListener('click',function(){apply(+b.dataset.l,true);});});
+var r=document.getElementById('lvlrange');if(r)r.addEventListener('input',function(){apply(+r.value,true);});
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT')return;if(e.key>='1'&&e.key<='5'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)apply(+e.key,true);});
+var ex=document.getElementById('expandall');if(ex)ex.addEventListener('click',function(){var ds=document.querySelectorAll('details.src');var open=[].some.call(ds,function(d){return !d.open;});ds.forEach(function(d){d.open=open;});ex.textContent=open?'Collapse all code':'Expand all code';});
+if(window.mermaid){var dark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
+window.mermaid.initialize({startOnLoad:false,theme:dark?'dark':'default',securityLevel:'strict',flowchart:{htmlLabels:true,useMaxWidth:true}});}
+else{root.classList.add('no-mermaid');}
+apply(+root.dataset.level,false);
+document.querySelectorAll('details').forEach(function(d){d.addEventListener('toggle',function(){setTimeout(renderMermaid,0);});});
+})();</script>
+</body></html>

@@ -389,10 +389,30 @@
     padding: var(--po-space-2) var(--po-space-3);
 }
 
-.unite-unlinked summary {
-    cursor: pointer;
+.unite-unlinked__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--po-space-2);
+    margin-bottom: var(--po-space-2);
+}
+
+::deep .unite-unlinked__toggle.rz-button {
     font-weight: 600;
     font-size: var(--po-text-sm);
+    color: var(--po-text) !important;
+    padding: 0 !important;
+}
+
+.unite-unlinked__head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--po-space-1);
+}
+
+.unite-unlinked__confirm {
+    margin-bottom: var(--po-space-2);
 }
 
 @media (max-width: 1080px) {

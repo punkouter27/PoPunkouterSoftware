@@ -184,6 +184,18 @@ public sealed partial class PortfolioApiClient
             $"/api/global/models/{Uri.EscapeDataString(id)}{(force ? "?force=true" : "")}",
             body: null, "Deleting the model", ct);
 
+    /// <summary>Deletes one non-deployed published brain from the brain store (by SHA-256 or name).</summary>
+    public Task<(TrainingDeleteResultDto? Result, string? Problem)> DeletePublishedBrainAsync(string key, CancellationToken ct = default) =>
+        SendDeleteAsync(HttpMethod.Delete,
+            $"/api/global/brains/{Uri.EscapeDataString(key)}",
+            body: null, "Deleting the brain", ct);
+
+    /// <summary>Deletes every non-deployed published brain whose model no longer exists.</summary>
+    public Task<(TrainingDeleteResultDto? Result, string? Problem)> DeleteOrphanBrainsAsync(CancellationToken ct = default) =>
+        SendDeleteAsync(HttpMethod.Delete,
+            "/api/global/brains/orphans",
+            body: null, "Deleting brains without a local model", ct);
+
     /// <summary>Delete ALL training and models; <paramref name="confirm"/> must be <see cref="WipeAllRequest.Phrase"/>.</summary>
     public Task<(TrainingDeleteResultDto? Result, string? Problem)> WipeAllAsync(string confirm, CancellationToken ct = default) =>
         SendDeleteAsync(HttpMethod.Post, "/api/global/wipe-all",

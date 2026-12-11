@@ -466,6 +466,239 @@ public sealed class TrainingWiper(UniteBehaviourStore store, GcpTrainingService 
             result.Notes.Add($"Kept {kept.Count} brains deployed in other apps.");
     }
 
+    /// <summary>
+    /// Deletes one published brain (by SHA-256 or name) from <c>docs/unite/brains.json</c> and <c>stpobrains</c>.
+    /// Refuses (409) when the brain is deployed to any sibling UNITE app.
+    /// </summary>
+    public async Task<Outcome> DeletePublishedBrainAsync(string key, CancellationToken ct = default)
+    {
+        var trimmed = (key ?? "").Trim();
+        if (trimmed.Length == 0 || trimmed.Contains('/') || trimmed.Contains('\\') || trimmed.Contains("..", StringComparison.Ordinal))
+            return Outcome.Refused(StatusCodes.Status400BadRequest, $"'{key}' is not a valid brain id.");
+
+        if (cloudBrains.IsEnabled && cloudBrains.Current.ReadAt == DateTimeOffset.MinValue)
+            await cloudBrains.RefreshAsync(ct);
+
+        var localList = ReadPublishedBrains();
+        var localMatch = localList.FirstOrDefault(b =>
+            string.Equals(b.PolicySha256, trimmed, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(b.Name, trimmed, StringComparison.Ordinal));
+        var cloudMatch = cloudBrains.Current.Brains.FirstOrDefault(b =>
+            string.Equals(b.PolicySha256, trimmed, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(b.Name, trimmed, StringComparison.Ordinal));
+
+        if (localMatch is null && cloudMatch is null)
+            return Outcome.Refused(StatusCodes.Status404NotFound, $"There is no published brain '{trimmed}'.");
+
+        var brainName = localMatch?.Name ?? cloudMatch!.Name;
+        var sha = localMatch?.PolicySha256 ?? cloudMatch!.PolicySha256;
+        var creature = UniteCreatures.OrDefault(localMatch?.Creature ?? cloudMatch!.Creature);
+
+        var deployed = ScanDeployed();
+        var apps = deployed.AppsUsingBrain(sha, brainName);
+        if (apps.Count > 0)
+            return Outcome.Refused(StatusCodes.Status409Conflict, $"Brain '{brainName}' is deployed in {string.Join(", ", apps)} and cannot be deleted.");
+
+        var result = new TrainingDeleteResultDto();
+        if (localMatch is not null)
+        {
+            if (ModelDeleteUnavailable is { } why)
+                return Outcome.Refused(StatusCodes.Status409Conflict, why);
+
+            var removed = await RunBrainsRemoveAsync([localMatch], result, ct);
+            if (!removed)
+                return Outcome.Refused(StatusCodes.Status502BadGateway, result.Notes.LastOrDefault() ?? $"Could not delete brain '{brainName}'.");
+            if (cloudBrains.IsEnabled)
+                await cloudBrains.RefreshAsync(ct);
+        }
+        else if (cloudMatch is not null)
+        {
+            if (CloudModelDeleteUnavailable is { } why)
+                return Outcome.Refused(StatusCodes.Status409Conflict, why);
+
+            var siblings = cloudBrains.Current.Brains.Where(b => string.Equals(UniteCreatures.OrDefault(b.Creature), creature, StringComparison.Ordinal)).ToList();
+            var deployedSibling = siblings.FirstOrDefault(b => deployed.IsBrainDeployed(b.PolicySha256, b.Name));
+            if (deployedSibling is not null)
+                return Outcome.Refused(StatusCodes.Status409Conflict, $"Cannot unpublish '{brainName}' from the cloud index while sibling brain '{deployedSibling.Name}' is deployed.");
+
+            var (removedNames, problem) = await tools.RemoveBrainsAsync(creature, ct);
+            if (problem is not null)
+                return Outcome.Refused(StatusCodes.Status502BadGateway, problem);
+            result.Brains.AddRange(removedNames.Count > 0 ? removedNames : [brainName]);
+            await cloudBrains.RefreshAsync(ct);
+        }
+
+        await history.RecordAsync(HistoryKinds.Delete, $"brain:{brainName}", $"Deleted brain {brainName}", ct,
+            creature: creature, target: localMatch is not null ? TrainingTargets.Laptop : TrainingTargets.Cloud,
+            details: DeleteDetails(result));
+        return Outcome.Done(result);
+    }
+
+    /// <summary>
+    /// Deletes every non-deployed published brain whose model no longer exists locally or in the cloud model store.
+    /// Deployed brains are kept and reported in <see cref="TrainingDeleteResultDto.Notes"/>.
+    /// </summary>
+    public async Task<Outcome> DeleteOrphanBrainsAsync(CancellationToken ct = default)
+    {
+        if (ModelDeleteUnavailable is { } why && CloudModelDeleteUnavailable is not null)
+            return Outcome.Refused(StatusCodes.Status409Conflict, why);
+
+        var existingModels = new HashSet<string>(StringComparer.Ordinal);
+        if (local.RepoRoot is { } root)
+        {
+            var creaturesDir = Path.Combine(UnitePaths.UniteDir(root), "creatures");
+            if (Directory.Exists(creaturesDir))
+            {
+                foreach (var dir in Directory.GetDirectories(creaturesDir))
+                {
+                    if (Path.GetFileName(dir) is { Length: > 0 } id)
+                        existingModels.Add(id);
+                }
+            }
+        }
+
+        if (cloudModels.IsEnabled)
+        {
+            var snap = cloudModels.Current.ReadAt == DateTimeOffset.MinValue
+                ? await cloudModels.RefreshAsync(ct)
+                : cloudModels.Current;
+            if (snap.Problem is not null)
+                return Outcome.Refused(StatusCodes.Status503ServiceUnavailable,
+                    "The cloud model list could not be read right now, so nothing was deleted. Try again in a minute.");
+            foreach (var c in snap.Unite)
+                existingModels.Add(c.Id);
+        }
+
+        if (cloudBrains.IsEnabled && cloudBrains.Current.ReadAt == DateTimeOffset.MinValue)
+            await cloudBrains.RefreshAsync(ct);
+
+        var deployed = ScanDeployed();
+        var localOrphans = ReadPublishedBrains()
+            .Where(b => !existingModels.Contains(UniteCreatures.OrDefault(b.Creature)))
+            .ToList();
+        var localShas = localOrphans.Select(b => b.PolicySha256).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var cloudOnlyOrphans = cloudBrains.Current.Brains
+            .Where(b => !localShas.Contains(b.PolicySha256) && !existingModels.Contains(UniteCreatures.OrDefault(b.Creature)))
+            .ToList();
+
+        var toRemoveLocal = new List<BrainStoreIndex.Entry>();
+        var kept = new List<(string Name, IReadOnlyList<string> Apps)>();
+        foreach (var b in localOrphans)
+        {
+            var apps = deployed.AppsUsingBrain(b.PolicySha256, b.Name);
+            if (apps.Count > 0)
+                kept.Add((b.Name, apps));
+            else
+                toRemoveLocal.Add(b);
+        }
+
+        var cloudCreaturesToRemove = new List<string>();
+        foreach (var grp in cloudOnlyOrphans.GroupBy(b => UniteCreatures.OrDefault(b.Creature), StringComparer.Ordinal))
+        {
+            var anyDeployed = false;
+            foreach (var b in grp)
+            {
+                var apps = deployed.AppsUsingBrain(b.PolicySha256, b.Name);
+                if (apps.Count > 0)
+                {
+                    anyDeployed = true;
+                    kept.Add((b.Name, apps));
+                }
+            }
+            if (!anyDeployed && !string.IsNullOrWhiteSpace(grp.Key) && grp.Key != UniteCreatures.R1)
+                cloudCreaturesToRemove.Add(grp.Key);
+        }
+
+        if (toRemoveLocal.Count == 0 && cloudCreaturesToRemove.Count == 0)
+        {
+            if (kept.Count > 0)
+                return Outcome.Refused(StatusCodes.Status409Conflict,
+                    kept.Count == 1
+                        ? $"Brain '{kept[0].Name}' is deployed in {FormatApps(kept[0].Apps)} and cannot be deleted."
+                        : $"All {kept.Count} brains without a local model are deployed to other apps and cannot be deleted.");
+            return Outcome.Done(new TrainingDeleteResultDto { Notes = ["No brains without a local model to delete."] });
+        }
+
+        var result = new TrainingDeleteResultDto();
+        if (toRemoveLocal.Count > 0)
+        {
+            if (ModelDeleteUnavailable is { } localWhy)
+                result.Notes.Add(localWhy);
+            else
+                await RunBrainsRemoveAsync(toRemoveLocal, result, ct);
+        }
+
+        if (cloudCreaturesToRemove.Count > 0)
+        {
+            if (CloudModelDeleteUnavailable is { } cloudWhy)
+            {
+                result.Notes.Add(cloudWhy);
+            }
+            else
+            {
+                foreach (var creature in cloudCreaturesToRemove)
+                {
+                    var (removedNames, problem) = await tools.RemoveBrainsAsync(creature, ct);
+                    result.Brains.AddRange(removedNames);
+                    if (problem is not null)
+                        result.Notes.Add($"Could not unpublish cloud brains for {creature}: {problem}");
+                }
+            }
+        }
+
+        if (cloudBrains.IsEnabled && result.Brains.Count > 0)
+            await cloudBrains.RefreshAsync(ct);
+
+        if (kept.Count == 1)
+            result.Notes.Add($"Kept deployed brain {kept[0].Name} ({FormatApps(kept[0].Apps)}).");
+        else if (kept.Count > 1)
+            result.Notes.Add($"Kept {kept.Count} brains deployed in other apps.");
+
+        if (result.Brains.Count > 0)
+        {
+            await history.RecordAsync(HistoryKinds.Delete, "brains:orphans",
+                $"Deleted {result.Brains.Count} brain{(result.Brains.Count == 1 ? "" : "s")} without a local model", ct,
+                details: DeleteDetails(result));
+        }
+
+        return Outcome.Done(result);
+    }
+
+    private async Task<bool> RunBrainsRemoveAsync(List<BrainStoreIndex.Entry> toRemove, TrainingDeleteResultDto result, CancellationToken ct)
+    {
+        var repo = local.RepoRoot!;
+        var toolsDir = UnitePaths.ToolsDir(repo);
+        var args = new List<string> { "brains.py", "remove" };
+        if (UniteSandbox.IsEnabled)
+            args.Add("--local-only");
+        args.AddRange(toRemove.Select(b => string.IsNullOrWhiteSpace(b.PolicySha256) ? b.Name : b.PolicySha256));
+
+        var (ok, output) = await UniteToolRunner.RunAsync(toolsDir, UniteToolRunner.UvArgs(), args, logger, ct);
+        if (!ok)
+        {
+            var tail = output.Trim().Split('\n').LastOrDefault()?.Trim();
+            result.Notes.Add($"Could not delete {toRemove.Count} non-deployed brain{(toRemove.Count == 1 ? "" : "s")} ({tail}).");
+            return false;
+        }
+
+        result.Brains.AddRange(toRemove.Select(b => b.Name));
+        if (!UniteSandbox.IsEnabled)
+        {
+            var (refreshed, refreshOut) = await UniteToolRunner.RunAsync(
+                Path.Combine(repo, "scripts", "global"),
+                UniteToolRunner.UvArgs(),
+                ["-X", "utf8", "build_global_data.py", "--only", "brains"],
+                logger, ct);
+            if (!refreshed)
+            {
+                var tail = refreshOut.Trim().Split('\n').LastOrDefault()?.Trim();
+                result.Notes.Add($"Brain list snapshot could not be refreshed ({tail}); run build_global_data.py --only brains.");
+            }
+        }
+        return true;
+    }
+
     private static string FormatApps(IReadOnlyList<string> apps) =>
         apps.Count <= 2 ? string.Join(", ", apps) : $"{apps.Count} apps";
 

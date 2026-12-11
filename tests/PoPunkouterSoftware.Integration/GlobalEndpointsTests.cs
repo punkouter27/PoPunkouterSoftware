@@ -404,7 +404,23 @@ public class GlobalEndpointsTests(TestWebApp app) : IClassFixture<TestWebApp>
         await Step.RunAsync("Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved", () => Behaviours_ValidateFirst_ThenSay503WhenNothingCanBeSaved());
         await Step.RunAsync("Results_ListWithoutTheTable_AndExportToRepoRefusesBeforeRunningAnything", () => Results_ListWithoutTheTable_AndExportToRepoRefusesBeforeRunningAnything());
         await Step.RunAsync("Models_ProgrammaticEndpointsEnforceAuthValidationAndLocalPc", () => Models_ProgrammaticEndpointsEnforceAuthValidationAndLocalPc());
+        await Step.RunAsync("Brains_DeleteEndpointsEnforceAuthSameOriginAndNotFound", () => Brains_DeleteEndpointsEnforceAuthSameOriginAndNotFound());
         await Step.RunAsync("History_AnswersWithoutStorage_AndKeepsToItsRanges", () => History_AnswersWithoutStorage_AndKeepsToItsRanges());
+    }
+
+    private async Task Brains_DeleteEndpointsEnforceAuthSameOriginAndNotFound()
+    {
+        using var anon = app.CreateClient(new() { AllowAutoRedirect = false });
+        (await anon.DeleteAsync("/api/global/brains/orphans")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await anon.DeleteAsync("/api/global/brains/nonexistent_brain_xyz")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        using var noHeader = app.CreateClient(new() { AllowAutoRedirect = false });
+        noHeader.DefaultRequestHeaders.Add("X-Fake-User", "global-tests");
+        (await noHeader.DeleteAsync("/api/global/brains/orphans")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await noHeader.DeleteAsync("/api/global/brains/nonexistent_brain_xyz")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        using var signedIn = SignedIn(app);
+        (await signedIn.DeleteAsync("/api/global/brains/nonexistent_brain_xyz")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     // History (/global/history): the test host reaches neither the behaviour table nor the log, so the page still answers

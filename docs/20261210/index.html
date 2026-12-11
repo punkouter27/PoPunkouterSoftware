@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en" data-level="2"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PoPunkouterSoftware — The 30,000-Foot Control Room</title><script>(function(){try{var q=new URLSearchParams(location.search).get('level');var h=(location.hash.match(/level=(\d)/)||[])[1];
+var l=parseInt(q||h||localStorage.getItem('podocs.level')||'2',10);if(!(l>=1&&l<=5))l=2;document.documentElement.dataset.level=l;}catch(e){document.documentElement.dataset.level=2;}})();</script><style>
+:root{--bg:#f7f8fb;--panel:#fff;--ink:#1b2230;--soft:#556070;--line:#dde2ea;--accent:#2b59c3;--code:#f0f2f7;
+--t1:#1f9d55;--t2:#0f8b8d;--t3:#2b59c3;--t4:#7a3fc2;--t5:#c2570c;--warnbg:#fff6e5;--notebg:#eef4ff;--okbg:#eaf7ef;--badbg:#fdecec}
+@media (prefers-color-scheme:dark){:root{--bg:#11151c;--panel:#181e28;--ink:#e6e9ef;--soft:#a2abba;--line:#2a3342;--accent:#7aa2ff;--code:#0e131a;
+--warnbg:#2e2614;--notebg:#16223a;--okbg:#14291d;--badbg:#341a1a}}
+*{box-sizing:border-box}html{scroll-padding-top:9rem}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+a{color:var(--accent)}code,pre{font:13px/1.5 ui-monospace,Consolas,"Cascadia Mono",monospace}
+header.top{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.bar{max-width:1180px;margin:0 auto;padding:.5rem 1rem;display:flex;flex-wrap:wrap;gap:.25rem .9rem;align-items:center}
+.brand{font-weight:700;text-decoration:none;color:var(--ink);margin-right:.5rem}
+nav.pages{display:flex;flex-wrap:wrap;gap:.15rem .6rem;font-size:.9rem}
+nav.pages a{text-decoration:none;padding:.1rem .35rem;border-radius:6px}nav.pages a[aria-current=page]{background:var(--accent);color:#fff}
+nav.pages details{position:relative}nav.pages summary{cursor:pointer;color:var(--accent);padding:.1rem .35rem;list-style:none}
+nav.pages summary::after{content:" ▾"}nav.pages details[open] .menu{position:absolute;top:1.8rem;left:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.4rem;display:flex;flex-direction:column;min-width:14rem;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.levelbar{border-top:1px solid var(--line)}.levelbar .bar{gap:.5rem}
+.levels{display:flex;gap:.25rem;flex-wrap:wrap}.levels button{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:.2rem .7rem;cursor:pointer}
+.levels button[aria-pressed=true]{color:#fff;border-color:transparent}
+.levels button[data-l="1"][aria-pressed=true]{background:var(--t1)}.levels button[data-l="2"][aria-pressed=true]{background:var(--t2)}
+.levels button[data-l="3"][aria-pressed=true]{background:var(--t3)}.levels button[data-l="4"][aria-pressed=true]{background:var(--t4)}.levels button[data-l="5"][aria-pressed=true]{background:var(--t5)}
+.leveldesc{font-size:.85rem;color:var(--soft)}input[type=range]{accent-color:var(--accent);width:8rem}
+main{max-width:1180px;margin:0 auto;padding:1rem}
+.hero h1{margin:.6rem 0 .2rem;font-size:1.9rem;line-height:1.2}.hero p.sub{color:var(--soft);margin:0 0 1rem}
+section[data-tier]{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--t1);border-radius:10px;padding:.6rem 1.2rem 1rem;margin:1rem 0;position:relative}
+section[data-tier="2"]{border-left-color:var(--t2)}section[data-tier="3"]{border-left-color:var(--t3)}section[data-tier="4"]{border-left-color:var(--t4)}section[data-tier="5"]{border-left-color:var(--t5)}
+.tier-badge{position:absolute;top:.6rem;right:.8rem;font-size:.72rem;font-weight:700;color:#fff;border-radius:999px;padding:.05rem .55rem}
+.tier-badge.t1{background:var(--t1)}.tier-badge.t2{background:var(--t2)}.tier-badge.t3{background:var(--t3)}.tier-badge.t4{background:var(--t4)}.tier-badge.t5{background:var(--t5)}
+h2{font-size:1.35rem;margin:.4rem 6rem .5rem 0}h3{font-size:1.08rem;margin:1rem 0 .4rem}
+html[data-level="1"] [data-tier="2"],html[data-level="1"] [data-tier="3"],html[data-level="1"] [data-tier="4"],html[data-level="1"] [data-tier="5"],
+html[data-level="2"] [data-tier="3"],html[data-level="2"] [data-tier="4"],html[data-level="2"] [data-tier="5"],
+html[data-level="3"] [data-tier="4"],html[data-level="3"] [data-tier="5"],html[data-level="4"] [data-tier="5"]{display:none!important}
+table{border-collapse:collapse;width:100%;margin:.5rem 0;font-size:.92rem}th,td{border:1px solid var(--line);padding:.35rem .5rem;text-align:left;vertical-align:top}
+th{background:var(--bg)}.scroll{overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.8rem;margin:.6rem 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:.7rem .9rem;background:var(--bg)}.card h3{margin:.1rem 0 .3rem}.card p{margin:.3rem 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:.7rem;margin:.6rem 0}
+.tile{border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;background:var(--bg)}.tile b{display:block;font-size:1.5rem;line-height:1.2}.tile span{color:var(--soft);font-size:.85rem}
+.note,.warn,.ok,.bad{border-radius:8px;padding:.55rem .8rem;margin:.6rem 0}.note{background:var(--notebg)}.warn{background:var(--warnbg)}.ok{background:var(--okbg)}.bad{background:var(--badbg)}
+.steps{counter-reset:s;list-style:none;padding-left:0}.steps>li{counter-increment:s;position:relative;padding-left:2.3rem;margin:.45rem 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--accent);color:#fff;font-size:.85rem;display:grid;place-items:center}
+pre.mermaid{background:transparent;text-align:center;overflow-x:auto}html.no-mermaid pre.mermaid{text-align:left;background:var(--code);padding:.6rem;border-radius:8px}
+html.no-mermaid pre.mermaid::before{content:"Diagram (text form — mermaid.min.js not found beside this page):\A";white-space:pre;color:var(--soft)}
+a.cite{text-decoration:none}a.cite code{background:var(--code);border:1px solid var(--line);border-radius:5px;padding:0 .3rem;font-size:12px}
+details.src{border:1px solid var(--line);border-radius:8px;margin:.5rem 0;background:var(--bg)}details.src summary{cursor:pointer;padding:.45rem .7rem}
+.src-title{font-weight:600;margin-right:.4rem}details.src pre{margin:0;padding:.7rem;overflow-x:auto;background:var(--code);border-top:1px solid var(--line);max-height:34rem}
+.pill{display:inline-block;font-size:.78rem;border-radius:999px;padding:0 .5rem;border:1px solid var(--line);background:var(--bg)}
+.pill.good{background:var(--okbg)}.pill.badp{background:var(--badbg)}.pill.mid{background:var(--warnbg)}
+.toolbar{display:flex;gap:.5rem;justify-content:flex-end}.toolbar button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:.15rem .6rem;cursor:pointer}
+footer{max-width:1180px;margin:2rem auto;padding:0 1rem;color:var(--soft);font-size:.85rem}
+@media (max-width:700px){h2{margin-right:4.5rem}.hero h1{font-size:1.5rem}}
+</style></head>
+<body><a href="#main" style="position:absolute;left:-999px">Skip to content</a>
+<header class="top"><div class="bar"><a class="brand" href="index.html">PoPunkouterSoftware docs</a><nav class="pages" aria-label="Pages"><a href="index.html" aria-current="page">Control Room</a><a href="USER_WORKFLOW.html">Journeys</a><a href="VISUAL_ARCHITECTURE_DASHBOARD.html">Architecture</a><details><summary>Subsystems</summary><div class="menu"><a href="SUBSYSTEM_AZURE_SCAN.html">Azure Scan &amp; Ops</a><a href="SUBSYSTEM_PORTFOLIO_USERS.html">Portfolio &amp; Users</a><a href="SUBSYSTEM_GLOBAL_FLEET.html">GLOBAL Fleet</a><a href="SUBSYSTEM_UNITE_TRAINING.html">UNITE Training</a><a href="SUBSYSTEM_UNITE_PLAYER.html">UNITE Player</a></div></details><a href="GAME_AUDIT_REPORT.html">Behaviour Audit</a><a href="AI_SERVICES_REPORT.html">AI &amp; RL</a><a href="AUTH_SECURITY_REPORT.html">Auth &amp; Security</a></nav></div><div class="levelbar"><div class="bar"><strong>Detail:</strong><input id="lvlrange" type="range" min="1" max="5" step="1" aria-label="Detail level 1 to 5"><div class="levels" role="group" aria-label="Detail level"><button type="button" data-l="1" aria-pressed="false" title="Plain English, no jargon">Level 1</button><button type="button" data-l="2" aria-pressed="false" title="Journeys, maps and boundaries">Level 2</button><button type="button" data-l="3" aria-pressed="false" title="Mechanics, storage, rules — still plain English">Level 3</button><button type="button" data-l="4" aria-pressed="false" title="Contracts, schemas, formulas, file:line">Level 4</button><button type="button" data-l="5" aria-pressed="false" title="Source excerpts, bounds, edge cases">Level 5</button></div><span id="lvldesc" class="leveldesc" aria-live="polite"></span></div></div></header>
+<main id="main"><div class="hero"><h1>PoPunkouterSoftware — The 30,000-Foot Control Room</h1><p class="sub">Start here. Use the Detail slider (top, or keys 1–5) to go from a 60-second overview to file:line depth. Every page uses the same five levels.</p></div><div class="toolbar" data-tier="5"><button type="button" id="expandall">Expand all code</button></div>
+
+<section data-tier="1" id="pitch"><span class="tier-badge t1" aria-hidden="true">Level 1</span>
+<h2>What this is, in 60 seconds</h2>
+<p><strong>PoPunkouterSoftware is the owner's control room.</strong> It does three jobs:</p>
+<ol class="steps"><li><strong>Shop window.</strong> A public home page listing every app the owner has built (19 today) — what each does and how it is made.</li>
+<li><strong>Health monitor.</strong> A private dashboard that inspects the owner's Microsoft Azure cloud once a day: is every site up, what does it cost, is anything about to expire or sitting unused? Plus a guest book of who signed in.</li>
+<li><strong>Robot gym.</strong> A private workshop called UNITE that teaches virtual robots — a little worm and a Unitree R1 humanoid — to stand, walk and move, by trial and error in a physics simulator. The trained "brains" can be watched in 3D in the browser and handed to the owner's other apps, including one that drives the real robot.</li></ol>
+<p>The problem it solves: one person runs many apps and robot experiments; this puts the state of all of it in one place, and makes robot training repeatable instead of scattered across machines.</p>
+<h3>Everyday analogies</h3>
+<table><tr><th>Part</th><th>It's like…</th></tr>
+<tr><td>Home page catalogue</td><td>A shop window that stays full even when the lights flicker</td></tr>
+<tr><td>Azure scan</td><td>A building inspector who walks every room daily and files one report</td></tr>
+<tr><td>Uptime pinger</td><td>A night watchman knocking on every door every 10 minutes</td></tr>
+<tr><td>Owner-only sign-in</td><td>A back office with one key</td></tr>
+<tr><td>GLOBAL fleet pages</td><td>A morning newspaper about every project on the owner's computer</td></tr>
+<tr><td>UNITE training</td><td>Dog training with treats — run millions of times in a flight simulator for robots</td></tr>
+<tr><td>Brain file</td><td>A robot's learned reflexes, saved like a recipe card</td></tr>
+<tr><td>3D player</td><td>A test track inside the web page</td></tr></table>
+<h3>Scorecard</h3>
+<div class="tiles">
+<div class="tile"><b>19</b><span>apps in the public catalogue</span></div>
+<div class="tile"><b>15</b><span>pages (2 public)</span></div>
+<div class="tile"><b>17</b><span>robot brains indexed (16 release)</span></div>
+<div class="tile"><b>2</b><span>robot bodies in the repo</span></div>
+<div class="tile"><b>130</b><span>automated unit + integration tests</span></div>
+<div class="tile"><b>0</b><span>TODO / HACK markers in code</span></div>
+<div class="tile"><b>0</b><span>brains cleared for the real robot</span></div>
+<div class="tile"><b>699</b><span>commits since Feb 2024</span></div>
+</div>
+<h3>Key takeaways</h3>
+<ul><li>Pages read <strong>stored reports</strong>, not the live cloud — fast and cheap; the one exception is the guest book.</li>
+<li>Everything private belongs to <strong>one owner account</strong>; nobody else can get a session.</li>
+<li>Robot training is <strong>careful</strong> — brains are fingerprinted, graded under ten tough conditions and refused if they don't fit the body — but <strong>real-robot fidelity is not yet proven</strong> (robot never weighed or calibrated).</li></ul>
+</section>
+
+<section data-tier="2" id="maps"><span class="tier-badge t2" aria-hidden="true">Level 2</span>
+<h2>Maps: context and containers</h2>
+<h3>System context</h3>
+<pre class="mermaid">
+flowchart TB
+  Visitor["Public visitor"] -->|"browse catalogue, status"| Sys["PoPunkouterSoftware"]
+  Owner["Owner"] -->|"dashboard, users, robot gym"| Sys
+  Sys -->|"inventory, cost, metrics"| Azure["Microsoft Azure (owner's subscription)"]
+  Sys -->|"status notes, model and skill drafts"| OpenAI["Azure OpenAI"]
+  Sys -->|"rent training machines"| GCP["Google Cloud"]
+  Sys -->|"public repo / deploy checks"| GitHub["GitHub"]
+  Sys -->|"store listing check"| Play["Google Play"]
+  Sys -->|"down / back alerts"| Ntfy["ntfy push"]
+  Apps["Other Po apps"] -->|"sign-in events"| Insights["App Insights"]
+  Sys -->|"reads"| Insights
+  Robot["PoRobotTrain + real Unitree R1"] -->|"downloads brains"| Sys
+</pre>
+<h3>Containers</h3>
+<pre class="mermaid">
+flowchart LR
+  subgraph Browser
+    WASM["Blazor WASM UI (Radzen)"]
+    Player["UNITE 3D player: three.js + MuJoCo WASM + ONNX Runtime Web in workers"]
+  end
+  Host["ASP.NET Core host + BFF API + SignalR hub (Azure App Service)"]
+  Tables[("Azure Table Storage")]
+  Blobs[("Azure Blob Storage incl. brain store")]
+  Vault["Key Vault"]
+  Tools["UNITE tools container app"]
+  Crawl["Python crawlers + trainers (owner's PC)"]
+  VM["GCP Spot VMs"]
+  WASM <--> Host
+  Player --> Host
+  Host --> Tables & Blobs & Vault & Tools
+  Crawl --> Host
+  Crawl --> Blobs
+  Host --> VM --> Blobs
+</pre>
+<h3>Start here — reading paths</h3>
+<table><tr><th>If you are…</th><th>Read, in order</th></tr>
+<tr><td>Non-technical, 5 minutes</td><td>This page at Level 1 → <a href="USER_WORKFLOW.html?level=2">Journeys (L2)</a> → <a href="AI_SERVICES_REPORT.html?level=1">AI & RL (L1)</a></td></tr>
+<tr><td>Curious about robot training</td><td><a href="SUBSYSTEM_UNITE_TRAINING.html?level=3">UNITE Training (L3)</a> → <a href="VISUAL_ARCHITECTURE_DASHBOARD.html?level=3#rewards">Reward guide (L3)</a> → <a href="AI_SERVICES_REPORT.html?level=3#sim2real">Sim-to-real check (L3)</a> → <a href="SUBSYSTEM_UNITE_PLAYER.html?level=3">Player (L3)</a></td></tr>
+<tr><td>A .NET developer joining</td><td><a href="VISUAL_ARCHITECTURE_DASHBOARD.html?level=4">Architecture (L4)</a> → <a href="SUBSYSTEM_AZURE_SCAN.html?level=4">Azure Scan (L4)</a> → <a href="AUTH_SECURITY_REPORT.html?level=4">Auth (L4)</a> → <a href="index.html?level=5#debt">Debt radar (L5)</a></td></tr>
+<tr><td>An RL engineer</td><td><a href="SUBSYSTEM_UNITE_TRAINING.html?level=5">UNITE Training (L5)</a> → <a href="AI_SERVICES_REPORT.html?level=5">Tensor & asset checks (L5)</a> → <a href="SUBSYSTEM_UNITE_PLAYER.html?level=5">Player parity & defects (L5)</a></td></tr>
+<tr><td>Reviewing security</td><td><a href="AUTH_SECURITY_REPORT.html?level=5">Auth & Security (L5)</a> → <a href="VISUAL_ARCHITECTURE_DASHBOARD.html?level=4">Config & secrets matrix (L4)</a></td></tr></table>
+<h3>Core subsystems</h3>
+<div class="cards">
+<div class="card"><h3><a href="SUBSYSTEM_AZURE_SCAN.html">Azure Scan & Ops</a></h3><p>Daily cloud inspection → one stored report → <em>/azure</em> dashboard, <em>/diag</em> status, uptime watchman, AI status note.</p></div>
+<div class="card"><h3><a href="SUBSYSTEM_PORTFOLIO_USERS.html">Portfolio & Users</a></h3><p>Public app catalogue merged with scan status; anonymous visit counter; owner-only sign-in roster with cost per person.</p></div>
+<div class="card"><h3><a href="SUBSYSTEM_GLOBAL_FLEET.html">GLOBAL Fleet</a></h3><p>Read-only snapshot of every project on the owner's PC, crawled by Python and served to owner pages.</p></div>
+<div class="card"><h3><a href="SUBSYSTEM_UNITE_TRAINING.html">UNITE Training</a></h3><p>Behaviours, laptop/cloud launchers, PPO trainer in MuJoCo, grading, publishing brains.</p></div>
+<div class="card"><h3><a href="SUBSYSTEM_UNITE_PLAYER.html">UNITE Player</a></h3><p>In-browser physics + brain playback in 3D, corner tests, synthesised sound, multi-robot Playground.</p></div>
+</div>
+</section>
+
+<section data-tier="3" id="tools"><span class="tier-badge t3" aria-hidden="true">Level 3</span>
+<h2>Major tools, in plain English — and project health</h2>
+<table><tr><th>Tool</th><th>What it does here</th></tr>
+<tr><td>.NET 10 / ASP.NET Core / Blazor</td><td>Builds both the server and the in-browser app from one language (C#)</td></tr>
+<tr><td>Radzen</td><td>Ready-made buttons, tables and charts for the pages</td></tr>
+<tr><td>Azure SDKs (Resource Manager, Tables, Blobs, Monitor, Key Vault, Identity)</td><td>Read the owner's cloud, store reports and brains, read logs, fetch secrets — without passwords in code</td></tr>
+<tr><td>OpenTelemetry + Serilog</td><td>Structured logs and traces into Application Insights</td></tr>
+<tr><td>MuJoCo (+ MuJoCo Warp on GPU)</td><td>Google DeepMind's physics engine — the robot's simulated world, both in training and in the browser</td></tr>
+<tr><td>PyTorch</td><td>Learns the robot brain</td></tr>
+<tr><td>ONNX / ONNX Runtime</td><td>A universal brain-file format and the engine that runs it anywhere (browser, robot)</td></tr>
+<tr><td>three.js</td><td>Draws the 3D robot in the browser</td></tr>
+<tr><td>Google Cloud Spot VMs</td><td>Cheap rented computers for long training runs</td></tr>
+<tr><td>xUnit, Playwright, axe</td><td>Automatic tests, browser tests and accessibility checks</td></tr></table>
+<h3>Health risks</h3>
+<div class="cards">
+<div class="card warn"><h3>Real-robot gap</h3><p>The virtual R1 was never weighed or calibrated against the real one. Browser success is evidence, not proof.</p></div>
+<div class="card warn"><h3>Docs drift</h3><p>Several architecture notes describe pages and files renamed in early December (wizard steps, briefing, player location).</p></div>
+<div class="card warn"><h3>Playground slips</h3><p>Two Playground sliders do nothing, and the Playground skips the "does this brain fit?" check the main player does.</p></div>
+<div class="card note"><h3>Single key-holder</h3><p>Only one account can sign in. Good for safety; a lost account means no back office until settings change.</p></div>
+<div class="card note"><h3>Free hosting tier</h3><p>The live site runs on a small quota, so tests never run against it.</p></div>
+<div class="card ok"><h3>Strong basics</h3><p>Strict browser security rules, fail-closed sign-in, pinned dependencies, zero TODO/HACK markers, CI that proves the deployed version.</p></div>
+</div>
+</section>
+
+<section data-tier="4" id="deps"><span class="tier-badge t4" aria-hidden="true">Level 4</span>
+<h2>External dependency & plugin audit</h2>
+<h3>.NET (central package management, transitive pinning on)</h3>
+<div class="scroll"><table><tr><th>Package</th><th>Version</th><th>Notes</th><th>Pin</th></tr>
+<tr><td>.NET SDK</td><td>10.0.400 (rollForward latestFeature)</td><td></td><td><a class="cite" href="../../global.json" title="&quot;version&quot;: &quot;10.0.400&quot;,"><code>global.json:3</code></a></td></tr>
+<tr><td>Microsoft.AspNetCore.Components.WebAssembly(.Server/.Authentication)</td><td>10.0.16</td><td>Blazor WASM host/client</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;Microsoft.AspNetCore.Components.WebAssembly&quot; Version=&quot;10.0.16&quot; /&gt;"><code>Directory.Packages.props:13</code></a></td></tr>
+<tr><td>Microsoft.AspNetCore.Authentication.OpenIdConnect</td><td>10.0.16</td><td>Microsoft sign-in</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;Microsoft.AspNetCore.Authentication.OpenIdConnect&quot; Version=&quot;10.0.16&quot; /&gt;"><code>Directory.Packages.props:15</code></a></td></tr>
+<tr><td>Microsoft.AspNetCore.SignalR.Client / .Common</td><td>10.0.16</td><td><strong>security pin</strong> (advisory history in comment)</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;Microsoft.AspNetCore.SignalR.Common&quot; Version=&quot;10.0.16&quot; /&gt;"><code>Directory.Packages.props:23</code></a></td></tr>
+<tr><td>Microsoft.Bcl.Cryptography, Microsoft.Extensions.Validation</td><td>10.0.16</td><td><strong>security pins</strong> GHSA-jhxf-6qff-p2jg, GHSA-rqwp-67g9-2w53</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;Microsoft.Bcl.Cryptography&quot; Version=&quot;10.0.16&quot; /&gt;"><code>Directory.Packages.props:28</code></a></td></tr>
+<tr><td>Microsoft.OpenApi</td><td>2.13.0</td><td><strong>security pin</strong> GHSA-v5pm-xwqc-g5wc</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;Microsoft.OpenApi&quot; Version=&quot;2.13.0&quot; /&gt;"><code>Directory.Packages.props:44</code></a></td></tr>
+<tr><td>Radzen.Blazor</td><td>12.2.0</td><td>UI controls</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;Radzen.Blazor&quot; Version=&quot;12.2.0&quot; /&gt;"><code>Directory.Packages.props:30</code></a></td></tr>
+<tr><td>Azure.ResourceManager / .AppService</td><td>1.14.0 / 1.5.0</td><td>ARM inventory scan</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;Azure.ResourceManager&quot; Version=&quot;1.14.0&quot; /&gt;"><code>Directory.Packages.props:11</code></a></td></tr>
+<tr><td>Azure.Data.Tables / Azure.Storage.Blobs</td><td>12.13.0 / 12.30.1</td><td>persistence</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;Azure.Data.Tables&quot; Version=&quot;12.13.0&quot; /&gt;"><code>Directory.Packages.props:9</code></a></td></tr>
+<tr><td>Azure.Monitor.Query</td><td>1.7.1</td><td>Log Analytics (Users)</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;Azure.Monitor.Query&quot; Version=&quot;1.7.1&quot; /&gt;"><code>Directory.Packages.props:8</code></a></td></tr>
+<tr><td>Azure.Identity / Configuration.Secrets</td><td>1.21.0 / 1.5.2</td><td>credentials, Key Vault</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;Azure.Identity&quot; Version=&quot;1.21.0&quot; /&gt;"><code>Directory.Packages.props:50</code></a></td></tr>
+<tr><td>Azure.Monitor.OpenTelemetry.AspNetCore</td><td>1.6.0</td><td>sole telemetry pipeline</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;Azure.Monitor.OpenTelemetry.AspNetCore&quot; Version=&quot;1.6.0&quot; /&gt;"><code>Directory.Packages.props:36</code></a></td></tr>
+<tr><td>Serilog.AspNetCore</td><td>10.0.0</td><td>structured logs</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;Serilog.AspNetCore&quot; Version=&quot;10.0.0&quot; /&gt;"><code>Directory.Packages.props:32</code></a></td></tr>
+<tr><td>Microsoft.Extensions.Http.Resilience</td><td>10.11.0</td><td>retry/circuit breaker on selected clients</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;Microsoft.Extensions.Http.Resilience&quot; Version=&quot;10.11.0&quot; /&gt;"><code>Directory.Packages.props:47</code></a></td></tr>
+<tr><td>FluentValidation</td><td>11.12.0</td><td>10 request validators, registered by type</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;FluentValidation&quot; Version=&quot;11.12.0&quot; /&gt;"><code>Directory.Packages.props:60</code></a></td></tr>
+<tr><td>Scalar.AspNetCore</td><td>2.21.0</td><td>API explorer, never in Production</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;Scalar.AspNetCore&quot; Version=&quot;2.21.0&quot; /&gt;"><code>Directory.Packages.props:45</code></a></td></tr>
+<tr><td>xunit 2.9.3, FluentAssertions 8.11.0, Playwright 1.64.1, Deque.AxeCore.Playwright 4.14.0</td><td></td><td>tests</td><td><a class="cite" href="../../Directory.Packages.props" title="&lt;PackageVersion Include=&quot;Microsoft.Playwright&quot; Version=&quot;1.64.1&quot; /&gt;"><code>Directory.Packages.props:57</code></a></td></tr></table></div>
+<h3>Native / WASM bridges</h3>
+<div class="scroll"><table><tr><th>Bridge</th><th>Version</th><th>Where</th></tr>
+<tr><td>Blazor WebAssembly runtime (needs CSP <code>'wasm-unsafe-eval'</code>)</td><td>.NET 10.0.16</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Host/SecurityHeaders.cs" title="&quot;script-src &#x27;self&#x27; &#x27;wasm-unsafe-eval&#x27;; &quot; +"><code>src/PoPunkouterSoftware.Api/Host/SecurityHeaders.cs:35</code></a></td></tr>
+<tr><td>MuJoCo WASM (Embind needs <code>'unsafe-eval'</code>, confined to workers)</td><td>4.1.0 single-thread</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/wwwroot/lib/unite/README.md" title="| [@mujoco/mujoco](https://www.npmjs.com/package/@mujoco/mujoco) | 4.1.0, single-threaded build"><code>src/PoPunkouterSoftware.Client/wwwroot/lib/unite/README.md:13</code></a></td></tr>
+<tr><td>ONNX Runtime Web (WASM EP)</td><td>1.23.2</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/wwwroot/lib/unite/README.md" title="| [onnxruntime-web](https://www.npmjs.com/package/onnxruntime-web) | 1.23.2, WASM-only build"><code>src/PoPunkouterSoftware.Client/wwwroot/lib/unite/README.md:14</code></a></td></tr>
+<tr><td>three.js</td><td>0.180.0</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/wwwroot/lib/unite/README.md" title="| [three](https://www.npmjs.com/package/three) | 0.180.0"><code>src/PoPunkouterSoftware.Client/wwwroot/lib/unite/README.md:12</code></a></td></tr>
+<tr><td>Python training: mujoco, mujoco-warp, warp-lang (CUDA), torch cu130, onnx, onnxruntime</td><td>4.1.0, 4.1.0, 1.19.0, 2.14.1, 1.23.2, 1.32.0</td><td><a class="cite" href="../../README.md" title="mujoco==4.1.0 mujoco-warp==4.1.0 warp-lang==1.19.0"><code>README.md:69</code></a> · <a class="cite" href="../../docs/unite/tools/pyproject.toml"><code>docs/unite/tools/pyproject.toml</code></a></td></tr>
+<tr><td>GitHub Actions (pinned by commit SHA)</td><td>checkout v7, setup-dotnet v6, azure/login v3, webapps-deploy v3</td><td><a class="cite" href="../../.github/workflows/deploy.yml" title="- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"><code>.github/workflows/deploy.yml:45</code></a></td></tr>
+<tr><td>Infra (Bicep, applied by hand)</td><td>main + 4 modules (OpenAI user, KV secrets user, inventory reader, UNITE tools)</td><td><a class="cite" href="../../infra/main.bicep"><code>infra/main.bicep</code></a></td></tr></table></div>
+</section>
+
+<section data-tier="5" id="debt"><span class="tier-badge t5" aria-hidden="true">Level 5</span>
+<h2>Technical debt, TODO/HACK & dead-code radar</h2>
+<p class="ok"><strong>Markers:</strong> a repo-wide search for <code>TODO</code>, <code>HACK</code>, <code>FIXME</code>, <code>XXX</code> across <code>src</code>, <code>scripts</code>, <code>docs/unite/tools</code> and <code>tests</code> (C#, Razor, JS, Python, PowerShell; vendored libs excluded) found <strong>none</strong>. The radar below lists debt found by reading code instead.</p>
+<div class="scroll"><table><tr><th>Kind</th><th>Item</th><th>Evidence</th></tr>
+<tr><td>Bug</td><td>Playground motor-strength slider is a no-op (<code>baseForceRange</code> never set)</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-playground-worker.js" title="if (sim.baseForceRange) {"><code>src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-playground-worker.js:236</code></a></td></tr>
+<tr><td>Bug</td><td>Playground sensor-noise slider writes to a copy</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-playground-worker.js" title="sim.conditions.noise = envState.noiseScale &gt; 0.001;"><code>src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-playground-worker.js:243</code></a></td></tr>
+<tr><td>Gap</td><td>Playground worker skips sidecar-hash and contract-version checks</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-playground-worker.js"><code>src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-playground-worker.js</code></a></td></tr>
+<tr><td>Gap</td><td>Eval-pool push sweep drops an angle silently on worker error</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-eval-pool.js" title="worker.onerror = () =&gt; finish(true);"><code>src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-eval-pool.js:252</code></a></td></tr>
+<tr><td>Dead code</td><td><code>ActuatorSafetyFilter</code> (never imported), <code>setWaypoint</code>, <code>OnlineSurfaceEstimator.update</code> never called; <code>FlightRecorder</code> unused</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-autonomy.js" title="export class ActuatorSafetyFilter {"><code>src/PoPunkouterSoftware.Client/wwwroot/js/unite/unite-autonomy.js:247</code></a></td></tr>
+<tr><td>Silent default</td><td>Unknown skill trains as walk</td><td><a class="cite" href="../../docs/unite/tools/unite_train.py" title="it trains as walk"><code>docs/unite/tools/unite_train.py:1795</code></a></td></tr>
+<tr><td>Unproven</td><td>Browser parity not re-measured on MuJoCo 4.1.0</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Client/wwwroot/lib/unite/README.md" title="it has not been re-measured on 4.1.0 yet"><code>src/PoPunkouterSoftware.Client/wwwroot/lib/unite/README.md:18</code></a></td></tr>
+<tr><td>Stale comment</td><td>Pinger "polls /health/live" — code pings the site root</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Program.cs" title="own pinger polls the same path on every Po app"><code>src/PoPunkouterSoftware.Api/Program.cs:345</code></a></td></tr>
+<tr><td>Stale comment</td><td>AI "Disabled by default" — default is on</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Diag/DiagEndpoints.cs" title="// NET_RULES UPDATE: cheapest viable AI service."><code>src/PoPunkouterSoftware.Api/Features/Diag/DiagEndpoints.cs:150</code></a></td></tr>
+<tr><td>Stale comment</td><td>Diary "served by /api/global/briefing" — endpoint gone</td><td><a class="cite" href="../../scripts/global/collect_fleet.py" title="served by /api/global/briefing"><code>scripts/global/collect_fleet.py:17</code></a></td></tr>
+<tr><td>Doc drift</td><td><code>training-rule.md</code> describes wizard Steps 3–6 at <code>/global/training</code>; now one page <code>/global/home</code></td><td><a class="cite" href="../../docs/training-rule.md" title="training wizard (`/global/training`, Step 3)"><code>docs/training-rule.md:4</code></a></td></tr>
+<tr><td>Doc drift</td><td>Envelope v3 in JSON vs "v2" in TRAINING-ENV.md and RULES.md; payload "kg" vs mass fraction</td><td><a class="cite" href="../../docs/unite/training-envelope.json" title="&quot;envelope_version&quot;: 3,"><code>docs/unite/training-envelope.json:3</code></a></td></tr>
+<tr><td>Doc drift</td><td><code>gcp-training.md</code> says <code>cloud-platform</code> scope; code uses least-privilege scopes</td><td><a class="cite" href="../../docs/gcp-training.md" title="cloud-platform"><code>docs/gcp-training.md:63</code></a></td></tr>
+<tr><td>Doc drift</td><td><code>architecture.md</code>: "~14-step" scan (code ≈ 22 labels), player on "/global/results", PortfolioIdentity in Features, briefing diff, old route list</td><td><a class="cite" href="../../docs/architecture.md" title="performs a ~14-step subscription scan"><code>docs/architecture.md:78</code></a></td></tr>
+<tr><td>Legacy kept on purpose</td><td>Old UNITE URLs redirect to UNITE Home; report store still reads <code>ReportJsonGz</code>/<code>ReportJson</code>; legacy brains kept as evidence but refused by every loader</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Program.cs" title="// Legacy UNITE page aliases -&gt; canonical routes"><code>src/PoPunkouterSoftware.Api/Program.cs:361</code></a></td></tr>
+<tr><td>Not implemented</td><td>No Elo / rating / leaderboard (see Behaviour audit)</td><td><a href="GAME_AUDIT_REPORT.html#l3">gap flag</a></td></tr></table></div>
+<h3>Test inventory</h3>
+<p>Unit 90 · Integration 40 (caps 100 / 50) · E2E 35 live-instance tests (<code>[LiveAppFact]</code> etc., run on demand, never against the live site) · 13 Python test files under UNITE tools/scripts. Local gate: <code>pwsh ./scripts/verify.ps1</code>; CI: format → ruff → Python tests → npm audit → UNITE E2E → build (0 warnings) → conventions → Unit → Integration → publish (≤ 35 MB WASM) → deploy → confirm <code>X-Commit</code>.</p>
+<details class="src"><summary><span class="src-title">deploy.yml — the commit-proof step</span> <a class="cite" href="../../.github/workflows/deploy.yml"><code>.github/workflows/deploy.yml:202–209</code></a></summary><pre><code>202        - name: Confirm this commit is live (/health/live X-Commit)
+203          run: |
+204            for attempt in $(seq 1 40); do
+205              commit=$(curl -s -D - -o /dev/null --max-time 20 &quot;$BASE_URL/health/live&quot; | tr -d &#x27;\r&#x27; | awk -F&#x27;: &#x27; &#x27;tolower($1)==&quot;x-commit&quot; {print $2}&#x27; || true)
+206              [ &quot;$commit&quot; = &quot;$GITHUB_SHA&quot; ] &amp;&amp; { echo &quot;Live on $GITHUB_SHA (attempt $attempt)&quot;; exit 0; }
+207              sleep 10
+208            done
+209            echo &quot;::error::/health/live serves ${commit:-no X-Commit header}, not $GITHUB_SHA&quot;; exit 1</code></pre></details>
+</section>
+
+</main>
+<footer>Generated 20261210 from the working tree at commit <code>b132eed</code> (<code>master</code>, including uncommitted edits present at build time); <code>file:line</code> citations were resolved by exact-text search at build time. Offline, self-contained; diagrams use the bundled <code>mermaid.min.js</code> (v12.4.1) beside this file and fall back to text without it.
+Keys <kbd>1</kbd>–<kbd>5</kbd> switch level; the choice is remembered in this browser.</footer>
+<script src="mermaid.min.js"></script><script>(function(){
+var LV={"1": ["60-second overview", "Plain English, no jargon"], "2": ["Big-picture flows", "Journeys, maps and boundaries"], "3": ["How it works inside", "Mechanics, storage, rules \u2014 still plain English"], "4": ["Engineering blueprint", "Contracts, schemas, formulas, file:line"], "5": ["Developer & hardware X-ray", "Source excerpts, bounds, edge cases"]};var root=document.documentElement;
+function renderMermaid(){if(!window.mermaid)return;var n=[].slice.call(document.querySelectorAll('pre.mermaid:not([data-processed])')).filter(function(e){return e.offsetParent!==null;});
+if(n.length){try{window.mermaid.run({nodes:n});}catch(e){console.error(e);}}}
+function apply(l,save){root.dataset.level=l;if(save){try{localStorage.setItem('podocs.level',l);}catch(e){}}
+document.querySelectorAll('.levels button').forEach(function(b){b.setAttribute('aria-pressed',String(+b.dataset.l===l));});
+var r=document.getElementById('lvlrange');if(r)r.value=l;var d=document.getElementById('lvldesc');if(d)d.textContent='Showing Levels 1–'+l+': '+LV[l][0]+' — '+LV[l][1];
+setTimeout(renderMermaid,0);}
+document.querySelectorAll('.levels button').forEach(function(b){b.addEventListener('click',function(){apply(+b.dataset.l,true);});});
+var r=document.getElementById('lvlrange');if(r)r.addEventListener('input',function(){apply(+r.value,true);});
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT')return;if(e.key>='1'&&e.key<='5'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)apply(+e.key,true);});
+var ex=document.getElementById('expandall');if(ex)ex.addEventListener('click',function(){var ds=document.querySelectorAll('details.src');var open=[].some.call(ds,function(d){return !d.open;});ds.forEach(function(d){d.open=open;});ex.textContent=open?'Collapse all code':'Expand all code';});
+if(window.mermaid){var dark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
+window.mermaid.initialize({startOnLoad:false,theme:dark?'dark':'default',securityLevel:'strict',flowchart:{htmlLabels:true,useMaxWidth:true}});}
+else{root.classList.add('no-mermaid');}
+apply(+root.dataset.level,false);
+document.querySelectorAll('details').forEach(function(d){d.addEventListener('toggle',function(){setTimeout(renderMermaid,0);});});
+})();</script>
+</body></html>

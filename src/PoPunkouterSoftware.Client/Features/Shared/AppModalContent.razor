@@ -1,0 +1,30 @@
+@namespace PoPunkouterSoftware.Client
+@implements IDisposable
+@* Renders the current ChildContent of an AppModal inside Radzen's centered dialog outlet, re-rendering
+   whenever the hosting page re-renders. *@
+@Modal.ChildContent
+
+@code {
+    [Parameter, EditorRequired] public AppModal Modal { get; set; } = default!;
+
+    private AppModal? _subscribed;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_subscribed, Modal))
+            return;
+        Unsubscribe();
+        _subscribed = Modal;
+        _subscribed.Changed += OnModalChanged;
+    }
+
+    private void OnModalChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void Unsubscribe()
+    {
+        if (_subscribed is not null)
+            _subscribed.Changed -= OnModalChanged;
+    }
+
+    public void Dispose() => Unsubscribe();
+}

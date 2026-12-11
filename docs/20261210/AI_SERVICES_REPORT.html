@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en" data-level="2"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Services &amp; RL Report</title><script>(function(){try{var q=new URLSearchParams(location.search).get('level');var h=(location.hash.match(/level=(\d)/)||[])[1];
+var l=parseInt(q||h||localStorage.getItem('podocs.level')||'2',10);if(!(l>=1&&l<=5))l=2;document.documentElement.dataset.level=l;}catch(e){document.documentElement.dataset.level=2;}})();</script><style>
+:root{--bg:#f7f8fb;--panel:#fff;--ink:#1b2230;--soft:#556070;--line:#dde2ea;--accent:#2b59c3;--code:#f0f2f7;
+--t1:#1f9d55;--t2:#0f8b8d;--t3:#2b59c3;--t4:#7a3fc2;--t5:#c2570c;--warnbg:#fff6e5;--notebg:#eef4ff;--okbg:#eaf7ef;--badbg:#fdecec}
+@media (prefers-color-scheme:dark){:root{--bg:#11151c;--panel:#181e28;--ink:#e6e9ef;--soft:#a2abba;--line:#2a3342;--accent:#7aa2ff;--code:#0e131a;
+--warnbg:#2e2614;--notebg:#16223a;--okbg:#14291d;--badbg:#341a1a}}
+*{box-sizing:border-box}html{scroll-padding-top:9rem}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+a{color:var(--accent)}code,pre{font:13px/1.5 ui-monospace,Consolas,"Cascadia Mono",monospace}
+header.top{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.bar{max-width:1180px;margin:0 auto;padding:.5rem 1rem;display:flex;flex-wrap:wrap;gap:.25rem .9rem;align-items:center}
+.brand{font-weight:700;text-decoration:none;color:var(--ink);margin-right:.5rem}
+nav.pages{display:flex;flex-wrap:wrap;gap:.15rem .6rem;font-size:.9rem}
+nav.pages a{text-decoration:none;padding:.1rem .35rem;border-radius:6px}nav.pages a[aria-current=page]{background:var(--accent);color:#fff}
+nav.pages details{position:relative}nav.pages summary{cursor:pointer;color:var(--accent);padding:.1rem .35rem;list-style:none}
+nav.pages summary::after{content:" ▾"}nav.pages details[open] .menu{position:absolute;top:1.8rem;left:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.4rem;display:flex;flex-direction:column;min-width:14rem;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.levelbar{border-top:1px solid var(--line)}.levelbar .bar{gap:.5rem}
+.levels{display:flex;gap:.25rem;flex-wrap:wrap}.levels button{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:.2rem .7rem;cursor:pointer}
+.levels button[aria-pressed=true]{color:#fff;border-color:transparent}
+.levels button[data-l="1"][aria-pressed=true]{background:var(--t1)}.levels button[data-l="2"][aria-pressed=true]{background:var(--t2)}
+.levels button[data-l="3"][aria-pressed=true]{background:var(--t3)}.levels button[data-l="4"][aria-pressed=true]{background:var(--t4)}.levels button[data-l="5"][aria-pressed=true]{background:var(--t5)}
+.leveldesc{font-size:.85rem;color:var(--soft)}input[type=range]{accent-color:var(--accent);width:8rem}
+main{max-width:1180px;margin:0 auto;padding:1rem}
+.hero h1{margin:.6rem 0 .2rem;font-size:1.9rem;line-height:1.2}.hero p.sub{color:var(--soft);margin:0 0 1rem}
+section[data-tier]{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--t1);border-radius:10px;padding:.6rem 1.2rem 1rem;margin:1rem 0;position:relative}
+section[data-tier="2"]{border-left-color:var(--t2)}section[data-tier="3"]{border-left-color:var(--t3)}section[data-tier="4"]{border-left-color:var(--t4)}section[data-tier="5"]{border-left-color:var(--t5)}
+.tier-badge{position:absolute;top:.6rem;right:.8rem;font-size:.72rem;font-weight:700;color:#fff;border-radius:999px;padding:.05rem .55rem}
+.tier-badge.t1{background:var(--t1)}.tier-badge.t2{background:var(--t2)}.tier-badge.t3{background:var(--t3)}.tier-badge.t4{background:var(--t4)}.tier-badge.t5{background:var(--t5)}
+h2{font-size:1.35rem;margin:.4rem 6rem .5rem 0}h3{font-size:1.08rem;margin:1rem 0 .4rem}
+html[data-level="1"] [data-tier="2"],html[data-level="1"] [data-tier="3"],html[data-level="1"] [data-tier="4"],html[data-level="1"] [data-tier="5"],
+html[data-level="2"] [data-tier="3"],html[data-level="2"] [data-tier="4"],html[data-level="2"] [data-tier="5"],
+html[data-level="3"] [data-tier="4"],html[data-level="3"] [data-tier="5"],html[data-level="4"] [data-tier="5"]{display:none!important}
+table{border-collapse:collapse;width:100%;margin:.5rem 0;font-size:.92rem}th,td{border:1px solid var(--line);padding:.35rem .5rem;text-align:left;vertical-align:top}
+th{background:var(--bg)}.scroll{overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.8rem;margin:.6rem 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:.7rem .9rem;background:var(--bg)}.card h3{margin:.1rem 0 .3rem}.card p{margin:.3rem 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:.7rem;margin:.6rem 0}
+.tile{border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;background:var(--bg)}.tile b{display:block;font-size:1.5rem;line-height:1.2}.tile span{color:var(--soft);font-size:.85rem}
+.note,.warn,.ok,.bad{border-radius:8px;padding:.55rem .8rem;margin:.6rem 0}.note{background:var(--notebg)}.warn{background:var(--warnbg)}.ok{background:var(--okbg)}.bad{background:var(--badbg)}
+.steps{counter-reset:s;list-style:none;padding-left:0}.steps>li{counter-increment:s;position:relative;padding-left:2.3rem;margin:.45rem 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--accent);color:#fff;font-size:.85rem;display:grid;place-items:center}
+pre.mermaid{background:transparent;text-align:center;overflow-x:auto}html.no-mermaid pre.mermaid{text-align:left;background:var(--code);padding:.6rem;border-radius:8px}
+html.no-mermaid pre.mermaid::before{content:"Diagram (text form — mermaid.min.js not found beside this page):\A";white-space:pre;color:var(--soft)}
+a.cite{text-decoration:none}a.cite code{background:var(--code);border:1px solid var(--line);border-radius:5px;padding:0 .3rem;font-size:12px}
+details.src{border:1px solid var(--line);border-radius:8px;margin:.5rem 0;background:var(--bg)}details.src summary{cursor:pointer;padding:.45rem .7rem}
+.src-title{font-weight:600;margin-right:.4rem}details.src pre{margin:0;padding:.7rem;overflow-x:auto;background:var(--code);border-top:1px solid var(--line);max-height:34rem}
+.pill{display:inline-block;font-size:.78rem;border-radius:999px;padding:0 .5rem;border:1px solid var(--line);background:var(--bg)}
+.pill.good{background:var(--okbg)}.pill.badp{background:var(--badbg)}.pill.mid{background:var(--warnbg)}
+.toolbar{display:flex;gap:.5rem;justify-content:flex-end}.toolbar button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:.15rem .6rem;cursor:pointer}
+footer{max-width:1180px;margin:2rem auto;padding:0 1rem;color:var(--soft);font-size:.85rem}
+@media (max-width:700px){h2{margin-right:4.5rem}.hero h1{font-size:1.5rem}}
+</style></head>
+<body><a href="#main" style="position:absolute;left:-999px">Skip to content</a>
+<header class="top"><div class="bar"><a class="brand" href="index.html">PoPunkouterSoftware docs</a><nav class="pages" aria-label="Pages"><a href="index.html">Control Room</a><a href="USER_WORKFLOW.html">Journeys</a><a href="VISUAL_ARCHITECTURE_DASHBOARD.html">Architecture</a><details><summary>Subsystems</summary><div class="menu"><a href="SUBSYSTEM_AZURE_SCAN.html">Azure Scan &amp; Ops</a><a href="SUBSYSTEM_PORTFOLIO_USERS.html">Portfolio &amp; Users</a><a href="SUBSYSTEM_GLOBAL_FLEET.html">GLOBAL Fleet</a><a href="SUBSYSTEM_UNITE_TRAINING.html">UNITE Training</a><a href="SUBSYSTEM_UNITE_PLAYER.html">UNITE Player</a></div></details><a href="GAME_AUDIT_REPORT.html">Behaviour Audit</a><a href="AI_SERVICES_REPORT.html" aria-current="page">AI &amp; RL</a><a href="AUTH_SECURITY_REPORT.html">Auth &amp; Security</a></nav></div><div class="levelbar"><div class="bar"><strong>Detail:</strong><input id="lvlrange" type="range" min="1" max="5" step="1" aria-label="Detail level 1 to 5"><div class="levels" role="group" aria-label="Detail level"><button type="button" data-l="1" aria-pressed="false" title="Plain English, no jargon">Level 1</button><button type="button" data-l="2" aria-pressed="false" title="Journeys, maps and boundaries">Level 2</button><button type="button" data-l="3" aria-pressed="false" title="Mechanics, storage, rules — still plain English">Level 3</button><button type="button" data-l="4" aria-pressed="false" title="Contracts, schemas, formulas, file:line">Level 4</button><button type="button" data-l="5" aria-pressed="false" title="Source excerpts, bounds, edge cases">Level 5</button></div><span id="lvldesc" class="leveldesc" aria-live="polite"></span></div></div></header>
+<main id="main"><div class="hero"><h1>AI Services &amp; RL Report</h1><p class="sub">Both kinds of AI in this repo: the cloud language model the website calls, and the reinforcement-learning brains it trains and plays — plus an honest check of how close the virtual robot is to the real one.</p></div><div class="toolbar" data-tier="5"><button type="button" id="expandall">Expand all code</button></div>
+
+<section data-tier="1" id="l1"><span class="tier-badge t1" aria-hidden="true">Level 1</span>
+<h2>In one minute</h2>
+<div class="cards">
+<div class="card"><h3>Writing assistant</h3><p>The website asks one cloud AI service (Microsoft's Azure OpenAI) to do three jobs: write a two-sentence "what needs attention" note on the ops dashboard, turn a plain-English description into a 3D robot or prop, and draft the scoring rules for a new robot skill. If the AI is slow or down, the dashboard uses a fixed template sentence and the design tools say "try again" — nothing else breaks.</p></div>
+<div class="card"><h3>Robot brains</h3><p>The second kind of AI is learned, not asked: small brain files trained by trial and error (see <a href="SUBSYSTEM_UNITE_TRAINING.html">UNITE Training</a>). 17 brains are in the index today; 16 are release quality.</p></div>
+<div class="card"><h3>Reality check</h3><p>The virtual Unitree R1 matches the real robot's size, joints, motor wiring and timing, but it has <strong>never been weighed or measured against the real machine</strong>. No brain is yet marked ready for the robot.</p></div>
+</div>
+<div class="tiles"><div class="tile"><b>1</b><span>cloud AI provider</span></div><div class="tile"><b>17</b><span>brains in the index</span></div><div class="tile"><b>3</b><span>portable across bodies</span></div><div class="tile"><b>0</b><span>cleared for the real robot</span></div></div>
+</section>
+
+<section data-tier="2" id="l2"><span class="tier-badge t2" aria-hidden="true">Level 2</span>
+<h2>Where AI shows up in a journey</h2>
+<pre class="mermaid">
+flowchart LR
+  subgraph Ask["Asked AI (cloud language model)"]
+    D["Dashboard scan ends"] --> N["Two-sentence status note"]
+    M["Owner describes a model"] --> G["3D model draft"]
+    S["Owner describes a skill"] --> R["Scoring-rule draft"]
+  end
+  subgraph Learned["Learned AI (robot brains)"]
+    T["Training run"] --> B["Brain file"]
+    B --> P["Browser 3D player"]
+    B --> RT["Robot app (PoRobotTrain)"]
+  end
+</pre>
+<table><tr><th>AI job</th><th>Who triggers it</th><th>If it fails</th></tr>
+<tr><td>Status note on /azure</td><td>Every finished scan; owner "Rewrite" button</td><td>Re-uses the last good note if nothing changed, else a template sentence</td></tr>
+<tr><td>Model generator</td><td>Owner, on UNITE Home</td><td>Error message; nothing saved</td></tr>
+<tr><td>Skill generator</td><td>Owner, on a behaviour</td><td>Error message; behaviour unchanged</td></tr>
+<tr><td>Brain playback</td><td>Owner opens a brain</td><td>Clear refusal if the brain does not fit the body</td></tr></table>
+</section>
+
+<section data-tier="3" id="l3"><span class="tier-badge t3" aria-hidden="true">Level 3</span>
+<h2>What the robot senses and controls (plain English)</h2>
+<div class="cards">
+<div class="card"><h3>Senses (inputs)</h3><ul><li><strong>Body position:</strong> how bent each joint is compared with standing relaxed.</li><li><strong>Movement:</strong> how fast each joint is moving.</li><li><strong>Memory:</strong> what it told the motors last time.</li><li><strong>Inner ear:</strong> which way is down, and how fast it is spinning.</li><li><strong>Orders:</strong> the requested walking speed, sideways speed and turn rate.</li><li><strong>Rhythm:</strong> a step-timing clock that ticks while walking.</li><li><strong>Body map:</strong> which joints exist and a short description of its shape.</li></ul></div>
+<div class="card"><h3>Controls (outputs)</h3><p>One number per joint: "lean this joint a little this way from relaxed". A spring-like motor controller then pulls the joint toward that angle — the same way the real robot's servos work. Answers are capped so no joint is pushed past 90% of its range.</p></div>
+</div>
+<h3 id="sim2real">Sim-to-real reality check</h3>
+<table><tr><th>Question</th><th>Virtual R1</th><th>Real R1</th><th>Verdict</th></tr>
+<tr><td>Same gravity, units, joints?</td><td>Yes — 26 joints, SI units</td><td>26 motors on a 31-slot bus</td><td class="ok">Matches</td></tr>
+<tr><td>Same decision speed?</td><td>50 per second</td><td>50 per second</td><td class="ok">Matches</td></tr>
+<tr><td>Same weight?</td><td>29 kg (maker's "about 29 kg")</td><td>Never weighed</td><td class="warn">Unproven</td></tr>
+<tr><td>Same motor feel?</td><td>Estimated gains, 10 ms delay, 15 ms smoothing</td><td>Calibration never run</td><td class="warn">Unproven</td></tr>
+<tr><td>Same floor grip?</td><td>Trained on 0.3–1.5 grip</td><td>Real floor never measured</td><td class="warn">Unproven</td></tr>
+<tr><td>Handles delay?</td><td>Trains with 0–25 ms delays (rounded to 0 or 20 ms)</td><td>~10 ms bus delay modelled</td><td class="ok">Covered</td></tr>
+<tr><td>Safety gate before the robot?</td><td colspan="2">A brain must pass the contract check here and the robot app's own deploy check (fingerprint, validation, joint map)</td><td class="ok">Exists</td></tr></table>
+<p class="note">Bottom line: training deliberately practises on <em>harder</em> conditions than the twin model, which is good; but until the robot is weighed and its motors are measured, success in the browser is evidence, not proof.</p>
+</section>
+
+<section data-tier="4" id="l4"><span class="tier-badge t4" aria-hidden="true">Level 4</span>
+<h2>Engineering blueprint</h2>
+<h3>Language-model calls (Azure AI Foundry / Azure OpenAI, raw <code>HttpClient</code>, no SDK)</h3>
+<div class="scroll"><table><tr><th>Use</th><th>Deployment (config)</th><th>Limits / fallback</th><th>Code</th></tr>
+<tr><td>Status narrator</td><td><code>StatusNarrator:Deployment</code> = <code>gpt-5.4-nano</code></td><td><code>max_completion_tokens</code> 900; 120 s client timeout, no retries; source <code>ai | cached | template-fallback</code>; 30-min prompt cache; <code>ai-rewrite</code> 20/h</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Insights/AiTriageService.cs" title="public const string DefaultDeployment = &quot;gpt-5.4-nano&quot;;"><code>src/PoPunkouterSoftware.Infrastructure/Insights/AiTriageService.cs:54</code></a> · <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Insights/AiTriageService.cs" title="Source = &quot;template-fallback&quot;,"><code>src/PoPunkouterSoftware.Infrastructure/Insights/AiTriageService.cs:321</code></a></td></tr>
+<tr><td>Model generator (MJCF from text)</td><td><code>ModelGenerator:Deployment</code> = <code>gpt-5.4</code></td><td>8000 completion tokens; MJCF compiled in MuJoCo locally or by the UNITE tools service</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/ModelPrimitiveGenerator.cs" title="var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: 8000, DeploymentOverride, imageDataUrl: null, ct: ct);"><code>src/PoPunkouterSoftware.Api/Features/Global/ModelPrimitiveGenerator.cs:74</code></a></td></tr>
+<tr><td>Skill / reward generator</td><td><code>BehaviourGenerator:Deployment</code> = <code>gpt-5.4</code></td><td>optional keyframe image; validated before save</td><td><a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/BehaviourSkillGenerator.cs" title="var completion = await ai.CompleteAsync(SystemPrompt, attemptPrompt, maxCompletionTokens: MaxCompletionTokens,"><code>src/PoPunkouterSoftware.Api/Features/Global/BehaviourSkillGenerator.cs:70</code></a></td></tr>
+</table></div>
+<p>Shared client: <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Insights/AiTriageService.cs" title="var url = $&quot;{Endpoint}/openai/deployments/{deployment}/chat/completions?api-version={ApiVersion}&quot;;"><code>src/PoPunkouterSoftware.Infrastructure/Insights/AiTriageService.cs:160</code></a>; config block <a class="cite" href="../../src/PoPunkouterSoftware.Api/appsettings.json" title="&quot;Deployment&quot;: &quot;gpt-5.4-nano&quot;,"><code>src/PoPunkouterSoftware.Api/appsettings.json:53</code></a>. Out-of-process MuJoCo for the live site: UNITE tools Container App, <code>UniteTools:BaseUrl</code> + <code>UniteTools:ApiKey</code> <a class="cite" href="../../src/PoPunkouterSoftware.Api/Features/Global/UniteToolsClient.cs" title="private string? BaseUrl =&gt; config[&quot;UniteTools:BaseUrl&quot;"><code>src/PoPunkouterSoftware.Api/Features/Global/UniteToolsClient.cs:23</code></a>].</p>
+
+<h3>Observation & action tensor spec</h3>
+<p>Full slot table (indices, scales, units) is on the <a href="SUBSYSTEM_UNITE_TRAINING.html#l4">UNITE Training page</a>. Summary: R1 <code>obs[131]</code> = joint_pos_rel 28 · joint_vel 28 (×0.1) · prev_action 28 · ang_vel 3 (×0.25) · gravity 3 · command 3 · gait 2 · role_mask 28 · morphology 8; <code>actions[28]</code>, clip ±5, <code>ctrl = clip(default + a·scale, soft_lo, soft_hi)</code>. worm3 <code>obs[67]</code>, <code>actions[12]</code> (4 active). No normaliser in or outside the graph (R9).</p>
+
+<h3>Sim-to-real parity table</h3>
+<div class="scroll"><table><tr><th>Parameter</th><th>Training twin</th><th>Hardware contract</th><th>Code</th></tr>
+<tr><td>Control rate</td><td>control_dt 0.02 s (decimation 4 × 5 ms)</td><td><code>policy_rate_hz</code> 50</td><td><a class="cite" href="../../docs/unite/creatures/unitree_r1_a5/contract.json" title="&quot;policy_rate_hz&quot;: 50.0,"><code>docs/unite/creatures/unitree_r1_a5/contract.json:2611</code></a></td></tr>
+<tr><td>Bus</td><td>—</td><td><code>unitree_hg</code>, <code>rt/lowcmd</code> / <code>rt/lowstate</code>, 31 slots (14, 20, 21, 27, 28 unused)</td><td><a class="cite" href="../../docs/unite/creatures/unitree_r1_a5/hardware.json" title="&quot;msg_type&quot;: &quot;unitree_hg&quot;,"><code>docs/unite/creatures/unitree_r1_a5/hardware.json:8</code></a></td></tr>
+<tr><td>Gains (hip pitch)</td><td>kp 100, kv 2, ±60 N·m</td><td>kp 100, kd 2, effort 60, scale 0.15, limits [−2.932, 2.548]</td><td><a class="cite" href="../../docs/unite/creatures/unitree_r1_a5/creature.xml" title="&lt;position name=&quot;left_hip_pitch&quot; joint=&quot;left_hip_pitch_joint&quot; kp=&quot;100&quot; kv=&quot;2&quot;"><code>docs/unite/creatures/unitree_r1_a5/creature.xml:329</code></a></td></tr>
+<tr><td>Latency</td><td>DR 0–25 ms, quantised to 20 ms steps</td><td>10 ms DDS + 15 ms low-pass (modelled, not measured)</td><td><a class="cite" href="../../docs/unite/tools/unite_train.py" title="delay_steps = int(round(lat_ms / (self.control_dt * 1000.0)))"><code>docs/unite/tools/unite_train.py:370</code></a></td></tr>
+<tr><td>Mass</td><td>29.0 kg (uniform scale 0.961852 from 30.15 kg)</td><td>unweighed</td><td><a class="cite" href="../../docs/unite/creatures/unitree_r1_a5/README.md" title="1. **Mass: set to the manufacturer&#x27;s figure, robot still unweighed.**"><code>docs/unite/creatures/unitree_r1_a5/README.md:102</code></a></td></tr>
+<tr><td>Contacts</td><td>training condim 3, floor friction 0.6 (DR 0.3–1.5)</td><td>PoRobotTrain twin condim 6, foot 1.0, floor 0.9</td><td><a class="cite" href="../../docs/unite/creatures/unitree_r1_a5/README.md" title="2. **Contacts.**"><code>docs/unite/creatures/unitree_r1_a5/README.md:116</code></a></td></tr>
+<tr><td>Actuator identification</td><td>estimates</td><td><code>last_calibrated_at: null</code>, <code>parity_rms_deg: null</code></td><td><a class="cite" href="../../docs/unite/creatures/unitree_r1_a5/README.md" title="3. **Actuator identification.**"><code>docs/unite/creatures/unitree_r1_a5/README.md:119</code></a></td></tr>
+<tr><td>Deploy gate</td><td colspan="2">policy_sha256 matches ONNX, validation.passed, joint_map_sha256 matches</td><td><a class="cite" href="../../docs/unite/creatures/unitree_r1_a5/hardware.json" title="&quot;policy_sha256 matches the ONNX&quot;,"><code>docs/unite/creatures/unitree_r1_a5/hardware.json:26</code></a></td></tr>
+<tr><td>Robot tier thresholds</td><td colspan="2">calibration RMS ≤ 2°, max ≤ 5°; <code>sim_real_diff</code> &lt; 5° over ≥ 500 ticks; staged gantry → low_gain → supported_floor → free</td><td><a class="cite" href="../../docs/unite/RULES.md" title="- **R43.** **Physical robot.**"><code>docs/unite/RULES.md:278</code></a></td></tr>
+</table></div>
+
+<h3>Training telemetry</h3>
+<p>Per run: <code>train_log.csv</code> (per-iteration returns, KL, lr), <code>eval.json</code> (10 corners × ≥ 20 episodes on ONNX Runtime CPU; pass = ≤ 1 fall/min, velocity error ≤ 0.25 m/s, peak torque ≤ 90%, 0 joint-limit hits) <a class="cite" href="../../docs/unite/training-envelope.json" title="&quot;falls_per_min_max&quot;:       1.0,"><code>docs/unite/training-envelope.json:139</code></a>, <code>speed.json</code>, and the training card <code>policy.training.json</code>. Non-smoke runs are mirrored to Azure Table Storage <a class="cite" href="../../docs/unite/tools/unite_train.py" title="Sync non-smoke training runs to shared cloud Azure Table Storage"><code>docs/unite/tools/unite_train.py:1549</code></a>.</p>
+</section>
+
+<section data-tier="5" id="l5"><span class="tier-badge t5" aria-hidden="true">Level 5</span>
+<h2>Developer & hardware X-ray</h2>
+<h3>ONNX model & asset integrity check (run 2026-12-10 against the working tree)</h3>
+<div class="scroll"><table><tr><th>Asset type</th><th>Expected</th><th>On disk</th><th>Status</th></tr>
+<tr><td><code>.onnx</code> brains</td><td>17 indexed in <code>brains.json</code> → blob <code>stpobrains/brains/…</code></td><td>0 in git (by rule: brains live in blob storage, gitignored)</td><td><span class="pill good">consistent</span> — not checkable offline</td></tr>
+<tr><td>MJCF <code>.xml</code></td><td><code>creature.xml</code> + <code>scene.xml</code> per creature</td><td><code>unitree_r1_a5</code> ✓, <code>worm3</code> ✓ (+ <code>import/source.xml</code>)</td><td><span class="pill good">present</span></td></tr>
+<tr><td>Third creature <code>e2e_twin_laptop</code></td><td>1 smoke brain references it</td><td>only in the local brain cache (<code>docs/unite/.local/brains_cache/_models/…</code>), not in <code>creatures/</code></td><td><span class="pill mid">cloud/test-only model</span></td></tr>
+<tr><td><code>.urdf</code></td><td>none referenced by UNITE (source URDF lives in PoRobotTrain)</td><td>0</td><td><span class="pill good">n/a</span></td></tr>
+<tr><td>Golden observations</td><td><code>golden_role_obs.npz</code> per creature (tolerance 1e-5)</td><td>both present</td><td><span class="pill good">present</span></td></tr>
+<tr><td>Skin</td><td><code>skin.glb</code> (R1)</td><td>present</td><td><span class="pill good">present</span></td></tr>
+<tr><td>Browser runtimes</td><td>MuJoCo 4.1.0, ORT 1.23.2, three 0.180.0 with SHA-256 list</td><td>all 11 files present</td><td><span class="pill good">present</span></td></tr>
+<tr><td>Audio <code>.wav</code></td><td>none referenced (synthesised)</td><td>0</td><td><span class="pill good">consistent</span></td></tr></table></div>
+<p>Tensor shape gate: <code>verify_policy.py</code> requires exactly 1 input / 1 output whose flattened shapes equal the contract's <code>n_obs</code>/<code>n_action</code>, rejects baked-in Sub/Mul normalisation, and writes the sidecar hashes <a class="cite" href="../../docs/unite/tools/verify_policy.py" title="def check(policy, creature, allow_baked_norm=False, require_card=False):"><code>docs/unite/tools/verify_policy.py:167</code></a>. Export: actor mean only, input <code>obs [batch, n_obs]</code> → output <code>actions [batch, n_action]</code>, opset 17, ORT-vs-Torch diff on 64 random inputs <a class="cite" href="../../docs/unite/tools/unite_train.py" title="input_names=[&quot;obs&quot;], output_names=[&quot;actions&quot;],"><code>docs/unite/tools/unite_train.py:804</code></a>.</p>
+<h3>Brain index breakdown (<code>docs/unite/brains.json</code>)</h3>
+<p>17 brains: 15 R1 · 1 worm3 · 1 e2e_twin_laptop; status 16 release · 1 smoke; <code>portable</code> 3; <code>robot_ready</code> 0. Skills: crawl ×2, walk, stand, gantry_hold, supine_leg_cycle, air_kick, air_march, air_squat, air_step, ankle_flex, arm_wave, elbow_curl, head_look, leg_swing, waist_twist, wrist_turn.</p>
+<h3>Core source</h3>
+<details class="src"><summary><span class="src-title">_export_onnx — ONNX export and parity</span> <a class="cite" href="../../docs/unite/tools/unite_train.py"><code>docs/unite/tools/unite_train.py:796–813</code></a></summary><pre><code>796  def _export_onnx(model, n_obs: int, path: Path) -&gt; float:
+797      import onnxruntime as ort
+798      import torch
+799  
+800      actor = model.actor.cpu().eval()
+801      dummy = torch.zeros(1, n_obs, dtype=torch.float32)
+802      torch.onnx.export(
+803          actor, dummy, str(path),
+804          input_names=[&quot;obs&quot;], output_names=[&quot;actions&quot;],
+805          opset_version=17,
+806          dynamic_axes={&quot;obs&quot;: {0: &quot;batch&quot;}, &quot;actions&quot;: {0: &quot;batch&quot;}},
+807          dynamo=False,
+808      )
+809      x = torch.randn(64, n_obs, dtype=torch.float32) * 0.5
+810      with torch.no_grad():
+811          want = actor(x).numpy()
+812      got = ort.InferenceSession(str(path), providers=[&quot;CPUExecutionProvider&quot;]).run(None, {&quot;obs&quot;: x.numpy()})[0]
+813      return float(np.abs(got - want).max())</code></pre></details>
+<details class="src"><summary><span class="src-title">verify_policy.check — interface gate</span> <a class="cite" href="../../docs/unite/tools/verify_policy.py"><code>docs/unite/tools/verify_policy.py:167–226</code></a></summary><pre><code>167  def check(policy, creature, allow_baked_norm=False, require_card=False):
+168      &quot;&quot;&quot;Return (problems, info, contract).&quot;&quot;&quot;
+169      c = load_contract(creature)
+170      info = inspect(policy)
+171      problems = []
+172  
+173      app = app_scene_of_card(policy)
+174      want_obs = int(c[&quot;observation&quot;][&quot;n_obs&quot;]) + app_extra(app)
+175      if app:
+176          info[&quot;app_scene&quot;] = app
+177      want_act = int(c[&quot;action&quot;][&quot;n_action&quot;])
+178  
+179      in_flat = flat(info[&quot;input_dims&quot;] or [])
+180      out_flat = flat(info[&quot;output_dims&quot;] or [])
+181  
+182      if len(in_flat) != 1 or in_flat[0] != want_obs:
+183          of_app = f&quot;, of which {app_extra(app)} are app scene {app.get(&#x27;id&#x27;)} inputs&quot; if app else &quot;&quot;
+184          problems.append(
+185              f&quot;input is {info[&#x27;input_dims&#x27;]} -&gt; {in_flat}, contract {creature} wants [{want_obs}] &quot;
+186              f&quot;(n_obs={want_obs}{of_app}); first differing slot cannot be named from shape alone&quot;
+187          )
+188      if len(out_flat) != 1 or out_flat[0] != want_act:
+189          problems.append(
+190              f&quot;output is {info[&#x27;output_dims&#x27;]} -&gt; {out_flat}, contract {creature} wants [{want_act}] &quot;
+191              f&quot;(n_action={want_act})&quot;
+192          )
+193  
+194      baked = detect_baked_normalisation(info)
+195      if baked and not allow_baked_norm:
+196          ops = &quot;, &quot;.join(f&quot;{op}-&gt;{outs[0]}&quot; for op, _ins, outs in baked[:3])
+197          problems.append(
+198              f&quot;R9: normalisation looks baked into the graph ({ops}). Move it to the runtime and declare &quot;
+199              f&quot;it in contract.observation.normalizer, or pass --allow-baked-norm if this is deliberate.&quot;
+200          )
+201  
+202      tp, block = training_status(policy, c, require_card)
+203      problems += tp
+204      info[&quot;training&quot;] = block
+205      return problems, info, c
+206  
+207  
+208  def training_status(policy, contract, require_card=False):
+209      &quot;&quot;&quot;(problems, block). problems fail the guard; block goes into the sidecar (R39/R41).&quot;&quot;&quot;
+210      card_path = T.card_path_for(policy)
+211      if not card_path.exists():
+212          msg = f&quot;no training card {card_path.name} (R39); the policy cannot be portable&quot;
+213          return ([msg] if require_card else []), {&quot;training_card&quot;: None, &quot;portable&quot;: False,
+214                                                   &quot;not_portable_reasons&quot;: [msg], &quot;robot_ready&quot;: False,
+215                                                   &quot;not_robot_ready_reasons&quot;: [msg]}
+216      card, errors, notp, notr = T.check_card_file(card_path, contract=contract)
+217      env = T.load_envelope()
+218      posture = T.card_posture(card)
+219      if posture != &quot;standing&quot;:  # R50: posture-portable at most, never portable / robot_ready
+220          block = {
+221              &quot;training_card&quot;: card_path.name,
+222              &quot;training_card_sha256&quot;: sha256_file(card_path),
+223              &quot;envelope_version&quot;: env[&quot;envelope_version&quot;],
+224              &quot;envelope_sha256_16&quot;: T.envelope_sha256(env)[:16],
+225              &quot;tier&quot;: card.get(&quot;tier&quot;),
+226              &quot;skill&quot;: card.get(&quot;skill&quot;, {}).get(&quot;name&quot;),</code></pre></details>
+<details class="src"><summary><span class="src-title">AiTriageService.CompleteAsync — the one model client</span> <a class="cite" href="../../src/PoPunkouterSoftware.Infrastructure/Insights/AiTriageService.cs"><code>src/PoPunkouterSoftware.Infrastructure/Insights/AiTriageService.cs:138–187</code></a></summary><pre><code>138      public async Task&lt;AiTriageResult&gt; CompleteAsync(
+139          string systemPrompt,
+140          string userPrompt,
+141          int maxCompletionTokens,
+142          string? deploymentOverride = null,
+143          string? imageDataUrl = null,
+144          bool bypassCache = false,
+145          CancellationToken ct = default)
+146      {
+147          if (!IsEnabled)
+148              return new AiTriageResult(Available: false, Summary: null, Model: null, Reason: &quot;disabled&quot;);
+149  
+150          var deployment = Coalesce(deploymentOverride, Deployment);
+151          var validImage = IsValidImageDataUrl(imageDataUrl) ? imageDataUrl : null;
+152          var digestKey = ComputePromptDigest(deployment, systemPrompt, userPrompt, validImage);
+153          var now = DateTimeOffset.UtcNow;
+154          if (!bypassCache &amp;&amp; _digestCache.TryGetValue(digestKey, out var cached) &amp;&amp; cached.ExpiresAtUtc &gt; now)
+155              return cached.Result;
+156  
+157          try
+158          {
+159              var client = _httpClientFactory.CreateClient(HttpClientName);
+160              var url = $&quot;{Endpoint}/openai/deployments/{deployment}/chat/completions?api-version={ApiVersion}&quot;;
+161  
+162              object userContent = validImage is not null
+163                  ? new object[]
+164                  {
+165                      new TextContentPart(&quot;text&quot;, userPrompt),
+166                      new ImageContentPart(&quot;image_url&quot;, new ImageUrlRef(validImage, &quot;low&quot;)),
+167                  }
+168                  : userPrompt;
+169  
+170              using var msg = new HttpRequestMessage(HttpMethod.Post, url)
+171              {
+172                  Content = JsonContent.Create(new ChatRequest(
+173                      Messages:
+174                      [
+175                          new ChatRequestMessage(&quot;system&quot;, systemPrompt),
+176                          new ChatRequestMessage(&quot;user&quot;, userContent),
+177                      ],
+178                      MaxCompletionTokens: maxCompletionTokens)),
+179              };
+180              msg.Headers.Accept.ParseAdd(&quot;application/json&quot;);
+181  
+182              if (!await AuthorizeAsync(msg, ct))
+183              {
+184                  return new AiTriageResult(
+185                      Available: false, Summary: null, Model: deployment, Reason: &quot;no-credential&quot;);
+186              }
+187  </code></pre></details>
+</section>
+
+</main>
+<footer>Generated 20261210 from the working tree at commit <code>b132eed</code> (<code>master</code>, including uncommitted edits present at build time); <code>file:line</code> citations were resolved by exact-text search at build time. Offline, self-contained; diagrams use the bundled <code>mermaid.min.js</code> (v12.4.1) beside this file and fall back to text without it.
+Keys <kbd>1</kbd>–<kbd>5</kbd> switch level; the choice is remembered in this browser.</footer>
+<script src="mermaid.min.js"></script><script>(function(){
+var LV={"1": ["60-second overview", "Plain English, no jargon"], "2": ["Big-picture flows", "Journeys, maps and boundaries"], "3": ["How it works inside", "Mechanics, storage, rules \u2014 still plain English"], "4": ["Engineering blueprint", "Contracts, schemas, formulas, file:line"], "5": ["Developer & hardware X-ray", "Source excerpts, bounds, edge cases"]};var root=document.documentElement;
+function renderMermaid(){if(!window.mermaid)return;var n=[].slice.call(document.querySelectorAll('pre.mermaid:not([data-processed])')).filter(function(e){return e.offsetParent!==null;});
+if(n.length){try{window.mermaid.run({nodes:n});}catch(e){console.error(e);}}}
+function apply(l,save){root.dataset.level=l;if(save){try{localStorage.setItem('podocs.level',l);}catch(e){}}
+document.querySelectorAll('.levels button').forEach(function(b){b.setAttribute('aria-pressed',String(+b.dataset.l===l));});
+var r=document.getElementById('lvlrange');if(r)r.value=l;var d=document.getElementById('lvldesc');if(d)d.textContent='Showing Levels 1–'+l+': '+LV[l][0]+' — '+LV[l][1];
+setTimeout(renderMermaid,0);}
+document.querySelectorAll('.levels button').forEach(function(b){b.addEventListener('click',function(){apply(+b.dataset.l,true);});});
+var r=document.getElementById('lvlrange');if(r)r.addEventListener('input',function(){apply(+r.value,true);});
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT')return;if(e.key>='1'&&e.key<='5'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)apply(+e.key,true);});
+var ex=document.getElementById('expandall');if(ex)ex.addEventListener('click',function(){var ds=document.querySelectorAll('details.src');var open=[].some.call(ds,function(d){return !d.open;});ds.forEach(function(d){d.open=open;});ex.textContent=open?'Collapse all code':'Expand all code';});
+if(window.mermaid){var dark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
+window.mermaid.initialize({startOnLoad:false,theme:dark?'dark':'default',securityLevel:'strict',flowchart:{htmlLabels:true,useMaxWidth:true}});}
+else{root.classList.add('no-mermaid');}
+apply(+root.dataset.level,false);
+document.querySelectorAll('details').forEach(function(d){d.addEventListener('toggle',function(){setTimeout(renderMermaid,0);});});
+})();</script>
+</body></html>

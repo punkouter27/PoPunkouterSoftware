@@ -1,0 +1,268 @@
+@namespace PoPunkouterSoftware.Client
+@using PoPunkouterSoftware.Shared
+@inject PortfolioApiClient Api
+
+@* Focused centered Watch 3D viewer: live 3D player + test-condition chips + Mark Complete & Fix what you see. *@
+<div class="uwm">
+    @if (Item is not null)
+    {
+        <div class="uwm-head">
+            <div class="uwm-head__meta">
+                <span class="unite-home-cat" data-cat="@Item.Category">@Item.CategoryLabel</span>
+                <SeverityBadge Tone="@ParseTone(Item.Tone)" Text="@Item.Status" />
+                <span class="global-note">
+                    @if (!string.IsNullOrWhiteSpace(ModelId))
+                    {
+                        <span>@UniteStepper.ModelName(ModelId)</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Item.Details))
+                    {
+                        <span>@(string.IsNullOrWhiteSpace(ModelId) ? "" : " · ")@Item.Details</span>
+                    }
+                </span>
+            </div>
+            <div class="uwm-head__actions">
+                @if (!string.IsNullOrWhiteSpace(ShipBrain) && OnOpenStage.HasDelegate)
+                {
+                    <RadzenButton Text="Open 4. Ship" Icon="download" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                  class="unite-btn-subtle" Click="@(() => OnOpenStage.InvokeAsync(UniteStages.Ship))" />
+                }
+                else if (!string.IsNullOrWhiteSpace(BehaviourId) && OnOpenStage.HasDelegate)
+                {
+                    <RadzenButton Text="Open 2. Train" Icon="speed" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                  class="unite-btn-subtle" Click="@(() => OnOpenStage.InvokeAsync(UniteStages.Train))" />
+                }
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(PolicySha256))
+        {
+            <UniteLivePlayer @key="@($"{BehaviourId}:{PolicySha256}:{SelectedCorner}")"
+                             BehaviourId="@BehaviourId"
+                             PolicySha256="@PolicySha256"
+                             CreatureId="@ModelId"
+                             Corner="@SelectedCorner"
+                             Title="@Item.Name"
+                             AutoPlay="true" />
+
+            @if (Item.Corners.Count > 0)
+            {
+                <section class="uwm-section" aria-label="Test conditions">
+                    <span class="global-note"><strong>Test conditions (@Item.Corners.Count(kv => kv.Value)/@Item.Corners.Count passed)</strong> — pick one to watch it:</span>
+                    <div class="uwm-chips">
+                        @foreach (var kv in Item.Corners.OrderBy(x => x.Value ? 1 : 0).ThenBy(x => x.Key, StringComparer.Ordinal))
+                        {
+                            var cKey = kv.Key;
+                            <FilterChip On="@(string.Equals(SelectedCorner, cKey, StringComparison.Ordinal))"
+                                        Click="@(() => OnSelectCorner.InvokeAsync(cKey))">
+                                @(kv.Value ? "✓" : "✕") @GlobalBrainStore.CornerLabel(cKey)
+                            </FilterChip>
+                        }
+                    </div>
+                </section>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(BehaviourId))
+            {
+                <div class="uwm-controls">
+                    <section class="uwm-section" aria-label="Mark Complete">
+                        <h3>Mark Complete</h3>
+                        @if (UniteStages.CurrentIsPublished(Item))
+                        {
+                            <p class="global-note">
+                                ✓ This brain is Complete: <code>@ShipBrain</code> is in the brain store@(Item.InPlayground ? " and in The Playground" : "").
+                            </p>
+                            @if (OnOpenStage.HasDelegate)
+                            {
+                                <div class="uwm-actions">
+                                    <RadzenButton Text="Open 4. Ship" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                                  Click="@(() => OnOpenStage.InvokeAsync(UniteStages.Ship))" />
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            @if (CurrentResult?.Result.MeetsContract == false)
+                            {
+                                <p class="global-note">A draft: it does not pass every test yet. Marking it Complete saves it so you can try it in The Playground, not for other apps.</p>
+                            }
+                            else
+                            {
+                                <p class="global-note">Saves this brain to the brain store and adds it to The Playground. From there it can be copied to apps.</p>
+                            }
+                            <div class="uwm-actions">
+                                <RadzenButton Text="Mark Complete" Icon="check_circle" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small"
+                                              Click="CompleteSelectedAsync" Disabled="@(_busy || !CanPublish)"
+                                              IsBusy="@(_busy && _busyKind == "complete")" BusyText="Saving…" />
+                                @if (!CanPublish)
+                                {
+                                    <span class="global-note">Not available on this host.</span>
+                                }
+                            </div>
+                        }
+                        @if (_result is { Kind: "complete" } completed)
+                        {
+                            <ActionResult Ok="@completed.Ok" Summary="@completed.Summary" Details="@completed.Details" />
+                        }
+                    </section>
+
+                    <section class="uwm-section" aria-label="Fix what you see with AI and re-train">
+                        <h3>Fix what you see</h3>
+                        <div class="uwm-tune-row">
+                            <RadzenTextBox Name="uwm-tune-box" @bind-Value="_tuneFeedback" Immediate="true"
+                                           Placeholder="e.g. leans too far forward on slopes, lift knees higher…"
+                                           class="global-search" aria-label="Describe what to fix" />
+                            <RadzenButton Text="Fix &amp; re-train" Icon="auto_awesome" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                                          Click="TuneAndRetrainAsync" Disabled="@(_busy || string.IsNullOrWhiteSpace(_tuneFeedback))"
+                                          IsBusy="@(_busy && _busyKind == "tune")" BusyText="Working…" />
+                        </div>
+                        <span class="global-note">AI rewrites the reward from your words, then a new run starts where this behaviour last trained.</span>
+                        @if (_result is { Kind: "tune" } tuned)
+                        {
+                            <ActionResult Ok="@tuned.Ok" Summary="@tuned.Summary" Details="@tuned.Details" />
+                        }
+                    </section>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="uwm-section">
+                <p class="global-note">There is no brain to watch yet for <strong>@Item.Name</strong>: a training run has to finish first.</p>
+                @if (OnOpenStage.HasDelegate)
+                {
+                    <div class="uwm-actions">
+                        <RadzenButton Text="Open 2. Train" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                      Click="@(() => OnOpenStage.InvokeAsync(UniteStages.Train))" />
+                    </div>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public UniteInventoryItemDto? Item { get; set; }
+    [Parameter] public string? SelectedCorner { get; set; }
+    [Parameter] public EventCallback<string?> OnSelectCorner { get; set; }
+    [Parameter] public BehaviourResultsDto? ResultsData { get; set; }
+    [Parameter] public bool CanPublish { get; set; }
+    [Parameter] public EventCallback<string> OnPublished { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+    [Parameter] public EventCallback<string> OnOpenStage { get; set; }
+
+    private sealed record ActionOutcome(string Kind, bool Ok, string Summary, string? Details);
+
+    private string? _lastItemKey;
+    private bool _busy;
+    private string? _busyKind;
+    private ActionOutcome? _result;
+    private string _tuneFeedback = "";
+
+    private string ModelId => Item?.ModelId ?? "";
+    private string BehaviourId => Item?.BehaviourId ?? "";
+    private string PolicySha256 => Item?.PolicySha256 ?? "";
+    private string ShipBrain => Item is null ? ""
+        : Item.Category == UniteInventoryCategories.Brain ? Item.Name
+        : Item.PublishedBrain;
+
+    private BehaviourResultDto? CurrentResult =>
+        ResultsData?.Results.FirstOrDefault(r => !string.IsNullOrWhiteSpace(PolicySha256)
+            && string.Equals(r.Result.PolicySha256, PolicySha256, StringComparison.OrdinalIgnoreCase));
+
+    protected override void OnParametersSet()
+    {
+        var key = Item is null ? null : $"{Item.Category}:{Item.Id}";
+        if (key == _lastItemKey)
+            return;
+        _lastItemKey = key;
+        _result = null;
+        _tuneFeedback = "";
+    }
+
+    private async Task CompleteSelectedAsync()
+    {
+        if (string.IsNullOrWhiteSpace(BehaviourId) || string.IsNullOrWhiteSpace(PolicySha256))
+            return;
+        var behaviourId = BehaviourId;
+        var publishedSha = PolicySha256;
+        _busy = true;
+        _busyKind = "complete";
+        _result = null;
+        try
+        {
+            var allowDraft = CurrentResult is null || !CurrentResult.Result.MeetsContract;
+            var resp = await Api.CompleteBehaviourAsync(behaviourId, publishedSha, allowDraft: allowDraft);
+            _result = new("complete", resp.Ok, UniteAutopilot.FirstLine(resp.Output)
+                + (resp.Ok ? resp.InPlayground ? " It is in The Playground too." : " It is not in The Playground yet: add it on 4. Ship." : ""), resp.Output);
+            if (resp.Ok)
+            {
+                if (OnPublished.HasDelegate)
+                    await OnPublished.InvokeAsync(publishedSha);
+                else
+                    await OnChanged.InvokeAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _result = new("complete", false, FriendlyError.Describe(ex), null);
+        }
+        finally
+        {
+            _busy = false;
+            _busyKind = null;
+        }
+    }
+
+    private async Task TuneAndRetrainAsync()
+    {
+        if (string.IsNullOrWhiteSpace(BehaviourId) || string.IsNullOrWhiteSpace(_tuneFeedback))
+            return;
+        var behaviourId = BehaviourId;
+        _busy = true;
+        _busyKind = "tune";
+        _result = null;
+        try
+        {
+            var gen = await Api.GenerateBehaviourSkillAsync(behaviourId, _tuneFeedback.Trim());
+            if (!gen.Ok)
+            {
+                _result = new("tune", false, gen.Message ?? "The reward could not be rewritten.", null);
+                return;
+            }
+
+            var detail = await Api.GetBehaviourAsync(behaviourId);
+            var target = detail is null ? TrainingTargets.Cloud : UniteTrainingDefaults.Target(detail);
+            var request = new BehaviourTrainRequest { Target = target, Pipeline = target == TrainingTargets.Laptop };
+            var train = await Api.TrainBehaviourAsync(behaviourId, request);
+            _result = new("tune", train.Ok,
+                train.Ok
+                    ? $"Reward rewritten and a new run started. {UniteTrainingDefaults.Describe(target, request.Hours)}."
+                    : $"The reward was rewritten, but the run did not start: {UniteAutopilot.FirstLine(train.Output)}",
+                $"{gen.Message}\n\n{train.Output}".Trim());
+            if (train.Ok)
+            {
+                _tuneFeedback = "";
+                await OnChanged.InvokeAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _result = new("tune", false, FriendlyError.Describe(ex), null);
+        }
+        finally
+        {
+            _busy = false;
+            _busyKind = null;
+        }
+    }
+
+    private static StatusTone ParseTone(string tone) => tone switch
+    {
+        "good" => StatusTone.Good,
+        "info" => StatusTone.Info,
+        "warn" => StatusTone.Warn,
+        "bad" => StatusTone.Bad,
+        _ => StatusTone.Muted,
+    };
+}
